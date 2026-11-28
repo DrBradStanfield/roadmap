@@ -684,7 +684,7 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W48,upload_saved,10,0,,supabase,9 visitors; 522 values by count key
 2026-W48,upload_extract_failed,0,0,,supabase,"true zero (useUploadFlow.ts:143, :170)"
 2026-W48,upload_outcome_runs,34,0,,supabase,9 visitors (one made 19); picked 100 / withValues 84 / valuesDropped 176 / valuesLimit 27 / documentOnly 9 / noValues 5 / tooLong 1 / truncated 1
-2026-W48,upload_labs_opened,18,0,,supabase,first ever 11-23T01:21Z (US-73 AC14 text button); 16 visitors: weight 10 / cholesterol 5 / bloodTests 3; 7 of the 16 then uploaded
+2026-W48,upload_labs_opened,18,0,,supabase,first ever 11-23T01:21Z (US-73 AC14 text button); 16 visitors; 18 events: weight 10 / cholesterol 5 / bloodTests 3; 6 new uploaders among them plus 1 returning 11-22 uploader
 2026-W48,cloud_connect_started,23,31,-26,supabase,23 visitors; drive 22 / dropbox 1
 2026-W48,cloud_connect_success,12,16,-25,supabase,drive 11 / dropbox 1
 2026-W48,cloud_connect_refused,13,16,-19,supabase,all drive; 13 of 22 drive visitors (59%; W47 56%)
@@ -712,18 +712,18 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W48,lpa_check_answered,0,0,,supabase,true zero (LpaChecks.tsx:98); never fired
 2026-W48,chat_run_roadmap,0,0,,supabase,true zero (api.chat.ts:512)
 2026-W48,chat_profile_edit,0,0,,supabase,"true zero (ChatEdits.tsx:171, :224); 0 ever"
-2026-W48,subscription_action_confirmed,1,0,,supabase,first ever; W47 read zero as by design while CHAT_SUBSCRIPTION_ACTIONS is off; flag state not checked
+2026-W48,subscription_action_confirmed,1,0,,supabase,first since 3 Brad pilot rows on 10-17 (W43); CHAT_SUBSCRIPTION_ACTIONS state not checked
 2026-W48,mcp_authorize_shown,13,0,,supabase,"gemini 9 / claude 2 / chatgpt 1 / other 1; max 1 row/s, no burst"
 2026-W48,mcp_authorize_refused,19,2,850,supabase,"register-redirect 16 / unknown-client 2 / redirect-uri 1; probe-shaped, traffic not demand"
 2026-W48,mcp_consent_posted,8,0,,supabase,gemini 5 / claude 1 / chatgpt 1 / other 1
 2026-W48,mcp_connect,7,0,,supabase,gemini 4 / claude 1 / chatgpt 1 / other 1; via=reviewer 0; drive 6 / dropbox 1
 2026-W48,mcp_connect_failed,6,2,200,supabase,token-bad-request 2 / state-expired 2 / token-grant-type 1 / no-cookie 1
 2026-W48,mcp_tool_call,95,6,1483,supabase,"chatgpt 41 / claude 26 / gemini 25 / other 3; ok 93, refused 2; server visitor id, so people uncountable"
-2026-W48,mcp_import,12,0,,supabase,6 extract / 6 commit
+2026-W48,mcp_import,12,0,,supabase,12 events = 6 imports (6 extract / 6 commit)
 2026-W48,remote_change_applied,2,10,-80,supabase,local 1 / cloud 1
 2026-W48,guide_opened,9,11,-18,supabase,plan_footer only
 2026-W48,chat_messages,469,467,0,supabase,"251 user / 218 assistant; sonnet-5-5 189 / haiku-5-5 29 (YouTube from 11-26); 87 fallbacks, all the 11-24 YouTube Anthropic 400"
-2026-W48,chat_match_events,280,277,1,supabase,"youtube 230 / widget 29 / shopify 19 / discord 2; router_error 87 (11-24T08:15-19:46Z, youtube); ROUTE 142; true misses 29/142: youtube 17/110, widget 10/24, shopify 2/8"
+2026-W48,chat_match_events,280,277,1,supabase,"youtube 230 / widget 29 / shopify 19 / discord 2; router_error 87 (11-24T08:15-19:46Z, youtube); ROUTE 142; true misses 29/142: youtube 17/110, widget 10/24 (4 conversations), shopify 2/8"
 2026-W48,sentry_new_issues,5,0,,sentry,"7P/7Q/7S/7R the 11-24 YouTube 400 outage, 7N lab too_long; 5W regressed; all triaged by sentry-fix; 22 unresolved"
 2026-W48,clarity_roadmap_visits_3d,146,118,24,clarity,"drstanfield 2,162 sessions/3d, bot 18.3%, script errors 1.62%, dead clicks 4.72%; /pages/health 436, /pages/start 234; microvitamin 1,789, bot 42.7%, script errors 1.40%"
 2026-W48,feedback_organic,1,0,,supabase,"1 feedback_submission (11-22, Gemini connector ask; answered by Brad, resolved 11-24); 0 from-connector issues"
@@ -735,4 +735,4 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W48,save_retry,0,0,,supabase,true zero (web-record-host.ts:148); 0 ever; trigger reachability unchecked
 2026-W48,record_unreadable_kept,0,0,,supabase,true zero (HealthTool.tsx:338); 0 ever
 2026-W48,report_email_complained,0,0,,supabase,true zero (api.resend-webhook.ts:89); 0 ever
-2026-W48,email_landing_link_copied,0,0,,supabase,"true zero: emitter present (email-landing.tsx:83, since 1cc64e51 10-27, never removed); W47's NO EMITTER note was wrong; 0 ever"
+2026-W48,email_landing_link_copied,0,0,,supabase,"true zero: emitter present (email-landing.tsx:83, 6cc4fb04 10-04 per W41); W47 NO EMITTER note was wrong; 0 ever"
