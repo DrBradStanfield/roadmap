@@ -9524,5 +9524,15 @@
     "source": "chat-health-2026-W48",
     "expected_classification": "ACCOUNT",
     "notes": "chat-health W48: widget first turn, paraphrased. A question about what the tool costs once lab results are added: billing for the service, so ACCOUNT (prompt: order status, subscription, billing, account access). W48 replay: ROUTE 3/3 on one phrasing, ACCOUNT 3/3 on another."
+  },
+  {
+    "query": "What about AFib?",
+    "expected": [
+      "blood-thinners",
+      "omega-3-heart-arrhythmia"
+    ],
+    "category": "cardiovascular",
+    "source": "chat-health-2026-W48",
+    "notes": "chat-health W48: storefront first turn, router ∅ in production and on replay 3/3; blood-thinners body covers AF stroke risk and DOACs but its summary does not name AF. KNOWN-FAIL until a measured summary fix."
   }
 ]
