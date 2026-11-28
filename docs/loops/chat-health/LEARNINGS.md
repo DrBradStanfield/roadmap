@@ -61,8 +61,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   from web ones: the bot pre-loads the video's companion blog into the reply
   context (`findBlogByVideoId`), so an empty router result on an on-topic
   comment is usually CORRECT — the router's only job there is cross-content.
-  But `routeQuery`/`classifyMessage` get the bare comment with no video
-  context, so oblique comments ("could it cause blindness?") are unroutable.
+  The router gets no video context (a follow-up gets its parent comment from 11-25,
+  H415), so oblique comments ("could it cause blindness?") are unroutable.
   Categorise YT empties against the companion blog before calling them misses.
   On YouTube a GREETING or (from 10-29, US-15 AC41) SPAM label means NO reply
   (`SILENT_ON_YOUTUBE`), and the classifier labels many
@@ -135,9 +135,9 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   the Haiku one it replaced: W40 v2 median 2,234 ms, p90 3,469 ms (n=24) vs
   v1 1,225 / 1,666 ms (n=19); v2 cache misses median 2,826 ms vs hits 1,340.
   The harness reads p50 ~1,260 ms on a warm cache, so harness latency
-  understates production. W41 (v1 retired, n=39 all v2): median 1,627 ms,
-  p90 2,989 ms: W40's v2 slowness did not repeat, but v2 stays slower than
-  v1 was (W40 v1 1,225 / 1,666). Never act on one week.
+  understates production. W41 (all v2, n=39): median 1,627, p90 2,989 ms. W48: YouTube
+  back on Haiku 5.5 from 11-26 (AC78; first Haiku reply row 09:08Z; no per-row router model) ran
+  median 617 ms (n=31) vs 1,637 on Sonnet, hit 35% vs 67%: own cache. Never act on one week.
 - **2026-09-19 [loop]** Production brownout signature (09-11 04:45–06:18Z):
   5 router timeouts at 11,006–11,013 ms — the router's 5 s call + 1 s backoff
   + 5 s retry (`callAnthropicWithUsage(body, 5_000)`, `RETRY_MAX_ATTEMPTS`
