@@ -188,7 +188,7 @@ describe('US-07 AC24: weight cards', () => {
     expect(metformin({ hba1c: 50 })).toBe('If type 2 diabetes is confirmed, Metformin is a long-used diabetes medicine. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.');
     expect(metformin({ hba1c: 40 })).toBe('Guidelines consider Metformin for some people with prediabetes to help prevent type 2 diabetes, and it is also a standard diabetes medicine. Consider discussing Metformin with your doctor.');
     expect(metformin({})).toBe('Metformin is a diabetes medicine. For weight alone, including it here is Dr Brad\'s view. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.');
-    const offLabel = ' The Endocrine Society guideline (2015) advises against using medicines licensed for other conditions only to lose weight; for weight alone, this step is Dr Brad\'s.';
+    const offLabel = ' The Endocrine Society guideline (2015) suggests against using medicines licensed for other conditions only to lose weight; for weight alone, this step is Dr Brad\'s.';
     expect(SUGGESTION_EVIDENCE['weight-med-sglt2i'].reason.endsWith(offLabel)).toBe(true);
     expect(SUGGESTION_EVIDENCE['weight-med-metformin'].reason.endsWith(offLabel)).toBe(true);
   });
@@ -235,10 +235,12 @@ describe('US-07 AC26: protein card', () => {
     protein({ labEgfr, labEgfrDate: '2026-06-01', limits: { labEgfr: { comparator, bound, graded: true } } });
   it('a lab limit never picks the 45 to 59 text; one below 45 keeps the lower target and kidney text', () => {
     const below = limitRepresentative('labEgfr', '<', 45)!, above = limitRepresentative('labEgfr', '>', 45)!;
-    expect(egfrLimit('<', 45, below)).toMatch(/^If you have chronic kidney disease, kidney guidelines suggest less protein\. Dr Brad lowers his target to \d+g a day here,/);
-    expect(egfrLimit('>', 45, above)).toBe(protein({}));
+    // 175 cm man: ideal body weight 73.8 kg; 1.0 g per kg below 45 is 74 g, 1.2 g per kg otherwise is 89 g.
+    expect(egfrLimit('<', 45, below)).toBe('If you have chronic kidney disease, kidney guidelines suggest less protein. Dr Brad lowers his target to 74g a day here, based on your ideal weight of 73.8 kg. Ask your doctor what amount is safe for your kidneys.');
+    const standard = 'Dr Brad suggests 89g of protein a day, based on your ideal body weight of 73.8 kg, to support muscle.';
+    expect(egfrLimit('>', 45, above)).toBe(standard);
     // Even a limit whose value lands in 45 to 59 gets the standard text.
-    expect(egfrLimit('>', 45, 50)).toBe(protein({}));
+    expect(egfrLimit('>', 45, 50)).toBe(standard);
   });
   it('P1 at eGFR 60 or unknown, P2 at an exact eGFR of 45 to 59, P3 below 45', () => {
     expect(protein({})).toMatch(/^Dr Brad suggests \d+g of protein a day, based on your ideal body weight of [\d.]+ kg, to support muscle\.$/);

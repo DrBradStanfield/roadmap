@@ -135,10 +135,13 @@ export function getBMICategory(bmi: number, waistToHeightRatio?: number): string
  * (algorithm §3): Mildly to Moderately Decreased (45-59, G3a), Moderately to Severely
  * Decreased (30-44, G3b), Severely Decreased (15-29), Kidney Failure (<15).
  */
+/** The eGFR word for 45 to 59 (G3a). The protein card's middle text reads it, for an exact eGFR only, so the
+ *  plan never grades a limit against 60, a label line (US-07 AC26, US-12 AC20). */
+export const EGFR_G3A = 'Mildly to Moderately Decreased';
 export function getEgfrStatus(egfr: number): string {
   if (egfr >= EGFR_THRESHOLDS.normal) return 'Normal';
   if (egfr >= EGFR_THRESHOLDS.lowNormal) return 'Low Normal';
-  if (egfr >= EGFR_THRESHOLDS.mildlyDecreased) return 'Mildly to Moderately Decreased';
+  if (egfr >= EGFR_THRESHOLDS.mildlyDecreased) return EGFR_G3A;
   if (egfr >= EGFR_THRESHOLDS.moderatelyDecreased) return 'Moderately to Severely Decreased';
   if (egfr >= EGFR_THRESHOLDS.severelyDecreased) return 'Severely Decreased';
   return 'Kidney Failure';

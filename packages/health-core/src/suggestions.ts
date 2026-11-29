@@ -7,6 +7,7 @@ import { SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge,
 import { colonoscopyCard, monthLabel } from './colonoscopy-schedule';
 import { psaNextDue, psaRaised, psaRuleHolds, raisedPsaCards } from './psa-schedule';
 import { weightCascade, lipidCascade, type WeightStep } from './medication-cascades';
+import { EGFR_G3A, getEgfrStatus } from './calculations';
 import { GLP1_INCREASE_TEXT, GLP1_SWITCH_TEXT, HBA1C_DIABETES_REASON, HBA1C_PREDIABETES_REASON, LIPID_INHERITED, LIPID_VERY_HIGH_RISK, MULTIVITAMIN_VIEW, MULTIVITAMIN_VIEW_US, RETINOID_TEXT, bpStage1Goal,
   doseCardText, glp1CardText, lipidBorderlineText, lipidStepCard, lipidTargetText, lpaLipidTargetNote, metforminText, proteinText, sglt2iText, weightIntroText } from './card-wording';
 import { LIMIT_NOT_GRADED, formatLimit, formatValue, limitOf, limitSIText, type Comparator, type InputLimit, type LimitField } from './lab-limits';
@@ -290,8 +291,7 @@ export function generateSuggestions(
       category: 'nutrition',
       priority: 'info',
       title: `Daily protein target: ${results.proteinTarget}g`,
-      description: proteinText(isCkd ? 'low' : (results.eGFR ?? Infinity) < EGFR_THRESHOLDS.lowNormal && !limitOf(inputs, 'labEgfr') ? 'reduced' : 'standard',
-        results.proteinTarget, fmtWeight(results.idealBodyWeight, us('weight'))),
+      description: proteinText(isCkd ? 'low' : results.eGFR !== undefined && !limitOf(inputs, 'labEgfr') && getEgfrStatus(results.eGFR) === EGFR_G3A ? 'reduced' : 'standard', results.proteinTarget, fmtWeight(results.idealBodyWeight, us('weight'))),
     });
   }
 

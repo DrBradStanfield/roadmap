@@ -75,6 +75,8 @@ describe('US-15 AC80: transition table', () => {
     expect(next.docs.knowledgeOverview).toContain('a health knowledge base with 3 entries');
     expect(next.docs.knowledgeOverview).toContain('- Sleep — Sleep well.');
     expect(next.docs.evidence.startsWith('# Clinical Evidence Reference\n')).toBe(true);
+    // US-07 AC27: supplement cards show no reason, but the chat reads it: the multivitamin reason carries the USPSTF finding.
+    expect(next.docs.evidence).toContain('The US Preventive Services Task Force (2022) found the evidence insufficient to weigh the benefits and harms of multivitamins for preventing heart disease or cancer in non-pregnant adults. Suggesting one daily is Dr Brad\'s view.');
     expect(next.docs.classifierPrompt).toBe('text of app/lib/chat-classifier-prompt.md'); // US-15 AC81
     expect(next.docs.youtubePrompt).toBe('text of app/lib/chat-youtube-prompt.md'); // US-15 AC82
   });
