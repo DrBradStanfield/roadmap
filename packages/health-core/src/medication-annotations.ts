@@ -97,8 +97,8 @@ export function medicationAnnotations(history: MedicationChange[]): Record<strin
     const name = typeof h.drugName !== 'string' || !isTakingDrug(h.drugName) || h.drugName === 'yes' ? h.medicationKey : h.drugName;
     // A PCSK9 inhibitor recorded as 'yes' or by its key reads as the category's name (US-06 AC24).
     const displayName = name === 'pcsk9i' ? MEDICATION_NAMES.pcsk9i : name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, ' ');
-    // The old form row ('pcsk9i', 140 mg) holds a default dose nobody entered, so it shows none; a stated dose shows (US-06 AC24).
-    const legacyFormDose = h.medicationKey === 'pcsk9i' && h.drugName === 'pcsk9i';
+    // The old form row ('pcsk9i', 140 mg) holds a default dose nobody entered, so it shows none; any other dose shows (US-06 AC24).
+    const legacyFormDose = h.medicationKey === 'pcsk9i' && h.drugName === 'pcsk9i' && h.doseValue === 140 && h.doseUnit === 'mg';
     const hasDose = !legacyFormDose && Number.isFinite(h.doseValue) && (h.doseValue as number) > 0 && typeof h.doseUnit === 'string' && h.doseUnit !== '';
     const dose = h.changeType !== 'stopped' && hasDose ? ` ${h.doseValue}${h.doseUnit}` : '';
     const ann = { id: h.id, date, label: `${action} ${displayName}${dose}` };

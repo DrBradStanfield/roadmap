@@ -44,18 +44,32 @@ describe('US-06 AC24: a PCSK9 inhibitor "Yes" records no dose', () => {
       .toEqual(['Recorded start: PCSK9 inhibitor 75mg', 'Recorded dose change: PCSK9 inhibitor 150mg']);
   });
 
+  it('(d) a pcsk9i-named row with a dose other than the form\'s 140 mg shows its dose', () => {
+    expect(pins([{ ...OLD_ROW, doseValue: 75, changeType: 'started' }])).toEqual(['Recorded start: PCSK9 inhibitor 75mg']);
+  });
+
+  it('(d) a stated 75 mg over the form\'s dose-less Yes is a dose change, and its pin shows the dose', () => {
+    let file = createEmptyFile({ deviceId: 'd', now: '2026-11-01T09:00:00Z' });
+    file = upsertMedication(file, NEW_ROW, '2026-11-01T09:00:00Z').file;
+    const result = upsertMedication(file, { medicationKey: 'pcsk9i', drugName: 'yes', doseValue: 75, doseUnit: 'mg' }, '2026-11-02T09:00:00Z');
+    expect(result.changeType).toBe('dose_changed');
+    expect(medicationAnnotations(medicationChanges(result.file.medicationHistory)).ldl.map(a => a.label))
+      .toEqual(['Recorded start: PCSK9 inhibitor', 'Recorded dose change: PCSK9 inhibitor 75mg']);
+  });
+
   it('(d) a dose-change pin on the old form shape shows no dose; a free-text drug name stays as written', () => {
     expect(pins([{ ...OLD_ROW, changeType: 'dose_changed' }])).toEqual(['Recorded dose change: PCSK9 inhibitor']);
     expect(pins([{ medicationKey: 'pcsk9i', drugName: 'Repatha 140mg', doseValue: null, doseUnit: null, changeType: 'started' }]))
       .toEqual(['Recorded start: Repatha 140mg']);
   });
 
-  it('(d) the chat context reads "yes" and carries no PCSK9 dose, from either row', () => {
-    for (const row of [OLD_ROW, NEW_ROW]) {
+  it('(d) the chat prompt reads "yes" and shows no PCSK9 dose: old form row, new form row, or a stated 75 mg', () => {
+    const chatRow = { medicationKey: 'pcsk9i', drugName: 'yes', doseValue: 75, doseUnit: 'mg' } as unknown as typeof OLD_ROW;
+    for (const row of [OLD_ROW, NEW_ROW, chatRow]) {
       const json = buildChatContextJson(chatContextOf({ ...PROFILE, apoB: 1.0 }, 'si', [api(row)], [], []));
       expect(json).not.toBeNull();
       expect(JSON.parse(json!).medications).toEqual({ pcsk9i: 'yes' });
-      expect(json).not.toMatch(/140\s*mg/i);
+      expect(json).not.toMatch(/(140|75)\s*mg/i);
     }
   });
 

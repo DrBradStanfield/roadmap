@@ -26,8 +26,10 @@
 - Store actual drug name and dose when taking a medication (never 'yes'), except
   the PCSK9 inhibitor (owner ruling 2026-11-30, US-06 AC24): its question asks no
   drug or dose, so the form's Yes stores `yes` with no dose; a chat row keeps a
-  dose the person stated; legacy form rows (`pcsk9i`, 140 mg) read as taking and
-  their dose is never shown
+  dose the person stated; legacy form rows (`pcsk9i`, 140 mg exactly) read as taking and
+  their dose is never shown (a `pcsk9i` row with another dose shows it). An iPhone
+  on an older engine still writes the legacy row on Yes and draws its pins the old
+  way until it loads the next engine release
 - Use 'none', 'not_yet', 'not_tolerated' only for status (no dose data)
 - The file stores `medicationKey`, `drugName`, `doseValue`, `doseUnit` and sync stamps.
   UI adapters derive status from the drug name; there is no file `status` field

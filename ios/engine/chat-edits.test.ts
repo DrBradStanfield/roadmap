@@ -498,4 +498,8 @@ describe("US-67 AC3: the medication banner names each answer in its form's own w
   it('US-67 AC3: an unlisted drug the form takes reads as its name, with its dose', () => {
     expect(preview(metric(), [med('statin', 'lovastatin', 20)]).medications!.lines).toEqual([{ text: 'Statin: Lovastatin 20 mg' }]);
   });
+
+  it('US-06 AC24: a PCSK9 inhibitor dose stated in chat stays, and the banner names it', () => {
+    expect(preview(metric(), [med('pcsk9i', 'Praluent', 75)]).medications!.lines).toEqual([{ text: 'PCSK9 inhibitor: Yes 75 mg' }]);
+  });
 });
