@@ -59,11 +59,9 @@ const SOURCED: Record<string, Array<{ says: string; in: Source; as: string }>> =
     { says: 'One test is usually enough for life', in: 'evidence', as: 'A single lifetime measurement is usually sufficient' },
   ],
   ezetimibe: [
-    { says: 'A daily 10 mg tablet', in: 'algorithm', as: 'ezetimibe 10mg' },
     { says: 'by a further 15 to 20%', in: 'evidence', as: 'additional 15–20%' },
   ],
   bempedoic_acid: [
-    { says: 'A daily 180 mg tablet (Nexletol)', in: 'types', as: 'Nexletol (Bempedoic acid 180mg)' },
     { says: '13% fewer major heart and blood vessel events', in: 'evidence', as: '13% reduction in major adverse cardiovascular events' },
   ],
   pcsk9i: [
@@ -261,11 +259,12 @@ describe('METRIC_GUIDES (US-58)', () => {
     // sections, appended 2026-11-09 (US-06 AC20); [159], Siegel 2019 for colorectal screening from 35,
     // appended 2026-11-12 (US-07 AC1h); [160], DermNet on retinoid irritation, appended 2026-11-28 (US-07 AC21);
     // [161], [162], USPSTF 2025 and BHOF 2022 for bone density, appended 2026-11-28 (US-07 AC22);
-    // [163], SURMOUNT-5 for the weight medicines section, appended 2026-11-28 (US-07 AC24).
-    expect(REF_LIST).toHaveLength(163);
+    // [163], SURMOUNT-5 for the weight medicines section, appended 2026-11-28 (US-07 AC24);
+    // [164]-[166], Endocrine Society 2015, KDIGO 2024 and USPSTF 2022, appended 2026-11-30 (US-07 AC24 to AC27).
+    expect(REF_LIST).toHaveLength(166);
     expect(numberOf('https://doi.org/10.1056/NEJMoa012512')).toBe(122);
     expect(numberOf('https://doi.org/10.1007/s40279-015-0365-0')).toBe(108);
-    expect(Math.max(...cited)).toBe(163);
+    expect(Math.max(...cited)).toBe(166);
   });
 
   it('AC7: no clinical claim cites an Apple source (Brad\'s decision 2)', () => {

@@ -1,8 +1,8 @@
 /**
  * US-07 AC23 to AC27: plan cards state the published guideline first and label
  * where Dr Brad's view goes further; doses, strengths and brand names leave the
- * faces of the cards this change words. Cards whose wording is pending keep
- * their earlier words, pinned here. Each test reads the card text a caller sees.
+ * faces of the cards this change words. Card faces are short and plain; the
+ * guideline detail is in Sources. Each test reads the card text a caller sees.
  */
 import { describe, it, expect } from 'vitest';
 import { generateSuggestions, weightMedIntro } from './suggestions';
@@ -10,10 +10,20 @@ import { calculateHealthResults, getBMICategory } from './calculations';
 import { MEDICATION_TEXT, medicationForm, screeningForm } from './input-form';
 import { lipidMarkerFor, weightMedicationTrigger } from './suggestions';
 import { SUGGESTION_EVIDENCE } from './evidence';
+import { planSections } from './plan-sections';
+import { usProductSections } from './us-products';
+import { limitRepresentative } from './lab-limits';
 import { toCanonicalValue, type UnitSystem } from './units';
 import type { HealthInputs, HealthResults, MedicationInputs, ScreeningInputs, Suggestion } from './types';
 
 const ldlMg = (mg: number) => toCanonicalValue('ldl', mg, 'conventional');
+const ENDOCRINE_2015 = 'https://academic.oup.com/jcem/article/100/2/342/2813109';
+const USPSTF_2022 = 'https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/vitamin-supplementation-to-prevent-cvd-and-cancer-preventive-medication';
+/** The L1 sentence at LDL-c 3.0 mmol/L, and the ruled pregnancy sentences (US-07 AC14). */
+const LDL_3 = 'Your LDL-c is 3.0 mmol/L. Guidelines set goals by heart risk. Dr Brad aims for below 1.4 mmol/L, the guideline goal for very high risk.';
+const UNSTUDIED = 'Not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be.';
+const ON_STATIN = 'The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor.';
+const EZETIMIBE_ORDER = 'The 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person\'s heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.';
 const NOW = new Date(Date.UTC(2026, 6, 1, 12));
 
 /** The plan for a 40-year-old man, 175 cm, from raw inputs, as the widget computes it. */
@@ -68,7 +78,7 @@ describe('US-07 AC23: cholesterol cards', () => {
       expect(text, ezetimibe).toContain('Dr Brad suggests a low-dose statin, such as Rosuvastatin. Consider discussing a statin with your doctor.');
       expect(text, ezetimibe).not.toMatch(/Ezetimibe/i);
     }
-    expect(SUGGESTION_EVIDENCE['med-statin'].reason).toContain('Dr Brad suggests Ezetimibe before a higher dose.');
+    expect(SUGGESTION_EVIDENCE['med-statin'].reason).toContain(EZETIMIBE_ORDER);
   });
 
   it('L4, L6, L7: Bempedoic acid without its brand and with the lipid guidelines; a higher dose; the switch card without "maximum"', () => {
@@ -92,11 +102,21 @@ describe('US-07 AC23: cholesterol cards', () => {
       .toBe('Your GLP-1 dose isn\'t recorded. Add it to see whether a higher dose is an option to discuss with your doctor.');
   });
 
-  it('L8: the PCSK9 inhibitor card on a statin; with a statin not tolerated it is unchanged', () => {
+  it('L8: the PCSK9 inhibitor card on a statin; with a statin not tolerated it labels the order as Dr Brad\'s', () => {
     expect(card(plan({ ldlC: 3.0 }, { statin: { drug: 'rosuvastatin', dose: 40 }, ezetimibe: 'yes' }), 'med-pcsk9i').description)
       .toMatch(/the guideline goal for very high risk\. Consider discussing a PCSK9 inhibitor with your doctor\. Not studied/);
     expect(card(plan({ ldlC: 3.0 }, { statin: { drug: 'not_tolerated', dose: null } }), 'med-pcsk9i').description)
-      .toMatch(/the guideline goal for very high risk\. Discuss a PCSK9 inhibitor with your doctor\. Not studied enough in pregnancy/);
+      .toBe(`${LDL_3} When a statin causes side effects, Dr Brad suggests a PCSK9 inhibitor before Ezetimibe. This order is Dr Brad's view. Consider discussing a PCSK9 inhibitor with your doctor. ${UNSTUDIED}`);
+  });
+
+  it('L3: the Ezetimibe card, one text at any statin dose or none recorded, one with a statin not tolerated', () => {
+    const onStatin = `${LDL_3} Guidelines usually raise a statin dose first. Dr Brad suggests adding Ezetimibe earlier to reach his lower target. Consider discussing Ezetimibe with your doctor. ${UNSTUDIED} ${ON_STATIN}`;
+    for (const statin of [{ drug: 'rosuvastatin', dose: 5 }, { drug: 'rosuvastatin', dose: 40 }, { drug: 'simvastatin', dose: 40 }, { drug: 'atorvastatin', dose: null }]) {
+      expect(card(plan({ ldlC: 3.0 }, { statin }), 'med-ezetimibe').description, statin.drug).toBe(onStatin);
+    }
+    expect(card(plan({ ldlC: 3.0 }, { statin: { drug: 'not_tolerated', dose: null }, pcsk9i: 'no' }), 'med-ezetimibe').description)
+      .toBe(`${LDL_3} When a statin causes side effects, this order is Dr Brad's: a PCSK9 inhibitor first, then Ezetimibe. Consider discussing Ezetimibe with your doctor. ${UNSTUDIED}`);
+    expect(SUGGESTION_EVIDENCE['med-ezetimibe'].reason).toContain(EZETIMIBE_ORDER);
   });
 
   it('L10: very high cards', () => {
@@ -113,11 +133,21 @@ describe('US-07 AC23: cholesterol cards', () => {
     expect(card(plan({ lpa: 200 }), 'lpa-elevated').description).not.toContain('target is Dr Brad\'s');
   });
 
-  it('unchanged in this PR: the Ezetimibe card, the borderline cards and the switch card\'s Sources line', () => {
-    expect(card(plan({ ldlC: 3.0 }, { statin: { drug: 'rosuvastatin', dose: 40 } }), 'med-ezetimibe').description).toContain('Discuss adding Ezetimibe 10mg with your doctor.');
-    expect(card(plan({ apoB: 0.6 }), 'apob-borderline').description).toBe('Your ApoB of 0.60 g/L is borderline. Optimal is <0.50 g/L.');
-    expect(card(plan({ ldlC: ldlMg(140) }, undefined, 'conventional'), 'ldl-borderline').description).toBe('Your LDL-c of 140 mg/dL is borderline high. Optimal is <55 mg/dL.');
-    expect(SUGGESTION_EVIDENCE['med-statin-switch'].reason).toContain('Switching to a more potent statin is recommended by ESC/EAS guidelines before adding additional medications.');
+  it('L9: the borderline cards', () => {
+    expect(card(plan({ apoB: 0.6 }), 'apob-borderline').description)
+      .toBe('Your ApoB of 0.60 g/L is borderline against Dr Brad\'s target of below 0.50 g/L, which is lower than guideline goals.');
+    expect(card(plan({ ldlC: ldlMg(140) }, undefined, 'conventional'), 'ldl-borderline').description)
+      .toBe('Your LDL-c of 140 mg/dL is borderline high. Dr Brad aims for below 55 mg/dL, the guideline goal for very high risk.');
+    expect(card(plan({ totalCholesterol: 5.5, hdlC: 1.2 }), 'non-hdl-borderline').description)
+      .toBe('Your non-HDL cholesterol is 4.3 mmol/L. That is well above Dr Brad\'s goal of below 1.6 mmol/L, which is lower than standard guidelines.');
+  });
+
+  it('L9, L12: Sources lines for the borderline cards, the switch card and the Ezetimibe order', () => {
+    const above = 'This level is above the goals guidelines set for people at high and very high heart risk. Some doctors, Dr Brad among them, use lower targets based on the PESA study';
+    expect(SUGGESTION_EVIDENCE['ldl-borderline'].reason.startsWith(above)).toBe(true);
+    expect(SUGGESTION_EVIDENCE['non-hdl-borderline'].reason).toContain(above);
+    for (const id of ['ldl-borderline', 'non-hdl-borderline']) expect(SUGGESTION_EVIDENCE[id].reason, id).not.toMatch(/as normal/);
+    expect(SUGGESTION_EVIDENCE['med-statin-switch'].reason).toBe('Different statins vary in potency. Rosuvastatin 40mg provides the highest LDL reduction (~63%), while some other statins max out at lower potencies, so a more potent statin can lower LDL further. The 2019 European guideline adds other medicines when the goal is not reached on a maximally tolerated statin. Suggesting the switch after Ezetimibe is Dr Brad\'s order.');
   });
 });
 
@@ -129,22 +159,98 @@ describe('US-07 AC24: weight cards', () => {
       .toBe('Consider discussing a higher dose of your GLP-1 medicine with your doctor, including its pros and cons.');
   });
 
-  it('unchanged in this PR: the GLP-1 card, the form intro, SGLT2 inhibitor and Metformin', () => {
+  it('W1, W2: the GLP-1 card and the form intro, banded by BMI alone unless the HbA1c is in the diabetes range', () => {
+    const TG = { triglycerides: 2 };
     expect(card(weightPlan(30), 'weight-glp1').description)
-      .toBe('With a BMI of 30, consider discussing Tirzepatide or Semaglutide with your doctor, alongside diet, exercise and sleep. These medications support weight management and metabolic health.');
-    expect(weightMedIntro(30, [])).toBe('At a BMI of 30, medications that support weight management and metabolic health are an option to discuss with your doctor.');
+      .toBe('Guidelines consider weight medicines from BMI 30, or 27 with a health condition. With a BMI of 30, consider discussing Tirzepatide or Semaglutide with your doctor, alongside diet, exercise and sleep.');
+    expect(card(weightPlan(29.9, TG), 'weight-glp1').description)
+      .toBe('Guidelines consider weight medicines at BMI 27 to 29.9 only with a diagnosed health condition. Dr Brad\'s plan raises them at this BMI, alongside diet, exercise and sleep. Consider discussing Tirzepatide or Semaglutide with your doctor.');
+    expect(card(weightPlan(27, TG), 'weight-glp1').description).toMatch(/^Guidelines consider weight medicines at BMI 27 to 29\.9/);
+    expect(card(weightPlan(26.9, TG), 'weight-glp1').description)
+      .toBe('Guidelines usually start weight medicines at BMI 30, or 27 with a health condition. With a BMI of 26.9 and elevated triglycerides, Dr Brad\'s plan raises them earlier, alongside diet, exercise and sleep. A doctor may not prescribe at this BMI. Consider discussing Tirzepatide or Semaglutide with your doctor.');
+    expect(card(weightPlan(31, { hba1c: 50 }, {}), 'weight-med-glp1').description)
+      .toBe('With a BMI of 31 and an HbA1c in the diabetes range: Tirzepatide and Semaglutide are approved for type 2 diabetes at any weight. Consider discussing them with your doctor, alongside diet, exercise and sleep.');
+    expect(weightMedIntro(26, ['an HbA1c in the diabetes range'])).toBe('With a BMI of 26 and an HbA1c in the diabetes range, GLP-1 medicines are approved for type 2 diabetes. Ask your doctor.');
+    expect(weightMedIntro(30, [])).toBe('At a BMI of 30, guidelines consider weight medicines. Ask your doctor.');
+    expect(weightMedIntro(28, ['elevated blood pressure'])).toBe('At a BMI of 28 and elevated blood pressure, guidelines need a diagnosed health condition. Dr Brad raises weight medicines here. Ask your doctor.');
+    expect(weightMedIntro(25, ['elevated triglycerides'])).toBe('At a BMI of 25 and elevated triglycerides, Dr Brad raises weight medicines earlier than guidelines do. Ask your doctor.');
+  });
+
+  it('W5, W6: SGLT2 inhibitor and Metformin, by today\'s HbA1c reason', () => {
     const onGlp1 = { glp1: { drug: 'tirzepatide', dose: 15 } } as MedicationInputs;
-    expect(card(weightPlan(31, {}, onGlp1), 'weight-med-sglt2i').description).toMatch(/^SGLT2 inhibitors like Empagliflozin or Dapagliflozin/);
-    expect(card(weightPlan(31, {}, { ...onGlp1, sglt2i: { drug: 'empagliflozin' } } as MedicationInputs), 'weight-med-metformin').description).toMatch(/^Metformin provides additional glycemic control/);
+    const onSglt2i = { ...onGlp1, sglt2i: { drug: 'empagliflozin' } } as MedicationInputs;
+    const sglt2i = (inputs: Partial<HealthInputs>) => card(weightPlan(31, inputs, onGlp1), 'weight-med-sglt2i').description;
+    const metformin = (inputs: Partial<HealthInputs>) => card(weightPlan(31, inputs, onSglt2i), 'weight-med-metformin').description;
+    expect(sglt2i({ hba1c: 50 })).toBe('For type 2 diabetes with extra weight, guidelines list SGLT2 medicines, which also help with weight. Consider discussing Empagliflozin or Dapagliflozin with your doctor.');
+    const sglt2iOther = 'SGLT2 medicines are approved for type 2 diabetes, heart failure and kidney disease, not weight loss alone. Dr Brad includes them here for their heart and kidney benefits. Consider discussing Empagliflozin or Dapagliflozin with your doctor.';
+    expect(sglt2i({ hba1c: 40 })).toBe(sglt2iOther);
+    expect(sglt2i({})).toBe(sglt2iOther);
+    expect(metformin({ hba1c: 50 })).toBe('If type 2 diabetes is confirmed, Metformin is a long-used diabetes medicine. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.');
+    expect(metformin({ hba1c: 40 })).toBe('Guidelines consider Metformin for some people with prediabetes to help prevent type 2 diabetes, and it is also a standard diabetes medicine. Consider discussing Metformin with your doctor.');
+    expect(metformin({})).toBe('Metformin is a diabetes medicine. For weight alone, including it here is Dr Brad\'s view. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.');
+    const offLabel = ' The Endocrine Society guideline (2015) suggests against using medicines licensed for other conditions only to lose weight; for weight alone, this step is Dr Brad\'s.';
+    expect(SUGGESTION_EVIDENCE['weight-med-sglt2i'].reason.endsWith(offLabel)).toBe(true);
+    expect(SUGGESTION_EVIDENCE['weight-med-metformin'].reason.endsWith(offLabel)).toBe(true);
+  });
+
+  it('W1, W5, W6: the weight medicine cards cite the Endocrine Society guideline; Metformin also the ADA Standards', () => {
+    for (const id of ['weight-glp1', 'weight-med-glp1', 'weight-med-sglt2i', 'weight-med-metformin']) {
+      expect(SUGGESTION_EVIDENCE[id].guidelines, id).toContain('Endocrine Society 2015');
+      expect(SUGGESTION_EVIDENCE[id].references!.map((r) => r.url), id).toContain(ENDOCRINE_2015);
+    }
+    expect(SUGGESTION_EVIDENCE['weight-med-metformin'].guidelines).toContain('ADA Standards of Care');
+  });
+
+  it('W1: the Sources note gives the licence lines and what the plan cannot see', () => {
+    for (const id of ['weight-glp1', 'weight-med-glp1']) {
+      const reason = SUGGESTION_EVIDENCE[id].reason;
+      expect(reason, id).toContain('Weight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition. The Endocrine Society guideline (2015) uses the same lines,');
+      expect(reason, id).toContain('The plan cannot see diagnoses such as sleep apnea, and one raised blood pressure reading is not a diagnosis. The Endocrine Society guideline does not support a BMI below 27, or 27 to 30 without a qualifying condition,');
+      expect(reason, id).not.toMatch(/3–6 months|above 30/);
+    }
   });
 });
 
-describe('US-07 AC25: blood pressure cards, unchanged in this PR', () => {
-  it('keep their weight line, the stage 1 target and the measure card\'s words', () => {
+describe('US-07 AC25: blood pressure cards', () => {
+  it('the stage 1 and measure cards say Dr Brad\'s goal; the stage 2 card is unchanged', () => {
     expect(card(plan({ weightKg: 95, systolicBp: 145, diastolicBp: 92 }), 'bp-stage2').description)
       .toContain('Even a 5% reduction can make a meaningful difference. GLP-1 medications (Tirzepatide, Semaglutide) can assist with both weight loss and blood pressure reduction.');
-    expect(card(plan({ systolicBp: 135, diastolicBp: 82 }), 'bp-stage1').description).toContain('Consider discussing it with your doctor. Target is <120/80.\n\n');
-    expect(card(plan({}), 'measure-bp').description).toMatch(/Aim for below 120\/80 \(130\/80 if you're frail\)\.$/);
+    expect(card(plan({ systolicBp: 135, diastolicBp: 82 }), 'bp-stage1').description)
+      .toContain('Consider discussing it with your doctor. Dr Brad aims for below 120/80. Ask your doctor what blood pressure goal is right for you.\n\n');
+    expect(card(plan({ systolicBp: 135, diastolicBp: 82, birthYear: 1950 }), 'bp-stage1').description).toContain('Dr Brad aims for below 130/80. Ask your doctor');
+    expect(card(plan({ systolicBp: 135, diastolicBp: 82, birthYear: undefined }), 'bp-stage1').description)
+      .toContain('Consider discussing it with your doctor. Dr Brad aims for below 120/80 under 65 and below 130/80 from 65. Add your birth year to see yours.\n\n');
+    // B2 (Brad 2026-11-30): one goal sentence at every age, frailty named.
+    for (const birthYear of [1986, 1950, undefined]) {
+      expect(card(plan({ birthYear }), 'measure-bp').description, `born ${birthYear}`).toMatch(/ Dr Brad aims for below 120\/80 \(130\/80 if you're frail\)\.$/);
+    }
+  });
+});
+
+describe('US-07 AC26: protein card', () => {
+  const protein = (inputs: Partial<HealthInputs>) => card(plan(inputs), 'protein-target').description;
+  const egfr = (labEgfr: number) => protein({ labEgfr, labEgfrDate: '2026-06-01' });
+  /** A lab eGFR printed as a limit, graded as the plan grades it (US-12 AC20). */
+  const egfrLimit = (comparator: '<' | '>', bound: number, labEgfr: number) =>
+    protein({ labEgfr, labEgfrDate: '2026-06-01', limits: { labEgfr: { comparator, bound, graded: true } } });
+  it('a lab limit never picks the 45 to 59 text; one below 45 keeps the lower target and kidney text', () => {
+    const below = limitRepresentative('labEgfr', '<', 45)!, above = limitRepresentative('labEgfr', '>', 45)!;
+    // 175 cm man: ideal body weight 73.8 kg; 1.0 g per kg below 45 is 74 g, 1.2 g per kg otherwise is 89 g.
+    expect(egfrLimit('<', 45, below)).toBe('If you have chronic kidney disease, kidney guidelines suggest less protein. Dr Brad lowers his target to 74g a day here, based on your ideal weight of 73.8 kg. Ask your doctor what amount is safe for your kidneys.');
+    const standard = 'Dr Brad suggests 89g of protein a day, based on your ideal body weight of 73.8 kg, to support muscle.';
+    expect(egfrLimit('>', 45, above)).toBe(standard);
+    // Even a limit whose value lands in 45 to 59 gets the standard text.
+    expect(egfrLimit('>', 45, 50)).toBe(standard);
+  });
+  it('P1 at eGFR 60 or unknown, P2 at an exact eGFR of 45 to 59, P3 below 45', () => {
+    expect(protein({})).toMatch(/^Dr Brad suggests \d+g of protein a day, based on your ideal body weight of [\d.]+ kg, to support muscle\.$/);
+    expect(egfr(60)).toBe(protein({}));
+    for (const e of [45, 59]) expect(egfr(e), `eGFR ${e}`).toMatch(/^If you have chronic kidney disease, kidney guidelines suggest less protein\. Dr Brad's plan suggests \d+g a day here, based on your ideal weight of [\d.]+ kg\. Ask your doctor what amount is safe for your kidneys\.$/);
+    expect(egfr(44)).toMatch(/^If you have chronic kidney disease, kidney guidelines suggest less protein\. Dr Brad lowers his target to \d+g a day here, based on your ideal weight of [\d.]+ kg\. Ask your doctor what amount is safe for your kidneys\.$/);
+    expect(SUGGESTION_EVIDENCE['protein-target'].guidelines).toContain('KDIGO 2024');
+    expect(card(plan({ labEgfr: 50, labEgfrDate: '2026-06-01' }), 'protein-target').references!.map((r) => r.url))
+      .toContain('https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf');
+    expect(SUGGESTION_EVIDENCE['protein-target'].reason).toContain('Dr Brad lowers the target to 1.0 g/kg of ideal body weight; KDIGO 2024 suggests 0.8 g/kg of body weight for adults with chronic kidney disease, stages 3 to 5, who are not on dialysis.');
   });
 });
 
@@ -161,10 +267,21 @@ describe('US-07 AC27: colorectal order, skin, supplements, form', () => {
     expect(SUGGESTION_EVIDENCE['skin-retinoid'].reason).toMatch(/^Retinoids \(vitamin A derivatives\) are a well-studied topical treatment for skin ageing\./);
   });
 
-  it('K3: omega-3 names Dr Brad, for adults; the multivitamin card is unchanged', () => {
-    const cards = plan({});
+  it('K3, K4: omega-3 names Dr Brad, for adults; the multivitamin card labels his view, the US card names no one', () => {
+    const results = calculateHealthResults({ heightCm: 175, sex: 'male', birthYear: 1986 }, 'si', undefined, undefined, undefined, NOW);
+    const cards = results.suggestions;
     expect(card(cards, 'supplement-omega3').description).toContain('Dr Brad thinks it is reasonable for adults to consider up to 1 g a day');
-    expect(card(cards, 'supplement-micronutrient-base').description).not.toContain('Dr Brad');
+    const general = card(cards, 'supplement-micronutrient-base');
+    expect(general.description)
+      .toMatch(/ Guidelines do not recommend a daily multivitamin for everyone\. Taking one is Dr Brad's view\. Whether it suits you is worth discussing with your doctor or pharmacist\.$/);
+    expect(general.references!.map((r) => r.url)).toContain(USPSTF_2022);
+    // The card the US overlay draws: the guideline line comes before the vitamin K2 sentence.
+    const us = usProductSections(planSections(cards), results, true, 'web')!
+      .flatMap((s) => s.cards).flatMap((c) => c.suggestions).find((s) => s.id === 'supplement-micronutrient-base')!;
+    expect(us.description).toMatch(/dietary gaps\. This suggestion is not from a guideline\. If you take Warfarin /);
+    expect(us.description).not.toContain('Dr Brad');
+    expect(us.references!.map((r) => r.url)).toContain(USPSTF_2022);
+    expect(us.references!.map((r) => r.label).join(' ')).not.toMatch(/cancer|cardiovascular|heart/i);
   });
 
   it('F1, F3: form titles and step-up hints; the Ezetimibe question keeps its dose (a plain Yes records 10 mg)', () => {
@@ -177,12 +294,11 @@ describe('US-07 AC27: colorectal order, skin, supplements, form', () => {
 });
 
 /**
- * The one phrase each listed card may still show: a dose kept while its wording
- * is pending, or the person's own recorded dose. The rest of each listed card is
- * scanned like every other card, and a listed phrase no card shows fails too.
+ * The one phrase each listed card may still show: the person's own recorded dose.
+ * No card keeps a dose while its wording is pending (Brad 2026-11-30). The rest of each
+ * listed card is scanned like every other card, and a listed phrase no card shows fails too.
  */
 const HELD_FOR_OWNER_WORDING: Readonly<Record<string, { phrase: RegExp; why: string }>> = {
-  'med-ezetimibe': { phrase: /Ezetimibe 10mg/, why: 'wording pending: the card keeps "Ezetimibe 10mg" (US-07 AC23)' },
   'lpa-elevated': { phrase: /^\u2705 Statin: [A-Z][a-z]+ \d+mg$/m, why: 'its checklist shows the person\'s own recorded statin and dose, not a suggested dose' },
 };
 
@@ -200,6 +316,9 @@ describe('US-07 AC23 to AC27: no dose, strength or brand on a card face outside 
     plan({ ldlC: 3.0 }, { statin: { drug: 'rosuvastatin', dose: 40 }, ezetimibe: 'yes' }), // pcsk9i
     plan({ ldlC: 3.0 }, { statin: { drug: 'not_tolerated', dose: null } }), // pcsk9i, not tolerated
     plan({ ldlC: 3.0 }, { statin: { drug: 'not_tolerated', dose: null }, pcsk9i: 'no', ezetimibe: 'no' }), // bempedoic acid
+    plan({ ldlC: 3.0 }, { statin: { drug: 'not_tolerated', dose: null }, pcsk9i: 'no' }), // ezetimibe, not tolerated
+    plan({ apoB: 0.6, labEgfr: 50, labEgfrDate: '2026-06-01' }), // apob-borderline, protein at a reduced eGFR
+    plan({ totalCholesterol: 5.5, hdlC: 1.2, birthYear: undefined }), // non-hdl-borderline, no birth year
     plan({ apoB: 1.5, systolicBp: 185, diastolicBp: 125, triglycerides: 6, hba1c: 50, creatinine: 200 }),
     plan({ apoB: 0.6, hdlC: 0.8, totalCholesterol: 5.4, systolicBp: 145, diastolicBp: 92 }, undefined, 'conventional'),
     weightPlan(31), // standalone weight-glp1
@@ -217,7 +336,8 @@ describe('US-07 AC23 to AC27: no dose, strength or brand on a card face outside 
     const ids = new Set(faces.map((f) => f.id));
     for (const id of ['med-statin', 'med-ezetimibe', 'med-bempedoic-acid', 'med-statin-dose', 'med-statin-increase', 'med-statin-switch', 'med-pcsk9i',
       'weight-glp1', 'weight-med-glp1', 'weight-med-glp1-dose', 'weight-med-glp1-increase', 'weight-med-glp1-switch', 'weight-med-sglt2i', 'weight-med-metformin',
-      'bp-stage1', 'bp-stage2', 'lpa-elevated', 'skin-retinoid', 'protein-target']) expect(ids, id).toContain(id);
+      'bp-stage1', 'bp-stage2', 'lpa-elevated', 'skin-retinoid', 'protein-target', 'apob-borderline', 'non-hdl-borderline', 'measure-bp',
+      'supplement-micronutrient-base']) expect(ids, id).toContain(id);
   });
 
   /** A face with its card's one permitted phrase taken out. */
@@ -229,11 +349,11 @@ describe('US-07 AC23 to AC27: no dose, strength or brand on a card face outside 
     for (const [id, { phrase }] of Object.entries(HELD_FOR_OWNER_WORDING)) expect(faces.some((f) => f.id === id && phrase.test(f.face)), id).toBe(true);
   });
 
-  it('a listed card still fails on anything beyond its phrase', () => {
+  it('a card fails on a dose or brand; a listed card still fails on anything beyond its phrase', () => {
     const ezetimibe = faces.find((f) => f.id === 'med-ezetimibe')!;
     expect(offends(ezetimibe.id, ezetimibe.face)).toBe(false);
     expect(offends(ezetimibe.id, `${ezetimibe.face} Ask about Zetia.`)).toBe(true);
-    expect(offends(ezetimibe.id, `${ezetimibe.face} Or Rosuvastatin 40mg.`)).toBe(true);
+    expect(offends(ezetimibe.id, `${ezetimibe.face} Ezetimibe 10mg.`)).toBe(true);
     const lpa = faces.find((f) => f.id === 'lpa-elevated' && HELD_FOR_OWNER_WORDING['lpa-elevated'].phrase.test(f.face))!;
     expect(offends(lpa.id, `${lpa.face}\nRepatha`)).toBe(true);
   });
@@ -242,7 +362,7 @@ describe('US-07 AC23 to AC27: no dose, strength or brand on a card face outside 
     const cards = scenarios[0];
     expect(card(cards, 'supplement-creatine').description).toContain('creatine (3–5 g/day)');
     expect(card(cards, 'supplement-omega3').description).toContain('up to 1 g a day of EPA and DHA');
-    expect(card(cards, 'protein-target').description).toMatch(/\d+g of protein daily/);
+    expect(card(cards, 'protein-target').description).toMatch(/\d+g of protein a day/);
   });
 
   it('the scan would catch the words it replaced', () => {

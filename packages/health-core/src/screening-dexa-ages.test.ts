@@ -132,7 +132,7 @@ describe('US-07 AC22: evidence, algorithm doc and page', () => {
   });
 
   it('[161] is USPSTF 2025 and [162] is LeBoff 2022, appended after [160]; nothing before them shifts', () => {
-    expect(REF_LIST).toHaveLength(163); // [163] was appended later (US-07 AC24)
+    expect(REF_LIST).toHaveLength(166); // [163] to [166] were appended later (US-07 AC24 to AC27)
     expect(REF_LIST[159]).toContain('dermnetnz.org/topics/topical-retinoids');
     for (const [n, doi] of [[161, '10.1001/jama.2024.27154'], [162, '10.1007/s00198-021-05900-y']] as const) {
       const md = specLine('**Page**', '- New references').split(`[${n}] `)[1].split(/ \[\d+\] /)[0];
@@ -149,6 +149,7 @@ describe('US-07 AC22: evidence, algorithm doc and page', () => {
     const line = 'Bone density: the tool now suggests a DXA scan for all men from 60 (was 70), and the page says that all women from 50 and all men from 60 is Dr Brad\'s recommendation, earlier than the guidelines [161], [162].';
     expect(line).toBe(spec.replace("Dr Stanfield's", "Dr Brad's"));
     const items = HTML.slice(HTML.indexOf('<h2 id="changelog">')).match(/<li>[^\n]*/g)!;
-    expect(items[1]).toBe(`<li>28<sup>th</sup> November 2026: ${line}</li>`);
+    const retinoid = items.findIndex((i) => i.startsWith('<li>28<sup>th</sup> November 2026: The Young Skin section'));
+    expect(items[retinoid + 1]).toBe(`<li>28<sup>th</sup> November 2026: ${line}</li>`);
   });
 });

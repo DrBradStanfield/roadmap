@@ -822,14 +822,14 @@ describe('US-15 AC33: the protein target is withheld only when the run loses kid
 
   it('a saved creatinine with nothing refused: the card shows, kidney-adjusted', () => {
     const r = runRoadmap(KIDNEY, { values: [val('ldlC', 3.1, 'mmol/L')] });
-    expect(card(r.contextJson).description).toMatch(/adjusted for kidney function/);
+    expect(card(r.contextJson).description).toMatch(/Dr Brad lowers his target to \d+g a day here/);
     expect(r.rejected).toEqual([]);
   });
 
   it('a refused age, birth year or sex keeps the saved kidney adjustment', () => {
     for (const input of [{ age: 200 }, { birthYear: 1972.5 }, { sex: 'Male' }]) {
       const r = runRoadmap(KIDNEY, { values: [val('ldlC', 3.1, 'mmol/L')], ...input });
-      expect(card(r.contextJson).description).toMatch(/adjusted for kidney function/);
+      expect(card(r.contextJson).description).toMatch(/Dr Brad lowers his target to \d+g a day here/);
       expect(r.rejected.map(x => x.reason)).not.toContain(PROTEIN);
     }
   });
@@ -929,10 +929,12 @@ describe('US-67 AC3: the app\'s words for the form tools', () => {
   // again with US-67 N3 (Brad 2026-11-03, "Option 1"): propose_medication_edit never promises an Undo. It moved
   // again with US-06 AC22 (Brad 2026-11-23): glp1, sglt2i and metformin list 'no' (No). It moved again with
   // US-07 AC19 (Brad 2026-11-27, "Capitals everywhere"): the bempedoic acid answers read "Nexletol (Bempedoic
-  // acid 180mg)" and "Nexlizet (Bempedoic acid + Ezetimibe)". Any other move is a cache-prefix change to explain.
+  // acid 180mg)" and "Nexlizet (Bempedoic acid + Ezetimibe)". It moved again with US-07 AC27 (Brad 2026-11-30, doses and
+  // brands off): they read "Bempedoic acid (Nexletol)" and "Bempedoic acid with Ezetimibe (Nexlizet)". Any other move is a
+  // cache-prefix change to explain.
   it('US-67 AC3: the web\'s tools are byte-identical to the pinned ones (prompt cache prefix)', () => {
     const sha = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
-    expect(sha(CHAT_TOOLS)).toBe('ccd5fc688114dcdaf0d6e3fb2dd9286d6c1dac9ace78bf6decdba6d7e1d9ebed');
+    expect(sha(CHAT_TOOLS)).toBe('9907341f5640992b1bca944dd0b490ac3d875fcbfc791a15e0eb27940a814fff');
     expect(chatToolsFor(said)).toBe(CHAT_TOOLS);
     expect(chatToolsFor(said, true, false)).toBe(CHAT_TOOLS);
   });

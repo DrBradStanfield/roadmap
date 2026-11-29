@@ -253,8 +253,9 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
     expect(html).not.toMatch(/<link/i);
     // Reference links are allowed; www.who.int is the WHO 2026 dementia guideline (US-07 AC1, 2026-10-21);
     // NHLBI, FDA and NICE are the BP crisis, statin pregnancy and salt substitute sources (US-07 AC12-AC14);
-    // DailyMed holds the lipid drug labels' pregnancy sections (US-06 AC20, 2026-11-09).
-    expect(html).not.toMatch(/(src|href)\s*=\s*["']https?:\/\/(?!doi\.org|www\.cancer\.org|diabetesjournals\.org|www\.who\.int|www\.nhlbi\.nih\.gov|www\.fda\.gov|www\.nice\.org\.uk|dailymed\.nlm\.nih\.gov)/i);
+    // DailyMed holds the lipid drug labels' pregnancy sections (US-06 AC20, 2026-11-09); academic.oup.com, kdigo.org
+    // and the USPSTF hold the Endocrine Society 2015, KDIGO 2024 and USPSTF 2022 guidelines (US-07 AC24 to AC27, 2026-11-30).
+    expect(html).not.toMatch(/(src|href)\s*=\s*["']https?:\/\/(?!doi\.org|www\.cancer\.org|diabetesjournals\.org|www\.who\.int|www\.nhlbi\.nih\.gov|www\.fda\.gov|www\.nice\.org\.uk|dailymed\.nlm\.nih\.gov|academic\.oup\.com|kdigo\.org|www\.uspreventiveservicestaskforce\.org)/i);
     expect(html).toContain('<style>');
     expect(html).toContain('Consider discussing Ezetimibe with your doctor');
   });

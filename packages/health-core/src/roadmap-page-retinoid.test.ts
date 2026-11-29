@@ -12,7 +12,7 @@ describe('retinoid section citations (US-07 AC21)', () => {
     expect(HTML).toContain(
       "<p>However, it's worth noting that adapalene is generally the least irritating topical retinoid, while tretinoin can be more irritating.[160]</p>",
     );
-    expect(REF_LIST).toHaveLength(163); // [161], [162] (US-07 AC22) and [163] (US-07 AC24) were appended later
+    expect(REF_LIST).toHaveLength(166); // [161], [162] (US-07 AC22), [163] (US-07 AC24) and [164]-[166] (US-07 AC24 to AC27) were appended later
     expect(REF_LIST[159].startsWith('<li>Samaranayaka, S. and P. Jarrett, <em>Topical retinoids.</em> DermNet, 2021. ')).toBe(true);
     expect(REF_LIST[159]).toContain('href="https://dermnetnz.org/topics/topical-retinoids"');
     expect(REF_LIST[158]).toContain('Global patterns and trends in colorectal cancer incidence in young adults');
@@ -28,9 +28,10 @@ describe('retinoid section citations (US-07 AC21)', () => {
     expect(REF_LIST[43]).toContain('Comparable efficacy of adapalene 0.3% gel and tretinoin 0.05% cream');
   });
 
-  it('the Changelog opens with the 28 November 2026 line', () => {
+  // Later lines go above it (a 30 November 2026 line, US-07 AC24); it stays the first of its date.
+  it('the Changelog\'s first 28 November 2026 line is this one', () => {
     const log = HTML.slice(HTML.indexOf('<h2 id="changelog">'));
-    expect(log.match(/<li>[^\n]*/)?.[0]).toBe(
+    expect(log.match(/<li>28<sup>th<\/sup> November 2026[^\n]*/)?.[0]).toBe(
       '<li>28<sup>th</sup> November 2026: The Young Skin section now cites DermNet for adapalene being generally the least irritating topical retinoid (reference [160] added; none renumbered), and no longer calls the 2018 retinoid study [44] "large", and says "both treatments" where it said "both creams" (the 2018 study compared a gel with a cream).</li>',
     );
   });

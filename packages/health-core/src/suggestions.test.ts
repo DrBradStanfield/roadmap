@@ -14,8 +14,17 @@ import {
 import { toCanonicalValue } from './units';
 import { calculateHealthResults, getBMICategory, getLipidStatus } from './calculations';
 
-/** The one supplement sentence that names Dr Brad's own view (US-07 AC27). */
-const DR_BRAD_SUPPLEMENT_VIEWS = /Dr Brad thinks it is reasonable for adults to consider/g;
+/** The supplement sentences that name Dr Brad's own view (US-07 AC27): omega-3 and the multivitamin. */
+const DR_BRAD_SUPPLEMENT_VIEWS = /Dr Brad thinks it is reasonable for adults to consider|Taking one is Dr Brad's view\./g;
+
+/** The GLP-1 card's exact text (US-07 AC24, Brad 2026-11-30): by BMI alone, unless the HbA1c is in the diabetes range. */
+function glp1CardFor(bmi: number, reasons: string[]): string {
+  const who = `a BMI of ${bmi}${reasons.length > 0 ? ` and ${joinWithAnd(reasons)}` : ''}`;
+  if (reasons.includes('an HbA1c in the diabetes range')) return `With ${who}: Tirzepatide and Semaglutide are approved for type 2 diabetes at any weight. Consider discussing them with your doctor, alongside diet, exercise and sleep.`;
+  if (bmi >= 30) return `Guidelines consider weight medicines from BMI 30, or 27 with a health condition. With ${who}, consider discussing Tirzepatide or Semaglutide with your doctor, alongside diet, exercise and sleep.`;
+  if (bmi >= 27) return 'Guidelines consider weight medicines at BMI 27 to 29.9 only with a diagnosed health condition. Dr Brad\'s plan raises them at this BMI, alongside diet, exercise and sleep. Consider discussing Tirzepatide or Semaglutide with your doctor.';
+  return `Guidelines usually start weight medicines at BMI 30, or 27 with a health condition. With ${who}, Dr Brad's plan raises them earlier, alongside diet, exercise and sleep. A doctor may not prescribe at this BMI. Consider discussing Tirzepatide or Semaglutide with your doctor.`;
+}
 
 // Shorthand: convert conventional (US) blood test values to SI for test inputs
 const hba1c = (pct: number) => toCanonicalValue('hba1c', pct, 'conventional');
@@ -153,9 +162,9 @@ describe('generateSuggestions', () => {
     it('ldl-borderline names the 1.4 optimal line (US-07 AC5)', () => {
       const { inputs, results } = createTestData({ ldlC: 3.5 });
       expect(generateSuggestions(inputs, results).find(s => s.id === 'ldl-borderline')?.description)
-        .toBe('Your LDL-c of 3.5 mmol/L is borderline high. Optimal is <1.4 mmol/L.');
+        .toBe('Your LDL-c of 3.5 mmol/L is borderline high. Dr Brad aims for below 1.4 mmol/L, the guideline goal for very high risk.');
       expect(generateSuggestions(inputs, results, 'conventional').find(s => s.id === 'ldl-borderline')?.description)
-        .toBe('Your LDL-c of 135 mg/dL is borderline high. Optimal is <55 mg/dL.');
+        .toBe('Your LDL-c of 135 mg/dL is borderline high. Dr Brad aims for below 55 mg/dL, the guideline goal for very high risk.');
     });
 
     it('LDL 3.2 is above optimal but below borderline: no LDL card (US-07 AC5)', () => {
@@ -228,7 +237,7 @@ describe('generateSuggestions', () => {
     it('non-hdl-borderline names the 1.6 optimal line (US-07 AC5)', () => {
       const { inputs, results } = createTestData({}, { nonHdlCholesterol: 4.5 });
       expect(generateSuggestions(inputs, results).find(s => s.id === 'non-hdl-borderline')?.description)
-        .toBe('Your non-HDL cholesterol of 4.5 mmol/L is borderline. Optimal is <1.6 mmol/L.');
+        .toBe('Your non-HDL cholesterol is 4.5 mmol/L. That is well above Dr Brad\'s goal of below 1.6 mmol/L, which is lower than standard guidelines.');
     });
 
     it('does not generate suggestion for optimal non-HDL < 160 mg/dL', () => {
@@ -438,7 +447,7 @@ describe('generateSuggestions', () => {
       const suggestions = generateSuggestions(inputs, results);
 
       const bpSuggestion = suggestions.find(s => s.id === 'bp-stage1');
-      expect(bpSuggestion?.description).toContain('Target is <120/80');
+      expect(bpSuggestion?.description).toContain('Dr Brad aims for below 120/80. Ask your doctor what blood pressure goal is right for you.');
     });
 
     it('shows target <130/80 for stage 1 when age >= 65', () => {
@@ -446,7 +455,7 @@ describe('generateSuggestions', () => {
       const suggestions = generateSuggestions(inputs, results);
 
       const bpSuggestion = suggestions.find(s => s.id === 'bp-stage1');
-      expect(bpSuggestion?.description).toContain('Target is <130/80');
+      expect(bpSuggestion?.description).toContain('Dr Brad aims for below 130/80. Ask your doctor what blood pressure goal is right for you.');
     });
 
     it('triggers on systolic alone when diastolic is normal', () => {
@@ -1065,9 +1074,9 @@ describe('generateSuggestions', () => {
       expect(card?.priority).toBe('attention');
       expect(card?.category).toBe('blood_pressure');
       expect(card?.title).toBe('Measure your blood pressure');
-      expect(card?.description).toBe('High blood pressure usually causes no symptoms, yet it raises the risk of stroke, heart attack and kidney disease. A simple automated upper-arm cuff at home is all you need. Sit quietly for a few minutes, then add your reading. Aim for below 120/80 (130/80 if you\'re frail).');
-      // Brad 2026-11-02: one target sentence at every age, frailty named; this card does not read the age rule.
-      for (const age of [40, 70, undefined]) expect(bpCard({}, { age })?.description, `age ${age}`).toContain("Aim for below 120/80 (130/80 if you're frail).");
+      expect(card?.description).toBe('High blood pressure usually causes no symptoms, yet it raises the risk of stroke, heart attack and kidney disease. A simple automated upper-arm cuff at home is all you need. Sit quietly for a few minutes, then add your reading. Dr Brad aims for below 120/80 (130/80 if you\'re frail).');
+      // Brad 2026-11-02, restated 2026-11-30 (US-07 AC25): one target sentence at every age, frailty named; this card does not read the age rule.
+      for (const age of [40, 64, 65, 70, undefined]) expect(bpCard({}, { age })?.description, `age ${age}`).toContain("Dr Brad aims for below 120/80 (130/80 if you're frail).");
       // Its evidence reuses the plan's blood pressure references.
       expect(card?.references?.map(r => r.url)).toContain('https://doi.org/10.1161/HYP.0000000000000065');
       expect(card?.reason).toContain('no symptoms');
@@ -2296,10 +2305,7 @@ describe('generateSuggestions', () => {
       const results = calculateHealthResults(inputsOf(row), 'si', {});
       const glp1 = results.suggestions.find(s => s.id === 'weight-med-glp1');
       expect(glp1 !== undefined).toBe(row.on);
-      if (row.on) {
-        const and = row.reasons.length > 0 ? ` and ${joinWithAnd(row.reasons)}` : '';
-        expect(glp1!.description).toBe(`With a BMI of ${results.bmi}${and}, consider discussing Tirzepatide or Semaglutide with your doctor, alongside diet, exercise and sleep. These medications support weight management and metabolic health.`);
-      }
+      if (row.on) expect(glp1!.description).toBe(glp1CardFor(results.bmi!, row.reasons));
     });
 
     it.each(table)('the plan, medications not tracked, shows the standalone card on the same trigger: $name', (row) => {
@@ -2320,23 +2326,28 @@ describe('generateSuggestions', () => {
     });
   });
 
-  describe('Weight medication card wording (US-06 AC6)', () => {
-    const TAIL = ', consider discussing Tirzepatide or Semaglutide with your doctor, alongside diet, exercise and sleep. These medications support weight management and metabolic health.';
+  describe('Weight medication card wording (US-06 AC6, US-07 AC24)', () => {
+    const FROM_25 = (who: string) => `Guidelines usually start weight medicines at BMI 30, or 27 with a health condition. With ${who}, Dr Brad's plan raises them earlier, alongside diet, exercise and sleep. A doctor may not prescribe at this BMI. Consider discussing Tirzepatide or Semaglutide with your doctor.`;
+    const FROM_30 = (who: string) => `Guidelines consider weight medicines from BMI 30, or 27 with a health condition. With ${who}, consider discussing Tirzepatide or Semaglutide with your doctor, alongside diet, exercise and sleep.`;
+    const DIABETES = (who: string) => `With ${who}: Tirzepatide and Semaglutide are approved for type 2 diabetes at any weight. Consider discussing them with your doctor, alongside diet, exercise and sleep.`;
     const cases: { name: string; bmi: number; whr?: number; inputs: Partial<HealthInputs>; text: string }[] = [
-      { name: 'no reason', bmi: 30.5, inputs: {}, text: `With a BMI of 30.5${TAIL}` },
-      { name: 'a whole-number BMI prints as the tile shows it', bmi: 31, inputs: {}, text: `With a BMI of 31${TAIL}` },
-      { name: 'one reason', bmi: 26, whr: 0.46, inputs: { hba1c: 40 }, text: `With a BMI of 26 and an HbA1c in the prediabetes range${TAIL}` },
+      { name: 'no reason', bmi: 30.5, inputs: {}, text: FROM_30('a BMI of 30.5') },
+      { name: 'a whole-number BMI prints as the tile shows it', bmi: 31, inputs: {}, text: FROM_30('a BMI of 31') },
+      { name: 'one reason', bmi: 26, whr: 0.46, inputs: { hba1c: 40 }, text: FROM_25('a BMI of 26 and an HbA1c in the prediabetes range') },
       // Brad 2026-11-06: a diabetic-range HbA1c is named as such, at the urgent card's line.
-      { name: 'a diabetic-range HbA1c', bmi: 26, whr: 0.46, inputs: { hba1c: 50 }, text: `With a BMI of 26 and an HbA1c in the diabetes range${TAIL}` },
-      { name: 'HbA1c at the diabetic line', bmi: 26, whr: 0.46, inputs: { hba1c: HBA1C_THRESHOLDS.diabetes }, text: `With a BMI of 26 and an HbA1c in the diabetes range${TAIL}` },
-      { name: 'HbA1c just under the diabetic line', bmi: 26, whr: 0.46, inputs: { hba1c: 47.4 }, text: `With a BMI of 26 and an HbA1c in the prediabetes range${TAIL}` },
+      { name: 'a diabetic-range HbA1c', bmi: 26, whr: 0.46, inputs: { hba1c: 50 }, text: DIABETES('a BMI of 26 and an HbA1c in the diabetes range') },
+      { name: 'HbA1c at the diabetic line', bmi: 26, whr: 0.46, inputs: { hba1c: HBA1C_THRESHOLDS.diabetes }, text: DIABETES('a BMI of 26 and an HbA1c in the diabetes range') },
+      { name: 'HbA1c just under the diabetic line', bmi: 26, whr: 0.46, inputs: { hba1c: 47.4 }, text: FROM_25('a BMI of 26 and an HbA1c in the prediabetes range') },
       {
         name: 'three reasons',
         bmi: 26,
         whr: 0.46,
         inputs: { hba1c: 40, triglycerides: 2, systolicBp: 135, diastolicBp: 85 },
-        text: `With a BMI of 26 and an HbA1c in the prediabetes range, elevated triglycerides and elevated blood pressure${TAIL}`,
+        text: FROM_25('a BMI of 26 and an HbA1c in the prediabetes range, elevated triglycerides and elevated blood pressure'),
       },
+      // BMI 27 to under 30 names neither the BMI nor the reasons (Brad 2026-11-30).
+      { name: 'BMI 27, a raised marker', bmi: 27, inputs: { triglycerides: 2 }, text: 'Guidelines consider weight medicines at BMI 27 to 29.9 only with a diagnosed health condition. Dr Brad\'s plan raises them at this BMI, alongside diet, exercise and sleep. Consider discussing Tirzepatide or Semaglutide with your doctor.' },
+      { name: 'BMI 31 with a diabetes-range HbA1c', bmi: 31, inputs: { hba1c: 50 }, text: DIABETES('a BMI of 31 and an HbA1c in the diabetes range') },
     ];
 
     it.each(cases)('step 1 card, $name', ({ bmi, whr, inputs: values, text }) => {
@@ -2653,7 +2664,7 @@ describe('generateSuggestions', () => {
       const { inputs, results } = createTestData({}, { eGFR: 90, proteinTarget: 89 });
       const suggestions = generateSuggestions(inputs, results);
       const protein = suggestions.find(s => s.id === 'protein-target');
-      expect(protein?.description).not.toContain('kidney function');
+      expect(protein?.description).toBe('Dr Brad suggests 89g of protein a day, based on your ideal body weight of 73.8 kg, to support muscle.');
     });
 
     it('shows CKD-adjusted text when eGFR < 45', () => {
@@ -2661,15 +2672,19 @@ describe('generateSuggestions', () => {
       const { inputs, results } = createTestData({}, { eGFR: 40, proteinTarget: 74 });
       const suggestions = generateSuggestions(inputs, results);
       const protein = suggestions.find(s => s.id === 'protein-target');
-      expect(protein?.description).toContain('kidney function');
-      expect(protein?.description).toContain('1.0g per kg');
+      expect(protein?.description).toBe('If you have chronic kidney disease, kidney guidelines suggest less protein. Dr Brad lowers his target to 74g a day here, based on your ideal weight of 73.8 kg. Ask your doctor what amount is safe for your kidneys.');
     });
 
-    it('shows standard text when eGFR is exactly 45', () => {
-      const { inputs, results } = createTestData({}, { eGFR: 45, proteinTarget: 89 });
-      const suggestions = generateSuggestions(inputs, results);
-      const protein = suggestions.find(s => s.id === 'protein-target');
-      expect(protein?.description).not.toContain('kidney function');
+    // US-07 AC26 (Brad 2026-11-30): an exact eGFR of 45 to 59 keeps the 1.2 g/kg target, with the kidney text.
+    it('shows the reduced-kidney text at eGFR 45 and 59, the standard text at 60', () => {
+      const text = (eGFR: number) => {
+        const { inputs, results } = createTestData({}, { eGFR, proteinTarget: 89 });
+        return generateSuggestions(inputs, results).find(s => s.id === 'protein-target')?.description;
+      };
+      const reduced = 'If you have chronic kidney disease, kidney guidelines suggest less protein. Dr Brad\'s plan suggests 89g a day here, based on your ideal weight of 73.8 kg. Ask your doctor what amount is safe for your kidneys.';
+      expect(text(45)).toBe(reduced);
+      expect(text(59)).toBe(reduced);
+      expect(text(60)).toBe('Dr Brad suggests 89g of protein a day, based on your ideal body weight of 73.8 kg, to support muscle.');
     });
   });
 
@@ -3491,10 +3506,10 @@ describe('lipid targets print the first value graded above them (US-07 AC5)', ()
   });
 
   it('the borderline cards in mg/dL: LDL <55, non-HDL <62, ApoB <50', () => {
-    expect(card(conv({ ldlC: ldl(140) }), 'ldl-borderline')).toBe('Your LDL-c of 140 mg/dL is borderline high. Optimal is <55 mg/dL.');
+    expect(card(conv({ ldlC: ldl(140) }), 'ldl-borderline')).toBe('Your LDL-c of 140 mg/dL is borderline high. Dr Brad aims for below 55 mg/dL, the guideline goal for very high risk.');
     expect(card(conv({ totalCholesterol: totalChol(220), hdlC: hdl(50) }), 'non-hdl-borderline'))
-      .toBe('Your non-HDL cholesterol of 170 mg/dL is borderline. Optimal is <62 mg/dL.');
-    expect(card(conv({ apoB: apoB(60) }), 'apob-borderline')).toBe('Your ApoB of 60 mg/dL is borderline. Optimal is <50 mg/dL.');
+      .toBe('Your non-HDL cholesterol is 170 mg/dL. That is well above Dr Brad\'s goal of below 62 mg/dL, which is lower than standard guidelines.');
+    expect(card(conv({ apoB: apoB(60) }), 'apob-borderline')).toBe('Your ApoB of 60 mg/dL is borderline against Dr Brad\'s target of below 50 mg/dL, which is lower than guideline goals.');
   });
 
   it('the Lp(a) checklist in mg/dL: LDL target <55', () => {
