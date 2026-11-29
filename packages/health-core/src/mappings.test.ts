@@ -19,6 +19,7 @@ import {
   type ApiProfile,
   type ApiScreening,
 } from './mappings';
+import { medicationWrites } from './input-form';
 
 describe('FIELD_TO_METRIC / METRIC_TO_FIELD', () => {
   it('are inverses of each other', () => {
@@ -264,6 +265,12 @@ describe('medicationsToInputs', () => {
     ];
     const inputs = medicationsToInputs(meds);
     expect(inputs.pcsk9i).toBe('yes');
+  });
+
+  it('US-06 AC24: the form\'s PCSK9 inhibitor "Yes" round-trips as "yes" with no dose', () => {
+    const [save] = medicationWrites({}, true, 'pcsk9i', 'yes');
+    expect(save).toEqual({ medicationKey: 'pcsk9i', drugName: 'yes', doseValue: null, doseUnit: null });
+    expect(medicationsToInputs([save]).pcsk9i).toBe('yes');
   });
 
   it('preserves ezetimibe status values without dose', () => {

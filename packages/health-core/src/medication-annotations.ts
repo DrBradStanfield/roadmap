@@ -89,7 +89,8 @@ export function medicationAnnotations(history: MedicationChange[]): Record<strin
     // string (a hand-edited file) is unknown, so it names the category too.
     const name = typeof h.drugName !== 'string' || !isTakingDrug(h.drugName) || h.drugName === 'yes' ? h.medicationKey : h.drugName;
     const displayName = name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, ' ');
-    const hasDose = Number.isFinite(h.doseValue) && (h.doseValue as number) > 0 && typeof h.doseUnit === 'string' && h.doseUnit !== '';
+    // A PCSK9 inhibitor's dose was never asked: an old row's 140 mg was a default, not the user's (US-06 AC24).
+    const hasDose = h.medicationKey !== 'pcsk9i' && Number.isFinite(h.doseValue) && (h.doseValue as number) > 0 && typeof h.doseUnit === 'string' && h.doseUnit !== '';
     const dose = h.changeType !== 'stopped' && hasDose ? ` ${h.doseValue}${h.doseUnit}` : '';
     const ann = { id: h.id, date, label: `${action} ${displayName}${dose}` };
     for (const metric of metrics) (map[metric] ??= []).push(ann);
