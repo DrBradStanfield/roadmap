@@ -88,7 +88,8 @@ final class AppStoreScreenshots: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.43)).tap()
         let agree = app.buttons["Agree and continue"]
         if agree.waitForExistence(timeout: 10) { agree.tap() }
-        XCTAssertTrue(app.staticTexts["Reading the values in Photo"].waitForExistence(timeout: 15), "the reading screen")
+        // The shared upload page reads it ("Reading 0 of 1 files"); its Stop shows while a file is read.
+        XCTAssertTrue(app.buttons["upload.stop"].waitForExistence(timeout: 15), "the reading screen")
         sleep(5) // the progress bar fills a little
         shoot(app, "2 lab reading")
 
