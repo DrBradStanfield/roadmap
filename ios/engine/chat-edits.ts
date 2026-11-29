@@ -16,6 +16,7 @@ import { isActive } from '../../packages/health-core/src/blood-tests';
 import { appendMeasurement, correctValue, findActiveInSlot, measurementValueFault, resolveRecordedAt } from '../../packages/health-core/src/record-edits';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
 import { upsertMedication } from '../../packages/health-core/src/state-edits';
+import { MEDICATION_NAMES } from '../../packages/health-core/src/medication-annotations';
 import { medicationSchema, PRESSURE_ORDER } from '../../packages/health-core/src/validation';
 import { cmToFeetInches, getDisplayLabel, toCanonicalValue, type MetricType } from '../../packages/health-core/src/units';
 import { cellLabel, cellText } from '../../packages/health-core/src/cell-unit';
@@ -143,11 +144,6 @@ function undoMedications(file: RoadmapFile, rows: ChatMedicationRow[], now: stri
   return { ok: true, file: next };
 }
 
-const MEDICATION_NAMES: Record<string, string> = {
-  statin: 'Statin', ezetimibe: 'Ezetimibe', statin_escalation: 'Statin higher dose or switch', pcsk9i: 'PCSK9 inhibitor',
-  bempedoic_acid: 'Bempedoic acid', glp1: 'GLP-1 medication', glp1_escalation: 'GLP-1 higher dose or switch',
-  sglt2i: 'SGLT2 inhibitor', metformin: 'Metformin',
-};
 /** "Statin: Atorvastatin 20 mg". The answer reads as its own question's form option ("Haven't tried yet" for a
  *  statin's 'none', "No" for ezetimibe's 'no'); an unlisted drug the form takes reads as its name. */
 function medicationLine(edit: ProposedMedicationEdit): string {

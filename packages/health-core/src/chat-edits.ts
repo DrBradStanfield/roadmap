@@ -425,14 +425,14 @@ export function parseProposedEdit(toolName: string, rawInput: unknown): Proposed
     const { medicationKey, doseValue, doseUnit } = parsed.data;
     const answer = savedAnswer(medicationKey, parsed.data.drugName);
     if (answer === null) return null;
-    // A dose stated after the name is the dose, unless the model gave one. The PCSK9 inhibitor question asks none, so none is saved (US-06 AC24).
+    // A dose stated after the name is the dose, unless the model gave one.
     const statedDose = doseValue == null ? answer.dose : null;
-    const asked = medicationKey !== 'pcsk9i';
     return {
-      kind: 'medication', medicationKey,
+      kind: 'medication',
+      medicationKey,
       drugName: answer.drugName,
-      doseValue: asked ? doseValue ?? statedDose : null,
-      doseUnit: asked ? doseUnit ?? (statedDose !== null ? 'mg' : null) : null,
+      doseValue: doseValue ?? statedDose,
+      doseUnit: doseUnit ?? (statedDose !== null ? 'mg' : null),
     };
   }
 

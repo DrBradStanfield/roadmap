@@ -1,8 +1,8 @@
 /**
  * US-06 AC24: "On a PCSK9 inhibitor?" asks no dose, so "Yes" records none.
  * A new Yes saves drug name 'yes' with no dose; an old row ('pcsk9i', 140 mg)
- * is never rewritten and still reads "yes", and no card, chart pin, chat
- * context or chat banner shows a PCSK9 dose from either row.
+ * is never rewritten and still reads "yes", and no card, chart pin or chat
+ * context shows its 140 mg. A dose the person states in chat is kept and shows.
  */
 import { describe, expect, it } from 'vitest';
 import { medicationWrites } from './input-form';
@@ -30,15 +30,24 @@ describe('US-06 AC24: a PCSK9 inhibitor "Yes" records no dose', () => {
     expect(medicationsToInputs([api(OLD_ROW)]).pcsk9i).toBe('yes');
   });
 
-  it('(d) no chart pin shows a PCSK9 dose, from an old row or a new one', () => {
-    const history = [
-      { id: 'h1', ...OLD_ROW, changeType: 'started', updatedAt: '2026-10-01T09:00:00Z' },
-      { id: 'h2', ...OLD_ROW, changeType: 'dose_changed', updatedAt: '2026-10-02T09:00:00Z' },
-      { id: 'h3', ...NEW_ROW, changeType: 'started', updatedAt: '2026-10-03T09:00:00Z' },
-    ] as FileMedication[];
-    const labels = medicationAnnotations(medicationChanges(history)).ldl.map(a => a.label);
-    expect(labels).toEqual(['Recorded start: Pcsk9i', 'Recorded dose change: Pcsk9i', 'Recorded start: Pcsk9i']);
-    for (const label of labels) expect(label).not.toMatch(/\d+\s*mg/i);
+  const pins = (rows: Array<Record<string, unknown>>) => medicationAnnotations(medicationChanges(rows.map((r, i) => (
+    { id: `h${i}`, updatedAt: `2026-10-0${i + 1}T09:00:00Z`, ...r })) as FileMedication[])).ldl.map(a => a.label);
+
+  it('(d) a chart pin names "PCSK9 inhibitor" and no dose for the old form row or the new one', () => {
+    expect(pins([{ ...OLD_ROW, changeType: 'started' }, { ...NEW_ROW, changeType: 'started' }]))
+      .toEqual(['Recorded start: PCSK9 inhibitor', 'Recorded start: PCSK9 inhibitor']);
+  });
+
+  it('(d) a chat row with a stated dose shows it, on a start and on a dose change', () => {
+    const stated = { medicationKey: 'pcsk9i', drugName: 'yes', doseUnit: 'mg' };
+    expect(pins([{ ...stated, doseValue: 75, changeType: 'started' }, { ...stated, doseValue: 150, changeType: 'dose_changed' }]))
+      .toEqual(['Recorded start: PCSK9 inhibitor 75mg', 'Recorded dose change: PCSK9 inhibitor 150mg']);
+  });
+
+  it('(d) a dose-change pin on the old form shape shows no dose; a free-text drug name stays as written', () => {
+    expect(pins([{ ...OLD_ROW, changeType: 'dose_changed' }])).toEqual(['Recorded dose change: PCSK9 inhibitor']);
+    expect(pins([{ medicationKey: 'pcsk9i', drugName: 'Repatha 140mg', doseValue: null, doseUnit: null, changeType: 'started' }]))
+      .toEqual(['Recorded start: Repatha 140mg']);
   });
 
   it('(d) the chat context reads "yes" and carries no PCSK9 dose, from either row', () => {
@@ -59,14 +68,16 @@ describe('US-06 AC24: a PCSK9 inhibitor "Yes" records no dose', () => {
     }
   });
 
-  it('(d) a chat "Repatha 140mg" or a stated dose saves "yes" with no dose', () => {
-    for (const input of [
-      { medicationKey: 'pcsk9i', drugName: 'Repatha 140mg' },
-      { medicationKey: 'pcsk9i', drugName: 'evolocumab', doseValue: 140, doseUnit: 'mg' },
-      { medicationKey: 'pcsk9i', drugName: 'pcsk9i', doseValue: 420 },
-    ]) {
-      expect(parseProposedEdit(PROPOSE_MEDICATION_EDIT_TOOL.name, input)).toEqual({ kind: 'medication', ...NEW_ROW });
-    }
+  it('a dose stated in chat is kept, and restating it over the same row writes no history', () => {
+    const edit = parseProposedEdit(PROPOSE_MEDICATION_EDIT_TOOL.name, { medicationKey: 'pcsk9i', drugName: 'Praluent 75 mg' });
+    const stated = { medicationKey: 'pcsk9i', drugName: 'yes', doseValue: 75, doseUnit: 'mg' };
+    expect(edit).toEqual({ kind: 'medication', ...stated });
+    const file = { ...createEmptyFile({ deviceId: 'd', now: '2026-11-01T09:00:00Z' }),
+      medications: [{ id: 'm', ...stated, updatedAt: '2026-11-01T09:00:00Z' }] as FileMedication[] };
+    const { kind: _kind, ...save } = edit as typeof stated & { kind: string };
+    const result = upsertMedication(file, save, '2026-11-02T09:00:00Z');
+    expect(result.changeType).toBeNull();
+    expect(result.file.medicationHistory).toEqual([]);
   });
 
   it('(e) Yes, No, then Yes again appends a history row each time and leaves the old row untouched', () => {
