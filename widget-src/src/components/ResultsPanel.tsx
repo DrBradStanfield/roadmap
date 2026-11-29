@@ -93,7 +93,7 @@ function PrivacyLink() {
 /** The plan's disclaimer, on the page's foot and in its PDF. */
 const DISCLAIMER = 'This tool is for educational purposes only and is not a substitute for professional medical advice. '
   + 'Always consult with your healthcare provider before making any health decisions. '
-  + 'Suggestions are based on general guidelines and may not apply to your individual situation.';
+  + "Suggestions are based on published guidelines and Dr Brad's views, and may not apply to your individual situation.";
 
 interface PlanViewOptions {
   results: HealthResults | null;

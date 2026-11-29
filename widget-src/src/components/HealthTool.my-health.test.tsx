@@ -652,6 +652,23 @@ describe('US-62 AC28: Save as PDF prints the plan as it always has', () => {
   });
 });
 
+describe('US-25 AC30: the plan disclaimer names Dr Brad\'s views, on the page and in its PDF', () => {
+  const words = 'Disclaimer: This tool is for educational purposes only and is not a substitute for professional medical advice. '
+    + 'Always consult with your healthcare provider before making any health decisions. '
+    + "Suggestions are based on published guidelines and Dr Brad's views, and may not apply to your individual situation.";
+
+  it('the foot and the printed plan show the approved words', async () => {
+    const view = await show(RECORDS['urgent results, both cascades, a supplement']);
+    expect(view.container.querySelector('.mh-foot .health-disclaimer')!.textContent).toBe(words);
+    const written: string[] = [];
+    vi.spyOn(window, 'open').mockImplementation(() => ({ document: { write: (h: string) => written.push(h), close() {} }, print() {} }) as unknown as Window);
+    fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
+    await waitFor(() => expect(written).toHaveLength(1));
+    const doc = new DOMParser().parseFromString(written[0], 'text/html');
+    expect(doc.querySelector('.health-disclaimer')!.textContent).toBe(words);
+  });
+});
+
 // US-09 AC19, US-62 AC28: the erase HealthTool shows reaches the plan. The
 // ResultsPanel tests make up their own erase id, so only a whole-page test
 // fails if HealthTool stops handing usePlanView its shownErase.
