@@ -7,7 +7,7 @@ import { SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge,
 import { colonoscopyCard, monthLabel } from './colonoscopy-schedule';
 import { psaNextDue, psaRaised, psaRuleHolds, raisedPsaCards } from './psa-schedule';
 import { weightCascade, lipidCascade, type WeightStep } from './medication-cascades';
-import { GLP1_INCREASE_TEXT, GLP1_SWITCH_TEXT, HBA1C_DIABETES_REASON, HBA1C_PREDIABETES_REASON, LIPID_INHERITED, LIPID_VERY_HIGH_RISK, MULTIVITAMIN_VIEW, MULTIVITAMIN_VIEW_US, RETINOID_TEXT, bpMeasureGoal, bpStage1Goal,
+import { GLP1_INCREASE_TEXT, GLP1_SWITCH_TEXT, HBA1C_DIABETES_REASON, HBA1C_PREDIABETES_REASON, LIPID_INHERITED, LIPID_VERY_HIGH_RISK, MULTIVITAMIN_VIEW, MULTIVITAMIN_VIEW_US, RETINOID_TEXT, bpStage1Goal,
   doseCardText, glp1CardText, lipidBorderlineText, lipidStepCard, lipidTargetText, lpaLipidTargetNote, metforminText, proteinText, sglt2iText, weightIntroText } from './card-wording';
 import { LIMIT_NOT_GRADED, formatLimit, formatValue, limitOf, limitSIText, type Comparator, type InputLimit, type LimitField } from './lab-limits';
 import {
@@ -58,7 +58,7 @@ const LUTEIN_AREDS = 'In the AREDS trial, a formula containing beta-carotene slo
  */
 export const US_SUPPLEMENT_DESCRIPTIONS: Readonly<Partial<Record<UsProductCardId, string>>> = {
   // No WHO dementia sentences (a disease outcome beside a named product).
-  'supplement-micronutrient-base': discuss(`${BASE_COSMOS} ${BASE_K2} ${MULTIVITAMIN_VIEW_US}`),
+  'supplement-micronutrient-base': discuss(`${BASE_COSMOS} ${MULTIVITAMIN_VIEW_US} ${BASE_K2}`),
   // Strength and lean mass only: no memory sentence.
   'supplement-creatine': discuss(CREATINE_STRENGTH),
   // Macular pigment only: no macular degeneration outcome.
@@ -276,7 +276,7 @@ export function generateSuggestions(
       priority: 'attention',
       ...(inputs.pressureOrder
         ? { title: 'Check your blood pressure reading', description: 'Your last reading looks swapped: the top number (systolic) should be higher than the bottom (diastolic). Check it and add it again.' }
-        : { title: 'Measure your blood pressure', description: `High blood pressure usually causes no symptoms, yet it raises the risk of stroke, heart attack and kidney disease. A simple automated upper-arm cuff at home is all you need. Sit quietly for a few minutes, then add your reading. ${bpMeasureGoal(results.age)}` }),
+        : { title: 'Measure your blood pressure', description: 'High blood pressure usually causes no symptoms, yet it raises the risk of stroke, heart attack and kidney disease. A simple automated upper-arm cuff at home is all you need. Sit quietly for a few minutes, then add your reading. Dr Brad aims for below 120/80 (130/80 if you\'re frail).' }),
     });
   }
 

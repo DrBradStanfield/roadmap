@@ -8,8 +8,11 @@ import { describe, it, expect } from 'vitest';
 import { generateSuggestions, weightMedIntro } from './suggestions';
 import { calculateHealthResults, getBMICategory } from './calculations';
 import { MEDICATION_TEXT, medicationForm, screeningForm } from './input-form';
-import { US_SUPPLEMENT_DESCRIPTIONS, lipidMarkerFor, weightMedicationTrigger } from './suggestions';
-import { SUGGESTION_EVIDENCE, US_SUPPLEMENT_REFERENCES } from './evidence';
+import { lipidMarkerFor, weightMedicationTrigger } from './suggestions';
+import { SUGGESTION_EVIDENCE } from './evidence';
+import { planSections } from './plan-sections';
+import { usProductSections } from './us-products';
+import { limitRepresentative } from './lab-limits';
 import { toCanonicalValue, type UnitSystem } from './units';
 import type { HealthInputs, HealthResults, MedicationInputs, ScreeningInputs, Suggestion } from './types';
 
@@ -179,14 +182,15 @@ describe('US-07 AC24: weight cards', () => {
     const sglt2i = (inputs: Partial<HealthInputs>) => card(weightPlan(31, inputs, onGlp1), 'weight-med-sglt2i').description;
     const metformin = (inputs: Partial<HealthInputs>) => card(weightPlan(31, inputs, onSglt2i), 'weight-med-metformin').description;
     expect(sglt2i({ hba1c: 50 })).toBe('For type 2 diabetes with extra weight, guidelines list SGLT2 medicines, which also help with weight. Consider discussing Empagliflozin or Dapagliflozin with your doctor.');
-    const sglt2iOther = 'SGLT2 medicines are approved for diabetes, heart failure and kidney disease, not weight loss alone. Dr Brad includes them here for their heart and kidney benefits. Consider discussing Empagliflozin or Dapagliflozin with your doctor.';
+    const sglt2iOther = 'SGLT2 medicines are approved for type 2 diabetes, heart failure and kidney disease, not weight loss alone. Dr Brad includes them here for their heart and kidney benefits. Consider discussing Empagliflozin or Dapagliflozin with your doctor.';
     expect(sglt2i({ hba1c: 40 })).toBe(sglt2iOther);
     expect(sglt2i({})).toBe(sglt2iOther);
     expect(metformin({ hba1c: 50 })).toBe('If type 2 diabetes is confirmed, Metformin is a long-used diabetes medicine. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.');
     expect(metformin({ hba1c: 40 })).toBe('Guidelines consider Metformin for some people with prediabetes to help prevent type 2 diabetes, and it is also a standard diabetes medicine. Consider discussing Metformin with your doctor.');
     expect(metformin({})).toBe('Metformin is a diabetes medicine. For weight alone, including it here is Dr Brad\'s view. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.');
-    expect(SUGGESTION_EVIDENCE['weight-med-sglt2i'].reason).toMatch(/ No guideline recommends SGLT2 inhibitors for weight alone; for weight alone, this step is Dr Brad's\.$/);
-    expect(SUGGESTION_EVIDENCE['weight-med-metformin'].reason).toMatch(/ No guideline recommends Metformin for weight alone; for weight alone, this step is Dr Brad's\.$/);
+    const offLabel = ' The Endocrine Society guideline (2015) advises against using medicines licensed for other conditions only to lose weight; for weight alone, this step is Dr Brad\'s.';
+    expect(SUGGESTION_EVIDENCE['weight-med-sglt2i'].reason.endsWith(offLabel)).toBe(true);
+    expect(SUGGESTION_EVIDENCE['weight-med-metformin'].reason.endsWith(offLabel)).toBe(true);
   });
 
   it('W1, W5, W6: the weight medicine cards cite the Endocrine Society guideline; Metformin also the ADA Standards', () => {
@@ -201,7 +205,7 @@ describe('US-07 AC24: weight cards', () => {
     for (const id of ['weight-glp1', 'weight-med-glp1']) {
       const reason = SUGGESTION_EVIDENCE[id].reason;
       expect(reason, id).toContain('Weight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition. The Endocrine Society guideline (2015) uses the same lines,');
-      expect(reason, id).toContain('The plan cannot see diagnoses such as sleep apnea, and one raised blood pressure reading is not a diagnosis. No guideline supports a BMI below 27, or 27 to 30 without a qualifying condition,');
+      expect(reason, id).toContain('The plan cannot see diagnoses such as sleep apnea, and one raised blood pressure reading is not a diagnosis. The Endocrine Society guideline does not support a BMI below 27, or 27 to 30 without a qualifying condition,');
       expect(reason, id).not.toMatch(/3–6 months|above 30/);
     }
   });
@@ -216,14 +220,26 @@ describe('US-07 AC25: blood pressure cards', () => {
     expect(card(plan({ systolicBp: 135, diastolicBp: 82, birthYear: 1950 }), 'bp-stage1').description).toContain('Dr Brad aims for below 130/80. Ask your doctor');
     expect(card(plan({ systolicBp: 135, diastolicBp: 82, birthYear: undefined }), 'bp-stage1').description)
       .toContain('Consider discussing it with your doctor. Dr Brad aims for below 120/80 under 65 and below 130/80 from 65. Add your birth year to see yours.\n\n');
-    expect(card(plan({}), 'measure-bp').description).toMatch(/ Dr Brad aims for below 120\/80 under 65 and below 130\/80 from 65\.$/);
-    expect(card(plan({ birthYear: 1950 }), 'measure-bp').description).toMatch(/ Dr Brad aims for below 130\/80 from 65\.$/);
+    // B2 (Brad 2026-11-30): one goal sentence at every age, frailty named.
+    for (const birthYear of [1986, 1950, undefined]) {
+      expect(card(plan({ birthYear }), 'measure-bp').description, `born ${birthYear}`).toMatch(/ Dr Brad aims for below 120\/80 \(130\/80 if you're frail\)\.$/);
+    }
   });
 });
 
 describe('US-07 AC26: protein card', () => {
   const protein = (inputs: Partial<HealthInputs>) => card(plan(inputs), 'protein-target').description;
   const egfr = (labEgfr: number) => protein({ labEgfr, labEgfrDate: '2026-06-01' });
+  /** A lab eGFR printed as a limit, graded as the plan grades it (US-12 AC20). */
+  const egfrLimit = (comparator: '<' | '>', bound: number, labEgfr: number) =>
+    protein({ labEgfr, labEgfrDate: '2026-06-01', limits: { labEgfr: { comparator, bound, graded: true } } });
+  it('a lab limit never picks the 45 to 59 text; one below 45 keeps the lower target and kidney text', () => {
+    const below = limitRepresentative('labEgfr', '<', 45)!, above = limitRepresentative('labEgfr', '>', 45)!;
+    expect(egfrLimit('<', 45, below)).toMatch(/^If you have chronic kidney disease, kidney guidelines suggest less protein\. Dr Brad lowers his target to \d+g a day here,/);
+    expect(egfrLimit('>', 45, above)).toBe(protein({}));
+    // Even a limit whose value lands in 45 to 59 gets the standard text.
+    expect(egfrLimit('>', 45, 50)).toBe(protein({}));
+  });
   it('P1 at eGFR 60 or unknown, P2 at an exact eGFR of 45 to 59, P3 below 45', () => {
     expect(protein({})).toMatch(/^Dr Brad suggests \d+g of protein a day, based on your ideal body weight of [\d.]+ kg, to support muscle\.$/);
     expect(egfr(60)).toBe(protein({}));
@@ -232,7 +248,7 @@ describe('US-07 AC26: protein card', () => {
     expect(SUGGESTION_EVIDENCE['protein-target'].guidelines).toContain('KDIGO 2024');
     expect(card(plan({ labEgfr: 50, labEgfrDate: '2026-06-01' }), 'protein-target').references!.map((r) => r.url))
       .toContain('https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf');
-    expect(SUGGESTION_EVIDENCE['protein-target'].reason).toContain('Dr Brad lowers the target to 1.0 g/kg of ideal body weight; KDIGO 2024 suggests 0.8 g/kg of body weight for adults with chronic kidney disease, stages 3 to 5.');
+    expect(SUGGESTION_EVIDENCE['protein-target'].reason).toContain('Dr Brad lowers the target to 1.0 g/kg of ideal body weight; KDIGO 2024 suggests 0.8 g/kg of body weight for adults with chronic kidney disease, stages 3 to 5, who are not on dialysis.');
   });
 });
 
@@ -250,16 +266,20 @@ describe('US-07 AC27: colorectal order, skin, supplements, form', () => {
   });
 
   it('K3, K4: omega-3 names Dr Brad, for adults; the multivitamin card labels his view, the US card names no one', () => {
-    const cards = plan({});
+    const results = calculateHealthResults({ heightCm: 175, sex: 'male', birthYear: 1986 }, 'si', undefined, undefined, undefined, NOW);
+    const cards = results.suggestions;
     expect(card(cards, 'supplement-omega3').description).toContain('Dr Brad thinks it is reasonable for adults to consider up to 1 g a day');
-    expect(card(cards, 'supplement-micronutrient-base').description)
+    const general = card(cards, 'supplement-micronutrient-base');
+    expect(general.description)
       .toMatch(/ Guidelines do not recommend a daily multivitamin for everyone\. Taking one is Dr Brad's view\. Whether it suits you is worth discussing with your doctor or pharmacist\.$/);
-    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-micronutrient-base'])
-      .toMatch(/ This suggestion is not from a guideline\. Whether it suits you is worth discussing with your doctor or pharmacist\.$/);
-    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-micronutrient-base']).not.toContain('Dr Brad');
-    expect(card(cards, 'supplement-micronutrient-base').references!.map((r) => r.url)).toContain(USPSTF_2022);
-    expect(US_SUPPLEMENT_REFERENCES['supplement-micronutrient-base']!.map((r) => r.url)).toContain(USPSTF_2022);
-    expect(US_SUPPLEMENT_REFERENCES['supplement-micronutrient-base']!.map((r) => r.label).join(' ')).not.toMatch(/cancer|cardiovascular|heart/i);
+    expect(general.references!.map((r) => r.url)).toContain(USPSTF_2022);
+    // The card the US overlay draws: the guideline line comes before the vitamin K2 sentence.
+    const us = usProductSections(planSections(cards), results, true, 'web')!
+      .flatMap((s) => s.cards).flatMap((c) => c.suggestions).find((s) => s.id === 'supplement-micronutrient-base')!;
+    expect(us.description).toMatch(/dietary gaps\. This suggestion is not from a guideline\. If you take Warfarin /);
+    expect(us.description).not.toContain('Dr Brad');
+    expect(us.references!.map((r) => r.url)).toContain(USPSTF_2022);
+    expect(us.references!.map((r) => r.label).join(' ')).not.toMatch(/cancer|cardiovascular|heart/i);
   });
 
   it('F1, F3: form titles and step-up hints; the Ezetimibe question keeps its dose (a plain Yes records 10 mg)', () => {

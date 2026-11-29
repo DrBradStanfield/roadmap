@@ -127,7 +127,8 @@ describe('US-61 AC2-AC3: engine output never carries a product or a US variant, 
     expect(base).not.toMatch(/WHO|dementia/);
     expect(base).toContain('COSMOS');
     expect(base).toContain('Warfarin');
-    expect(card('supplement-micronutrient-base').description.startsWith(base.split(' If you take')[0])).toBe(true);
+    // The US card says "This suggestion is not from a guideline." in place of the general card's Dr Brad line (US-07 AC27).
+    expect(card('supplement-micronutrient-base').description.startsWith(base.split(' This suggestion is not from a guideline.')[0])).toBe(true);
     expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine']!).toBe('One of the most-studied supplements: a meta-analysis found creatine (3–5 g/day) significantly increases muscle strength and lean mass with resistance training. Whether it suits you is worth discussing with your doctor or pharmacist.');
     expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-lutein-zeaxanthin']!).toBe('Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density. Whether it suits you is worth discussing with your doctor or pharmacist.');
     expect(Object.values(US_SUPPLEMENT_DESCRIPTIONS).join(' ')).not.toMatch(PRODUCT_TEXT);

@@ -114,7 +114,7 @@ export function weightIntroText(bmi: number, reasons: string[], who: string): st
 /** W5: the SGLT2 inhibitor card, by today's HbA1c reason. */
 export const sglt2iText = (reasons: string[]) => reasons.includes(HBA1C_DIABETES_REASON)
   ? 'For type 2 diabetes with extra weight, guidelines list SGLT2 medicines, which also help with weight. Consider discussing Empagliflozin or Dapagliflozin with your doctor.'
-  : 'SGLT2 medicines are approved for diabetes, heart failure and kidney disease, not weight loss alone. Dr Brad includes them here for their heart and kidney benefits. Consider discussing Empagliflozin or Dapagliflozin with your doctor.';
+  : 'SGLT2 medicines are approved for type 2 diabetes, heart failure and kidney disease, not weight loss alone. Dr Brad includes them here for their heart and kidney benefits. Consider discussing Empagliflozin or Dapagliflozin with your doctor.';
 
 /** W6: the Metformin card, by today's HbA1c reason. */
 export const metforminText = (reasons: string[]) => reasons.includes(HBA1C_DIABETES_REASON)
@@ -133,15 +133,12 @@ export function proteinText(kidney: 'standard' | 'reduced' | 'low', grams: numbe
   return `If you have chronic kidney disease, kidney guidelines suggest less protein. ${target} ${grams}g a day here, based on your ideal weight of ${weight}. Ask your doctor what amount is safe for your kidneys.`;
 }
 
-// ---------------------------------------------------------------- Blood pressure (B1, B2)
+// ---------------------------------------------------------------- Blood pressure (B1)
 
-const BP_GOAL_BY_AGE = 'Dr Brad aims for below 120/80 under 65 and below 130/80 from 65.';
 /** B1: the stage 1 card's goal sentence. */
 export const bpStage1Goal = (age: number | undefined) => age === undefined
-  ? `${BP_GOAL_BY_AGE} Add your birth year to see yours.`
+  ? 'Dr Brad aims for below 120/80 under 65 and below 130/80 from 65. Add your birth year to see yours.'
   : `Dr Brad aims for below ${bpTargetFor(age)}/80. Ask your doctor what blood pressure goal is right for you.`;
-/** B2: the measure card's goal sentence; from 65 only the 130 half applies. */
-export const bpMeasureGoal = (age: number | undefined) => (bpTargetFor(age) === 130 ? 'Dr Brad aims for below 130/80 from 65.' : BP_GOAL_BY_AGE);
 
 // ---------------------------------------------------------------- Multivitamin (K4)
 

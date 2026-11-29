@@ -1074,10 +1074,9 @@ describe('generateSuggestions', () => {
       expect(card?.priority).toBe('attention');
       expect(card?.category).toBe('blood_pressure');
       expect(card?.title).toBe('Measure your blood pressure');
-      expect(card?.description).toBe('High blood pressure usually causes no symptoms, yet it raises the risk of stroke, heart attack and kidney disease. A simple automated upper-arm cuff at home is all you need. Sit quietly for a few minutes, then add your reading. Dr Brad aims for below 120/80 under 65 and below 130/80 from 65.');
-      // US-07 AC25 (Brad 2026-11-30): Dr Brad's goal by age; from 65 only the 130 half shows.
-      for (const age of [40, 64, undefined]) expect(bpCard({}, { age })?.description, `age ${age}`).toMatch(/ Dr Brad aims for below 120\/80 under 65 and below 130\/80 from 65\.$/);
-      for (const age of [65, 70]) expect(bpCard({}, { age })?.description, `age ${age}`).toMatch(/ Dr Brad aims for below 130\/80 from 65\.$/);
+      expect(card?.description).toBe('High blood pressure usually causes no symptoms, yet it raises the risk of stroke, heart attack and kidney disease. A simple automated upper-arm cuff at home is all you need. Sit quietly for a few minutes, then add your reading. Dr Brad aims for below 120/80 (130/80 if you\'re frail).');
+      // Brad 2026-11-02, restated 2026-11-30 (US-07 AC25): one target sentence at every age, frailty named; this card does not read the age rule.
+      for (const age of [40, 64, 65, 70, undefined]) expect(bpCard({}, { age })?.description, `age ${age}`).toContain("Dr Brad aims for below 120/80 (130/80 if you're frail).");
       // Its evidence reuses the plan's blood pressure references.
       expect(card?.references?.map(r => r.url)).toContain('https://doi.org/10.1161/HYP.0000000000000065');
       expect(card?.reason).toContain('no symptoms');
