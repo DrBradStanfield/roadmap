@@ -171,7 +171,8 @@
           "ingredients": [],
           "reason": "Higher protein intake supports muscle maintenance, metabolic health, and healthy aging. Research shows that 1.2g per kg of ideal body weight optimises muscle protein synthesis. If kidney function is reduced (eGFR below 45), Dr Brad lowers the target to 1.0 g/kg of ideal body weight; KDIGO 2024 suggests 0.8 g/kg of body weight for adults with chronic kidney disease, stages 3 to 5.",
           "guidelines": [
-            "ISSN 2017"
+            "ISSN 2017",
+            "KDIGO 2024"
           ],
           "references": [
             {
@@ -189,6 +190,10 @@
             {
               "label": "Tagawa 2021 – Protein dose-response for muscle mass (Nutr Rev)",
               "url": "https://doi.org/10.1093/nutrit/nuaa104"
+            },
+            {
+              "label": "KDIGO 2024 – Clinical practice guideline for the evaluation and management of CKD",
+              "url": "https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf"
             }
           ]
         },
@@ -336,7 +341,9 @@
           "description": "Guidelines usually start weight medicines at BMI 30, or 27 with a health condition. With a BMI of 25.2 and elevated blood pressure, Dr Brad's plan raises them earlier, alongside diet, exercise and sleep. A doctor may not prescribe at this BMI. Consider discussing Tirzepatide or Semaglutide with your doctor.",
           "ingredients": [],
           "reason": "GLP-1 receptor agonists like Tirzepatide and Semaglutide have been shown in large randomised trials to produce significant, sustained weight loss alongside improvements in blood sugar, blood pressure, and triglycerides. This plan lists Tirzepatide first because of its dual GIP/GLP-1 mechanism, which may provide greater weight loss. These medications work best alongside diet, exercise, and sleep optimisation.\n\nWeight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition. The Endocrine Society guideline (2015) uses the same lines, names high blood pressure, dyslipidaemia, type 2 diabetes and obstructive sleep apnea as examples, and pairs the medicine with diet, exercise and behaviour change. This plan suggests discussing them at a BMI of 30 or more, above 28 unless your waist is in the healthy range, and from 25 when a marker is raised: HbA1c, blood pressure, triglycerides, cholesterol or waist size. The plan cannot see diagnoses such as sleep apnea, and one raised blood pressure reading is not a diagnosis. No guideline supports a BMI below 27, or 27 to 30 without a qualifying condition, and a doctor may not agree to prescribe below the licensed ones. The cholesterol lines (ApoB 130 mg/dL, LDL-C 160 mg/dL, non-HDL-C 190 mg/dL or more) are the risk-enhancing levels in the 2018 AHA/ACC cholesterol guideline, which uses them to guide statin decisions, not weight medication.",
-          "guidelines": [],
+          "guidelines": [
+            "Endocrine Society 2015"
+          ],
           "references": [
             {
               "label": "Wilding 2021 – Semaglutide for overweight/obesity: STEP 1 trial (NEJM)",
@@ -349,6 +356,10 @@
             {
               "label": "Grundy 2018 – AHA/ACC cholesterol guideline: risk-enhancing factors (Circulation)",
               "url": "https://doi.org/10.1161/CIR.0000000000000625"
+            },
+            {
+              "label": "Apovian 2015 – Pharmacological management of obesity: Endocrine Society guideline (JCEM)",
+              "url": "https://academic.oup.com/jcem/article/100/2/342/2813109"
             }
           ]
         },
@@ -522,6 +533,10 @@
             {
               "label": "Theuwissen 2013 – Low-dose vitamin K2 (MK-7) and oral anticoagulant stability (J Thromb Haemost)",
               "url": "https://doi.org/10.1111/jth.12203"
+            },
+            {
+              "label": "USPSTF 2022 – Vitamin, mineral and multivitamin supplementation: recommendation statement",
+              "url": "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/vitamin-supplementation-to-prevent-cvd-and-cancer-preventive-medication"
             }
           ]
         },
@@ -974,7 +989,8 @@
           "ingredients": [],
           "reason": "Higher protein intake supports muscle maintenance, metabolic health, and healthy aging. Research shows that 1.2g per kg of ideal body weight optimises muscle protein synthesis. If kidney function is reduced (eGFR below 45), Dr Brad lowers the target to 1.0 g/kg of ideal body weight; KDIGO 2024 suggests 0.8 g/kg of body weight for adults with chronic kidney disease, stages 3 to 5.",
           "guidelines": [
-            "ISSN 2017"
+            "ISSN 2017",
+            "KDIGO 2024"
           ],
           "references": [
             {
@@ -992,6 +1008,10 @@
             {
               "label": "Tagawa 2021 – Protein dose-response for muscle mass (Nutr Rev)",
               "url": "https://doi.org/10.1093/nutrit/nuaa104"
+            },
+            {
+              "label": "KDIGO 2024 – Clinical practice guideline for the evaluation and management of CKD",
+              "url": "https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf"
             }
           ]
         },
@@ -1139,7 +1159,9 @@
           "description": "With a BMI of 25.2 and an HbA1c in the diabetes range and elevated blood pressure: Tirzepatide and Semaglutide are approved for type 2 diabetes at any weight. Consider discussing them with your doctor, alongside diet, exercise and sleep.",
           "ingredients": [],
           "reason": "GLP-1 receptor agonists like Tirzepatide and Semaglutide have been shown in large randomised trials to produce significant, sustained weight loss alongside improvements in blood sugar, blood pressure, and triglycerides. This plan lists Tirzepatide first because of its dual GIP/GLP-1 mechanism, which may provide greater weight loss. These medications work best alongside diet, exercise, and sleep optimisation.\n\nWeight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition. The Endocrine Society guideline (2015) uses the same lines, names high blood pressure, dyslipidaemia, type 2 diabetes and obstructive sleep apnea as examples, and pairs the medicine with diet, exercise and behaviour change. This plan suggests discussing them at a BMI of 30 or more, above 28 unless your waist is in the healthy range, and from 25 when a marker is raised: HbA1c, blood pressure, triglycerides, cholesterol or waist size. The plan cannot see diagnoses such as sleep apnea, and one raised blood pressure reading is not a diagnosis. No guideline supports a BMI below 27, or 27 to 30 without a qualifying condition, and a doctor may not agree to prescribe below the licensed ones. The cholesterol lines (ApoB 130 mg/dL, LDL-C 160 mg/dL, non-HDL-C 190 mg/dL or more) are the risk-enhancing levels in the 2018 AHA/ACC cholesterol guideline, which uses them to guide statin decisions, not weight medication.",
-          "guidelines": [],
+          "guidelines": [
+            "Endocrine Society 2015"
+          ],
           "references": [
             {
               "label": "Wilding 2021 – Semaglutide for overweight/obesity: STEP 1 trial (NEJM)",
@@ -1152,6 +1174,10 @@
             {
               "label": "Grundy 2018 – AHA/ACC cholesterol guideline: risk-enhancing factors (Circulation)",
               "url": "https://doi.org/10.1161/CIR.0000000000000625"
+            },
+            {
+              "label": "Apovian 2015 – Pharmacological management of obesity: Endocrine Society guideline (JCEM)",
+              "url": "https://academic.oup.com/jcem/article/100/2/342/2813109"
             }
           ]
         },
@@ -1343,6 +1369,10 @@
             {
               "label": "Theuwissen 2013 – Low-dose vitamin K2 (MK-7) and oral anticoagulant stability (J Thromb Haemost)",
               "url": "https://doi.org/10.1111/jth.12203"
+            },
+            {
+              "label": "USPSTF 2022 – Vitamin, mineral and multivitamin supplementation: recommendation statement",
+              "url": "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/vitamin-supplementation-to-prevent-cvd-and-cancer-preventive-medication"
             }
           ]
         },
@@ -1795,7 +1825,8 @@
           "ingredients": [],
           "reason": "Higher protein intake supports muscle maintenance, metabolic health, and healthy aging. Research shows that 1.2g per kg of ideal body weight optimises muscle protein synthesis. If kidney function is reduced (eGFR below 45), Dr Brad lowers the target to 1.0 g/kg of ideal body weight; KDIGO 2024 suggests 0.8 g/kg of body weight for adults with chronic kidney disease, stages 3 to 5.",
           "guidelines": [
-            "ISSN 2017"
+            "ISSN 2017",
+            "KDIGO 2024"
           ],
           "references": [
             {
@@ -1813,6 +1844,10 @@
             {
               "label": "Tagawa 2021 – Protein dose-response for muscle mass (Nutr Rev)",
               "url": "https://doi.org/10.1093/nutrit/nuaa104"
+            },
+            {
+              "label": "KDIGO 2024 – Clinical practice guideline for the evaluation and management of CKD",
+              "url": "https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf"
             }
           ]
         },
@@ -1960,7 +1995,9 @@
           "description": "With a BMI of 25.2 and an HbA1c in the diabetes range and elevated blood pressure: Tirzepatide and Semaglutide are approved for type 2 diabetes at any weight. Consider discussing them with your doctor, alongside diet, exercise and sleep.",
           "ingredients": [],
           "reason": "GLP-1 receptor agonists like Tirzepatide and Semaglutide have been shown in large randomised trials to produce significant, sustained weight loss alongside improvements in blood sugar, blood pressure, and triglycerides. This plan lists Tirzepatide first because of its dual GIP/GLP-1 mechanism, which may provide greater weight loss. These medications work best alongside diet, exercise, and sleep optimisation.\n\nWeight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition. The Endocrine Society guideline (2015) uses the same lines, names high blood pressure, dyslipidaemia, type 2 diabetes and obstructive sleep apnea as examples, and pairs the medicine with diet, exercise and behaviour change. This plan suggests discussing them at a BMI of 30 or more, above 28 unless your waist is in the healthy range, and from 25 when a marker is raised: HbA1c, blood pressure, triglycerides, cholesterol or waist size. The plan cannot see diagnoses such as sleep apnea, and one raised blood pressure reading is not a diagnosis. No guideline supports a BMI below 27, or 27 to 30 without a qualifying condition, and a doctor may not agree to prescribe below the licensed ones. The cholesterol lines (ApoB 130 mg/dL, LDL-C 160 mg/dL, non-HDL-C 190 mg/dL or more) are the risk-enhancing levels in the 2018 AHA/ACC cholesterol guideline, which uses them to guide statin decisions, not weight medication.",
-          "guidelines": [],
+          "guidelines": [
+            "Endocrine Society 2015"
+          ],
           "references": [
             {
               "label": "Wilding 2021 – Semaglutide for overweight/obesity: STEP 1 trial (NEJM)",
@@ -1973,6 +2010,10 @@
             {
               "label": "Grundy 2018 – AHA/ACC cholesterol guideline: risk-enhancing factors (Circulation)",
               "url": "https://doi.org/10.1161/CIR.0000000000000625"
+            },
+            {
+              "label": "Apovian 2015 – Pharmacological management of obesity: Endocrine Society guideline (JCEM)",
+              "url": "https://academic.oup.com/jcem/article/100/2/342/2813109"
             }
           ]
         },
@@ -2164,6 +2205,10 @@
             {
               "label": "Theuwissen 2013 – Low-dose vitamin K2 (MK-7) and oral anticoagulant stability (J Thromb Haemost)",
               "url": "https://doi.org/10.1111/jth.12203"
+            },
+            {
+              "label": "USPSTF 2022 – Vitamin, mineral and multivitamin supplementation: recommendation statement",
+              "url": "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/vitamin-supplementation-to-prevent-cvd-and-cancer-preventive-medication"
             }
           ]
         },
@@ -2791,7 +2836,8 @@
           "ingredients": [],
           "reason": "Higher protein intake supports muscle maintenance, metabolic health, and healthy aging. Research shows that 1.2g per kg of ideal body weight optimises muscle protein synthesis. If kidney function is reduced (eGFR below 45), Dr Brad lowers the target to 1.0 g/kg of ideal body weight; KDIGO 2024 suggests 0.8 g/kg of body weight for adults with chronic kidney disease, stages 3 to 5.",
           "guidelines": [
-            "ISSN 2017"
+            "ISSN 2017",
+            "KDIGO 2024"
           ],
           "references": [
             {
@@ -2809,6 +2855,10 @@
             {
               "label": "Tagawa 2021 – Protein dose-response for muscle mass (Nutr Rev)",
               "url": "https://doi.org/10.1093/nutrit/nuaa104"
+            },
+            {
+              "label": "KDIGO 2024 – Clinical practice guideline for the evaluation and management of CKD",
+              "url": "https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf"
             }
           ]
         },
@@ -2913,7 +2963,9 @@
           "description": "Guidelines usually start weight medicines at BMI 30, or 27 with a health condition. With a BMI of 25.2 and elevated blood pressure, Dr Brad's plan raises them earlier, alongside diet, exercise and sleep. A doctor may not prescribe at this BMI. Consider discussing Tirzepatide or Semaglutide with your doctor.",
           "ingredients": [],
           "reason": "GLP-1 receptor agonists like Tirzepatide and Semaglutide have been shown in large randomised trials to produce significant, sustained weight loss alongside improvements in blood sugar, blood pressure, and triglycerides. This plan lists Tirzepatide first because of its dual GIP/GLP-1 mechanism, which may provide greater weight loss. These medications work best alongside diet, exercise, and sleep optimisation.\n\nWeight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition. The Endocrine Society guideline (2015) uses the same lines, names high blood pressure, dyslipidaemia, type 2 diabetes and obstructive sleep apnea as examples, and pairs the medicine with diet, exercise and behaviour change. This plan suggests discussing them at a BMI of 30 or more, above 28 unless your waist is in the healthy range, and from 25 when a marker is raised: HbA1c, blood pressure, triglycerides, cholesterol or waist size. The plan cannot see diagnoses such as sleep apnea, and one raised blood pressure reading is not a diagnosis. No guideline supports a BMI below 27, or 27 to 30 without a qualifying condition, and a doctor may not agree to prescribe below the licensed ones. The cholesterol lines (ApoB 130 mg/dL, LDL-C 160 mg/dL, non-HDL-C 190 mg/dL or more) are the risk-enhancing levels in the 2018 AHA/ACC cholesterol guideline, which uses them to guide statin decisions, not weight medication.",
-          "guidelines": [],
+          "guidelines": [
+            "Endocrine Society 2015"
+          ],
           "references": [
             {
               "label": "Wilding 2021 – Semaglutide for overweight/obesity: STEP 1 trial (NEJM)",
@@ -2926,6 +2978,10 @@
             {
               "label": "Grundy 2018 – AHA/ACC cholesterol guideline: risk-enhancing factors (Circulation)",
               "url": "https://doi.org/10.1161/CIR.0000000000000625"
+            },
+            {
+              "label": "Apovian 2015 – Pharmacological management of obesity: Endocrine Society guideline (JCEM)",
+              "url": "https://academic.oup.com/jcem/article/100/2/342/2813109"
             }
           ]
         },
@@ -3063,6 +3119,10 @@
             {
               "label": "Theuwissen 2013 – Low-dose vitamin K2 (MK-7) and oral anticoagulant stability (J Thromb Haemost)",
               "url": "https://doi.org/10.1111/jth.12203"
+            },
+            {
+              "label": "USPSTF 2022 – Vitamin, mineral and multivitamin supplementation: recommendation statement",
+              "url": "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/vitamin-supplementation-to-prevent-cvd-and-cancer-preventive-medication"
             }
           ]
         },
@@ -3595,7 +3655,8 @@
           "ingredients": [],
           "reason": "Higher protein intake supports muscle maintenance, metabolic health, and healthy aging. Research shows that 1.2g per kg of ideal body weight optimises muscle protein synthesis. If kidney function is reduced (eGFR below 45), Dr Brad lowers the target to 1.0 g/kg of ideal body weight; KDIGO 2024 suggests 0.8 g/kg of body weight for adults with chronic kidney disease, stages 3 to 5.",
           "guidelines": [
-            "ISSN 2017"
+            "ISSN 2017",
+            "KDIGO 2024"
           ],
           "references": [
             {
@@ -3613,6 +3674,10 @@
             {
               "label": "Tagawa 2021 – Protein dose-response for muscle mass (Nutr Rev)",
               "url": "https://doi.org/10.1093/nutrit/nuaa104"
+            },
+            {
+              "label": "KDIGO 2024 – Clinical practice guideline for the evaluation and management of CKD",
+              "url": "https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf"
             }
           ]
         },
@@ -3812,7 +3877,9 @@
           "description": "Guidelines consider weight medicines at BMI 27 to 29.9 only with a diagnosed health condition. Dr Brad's plan raises them at this BMI, alongside diet, exercise and sleep. Consider discussing Tirzepatide or Semaglutide with your doctor.",
           "ingredients": [],
           "reason": "GLP-1 receptor agonists like Tirzepatide and Semaglutide have been shown in large randomised trials to produce significant, sustained weight loss alongside improvements in blood sugar, blood pressure, and triglycerides. This plan lists Tirzepatide first because of its dual GIP/GLP-1 mechanism, which may provide greater weight loss. These medications work best alongside diet, exercise, and sleep optimisation.\n\nWeight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition. The Endocrine Society guideline (2015) uses the same lines, names high blood pressure, dyslipidaemia, type 2 diabetes and obstructive sleep apnea as examples, and pairs the medicine with diet, exercise and behaviour change. This plan suggests discussing them at a BMI of 30 or more, above 28 unless your waist is in the healthy range, and from 25 when a marker is raised: HbA1c, blood pressure, triglycerides, cholesterol or waist size. The plan cannot see diagnoses such as sleep apnea, and one raised blood pressure reading is not a diagnosis. No guideline supports a BMI below 27, or 27 to 30 without a qualifying condition, and a doctor may not agree to prescribe below the licensed ones. The cholesterol lines (ApoB 130 mg/dL, LDL-C 160 mg/dL, non-HDL-C 190 mg/dL or more) are the risk-enhancing levels in the 2018 AHA/ACC cholesterol guideline, which uses them to guide statin decisions, not weight medication.",
-          "guidelines": [],
+          "guidelines": [
+            "Endocrine Society 2015"
+          ],
           "references": [
             {
               "label": "Wilding 2021 – Semaglutide for overweight/obesity: STEP 1 trial (NEJM)",
@@ -3825,6 +3892,10 @@
             {
               "label": "Grundy 2018 – AHA/ACC cholesterol guideline: risk-enhancing factors (Circulation)",
               "url": "https://doi.org/10.1161/CIR.0000000000000625"
+            },
+            {
+              "label": "Apovian 2015 – Pharmacological management of obesity: Endocrine Society guideline (JCEM)",
+              "url": "https://academic.oup.com/jcem/article/100/2/342/2813109"
             }
           ]
         },
@@ -4077,6 +4148,10 @@
             {
               "label": "Theuwissen 2013 – Low-dose vitamin K2 (MK-7) and oral anticoagulant stability (J Thromb Haemost)",
               "url": "https://doi.org/10.1111/jth.12203"
+            },
+            {
+              "label": "USPSTF 2022 – Vitamin, mineral and multivitamin supplementation: recommendation statement",
+              "url": "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/vitamin-supplementation-to-prevent-cvd-and-cancer-preventive-medication"
             }
           ]
         },

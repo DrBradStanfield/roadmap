@@ -118,6 +118,13 @@ const REFS_SGLT2I: SuggestionReference[] = [
 /** L2, L3: the 2019 European order and Dr Brad's (US-07 AC23). */
 const EZETIMIBE_ORDER = 'The 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person\'s heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.';
 
+/** The weight-medicine guideline: licence lines, examples of weight-related conditions, Rec 3.1 (US-07 AC24). */
+const REF_ENDOCRINE_2015: SuggestionReference = { label: 'Apovian 2015 – Pharmacological management of obesity: Endocrine Society guideline (JCEM)', url: 'https://academic.oup.com/jcem/article/100/2/342/2813109' };
+/** KDIGO 2024 Rec 3.3.1.1: 0.8 g/kg body weight a day in CKD stages 3 to 5 (US-07 AC26). */
+const REF_KDIGO_2024_CKD: SuggestionReference = { label: 'KDIGO 2024 – Clinical practice guideline for the evaluation and management of CKD', url: 'https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf' };
+/** USPSTF 2022 on multivitamins (US-07 AC27). The label names no disease: it also shows on the US product card (US-61). */
+const REF_USPSTF_2022_VITAMINS: SuggestionReference = { label: 'USPSTF 2022 – Vitamin, mineral and multivitamin supplementation: recommendation statement', url: 'https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/vitamin-supplementation-to-prevent-cvd-and-cancer-preventive-medication' };
+
 const REFS_BP_TRIALS: SuggestionReference[] = [
   { label: 'SPRINT 2015 – Intensive BP lowering <120 mmHg (NEJM)', url: 'https://doi.org/10.1056/NEJMoa1511939' },
   { label: 'Liu 2024 – ESPRIT: intensive BP lowering incl. diabetes (Lancet)', url: 'https://doi.org/10.1016/S0140-6736(24)01028-6' },
@@ -144,7 +151,7 @@ const REF_MPOD: SuggestionReference = { label: 'Wilson 2021 – Lutein/zeaxanthi
  */
 export const US_SUPPLEMENT_REFERENCES: Readonly<Partial<Record<UsProductCardId, SuggestionReference[]>>> = {
   // No WHO dementia guideline.
-  'supplement-micronutrient-base': [...REFS_COSMOS, REF_K2_VKA],
+  'supplement-micronutrient-base': [...REFS_COSMOS, REF_K2_VKA, REF_USPSTF_2022_VITAMINS],
   // No cognition or memory references.
   'supplement-creatine': [REF_CREATINE_STRENGTH],
   // No macular degeneration trials.
@@ -178,8 +185,8 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
 
   'protein-target': {
     reason: 'Higher protein intake supports muscle maintenance, metabolic health, and healthy aging. Research shows that 1.2g per kg of ideal body weight optimises muscle protein synthesis. If kidney function is reduced (eGFR below 45), Dr Brad lowers the target to 1.0 g/kg of ideal body weight; KDIGO 2024 suggests 0.8 g/kg of body weight for adults with chronic kidney disease, stages 3 to 5.',
-    guidelines: ['ISSN 2017'],
-    references: REFS_PROTEIN,
+    guidelines: ['ISSN 2017', 'KDIGO 2024'],
+    references: [...REFS_PROTEIN, REF_KDIGO_2024_CKD],
   },
 
   'low-salt': {
@@ -256,8 +263,8 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
 
   'weight-med-glp1': {
     reason: 'GLP-1 receptor agonists like Tirzepatide and Semaglutide have been shown in large randomised trials to produce significant, sustained weight loss alongside improvements in blood sugar, blood pressure, and triglycerides. This plan lists Tirzepatide first because of its dual GIP/GLP-1 mechanism, which may provide greater weight loss. These medications work best alongside diet, exercise, and sleep optimisation.' + WEIGHT_MED_TRIGGER_NOTE,
-    guidelines: [],
-    references: [...REFS_GLP1, REF_CHOLESTEROL_2018],
+    guidelines: ['Endocrine Society 2015'],
+    references: [...REFS_GLP1, REF_CHOLESTEROL_2018, REF_ENDOCRINE_2015],
   },
 
   'weight-med-glp1-dose': {
@@ -279,15 +286,17 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'weight-med-sglt2i': {
-    reason: 'SGLT2 inhibitors (Empagliflozin, Dapagliflozin) work by a different mechanism to GLP-1 medications — they cause the kidneys to excrete excess glucose. Beyond modest weight loss, they provide proven cardiovascular and kidney protection in some populations, making them a valuable addition for metabolic health.',
-    guidelines: [],
-    references: REFS_SGLT2I,
+    reason: 'SGLT2 inhibitors (Empagliflozin, Dapagliflozin) work by a different mechanism to GLP-1 medications — they cause the kidneys to excrete excess glucose. Beyond modest weight loss, they provide proven cardiovascular and kidney protection in some populations, making them a valuable addition for metabolic health. No guideline recommends SGLT2 inhibitors for weight alone; for weight alone, this step is Dr Brad\'s.',
+    guidelines: ['Endocrine Society 2015'],
+    references: [...REFS_SGLT2I, REF_ENDOCRINE_2015],
   },
 
   'weight-med-metformin': {
-    reason: 'Metformin has been used for decades to improve blood sugar control. The Diabetes Prevention Program (DPP) trial showed that Metformin reduced the move from prediabetes to diabetes by about a third versus placebo; lifestyle change did more. Extended-release formulations cause fewer gastrointestinal side effects.',
-    guidelines: [],
+    reason: 'Metformin has been used for decades to improve blood sugar control. The Diabetes Prevention Program (DPP) trial showed that Metformin reduced the move from prediabetes to diabetes by about a third versus placebo; lifestyle change did more. Extended-release formulations cause fewer gastrointestinal side effects. No guideline recommends Metformin for weight alone; for weight alone, this step is Dr Brad\'s.',
+    guidelines: ['ADA Standards of Care', 'Endocrine Society 2015'],
     references: [
+      { label: 'ADA – Standards of Medical Care in Diabetes', url: 'https://diabetesjournals.org/care/issue/47/Supplement_1' },
+      REF_ENDOCRINE_2015,
       { label: 'Knowler 2002 – Diabetes Prevention Program: lifestyle or metformin & incidence of type 2 diabetes (NEJM)', url: 'https://doi.org/10.1056/NEJMoa012512' },
       { label: 'Lee 2021 – Metformin & mortality in Diabetes Prevention Program (Diabetes Care)', url: 'https://doi.org/10.2337/dc21-1046' },
     ],
@@ -295,8 +304,8 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
 
   'weight-glp1': {
     reason: 'GLP-1 receptor agonists like Tirzepatide and Semaglutide have been shown in large randomised trials to produce significant weight loss alongside improvements in metabolic health. These medications work best as part of a comprehensive approach including diet, exercise, and sleep.' + WEIGHT_MED_TRIGGER_NOTE,
-    guidelines: [],
-    references: [...REFS_GLP1, REF_CHOLESTEROL_2018],
+    guidelines: ['Endocrine Society 2015'],
+    references: [...REFS_GLP1, REF_CHOLESTEROL_2018, REF_ENDOCRINE_2015],
   },
 
   // ── General ────────────────────────────────────────────────
@@ -519,12 +528,13 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   // ── Supplements ────────────────────────────────────────────
 
   'supplement-micronutrient-base': {
-    reason: 'A comprehensive daily supplement can help fill nutritional gaps. The COSMOS trial enrolled men aged 60 and over and women aged 65 and over. A meta-analysis of its three cognition sub-studies (about 5,200 people) found that a daily multivitamin-mineral improved global cognition and episodic memory compared with placebo. The effect on global cognition was equivalent to about 2 years less cognitive ageing. This suggests broad micronutrient support may benefit brain health alongside physical health.\n\nThe WHO 2026 guideline on reducing the risk of cognitive decline and dementia recommends against vitamin B, vitamin E, omega-3 and multivitamin-mineral supplements for that purpose in people without a diagnosed deficiency. It is a strong recommendation based on moderate-certainty evidence; WHO gave the reason as \'unexpected harmful effects that outweigh any potential benefits\'. It kept its 2019 recommendation without reassessing supplements, and it did not cite the COSMOS trials.\n\nThe base includes vitamin K2. In healthy volunteers taking a vitamin K antagonist, MK-7 (a form of vitamin K2) at 10 to 20 mcg a day lowered the INR enough to matter clinically in at least 40 to 60% of people, and 45 mcg a day lowered the group\'s average INR by about 40%. The study authors concluded that MK-7 supplements should be avoided with vitamin K antagonist therapy. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.',
+    reason: 'A comprehensive daily supplement can help fill nutritional gaps. The COSMOS trial enrolled men aged 60 and over and women aged 65 and over. A meta-analysis of its three cognition sub-studies (about 5,200 people) found that a daily multivitamin-mineral improved global cognition and episodic memory compared with placebo. The effect on global cognition was equivalent to about 2 years less cognitive ageing. This suggests broad micronutrient support may benefit brain health alongside physical health.\n\nThe WHO 2026 guideline on reducing the risk of cognitive decline and dementia recommends against vitamin B, vitamin E, omega-3 and multivitamin-mineral supplements for that purpose in people without a diagnosed deficiency. It is a strong recommendation based on moderate-certainty evidence; WHO gave the reason as \'unexpected harmful effects that outweigh any potential benefits\'. It kept its 2019 recommendation without reassessing supplements, and it did not cite the COSMOS trials.\n\nThe US Preventive Services Task Force (2022) found the evidence insufficient to weigh the benefits and harms of multivitamins for preventing heart disease or cancer in non-pregnant adults. Suggesting one daily is Dr Brad\'s view.\n\nThe base includes vitamin K2. In healthy volunteers taking a vitamin K antagonist, MK-7 (a form of vitamin K2) at 10 to 20 mcg a day lowered the INR enough to matter clinically in at least 40 to 60% of people, and 45 mcg a day lowered the group\'s average INR by about 40%. The study authors concluded that MK-7 supplements should be avoided with vitamin K antagonist therapy. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.',
     guidelines: [],
     references: [
       ...REFS_COSMOS,
       REF_WHO_DEMENTIA_2026,
       REF_K2_VKA,
+      REF_USPSTF_2022_VITAMINS,
     ],
   },
 

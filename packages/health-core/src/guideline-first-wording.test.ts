@@ -9,11 +9,13 @@ import { generateSuggestions, weightMedIntro } from './suggestions';
 import { calculateHealthResults, getBMICategory } from './calculations';
 import { MEDICATION_TEXT, medicationForm, screeningForm } from './input-form';
 import { US_SUPPLEMENT_DESCRIPTIONS, lipidMarkerFor, weightMedicationTrigger } from './suggestions';
-import { SUGGESTION_EVIDENCE } from './evidence';
+import { SUGGESTION_EVIDENCE, US_SUPPLEMENT_REFERENCES } from './evidence';
 import { toCanonicalValue, type UnitSystem } from './units';
 import type { HealthInputs, HealthResults, MedicationInputs, ScreeningInputs, Suggestion } from './types';
 
 const ldlMg = (mg: number) => toCanonicalValue('ldl', mg, 'conventional');
+const ENDOCRINE_2015 = 'https://academic.oup.com/jcem/article/100/2/342/2813109';
+const USPSTF_2022 = 'https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/vitamin-supplementation-to-prevent-cvd-and-cancer-preventive-medication';
 /** The L1 sentence at LDL-c 3.0 mmol/L, and the ruled pregnancy sentences (US-07 AC14). */
 const LDL_3 = 'Your LDL-c is 3.0 mmol/L. Guidelines set goals by heart risk. Dr Brad aims for below 1.4 mmol/L, the guideline goal for very high risk.';
 const UNSTUDIED = 'Not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be.';
@@ -183,6 +185,16 @@ describe('US-07 AC24: weight cards', () => {
     expect(metformin({ hba1c: 50 })).toBe('If type 2 diabetes is confirmed, Metformin is a long-used diabetes medicine. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.');
     expect(metformin({ hba1c: 40 })).toBe('Guidelines consider Metformin for some people with prediabetes to help prevent type 2 diabetes, and it is also a standard diabetes medicine. Consider discussing Metformin with your doctor.');
     expect(metformin({})).toBe('Metformin is a diabetes medicine. For weight alone, including it here is Dr Brad\'s view. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.');
+    expect(SUGGESTION_EVIDENCE['weight-med-sglt2i'].reason).toMatch(/ No guideline recommends SGLT2 inhibitors for weight alone; for weight alone, this step is Dr Brad's\.$/);
+    expect(SUGGESTION_EVIDENCE['weight-med-metformin'].reason).toMatch(/ No guideline recommends Metformin for weight alone; for weight alone, this step is Dr Brad's\.$/);
+  });
+
+  it('W1, W5, W6: the weight medicine cards cite the Endocrine Society guideline; Metformin also the ADA Standards', () => {
+    for (const id of ['weight-glp1', 'weight-med-glp1', 'weight-med-sglt2i', 'weight-med-metformin']) {
+      expect(SUGGESTION_EVIDENCE[id].guidelines, id).toContain('Endocrine Society 2015');
+      expect(SUGGESTION_EVIDENCE[id].references!.map((r) => r.url), id).toContain(ENDOCRINE_2015);
+    }
+    expect(SUGGESTION_EVIDENCE['weight-med-metformin'].guidelines).toContain('ADA Standards of Care');
   });
 
   it('W1: the Sources note gives the licence lines and what the plan cannot see', () => {
@@ -217,6 +229,9 @@ describe('US-07 AC26: protein card', () => {
     expect(egfr(60)).toBe(protein({}));
     for (const e of [45, 59]) expect(egfr(e), `eGFR ${e}`).toMatch(/^If you have chronic kidney disease, kidney guidelines suggest less protein\. Dr Brad's plan suggests \d+g a day here, based on your ideal weight of [\d.]+ kg\. Ask your doctor what amount is safe for your kidneys\.$/);
     expect(egfr(44)).toMatch(/^If you have chronic kidney disease, kidney guidelines suggest less protein\. Dr Brad lowers his target to \d+g a day here, based on your ideal weight of [\d.]+ kg\. Ask your doctor what amount is safe for your kidneys\.$/);
+    expect(SUGGESTION_EVIDENCE['protein-target'].guidelines).toContain('KDIGO 2024');
+    expect(card(plan({ labEgfr: 50, labEgfrDate: '2026-06-01' }), 'protein-target').references!.map((r) => r.url))
+      .toContain('https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf');
     expect(SUGGESTION_EVIDENCE['protein-target'].reason).toContain('Dr Brad lowers the target to 1.0 g/kg of ideal body weight; KDIGO 2024 suggests 0.8 g/kg of body weight for adults with chronic kidney disease, stages 3 to 5.');
   });
 });
@@ -242,6 +257,9 @@ describe('US-07 AC27: colorectal order, skin, supplements, form', () => {
     expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-micronutrient-base'])
       .toMatch(/ This suggestion is not from a guideline\. Whether it suits you is worth discussing with your doctor or pharmacist\.$/);
     expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-micronutrient-base']).not.toContain('Dr Brad');
+    expect(card(cards, 'supplement-micronutrient-base').references!.map((r) => r.url)).toContain(USPSTF_2022);
+    expect(US_SUPPLEMENT_REFERENCES['supplement-micronutrient-base']!.map((r) => r.url)).toContain(USPSTF_2022);
+    expect(US_SUPPLEMENT_REFERENCES['supplement-micronutrient-base']!.map((r) => r.label).join(' ')).not.toMatch(/cancer|cardiovascular|heart/i);
   });
 
   it('F1, F3: form titles and step-up hints; the Ezetimibe question keeps its dose (a plain Yes records 10 mg)', () => {

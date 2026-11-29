@@ -238,7 +238,7 @@ export const METRIC_GUIDES: Record<string, MetricGuide> = {
   },
   glp1: {
     title: 'GLP-1 medications',
-    whatItIs: 'Medicines that copy gut hormones, taken as a weekly injection or a daily tablet. The app lists Semaglutide (weekly injection or daily tablet), Dulaglutide and Tirzepatide, which acts on two hormones, GLP-1 and GIP.',
+    whatItIs: 'Medicines that copy gut hormones, taken as a weekly injection or a daily tablet. The app lists Semaglutide, Dulaglutide and Tirzepatide, which acts on two hormones, GLP-1 and GIP.',
     whyItMatters: 'In large trials, Semaglutide and Tirzepatide led to substantial weight loss, with better blood sugar, blood pressure and triglycerides. Weight tends to return after stopping, so they are usually taken long term.',
     howTo: { heading: WORKS, points: [
       'They reduce appetite, slow stomach emptying and help release insulin after meals.',
