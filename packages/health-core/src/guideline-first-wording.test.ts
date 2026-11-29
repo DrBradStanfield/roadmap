@@ -148,8 +148,8 @@ describe('US-07 AC23: cholesterol cards', () => {
     expect(SUGGESTION_EVIDENCE['non-hdl-borderline'].reason).toContain(above);
     for (const id of ['ldl-borderline', 'non-hdl-borderline']) expect(SUGGESTION_EVIDENCE[id].reason, id).not.toMatch(/as normal/);
     expect(SUGGESTION_EVIDENCE['apob-borderline'].reason).toBe('ApoB measures the total number of atherogenic particles in your blood. Guidelines set ApoB goals by heart risk. Dr Brad uses a lower target than those goals, based on the Ez-PAVE trial of LDL-C targets and the PESA study, which showed that cumulative LDL/ApoB exposure drives atherosclerosis even in young, apparently healthy adults. This is why your result shows as borderline rather than normal.');
-    const borderlineLipids = Object.keys(SUGGESTION_EVIDENCE).filter(id => /^(apob|ldl|non-hdl)-borderline$/.test(id));
-    expect(borderlineLipids.sort()).toEqual(['apob-borderline', 'ldl-borderline', 'non-hdl-borderline']);
+    const borderlineLipids = Object.keys(SUGGESTION_EVIDENCE).filter(id => /^(apob|ldl|non-hdl|lpa|total-chol)-borderline$/.test(id));
+    expect(borderlineLipids.sort()).toEqual(['apob-borderline', 'ldl-borderline', 'lpa-borderline', 'non-hdl-borderline', 'total-chol-borderline']);
     for (const id of borderlineLipids) expect(SUGGESTION_EVIDENCE[id].reason, id).not.toContain('classify this level as normal');
     expect(SUGGESTION_EVIDENCE['med-statin-switch'].reason).toBe('Different statins vary in potency. Rosuvastatin 40mg provides the highest LDL reduction (~63%), while some other statins max out at lower potencies, so a more potent statin can lower LDL further. The 2019 European guideline adds other medicines when the goal is not reached on a maximally tolerated statin. Suggesting the switch after Ezetimibe is Dr Brad\'s order.');
   });
