@@ -737,6 +737,6 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W48,report_email_complained,0,0,,supabase,true zero (api.resend-webhook.ts:89); 0 ever
 2026-W48,email_landing_link_copied,0,0,,supabase,"true zero: emitter present (email-landing.tsx:83, 6cc4fb04 10-04 per W41); W47 NO EMITTER note was wrong; 0 ever"
 2026-W48,mutation_score_calculations,92.5,92.5,0,stryker,"334 killed, 27 open; 9 new vs baseline 02ae5f5 (10-30, never re-set), all carried: abdc3c1 limit path 203/216/243/274, 2dc4afb3 287"
-2026-W48,mutation_score_suggestions,90.3,90.1,0,stryker,"1323 killed, 142 open; 43 new vs baseline; this week's lines: 202 weightMedIntro reasons text, 477/486/494/508/525 apoB/ldlC card keys, 753 BP keys (c060e177, ebd92bee, acd979f5, e2abc525); carried 710 very-high TG text, 819 FIT, 936 PSA"
+2026-W48,mutation_score_suggestions,90.3,90.1,0,stryker,"1323 killed, 142 open; 43 new vs baseline; 8 on this week's lines: 202 weightMedIntro reasons text, 477/486/494/508/525 apoB/ldlC card keys, 753 BP keys (c060e177, ebd92bee, acd979f5, e2abc525); carried 710 very-high TG text, 819 FIT, 936 PSA"
 2026-W48,mutation_score_units,94.0,93.0,1,stryker,"423 killed, 27 open; 2 new, carried: 441 getDisplayRange, 753 formatGradedReading psa; 21 timeouts"
-2026-W48,mutation_score_merge,93.0,91.8,1,stryker,"450 killed, 34 open; 8 new, carried (rootIdOf 159, mergeSlotted 242, rootBeforeMoveOf 490, mergeFiles 617); W47's eraseTimeLater 753 no longer survives"
+2026-W48,mutation_score_merge,93.0,91.8,1,stryker,"450 killed, 34 open; 8 new, carried (rootIdOf 159, mergeSlotted 242, rootBeforeMoveOf 490, mergeFiles 617); W47's eraseTimeLater 753 no longer survives; set shrank 686->484 mutants: 7053a3ac (11-25) moved clock helpers to record-time.ts, not in the mutate list"
