@@ -9495,5 +9495,44 @@
     ],
     "pending": "The router harness sends the query alone; this case waits until it sends the earlier turns, as production now does on every surface (US-15 AC75).",
     "notes": "US-15 AC75, 2026-11-26: a YouTube follow-up whose topic is only in the earlier comment. Production now gives the router the parent comment on YouTube, as on web and Discord. Not measured (no paid run). Pass: a magnesium entry. Fail: nothing routed, or an unrelated entry."
+  },
+  {
+    "query": "Any others?",
+    "expected": [
+      "the-only-three-supplements-doctor-brad-takes",
+      "5-supplements-that-actually-work",
+      "only-supplements-work-2025"
+    ],
+    "category": "conversation-context",
+    "source": "chat-health-2026-W48",
+    "history": [
+      {
+        "role": "user",
+        "content": "What supplements should I take?"
+      },
+      {
+        "role": "assistant",
+        "content": "A few have good evidence for most people, and which ones fit depends on your diet and health. It is worth checking with your doctor first if you take other medicines."
+      }
+    ],
+    "pending": "The router harness sends the query alone; this case waits until it sends the earlier turns, as production now does on every surface (US-15 AC75).",
+    "notes": "chat-health W48: widget follow-up 2026-11-22, paraphrased. A terse ask for more after a supplement-stack question; the topic is only in the earlier turn. Production routed the supplement-stack entries on the first turn, then nothing on the follow-up (routing miss). W48 replay through production routerTurn+routeQuery with that history: [] 3/3. Pass: a supplement-stack entry. Fail: nothing routed, or an unrelated entry."
+  },
+  {
+    "query": "The intro says this is free, but once I add my lab results do charges start? Please tell me the costs up front.",
+    "category": "classifier-account",
+    "source": "chat-health-2026-W48",
+    "expected_classification": "ACCOUNT",
+    "notes": "chat-health W48: widget first turn, paraphrased. A question about what the tool costs once lab results are added: billing for the service, so ACCOUNT (prompt: order status, subscription, billing, account access). W48 replay: ROUTE 3/3 on one phrasing, ACCOUNT 3/3 on another."
+  },
+  {
+    "query": "What about AFib?",
+    "expected": [
+      "blood-thinners",
+      "omega-3-heart-arrhythmia"
+    ],
+    "category": "cardiovascular",
+    "source": "chat-health-2026-W48",
+    "notes": "chat-health W48: storefront first turn, router ∅ in production and on replay 3/3; blood-thinners body covers AF stroke risk and DOACs but its summary does not name AF. KNOWN-FAIL until a measured summary fix."
   }
 ]

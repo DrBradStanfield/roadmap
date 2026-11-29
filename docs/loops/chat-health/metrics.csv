@@ -296,3 +296,37 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W47,yt_reply_gt90w_count_7d,4,3,33,chat_messages,"4/122 (91, 113, 136, 155); without the disclaimer line 91, 94, 117, 136: all still over; >5 sentences 16; any sentence >25 words 24 (max 37); 7/122 carry the 'educational information' line (W46 3/104), 3 of the 4 over-cap among them"
 2026-W47,harness_full_pass,297,298,0,tools/test-chatbot-matching.ts,"297/324 (91.7%), 'variance' (fail rate) 8.3% (gate 5%), --runs 3, claude-sonnet-5-5 thinking off, 2 parse errors (both Bombyx mori fixture: prose reply, scored ∅ = its expected; the tool flags the arm NOT trustworthy), $5.79, HEAD 9f3b8b48, router view 308 entries (+2 blogs); W46 298/322 not like-for-like (2 fixtures joined). New fail vs W46: GLP-1-with-reflux 1/3 runs missing the weight guide; snoring 1/3 ∅. Before this run's 2 fixtures"
 2026-W47,harness_classifier_pass,30,30,0,tools/test-classifier.ts,"--runs 1, claude-haiku-5-5, 34 fixtures, $0.0012; fails 'female' (known), calcium-score (KNOWN-FLAKY), book-spam (known), Kalimoru (KNOWN-FLAKY). After this run's fixture (35), --runs 3: 30/35 ($0.0022); new V8/V9 PRODUCT fixture ROUTE 3/3 (KNOWN-FAIL)"
+2026-W48,empty_handle_turns,31,67,-54,chat_match_events,"window 2026-11-21T22:25Z → 11-28T22:25Z; split youtube 19 / widget 10 / shopify 2 / discord 0; total events 283 = 52 skipped + 231 ran (144 ok + 87 API-400 error rows; all v5); YouTube empty rate 19/112 ok rows (17%; W47 37%); duplicate processing 0 (19 YouTube empties, 19 unique followUpCommentId||commentId)"
+2026-W48,classifier_catchable_share_pct,9.7,0,,manual categorisation + replay,"3/31 by the prompt (the same non-ROUTE label ≥2/3 on replay: a tool-cost list ACCOUNT 3/3, a pasted blood count MEASUREMENT 3/3, praise for doctors GREETING 2/3; production ROUTE all); by intent 6 more (tool cost, lab-upload unease, 'add them anyway', 'could Brad prescribe', YouTube deleting a link comment, 'change my blood results' mixed labels): 9/31 (29%). Classifier skipped 52 upstream (GREETING 26 / SPAM 12 / ACCOUNT 8 / PRODUCT 4 / MEASUREMENT 2)"
+2026-W48,routing_miss_share_pct,9.7,0,,manual categorisation + replay,"3/31: widget 'any more' right after a supplements turn (replay with production routerTurn history ∅ 3/3; 3 stack entries cover it; selection-side); widget own-data 'what do you recommend' after a lab paste (the W41–W46 shape); storefront bare 'how about AFib' (blood-thinners body covers AF, its summary does not name it). 31 replayed 3x on current main: 29 ∅ 3/3; 1 YouTube turn routes 3/3 (one sample); a follow-up re-run with production history routes 1/3. Content gaps 2 (low blood pressure + fatigue, a rarer cancer's treatment)"
+2026-W48,router_errors_7d,87,1,8600,chat_match_events,"87: all YouTube, all 'Anthropic API error (status 400) (invalid_request_error)', 11-24 08:15:46Z → 19:46:18Z, ticks at :15/:45 on 8 comments; 5 answered and posted 20:16Z after recovery, 1 unposted, 2 later skipped; is_fallback all api-error; the week's only fallbacks"
+2026-W48,router_latency_median_ms,1411.5,1431,-1,chat_match_events,"n=144 ran (87 error rows excluded; all v5). YouTube before Haiku (to 11-26T09:08Z) n=81 median 1637; YouTube on Haiku n=31 median 617"
+2026-W48,router_latency_p90_ms,2182,2007,9,chat_match_events,nearest-rank n=144; max 3196; no timeouts
+2026-W48,router_cache_hit_rate_pct,61.8,78.7,-21,chat_match_events,"89/144; hit gaps ≤300 s 63, 300–3,600 s 25, >3,600 s 1, first 0 (previous ran row, any platform, error rows counted); YouTube Sonnet 54/81 (67%) vs YouTube Haiku 11/31 (35%): separate caches from 11-26 (AC78); hit median 1467 vs miss 1304 ms (misses now include fast Haiku calls)"
+2026-W48,yt_reply_median_words,75,73,3,chat_messages,"n=95 replies excluding 17 SKIP_NO_REPLY and 87 failed rows; models sonnet 71 (median 76) / haiku 24 (median 67, first row 11-26T09:08Z); after the first-person change (11-26T22:26Z) n=17 all Haiku median 66"
+2026-W48,yt_reply_gt90w_count_7d,6,4,50,chat_messages,"6/95 (92, 92, 93, 97, 107, 182), all Sonnet, all 11-24 → 11-25; without the disclaimer line 85, 92, 92, 93, 95, 170 (5 still over); Haiku 0/24; >5 sentences 15; any sentence >25 words 24 (max 40); 7/95 carry the 'educational information' line"
+2026-W48,harness_full_pass,300,297,1,tools/test-chatbot-matching.ts,"300/325 (92.3%), 'variance' (fail rate) 7.7% (gate 5%), --runs 3, claude-sonnet-5-5 thinking off, 0 API errors, $5.83, HEAD bb3b5b2b, router view 309 entries, 1 pending skipped; W47 297/324 (2 parse errors) — no content change to attribute"
+2026-W48,harness_haiku_arm_pass,285,,,tools/test-chatbot-matching.ts,"--model claude-haiku-5-5 (YOUTUBE_MODEL since 11-26, US-15 AC78): 285/325 (87.7%), fail rate 12.3%, 0 API errors, $0.29, same HEAD and fixtures as the Sonnet arm (300/325). AC78 recorded 276/304 vs 297/304 and Brad accepted it; gap 15 fixtures here vs 21 there. Fixtures are web-shaped"
+2026-W48,harness_classifier_pass,31,30,3,tools/test-classifier.ts,"--runs 1, claude-haiku-5-5, 35 fixtures, $0.0007; fails 'female' (known), calcium-score (KNOWN-FLAKY), book-spam (known), V8/V9 PRODUCT (KNOWN-FAIL, #961)"
+2026-W48,lint_unresolved_marker,87,87,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_uncited_reference,19,19,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_uncited_list,39,39,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_doi_shape,2,2,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_pmid_shape,1,1,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_id_mismatch,2,2,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_link_dead,12,12,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_grokipedia,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_dose_mismatch,11,11,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_product_rise,4,4,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_guide_shape,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_topic_no_master,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_front,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_gate,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_doi,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_key_points,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_stale,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_source_stale,38,30,27,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_places,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_overlap,44,44,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_grokipedia_only_sentences,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_due_entries,229,227,1,tools/knowledge-lint.ts,weekly lint
