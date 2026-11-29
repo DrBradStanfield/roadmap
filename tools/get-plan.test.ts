@@ -259,6 +259,12 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
     expect(html).toContain('Consider discussing Ezetimibe with your doctor');
   });
 
+  it('US-25 AC30: the html plan carries the web\'s disclaimer, naming Dr Brad\'s views', () => {
+    expect(renderHtml(plan())).toContain('<p class="disclaimer"><b>Disclaimer:</b> This tool is for educational purposes only and is not a substitute for professional medical advice. '
+      + 'Always consult with your healthcare provider before making any health decisions. '
+      + "Suggestions are based on published guidelines and Dr Brad's views, and may not apply to your individual situation.</p>");
+  });
+
   it('AC1/AC4: a record whose only rows are unknown metrics shows the empty state, not an empty table', () => {
     const file = fixture();
     // The blood tests are core rows in labValues (US-66 AC1); only the extra lab rows stay.
