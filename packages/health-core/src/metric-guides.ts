@@ -202,7 +202,7 @@ export const METRIC_GUIDES: Record<string, MetricGuide> = {
   },
   ezetimibe: {
     title: 'Ezetimibe',
-    whatItIs: 'A daily 10 mg tablet that lowers LDL cholesterol. It is often added to a statin, and it also comes in combined pills.',
+    whatItIs: 'A daily tablet that lowers LDL cholesterol. It is often added to a statin, and it also comes in combined pills.',
     whyItMatters: 'Added to a statin, Ezetimibe typically lowers LDL by a further 15 to 20%. In trials, this extra lowering reduced heart attacks and strokes. Starting it early after a heart attack was linked with better outcomes than adding it later.',
     howTo: { heading: WORKS, points: [
       'It blocks the gut from absorbing cholesterol, a different route from statins.',
@@ -214,7 +214,7 @@ export const METRIC_GUIDES: Record<string, MetricGuide> = {
   },
   bempedoic_acid: {
     title: 'Bempedoic acid',
-    whatItIs: 'A daily 180 mg tablet (Nexletol) that lowers LDL cholesterol. It also comes combined with Ezetimibe (Nexlizet).',
+    whatItIs: 'A daily tablet that lowers LDL cholesterol. It also comes combined with Ezetimibe.',
     whyItMatters: 'In the CLEAR Outcomes trial, people who could not take statins had 13% fewer major heart and blood vessel events on Bempedoic acid. It can be taken with a statin, but this plan suggests discussing it only when a statin cannot be taken.',
     howTo: { heading: WORKS, points: [
       'It lowers the cholesterol your liver makes, working at a different step from statins.',
@@ -238,7 +238,7 @@ export const METRIC_GUIDES: Record<string, MetricGuide> = {
   },
   glp1: {
     title: 'GLP-1 medications',
-    whatItIs: 'Medicines that copy gut hormones, taken as a weekly injection or a daily tablet. The app lists Semaglutide (Ozempic, Wegovy, Rybelsus), Dulaglutide (Trulicity) and Tirzepatide (Mounjaro, Zepbound), which acts on two hormones, GLP-1 and GIP.',
+    whatItIs: 'Medicines that copy gut hormones, taken as a weekly injection or a daily tablet. The app lists Semaglutide (weekly injection or daily tablet), Dulaglutide and Tirzepatide, which acts on two hormones, GLP-1 and GIP.',
     whyItMatters: 'In large trials, Semaglutide and Tirzepatide led to substantial weight loss, with better blood sugar, blood pressure and triglycerides. Weight tends to return after stopping, so they are usually taken long term.',
     howTo: { heading: WORKS, points: [
       'They reduce appetite, slow stomach emptying and help release insulin after meals.',
@@ -250,7 +250,7 @@ export const METRIC_GUIDES: Record<string, MetricGuide> = {
   },
   sglt2i: {
     title: 'SGLT2 inhibitors',
-    whatItIs: 'Daily tablets first made for type 2 diabetes. The app lists Empagliflozin (Jardiance), Dapagliflozin (Farxiga) and Canagliflozin (Invokana).',
+    whatItIs: 'Daily tablets first made for type 2 diabetes. The app lists Empagliflozin, Dapagliflozin and Canagliflozin.',
     whyItMatters: 'Besides lowering blood sugar and causing modest weight loss, they protected the heart and kidneys in large trials, including in people with heart failure.',
     howTo: { heading: WORKS, points: [
       'They make your kidneys pass extra sugar out in your urine.',

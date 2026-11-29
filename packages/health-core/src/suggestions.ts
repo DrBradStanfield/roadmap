@@ -7,7 +7,8 @@ import { SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge,
 import { colonoscopyCard, monthLabel } from './colonoscopy-schedule';
 import { psaNextDue, psaRaised, psaRuleHolds, raisedPsaCards } from './psa-schedule';
 import { weightCascade, lipidCascade, type WeightStep } from './medication-cascades';
-import { GLP1_INCREASE_TEXT, GLP1_SWITCH_TEXT, LIPID_INHERITED, LIPID_VERY_HIGH_RISK, RETINOID_TEXT, doseCardText, lipidStepCard, lipidTargetText, lpaLipidTargetNote } from './card-wording';
+import { GLP1_INCREASE_TEXT, GLP1_SWITCH_TEXT, HBA1C_DIABETES_REASON, HBA1C_PREDIABETES_REASON, LIPID_INHERITED, LIPID_VERY_HIGH_RISK, MULTIVITAMIN_VIEW, MULTIVITAMIN_VIEW_US, RETINOID_TEXT, bpMeasureGoal, bpStage1Goal,
+  doseCardText, glp1CardText, lipidBorderlineText, lipidStepCard, lipidTargetText, lpaLipidTargetNote, metforminText, proteinText, sglt2iText, weightIntroText } from './card-wording';
 import { LIMIT_NOT_GRADED, formatLimit, formatValue, limitOf, limitSIText, type Comparator, type InputLimit, type LimitField } from './lab-limits';
 import {
   type UnitSystem,
@@ -57,7 +58,7 @@ const LUTEIN_AREDS = 'In the AREDS trial, a formula containing beta-carotene slo
  */
 export const US_SUPPLEMENT_DESCRIPTIONS: Readonly<Partial<Record<UsProductCardId, string>>> = {
   // No WHO dementia sentences (a disease outcome beside a named product).
-  'supplement-micronutrient-base': discuss(`${BASE_COSMOS} ${BASE_K2}`),
+  'supplement-micronutrient-base': discuss(`${BASE_COSMOS} ${BASE_K2} ${MULTIVITAMIN_VIEW_US}`),
   // Strength and lean mass only: no memory sentence.
   'supplement-creatine': discuss(CREATINE_STRENGTH),
   // Macular pigment only: no macular degeneration outcome.
@@ -180,7 +181,7 @@ export function weightMedicationTrigger(inputs: HealthInputs, results: HealthRes
   const reasons: string[] = [];
   // A diabetic-range HbA1c is named as such, matching its urgent card (Brad 2026-11-06, US-06 AC6).
   if (inputs.hba1c !== undefined && inputs.hba1c >= HBA1C_THRESHOLDS.prediabetes) {
-    reasons.push(inputs.hba1c >= HBA1C_THRESHOLDS.diabetes ? 'an HbA1c in the diabetes range' : 'an HbA1c in the prediabetes range');
+    reasons.push(inputs.hba1c >= HBA1C_THRESHOLDS.diabetes ? HBA1C_DIABETES_REASON : HBA1C_PREDIABETES_REASON);
   }
   if (inputs.triglycerides !== undefined && inputs.triglycerides >= TRIGLYCERIDES_THRESHOLDS.borderline) reasons.push('elevated triglycerides');
   if (isBpRaised(inputs.systolicBp, inputs.diastolicBp)) reasons.push('elevated blood pressure');
@@ -190,17 +191,13 @@ export function weightMedicationTrigger(inputs: HealthInputs, results: HealthRes
   return { on: reasons.length > 0 || (isBmiElevated(results.bmiCategory) && bmi > BMI_WEIGHT_MEDICINE_ALONE), reasons };
 }
 
-/** The GLP-1 card's text, shared by the cascade's first step and the standalone card. */
-function glp1Description(bmi: number, reasons: string[]): string {
-  const and = reasons.length > 0 ? ` and ${joinWithAnd(reasons)}` : '';
-  return `With a BMI of ${bmi}${and}, consider discussing Tirzepatide or Semaglutide with your doctor, alongside diet, exercise and sleep. These medications support weight management and metabolic health.`;
-}
+/** "a BMI of {bmi}{ and {reasons}}": the GLP-1 card and the form intro name the trigger's reasons. */
+const weightWho = (bmi: number, reasons: string[]) => `a BMI of ${bmi}${reasons.length > 0 ? ` and ${joinWithAnd(reasons)}` : ''}`;
 
 /** The form's weight-medication intro, in the plan's words: the BMI and the
  *  trigger's reasons, as the GLP-1 card names them (US-06 AC5). */
 export function weightMedIntro(bmi: number, reasons: string[]): string {
-  const and = reasons.length > 0 ? ` and ${joinWithAnd(reasons)}` : '';
-  return `At a BMI of ${bmi}${and}, medications that support weight management and metabolic health are an option to discuss with your doctor.`;
+  return weightIntroText(bmi, reasons, weightWho(bmi, reasons));
 }
 
 /**
@@ -279,7 +276,7 @@ export function generateSuggestions(
       priority: 'attention',
       ...(inputs.pressureOrder
         ? { title: 'Check your blood pressure reading', description: 'Your last reading looks swapped: the top number (systolic) should be higher than the bottom (diastolic). Check it and add it again.' }
-        : { title: 'Measure your blood pressure', description: 'High blood pressure usually causes no symptoms, yet it raises the risk of stroke, heart attack and kidney disease. A simple automated upper-arm cuff at home is all you need. Sit quietly for a few minutes, then add your reading. Aim for below 120/80 (130/80 if you\'re frail).' }),
+        : { title: 'Measure your blood pressure', description: `High blood pressure usually causes no symptoms, yet it raises the risk of stroke, heart attack and kidney disease. A simple automated upper-arm cuff at home is all you need. Sit quietly for a few minutes, then add your reading. ${bpMeasureGoal(results.age)}` }),
     });
   }
 
@@ -293,9 +290,8 @@ export function generateSuggestions(
       category: 'nutrition',
       priority: 'info',
       title: `Daily protein target: ${results.proteinTarget}g`,
-      description: isCkd
-        ? `Based on your ideal body weight of ${fmtWeight(results.idealBodyWeight, us('weight'))}, aim for ${results.proteinTarget}g of protein daily (1.0g per kg, adjusted for kidney function). Discuss with your doctor.`
-        : `Based on your ideal body weight of ${fmtWeight(results.idealBodyWeight, us('weight'))}, aim for ${results.proteinTarget}g of protein daily. This supports muscle maintenance and metabolic health.`,
+      description: proteinText(isCkd ? 'low' : (results.eGFR ?? Infinity) < EGFR_THRESHOLDS.lowNormal && !limitOf(inputs, 'labEgfr') ? 'reduced' : 'standard',
+        results.proteinTarget, fmtWeight(results.idealBodyWeight, us('weight'))),
     });
   }
 
@@ -404,7 +400,8 @@ export function generateSuggestions(
   // one standalone suggestion when they are not. Both read one trigger.
   const weightMeds = weightMedicationTrigger(inputs, results);
   if (weightMeds.on) {
-    const glp1Text = glp1Description(results.bmi!, weightMeds.reasons);
+    // One text for the cascade's first step and the standalone card.
+    const glp1Text = glp1CardText(results.bmi!, weightMeds.reasons, weightWho(results.bmi!, weightMeds.reasons));
     if (!medications) {
       suggestions.push({ id: 'weight-glp1', category: 'medication', priority: 'attention', title: 'Consider discussing a weight management medication with your doctor', description: glp1Text });
     } else {
@@ -414,8 +411,8 @@ export function generateSuggestions(
         'glp1-dose': ['attention', 'Add your GLP-1 dose', doseCardText('GLP-1', medications.glp1?.drug === MAX_GLP1_DRUG ? null : 'Tirzepatide')],
         'glp1-increase': ['attention', 'Consider discussing your GLP-1 dose with your doctor', GLP1_INCREASE_TEXT],
         'glp1-switch': ['attention', 'Consider discussing Tirzepatide with your doctor', GLP1_SWITCH_TEXT],
-        sglt2i: ['attention', 'Consider discussing an SGLT2 inhibitor with your doctor', 'SGLT2 inhibitors like Empagliflozin or Dapagliflozin provide additional metabolic benefits and cardiovascular protection. Discuss with your doctor.'],
-        metformin: ['info', 'Consider discussing Metformin with your doctor', 'Metformin provides additional glycemic control and has potential long-term health benefits. Extended-release formulations may have fewer GI side effects. Discuss with your doctor.'],
+        sglt2i: ['attention', 'Consider discussing an SGLT2 inhibitor with your doctor', sglt2iText(weightMeds.reasons)],
+        metformin: ['info', 'Consider discussing Metformin with your doctor', metforminText(weightMeds.reasons)],
       };
       for (const step of weightCascade(medications).suggest) {
         const [priority, title, description] = stepCards[step];
@@ -491,7 +488,7 @@ export function generateSuggestions(
         category: 'bloodwork',
         priority: 'info',
         title: 'Borderline high ApoB',
-        description: `Your ApoB of ${shown('apoB', 'apob', apoB)} is borderline. Optimal is <${fmtLipidTarget('apob', APOB_THRESHOLDS.borderline, us('apob'))}.`,
+        description: lipidBorderlineText('apoB', shown('apoB', 'apob', apoB), fmtLipidTarget('apob', APOB_THRESHOLDS.borderline, us('apob'))),
       });
     }
   }
@@ -522,7 +519,7 @@ export function generateSuggestions(
         category: 'bloodwork',
         priority: 'info',
         title: 'Borderline high LDL cholesterol',
-        description: `Your LDL-c of ${shown('ldlC', 'ldl', inputs.ldlC)} is borderline high. Optimal is <${fmtLipidTarget('ldl', LIPID_TREATMENT_TARGETS.ldlMmol, us('ldl'))}.`,
+        description: lipidBorderlineText('ldl', shown('ldlC', 'ldl', inputs.ldlC), fmtLipidTarget('ldl', LIPID_TREATMENT_TARGETS.ldlMmol, us('ldl'))),
       });
     }
   }
@@ -554,7 +551,7 @@ export function generateSuggestions(
         category: 'bloodwork',
         priority: 'info',
         title: 'Borderline high non-HDL cholesterol',
-        description: `Your non-HDL cholesterol of ${formatDisplayValue('ldl', nonHdl, us('ldl'))} ${getDisplayLabel('ldl', us('ldl'))} is borderline. Optimal is <${fmtLipidTarget('ldl', LIPID_TREATMENT_TARGETS.nonHdlMmol, us('ldl'))}.`,
+        description: lipidBorderlineText('nonHdl', `${formatDisplayValue('ldl', nonHdl, us('ldl'))} ${getDisplayLabel('ldl', us('ldl'))}`, fmtLipidTarget('ldl', LIPID_TREATMENT_TARGETS.nonHdlMmol, us('ldl'))),
       });
     }
   }
@@ -750,7 +747,7 @@ export function generateSuggestions(
         category: 'blood_pressure',
         priority: 'attention',
         title: BP_TIER_LABEL.stage1,
-        description: `Your BP of ${bare('systolicBp', sys)}/${bare('diastolicBp', dia)} mmHg is in the range the ACC/AHA guideline calls stage 1 hypertension. Consider discussing it with your doctor. Target is <${bpTargetFor(results.age)}/80.\n\nKey lifestyle measures: reduce sodium intake (<1,500mg/day), exercise regularly (150+ min/week), and prioritize quality sleep (7-9 hours).${bpExtra}`,
+        description: `Your BP of ${bare('systolicBp', sys)}/${bare('diastolicBp', dia)} mmHg is in the range the ACC/AHA guideline calls stage 1 hypertension. Consider discussing it with your doctor. ${bpStage1Goal(results.age)}\n\nKey lifestyle measures: reduce sodium intake (<1,500mg/day), exercise regularly (150+ min/week), and prioritize quality sleep (7-9 hours).${bpExtra}`,
       });
     }
   }
@@ -981,7 +978,7 @@ export function generateSuggestions(
       category: 'supplements',
       priority: 'info',
       title: 'Micronutrient base',
-      description: `${BASE_COSMOS} ${BASE_WHO} ${BASE_K2}`,
+      description: `${BASE_COSMOS} ${BASE_WHO} ${BASE_K2} ${MULTIVITAMIN_VIEW}`,
       ingredients: [
         'Methylated B-complex',
         'Vitamin D3 with K2',

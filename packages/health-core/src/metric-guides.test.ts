@@ -59,11 +59,9 @@ const SOURCED: Record<string, Array<{ says: string; in: Source; as: string }>> =
     { says: 'One test is usually enough for life', in: 'evidence', as: 'A single lifetime measurement is usually sufficient' },
   ],
   ezetimibe: [
-    { says: 'A daily 10 mg tablet', in: 'algorithm', as: 'ezetimibe 10mg' },
     { says: 'by a further 15 to 20%', in: 'evidence', as: 'additional 15–20%' },
   ],
   bempedoic_acid: [
-    { says: 'A daily 180 mg tablet (Nexletol)', in: 'types', as: 'Nexletol (Bempedoic acid 180mg)' },
     { says: '13% fewer major heart and blood vessel events', in: 'evidence', as: '13% reduction in major adverse cardiovascular events' },
   ],
   pcsk9i: [

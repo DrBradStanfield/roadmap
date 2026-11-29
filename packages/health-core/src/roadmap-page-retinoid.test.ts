@@ -28,9 +28,10 @@ describe('retinoid section citations (US-07 AC21)', () => {
     expect(REF_LIST[43]).toContain('Comparable efficacy of adapalene 0.3% gel and tretinoin 0.05% cream');
   });
 
-  it('the Changelog opens with the 28 November 2026 line', () => {
+  // Later lines go above it (a 30 November 2026 line, US-07 AC24); it stays the first of its date.
+  it('the Changelog\'s first 28 November 2026 line is this one', () => {
     const log = HTML.slice(HTML.indexOf('<h2 id="changelog">'));
-    expect(log.match(/<li>[^\n]*/)?.[0]).toBe(
+    expect(log.match(/<li>28<sup>th<\/sup> November 2026[^\n]*/)?.[0]).toBe(
       '<li>28<sup>th</sup> November 2026: The Young Skin section now cites DermNet for adapalene being generally the least irritating topical retinoid (reference [160] added; none renumbered), and no longer calls the 2018 retinoid study [44] "large", and says "both treatments" where it said "both creams" (the 2018 study compared a gel with a cream).</li>',
     );
   });

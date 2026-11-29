@@ -38,8 +38,9 @@ const minor: HealthInputs = { sex: 'female', heightCm: 160, weightKg: 55, birthY
 const noAge: HealthInputs = { sex: 'male', heightCm: 178, weightKg: 80 };
 const PRODUCT_TEXT = /microvitamin|sleep by|drstanfield|dr brad/i;
 const PRODUCT_NAMES = /microvitamin|sleep by|drstanfield/i;
-/** US-07 AC27 (Brad 2026-11-28): the omega-3 sentence labels Dr Brad's own view; no other supplement line names him. */
-const DR_BRAD_VIEWS = /Dr Brad thinks it is reasonable for adults to consider/g;
+/** US-07 AC27 (Brad 2026-11-28, 2026-11-30): the omega-3 and multivitamin sentences label Dr Brad's own view; no
+ *  other supplement line names him, and the US product card names no one. */
+const DR_BRAD_VIEWS = /Dr Brad thinks it is reasonable for adults to consider|Taking one is Dr Brad's view\./g;
 
 describe('US-61 AC1: the two new supplement cards, in every market', () => {
   it('US-61 AC1: an adult gets lutein and zeaxanthin and TMG, beside the other supplement cards, with the final text', () => {
