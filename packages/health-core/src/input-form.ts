@@ -269,8 +269,8 @@ function weightSection(meds: MedicationInputs, basis: MedicationBasis): FormSect
  * What one medication answer writes, in order (the web form's onChange rules).
  * A drug on the dose table picks its first dose, any other answer none; a drug or dose change in a cascade
  * resets that drug's own escalation answer and writes no other medication
- * (US-06 AC7); "yes" to ezetimibe or a PCSK9 inhibitor records the drug and
- * its standard dose. `field` is a key of `medicationForm`'s fields.
+ * (US-06 AC7); "yes" to ezetimibe records the 10mg its question states; to a PCSK9
+ * inhibitor, 'yes' and no dose, as it asks none (US-06 AC24). `field` is a key of `medicationForm`'s fields.
  */
 export function medicationWrites(meds: MedicationInputs, cascadeMode: boolean, field: string, value: string): MedicationSave[] {
   const save = (medicationKey: string, drugName: string, doseValue: number | null = null, doseUnit: string | null = null): MedicationSave =>
@@ -283,7 +283,7 @@ export function medicationWrites(meds: MedicationInputs, cascadeMode: boolean, f
     case 'statin': return [...reset('statin_escalation', meds.statinEscalation), pickDrug('statin', STATIN_DRUGS)];
     case 'statin_dose': return [...reset('statin_escalation', meds.statinEscalation), save('statin', meds.statin?.drug ?? 'none', parseInt(value, 10), 'mg')];
     case 'ezetimibe': return [value === 'yes' ? save('ezetimibe', 'ezetimibe', 10, 'mg') : save('ezetimibe', value)];
-    case 'pcsk9i': return [value === 'yes' ? save('pcsk9i', 'pcsk9i', 140, 'mg') : save('pcsk9i', value)];
+    case 'pcsk9i': return [save('pcsk9i', value)];
     case 'bempedoic_acid':
       return [value === 'bempedoic_acid' || value === 'bempedoic_acid_ezetimibe' ? save('bempedoic_acid', value, 180, 'mg') : save('bempedoic_acid', value)];
     case 'statin_escalation': case 'glp1_escalation': return [save(field, value)];

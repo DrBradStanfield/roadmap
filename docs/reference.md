@@ -18,10 +18,18 @@
 | ezetimibe | not_yet | NULL | NULL | Haven't tried yet |
 | bempedoic_acid | bempedoic_acid | 180 | mg | Nexletol |
 | bempedoic_acid | bempedoic_acid_ezetimibe | 180 | mg | Nexlizet (combo pill) |
-| pcsk9i | evolocumab | 140 | mg | Or alirocumab |
+| pcsk9i | yes | NULL | NULL | The form's Yes: the question asks no drug or dose |
+| pcsk9i | yes | 75 | mg | A chat answer with a dose the person stated |
+| pcsk9i | pcsk9i | 140 | mg | Legacy form row: reads as taking; its default dose is never shown |
 
 **Rules:**
-- Store actual drug name and dose when taking a medication (never 'yes')
+- Store actual drug name and dose when taking a medication (never 'yes'), except
+  the PCSK9 inhibitor (owner ruling 2026-11-30, US-06 AC24): its question asks no
+  drug or dose, so the form's Yes stores `yes` with no dose; a chat row keeps a
+  dose the person stated; legacy form rows (`pcsk9i`, 140 mg exactly) read as taking and
+  their dose is never shown (a `pcsk9i` row with another dose shows it). An iPhone
+  on an older engine still writes the legacy row on Yes and draws its pins the old
+  way until it loads the next engine release
 - Use 'none', 'not_yet', 'not_tolerated' only for status (no dose data)
 - The file stores `medicationKey`, `drugName`, `doseValue`, `doseUnit` and sync stamps.
   UI adapters derive status from the drug name; there is no file `status` field

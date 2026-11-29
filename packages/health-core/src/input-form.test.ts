@@ -400,9 +400,9 @@ describe('medicationWrites', () => {
     expect(medicationWrites(meds, false, 'statin', 'none')).toEqual([{ medicationKey: 'statin', drugName: 'none', doseValue: null, doseUnit: null }]);
   });
 
-  it('"yes" records ezetimibe 10mg and a PCSK9 inhibitor 140mg; a dose keeps the drug', () => {
+  it('"yes" records ezetimibe 10mg and a PCSK9 inhibitor with no dose (US-06 AC24); a dose keeps the drug', () => {
     expect(medicationWrites({}, true, 'ezetimibe', 'yes')).toEqual([{ medicationKey: 'ezetimibe', drugName: 'ezetimibe', doseValue: 10, doseUnit: 'mg' }]);
-    expect(medicationWrites({}, true, 'pcsk9i', 'yes')).toEqual([{ medicationKey: 'pcsk9i', drugName: 'pcsk9i', doseValue: 140, doseUnit: 'mg' }]);
+    expect(medicationWrites({}, true, 'pcsk9i', 'yes')).toEqual([{ medicationKey: 'pcsk9i', drugName: 'yes', doseValue: null, doseUnit: null }]);
     expect(medicationWrites({ glp1: { drug: 'semaglutide_injection', dose: 0.5 } }, true, 'glp1_dose', '1.7')).toEqual([
       { medicationKey: 'glp1', drugName: 'semaglutide_injection', doseValue: 1.7, doseUnit: 'mg' },
     ]);
