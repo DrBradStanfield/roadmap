@@ -159,7 +159,7 @@ struct TopicLayout: Decodable {
 /// The plan's own lines on My health.
 enum PlanText {
     /// Same words as the web's disclaimer (ResultsPanel.tsx, `health-disclaimer`).
-    @MainActor static let disclaimer: LocalizedStringKey = "**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. Suggestions are based on general guidelines and may not apply to your individual situation."
+    @MainActor static let disclaimer: LocalizedStringKey = "**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. Suggestions are based on published guidelines and Dr Brad's views, and may not apply to your individual situation."
 
     /// health-core's PlanError in a plain sentence: its own words are written for connectors.
     static let needsDetails = "Add your sex and height in Settings, and your plan appears here."
