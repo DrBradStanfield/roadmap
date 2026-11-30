@@ -176,7 +176,7 @@ export function assertDesktopLayout(data) {
   assert.equal(data.nav.position, 'sticky', 'section list is not sticky');
   assert(data.scrolled > 0, `the page did not scroll (no overflow to test; before the wheel: ${JSON.stringify(data.scrollState)})`);
   // Only a page scrolled past the topics' start shows the list sticks (a broken sticky would have left the screen).
-  assert(data.topicsTop < 0, `the page scrolled too little to test the sticky list (topics top ${data.topicsTop})`);
+  assert(data.topicsTop < 0, `the page scrolled too little to test the sticky list (topics top ${data.topicsTop}; ${data.scrolled}px in ${data.wheels} wheels; before the wheel: ${JSON.stringify(data.scrollState)})`);
   assert(data.nav.topAfter >= 0 && data.nav.topAfter < data.viewportHeight, 'section list left the screen when the page scrolled');
   assert.equal(data.nav.current, 1, 'not exactly one current section');
   assert(data.nav.right <= data.topicsLeft, 'section list overlaps the topics');
@@ -251,6 +251,19 @@ export async function wheelDistance({ readTop, wheel, sleep, atRest }) {
     top = await readTop();
   }
   return top === before ? 0 : before - await settleTop({ readTop, sleep });
+}
+
+// US-62 AC27: wheel until the topics' top has passed the screen's top, at most `wheels` times.
+// One wheel does it on a ready page; a live run's wheel stopped 120px in (deploys of 28 and
+// 30 Nov), so another goes until the page has the room. Returns the total distance and the
+// wheels sent; a page that never gets there leaves the topics on screen and the gate fails.
+export async function scrollPastTop({ readTop, wheel, sleep, atRest, wheels = 3 }) {
+  let scrolled = 0, sent = 0;
+  do {
+    scrolled += await wheelDistance({ readTop, wheel, sleep, atRest: sent === 0 ? atRest : undefined });
+    sent += 1;
+  } while (sent < wheels && await readTop() >= 0);
+  return { scrolled, wheels: sent };
 }
 
 // Passed directly to Playwright's evaluate: an element's rounded top; a missing one is named.
@@ -363,13 +376,13 @@ async function inspect(browser, deviceName, viewport) {
       const loaded = await page.waitForLoadState('load', { timeout: 15000 }).then(() => true, () => false);
       await page.mouse.move(viewport.width / 2, MOUSE_Y);
       let scrollState;
-      const scrolled = await wheelDistance({
+      const { scrolled, wheels } = await scrollPastTop({
         readTop: () => page.evaluate(topOf, '.mh-topics'),
         wheel: () => page.mouse.wheel(0, 2000), // a person's scroll, down the topics
         sleep,
         atRest: async () => { scrollState = { loaded, ...await page.evaluate(collectScrollState, MOUSE_Y) }; },
       });
-      const layout = { ...await page.evaluate(collectDesktopLayout), scrolled, scrollState };
+      const layout = { ...await page.evaluate(collectDesktopLayout), scrolled, wheels, scrollState };
       assertDesktopLayout(layout);
       console.log(`desktop ${viewport.width}: My health verified`, JSON.stringify(layout));
     }

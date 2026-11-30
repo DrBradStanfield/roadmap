@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { spawnSync } from 'node:child_process';
-import { BLOOD_TABLE, assertDesktopLayout, assertFocusRing, assertMatrixLayout, assertPhoneLayout, assertRows, assertTabBar, assertValuePage, probeFocusRing, settleTop, wheelDistance } from './webkit-verify.mjs';
+import { BLOOD_TABLE, assertDesktopLayout, assertFocusRing, assertMatrixLayout, assertPhoneLayout, assertRows, assertTabBar, assertValuePage, probeFocusRing, scrollPastTop, settleTop, wheelDistance } from './webkit-verify.mjs';
 import { probeDateCellRing, probeLabFocusRing } from './webkit-verify.mjs';
 
 describe('US-20: WebKit deployment gate', () => {
@@ -174,6 +174,65 @@ describe('US-62 AC16: the desktop scroll is measured once it has happened', () =
     expect(await settleTop(fakePage({ speed: 1, top: 1200 }))).toBe(880);
     let t = 0;
     expect(await settleTop({ readTop: async () => t, sleep: async (ms: number) => { t += ms; } })).toBe(4000);
+  });
+});
+
+// Deploy 2026-11-28 (run 46122005714) and 2026-11-30 (run 46317471533, attempt 1): the live
+// desktop check failed "scrolled too little" (topics top 778 at 1200, 760 at 1440) and passed
+// on a re-run. A good run rests at 898 and 880 and lands 2000px higher; these came to rest
+// 120px up, so the one wheel's scroll stopped short. The gate now wheels until the topics pass
+// the screen's top, a bounded number of times, and a page that cannot get there still fails.
+describe('US-62 AC27: the sticky check scrolls until the topics pass the top', () => {
+  const valid = {
+    viewportWidth: 1440, viewportHeight: 900, documentWidth: 1440,
+    nav: { links: 9, position: 'sticky', topAfter: 24, right: 244, current: 1 }, topicsLeft: 284, pillsShown: false,
+    select: { appearance: 'none', paddingRight: 36, backgroundImage: 'url("data:image/svg+xml,…")' }, unitSelect: { paddingRight: 20 },
+    chatColumn: true, floatingChat: false, smallTargets: [] as string[], chatCardTop: 52, firstCardTop: 52,
+  };
+  // A fake page whose wheel n moves the topics up moves[n] px (0 once the list runs out):
+  // a short page, or a wheel cut short, moves less than the wheel asked for.
+  function page(moves: number[]) {
+    const state = { top: 880, wheels: 0, rests: [] as number[] };
+    return {
+      state,
+      readTop: async () => state.top,
+      wheel: async () => { state.top -= moves[state.wheels] ?? 0; state.wheels += 1; },
+      atRest: async () => { state.rests.push(state.top); },
+      sleep: async () => {},
+    };
+  }
+  async function gate(moves: number[]) {
+    const p = page(moves);
+    const { scrolled, wheels } = await scrollPastTop(p);
+    return { p, layout: { ...valid, scrolled, wheels, topicsTop: await p.readTop() } };
+  }
+  it('passes a page ready at once with one wheel', async () => {
+    const { p, layout } = await gate([2000]);
+    expect(p.state.wheels).toBe(1);
+    expect(layout).toMatchObject({ scrolled: 2000, wheels: 1, topicsTop: -1120 });
+    expect(() => assertDesktopLayout(layout)).not.toThrow();
+  });
+  it('passes a page that grows late: the first wheel stops 120px in, the next goes past', async () => {
+    const { p, layout } = await gate([120, 2000]);
+    expect(p.state.wheels).toBe(2);
+    expect(layout).toMatchObject({ scrolled: 2120, topicsTop: -1240 });
+    expect(() => assertDesktopLayout(layout)).not.toThrow();
+  });
+  it('reads the page state once, at rest before the first wheel', async () => {
+    const { p } = await gate([120, 2000]);
+    expect(p.state.rests).toEqual([880]);
+  });
+  it('fails a page that never gets tall enough, after three wheels, with the same message', async () => {
+    const { p, layout } = await gate([120]);
+    expect(p.state.wheels).toBe(3);
+    expect(() => assertDesktopLayout(layout)).toThrow('the page scrolled too little to test the sticky list (topics top 760');
+    expect(() => assertDesktopLayout(layout)).toThrow('120px in 3 wheels');
+  });
+  it('fails a page that does not scroll at all, after three wheels', async () => {
+    const { p, layout } = await gate([]);
+    expect(p.state.wheels).toBe(3);
+    expect(layout.scrolled).toBe(0);
+    expect(() => assertDesktopLayout(layout)).toThrow('did not scroll');
   });
 });
 
