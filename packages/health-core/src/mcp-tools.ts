@@ -27,7 +27,7 @@ import { IMPORT_REFUSALS } from './import-hints';
 import { type McpRefusalReason } from './product-events';
 import { zod3Message } from './validation';
 import * as z from './zod';
-import { readableView } from './readable-rows';
+import { asText, readableView } from './readable-rows';
 import {
   addLabValuesInput,
   addLabValuesOutput,
@@ -246,7 +246,7 @@ export function correctValueTool(
     data: {
       id: row.id,
       correctsId: request.id,
-      metric: 'metricType' in row ? row.metricType : row.metricName,
+      metric: asText('metricType' in row ? row.metricType : row.metricName),
       ...rowValue(row),
     },
   };
