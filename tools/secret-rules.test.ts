@@ -39,6 +39,36 @@ describe('US-63 AC6: known credential shapes', () => {
     expect(hits(`value: ${text}\n`)).toContain(name);
   });
 
+  it('a token in URL userinfo, or after `:` or `@`, is found; so are `sk-ant-`-style keys with no digit and a digit far along', () => {
+    const letters = (n: number) => 'abcdefghijKLMNOPQRST'.repeat(10).slice(0, n);
+    const CASES: Record<string, [string, string]> = {
+      'git-remote.txt': ['github_token', `https://${SHAPES.github_token}@github.com/org/repo.git`],
+      'stripe-url.txt': ['stripe', `https://${SHAPES.stripe}:@api.stripe.com/v1/charges`],
+      's3.txt': ['aws_access_key', `s3://${SHAPES.aws_access_key}:x@bucket/key`],
+      'userinfo.txt': ['google_api_key', `https://user:${SHAPES.google_api_key}@host.example.test/`],
+      'gitlab.txt': ['gitlab_token', `https://oauth2:${SHAPES.gitlab_token}@gitlab.example.test/g/p.git`],
+      'at.txt': ['google_oauth_token', `bearer@${SHAPES.google_oauth_token}`],
+      'colon.txt': ['meta_token', `token:${SHAPES.meta_token}`],
+      'sk-ant.txt': ['openai_anthropic', j('s', 'k-', 'ant-', letters(30))],
+      'sk-far-digit.txt': ['openai_anthropic', j('s', 'k-', letters(90), '7')],
+    };
+    for (const [file, [name, text]] of Object.entries(CASES)) expect([file, hits(`${text}\n`)]).toEqual([file, expect.arrayContaining([name])]);
+  });
+
+  it('a shape glued to the end of a word is not found (the NW and NB lookbehinds)', () => {
+    const UNGUARDED = ['private_key', 'discord_webhook', 'slack_webhook']; // armour or a host name starts these
+    for (const [name, text] of Object.entries(SHAPES)) {
+      if (UNGUARDED.includes(name)) continue;
+      expect([name, hits(`word${text}`)]).toEqual([name, expect.not.arrayContaining([name])]);
+    }
+  });
+
+  it('a discord webhook id is 17 to 20 digits', () => {
+    const id = /webhooks\/(\d+)\//.exec(SHAPES.discord_webhook)![1];
+    const withId = (n: number) => SHAPES.discord_webhook.replace(id, (id + id).slice(0, n));
+    expect([16, 17, 20, 21].map((n) => hits(withId(n)).includes('discord_webhook'))).toEqual([false, true, true, false]);
+  });
+
   it('prose naming a prefix, PEM armour alone, a digit-free `sk-` word and a base64 run do not trip it', () => {
     const prose = [
       'Shopify admin tokens start with shpat_ and Stripe keys with sk_live_; Slack bot tokens start xoxb-, GitHub ones ghp_ or github_pat_.',
