@@ -51,7 +51,7 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    through the session merge gate, and the simulator run comes at the checkpoint; the auto-ship run says so in its log. Remove `hold`, or
    merge with it on, when you merge by hand. A PR that carries `hold` gets no automatic Claude Review (its run ends green
    at once); adding or removing a label never starts or cancels one. It needs none (Brad 2026-11-13, PR 1533): the
-   fresh adversary, plus Codex where the class needs it (§ Reviews below), is its review.
+   fresh adversary, plus Neon where the class needs it (§ Reviews below), is its review.
    Prefer PRs under 100 changed files where a change splits cleanly; orphaned code still dies in the same PR (CLAUDE.md).
 4. **Merge** it yourself when the work is done and its gates have passed. **The gate per PR** (Brad 2026-11-13):
    - unit tests written with the change;
@@ -169,7 +169,7 @@ Brad 2026-11-13. Each PR gets one review round, chosen by what it touches:
 
 | Class | Review |
 |---|---|
-| Clinical, record save/merge/FHIR, security, privacy, agent contract | A fresh `adversary` and Codex together, once |
+| Clinical, record save/merge/FHIR, security, privacy, agent contract | A fresh `adversary` and Neon together, once; Astra only as the further review (US-40 AC22) |
 | Visible UI | Its class's review, plus a design review from real-WebKit screenshots |
 | Tooling | One fresh `adversary`, with Neon beside it in a local session (loops and cloud sessions: the `adversary` alone) |
 | Byte-pure splits, docs | None; a byte-identity proof instead (docs: the diff itself) |
@@ -187,7 +187,7 @@ to sign it. Why: statement v1 was signed, then found untrue in places, and could
 
 Brad 2026-11-13. Main runs ahead of production between checkpoints. A checkpoint comes about every 25 merges or
 every 2 to 3 days, and whenever Apple answers on a build. It is:
-1. one fresh `adversary` plus Codex over everything merged since the last checkpoint;
+1. one fresh `adversary` plus Neon over everything merged since the last checkpoint;
 2. one full simulator run on main, with the engine bundle rebuilt (`ios/scripts/sim-run.sh`);
 3. one CI Deploy (step 5 above), then engine signing;
 4. live checks on desktop and real WebKit, from the PRs' collected "Verify at batch end" lists;
@@ -261,7 +261,7 @@ and Brad merges them. One at a time, each merge made the rest conflict and re-ru
 2. **Review first, pinned to a SHA.** Record each PR's head (`gh pr view <n> --json headRefOid`) before the
    review and check it is unchanged after (`gh pr diff` shows the current head). One fresh
    `adversary` reads each low-risk PR's diff against its story and gives a verdict per PR; no
-   Codex. A high-risk PR gets its own adversary plus Codex, as CLAUDE.md requires; `.github/workflows/**`
+   Neon. A high-risk PR gets its own adversary plus Neon, as CLAUDE.md requires (Astra only as the further review); `.github/workflows/**`
    changes need Brad's explicit yes. A rejected PR stays out of the batch, with a comment on it saying why.
    Never merge a PR into a batch and then revert it: its head would still reach main, and GitHub would mark
    it merged.
@@ -294,12 +294,12 @@ and Brad merges them. One at a time, each merge made the rest conflict and re-ru
    worktree: a spawned agent is pinned to the orchestrator's folder (2026-11-04 one lost its shell when that
    worktree was removed, and workers could not enter their own worktrees).
    High-risk PRs are built into a group branch first (`claude/group-<area>`); open its PR with `hold` so CI
-   runs during review, and a fresh adversary plus Codex review that built branch (each PR's pinned head plus
+   runs during review, and a fresh adversary plus Neon review that built branch (each PR's pinned head plus
    the conflict fixes). A group holds at most three PRs, grouped by the files they share, not by broad
    topic: on 2026-11-04 one rejected PR forced a hand rebuild of three groups out of five.
 4. **Open the batch PR with the `hold` label, always** (`gh pr create --label hold`). A `claude/` branch in this
    repo gets the CI reviewer and auto-ship, and auto-ship would merge contributor code after 30 minutes with
-   no Codex and no human merge. The label stops it; Brad's session merges by hand, `hold` still on. List each
+   no Neon and no human merge. The label stops it; Brad's session merges by hand, `hold` still on. List each
    PR and its reviewed SHA in the body.
 5. **One CI run, one merge.** Wait for CI, merge with `--match-head-commit`; the batch ships with the next
    checkpoint's Deploy, which starts only after any running Deploy finishes (deploy.yml's later jobs check out
