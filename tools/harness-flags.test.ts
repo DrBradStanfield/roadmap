@@ -102,7 +102,7 @@ describe('test-chatbot-matching still takes the flags it reads (US-15 AC24d)', (
   it.each([
     ['--category with a value', ['--category', 'pin']],
     ['--source with a value', ['--source', 'made-up-two']],
-    ['a value flag given twice (the first value is used)', ['--category', 'pin', '--category', 'pon']],
+    ['a value flag given twice (the first value is used)', ['--category', 'pin', '--category', 'nope']],
     ['a value that starts with one dash', ['--category', '-pon,pin']],
   ])('control: %s prices that one case', async (_label, flags) => {
     const r = await run([...SYNTHETIC, '--estimate', ...flags]);
@@ -158,8 +158,8 @@ describe('the harness takes every flag its modules read (US-15 AC24d)', () => {
   });
 });
 
-// The harness commands written in the repo on 2026-11-30, a placeholder filled with a made-up value. A closed list:
-// a command written later is not checked until it is added here.
+// A closed hand list: commands copied on 2026-11-30 from places in the repo that name the harness file, a placeholder
+// filled with a made-up value. Other mentions of harness flags are not on it, nor is a command written later.
 const WRITTEN = [
   '--category cardiovascular --runs 3 --concurrency 5', // docs/loops/chat-health/2026-W33.md
   '--category supplement --runs 3 --concurrency 5', // 2026-W34.md
