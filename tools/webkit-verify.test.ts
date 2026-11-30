@@ -224,6 +224,12 @@ describe('US-62 AC27: the sticky check scrolls until the topics pass the top', (
     expect(p.state.wheels).toBe(1);
     expect({ scrolled, wheels, top: p.state.top }).toEqual({ scrolled: 2000, wheels: 1, top: -1120 });
   });
+  it('sends no second wheel when the pause lasts 800ms, past two settle windows', async () => {
+    const p = stallingPage(800);
+    const { scrolled, wheels } = await scrollPastTop(p);
+    expect(p.state.wheels).toBe(1);
+    expect({ scrolled, wheels, top: p.state.top }).toEqual({ scrolled: 2000, wheels: 1, top: -1120 });
+  });
   it('wheels again when the topics land exactly on the top (0 has not passed it)', async () => {
     const { p, layout } = await gate([880, 2000]);
     expect(p.state.wheels).toBe(2);

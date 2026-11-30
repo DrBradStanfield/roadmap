@@ -241,8 +241,10 @@ export async function settleTop({ readTop, sleep }) {
 // a wrapper that ignores scrollTop in WebKit, so it is a wheel, read by the topics' top.
 // atRest runs just before the wheel. A wheel's effect may start late (it returns before
 // the page scrolls), so the topics get 3s to start moving; 0 if they never do.
-export async function wheelDistance({ readTop, wheel, sleep, atRest }) {
+// With onScreenOnly, no wheel goes when the settled top is already above the screen.
+export async function wheelDistance({ readTop, wheel, sleep, atRest, onScreenOnly = false }) {
   const before = await settleTop({ readTop, sleep });
+  if (onScreenOnly && before < 0) return 0;
   await atRest?.();
   await wheel();
   let top = before;
@@ -257,14 +259,16 @@ export async function wheelDistance({ readTop, wheel, sleep, atRest }) {
 // One wheel does it on a ready page; a live run's wheel stopped 120px in (deploys of 28 and
 // 30 Nov), so another goes until the page has the room. Returns the total distance and the
 // wheels sent; a page that never gets there leaves the topics on screen and the gate fails.
-// Before each further wheel the page settles again, so a scroll that only paused past 300ms
-// and then resumed gets no needless second wheel. The distance is first rest to final rest.
+// Before a further wheel the page settles three times (about 900ms still) and no wheel goes
+// once a settle finds the topics past the top, so a scroll that paused and resumed gets no
+// second wheel. A pause longer than that reads as a stop and gets another wheel: it cannot
+// be told from a real stop. The distance is first rest to final rest.
 export async function scrollPastTop({ readTop, wheel, sleep, atRest, wheels = 3 }) {
   const start = await settleTop({ readTop, sleep });
   let top = start, sent = 0;
-  while (sent < wheels && top >= 0) {
-    await wheelDistance({ readTop, wheel, sleep, atRest: sent === 0 ? atRest : undefined });
-    sent += 1;
+  const counted = async () => { sent += 1; await wheel(); };
+  for (let i = 0; i < wheels && top >= 0; i += 1) {
+    await wheelDistance({ readTop, wheel: counted, sleep, atRest: i === 0 ? atRest : undefined, onScreenOnly: true });
     top = await settleTop({ readTop, sleep });
   }
   return { scrolled: start - top, wheels: sent };
