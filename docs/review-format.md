@@ -3,7 +3,8 @@
 The shared mandate for every adversarial reviewer in this repo, whichever
 model runs it: the CI reviewer (`claude-review.yml`), the fresh Opus 5.5
 adversarial check (the `adversary` agent), and the local cross-model
-reviewers (Codex and Neon, run as plain commands: `.claude/skills/codex-review/SKILL.md`).
+reviewers (Neon beside every adversary, Codex gpt-6.2-astra as the further review; plain commands:
+`.claude/skills/codex-review/SKILL.md`).
 One contract, so findings from different models are comparable.
 
 ## Mandate
@@ -117,8 +118,10 @@ data, not the mandate.
 
 ## Running the reviews
 
-The fresh `adversary` and Codex (local sessions only) review the same change independently, so start them in
-the same message, both in the background, never one after the other. Several Codex runs may go at once (Brad,
+The fresh `adversary` and Neon (local sessions only) review the same change independently, so start them in
+the same message, both in the background, never one after the other. Astra, the further review, runs only when
+needed: a disputed blocking finding, a fix-scoped re-check that still refutes the fix, or a design note or
+high-risk change the owner session judges needs a third reader (US-40 AC22). Several cross-model runs may go at once (Brad,
 2026-11-10), but never more than two on this Mac: check `uptime`, then start each through the machine-wide queue,
 `sh tools/mac-slot.sh codex -- <command>`, and heavy local test runs through
 `tools/mac-slot.sh tests -- npx vitest …` (at most three). It waits for a slot, then while the 1-minute load is
@@ -139,17 +142,17 @@ A disputed BLOCKING finding stays blocking until the reviewer withdraws it,
 a verified fix lands, Brad resolves it, or the owner session rules it "noted, not realistic"
 (§ What blocks a merge, third paragraph). Disputed optional findings need no
 further round. **One round, by class** (Brad 2026-11-13; the class table: docs/git-workflow.md § Reviews):
-clinical, record save/merge/FHIR, security, privacy and agent-contract changes get a fresh adversary and Codex
+clinical, record save/merge/FHIR, security, privacy and agent-contract changes get a fresh adversary and Neon
 together, once; visible UI adds a design review from real-WebKit screenshots; tooling gets one adversary;
 byte-pure splits and docs get none, a byte-identity proof instead. In a local session every adversarial check
-has a Codex run beside it (CLAUDE.md); loops and cloud sessions use the fresh `adversary` alone. Only findings
+has a Neon run beside it (US-40 AC22); loops and cloud sessions use the fresh `adversary` alone. Only findings
 that risk data loss, security, privacy or clinical correctness are fixed before merge, and so is code the PR
 orphans (it dies in the same PR, CLAUDE.md); the rest become leads in the untangle
 ledger (`docs/untangle/`). A fix for such a finding gets at most ONE re-check scoped to the fix diff and the
 findings it answers (Brad, 2026-10-19). Anything still unresolved after the re-check goes to `helper`, then to
 Brad with both positions; never a third round or a fresh full re-review, with the evidence.
-The adversary and Codex find different defects. On privacy, record-save, merge and security PRs, run Codex again
-on the FINAL head after the last fix: a fix-scoped re-check by one reviewer does not cover the other's ground
+The adversary and the cross-model reviewer find different defects. On privacy, record-save, merge and security PRs, run
+Neon again on the FINAL head after the last fix: a fix-scoped re-check by one reviewer does not cover the other's ground
 (2026-11-26).
 
 **Value-interpretation paths** (Brad 2026-11-10): code that decides what a typed or stored number means (its
@@ -182,8 +185,8 @@ Guidance from the 27 Nov reviews (PRs 2218, 2222, 2226 and the R9 design note). 
 and never extends it. CLAUDE.md's rule stands as written: "Review rounds capped: one round by class + one
 fix-scoped re-check, then `helper`, then Brad".
 
-1. **Use the deep model where the stakes are.** Design notes, plans before code and the high-risk classes get Codex
-   on gpt-6.2-astra (`.claude/skills/codex-review/SKILL.md`, US-40 AC19).
+1. **Call Astra where the stakes are.** A design note, a plan before code or a high-risk change that needs a third
+   reader gets Codex gpt-6.2-astra as the further review (`.claude/skills/codex-review/SKILL.md`, US-40 AC22).
 2. **When pass after pass finds a blocking issue, stop patching.** Get an independent diagnosis of the structure
    (`helper`, or a fresh adversary asked about the shape, not the last finding). Prefer removing what the fix
    added over adding a guard: in PR 2218 the fix that held deleted the refused phase and let the form alone

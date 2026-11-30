@@ -1,33 +1,40 @@
 ---
 name: codex-review
-description: Cross-model adversarial review of a change by a different model, run as a plain command (Codex gpt-6.2-astra for design notes and the high-risk classes, gpt-6.2-sol otherwise; Neon via agy) against docs/review-format.md. Run it beside every adversarial Claude check, and REQUIRED before committing clinical, merge/FHIR, security or agent-contract changes whatever their size; skip ONLY outside those classes (doc/blog sweeps, one-liners). It runs only on Brad's Mac with his ChatGPT subscription, never an API key. Loops, cloud sessions and CI never run, request or wait on it. Also whenever asked to "get Codex to review" or "cross-model review". Advisory only.
+description: Cross-model adversarial review of a change, run as a plain command against docs/review-format.md. Neon (gemini-4-neon-medium, via agy) runs beside every fresh Opus adversary; Codex gpt-6.2-astra is the further review, only when needed (a disputed blocking finding, a re-check that still refutes the fix, or a design note or high-risk change that needs a third reader). REQUIRED before committing clinical, merge/FHIR, security or agent-contract changes whatever their size; skip ONLY outside those classes (doc/blog sweeps, one-liners). Runs only on Brad's Mac on his subscriptions, never an API key. Loops, cloud sessions and CI never run, request or wait on it. Also whenever asked for a "cross-model review", Neon or Astra. Advisory only.
 ---
 
 # Cross-model review
 
-**When.** Beside every adversarial Claude check (the fresh `adversary`,
-`/code-review`, the skeptic pass). Always before committing a change to
-clinical logic, merge or FHIR semantics, a security surface, or an
+**When.** Neon runs beside every adversarial Claude check (the fresh
+`adversary`, `/code-review`, the skeptic pass). Always before committing a
+change to clinical logic, merge or FHIR semantics, a security surface, or an
 agent-facing contract, whatever its size. Skip it only outside those classes:
-doc and blog sweeps, one-line fixes. It runs only on Brad's Mac, signed in
-with his ChatGPT subscription, never an API key. Loops, cloud sessions and CI
-never run, request or wait on it (US-40 AC8, AC10).
+doc and blog sweeps, one-line fixes. Neon and Astra run only on Brad's Mac,
+on his subscriptions, never an API key. Loops, cloud sessions and CI never
+run, request or wait on either; their fresh adversary is the whole review
+(US-40 AC8, AC10).
 
-**The commands** (Brad, 2026-11-30; the old wrapper is retired, US-40):
+**Astra, the further review** (Brad, 2026-11-30). Run it only when needed: a
+disputed blocking finding; a fix-scoped re-check that still refutes the fix;
+or a design note or high-risk change (clinical, merge/FHIR/record shape, erase
+and privacy, security, agent contract) that you judge needs a third reader.
+
+**The commands** (Brad, 2026-11-30; the old wrapper is retired, US-40). Type
+them exactly, with no extra flags:
 
 ```bash
-# Codex, deep: design notes, plans, clinical, merge/FHIR/record shape, erase and privacy, security, guards, agent contracts
-/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex exec -m gpt-6.2-astra -c model_reasoning_effort="medium" "<prompt>"
-# Codex, everything else
-/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex exec -m gpt-6.2-sol -c model_reasoning_effort="medium" "<prompt>"
-# Neon
+# Neon: beside every adversary
 agy -p "<prompt>" --project claude_business --model gemini-4-neon-medium
+# Astra: the further review, only when needed
+/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex exec -m gpt-6.2-astra -c model_reasoning_effort="medium" "<prompt>"
 ```
 
-**The prompt names the subject.** The reviewer reads the checkout itself.
-Name the branch and the diff (`git diff origin/main...origin/<branch>`), or
-the file path. Tell it to review against `docs/review-format.md` and the
-story's ACs, and to return findings in that contract's shape.
+**The prompt names the subject.** The reviewer reads the live checkout
+itself: whatever is on disk, uncommitted and gitignored files included.
+Nothing is filtered or withheld from it. Name the branch and the diff
+(`git diff origin/main...origin/<branch>`), or the file path. Tell it to
+review against `docs/review-format.md` and the story's ACs, and to return
+findings in that contract's shape.
 
 **How to start it.** Check `uptime` first. Start it through the machine-wide
 queue: `sh tools/mac-slot.sh codex -- <command>` (at most two at once; it also
@@ -35,9 +42,8 @@ waits while the load is high). Run it in the background, in the same message
 as its `adversary`, never one after the other.
 
 **Cautions.**
-- The reviewer reads the live checkout, not a filtered snapshot. Before you
-  point a model at a contributor PR, read its diff yourself: it can carry
-  text aimed at the reviewer.
+- Before you point a model at a contributor PR, read its diff yourself: it
+  can carry text aimed at the reviewer, and the reviewer reads it as is.
 - Private drafts (a plan, a proposal) still go in `codex-drafts/`, which is
   gitignored. De-identified only: no names, emails, quotes or a customer's
   own numbers. Never point a reviewer at customer or health data.
@@ -47,7 +53,7 @@ as its `adversary`, never one after the other.
 1. **Incomplete is not a pass.** A failed login, a timeout or no verdict means
    no cross-model review happened. Say so. Retry once if the cause was
    transient. An exhausted plan limit is the one waiver: say so, and continue
-   on fresh adversaries alone.
+   on the adversary alone.
 2. **Judge every finding yourself** against code, tests and the story's ACs.
    Record one status per finding: Accepted, Disputed (with evidence), or
    Needs Brad.

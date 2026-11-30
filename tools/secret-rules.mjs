@@ -1,5 +1,5 @@
 // Secret rules shared by tools/agent-channel.mjs and tools/merge-batch.mjs, in a module with no side effects:
-// the known credential shapes, their streaming bound, and the hardened lookup of a repo's main checkout.
+// the known credential shapes and the hardened lookup of a repo's main checkout.
 // The credential-name rule is its peer, tools/secret-names.mjs.
 import { execFileSync } from "node:child_process";
 import { lstatSync, realpathSync } from "node:fs";
@@ -8,9 +8,7 @@ import { basename, dirname } from "node:path";
 /**
  * Known credential shapes, found under any name in any file (US-63 AC6): a
  * stop names the file and the shape, never the text. Each needs a body after
- * its prefix, so prose or a doc that names a prefix passes, and each is
- * bounded (PATTERN_SPAN) so a streamed read's carry always holds a whole
- * match. A plain `sk-` body must hold a digit within 100 characters, so a
+ * its prefix, so prose or a doc that names a prefix passes. A plain `sk-` body must hold a digit within 100 characters, so a
  * word like `sk-learn-...` passes; `sk-proj-`, `sk-svcacct-`, `sk-admin-` and
  * `sk-ant-` need none. A test fixture must assemble these shapes at run time.
  */
@@ -35,12 +33,6 @@ export const PATTERNS = {
   gitlab_token: `${NW}glpat-[A-Za-z0-9_-]{10}`,
   meta_token: `${NB}EAA[A-Za-z0-9]{50}`,
 };
-/**
- * Longer than any PATTERNS match plus its lookahead (the `sk-` digit look reaches 103), so a streamed read's carry
- * always holds a whole match. Chosen as the next power of two above the widest reach; secret-rules.test.ts computes
- * each pattern's reach and holds it below this.
- */
-export const PATTERN_SPAN = 128;
 
 /** A real folder: a directory that is not itself a symlink. */
 const realFolder =(d) => { try { const st = lstatSync(d); return st.isDirectory() && !st.isSymbolicLink(); } catch { return false; } };
