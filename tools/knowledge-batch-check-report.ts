@@ -240,7 +240,7 @@ export const readOpt = (p: string) => (existsSync(p) ? readFileSync(p, "utf8") :
 
 export interface Options {
   root: string; batch: string; handles: string[]; reportsDir: string; base: string; outRel?: string;
-  /** Allowed raw roots (default: the knowledge-map-raw roots of tools/codex-review-includes.json). */
+  /** Allowed raw roots (default: the knowledge-map-raw roots in knowledge-batch-check-sources.ts). */
   rawRoots?: string[];
   exceptions?: Exception[];
   /** Topic-master batch (US-50 AC1): the master frontmatter keys are allowed and the MASTER body check runs. */

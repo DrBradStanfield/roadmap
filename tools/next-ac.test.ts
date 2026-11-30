@@ -12,7 +12,7 @@ import { loadStories } from './stories.mjs';
 
 // Duplicates main already held when this test landed (2026-11-25). The list may only shrink: fix one, delete
 // its name here. A new duplicate fails the test.
-const KNOWN_DUPLICATES = ['US-06 AC10', 'US-06 AC11', 'US-06 AC12', 'US-07 AC1a', 'US-09 AC31', 'US-32 AC14', 'US-40 AC6'];
+const KNOWN_DUPLICATES = ['US-06 AC10', 'US-06 AC11', 'US-06 AC12', 'US-07 AC1a', 'US-09 AC31', 'US-32 AC14'];
 
 const STORIES = [
   '# Stories',
