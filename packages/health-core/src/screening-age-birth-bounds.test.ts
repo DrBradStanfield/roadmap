@@ -11,9 +11,10 @@ import { screeningForm } from './input-form';
 import { screeningAge } from './screening-rules';
 import { screeningTypeShown } from './upload-screening';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
+import { latestDayOnEarth } from './merge';
 
 const NOW = new Date('2026-11-30T15:00:00Z');
-const NEXT_YEAR = new Date().getUTCFullYear() + 1; // past the schema's last year whatever the real clock says
+const NEXT_YEAR = Number(latestDayOnEarth(new Date()).slice(0, 4)) + 1; // past the schema's last year (validation.ts latestYear) whatever the real clock says
 /** A woman with a normal mammogram and DEXA scan in 2019, both overdue now. */
 function record(birth: { birthYear?: number; birthMonth?: number }): RoadmapFile {
   const f = createEmptyFile({ deviceId: 'birth_bounds', now: '2026-01-01T00:00:00Z' });
