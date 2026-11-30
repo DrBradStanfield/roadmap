@@ -95,3 +95,4 @@ run_date,new_issues,ours,not_ours,prs_opened,noop
 2026-11-27,1,1,0,1,false
 2026-11-28,0,0,0,0,true
 2026-11-29,0,0,0,0,true
+2026-11-30,1,1,0,0,false
