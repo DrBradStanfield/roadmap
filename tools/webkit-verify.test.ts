@@ -89,7 +89,7 @@ describe('US-62 AC8: WebKit rows gate', () => {
 
 describe('US-62 AC16, AC27: WebKit desktop gate', () => {
   const valid = {
-    viewportWidth: 1440, viewportHeight: 900, documentWidth: 1440, scrolled: 2000, topicsTop: -1120,
+    viewportWidth: 1440, viewportHeight: 900, documentWidth: 1440, scrolled: 2000, wheels: 1, topicsTop: -1120,
     nav: { links: 9, position: 'sticky', topAfter: 24, right: 244, current: 1 }, topicsLeft: 284, pillsShown: false,
     select: { appearance: 'none', paddingRight: 36, backgroundImage: 'url("data:image/svg+xml,…")' }, unitSelect: { paddingRight: 20 },
     chatColumn: true, floatingChat: false, smallTargets: [] as string[], chatCardTop: 52, firstCardTop: 52,
@@ -198,9 +198,37 @@ describe('US-62 AC27: the sticky check scrolls until the topics pass the top', (
       readTop: async () => state.top,
       wheel: async () => { state.top -= moves[state.wheels] ?? 0; state.wheels += 1; },
       atRest: async () => { state.rests.push(state.top); },
-      sleep: async () => {},
+      // Yields, so a loop with no bound fails by timeout instead of hanging.
+      sleep: async () => { await new Promise(setImmediate); },
     };
   }
+  // A scroll that pauses: the wheel moves the topics 120px, they hold still `stall` ms
+  // (past settleTop's 300ms), then the other 1880px arrive at once.
+  function stallingPage(stall: number) {
+    const state = { top: 880, wheels: 0, clock: 0, resumeAt: Infinity, rests: [] as number[] };
+    return {
+      state,
+      readTop: async () => state.top,
+      wheel: async () => { state.wheels += 1; state.top -= 120; state.resumeAt = state.clock + stall; },
+      atRest: async () => { state.rests.push(state.top); },
+      sleep: async (ms: number) => {
+        await new Promise(setImmediate);
+        state.clock += ms;
+        if (state.clock >= state.resumeAt) { state.top -= 1880; state.resumeAt = Infinity; }
+      },
+    };
+  }
+  it('sends no second wheel when the first scroll pauses past 300ms and then resumes', async () => {
+    const p = stallingPage(400);
+    const { scrolled, wheels } = await scrollPastTop(p);
+    expect(p.state.wheels).toBe(1);
+    expect({ scrolled, wheels, top: p.state.top }).toEqual({ scrolled: 2000, wheels: 1, top: -1120 });
+  });
+  it('wheels again when the topics land exactly on the top (0 has not passed it)', async () => {
+    const { p, layout } = await gate([880, 2000]);
+    expect(p.state.wheels).toBe(2);
+    expect(layout).toMatchObject({ scrolled: 2880, topicsTop: -2000 });
+  });
   async function gate(moves: number[]) {
     const p = page(moves);
     const { scrolled, wheels } = await scrollPastTop(p);

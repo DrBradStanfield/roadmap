@@ -257,13 +257,17 @@ export async function wheelDistance({ readTop, wheel, sleep, atRest }) {
 // One wheel does it on a ready page; a live run's wheel stopped 120px in (deploys of 28 and
 // 30 Nov), so another goes until the page has the room. Returns the total distance and the
 // wheels sent; a page that never gets there leaves the topics on screen and the gate fails.
+// Before each further wheel the page settles again, so a scroll that only paused past 300ms
+// and then resumed gets no needless second wheel. The distance is first rest to final rest.
 export async function scrollPastTop({ readTop, wheel, sleep, atRest, wheels = 3 }) {
-  let scrolled = 0, sent = 0;
-  do {
-    scrolled += await wheelDistance({ readTop, wheel, sleep, atRest: sent === 0 ? atRest : undefined });
+  const start = await settleTop({ readTop, sleep });
+  let top = start, sent = 0;
+  while (sent < wheels && top >= 0) {
+    await wheelDistance({ readTop, wheel, sleep, atRest: sent === 0 ? atRest : undefined });
     sent += 1;
-  } while (sent < wheels && await readTop() >= 0);
-  return { scrolled, wheels: sent };
+    top = await settleTop({ readTop, sleep });
+  }
+  return { scrolled: start - top, wheels: sent };
 }
 
 // Passed directly to Playwright's evaluate: an element's rounded top; a missing one is named.
