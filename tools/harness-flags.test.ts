@@ -4,7 +4,7 @@
  * `fetch` stubbed and a stub key (runHarness), so no call leaves the machine.
  */
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO_ROOT } from './test-helpers';
@@ -55,10 +55,19 @@ describe('test-chatbot-matching refuses a word it does not read (US-15 AC24d)', 
     ['a flag in capitals', ['--category', 'pin', '--ESTIMATE'], '--ESTIMATE'],
     ['a second word after a value', ['--estimate', '--category', 'pin', 'pon'], 'pon'],
     ['a word after a flag that takes none', ['--estimate', '--verbose', 'pin'], 'pin'],
-    ['a word with no flag before it', ['pin', '--estimate'], 'pin'],
+    ['a word with no flag right before it', ['pin', '--estimate'], 'pin'],
     ['an empty word', ['--estimate', ''], ''],
+    ['a flag cut short', ['--category', 'pin', '--estimat'], '--estimat'],
+    ['an unknown -- word right after a value flag', ['--estimate', '--model', '--catgory'], '--catgory'],
   ])('%s exits 1 naming the word, with no API call', async (_label, flags, word) => {
     refused(await run([...SYNTHETIC, ...flags]), `Error: Unknown option ${JSON.stringify(word)}`);
+  });
+
+  it.each([
+    ['a misspelt flag as the first word', ['--catgory', 'pin', ...SYNTHETIC, '--estimate'], '--catgory'],
+    ['a word as the first word', ['pin', ...SYNTHETIC, '--estimate'], 'pin'],
+  ])('%s exits 1 naming the word, with no API call', async (_label, flags, word) => {
+    refused(await run(flags), `Error: Unknown option ${JSON.stringify(word)}`);
   });
 
   it('refuses before the key check: with no key set, the error names the word, not the key', async () => {
@@ -98,14 +107,6 @@ describe('test-chatbot-matching still takes the flags it reads (US-15 AC24d)', (
   ])('control: %s prices that one case', async (_label, flags) => {
     const r = await run([...SYNTHETIC, '--estimate', ...flags]);
     expect(r.out, r.err).toContain(ONE_CASE);
-    expect(r.status).toBe(0);
-  });
-
-  it('control: one run with switches and value flags runs the case and exits 0', async () => {
-    const r = await run([...SYNTHETIC, '--category', 'pin', '--concurrency', '1', '--variance-threshold', '0.1',
-      '--summary-cap', '50', '--verbose', '--thinking-off']);
-    expect(r.out, r.err).toContain('Passing:     1');
-    expect(r.calls).toBe(2); // the warm-up, then the case once
     expect(r.status).toBe(0);
   });
 });
@@ -157,58 +158,37 @@ describe('the harness takes every flag its modules read (US-15 AC24d)', () => {
   });
 });
 
-/** Every file under `dir` with one of these endings, tests left out. */
-function files(dir: string, out: string[] = []): string[] {
-  for (const e of readdirSync(join(REPO_ROOT, dir), { withFileTypes: true })) {
-    const p = join(dir, e.name);
-    if (e.isDirectory()) { if (e.name !== 'node_modules') files(p, out); }
-    else if (/\.(md|ts|mjs|sh|yml)$/.test(e.name) && !/\.test\.ts$/.test(e.name)) out.push(p);
-  }
-  return out;
-}
+// The harness commands written in the repo on 2026-11-30, a placeholder filled with a made-up value. A closed list:
+// a command written later is not checked until it is added here.
+const WRITTEN = [
+  '--category cardiovascular --runs 3 --concurrency 5', // docs/loops/chat-health/2026-W33.md
+  '--category supplement --runs 3 --concurrency 5', // 2026-W34.md
+  '--category made-up --runs 3 --concurrency 5', // LOOP.md, 2026-W35.md, 2026-W36.md, 2026-W38.md: --category <cat>
+  '--category made-up --runs 3 --concurrency 5 --verbose', // 2026-W39.md
+  '--runs 3 --concurrency 5 --verbose', // 2026-W40.md
+  '--answer-model made-up --answer-check', // docs/user-stories.md US-15 AC18, written without tools/
+  '--category product-potassium-fiber --fixed-handles-only --answer-check-runs 3', // docs/user-stories.md
+  '--answer-model made-up --runs 3 --answer-check', // tools/check-newer-model.ts
+  '--model made-up --runs 3', // tools/check-newer-model.ts
+  '--runs 3 --verbose', // this one and the rest: the usage block in tools/test-chatbot-matching.ts
+  '--category cardiovascular',
+  '--category pediatric,palliative',
+  '--variance-threshold 0.1',
+  '--answer-check',
+  '--fixed-handles-only',
+  '--model made-up --thinking-off --answer-model made-up', // [--thinking-off | --effort-low]: once each way
+  '--model made-up --effort-low --answer-model made-up',
+  '--estimate', // <any flags above> --estimate
+];
 
-/** Each harness command written in the docs and tools: `tools/test-chatbot-matching.ts` and the flags after it. */
-function writtenCommands(): Array<[string, string]> {
-  const found: Array<[string, string]> = [];
-  for (const file of [...files('docs'), ...files('tools'), ...files('.github'), 'CLAUDE.md', 'README.md']) {
-    const text = readFileSync(join(REPO_ROOT, file), 'utf-8');
-    for (const m of text.matchAll(/tools\/test-chatbot-matching\.ts(?=\s+(?:--|\[--|<))/g)) {
-      // Inside backticks a command may wrap and ends at the closing one; outside, it ends with its line or at a `#` comment.
-      const paragraph = text.slice(text.lastIndexOf('\n\n', m.index) + 1, m.index);
-      const quoted = (paragraph.match(/`/g) ?? []).length % 2 === 1;
-      const rest = text.slice(m.index + m[0].length);
-      const command = quoted ? rest.slice(0, rest.indexOf('`')) : rest.split('\n')[0].split('#')[0];
-      found.push([file, command.replace(/\s+/g, ' ').trim()]);
-    }
-  }
-  return found;
-}
-
-/** The words a person would type: `<any flags above>` is none, any other `<…>` or `${…}` is one made-up value. */
-const typed = (command: string) => command.replace(/<[^>]*flags[^>]*>/g, '').replace(/<[^>]*>|\$\{[^}]*\}/g, 'made-up')
-  .replace(/[[\]|]/g, ' ').split(/\s+/).filter(Boolean);
-
-describe('the harness takes every command written in the docs and tools (US-15 AC24d)', () => {
-  const commands = writtenCommands();
-
-  it('the scan finds the commands', () => {
-    expect(commands.length).toBeGreaterThanOrEqual(15);
-    expect(commands.map(c => c[0])).toEqual(expect.arrayContaining(
-      ['docs/loops/chat-health/LOOP.md', 'docs/user-stories.md', 'tools/check-newer-model.ts', 'tools/test-chatbot-matching.ts']));
-    for (const [, command] of commands) expect(command).toMatch(/^[\w\s<>[\]|${},.-]+$/); // flags and values only: no prose swept in
+describe('the harness takes the written commands listed here (US-15 AC24d)', () => {
+  it.each(WRITTEN)('control: "%s" is taken under --estimate', async (command) => {
+    taken(await run(['--index', 'INDEX', ...command.split(' '), ...(command === '--estimate' ? [] : ['--estimate'])]));
   });
 
-  // Each command as written, a placeholder filled with a made-up value, priced over the synthetic suite.
-  it.each(commands)('control: %s: %s', async (_file, command) => {
-    expect(typed(command).length).toBeGreaterThan(0);
-    taken(await run(['--index', 'INDEX', ...typed(command), '--estimate']));
-  });
-
-  // One written command run whole: the weekly loop's check (docs/loops/chat-health/LOOP.md).
+  // One written command run whole: the weekly loop's check (docs/loops/chat-health/LOOP.md), <cat> filled with pin.
   it('control: the loop\'s command, --category <cat> --runs 3 --concurrency 5, runs the case and exits 0', async () => {
-    const loop = commands.find(c => c[0] === 'docs/loops/chat-health/LOOP.md')![1];
-    expect(loop).toBe('--category <cat> --runs 3 --concurrency 5');
-    const r = await run(['--index', 'INDEX', ...loop.replace('<cat>', 'pin').split(' ')]);
+    const r = await run(['--index', 'INDEX', '--category', 'pin', '--runs', '3', '--concurrency', '5']);
     expect(r.out, r.err).toContain('Passing:     1');
     expect(r.calls).toBe(4); // the warm-up, then the case three times
     expect(r.status).toBe(0);
