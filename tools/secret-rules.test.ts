@@ -1,6 +1,6 @@
 /**
- * US-40 AC11 / US-63 AC6: tools/secret-rules.mjs. codex-review.mjs streams files in chunks with a
- * PATTERN_SPAN carry, so a credential shape split across a seam is still found only if no pattern can
+ * US-63 AC6 (first written for US-40 AC11, retired 2026-11-30): tools/secret-rules.mjs. A reader that streams files in chunks with a
+ * PATTERN_SPAN carry finds a credential shape split across a seam only if no pattern can
  * reach further than PATTERN_SPAN. This computes each pattern's reach (its widest match plus how far
  * a lookahead looks past it) from the regex source and holds it below the span.
  */
@@ -69,7 +69,7 @@ function measure(src: string): Size {
   return out;
 }
 
-describe('US-40 AC11: every credential shape fits the streaming carry', () => {
+describe('US-63 AC6: every credential shape fits the streaming carry', () => {
   it('measures a known reach correctly', () => {
     expect(measure('ab(?=c{0,9}d)e{3}')).toEqual({ width: 5, reach: 12 });
     expect(measure('a\\d+')).toEqual({ width: Infinity, reach: Infinity });

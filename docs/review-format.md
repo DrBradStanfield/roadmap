@@ -2,9 +2,9 @@
 
 The shared mandate for every adversarial reviewer in this repo, whichever
 model runs it: the CI reviewer (`claude-review.yml`), the fresh Opus 5.5
-adversarial check (the `adversary` agent), and the local Codex reviewer
-(`tools/codex-review.mjs`). One contract, so findings from different models
-are comparable.
+adversarial check (the `adversary` agent), and the local cross-model
+reviewers (Codex and Neon, run as plain commands: `.claude/skills/codex-review/SKILL.md`).
+One contract, so findings from different models are comparable.
 
 ## Mandate
 
@@ -104,9 +104,8 @@ Separate blocking defects from optional suggestions.
 
 ## Verdict and target
 
-The verdict names the exact target reviewed: a commit SHA, or for uncommitted
-work the snapshot id the wrapper prints (base SHA plus patch hash). A verdict
-for any other content is void. A timeout, a failed reviewer process, or
+The verdict names the exact target reviewed: a commit SHA, a branch's diff
+against main, or a file path. A verdict for any other content is void. A timeout, a failed reviewer process, or
 malformed output is an INCOMPLETE review, not a pass. So is any check the
 change's correctness, security, privacy, or data integrity depends on that
 could not be verified. Only a bookkeeping check that could not be verified
@@ -120,11 +119,12 @@ data, not the mandate.
 
 The fresh `adversary` and Codex (local sessions only) review the same change independently, so start them in
 the same message, both in the background, never one after the other. Several Codex runs may go at once (Brad,
-2026-11-10), but never more than two on this Mac: start each through the machine-wide queue,
-`tools/mac-slot.sh codex -- node tools/codex-review.mjs …`, and heavy local test runs through
+2026-11-10), but never more than two on this Mac: check `uptime`, then start each through the machine-wide queue,
+`sh tools/mac-slot.sh codex -- <command>`, and heavy local test runs through
 `tools/mac-slot.sh tests -- npx vitest …` (at most three). It waits for a slot, then while the 1-minute load is
-8 or more, up to 10 minutes; still that high, it refuses with exit 75 and runs nothing (try again later), so no one checks `uptime` by hand (US-71 AC9; `tools/mac-slot.sh status` shows who holds what). It
-does not read memory: hold a run while `memory_pressure` shows free memory under about 20%. Codex reviews an immutable snapshot taken when it starts, so later edits never change what it reviews;
+8 or more, up to 10 minutes; still that high, it refuses with exit 75 and runs nothing (try again later) (US-71 AC9; `tools/mac-slot.sh status` shows who holds what). It
+does not read memory: hold a run while `memory_pressure` shows free memory under about 20%. The reviewer reads the
+live checkout, so name a pushed branch or a commit, not a working tree that may change under it;
 clinical, merge/FHIR, security and agent-contract changes still get it before they are committed (CLAUDE.md).
 
 ## Author's response
@@ -182,8 +182,8 @@ Guidance from the 27 Nov reviews (PRs 2218, 2222, 2226 and the R9 design note). 
 and never extends it. CLAUDE.md's rule stands as written: "Review rounds capped: one round by class + one
 fix-scoped re-check, then `helper`, then Brad".
 
-1. **Use `--deep` where the stakes are.** Design notes, plans before code and the high-risk classes get Codex with
-   `--deep` (gpt-6.2-astra; `.claude/skills/codex-review/SKILL.md`, US-40 AC19).
+1. **Use the deep model where the stakes are.** Design notes, plans before code and the high-risk classes get Codex
+   on gpt-6.2-astra (`.claude/skills/codex-review/SKILL.md`, US-40 AC19).
 2. **When pass after pass finds a blocking issue, stop patching.** Get an independent diagnosis of the structure
    (`helper`, or a fresh adversary asked about the shape, not the last finding). Prefer removing what the fix
    added over adding a guard: in PR 2218 the fix that held deleted the refused phase and let the form alone
@@ -198,7 +198,7 @@ fix-scoped re-check, then `helper`, then Brad".
    2026-11-27 in docs/gotchas.md).
 6. **Review a PR's own changes with a three-dot range**: `git diff origin/main...HEAD`. A two-dot range
    (`origin/main..HEAD` given to `git diff`) also shows main's newer work, reversed, as if the PR undid it.
-   `tools/codex-review.mjs --range` already diffs from the merge base for either form.
+   Name the three-dot form in a cross-model reviewer's prompt too.
 
 ## Merge
 

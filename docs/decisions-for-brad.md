@@ -55,9 +55,9 @@ issue, and nothing private.
 - Auto-ship never merges a PR that touches `ios/`: "make auto-ship refuse any PR that touches ios/". Such a PR is
   merged by hand through the session merge gate, and its simulator run comes at the checkpoint (PR 2217, merged,
   US-46 AC20).
-- The Codex reviewer runs gpt-6.2-sol by default, and gpt-6.2-astra with `--deep` for design notes and the
-  high-risk classes. It runs on the ChatGPT subscription login only. Web search is off unless `--live` is passed
-  (PR 2222, merged, US-40 AC19; the codex-review skill has the detail).
+- The Codex reviewer runs gpt-6.2-sol by default, and gpt-6.2-astra for design notes and the high-risk classes,
+  on the ChatGPT subscription login only (PR 2222, US-40 AC19). On 2026-11-30 Brad retired the wrapper: reviews
+  run as plain `codex exec` and `agy` commands at medium reasoning effort (the codex-review skill has them).
 - Reminder opt-ins merge per token, "option B": "just do option B now. that's the proper fix". The reminders control
   shows every active address; one Turn off cancels them all; a schedule change goes only to the newest address; an
   erase reaches the rows of the epoch it erased. Design of record:

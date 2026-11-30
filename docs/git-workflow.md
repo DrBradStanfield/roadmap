@@ -284,7 +284,7 @@ and Brad merges them. One at a time, each merge made the rest conflict and re-ru
    clones by running the main checkout's worktree hook (never the batch tree's copy, which is contributor
    code until it lands), so reviewers spawned from the main checkout can run tests there. If a package
    folder is still missing, it prints the one command to run. Then it scans the batch's added lines for
-   secret-shaped text: the credential shapes codex-review refuses, and an approximation of gitleaks'
+   secret-shaped text: the credential shapes in `tools/secret-rules.mjs`, and an approximation of gitleaks'
    generic-api-key rule. A hit prints file:line and the rule, never the value, and exits 5 with the batch
    commits left in place. On 2026-11-04 two review rounds were lost to such fixtures. When there is time,
    ask the contributor to fix the fixture on their PR (assemble it at run time) and rebuild. Otherwise fix it
