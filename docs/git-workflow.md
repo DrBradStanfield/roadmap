@@ -171,7 +171,7 @@ Brad 2026-11-13. Each PR gets one review round, chosen by what it touches:
 |---|---|
 | Clinical, record save/merge/FHIR, security, privacy, agent contract | A fresh `adversary` and Codex together, once |
 | Visible UI | Its class's review, plus a design review from real-WebKit screenshots |
-| Tooling | One fresh `adversary`, with Codex beside it in a local session (loops and cloud sessions: the `adversary` alone) |
+| Tooling | One fresh `adversary`, with Neon beside it in a local session (loops and cloud sessions: the `adversary` alone) |
 | Byte-pure splits, docs | None; a byte-identity proof instead (docs: the diff itself) |
 
 Only findings that risk data loss, security, privacy or clinical correctness are fixed before merge. The rest
