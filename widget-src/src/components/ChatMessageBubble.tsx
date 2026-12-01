@@ -3,6 +3,7 @@ import { type ChatApproach, type ChatMessage } from '../lib/chat-api';
 import { trackProductEvent } from '../lib/server-api';
 import { renderMarkdown } from '../lib/markdown';
 import { getAssistantName } from '../lib/assistant-config';
+import { REPLY_NOT_SAVED } from '@roadmap/health-core/chat-turn';
 
 /** Memoized message bubble — avoids re-parsing markdown on every render */
 /** `approach`: the articles read and the model's summary for this answer, this session only (US-15 AC17/AC22), folded above it. */
@@ -35,6 +36,7 @@ export const ChatMessageBubble = React.memo(function ChatMessageBubble({ msg, ap
       ) : (
         <div className="chat-message-content">{msg.content}</div>
       )}
+      {msg.historySave && <p className="chat-message-unsaved" role="status">{REPLY_NOT_SAVED}</p>}
     </div>
   );
 });
