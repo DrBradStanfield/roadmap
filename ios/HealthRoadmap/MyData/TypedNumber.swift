@@ -9,13 +9,18 @@ struct TypedNumber {
     let whole: Int
     /// Most digits after it; 0 allows no decimal mark at all.
     let decimals: Int
+    /// The largest value, inclusive, or nil for none past the digit counts.
+    var limit: Double? = nil
 
     /// Blood pressure: whole mmHg, three digits.
     static let pressure = TypedNumber(whole: 3, decimals: 0)
     /// A measurement or blood test: five whole digits (PSA's range ends at 10000) and three decimals.
     static let value = TypedNumber(whole: 5, decimals: 3)
-    /// A supplement dose: up to 99999.99, the web's own limit (vitamin D runs to 50,000 IU).
-    static let dose = TypedNumber(whole: 5, decimals: 2)
+    /// health-core's SUPPLEMENT_DOSE_MAX (US-06 AC25), copied: typing never waits on the
+    /// engine. ios/engine/supplement-dose-limit.test.ts fails if the two drift.
+    static let doseMax: Double = 99999
+    /// A supplement dose: up to 99999, the web's limit (vitamin D runs to 50,000 IU).
+    static let dose = TypedNumber(whole: 5, decimals: 2, limit: doseMax)
 
     /// Whether `text` fits this field. Anything else is refused, never rewritten: a
     /// rewrite could turn a paste of "1,234.5" into a different number (review R2).
@@ -24,7 +29,9 @@ struct TypedNumber {
         guard parts.count <= (decimals > 0 ? 2 : 1),
               parts.allSatisfy({ $0.allSatisfy { $0.isASCII && $0.isNumber } })
         else { return false }
-        return parts[0].count <= whole && (parts.count == 1 || parts[1].count <= decimals)
+        guard parts[0].count <= whole && (parts.count == 1 || parts[1].count <= decimals) else { return false }
+        guard let limit, let typed = Double(parts.joined(separator: ".")) else { return true }
+        return typed <= limit
     }
 
     /// The text to put back after a change from `old` to `new`, or nil to keep `new`.

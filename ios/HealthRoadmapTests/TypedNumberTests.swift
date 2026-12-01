@@ -33,4 +33,24 @@ final class TypedNumberTests: XCTestCase {
         XCTAssertTrue(TypedNumber.dose.accepts("2.55"))
         XCTAssertFalse(TypedNumber.dose.accepts("2.555"))
     }
+
+    /// US-06 AC25: the box stops at health-core's SUPPLEMENT_DOSE_MAX, 99999 inclusive.
+    func testADoseStopsAtTheSharedLimit() {
+        XCTAssertTrue(TypedNumber.dose.accepts("99999"), "the maximum")
+        XCTAssertTrue(TypedNumber.dose.accepts("99999."), "a decimal mark on its way to a decimal")
+        XCTAssertTrue(TypedNumber.dose.accepts("99999.00"))
+        XCTAssertFalse(TypedNumber.dose.accepts("99999.01"), "just over")
+        XCTAssertFalse(TypedNumber.dose.accepts("99999,5"), "just over, with a comma")
+        XCTAssertTrue(TypedNumber.dose.accepts("0"), "zero types; the engine refuses it on save")
+        XCTAssertTrue(TypedNumber.dose.accepts(""), "empty is no dose")
+        XCTAssertFalse(TypedNumber.dose.accepts("-5"))
+        XCTAssertEqual(TypedNumber.dose.revert(old: "99999", new: "99999.5"), "99999")
+    }
+
+    /// US-06 AC25: a dose stored above the limit (an older phone took 99999.99) still loads and shows.
+    func testADoseStoredAboveTheLimitStillShows() {
+        XCTAssertEqual(SupplementSheet.doseText(100000), "100000")
+        XCTAssertEqual(SupplementSheet.doseText(99999.99), "99999.99")
+        XCTAssertNil(TypedNumber.dose.revert(old: "99999.99", new: "99999.9"), "a loaded value over the limit is never put back, so nothing loops")
+    }
 }
