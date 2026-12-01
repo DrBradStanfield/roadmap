@@ -103,7 +103,7 @@ export interface ImportBundle {
   /** Folder-route names not reached inside the budget: pass them as `fileNames` next. */
   remaining: string[];
   /** The user's own answer to "what date was this test?", per file name (AC13); it wins over the file's date. */
-  fileDates?: ReadonlyMap<string, string>;
+  fileDates?: Record<string, string>;
   /** Every value already passed the record's own dry run, worded per row (US-36 AC2): `prepareImport` need not run it again. */
   checked?: true;
 }
@@ -375,7 +375,7 @@ export function fitReceipt(bundle: ImportBundle, ctx: EditContext): { bundle: Im
  * No day is `no_date`; one the record refuses comes back as `refused` (`bad_date`).
  */
 function labReportDay(name: string, result: UnifiedExtractionResult, bundle: ImportBundle, ctx: EditContext): { day: string | null; refused?: EditRejection } {
-  const given = bundle.fileDates?.get(name);
+  const given = bundle.fileDates?.[name];
   const own = given === undefined ? null : resolveRecordedAt(given, ctx);
   if (typeof own === 'string') return { day: own };
   return own ? { day: null, refused: own } : { day: validDay(result.reportDate, ctx) };
@@ -901,7 +901,7 @@ export const importDocumentsTool: ImportTool<ImportRequest> = {
     if ('refusal' in bundle) return bundle;
     // A list of pairs on the wire (ChatGPT's tool renderer drops a map-shaped
     // param, and the model then declares the field missing; live 2026-09-07), a map here.
-    return { ...bundle, ...(request.fileDates ? { fileDates: new Map(request.fileDates.map((d) => [d.file, d.date])) } : null) };
+    return { ...bundle, ...(request.fileDates ? { fileDates: Object.fromEntries(request.fileDates.map((d) => [d.file, d.date])) } : null) };
   },
 };
 
