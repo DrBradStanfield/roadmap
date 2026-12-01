@@ -146,8 +146,8 @@ describe('screeningForm', () => {
     expect(keys(form)).toEqual(['cervical_method']);
   });
 
-  it('asks a 60-year-old man about colorectal, lung and prostate, no bone density', () => {
-    const form = screeningForm(60, 'male', {});
+  it('asks a 59-year-old man about colorectal, lung and prostate, no bone density (men from 60: US-07 AC22)', () => {
+    const form = screeningForm(59, 'male', {});
     expect(form[0].groups.map((g) => g.id)).toEqual(['colorectal', 'lung', 'prostate']);
     expect(form.some((s) => s.id === 'bone-density')).toBe(false);
   });
@@ -156,7 +156,7 @@ describe('screeningForm', () => {
     const form = screeningForm(50, 'female', {});
     expect(form.map((s) => s.id)).toEqual(['cancer-screening', 'bone-density']);
     expect(form[0].groups.find((g) => g.id === 'breast')!.notes).toEqual(['Annual mammograms are recommended at your age (45–54).']);
-    expect(screeningForm(40, 'male', {})[0].groups[0].notes[0]).toMatch(/^Starting at 35 is Dr Brad's recommendation/); // US-07 AC1h
+    expect(screeningForm(40, 'male', {})[0].groups[0].notes[0]).toMatch(/^The American Cancer Society starts screening at 45 for people at average risk\. Starting at 35 is Dr Brad's recommendation/); // US-07 AC1h, AC27
   });
 
   it('opens the date, result and follow-up as each is answered', () => {
@@ -339,7 +339,7 @@ describe('screeningMonths', () => {
 describe('medicationForm', () => {
   it('shows every cholesterol and weight question, without hints, when no cascade is on', () => {
     const form = medicationForm({}, flat);
-    expect(form.map((s) => s.title)).toEqual(['Cholesterol medications', 'Weight & diabetes medications']);
+    expect(form.map((s) => s.title)).toEqual(['Your cholesterol medications', 'Your weight & diabetes medications']);
     expect(keys(form)).toEqual(['statin', 'ezetimibe', 'bempedoic_acid', 'pcsk9i', 'glp1', 'sglt2i', 'metformin']);
     expect(field(form, 'statin').hint).toBeUndefined();
   });
@@ -400,9 +400,9 @@ describe('medicationWrites', () => {
     expect(medicationWrites(meds, false, 'statin', 'none')).toEqual([{ medicationKey: 'statin', drugName: 'none', doseValue: null, doseUnit: null }]);
   });
 
-  it('"yes" records ezetimibe 10mg and a PCSK9 inhibitor 140mg; a dose keeps the drug', () => {
+  it('"yes" records ezetimibe 10mg and a PCSK9 inhibitor with no dose (US-06 AC24); a dose keeps the drug', () => {
     expect(medicationWrites({}, true, 'ezetimibe', 'yes')).toEqual([{ medicationKey: 'ezetimibe', drugName: 'ezetimibe', doseValue: 10, doseUnit: 'mg' }]);
-    expect(medicationWrites({}, true, 'pcsk9i', 'yes')).toEqual([{ medicationKey: 'pcsk9i', drugName: 'pcsk9i', doseValue: 140, doseUnit: 'mg' }]);
+    expect(medicationWrites({}, true, 'pcsk9i', 'yes')).toEqual([{ medicationKey: 'pcsk9i', drugName: 'yes', doseValue: null, doseUnit: null }]);
     expect(medicationWrites({ glp1: { drug: 'semaglutide_injection', dose: 0.5 } }, true, 'glp1_dose', '1.7')).toEqual([
       { medicationKey: 'glp1', drugName: 'semaglutide_injection', doseValue: 1.7, doseUnit: 'mg' },
     ]);

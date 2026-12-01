@@ -53,9 +53,9 @@ export interface FormSection { id: string; title: string; intro: string; groups:
 // ---------------------------------------------------------------------------
 
 export const MEDICATION_TEXT = {
-  lipidTitle: 'Cholesterol medications',
+  lipidTitle: 'Your cholesterol medications',
   lipidNeutral: 'Are you currently taking any cholesterol medications? Recording these helps track your health over time. Discuss any you take with your doctor.',
-  weightTitle: 'Weight & diabetes medications',
+  weightTitle: 'Your weight & diabetes medications',
   weightNeutral: 'Are you currently taking any weight or diabetes medications? Recording these helps track your health over time. Discuss any you take with your doctor.',
   /** A drug field's hint while the plan asks for its dose (US-06 AC8). */
   doseHint: 'Add your dose: what to discuss with your doctor next depends on it.',
@@ -71,15 +71,15 @@ export const MEDICATION_TEXT = {
   pcsk9iHint: (lipid: string) => `PCSK9 inhibitors help your body clear ${lipid} from the blood. They can reduce ${lipid} by ~50%.`,
   statinEscalationLabel: { increase: 'Tried increasing statin dose?', switch: 'Tried switching to a more potent statin?' },
   statinEscalationHint: {
-    increase: (lipid: string) => `A higher dose may lower your ${lipid} further.`,
-    switch: (lipid: string) => `A more potent statin can provide greater ${lipid} reduction at the same or lower dose.`,
+    increase: (lipid: string) => `A higher dose may lower your ${lipid} further. An option to discuss with your doctor.`,
+    switch: (lipid: string) => `A more potent statin can provide greater ${lipid} reduction at the same or lower dose. An option to discuss with your doctor.`,
   },
   glp1Label: 'GLP-1 Medication',
   glp1Hint: 'GLP-1 medications reduce appetite and improve blood sugar control.',
   glp1EscalationLabel: { increase: 'Tried increasing GLP-1 dose?', switch: 'Tried switching to Tirzepatide?' },
   glp1EscalationHint: {
-    increase: 'A higher dose may improve results.',
-    switch: 'Tirzepatide targets two hormones (GIP + GLP-1) and may be more effective for weight loss.',
+    increase: 'A higher dose may improve results. An option to discuss with your doctor.',
+    switch: 'Tirzepatide targets two hormones (GIP + GLP-1) and may be more effective for weight loss. An option to discuss with your doctor.',
   },
   sglt2iLabel: 'SGLT2 Inhibitor',
   sglt2iHint: 'SGLT2 inhibitors help your kidneys remove excess glucose and offer additional heart and kidney protection.',
@@ -269,8 +269,8 @@ function weightSection(meds: MedicationInputs, basis: MedicationBasis): FormSect
  * What one medication answer writes, in order (the web form's onChange rules).
  * A drug on the dose table picks its first dose, any other answer none; a drug or dose change in a cascade
  * resets that drug's own escalation answer and writes no other medication
- * (US-06 AC7); "yes" to ezetimibe or a PCSK9 inhibitor records the drug and
- * its standard dose. `field` is a key of `medicationForm`'s fields.
+ * (US-06 AC7); "yes" to ezetimibe records the 10mg its question states; to a PCSK9
+ * inhibitor, 'yes' and no dose, as it asks none (US-06 AC24). `field` is a key of `medicationForm`'s fields.
  */
 export function medicationWrites(meds: MedicationInputs, cascadeMode: boolean, field: string, value: string): MedicationSave[] {
   const save = (medicationKey: string, drugName: string, doseValue: number | null = null, doseUnit: string | null = null): MedicationSave =>
@@ -283,7 +283,7 @@ export function medicationWrites(meds: MedicationInputs, cascadeMode: boolean, f
     case 'statin': return [...reset('statin_escalation', meds.statinEscalation), pickDrug('statin', STATIN_DRUGS)];
     case 'statin_dose': return [...reset('statin_escalation', meds.statinEscalation), save('statin', meds.statin?.drug ?? 'none', parseInt(value, 10), 'mg')];
     case 'ezetimibe': return [value === 'yes' ? save('ezetimibe', 'ezetimibe', 10, 'mg') : save('ezetimibe', value)];
-    case 'pcsk9i': return [value === 'yes' ? save('pcsk9i', 'pcsk9i', 140, 'mg') : save('pcsk9i', value)];
+    case 'pcsk9i': return [save('pcsk9i', value)];
     case 'bempedoic_acid':
       return [value === 'bempedoic_acid' || value === 'bempedoic_acid_ezetimibe' ? save('bempedoic_acid', value, 180, 'mg') : save('bempedoic_acid', value)];
     case 'statin_escalation': case 'glp1_escalation': return [save(field, value)];
@@ -399,7 +399,7 @@ function lungGroupShown(age: number, scr: ScreeningInputs): boolean {
   return inAges(LUNG.groupAges, age, undefined, !!scr.lungScreening || scr.lungResult === 'abnormal');
 }
 
-/** DEXA applies to women from 50 and men from 70. */
+/** DEXA applies to women from 50 and men from 60. */
 export function dexaEligible(age: number, sex: string | undefined): boolean {
   return ruleTakes(DEXA, DEXA.groupAges, age, sex);
 }

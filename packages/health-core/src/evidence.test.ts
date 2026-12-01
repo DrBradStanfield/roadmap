@@ -77,7 +77,9 @@ describe('VO2 max bands evidence (US-56 AC8)', () => {
 describe('metformin cites the Diabetes Prevention Program trial (US-07 AC1)', () => {
   it('cites Knowler 2002 beside Lee 2021 and says about a third, less than lifestyle', () => {
     const e = SUGGESTION_EVIDENCE['weight-med-metformin'];
-    expect(e.references.map(r => r.url)).toEqual(['https://doi.org/10.1056/NEJMoa012512', 'https://doi.org/10.2337/dc21-1046']);
+    // US-07 AC24 (2026-11-30): the ADA Standards and the Endocrine Society guideline come first.
+    expect(e.references.map(r => r.url)).toEqual(['https://diabetesjournals.org/care/issue/47/Supplement_1', 'https://academic.oup.com/jcem/article/100/2/342/2813109',
+      'https://doi.org/10.1056/NEJMoa012512', 'https://doi.org/10.2337/dc21-1046']);
     expect(e.reason).toContain('reduced the move from prediabetes to diabetes by about a third versus placebo; lifestyle change did more');
   });
 });

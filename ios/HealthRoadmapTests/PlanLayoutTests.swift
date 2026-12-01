@@ -25,6 +25,14 @@ final class PlanLayoutTests: XCTestCase {
         XCTAssertEqual(PlanText.workedOut(ms: 3), "Worked out on this iPhone in 3 ms.")
     }
 
+    /// US-25 AC30: the disclaimer's words, the web's, naming Dr Brad's views. A
+    /// LocalizedStringKey keeps its text in a `key` child.
+    @MainActor
+    func testTheDisclaimerIsTheApprovedSentence_US25_AC30() {
+        let key = Mirror(reflecting: PlanText.disclaimer).children.first { $0.label == "key" }?.value as? String
+        XCTAssertEqual(key, "**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. Suggestions are based on published guidelines and Dr Brad's views, and may not apply to your individual situation.")
+    }
+
     func testSampleRecordMatchesTheWebLayout() throws {
         let sections = try view().sections
         let layout = sections.map { section in (section.title, section.cards.map { $0.suggestions.map(\.id) }) }

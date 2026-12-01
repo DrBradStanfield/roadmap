@@ -12,7 +12,6 @@ duplicates.
   resurrection, reminder-optout revert, BP validation hole) share one shape:
   a mutation path that bypasses the established stamped/validated helper. When
   auditing, look for the sibling that doesn't use the shared helper.
-- **2026-08-07 [funnel]** Events live 08-06 (lab rows 08-07): earlier weeks are no-data, not zero.
 - **2026-08-10 [funnel]** A funnel event reading 0 can be dead instrumentation,
   not zero usage (`chat_opened`: unreachable emit site, then a second layer —
   side bundles with their own vite configs never define `VITE_SHOPIFY_SURFACE`,
@@ -26,7 +25,7 @@ duplicates.
   typed lane (08-13/14) brought 18 enrolments in a week. A zero on an
   opt-in-shaped event indicts the surface before the feature. Confirmed W46:
   upload runs 31 from 9 visitors over 10-26..10-29 → 1/week, then 0 for 13 days (W47), after the US-62 redesign hid the button (deploys
-  10-31, 11-02, 11-06), while onboardings doubled; per-day counts against deploy times proved it.
+  10-31, 11-02, 11-06); per-day counts against deploy times proved it. W48: a visible "Upload labs" text button (US-73 AC14) brought 9 uploaders back in a week.
 - **2026-08-16 [tooling]** Sentry per-issue event COUNTS are not reproducible across pulls (86/24
   in W32, then 1/1 twice in W33; summed `stats` buckets read 0 for a real event). Trend on
   firstSeen/lastSeen and status; say so whenever a count drives a conclusion.
@@ -65,6 +64,7 @@ duplicates.
 - **2026-08-29 [tooling]** git approxidate reads `--since=8d` as "the 8th of the month", not
   "8 days ago": early in a month it is a FUTURE date and the workflow tripwire returns empty,
   falsely clean. Use `--since="8 days ago"` or an ISO date; in a shallow clone, use the API (W35).
+  Confirmed W48: the cloud clone is shallow, so `git log -- <file>` names the graft commit (it put the mutation baseline at 11-25, not 10-30).
 - **2026-08-29 [usage]** The typed lane enrols already-overdue items, so real
   reminder sends happen any week (first 08-28); check live `reminder_optin_v2`
   schedules, never memory, before saying "nothing due". `reminder_sent`

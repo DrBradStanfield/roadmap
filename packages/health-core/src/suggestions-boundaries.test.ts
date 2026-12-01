@@ -169,8 +169,8 @@ describe('US-07 AC1: blood-pressure stages (doc §3 and §4 BP Tiers)', () => {
   });
 
   it('the stage card names the age-dependent target: <120/80 at 64, <130/80 at 65', () => {
-    expect(byId(plan({ systolicBp: 135, diastolicBp: 70 }, { age: 64 }), 'bp-stage1')?.description).toContain('Target is <120/80');
-    expect(byId(plan({ systolicBp: 135, diastolicBp: 70 }, { age: 65 }), 'bp-stage1')?.description).toContain('Target is <130/80');
+    expect(byId(plan({ systolicBp: 135, diastolicBp: 70 }, { age: 64 }), 'bp-stage1')?.description).toContain('Dr Brad aims for below 120/80.');
+    expect(byId(plan({ systolicBp: 135, diastolicBp: 70 }, { age: 65 }), 'bp-stage1')?.description).toContain('Dr Brad aims for below 130/80.');
   });
 
   it('the potassium paragraph needs eGFR 45 or more (doc §4)', () => {
@@ -336,9 +336,9 @@ describe('US-06, US-07 AC1: screening eligibility at each age gate, one year eit
     expect(has('male', 50, 'screening-endometrial')).toBe(false);
   });
 
-  it('DEXA: women from 50, men from 70', () => {
+  it('DEXA: women from 50, men from 60 (US-07 AC22)', () => {
     expect([49, 50].map((a) => has('female', a, 'screening-dexa'))).toEqual([false, true]);
-    expect([69, 70].map((a) => has('male', a, 'screening-dexa'))).toEqual([false, true]);
+    expect([59, 60].map((a) => has('male', a, 'screening-dexa'))).toEqual([false, true]);
   });
 });
 

@@ -114,7 +114,7 @@ It is a backstop, not a guarantee. It refuses a post holding:
   lower-cased before matching, so `12 34 56` is caught however it is spaced), or as base64
   (standard or url-safe, at any byte offset), hex or URL-encoding. The text is also checked
   with its `%XX` escapes decoded, whole or partial, and again with `+` read as a space;
-- a known credential shape (codex-review's `PATTERNS`, plus Fly tokens and JWTs);
+- a known credential shape (`PATTERNS` in `tools/secret-rules.mjs`, plus Fly tokens and JWTs);
 - an email address, fullwidth `＠` and `name [at] domain [dot] com` included (the last part must
   be a letters-only domain, so "meet me (at) 5.30" passes).
 

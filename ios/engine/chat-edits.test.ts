@@ -472,7 +472,7 @@ describe("US-67 AC3: the medication banner names each answer in its form's own w
     ['pcsk9i', 'not_tolerated', 'PCSK9 inhibitor: Not tolerated'],
     ['bempedoic_acid', 'not_yet', "Bempedoic acid: Haven't tried yet"],
     ['bempedoic_acid', 'none', 'Bempedoic acid: Not taking'],
-    ['bempedoic_acid', 'bempedoic_acid', 'Bempedoic acid: Nexletol (Bempedoic acid 180mg)'],
+    ['bempedoic_acid', 'bempedoic_acid', 'Bempedoic acid: Bempedoic acid (Nexletol)'],
     ['bempedoic_acid', 'not_tolerated', 'Bempedoic acid: Not tolerated'],
     ['glp1', 'none', "GLP-1 medication: Haven't tried yet"],
     ['glp1', 'other', 'GLP-1 medication: Other GLP-1'],
@@ -497,5 +497,9 @@ describe("US-67 AC3: the medication banner names each answer in its form's own w
 
   it('US-67 AC3: an unlisted drug the form takes reads as its name, with its dose', () => {
     expect(preview(metric(), [med('statin', 'lovastatin', 20)]).medications!.lines).toEqual([{ text: 'Statin: Lovastatin 20 mg' }]);
+  });
+
+  it('US-06 AC24: a PCSK9 inhibitor dose stated in chat stays, and the banner names it', () => {
+    expect(preview(metric(), [med('pcsk9i', 'Praluent', 75)]).medications!.lines).toEqual([{ text: 'PCSK9 inhibitor: Yes 75 mg' }]);
   });
 });

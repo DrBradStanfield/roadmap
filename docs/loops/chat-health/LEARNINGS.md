@@ -61,8 +61,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   from web ones: the bot pre-loads the video's companion blog into the reply
   context (`findBlogByVideoId`), so an empty router result on an on-topic
   comment is usually CORRECT — the router's only job there is cross-content.
-  But `routeQuery`/`classifyMessage` get the bare comment with no video
-  context, so oblique comments ("could it cause blindness?") are unroutable.
+  The router gets no video context (a follow-up gets its parent comment from 11-25,
+  H415), so oblique comments ("could it cause blindness?") are unroutable.
   Categorise YT empties against the companion blog before calling them misses.
   On YouTube a GREETING or (from 10-29, US-15 AC41) SPAM label means NO reply
   (`SILENT_ON_YOUTUBE`), and the classifier labels many
@@ -135,9 +135,9 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   the Haiku one it replaced: W40 v2 median 2,234 ms, p90 3,469 ms (n=24) vs
   v1 1,225 / 1,666 ms (n=19); v2 cache misses median 2,826 ms vs hits 1,340.
   The harness reads p50 ~1,260 ms on a warm cache, so harness latency
-  understates production. W41 (v1 retired, n=39 all v2): median 1,627 ms,
-  p90 2,989 ms: W40's v2 slowness did not repeat, but v2 stays slower than
-  v1 was (W40 v1 1,225 / 1,666). Never act on one week.
+  understates production. W41 (all v2, n=39): median 1,627, p90 2,989 ms. W48: YouTube
+  back on Haiku 5.5 from 11-26 (AC78; first Haiku reply row 09:08Z; no per-row router model) ran
+  median 617 ms (n=31) vs 1,637 on Sonnet, hit 35% vs 67%: own cache. Never act on one week.
 - **2026-09-19 [loop]** Production brownout signature (09-11 04:45–06:18Z):
   5 router timeouts at 11,006–11,013 ms — the router's 5 s call + 1 s backoff
   + 5 s retry (`callAnthropicWithUsage(body, 5_000)`, `RETRY_MAX_ATTEMPTS`
@@ -151,12 +151,11 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   They collapse the all-rows median to 134.5 ms: report latency and cache hit on
   non-error rows. YouTube retries each failed comment every tick (64 → 209 rows).
 - **2026-09-29 [content]** Weekly knowledge lint (US-43): steps, rules, schemas, cost and baseline in [notes/weekly-lint.md](notes/weekly-lint.md).
-- **2026-10-03 [loop]** A non-miss bucket needs a run against rule 7, not a
-  judgment: W40 called a blood-results paste "no defensible handle" and a
-  bare "search again" "unjudgeable"; review found both were misses. Widget
-  rows drop `first`/`recent`, but a conversation_id join recovers the turns
-  and `router_input_tokens` shows the router had them; replay through the
-  real `routeQuery` with the test key passed as ANTHROPIC_API_KEY (scratch).
+- **2026-10-03 [loop]** A non-miss bucket needs a run against rule 7, not a judgment: W40 called a
+  lab paste "no defensible handle" and "search again" "unjudgeable"; both were misses (W48 again: an
+  own-data ask in a new bucket, AFib called a gap). Widget rows drop `first`/`recent`; a conversation_id
+  join recovers them. Replay through real `routeQuery` (test key as ANTHROPIC_API_KEY, scratch). A YouTube
+  follow-up's message row is ~1 s older than its event: filter it out of history (W48: 3/3 became 1/3).
 - **2026-10-18 [loop]** Own-data X3 ("can you analyze my data") failed upstream until US-15 AC36
   (production sent '{}'); it now sends saved values and `missingInputs`, so a miss is real. Partner
   fixture `us-15-ac36-2026-10-18` checks the answer asks for height; neither measured yet.

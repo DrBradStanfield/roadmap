@@ -81,12 +81,12 @@ const STATIN_BRANDS: Array<[string, string]> = ([
 /** An answer as a token: trimmed, lower case, no apostrophes, runs of spaces or hyphens as '_' ("Not yet" is not_yet). */
 const tokenOf = (text: string) => text.trim().toLowerCase().replace(/['\u2019]/g, '').replace(/[\s-]+/g, '_');
 /** The brands an option's own label names, each to the option's value: the single words in its parentheses
- *  ("Semaglutide injection (Ozempic/Wegovy)") and a one-word name before them ("Nexletol (Bempedoic acid
- *  180mg)"), never a word of the value itself (US-16 AC3, review R2). */
+ *  ("Semaglutide injection (Ozempic/Wegovy)", "Bempedoic acid (Nexletol)"), never a word of the value
+ *  itself (US-16 AC3, review R2). */
 const brandsOf = ({ value, label }: { value: string; label: string }): Array<[string, string]> => {
-  const paren = /^(.*?) \((.*)\)$/.exec(label);
+  const paren = /^.*? \((.*)\)$/.exec(label);
   if (!paren) return [];
-  return [paren[1], ...paren[2].split('/')].filter((w) => /^[A-Za-z]+$/.test(w))
+  return paren[1].split('/').filter((w) => /^[A-Za-z]+$/.test(w))
     .map((w) => w.toLowerCase()).filter((w) => !value.split('_').includes(w)).map((w) => [w, value]);
 };
 /** The user's words that mean one of the question's own answers (Brad 2026-11-02): an option's own label ("Other GLP-1"); "not taking" is "no"

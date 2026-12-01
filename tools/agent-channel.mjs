@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { attachmentsOf, download, Refused, SNOWFLAKE } from './agent-channel-files.mjs';
-import { isSecretName } from './codex-review-names.mjs';
+import { isSecretName } from './secret-names.mjs';
 import { mainOf, PATTERNS } from './secret-rules.mjs';
 
 const API = 'https://discord.com/api/v10';
@@ -46,14 +46,14 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}
 // `name [at] domain [dot] com`: only the bracketed form; a bare "at ... dot" is ordinary prose ("looked at the dot com era").
 // The last part is a letters-only top-level domain, so "meet me (at) 5.30" is not an address.
 const EMAIL_SPELLED = /[A-Za-z0-9._%+-]+\s*[[(]at[\])]\s*[A-Za-z0-9-]+(?:\s*(?:[[(]dot[\])]|\.)\s*[A-Za-z0-9-]+)*\s*(?:[[(]dot[\])]|\.)\s*[A-Za-z]{2,}(?![A-Za-z0-9-])/i;
-// Fly and JWT shapes are local: codex-review's shared PATTERNS stay as they are.
+// Fly and JWT shapes are local: the shared PATTERNS in secret-rules.mjs stay as they are.
 const LOCAL_PATTERNS = { fly_token: '(?<![A-Za-z0-9])(?:FlyV1\\s+)?fm2_[A-Za-z0-9+/=_-]{20}', jwt: '(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{7,}\\.[A-Za-z0-9_-]{7,}\\.[A-Za-z0-9_-]{7,}' };
 const SHAPES = Object.entries({ ...PATTERNS, ...LOCAL_PATTERNS }).map(([name, re]) => [name, new RegExp(re)]);
 // Other files whose values are refused, besides the main checkout's root .env*: `~/` is HOME; a folder means its .env* files.
 const OTHER_SECRET_SOURCES = ['~/.fly/config.yml', '~/Documents/claude_business.nosync', '~/Documents/claude_business.nosync/claude-integration'];
 
 /**
- * Every value in a .env file (or, with `yaml`, a YAML `key: value` file), as codex-review.mjs collects them:
+ * Every value in a .env file (or, with `yaml`, a YAML `key: value` file), as the retired Codex wrapper collected them:
  * commented-out `# KEY=VALUE` lines count, a quoted value ends at its quote (`\"` inside double quotes does not, and
  * the unescaped text counts too), and an unquoted one counts whole and cut at its `#`, in case the `#` was part of it.
  * A .env file's values also come from node's own parser, which reads a double-quoted value across lines.

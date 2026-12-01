@@ -308,7 +308,7 @@ footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);color:v
 <h1>Your health plan</h1>
 <p class="sub">${esc(profileLine(plan))}</p>
 <p class="sub">Computed ${esc(plan.today)} from ${esc(from)}, on your own machine.</p>
-<p class="disclaimer"><b>Disclaimer:</b> This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. Suggestions are based on general guidelines and may not apply to your individual situation.</p>
+<p class="disclaimer"><b>Disclaimer:</b> This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. Suggestions are based on published guidelines and Dr Brad's views, and may not apply to your individual situation.</p>
 
 <h2>Current values</h2>
 ${values.length === 0 ? '<p class="sub">Nothing recorded yet.</p>' : `<table>${rows(values)}</table>`}

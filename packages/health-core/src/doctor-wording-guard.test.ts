@@ -165,9 +165,10 @@ describe('US-07 AC17: doctor-discussion wording guard', () => {
     expect(shown.medicineText.flatMap(sentences).filter((s) => IMPERATIVE.test(s))).toEqual([]);
   });
 
+  // The weight intro's doctor line reads "Ask your doctor." (Brad 2026-11-30, US-07 AC24).
   it('every medication form section, cascade or not, says once to discuss its medicines with a doctor', () => {
     expect(shown.formIntros.length).toBeGreaterThan(0);
-    expect(shown.formIntros.filter((intro) => (intro.match(/with your doctor/g) ?? []).length !== 1)).toEqual([]);
+    expect(shown.formIntros.filter((intro) => (intro.match(/with your doctor|Ask your doctor\./g) ?? []).length !== 1)).toEqual([]);
   });
 
   it('a recommendation names who makes it, in shown text and in every "why" reason (one named exception)', () => {
@@ -221,9 +222,9 @@ describe('US-07 AC19: medicine names start with a capital', () => {
     for (const phrase of [
       'consider discussing Tirzepatide or Semaglutide with your doctor, alongside diet, exercise and sleep.',
       'Consider discussing Bempedoic acid with your doctor',
-      'SGLT2 inhibitors like Empagliflozin or Dapagliflozin provide',
-      'Discuss adding Ezetimibe 10mg with your doctor.',
-      "You're at or near the maximum dose of Simvastatin.",
+      'Consider discussing Empagliflozin or Dapagliflozin with your doctor.',
+      'Consider discussing Ezetimibe with your doctor. Not studied enough in pregnancy',
+      'You take the highest dose of Simvastatin this plan lists, or close to it.',
       'Dulaglutide (Trulicity)',
     ]) expect(joined).toContain(phrase);
   });

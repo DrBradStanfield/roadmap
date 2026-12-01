@@ -27,6 +27,7 @@ describe('US-07 AC9: SGLT2 inhibitor card (issue 473)', () => {
       'https://doi.org/10.1056/NEJMoa2024816',
       'https://doi.org/10.1016/S0140-6736(22)01429-5',
       'https://doi.org/10.1001/jama.2025.20834',
+      'https://academic.oup.com/jcem/article/100/2/342/2813109', // Endocrine Society 2015 (US-07 AC24, 2026-11-30)
     ]);
   });
 });

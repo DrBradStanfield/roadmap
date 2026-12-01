@@ -25,8 +25,8 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   ledger row; re-judge customer-facing output through its full compliance and quality gates with fresh eyes; and
   hunt for the claim whose evidence is missing. One round: the orchestrator fixes or rebuts every finding by
   name in the retro; the reviewer has no write authority; "no findings" must state what was checked.
-- **No Codex in loops** (Brad, 2026-10-11, superseding 2026-10-04): loops never run, request or wait on Codex;
-  no Codex run or waiver gates a loop's commit, PR or merge, and neither PRs nor retros mention it. The fresh
+- **No Neon or Codex in loops** (Brad, 2026-10-11, superseding 2026-10-04): loops never run, request or wait on Neon or Codex;
+  no such run or waiver gates a loop's commit, PR or merge, and neither PRs nor retros mention it. The fresh
   `adversary` above is the run's whole review.
 ## The entropy constitution (anti-sprawl — the numbers are sourced, not vibes)
 - **Every operative instruction file — this constitution, every charter, every
