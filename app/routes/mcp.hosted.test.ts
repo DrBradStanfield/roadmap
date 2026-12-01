@@ -1359,6 +1359,32 @@ describe('US-10 AC4a: a 401 or 403 after the upload is not "nothing was written"
     });
   }
 
+  // US-10 AC21: the call's load read the record, then the save's own read was refused: "nothing was read" would be untrue.
+  for (const status of [401, 403] as const) {
+    it(`a ${status} refusing the save's read after the call's load says nothing was written, not that nothing was read`, async () => {
+      seedRecord();
+      const { access } = await connect();
+      makeAdapter = () => {
+        const adapter = new MemoryAdapter(cloud);
+        const read = adapter.read.bind(adapter);
+        let reads = 0;
+        adapter.read = async (...args: Parameters<MemoryAdapter['read']>) => {
+          reads += 1;
+          if (reads > 1) throw new StorageError(`Dropbox read failed (${status})`, undefined, undefined, status, undefined, answerOutcome(status));
+          return read(...args);
+        };
+        return adapter;
+      };
+      const answer = await callTool(access, 'add_measurement', { metricType: 'ldl', value: 3.2, recordedAt: TODAY });
+      expect(storedRecord().measurements).toEqual([]);
+      expect(answer.isError).toBe(true);
+      expect(answer.text).toBe(
+        'Dropbox refused this connection’s access to the record. Nothing was written. ' +
+          'Ask the user to reconnect the connector, which grants it again.',
+      );
+    });
+  }
+
   // US-10 AC16: chosen by the typed reason. A Drive rate limit (a 403) passes: it is never refused access.
   it('a typed rate limit on a read is not told as refused access, nor "reconnect"', async () => {
     seedRecord();

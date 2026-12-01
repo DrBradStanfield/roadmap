@@ -236,7 +236,7 @@ async function callHostedTool(
     // reason, never the words: a rate limit passes, so it is not refused access.
     // A full Drive (a 403) keeps this text until it has words of its own.
     if (error instanceof StorageError && (accessRefused(error.reason) || (error.reason === 'storage-full' && error.status === 403))) {
-      return refuse(accessRefusedText(error, provider), 'no-record');
+      return refuse(accessRefusedText(error, provider, opened !== undefined), 'no-record');
     }
     const failed = describeStorageFailure(error, `The record in ${provider}`);
     return refuse(`${failed.message}. ${failed.hint}`, 'no-record');
@@ -247,16 +247,16 @@ async function callHostedTool(
  * What a refused access token (401/403) tells the assistant. A refusal on the
  * save's verify read comes after the upload stored the change, and SyncManager
  * marks it may-have-landed: the shared wording then says both, reconnect and
- * read the record before retrying (US-10 AC4a). Before any upload, nothing was
- * written, and nothing read unless the save's own read answered (US-10 AC20).
+ * read the record before retrying (US-10 AC4a). Before any upload, nothing was written, and
+ * nothing read unless the save's own read (AC20) or the call's load (`loaded`, AC21) answered.
  */
-function accessRefusedText(error: StorageError, provider: string): string {
+function accessRefusedText(error: StorageError, provider: string, loaded: boolean): string {
   if (mayHaveLanded(error)) {
     const failed = describeStorageFailure(error, `The record in ${provider}`);
     return `${failed.message}. ${failed.hint}`;
   }
   return (
-    `${provider} refused this connection’s access to the record. ${untouched(error)}. ` +
+    `${provider} refused this connection’s access to the record. ${loaded ? 'Nothing was written' : untouched(error)}. ` +
     'Ask the user to reconnect the connector, which grants it again.'
   );
 }
