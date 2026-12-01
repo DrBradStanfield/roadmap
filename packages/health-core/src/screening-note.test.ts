@@ -25,8 +25,14 @@ describe('US-62 AC41: the screening note', () => {
     expect(screeningNote(55, 'female', screenings)).toBeNull();
   });
 
-  it("the iPhone engine's copy holds the same words (lead W1-5b: until it reads this one)", () => {
-    const engine = readFileSync(new URL('../../../ios/engine/my-data-forms.ts', import.meta.url), 'utf8');
-    for (const note of [NO_AGE, NO_SEX, NONE_APPLY]) expect(engine).toContain(`'${note}'`);
+  // US-62 AC42 (lead W1-5b): both clients read this one copy; neither keeps its own words.
+  it.each([
+    ['the web', '../../../widget-src/src/lib/plan-forms.ts'],
+    ['the iPhone engine', '../../../ios/engine/my-data-forms.ts'],
+  ])('US-62 AC42: %s reads screeningNote and holds no copy of the words', (_, path) => {
+    const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+    expect(source).toMatch(/import \{ screeningNote \} from '[^']*screening-note';/);
+    expect(source).toMatch(/screeningNote\([\w.]+, [\w.]+, \w+\)/);
+    for (const note of [NO_AGE, NO_SEX, NONE_APPLY]) expect(source).not.toContain(note);
   });
 });
