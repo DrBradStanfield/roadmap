@@ -128,7 +128,7 @@ describe('US-15 AC65: chat model entries, pinned (add a missing-prompt guard bef
     expect(entries(name)).toEqual(MODEL_CALLERS);
   });
 
-  // US-15 AC84: the classifier call has one caller, the stage-1 step the three pipelines share.
+  // US-15 AC85: the classifier call has one caller, the stage-1 step the three pipelines share.
   it('classifyMessage is called or imported only by the shared router stage', () => {
     expect(entries('classifyMessage')).toEqual(['app/lib/chat-router-stage.server.ts']);
   });

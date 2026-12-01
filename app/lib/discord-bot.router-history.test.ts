@@ -1,4 +1,4 @@
-// US-15 AC84: Discord's view of history as the router reads it, driven through
+// US-15 AC85: Discord's view of history as the router reads it, driven through
 // the bot's real message handler. Only Discord, the database and the model
 // transport are faked: the history loaders, platformChatCompletion, the
 // classifier, router and answer code run unchanged. Written against the code
@@ -114,33 +114,33 @@ beforeEach(async () => {
 });
 afterEach(() => { stop(); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
-it('US-15 AC84: a new conversation sends the question alone, with the DISCORD purpose', async () => {
+it('US-15 AC85: a new conversation sends the question alone, with the DISCORD purpose', async () => {
   edge.tables.chat_conversations = [];
   await send(message());
   expectSeen('New synthetic question');
   expect(edge.model!.calls.filter(c => c.kind !== 'answer').map(c => [c.kind, c.purpose])).toEqual([['classifier', 'DISCORD'], ['router', 'DISCORD']]);
 });
 
-it.each([false, true])('US-15 AC84: a stored conversation sends its first and last three user turns of the newest 20 rows (reply=%s)', async (reply) => {
+it.each([false, true])('US-15 AC85: a stored conversation sends its first and last three user turns of the newest 20 rows (reply=%s)', async (reply) => {
   edge.tables.chat_messages = stored(alternating(24)).reverse();
   await send(message({ reply }));
   expectSeen('New synthetic question', 'Turn 4', ['Turn 18', 'Turn 20', 'Turn 22']);
 });
 
-it('US-15 AC84: the newest 20 rows may open on an answer; the router reads only the user turns', async () => {
+it('US-15 AC85: the newest 20 rows may open on an answer; the router reads only the user turns', async () => {
   edge.tables.chat_messages = stored([{ role: 'user', content: 'Oldest' }, ...Array.from({ length: 20 }, (_, i) => ({ role: i % 2 === 0 ? 'assistant' : 'user', content: `Row ${i}` }))]);
   await send(message({ reply: true }));
   expectSeen('New synthetic question', 'Row 1', ['Row 15', 'Row 17', 'Row 19']);
 });
 
-it('US-15 AC84: a purged row is left out, and each turn reaches the router at 2,000 characters', async () => {
+it('US-15 AC85: a purged row is left out, and each turn reaches the router at 2,000 characters', async () => {
   edge.tables.chat_messages = stored([{ role: 'user', content: null }, { role: 'assistant', content: null },
     { role: 'user', content: 'q'.repeat(2500) }, { role: 'assistant', content: 'ok' }]);
   await send(message({ reply: true, content: `${'z'.repeat(2100)}` }));
   expectSeen('z'.repeat(2000), 'q'.repeat(2000), ['q'.repeat(2000)]);
 });
 
-it('US-15 AC84: in a thread, every person\'s message is a user turn; other bots are left out; the bot\'s own are answers', async () => {
+it('US-15 AC85: in a thread, every person\'s message is a user turn; other bots are left out; the bot\'s own are answers', async () => {
   const at = (n: number) => Date.parse(NOW) - (10 - n) * 1000;
   await send(message({ thread: [
     { author: { id: 'someone-else', bot: false }, content: 'Thread opener from another member', createdTimestamp: at(1) },

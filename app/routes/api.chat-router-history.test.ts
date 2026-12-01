@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
-// US-15 AC84: the router's view of history, pinned per surface. Which earlier
+// US-15 AC85: the router's view of history, pinned per surface. Which earlier
 // turns each surface hands the classifier and router, in what order, with what
 // roles and how many characters each. Written against the per-surface copies
 // before they became one call, and passing unchanged after. Only the model
@@ -76,7 +76,7 @@ const expectSeen = (current: string, first?: string, recent: string[] = []) =>
 
 const ALL: WebPath[] = ['widget', 'app', 'stream', 'saved'];
 
-describe('US-15 AC84: the web chat hands the router the first and last three user turns, oldest first', () => {
+describe('US-15 AC85: the web chat hands the router the first and last three user turns, oldest first', () => {
   it.each(ALL)('%s: an empty history sends the question alone', async (path) => {
     await web(path, 'Is creatine safe?');
     expectSeen('Is creatine safe?');
@@ -167,7 +167,7 @@ describe('US-15 AC84: the web chat hands the router the first and last three use
   });
 });
 
-describe('US-15 AC84: YouTube hands the router the parent comment and the asker\'s own earlier replies', () => {
+describe('US-15 AC85: YouTube hands the router the parent comment and the asker\'s own earlier replies', () => {
   const entry = { title: 'Video post', handle: 'creatine-supplements-benefits-forms-dosing-and-side-effects', url: 'u', tags: [], publishedAt: '2025-03-12T00:00:00Z' };
   const reply = (id: string, author: string, text: string) => ({ id, authorChannelId: author, authorDisplayName: author.toUpperCase(), text, publishedAt: '2026-11-26T00:00:00Z' });
   const BOT = 'bot-channel';
