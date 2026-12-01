@@ -36,7 +36,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R15 | Chat history open is one state that retries | held | lead A2's two lines and marker | 1643, 2078 merged; 2151 held | PR 2151 |
 | R19 | Reminders toggle is one union; the switch hold one state | blocked | the switch hold only (lead A4); toggle done (H116, US-17 AC18) | 2058 | R1 (owner's order: R1, then the hold union, behaviour kept; R9 is done) |
 | R21 | One page-hide path | done | nothing (lead H92) | 2095, 2097 | |
-| R20 | A save failure is reported once per cause and grant | part done | the iPhone half: `ios/engine/cloud.ts` host reads `repeat` (lead A25) | 2130 | |
+| R20 | A save failure is reported once per cause and grant | done | nothing (lead A25 closed: the iPhone sends no error reports) | 2130 | |
 | R23 | Upload ticks and save-all stops from one engine rule | done | closed, superseded by the shared upload engine (U12 keeps a test gap) | 1913, 1972 | |
 | R17 | Phone allow-list from the adapters; one file-kinds rule | part done | M12 not started; M13 done (US-14 AC14) | 2204 | M12: was PR 2099, now closed unmerged; to be re-triaged |
 | R33 | Security track | blocked | leads C14, C19 | none | the orchestrator |
@@ -61,8 +61,8 @@ and `ios/engine/cloud.ts`: start one, not several.
 
 1. **R6 phone half** (H134, M6, M8 phone, S57d): `ios/engine/cloud-adapters.ts`, `ios/engine/shim.ts`,
    `EngineNatives.swift`, `OAuthClient.swift`, `EraseText.swift`. Simulator: yes; engine release.
-2. **R20 iPhone half** (A25): `ios/engine/cloud.ts`. Engine tests; engine release; shares `cloud.ts` with the
-   iPhone erase series.
+2. **R20 iPhone half** (A25): closed 2026-12-02, not applicable. The iPhone app has no error tracker; its
+   `failed` notice only drives the on-screen save status. No code.
 3. **R27** remainder: `ios/HealthRoadmap/Health/AppleHealthSync.swift`. Simulator: yes. May close with no code.
 4. **R16** (M1 M2 M3 M4 M5 M7 M9 M11 M14 M16 U14): several PRs, one engine door each; PRs 2203 and 2204 merged.
    Simulator: yes; engine release.
@@ -169,7 +169,7 @@ Checked against `main` at `b2548fe3d` and each PR's state.
 - **R24** follow-up, lead T38: the classifier prompt joins the state (PR 2187, US-15 AC81); the YouTube prompt template waits on open PR 2183, which changes `app/lib/youtube-context.ts`.
 - **R31** done (PR 2123). The erase test pins H107 and H109 are done (PR 2128).
 - **R26** merged (PR 2126).
-- **R20** web half merged (PR 2130); the phone half is left.
+- **R20** web half merged (PR 2130); the phone half closed as not applicable 2026-12-02 (lead A25).
 - **S-24** one-use sets are bounded (PR 2131).
 - **H302** merged (PR 2133).
 - **R3** step 1a merged (PR 2134); steps 1b, 2 and 3 are left.
