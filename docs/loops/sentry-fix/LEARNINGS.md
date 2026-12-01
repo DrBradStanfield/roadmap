@@ -72,7 +72,7 @@
   POST / → 76, OPTIONS → 7F. Sentry keeps only host/UA/content-type/length/accept
   (instrument-scrub KEPT_HEADERS): no Origin, no ACRM, no body. Wontfix ONLY if unsigned AND
   a named tool UA (curl, Go-http-client, fasthttp, l9scan) or a secret/config/GraphQL guess
-  path; never a `/.well-known/*` GET miss on mcp (a POST to a served doc = 405, 7V, indexer). Ours: proxy path + browser UA (73: a real Chrome admin
+  path; never a `/.well-known/*` miss on mcp (7V: a 405 POST to the served doc, MCP Accept). Ours: proxy path + browser UA (73: a real Chrome admin
   action read as a probe), or POST / or OPTIONS from one non-scanner UA repeating over days.
 - `[gap][sentry]` 2026-09-07 — Widget no-op days before 09-08 are lower bounds (PR #73); a `release` tag = side bundle, none = health-plan-v2; adapters put document titles in thrown messages: READ before quoting.
 - `[gotcha][chat]` 2026-11-06 — A chat fallback's raw `err.message` is in `chat_messages.error_detail` (+ `is_fallback`, `failure_mode`): read it before calling a Sentry `errorKind` indeterminate. Fast path: a rule-bearing `lastSeen` that moved is never a no-op (11-02 and 11-05 both missed 72's events). Every-run Supabase rules (test each, list each in the report): 7791728518 router (chat_match_events), 7768377301 upload_outcome no_files/openFailed (dropped 11-06..11-16 and 11-22). Sentry event lists truncate silently: follow the Link `results="true"` cursor to the end before counting (11-13 and 11-17 both under-counted 72).
@@ -153,7 +153,7 @@
   misuse, not a dead key (bit again 10-15). Funnel column: `event_name`. Reads
   product_events, ab_events, feedback, chat_* and reminder_optin_v2 (emails):
   counts and event names only into a public report, never rows.
-- `[gotcha][process]` 2026-08-14 — Clones are SHALLOW: `git log -S` blames graft-boundary
+- `[gotcha][process]` 2026-08-14, missed 12-01 (read as a rewrite) — Clones are SHALLOW (local main can read ahead/behind origin): `git log -S` blames graft-boundary
   commits; `git fetch --deepen=400`. Live-bundle proof: the event's debug id, grepped in
   committed `assets/` (10-02: edu-96 = 73291a90).
 - `[gotcha][server]` 2026-10-29 — Server events inherit background crumbs from the default scope
