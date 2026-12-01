@@ -297,6 +297,8 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
       replying: isLocalSender(chat) || othersReplyIn(chat.shown.key),
       isLocalSender: isLocalSender(chat),
       load: chat.load.phase,
+      // History says "Chat history unavailable" after a failed list read (US-15 AC84).
+      list: chat.list.phase,
       // Words beside a Send this tab's own request locks (R3): one an erase emptied, or one for a chat not on screen.
       wait: chat.turn.phase === 'orphaned' ? 'orphaned' as const : chat.turn.phase !== 'idle' && chat.turn.asked.key !== chat.shown.key ? 'other-chat' as const : null,
       error: cut ? CUT_NOTICE : chat.error,

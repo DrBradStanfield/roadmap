@@ -358,8 +358,23 @@ describe('§3 Shown chat, list and load', () => {
     const sending: Prep = (s) => withTurn(s, SENDING);
     const left: Prep = (s) => withTurn(s, SENDING_NEW);
     const refused: Prep = (s) => withTurn(s, ORPHANED);
-    listCells('done landed', sending, DONE, all4(ENDED));
-    listCells('done left', left, DONE, all4(ENDED));
+    // US-15 AC84: a turn that got through proves the history answers, so a failed list is read again; no other column reads.
+    const relisted = (fx: Effect[]): Record<ListCol, [List | typeof SAME, Effect[]]> => ({ ...all4(fx), failed: [reading(4), [...fx, { type: 'read-list', read: 4 }]] });
+    listCells('done landed', sending, DONE, relisted(ENDED));
+    listCells('done left', left, DONE, relisted(ENDED));
+    it('done landed × List failed, an erase moving | waits, then reads when it ends (US-15 AC84)', () => {
+      const s0 = withTurn({ ...S, list: LISTS.failed, erase: { ...S.erase, moving: 'own' } }, SENDING);
+      const { state, effects } = transition(s0, DONE);
+      expect(state.list).toEqual({ phase: 'waiting', autoOpen: false });
+      expect(effects).toEqual(ENDED);
+      expect(transition(state, { type: 'erase-state', moving: 'none' }).effects).toEqual([{ type: 'read-list', read: 4 }]);
+    });
+    it('done landed × List failed, the re-read fails again | stays failed, nothing reads again by itself (US-15 AC84)', () => {
+      const s1 = transition(withTurn({ ...S, list: LISTS.failed }, SENDING), DONE).state;
+      const { state, effects } = transition(s1, { type: 'list-landed', read: 4, conversations: null });
+      expect(state.list).toEqual(LISTS.failed);
+      expect(effects).toEqual([]);
+    });
     listCells('done refused', refused, DONE, all4(ENDED));
     loadCells('done landed', sending, DONE, { none: [NONE, ENDED], loading: [NONE, ENDED], failed: [NONE, ENDED] });
     loadCells('done left', left, DONE, both(ENDED));
@@ -649,7 +664,8 @@ describe('§3 Shown chat, list and load', () => {
       expect(effects).toEqual([{ type: 'edits-leave' }]);
     });
     loadCells('load-landed null, shown, current', id, { ...E, turns: null }, { none: [NONE, [{ type: 'edits-leave' }]], loading: [NONE, [{ type: 'edits-leave' }]], failed: [NONE, [{ type: 'edits-leave' }]] });
-    listCells('load-landed current', loading, E, all4([{ type: 'post-state' }]));
+    listCells('load-landed current', loading, E, { ...all4([{ type: 'post-state' }]), failed: [reading(4), [{ type: 'post-state' }, { type: 'read-list', read: 4 }]] }); // US-15 AC84
+    listCells('load-landed stale', id, { ...E, opening: 1 }, all4([])); // US-15 AC84: a stale read proves nothing
     loadCells('load-landed', id, E, { none: [SAME, []], loading: [NONE, [{ type: 'post-state' }]], failed: [SAME, []] });
     loadCells('load-landed stale', id, { ...E, opening: 1 }, both([]));
     loadCells('load-landed null, shown', id, { ...E, opening: 1, turns: null }, { none: [NONE, [{ type: 'edits-leave' }]], loading: [NONE, [{ type: 'edits-leave' }]], failed: [NONE, [{ type: 'edits-leave' }]] });
