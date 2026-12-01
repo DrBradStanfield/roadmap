@@ -1,3 +1,7 @@
+> **History.** Brad retired the Codex review wrapper (`tools/codex-review.mjs`) on 2026-11-30. Reviews now run
+> as plain `codex exec` and `agy` commands: `.claude/skills/codex-review/SKILL.md`. The commands below are a record
+> of how the wrapper worked; they no longer run.
+
 Review the following proposed Claude–Codex collaboration workflow. Challenge its assumptions, identify gaps, and suggest concrete changes. This is a plan for discussion; do not implement it yet.
 
 ## Objective
