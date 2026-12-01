@@ -143,7 +143,9 @@ export function LogOffConfirm({ current, busy, disabled, onBack, onLogOff }: {
   );
 }
 
-export function BackendPickerModal({ current, unreachable = false, onClose }: {
+export function BackendPickerModal({ opener = null, current, unreachable = false, onClose }: {
+  /** The control that opened it, given the focus back on close; null when none (US-14 AC15). */
+  opener?: HTMLElement | null;
   current: Backend;
   /** `current` could not be read this session (US-09 AC13): it is still the
    *  record's home, but never shown as connected, and this device cannot log off
@@ -167,7 +169,7 @@ export function BackendPickerModal({ current, unreachable = false, onClose }: {
   const error = flow.kind === 'idle' ? flow.error : null;
   const [gh, setGh] = useState({ token: '', owner: '', repo: '' });
   const [wd, setWd] = useState({ url: '', username: '', password: '' });
-  const dialogRef = useModalDialog();
+  const dialogRef = useModalDialog(opener);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 

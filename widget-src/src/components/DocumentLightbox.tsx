@@ -8,9 +8,12 @@ import type { ApiDocument } from '../lib/api-types';
 import { renderMarkdown } from '../lib/markdown';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useModalDialog } from '../lib/use-dialog';
+import './DocumentLightbox.css';
 
 interface DocumentLightboxProps {
   doc: ApiDocument;
+  /** The row clicked to open it, where the focus goes back on close; null when none (US-14 AC15). */
+  opener?: HTMLElement | null;
   onClose: () => void;
   onDeleted?: (docId: string) => void;
 }
@@ -29,7 +32,7 @@ export function originalTransition(state: OriginalView, event: 'open' | 'opened'
   return state === 'opening' ? (event === 'opened' ? 'idle' : 'failed') : state;
 }
 
-export function DocumentLightbox({ doc, onClose, onDeleted }: DocumentLightboxProps) {
+export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: DocumentLightboxProps) {
   // Two flows that run apart: a person may view the original while a delete waits for its confirm.
   const [deleteStep, sendDelete] = useReducer(deleteTransition, 'idle');
   const [original, sendOriginal] = useReducer(originalTransition, 'idle');
@@ -38,7 +41,7 @@ export function DocumentLightbox({ doc, onClose, onDeleted }: DocumentLightboxPr
   // A modal <dialog>, as the standalone's lightboxes are (US-09 AC34): the browser keeps the page behind
   // out of reach, Escape sends `cancel`, and the focus goes back to the opener (US-14 AC7a). The title
   // names it; a missing or blank one shows "Untitled", the chat list's word, so the dialog always has a name.
-  const dialogRef = useModalDialog();
+  const dialogRef = useModalDialog(opener);
   const titleId = useId();
 
   const renderedHtml = useMemo(() => {

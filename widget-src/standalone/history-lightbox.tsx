@@ -18,24 +18,24 @@ const HistoryPanel = React.lazy(() =>
 );
 
 export function HistoryLightboxHost() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [metric, setMetric] = useState<string | null>(null);
+  // Open, with its metric and the link that opened it (US-14 AC15), or closed.
+  const [open, setOpen] = useState<{ metric: string | null; opener: HTMLElement | null } | null>(null);
 
   useEffect(() => {
     const onOpen = (e: Event) => {
-      setMetric((e as CustomEvent<{ metric: string | null }>).detail?.metric ?? null);
-      setIsOpen(true);
+      const detail = (e as CustomEvent<{ metric?: string | null; opener?: HTMLElement | null }>).detail;
+      setOpen({ metric: detail?.metric ?? null, opener: detail?.opener ?? null });
     };
     window.addEventListener('hr:open-history', onOpen);
     return () => window.removeEventListener('hr:open-history', onOpen);
   }, []);
 
-  if (!isOpen) return null;
-  return <HistoryDialog metric={metric} onClose={() => setIsOpen(false)} />;
+  if (!open) return null;
+  return <HistoryDialog metric={open.metric} opener={open.opener} onClose={() => setOpen(null)} />;
 }
 
-function HistoryDialog({ metric, onClose }: { metric: string | null; onClose: () => void }) {
-  const dialogRef = useModalDialog();
+function HistoryDialog({ metric, opener, onClose }: { metric: string | null; opener: HTMLElement | null; onClose: () => void }) {
+  const dialogRef = useModalDialog(opener);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
