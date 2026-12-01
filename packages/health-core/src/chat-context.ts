@@ -60,8 +60,9 @@
  *     the widget's plan.
  *   - currentSuggestions: the plan computed from the above, each card with
  *     the description the user sees (US-15 AC31). The cards are code text;
- *     the only record text they can print is the statin's name and dose (the
- *     Lp(a) checklist, the switch card), so the descriptions come from the
+ *     the record text they can print is the statin's name and dose (the
+ *     Lp(a) checklist, the switch card) and the pack-years number (the lung
+ *     card, a parsed number: US-15 AC90), so the descriptions come from the
  *     same plan run over the medications shown here, and a card that run
  *     lacks has none. derivedValues: the plan's own numbers and BMI category,
  *     withheld for a known minor as plan.ts withholds them; missingInputs:
