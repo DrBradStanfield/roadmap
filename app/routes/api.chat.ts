@@ -29,7 +29,7 @@ import {
 } from '../lib/chat.server';
 import { reportRouterFailure, redactForWidget } from '../lib/chat-router.server';
 import { classifyTurn, routeTurn } from '../lib/chat-router-stage.server';
-import { matchEventRow, matchEventText, answerColumns } from '../lib/chat-persist.server';
+import { matchEventRow, matchEventText, answerRow } from '../lib/chat-persist.server';
 import { reportChatError, validConversationId, readClientHistory, streamTurn, type Turn } from '../lib/chat-turn-io.server';
 import { getCachedOrders, refreshSubscriptionIfStale } from '../lib/chat-customer-cache.server';
 import { claimChatTurn, CHAT_BUSY_REPLY, type DedupHistoryItem } from '../lib/chat-dedup.server';
@@ -560,14 +560,13 @@ async function chatAction(request: Request, app: boolean) {
         // once its message_id names a row that exists.
         Promise.resolve(auth.client!
           .from('chat_messages')
-          .insert({
+          .insert(answerRow({
             id: assistantMessageId,
-            conversation_id: activeConversationId,
-            user_id: auth.userId,
-            role: 'assistant',
+            conversationId: activeConversationId,
+            userId: auth.userId,
             content: completion.content,
-            ...answerColumns(completion),
-          })
+            completion,
+          }))
           .then(({ error: msgError }: { error: { message: string } | null }) => {
             if (msgError) {
               reportChatError('Chat: Failed to save assistant message');
