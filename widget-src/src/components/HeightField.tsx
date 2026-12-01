@@ -3,7 +3,7 @@
 // on the form's state) and the single-topic widgets (HeightBoxes, on their own
 // state), so a fix to the boxes lands in both (US-74, Brad 2026-11-18). Its
 // styles are fields.css, which both bundles carry.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import { focusById, type FormKit } from './form-kit';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import type { useAutoAdvance } from '../lib/useAutoAdvance';
@@ -11,38 +11,47 @@ import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
 import { type UnitSystem, getDisplayRange, cmToFeetInches, feetInchesToCm } from '@roadmap/health-core/units';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 
-/** A height for the feet and inches boxes to show: one there is, and not the
- *  one they just wrote themselves (US-02 AC11). */
-function showsOtherHeight(heightCm: number | undefined, typed: number | undefined): heightCm is number {
-  return heightCm !== undefined && heightCm !== typed;
+/** What the feet and inches boxes show (US-02 AC11, H433): a height from the form, or the digits typed in
+ *  them with the height those digits wrote. Changed only by `transition`. */
+export type HeightPairState =
+  | { shows: 'height'; feet: string; inches: string }
+  | { shows: 'typed'; feet: string; inches: string; cm: number | undefined };
+
+/** The boxes' own edit, or the form's height and units as they now stand. */
+export type HeightPairEvent =
+  | { type: 'typed'; feet: string; inches: string }
+  | { type: 'height'; heightCm: number | undefined; unitSystem: UnitSystem };
+
+/** The height the boxes' digits write; none once both are empty. */
+export const typedHeightCm = (feet: string, inches: string): number | undefined =>
+  feet === '' && inches === '' ? undefined : feetInchesToCm(parseInt(feet, 10) || 0, parseInt(inches, 10) || 0);
+
+const EMPTY: HeightPairState = { shows: 'height', feet: '', inches: '' };
+
+/** The boxes showing a height, the same state when they already do. */
+const showing = (state: HeightPairState, feet: string, inches: string): HeightPairState =>
+  state.shows === 'height' && state.feet === feet && state.inches === inches ? state : { shows: 'height', feet, inches };
+
+export function transition(state: HeightPairState, event: HeightPairEvent): HeightPairState {
+  if (event.type === 'typed') return { shows: 'typed', feet: event.feet, inches: event.inches, cm: typedHeightCm(event.feet, event.inches) };
+  const { heightCm, unitSystem } = event;
+  // Metric, or no height in the form (an erase): empty, so a height typed again saves (US-02 AC11a).
+  if (unitSystem === 'si' || heightCm === undefined) return showing(state, '', '');
+  // The boxes' own edit, back as the form's height, keeps what was typed (US-02 AC11).
+  if (state.shows === 'typed' && state.cm === heightCm) return state;
+  // Any other height shows, the one typed here too once another replaced it (US-02 AC11b).
+  const { feet, inches } = cmToFeetInches(heightCm);
+  return showing(state, String(feet), String(inches));
 }
 
 /** Feet/inches state for US height input. InputPanel owns it, so what was
  *  typed outlives the Height row closing and the onboarding's boxes turning
  *  into rows (US-02 AC11). */
 export function useHeightPair(heightCm: number | undefined, unitSystem: UnitSystem) {
-  const [heightFeet, setHeightFeet] = useState<string>('');
-  const [heightInches, setHeightInches] = useState<string>('');
-  // The height the feet and inches boxes last wrote, while they still show it (US-02 AC11, AC11b).
-  const typedHeightCm = useRef<number | undefined>(undefined);
-
-  // Sync heightCm → feet/inches display when loading data or switching units,
-  // never from the boxes' own edit, which keeps what was typed (US-02 AC11).
-  useEffect(() => {
-    if (unitSystem === 'conventional' && showsOtherHeight(heightCm, typedHeightCm.current)) {
-      const { feet, inches } = cmToFeetInches(heightCm);
-      typedHeightCm.current = undefined; // the boxes now show another height: the one typed here shows again when it comes back (US-02 AC11b)
-      setHeightFeet(String(feet));
-      setHeightInches(String(inches));
-    } else if (unitSystem === 'si' || heightCm === undefined) {
-      // Empty feet/inches when switching to SI, or once the form holds no height (an erase): typed again, it saves (US-02 AC11a)
-      typedHeightCm.current = undefined;
-      setHeightFeet('');
-      setHeightInches('');
-    }
-  }, [heightCm, unitSystem]);
-
-  return { heightFeet, setHeightFeet, heightInches, setHeightInches, typedHeightCm };
+  const [pair, send] = useReducer(transition, EMPTY);
+  // The form's height and units, on load, from elsewhere, on a units switch, and after the boxes' own edit.
+  useEffect(() => { send({ type: 'height', heightCm, unitSystem }); }, [heightCm, unitSystem]);
+  return { heightFeet: pair.feet, heightInches: pair.inches, typed: (feet: string, inches: string) => send({ type: 'typed', feet, inches }) };
 }
 
 type HeightPair = ReturnType<typeof useHeightPair>;
@@ -208,7 +217,7 @@ interface HeightFieldProps {
 export function HeightField(props: HeightFieldProps) {
   const { form, pair, unitSystem, toDisplay, parseAndConvert, mayAdvanceToWeight, advanceToWeight } = props;
   const { inputs, rawInputs, setRawInputs, errors, updateField, readable, unreadable, range, typeIn, settleOnEnter, rangeWait } = form;
-  const { heightFeet, setHeightFeet, heightInches, setHeightInches, typedHeightCm } = pair;
+  const { heightFeet, heightInches, typed } = pair;
   return (
     <HeightBoxes
       unitSystem={unitSystem}
@@ -237,29 +246,16 @@ export function HeightField(props: HeightFieldProps) {
       feet={heightFeet}
       inches={heightInches}
       onFeet={(val) => {
-        setHeightFeet(val);
+        typed(val, heightInches);
         rangeWait.typed('heightCm', `${val}/${heightInches}`, heightMayFit(val, heightInches, true));
-        const feet = parseInt(val, 10) || 0;
-        const inches = parseInt(heightInches, 10) || 0;
-        if (val !== '' || heightInches !== '') {
-          typedHeightCm.current = feetInchesToCm(feet, inches);
-          updateField('heightCm', typedHeightCm.current);
-        } else {
-          updateField('heightCm', undefined);
-        }
+        updateField('heightCm', typedHeightCm(val, heightInches));
         advanceToWeight(null); // a feet edit cancels the inches wait (US-02 AC6c)
       }}
       onInches={(val) => {
-        setHeightInches(val);
+        typed(heightFeet, val);
         rangeWait.typed('heightCm', `${heightFeet}/${val}`, heightMayFit(heightFeet, val, false));
-        const feet = parseInt(heightFeet, 10) || 0;
+        updateField('heightCm', typedHeightCm(heightFeet, val));
         const inches = parseInt(val, 10) || 0;
-        if (heightFeet !== '' || val !== '') {
-          typedHeightCm.current = feetInchesToCm(feet, inches);
-          updateField('heightCm', typedHeightCm.current);
-        } else {
-          updateField('heightCm', undefined);
-        }
         // Height complete → move on to weight (mirrors the cm
         // path). A lone '1' might still become 10/11, so wait it out;
         // anything else cancels the wait (US-02 AC6c).
