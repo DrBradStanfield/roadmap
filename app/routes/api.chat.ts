@@ -28,11 +28,10 @@ import {
   MAX_MESSAGE_LENGTH,
 } from '../lib/chat.server';
 import { reportRouterFailure, redactForWidget } from '../lib/chat-router.server';
-import { routerTurn, routeTurn } from '../lib/chat-router-stage.server';
+import { classifyTurn, routeTurn } from '../lib/chat-router-stage.server';
 import { matchEventRow, matchEventText, answerColumns } from '../lib/chat-persist.server';
 import { reportChatError, validConversationId, readClientHistory, streamTurn, type Turn } from '../lib/chat-turn-io.server';
 import { getCachedOrders, refreshSubscriptionIfStale } from '../lib/chat-customer-cache.server';
-import { classifyMessage } from '../lib/chat-classifier.server';
 import { claimChatTurn, CHAT_BUSY_REPLY, type DedupHistoryItem } from '../lib/chat-dedup.server';
 import { PURGED_TEXT, clearConversationMatchEvents } from '../lib/chat-purge-cron.server';
 import { retentionOf, savedChatOf } from '../lib/chat-retention';
@@ -389,8 +388,6 @@ async function chatAction(request: Request, app: boolean) {
     const runTurn = async (write: (line: object) => void): Promise<{ status?: number; reply: object }> => {
       write({ type: 'status', text: 'Reading your question' });
 
-      const routerInput = routerTurn(message, history);
-
       // Stage 1: classifier + (signed-in) orders fetch dispatch first so their
       // network round-trips overlap the synchronous context assembly below.
       // Health context is client-supplied on every v2 surface — the v1
@@ -407,9 +404,10 @@ async function chatAction(request: Request, app: boolean) {
       const subscriptionsPromise = subscriptionsOn && !auth.isGuest && auth.customerId
         ? getCachedSubscriptions(request, auth.customerId)
         : Promise.resolve(null);
-      const classifierPromise = classifyMessage(routerInput.current, routerInput.first, routerInput.recent, 'CHAT');
+      const classifierPromise = classifyTurn(message, history, 'CHAT');
       const context = resolveChatContext(body.guestInputs);
-      const [orderSummary, classifierResult, subscriptions] = await Promise.all([ordersPromise, classifierPromise, subscriptionsPromise]);
+      const [orderSummary, classified, subscriptions] = await Promise.all([ordersPromise, classifierPromise, subscriptionsPromise]);
+      const { turn: routerInput, classifier: classifierResult } = classified;
 
       // Stage 2: router fires ONLY when the classifier didn't bypass it.
       // Trade-off: +150-300ms on ROUTE turns vs the previous parallel design,
