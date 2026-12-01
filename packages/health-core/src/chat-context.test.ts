@@ -204,6 +204,18 @@ describe('US-15 AC11: nothing reaches the prompt unless it is allowlisted or bou
     expect(lung).not.toEqual([]);
   });
 
+  it('US-15 AC90: a pack-years answer too large to be a finite number counts in neither the plan nor the chat', () => {
+    const huge = '1' + ',000'.repeat(103);
+    for (const value of [huge, `-${huge}`]) {
+      const rows = [scr('lung_smoking_history', 'current_smoker'), scr('lung_pack_years', value)];
+      expect(screeningsToInputs(rows).lungPackYears).toBeUndefined();
+      const { json, context } = contextFor([], rows);
+      expect(context.screenings).toEqual({ lungSmokingHistory: 'current_smoker' });
+      expect(ids(context).filter(id => id.startsWith('screening-lung'))).toEqual([]);
+      expect(json).not.toContain('Infinity');
+    }
+  });
+
   it('US-15 AC90: an unreadable screening number is still left out, as the plan leaves it out', () => {
     const rows = [scr('lung_pack_years', '-5x'), scr('prostate_psa_value', '20000'), scr('colorectal_followup_interval_years', '11')];
     expect(contextFor([], rows).context.screenings).toEqual({});

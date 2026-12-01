@@ -123,6 +123,17 @@ describe('parseLocalisedNumber: an ambiguous comma (US-02 AC7)', () => {
     expect(parseLocalisedNumber('1234,567,890')).toBeUndefined();
   });
 
+  // US-15 AC90: grouped thousands past the largest double read as Infinity, which the
+  // chat's plan then printed ("With Infinity pack-years"). Only finite numbers come back.
+  it('US-15 AC90: refuses grouped thousands too large to be a finite number, either sign, with or without a range', () => {
+    const huge = '1' + ',000'.repeat(103);
+    for (const s of [huge, `+${huge}`, `-${huge}`]) {
+      expect(parseLocalisedNumber(s, { min: 0, max: 200 })).toBeUndefined();
+      expect(parseLocalisedNumber(s)).toBeUndefined();
+    }
+    expect(parseLocalisedNumber('1' + ',000'.repeat(102), { min: 0, max: 200 })).toBe(1e306);
+  });
+
   it('asks which reading was meant, in plain words', () => {
     expect(commaQuestion('1,234')).toBe('Did you mean 1234 or 1.234?');
     expect(commaQuestion('1,050')).toBe('Did you mean 1050 or 1.05?');
