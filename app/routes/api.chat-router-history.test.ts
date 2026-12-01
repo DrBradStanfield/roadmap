@@ -51,13 +51,13 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); });
 
-type Turn = { role: string; content: unknown };
+type Turn = { role: string; content: unknown; is_fallback?: boolean; failure_mode?: string };
 type WebPath = 'widget' | 'app' | 'stream' | 'saved';
 const APP = { [Symbol.for('roadmap.us52.app-attested')]: true };
 
 /** One web turn on the named path; the saved-chat path reads `history` as its stored rows. */
 async function web(path: WebPath, message: string, history: Turn[] = [], extra: Record<string, unknown> = {}): Promise<void> {
-  if (path === 'saved') mocks.stored = history.map((t, i) => ({ ...t, created_at: `2026-12-01T00:00:${String(i).padStart(2, '0')}Z`, is_fallback: false, failure_mode: null }));
+  if (path === 'saved') mocks.stored = history.map((t, i) => ({ created_at: `2026-12-01T00:00:${String(i).padStart(2, '0')}Z`, is_fallback: false, failure_mode: null, ...t }));
   const body = path === 'saved' ? { message, conversationId: id, ...extra }
     : { message, history, ...(path === 'app' ? {} : { localFirst: true }), ...(path === 'stream' ? { stream: true } : {}), ...extra };
   const request = new Request('https://drstanfield.com/api/chat?logged_in_customer_id=123', {
@@ -142,7 +142,7 @@ describe('US-15 AC85: the web chat hands the router the first and last three use
   it('saved chat: a purged row is left out; a question whose answer failed still counts', async () => {
     const history: Turn[] = [
       { role: 'user', content: null }, { role: 'assistant', content: null },
-      { role: 'user', content: 'Is magnesium safe?' }, { role: 'assistant', content: 'Something went wrong.' },
+      { role: 'user', content: 'Is magnesium safe?' }, { role: 'assistant', content: 'Something went wrong.', is_fallback: true, failure_mode: 'api-error' },
       { role: 'user', content: 'Try again' },
     ];
     await web('saved', 'Thanks', history);
@@ -178,6 +178,12 @@ describe('US-15 AC85: YouTube hands the router the parent comment and the asker\
     const all = [...replies, candidate];
     await runPipeline(thread, entry, 'The video body.', buildThreadHistory({ author: 'Parent', text: parent }, all, BOT, candidate.id), buildRouterThreadHistory(parent, all, candidate));
   }
+
+  it('the comment reaches the classifier and router as written: no trim, an inner newline as a space', async () => {
+    const thread = { topLevelCommentId: 'c1', videoId: 'vid1', authorDisplayName: 'V', authorChannelId: 'v', text: '  Does creatine help?\nReally?  ', publishedAt: '2026-11-26T00:00:00Z' };
+    await runPipeline(thread, entry, 'The video body.');
+    expectSeen('  Does creatine help? Really?  ');
+  });
 
   it('a top-level comment sends the comment alone; the video post is not part of the history', async () => {
     const thread = { topLevelCommentId: 'c1', videoId: 'vid1', authorDisplayName: 'V', authorChannelId: 'v', text: 'Does creatine help older adults?', publishedAt: '2026-11-26T00:00:00Z' };
