@@ -17,7 +17,7 @@ const answer = (scrubbed: string): AnthropicResult => ({
 
 const scrub = (question: string, scrubbed: string) => scrubQuestion(question, { call: async () => answer(scrubbed) });
 
-describe('scrubQuestion: US-15 AC44f a contact placeholder covers only words a contact detail holds', () => {
+describe('scrubQuestion: US-15 AC44f a contact placeholder checks each space-separated word it covers', () => {
   it.each([
     ['a diagnosis in a numbered span holding "way"', 'I think 98 days of cancer on the way home is it serious?', 'I think [contact] is it serious?'],
     ['a symptom in a numbered span holding "place"', 'I had 3 weeks of nausea in this place, what helps?', 'I had [contact], what helps?'],
@@ -26,6 +26,7 @@ describe('scrubQuestion: US-15 AC44f a contact placeholder covers only words a c
     ['a diagnosis in a numbered span holding "court"', 'I got 2 gout flares at court, what helps?', 'I got [contact], what helps?'],
     ['a diagnosis before an "@"', 'I think cancer @50 daily is it serious?', 'I think [contact] is it serious?'],
     ['a diagnosis before a phone', 'I have gout call 021 123 4567 today', 'I have [contact] today'],
+    ['a lab name with a capital inside it before a phone', 'my eGFR 021 123 4567 is low, is it serious?', 'my [contact] is low, is it serious?'],
     ['a diagnosis before a web address', 'I read asthma www.example.com today, is it right?', 'I read [contact] today, is it right?'],
     ['a drug before an email', 'is statins jo@example.com ok?', 'is [contact] ok?'],
     ['a symptom after an email', 'send it to jo@example.com fatigue and my BP is 140/90', 'send it to [contact] and my BP is 140/90'],
