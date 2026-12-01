@@ -114,7 +114,7 @@ describe('US-11 AC2h: an erase writes a marker in its verified save', () => {
 describe('US-11 AC2i: an erase tombstones every conversation in the file it writes', () => {
   /** The next armed read answers with what the file held when it was asked, after `during` runs. */
   class HoldNextRead extends MemoryAdapter {
-    during: (() => Promise<void>) | null = null;
+    during: (() => Promise<unknown>) | null = null;
     async read(name: string, signal?: AbortSignal) {
       const answer = await super.read(name, signal);
       const during = this.during;
@@ -326,7 +326,7 @@ describe('US-11 AC2h: a refused conversation stays refused in every later save',
     const b = await ChatSession.open(cloudHost(store));
     const asked = b.eraseMarks();
     await (await open(cloud)).eraseAll();
-    let late: Promise<void> | null = null;
+    let late: Promise<unknown> | null = null;
     store.during = () => {
       late = ask(b, 'late', asked); // lands in this copy while the other save reads
       store.failReads = 1; // and its own save never reads
@@ -391,7 +391,7 @@ describe('US-11 AC2i: an erase removes what the file holds when it is written', 
     // writes the tombstone again, so B, still holding it live, cannot bring it back.
     class Raced extends MemoryAdapter {
       reads = 0;
-      beforeSecondRead: (() => Promise<void>) | null = null;
+      beforeSecondRead: (() => Promise<unknown>) | null = null;
       onWrite: (() => Promise<void>) | null = null;
       async read(name: string, signal?: AbortSignal) {
         const hook = this.reads++ === 1 ? this.beforeSecondRead : null;
