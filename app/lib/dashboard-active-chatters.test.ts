@@ -126,10 +126,10 @@ describe('US-15 AC52b: "Active Chatters (30d)" counts past the row cap', () => {
     expect(await stats()).toEqual({ chatters: 3, turns: 3 });
   });
 
-  it('a second page the database refuses reads 0 chatters, as a refused first page does', async () => {
+  it('a second page the database refuses reads 0 chatters, as a refused first page does, and Chat Messages still reads 1001', async () => {
     db.turns = turns(1001, (i) => i);
     db.refusePage = 2;
-    expect((await stats()).chatters).toBe(0);
+    expect(await stats()).toEqual({ chatters: 0, turns: 1001 });
   });
 
   it('control: a refused first page reads 0 chatters', async () => {
