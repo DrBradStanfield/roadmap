@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Sentry from '@sentry/react-router';
 import { classifyChatError, getChatCompletion, reportChatFallback, type ChatErrorKind } from './chat.server';
-import { routerTurn, runRouter } from './chat-router-stage.server';
+import { routerTurn, routeTurn } from './chat-router-stage.server';
 import { reportRouterFailure } from './chat-router.server';
 import { classifyMessage } from './chat-classifier.server';
 import { extractOrClassify } from './anthropic.server';
@@ -82,9 +82,10 @@ describe('chat failure telemetry', () => {
       content: [{ type: 'text', text: secret }], usage: {},
     });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)));
-    // US-15 AC74: through the stage every surface runs, with Discord's per-turn report.
-    const result = await runRouter(routerTurn(secret, []), 'DISCORD', (r) => reportRouterFailure(r, 'discord'));
-    expect(result.error).toBeTruthy();
+    // US-15 AC74, AC83: through the stage every surface runs, with Discord's per-turn report.
+    const classified = { classification: 'ROUTE' as const, routerSkipped: false, latencyMs: 0, cacheHit: false, raw: 'ROUTE', usage: { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 }, error: null };
+    const { routerResult } = await routeTurn(routerTurn(secret, []), classified, secret, 'DISCORD', (r) => reportRouterFailure(r, 'discord'));
+    expect(routerResult?.error).toBeTruthy();
     await Sentry.flush();
     expect(eventEnvelopes()).toHaveLength(1);
     expect(JSON.stringify(envelopes)).not.toContain(marker);
