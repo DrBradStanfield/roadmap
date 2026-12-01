@@ -156,7 +156,7 @@ async function callHostedTool(
   token: AccessPayload, name: string, args: unknown, now: string, wiring: CallWiring,
 ): Promise<ToolAnswer & { confirmReason?: McpConfirmReason }> {
   if (!isToolName(name)) return refuse(`No tool named ${name}.`, 'malformed');
-  /** The record as the loop opened it, kept for the nudge so the folder check costs no second read. */
+  /** The record as the loop loaded it: the nudge reads it (no second read), and a refusal knows a read answered (AC21). */
   let opened: RoadmapFile | undefined;
   const twoPhase = TWO_PHASE.has(name) ? splitConfirm(args) : null;
   /** A verified confirm receipt: this is the second call, and the write runs uncharged. */
@@ -201,10 +201,8 @@ async function callHostedTool(
     : null;
   try {
     const answer = await runToolOverSync(recordSync(adapter, 'mcp', now), name, args, now, {
-      beforeCall: (file) => {
-        opened = file;
-        return beforeHostedCall(token, name, file, args, now, charge);
-      },
+      onLoad: (file) => { opened = file; },
+      beforeCall: (file) => beforeHostedCall(token, name, file, args, now, charge),
       // The first call of a two-phase write runs every guard, is charged, and saves nothing.
       dryRun: twoPhase !== null && !confirmed,
       // This server runs in UTC and cannot know the user's timezone, so the
@@ -247,8 +245,8 @@ async function callHostedTool(
  * What a refused access token (401/403) tells the assistant. A refusal on the
  * save's verify read comes after the upload stored the change, and SyncManager
  * marks it may-have-landed: the shared wording then says both, reconnect and
- * read the record before retrying (US-10 AC4a). Before any upload, nothing was written, and nothing read unless the save's
- * own read (AC20) or a load through `beforeCall` (`loaded`, AC21; not the import commit's load) answered.
+ * read the record before retrying (US-10 AC4a). Before any upload, nothing was written, and
+ * nothing read unless the save's own read (AC20) or the call's load (`loaded`, AC21) answered.
  */
 function accessRefusedText(error: StorageError, provider: string, loaded: boolean): string {
   if (mayHaveLanded(error)) {
