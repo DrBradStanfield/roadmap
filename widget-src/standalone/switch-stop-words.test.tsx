@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, cleanup, act } from '@testing-library/react';
+import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
 
 const capture = vi.hoisted(() => vi.fn());
 vi.mock('../src/lib/sentry', () => ({ Sentry: { captureException: capture } }));
@@ -49,6 +50,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** From Dropbox, choose Google Drive; the switch stops before it leaves. */
@@ -72,6 +74,28 @@ describe('US-09 AC56: the stopped switch says why, one sentence per cause', () =
     localStorage.removeItem(DROPBOX_TOKENS);
     expect(await switchToDrive()).toBe('Dropbox did not connect, so nothing changed. Please try again.');
     expect(downloads).toBe(0);
+    expect(copyDownReports()).toBe(1);
+  });
+
+  it('US-09 AC70 deviceFull: this browser refuses the copied record for a full store', async () => {
+    const record = JSON.stringify(createEmptyFile({ deviceId: 'synthetic-device', now: '2026-01-01T00:00:00.000Z' }));
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.startsWith('https://content.dropboxapi.com/2/files/download')) {
+        downloads += 1;
+        return new Response(record, { status: 200, headers: { 'Dropbox-API-Result': JSON.stringify({ rev: 'r1' }) } });
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    }));
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k === 'health_roadmap_file_v2') throw new DOMException('full', 'QuotaExceededError');
+      setItem.call(this, k, v);
+    });
+    expect(await switchToDrive()).toBe(
+      "This browser's storage is full, so your record could not be copied to it. Free some space and try again.",
+    );
+    expect(downloads).toBe(1);
     expect(copyDownReports()).toBe(1);
   });
 

@@ -51,7 +51,10 @@ describe('switchStopCause (US-09 AC56)', () => {
     ['access refused (forbidden)', () => new StorageError('forbidden', undefined, undefined, 403, undefined, 'refused'), true, 'unreachable'],
     ['a provider that did not answer', () => new StorageError('down', undefined, undefined, 503, undefined, 'no-answer'), true, 'unreachable'],
     ['a dead network', () => new TypeError('Failed to fetch'), true, 'unreachable'],
-    ['a device write refused for room', () => new StorageError('full', undefined, undefined, undefined, undefined, 'refused'), true, 'unreachable'],
+    ['a device write refused with no reason (blocked storage)', () => new StorageError('full', undefined, undefined, undefined, undefined, 'refused'), true, 'unreachable'],
+    // US-09 AC70: the device refused the copy for a full store (AC69's typed reason).
+    ['a device write refused for a full store', () => new StorageError('full', undefined, undefined, undefined, 'storage-full', 'refused'), true, 'deviceFull'],
+    ['a full store once this browser takes no writes', () => new StorageError('full', undefined, undefined, undefined, 'storage-full', 'refused'), false, 'writesRefused'],
     ['anything else thrown', () => 'not an error', true, 'unreachable'],
   ];
   it.each(cases)('US-09 AC56: %s', (_name, make, writesAllowed, kind) => {
