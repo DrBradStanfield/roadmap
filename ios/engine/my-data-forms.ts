@@ -32,6 +32,7 @@ import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from '../../packag
 import { limitUngraded, pressureStatus, valueStatus, type GradeContext, type PressureReading } from '../../packages/health-core/src/row-grade';
 import { knownMinorOf } from '../../packages/health-core/src/calculations';
 import { screeningAge } from '../../packages/health-core/src/screening-rules';
+import { screeningNote } from '../../packages/health-core/src/screening-note';
 import { medicationAnnotations, medicationChanges } from '../../packages/health-core/src/medication-annotations';
 
 /** A supplement as the tab lists it. */
@@ -229,11 +230,7 @@ function buildForms(file: RoadmapFile, now: string, basis: Basis): FormsView {
   return {
     medications: medicationForm(basis.derived.medications, basis.medication),
     screenings,
-    screeningNote: screenings.length > 0 ? null
-      : basis.age === undefined ? 'Screening questions appear once your sex, birth year and height are in About you.'
-        // US-07 AC8: with no sex, the sexed questions wait for it; "at your age and sex" would be wrong.
-        : basis.sex === undefined ? 'Some screening questions depend on your sex. Add it in About you.'
-          : 'No screening questions apply at your age and sex yet.',
+    screeningNote: screeningNote(basis.age, basis.sex, screenings), // the web's own words (US-62 AC42)
     supplements: {
       intro: SUPPLEMENT_TEXT.intro,
       active: listable(file, 'active').map((s) => supplementRow(s, file.supplementHistory)),
