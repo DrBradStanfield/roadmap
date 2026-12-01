@@ -3,9 +3,10 @@ import { scrubQuestion } from './chat-question-scrub.server';
 import type { AnthropicResult } from './anthropic.server';
 
 // US-15 AC44g: a [name], [place] or [job] placeholder stands only for words
-// that each start with a capital letter (AC44c), and a word glued to another
-// by punctuation with no space ("Jane,metformin") counts as two words, so the
-// placeholder cannot swallow a lower-case word glued to a name. Synthetic
+// that each start with a capital letter or are AC44c joining words, and a word
+// glued to another by punctuation other than an apostrophe, with no space
+// ("Jane,metformin"), counts as two words, so the placeholder cannot swallow a
+// lower-case word glued on that way (AC44c's joining words aside). Synthetic
 // questions only.
 
 const USAGE = { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 };
@@ -19,7 +20,7 @@ const answer = (scrubbed: string): AnthropicResult => ({
 
 const scrub = (question: string, scrubbed: string) => scrubQuestion(question, { call: async () => answer(scrubbed) });
 
-describe('scrubQuestion: US-15 AC44g a name, place or job placeholder covers no lower-case word glued on by punctuation other than an apostrophe', () => {
+describe('scrubQuestion: US-15 AC44g a name, place or job placeholder covers no lower-case word glued on by punctuation other than an apostrophe, AC44c\'s joining words aside', () => {
   it.each([
     ['a drug glued by a comma', 'I think Jane,metformin today, what diet helps?', 'I think [name] today, what diet helps?'],
     ['a diagnosis glued by a slash', 'I think Alice/cancer is it serious?', 'I think [name] is it serious?'],
