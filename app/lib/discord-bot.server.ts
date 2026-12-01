@@ -22,7 +22,6 @@ import {
 } from 'discord.js';
 import * as Sentry from '@sentry/react-router';
 import { platformChatCompletion } from './platform-chat.server';
-import { routerTurn } from './chat-router-stage.server';
 import { claimChatTurn } from './chat-dedup.server';
 import { sleep } from './cron-helpers.server';
 import { reportChatFallback } from './chat.server';
@@ -364,7 +363,6 @@ async function handleMessage(message: GuildMessage): Promise<void> {
     // 'store' covers building the stored text (sentText, the history find and
     // filter) as well as the write.
     stage = 'store';
-    const routerInput = routerTurn(truncatedInput, history);
     persistConversation({
       conversationId,
       authorId,
@@ -384,9 +382,9 @@ async function handleMessage(message: GuildMessage): Promise<void> {
         classification: result.classifier.classification,
         routerSkipped: result.classifier.routerSkipped,
       },
-      // The router's input, by the rule platformChatCompletion used (US-15 AC75).
-      contextFirst: routerInput.first,
-      contextRecent: routerInput.recent,
+      // The router's input, as platformChatCompletion routed on it (US-15 AC75, AC87).
+      contextFirst: result.turn.first,
+      contextRecent: result.turn.recent,
     }).catch((err) => {
       console.error('Discord: persistConversation failed:', safeErrorFields(err));
       Sentry.captureException(err, {

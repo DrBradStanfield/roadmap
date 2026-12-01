@@ -16,7 +16,7 @@ import {
 import type { ChatFailureMode } from './chat.server';
 import { DISCORD_SAVED_CHAT, savedChatBlock } from './chat-save-answers';
 import { reportRouterFailure, type RouterResult } from './chat-router.server';
-import { classifyTurn, routeTurn } from './chat-router-stage.server';
+import { classifyTurn, routeTurn, type RouterTurn } from './chat-router-stage.server';
 import type { AnthropicUsage, ChatPurpose } from './anthropic.server';
 import { Classification, type RefusalCategory } from '../../packages/health-core/src/models';
 
@@ -35,6 +35,8 @@ export interface PlatformCompletionResult {
   stopReason?: string;
   failureMode?: ChatFailureMode;
   errorDetail?: string;
+  /** What the classifier and router read (US-15 AC75), for the stored match row. */
+  turn: RouterTurn;
   /** Router-call result. null when the classifier said SKIP (router never ran). */
   routerResult: RouterResult | null;
   /** US-50 AC14: router picks replaced by their masters, and masters loaded reduced. */
@@ -88,7 +90,7 @@ export async function platformChatCompletion(params: {
 
   // US-15 AC48: spam gets no reply on Discord, so no router or answer call either.
   if (classifierResult.classification === Classification.SPAM) {
-    return { silent: true, content: '', usage: classifierResult.usage, isFallback: false, routerResult: null, replaced: [], classifier };
+    return { silent: true, content: '', usage: classifierResult.usage, isFallback: false, turn, routerResult: null, replaced: [], classifier };
   }
 
   // Stage 2: the shared router stage (US-15 AC83): router, masters, content.
@@ -110,6 +112,7 @@ export async function platformChatCompletion(params: {
     stopReason: completion.stopReason,
     failureMode: completion.failureMode,
     errorDetail: completion.errorDetail,
+    turn,
     routerResult,
     replaced,
     reduced: matched?.reduced,
