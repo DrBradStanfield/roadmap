@@ -242,7 +242,7 @@ function eraseShown(s: ChatState, e: Extract<ChatEvent, { type: 'erase-shown' }>
 
 function listLanded(s: ChatState, e: Extract<ChatEvent, { type: 'list-landed' }>): Step {
   if (s.list.phase !== 'reading' || s.list.read !== e.read) return same(s);
-  if (!e.conversations) return same({ ...s, list: { phase: 'failed' } }); // the old titles stay
+  if (!e.conversations) return same({ ...s, list: { phase: 'failed' } }); // History says it is unavailable (US-15 AC84)
   const next: ChatState = { ...s, list: { phase: 'read' }, conversations: e.conversations };
   const latest = e.conversations[0];
   if (!s.list.autoOpen || !latest) return same(next);
