@@ -75,6 +75,11 @@ function genEvent(r: () => number, s: ChatState, guest: boolean): ChatEvent {
       };
     }],
     [2, () => ({ type: 'dismiss' })],
+    // US-15 AC84: on a failed list, a current reply or thread read, so the re-read is reached. Weight 0 elsewhere,
+    // so sequences that never hold a failed list draw the same events as before.
+    [s.list.phase === 'failed' && (s.turn.phase !== 'idle' || s.load.phase === 'loading') ? 8 : 0, () => (s.turn.phase !== 'idle'
+      ? { type: 'done', turn: s.turn.turn, now: 'T', result: { conversationId: pick(IDS), messageId: 'r', content: 'a' } }
+      : { type: 'load-landed', opening: s.load.phase === 'loading' ? s.load.opening : 0, id: s.load.phase === 'loading' ? s.load.id : 'A', turns: [msg('L')] })],
   ];
   let w = r() * kinds.reduce((n, [k]) => n + k, 0);
   for (const [k, make] of kinds) if ((w -= k) < 0) return make();
@@ -102,6 +107,9 @@ function afterStale404(prev: ChatState, id: string): [ChatState, Effect[]] {
 /** A send the reducer would take, but for the shown thread still loading or failed to (PR 1349 D, N2). */
 const sendWhileLoading = (s: ChatState, e: ChatEvent) => e.type === 'send' && s.load.phase !== 'none' && s.turn.phase === 'idle'
   && s.erase.moving === 'none' && !e.othersBusy && e.online && e.text.trim().length > 0 && e.text.trim().length <= 8000;
+/** A landing that shows the history answers, on a failed list: a current reply not orphaned, or a current thread read with turns (US-15 AC84). */
+const relistsOn = (s: ChatState, e: ChatEvent): boolean => s.list.phase === 'failed' && isCurrent(s, e)
+  && ((e.type === 'done' && s.turn.phase !== 'orphaned') || (e.type === 'load-landed' && e.turns !== null));
 const count = (fx: Effect[], type: Effect['type']) => fx.filter((f) => f.type === type).length;
 
 /** Returns the broken invariant's description, or null. */
@@ -135,8 +143,13 @@ function check(prev: ChatState, e: ChatEvent, next: ChatState, fx: Effect[], las
   // R1: turns from a post whose thread was not read are never shown, nor sent as a history.
   const unread = (ms: Msg[]) => ms.some((m) => m.id === UNREAD);
   if (unread(next.messages) || fx.some((f) => f.type === 'request' && unread(f.history))) return 'R1: turns from an unread post shown or sent';
-  // 4. No read or request in response to a landing that was dropped; no landing ever re-asks.
-  if (LANDINGS.has(e.type) && (count(fx, 'request') + count(fx, 'read-list') > 0)) return 'I4: a landing re-asked';
+  // 4. No landing ever sends a request. A list read on a landing only re-reads a failed list, and only on a current
+  // reply (not orphaned) or a current thread read with turns, with no erase moving (US-15 AC84); during an erase
+  // that landing leaves the list waiting instead. Every other landing reads nothing.
+  if (LANDINGS.has(e.type) && count(fx, 'request') > 0) return 'I4: a landing sent a request';
+  const proves = relistsOn(prev, e);
+  if (LANDINGS.has(e.type) && count(fx, 'read-list') > 0 && !(proves && prev.erase.moving === 'none')) return 'I4: a landing read the list';
+  if (proves && prev.erase.moving !== 'none' && next.list.phase !== 'waiting') return 'I4: a re-read during an erase did not wait';
   if ((e.type === 'load-landed' || e.type === 'load-failed') && count(fx, 'read-turns') > 0) return 'I4: a load landing re-asked';
   // A load is only ever for the shown chat (so send's refusal and loadLanded need no other case).
   if (next.load.phase !== 'none' && (next.load.id !== next.shown.id || next.load.opening !== next.shown.opening)) return 'Load: loading (or failed) a chat not shown';
@@ -150,7 +163,7 @@ describe('chat-turn property: five invariants over random sequences (§7 item 1)
     let steps = 0;
     const seen = {
       orphanedOwn: 0, orphanedRemote: 0, listWaiting: 0, staleLoadingLanding: 0, guestAutoOpen: 0, sendRefusedWhileLoading: 0, guestWantedAfterMove: 0,
-      loadFailed: 0, staleLoadFailed: 0, sendRefusedWhileFailed: 0, unreadMirrorOpened: 0,
+      loadFailed: 0, staleLoadFailed: 0, sendRefusedWhileFailed: 0, unreadMirrorOpened: 0, relistAfterFailed: 0,
     };
     for (let seed = 1; seed <= 500; seed++) {
       const r = mulberry32(seed);
@@ -178,6 +191,7 @@ describe('chat-turn property: five invariants over random sequences (§7 item 1)
         if (e.type === 'load-failed' && isCurrent(s, e)) seen.loadFailed++;
         if (e.type === 'mirror-state' && e.payload.loaded === false && effects.some((f) => f.type === 'read-turns')) seen.unreadMirrorOpened++;
         if (e.type === 'load-failed' && !isCurrent(s, e)) seen.staleLoadFailed++;
+        if (LANDINGS.has(e.type) && s.list.phase === 'failed' && effects.some((f) => f.type === 'read-list')) seen.relistAfterFailed++;
         // Codex on PR 1349: a guest who sent or opened a chat before the first read was wanted never auto-opens (Q7).
         if (e.type === 'list-wanted' && e.guest && s.list.phase === 'unread' && (s.shown.key !== 'new:0' || s.turn.phase !== 'idle' || s.messages.length > 0)) {
           seen.guestWantedAfterMove++;
