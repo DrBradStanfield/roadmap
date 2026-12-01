@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { scrubQuestion } from './chat-question-scrub.server';
 import type { AnthropicResult } from './anthropic.server';
 
-// US-15 AC44f: a [contact] placeholder stands only for words a contact detail
-// holds, so it cannot swallow lower-case words beside a phone, an email, a web
-// address or a house number. Synthetic questions only.
+// US-15 AC44f: a [contact] placeholder is checked word by word (split on
+// spaces), so it cannot swallow a lower-case word set apart by spaces beside a
+// phone, an email, a web address or a house number. Synthetic questions only.
 
 const USAGE = { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 };
 
