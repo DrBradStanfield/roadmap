@@ -1,4 +1,4 @@
-<!-- generated — never edit; source hash sha256:cac284e02f87610fd2ec1ad5ff87b783f0ebd41abc2a6bd4387981d6baabc14a -->
+<!-- generated — never edit; source hash sha256:f05cd76197f5304c427b465d0e3bbfadd0716d88dd505671b61c4483b7f65801 -->
 <!-- Built by claude_business tools/sync-shared-docs.mjs from docs/customer-service/answer-bank.md. Edit the master there and rerun the sync. -->
 
 Approved answers to questions customers have asked by email (78 entries), written in the first person. Each entry gives the question, then the answer.
