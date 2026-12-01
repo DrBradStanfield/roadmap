@@ -8,7 +8,7 @@
  */
 
 import { Sentry } from '../lib/sentry';
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useSyncExternalStore } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useSyncExternalStore } from 'react';
 import {
   listConversations,
   sendMessage,
@@ -26,7 +26,7 @@ import { useOffline } from './useOffline';
 import { createChatStore, joinChats } from './chatStore';
 import { readThread } from './chatReads';
 import { cutText } from '@roadmap/health-core/chat-history';
-import { busy, initialChatState, isLocalSender, MAX_CHARS, showsPending, type ChatEvent, type Effect } from '@roadmap/health-core/chat-turn';
+import { busy, initialChatState, isLocalSender, MAX_CHARS, showsPending, withSaves, type ChatEvent, type Effect } from '@roadmap/health-core/chat-turn';
 import type { ChatContextPayload } from '@roadmap/health-core/chat-context';
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
 import type { ChatEditRefusal } from '@roadmap/health-core/chat-edit-refusals';
@@ -123,6 +123,7 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
     (effect) => run(effect),
   ));
   const chat = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const messages: ChatMessage[] = useMemo(() => withSaves(chat.messages, chat.saves), [chat.messages, chat.saves]); // US-15 AC89
   useLayoutEffect(() => joinChats(store), [store]);
   useEffect(() => () => { reads.forEach((stop) => stop()); cancelAnimationFrame(streamRef.current.frame); }, [reads]);
 
@@ -157,22 +158,28 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
   // made after the page loaded (US-15 AC10). None degrades to the empty context.
   // A throw before the request (reading the plan for context) is a failed
   // send like any other: the chat frees and the question goes back (US-15 AC17b).
-  const request = async ({ turn, question, convId, history }: Extract<Effect, { type: 'request' }>) => {
+  // What the reply's history save says, of it or any other reply, reaches the store after the reply (US-15 AC89).
+  const request = async ({ turn, question, convId, history, replyId }: Extract<Effect, { type: 'request' }>) => {
     const onDelta = (delta: ChatDelta) => {
       const stream = streamRef.current;
       stream.deltas.push({ type: 'delta', turn, delta });
       if (!stream.frame) stream.frame = requestAnimationFrame(flushDeltas);
     };
     const p = latest.current;
-    const { result, error } = await (async () => sendMessage(question, convId, p.guestInputs?.() ?? null, history, onDelta, Boolean(p.onProposeEdit)))()
+    const { result, error, saved } = await (async () => sendMessage(question, convId, p.guestInputs?.() ?? null, history, onDelta, Boolean(p.onProposeEdit), replyId))()
       .catch(() => {
         // A fixed message: the thrown error can quote the saved plan, which holds health values.
         Sentry.captureMessage('Chat context read failed', { tags: { feature: 'chat' } });
-        return { result: null, error: { error: SEND_FAILED } };
+        return { result: null, error: { error: SEND_FAILED }, saved: undefined };
       });
     flushDeltas(); // the approach the reply keeps is everything streamed
-    if (result && !error) await store.dispatch({ type: 'done', turn, result, now: new Date().toISOString() });
-    else await store.dispatch({ type: 'failed', turn, message: error?.error ?? SEND_FAILED, boxEmpty: !inputTextRef.current });
+    if (result && !error) {
+      // `done` steps the state at once; its effects (a list read) may take long. The save's answer is attached
+      // now, so answers apply in the order they settle, each after its own reply landed (US-15 AC89).
+      const landed = store.dispatch({ type: 'done', turn, result, now: new Date().toISOString() });
+      void saved?.then((changes) => store.dispatch({ type: 'history-settled', changes }));
+      await landed;
+    } else await store.dispatch({ type: 'failed', turn, message: error?.error ?? SEND_FAILED, boxEmpty: !inputTextRef.current });
   };
 
   const readList = async (read: number) => {
@@ -289,7 +296,7 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
     state: {
       conversations: chat.conversations,
       activeConversationId: chat.shown.id,
-      messages: chat.messages,
+      messages,
       inputText,
       // Send and the box are locked while any request is open or the shown thread is not read (busy).
       isLoading: busy(chat, othersBusy),

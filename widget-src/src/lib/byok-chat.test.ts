@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
   bodies: [] as Array<Record<string, any>>,
   replies: [] as Array<{ text: string; blocks: unknown[] } | Error>,
   /** The chat-history store getChatHistory hands back: null, as when it could not be opened. */
-  store: null as null | { getMessages: (id: string) => Array<{ role: string; content: string }>; recordExchange: () => Promise<void>; eraseMarks: () => string[] },
+  store: null as null | { getMessages: (id: string) => Array<{ role: string; content: string }>; recordExchange: () => Promise<unknown>; heldChanges?: () => unknown[]; eraseMarks: () => string[] },
 }));
 
 vi.mock('@sentry/react', async (importOriginal) => ({ ...(await importOriginal<object>()), captureException: vi.fn() }));
@@ -380,7 +380,7 @@ describe('US-15 AC47a: a Pages chat follow-up keeps its conversation when the hi
   });
 
   it('control: an open store is still the history, not the copy on screen', async () => {
-    state.store = { getMessages: () => [{ role: 'user', content: 'Stored question' }, { role: 'assistant', content: 'Stored answer' }], recordExchange: async () => {}, eraseMarks: () => [] };
+    state.store = { getMessages: () => [{ role: 'user', content: 'Stored question' }, { role: 'assistant', content: 'Stored answer' }], recordExchange: async () => [], eraseMarks: () => [] };
     await sendMessage('And my HDL?', 'conv-1', null, SHOWN);
     expect(state.bodies[0].messages.map((m: { content: string }) => m.content)).toEqual(['Stored question', 'Stored answer', 'And my HDL?']);
   });
@@ -403,6 +403,7 @@ describe('US-09 AC2c: a Pages chat answer whose history save the device refuses 
     state.store = {
       getMessages: () => [],
       recordExchange: vi.fn(() => Promise.reject(new StorageError('Synthetic device refusal', undefined, undefined, undefined, undefined, 'refused'))),
+      heldChanges: () => [],
       eraseMarks: () => [],
     };
   });
