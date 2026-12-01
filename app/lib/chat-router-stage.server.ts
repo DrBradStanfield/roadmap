@@ -34,7 +34,8 @@ export function routerTurn(message: string, history: ReadonlyArray<{ role: 'user
   return { current: sanitizeForRouter(message), first: user[0], recent: user.slice(-3) };
 }
 
-export async function runRouter(
+/** The one router call (US-15 AC74): routeQuery, then the caller's report policy on its result. */
+async function runRouter(
   turn: RouterTurn,
   purpose: ChatPurpose,
   report: (result: RouterResult) => void,

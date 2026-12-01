@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // US-15 AC83: the router stage after the router call (the classifier gate,
 // US-50 AC14's masters, the content load) is one function on every surface.
@@ -86,6 +86,8 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
+afterEach(() => { vi.restoreAllMocks(); });
+
 /** What one surface's turn did after the router: what it loaded, what reached the prompt, what it recorded as replaced. */
 interface Seen { loaded: string[] | undefined; blogArticles: unknown; replaced: string[]; routerModel: unknown }
 const after = (replaced: string[]): Seen => ({
@@ -111,10 +113,12 @@ async function discord(message: string): Promise<Seen> {
 }
 const entryOf = (handle: string) => ({ title: handle, handle, url: 'u', tags: [], publishedAt: '2025-03-12T00:00:00Z' });
 let youtubeLoaded: unknown;
+let youtubeSkipped: boolean | undefined;
 async function youtube(message: string, videoPost = 'tm-video'): Promise<Seen> {
   const thread = { topLevelCommentId: 'c1', videoId: 'vid1', authorDisplayName: 'Viewer', authorChannelId: 'viewer', text: message, publishedAt: '2026-11-26T00:00:00Z' };
   const out = await runPipeline(thread, entryOf(videoPost), 'The video body.');
   youtubeLoaded = mocks.ytContext.mock.calls.at(-1)?.[3];
+  youtubeSkipped = out.routerSkipped;
   return after(out.replaced ?? []);
 }
 
@@ -145,22 +149,54 @@ describe('US-15 AC83: the same router output loads the same entries, in the same
 
   it('a router failure loads nothing on every surface', async () => {
     routerSays([], 'timeout');
-    for (const run of [web, discord, youtube]) expect((await run('Tell me more')).loaded).toEqual([]);
+    for (const run of [web, discord, youtube]) {
+      mocks.load.mockClear();
+      expect((await run('Tell me more')).loaded).toEqual([]);
+    }
   });
 
-  it('when the classifier skips the router, no router call and nothing loaded on every surface', async () => {
-    classifierSays('SKIP');
+  it.each(['PRODUCT', 'ACCOUNT', 'MEASUREMENT'])('when the classifier says %s, no router call and nothing loaded on every surface', async (label) => {
+    classifierSays(label);
     routerSays(['tm-a']);
     for (const run of [web, discord, youtube]) {
       mocks.route.mockClear();
+      mocks.load.mockClear();
+      youtubeSkipped = undefined;
       const seen = await run('Thanks! microvitamin.com/blogs/articles/tm-p1-commerce was great');
       expect(mocks.route).not.toHaveBeenCalled();
       expect(seen).toEqual({ loaded: [], blogArticles: null, replaced: [], routerModel: undefined });
     }
+    // These labels are not silent on YouTube: the comment goes on, with the router skipped.
+    expect(youtubeSkipped).toBe(true);
   });
 });
 
 describe('US-15 AC83: each surface keeps its own option', () => {
+  it('web: the "Finding relevant articles" status is written before the router is called', async () => {
+    mocks.route.mockRejectedValueOnce(new Error('router down'));
+    const request = new Request('https://drstanfield.com/api/chat?logged_in_customer_id=123', {
+      method: 'POST', body: JSON.stringify({ message: 'Is it worth taking?', localFirst: true, stream: true }), headers: { 'content-type': 'application/json' },
+    });
+    const res = await action({ request, params: {} } as Parameters<typeof action>[0]);
+    const lines = (await res.text()).trim().split('\n').map(l => JSON.parse(l) as { type: string; text?: string });
+    // The router call throws, so a status written after it would never reach the stream.
+    expect(lines.filter(l => l.type === 'status').map(l => l.text)).toEqual(['Reading your question', 'Finding relevant articles']);
+    expect(lines.at(-1)).toMatchObject({ type: 'done', success: false });
+  });
+
+  it('web: the timing mark after the router is taken before the content load', async () => {
+    let clock = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    mocks.load.mockImplementationOnce((handles: string[]) => { clock += 10_000; return { content: handles.join(), titles: [], skipped: [], reduced: [] }; });
+    routerSays(['tm-a']);
+    await web('Tell me more');
+    const timing = log.mock.calls.map(c => String(c[0])).filter(l => l.includes('"chat_timing"')).map(l => JSON.parse(l) as { contextMs: number; preLlmMs: number });
+    expect(timing).toHaveLength(1);
+    expect(timing[0].contextMs).toBeLessThan(10_000);
+    expect(timing[0].preLlmMs).toBeGreaterThanOrEqual(10_000);
+  });
+
   it('web: the post the chat is open on stays, with its master beside it', async () => {
     routerSays(['tm-p1']);
     expect((await web('What dose does this post suggest?', 'tm-p1-commerce')).loaded).toEqual(['tm-p1', 'tm-m']);
