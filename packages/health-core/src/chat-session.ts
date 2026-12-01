@@ -221,7 +221,7 @@ export class ChatSession {
     assistantMessageId?: string | null;
     /** A fallback or refusal line: stored so the dedup never re-serves it after a reload. */
     isFallback?: boolean;
-    /** 'left': the reply's edits applied nowhere, since the person opened another conversation (US-15 AC90). */
+    /** 'left': the reply's edits applied nowhere, since the person opened another conversation (US-15 AC92). */
     notSaved?: 'left';
     /** eraseMarks() when the question was asked. A conversation the stored
      *  file does not hold is then saved only if the file it is written into

@@ -15,11 +15,11 @@ export const MAX_CHARS = 8000;
 export const OFFLINE_ERROR = "You're offline. Check your connection and try again.";
 /** Under a reply the chat-history file did not take, held or lost (US-15 AC89). */
 export const REPLY_NOT_SAVED = 'This reply was not saved to your chat history.';
-/** Under a stored reply whose edits applied nowhere: it landed after the person left its thread (US-15 AC90). */
+/** Under a stored reply whose edits applied nowhere: it landed after the person left its thread (US-15 AC92). */
 export const REPLY_LEFT_NOT_SAVED = 'Not saved: you opened another conversation before this reply arrived.';
 
 // Minimal shapes; the widget's chat-api types are wider and assign to these.
-/** `notSaved` 'left': stored with the reply, its edits applied nowhere (US-15 AC90, `repliesLeft`). */
+/** `notSaved` 'left': stored with the reply, its edits applied nowhere (US-15 AC92, `repliesLeft`). */
 export interface Msg { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; isFallback?: boolean; notSaved?: 'left' }
 export interface Conv { id: string; title: string; updatedAt?: string; createdAt?: string }
 export interface Approach { thinking: string; sources: string[] }
@@ -130,7 +130,7 @@ export function withSaves<M extends Msg>(messages: M[], saves: ChatState['saves'
   return messages.map((m) => (m.role === 'assistant' && saves[m.id] ? { ...m, historySave: saves[m.id] } : m));
 }
 /** 'left' when turn `turn`'s reply, landing now, carries edits for a thread the person left: `done` applies them
- *  nowhere, so the reply is stored marked (US-15 AC90). Read as the reply lands, before it is saved and before `done`. */
+ *  nowhere, so the reply is stored marked (US-15 AC92). Read as the reply lands, before it is saved and before `done`. */
 export function repliesLeft(s: ChatState, turn: number, r: SendResult): 'left' | undefined {
   return inFlight(s.turn) && s.turn.turn === turn && s.turn.asked.key !== s.shown.key && r.proposedEdits?.length ? 'left' : undefined;
 }

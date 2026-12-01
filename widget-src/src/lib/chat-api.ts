@@ -44,7 +44,7 @@ export interface ChatMessage {
   isFallback?: boolean;
   /** Screen only, never stored or sent: the chat-history file has not taken this reply (US-15 AC89, chat-turn.ts saves). */
   historySave?: 'held' | 'lost';
-  /** Stored with the reply: its edits applied nowhere, since it landed after the person left its thread (US-15 AC90). */
+  /** Stored with the reply: its edits applied nowhere, since it landed after the person left its thread (US-15 AC92). */
   notSaved?: 'left';
 }
 
@@ -116,7 +116,7 @@ export interface ChatError {
 }
 
 /** A sent turn: the reply or the error, and what the reply's save to the chat-history file said (US-15 AC89). */
-/** Asked as the reply lands, before it is saved: 'left' when its edits apply nowhere (US-15 AC90, chat-turn.ts repliesLeft). */
+/** Asked as the reply lands, before it is saved: 'left' when its edits apply nowhere (US-15 AC92, chat-turn.ts repliesLeft). */
 export type ReplyMark = (result: SendMessageResult) => 'left' | undefined;
 
 export interface ChatSent { result: SendMessageResult | null; error: ChatError | null; saved?: Promise<SaveChange[]> }

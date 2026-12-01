@@ -1,5 +1,5 @@
 /**
- * US-15 AC90: both web transports ask the chat, as the reply lands and before it is saved, whether its edits apply
+ * US-15 AC92: both web transports ask the chat, as the reply lands and before it is saved, whether its edits apply
  * nowhere ('left'), and save the reply with that mark. Synthetic store and replies; no network.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,7 +45,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 describe.each([
   ['website chat (chat-api)', sendWebsite, [EDIT]],
   ['Pages chat (byok-chat)', sendPages, undefined],
-])('US-15 AC90: %s', (_name, send, edits) => {
+])('US-15 AC92: %s', (_name, send, edits) => {
   it("saves the reply marked 'left' when the chat says its edits apply nowhere, asked with the reply's edits", async () => {
     const markReply = vi.fn(() => 'left' as const);
     const { saved } = await send('SYNTHETIC_Q', 'c1', null, [], () => {}, true, 'assistant-n1', markReply);

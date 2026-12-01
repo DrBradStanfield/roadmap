@@ -1,5 +1,5 @@
 /**
- * US-15 AC90: a reply with edits that lands after the person opened another
+ * US-15 AC92: a reply with edits that lands after the person opened another
  * conversation applies them nowhere, and the history file stores one mark on
  * it, `notSaved: 'left'`, at schema version 1. The reducer says when (the left
  * branch of `done`, read before it runs); the session writes the mark; a read
@@ -24,7 +24,7 @@ const sending = (key: Key): ChatState => ({
   turn: { phase: 'sending', turn: 1, nonce: 'n1', asked: { key, erase: 'E0' }, convId: 'B', question: q, before: [] },
 });
 
-describe('US-15 AC90: repliesLeft, the left branch of done read before it runs', () => {
+describe('US-15 AC92: repliesLeft, the left branch of done read before it runs', () => {
   it('the words are the approved ones, exactly', () => {
     expect(REPLY_LEFT_NOT_SAVED).toBe('Not saved: you opened another conversation before this reply arrived.');
   });
@@ -61,7 +61,7 @@ const storedTurns = async (cloud: MemoryCloud) => {
   return { version: body.schemaVersion, messages: body.conversations[0].messages };
 };
 
-describe('US-15 AC90: the stored mark', () => {
+describe('US-15 AC92: the stored mark', () => {
   it('is written on the reply only, at schema version 1, and read back after a reload', async () => {
     const cloud = new MemoryCloud();
     const s = await ChatSession.open(cloudHost(new MemoryAdapter(cloud)));

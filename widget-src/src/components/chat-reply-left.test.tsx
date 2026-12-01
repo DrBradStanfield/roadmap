@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * US-15 AC90: a reply with edits that lands after the person opened another conversation is saved marked 'left',
+ * US-15 AC92: a reply with edits that lands after the person opened another conversation is saved marked 'left',
  * and its thread, opened again, says "Not saved: you opened another conversation before this reply arrived." under
  * it; a reply also not in the history file says both lines. Synthetic chat; the transports are mocked at chat-api.
  */
@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('US-15 AC90: the "Not saved" line under a reply that landed after its thread was left', () => {
+describe('US-15 AC92: the "Not saved" line under a reply that landed after its thread was left', () => {
   it('the chat marks a left reply with edits, and nothing else', async () => {
     render(<ChatEmbed isLoggedIn />);
     await settle();

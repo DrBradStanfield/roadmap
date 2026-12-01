@@ -149,7 +149,7 @@ export async function sendMessage(
   _canApplyEdits?: boolean,
   // The reply's name: the screen's, so the history file names it alike (US-15 AC89).
   replyId = `a-${Date.now()}`,
-  markReply: ReplyMark = () => undefined, // asked as the reply lands, before it is saved (US-15 AC90)
+  markReply: ReplyMark = () => undefined, // asked as the reply lands, before it is saved (US-15 AC92)
 ): Promise<ChatSent> {
   const apiKey = getAnthropicKey();
   if (!apiKey) {

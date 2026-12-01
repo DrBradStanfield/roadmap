@@ -167,7 +167,7 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
     };
     const p = latest.current;
     const { result, error, saved } = await (async () => sendMessage(question, convId, p.guestInputs?.() ?? null, history, onDelta, Boolean(p.onProposeEdit), replyId,
-      (r) => repliesLeft(store.getSnapshot(), turn, r)))() // a left reply with edits is saved marked (US-15 AC90)
+      (r) => repliesLeft(store.getSnapshot(), turn, r)))() // a left reply with edits is saved marked (US-15 AC92)
       .catch(() => {
         // A fixed message: the thrown error can quote the saved plan, which holds health values.
         Sentry.captureMessage('Chat context read failed', { tags: { feature: 'chat' } });
