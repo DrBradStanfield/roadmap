@@ -9,7 +9,7 @@
  * be evicted by the browser. The cloud file is the durable store; this is a cache.
  */
 import {
-  DOC_KEY_PREFIX, healthWritesAllowed, newLogOffId, noteLogOffHeard, removeByPrefix, safeGetItem, safeRemoveItem, safeSetItem, stopLocalHealthWrites,
+  DOC_KEY_PREFIX, healthWritesAllowed, newLogOffId, noteLogOffHeard, removeByPrefix, safeGetItem, safeRemoveItem, safeSetItem, stopLocalHealthWrites, storageFull,
 } from '../lib/storage';
 import { ConflictError, ROADMAP_FILE_NAME, StorageError, type ReadResult, type StorageAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { WritesStoppedError } from '../lib/error-diagnostics';
@@ -249,7 +249,7 @@ export const FULL = 'Could not save on this device (local storage may be full).'
 /** `storage-full` when the browser named a refused write a full store, as a full cloud is named
  *  (US-09 AC69); any other refusal, blocked storage among them, names no reason. */
 function fullReason(error: unknown): 'storage-full' | undefined {
-  return error instanceof DOMException && error.name === 'QuotaExceededError' ? 'storage-full' : undefined;
+  return storageFull(error) ? 'storage-full' : undefined;
 }
 
 /** This browser stores a copy of the record (US-09 AC49); unreadable storage stores none. */
