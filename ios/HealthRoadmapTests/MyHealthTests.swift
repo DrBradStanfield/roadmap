@@ -354,6 +354,7 @@ final class MyHealthTests: XCTestCase {
         var data = try drawn(try kidneysAndWaist()).myData
         let lab = try XCTUnwrap(data.labTests?.first(where: HealthPage.isLabEgfr))
         XCTAssertEqual(data.creatinineLink, true)
+        XCTAssertEqual(MetricDetailView.otherEgfr(lab, in: data)?.title, "Creatinine")
         data.creatinineLink = false
         XCTAssertNil(MetricDetailView.otherEgfr(lab, in: data), "the engine's word, not the app's")
         data.creatinineLink = nil

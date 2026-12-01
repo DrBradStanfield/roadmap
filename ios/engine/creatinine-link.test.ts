@@ -25,4 +25,17 @@ describe('myData.creatinineLink (US-73 AC15)', () => {
   it('is false when the only creatinine was entered in error', () => {
     expect(withLabs(egfr, lab('c1', 'creatinine', 85, 'µmol/L', true, 'entered-in-error')).creatinineLink).toBe(false);
   });
+
+  // The link and the creatinine row's value come from the same active rows, so they never part.
+  it.each([
+    ['a typed value', [egfr, lab('c1', 'creatinine', 85, 'µmol/L', true)]],
+    ['a corrected value', [egfr, lab('c1', 'creatinine', 85, 'µmol/L', true, 'entered-in-error'),
+      { ...lab('c2', 'creatinine', 88, 'µmol/L', true), correctsId: 'c1' }]],
+    ['a value entered in error', [egfr, lab('c1', 'creatinine', 85, 'µmol/L', true, 'entered-in-error')]],
+    ['no creatinine', [egfr]],
+  ])('matches whether the creatinine row has a value: %s', (_, labs) => {
+    const data = withLabs(...(labs as ReturnType<typeof lab>[]));
+    const row = data.bloodTests.find((r) => r.metric === 'creatinine');
+    expect(data.creatinineLink).toBe(row!.latest !== null);
+  });
 });
