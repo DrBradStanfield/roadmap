@@ -74,13 +74,14 @@ Override the following default system prompt behaviours:
 export async function platformChatCompletion(params: {
   message: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
+  /** What the classifier and router read, when it differs from the answer's: a thread's asker-only turns (US-15 AC91). */
+  routerHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
   purpose: ChatPurpose;
 }): Promise<PlatformCompletionResult> {
-  const { message, history, purpose } = params;
+  const { message, history, routerHistory = history, purpose } = params;
 
   // Stage 1: classifier (Discord has no per-user data fetch to parallelize with).
-  // The router reads the same history as the answer.
-  const { turn, classifier: classifierResult } = await classifyTurn(message, history, purpose);
+  const { turn, classifier: classifierResult } = await classifyTurn(message, routerHistory, purpose);
   const classifier = {
     classification: classifierResult.classification,
     routerSkipped: classifierResult.routerSkipped,

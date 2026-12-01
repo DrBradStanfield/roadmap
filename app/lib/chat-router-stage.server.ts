@@ -35,6 +35,16 @@ function routerTurn(message: string, history: ReadonlyArray<{ role: 'user' | 'as
 }
 
 /**
+ * The asker's own earlier messages as user turns, oldest first: what the router
+ * reads from a thread other people write in (US-15 AC91). Others' messages and
+ * the bot's are left out; the answer still reads the whole thread. YouTube puts
+ * the parent comment before these (buildRouterThreadHistory); Discord does not.
+ */
+export function askerTurns<T>(messages: readonly T[], isAsker: (m: T) => boolean, text: (m: T) => string): Array<{ role: 'user'; content: string }> {
+  return messages.filter(isAsker).map(m => ({ role: 'user' as const, content: text(m) }));
+}
+
+/**
  * Stage 1 on every surface (US-15 AC85): the router's view of the turn
  * (routerTurn) and the classifier's call on that view. `routerHistory` is the
  * surface's own, oldest first: the web's turns (the body's last 20 on the

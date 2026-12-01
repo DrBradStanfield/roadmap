@@ -314,15 +314,18 @@ async function handleMessage(message: GuildMessage): Promise<void> {
     // Narrow history to what the LLM call needs (role+content). When there's no
     // DB-backed reply chain but the message is in a thread, fall back to Discord-API
     // thread history (no dedup possible there — no is_fallback / created_at).
+    // A thread's router reads the asker's own messages only (US-15 AC91).
+    const thread = !conversationId && message.channel.isThread() ? await loadThreadHistory(message, clientUserId) : null;
     const history: Array<{ role: 'user' | 'assistant'; content: string }> = conversationId
       ? dbResult.history.map(h => ({ role: h.role, content: h.content }))
-      : (message.channel.isThread() ? await loadThreadHistory(message, clientUserId) : []);
+      : (thread?.history ?? []);
 
     stage = 'ask';
     const tBeforeLlm = Date.now();
     const result = await platformChatCompletion({
       message: truncatedInput,
       history,
+      routerHistory: thread?.routerHistory,
       purpose: 'DISCORD',
     });
     const tAfterLlm = Date.now();

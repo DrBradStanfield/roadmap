@@ -140,18 +140,67 @@ it('US-15 AC85: a purged row is left out, and each turn reaches the router at 2,
   expectSeen('z'.repeat(2000), 'q'.repeat(2000), ['q'.repeat(2000)]);
 });
 
-it('US-15 AC85: in a thread, every person\'s message is a user turn; other bots are left out; the bot\'s own are answers', async () => {
+// US-15 AC91 (flips AC85's thread row on purpose): in a thread the router reads the asker's own
+// messages only; another member's message, the opener included, is never the asker's turn.
+const twoMemberThread = (): ThreadMessage[] => {
   const at = (n: number) => Date.parse(NOW) - (10 - n) * 1000;
-  await send(message({ thread: [
+  return [
     { author: { id: 'someone-else', bot: false }, content: 'Thread opener from another member', createdTimestamp: at(1) },
     { author: { id: 'bot', bot: true }, content: 'An answer', createdTimestamp: at(2) },
     { author: { id: 'other-bot', bot: true }, content: 'A different bot', createdTimestamp: at(3) },
     { author: { id: 'author', bot: false }, content: 'My first question', createdTimestamp: at(5) },
     { author: { id: 'author', bot: false }, content: '', createdTimestamp: at(6) },
     { author: { id: 'someone-else', bot: false }, content: 'A side remark', createdTimestamp: at(4) },
+    { author: { id: 'author', bot: false }, content: 'My second question', createdTimestamp: at(7) },
+  ];
+};
+
+it('US-15 AC91: in a two-member thread the router reads only the asker\'s own messages', async () => {
+  await send(message({ thread: twoMemberThread() }));
+  expectSeen('New synthetic question', 'My first question', ['My first question', 'My second question']);
+});
+
+it('US-15 AC91: a thread whose only earlier messages are another member\'s gives the router the question alone', async () => {
+  const at = (n: number) => Date.parse(NOW) - (10 - n) * 1000;
+  await send(message({ thread: [
+    { author: { id: 'someone-else', bot: false }, content: 'Thread opener from another member', createdTimestamp: at(1) },
+    { author: { id: 'bot', bot: true }, content: 'An answer', createdTimestamp: at(2) },
   ] }));
-  expectSeen('New synthetic question', 'Thread opener from another member',
-    ['Thread opener from another member', 'A side remark', 'My first question']);
+  expectSeen('New synthetic question');
+});
+
+it('US-15 AC91: the answer still reads the whole thread, every member a user turn, other bots left out, as on main', async () => {
+  await send(message({ thread: twoMemberThread() }));
+  const answers = edge.model!.calls.filter(c => c.kind === 'answer');
+  expect(answers).toHaveLength(1);
+  expect(answers[0].body.messages).toMatchInlineSnapshot(`
+    [
+      {
+        "content": "Thread opener from another member",
+        "role": "user",
+      },
+      {
+        "content": "An answer",
+        "role": "assistant",
+      },
+      {
+        "content": "A side remark",
+        "role": "user",
+      },
+      {
+        "content": "My first question",
+        "role": "user",
+      },
+      {
+        "content": "My second question",
+        "role": "user",
+      },
+      {
+        "content": "New synthetic question",
+        "role": "user",
+      },
+    ]
+  `);
 });
 
 // US-15 AC87: the stored match row carries the router's view the turn was routed
@@ -188,14 +237,14 @@ it('US-15 AC87: each stored context turn is cut at 500 characters, control chara
   expect(userRows).toEqual([`line one line two\u0007bell ${'z'.repeat(2100)}`.slice(0, 2000)]);
 });
 
-it('US-15 AC87: a thread stores every member\'s message as context, as the router read it', async () => {
+it('US-15 AC91 (flips AC87\'s thread row on purpose): a thread stores the asker\'s own messages as context, as the router read it', async () => {
   const at = (n: number) => Date.parse(NOW) - (10 - n) * 1000;
   await send(message({ thread: [
     { author: { id: 'someone-else', bot: false }, content: 'Opener', createdTimestamp: at(1) },
     { author: { id: 'bot', bot: true }, content: 'An answer', createdTimestamp: at(2) },
     { author: { id: 'author', bot: false }, content: 'Mine', createdTimestamp: at(3) },
   ] }));
-  expect(matchRow()).toEqual({ message: 'New synthetic question', first: 'Opener', recent: ['Opener', 'Mine'] });
+  expect(matchRow()).toEqual({ message: 'New synthetic question', first: 'Mine', recent: ['Mine'] });
 });
 
 it('US-15 AC87: a spam turn sends nothing and still stores its context', async () => {

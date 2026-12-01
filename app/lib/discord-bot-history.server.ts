@@ -6,6 +6,7 @@
 import { supabaseAdmin } from './supabase-client.server';
 import { HISTORY_MSG_LIMIT, RECENT_CONVERSATION_WINDOW_MS, PLATFORM_DISCORD } from './discord-bot-config.server';
 import type { GuildMessage } from './discord-bot-messages.server';
+import { askerTurns } from './chat-router-stage.server';
 
 /** A stored chat turn, as the Discord handler needs it. */
 type ChatHistoryEntry = {
@@ -152,23 +153,28 @@ export async function loadRecentConversation(authorDiscordId: string): Promise<C
  * When a message arrives inside a thread (but is not an explicit reply to the
  * bot), load the last HISTORY_MSG_LIMIT messages from that thread via the
  * Discord API. The thread channel IS the conversation, so this gives full
- * back-and-forth context without needing a Supabase lookup.
+ * back-and-forth context without needing a Supabase lookup. The answer reads
+ * every member's message (`history`); the router reads the asker's own only
+ * (`routerHistory`, US-15 AC91), so another member never counts as their turn.
  */
 export async function loadThreadHistory(
   message: GuildMessage,
   botUserId: string,
-): Promise<Array<{ role: 'user' | 'assistant'; content: string }>> {
+): Promise<{ history: Array<{ role: 'user' | 'assistant'; content: string }>; routerHistory: Array<{ role: 'user'; content: string }> }> {
   const fetched = await message.channel.messages.fetch({
     limit: HISTORY_MSG_LIMIT,
     before: message.id,
   });
 
-  return [...fetched.values()]
+  const kept = [...fetched.values()]
     .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
     .filter(m => !m.author.bot || m.author.id === botUserId)
-    .filter(m => m.content.length > 0)
-    .map(m => ({
+    .filter(m => m.content.length > 0);
+  return {
+    history: kept.map(m => ({
       role: (m.author.id === botUserId ? 'assistant' : 'user') as 'user' | 'assistant',
       content: m.content,
-    }));
+    })),
+    routerHistory: askerTurns(kept, m => m.author.id === message.author.id, m => m.content),
+  };
 }
