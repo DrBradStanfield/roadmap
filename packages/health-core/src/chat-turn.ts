@@ -148,6 +148,15 @@ function readList(s: ChatState, autoOpen: boolean): Step {
   return { state: { ...s, seq, list: { phase: 'reading', read: seq.read, autoOpen } }, effects: [{ type: 'read-list', read: seq.read }] };
 }
 
+/** A failed list is read again once the history answers: a turn or a thread read got through (US-15 AC84). */
+function relist(st: Step): Step {
+  const s = st.state;
+  if (s.list.phase !== 'failed') return st;
+  if (s.erase.moving !== 'none') return { state: { ...s, list: { phase: 'waiting', autoOpen: false } }, effects: st.effects };
+  const read = readList(s, false);
+  return { state: read.state, effects: [...st.effects, ...read.effects] };
+}
+
 function applyDelta(p: Pending, d: Delta): Pending {
   if (d.type === 'sources') return { ...p, sources: d.titles };
   if (d.type === 'status') return { ...p, status: d.text, text: '' }; // AC38: what streamed before was not the answer
@@ -189,7 +198,7 @@ function done(s: ChatState, t: Extract<Turn, { phase: 'sending' | 'streaming' }>
     ? [{ id: r.conversationId, title: cutText(t.question.content, 80) }, ...s.conversations.filter((c) => c.id !== t.convId && c.id !== r.conversationId)]
     : s.conversations;
   if (t.asked.key !== s.shown.key) { // left: the reply stays with the thread it was sent from (AC7a)
-    return { state: { ...idle, conversations }, effects: [...takeEdits(r, t.asked.erase, false), ...ended] };
+    return relist({ state: { ...idle, conversations }, effects: [...takeEdits(r, t.asked.erase, false), ...ended] });
   }
   const answer: Msg = { id: r.messageId ?? `assistant-${t.nonce}`, role: 'assistant', content: r.content, createdAt: now, ...(r.isFallback ? { isFallback: true } : {}) };
   let state: ChatState = {
@@ -201,7 +210,7 @@ function done(s: ChatState, t: Extract<Turn, { phase: 'sending' | 'streaming' }>
   const approach = t.phase === 'streaming' ? { thinking: t.pending.thinking, sources: t.pending.sources } : null;
   if (approach && (approach.thinking || approach.sources.length) && !r.isFallback) effects.push({ type: 'keep-approach', id: answer.id, approach });
   if (r.subscriptionCard) effects.push({ type: 'add-card', id: answer.id, card: r.subscriptionCard });
-  return { state, effects: [...effects, ...takeEdits(r, t.asked.erase, true), ...ended] };
+  return relist({ state, effects: [...effects, ...takeEdits(r, t.asked.erase, true), ...ended] });
 }
 
 function turnStep(s: ChatState, e: Extract<ChatEvent, { type: 'delta' | 'done' | 'failed' }>): Step {
@@ -257,7 +266,7 @@ function loadLanded(s: ChatState, e: Extract<ChatEvent, { type: 'load-landed' }>
   const current = loadsNow(s, e);
   if (e.turns) {
     if (!current) return same(s);
-    return { state: { ...s, messages: e.turns, load: { phase: 'none' } }, effects: [{ type: 'post-state' }] };
+    return relist({ state: { ...s, messages: e.turns, load: { phase: 'none' } }, effects: [{ type: 'post-state' }] });
   }
   // A 404 at any opening: the conversation is gone (AC6a). R8: emptying the shown chat also ends its load.
   const dropped: ChatState = { ...s, conversations: s.conversations.filter((c) => c.id !== e.id) };

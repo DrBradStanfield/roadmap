@@ -73,8 +73,8 @@ describe('US-15 AC84: History after a failed list read', () => {
     expect(within(history()).getByRole('status').textContent).toBe(HISTORY_UNAVAILABLE);
   });
 
-  it('says it instead of the titles it holds, a thread this page started included', async () => {
-    vi.mocked(listConversations).mockResolvedValueOnce(null as never);
+  it('says it instead of the titles it holds, a thread this page started included, while reads still fail', async () => {
+    vi.mocked(listConversations).mockResolvedValue(null as never);
     render(<ChatEmbed isLoggedIn />);
     await settle();
     await ask('A question');
@@ -92,6 +92,17 @@ describe('US-15 AC84: History after a failed list read', () => {
     expect(historyText()).toContain('Thread A');
     expect(historyText()).not.toContain(HISTORY_UNAVAILABLE);
     expect(within(history()).queryByRole('status')).toBeNull();
+  });
+
+  it('a later turn that gets through reads the list again, so the titles come back without closing the panel', async () => {
+    vi.mocked(listConversations).mockResolvedValueOnce(null as never);
+    render(<ChatEmbed isLoggedIn />);
+    await settle();
+    await ask('A question');
+    await land({ conversationId: 'N', messageId: 'r1', content: 'An answer' });
+    expect(historyText()).toContain('Thread A');
+    expect(historyText()).not.toContain(HISTORY_UNAVAILABLE);
+    expect(listConversations).toHaveBeenCalledTimes(2);
   });
 
   it('control: a list read and truly empty still says "No conversations yet"', async () => {
