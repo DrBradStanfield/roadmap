@@ -47,7 +47,8 @@ vi.mock('../src/components/HistoryPanel', () => ({
 
 import { SyncControl } from './sync-control';
 import { HistoryLightboxHost } from './history-lightbox';
-import { openHistoryLightbox } from '../src/lib/roadmap-data';
+import { openBackendPicker } from '../src/lib/storage-notice';
+import { interceptHistory } from '../src/components/form-kit';
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
@@ -63,7 +64,7 @@ const closeButton = () => dialog()!.querySelector('button.hr-modal-close') as HT
 
 /** "View history" as InputPanel renders it: a link that fires hr:open-history. */
 function HistoryLink() {
-  return <a href="#history" onClick={(e) => { if (openHistoryLightbox('weight')) e.preventDefault(); }}>View history</a>;
+  return <a href="#history" onClick={interceptHistory('weight')}>View history</a>;
 }
 
 async function openHistory() {
@@ -145,5 +146,63 @@ describe('US-09 AC34: the storage picker gives the focus back to the button that
     act(() => { fireEvent(dialog()!, new Event('cancel', { cancelable: true })); });
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(provider);
+  });
+});
+
+/**
+ * US-14 AC15: the opener is the control clicked, not what held the focus.
+ * Safari on a Mac focuses neither a button nor a link on a mouse click, so a
+ * box typed in earlier still holds the focus; closing gave it back to that box
+ * and the page jumped to it. jsdom focuses nothing on a click either.
+ */
+describe('US-14 AC15: a Safari-style click (no focus move) still gets the focus back on close', () => {
+  function typedInEarlier() {
+    const earlier = screen.getByRole('textbox', { name: 'Earlier box' });
+    act(() => { earlier.focus(); });
+    return { earlier, earlierFocus: vi.spyOn(earlier, 'focus') };
+  }
+
+  it.each([
+    ['the × button', () => fireEvent.click(closeButton())],
+    ['Escape', () => fireEvent(dialog()!, new Event('cancel', { cancelable: true }))],
+    ['a click on the backdrop', () => fireEvent.click(dialog()!)],
+  ])('history lightbox closed with %s: back on the link, without scrolling', async (_how, close) => {
+    render(<><input aria-label="Earlier box" /><HistoryLink /><HistoryLightboxHost /></>);
+    const { earlierFocus } = typedInEarlier();
+    const link = screen.getByText('View history');
+    const linkFocus = vi.spyOn(link, 'focus');
+    await act(async () => { fireEvent.click(link); });
+    await screen.findByText('History of weight');
+    act(() => { close(); });
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(link);
+    expect(linkFocus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(earlierFocus).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the × button', () => fireEvent.click(closeButton())],
+    ['Escape', () => fireEvent(dialog()!, new Event('cancel', { cancelable: true }))],
+  ])('storage picker closed with %s: back on the provider button, without scrolling', (_how, close) => {
+    render(<><input aria-label="Earlier box" /><SyncControl backend="dropbox" /></>);
+    const { earlierFocus } = typedInEarlier();
+    const provider = screen.getByRole('button', { name: 'Dropbox' });
+    const providerFocus = vi.spyOn(provider, 'focus');
+    act(() => { fireEvent.click(provider); });
+    expect(document.activeElement).toBe(dialog()!.querySelector('h2'));
+    act(() => { close(); });
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(provider);
+    expect(providerFocus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(earlierFocus).not.toHaveBeenCalled();
+  });
+
+  it('a picker opened with no control behind it (openBackendPicker() bare) moves the focus nowhere on close', () => {
+    render(<><input aria-label="Earlier box" /><SyncControl backend="dropbox" /></>);
+    const { earlierFocus } = typedInEarlier();
+    act(() => { openBackendPicker(); });
+    act(() => { fireEvent.click(closeButton()); });
+    expect(dialog()).toBeNull();
+    expect(earlierFocus).not.toHaveBeenCalled();
   });
 });

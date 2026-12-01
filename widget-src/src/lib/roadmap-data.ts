@@ -336,8 +336,8 @@ export async function deleteDocument(documentId: string, erase: string): Promise
   return store ? store.deleteDocument(documentId, erase) : false;
 }
 /** Standalone: history opens as a lightbox (host listens in standalone/app.tsx). */
-export function openHistoryLightbox(metric: string | null): boolean {
-  window.dispatchEvent(new CustomEvent('hr:open-history', { detail: { metric } }));
+export function openHistoryLightbox(metric: string | null, opener: HTMLElement | null = null): boolean {
+  window.dispatchEvent(new CustomEvent('hr:open-history', { detail: { metric, opener } }));
   return true;
 }
 
