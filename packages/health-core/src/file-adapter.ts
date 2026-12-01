@@ -411,7 +411,7 @@ export class FileAdapter implements StorageAdapter {
     // Every other copy was made before this write. One named after `made`
     // (a clock that went back, or `-2` against `-15`) sorts as older, so the
     // trim keeps the copy `lastBackup` names.
-    const older = (name: string) => Number(key(name) > made);
+    const older = (name: string) => Number(key(name) > key(made));
     const order = (a: string, b: string) => older(b) - older(a) || (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
     // Only names ending the way `backupPath` names do (either separator,
     // optional `-n`). Any other `.bak-` sibling is the person's own copy:

@@ -26,13 +26,13 @@ const timeOf = (stamp: string) => new Date(stamp.replace(/T(\d\d)[-:](\d\d)[-:]/
  * file's modified time is the time in its name, as the clock that made it
  * would have set it.
  */
-function scratch(stamps: string[]): { dir: string; path: string } {
+function scratch(stamps: string[], record = ROADMAP_FILE_NAME): { dir: string; path: string } {
   const dir = mkdtempSync(join(tmpdir(), 'file-adapter-clock-'));
   dirs.push(dir);
-  const path = join(dir, ROADMAP_FILE_NAME);
+  const path = join(dir, record);
   writeFileSync(path, JSON.stringify(createEmptyFile(CTX)));
   for (const stamp of stamps) {
-    const file = join(dir, `${ROADMAP_FILE_NAME}.bak-${stamp}`);
+    const file = join(dir, `${record}.bak-${stamp}`);
     writeFileSync(file, JSON.stringify(createEmptyFile(CTX)));
     utimesSync(file, timeOf(stamp), timeOf(stamp));
   }
@@ -52,10 +52,10 @@ async function rewriteAt(adapter: FileAdapter, at: string, count: number) {
 }
 
 /** The backups left beside the record, as their stamps, in name order. */
-const kept = (dir: string) =>
+const kept = (dir: string, record = ROADMAP_FILE_NAME) =>
   readdirSync(dir)
-    .filter((n) => n.startsWith(`${ROADMAP_FILE_NAME}.bak-`))
-    .map((n) => n.slice(`${ROADMAP_FILE_NAME}.bak-`.length))
+    .filter((n) => n.startsWith(`${record}.bak-`))
+    .map((n) => n.slice(`${record}.bak-`.length))
     .sort();
 
 afterEach(() => {
@@ -76,6 +76,20 @@ describe('US-31 AC8d: the trim keeps the copy a write made when the clock is beh
     expect(adapter.lastBackup).toBe(`${ROADMAP_FILE_NAME}.bak-2026-11-30T12-00-00.000Z`);
     expect(existsSync(join(dir, adapter.lastBackup))).toBe(true);
     expect(kept(dir)).toEqual(['2026-11-30T12-00-00.000Z', later[1], later[2]]);
+  });
+
+  // The record's own name may hold a colon on macOS and Linux. The trim folds
+  // colons in every name it reads, so it must fold them in this write's too.
+  it('a record whose own name holds a colon, three backups named later than the clock: the named copy is kept', async () => {
+    const record = 'health:roadmap.json';
+    const later = ['2030-01-01T00-00-00.000Z', '2030-01-01T00-00-01.000Z', '2030-01-01T00-00-02.000Z'];
+    const { dir, path } = scratch(later, record);
+    const adapter = new FileAdapter(path);
+    await rewriteAt(adapter, '2026-11-30T12:00:00.000Z', 1);
+
+    expect(adapter.lastBackup).toBe(`${record}.bak-2026-11-30T12-00-00.000Z`);
+    expect(existsSync(join(dir, adapter.lastBackup))).toBe(true);
+    expect(kept(dir, record)).toEqual(['2026-11-30T12-00-00.000Z', later[1], later[2]]);
   });
 
   it('a clock reset to 2000: the next writes keep their own copies and rotate the later names out', async () => {
