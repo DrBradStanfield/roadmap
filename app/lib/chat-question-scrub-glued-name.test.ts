@@ -19,7 +19,7 @@ const answer = (scrubbed: string): AnthropicResult => ({
 
 const scrub = (question: string, scrubbed: string) => scrubQuestion(question, { call: async () => answer(scrubbed) });
 
-describe('scrubQuestion: US-15 AC44g a name, place or job placeholder covers no lower-case word glued to a name', () => {
+describe('scrubQuestion: US-15 AC44g a name, place or job placeholder covers no lower-case word glued on by punctuation other than an apostrophe', () => {
   it.each([
     ['a drug glued by a comma', 'I think Jane,metformin today, what diet helps?', 'I think [name] today, what diet helps?'],
     ['a diagnosis glued by a slash', 'I think Alice/cancer is it serious?', 'I think [name] is it serious?'],
@@ -30,6 +30,7 @@ describe('scrubQuestion: US-15 AC44g a name, place or job placeholder covers no 
     ['a symptom glued by an ellipsis', 'I think Jane…insomnia what helps?', 'I think [name] what helps?'],
     ['a drug glued by a hyphen', 'I think Jane-ozempic is it serious?', 'I think [name] is it serious?'],
     ['a drug glued by a full stop', 'I think Jane.metformin is it serious?', 'I think [name] is it serious?'],
+    ['a drug glued after two names glued by slashes', 'ask Jane/Bob/metformin about my BP', 'ask [name] about my BP'],
     ['a drug glued to the last word of a full name', 'my GP Jane Smith,metformin what helps?', 'my GP [name] what helps?'],
     ['a drug glued to the first word of a full name', 'my GP Jane,metformin Smith what helps?', 'my GP [name] what helps?'],
     ['a symptom glued to a place', 'I live in Auckland,headaches is it the pollen?', 'I live in [place] is it the pollen?'],
@@ -39,6 +40,12 @@ describe('scrubQuestion: US-15 AC44g a name, place or job placeholder covers no 
     ['control: a lone ampersand between names', 'I work at Johnson & Johnson, is shift work bad?', 'I work at [job], is shift work bad?'],
   ])('skips %s', async (_, q, a) => {
     expect(await scrub(q, a)).toBeNull();
+  });
+
+  // Glue characters beyond the rows above, one test each: a list of the
+  // characters above instead of the class would keep these copies.
+  it.each([';', '_', '\u2014', '|', '*', '=', '?', '"', '\u200B'])('skips a drug glued by %j', async (c) => {
+    expect(await scrub(`I think Jane${c}metformin today, what diet helps?`, 'I think [name] today, what diet helps?')).toBeNull();
   });
 
   it.each([
