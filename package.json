@@ -40,10 +40,10 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
-    "@react-router/dev": "^7.18.4",
-    "@react-router/fs-routes": "^7.18.4",
-    "@react-router/node": "^7.18.4",
-    "@react-router/serve": "^7.18.4",
+    "@react-router/dev": "^7.18.5",
+    "@react-router/fs-routes": "^7.18.5",
+    "@react-router/node": "^7.18.5",
+    "@react-router/serve": "^7.18.5",
     "@sentry/node": "^10.76.2",
     "@sentry/react-router": "^10.76.2",
     "@shopify/app-bridge-react": "^4.2.13",
@@ -57,7 +57,7 @@
     "jszip": "^3.10.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router": "^7.18.4",
+    "react-router": "^7.18.5",
     "resend": "^6.34.1",
     "vite-tsconfig-paths": "^5.0.1",
     "zod": "^4.6.7"
