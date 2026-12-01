@@ -1,9 +1,9 @@
 /**
  * US-15 AC86: the reply save transition, every event from every state. A
- * reply is absent (never held, or terminal: saved or lost) or held.
+ * reply is absent (never held, or settled: saved or lost) or held.
  */
 import { describe, expect, it } from 'vitest';
-import { transition, type HeldReplies, type SaveEvent } from './chat-save';
+import { transition, writtenOf, type HeldReplies, type SaveEvent } from './chat-save';
 import type { ChatFileConversation, ChatHistoryFile } from './chat-history';
 
 const T = '2026-12-02T10:00:00.000Z';
@@ -15,15 +15,15 @@ const file = (...conversations: ChatFileConversation[]): ChatHistoryFile =>
   ({ schemaVersion: 1, meta: { createdAt: T, updatedAt: T, lastDeviceId: 'd', lamport: 1 }, conversations }) as ChatHistoryFile;
 
 const NONE: HeldReplies = new Map();
-const HELD: HeldReplies = new Map([['r1', { state: 'held', conversationId: 'A' }]]);
+const HELD: HeldReplies = new Map([['r1', { conversationId: 'A' }]]);
 const held = (h: HeldReplies) => Object.fromEntries([...h].map(([id, r]) => [id, r.conversationId]));
 
 const EVENTS: Array<[string, SaveEvent]> = [
   ['appended r1', { type: 'appended', id: 'r1', conversationId: 'A' }],
-  ['written, A live holding r1', { type: 'written', file: file(conv('A', ['r1'])) }],
-  ['written, A deleted', { type: 'written', file: file(conv('A', [], true)) }],
-  ['written, A absent (taken before r1 was added)', { type: 'written', file: file(conv('B', ['x'])) }],
-  ['written, A live without r1 (taken before r1 was added)', { type: 'written', file: file(conv('A', ['r0'])) }],
+  ['written, A live holding r1', { type: 'written', file: writtenOf(file(conv('A', ['r1']))) }],
+  ['written, A deleted', { type: 'written', file: writtenOf(file(conv('A', [], true))) }],
+  ['written, A absent (taken before r1 was added)', { type: 'written', file: writtenOf(file(conv('B', ['x']))) }],
+  ['written, A live without r1 (taken before r1 was added)', { type: 'written', file: writtenOf(file(conv('A', ['r0']))) }],
   ['write-failed', { type: 'write-failed' }],
   ['copy-replaced', { type: 'copy-replaced' }],
   ['refused r1', { type: 'refused', id: 'r1' }],
@@ -60,25 +60,39 @@ describe('US-15 AC86: reply save transition table', () => {
   });
 
   it.each([
-    ['saved', { type: 'written', file: file(conv('A', ['r1'])) } as SaveEvent],
-    ['lost by a deleted conversation', { type: 'written', file: file(conv('A', [], true)) } as SaveEvent],
+    ['saved', { type: 'written', file: writtenOf(file(conv('A', ['r1']))) } as SaveEvent],
+    ['lost by a deleted conversation', { type: 'written', file: writtenOf(file(conv('A', [], true))) } as SaveEvent],
     ['lost by a swap', { type: 'copy-replaced' } as SaveEvent],
     ['lost by a refusal', { type: 'refused', id: 'r1' } as SaveEvent],
-  ])('a reply %s stays terminal: no later write, failure or swap says it again', (_name, settle) => {
+  ])('a reply %s is terminal: every later event acts as for a reply never held', (_name, settle) => {
     const after = transition(HELD, settle).held;
+    expect(after).toEqual(NONE);
+    // No write, failure or swap says it again. An append or a refusal of the
+    // same id would be a new reply's, and ids are never reused (chat-save.ts).
     for (const [name, e] of EVENTS) {
-      if (name.startsWith('appended') || name.startsWith('refused')) continue; // a new reply, or the session's own refusal
-      expect(transition(after, e)).toEqual({ held: NONE, changes: [] });
+      const { held: h, changes } = transition(after, e);
+      expect([held(h), changes]).toEqual(TABLE[name][0]);
     }
+  });
+
+  it('settles by what was written: a later change to the merged file does not reach the snapshot', () => {
+    const merged = file(conv('A', ['r1']));
+    const sent = writtenOf(merged);
+    merged.conversations[0].messages.push({ id: 'r2', role: 'assistant', content: 'c', createdAt: T });
+    merged.conversations[0].deleted = true;
+    const two: HeldReplies = new Map([['r1', { conversationId: 'A' }], ['r2', { conversationId: 'A' }]]);
+    const { held: left, changes } = transition(two, { type: 'written', file: sent });
+    expect(changes).toEqual([{ id: 'r1', state: 'saved' }]);
+    expect(held(left)).toEqual({ r2: 'A' });
   });
 
   it('settles each held reply by its own conversation in one write', () => {
     const two: HeldReplies = new Map([
-      ['a1', { state: 'held', conversationId: 'A' }],
-      ['b1', { state: 'held', conversationId: 'B' }],
-      ['c1', { state: 'held', conversationId: 'C' }],
+      ['a1', { conversationId: 'A' }],
+      ['b1', { conversationId: 'B' }],
+      ['c1', { conversationId: 'C' }],
     ]);
-    const { held: left, changes } = transition(two, { type: 'written', file: file(conv('A', [], true), conv('B', ['b0', 'b1'])) });
+    const { held: left, changes } = transition(two, { type: 'written', file: writtenOf(file(conv('A', [], true), conv('B', ['b0', 'b1']))) });
     expect(changes).toEqual([{ id: 'a1', state: 'lost' }, { id: 'b1', state: 'saved' }]);
     expect(held(left)).toEqual({ c1: 'C' });
   });

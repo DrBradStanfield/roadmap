@@ -21,7 +21,7 @@ import {
   cutText,
   type ChatHistoryFile,
 } from './chat-history';
-import { transition as saveTransition, type HeldReplies, type SaveChange, type SaveEvent } from './chat-save';
+import { transition as saveTransition, writtenOf, type HeldReplies, type SaveChange, type SaveEvent, type WrittenFile } from './chat-save';
 import type { RecordHost, SyncStorage } from './record-host';
 import { SyncManager, type DocumentSpec, type SyncContext } from './sync-manager';
 
@@ -231,9 +231,11 @@ export class ChatSession {
     askedUnder?: string;
   }): Promise<SaveChange[] | 'closed'> {
     this.refreshAfterDeviceErase();
+    // Erased while the answer was in flight. No id is minted here: with no
+    // server id nothing names the reply, so nothing is said about it.
+    if (this.erasedIds.has(opts.conversationId)) return opts.assistantMessageId ? this.refuse(opts.assistantMessageId) : this.answer();
     const at = this.host.clock.now();
     const replyId = opts.assistantMessageId ?? `a-${at}`;
-    if (this.erasedIds.has(opts.conversationId)) return this.refuse(replyId); // erased while the answer was in flight
     const now = new Date(at).toISOString();
     const messages: ChatFileMessage[] = [
       { id: `u-${at}`, role: 'user', content: opts.userText, createdAt: now },
@@ -286,9 +288,13 @@ export class ChatSession {
 
   /** A reply the session will not append: lost, never held. A closed page says nothing. */
   private refuse(id: string): SaveChange[] | 'closed' {
-    if (this.device?.closed()) return 'closed';
-    this.note({ type: 'refused', id });
-    return this.said();
+    if (!this.device?.closed()) this.note({ type: 'refused', id });
+    return this.answer();
+  }
+
+  /** What a call that wrote nothing answers: a closed page says nothing. */
+  private answer(): SaveChange[] | 'closed' {
+    return this.device?.closed() ? 'closed' : this.said();
   }
 
   /** Every save's check of the pending conversations, in each attempt's
@@ -316,7 +322,7 @@ export class ChatSession {
     const conv = this.file.conversations.find((c) => c.id === conversationId);
     // A tombstone already in this copy may never have been stored (a failed
     // save), so a second press writes it again rather than reporting done (US-11 AC2f).
-    if (!conv) return this.device?.closed() ? 'closed' : this.said();
+    if (!conv) return this.answer();
     tombstone(conv);
     return (await this.persist(true)) === 'closed' ? 'closed' : this.said();
   }
@@ -376,7 +382,8 @@ export class ChatSession {
   }
 
   /** Every save. A write that gets through settles the held replies against
-   *  the file it wrote; a failure rejects and leaves them held. */
+   *  what it sent, taken as its merge finished; a failure rejects and leaves
+   *  them held. */
   private async persist(deleted = false, own?: MergeStep): Promise<'written' | 'closed'> {
     let held: string[] = [];
     const step: MergeStep = (merged, remote) => {
@@ -387,12 +394,21 @@ export class ChatSession {
       // One save at a time: on Drive a write checks, then uploads, so a save
       // still on its way could land after an erase's or a delete's verified
       // write. Each waits for the one before, a failed one too.
-      const loop = this.loop!(deleted ? checkedDoc(step) : steppedDoc(step));
+      const doc = deleted ? checkedDoc(step) : steppedDoc(step);
+      // The merged file shares objects with the working copy, which a reply
+      // can change during the upload: settle by what each attempt's merge
+      // sent, after the cap. The last attempt's is the one written.
+      let sent: WrittenFile = new Map();
+      const loop = this.loop!({ ...doc, merge: (local, base, ctx) => {
+        const merged = doc.merge(local, base, ctx);
+        sent = writtenOf(merged);
+        return merged;
+      } });
       const run = this.saving.then(() => loop.save(this.file));
       this.saving = run.catch(() => undefined);
       const result = await run;
       for (const id of held) this.pending.delete(id); // the last attempt's merge is the one written
-      this.note({ type: 'written', file: result.file });
+      this.note({ type: 'written', file: sent });
       // Merged in, never put in place: a delete made while this save was in
       // the air lives only in the working copy (US-11 AC2b).
       const ctx = contextOf(this.host);
@@ -412,7 +428,7 @@ export class ChatSession {
       try {
         sync.writeSync(CHAT_HISTORY_DOC.fileName, merged, version);
         for (const id of held) this.pending.delete(id);
-        this.note({ type: 'written', file: merged });
+        this.note({ type: 'written', file: writtenOf(merged) });
         this.file = merged;
         return 'written';
       } catch (error) {

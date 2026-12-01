@@ -154,19 +154,26 @@ describe('US-15 AC86: each reply is reported against the file a write actually w
     expect(s.heldChanges()).toEqual([]);
   });
 
-  it('a reply added while an earlier save is uploading is not settled by that save; its own save reports it saved', async () => {
-    class HoldFirstWrite extends MemoryAdapter {
-      held = true;
-      release!: () => void;
-      reached!: () => void;
-      atWrite = new Promise<void>((r) => { this.reached = r; });
-      gate = new Promise<void>((r) => { this.release = r; });
-      async write(name: string, body: object, expected: string | null) {
-        const sent = structuredClone(body);
-        if (this.held) { this.held = false; this.reached(); await this.gate; }
-        return super.write(name, sent, expected);
-      }
+  /** A cloud whose first write waits at the gate after its bytes leave; a later write can fail once. */
+  class HoldFirstWrite extends MemoryAdapter {
+    held = true;
+    failNext = false;
+    release!: () => void;
+    reached!: () => void;
+    atWrite = new Promise<void>((r) => { this.reached = r; });
+    gate = new Promise<void>((r) => { this.release = r; });
+    async write(name: string, body: object, expected: string | null) {
+      const sent = structuredClone(body); // the bytes leave now, as an upload serialises them
+      if (this.failNext) { this.failNext = false; throw new Error('synthetic network drop'); }
+      if (this.held) { this.held = false; this.reached(); await this.gate; }
+      return super.write(name, sent, expected);
     }
+  }
+  const storedIds = async (store: MemoryAdapter) =>
+    ((await store.read('chat-history.json')).body as { conversations: Array<{ messages: Array<{ id: string }> }> })
+      .conversations.flatMap((c) => c.messages.map((m) => m.id));
+
+  it('a reply added while an earlier save is uploading is not settled by that save; its own save reports it saved', async () => {
     const store = new HoldFirstWrite();
     const s = await ChatSession.open(cloudHost(store));
     const first = turn(s, 'A', 'a1');
@@ -175,6 +182,31 @@ describe('US-15 AC86: each reply is reported against the file a write actually w
     store.release();
     expect(await first).toEqual([{ id: 'a1', state: 'saved' }]);
     expect(await second).toEqual([{ id: 'b1', state: 'saved' }]);
+  });
+
+  it('a reply added to the same conversation while its first save uploads stays held; its own failed save leaves it held', async () => {
+    const store = new HoldFirstWrite();
+    const s = await ChatSession.open(cloudHost(store));
+    const first = turn(s, 'A', 'a1');
+    await store.atWrite;
+    const second = turn(s, 'A', 'a2', false);
+    store.failNext = true; // a2's own save fails
+    store.release();
+    expect(await first).toEqual([{ id: 'a1', state: 'saved' }]);
+    await expect(second).rejects.toThrow('synthetic network drop');
+    expect(await storedIds(store)).not.toContain('a2');
+    expect(s.heldChanges()).toEqual([{ id: 'a2', state: 'held' }]);
+  });
+
+  it('a conversation deleted while its save uploads: the uploaded file holds the reply, so it is saved; the delete\'s own save decides the rest', async () => {
+    const store = new HoldFirstWrite();
+    const s = await ChatSession.open(cloudHost(store));
+    const first = turn(s, 'A', 'a1');
+    await store.atWrite;
+    const deleting = s.deleteConversation('A');
+    store.release();
+    expect(await first).toEqual([{ id: 'a1', state: 'saved' }]);
+    expect(await deleting).toEqual([]);
   });
 
   it('an erase\'s write settles a held reply as lost, said with the next answer', async () => {
@@ -222,6 +254,8 @@ describe('US-15 AC86: the chat-history files written are byte-identical to befor
     await d.recordExchange({ conversationId: 'B', isNew: true, userText: 'device lost', assistantText: 'b' }).catch(() => undefined);
     await d.deleteConversation('A');
     state.fence = 'g2';
+    // Refused: B was erased under this answer. It writes nothing and reads no clock.
+    await d.recordExchange({ conversationId: 'B', isNew: false, userText: 'late answer', assistantText: 'late' });
     await d.recordExchange({ conversationId: 'C', isNew: true, userText: 'after device erase', assistantText: 'c' });
     await d.eraseAll();
     return [...store.written, ...otherStore.written, ...sync.written];
