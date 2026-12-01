@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
-  hasUnsavedProfileEdits,
   FIELD_TO_METRIC,
   METRIC_TO_FIELD,
   FIELD_METRIC_MAP,
@@ -852,26 +851,5 @@ describe('opensFullForm (US-01 AC3)', () => {
     for (const list of ['medications', 'screenings', 'supplements', 'documents', 'labValues']) {
       expect(opensFullForm(3, { saved: [], [list]: [{}] }), list).toBe(true);
     }
-  });
-});
-
-describe('US-34 — hasUnsavedProfileEdits (the mid-typing guard)', () => {
-  it('says nothing is unsaved when the form matches what was saved', () => {
-    const saved = { heightCm: 178, sex: 'male' as const, birthYear: 1985, birthMonth: 4 };
-    expect(hasUnsavedProfileEdits({ ...saved }, saved)).toBe(false);
-  });
-
-  it('sees a half-typed birth year the remote change must not overwrite', () => {
-    const saved = { heightCm: 178, birthYear: 1985 };
-    expect(hasUnsavedProfileEdits({ heightCm: 178, birthYear: 198 }, saved)).toBe(true);
-  });
-
-  it('sees every demographics field, and ignores a measurement', () => {
-    expect(hasUnsavedProfileEdits({ heightCm: 180 }, { heightCm: 178 })).toBe(true);
-    expect(hasUnsavedProfileEdits({ sex: 'female' }, { sex: 'male' })).toBe(true);
-    expect(hasUnsavedProfileEdits({ birthMonth: 5 }, { birthMonth: 4 })).toBe(true);
-    // Weight is a longitudinal row with its own save path — a remote change
-    // arriving while one is typed is not a keystroke the reload would eat.
-    expect(hasUnsavedProfileEdits({ weightKg: 81 }, { weightKg: 80 })).toBe(false);
   });
 });

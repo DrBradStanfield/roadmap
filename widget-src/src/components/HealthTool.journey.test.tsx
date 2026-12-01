@@ -897,6 +897,13 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
     await wait(200);
     expect(chat.context?.waistCm).toBeUndefined();
     expect(await rowsOf('waist')).toEqual([]);
+
+    // Positive control (H409): confirmed, the same waist saves and reaches the chat, so both checks above can see it.
+    const cell = draftInput(vitalsMatrix(view.container), 'Waist Circumference');
+    press(cell);
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    await waitFor(async () => expect(await activeOn('waist')).toEqual([[90, localToday()]]));
+    await waitFor(() => expect(chat.context?.waistCm).toBe(90));
   });
 
   // PR 1579 F1: a whole re-read rebuilt the form from the record, so the waiting waist and pressure went.
@@ -920,6 +927,12 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
     await wait(300);
     expect([...await rowsOf('waist'), ...await rowsOf('systolic_bp'), ...await rowsOf('diastolic_bp')]).toEqual([]);
     expect(chat.context?.waistCm).toBeUndefined();
+
+    // Positive control (H409): confirmed, the same waist saves and reaches the chat, so the checks above can see it.
+    press(draftInput(vitals(), 'Waist Circumference'));
+    fireEvent.keyDown(draftInput(vitals(), 'Waist Circumference'), { key: 'Enter' });
+    await waitFor(async () => expect(await activeOn('waist')).toEqual([[90, localToday()]]));
+    await waitFor(() => expect(chat.context?.waistCm).toBe(90));
   });
 
   // H72: the fields' save read a waiting chat waist or pressure out of the
@@ -934,6 +947,14 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
     await waitFor(async () => expect(await activeOn('weight')).toEqual([[84, localToday()]]));
     await wait(300);
     expect([...await rowsOf('waist'), ...await rowsOf('systolic_bp'), ...await rowsOf('diastolic_bp')]).toEqual([]);
+
+    // Positive control (H409): the waist and pressure were waiting in the form at that save. Another device's
+    // blood test opens the whole form, and the grid receives them.
+    await addMeasurement('ldl', 3.0, '2026-09-01', getShownErase());
+    remoteChange();
+    const vitals = () => vitalsMatrix(view.container);
+    await waitFor(() => expect(draftInput(vitals(), 'Waist Circumference').value).toBe('90'));
+    expect([bpHalf(vitals(), 'Systolic').value, bpHalf(vitals(), 'Diastolic').value]).toEqual(['120', '80']);
   });
 });
 
