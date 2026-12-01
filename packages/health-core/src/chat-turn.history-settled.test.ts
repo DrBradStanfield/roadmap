@@ -82,13 +82,14 @@ describe('US-15 AC89 (AC84 rewritten): a saved change reads a failed History lis
     const { effects } = transition({ ...S, list: { phase: 'failed' } }, settled({ id: 'r1', state: 'held' }, { id: 'r2', state: 'saved' }));
     expect(effects).toEqual([{ type: 'read-list', read: 4 }]);
   });
-  it('a reply landing (done) on a failed list reads nothing: the line no longer drops while a re-read runs', () => {
+  it('a reply landing (done) on a failed list still reads it again, as AC84 says; its save, saved, reads again if that read failed', () => {
     const q: Msg = { id: 'temp-n1', role: 'user', content: 'hi', createdAt: T0 };
     const t: Turn = { phase: 'sending', turn: 1, nonce: 'n1', asked: { key: 'thread:A', erase: 'E0' }, convId: 'A', question: q, before: [m1] };
     const s0: ChatState = { ...S, list: { phase: 'failed' }, seq: { ...S.seq, turn: 1 }, turn: t, messages: [m1, q] };
-    const { state, effects } = transition(s0, { type: 'done', turn: 1, now: T0, result: { conversationId: 'A', messageId: 'r1', content: 'a' } });
-    expect(state.list).toEqual({ phase: 'failed' });
-    expect(effects.filter((f) => f.type === 'read-list')).toEqual([]);
+    const landed = transition(s0, { type: 'done', turn: 1, now: T0, result: { conversationId: 'A', messageId: 'r1', content: 'a' } });
+    expect(landed.effects.filter((f) => f.type === 'read-list')).toEqual([{ type: 'read-list', read: 4 }]);
+    const failedAgain = transition(landed.state, { type: 'list-landed', read: 4, conversations: null }).state;
+    expect(transition(failedAgain, settled({ id: 'r1', state: 'saved' })).effects).toEqual([{ type: 'read-list', read: 5 }]);
   });
 });
 

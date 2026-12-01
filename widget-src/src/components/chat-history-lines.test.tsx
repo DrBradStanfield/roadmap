@@ -95,25 +95,31 @@ describe('US-15 AC84: History after a failed list read', () => {
     expect(within(history()).queryByRole('status')).toBeNull();
   });
 
-  it('a later turn whose history save gets through reads the list again, so the titles come back without closing the panel (AC89)', async () => {
+  it('a later turn that gets through reads the list again, so the titles come back without closing the panel', async () => {
     vi.mocked(listConversations).mockResolvedValueOnce(null as never);
     render(<ChatEmbed isLoggedIn />);
     await settle();
     await ask('A question');
-    await land({ conversationId: 'N', messageId: 'r1', content: 'An answer' }, Promise.resolve([{ id: 'r1', state: 'saved' }]));
+    await land({ conversationId: 'N', messageId: 'r1', content: 'An answer' });
     expect(historyText()).toContain('Thread A');
     expect(historyText()).not.toContain(HISTORY_UNAVAILABLE);
     expect(listConversations).toHaveBeenCalledTimes(2);
   });
 
-  it('a turn whose save did not get through reads nothing: the line stays, never dropping while a re-read runs (AC89)', async () => {
-    vi.mocked(listConversations).mockResolvedValueOnce(null as never);
+  it('a turn whose re-read fails again: its history save that gets through reads once more (AC89)', async () => {
+    vi.mocked(listConversations).mockResolvedValueOnce(null as never).mockResolvedValueOnce(null as never);
     render(<ChatEmbed isLoggedIn />);
     await settle();
+    let resolveSave: (c: SaveChange[]) => void = () => {};
+    const saved = { promise: new Promise<SaveChange[]>((r) => { resolveSave = r; }), resolve: (c: SaveChange[]) => resolveSave(c) };
     await ask('A question');
-    await land({ conversationId: 'N', messageId: 'r1', content: 'An answer' }, Promise.resolve([{ id: 'r1', state: 'held' }]));
+    await land({ conversationId: 'N', messageId: 'r1', content: 'An answer' }, saved.promise);
     expect(historyText()).toContain(HISTORY_UNAVAILABLE);
-    expect(listConversations).toHaveBeenCalledTimes(1);
+    expect(listConversations).toHaveBeenCalledTimes(2);
+    await act(async () => { saved.resolve([{ id: 'r1', state: 'saved' }]); });
+    await settle();
+    expect(historyText()).toContain('Thread A');
+    expect(listConversations).toHaveBeenCalledTimes(3);
   });
 
   it('control: a list read and truly empty still says "No conversations yet"', async () => {

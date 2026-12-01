@@ -77,8 +77,8 @@ function genEvent(r: () => number, s: ChatState, guest: boolean): ChatEvent {
     [2, () => ({ type: 'dismiss' })],
     // US-15 AC89: what a history save said, of one to three replies, on screen or not.
     [5, () => ({ type: 'history-settled', changes: ['r', 'q', 'mm'].filter(() => coin(0.5)).map((id) => ({ id, state: pick(['saved', 'held', 'lost'] as const) })) })],
-    // US-15 AC84, AC89: on a failed list, a current reply (which reads nothing), a save that got through or a current
-    // thread read (which read it again). Weight 0 elsewhere, so sequences that never hold a failed list are unchanged.
+    // US-15 AC84, AC89: on a failed list, a current reply, a save that got through or a current thread read, each of
+    // which reads it again. Weight 0 elsewhere, so sequences that never hold a failed list are unchanged.
     [s.list.phase === 'failed' ? 8 : 0, (): ChatEvent => {
       if (s.turn.phase !== 'idle' && coin(0.6)) return { type: 'done', turn: s.turn.turn, now: 'T', result: { conversationId: pick(IDS), messageId: 'r', content: 'a' } };
       if (s.turn.phase === 'idle' && coin(0.5)) return { type: 'send', text: 'hi', online: true, othersBusy: false, now: 'T', nonce: String(r()) };
@@ -114,10 +114,11 @@ function afterStale404(prev: ChatState, id: string): [ChatState, Effect[]] {
 /** A send the reducer would take, but for the shown thread still loading or failed to (PR 1349 D, N2). */
 const sendWhileLoading = (s: ChatState, e: ChatEvent) => e.type === 'send' && s.load.phase !== 'none' && s.turn.phase === 'idle'
   && s.erase.moving === 'none' && !e.othersBusy && e.online && e.text.trim().length > 0 && e.text.trim().length <= 8000;
-/** An event that shows the history answers, on a failed list: a save that got through, or a current thread read with
- *  turns (US-15 AC84, AC89). A reply landing (`done`) is not one: its save may yet fail. */
+/** An event that shows the history answers, on a failed list: a current reply not orphaned, or a current thread read
+ *  with turns (US-15 AC84), or a save that got through (AC89). */
 const relistsOn = (s: ChatState, e: ChatEvent): boolean => s.list.phase === 'failed' && isCurrent(s, e)
-  && ((e.type === 'history-settled' && e.changes.some((c) => c.state === 'saved')) || (e.type === 'load-landed' && e.turns !== null));
+  && ((e.type === 'done' && s.turn.phase !== 'orphaned') || (e.type === 'load-landed' && e.turns !== null)
+    || (e.type === 'history-settled' && e.changes.some((c) => c.state === 'saved')));
 /** Events that may read the list: the landings and a history save's answer. */
 const readsOn = (e: ChatEvent): boolean => LANDINGS.has(e.type) || e.type === 'history-settled';
 const count = (fx: Effect[], type: Effect['type']) => fx.filter((f) => f.type === type).length;
@@ -154,8 +155,8 @@ function check(prev: ChatState, e: ChatEvent, next: ChatState, fx: Effect[], las
   const unread = (ms: Msg[]) => ms.some((m) => m.id === UNREAD);
   if (unread(next.messages) || fx.some((f) => f.type === 'request' && unread(f.history))) return 'R1: turns from an unread post shown or sent';
   // 4. No landing or save answer ever sends a request. A list read on one only re-reads a failed list, and only on a
-  // save that got through or a current thread read with turns, with no erase moving (US-15 AC84, AC89); during an
-  // erase it leaves the list waiting instead. Every other landing, a reply's included, reads nothing.
+  // current reply (not orphaned), a current thread read with turns (US-15 AC84) or a save that got through (AC89),
+  // with no erase moving; during an erase it leaves the list waiting instead. Every other one reads nothing.
   if (readsOn(e) && count(fx, 'request') > 0) return 'I4: a landing sent a request';
   const proves = relistsOn(prev, e);
   if (readsOn(e) && count(fx, 'read-list') > 0 && !(proves && prev.erase.moving === 'none')) return 'I4: a landing read the list';

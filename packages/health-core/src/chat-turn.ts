@@ -160,7 +160,7 @@ function readList(s: ChatState, autoOpen: boolean): Step {
   return { state: { ...s, seq, list: { phase: 'reading', read: seq.read, autoOpen } }, effects: [{ type: 'read-list', read: seq.read }] };
 }
 
-/** A failed list is read again once the history answers: a save got through or a thread read did (US-15 AC84, AC89). */
+/** A failed list is read again once the history answers: a turn, a save or a thread read got through (US-15 AC84, AC89). */
 function relist(st: Step): Step {
   const s = st.state;
   if (s.list.phase !== 'failed') return st;
@@ -213,7 +213,7 @@ function done(s: ChatState, t: Extract<Turn, { phase: 'sending' | 'streaming' }>
     ? [{ id: r.conversationId, title: cutText(t.question.content, 80) }, ...s.conversations.filter((c) => c.id !== t.convId && c.id !== r.conversationId)]
     : s.conversations;
   if (t.asked.key !== s.shown.key) { // left: the reply stays with the thread it was sent from (AC7a)
-    return { state: { ...idle, conversations }, effects: [...takeEdits(r, t.asked.erase, false), ...ended] };
+    return relist({ state: { ...idle, conversations }, effects: [...takeEdits(r, t.asked.erase, false), ...ended] });
   }
   const answer: Msg = { id: r.messageId ?? replyIdOf(t.nonce), role: 'assistant', content: r.content, createdAt: now, ...(r.isFallback ? { isFallback: true } : {}) };
   let state: ChatState = {
@@ -225,7 +225,7 @@ function done(s: ChatState, t: Extract<Turn, { phase: 'sending' | 'streaming' }>
   const approach = t.phase === 'streaming' ? { thinking: t.pending.thinking, sources: t.pending.sources } : null;
   if (approach && (approach.thinking || approach.sources.length) && !r.isFallback) effects.push({ type: 'keep-approach', id: answer.id, approach });
   if (r.subscriptionCard) effects.push({ type: 'add-card', id: answer.id, card: r.subscriptionCard });
-  return { state, effects: [...effects, ...takeEdits(r, t.asked.erase, true), ...ended] };
+  return relist({ state, effects: [...effects, ...takeEdits(r, t.asked.erase, true), ...ended] });
 }
 
 function turnStep(s: ChatState, e: Extract<ChatEvent, { type: 'delta' | 'done' | 'failed' }>): Step {

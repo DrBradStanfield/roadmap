@@ -358,20 +358,19 @@ describe('§3 Shown chat, list and load', () => {
     const sending: Prep = (s) => withTurn(s, SENDING);
     const left: Prep = (s) => withTurn(s, SENDING_NEW);
     const refused: Prep = (s) => withTurn(s, ORPHANED);
-    // US-15 AC84 as AC89 rewrote it: a reply landing reads no list; its history save that got through does
-    // (chat-turn.history-settled.test.ts), so the line does not drop while a re-read runs.
-    listCells('done landed', sending, DONE, all4(ENDED));
-    listCells('done left', left, DONE, all4(ENDED));
-    const SAVED: ChatEvent = { type: 'history-settled', changes: [{ id: 'r1', state: 'saved' }] };
-    it('done landed then its save × List failed, an erase moving | waits, then reads when it ends (US-15 AC84, AC89)', () => {
-      const s0 = transition(withTurn({ ...S, list: LISTS.failed, erase: { ...S.erase, moving: 'own' } }, SENDING), DONE).state;
-      const { state, effects } = transition(s0, SAVED);
+    // US-15 AC84: a turn that got through proves the history answers, so a failed list is read again; no other column reads.
+    const relisted = (fx: Effect[]): Record<ListCol, [List | typeof SAME, Effect[]]> => ({ ...all4(fx), failed: [reading(4), [...fx, { type: 'read-list', read: 4 }]] });
+    listCells('done landed', sending, DONE, relisted(ENDED));
+    listCells('done left', left, DONE, relisted(ENDED));
+    it('done landed × List failed, an erase moving | waits, then reads when it ends (US-15 AC84)', () => {
+      const s0 = withTurn({ ...S, list: LISTS.failed, erase: { ...S.erase, moving: 'own' } }, SENDING);
+      const { state, effects } = transition(s0, DONE);
       expect(state.list).toEqual({ phase: 'waiting', autoOpen: false });
-      expect(effects).toEqual([]);
+      expect(effects).toEqual(ENDED);
       expect(transition(state, { type: 'erase-state', moving: 'none' }).effects).toEqual([{ type: 'read-list', read: 4 }]);
     });
-    it('a save × List failed, the re-read fails again | stays failed, nothing reads again by itself (US-15 AC84, AC89)', () => {
-      const s1 = step(withTurn({ ...S, list: LISTS.failed }, SENDING), DONE, SAVED).state;
+    it('done landed × List failed, the re-read fails again | stays failed, nothing reads again by itself (US-15 AC84)', () => {
+      const s1 = transition(withTurn({ ...S, list: LISTS.failed }, SENDING), DONE).state;
       const { state, effects } = transition(s1, { type: 'list-landed', read: 4, conversations: null });
       expect(state.list).toEqual(LISTS.failed);
       expect(effects).toEqual([]);
