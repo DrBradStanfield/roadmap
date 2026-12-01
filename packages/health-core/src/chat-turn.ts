@@ -8,10 +8,13 @@
  */
 import type { ChatEditRefusal } from './chat-edit-refusals';
 import type { ProposedEdit } from './chat-edits';
+import type { SaveChange } from './chat-save';
 import { cutText } from './chat-history';
 
 export const MAX_CHARS = 8000;
 export const OFFLINE_ERROR = "You're offline. Check your connection and try again.";
+/** Under a reply the chat-history file did not take, held or lost (US-15 AC89). */
+export const REPLY_NOT_SAVED = 'This reply was not saved to your chat history.';
 
 // Minimal shapes; the widget's chat-api types are wider and assign to these.
 export interface Msg { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; isFallback?: boolean }
@@ -53,6 +56,9 @@ export interface ChatState {
   turn: Turn; list: List; load: Load;
   erase: { shown: Erase; moving: Moving };
   notice: 'none' | 'remote-erase'; error: string | null;
+  /** Each reply the chat-history file has not taken, by reply id, this tab only (US-15 AC89). Absent: saved, or
+   *  nothing to say. Kept by id whether or not the reply is on screen. */
+  saves: Record<string, 'held' | 'lost'>;
   seq: { key: number; opening: number; turn: number; read: number };
 }
 
@@ -72,10 +78,11 @@ export type ChatEvent =
   | { type: 'list-landed'; read: number; conversations: Conv[] | null }
   | { type: 'load-landed'; opening: number; id: string; turns: Msg[] | null }
   | { type: 'load-failed'; opening: number; id: string } // a read that threw, timed out, or answered with no turns (not a 404)
+  | { type: 'history-settled'; changes: SaveChange[] } // what a save to the chat-history file said, for any reply (US-15 AC89)
   | { type: 'dismiss' };
 
 export type Effect =
-  | { type: 'request'; turn: number; question: string; convId: string | null; history: Msg[] }
+  | { type: 'request'; turn: number; question: string; convId: string | null; history: Msg[]; replyId: string } // replyId: the reply's name with no server id (AC89)
   | { type: 'read-list'; read: number }
   | { type: 'read-turns'; opening: number; id: string }
   | { type: 'take-edits'; edits: ProposedEdit[]; refusals: ChatEditRefusal[]; erase: Erase; stayed: boolean }
@@ -99,7 +106,7 @@ export function initialChatState(opts: { erase: Erase; moving: Moving; conversat
     messages: opened?.messages ?? [], conversations: opts.conversations ?? [],
     turn: { phase: 'idle' }, list: opts.conversations ? { phase: 'read' } : { phase: 'unread' }, load: { phase: 'none' },
     erase: { shown: opts.erase, moving: opts.moving },
-    notice: 'none', error: null,
+    notice: 'none', error: null, saves: {},
     seq: { key: 0, opening: 0, turn: 0, read: 0 },
   };
 }
@@ -113,6 +120,11 @@ export function isLocalSender(s: ChatState): boolean {
 /** The streamed reply, only from `streaming` under the chat that asked. */
 export function showsPending(s: ChatState): Pending | null {
   return s.turn.phase === 'streaming' && s.turn.asked.key === s.shown.key ? s.turn.pending : null;
+}
+/** The shown messages, each reply the chat-history file has not taken carrying its mark (US-15 AC89). Screen only. */
+export function withSaves<M extends Msg>(messages: M[], saves: ChatState['saves']): Array<M & { historySave?: 'held' | 'lost' }> {
+  if (Object.keys(saves).length === 0) return messages;
+  return messages.map((m) => (m.role === 'assistant' && saves[m.id] ? { ...m, historySave: saves[m.id] } : m));
 }
 /** Locks Send, also while the shown thread loads or failed to; never draws the indicator. */
 export function busy(s: ChatState, othersBusy: boolean): boolean {
@@ -148,7 +160,7 @@ function readList(s: ChatState, autoOpen: boolean): Step {
   return { state: { ...s, seq, list: { phase: 'reading', read: seq.read, autoOpen } }, effects: [{ type: 'read-list', read: seq.read }] };
 }
 
-/** A failed list is read again once the history answers: a turn or a thread read got through (US-15 AC84). */
+/** A failed list is read again once the history answers: a save got through or a thread read did (US-15 AC84, AC89). */
 function relist(st: Step): Step {
   const s = st.state;
   if (s.list.phase !== 'failed') return st;
@@ -156,6 +168,9 @@ function relist(st: Step): Step {
   const read = readList(s, false);
   return { state: read.state, effects: [...st.effects, ...read.effects] };
 }
+
+/** The screen's and the file's name for a reply the server gives no id (US-15 AC89). */
+const replyIdOf = (nonce: string): string => `assistant-${nonce}`;
 
 function applyDelta(p: Pending, d: Delta): Pending {
   if (d.type === 'sources') return { ...p, sources: d.titles };
@@ -183,7 +198,7 @@ function send(s: ChatState, e: Extract<ChatEvent, { type: 'send' }>): Step {
     },
     effects: [
       { type: 'set-input', text: '' }, { type: 'edits-ask' }, { type: 'post-state' },
-      { type: 'request', turn, question: text, convId: s.shown.id, history: s.messages },
+      { type: 'request', turn, question: text, convId: s.shown.id, history: s.messages, replyId: replyIdOf(e.nonce) },
     ],
   };
 }
@@ -198,9 +213,9 @@ function done(s: ChatState, t: Extract<Turn, { phase: 'sending' | 'streaming' }>
     ? [{ id: r.conversationId, title: cutText(t.question.content, 80) }, ...s.conversations.filter((c) => c.id !== t.convId && c.id !== r.conversationId)]
     : s.conversations;
   if (t.asked.key !== s.shown.key) { // left: the reply stays with the thread it was sent from (AC7a)
-    return relist({ state: { ...idle, conversations }, effects: [...takeEdits(r, t.asked.erase, false), ...ended] });
+    return { state: { ...idle, conversations }, effects: [...takeEdits(r, t.asked.erase, false), ...ended] };
   }
-  const answer: Msg = { id: r.messageId ?? `assistant-${t.nonce}`, role: 'assistant', content: r.content, createdAt: now, ...(r.isFallback ? { isFallback: true } : {}) };
+  const answer: Msg = { id: r.messageId ?? replyIdOf(t.nonce), role: 'assistant', content: r.content, createdAt: now, ...(r.isFallback ? { isFallback: true } : {}) };
   let state: ChatState = {
     ...idle, conversations, load: { phase: 'none' }, // a reply is newer than any load (AC7a)
     messages: [...(restarted ? [] : t.before), t.question, answer],
@@ -210,7 +225,7 @@ function done(s: ChatState, t: Extract<Turn, { phase: 'sending' | 'streaming' }>
   const approach = t.phase === 'streaming' ? { thinking: t.pending.thinking, sources: t.pending.sources } : null;
   if (approach && (approach.thinking || approach.sources.length) && !r.isFallback) effects.push({ type: 'keep-approach', id: answer.id, approach });
   if (r.subscriptionCard) effects.push({ type: 'add-card', id: answer.id, card: r.subscriptionCard });
-  return relist({ state, effects: [...effects, ...takeEdits(r, t.asked.erase, true), ...ended] });
+  return { state, effects: [...effects, ...takeEdits(r, t.asked.erase, true), ...ended] };
 }
 
 function turnStep(s: ChatState, e: Extract<ChatEvent, { type: 'delta' | 'done' | 'failed' }>): Step {
@@ -240,7 +255,7 @@ function eraseShown(s: ChatState, e: Extract<ChatEvent, { type: 'erase-shown' }>
   const turn: Turn = inFlight(s.turn) ? { phase: 'orphaned', turn: s.turn.turn, asked: s.turn.asked, by: e.by } : s.turn;
   const next: ChatState = {
     ...s, seq, turn, erase: { ...s.erase, shown: e.erase },
-    shown: { ...s.shown, id: null, opening: seq.opening }, messages: [], conversations: [], error: null,
+    shown: { ...s.shown, id: null, opening: seq.opening }, messages: [], conversations: [], error: null, saves: {},
     notice: e.by === 'own' ? 'none' : 'remote-erase', load: { phase: 'none' },
   };
   const effects: Effect[] = [{ type: 'clear-extras' }, ...(e.by === 'remote' ? [{ type: 'edits-leave' } as const] : [])];
@@ -257,6 +272,18 @@ function listLanded(s: ChatState, e: Extract<ChatEvent, { type: 'list-landed' }>
   if (!s.list.autoOpen || !latest) return same(next);
   const opened = openThread(next, latest.id); // Decision Q7: a guest's first read opens the latest thread
   return { state: { ...opened, load: { phase: 'loading', opening: opened.shown.opening, id: latest.id } }, effects: [{ type: 'read-turns', opening: opened.shown.opening, id: latest.id }] };
+}
+
+/** `saved` clears a reply's mark, `held` and `lost` set it; a save that got through reads a failed list (US-15 AC89). */
+function historySettled(s: ChatState, changes: SaveChange[]): Step {
+  if (changes.length === 0) return same(s);
+  const saves = { ...s.saves };
+  for (const c of changes) {
+    if (c.state === 'saved') delete saves[c.id];
+    else saves[c.id] = c.state;
+  }
+  const next = same({ ...s, saves });
+  return changes.some((c) => c.state === 'saved') ? relist(next) : next;
 }
 
 /** The landing is for the load in flight; any other is stale. */
@@ -325,6 +352,7 @@ export function transition(s: ChatState, e: ChatEvent): Step {
     case 'list-landed': return listLanded(s, e);
     case 'load-landed': return loadLanded(s, e);
     case 'load-failed': return same(loadsNow(s, e) ? { ...s, load: { phase: 'failed', opening: e.opening, id: e.id } } : s);
+    case 'history-settled': return historySettled(s, e.changes);
     case 'dismiss': return same({ ...s, notice: 'none' });
   }
 }

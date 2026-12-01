@@ -2836,6 +2836,14 @@
   color: var(--color-gray-medium);
 }
 
+/* Under a reply the chat-history file did not take (US-15 AC89). */
+.chat-message-unsaved {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
 /* Loading dots */
 
 .chat-loading {

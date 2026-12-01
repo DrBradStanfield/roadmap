@@ -1,7 +1,7 @@
 /**
  * The chat-turn reducer over random event sequences (design page §7 item 1).
  * A seeded PRNG (mulberry32), no dependency: ~500 sequences of 1-40 events,
- * landings sometimes current and sometimes stale. Five invariants (plus N2: no request
+ * landings sometimes current and sometimes stale. Six invariants (plus N2: no request
  * while the load is not none) after every step; a failure prints the seed and the sequence. Reachability counts prove
  * the generator visits the states the invariants are about (PR 1349 R5).
  */
@@ -75,11 +75,18 @@ function genEvent(r: () => number, s: ChatState, guest: boolean): ChatEvent {
       };
     }],
     [2, () => ({ type: 'dismiss' })],
-    // US-15 AC84: on a failed list, a current reply or thread read, so the re-read is reached. Weight 0 elsewhere,
-    // so sequences that never hold a failed list draw the same events as before.
-    [s.list.phase === 'failed' && (s.turn.phase !== 'idle' || s.load.phase === 'loading') ? 8 : 0, () => (s.turn.phase !== 'idle'
-      ? { type: 'done', turn: s.turn.turn, now: 'T', result: { conversationId: pick(IDS), messageId: 'r', content: 'a' } }
-      : { type: 'load-landed', opening: s.load.phase === 'loading' ? s.load.opening : 0, id: s.load.phase === 'loading' ? s.load.id : 'A', turns: [msg('L')] })],
+    // US-15 AC89: what a history save said, of one to three replies, on screen or not.
+    [5, () => ({ type: 'history-settled', changes: ['r', 'q', 'mm'].filter(() => coin(0.5)).map((id) => ({ id, state: pick(['saved', 'held', 'lost'] as const) })) })],
+    // US-15 AC84, AC89: on a failed list, a current reply (which reads nothing), a save that got through or a current
+    // thread read (which read it again). Weight 0 elsewhere, so sequences that never hold a failed list are unchanged.
+    [s.list.phase === 'failed' ? 8 : 0, (): ChatEvent => {
+      if (s.turn.phase !== 'idle' && coin(0.6)) return { type: 'done', turn: s.turn.turn, now: 'T', result: { conversationId: pick(IDS), messageId: 'r', content: 'a' } };
+      if (s.turn.phase === 'idle' && coin(0.5)) return { type: 'send', text: 'hi', online: true, othersBusy: false, now: 'T', nonce: String(r()) };
+      if (s.load.phase === 'loading' && coin(0.5)) return { type: 'load-landed', opening: s.load.opening, id: s.load.id, turns: [msg('L')] };
+      return { type: 'history-settled', changes: [{ id: 'r', state: 'saved' }] };
+    }],
+    // A current read that fails, so a failed list is held often enough for the kind above to act on.
+    [s.list.phase === 'reading' ? 4 : 0, (): ChatEvent => ({ type: 'list-landed', read: s.list.phase === 'reading' ? s.list.read : 0, conversations: null })],
   ];
   let w = r() * kinds.reduce((n, [k]) => n + k, 0);
   for (const [k, make] of kinds) if ((w -= k) < 0) return make();
@@ -107,9 +114,12 @@ function afterStale404(prev: ChatState, id: string): [ChatState, Effect[]] {
 /** A send the reducer would take, but for the shown thread still loading or failed to (PR 1349 D, N2). */
 const sendWhileLoading = (s: ChatState, e: ChatEvent) => e.type === 'send' && s.load.phase !== 'none' && s.turn.phase === 'idle'
   && s.erase.moving === 'none' && !e.othersBusy && e.online && e.text.trim().length > 0 && e.text.trim().length <= 8000;
-/** A landing that shows the history answers, on a failed list: a current reply not orphaned, or a current thread read with turns (US-15 AC84). */
+/** An event that shows the history answers, on a failed list: a save that got through, or a current thread read with
+ *  turns (US-15 AC84, AC89). A reply landing (`done`) is not one: its save may yet fail. */
 const relistsOn = (s: ChatState, e: ChatEvent): boolean => s.list.phase === 'failed' && isCurrent(s, e)
-  && ((e.type === 'done' && s.turn.phase !== 'orphaned') || (e.type === 'load-landed' && e.turns !== null));
+  && ((e.type === 'history-settled' && e.changes.some((c) => c.state === 'saved')) || (e.type === 'load-landed' && e.turns !== null));
+/** Events that may read the list: the landings and a history save's answer. */
+const readsOn = (e: ChatEvent): boolean => LANDINGS.has(e.type) || e.type === 'history-settled';
 const count = (fx: Effect[], type: Effect['type']) => fx.filter((f) => f.type === type).length;
 
 /** Returns the broken invariant's description, or null. */
@@ -143,27 +153,38 @@ function check(prev: ChatState, e: ChatEvent, next: ChatState, fx: Effect[], las
   // R1: turns from a post whose thread was not read are never shown, nor sent as a history.
   const unread = (ms: Msg[]) => ms.some((m) => m.id === UNREAD);
   if (unread(next.messages) || fx.some((f) => f.type === 'request' && unread(f.history))) return 'R1: turns from an unread post shown or sent';
-  // 4. No landing ever sends a request. A list read on a landing only re-reads a failed list, and only on a current
-  // reply (not orphaned) or a current thread read with turns, with no erase moving (US-15 AC84); during an erase
-  // that landing leaves the list waiting instead. Every other landing reads nothing.
-  if (LANDINGS.has(e.type) && count(fx, 'request') > 0) return 'I4: a landing sent a request';
+  // 4. No landing or save answer ever sends a request. A list read on one only re-reads a failed list, and only on a
+  // save that got through or a current thread read with turns, with no erase moving (US-15 AC84, AC89); during an
+  // erase it leaves the list waiting instead. Every other landing, a reply's included, reads nothing.
+  if (readsOn(e) && count(fx, 'request') > 0) return 'I4: a landing sent a request';
   const proves = relistsOn(prev, e);
-  if (LANDINGS.has(e.type) && count(fx, 'read-list') > 0 && !(proves && prev.erase.moving === 'none')) return 'I4: a landing read the list';
+  if (readsOn(e) && count(fx, 'read-list') > 0 && !(proves && prev.erase.moving === 'none')) return 'I4: a landing read the list';
   if (proves && prev.erase.moving !== 'none' && next.list.phase !== 'waiting') return 'I4: a re-read during an erase did not wait';
   if ((e.type === 'load-landed' || e.type === 'load-failed') && count(fx, 'read-turns') > 0) return 'I4: a load landing re-asked';
   // A load is only ever for the shown chat (so send's refusal and loadLanded need no other case).
   if (next.load.phase !== 'none' && (next.load.id !== next.shown.id || next.load.opening !== next.shown.opening)) return 'Load: loading (or failed) a chat not shown';
   // 5. moving is the last erase-state's, and nothing else moves it.
   if (next.erase.moving !== lastMoving) return 'I5: moving is not the last erase-state';
+  // 6. Reply marks (US-15 AC89): a save answer sets each change (saved deletes) and nothing else in the state; a new
+  // erase shown clears them; no other event moves them.
+  if (e.type === 'history-settled') {
+    const want = { ...prev.saves };
+    for (const c of e.changes) { if (c.state === 'saved') delete want[c.id]; else want[c.id] = c.state; }
+    if (canon(next.saves) !== canon(want)) return 'I6: a save answer set the marks wrong';
+    if (canon({ ...next, saves: null, list: null, seq: null }) !== canon({ ...prev, saves: null, list: null, seq: null })) return 'I6: a save answer changed more than marks and the list';
+  } else if (e.type === 'erase-shown' && e.erase !== prev.erase.shown) {
+    if (Object.keys(next.saves).length > 0) return 'I6: a new erase kept marks';
+  } else if (next.saves !== prev.saves) return 'I6: marks moved on another event';
   return null;
 }
 
-describe('chat-turn property: five invariants over random sequences (§7 item 1)', () => {
+describe('chat-turn property: six invariants over random sequences (§7 item 1)', () => {
   it('holds for 500 seeded sequences of 1-40 events', () => {
     let steps = 0;
     const seen = {
       orphanedOwn: 0, orphanedRemote: 0, listWaiting: 0, staleLoadingLanding: 0, guestAutoOpen: 0, sendRefusedWhileLoading: 0, guestWantedAfterMove: 0,
       loadFailed: 0, staleLoadFailed: 0, sendRefusedWhileFailed: 0, unreadMirrorOpened: 0, relistAfterFailed: 0,
+      relistOnSave: 0, doneOnFailedList: 0, marked: 0, marksErased: 0,
     };
     for (let seed = 1; seed <= 500; seed++) {
       const r = mulberry32(seed);
@@ -191,7 +212,11 @@ describe('chat-turn property: five invariants over random sequences (§7 item 1)
         if (e.type === 'load-failed' && isCurrent(s, e)) seen.loadFailed++;
         if (e.type === 'mirror-state' && e.payload.loaded === false && effects.some((f) => f.type === 'read-turns')) seen.unreadMirrorOpened++;
         if (e.type === 'load-failed' && !isCurrent(s, e)) seen.staleLoadFailed++;
-        if (LANDINGS.has(e.type) && s.list.phase === 'failed' && effects.some((f) => f.type === 'read-list')) seen.relistAfterFailed++;
+        if (readsOn(e) && s.list.phase === 'failed' && effects.some((f) => f.type === 'read-list')) seen.relistAfterFailed++;
+        if (e.type === 'history-settled' && s.list.phase === 'failed' && effects.some((f) => f.type === 'read-list')) seen.relistOnSave++;
+        if (e.type === 'done' && isCurrent(s, e) && s.list.phase === 'failed') seen.doneOnFailedList++;
+        if (Object.keys(state.saves).length > 0) seen.marked++;
+        if (e.type === 'erase-shown' && Object.keys(s.saves).length > 0 && Object.keys(state.saves).length === 0) seen.marksErased++;
         // Codex on PR 1349: a guest who sent or opened a chat before the first read was wanted never auto-opens (Q7).
         if (e.type === 'list-wanted' && e.guest && s.list.phase === 'unread' && (s.shown.key !== 'new:0' || s.turn.phase !== 'idle' || s.messages.length > 0)) {
           seen.guestWantedAfterMove++;

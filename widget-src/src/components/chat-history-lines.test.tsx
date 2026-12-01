@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { render, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ChatConversation, SendMessageResult } from '../lib/chat-api';
+import type { SaveChange } from '@roadmap/health-core/chat-save';
 
 const sends = vi.hoisted(() => [] as Array<(r: unknown) => void>);
 const shown = vi.hoisted(() => [] as Array<(v: boolean) => void>);
@@ -39,8 +40,8 @@ async function ask(text: string) {
   fireEvent.change(screen.getByRole('textbox'), { target: { value: text } });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send' })); });
 }
-async function land(result: SendMessageResult) {
-  await act(async () => { sends.at(-1)!({ result, error: null }); });
+async function land(result: SendMessageResult, saved?: Promise<SaveChange[]>) {
+  await act(async () => { sends.at(-1)!({ result, error: null, saved }); });
   await settle();
 }
 /** The panel scrolls back into view: the chat is opened again (AC64a). */
@@ -94,15 +95,25 @@ describe('US-15 AC84: History after a failed list read', () => {
     expect(within(history()).queryByRole('status')).toBeNull();
   });
 
-  it('a later turn that gets through reads the list again, so the titles come back without closing the panel', async () => {
+  it('a later turn whose history save gets through reads the list again, so the titles come back without closing the panel (AC89)', async () => {
     vi.mocked(listConversations).mockResolvedValueOnce(null as never);
     render(<ChatEmbed isLoggedIn />);
     await settle();
     await ask('A question');
-    await land({ conversationId: 'N', messageId: 'r1', content: 'An answer' });
+    await land({ conversationId: 'N', messageId: 'r1', content: 'An answer' }, Promise.resolve([{ id: 'r1', state: 'saved' }]));
     expect(historyText()).toContain('Thread A');
     expect(historyText()).not.toContain(HISTORY_UNAVAILABLE);
     expect(listConversations).toHaveBeenCalledTimes(2);
+  });
+
+  it('a turn whose save did not get through reads nothing: the line stays, never dropping while a re-read runs (AC89)', async () => {
+    vi.mocked(listConversations).mockResolvedValueOnce(null as never);
+    render(<ChatEmbed isLoggedIn />);
+    await settle();
+    await ask('A question');
+    await land({ conversationId: 'N', messageId: 'r1', content: 'An answer' }, Promise.resolve([{ id: 'r1', state: 'held' }]));
+    expect(historyText()).toContain(HISTORY_UNAVAILABLE);
+    expect(listConversations).toHaveBeenCalledTimes(1);
   });
 
   it('control: a list read and truly empty still says "No conversations yet"', async () => {
