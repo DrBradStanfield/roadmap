@@ -1331,7 +1331,7 @@ describe('US-10 AC4a: a 401 or 403 after the upload is not "nothing was written"
         return adapter;
       };
       const answer = await callTool(access, 'add_measurement', { metricType: 'ldl', value: 3.2, recordedAt: TODAY });
-      expect(storedRecord().measurements).toEqual([]);
+      expect(storedRecord().labValues.filter((l) => l.core)).toEqual([]);
       expect(answer.isError).toBe(true);
       expect(answer.text).toBe(
         'Dropbox refused this connection’s access to the record. Nothing was read and nothing was written. ' +
@@ -1376,7 +1376,7 @@ describe('US-10 AC4a: a 401 or 403 after the upload is not "nothing was written"
         return adapter;
       };
       const answer = await callTool(access, 'add_measurement', { metricType: 'ldl', value: 3.2, recordedAt: TODAY });
-      expect(storedRecord().measurements).toEqual([]);
+      expect(storedRecord().labValues.filter((l) => l.core)).toEqual([]);
       expect(answer.isError).toBe(true);
       expect(answer.text).toBe(
         'Dropbox refused this connection’s access to the record. Nothing was written. ' +

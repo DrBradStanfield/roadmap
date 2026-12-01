@@ -247,8 +247,8 @@ async function callHostedTool(
  * What a refused access token (401/403) tells the assistant. A refusal on the
  * save's verify read comes after the upload stored the change, and SyncManager
  * marks it may-have-landed: the shared wording then says both, reconnect and
- * read the record before retrying (US-10 AC4a). Before any upload, nothing was written, and
- * nothing read unless the save's own read (AC20) or the call's load (`loaded`, AC21) answered.
+ * read the record before retrying (US-10 AC4a). Before any upload, nothing was written, and nothing read unless the save's
+ * own read (AC20) or a load through `beforeCall` (`loaded`, AC21; not the import commit's load) answered.
  */
 function accessRefusedText(error: StorageError, provider: string, loaded: boolean): string {
   if (mayHaveLanded(error)) {
