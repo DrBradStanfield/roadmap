@@ -4,16 +4,18 @@
  * mount = top-layer + real focus trap + native Escape; plus the <html> scroll
  * lock (the page scrolls on <html>, so body alone doesn't stop it in Chrome). Closing unmounts the dialog, and a
  * removed dialog gives the focus back to nothing (only close() does), so the
- * cleanup returns it to whatever had it when the dialog opened (US-09 AC34).
+ * cleanup returns it to the control that opened the dialog (US-09 AC34). The
+ * caller names that control, from the click's `currentTarget`: Safari does not
+ * focus a clicked button or link, so `document.activeElement` at opening is
+ * whatever held the focus before, and focusing it jumps the page (US-14 AC15).
  * In src/lib, not standalone/, because src must never import standalone.
  */
 import { useEffect, useRef, useState } from 'react';
 
-export function useModalDialog(): React.RefObject<HTMLDialogElement> {
+/** `opener`: the control that opened the dialog, or null when none did; read once, on the first render. */
+export function useModalDialog(opener: HTMLElement | null): React.RefObject<HTMLDialogElement> {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  // Read on the first render, before showModal() moves the focus inside. Never
-  // null: the page has a body (every caller portals into it).
-  const [opener] = useState(() => document.activeElement as HTMLElement);
+  const [returnTo] = useState(opener);
   useEffect(() => {
     dialogRef.current?.showModal();
     // A dialog's own first focus, where it names one: its title, so a tap draws no ring on a button.
@@ -24,8 +26,9 @@ export function useModalDialog(): React.RefObject<HTMLDialogElement> {
     html.overflowX = html.overflowY = 'hidden';
     return () => {
       [html.overflowX, html.overflowY] = prior;
-      opener.focus();
+      // Gone (a delete took its row) or never known: the focus is left alone (US-14 AC15).
+      if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
     };
-  }, [opener]);
+  }, [returnTo]);
   return dialogRef;
 }

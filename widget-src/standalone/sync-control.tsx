@@ -243,7 +243,7 @@ export function StorageBar({ backend, problemsOnly = false }: { backend: Backend
           className="action-btn-small"
           aria-haspopup={reconnect ? undefined : 'dialog'}
           disabled={!!reconnect && !idle}
-          onClick={reconnect ? reconnectNow : () => openSignin('top_bar')}
+          onClick={reconnect ? reconnectNow : (e) => openSignin('top_bar', e)}
         >
           {reconnecting ? 'Reconnecting…' : label}
         </button>
@@ -264,7 +264,8 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
   /** The guest has their PDF (US-09 AC19): pulse the storage button until the picker first opens. */
   attention?: boolean;
 }) {
-  const [pickerOpen, setPickerOpen] = useState(false);
+  // Open, with the control that opened it (US-14 AC15), or closed.
+  const [picker, setPicker] = useState<{ opener: HTMLElement | null } | null>(null);
   // Unreadable storage counts as unseen, so the pulse lasts only this page's life.
   const [ctaSeen, setCtaSeen] = useState(() => storageCtaSeen || !!safeGetItem(STORAGE_CTA_SEEN_KEY));
   const signIn = useSignIn();
@@ -274,11 +275,11 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
 
   // Every route to the picker passes here, so any opening stops the pulse.
   useEffect(() => {
-    const open = () => {
+    const open = (e: Event) => {
       storageCtaSeen = true;
       safeSetItem(STORAGE_CTA_SEEN_KEY, '1');
       setCtaSeen(true);
-      setPickerOpen(true);
+      setPicker({ opener: (e as CustomEvent<HTMLElement | null>).detail ?? null });
     };
     window.addEventListener(OPEN_PICKER_EVENT, open);
     return () => window.removeEventListener(OPEN_PICKER_EVENT, open);
@@ -386,7 +387,7 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
       <div className="hr-sync hr-sync-local">
         <button
           className={`hr-sync-btn hr-sync-btn-full${attention && !ctaSeen ? ' hr-sync-btn-attention' : ''}`}
-          onClick={() => openSignin('plan_panel')}
+          onClick={(e) => openSignin('plan_panel', e)}
         >
           {PLAN_STORAGE_CTA}
         </button>
@@ -402,7 +403,7 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
       {/* An unreachable provider is still the CURRENT one: the picker must copy
           it down (and fail loudly if it cannot) before any switch, or the
           record is orphaned there (US-09 AC13). */}
-      {pickerOpen && <BackendPickerModal current={reconnect?.provider ?? backend} unreachable={!!reconnect} onClose={() => setPickerOpen(false)} />}
+      {picker && <BackendPickerModal opener={picker.opener} current={reconnect?.provider ?? backend} unreachable={!!reconnect} onClose={() => setPicker(null)} />}
     </>
   );
 }
