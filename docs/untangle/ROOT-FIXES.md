@@ -175,7 +175,7 @@ Checked against `main` at `b2548fe3d` and each PR's state.
 - **R3** step 1a merged (PR 2134); steps 1b, 2 and 3 are left.
 - **R6** PR 5 (S57c) merged (PR 2136).
 - **S-1** step 1 merged (PR 2135).
-- **S-1** step 4, one assistant row builder (`answerRow`, US-15 AC88): in review (draft PR, see below); steps 5 and 6 wait on S-2.
+- **S-1** step 4, one assistant row builder (`answerRow`, US-15 AC88): in review (PR 2378); steps 5 and 6 wait on S-2.
 - **H406** chat mirror with one writer: open (PR 2132).
 - **H404** widgets follow an erase: open (PR 2127).
 - **R18** the switch stop names its cause in its own words (PR 2122).
