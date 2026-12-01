@@ -22,7 +22,7 @@ const LOG_OFF_ID_KEY = 'health_roadmap_log_off_id';
 const EMAIL = 'person@example.test';
 const DRIVE_SCOPE = 'openid email https://www.googleapis.com/auth/drive.file';
 const PROVIDER = {
-  dropbox: { pkce: 'health_roadmap_dropbox_pkce', saved: ['health_roadmap_dropbox_tokens'], exchange: 'https://api.dropboxapi.com/oauth2/token' },
+  dropbox: { pkce: 'health_roadmap_dropbox_pkce', saved: ['health_roadmap_dropbox_tokens', 'health_roadmap_dropbox'], exchange: 'https://api.dropboxapi.com/oauth2/token' },
   'google-drive': { pkce: 'health_roadmap_gdrive_pkce', saved: ['health_roadmap_gdrive_tokens', 'health_roadmap_gdrive'], exchange: '/api/google-token' },
 } as const;
 type Cloud = keyof typeof PROVIDER;
@@ -173,6 +173,7 @@ describe.each(['dropbox', 'google-drive'] as const)('US-09 AC45: a %s sign-in ac
     const booted = await returningTab(cloud);
     expect(booted.backend).toBe('local');
     expect(booted.refused).toBeUndefined();
+    expect(calls.some((url) => url.endsWith(PROVIDER[cloud].exchange))).toBe(true);
     expect(saved(cloud)).toEqual(saved(cloud).map(() => null));
   });
 

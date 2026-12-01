@@ -68,7 +68,7 @@ export class SignInUnfinishedError extends Error {
     this.name = 'SignInUnfinishedError';
   }
 }
-export function signInUnfinished(): never {
+function signInUnfinished(): never {
   throw new SignInUnfinishedError();
 }
 /** A sign-in this browser's full store could not keep (US-09 AC71): it ends here, with nothing saved. */
