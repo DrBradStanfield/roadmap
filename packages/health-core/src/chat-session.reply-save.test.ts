@@ -209,6 +209,19 @@ describe('US-15 AC86: each reply is reported against the file a write actually w
     expect(await deleting).toEqual([]);
   });
 
+  it('another device deletes the conversation during the upload; the write conflicts and retries: the retry\'s file decides, lost', async () => {
+    const store = new HoldFirstWrite();
+    store.held = false;
+    const s = await ChatSession.open(cloudHost(store));
+    await turn(s, 'A', 'a1');
+    store.held = true;
+    const second = turn(s, 'A', 'a2', false);
+    await store.atWrite; // the first attempt's merge holds A live with a2
+    await (await ChatSession.open(cloudHost(new MemoryAdapter(store.cloud)))).deleteConversation('A');
+    store.release();
+    expect(await second).toEqual([{ id: 'a2', state: 'lost' }]);
+  });
+
   it('an erase\'s write settles a held reply as lost, said with the next answer', async () => {
     const store = new Cloud();
     const s = await ChatSession.open(cloudHost(store));
