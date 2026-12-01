@@ -175,6 +175,8 @@ struct MetricHistory: Decodable, Equatable {
     /// The eGFR series only: the day and source ("lab" or "calculated") of the eGFR the plan
     /// uses now, a lab limit included; nil when the plan has none, or from an older engine.
     var plan: PlanEgfr? = nil
+    /// The waist-to-height series only: its row's trend, oldest first, in the web's window (US-62 AC43).
+    var trend: [Double]? = nil
 
     struct PlanEgfr: Decodable, Equatable {
         let day: String

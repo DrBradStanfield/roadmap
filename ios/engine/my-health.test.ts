@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { createCoreRow } from '../../packages/health-core/src/blood-tests';
 import { calculateEGFR } from '../../packages/health-core/src/calculations';
 import type { FormField, FormSection } from '../../packages/health-core/src/input-form';
+import { whtrSeries } from '../../packages/health-core/src/plan';
+import { recentTrend } from '../../packages/health-core/src/recent-trend';
 import type { TopicLayout } from '../../packages/health-core/src/plan-sections';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import type { Suggestion } from '../../packages/health-core/src/types';
@@ -105,6 +107,32 @@ describe('the waist-to-height row\'s history (US-73 AC7)', () => {
       measurement('w2', 'waist', 95, '2026-06-01', { recordedAt: '2026-06-01T09:00:00.000Z', comparator: '>' } as Partial<FileMeasurement>),
     ] });
     expect(history(file, 'whtr').rows).toEqual([]);
+  });
+
+  // US-62 AC43: the row's trend is health-core's recentTrend, the web's (MyDataRows.tsx whtrRow) and
+  // the iPhone's alike. Today is 2026-10-21 on the phone; the window runs 2026-09-22 to today.
+  it.each([
+    { name: 'no reading', days: [], shown: [] },
+    { name: 'one reading', days: ['2026-10-01'], shown: ['2026-10-01'] },
+    { name: 'two in the window', days: ['2026-10-01', '2026-10-20'], shown: ['2026-10-01', '2026-10-20'] },
+    { name: 'the window\'s first day and today are in, the day before is out',
+      days: ['2026-09-21', '2026-09-22', '2026-10-21'], shown: ['2026-09-22', '2026-10-21'] },
+    { name: 'all older than the window: the last seven, however old',
+      days: ['2025-01-01', '2025-02-01', '2025-03-01', '2025-04-01', '2025-05-01', '2025-06-01', '2025-07-01', '2025-08-01', '2025-09-01'],
+      shown: ['2025-03-01', '2025-04-01', '2025-05-01', '2025-06-01', '2025-07-01', '2025-08-01', '2025-09-01'] },
+    { name: 'one in the window and older ones: the last seven, the recent one among them',
+      days: ['2026-01-01', '2026-03-01', '2026-06-01', '2026-10-10'], shown: ['2026-01-01', '2026-03-01', '2026-06-01', '2026-10-10'] },
+    { name: 'three in the window and eight older: the window alone, not seven',
+      days: ['2025-01-01', '2025-02-01', '2025-03-01', '2025-04-01', '2025-05-01', '2025-06-01', '2025-07-01', '2025-08-01', '2026-09-30', '2026-10-05', '2026-10-15'],
+      shown: ['2026-09-30', '2026-10-05', '2026-10-15'] },
+    { name: 'a day after today is left out', days: ['2026-10-01', '2026-10-20', '2026-10-22'], shown: ['2026-10-01', '2026-10-20'] },
+  ])('draws the same trend as the web: $name (US-62 AC43)', ({ days, shown }) => {
+    const now = new Date(2026, 9, 21, 12); // noon on the 21st wherever the test runs
+    const file = record({ measurements: days.map((day, i) => measurement(`w${i}`, 'waist', 90 + 2 * i, day)) });
+    const ratio = new Map(whtrSeries(file).map((p) => [p.day, p.ratio]));
+    const phone = JSON.parse(historyJson(JSON.stringify(file), '', now.toISOString(), 'phone', '{}', 'whtr')).trend;
+    expect(phone).toEqual(shown.map((day) => ratio.get(day)));
+    expect(phone).toEqual(recentTrend(whtrSeries(file), now).map((p) => p.ratio));
   });
 
   it('moves every ratio when the height is edited, and has none without a height', () => {

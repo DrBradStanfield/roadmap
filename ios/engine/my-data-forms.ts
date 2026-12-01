@@ -16,6 +16,7 @@ import { SUPPLEMENT_OPTIONS, type HealthInputs } from '../../packages/health-cor
 import { SCREENING_KEYS, screeningSchema, supplementSchema } from '../../packages/health-core/src/validation';
 import { setScreening } from '../../packages/health-core/src/state-edits';
 import { localDay } from '../../packages/health-core/src/merge';
+import { recentTrend } from '../../packages/health-core/src/recent-trend';
 import { METRIC_LABELS, METRIC_TO_FIELD } from '../../packages/health-core/src/mappings';
 import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
 import { isVersionMarker } from '../../packages/health-core/src/health-records-import';
@@ -113,6 +114,8 @@ export interface MetricHistory {
   /** The eGFR series only: the day and source of the eGFR the plan uses now, which a lab limit
    *  (no point in the series) can be. Absent when the plan has none. */
   plan?: { day: string; source: 'lab' | 'calculated' };
+  /** The waist-to-height series only: the row's trend, oldest first, health-core's recentTrend as the web draws it (US-62 AC43). */
+  trend?: number[];
 }
 
 /** One recorded medication change on a metric page. */
@@ -402,9 +405,11 @@ export function derivedHistory(file: RoadmapFile, series: 'egfr' | 'whtr', now: 
       ...(day ? { plan: { day, source: fromLab ? 'lab' as const : 'calculated' as const } } : null),
     };
   }
+  const points = whtrSeries(file);
   return {
     metric: 'whtr', label: 'Waist-to-height', unit: '', excluded: false, markers: [], target: WHTR_TARGET,
-    rows: whtrSeries(file).map((p, i) => row(p.id, p.day, p.ratio, p.ratio.toFixed(2), i)),
+    rows: points.map((p, i) => row(p.id, p.day, p.ratio, p.ratio.toFixed(2), i)),
+    trend: recentTrend(points, new Date(now)).map((p) => p.ratio),
   };
 }
 
