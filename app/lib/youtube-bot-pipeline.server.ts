@@ -5,9 +5,9 @@
  * #429), which re-exports its public names.
  */
 import * as Sentry from '@sentry/react-router';
-import { classifyMessage, isUnreadableAnswer } from './chat-classifier.server';
+import { isUnreadableAnswer } from './chat-classifier.server';
 import type { RouterResult } from './chat-router.server';
-import { routerTurn, routeTurn } from './chat-router-stage.server';
+import { classifyTurn, routeTurn } from './chat-router-stage.server';
 import { SILENT_ON_YOUTUBE, YOUTUBE_MODEL } from '../../packages/health-core/src/models';
 import { findBlogByVideoId, type BlogIndexEntry } from './blog-index.server';
 import { loadBlogArticle } from './matched-content';
@@ -298,12 +298,11 @@ export async function runPipeline(
   history: Array<{ role: 'user' | 'assistant'; content: string }> = [],
   routerHistory: Array<{ role: 'user' | 'assistant'; content: string }> = [],
 ): Promise<PipelineOutcome> {
-  // A follow-up's parent comment and its author's earlier replies (buildRouterThreadHistory)
-  // reach the classifier and router by the rule web and Discord use (US-15 AC75).
-  const routerInput = routerTurn(thread.text, routerHistory);
   const isFollowUp = history.length > 0;
 
-  const classifierResult = await classifyMessage(routerInput.current, routerInput.first, routerInput.recent, 'YOUTUBE');
+  // A follow-up's parent comment and its author's earlier replies (buildRouterThreadHistory)
+  // reach the classifier and router by the rule web and Discord use (US-15 AC75).
+  const { turn, classifier: classifierResult } = await classifyTurn(thread.text, routerHistory, 'YOUTUBE');
   const { classification } = classifierResult;
   const unreadable = isUnreadableAnswer(classifierResult);
   if (SILENT_ON_YOUTUBE.has(classification) || unreadable) {
@@ -320,7 +319,7 @@ export async function runPipeline(
 
   // The shared router stage (US-15 AC83). This video's own post stays when picked
   // (US-50 AC14); Haiku routes (AC78).
-  const routed = await routeTurn(routerInput, classifierResult, thread.text, 'YOUTUBE', countTickRouterFailure, { keep: [entry.handle], model: YOUTUBE_MODEL });
+  const routed = await routeTurn(turn, classifierResult, thread.text, 'YOUTUBE', countTickRouterFailure, { keep: [entry.handle], model: YOUTUBE_MODEL });
   const { routerResult, matched } = routed;
   const routerSkipped = routerResult === null;
   const routerHandles = routerResult?.handles ?? [];

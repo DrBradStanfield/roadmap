@@ -16,8 +16,7 @@ import {
 import type { ChatFailureMode } from './chat.server';
 import { DISCORD_SAVED_CHAT, savedChatBlock } from './chat-save-answers';
 import { reportRouterFailure, type RouterResult } from './chat-router.server';
-import { routerTurn, routeTurn } from './chat-router-stage.server';
-import { classifyMessage } from './chat-classifier.server';
+import { classifyTurn, routeTurn } from './chat-router-stage.server';
 import type { AnthropicUsage, ChatPurpose } from './anthropic.server';
 import { Classification, type RefusalCategory } from '../../packages/health-core/src/models';
 
@@ -77,10 +76,9 @@ export async function platformChatCompletion(params: {
 }): Promise<PlatformCompletionResult> {
   const { message, history, purpose } = params;
 
-  const routerInput = routerTurn(message, history);
-
   // Stage 1: classifier (Discord has no per-user data fetch to parallelize with).
-  const classifierResult = await classifyMessage(routerInput.current, routerInput.first, routerInput.recent, purpose);
+  // The router reads the same history as the answer.
+  const { turn, classifier: classifierResult } = await classifyTurn(message, history, purpose);
   const classifier = {
     classification: classifierResult.classification,
     routerSkipped: classifierResult.routerSkipped,
@@ -94,7 +92,7 @@ export async function platformChatCompletion(params: {
   }
 
   // Stage 2: the shared router stage (US-15 AC83): router, masters, content.
-  const { routerResult, replaced, matched } = await routeTurn(routerInput, classifierResult, message, purpose, (r) => reportRouterFailure(r, 'discord'));
+  const { routerResult, replaced, matched } = await routeTurn(turn, classifierResult, message, purpose, (r) => reportRouterFailure(r, 'discord'));
   const blogArticles = matched?.content ?? null;
 
   // Discord is a doctor-family surface (Brad's community) → strict doctor posture.
