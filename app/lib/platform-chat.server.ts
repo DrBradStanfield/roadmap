@@ -11,16 +11,13 @@ import {
   buildSystemBlocks,
   buildConversationMessages,
   getChatCompletion,
-  loadMatchedArticlesFromHandles,
   surfacePosture,
 } from './chat.server';
 import type { ChatFailureMode } from './chat.server';
 import { DISCORD_SAVED_CHAT, savedChatBlock } from './chat-save-answers';
 import { reportRouterFailure, type RouterResult } from './chat-router.server';
-import { routerTurn, runRouter } from './chat-router-stage.server';
-import { classifyMessage, shouldFireRouter } from './chat-classifier.server';
-import { loadBlogIndex } from './blog-index.server';
-import { preferMasters } from './router-view';
+import { routerTurn, routeTurn } from './chat-router-stage.server';
+import { classifyMessage } from './chat-classifier.server';
 import type { AnthropicUsage, ChatPurpose } from './anthropic.server';
 import { Classification, type RefusalCategory } from '../../packages/health-core/src/models';
 
@@ -96,15 +93,8 @@ export async function platformChatCompletion(params: {
     return { silent: true, content: '', usage: classifierResult.usage, isFallback: false, routerResult: null, replaced: [], classifier };
   }
 
-  // Stage 2: router fires only when the classifier didn't bypass it (ROUTE/ERROR → fire).
-  const routerResult: RouterResult | null = shouldFireRouter(classifierResult)
-    ? await runRouter(routerInput, purpose, (r) => reportRouterFailure(r, 'discord'))
-    : null;
-
-  // US-50 AC14: an older post gives way to its topic masters unless the message gives its URL or handle.
-  const index = loadBlogIndex();
-  const routed = routerResult ? preferMasters(routerResult.handles, index, message) : { handles: [], replaced: [] };
-  const matched = loadMatchedArticlesFromHandles(routed.handles);
+  // Stage 2: the shared router stage (US-15 AC83): router, masters, content.
+  const { routerResult, replaced, matched } = await routeTurn(routerInput, classifierResult, message, purpose, (r) => reportRouterFailure(r, 'discord'));
   const blogArticles = matched?.content ?? null;
 
   // Discord is a doctor-family surface (Brad's community) → strict doctor posture.
@@ -123,7 +113,7 @@ export async function platformChatCompletion(params: {
     failureMode: completion.failureMode,
     errorDetail: completion.errorDetail,
     routerResult,
-    replaced: routed.replaced,
+    replaced,
     reduced: matched?.reduced,
     classifier,
   };

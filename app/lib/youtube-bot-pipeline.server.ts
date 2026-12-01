@@ -5,12 +5,11 @@
  * #429), which re-exports its public names.
  */
 import * as Sentry from '@sentry/react-router';
-import { classifyMessage, isUnreadableAnswer, shouldFireRouter } from './chat-classifier.server';
+import { classifyMessage, isUnreadableAnswer } from './chat-classifier.server';
 import type { RouterResult } from './chat-router.server';
-import { routerTurn, runRouter } from './chat-router-stage.server';
+import { routerTurn, routeTurn } from './chat-router-stage.server';
 import { SILENT_ON_YOUTUBE, YOUTUBE_MODEL } from '../../packages/health-core/src/models';
-import { findBlogByVideoId, loadBlogIndex, type BlogIndexEntry } from './blog-index.server';
-import { preferMasters } from './router-view';
+import { findBlogByVideoId, type BlogIndexEntry } from './blog-index.server';
 import { loadBlogArticle } from './matched-content';
 import { stripFrontmatter } from './frontmatter';
 import { buildYouTubePlatformContext, loadedHandles } from './youtube-context';
@@ -20,7 +19,6 @@ import {
   buildConversationMessages,
   getChatCompletion,
   reportChatFallback,
-  loadMatchedArticlesFromHandles,
   surfacePosture,
   type ChatCompletionResult,
 } from './chat.server';
@@ -320,19 +318,12 @@ export async function runPipeline(
     };
   }
 
-  let routerHandles: string[] = [];
-  let routerResult: RouterResult | null = null;
-  const routerSkipped = !shouldFireRouter(classifierResult);
-  if (!routerSkipped) {
-    routerResult = await runRouter(routerInput, 'YOUTUBE', countTickRouterFailure, YOUTUBE_MODEL);
-    routerHandles = routerResult.handles;
-  }
-
-  // US-50 AC14: an older post gives way to its topic masters, unless it is
-  // this video's own post or the comment gives its URL or handle.
-  const index = loadBlogIndex();
-  const routed = routerResult ? preferMasters(routerHandles, index, thread.text, { keep: [entry.handle] }) : { handles: [], replaced: [] };
-  const matched = loadMatchedArticlesFromHandles(routed.handles);
+  // The shared router stage (US-15 AC83). This video's own post stays when picked
+  // (US-50 AC14); Haiku routes (AC78).
+  const routed = await routeTurn(routerInput, classifierResult, thread.text, 'YOUTUBE', countTickRouterFailure, { keep: [entry.handle], model: YOUTUBE_MODEL });
+  const { routerResult, matched } = routed;
+  const routerSkipped = routerResult === null;
+  const routerHandles = routerResult?.handles ?? [];
   const blogArticles = matched?.content ?? null;
   // Master views skip only masters that actually loaded, not ones the cap skipped (US-50 AC6).
   const platformContext = buildYouTubePlatformContext(thread.videoId, entry, body, loadedHandles(routed.handles, matched), isFollowUp);
