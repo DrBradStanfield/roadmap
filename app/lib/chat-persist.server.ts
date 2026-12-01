@@ -69,24 +69,42 @@ export function matchEventRow<C extends Record<string, unknown>>(e: {
   };
 }
 
-// The answer columns of an assistant chat_messages row, on success and on a
-// failed turn alike (US-15 AC52). failure_mode and error_detail carry the cause
-// of a fallback or refusal so the daily audit is self-diagnosing; both null on
-// success. error_detail is the API's error message, first 500 characters.
-export function answerColumns(a: {
-  usage: { inputTokens: number; outputTokens: number };
-  isFallback: boolean;
-  failureMode?: string;
-  errorDetail?: string;
-  model?: string;
+// One assistant chat_messages row, the shape every surface writes, on success
+// and on a failed turn alike (US-15 AC52, AC88, lead S-1 step 4). Each surface
+// names its own differences: `content` is the text as that surface stores it
+// (Discord: the part that was sent; YouTube: trimmed, as posted), and only
+// Discord passes `discordMessageId`, written last even when null. failure_mode
+// and error_detail carry the cause of a fallback or refusal so the daily audit
+// is self-diagnosing; both null on success. error_detail is the API's error
+// message, first 500 characters.
+export function answerRow(a: {
+  id: string | null; // the web's id is typed nullable; it writes this row only when it has one
+  conversationId: string | null;
+  userId: string;
+  content: string;
+  completion: {
+    usage: { inputTokens: number; outputTokens: number };
+    isFallback: boolean;
+    failureMode?: string;
+    errorDetail?: string;
+    model?: string;
+  };
+  discordMessageId?: string | null;
 }) {
+  const c = a.completion;
   return {
-    input_tokens: a.usage.inputTokens,
-    output_tokens: a.usage.outputTokens,
+    id: a.id,
+    conversation_id: a.conversationId,
+    user_id: a.userId,
+    role: 'assistant',
+    content: a.content,
+    input_tokens: c.usage.inputTokens,
+    output_tokens: c.usage.outputTokens,
     // The model the turn ran on (YouTube: YOUTUBE_MODEL); a hand-built result is CHAT_MODEL's (US-15 AC78).
-    model: a.model ?? CHAT_MODEL,
-    is_fallback: a.isFallback,
-    failure_mode: a.failureMode ?? null,
-    error_detail: a.errorDetail != null ? cutText(a.errorDetail, 500) : null,
+    model: c.model ?? CHAT_MODEL,
+    is_fallback: c.isFallback,
+    failure_mode: c.failureMode ?? null,
+    error_detail: c.errorDetail != null ? cutText(c.errorDetail, 500) : null,
+    ...(a.discordMessageId !== undefined ? { discord_message_id: a.discordMessageId } : {}),
   };
 }

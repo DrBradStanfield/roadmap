@@ -186,3 +186,39 @@ describe('US-19 AC3a: the outcome of a send has an alert or a status role', () =
     expect(emptyRegion()).toBe(region);
   });
 });
+
+describe('US-19 AC4: when the thank-you goes, the focus it held lands on "Send feedback"', () => {
+  it('the focus moves from the thank-you to the "Send feedback" button, without scrolling', async () => {
+    vi.useFakeTimers();
+    sendFeedback.mockResolvedValue(true);
+    render(<FeedbackForm />);
+    fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }));
+    await send();
+    expect((document.activeElement as HTMLElement).className).toBe('feedback-success');
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    act(() => { vi.advanceTimersByTime(3000); });
+    const link = screen.getByRole('button', { name: 'Send feedback' });
+    expect(document.activeElement).toBe(link);
+    expect(focus.mock.contexts.flatMap((el, i) => (el === link ? [focus.mock.calls[i]] : []))).toEqual([[{ preventScroll: true }]]);
+  });
+
+  it('a person who moved the focus elsewhere during the thank-you keeps it there', async () => {
+    vi.useFakeTimers();
+    sendFeedback.mockResolvedValue(true);
+    render(<><button type="button">Elsewhere</button><FeedbackForm /></>);
+    fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }));
+    await send();
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    elsewhere.focus();
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it('the first render and Cancel move no focus, as before', () => {
+    render(<FeedbackForm />);
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(document.activeElement).toBe(document.body);
+  });
+});

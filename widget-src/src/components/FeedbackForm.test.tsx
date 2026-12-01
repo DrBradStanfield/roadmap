@@ -34,7 +34,7 @@ describe('US-19 AC3: a send that ends after the form closed changes nothing', ()
   it('the transition table: each state x event names the state that follows', () => {
     const id = Symbol('this'), other = Symbol('other');
     const states: Record<string, FeedbackMode> = {
-      closed: { kind: 'closed' }, open: { kind: 'open' }, sending: { kind: 'sending', sendId: id },
+      closed: { kind: 'closed' }, afterThanks: { kind: 'closed', afterThanks: true }, open: { kind: 'open' }, sending: { kind: 'sending', sendId: id },
       failed: { kind: 'failed' }, sent: { kind: 'sent' },
     };
     const events: Record<string, FeedbackEvent> = {
@@ -45,10 +45,11 @@ describe('US-19 AC3: a send that ends after the form closed changes nothing', ()
     // Rows are states, columns are events, in the orders above ('other*': another send's answer).
     const next: Record<string, string[]> = {
       closed: ['open', 'closed', 'closed', 'closed', 'closed', 'closed', 'closed', 'closed'],
+      afterThanks: ['open', 'afterThanks', 'afterThanks', 'afterThanks', 'afterThanks', 'afterThanks', 'afterThanks', 'afterThanks'], // US-19 AC4
       open: ['open', 'closed', 'sending', 'open', 'open', 'open', 'open', 'open'],
       sending: ['sending', 'closed', 'sending', 'failed', 'sent', 'sending', 'sending', 'sending'],
       failed: ['failed', 'closed', 'sending', 'failed', 'failed', 'failed', 'failed', 'failed'],
-      sent: ['sent', 'sent', 'sent', 'sent', 'sent', 'sent', 'sent', 'closed'],
+      sent: ['sent', 'sent', 'sent', 'sent', 'sent', 'sent', 'sent', 'afterThanks'],
     };
     for (const [s, state] of Object.entries(states)) {
       Object.entries(events).forEach(([e, event], i) => expect([s, e, feedbackTransition(state, event)]).toEqual([s, e, states[next[s][i]]]));
