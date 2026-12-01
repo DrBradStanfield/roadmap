@@ -9,8 +9,8 @@ an engine release, so it cannot land on CI alone.
 
 ## Ranked
 
-Where each fix stands, checked 2026-11-27 against `main` at 908d2ae45, each PR's state and the code; rows R9, R13,
-R19 and R24 rechecked later that day at 4f1a995d0; rows R1, R9, R11, R16, R17, R19, R29 and R30 at 9d39fc7ec. Read this
+Where each fix stands, last checked 2026-12-02 against `main` at 6d1053fb4, each PR's state and the code (rows R6,
+R10, R15, R16, R17, R27 and R30 changed then; the rest last changed 2026-11-27, at 908d2ae45, 4f1a995d0 or 9d39fc7ec). Read this
 table first; the numbered list under it is the 25 Nov triage and the dated sections are history. States: done,
 part done, open (can start), held (built, PR open with `hold`), blocked (waits on a decision or another PR).
 `tools/untangle-ledger.test.ts` fails when a fix in the list has no row here.
@@ -22,7 +22,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R3 | Erase side steps run after the record write lands | part done | steps 1b (the read rule), 2 (the web order), 3 (the iPhone) (lead S59a) | 2134 | step 1b: a design ruling (orchestrator) |
 | R5 | Every store write takes its erase as an argument | done | nothing (leads H18-H24, H107, H109) | 2070, 2081, 2096, 2104, 2105, 2106, 2128 | |
 | R4 | Off-file leftovers carry the erase they were written under | part done | PR 3 (the stamps) and PR 4 (delete the per-browser key) (lead A23); no longer waits on R5; its files overlap held PR 2155 | 2140, 2182 | |
-| R6 | Every storage failure carries a typed reason | part done | web: H127's other checks (design first); phone half: H134, M6, M8 (phone), S57d | 2085, 2108, 2115, 2116, 2118, 2136, 2188 | H127: a design; its Drive grant check sits in files PR 2099 edits |
+| R6 | Every storage failure carries a typed reason | part done | web: H127's other checks (design first); phone half: H134, M6, S57d (M8 done, PR 2366) | 2085, 2108, 2115, 2116, 2118, 2136, 2188, 2366 | H127: a design; PR 2099 was closed unmerged on 2026-11-27, so its Drive grant check's `drive.ts` is held only by PR 1788 |
 | R7 | iPhone keeps the landed record's erase epoch apart from its drawing | open | leads H113, H130, H200; iPhone erase series, one at a time | none | |
 | R8 | The unsent erase is one persisted owed state | open | leads H119, H120 (H121 waits on words); iPhone erase series | none | |
 | R12 | Clear pending reminder notifications after an erase | open | lead S68, design note first; iPhone erase series | none | |
@@ -30,44 +30,44 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R13 | One record-apply hold state | done | nothing (H14's follow-up, US-34 AC13: the form alone decides) | 2084, 2110, 2113, 2117, 2119, 2218 | |
 | R14 | A malformed Observation date is refused or flagged | done | nothing (lead H35) | 2181 | |
 | R22 | Value page Add fields read-only while saving | done | nothing (lead H301, US-03 AC2b) | 2060 | |
-| R10 | Delete all my data and Log off from every failure screen | part done | H122 (design first, iPhone erase series); H123a, the iPhone's cannot-start screen (decided, after App Store review) | 2158 (H123, the web crash screen) | H123a: App Store review |
-| R16 | The phone reads its constants and rules from the engine | open | M1 M2 M3 M4 M5 M7 M9 M11 M14 M16 U14, several PRs | none | |
+| R10 | Delete all my data and Log off from every failure screen | part done | H122 (design first, iPhone erase series); H123a, the iPhone's cannot-start screen (decided, not started) | 2158 (H123, the web crash screen) | |
+| R16 | The phone reads its constants and rules from the engine | part done | M1 M2 M3 M5 M7 M9 M11 M16 U14, several PRs (M4 and M14 done) | 2365 | |
 | R11 | After a remote erase the questions cover waits on one sheets-closed state | open | leads S16, S65, S71; iPhone erase series | none | |
-| R15 | Chat history open is one state that retries | held | lead A2's two lines and marker | 1643, 2078 merged; 2151 held | PR 2151 |
+| R15 | Chat history open is one state that retries | held | lead A2's two lines and marker | 1643, 2078 merged; 2151 held | PR 2151, which failed its final review re-check on 2026-11-26 and needs a design for a save state for each chat message |
 | R19 | Reminders toggle is one union; the switch hold one state | blocked | the switch hold only (lead A4); toggle done (H116, US-17 AC18) | 2058 | R1 (owner's order: R1, then the hold union, behaviour kept; R9 is done) |
 | R21 | One page-hide path | done | nothing (lead H92) | 2095, 2097 | |
 | R20 | A save failure is reported once per cause and grant | done | nothing (lead A25 closed: the iPhone sends no error reports) | 2130 | |
 | R23 | Upload ticks and save-all stops from one engine rule | done | closed, superseded by the shared upload engine (U12 keeps a test gap) | 1913, 1972 | |
-| R17 | Phone allow-list from the adapters; one file-kinds rule | part done | M12 not started; M13 done (US-14 AC14) | 2204 | M12: was PR 2099, now closed unmerged; to be re-triaged |
+| R17 | Phone allow-list from the adapters; one file-kinds rule | part done | M12 not started; M13 done (US-14 AC14) | 2204 | M12: waited on PR 2099, closed unmerged on 2026-11-27; no open PR edits `dropbox-rest.ts` or `drive-rest.ts` (2026-12-02); to be re-triaged |
 | R33 | Security track | blocked | leads C14, C19 | none | the orchestrator |
 | R24 | Chat docs load as one state | done | nothing (lead T38's YouTube half, US-15 AC82) | 2124, 2184, 2187, 2210 | |
 | R26 | Hosted MCP import commit gets the permanent-write pause | done | nothing (lead H58) | 2126 | |
 | R18 | A stopped web page names its real cause | done | nothing (leads C30, A12, C29, C32) | 2122, 2154 | |
 | R25 | Lab batch poll answers error | done | closed: PR 1846 removed the poll; no code needed (lead C18) | 1846, 2121 | |
-| R27 | AppleHealthSync run state as one union | part done | the union landed (H27's row still says not started); left: whether `started` and `asking` are modes or plain guards | 1694 | |
+| R27 | AppleHealthSync run state as one union | done | nothing (lead H27 closed 2026-12-02): the union landed in PR 1694; `started` is a once-per-launch install guard and `asking` a claim, neither a mode | 1694 | |
 | R28 | YouTube bot lifecycle as one union; cleanup keeps skips | done | nothing (leads H49, H48) | 1866, 2087 | |
 | R29 | iPhone chat: a failed thread read is one state | done | nothing (lead C24, US-52 AC17); in the next iPhone build | 2202 | |
-| R30 | BP systolic auto-advance rule once in health-core | part done | the web half (lead H73): `useBpPair.ts` and `ValuePage.tsx` still check the diastolic themselves; `ValuePage.tsx` waits on held PR 2146 | 2203 | web half: PR 2146 |
+| R30 | BP systolic auto-advance rule once in health-core | part done | the web half (lead H73): `useBpPair.ts` and `ValuePage.tsx` still check the diastolic themselves; `ValuePage.tsx` waits on held PR 2146 | 2203 | web half: PR 2146, which failed its final review re-check on 2026-11-26 and needs a design for the Add form's outcome classified in the engine |
 | R31 | Confirmed-values tests get positive controls | done | nothing (lead H95) | 2123 | |
 | R32 | Land the open PRs | held | A29 in draft PR 1788 (behind main, conflicting since 14 Nov); H108 done | 2059 merged (from closed 1778); 1788 held | PR 1788 (its `drive.ts` also in PR 2099) |
 
 ### Next up, independent
 
-Open fixes that touch no file an open PR edits, in rank order. Checked 2026-11-27 at 9d39fc7ec against every
-open PR's file list (PRs 1667, 1788, 1968, 1976, 2146, 2151, 2152, 2155, 2174, 2228, 2235, 2242 to 2245, 2247,
-2248 and 2250). Glossary PR 1968 edits `widget-src/standalone/reminders.ts`, the file R1 and R19 change. The iPhone
-erase fixes (R6 phone, R7, R8, R12, R11, R10's H122) share `DataEraser.swift`, `CloudSync.swift`, `RecordStore`
-and `ios/engine/cloud.ts`: start one, not several.
+Open fixes that touch no file an open PR edits, in rank order. Checked 2026-12-02 at 6d1053fb4 against every
+open PR's file list (PRs 1667, 1788, 2146, 2151, 2152, 2155, 2174, 2288, 2321, 2325 to 2327, 2332 to 2336, 2338
+to 2343, 2347, 2349 and 2367). Glossary PR 1968, which edited `widget-src/standalone/reminders.ts`, merged on
+2026-12-02, so no open PR holds the file R1 and R19 change. Open PR 2333 edits `packages/health-core/src/units.ts`
+(R16's M11). The iPhone erase fixes (R6 phone, R7, R8, R12, R11, R10's H122) share `DataEraser.swift`,
+`CloudSync.swift`, `RecordStore` and `ios/engine/cloud.ts`: start one, not several.
 
-1. **R6 phone half** (H134, M6, M8 phone, S57d): `ios/engine/cloud-adapters.ts`, `ios/engine/shim.ts`,
-   `EngineNatives.swift`, `OAuthClient.swift`, `EraseText.swift`. Simulator: yes; engine release.
-2. **R20 iPhone half** (A25): closed 2026-12-02, not applicable. The iPhone app has no error tracker; its
-   `failed` notice only drives the on-screen save status. No code.
-3. **R27** remainder: `ios/HealthRoadmap/Health/AppleHealthSync.swift`. Simulator: yes. May close with no code.
-4. **R16** (M1 M2 M3 M4 M5 M7 M9 M11 M14 M16 U14): several PRs, one engine door each; PRs 2203 and 2204 merged.
-   Simulator: yes; engine release.
-5. **R11** (S16, S65, S71): `RootView.swift`, `FirstRun.swift`, `CloudSync.swift`; PR 2209 merged. iPhone erase
-   series, so not beside item 1.
+1. **R6 phone half** (H134, M6, S57d; M8 done in PR 2366): `ios/engine/cloud-adapters.ts`, `ios/engine/shim.ts`,
+   `EngineNatives.swift`, `EraseText.swift`. Simulator: yes; engine release.
+2. **R16** (M1 M2 M3 M5 M7 M9 M11 M16 U14; M4 and M14 done in PR 2365): several PRs, one engine door each.
+   Simulator: yes; engine release. M11 waits for PR 2333 (`units.ts`).
+3. **R11** (S16, S65, S71): `RootView.swift`, `FirstRun.swift`, `CloudSync.swift`. iPhone erase series, so not
+   beside item 1.
+
+Closed since the last check: R20's iPhone half (lead A25, PR 2360) and R27 (lead H27, no code: the union is PR 1694).
 
 Not independent today: R4 (files held PR 2155 edits), R30's web half (held PR 2146), R1, R3, R17, R19, R32, R33
 (blocked above).

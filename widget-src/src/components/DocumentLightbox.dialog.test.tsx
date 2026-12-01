@@ -46,11 +46,13 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); shown.length = 0; document.docu
 
 /** A documents list as MyHealth draws it: a row button opens the viewer, a delete takes the row away. */
 function Page({ shownDoc = doc }: { shownDoc?: ApiDocument }) {
-  const [open, setOpen] = useState(false);
+  // The row hands the viewer itself as the opener, from the click, as MyHealth's rows do (US-14 AC15).
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [listed, setListed] = useState(true);
   return <>
-    {listed && <button type="button" onClick={() => setOpen(true)}>Synthetic chest X-ray row</button>}
-    {open && <DocumentLightbox doc={shownDoc} onClose={() => setOpen(false)} onDeleted={() => setListed(false)} />}
+    <input aria-label="Earlier box" />
+    {listed && <button type="button" onClick={(e) => setOpener(e.currentTarget)}>Synthetic chest X-ray row</button>}
+    {opener && <DocumentLightbox doc={shownDoc} opener={opener} onClose={() => setOpener(null)} onDeleted={() => setListed(false)} />}
   </>;
 }
 
@@ -135,5 +137,61 @@ describe('US-14 AC7a: the document viewer is a modal dialog', () => {
       expect(fireEvent.keyDown(target, { key: 'Tab', shiftKey: true })).toBe(true);
     }
     expect(dialog()).toBeTruthy();
+  });
+});
+
+/**
+ * US-14 AC15: the focus goes back to the control that opened the viewer, never to
+ * whatever held the focus before. Safari on a Mac does not focus a button on a
+ * mouse click, so `document.activeElement` at opening is not the row: it was the
+ * box the person typed in earlier, and closing jumped the page back to it
+ * (live WebKit probe, 2026-12-02: y=7527 to y=69). jsdom focuses nothing on a
+ * click either, so a click here models Safari.
+ */
+describe('US-14 AC15: closing gives the focus back to the row clicked, not to what held it before', () => {
+  function openBySafariClick() {
+    render(<Page />);
+    const earlier = screen.getByRole('textbox', { name: 'Earlier box' });
+    earlier.focus();
+    const row = screen.getByRole('button', { name: 'Synthetic chest X-ray row' });
+    fireEvent.click(row); // no focus move: Safari's mouse click
+    expect(document.activeElement).toBe(title());
+    return { earlier, row, earlierFocus: vi.spyOn(earlier, 'focus'), rowFocus: vi.spyOn(row, 'focus') };
+  }
+
+  it.each([
+    ['Close', () => fireEvent.click(button('Close'))],
+    ['Escape (the dialog\'s cancel)', () => fireEvent(dialog(), new Event('cancel', { cancelable: true }))],
+    ['a click on the backdrop', () => fireEvent.click(dialog())],
+  ])('%s: the focus lands on the row, without scrolling the page', (_, close) => {
+    const { row, earlierFocus, rowFocus } = openBySafariClick();
+    close();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(row);
+    expect(rowFocus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(earlierFocus).not.toHaveBeenCalled();
+  });
+
+  it('a delete that takes the row away moves the focus nowhere: not to the earlier box', async () => {
+    vi.mocked(deleteDocument).mockResolvedValue(true);
+    const { earlier, earlierFocus, rowFocus } = openBySafariClick();
+    fireEvent.click(button('Delete Document'));
+    fireEvent.click(button('Confirm Delete'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Synthetic chest X-ray row' })).toBeNull();
+    expect(earlierFocus).not.toHaveBeenCalled();
+    expect(rowFocus).not.toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(earlier);
+  });
+
+  it('a viewer opened with no known opener moves the focus nowhere when it closes', () => {
+    render(<input aria-label="Earlier box" />);
+    const earlier = screen.getByRole('textbox', { name: 'Earlier box' });
+    earlier.focus();
+    const earlierFocus = vi.spyOn(earlier, 'focus');
+    const viewer = render(<DocumentLightbox doc={doc} opener={null} onClose={() => {}} />);
+    expect(document.activeElement).toBe(title());
+    viewer.unmount();
+    expect(earlierFocus).not.toHaveBeenCalled();
   });
 });

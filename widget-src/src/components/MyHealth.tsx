@@ -338,7 +338,8 @@ function PlanReadyCard({ onDismiss, settled, titleRef }: { onDismiss: () => void
 // ---------------------------------------------------------------------------
 
 function HealthRecordsSection({ documents, onDeleted }: { documents: ApiDocument[]; onDeleted?: (docId: string) => void }) {
-  const [selectedDoc, setSelectedDoc] = useState<ApiDocument | null>(null);
+  // The row clicked rides along: the viewer gives it the focus back on close (US-14 AC15).
+  const [selected, setSelected] = useState<{ doc: ApiDocument; opener: HTMLElement } | null>(null);
 
   // Handed only what it lists: blood-test reports are left out by My health (their values are the rows).
   const scanResults = documents.filter(d => d.documentType === 'scan_result');
@@ -356,7 +357,7 @@ function HealthRecordsSection({ documents, onDeleted }: { documents: ApiDocument
               <button
                 key={doc.id}
                 className="health-record-item"
-                onClick={() => setSelectedDoc(doc)}
+                onClick={(e) => setSelected({ doc, opener: e.currentTarget })}
               >
                 <span className="health-record-date">{formatDocumentDate(doc.documentDate)}</span>
                 <span className="health-record-title">{doc.title}</span>
@@ -374,7 +375,7 @@ function HealthRecordsSection({ documents, onDeleted }: { documents: ApiDocument
               <button
                 key={doc.id}
                 className="health-record-item"
-                onClick={() => setSelectedDoc(doc)}
+                onClick={(e) => setSelected({ doc, opener: e.currentTarget })}
               >
                 <span className="health-record-date">{formatDocumentDate(doc.documentDate)}</span>
                 <span className="health-record-info">
@@ -389,10 +390,11 @@ function HealthRecordsSection({ documents, onDeleted }: { documents: ApiDocument
         </section>
       )}
 
-      {selectedDoc && (
+      {selected && (
         <DocumentLightbox
-          doc={selectedDoc}
-          onClose={() => setSelectedDoc(null)}
+          doc={selected.doc}
+          opener={selected.opener}
+          onClose={() => setSelected(null)}
           onDeleted={onDeleted}
         />
       )}
