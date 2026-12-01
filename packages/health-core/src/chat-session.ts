@@ -21,6 +21,7 @@ import {
   cutText,
   type ChatHistoryFile,
 } from './chat-history';
+import { transition as saveTransition, writtenOf, type HeldReplies, type SaveChange, type SaveEvent, type WrittenFile } from './chat-save';
 import type { RecordHost, SyncStorage } from './record-host';
 import { SyncManager, type DocumentSpec, type SyncContext } from './sync-manager';
 
@@ -135,6 +136,9 @@ export class ChatSession {
    *  was asked under (US-11 AC2h), until a write whose merge checked it lands. */
   private readonly pending = new Map<string, ReadonlySet<string>>();
   private saving: Promise<unknown> = Promise.resolve();
+  /** Each reply no written file has confirmed yet, and the changes no answer
+   *  has said yet (chat-save.ts, US-15 AC86). Changed only through `note`. */
+  private saves: { held: HeldReplies; unsaid: SaveChange[] } = { held: new Map(), unsaid: [] };
 
   private constructor(
     private readonly host: RecordHost,
@@ -225,15 +229,18 @@ export class ChatSession {
     /** The record's erase identity when the question was asked: a new
      *  conversation records it, a reply never changes it (US-11 AC11). */
     askedUnder?: string;
-  }): Promise<void> {
+  }): Promise<SaveChange[] | 'closed'> {
     this.refreshAfterDeviceErase();
-    if (this.erasedIds.has(opts.conversationId)) return; // erased while the answer was in flight
+    // Erased while the answer was in flight. No id is minted here: with no
+    // server id nothing names the reply, so nothing is said about it.
+    if (this.erasedIds.has(opts.conversationId)) return opts.assistantMessageId ? this.refuse(opts.assistantMessageId) : this.answer();
     const at = this.host.clock.now();
+    const replyId = opts.assistantMessageId ?? `a-${at}`;
     const now = new Date(at).toISOString();
     const messages: ChatFileMessage[] = [
       { id: `u-${at}`, role: 'user', content: opts.userText, createdAt: now },
       {
-        id: opts.assistantMessageId ?? `a-${at}`,
+        id: replyId,
         role: 'assistant',
         content: opts.assistantText,
         createdAt: now,
@@ -242,7 +249,7 @@ export class ChatSession {
     ];
 
     const existing = this.file.conversations.find((c) => c.id === opts.conversationId);
-    if (existing?.deleted) return; // tombstoned on another device — don't resurrect
+    if (existing?.deleted) return this.refuse(replyId); // tombstoned on another device — don't resurrect
     if (existing) {
       existing.messages = mergeMessages(existing.messages, messages);
       existing.updatedAt = now;
@@ -257,7 +264,37 @@ export class ChatSession {
         messages,
       });
     }
-    await this.persist();
+    if (!this.device?.closed()) this.note({ type: 'appended', id: replyId, conversationId: opts.conversationId });
+    return (await this.persist()) === 'closed' ? 'closed' : this.said();
+  }
+
+  /** After a save rejected: the changes no answer has said yet, then every
+   *  reply still held (US-15 AC86). */
+  heldChanges(): SaveChange[] {
+    return [...this.said(), ...saveTransition(this.saves.held, { type: 'write-failed' }).changes];
+  }
+
+  private note(e: SaveEvent): void {
+    const { held, changes } = saveTransition(this.saves.held, e);
+    this.saves = { held, unsaid: [...this.saves.unsaid, ...changes] };
+  }
+
+  /** The changes no answer has said yet, said once. */
+  private said(): SaveChange[] {
+    const { unsaid } = this.saves;
+    this.saves = { ...this.saves, unsaid: [] };
+    return unsaid;
+  }
+
+  /** A reply the session will not append: lost, never held. A closed page says nothing. */
+  private refuse(id: string): SaveChange[] | 'closed' {
+    if (!this.device?.closed()) this.note({ type: 'refused', id });
+    return this.answer();
+  }
+
+  /** What a call that wrote nothing answers: a closed page says nothing. */
+  private answer(): SaveChange[] | 'closed' {
+    return this.device?.closed() ? 'closed' : this.said();
   }
 
   /** Every save's check of the pending conversations, in each attempt's
@@ -280,14 +317,14 @@ export class ChatSession {
   }
 
   /** Tombstone a conversation (monotonic — merge keeps it deleted everywhere). */
-  async deleteConversation(conversationId: string): Promise<void> {
+  async deleteConversation(conversationId: string): Promise<SaveChange[] | 'closed'> {
     this.refreshAfterDeviceErase();
     const conv = this.file.conversations.find((c) => c.id === conversationId);
     // A tombstone already in this copy may never have been stored (a failed
     // save), so a second press writes it again rather than reporting done (US-11 AC2f).
-    if (!conv) return;
+    if (!conv) return this.answer();
     tombstone(conv);
-    await this.persist(true);
+    return (await this.persist(true)) === 'closed' ? 'closed' : this.said();
   }
 
   /**
@@ -333,6 +370,7 @@ export class ChatSession {
     if (!this.device) return;
     const fence = this.device.closed() ? CLOSED : this.device.fence();
     if (fence === this.fenceSeen) return;
+    this.note({ type: 'copy-replaced' });
     const erased = fence !== CLOSED && this.fenceSeen !== CLOSED;
     for (const conv of this.file.conversations) {
       if (erased) this.erasedIds.add(conv.id);
@@ -343,7 +381,10 @@ export class ChatSession {
     this.fenceSeen = fence;
   }
 
-  private async persist(deleted = false, own?: MergeStep): Promise<void> {
+  /** Every save. A write that gets through settles the held replies against
+   *  what it sent, taken as its merge finished; a failure rejects and leaves
+   *  them held. */
+  private async persist(deleted = false, own?: MergeStep): Promise<'written' | 'closed'> {
     let held: string[] = [];
     const step: MergeStep = (merged, remote) => {
       own?.(merged, remote);
@@ -353,23 +394,33 @@ export class ChatSession {
       // One save at a time: on Drive a write checks, then uploads, so a save
       // still on its way could land after an erase's or a delete's verified
       // write. Each waits for the one before, a failed one too.
-      const loop = this.loop!(deleted ? checkedDoc(step) : steppedDoc(step));
+      const doc = deleted ? checkedDoc(step) : steppedDoc(step);
+      // The merged file shares objects with the working copy, which a reply
+      // can change during the upload: settle by what each attempt's merge
+      // sent, after the cap. The last attempt's is the one written.
+      let sent: WrittenFile = new Map();
+      const loop = this.loop!({ ...doc, merge: (local, base, ctx) => {
+        const merged = doc.merge(local, base, ctx);
+        sent = writtenOf(merged);
+        return merged;
+      } });
       const run = this.saving.then(() => loop.save(this.file));
       this.saving = run.catch(() => undefined);
       const result = await run;
       for (const id of held) this.pending.delete(id); // the last attempt's merge is the one written
+      this.note({ type: 'written', file: sent });
       // Merged in, never put in place: a delete made while this save was in
       // the air lives only in the working copy (US-11 AC2b).
       const ctx = contextOf(this.host);
       this.file = mergeChatHistoryFiles(this.file, result.file, ctx);
-      return;
+      return 'written';
     }
     const { sync, closed } = this.device!;
-    if (closed()) return; // neither read nor written: the turn stays on this page only
+    if (closed()) return 'closed'; // neither read nor written: the turn stays on this page only
     // Not SyncManager.save: its read and write are awaited, and an erase that
     // lands between them would let this pre-erase snapshot be written back.
     // No await between checking the erase fence, merging and writing.
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; ; attempt++) {
       this.refreshAfterDeviceErase();
       const { body, version } = sync.readSync(CHAT_HISTORY_DOC.fileName);
       const ctx = contextOf(this.host);
@@ -377,8 +428,9 @@ export class ChatSession {
       try {
         sync.writeSync(CHAT_HISTORY_DOC.fileName, merged, version);
         for (const id of held) this.pending.delete(id);
+        this.note({ type: 'written', file: writtenOf(merged) });
         this.file = merged;
-        return;
+        return 'written';
       } catch (error) {
         if (!(error instanceof ConflictError) || attempt === 4) throw error;
       }
