@@ -52,8 +52,11 @@ Why not a Swift rewrite:
 **The VO2 max fitness bands stay in the engine too (US-56 AC8, Brad 2026-10-26).** The table is
 health-core's `vo2max-bands.ts` (FRIEND 2022 percentiles), recorded in `health_roadmap_algorithm.md`
 with its reference in `evidence.ts` and `roadmap_text.html`. The engine serves the person's row on
-My health (`vo2Bands`, from the profile's sex and `calculateAge`), as it serves the guides; Swift only
-applies the three cut-points to a value (`AppleHealthMetrics/Vo2MaxBands.swift`). No VO2 max enters
+My health (`vo2Bands`, from the profile's sex and `calculateAge`), as it serves the guides. Since
+US-56 AC16 (lead M9) the row carries the bands themselves (`bands`: each band's name, lower bound and
+next bound, empty ones left out) and the note under the legend (`note`), from health-core's
+`vo2MaxBandsFor`; Swift only places a value in the bands the engine sends and draws the engine's
+labels and note (`AppleHealthMetrics/Vo2MaxBands.swift`). No VO2 max enters
 the engine (US-56 AC1), and a fix ships over the air. An older engine sends none, and the app
 shows no bands. **The row's meaning is in the bridge contract (2026-10-27, adversary R1, Codex
 R1):** from 60 its `p20`, the Low line, is Apple's Low Cardio Fitness alert line and can exceed
