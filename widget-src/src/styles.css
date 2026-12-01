@@ -1821,8 +1821,8 @@
 .upload-modal-header h3:focus {
   outline: none;
 }
-/* The phone's upload sheet runs edge to edge: no backdrop strips beside it. */
-.upload-modal-backdrop:has(> .upload-modal--mobile:not(.alcohol-dialog):not(.doc-lightbox)) {
+/* The phone's upload sheet and document viewer run edge to edge: no backdrop strips beside them (US-14 AC16). */
+.upload-modal-backdrop:has(> .upload-modal--mobile:not(.alcohol-dialog)) {
   padding: 0;
 }
 

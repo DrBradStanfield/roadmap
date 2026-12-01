@@ -8,6 +8,7 @@ import type { ApiDocument } from '../lib/api-types';
 import { renderMarkdown } from '../lib/markdown';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useModalDialog } from '../lib/use-dialog';
+import './DocumentLightbox.css';
 
 interface DocumentLightboxProps {
   doc: ApiDocument;
