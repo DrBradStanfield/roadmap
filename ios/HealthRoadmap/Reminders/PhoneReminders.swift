@@ -25,13 +25,16 @@ struct PhoneReminders: Decodable, Equatable {
         let fireDay: String
         /// What falls due that day. Never put on the lock screen.
         let categories: [String]
+        /// The hour on the phone's clock it shows: the engine's NOTIFY_HOUR (US-25 AC32).
+        /// Nil only from an engine before it, which the phone never runs.
+        var hour: Int? = nil
     }
 
     /// The record's erase epoch. When it moves, the user erased their data.
     let eraseEpoch: Int
     /// Soonest first.
     let upcoming: [Item]
-    /// Soonest first, at most iOS's 64.
+    /// Soonest first, already cut to iOS's 64 by the engine (US-25 AC32).
     let notifications: [Notification]
     /// US-17 AC15: the day each follow-up was first seen, to keep on this phone and send
     /// back. Only when asked; an engine before it sends none.
