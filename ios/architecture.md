@@ -52,8 +52,11 @@ Why not a Swift rewrite:
 **The VO2 max fitness bands stay in the engine too (US-56 AC8, Brad 2026-10-26).** The table is
 health-core's `vo2max-bands.ts` (FRIEND 2022 percentiles), recorded in `health_roadmap_algorithm.md`
 with its reference in `evidence.ts` and `roadmap_text.html`. The engine serves the person's row on
-My health (`vo2Bands`, from the profile's sex and `calculateAge`), as it serves the guides; Swift only
-applies the three cut-points to a value (`AppleHealthMetrics/Vo2MaxBands.swift`). No VO2 max enters
+My health (`vo2Bands`, from the profile's sex and `calculateAge`), as it serves the guides. Since
+US-56 AC16 (lead M9) the row carries the bands themselves (`bands`: each band's name, lower bound and
+next bound, empty ones left out) and the note under the legend (`note`), from health-core's
+`vo2MaxBandsFor`; Swift only places a value in the bands the engine sends and draws the engine's
+labels and note (`AppleHealthMetrics/Vo2MaxBands.swift`). No VO2 max enters
 the engine (US-56 AC1), and a fix ships over the air. An older engine sends none, and the app
 shows no bands. **The row's meaning is in the bridge contract (2026-10-27, adversary R1, Codex
 R1):** from 60 its `p20`, the Low line, is Apple's Low Cardio Fitness alert line and can exceed
@@ -215,6 +218,31 @@ from the web's `blood-test-cell.ts` and `lpa-unit.ts` so both clients run one co
 sheet carries holds the Lp(a) unit it showed; a unit chosen in the sheet moves that Screen with it
 (`ValueEntrySheet.lpaUnits`), and one changed elsewhere refuses an Lp(a) value or correction, on the phone's file in Swift and in the
 cloud session in `cloudEdit`, whose new last argument (`shownLpaUnit`) changed the bridge id (D3).
+
+**Sharing a state machine with the native clients (2026-12-02, US-52 AC18).** Logic lives once in
+health-core, but a mode that claims a tap must change in the same main-thread turn as the tap, and
+every engine door is async. So a tap-claiming union cannot round-trip through the engine. There is
+never a synchronous door and never JavaScript on the main thread. Each shared rule takes one of
+three forms; a later Android app follows the same three:
+- **Stepped through an optional door.** A flow that waits on the engine anyway (the upload) keeps
+  its state in health-core and steps it through an optional `*Json` door off the main thread (D3).
+- **Native port held to a generated table.** A tap-claiming union keeps a hand port in Swift (or
+  Kotlin). Its reference is the health-core `transition` the web runs in production. A health-core
+  test runs that reference over the port's whole state-by-event grid and requires equality with a
+  committed `packages/health-core/src/__fixtures__/<flow>-cases.json`; `build-engine.mjs` copies it
+  to `HealthRoadmapTests/Fixtures/`, and the port's `<Flow>TableTests` replays every case. The
+  table is never written by hand; the health-core test also asserts that placing each port state
+  into the reference's state and reading it back gives the same state. The port's test pins the
+  table by count and by content: it fails on an unknown state or event name, on a case count other
+  than the one it was checked against, and on a SHA-256 of the table file other than its pinned
+  `tableSHA256`. The health-core test reads that pin from the Swift file and requires it to equal
+  the committed table's hash, so CI, which runs no Swift, fails when the table is regenerated and
+  the port is not checked. To change a table: regenerate (`vitest -u`), check the port against each
+  changed case, then update the pin. A disagreement is reported, never settled by marking cases
+  expected to differ. First use:
+  `ChatThreadRead` against chat-turn.ts (`chat-thread-read-cases.json`). No new engine door.
+- **Native constants pinned by fixture.** Limits and words both clients hold are read from one
+  committed fixture (`upload-decisions.json`, UploadDecisionPinsTests).
 
 ### D3 · Clinical fixes ship over the air, signed (Brad, 2026-10-21; built 2026-10-22, US-25 AC18)
 

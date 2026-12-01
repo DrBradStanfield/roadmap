@@ -22,7 +22,7 @@ import { importHealthRecords, type HealthRecordsCounts } from '../../packages/he
 import { applyFormEdit, formsOf, gradeContextOf, planOf, rowText, supplementCheck, ungradedLimit, type FormsView } from './my-data-forms';
 import { BLOOD_TEST_METRICS, METRIC_LABELS, VITAL_METRICS } from '../../packages/health-core/src/mappings';
 import { METRIC_GUIDES, type MetricGuide } from '../../packages/health-core/src/metric-guides';
-import { APPLE_LOW_FROM_60, FRIEND_2022_TREADMILL, type Vo2MaxCutPoints } from '../../packages/health-core/src/vo2max-bands';
+import { vo2MaxBandsFor, type Vo2MaxBandsRow } from '../../packages/health-core/src/vo2max-bands';
 import { calculateAge } from '../../packages/health-core/src/calculations';
 import { type RowTarget, rowTarget } from '../../packages/health-core/src/row-target';
 import { gradeWords, limitUngraded, pressureStatus, valueStatus, type GradeContext, type GradeStatus, type PressureReading } from '../../packages/health-core/src/row-grade';
@@ -108,8 +108,8 @@ export interface MyData {
   guides: Record<string, MetricGuide>;
   /** The VO2 max bands' row for the person's sex and age today (US-56 AC8, FRIEND 2022); null
    *  without both, under 20 or at 90 and over. `p20` is the Low line: from 60, Apple's
-   *  (APPLE_LOW_FROM_60). Only the table comes out: no VO2 max goes in (AC1). */
-  vo2Bands: (Vo2MaxCutPoints & { sex: 'male' | 'female' }) | null;
+   *  (APPLE_LOW_FROM_60), with the bands, labels and note the app draws (AC16). No VO2 max goes in (AC1). */
+  vo2Bands: Vo2MaxBandsRow | null;
   /** Each metric's input range (`cellRange`) by unit: "si", "conventional", and Lp(a)'s own
    *  three. What a typed "1,234" is read against (US-02 AC7); input bounds, not targets. */
   inputRanges: Record<string, Record<string, { min: number; max: number }>>;
@@ -304,9 +304,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
 
 function vo2BandsOf(sex: 'male' | 'female' | undefined, birthYear: number | undefined, birthMonth: number | undefined, now: string): MyData['vo2Bands'] {
   if (!sex || birthYear === undefined) return null;
-  const age = calculateAge(birthYear, birthMonth ?? 1, new Date(now));
-  const row = FRIEND_2022_TREADMILL[sex].find((r) => age >= r.fromAge && age <= r.toAge);
-  return row ? { sex, ...row, p20: age >= 60 ? APPLE_LOW_FROM_60[sex] : row.p20 } : null;
+  return vo2MaxBandsFor(sex, calculateAge(birthYear, birthMonth ?? 1, new Date(now)));
 }
 
 export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: UnitChoices = {}): EditOutcome {

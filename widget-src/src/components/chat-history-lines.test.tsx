@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { render, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ChatConversation, SendMessageResult } from '../lib/chat-api';
+import type { SaveChange } from '@roadmap/health-core/chat-save';
 
 const sends = vi.hoisted(() => [] as Array<(r: unknown) => void>);
 const shown = vi.hoisted(() => [] as Array<(v: boolean) => void>);
@@ -39,8 +40,8 @@ async function ask(text: string) {
   fireEvent.change(screen.getByRole('textbox'), { target: { value: text } });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send' })); });
 }
-async function land(result: SendMessageResult) {
-  await act(async () => { sends.at(-1)!({ result, error: null }); });
+async function land(result: SendMessageResult, saved?: Promise<SaveChange[]>) {
+  await act(async () => { sends.at(-1)!({ result, error: null, saved }); });
   await settle();
 }
 /** The panel scrolls back into view: the chat is opened again (AC64a). */
@@ -103,6 +104,22 @@ describe('US-15 AC84: History after a failed list read', () => {
     expect(historyText()).toContain('Thread A');
     expect(historyText()).not.toContain(HISTORY_UNAVAILABLE);
     expect(listConversations).toHaveBeenCalledTimes(2);
+  });
+
+  it('a turn whose re-read fails again: its history save that gets through reads once more (AC89)', async () => {
+    vi.mocked(listConversations).mockResolvedValueOnce(null as never).mockResolvedValueOnce(null as never);
+    render(<ChatEmbed isLoggedIn />);
+    await settle();
+    let resolveSave: (c: SaveChange[]) => void = () => {};
+    const saved = { promise: new Promise<SaveChange[]>((r) => { resolveSave = r; }), resolve: (c: SaveChange[]) => resolveSave(c) };
+    await ask('A question');
+    await land({ conversationId: 'N', messageId: 'r1', content: 'An answer' }, saved.promise);
+    expect(historyText()).toContain(HISTORY_UNAVAILABLE);
+    expect(listConversations).toHaveBeenCalledTimes(2);
+    await act(async () => { saved.resolve([{ id: 'r1', state: 'saved' }]); });
+    await settle();
+    expect(historyText()).toContain('Thread A');
+    expect(listConversations).toHaveBeenCalledTimes(3);
   });
 
   it('control: a list read and truly empty still says "No conversations yet"', async () => {

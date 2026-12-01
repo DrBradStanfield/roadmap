@@ -8,8 +8,9 @@
  * skipped (no history layer, an erase began, a closed page): nothing is said
  * about it. "Saving" is held before its first write lands.
  *
- * A reply id names one reply: the server's id, or `a-<ms>` of its exchange
- * (the file's merge keys messages by id). A settled id is not appended or
+ * A reply id names one reply: the server's id or, on the web, the screen's
+ * `assistant-<nonce>` (US-15 AC89); a caller that passes none gets `a-<ms>` of
+ * its exchange (the file's merge keys messages by id). A settled id is not appended or
  * refused again, so an event for one acts as for a new reply.
  */
 import type { ChatHistoryFile } from './chat-history';
