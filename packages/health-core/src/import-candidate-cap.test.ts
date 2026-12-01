@@ -41,7 +41,7 @@ interface Extract {
 }
 
 /** One import_documents extract over an in-memory record, the surface handing back these files. */
-async function extract(files: ExtractedFile[], remaining: string[] = [], fileDates?: Record<string, string>): Promise<Extract> {
+async function extract(files: ExtractedFile[], remaining: string[] = [], fileDates?: ReadonlyMap<string, string>): Promise<Extract> {
   const bundle: ImportBundle = { route: 'dropbox', files, remaining, ...(fileDates ? { fileDates } : null) };
   const cloud = new MemoryCloud();
   cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(base()), version: 1 });
@@ -144,7 +144,7 @@ describe('US-35 AC7a — a report that would overflow the receipt waits for the 
     expect(r.remaining).toEqual([]);
     expect(r.receipt).toBeDefined();
     // A date the user gave that the record refuses (a future day) is bad_date, and holds no room either.
-    const refused = await extract([member('a.pdf', report('a', 200)), member('b.pdf', report('b', 150))], [], { 'labs.zip/a.pdf': '2027-01-01' });
+    const refused = await extract([member('a.pdf', report('a', 200)), member('b.pdf', report('b', 150))], [], new Map([['labs.zip/a.pdf', '2027-01-01']]));
     expect(refused.files.find((f) => f.name === 'labs.zip/a.pdf')).toMatchObject({ status: 'failed', reason: 'bad_date' });
     expect(sources(refused)).toEqual(['labs.zip/b.pdf']);
     expect(refused.remaining).toEqual([]);

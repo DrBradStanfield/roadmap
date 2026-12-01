@@ -2455,7 +2455,7 @@ describe('US-35 AC6 — prepareImport slots every candidate against the record',
   it('AC13 — the user’s own date for a file that printed none makes its values candidates, and wins over the file’s date', () => {
     const undated = extracted('photo.jpg', labReport({ reportDate: null }));
     const dated = extracted('misread.pdf', labReport({ reportDate: '2026-08-01' }));
-    const { payload, files } = prepareImport(base(), { ...bundleOf([undated, dated]), fileDates: { 'photo.jpg': '2026-08-12', 'misread.pdf': '2026-08-02' } }, IMPORT_CTX);
+    const { payload, files } = prepareImport(base(), { ...bundleOf([undated, dated]), fileDates: new Map([['photo.jpg', '2026-08-12'], ['misread.pdf', '2026-08-02']]) }, IMPORT_CTX);
     expect(files.map((f) => [f.name, f.status, f.documentDate])).toEqual([['photo.jpg', 'extracted', '2026-08-12'], ['misread.pdf', 'extracted', '2026-08-02']]);
     expect(payload.candidates.map((c) => [c.sourceFileName, c.recordedAt])).toEqual([
       ['photo.jpg', '2026-08-12'], ['photo.jpg', '2026-08-12'], ['misread.pdf', '2026-08-02'], ['misread.pdf', '2026-08-02'],
@@ -2463,12 +2463,12 @@ describe('US-35 AC6 — prepareImport slots every candidate against the record',
     expect(payload.documents.map((d) => d.date)).toEqual(['2026-08-12', '2026-08-02']);
     // A date the record refuses is said back with the refusal, so the assistant
     // never asks for the date the user just gave (live 2026-09-06: "2030-01-01" came back as no_date).
-    const future = prepareImport(base(), { ...bundleOf([undated]), fileDates: { 'photo.jpg': '2099-01-01' } }, IMPORT_CTX);
+    const future = prepareImport(base(), { ...bundleOf([undated]), fileDates: new Map([['photo.jpg', '2099-01-01']]) }, IMPORT_CTX);
     expect(future.files[0]).toMatchObject({ status: 'failed', reason: 'bad_date', hint: importHint('bad_date', '2099-01-01 has not happened yet') });
     expect(future.files[0].hint).toMatch(/^2099-01-01 has not happened yet\. .*correct date.*fileDates/);
     expect(future.files[0].hint).not.toContain('No collection date was found');
     // Schema-valid but not a day: the same, in resolveRecordedAt's words.
-    const rolled = prepareImport(base(), { ...bundleOf([undated]), fileDates: { 'photo.jpg': '2026-02-30' } }, IMPORT_CTX);
+    const rolled = prepareImport(base(), { ...bundleOf([undated]), fileDates: new Map([['photo.jpg', '2026-02-30']]) }, IMPORT_CTX);
     expect(rolled.files[0]).toMatchObject({ status: 'failed', reason: 'bad_date' });
     expect(rolled.files[0].hint).toMatch(/^"2026-02-30" is not a date\. /);
     // The file's own bad print, with no answer from the user, is still no_date.
@@ -2502,12 +2502,12 @@ describe('US-35 AC6 — prepareImport slots every candidate against the record',
         { name: 'ferritin', value: 180, unit: 'ug/L', recordedAt: '2026-05-04' },
       ],
     }), 'full');
-    const prepared = (fileDates?: Record<string, string>) =>
+    const prepared = (fileDates?: ReadonlyMap<string, string>) =>
       prepareImport(base(), { ...bundleOf([extracted('cumulative.pdf', report)]), ...(fileDates ? { fileDates } : null) }, IMPORT_CTX);
-    const offered = (fileDates?: Record<string, string>) =>
+    const offered = (fileDates?: ReadonlyMap<string, string>) =>
       prepared(fileDates).payload.candidates.map((c) => [c.metric, c.value, c.recordedAt, c.slot.state]);
     expect(offered()).toEqual([['ldl', 2.6, '2026-08-20', 'free'], ['ferritin', 150, '2026-08-20', 'free']]);
-    expect(offered({ 'cumulative.pdf': '2026-08-21' })).toEqual([['ldl', 2.6, '2026-08-21', 'free'], ['ferritin', 150, '2026-08-21', 'free']]);
+    expect(offered(new Map([['cumulative.pdf', '2026-08-21']]))).toEqual([['ldl', 2.6, '2026-08-21', 'free'], ['ferritin', 150, '2026-08-21', 'free']]);
     // Left out as the old prompt left it out: not refused, not counted, no new hint.
     expect(prepared().unrecognized).toEqual([]);
     expect(prepared().files[0]).toEqual({ name: 'cumulative.pdf', status: 'extracted', classification: 'lab_report', documentDate: '2026-08-20' });

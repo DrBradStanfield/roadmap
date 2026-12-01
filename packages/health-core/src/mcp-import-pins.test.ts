@@ -244,6 +244,14 @@ describe('US-35 / US-36 pins — import_documents and file_results answer byte f
     expect([...run.log, ...await h.commit('import_documents', run.receipt!, ['c1'])]).toMatchSnapshot();
   });
 
+  it('US-35 AC20 — fileDates reads only the names it was given: a file named "constructor" keeps its printed day', async () => {
+    const h = harness({ bundle: folder([extracted('constructor', ldl(2.9, LAB_DAY)), extracted('toString', ldl(2.9, LAB_DAY))]) });
+    const run = await h.extract('import_documents', { fileDates: [{ file: 'other.pdf', date: '2026-06-02' }] });
+    const answer = JSON.parse(run.answer.text) as { files: { name: string; status: string; reason?: string }[]; candidates: { recordedAt: string; sourceFileName: string }[] };
+    expect(answer.files.map((f) => [f.name, f.status, f.reason ?? null])).toEqual([['constructor', 'extracted', null], ['toString', 'extracted', null]]);
+    expect(answer.candidates.map((c) => [c.sourceFileName, c.recordedAt])).toEqual([['constructor', LAB_DAY], ['toString', LAB_DAY]]);
+  });
+
   it('a clinic letter files metadata only, with an empty commit', async () => {
     const h = harness({ bundle: folder([letter()]) });
     const run = await h.extract('import_documents', {});
