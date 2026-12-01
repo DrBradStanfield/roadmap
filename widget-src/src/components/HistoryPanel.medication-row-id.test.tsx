@@ -13,14 +13,16 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { addMeasurement, flushRoadmapStore, initRoadmapStore, openHistoryLightbox, saveMedication, getShownErase } from '../lib/roadmap-data';
 
-const chart = vi.hoisted(() => ({ made: [] as any[] }));
+type Pin = { label: { display: boolean; content: string } };
+type DrawnChart = { options: { plugins: { annotation?: { annotations: Record<string, Pin> } } } };
+const chart = vi.hoisted(() => ({ made: [] as DrawnChart[] }));
 vi.mock('../lib/build-flags', () => ({ LOCAL_FIRST: true, SHOPIFY_SURFACE: true }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('chart.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('chart.js')>()),
   Chart: class {
     static register() {}
-    constructor(_canvas: unknown, config: unknown) { chart.made.push(config); }
+    constructor(_canvas: unknown, config: unknown) { chart.made.push(config as DrawnChart); }
     destroy() {}
     update() {}
   },
@@ -48,9 +50,9 @@ afterEach(async () => {
 
 /** The numbers the last chart drawn with medication pins shows. */
 const shownNumbers = () => {
-  const config = chart.made.filter(c => c.options.plugins.annotation).at(-1);
-  return Object.values(config.options.plugins.annotation.annotations as Record<string, { label: { display: boolean; content: string } }>)
-    .filter(pin => pin.label.display).map(pin => pin.label.content);
+  const annotation = chart.made.map(c => c.options.plugins.annotation).filter(a => a !== undefined).at(-1);
+  if (!annotation) throw new Error('no chart with medication pins was drawn');
+  return Object.values(annotation.annotations).filter(pin => pin.label.display).map(pin => pin.label.content);
 };
 
 /** A statin start and a dose change saved by the app, then the start's id
