@@ -4,13 +4,23 @@
  * running the web's own reference, chat-turn.ts `transition`, never written by hand:
  * each state and event of the port's small union is placed into a ChatState and a
  * ChatEvent, the reference steps it, and the result is read back from its `load` and
- * `shown.opening`. Regenerate with `npx vitest run <this file> -u` after a change to the
- * reference; the committed table must equal what the reference answers now.
+ * `shown.opening`. The committed table must equal what the reference answers now, and the
+ * Swift port's `tableSHA256` must equal the committed table's hash, so a table regenerated
+ * without checking the port fails here, in CI, which runs no Swift.
+ *
+ * After a change to the reference: (1) regenerate with `npx vitest run <this file> -u`;
+ * (2) check the Swift port against each changed case (`git diff` the table) and fix the port
+ * where it differs, or report the disagreement; (3) set `tableSHA256` in
+ * ChatThreadReadTableTests.swift to `shasum -a 256` of the new table (and `portedCases` if the
+ * grid grew); (4) run that Swift test class.
  *
  * Encoding (the port's names): a state is {phase: ready|loading|failed, attempt, id?};
  * an event is {type: open, id} | {type: loaded|unreadable, attempt} | {type: leave}.
  * `attempt` is the reference's opening number; `id` the conversation.
  */
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { initialChatState, transition, type ChatEvent, type ChatState } from './chat-turn';
 
@@ -68,5 +78,16 @@ describe('US-52 AC18: the saved-conversation read table, generated from chat-tur
     const table = generate();
     expect(table.cases).toHaveLength(STATES.length * EVENTS.length);
     await expect(`${JSON.stringify(table, null, 2)}\n`).toMatchFileSnapshot('./__fixtures__/chat-thread-read-cases.json');
+  });
+
+  it('places and reads back every state unchanged', () => {
+    for (const state of STATES) expect(fromChat(toChat(state))).toEqual(state);
+  });
+
+  it('matches the hash the Swift port was checked against', () => {
+    const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/chat-thread-read-cases.json'))).digest('hex');
+    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/ChatThreadReadTableTests.swift'), 'utf8');
+    const pinned = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
+    expect(pinned, 'the table changed: check the Swift port against each changed case, then update tableSHA256').toBe(hash);
   });
 });

@@ -228,9 +228,15 @@ three forms; a later Android app follows the same three:
   test runs that reference over the port's whole state-by-event grid and requires equality with a
   committed `packages/health-core/src/__fixtures__/<flow>-cases.json`; `build-engine.mjs` copies it
   to `HealthRoadmapTests/Fixtures/`, and the port's `<Flow>TableTests` replays every case. The
-  table is never written by hand. The port's test fails on an unknown state or event name and on a
-  case count other than the one it was checked against, so a grown or stale table never passes.
-  A disagreement is reported, never settled by marking cases expected to differ. First use:
+  table is never written by hand; the health-core test also asserts that placing each port state
+  into the reference's state and reading it back gives the same state. The port's test pins the
+  table by count and by content: it fails on an unknown state or event name, on a case count other
+  than the one it was checked against, and on a SHA-256 of the table file other than its pinned
+  `tableSHA256`. The health-core test reads that pin from the Swift file and requires it to equal
+  the committed table's hash, so CI, which runs no Swift, fails when the table is regenerated and
+  the port is not checked. To change a table: regenerate (`vitest -u`), check the port against each
+  changed case, then update the pin. A disagreement is reported, never settled by marking cases
+  expected to differ. First use:
   `ChatThreadRead` against chat-turn.ts (`chat-thread-read-cases.json`). No new engine door.
 - **Native constants pinned by fixture.** Limits and words both clients hold are read from one
   committed fixture (`upload-decisions.json`, UploadDecisionPinsTests).
