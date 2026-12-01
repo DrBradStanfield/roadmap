@@ -5,10 +5,11 @@ import { sendFeedback } from '../lib/server-api';
  * The form's mode (US-19 AC3): closed (the "Send feedback" link), open, sending, failed (open,
  * saying so) or sent (the thank-you, which closes itself after 3 s). Sending names its send, and
  * an answer counts only for the send it names, so one that ends after Cancel, or while a newer
- * send runs, changes nothing.
+ * send runs, changes nothing. Closed after the thank-you says so, so the link takes back the focus
+ * the thank-you held (AC4).
  */
 export type FeedbackMode =
-  | { kind: 'closed' } | { kind: 'open' } | { kind: 'sending'; sendId: symbol } | { kind: 'failed' } | { kind: 'sent' };
+  | { kind: 'closed'; afterThanks?: true } | { kind: 'open' } | { kind: 'sending'; sendId: symbol } | { kind: 'failed' } | { kind: 'sent' };
 export type FeedbackEvent =
   | { type: 'expand' } | { type: 'close' } | { type: 'thanked' }
   | { type: 'send' | 'sendFailed' | 'sendOk'; sendId: symbol };
@@ -19,7 +20,7 @@ export function feedbackTransition(state: FeedbackMode, event: FeedbackEvent): F
     case 'expand': return kind === 'closed' ? { kind: 'open' } : state;
     case 'close': return kind === 'open' || kind === 'sending' || kind === 'failed' ? { kind: 'closed' } : state;
     case 'send': return kind === 'open' || kind === 'failed' ? { kind: 'sending', sendId: event.sendId } : state;
-    case 'thanked': return kind === 'sent' ? { kind: 'closed' } : state;
+    case 'thanked': return kind === 'sent' ? { kind: 'closed', afterThanks: true } : state;
   }
   if (kind !== 'sending' || state.sendId !== event.sendId) return state;
   return { kind: event.type === 'sendOk' ? 'sent' : 'failed' };
@@ -27,7 +28,7 @@ export function feedbackTransition(state: FeedbackMode, event: FeedbackEvent): F
 
 const THANKS = 'Thank you for your feedback!';
 
-/** US-19 AC3a: the thank-you takes the focus the form left on the page, never focus held elsewhere, and never scrolls. */
+/** US-19 AC3a/AC4: the thank-you, then the link, take the focus left on the page, never focus held elsewhere, and never scroll. */
 function takeDroppedFocus(el: HTMLElement) {
   if (document.activeElement === document.body) el.focus({ preventScroll: true });
 }
@@ -59,6 +60,7 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const thanksRef = useRef<HTMLParagraphElement>(null);
+  const linkRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (formShown) {
@@ -77,6 +79,10 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
     const timer = setTimeout(() => { send({ type: 'thanked' }); onCloseRef.current?.(); }, 3000);
     return () => clearTimeout(timer);
   }, [mode.kind]);
+
+  useEffect(() => {
+    if (mode.kind === 'closed' && mode.afterThanks) takeDroppedFocus(linkRef.current!);
+  }, [mode]);
 
   function handleClose() {
     send({ type: 'close' });
@@ -100,6 +106,7 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
       ) : !formShown ? (
         <div className="feedback-links">
           <button
+            ref={linkRef}
             type="button"
             className="feedback-btn"
             onClick={() => send({ type: 'expand' })}
