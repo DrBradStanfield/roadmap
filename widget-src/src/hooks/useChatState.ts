@@ -174,8 +174,11 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
       });
     flushDeltas(); // the approach the reply keeps is everything streamed
     if (result && !error) {
-      await store.dispatch({ type: 'done', turn, result, now: new Date().toISOString() });
+      // `done` steps the state at once; its effects (a list read) may take long. The save's answer is attached
+      // now, so answers apply in the order they settle, each after its own reply landed (US-15 AC89).
+      const landed = store.dispatch({ type: 'done', turn, result, now: new Date().toISOString() });
       void saved?.then((changes) => store.dispatch({ type: 'history-settled', changes }));
+      await landed;
     } else await store.dispatch({ type: 'failed', turn, message: error?.error ?? SEND_FAILED, boxEmpty: !inputTextRef.current });
   };
 

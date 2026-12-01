@@ -90,6 +90,25 @@ describe('US-15 AC89: the line under a reply the chat-history file did not take'
     expect(lineUnder('Answer two')).toBeNull();
   });
 
+  it('answers apply in the order they settle, even while a reply\'s list re-read is slow: no stale line under a saved reply', async () => {
+    const slowList = deferred<unknown>();
+    vi.mocked(listConversations).mockResolvedValueOnce(null as never).mockReturnValueOnce(slowList.promise as never);
+    render(<ChatEmbed isLoggedIn />);
+    await settle();
+    await ask('Q1');
+    const first = replyId();
+    const firstSave = deferred<SaveChange[]>();
+    await land('Answer one', firstSave.promise); // the failed list is read again: that read hangs
+    await ask('Q2');
+    const second = replyId();
+    await act(async () => { firstSave.resolve([{ id: first, state: 'held' }, { id: second, state: 'held' }]); });
+    await land('Answer two', Promise.resolve([{ id: first, state: 'saved' }, { id: second, state: 'saved' }]));
+    await act(async () => { slowList.resolve({ conversations: [] }); });
+    await settle();
+    expect(lineUnder('Answer one')).toBeNull();
+    expect(lineUnder('Answer two')).toBeNull();
+  });
+
   it('a lost reply (no history file opened) shows it too', async () => {
     render(<ChatEmbed isLoggedIn />);
     await settle();
