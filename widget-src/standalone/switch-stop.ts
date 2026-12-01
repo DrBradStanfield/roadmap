@@ -38,7 +38,7 @@ export function switchStopMessage(stop: SwitchStop, label: string): string {
     case 'signInRefused':
       return didNotConnect(label);
     case 'deviceFull': // words Brad 2026-12-02 (US-09 AC70)
-      return "This browser's storage is full, so your record could not be copied to it. Free some space and try again.";
+      return "This browser's storage is full, so your record could not be copied to it.";
     case 'unreachable':
       return `${label} could not be reached, so your record there could not be copied to this browser. Try again once it answers.`;
   }

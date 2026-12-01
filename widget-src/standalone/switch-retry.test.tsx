@@ -333,7 +333,7 @@ describe('US-09 AC2g: what the page saved between the two tries reaches the new 
     try {
       await connectGitHub(view, GOOD_TOKEN);
       await vi.waitFor(() => expect(document.querySelector('.hr-sync-error')?.textContent).toBe(
-        "This browser's storage is full, so your record could not be copied to it. Free some space and try again.", // US-09 AC70
+        "This browser's storage is full, so your record could not be copied to it.", // US-09 AC70
       ), { timeout: 10_000 });
     } finally {
       full.mockRestore();

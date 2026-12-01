@@ -93,7 +93,7 @@ describe('US-09 AC56: the stopped switch says why, one sentence per cause', () =
       setItem.call(this, k, v);
     });
     expect(await switchToDrive()).toBe(
-      "This browser's storage is full, so your record could not be copied to it. Free some space and try again.",
+      "This browser's storage is full, so your record could not be copied to it.",
     );
     expect(downloads).toBe(1);
     expect(copyDownReports()).toBe(1);
