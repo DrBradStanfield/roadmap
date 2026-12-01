@@ -8,7 +8,7 @@
  * reportRouterFailure or the content loader still reaches these calls.
  */
 import { routeQuery, sanitizeForRouter, type RouterResult } from './chat-router.server';
-import { shouldFireRouter, type ClassificationResult } from './chat-classifier.server';
+import { classifyMessage, shouldFireRouter, type ClassificationResult } from './chat-classifier.server';
 import { loadMatchedArticlesFromHandles } from './chat.server';
 import { loadBlogIndex } from './blog-index.server';
 import { openArticle, preferMasters } from './router-view';
@@ -32,6 +32,22 @@ export interface RouterTurn {
 export function routerTurn(message: string, history: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>): RouterTurn {
   const user = history.filter(m => m.role === 'user').map(m => sanitizeForRouter(m.content));
   return { current: sanitizeForRouter(message), first: user[0], recent: user.slice(-3) };
+}
+
+/**
+ * Stage 1 on every surface (US-15 AC84): the router's view of the turn
+ * (routerTurn) and the classifier's call on that view. `routerHistory` is the
+ * surface's own, oldest first: the web's turns (the body's last 20 on the
+ * widget and app, every stored row on a saved chat), Discord's stored or
+ * thread messages, or YouTube's parent comment and the asker's own replies.
+ */
+export async function classifyTurn(
+  message: string,
+  routerHistory: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>,
+  purpose: ChatPurpose,
+): Promise<{ turn: RouterTurn; classifier: ClassificationResult }> {
+  const turn = routerTurn(message, routerHistory);
+  return { turn, classifier: await classifyMessage(turn.current, turn.first, turn.recent, purpose) };
 }
 
 /** The one router call (US-15 AC74): routeQuery, then the caller's report policy on its result. */
