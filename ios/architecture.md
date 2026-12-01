@@ -216,6 +216,31 @@ sheet carries holds the Lp(a) unit it showed; a unit chosen in the sheet moves t
 (`ValueEntrySheet.lpaUnits`), and one changed elsewhere refuses an Lp(a) value or correction, on the phone's file in Swift and in the
 cloud session in `cloudEdit`, whose new last argument (`shownLpaUnit`) changed the bridge id (D3).
 
+**Sharing a state machine with the native clients (2026-12-02, US-52 AC18).** Logic lives once in
+health-core, but a mode that claims a tap must change in the same main-thread turn as the tap, and
+every engine door is async. So a tap-claiming union cannot round-trip through the engine. There is
+never a synchronous door and never JavaScript on the main thread. Each shared rule takes one of
+three forms; a later Android app follows the same three:
+- **Stepped through an optional door.** A flow that waits on the engine anyway (the upload) keeps
+  its state in health-core and steps it through an optional `*Json` door off the main thread (D3).
+- **Native port held to a generated table.** A tap-claiming union keeps a hand port in Swift (or
+  Kotlin). Its reference is the health-core `transition` the web runs in production. A health-core
+  test runs that reference over the port's whole state-by-event grid and requires equality with a
+  committed `packages/health-core/src/__fixtures__/<flow>-cases.json`; `build-engine.mjs` copies it
+  to `HealthRoadmapTests/Fixtures/`, and the port's `<Flow>TableTests` replays every case. The
+  table is never written by hand; the health-core test also asserts that placing each port state
+  into the reference's state and reading it back gives the same state. The port's test pins the
+  table by count and by content: it fails on an unknown state or event name, on a case count other
+  than the one it was checked against, and on a SHA-256 of the table file other than its pinned
+  `tableSHA256`. The health-core test reads that pin from the Swift file and requires it to equal
+  the committed table's hash, so CI, which runs no Swift, fails when the table is regenerated and
+  the port is not checked. To change a table: regenerate (`vitest -u`), check the port against each
+  changed case, then update the pin. A disagreement is reported, never settled by marking cases
+  expected to differ. First use:
+  `ChatThreadRead` against chat-turn.ts (`chat-thread-read-cases.json`). No new engine door.
+- **Native constants pinned by fixture.** Limits and words both clients hold are read from one
+  committed fixture (`upload-decisions.json`, UploadDecisionPinsTests).
+
 ### D3 · Clinical fixes ship over the air, signed (Brad, 2026-10-21; built 2026-10-22, US-25 AC18)
 
 The engine bundle can be updated without an App Store release. Apple's developer agreement

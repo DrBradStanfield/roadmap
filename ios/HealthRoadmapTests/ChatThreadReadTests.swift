@@ -6,35 +6,10 @@ import XCTest
 final class ChatThreadReadTests: XCTestCase {
     typealias S = ChatThreadRead
 
-    /// Every state by every event: open, the current read loaded or unreadable, an older
-    /// read's answer, leave.
-    func testTheTransitionTable_US52_AC17() {
-        let ready = S.ready(attempt: 2), loading = S.loading(id: "c1", attempt: 2), failed = S.failed(id: "c1", attempt: 2)
-        let rows: [(S, S.Event, S)] = [
-            (ready, .open(id: "c2"), .loading(id: "c2", attempt: 3)),
-            (ready, .loaded(attempt: 2), ready),
-            (ready, .unreadable(attempt: 2), ready),
-            (ready, .unreadable(attempt: 1), ready),
-            (ready, .loaded(attempt: 1), ready),
-            (ready, .leave, .ready(attempt: 3)),
-
-            (loading, .open(id: "c2"), .loading(id: "c2", attempt: 3)),
-            (loading, .loaded(attempt: 2), .ready(attempt: 2)),
-            (loading, .unreadable(attempt: 2), .failed(id: "c1", attempt: 2)),
-            (loading, .unreadable(attempt: 1), loading),
-            (loading, .loaded(attempt: 1), loading),
-            (loading, .leave, .ready(attempt: 3)),
-
-            (failed, .open(id: "c1"), .loading(id: "c1", attempt: 3)),
-            (failed, .loaded(attempt: 2), failed),
-            (failed, .loaded(attempt: 1), failed),
-            (failed, .unreadable(attempt: 2), failed),
-            (failed, .leave, .ready(attempt: 3)),
-        ]
-        for (state, event, next) in rows {
-            XCTAssertEqual(S.transition(state, event), next, "\(state) + \(event)")
-        }
-        XCTAssertEqual([ready, loading, failed].map(\.canAsk), [true, false, false], "a question waits while a read is under way or failed")
+    /// The transition table is generated from the web's chat-turn.ts (ChatThreadReadTableTests, US-52 AC18).
+    func testAQuestionWaitsWhileAReadIsUnderWayOrFailed_US52_AC17() {
+        let states = [S.ready(attempt: 2), .loading(id: "c1", attempt: 2), .failed(id: "c1", attempt: 2)]
+        XCTAssertEqual(states.map(\.canAsk), [true, false, false], "a question waits while a read is under way or failed")
     }
 
     private func folder() throws -> URL {
