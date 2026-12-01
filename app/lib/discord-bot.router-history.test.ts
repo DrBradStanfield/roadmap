@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 type Row = Record<string, unknown>;
 const edge = vi.hoisted(() => ({
   listeners: new Map<string, (message: unknown) => void>(),
-  capture: vi.fn(), tables: {} as Record<string, Row[]>,
+  capture: vi.fn(), tables: {} as Record<string, Row[]>, inserts: [] as Array<{ table: string; row: Row }>,
   model: null as null | import('./chat-router-history.test-helpers').ModelFake,
 }));
 vi.mock('discord.js', () => ({
@@ -52,7 +52,7 @@ vi.mock('./supabase-client.server', () => ({ supabaseAdmin: {
       limit: (n: number) => { cap = n; return query; },
       maybeSingle: async () => { const r = execute(); return { ...r, data: r.data?.[0] ?? null }; },
       single: async () => ({ data: { id: 'new-synthetic' }, error: null }),
-      insert: () => { write = true; return query; },
+      insert: (row: Row) => { write = true; edge.inserts.push({ table, row }); return query; },
       update: () => { write = true; return query; },
       delete: () => { write = true; return query; },
       then: (resolve: (result: ReturnType<typeof execute>) => unknown) => Promise.resolve(execute()).then(resolve),
@@ -101,7 +101,7 @@ const expectSeen = (current: string, first?: string, recent: string[] = []) =>
 let stop: () => void;
 beforeEach(async () => {
   vi.resetModules(); vi.useFakeTimers(); vi.setSystemTime(NOW); vi.clearAllMocks();
-  edge.listeners.clear();
+  edge.listeners.clear(); edge.inserts.length = 0;
   edge.tables = { chat_conversations: [{ id: 'owned', platform: 'discord', external_id: 'author', updated_at: NOW }], chat_messages: [] };
   for (const [key, value] of Object.entries({ DISCORD_BOT_TOKEN: 'synthetic', DISCORD_FORCE_START: 'true',
     DISCORD_SERVER_ID: 'guild', DISCORD_BOT_PROFILE_ID: 'synthetic',
@@ -152,4 +152,60 @@ it('US-15 AC85: in a thread, every person\'s message is a user turn; other bots 
   ] }));
   expectSeen('New synthetic question', 'Thread opener from another member',
     ['Thread opener from another member', 'A side remark', 'My first question']);
+});
+
+// US-15 AC87: the stored match row carries the router's view the turn was routed
+// on (first and recent, each cut at 500 characters) and the question as sent.
+// Pinned against main before the view was computed once.
+const matchRow = () => {
+  const rows = edge.inserts.filter(i => i.table === 'chat_match_events').map(i => i.row as { message: string; router_context: { first: string | null; recent: string[] } });
+  expect(rows).toHaveLength(1);
+  return { message: rows[0].message, first: rows[0].router_context.first, recent: rows[0].router_context.recent };
+};
+
+it('US-15 AC87: a new conversation stores no context', async () => {
+  edge.tables.chat_conversations = [];
+  await send(message());
+  expect(matchRow()).toEqual({ message: 'New synthetic question', first: null, recent: [] });
+});
+
+it('US-15 AC87: a stored conversation stores the first and last three user turns of the newest 20 rows', async () => {
+  edge.tables.chat_messages = stored(alternating(24)).reverse();
+  await send(message({ reply: true }));
+  expect(matchRow()).toEqual({ message: 'New synthetic question', first: 'Turn 4', recent: ['Turn 18', 'Turn 20', 'Turn 22'] });
+});
+
+it('US-15 AC87: each stored context turn is cut at 500 characters, control characters as spaces; the match row\'s question is cut the same way, the question row keeps the message as the bot read it', async () => {
+  edge.tables.chat_messages = stored([{ role: 'user', content: `a\tb${'q'.repeat(2500)}` }, { role: 'assistant', content: 'ok' }]);
+  await send(message({ reply: true, content: `line one\nline two\u0007bell ${'z'.repeat(2100)}` }));
+  const cut = `a b${'q'.repeat(497)}`;
+  const row = matchRow();
+  expect({ first: row.first, recent: row.recent }).toEqual({ first: cut, recent: [cut] });
+  expect(row.message).toBe(`line one line two bell ${'z'.repeat(2100)}`.slice(0, 500));
+  // The stored question row keeps the message as the bot read it, not the router's copy: whitespace
+  // collapsed by the mention strip, a control character kept, cut at Discord's 2,000.
+  const userRows = edge.inserts.filter(i => i.table === 'chat_messages' && i.row.role === 'user').map(i => i.row.content);
+  expect(userRows).toEqual([`line one line two\u0007bell ${'z'.repeat(2100)}`.slice(0, 2000)]);
+});
+
+it('US-15 AC87: a thread stores every member\'s message as context, as the router read it', async () => {
+  const at = (n: number) => Date.parse(NOW) - (10 - n) * 1000;
+  await send(message({ thread: [
+    { author: { id: 'someone-else', bot: false }, content: 'Opener', createdTimestamp: at(1) },
+    { author: { id: 'bot', bot: true }, content: 'An answer', createdTimestamp: at(2) },
+    { author: { id: 'author', bot: false }, content: 'Mine', createdTimestamp: at(3) },
+  ] }));
+  expect(matchRow()).toEqual({ message: 'New synthetic question', first: 'Opener', recent: ['Opener', 'Mine'] });
+});
+
+it('US-15 AC87: a spam turn sends nothing and still stores its context', async () => {
+  edge.tables.chat_messages = stored(alternating(4)).reverse();
+  edge.model!.classifierSays = 'SPAM';
+  const incoming = message({ reply: true });
+  edge.listeners.get('message')!(incoming);
+  for (let i = 0; i < 200; i++) await Promise.resolve();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(incoming.reply).not.toHaveBeenCalled();
+  expect(edge.capture).not.toHaveBeenCalled();
+  expect(matchRow()).toEqual({ message: 'New synthetic question', first: 'Turn 0', recent: ['Turn 0', 'Turn 2'] });
 });

@@ -94,7 +94,7 @@ const allText = () => [logged.join('\n'),
   inspect([edge.capture.mock.calls, edge.captureMessage.mock.calls], { depth: null, showHidden: true })].join('\n');
 
 const completion = (content: string) => ({ content, usage: { inputTokens: 1, outputTokens: 1, cacheCreationTokens: 0, cacheReadTokens: 0 },
-  isFallback: false, routerResult: null, classifier: { classification: 'ANSWER', routerSkipped: true } });
+  isFallback: false, turn: { current: '', recent: [] }, routerResult: null, classifier: { classification: 'ANSWER', routerSkipped: true } });
 
 let stop: () => void;
 let logged: string[];

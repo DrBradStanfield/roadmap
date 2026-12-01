@@ -29,7 +29,7 @@ export interface RouterTurn {
  * the YouTube parent comment and the follow-up author's earlier replies
  * (buildRouterThreadHistory).
  */
-export function routerTurn(message: string, history: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>): RouterTurn {
+function routerTurn(message: string, history: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>): RouterTurn {
   const user = history.filter(m => m.role === 'user').map(m => sanitizeForRouter(m.content));
   return { current: sanitizeForRouter(message), first: user[0], recent: user.slice(-3) };
 }
