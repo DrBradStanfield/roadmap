@@ -16,7 +16,7 @@ const LATER = '2026-12-02T09:00:00.000Z';
 
 /** The declared limit, only when a plain number is the whole right-hand side of its line. */
 const declaredMax = (source: string): string | undefined =>
-  source.match(/static let doseMax: Double = (\d+(?:\.\d+)?)[ \t]*$/m)?.[1];
+  source.match(/^[ \t]*static let doseMax: Double = (\d+(?:\.\d+)?)[ \t]*$/m)?.[1];
 
 describe('US-06 AC25: the phone dose limit matches the web', () => {
   it('TypedNumber.doseMax is SUPPLEMENT_DOSE_MAX', () => {
@@ -26,7 +26,7 @@ describe('US-06 AC25: the phone dose limit matches the web', () => {
   });
 
   it('the dose box is the one that carries it', () => {
-    expect(swift).toMatch(/static let dose = TypedNumber\([^)]*limit: doseMax\)/);
+    expect(swift).toMatch(/^[ \t]*static let dose = TypedNumber\([^)]*limit: doseMax\)/m);
   });
 
   it('the matcher takes only a whole literal, never the first number of an expression', () => {
@@ -35,6 +35,7 @@ describe('US-06 AC25: the phone dose limit matches the web', () => {
     expect(declaredMax(line('99999.99'))).toBe('99999.99');
     expect(declaredMax(line('99999 + 1'))).toBeUndefined();
     expect(declaredMax(line('99999 // web'))).toBeUndefined();
+    expect(declaredMax('    // static let doseMax: Double = 99999\n'), 'a commented-out line').toBeUndefined();
   });
 });
 
