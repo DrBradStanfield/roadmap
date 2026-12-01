@@ -1,2 +1,2 @@
 id,section,title,status,evidence,pr,durability_check,needs_brad
-W2-3,"S1 tools, scripts, CI",Stop tracking built storefront bundles in git,not started,git ls-files still lists extensions/health-tool-widget/assets/*.js and *.css,,,yes
+W2-3,"S1 tools, scripts, CI",Stop tracking built storefront bundles in git,not started,"Decided 2026-11-26, not started: Brad chose to stop tracking the built storefront bundles (docs/decisions-for-brad.md, Decided, line 153; recorded in 02a1590c0). needs_brad stays yes as the class marker (deploy). git ls-files still lists extensions/health-tool-widget/assets/*.js and *.css",,,yes
