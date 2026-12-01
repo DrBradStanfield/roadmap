@@ -744,6 +744,17 @@ describe('forms (AC8)', () => {
     expect(data.screeningNote).toBe('Some screening questions depend on your sex. Add it in About you.');
   });
 
+  // US-62 AC42: the engine's note is health-core's screeningNote, the web's own words.
+  it('with an age and sex and no question that applies, says none applies yet; with a question, no note', () => {
+    const young = myData(edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
+      { kind: 'profile', sex: 'male', birthYear: 2006, birthMonth: 1, height: 175 }), NOW);
+    expect(young.screenings).toEqual([]);
+    expect(young.screeningNote).toBe('No screening questions apply at your age and sex yet.');
+    const asked = myData(man60(), NOW);
+    expect(asked.screenings.length).toBeGreaterThan(0);
+    expect(asked.screeningNote).toBeNull();
+  });
+
   // US-07 AC1k: from 86 with no sex no cancer group applies, so the app draws no empty cancer section and says why.
   it('from 86 with no sex, shows no empty cancer section and says the sexed questions wait for sex', () => {
     const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
