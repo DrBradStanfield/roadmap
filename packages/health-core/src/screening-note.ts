@@ -1,6 +1,6 @@
 // The note Cancer screening shows where no screening question applies (US-62 AC41). The iPhone's
-// approved words; its engine keeps its own copy (ios/engine/my-data-forms.ts buildForms) until it
-// reads this one (lead W1-5b).
+// approved words, the one copy both clients read: the web's plan-forms.ts and the iPhone engine's
+// my-data-forms.ts buildForms (US-62 AC42).
 import type { FormSection } from './input-form';
 
 /** The note, or null while any screening question applies. */
