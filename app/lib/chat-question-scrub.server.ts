@@ -111,14 +111,19 @@ const mayStandFor = (kind: string, span: string, after: string) => covers(kind, 
 
 /** Lower-case words a proper noun may hold ("University of Otago", "van Dijk"). */
 const JOINERS = new Set(['of', 'the', 'de', 'da', 'di', 'du', 'del', 'la', 'le', 'van', 'von', 'der', 'den']);
+const isCapitalOrJoiner = (w: string) => /^\p{Lu}/u.test(w) || JOINERS.has(w);
 /**
  * Is `span` a proper noun: no digit, and every word starting with a capital
  * letter or a joining word, the first a capital (US-15 AC44c)? So "Alice has
  * cancer" is not a name. A single capitalised drug name still passes (AC44).
+ * Any character but a letter, a combining accent or an apostrophe also starts
+ * a word, so "Jane,metformin" and "Stratford-upon-Avon" are not a name, and
+ * "O'Brien-Jones" is (AC44g).
  */
 function isProperNoun(span: string): boolean {
   const words = span.split(' ');
-  return !DIGIT.test(span) && /^\p{Lu}/u.test(span) && words.every((w) => /^\p{Lu}/u.test(w) || JOINERS.has(w));
+  return !DIGIT.test(span) && /^\p{Lu}/u.test(span) &&
+    words.every((w) => isCapitalOrJoiner(w) && w.split(/[^\p{L}\p{M}'’]+/u).every((p) => !p || isCapitalOrJoiner(p)));
 }
 
 /**
