@@ -64,4 +64,22 @@ describe('US-25 AC33: the number box table, generated from health-core', () => {
     const pinned = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
     expect(pinned, 'the table changed: check the Swift port against each changed case, then update tableSHA256').toBe(hash);
   });
+
+  // CI runs no Swift, so a width changed only in Swift is caught here too: each declaration
+  // must be one whole line of plain numbers, or the match fails.
+  it('the Swift widths equal TYPED_NUMBER_FIELDS', () => {
+    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmap/MyData/TypedNumber.swift'), 'utf8');
+    const field = (name: string, limit = '') => {
+      const m = new RegExp(`^[ \\t]*static let ${name} = TypedNumber\\(whole: (\\d+), decimals: (\\d+)${limit}\\)[ \\t]*$`, 'm').exec(swift);
+      expect(m, `TypedNumber.${name} is declared on one line`).not.toBeNull();
+      return { whole: Number(m?.[1]), decimals: Number(m?.[2]) };
+    };
+    expect(field('pressure')).toEqual(TYPED_NUMBER_FIELDS.pressure);
+    expect(field('value')).toEqual(TYPED_NUMBER_FIELDS.value);
+    const { limit, ...dose } = TYPED_NUMBER_FIELDS.dose;
+    expect(field('dose', ', limit: doseMax')).toEqual(dose);
+    const doseMax = /^[ \t]*static let doseMax: Double = (\d+(?:\.\d+)?)[ \t]*$/m.exec(swift)?.[1];
+    expect(doseMax, 'TypedNumber.doseMax is a plain number').toBeDefined();
+    expect(Number(doseMax)).toBe(limit);
+  });
 });
