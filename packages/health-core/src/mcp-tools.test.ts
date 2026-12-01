@@ -4217,7 +4217,7 @@ describe('US-65 AC3 — write tools never echo a hidden value', () => {
   });
 });
 
-// US-65 AC3b: correct_value repairs a hidden lab row whose name or unit is not text, as the CLI does (AC3a).
+// US-65 AC3b: correct_value corrects a hidden lab row whose name or unit is not text, as the CLI does (AC3a).
 describe('US-65 AC3b: correct_value on a lab row whose name or unit is not text', () => {
   const ajv = new Ajv2020({ allErrors: true, validateFormats: false });
   const published = ajv.compile(MCP_TOOLS.find((t) => t.name === 'correct_value')!.outputSchema);
