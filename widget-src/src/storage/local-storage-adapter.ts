@@ -76,7 +76,7 @@ export function clearLocalNamedFiles(): void {
   } catch (error) {
     // A missing fence could let an old tab write erased content back. Do not
     // report completed cleanup if invalidation could not be stored.
-    throw new StorageError('Could not complete on-device history cleanup.', undefined, error, undefined, undefined, 'refused');
+    throw new StorageError('Could not complete on-device history cleanup.', undefined, error, undefined, fullReason(error), 'refused');
   }
 }
 

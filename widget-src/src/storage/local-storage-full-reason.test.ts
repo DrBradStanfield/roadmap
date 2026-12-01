@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROADMAP_FILE_NAME, StorageError } from '@roadmap/health-core/adapter';
-import { FULL, LocalStorageAdapter } from './local-storage-adapter';
+import { clearLocalNamedFiles, FULL, LocalStorageAdapter } from './local-storage-adapter';
 
 const RECORD_KEY = 'health_roadmap_file_v2';
 const REV_KEY = RECORD_KEY + '_rev';
@@ -61,10 +61,17 @@ describe('US-09 AC69: a full device store names its reason', () => {
     expect({ reason: error?.reason, outcome: error?.outcome }).toEqual({ reason: 'storage-full', outcome: 'refused' });
   });
 
+  it('the erase fence refused for a full store: storage-full, refused, its own words', () => {
+    refuse(() => true, full);
+    const error = caught(() => clearLocalNamedFiles());
+    expect({ message: error.message, reason: error.reason, outcome: error.outcome }).toEqual({ message: 'Could not complete on-device history cleanup.', reason: 'storage-full', outcome: 'refused' });
+  });
+
   it('a write refused for another reason (blocked storage) names no reason', async () => {
     refuse(() => true, blocked);
     const record = caught(() => new LocalStorageAdapter().writeSync(ROADMAP_FILE_NAME, { meta: { lamport: 1 } }, null));
     const document = await new LocalStorageAdapter().writeDocument('a.pdf', new Blob(['%PDF synthetic'])).then(() => null, (e: StorageError) => e);
-    expect([record.reason, document?.reason]).toEqual([undefined, undefined]);
+    const fence = caught(() => clearLocalNamedFiles());
+    expect([record.reason, document?.reason, fence.reason]).toEqual([undefined, undefined, undefined]);
   });
 });
