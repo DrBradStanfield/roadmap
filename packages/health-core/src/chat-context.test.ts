@@ -12,7 +12,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { buildChatContextJson, chatContextOf, NO_SEX_CHAT_RULE } from './chat-context';
 import { NEEDS_SEX, withLabEgfr } from './plan';
 import { calculateHealthResults } from './calculations';
-import { medicationsToInputs, METRIC_TO_FIELD } from './mappings';
+import { medicationsToInputs, METRIC_TO_FIELD, screeningsToInputs } from './mappings';
 import { HISTORY_CAP_PER_METRIC } from './measurement-history';
 import type { HealthInputs } from './types';
 import type { ApiMedication, ApiScreening } from './mappings';
@@ -124,7 +124,9 @@ describe('US-15 AC11: nothing reaches the prompt unless it is allowlisted or bou
     const { json, context } = contextFor([], [
       scr('colorectal_last_date', INJECTION),
       scr('breast_last_date', '2025-03'),
-      scr('lung_pack_years', '9999'),
+      // Out of the range the plan checks (pack-years over 200 counts in both: AC90).
+      scr('colorectal_followup_interval_years', '11'),
+      scr('lung_pack_years', INJECTION),
       scr('prostate_psa_value', '1.2abc'),
       scr('dexa_result', INJECTION),
       scr('free_text', INJECTION),
@@ -188,6 +190,24 @@ describe('US-15 AC11: nothing reaches the prompt unless it is allowlisted or bou
     const { context } = contextFor([], [scr('lung_pack_years', '0x10'), scr('prostate_psa_value', '4,5')]);
     expect(context.screenings).toEqual({ prostatePsaValue: 4.5 });
     expect(contextFor([], [scr('lung_pack_years', '1e1')]).context.screenings).toEqual({});
+  });
+
+  // H87: the plan counts a pack-years answer over the form's 200 (from an assistant or an older
+  // file); the chat's copy dropped it, so the chat's plan had no lung card the plan showed.
+  it('US-15 AC90: the chat counts a pack-years answer over 200 as the plan does', () => {
+    const rows = [scr('lung_smoking_history', 'current_smoker'), scr('lung_pack_years', '250')];
+    expect(screeningsToInputs(rows).lungPackYears).toBe(250);
+    const { context } = contextFor([], rows);
+    expect(context.screenings).toEqual({ lungSmokingHistory: 'current_smoker', lungPackYears: 250 });
+    const lung = ids(context).filter(id => id.startsWith('screening-lung'));
+    expect(lung).toEqual(ids(contextFor([], [rows[0], scr('lung_pack_years', '30')]).context).filter(id => id.startsWith('screening-lung')));
+    expect(lung).not.toEqual([]);
+  });
+
+  it('US-15 AC90: an unreadable screening number is still left out, as the plan leaves it out', () => {
+    const rows = [scr('lung_pack_years', '-5x'), scr('prostate_psa_value', '20000'), scr('colorectal_followup_interval_years', '11')];
+    expect(contextFor([], rows).context.screenings).toEqual({});
+    expect(JSON.parse(JSON.stringify(screeningsToInputs(rows)))).toEqual({});
   });
 
   it('US-15 AC11: drops history under a metric not on the list, and points out of range', () => {

@@ -53,8 +53,8 @@
  *     as UNLISTED; it reads any finite dose as the widget does. Neither an
  *     unlisted name nor an out-of-range dose appears in this JSON.
  *   - screenings: screeningsToInputs over rows whose key is a SCREENING_KEY;
- *     a number parses whole into its range as the widget reads it
- *     (screeningNumber), and screeningsToInputs keeps a
+ *     a number goes on whole for screeningsToInputs to read as the plan
+ *     does (US-15 AC90), and screeningsToInputs keeps a
  *     date only if it is a real calendar date (a "last done" date no later
  *     than this month) and an option only if it is listed, as it does for
  *     the widget's plan.
@@ -83,7 +83,6 @@ import {
   type DatedMeasurement, type MeasurementHistoryMap,
 } from './measurement-history';
 import { calculateAge, calculateHealthResults, knownMinorOf, missingPlanInputs } from './calculations';
-import { screeningNumber } from './screening-inputs';
 import { comparatorOf, egfrAsPrinted, isComparator, isLimitField, limitOf, limitSIText, withoutLimit, withRowValue, type Comparator, type LimitField } from './lab-limits';
 import { localDay } from './merge';
 
@@ -424,10 +423,9 @@ function screeningRows(raw: unknown): Array<Pick<ApiScreening, 'screeningKey' | 
     const { screeningKey, value } = fields(row);
     if (typeof screeningKey !== 'string' || !(SCREENING_KEYS as readonly string[]).includes(screeningKey)) return [];
     if (typeof value !== 'string') return [];
-    // A number is checked by screeningNumber, whatever its length (US-06 AC14), and kept as typed, so
-    // screeningsToInputs reads the text the plan reads. The plan reads the PSA answer through screeningNumber
-    // too; it reads pack-years with no range check, so an answer over 200 counts there and not here (H87).
-    if (screeningRange(screeningKey)) return screeningNumber(screeningKey, value) === undefined ? [] : [{ screeningKey, value }];
+    // A number goes on whole, whatever its length, and screeningsToInputs reads it as it does for the
+    // plan: one reading, so a pack-years answer over 200 counts in both (US-06 AC14, US-15 AC90).
+    if (screeningRange(screeningKey)) return [{ screeningKey, value }];
     return value.length > MAX_SCREENING_VALUE ? [] : [{ screeningKey, value }];
   });
 }
