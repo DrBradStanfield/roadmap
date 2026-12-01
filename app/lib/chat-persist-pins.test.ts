@@ -4,6 +4,7 @@
 // function (lead S-1) cannot widen what is stored, drop a cut or change a
 // failure path without a red test. The web turn's writes: api.chat-persist-pins.test.ts.
 // US-15 AC73 (lead S-1): each surface's event row is the one matchEventRow builds.
+// US-15 AC88 (lead S-1 step 4): each surface's answer row is the one answerRow builds.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 type Write =
@@ -25,10 +26,10 @@ const db = vi.hoisted(() => {
   };
 });
 
-// The real builder, watched, so a surface that builds its own event row fails AC73's tests.
+// The real builders, watched, so a surface that builds its own event or answer row fails AC73's or AC88's tests.
 vi.mock('./chat-persist.server', async (original) => {
   const real = await original<typeof import('./chat-persist.server')>();
-  return { ...real, matchEventRow: vi.fn(real.matchEventRow) };
+  return { ...real, matchEventRow: vi.fn(real.matchEventRow), answerRow: vi.fn(real.answerRow) };
 });
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 vi.mock('./supabase-client.server', () => ({
@@ -62,12 +63,13 @@ vi.mock('./supabase-client.server', () => ({
 import { persistConversation } from './discord-bot-persist.server';
 import { persistYouTubeTurn } from './youtube-bot-store.server';
 import { CHAT_MODEL } from './chat.server';
-import { matchEventRow } from './chat-persist.server';
+import { matchEventRow, answerRow } from './chat-persist.server';
 import type { RouterResult } from './chat-router.server';
 import type { ChatCompletionResult } from './chat.server';
 
 beforeEach(() => {
   vi.mocked(matchEventRow).mockClear();
+  vi.mocked(answerRow).mockClear();
   db.writes = [];
   db.fail = new Set();
   db.existing = null;
@@ -130,7 +132,23 @@ describe('US-15 AC70: every write a Discord turn makes', () => {
     expect(matchEventRow).toHaveBeenCalledTimes(1);
     expect(eventWrite()).toBe(vi.mocked(matchEventRow).mock.results[0].value);
   });
+
+  it('AC88: the answer row written is the one answerRow built, discord_message_id last', async () => {
+    await persistConversation(turn);
+    expect(answerRow).toHaveBeenCalledTimes(1);
+    expect(asstWrite()).toBe(vi.mocked(answerRow).mock.results[0].value);
+    expect(Object.keys(asstWrite()!)).toEqual([...ANSWER_KEYS, 'discord_message_id']);
+  });
+
+  it('AC88: a silent turn builds no answer row', async () => {
+    await persistConversation({ ...turn, silent: true });
+    expect(answerRow).not.toHaveBeenCalled();
+  });
 });
+
+const asstWrite = () => (db.writes.find((w) => w.op === 'insert' && w.row.role === 'assistant') as { row: Record<string, unknown> } | undefined)?.row;
+// The answer row's column order today, per surface (AC88 keeps the body byte for byte).
+const ANSWER_KEYS = ['id', 'conversation_id', 'user_id', 'role', 'content', 'input_tokens', 'output_tokens', 'model', 'is_fallback', 'failure_mode', 'error_detail'];
 
 const eventWrite = () => (db.writes.find((w) => w.op === 'insert' && w.table === 'chat_match_events') as { row: unknown } | undefined)?.row;
 
@@ -199,6 +217,13 @@ describe('US-15 AC70: every write a YouTube turn makes', () => {
     expect(matchEventRow).toHaveBeenCalledTimes(1);
     expect(eventWrite()).toBe(vi.mocked(matchEventRow).mock.results[0].value);
   });
+
+  it('AC88: the answer row written is the one answerRow built, no discord_message_id', async () => {
+    await persistYouTubeTurn({ thread, outcome: answered, postedYoutubeId: 'yt-9' });
+    expect(answerRow).toHaveBeenCalledTimes(1);
+    expect(asstWrite()).toBe(vi.mocked(answerRow).mock.results[0].value);
+    expect(Object.keys(asstWrite()!)).toEqual(ANSWER_KEYS);
+  });
 });
 
 describe('US-15 AC73: matchEventRow, the one chat_match_events row', () => {
@@ -218,5 +243,27 @@ describe('US-15 AC73: matchEventRow, the one chat_match_events row', () => {
     expect(row.message).toBe('Is ApoB ' + 'x'.repeat(492));
     expect(row).toMatchObject({ matched_handles: ['apob'], router_latency_ms: 15, router_cache_hit: true, router_cache_read_tokens: 5, failure_mode: null });
     expect(matchEventRow({ ...base, routerResult: null })).toMatchObject(NOT_RUN);
+  });
+});
+
+describe('US-15 AC88: answerRow, the one assistant chat_messages row', () => {
+  const completion = { usage: { inputTokens: 3, outputTokens: 4 }, isFallback: true, failureMode: 'api-error', errorDetail: 'e'.repeat(600), model: 'other-model' };
+  const base = { id: 'a1', conversationId: 'c1', userId: 'u1', content: 'Stored text.', completion };
+
+  it('sets the frame and the answer columns; the error detail is cut to 500 characters', () => {
+    expect(answerRow(base)).toEqual({
+      id: 'a1', conversation_id: 'c1', user_id: 'u1', role: 'assistant', content: 'Stored text.',
+      input_tokens: 3, output_tokens: 4, model: 'other-model', is_fallback: true, failure_mode: 'api-error', error_detail: 'e'.repeat(500),
+    });
+  });
+
+  it('a result with no model is CHAT_MODEL\'s; no failure gives nulls', () => {
+    expect(answerRow({ ...base, completion: { usage: completion.usage, isFallback: false } })).toMatchObject({ model: CHAT_MODEL, failure_mode: null, error_detail: null });
+  });
+
+  it('discord_message_id is a column only when the surface names one, null included', () => {
+    expect(answerRow(base)).not.toHaveProperty('discord_message_id');
+    expect(answerRow({ ...base, discordMessageId: null })).toHaveProperty('discord_message_id', null);
+    expect(Object.keys(answerRow({ ...base, discordMessageId: 'm2' })).at(-1)).toBe('discord_message_id');
   });
 });

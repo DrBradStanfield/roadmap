@@ -76,7 +76,7 @@ export function clearLocalNamedFiles(): void {
   } catch (error) {
     // A missing fence could let an old tab write erased content back. Do not
     // report completed cleanup if invalidation could not be stored.
-    throw new StorageError('Could not complete on-device history cleanup.', undefined, error, undefined, undefined, 'refused');
+    throw new StorageError('Could not complete on-device history cleanup.', undefined, error, undefined, fullReason(error), 'refused');
   }
 }
 
@@ -168,7 +168,7 @@ export class LocalStorageAdapter implements StorageAdapter {
       localStorage.setItem(fileKey(fileName), written);
     } catch (error) {
       noteRecordSave(fileName, false);
-      throw new StorageError(FULL, undefined, error, undefined, undefined, 'refused'); // a setItem that throws stored nothing
+      throw new StorageError(FULL, undefined, error, undefined, fullReason(error), 'refused'); // a setItem that throws stored nothing
     }
     try {
       localStorage.setItem(versionKey(fileName), next);
@@ -183,8 +183,8 @@ export class LocalStorageAdapter implements StorageAdapter {
       noteRecordSave(fileName, safeGetItem(fileKey(fileName)) === written);
       // Not put back, the record may have stored: never a definite refusal (S69).
       throw restored
-        ? new StorageError(FULL, undefined, error, undefined, undefined, 'refused')
-        : new StorageError(FULL, 'This change may have been stored. Read the record again before trying it a second time.', error, undefined, undefined, 'may-have-landed');
+        ? new StorageError(FULL, undefined, error, undefined, fullReason(error), 'refused')
+        : new StorageError(FULL, 'This change may have been stored. Read the record again before trying it a second time.', error, undefined, fullReason(error), 'may-have-landed');
     }
     noteRecordSave(fileName, true);
     return { version: next };
@@ -237,7 +237,7 @@ export class LocalStorageAdapter implements StorageAdapter {
         undefined,
         error,
         undefined,
-        undefined,
+        fullReason(error),
         'refused',
       );
     }
@@ -245,6 +245,12 @@ export class LocalStorageAdapter implements StorageAdapter {
 }
 
 export const FULL = 'Could not save on this device (local storage may be full).';
+
+/** `storage-full` when the browser named a refused write a full store, as a full cloud is named
+ *  (US-09 AC69); any other refusal, blocked storage among them, names no reason. */
+function fullReason(error: unknown): 'storage-full' | undefined {
+  return error instanceof DOMException && error.name === 'QuotaExceededError' ? 'storage-full' : undefined;
+}
 
 /** This browser stores a copy of the record (US-09 AC49); unreadable storage stores none. */
 export function deviceRecordStored(): boolean {
