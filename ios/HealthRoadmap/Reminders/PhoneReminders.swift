@@ -26,7 +26,7 @@ struct PhoneReminders: Decodable, Equatable {
         /// What falls due that day. Never put on the lock screen.
         let categories: [String]
         /// The hour on the phone's clock it shows: the engine's NOTIFY_HOUR (US-25 AC32).
-        /// Nil only from an engine before it, which the phone never runs.
+        /// Nil only from an engine before it (a stale bundle); the app then uses its fallback 9:00.
         var hour: Int? = nil
     }
 

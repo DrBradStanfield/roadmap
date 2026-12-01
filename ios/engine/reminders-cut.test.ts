@@ -1,6 +1,7 @@
 // US-25 AC32: the engine alone decides how many reminders the phone schedules and at
 // what hour. Swift schedules what it is handed: each notification carries its hour, and
-// the list is already cut to iOS's 64, soonest first. The schedule is stubbed here so
+// the list is already cut to iOS's 64, soonest first; Swift's one hour literal is a fallback
+// for an engine that sends no hour, pinned equal below. The schedule is stubbed here so
 // each row makes an exact number of notification days.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -85,11 +86,43 @@ describe('US-25 AC32: the phone schedules the engine\'s list, cut and timed by t
     expect(out.notifications.map((n) => n.fireDay)).toEqual(items('2026-10-21', 64).map((item) => item.dueAt));
   });
 
-  it('the numbers are iOS\'s 64 and 9:00, written once, here', () => {
+  it('the numbers are iOS\'s 64 and 9:00', () => {
     expect(PHONE_REMINDER_LIMIT).toBe(64);
     expect(NOTIFY_HOUR).toBe(9);
-    const swift = readFileSync(join(__dirname, '../HealthRoadmap/Reminders/ReminderScheduler.swift'), 'utf8');
-    expect(swift, 'Swift holds no copy of the hour').not.toMatch(/static let hour\b/);
-    expect(swift, 'Swift holds no copy of the limit').not.toMatch(/static let limit\b|\.prefix\(\s*64\s*\)/);
+  });
+});
+
+const swift = readFileSync(join(__dirname, '../HealthRoadmap/Reminders/ReminderScheduler.swift'), 'utf8');
+/** Swift lines that cut a list: any `.prefix(`, `.dropLast(` or a `limit` constant. */
+const cuts = (source: string): string[] => source.split('\n').filter((line) => /\.prefix\(|\.dropLast\(|\blet limit\b/.test(line));
+/** The fallback hour, only when a plain number is the whole right-hand side of its line. */
+const fallbackHour = (source: string): string | undefined => source.match(/^[ \t]*static let fallbackHour = (\d+)[ \t]*$/m)?.[1];
+/** Every line that sets an hour to a number literal (`hour: 9`, `hour = 9`, `Hour = 9`). */
+const hourLiterals = (source: string): string[] => source.split('\n').filter((line) => /hour\w*\s*[:=]\s*\d/i.test(line));
+
+describe('US-25 AC32: ReminderScheduler.swift keeps no cut, and one hour: the fallback', () => {
+  it('makes no cut of the engine\'s list', () => {
+    expect(cuts(swift)).toEqual([]);
+  });
+
+  it('its fallback hour equals the engine\'s NOTIFY_HOUR, and is its only hour literal', () => {
+    expect(fallbackHour(swift), 'ReminderScheduler.swift declares fallbackHour as a plain number').toBeDefined();
+    expect(Number(fallbackHour(swift))).toBe(NOTIFY_HOUR);
+    expect(hourLiterals(swift)).toEqual(['    static let fallbackHour = 9']);
+  });
+
+  it('the matchers catch what they guard against', () => {
+    expect(cuts('for n in next.notifications.prefix(Self.limit) {')).toHaveLength(1);
+    expect(cuts('for n in next.notifications.prefix(64) {')).toHaveLength(1);
+    expect(cuts('    static let limit = 64')).toHaveLength(1);
+    expect(cuts('$0.hasPrefix(Self.prefix)')).toEqual([]);
+    const line = (rhs: string) => `    static let fallbackHour = ${rhs}\n`;
+    expect(fallbackHour(line('9'))).toBe('9');
+    expect(fallbackHour(line('9 * 1'))).toBeUndefined();
+    expect(fallbackHour(line('NOTIFY_HOUR'))).toBeUndefined();
+    expect(fallbackHour(line('9 // nine'))).toBeUndefined();
+    expect(hourLiterals('day: parts.first, hour: 9)')).toHaveLength(1);
+    expect(hourLiterals('    static let hour = 9')).toHaveLength(1);
+    expect(hourLiterals('day: parts.first, hour: hour)')).toEqual([]);
   });
 });

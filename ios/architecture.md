@@ -1243,7 +1243,7 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   app keeps the day each follow-up was first seen in `reminders-first-seen`, beside the
   opt-in in the folder backups leave out (D5), and sends it back through `remindersJson`'s
   optional `firstSeenJson`; the engine fires that morning (or the next if 09:00 has
-  passed, `NOTIFY_HOUR`, pinned equal to `ReminderScheduler.hour` by a test), or on its due
+  passed, `NOTIFY_HOUR`, the hour each notification carries), or on its due
   day if later, and every 90 days from it. Cleared whenever reminders are off, refused or
   erased, even if the engine failed; an item no longer a follow-up drops its entry; a lost
   entry fires once more, never in a loop; a kept day in the future heals. Never sent anywhere.
@@ -1251,6 +1251,17 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   change: remove our pending ones (ids start `reminder.`), add the soonest 64. One
   notification a day, however many things fall due on it (the words are generic, so two
   would be the same banner twice); ids are `reminder.<day>`, stable across refills.
+- **The engine owns the cut and the hour** (US-25 AC32, leads M2 and M3). `remindersJson`'s
+  answer is already the soonest 64 days (`PHONE_REMINDER_LIMIT`), and each notification
+  carries `hour` (`NOTIFY_HOUR`, 9 on the phone's clock), an optional return field, so the
+  bridge id did not move. Swift adds every notification it is handed, in order, with no cut
+  of its own, and builds each trigger from that `hour`. When `hour` is missing it uses
+  `ReminderScheduler.fallbackHour` (9), pinned equal to `NOTIFY_HOUR` by
+  `ios/engine/reminders-cut.test.ts`. This is insurance, not the normal path: anti-rollback
+  keeps an older delivered engine off the phone, but the project has no build phase that runs
+  `build-engine.mjs`, so an archive made without it bundles a stale engine. Dropping a
+  notification with no hour would turn that slip into check-ups nobody is reminded of, so it
+  shows at 9:00 instead. An app before the field ignores it and keeps its own 9:00.
 - **The opt-in is this phone's, not the record's.** It is a small file
   (`reminders-opt-in`) beside the record, in the folder backups leave out (D5), holding
   the record's erase epoch when it was given. A phone restored from a backup starts a new

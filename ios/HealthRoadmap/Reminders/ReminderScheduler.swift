@@ -43,6 +43,10 @@ final class ReminderScheduler {
 
     /// Our notifications, and only ours, start with this.
     nonisolated static let prefix = "reminder."
+    /// Insurance, never the normal path: the hour for a notification the engine sent without
+    /// one, as a stale bundled engine would (an archive made without build-engine.mjs). The
+    /// engine's `hour` always wins; a Node test keeps this equal to NOTIFY_HOUR (US-25 AC32).
+    static let fallbackHour = 9
 
     private let center: NotificationScheduling
     private let optInFile: URL
@@ -157,17 +161,16 @@ final class ReminderScheduler {
         center.removePending(ours)
         guard let next, optedIn, permission == .allowed else { return }
         // The engine's list is already cut to iOS's 64, soonest first, each with its hour (US-25 AC32).
-        for request in next.notifications.compactMap(Self.request(for:)) {
-            try? await center.add(request)
+        for notification in next.notifications {
+            try? await center.add(Self.request(for: notification))
         }
     }
 
     /// The notification for one day. The lock screen can be read by anyone holding
     /// the phone, so it says only that a check-up is due; which one is inside the app (D7).
-    /// Nil without the engine's hour, which only an engine before US-25 AC32 leaves out; the
-    /// phone never runs one (anti-rollback, ios/architecture.md), so nothing is dropped in practice.
-    static func request(for notification: PhoneReminders.Notification) -> UNNotificationRequest? {
-        guard let hour = notification.hour else { return nil }
+    /// At the engine's hour, or `fallbackHour` when it sent none, so no reminder is dropped.
+    static func request(for notification: PhoneReminders.Notification) -> UNNotificationRequest {
+        let hour = notification.hour ?? fallbackHour
         let content = UNMutableNotificationContent()
         content.title = "Dr Brad"
         content.body = "A check-up is due. Open the app to see which."

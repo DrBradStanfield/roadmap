@@ -88,7 +88,9 @@ by the orchestrator, not a fresh reviewer.
      build cannot be resubmitted, so build 4 went to beta review instead (2026-10-28), with
      the same external testers (no emails in this repo). The App Store review of build 3 is a
      separate submission and was not touched.
-   - **Next build:** an agent shell cannot upload (no App Store Connect token). The shell
+   - **Next build:** an agent shell cannot upload (no App Store Connect token). First,
+     `node ios/scripts/build-engine.mjs`: the project has no build phase that runs it, so an
+     archive made without it bundles whatever engine was last built (US-25 AC32). Then the shell
      archives (`xcodebuild archive … -allowProvisioningUpdates` into
      ~/Library/Developer/Xcode/Archives), then the session clicks Organizer › Distribute App ›
      App Store Connect › Distribute. Xcode at the click tier is enough: background clicks, no
