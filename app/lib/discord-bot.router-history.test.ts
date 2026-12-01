@@ -175,13 +175,17 @@ it('US-15 AC87: a stored conversation stores the first and last three user turns
   expect(matchRow()).toEqual({ message: 'New synthetic question', first: 'Turn 4', recent: ['Turn 18', 'Turn 20', 'Turn 22'] });
 });
 
-it('US-15 AC87: each stored context turn is cut at 500 characters, control characters as spaces; the question is stored as sent', async () => {
+it('US-15 AC87: each stored context turn is cut at 500 characters, control characters as spaces; the match row\'s question is cut the same way, the question row keeps the message as the bot read it', async () => {
   edge.tables.chat_messages = stored([{ role: 'user', content: `a\tb${'q'.repeat(2500)}` }, { role: 'assistant', content: 'ok' }]);
-  await send(message({ reply: true, content: `line one\nline two ${'z'.repeat(2100)}` }));
+  await send(message({ reply: true, content: `line one\nline two\u0007bell ${'z'.repeat(2100)}` }));
   const cut = `a b${'q'.repeat(497)}`;
   const row = matchRow();
   expect({ first: row.first, recent: row.recent }).toEqual({ first: cut, recent: [cut] });
-  expect(row.message).toBe(`line one line two ${'z'.repeat(2100)}`.slice(0, 500));
+  expect(row.message).toBe(`line one line two bell ${'z'.repeat(2100)}`.slice(0, 500));
+  // The stored question row keeps the message as the bot read it, not the router's copy: whitespace
+  // collapsed by the mention strip, a control character kept, cut at Discord's 2,000.
+  const userRows = edge.inserts.filter(i => i.table === 'chat_messages' && i.row.role === 'user').map(i => i.row.content);
+  expect(userRows).toEqual([`line one line two\u0007bell ${'z'.repeat(2100)}`.slice(0, 2000)]);
 });
 
 it('US-15 AC87: a thread stores every member\'s message as context, as the router read it', async () => {

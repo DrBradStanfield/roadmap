@@ -360,8 +360,7 @@ async function handleMessage(message: GuildMessage): Promise<void> {
 
     // Fire-and-forget: persist the conversation and the router event.
     // All DB errors go to Sentry but never block the Discord response.
-    // 'store' covers building the stored text (sentText, the history find and
-    // filter) as well as the write.
+    // 'store' covers building the stored text (sentText) as well as the write.
     stage = 'store';
     persistConversation({
       conversationId,
