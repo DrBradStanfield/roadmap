@@ -344,6 +344,22 @@ final class MyHealthTests: XCTestCase {
         XCTAssertNil(MetricDetailView.otherEgfr(try XCTUnwrap(plain.bloodTests.first { $0.metric == "creatinine" }), in: plain), "no lab eGFR, no link")
     }
 
+    /// The lab eGFR's page links to creatinine as the engine says (health-core creatinineLinkShows),
+    /// and not at all from an engine that says nothing (US-73 AC15).
+    func testTheCreatinineLinkFollowsTheEngine_US73_AC15() throws {
+        let noCreatinine = try drawn(try record(labs: [Self.lab("e1", "egfr", 72, Self.egfrUnit, "2026-07-01")])).myData
+        let lone = try XCTUnwrap(noCreatinine.labTests?.first(where: HealthPage.isLabEgfr))
+        XCTAssertEqual(noCreatinine.creatinineLink, false)
+        XCTAssertNil(MetricDetailView.otherEgfr(lone, in: noCreatinine), "no creatinine value, no link")
+        var data = try drawn(try kidneysAndWaist()).myData
+        let lab = try XCTUnwrap(data.labTests?.first(where: HealthPage.isLabEgfr))
+        XCTAssertEqual(data.creatinineLink, true)
+        data.creatinineLink = false
+        XCTAssertNil(MetricDetailView.otherEgfr(lab, in: data), "the engine's word, not the app's")
+        data.creatinineLink = nil
+        XCTAssertNil(MetricDetailView.otherEgfr(lab, in: data), "an older engine sends none: no link")
+    }
+
     /// Waist's own value sets the column when there is no ratio (no height).
     func testTheWaistRowSetsTheColumnWithoutARatio_US73_AC7() throws {
         // No height, so no ratio; no weight or HbA1c, so only waist can set the column.
