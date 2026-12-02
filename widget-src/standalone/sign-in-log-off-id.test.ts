@@ -38,6 +38,7 @@ function makeStorage(onChange: (key: string) => void): Storage {
       const changed = values.get(key) !== String(value);
       values.set(key, String(value));
       if (changed) onChange(key);
+      if (key === logOffAfterKey) values.set(LOG_OFF_ID_KEY, 'other-tab-log-off'); // another tab's log-off, in that instant
     },
     removeItem: (key: string) => {
       if (values.delete(key)) onChange(key);
@@ -55,6 +56,8 @@ let logOffDuringExchange = false;
 /** A key this browser refuses to store, as a full or a blocked device store does. */
 let refusedKey: string | null = null;
 let refused: 'full' | 'blocked' = 'full';
+/** A key whose write another tab's log-off follows at once. */
+let logOffAfterKey: string | null = null;
 async function fakeFetch(input: RequestInfo | URL): Promise<Response> {
   const url = String(input);
   calls.push(url);
@@ -93,6 +96,7 @@ beforeEach(async () => {
   logOffDuringExchange = false;
   refusedKey = null;
   refused = 'full';
+  logOffAfterKey = null;
   capture.mockClear();
   vi.stubGlobal('fetch', vi.fn(fakeFetch));
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -175,6 +179,40 @@ describe.each(['dropbox', 'google-drive'] as const)('US-09 AC45: a %s sign-in ac
     expect(booted.refused).toBeUndefined();
     expect(calls.some((url) => url.endsWith(PROVIDER[cloud].exchange))).toBe(true);
     expect(saved(cloud)).toEqual(saved(cloud).map(() => null));
+  });
+
+  it('US-09 AC72: a sign-in whose tokens were saved but whose chosen provider a full store refuses opens as a guest and says the storage is full', async () => {
+    await startSignIn(cloud);
+    refusedKey = BACKEND_KEY;
+    refused = 'full';
+
+    const booted = await returningTab(cloud);
+    expect(booted.backend).toBe('local');
+    expect(booted.refused).toBe(STORAGE_FULL);
+    expect(localStorage.getItem(BACKEND_KEY)).toBeNull();
+    expect(localStorage.getItem(PROVIDER[cloud].saved[0])).not.toBeNull(); // today the saved tokens stay (a question for the owner)
+    expect(capture).not.toHaveBeenCalled(); // a full device store is not a defect
+  });
+
+  it('US-09 AC72: a chosen provider blocked storage refuses, not full, ends as before, with no line', async () => {
+    await startSignIn(cloud);
+    refusedKey = BACKEND_KEY;
+    refused = 'blocked';
+
+    const booted = await returningTab(cloud);
+    expect(booted.backend).toBe('local');
+    expect(booted.refused).toBeUndefined();
+    expect(localStorage.getItem(BACKEND_KEY)).toBeNull();
+  });
+
+  it('US-09 AC72: a log-off in another tab right after the tokens are saved refuses the chosen provider, with no line', async () => {
+    await startSignIn(cloud);
+    logOffAfterKey = PROVIDER[cloud].saved.at(-1)!;
+
+    const booted = await returningTab(cloud);
+    expect(booted.backend).toBe('local');
+    expect(booted.refused).toBeUndefined();
+    expect(localStorage.getItem(BACKEND_KEY)).toBeNull();
   });
 
   it('control: a return with no log-off in between signs in', async () => {

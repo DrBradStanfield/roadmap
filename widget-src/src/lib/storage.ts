@@ -407,9 +407,10 @@ export function newLogOffId(): void {
 export function setSignIn(key: string, value: object | string, gen: LogOffId): boolean {
   return writeSignIn(key, value, gen) === 'saved';
 }
-/** As setSignIn, naming a write the browser refused as full (US-09 AC71). */
+/** How a sign-in write ended; `storage-full` when the browser refused it as full (US-09 AC71). */
 export type SignInWrite = 'saved' | 'refused' | 'storage-full';
-function writeSignIn(key: string, value: object | string, gen: LogOffId): SignInWrite {
+/** As setSignIn, naming a write the browser refused as full (US-09 AC71, AC72). */
+export function writeSignIn(key: string, value: object | string, gen: LogOffId): SignInWrite {
   if (ownLogOffBegun || gen !== logOffId()) return 'refused';
   try {
     localStorage.setItem(key, signInText(value, gen));

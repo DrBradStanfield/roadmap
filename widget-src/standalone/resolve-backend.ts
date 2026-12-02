@@ -9,7 +9,7 @@ import { googleDriveConfig } from './google-config';
 import {
   connectRefusal,
   liftLocalInto,
-  rememberSignIn,
+  rememberBackend,
   reportConnectFailure,
   resolveRemembered,
   type ResolvedBackend,
@@ -47,13 +47,16 @@ export async function resolveBackend(): Promise<{ resolved: ResolvedBackend; ref
     refused = signInEndedLine(error) ?? reportConnectFailure(error, 'dropbox');
   }
   // A returned adapter saved its own sign-in under the log-off id it began
-  // under (US-09 AC45); otherwise the page opens as if nothing was tried.
-  if (resumed && rememberSignIn(true, 'dropbox', resumed.gen)) {
+  // under (US-09 AC45); otherwise the page opens as if nothing was tried,
+  // saying so only when a full store refused the chosen provider (AC72).
+  const kept = resumed && rememberBackend('dropbox', resumed.gen);
+  if (resumed && kept === 'saved') {
     markSyncPending();
     await liftLocalInto(resumed, 'dropbox');
     trackProductEvent('cloud_connect_success', { provider: 'dropbox' });
     return { resolved: { adapter: resumed, backend: 'dropbox' } };
   }
+  if (kept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
 
   // Returning from a Google Drive OAuth redirect? (Each completeRedirect only
   // claims a ?code that its own PKCE session entry initiated.)
@@ -63,12 +66,14 @@ export async function resolveBackend(): Promise<{ resolved: ResolvedBackend; ref
   } catch (error) {
     refused = connectRefusal(error) ?? signInEndedLine(error) ?? reportConnectFailure(error, 'google-drive');
   }
-  if (gdResumed && rememberSignIn(true, 'google-drive', gdResumed.gen)) {
+  const gdKept = gdResumed && rememberBackend('google-drive', gdResumed.gen);
+  if (gdResumed && gdKept === 'saved') {
     markSyncPending();
     await liftLocalInto(gdResumed, 'google-drive');
     trackProductEvent('cloud_connect_success', { provider: 'google-drive' });
     return { resolved: { adapter: gdResumed, backend: 'google-drive' } };
   }
+  if (gdKept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
 
   return { resolved: await resolveRemembered(), refused };
 }
