@@ -606,6 +606,7 @@ describe('US-36 AC1 — file_results runs here: the receipt lives in this proces
     const data = OUTPUTS.file_results.parse(propose.result!.structuredContent);
     expect(data.candidates.map((c) => [c.metric, c.slot.state])).toEqual([['ldl', 'free'], ['ferritin', 'free']]);
     expect(data.receipt).toMatch(/^[0-9a-f-]{36}$/); // the payload id, unsealed: no key locally, one user, one process
+    expect(data).not.toHaveProperty('receiptFrom'); // US-35 AC20: no pause here, so no start time
     expect(readFileSync(path, 'utf8')).toBe(before);
     expect(readdirSync(dir)).toEqual(['health-roadmap.json']); // nothing parked beside the record
 

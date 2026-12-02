@@ -107,6 +107,67 @@ describe('US-36 AC7a — a long report split over file_results calls', () => {
     expect(letter.next).not.toContain(SPLIT);
   });
 
+  // US-36 AC7b: a part whose every row the server refused filed no candidate,
+  // so its `next` said to commit with no split line; that commit files the
+  // report, and the corrected re-send and the other parts are then
+  // already_imported. A part that sent rows is told to send the rest first,
+  // whether or not a row was kept.
+  const ldl = { metric: 'ldl', printedName: 'LDL Cholesterol' };
+  it.each([
+    ['a unit the metric is not measured in (the property run\'s counterexample)', [{ ...ldl, value: 7964.974915975763, unit: 'zz㏨⦉𐫜🞿ÅῪ𞤨ಹ𐺃' }]],
+    ['the metric key sent as the printed name', [{ metric: 'ldl', printedName: 'ldl', value: 2.8, unit: 'mmol/L' }]],
+    ['a day that has not happened', [{ metric: 'Ferritin', printedName: 'Ferritin', value: 180, unit: 'ug/L', recordedAt: '2026-09-02' }]],
+    ['a number outside the range', [{ ...ldl, value: 1e7, unit: 'mmol/L' }]],
+    ['an upside-down blood pressure pair, both halves withheld', [
+      { metric: 'systolic_bp', printedName: 'Systolic BP', value: 80, unit: 'mmHg' },
+      { metric: 'diastolic_bp', printedName: 'Diastolic BP', value: 120, unit: 'mmHg' },
+    ]],
+  ])('US-36 AC7b: a part whose every row was refused (%s) is told to send the other parts before any commit', async (_case, values) => {
+    const { call } = setup();
+    const read = await call('file_results', part(values));
+    expect(read.candidates).toEqual([]);
+    expect(read.unrecognized.length).toBeGreaterThan(0);
+    expect(read.next.split('\n')).toContain(SPLIT);
+    expect(read.next.indexOf(SPLIT)).toBeLessThan(read.next.indexOf('Then call file_results with commit'));
+    expect(read.next).toContain(`Then call file_results with commit ${PER_RECEIPT}`);
+  });
+
+  it('control: US-36 AC7b, a part with one row kept and one refused is told to split', async () => {
+    const { call } = setup();
+    const read = await call('file_results', part([{ ...ldl, value: 2.8, unit: 'mmol/L' }, { ...ldl, value: 1e7, unit: 'mmol/L' }]));
+    expect(read.candidates).toHaveLength(1);
+    expect(read.next.split('\n')).toContain(SPLIT);
+  });
+
+  it('control: US-36 AC7b, a lab report sent with its document block and no values is not told to split', async () => {
+    const { call } = setup();
+    const read = await call('file_results', { sourceFileName: 'Results.pdf', classification: 'lab_report', collectedOn: DAY, document: { title: 'Synthetic panel', type: 'pathology_report', date: DAY } });
+    expect(read.next).toContain('Then call file_results with commit');
+    expect(read.next).not.toContain(SPLIT);
+  });
+
+  it('control: US-36 AC7b, the refused part committed as told, the corrected row is already_imported and offers nothing', async () => {
+    const { sync, call, commit } = setup();
+    const refused = await call('file_results', part([{ ...ldl, value: 2.8, unit: 'zz' }]));
+    await commit(refused.receipt, []);
+    const fixed = await call('file_results', part([{ ...ldl, value: 2.8, unit: 'mmol/L' }]));
+    expect(fixed.files[0].status).toBe('already_imported');
+    expect(fixed.candidates).toEqual([]);
+    expect((await sync.load()).labValues).toEqual([]);
+  });
+
+  it('control: US-36 AC7b, following the line, the corrected row re-sent before any commit lands with the refused part\'s receipt committed too', async () => {
+    const { sync, call, commit } = setup();
+    const refused = await call('file_results', part([{ ...ldl, value: 2.8, unit: 'zz' }]));
+    const fixed = await call('file_results', part([{ ...ldl, value: 2.8, unit: 'mmol/L' }]));
+    expect(fixed.files[0].status).toBe('extracted');
+    await commit(refused.receipt, []);
+    await commit(fixed.receipt, fixed.candidates.map((c) => c.id));
+    const file = await sync.load();
+    expect(file.labValues.map((l) => [l.metricName, l.value])).toEqual([['ldl', 2.8]]);
+    expect(file.documents.filter((d) => d.sourceFileName === 'Results.pdf')).toHaveLength(1);
+  });
+
   it('the folder route, which reads whole files itself, is not told to split', async () => {
     const { call } = setup();
     const folder = await call('import_documents', {});

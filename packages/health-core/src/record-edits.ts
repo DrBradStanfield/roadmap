@@ -44,7 +44,7 @@ import { CORE_BLOOD_UNITS, createLabValue, createMeasurement, recordSchemaVersio
 import { canonicalToReported, reportedToCanonical, UNIT_DEFS, type MetricType } from './units';
 import { comparatorOf, type Comparator } from './lab-limits';
 import { formatLabValue, LAB_DAY_REFUSAL, labNumberText, labUnitRefusalLine, savedLabText } from './lab-series';
-import { withEffectiveComparator } from './readable-rows';
+import { asText, withEffectiveComparator } from './readable-rows';
 import { healthInputSchema, type MeasurementSource, METRIC_TYPES, PRESSURE_ORDER, pressureInverted } from './validation';
 import type { MEASUREMENT_REFUSAL_REASONS } from './product-events';
 
@@ -653,7 +653,7 @@ export function correctValue(file: RoadmapFile, request: CorrectValueRequest): E
   const labRow = lab as FileLabValue;
   const entry = resolveLabCatalogEntry(labRow.metricName);
   if (request.unit !== undefined && !entry) {
-    return reject('unknown-unit', `${labRow.metricName} is stored in the unit it was reported in (${labRow.unit}) — correct the number only`);
+    return reject('unknown-unit', `${asText(labRow.metricName)} is stored in the unit it was reported in (${asText(labRow.unit)}) — correct the number only`);
   }
   // A corrected number is typed too, so it meets the add's plausible range (US-21 AC26), in the
   // person's words; checked first, as `toStoredLab` would refuse it without the full stop.

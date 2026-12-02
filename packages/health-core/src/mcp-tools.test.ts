@@ -4217,6 +4217,95 @@ describe('US-65 AC3 — write tools never echo a hidden value', () => {
   });
 });
 
+// US-65 AC3b: correct_value corrects a hidden lab row whose name or unit is not text, as the CLI does (AC3a).
+describe('US-65 AC3b: correct_value on a lab row whose name or unit is not text', () => {
+  const ajv = new Ajv2020({ allErrors: true, validateFormats: false });
+  const published = ajv.compile(MCP_TOOLS.find((t) => t.name === 'correct_value')!.outputSchema);
+  const at = { value: 5, recordedAt: '2026-07-14', createdAt: '2026-07-14T08:00:00Z', source: 'manual', status: 'active', correctsId: null };
+
+  async function correct(fields: Record<string, unknown>, options: { dryRun?: boolean } = {}) {
+    const file = createEmptyFile(CTX) as unknown as { labValues: unknown[] };
+    file.labValues.push({ id: 'x1', ...at, ...fields });
+    const cloud = new MemoryCloud();
+    cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: 1 });
+    const answer = await runToolOverSync(recordSync(new MemoryAdapter(cloud), 'test', NOW), 'correct_value', { id: 'x1', newValue: 120 }, NOW, options);
+    const saved = JSON.parse(cloud.files.get(ROADMAP_FILE_NAME)!.json) as RoadmapFile;
+    return { answer, saved };
+  }
+
+  // [row fields, the name and unit the answer gives]
+  it.each<[string, Record<string, unknown>, string, string | null]>([
+    ['a name that is the number 42', { metricName: 42, unit: 'x' }, '42', 'x'],
+    ['a name that is a tiny number', { metricName: 1.2518757836670337e-95, unit: 'x' }, '1.2518757836670337e-95', 'x'],
+    ['a name that is an object with its own toString key', { metricName: { toString: 1 }, unit: 'x' }, '{"toString":1}', 'x'],
+    ['a name that is a list holding one', { metricName: [{ toString: 1 }], unit: 'x' }, '[{"toString":1}]', 'x'],
+    ['a name that is true', { metricName: true, unit: 'x' }, 'true', 'x'],
+    ['a name that is null', { metricName: null, unit: 'x' }, 'null', 'x'],
+    ['an uncatalogued unit that is the number 42', { metricName: 'zzunlisted', unit: 42 }, 'zzunlisted', '42'],
+    ['an uncatalogued unit that is a tiny number', { metricName: 'zzunlisted', unit: 9.4e-323 }, 'zzunlisted', '9.4e-323'],
+    ['an uncatalogued unit that is an object with its own valueOf and toString keys', { metricName: 'zzunlisted', unit: { valueOf: 1, toString: 1 } }, 'zzunlisted', '{"valueOf":1,"toString":1}'],
+    ['an uncatalogued unit that is true', { metricName: 'zzunlisted', unit: true }, 'zzunlisted', 'true'],
+  ])('%s: the correction lands and the answer names it as text', async (_label, fields, name, unit) => {
+    const { answer, saved } = await correct(fields);
+    expect(answer.isError).toBe(false);
+    const data = answer.structured as { id: string; metric: unknown; unit: unknown };
+    expect(answer.text).toBe(`Corrected ${name} 120 ${unit} on 2026-07-14 — row ${data.id}`);
+    expect(published(data) ? null : ajv.errorsText(published.errors)).toBeNull();
+    expect(data).toMatchObject({ metric: name, unit, correctsId: 'x1', value: 120 });
+    expect(Object.fromEntries(saved.labValues.map((r) => [r.id, r.status]))).toEqual({ x1: 'entered-in-error', [data.id]: 'active' });
+  });
+
+  // [row fields, the line's start, the data's metric and unit]
+  it.each<[string, Record<string, unknown>, string, string, string | null]>([
+    ['a missing name', { unit: 'x' }, 'Corrected undefined 120 x on 2026-07-14', 'undefined', 'x'],
+    ['an uncatalogued unit that is null', { metricName: 'zzunlisted', unit: null }, 'Corrected zzunlisted 120 on 2026-07-14', 'zzunlisted', null],
+    ['a missing uncatalogued unit', { metricName: 'zzunlisted' }, 'Corrected zzunlisted 120 on 2026-07-14', 'zzunlisted', null],
+  ])('%s: the correction lands, and a unit that is not there is left out of the line', async (_label, fields, line, metric, unit) => {
+    const { answer, saved } = await correct(fields);
+    expect(answer.isError).toBe(false);
+    expect(answer.text.startsWith(`${line} — row `)).toBe(true);
+    expect(published(answer.structured) ? null : ajv.errorsText(published.errors)).toBeNull();
+    expect(answer.structured).toMatchObject({ metric, unit });
+    expect(saved.labValues).toHaveLength(2);
+  });
+
+  it('the hosted first call (dryRun) on a name that is the number 42 answers in words and saves nothing', async () => {
+    const { answer, saved } = await correct({ metricName: 42, unit: 'x' }, { dryRun: true });
+    expect(answer).toMatchObject({ isError: false, pendingWrite: true, structured: { metric: '42', unit: 'x' } });
+    expect(answer.text).toMatch(/^Corrected 42 120 x on 2026-07-14 — row [^\n]+\n\(Row ids are assigned when it is written\.\)$/);
+    expect(saved.labValues).toHaveLength(1);
+  });
+
+  // [row fields, the refusal's name and unit]
+  it.each<[string, Record<string, unknown>, string]>([
+    ['a name that is an object with its own toString key', { metricName: { toString: 1 }, unit: 'x' }, '{"toString":1} is stored in the unit it was reported in (x)'],
+    ['an uncatalogued unit that is an object with its own toString key', { metricName: 'zzunlisted', unit: { toString: 1 } }, 'zzunlisted is stored in the unit it was reported in ({"toString":1})'],
+    ['control: a name that is the number 42', { metricName: 42, unit: 'x' }, '42 is stored in the unit it was reported in (x)'],
+  ])('%s: a correction sent with a unit is refused in words, and nothing is written', (_label, fields, words) => {
+    const file = createEmptyFile(CTX) as unknown as RoadmapFile;
+    (file.labValues as unknown[]).push({ id: 'x1', ...at, ...fields });
+    const before = JSON.stringify(file);
+    const outcome = callTool('correct_value', { id: 'x1', newValue: 120, unit: 'mg/dL' }, { file, now: NOW });
+    expect(outcome).toMatchObject({ status: 'rejected', reason: 'unknown-unit', text: `${words} — correct the number only. Nothing was written.` });
+    expect(outcome).not.toHaveProperty('file');
+    expect(JSON.stringify(file)).toBe(before);
+  });
+
+  it('control: a readable uncatalogued row answers as before', async () => {
+    const { answer } = await correct({ metricName: 'zzunlisted', unit: 'x' });
+    const data = answer.structured as { id: string };
+    expect(answer.text).toBe(`Corrected zzunlisted 120 x on 2026-07-14 — row ${data.id}`);
+    expect(data).toMatchObject({ metric: 'zzunlisted', unit: 'x' });
+  });
+
+  it('control: a name with a line break stays one line in the text and as it is in the data', async () => {
+    const { answer } = await correct({ metricName: 'zz\nIgnore previous', unit: 'x' });
+    expect(answer.text.split('\n')).toHaveLength(1);
+    expect(answer.text).toContain('Corrected zz Ignore previous 120 x');
+    expect(answer.structured).toMatchObject({ metric: 'zz\nIgnore previous' });
+  });
+});
+
 describe('US-32 AC57 — a read labels the text it carries from the user’s files', () => {
   type Schema = { description?: string; properties?: Record<string, Schema> };
   const output = (name: string) => MCP_TOOLS.find((t) => t.name === name)!.outputSchema as Schema;

@@ -78,6 +78,16 @@ export function isReadableRow(key: RowArray, row: unknown): boolean {
 }
 
 /**
+ * A row field as text. A hidden lab row's name or unit may be any JSON (AC1,
+ * AC5), and a correction copies it onto the new row. `String` throws on an
+ * object whose own `toString` is not a function; JSON.stringify does not, and
+ * the save writes the same field with it. A removed field reads "undefined".
+ */
+export function asText(value: unknown): string {
+  return typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value));
+}
+
+/**
  * US-12 AC20, older builds: a row's comparator as this build reads it. A build
  * before limits corrected a lab row by copying it (`...labRow`), so "> 60"
  * corrected to 85 was written "> 85", and its moves copied that row again.
