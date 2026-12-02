@@ -109,10 +109,18 @@ extension HealthEngine {
         CloudClose(rawValue: try await doorCloudClose(copyDown: copyDown)) ?? .unreachable
     }
 
-    /// True when an erase made here is still unsent over a failure that may pass (US-25 AC16i,
-    /// `cloudEraseHeld`, which flushes first). False for every other answer, a word this build
-    /// does not know, and an engine without the door (optionalCall's nil): Disconnect runs as before.
-    func eraseHeldOverAPassingFailure() async throws -> Bool {
-        try await doorCloudEraseHeld() == "transient"
+    /// What `cloudEraseHeld` (which flushes first) says of an erase made here (US-25 AC16i, AC35):
+    /// `notHeld` ('none'), nothing unsent; `transient`, unsent over a failure that may pass;
+    /// `definite`, the provider refused it and none of it reached the cloud; `unknown`, it may have;
+    /// `expired`, unsent for 24 hours. Not `none`, which an optional of it would shadow.
+    enum EraseHeld: String {
+        case notHeld = "none"
+        case transient, definite, unknown, expired
+    }
+
+    /// The door's answer. Nil for a word this build does not know and for an engine without the
+    /// door (optionalCall's nil): Disconnect runs as before.
+    func eraseHeld() async throws -> EraseHeld? {
+        EraseHeld(rawValue: try await doorCloudEraseHeld() ?? "")
     }
 }
