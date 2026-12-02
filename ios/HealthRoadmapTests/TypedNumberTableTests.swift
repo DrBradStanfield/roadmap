@@ -12,10 +12,10 @@ import XCTest
 final class TypedNumberTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// Typed texts this port was checked against; a table with more or fewer fails.
-    private let portedCases = 75
+    private let portedCases = 86
     /// SHA-256 of the table file's bytes this port was checked against. After a regenerated table,
     /// check the port against each changed case, then update this pin.
-    static let tableSHA256 = "2cbbfda8d0ce5d992c042330f1100fc22bf2548e9f864b7730e5d548f2d11482"
+    static let tableSHA256 = "c63b59f1031d2148d3ec9a9f52840525ae4580f412549a20454d34c6cfa8cbaf"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "typed-number-cases", withExtension: "json"),
@@ -36,6 +36,17 @@ final class TypedNumberTableTests: XCTestCase {
             XCTAssertEqual(kind.limit, field["limit"] as? Double, "\(name) limit")
         }
         XCTAssertEqual(TypedNumber.doseMax, fields["dose"]?["limit"] as? Double, "SUPPLEMENT_DOSE_MAX (US-06 AC25)")
+    }
+
+    /// US-06 AC27: the dose sheet refuses what the web's dose box refuses (each case's `dose`,
+    /// health-core's isTypedSupplementDoseAllowed), in health-core's words (`doseRefused`).
+    func testTheDoseRuleIsHealthCores_US06_AC27() throws {
+        let table = try table()
+        XCTAssertEqual(TypedNumber.doseRefused, table["doseRefused"] as? String, "SUPPLEMENT_DOSE_REFUSED")
+        for row in try XCTUnwrap(table["cases"] as? [Row]) {
+            let text = try XCTUnwrap(row["text"] as? String)
+            XCTAssertEqual(TypedNumber.doseAllowed(text), try XCTUnwrap(row["dose"] as? Bool), text.debugDescription)
+        }
     }
 
     private func ranges(_ table: Row) throws -> [ClosedRange<Double>?] {
