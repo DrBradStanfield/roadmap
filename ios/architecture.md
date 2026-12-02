@@ -195,12 +195,13 @@ it shared, so a fix to `dropbox-rest.ts`, `drive-rest.ts`, `SyncManager` or
   response, the native layer may pass a typed reason as an optional sixth argument, JSON
   (`NativeFailure`, `ios/engine/shim.ts`): `{"kind":"refused"}` (its allow-list),
   `{"kind":"no-token","cause":...}` or `{"kind":"network","code":...}` (the platform's
-  NSURLErrorDomain code). `accessToken`'s answer may carry the token's cause as an optional
+  NSURLErrorDomain code, as a number). A reason sent that the engine cannot read counts as
+  unknown, never as no reason. `accessToken`'s answer may carry the token's cause as an optional
   fourth argument (`TokenCause`: `sign-in`, `no-answer`, `other`). Both are trailing and
   optional, so `bridge-contract.json` and the bridge id are unchanged. Builds 11 to 13 send
-  neither, and the engine then reads the words, as before. The engine decides what each reason
+  neither, and only then does the engine read the words, as before. The engine decides what each reason
   means (`nativeOutcome`, `cloud-adapters.ts`). An Android native layer must send the same two
-  arguments, mapping its exceptions to the same codes in one table: no network -1009, a timeout
+  arguments, mapping its exceptions to the same numeric codes in one table: no network -1009, a timeout
   -1001, a host not found -1003, a host not reached -1004, a TLS handshake failure -1200, an
   untrusted certificate -1202.
 - `ios/engine/shim.ts` builds on them exactly what the adapters touch: `fetch`,

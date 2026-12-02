@@ -110,7 +110,7 @@ describe('the JavaScriptCore shim (US-25 AC11)', () => {
   });
 
   // US-25 AC16i (lead H134): the native layer's typed reason rides on the TypeError, its words unchanged.
-  it('a native failure rejects with a TypeError carrying its typed reason; none from builds 11 to 13', async () => {
+  it('a native failure rejects with a TypeError carrying its typed reason, unreadable when it cannot be read; none from builds 11 to 13', async () => {
     const { fake, run } = await shimmed();
     const read = "(e) => JSON.stringify([e instanceof TypeError, e.name, e.message, e.native ?? null])";
     const answers = [
@@ -118,8 +118,10 @@ describe('the JavaScriptCore shim (US-25 AC11)', () => {
       ['{"kind":"refused"}', { kind: 'refused' }],
       ['{"kind":"no-token","cause":"no-answer"}', { kind: 'no-token', cause: 'no-answer' }],
       ['{"kind":"no-token","cause":"later"}', { kind: 'no-token', cause: 'other' }],
-      ['{"kind":"something new"}', null],
-      ['not JSON', null],
+      ['{"kind":"something new"}', { kind: 'unreadable' }],
+      ['{"kind":"network","code":"-1009"}', { kind: 'unreadable' }],
+      ['not JSON', { kind: 'unreadable' }],
+      ['null', { kind: 'unreadable' }],
     ] as const;
     for (const [why, native] of answers) {
       const pending = run<Promise<string>>(`fetch('https://x').then(() => 'ok', ${read})`);

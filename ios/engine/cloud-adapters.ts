@@ -87,13 +87,14 @@ const PASSING_NETWORK_CODES: ReadonlySet<number> = new Set([
   -1200, -1201, -1202, -1203, -1204, -1205, -1206, // secureConnectionFailed and the certificate codes
 ]);
 
-/** Whether a request the native layer answered with no response may pass: 'transient', or 'unknown'. */
+/** Whether a request the native layer answered with no response may pass: 'transient', or 'unknown'.
+ *  The words decide only when no reason was sent; a reason sent but unreadable is unknown. */
 export function nativeOutcome(error: NativeError): 'transient' | 'unknown' {
   const native = error.native;
   if (native === undefined) return LEGACY_REFUSALS.includes(error.message) ? 'unknown' : 'transient';
+  if (native.kind === 'refused' || native.kind === 'unreadable') return 'unknown';
   if (native.kind === 'no-token') return native.cause === 'no-answer' ? 'transient' : 'unknown';
-  if (native.kind === 'network') return PASSING_NETWORK_CODES.has(native.code) ? 'transient' : 'unknown';
-  return 'unknown';
+  return PASSING_NETWORK_CODES.has(native.code) ? 'transient' : 'unknown';
 }
 
 /** 401s refreshOn401 did not retry: no fresh token was tried, so the next call starts on one (S57b). */

@@ -33,7 +33,7 @@ export class FakeDropbox {
   /** Set: Swift refuses every request with these words, never sending it (S50b). */
   refusal?: string;
   /** Set: Swift's typed reason beside those words or an offline failure's (Server.reason). */
-  reason?: object;
+  reason?: object | string;
   delay = 0;
   delayFor?: Server['delayFor'];
   /** False: uploads fail with a 500; reads still work. */
@@ -124,8 +124,8 @@ export interface Server {
   /** Set: every request is answered by Swift's own refusal with these words, never sent (S50b). */
   refusal?: string;
   /** Set: the typed reason Swift sends beside a refusal's or an offline failure's words (US-25 AC16i).
-   *  Unset: none, as builds 11 to 13 send. */
-  reason?: object;
+   *  Unset: none, as builds 11 to 13 send. A string is sent as it is (text that may not parse). */
+  reason?: object | string;
   answer(url: string, headers: Record<string, string>, body: string | null, method: string): { status: number; headers: Record<string, string>; body: string };
   /** Milliseconds every answer waits (an open still in flight). */
   delay?: number;
@@ -151,7 +151,7 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
   const native = {
     http(method: string, url: string, headers: string, body: ArrayBuffer | null, done: (s: number, t: string, h: string, b: ArrayBuffer | null, e: string | null, why?: string | null) => void) {
       const wait = dropbox.delayFor?.(url, JSON.parse(headers) as Record<string, string>) ?? dropbox.delay ?? 0;
-      const why = dropbox.reason === undefined ? [] : [JSON.stringify(dropbox.reason)];
+      const why = dropbox.reason === undefined ? [] : [typeof dropbox.reason === 'string' ? dropbox.reason : JSON.stringify(dropbox.reason)];
       setTimeout(() => {
         if (dropbox.refusal) return done(0, '', '{}', null, dropbox.refusal, ...why);
         if (!dropbox.online) return done(0, '', '{}', null, 'The Internet connection appears to be offline.', ...why);

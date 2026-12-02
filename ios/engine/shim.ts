@@ -18,11 +18,13 @@ const TOKEN_CAUSES: readonly string[] = ['sign-in', 'no-answer', 'other'];
 /** Why the native layer answered a request with no response, sent as JSON beside its words
  *  (EngineNatives.swift; an Android layer sends the same): it refused to send it (its allow-list,
  *  or a quarantined engine), it had no token for it, or the platform's network call failed, with
- *  its NSURLErrorDomain code (an Android layer maps its exceptions to the same codes). */
+ *  its NSURLErrorDomain code, a number (an Android layer maps its exceptions to the same codes).
+ *  'unreadable': a reason was sent that this engine cannot read. */
 export type NativeFailure =
   | { kind: 'refused' }
   | { kind: 'no-token'; cause: TokenCause }
-  | { kind: 'network'; code: number };
+  | { kind: 'network'; code: number }
+  | { kind: 'unreadable' };
 
 /** A token cause from the native layer: undefined when it sent none, 'other' when it is not one this engine knows. */
 export function readTokenCause(value: unknown): TokenCause | undefined {
@@ -30,19 +32,24 @@ export function readTokenCause(value: unknown): TokenCause | undefined {
   return typeof value === 'string' && TOKEN_CAUSES.includes(value) ? value as TokenCause : 'other';
 }
 
-/** The typed reason in http's sixth argument, or undefined when there is none or it cannot be read. */
-function readNativeFailure(json: string | null | undefined): NativeFailure | undefined {
-  if (typeof json !== 'string') return undefined;
-  let value: { kind?: unknown; cause?: unknown; code?: unknown };
-  try {
-    value = JSON.parse(json) as typeof value;
-  } catch {
-    return undefined;
-  }
+/** The typed reason in http's sixth argument: undefined only when none was sent (null or
+ *  absent); 'unreadable' when one was sent that this engine cannot read. */
+function readNativeFailure(json: unknown): NativeFailure | undefined {
+  if (json === undefined || json === null) return undefined;
+  const value = parsed(json) as { kind?: unknown; cause?: unknown; code?: unknown } | null | undefined;
   if (value?.kind === 'refused') return { kind: 'refused' };
   if (value?.kind === 'no-token') return { kind: 'no-token', cause: readTokenCause(value.cause) ?? 'other' };
   if (value?.kind === 'network' && typeof value.code === 'number') return { kind: 'network', code: value.code };
-  return undefined;
+  return { kind: 'unreadable' };
+}
+
+/** `json` parsed, or undefined when it is not JSON text. */
+function parsed(json: unknown): unknown {
+  try {
+    return typeof json === 'string' ? JSON.parse(json) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A request the native layer answered with no response. A TypeError, as browsers reject a

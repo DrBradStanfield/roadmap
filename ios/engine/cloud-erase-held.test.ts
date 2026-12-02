@@ -232,6 +232,17 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     expect(await engine.cloudEraseHeld()).toBe('unknown');
   });
 
+  it('a reason that is sent but cannot be read is unknown, whatever the words say', async () => {
+    const { dropbox, engine } = await eraseNotSent((d) => { d.uploadsWork = false; });
+    dropbox.online = false; // the words: 'The Internet connection appears to be offline.'
+    for (const reason of [{ kind: 'a kind this engine does not know' }, { kind: 'network', code: '-1009' }, 'not JSON']) {
+      dropbox.reason = reason;
+      expect(await engine.cloudEraseHeld(), JSON.stringify(reason)).toBe('unknown');
+    }
+    dropbox.reason = undefined; // no reason sent (builds 11 to 13): the words decide, as before
+    expect(await engine.cloudEraseHeld()).toBe('transient');
+  });
+
   it('a token refresh read by its typed reason, not its words', async () => {
     const { engine, state } = await eraseNotSent((d) => { d.uploadsWork = false; });
     state.tokenError = 'Dropbox could not be reached.';
@@ -293,6 +304,7 @@ describe('a native failure by its typed reason (US-25 AC16i)', () => {
     ...([[-1011, 'badServerResponse'], [-1022, 'appTransportSecurityRequiresSecureConnection'], [-1007, 'httpTooManyRedirects'],
       [-1100, 'fileDoesNotExist'], [0, 'not a URLError']] as const)
       .map(([code, name]): [string, NativeError, 'unknown'] => [`network: ${name}`, native('words', { kind: 'network', code }), 'unknown']),
+    ['a reason sent but unreadable, with offline words', native('The Internet connection appears to be offline.', { kind: 'unreadable' }), 'unknown'],
     ['no reason, a network failure (builds 11 to 13)', native('The Internet connection appears to be offline.'), 'transient'],
     ['no reason, the allow-list refusal (builds 11 to 13)', native('This app does not send that request.'), 'unknown'],
     ['no reason, no token (builds 11 to 13)', native('Not signed in.'), 'unknown'],
