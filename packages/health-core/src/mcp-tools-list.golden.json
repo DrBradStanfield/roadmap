@@ -1199,6 +1199,10 @@
     "receiptExpiresAt": {
      "type": "string"
     },
+    "receiptFrom": {
+     "type": "string",
+     "description": "When the receipt becomes usable. Do not call commit before it."
+    },
     "next": {
      "type": "string",
      "description": "What to do now. Follow it."
@@ -1684,6 +1688,10 @@
     },
     "receiptExpiresAt": {
      "type": "string"
+    },
+    "receiptFrom": {
+     "type": "string",
+     "description": "When the receipt becomes usable. Do not call commit before it."
     },
     "next": {
      "type": "string",

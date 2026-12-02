@@ -526,7 +526,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
       // `extract`, which `file_results` and every Drive user never call, so
       // their abandoned pending files were never swept at all.
       // The receipt is the payload's own id; the MAC that makes it ours lives in the file it names (AC7).
-      const { mac, issued } = signStep('import', macFields(payload.id, payload), conn, audience, clock());
+      const { mac, issued, notBefore } = signStep('import', macFields(payload.id, payload), conn, audience, clock());
       const pending: PendingFile = { v: 2, payload, issued, mac };
       // Park first, sweep after: deletes racing the park drew a Dropbox 429 that refused it (AC18).
       // A refused park skips the sweep: the provider just pushed back, and the next stash sweeps.
@@ -535,7 +535,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
         return { refusal: 'The candidates could not be parked in the user’s folder, so there is nothing to commit. Try the import again.' };
       }
       await sweepStale(Date.parse(payload.createdAt), signal);
-      return { receipt: payload.id, expiresAt: new Date((issued + RECEIPT_LIFETIME_SECONDS) * 1000).toISOString() };
+      return { receipt: payload.id, receiptFrom: notBefore, expiresAt: new Date((issued + RECEIPT_LIFETIME_SECONDS) * 1000).toISOString() };
     },
 
     async open(commit: ImportCommit, _file: RoadmapFile, now: string, deadline: number): Promise<ImportPayload | ImportRefusal> {
