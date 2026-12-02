@@ -910,7 +910,8 @@
         "unreachable",
         "not-open",
         "no-original"
-      ]
+      ],
+      "open": true
     },
     "EditOutcome": {
       "type": "object",
@@ -1379,7 +1380,8 @@
       "values": [
         "engine-error",
         "invalid-record"
-      ]
+      ],
+      "open": true
     },
     "HealthRecord": {
       "type": "object",
@@ -1502,7 +1504,8 @@
         "invalid-originals",
         "not-saving",
         "not-ready"
-      ]
+      ],
+      "open": true
     },
     "UnitConversion": {
       "type": "object",

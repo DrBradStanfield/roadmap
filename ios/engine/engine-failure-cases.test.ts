@@ -128,7 +128,10 @@ async function generate() {
     cloud('cloud-adapters.ts failed', failed('dropbox', new Error('no answer'))),
   ];
   const reasons = { refused: REFUSAL_REASON.options, cloud: CLOUD_REASON.options, failed: FAILED_REASON.options };
-  return { reference: 'ios/engine/contract.ts FAILURE; each case from running its producer (engine-failure-cases.test.ts)', reasons, cases };
+  // Decoder only, no producer: a reason a later engine may add, one per kind. A build reads it as
+  // its kind and words; the engine's own producers stay held to the lists (FAILURE refuses these).
+  const decoderOnly = (['refused', 'cloud', 'failed'] as const).map((kind) => ({ kind, ok: false, reason: 'added-later', message: `A later engine's ${kind} words.` }));
+  return { reference: 'ios/engine/contract.ts FAILURE; each case from running its producer (engine-failure-cases.test.ts)', reasons, cases, decoderOnly };
 }
 
 /** JSON with every character past ASCII escaped, so the table diffs and hashes the same everywhere. */
@@ -151,6 +154,12 @@ describe('US-25 AC37: one failure shape for engine doors, declared ahead of use'
   // Reasons on the lists that no case here reaches: each needs an open cloud session or a fault
   // (erased, phone-write, engine-error), a saving upload (not-ready), or a lab row kept apart
   // under a core test's name (core-name). The Swift test still decodes every listed reason.
+  it('a reason a later engine may add is decoder only: the producers\' lists refuse it', async () => {
+    const { decoderOnly } = await generated;
+    expect(decoderOnly.map((c) => c.kind)).toEqual(['refused', 'cloud', 'failed']);
+    for (const failure of decoderOnly) expect(FAILURE.safeParse(failure).success, failure.kind).toBe(false);
+  });
+
   it('names the reasons the table does not reach', async () => {
     const { cases, reasons } = await generated;
     const reached = new Set(cases.filter((c) => c.kind === 'refused').map((c) => c.reason));

@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 1cb1c3836a8e5d10
+// contractHash: 04c4e4edf9a3d599
 
 import Foundation
 
@@ -9,7 +9,7 @@ extension EngineRelease {
     /// ios/engine/bridge-contract.json (generated from contract.ts).
     static let bridge = "40fc97db4ca12547"
     /// The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json.
-    static let contractHash = "1cb1c3836a8e5d10"
+    static let contractHash = "04c4e4edf9a3d599"
     /// Every door the engine must have (the contract's doors), checked by the self-test.
     static let doors = [
         "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson", "chatMessagesJson",
@@ -28,13 +28,42 @@ struct ChatMedicationRow: Codable, Equatable, Hashable, Sendable {
     let doseUnit: String?
 }
 
-enum CloudReason: String, Codable, CaseIterable, Sendable {
-    case signIn = "sign-in"
-    case tooNew = "too-new"
-    case storageFull = "storage-full"
-    case unreachable = "unreachable"
-    case notOpen = "not-open"
-    case noOriginal = "no-original"
+enum CloudReason: Codable, Hashable, Sendable {
+    case signIn
+    case tooNew
+    case storageFull
+    case unreachable
+    case notOpen
+    case noOriginal
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [CloudReason] = [.signIn, .tooNew, .storageFull, .unreachable, .notOpen, .noOriginal]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .signIn: return "sign-in"
+        case .tooNew: return "too-new"
+        case .storageFull: return "storage-full"
+        case .unreachable: return "unreachable"
+        case .notOpen: return "not-open"
+        case .noOriginal: return "no-original"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
 }
 
 struct EditOutcome: Codable, Equatable, Hashable, Sendable {
@@ -224,9 +253,34 @@ enum EngineFailure: Codable, Equatable, Sendable {
     }
 }
 
-enum FailedReason: String, Codable, CaseIterable, Sendable {
-    case engineError = "engine-error"
-    case invalidRecord = "invalid-record"
+enum FailedReason: Codable, Hashable, Sendable {
+    case engineError
+    case invalidRecord
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [FailedReason] = [.engineError, .invalidRecord]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .engineError: return "engine-error"
+        case .invalidRecord: return "invalid-record"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
 }
 
 struct HealthRecord: Codable, Equatable, Hashable, Sendable {
@@ -258,35 +312,86 @@ struct HeightFeetInches: Codable, Equatable, Hashable, Sendable {
     let inches: Int
 }
 
-enum RefusalReason: String, Codable, CaseIterable, Sendable {
-    case invalidEdit = "invalid-edit"
-    case invalidValue = "invalid-value"
-    case outOfRange = "out-of-range"
-    case slotOccupied = "slot-occupied"
-    case recordChanged = "record-changed"
-    case chatRefused = "chat-refused"
-    case unitsChanged = "units-changed"
-    case notOpen = "not-open"
-    case erased = "erased"
-    case phoneWrite = "phone-write"
-    case notFound = "not-found"
-    case invalidDate = "invalid-date"
-    case coreName = "core-name"
-    case unknownMetric = "unknown-metric"
-    case coreMetric = "core-metric"
-    case unknownUnit = "unknown-unit"
-    case futureDate = "future-date"
-    case notActive = "not-active"
-    case valueChanged = "value-changed"
-    case invalidPlatform = "invalid-platform"
-    case invalidState = "invalid-state"
-    case invalidEvent = "invalid-event"
-    case invalidRecord = "invalid-record"
-    case recordTooNew = "record-too-new"
-    case engineError = "engine-error"
-    case invalidOriginals = "invalid-originals"
-    case notSaving = "not-saving"
-    case notReady = "not-ready"
+enum RefusalReason: Codable, Hashable, Sendable {
+    case invalidEdit
+    case invalidValue
+    case outOfRange
+    case slotOccupied
+    case recordChanged
+    case chatRefused
+    case unitsChanged
+    case notOpen
+    case erased
+    case phoneWrite
+    case notFound
+    case invalidDate
+    case coreName
+    case unknownMetric
+    case coreMetric
+    case unknownUnit
+    case futureDate
+    case notActive
+    case valueChanged
+    case invalidPlatform
+    case invalidState
+    case invalidEvent
+    case invalidRecord
+    case recordTooNew
+    case engineError
+    case invalidOriginals
+    case notSaving
+    case notReady
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [RefusalReason] = [.invalidEdit, .invalidValue, .outOfRange, .slotOccupied, .recordChanged, .chatRefused, .unitsChanged, .notOpen, .erased, .phoneWrite, .notFound, .invalidDate, .coreName, .unknownMetric, .coreMetric, .unknownUnit, .futureDate, .notActive, .valueChanged, .invalidPlatform, .invalidState, .invalidEvent, .invalidRecord, .recordTooNew, .engineError, .invalidOriginals, .notSaving, .notReady]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .invalidEdit: return "invalid-edit"
+        case .invalidValue: return "invalid-value"
+        case .outOfRange: return "out-of-range"
+        case .slotOccupied: return "slot-occupied"
+        case .recordChanged: return "record-changed"
+        case .chatRefused: return "chat-refused"
+        case .unitsChanged: return "units-changed"
+        case .notOpen: return "not-open"
+        case .erased: return "erased"
+        case .phoneWrite: return "phone-write"
+        case .notFound: return "not-found"
+        case .invalidDate: return "invalid-date"
+        case .coreName: return "core-name"
+        case .unknownMetric: return "unknown-metric"
+        case .coreMetric: return "core-metric"
+        case .unknownUnit: return "unknown-unit"
+        case .futureDate: return "future-date"
+        case .notActive: return "not-active"
+        case .valueChanged: return "value-changed"
+        case .invalidPlatform: return "invalid-platform"
+        case .invalidState: return "invalid-state"
+        case .invalidEvent: return "invalid-event"
+        case .invalidRecord: return "invalid-record"
+        case .recordTooNew: return "record-too-new"
+        case .engineError: return "engine-error"
+        case .invalidOriginals: return "invalid-originals"
+        case .notSaving: return "not-saving"
+        case .notReady: return "not-ready"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
 }
 
 struct UnitConversion: Codable, Equatable, Hashable, Sendable {

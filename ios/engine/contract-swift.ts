@@ -22,11 +22,12 @@ export function generatedFiles(): Record<string, string> {
 interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'ref'; items?: WireType; ref?: string; enum?: string[] }
 /** `const`: a literal field's one value (a failure's `ok: false`), written and checked, never a case's parameter. */
 type WireField = WireType & { name: string; optional?: true; nullable?: true; const?: string | boolean };
-type Named = { type: 'object'; fields: WireField[] } | { type: 'enum'; values: string[] }
+/** An `open` enum reads a value it does not list as unknown, so an engine may add one later. */
+type Named = { type: 'object'; fields: WireField[] } | { type: 'enum'; values: string[]; open?: true }
   | { type: 'union'; discriminator: string; cases: Array<{ tag: string; fields: WireField[] }> };
 
 const defOf = (schema: z.ZodType) => (schema as unknown as { _zod: { def: Record<string, unknown> & { type: string } } })._zod.def;
-const metaOf = (schema: z.ZodType) => z.globalRegistry.get(schema) as { id?: string; wire?: string } | undefined;
+const metaOf = (schema: z.ZodType) => z.globalRegistry.get(schema) as { id?: string; wire?: string; open?: boolean } | undefined;
 
 /** Optional, nullable and default peeled off a schema, and what they said. */
 function peel(schema: z.ZodType): { inner: z.ZodType; optional: boolean; nullable: boolean } {
@@ -50,7 +51,7 @@ function wireType(schema: z.ZodType, named: Map<string, Named>): WireType {
     case 'enum': {
       const values = Object.values(def.entries as Record<string, string>);
       if (!meta?.id) return { type: 'string', enum: values };
-      named.set(meta.id, { type: 'enum', values });
+      named.set(meta.id, { type: 'enum', values, ...(meta.open && { open: true as const }) });
       return { type: 'ref', ref: meta.id };
     }
     case 'unknown': return { type: 'unknown' };
@@ -154,7 +155,7 @@ export function engineContractSwift(): string {
   // A union an answer carries (a typed door result, or the failure) is read as well as written.
   const read = new Set([metaOf(FAILURE)?.id, ...Object.values(schema.doors).map((door) => ('result' in door ? door.result?.ref : undefined))]);
   for (const [name, shape] of Object.entries(schema.types)) {
-    lines.push('', ...(shape.type === 'object' ? swiftStruct(name, shape.fields) : shape.type === 'enum' ? swiftEnum(name, shape.values) : swiftUnion(name, shape, read.has(name))));
+    lines.push('', ...(shape.type === 'object' ? swiftStruct(name, shape.fields) : shape.type === 'enum' ? swiftEnum(name, shape.values, shape.open) : swiftUnion(name, shape, read.has(name))));
   }
   return lines.join('\n') + '\n';
 }
@@ -168,13 +169,22 @@ function swiftStruct(name: string, fields: WireField[]): string[] {
   return [`struct ${name}: Codable, Equatable, Hashable, Sendable {`, ...fields.map((field) => `    let ${field.name}: ${fieldType(field)}`), '}'];
 }
 
-/** A named string enum: each value a case, its Swift name the value in camel case. */
-function swiftEnum(name: string, values: string[]): string[] {
+/** A named string enum: each value a case, its Swift name the value in camel case. An open one
+ *  also has `unknown(text)` for any value it does not list; `allCases` lists the known ones. */
+function swiftEnum(name: string, values: string[], open?: true): string[] {
   const caseName = (value: string) => {
     if (!/^[a-z]+(-[a-z]+)*$/.test(value)) throw new Error(`${name}: "${value}" is not lower-case words joined by dashes`);
     return value.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
   };
-  return [`enum ${name}: String, Codable, CaseIterable, Sendable {`, ...values.map((v) => `    case ${caseName(v)} = ${quote(v)}`), '}'];
+  if (!open) return [`enum ${name}: String, Codable, CaseIterable, Sendable {`, ...values.map((v) => `    case ${caseName(v)} = ${quote(v)}`), '}'];
+  return [`enum ${name}: Codable, Hashable, Sendable {`, ...values.map((v) => `    case ${caseName(v)}`),
+    '    /// A value this build does not list (a later engine added it), as it was sent.', '    case unknown(String)', '',
+    `    static let allCases: [${name}] = [${values.map((v) => `.${caseName(v)}`).join(', ')}]`, '',
+    '    init(rawValue: String) {', '        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)', '    }', '',
+    '    var rawValue: String {', '        switch self {', ...values.map((v) => `        case .${caseName(v)}: return ${quote(v)}`),
+    '        case .unknown(let text): return text', '        }', '    }', '',
+    '    init(from decoder: Decoder) throws {', '        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))', '    }', '',
+    '    func encode(to encoder: Encoder) throws {', '        var json = encoder.singleValueContainer()', '        try json.encode(rawValue)', '    }', '}'];
 }
 
 /** A discriminated union as an enum whose cases carry the fields, written with its tag; with

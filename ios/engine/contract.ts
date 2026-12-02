@@ -159,18 +159,18 @@ export const CONVERSION = z.object({
 }).meta({ id: 'UnitConversion' });
 
 // --- Failure: one shape for every door's refusal or fault (I-10), declared ahead of use ----------
-// No door answers it yet. Every reason is one the engine gives today (engine-failure-cases.test.ts).
+// No door answers it yet; each reason is one given today. `open`: a build reads a later reason as `unknown`.
 /** Why the engine refused; `message` holds its words for the person. */
 export const REFUSAL_REASON = z.enum([
   'invalid-edit', 'invalid-value', 'out-of-range', 'slot-occupied', 'record-changed', 'chat-refused', 'units-changed', 'not-open', 'erased',
   'phone-write', 'not-found', 'invalid-date', 'core-name', 'unknown-metric', 'core-metric', 'unknown-unit', 'future-date', 'not-active',
   'value-changed', 'invalid-platform', 'invalid-state', 'invalid-event', 'invalid-record', 'record-too-new', 'engine-error', 'invalid-originals',
   'not-saving', 'not-ready',
-]).meta({ id: 'RefusalReason' });
+]).meta({ id: 'RefusalReason', open: true });
 /** What went wrong with the cloud: the app says it in its own words (SyncProblem.swift). */
-export const CLOUD_REASON = z.enum(['sign-in', 'too-new', 'storage-full', 'unreachable', 'not-open', 'no-original']).meta({ id: 'CloudReason' });
+export const CLOUD_REASON = z.enum(['sign-in', 'too-new', 'storage-full', 'unreachable', 'not-open', 'no-original']).meta({ id: 'CloudReason', open: true });
 /** A fault; its `message` is for code, never shown. */
-export const FAILED_REASON = z.enum(['engine-error', 'invalid-record']).meta({ id: 'FailedReason' });
+export const FAILED_REASON = z.enum(['engine-error', 'invalid-record']).meta({ id: 'FailedReason', open: true });
 export const FAILURE = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('refused'), ok: z.literal(false), reason: REFUSAL_REASON, message: z.string(), existingId: z.string().optional() }),
   z.object({ kind: z.literal('cloud'), ok: z.literal(false), reason: CLOUD_REASON, message: z.string() }),

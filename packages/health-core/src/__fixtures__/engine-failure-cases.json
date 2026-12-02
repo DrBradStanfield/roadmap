@@ -320,5 +320,25 @@
       "reason": "unreachable",
       "message": "The record in Dropbox did not answer. Nothing was written"
     }
+  ],
+  "decoderOnly": [
+    {
+      "kind": "refused",
+      "ok": false,
+      "reason": "added-later",
+      "message": "A later engine's refused words."
+    },
+    {
+      "kind": "cloud",
+      "ok": false,
+      "reason": "added-later",
+      "message": "A later engine's cloud words."
+    },
+    {
+      "kind": "failed",
+      "ok": false,
+      "reason": "added-later",
+      "message": "A later engine's failed words."
+    }
   ]
 }
