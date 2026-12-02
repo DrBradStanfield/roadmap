@@ -3,7 +3,7 @@
 Status: **feature complete in the simulator, waiting on Brad's accounts** (2026-10-21,
 overnight). Built and on main: My data with medications, screenings, supplements and
 history (US-25 AC5-AC9); the plan (AC1, AC2, AC6); welcome, rating prompt, icon (AC10);
-Dropbox sync on the shared sync engine (AC11; Google Drive waits on its iOS client id);
+Dropbox and Google Drive sync on the shared sync engine (AC11);
 reminders (AC12); Apple Health (AC13-AC15); erase and export (AC16); chat and lab upload
 behind App Attest (US-52, server routes off until deployed with a team id); over-the-air
 engine updates, signed (D3, AC18, 2026-10-22). What Brad must do before TestFlight:
@@ -606,8 +606,8 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   registered scheme would only let other apps and links open this app with a code.
 - **Google Drive:** PKCE with an iOS client in the **same** Google Cloud project as the web,
   because `drive.file` only shows files the project created. No server token exchange.
-  Built 2026-10-21 but off: `CloudProvider.googleIOSClientId` is empty until Brad creates
-  the iOS client (project 687809032623); the redirect is the client's reversed id,
+  Built 2026-10-21; the iOS client exists (`CloudProvider.googleIOSClientId`, project
+  687809032623), so a person can connect Google Drive on the iPhone. The redirect is the client's reversed id,
   `com.googleusercontent.apps.<id>:/oauth2redirect`. Scope `drive.file` only (the web also
   asks `openid email`, for server reminders the app does not use, D7). A grant without
   `drive.file` is refused at sign-in.
@@ -626,7 +626,12 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   does not revoke the token at Dropbox (the web does not either). A cloud that cannot be
   read at Disconnect does not stop it (the web stops a switch then): the phone already
   holds every edit made here, and the Sync screen says the newest changes from other
-  devices may be missing. Erase from another device arrives through the merge (the higher
+  devices may be missing. Before Disconnect closes anything it asks the engine about an erase
+  made here (`cloudEraseHeld`, US-25 AC16i, AC35). The Sync screen asks it at the tap, then the
+  Disconnect row itself becomes the ordinary confirm or, when the engine says the erase never
+  reached the cloud, a question in its place, whose yes asks the engine again before going on.
+  No pop-up: the row shows its state (`DisconnectAsk`), so nothing waits on a presentation.
+  A switch does not ask. Erase from another device arrives through the merge (the higher
   `eraseEpoch` wins), and `RecordSession`'s erase guard refuses an edit typed against the
   pre-erase screen.
 - **The phone keeps a copy while connected (decision, 2026-10-21, cloud sync build).** The
