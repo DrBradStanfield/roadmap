@@ -186,14 +186,35 @@ describe('US-25 AC34: Google Drive', () => {
     expect(await engine.cloudEraseHeld()).toBe('unknown');
   });
 
-  it('control: a version conflict that stored nothing, then the sign-in ends: definite', async () => {
+  it('control: the erase write meets a version conflict at its own check, nothing stored, then the sign-in ends: definite', async () => {
     const { drive, engine, state } = await driveOpen();
-    drive.beforeVersionCheck = () => {
-      drive.put(drive.record); // another device moved the record: the upload is not sent
-      state.signedOut = true;
+    const answer = drive.answer.bind(drive);
+    // The record write's own version check is the second version read in a row after a search for the
+    // record (a load reads the bytes between them). Another device moves the file there, every time,
+    // so the write throws a plain ConflictError before its PATCH: nothing is sent.
+    let search = '';
+    let previous = '';
+    let checks = 0;
+    let erasePatches = 0;
+    drive.answer = (url, headers, body, method) => {
+      const u = new URL(url);
+      const at = `${method} ${u.pathname} ${u.searchParams.get('alt') ?? ''}`;
+      if (u.pathname === '/drive/v3/files') search = u.searchParams.get('q') ?? '';
+      const check = at === 'GET /drive/v3/files/file-1 ' && previous === at && search.includes('health-roadmap.json');
+      previous = at;
+      if (method === 'PATCH' && body?.includes('"eraseEpoch":1')) erasePatches += 1;
+      if (check) {
+        checks += 1;
+        drive.file = { ...drive.file!, version: drive.file!.version + 1 };
+      }
+      return answer(url, headers, body, method);
     };
     expect(JSON.parse(await engine.cloudErase(null, NOW, () => '')) as Erased).toMatchObject({ success: false, erased: true });
-    expect(drive.record.meta.eraseEpoch ?? 0).toBe(0);
+    expect(checks).toBeGreaterThan(0); // the write was entered and stopped at its check
+    expect(erasePatches).toBe(0); // no PATCH carried the erase, so no lost update can follow
+    expect(drive.file!.text).not.toContain('"eraseEpoch":1');
+    expect(state.events.some(([event, payload]) => event === 'failed' && /conflict/i.test(payload))).toBe(true);
+    state.signedOut = true;
     expect(await engine.cloudEraseHeld()).toBe('definite');
   });
 });
