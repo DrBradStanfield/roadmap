@@ -113,7 +113,8 @@ extension TypedNumber {
 
     /// health-core's `isTypedSupplementDoseAllowed` (US-06 AC27): nothing typed, or a number above 0
     /// and at most `doseMax` with at most `dose.decimals` digits after the mark. Each case of the
-    /// shared table pins it (TypedNumberTableTests).
+    /// shared table pins it (TypedNumberTableTests). The one known difference: Arabic-Indic digits
+    /// read here and not in health-core, but the typing guard refuses them (lead M20).
     static func doseAllowed(_ text: String) -> Bool {
         let typed = ascii(text)
         if typed.isEmpty { return true }
