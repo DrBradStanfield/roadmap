@@ -48,7 +48,7 @@ async function persisted(): Promise<RoadmapFile> {
 describe('US-06 AC25: the web dose box uses the shared limit', () => {
   useHealthToolLifecycle({ fakeTimers: true });
 
-  it('the box max and its error name SUPPLEMENT_DOSE_MAX', async () => {
+  it('the box max is SUPPLEMENT_DOSE_MAX, and a dose over it is not saved and gets the refusal sentence', async () => {
     const view = await page(25);
     expect(dose(view.container).max).toBe(String(SUPPLEMENT_DOSE_MAX));
     fireEvent.change(dose(view.container), { target: { value: '99999.01' } });

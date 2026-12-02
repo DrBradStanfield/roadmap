@@ -9,7 +9,7 @@ export const SUPPLEMENT_DOSE_MAX = 99999;
 /** The most digits a form takes after the decimal mark (US-06 AC26). */
 export const SUPPLEMENT_DOSE_DECIMALS = 2;
 /** What a form says for any dose it refuses (US-06 AC26; words Brad 2026-12-02). */
-export const SUPPLEMENT_DOSE_REFUSED = 'Enter a dose greater than 0 and no more than 99999, with up to two decimal places. This dose was not saved.';
+export const SUPPLEMENT_DOSE_REFUSED = `Enter a dose greater than 0 and no more than ${SUPPLEMENT_DOSE_MAX}, with up to two decimal places. This dose was not saved.`;
 
 /** Whether a form may save this dose: none (null, a cleared box), or above 0 and at most the limit. */
 export function isSupplementDoseAllowed(dose: number | null): boolean {

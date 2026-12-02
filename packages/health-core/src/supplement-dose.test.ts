@@ -47,6 +47,13 @@ describe('US-06 AC26: a typed dose takes two decimal places', () => {
     ['zero', '0', false],
     ['a negative', '-5', false],
     ['not a number', 'abc', false],
+    ['a leading mark', '.5', true],
+    ['two decimals of zero, nothing whole', '0.00', false],
+    ['an ambiguous comma', '1,000', false],
+    ['a comma and a dot', '1,234.56', false],
+    ['a dot and a comma', '1.234,56', false],
+    ['an exponent', '1e3', false],
+    ['three decimals, a trailing zero', '2.500', false],
   ])('%s: "%s" is %s', (_name, text, allowed) => {
     expect(isTypedSupplementDoseAllowed(text)).toBe(allowed);
   });
