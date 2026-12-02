@@ -15,13 +15,15 @@ final class OAuthClient {
         /// The provider no longer honours the refresh token: sign in again.
         case signInAgain
         case unreachable(String)
+        /// The token endpoint never answered (no network, the deadline passed): a retry may.
+        case noAnswer(String)
 
         var errorDescription: String? {
             switch self {
             case .cancelled: "Sign-in was cancelled."
             case .refused(let why): why
             case .signInAgain: "Sign in again to keep syncing."
-            case .unreachable(let why): why
+            case .unreachable(let why), .noAnswer(let why): why
             }
         }
     }
@@ -218,7 +220,7 @@ final class OAuthClient {
         do {
             (data, response) = try await session.data(for: request)
         } catch {
-            throw Failure.unreachable("\(provider.label) did not answer. Check the connection and try again.")
+            throw Failure.noAnswer("\(provider.label) did not answer. Check the connection and try again.")
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 400 || status == 401 { throw Failure.signInAgain }
