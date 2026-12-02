@@ -33,7 +33,11 @@ struct SyncView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .messageAlert("Sync", $message)
-            .notErasedQuestion($notErased) { provider in Task { await disconnect(provider, acknowledging: true) } }
+            // Disconnect's own buttons; Cancel clears the question and changes nothing (US-25 AC35).
+            .confirmationDialog(notErased.map(EraseText.notErased) ?? "", isPresented: Binding(get: { notErased != nil }, set: { if !$0 { notErased = nil } }),
+                                titleVisibility: .visible, presenting: notErased) { provider in
+                Button("Disconnect", role: .destructive) { Task { await disconnect(provider, acknowledging: true) } }
+            }
             .animation(.snappy, value: sync.status)
         }
     }

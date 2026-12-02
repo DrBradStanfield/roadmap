@@ -3,7 +3,7 @@
 Status: **feature complete in the simulator, waiting on Brad's accounts** (2026-10-21,
 overnight). Built and on main: My data with medications, screenings, supplements and
 history (US-25 AC5-AC9); the plan (AC1, AC2, AC6); welcome, rating prompt, icon (AC10);
-Dropbox sync on the shared sync engine (AC11; Google Drive waits on its iOS client id);
+Dropbox and Google Drive sync on the shared sync engine (AC11);
 reminders (AC12); Apple Health (AC13-AC15); erase and export (AC16); chat and lab upload
 behind App Attest (US-52, server routes off until deployed with a team id); over-the-air
 engine updates, signed (D3, AC18, 2026-10-22). What Brad must do before TestFlight:
@@ -626,7 +626,10 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   does not revoke the token at Dropbox (the web does not either). A cloud that cannot be
   read at Disconnect does not stop it (the web stops a switch then): the phone already
   holds every edit made here, and the Sync screen says the newest changes from other
-  devices may be missing. Erase from another device arrives through the merge (the higher
+  devices may be missing. Before Disconnect closes anything it asks the engine about an erase
+  made here (`cloudEraseHeld`, US-25 AC16i, AC35): when the engine says the erase never reached
+  the cloud, the Sync screen asks the person first, and a yes asks the engine again before going
+  on. A switch does not ask. Erase from another device arrives through the merge (the higher
   `eraseEpoch` wins), and `RecordSession`'s erase guard refuses an edit typed against the
   pre-erase screen.
 - **The phone keeps a copy while connected (decision, 2026-10-21, cloud sync build).** The

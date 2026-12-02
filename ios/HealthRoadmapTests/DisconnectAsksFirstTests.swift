@@ -1,9 +1,10 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC35: Disconnect and a switch ask first when the cloud did not take an erase made here.
-/// The engine's `cloudEraseHeld` door is scripted: each ask takes the next answer. Dropbox is on
-/// file with its record open; nothing else of the engine is changed.
+/// US-25 AC35: Disconnect asks first when the cloud did not take an erase made here; a switch
+/// goes on as before. The engine's `cloudEraseHeld` door is scripted (each ask takes the next
+/// answer), except in the last test, which runs the engine as it ships. Dropbox is on file with
+/// its record open.
 @MainActor
 final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
     private var folder: URL!
@@ -28,12 +29,13 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
     }
 
     /// Dropbox on file and open, on an engine whose door answers `answers` in turn ('none' after);
-    /// `nil` in the list answers nothing (undefined). `door: false`: an engine without the door.
-    private func open(_ answers: [String?], door: Bool = true) async throws -> CloudSync {
+    /// `nil` in the list answers nothing (undefined). `door: false`: an engine without the door;
+    /// `door: nil`: the engine as it ships, unscripted.
+    private func open(_ answers: [String?], door: Bool? = true) async throws -> CloudSync {
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let list = answers.map { $0.map { "'\($0)'" } ?? "undefined" }.joined(separator: ", ")
-        let scripted = door
+        let scripted = door == nil ? "" : door == true
             ? "HealthEngine = (function (e) { var o = Object.assign({}, e), a = [\(list)]; o.cloudEraseHeld = function () { return Promise.resolve(a.length ? a.shift() : 'none'); }; return o; })(HealthEngine);"
             : "HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.cloudEraseHeld; return o; })(HealthEngine);"
         let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + scripted, sourceURL: nil, session: StubHTTP.session())
@@ -133,28 +135,59 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
 
     // MARK: Switch
 
-    func testASwitchAsksFirstAndStartsNoSignIn_US25_AC35() async throws {
+    /// A switch never asks (owner ruling, 2 Dec 2026): on "definite" it goes on as before, so the
+    /// Disconnect runs and the sign-in follows.
+    func testASwitchGoesOnAsBeforeWhenTheDoorSaysDefinite_US25_AC35() async throws {
         let sync = try await open(["definite"])
-        let outcome = try await sync.switchTo(.googleDrive, authenticate: noSignIn)
-        guard case .stopped(.eraseRefused) = outcome else { return XCTFail("the switch asks first: \(outcome)") }
-        XCTAssertNil(SyncStatusText.switchEnded(outcome, from: .dropbox, to: .googleDrive, connected: sync.provider), "the question, not a message")
-        assertStillOpen(sync)
-        XCTAssertNil(tokens.load(.googleDrive))
-    }
-
-    func testASwitchGoesOnAfterYes_US25_AC35() async throws {
-        let sync = try await open(["definite", "definite"])
-        guard case .stopped(.eraseRefused) = try await sync.switchTo(.googleDrive, authenticate: noSignIn) else { return XCTFail("asks first") }
-        let outcome = try await sync.switchTo(.googleDrive, authenticate: cancelledSignIn, acknowledging: true)
+        let outcome = try await sync.switchTo(.googleDrive, authenticate: cancelledSignIn)
         guard case .failed = outcome else { return XCTFail("the Disconnect ran, then the sign-in was cancelled: \(outcome)") }
         assertOnThePhone(sync)
     }
 
-    func testASwitchAfterYesStillWaitsOnTransient_US25_AC35() async throws {
-        let sync = try await open(["definite", "transient"])
-        guard case .stopped(.eraseRefused) = try await sync.switchTo(.googleDrive, authenticate: noSignIn) else { return XCTFail("asks first") }
-        guard case .stopped(.eraseUnsent) = try await sync.switchTo(.googleDrive, authenticate: noSignIn, acknowledging: true) else { return XCTFail("still waits") }
+    func testASwitchStillWaitsOnTransient_US25_AC35() async throws {
+        let sync = try await open(["transient"])
+        guard case .stopped(.eraseUnsent) = try await sync.switchTo(.googleDrive, authenticate: noSignIn) else { return XCTFail("still waits") }
         assertStillOpen(sync)
+    }
+
+    // MARK: A real refusal, through the engine
+
+    /// Dropbox refuses the erase's upload outright (403): the engine answers "definite". The
+    /// question leaves the marker, tokens and session as they were (Cancel does nothing more);
+    /// the yes ends as a plain Disconnect does: marker removed, tokens gone, the file on the phone.
+    func testARefusedEraseAsksAndTheYesEndsAsAPlainDisconnect_US25_AC35() async throws {
+        let fake = dropbox!
+        var refuse = false
+        StubHTTP.handler = { request in
+            let arg = request.headers["dropbox-api-arg"] ?? ""
+            if refuse, request.url.path.hasSuffix("/files/upload"), arg.contains("/health-roadmap.json") { return .init(status: 403) }
+            return fake.answer(request)
+        }
+        let sync = try await open([], door: nil)
+        refuse = true
+        let erased = try await sync.erase(chatHistory: nil) { _ in true }
+        XCTAssertEqual(erased?.success, false)
+        XCTAssertEqual(erased?.erased, true, "made here, refused by the cloud")
+        let marker = text("sync-pending")
+        XCTAssertNotNil(marker, "the erase waits on the phone, marked pending")
+        let connection = sync.connection
+        let token = tokens.load(.dropbox)
+
+        let asked = await sync.disconnectOutcome()
+        XCTAssertEqual(asked, .eraseRefused)
+        XCTAssertEqual(sync.connection, connection, "the session as it was")
+        // Still pending. The ask's own retry (AC16i) failed again and marked it once more, so its
+        // generation may rise; the marker is never removed by the question.
+        XCTAssertNotNil(text("sync-pending"), "the marker stays")
+        XCTAssertGreaterThanOrEqual(Int(text("sync-pending") ?? "") ?? 0, Int(marker ?? "") ?? 0)
+        XCTAssertEqual(tokens.load(.dropbox), token, "the tokens as they were")
+        XCTAssertEqual(text("sync-provider"), "dropbox")
+
+        let outcome = await sync.disconnectOutcome(acknowledging: true)
+        XCTAssertEqual(outcome, .done(copied: true))
+        assertOnThePhone(sync)
+        XCTAssertNil(text("sync-pending"), "the marker goes, as with any Disconnect")
+        XCTAssertNotEqual((fake.record["meta"] as? [String: Any])?["eraseEpoch"] as? Int, 1, "the cloud never took it")
     }
 
     // MARK: Words
