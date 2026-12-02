@@ -128,8 +128,9 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     } catch {
       // tiles stay empty
     }
-    // The alcohol question's words ride on its card, wherever the app draws it (US-60 AC7).
-    const sections = planSections(withAppAlcoholQuestion(plan.results.suggestions, plan.inputs.alcohol));
+    // The alcohol question's words ride on its card, wherever the app draws it; they say every
+    // device only while a cloud record is open here (US-60 AC7).
+    const sections = planSections(withAppAlcoholQuestion(plan.results.suggestions, plan.inputs.alcohol, open !== null));
     const usProducts = usProductSections(sections, plan.results, isUS === true, 'ios') ?? undefined;
     view = { sections, tiles, usProducts, ms: Date.now() - start };
   } catch (error) {
