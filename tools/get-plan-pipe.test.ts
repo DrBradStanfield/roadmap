@@ -117,9 +117,10 @@ describe('US-30 AC1a: a plan over 64 KB arrives whole through a pipe', () => {
   // Any other write error is not swallowed. Output on a descriptor opened for reading only fails with EBADF on
   // macOS and Linux alike, so this row needs no platform guard. A full disk (ENOSPC) is not produced here.
   it('a write error other than a closed pipe ends the run with exit code 1 and one line on stderr', () => {
-    const readOnly = openSync(recordWith(0), 'r');
+    const record = recordWith(0);
+    const readOnly = openSync(record, 'r');
     try {
-      const run = spawnSync(process.execPath, [TSX, TOOL, recordWith(0), '--json'], {
+      const run = spawnSync(process.execPath, [TSX, TOOL, record, '--json'], {
         cwd: dir, encoding: 'utf8', timeout: 110_000, stdio: ['ignore', readOnly, 'pipe'], env: { PATH: process.env.PATH ?? '', TZ: 'UTC' },
       });
       expect(run.status).toBe(1);
