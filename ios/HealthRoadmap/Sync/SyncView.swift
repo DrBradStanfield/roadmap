@@ -212,14 +212,12 @@ struct AskQuestion: View {
     }
 
     private var cancelButton: some View { Button("Cancel", role: .cancel, action: onCancel) }
-    /// Stacked, a label that wraps keeps every line flush left.
+    /// A label that wraps keeps every line flush left. Stacked, the space to its right is a Spacer
+    /// outside the button, so only the drawn label takes a tap.
+    @ViewBuilder
     private func yesButton(stacked: Bool) -> some View {
-        Button(role: role, action: onYes) {
-            Text(yes)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
-        }
-        .disabled(disabled)
+        let button = Button(role: role, action: onYes) { Text(yes).multilineTextAlignment(.leading) }.disabled(disabled)
+        if stacked { HStack(spacing: 0) { button; Spacer(minLength: 0) } } else { button }
     }
 }
 
