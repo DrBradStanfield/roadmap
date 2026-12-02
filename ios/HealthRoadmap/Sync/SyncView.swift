@@ -11,29 +11,37 @@ struct SyncView: View {
     /// The switch rows' sign-in, read here: this view stays while they go (US-25 AC11n).
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var message: String?
-    /// Disconnect, asked in the list (US-25 AC35).
+    /// Disconnect and the switch rows, asked in the list (US-25 AC35, AC36).
     @State private var ask = DisconnectAsk.idle
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    SyncStatusCard(status: sync.status, provider: sync.provider)
+            ScrollViewReader { list in
+                List {
+                    Section {
+                        SyncStatusCard(status: sync.status, provider: sync.provider)
+                    }
+                    if let provider = sync.provider {
+                        connected(provider)
+                    } else {
+                        connect
+                    }
                 }
-                if let provider = sync.provider {
-                    connected(provider)
-                } else {
-                    connect
+                .navigationTitle("Sync")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
+                .messageAlert("Sync", $message)
+                .onChange(of: sync.provider) { _, connected in send(.providerChanged(connected)) }
+                // A question that opens below the fold is scrolled fully into view (US-25 AC36).
+                .onChange(of: ask.question) { _, row in
+                    guard let row else { return }
+                    withAnimation(reduceMotion ? nil : .default) { list.scrollTo(row, anchor: .bottom) }
+                }
+                .animation(.snappy, value: sync.status)
             }
-            .navigationTitle("Sync")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
-            .messageAlert("Sync", $message)
-            .onChange(of: sync.provider) { _, connected in send(.providerChanged(connected)) }
-            .animation(.snappy, value: sync.status)
         }
     }
 
@@ -90,11 +98,15 @@ struct SyncView: View {
         }
 
         Section {
-            // One step to another cloud (US-25 AC11n); off while Disconnect asks (US-25 AC35).
-            ForEach(SwitchCloudRow.targets(from: provider)) { SwitchCloudRow(sync: sync, provider: $0, authenticate: webAuthenticationSession.signIn, message: $message) }
-                .disabled(ask != .idle)
+            // One step to another cloud (US-25 AC11n), sharing Disconnect's ask (AC36): each is
+            // off while the other asks or runs.
+            ForEach(SwitchCloudRow.targets(from: provider)) { target in
+                SwitchCloudRow(sync: sync, provider: target, authenticate: webAuthenticationSession.signIn, message: $message, shared: $ask)
+                    .id(DisconnectAsk.Purpose.switchTo(target))
+            }
             DisconnectRow(ask: ask, provider: provider, disabled: sync.eraseRunning() || sync.status == .disconnecting,
                           disconnect: { press(provider) }, cancel: { send(.cancelled) })
+                .id(DisconnectAsk.Purpose.disconnect)
         }
     }
 
@@ -147,24 +159,37 @@ struct DisconnectRow: View {
     let disabled: Bool
     let disconnect: () -> Void
     let cancel: () -> Void
+
+    var body: some View {
+        switch ask {
+        case .confirm(let asked, .disconnect) where asked == provider:
+            AskQuestion(title: "Disconnect from \(provider.label)?", detail: "Your record stays in \(provider.label). This iPhone keeps a copy and saves only here from now on.",
+                        yes: "Disconnect", role: .destructive, disabled: disabled, onYes: disconnect, onCancel: cancel)
+        case .notErased(let asked, .disconnect) where asked == provider:
+            AskQuestion(title: EraseText.notErased(provider), detail: nil, yes: "Disconnect", role: .destructive, disabled: disabled, onYes: disconnect, onCancel: cancel)
+        default:
+            // Off unless the ask is at rest: a switch's ask or run turns it off too (AC36).
+            Button(role: .destructive, action: disconnect) {
+                HStack { Text("Disconnect from \(provider.label)"); Spacer(); if ask.working && ask.purpose == .disconnect { ProgressView() } }
+            }
+            .disabled(disabled || ask != .idle)
+        }
+    }
+}
+
+/// A row's question in the list (US-25 AC35, AC36): its words and the app's own "Cancel" and yes.
+struct AskQuestion: View {
+    let title: String
+    let detail: String?
+    let yes: String
+    let role: ButtonRole?
+    let disabled: Bool
+    let onYes: () -> Void
+    let onCancel: () -> Void
     /// VoiceOver moves to the question when the row becomes one.
     @AccessibilityFocusState private var questionFocused: Bool
 
     var body: some View {
-        switch ask {
-        case .confirm(let asked) where asked == provider:
-            question("Disconnect from \(provider.label)?", detail: "Your record stays in \(provider.label). This iPhone keeps a copy and saves only here from now on.")
-        case .notErased(let asked) where asked == provider:
-            question(EraseText.notErased(provider), detail: nil)
-        default:
-            Button(role: .destructive, action: disconnect) {
-                HStack { Text("Disconnect from \(provider.label)"); Spacer(); if ask.working { ProgressView() } }
-            }
-            .disabled(disabled || ask.working)
-        }
-    }
-
-    private func question(_ title: String, detail: String?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.headline)
@@ -176,8 +201,8 @@ struct DisconnectRow: View {
             }
             // Side by side while they fit; stacked at large text, so neither word breaks.
             ViewThatFits(in: .horizontal) {
-                HStack { cancelButton; Spacer(); disconnectButton }
-                VStack(alignment: .leading, spacing: 12) { cancelButton; disconnectButton }
+                HStack { cancelButton; Spacer(); yesButton }
+                VStack(alignment: .leading, spacing: 12) { cancelButton; yesButton }
             }
             // Two buttons in one list row: each takes only its own taps.
             .buttonStyle(.borderless)
@@ -186,21 +211,28 @@ struct DisconnectRow: View {
         .onAppear { questionFocused = true }
     }
 
-    private var cancelButton: some View { Button("Cancel", role: .cancel, action: cancel) }
-    private var disconnectButton: some View { Button("Disconnect", role: .destructive, action: disconnect).disabled(disabled) }
+    private var cancelButton: some View { Button("Cancel", role: .cancel, action: onCancel) }
+    private var yesButton: some View { Button(yes, role: role, action: onYes).multilineTextAlignment(.leading).disabled(disabled) }
 }
 
-/// Disconnect on the Sync screen (US-25 AC35): the tap asks the engine, then the row becomes the
-/// confirm, or the question when the provider refused an erase made here. Changed only by `transition`.
+/// Disconnect or a switch on the Sync screen (US-25 AC35, AC36): the tap asks the engine, then the
+/// row becomes the confirm, or the question when the provider refused an erase made here. Each case
+/// names the connected cloud and what it is for. Changed only by `transition`.
 enum DisconnectAsk: Equatable {
+    /// What the ask is for: Disconnect, or a switch to the named cloud (AC36).
+    enum Purpose: Hashable {
+        case disconnect
+        case switchTo(CloudProvider)
+    }
+
     case idle
-    case checking(CloudProvider) // the engine is asked
-    case confirm(CloudProvider)
-    case notErased(CloudProvider)
-    case closing(CloudProvider) // the Disconnect runs
+    case checking(CloudProvider, for: Purpose = .disconnect) // the engine is asked
+    case confirm(CloudProvider, for: Purpose = .disconnect)
+    case notErased(CloudProvider, for: Purpose = .disconnect)
+    case closing(CloudProvider, for: Purpose = .disconnect) // the Disconnect or the switch runs
 
     enum Event: Equatable {
-        case tapped(CloudProvider)
+        case tapped(CloudProvider, for: Purpose = .disconnect)
         /// The engine's answer, and the cloud connected when it came.
         case answered(HealthEngine.EraseHeld?, connected: CloudProvider?)
         case confirmed
@@ -213,14 +245,15 @@ enum DisconnectAsk: Equatable {
         switch (state, event) {
         // The connected cloud changed: nothing asked for the old one stays.
         case (_, .providerChanged(let connected)) where state.provider != nil && state.provider != connected: .idle
-        case (.idle, .tapped(let provider)): .checking(provider)
+        case (.idle, .tapped(let provider, let purpose)): .checking(provider, for: purpose)
         // An answer for a cloud no longer connected shows nothing.
-        case (.checking(let provider), .answered(_, let connected)) where connected != provider: .idle
-        case (.checking(let provider), .answered(let held, _)): held == .definite ? .notErased(provider) : .confirm(provider)
+        case (.checking(let provider, _), .answered(_, let connected)) where connected != provider: .idle
+        case (.checking(let provider, let purpose), .answered(let held, _)):
+            held == .definite ? .notErased(provider, for: purpose) : .confirm(provider, for: purpose)
         case (_, .confirmed): press(state)?.next ?? state
         case (.confirm, .cancelled), (.notErased, .cancelled): .idle
-        // The engine's answer turned while the Disconnect ran: the question, with no second ask.
-        case (.closing(let provider), .ended(.eraseRefused)): .notErased(provider)
+        // The engine's answer turned while the Disconnect or switch ran: the question, with no second ask.
+        case (.closing(let provider, let purpose), .ended(.eraseRefused)): .notErased(provider, for: purpose)
         case (.closing, .ended): .idle
         default: state
         }
@@ -233,8 +266,8 @@ enum DisconnectAsk: Equatable {
     /// (`disconnectOutcome(acknowledging:)`, true from the question). Nil when the row asks nothing.
     static func press(_ state: Self) -> (next: Self, acknowledging: Bool)? {
         switch state {
-        case .confirm(let provider): (.closing(provider), false)
-        case .notErased(let provider): (.closing(provider), true)
+        case .confirm(let provider, let purpose): (.closing(provider, for: purpose), false)
+        case .notErased(let provider, let purpose): (.closing(provider, for: purpose), true)
         case .idle, .checking, .closing: nil
         }
     }
@@ -243,9 +276,20 @@ enum DisconnectAsk: Equatable {
     var provider: CloudProvider? {
         switch self {
         case .idle: nil
-        case .checking(let provider), .confirm(let provider), .notErased(let provider), .closing(let provider): provider
+        case .checking(let provider, _), .confirm(let provider, _), .notErased(let provider, _), .closing(let provider, _): provider
         }
     }
+
+    /// What the ask is for; nil at rest.
+    var purpose: Purpose? {
+        switch self {
+        case .idle: nil
+        case .checking(_, let purpose), .confirm(_, let purpose), .notErased(_, let purpose), .closing(_, let purpose): purpose
+        }
+    }
+
+    /// The row showing a question, which Sync scrolls into view; nil when none does.
+    var question: Purpose? { Self.press(self) == nil ? nil : purpose }
 }
 
 /// The status at the top of Sync: an icon, a headline and a sentence.

@@ -2,12 +2,12 @@ import AuthenticationServices
 import SwiftUI
 
 /// "Switch to <cloud>" (US-25 AC11n): Sync's connected branch and the welcome sheet at failed
-/// both draw this row, so there is one switch. It asks first, naming the cloud the record is
-/// in as the dialog shows, then runs `CloudSync.switchTo`. It keeps no state of its own: a
-/// switch running shows as Sync's "Disconnecting…", then the sign-in sheet, and the row is
-/// off while the connection is closing or an erase runs. The sign-in is the screen's
-/// (`authenticate`): once the Disconnect ends no cloud is connected, so the screen drops this
-/// row while the provider's page is up, and a session the row read would go with it.
+/// both draw this row, so there is one switch. The tap asks the engine, then the row becomes the
+/// confirm, naming the cloud the record is in, or the not-erased question (AC36); its yes runs
+/// `CloudSync.switchTo`. A switch running shows as Sync's "Disconnecting…", then the sign-in
+/// sheet, and the row is off while the connection is closing or an erase runs. The sign-in is the
+/// screen's (`authenticate`): once the Disconnect ends no cloud is connected, so the screen drops
+/// this row while the provider's page is up, and a session the row read would go with it.
 struct SwitchCloudRow: View {
     let sync: CloudSync
     let provider: CloudProvider
@@ -15,34 +15,73 @@ struct SwitchCloudRow: View {
     let authenticate: OAuthClient.Authenticate
     /// The screen's alert, as for connect errors: the row can go while the switch runs.
     @Binding var message: String?
-
-    @State private var confirming = false
+    /// Sync's ask, shared with Disconnect so each is off while the other asks (AC36). Nil on the
+    /// welcome sheet, which has no Disconnect: the row keeps the same union itself there.
+    var shared: Binding<DisconnectAsk>? = nil
+    @State private var own = DisconnectAsk.idle
 
     /// The other configured clouds, which a switch from `current` can go to.
     static func targets(from current: CloudProvider) -> [CloudProvider] {
         CloudProvider.allCases.filter { $0 != current && $0.isConfigured }
     }
 
+    private var ask: DisconnectAsk { shared?.wrappedValue ?? own }
+    private var purpose: DisconnectAsk.Purpose { .switchTo(provider) }
+    private var off: Bool { sync.eraseRunning() || sync.status == .disconnecting }
+
     var body: some View {
-        Button(SyncStatusText.switchRow(provider)) { confirming = true }
-            .disabled(sync.eraseRunning() || sync.status == .disconnecting)
-            .confirmationDialog(SyncStatusText.switchRow(provider) + "?", isPresented: $confirming, titleVisibility: .visible) {
-                Button(SyncStatusText.switchRow(provider)) {
-                    guard let current = sync.provider else { return }
-                    Task { await switchCloud(from: current) }
-                }
-            } message: {
-                if let current = sync.provider {
-                    Text(SyncStatusText.switchMessage(from: current, to: provider, recordOpen: sync.recordOpen))
-                }
-            }
+        row.onChange(of: sync.provider) { _, connected in send(.providerChanged(connected)) }
     }
 
-    private func switchCloud(from current: CloudProvider) async {
+    @ViewBuilder
+    private var row: some View {
+        switch ask {
+        case .confirm(let from, let asked) where asked == purpose:
+            AskQuestion(title: SyncStatusText.switchRow(provider) + "?",
+                        detail: SyncStatusText.switchMessage(from: from, to: provider, recordOpen: sync.recordOpen),
+                        yes: SyncStatusText.switchRow(provider), role: nil, disabled: off, onYes: press, onCancel: { send(.cancelled) })
+        case .notErased(let from, let asked) where asked == purpose:
+            AskQuestion(title: EraseText.notErasedSwitch(from), detail: nil, yes: "Switch", role: .destructive,
+                        disabled: off, onYes: press, onCancel: { send(.cancelled) })
+        default:
+            // Off unless the ask is at rest: Disconnect's ask or run turns it off too.
+            Button(action: press) {
+                HStack { Text(SyncStatusText.switchRow(provider)); Spacer(); if ask.working && ask.purpose == purpose { ProgressView() } }
+            }
+            .disabled(off || ask != .idle)
+        }
+    }
+
+    private func send(_ event: DisconnectAsk.Event) {
+        let next = DisconnectAsk.transition(ask, event)
+        if let shared { shared.wrappedValue = next } else { own = next }
+    }
+
+    /// The row at rest asks the engine; a question's yes runs the switch, acknowledged or not as
+    /// the state says (`DisconnectAsk.press`).
+    private func press() {
+        guard let current = sync.provider else { return }
+        if let step = DisconnectAsk.press(ask), step.next == .closing(current, for: purpose) {
+            send(.confirmed)
+            Task { await switchCloud(from: current, acknowledging: step.acknowledging) }
+            return
+        }
+        send(.tapped(current, for: purpose))
+        guard ask == .checking(current, for: purpose) else { return }
+        Task {
+            let held = await sync.eraseHeld()
+            send(.answered(held, connected: sync.provider))
+        }
+    }
+
+    private func switchCloud(from current: CloudProvider, acknowledging: Bool) async {
         do {
-            let outcome = try await sync.switchTo(provider, authenticate: authenticate)
+            let outcome = try await sync.switchTo(provider, acknowledging: acknowledging, authenticate: authenticate)
+            // Moved or failed at the sign-in: the Disconnect part was done.
+            if case .stopped(let closed) = outcome { send(.ended(closed)) } else { send(.ended(.done(copied: true))) }
             message = SyncStatusText.switchEnded(outcome, from: current, to: provider, connected: sync.provider)
         } catch {
+            send(.ended(.refused))
             message = error.localizedDescription
         }
     }

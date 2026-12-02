@@ -73,6 +73,12 @@ enum EraseText {
         "Your record in \(provider.label) was not erased. Disconnect anyway?"
     }
 
+    /// The same question when the person switches away from `provider` (US-25 AC36; owner-approved
+    /// words). Its buttons are "Cancel" and "Switch".
+    static func notErasedSwitch(_ provider: CloudProvider) -> String {
+        "Your record in \(provider.label) was not erased. Switch anyway?"
+    }
+
     /// Erased here, but the cloud has not taken it yet: the app sends it later.
     static func notSent(provider: CloudProvider, chatErased: Bool, cloudChat: CloudChat) -> String {
         var text = unsent(provider)
