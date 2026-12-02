@@ -18,7 +18,11 @@ vi.mock('./chat-erase', () => ({ chatAskedUnder: () => 'erase-1', recordEraseIn:
 vi.mock('./build-flags', () => ({ LOCAL_FIRST: true, SHOPIFY_SURFACE: true }));
 vi.mock('./byok-anthropic', () => ({
   ByokAnthropicError: class ByokAnthropicError extends Error {},
-  callAnthropicDirectRaw: async () => ({ text: 'synthetic answer', blocks: [] }),
+  // The model proposes one field edit, as the website chat's reply does below.
+  callAnthropicDirectRaw: async () => ({ text: 'synthetic answer', blocks: [
+    { type: 'text', text: 'synthetic answer' },
+    { type: 'tool_use', id: 'toolu_synthetic', name: 'propose_field_edit', input: { field: 'weightKg', value: 80, unit: 'kg' } },
+  ] }),
 }));
 
 import { sendMessage as sendWebsite } from './chat-api';
@@ -43,15 +47,15 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 describe.each([
-  ['website chat (chat-api)', sendWebsite, [EDIT]],
-  ['Pages chat (byok-chat)', sendPages, undefined],
-])('US-15 AC92: %s', (_name, send, edits) => {
+  ['website chat (chat-api)', sendWebsite],
+  ['Pages chat (byok-chat)', sendPages],
+])('US-15 AC92: %s', (_name, send) => {
   it("saves the reply marked 'left' when the chat says its edits apply nowhere, asked with the reply's edits", async () => {
     const markReply = vi.fn(() => 'left' as const);
     const { saved } = await send('SYNTHETIC_Q', 'c1', null, [], () => {}, true, 'assistant-n1', markReply);
     await saved;
     expect(markReply).toHaveBeenCalledOnce();
-    expect(markReply.mock.calls[0]).toEqual([expect.objectContaining({ messageId: 'assistant-n1', ...(edits ? { proposedEdits: edits } : {}) })]);
+    expect(markReply.mock.calls[0]).toEqual([expect.objectContaining({ messageId: 'assistant-n1', proposedEdits: [EDIT] })]);
     expect(store.recordExchange.mock.calls[0][0]).toMatchObject({ assistantMessageId: 'assistant-n1', notSaved: 'left' });
   });
 
@@ -60,5 +64,18 @@ describe.each([
     await (await send('SYNTHETIC_Q2', 'c1', null, [], () => {}, true, 'assistant-n2')).saved;
     expect(store.recordExchange).toHaveBeenCalledTimes(2);
     for (const [exchange] of store.recordExchange.mock.calls) expect(exchange).not.toHaveProperty('notSaved');
+  });
+
+  it('a mark that throws: the reply still shows and is saved unmarked, reported under its own words', async () => {
+    const { result, error, saved } = await send('SYNTHETIC_Q', 'c1', null, [], () => {}, true, 'assistant-n1', () => { throw new Error('synthetic mark failure'); });
+    await saved;
+    expect(error).toBeNull();
+    expect(result).toMatchObject({ messageId: 'assistant-n1', proposedEdits: [EDIT] });
+    expect(store.recordExchange).toHaveBeenCalledOnce();
+    expect(store.recordExchange.mock.calls[0][0]).not.toHaveProperty('notSaved');
+    expect(sentry.captureException).toHaveBeenCalledOnce();
+    const [reported, context] = sentry.captureException.mock.calls[0] as unknown as [Error, { tags: Record<string, string> }];
+    expect(reported.message).toBe('Chat reply mark failed');
+    expect(context.tags).toEqual({ area: 'chat-history', op: 'mark' });
   });
 });

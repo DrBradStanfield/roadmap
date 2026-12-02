@@ -95,9 +95,10 @@ describe('US-15 AC92: the "Not saved" line under a reply that landed after its t
     expect(screen.getAllByText(REPLY_LEFT_NOT_SAVED).every((p) => p.getAttribute('role') === 'status')).toBe(true);
   });
 
-  it('control: a reply with no mark, and a question, show no line', () => {
+  it("control: only 'left' draws; a reply with no mark or a later build's word, and a question, show no line", () => {
     render(<>
       <ChatMessageBubble msg={{ id: 'a', role: 'assistant', content: 'Plain', createdAt: T }} />
+      <ChatMessageBubble msg={{ id: 'b', role: 'assistant', content: 'Later', createdAt: T, notSaved: 'later-word' }} />
       <ChatMessageBubble msg={{ id: 'u', role: 'user', content: 'Asked', createdAt: T, notSaved: 'left' }} />
     </>);
     expect(document.querySelector('.chat-message-unsaved')).toBeNull();

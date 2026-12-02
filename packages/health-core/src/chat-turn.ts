@@ -19,8 +19,9 @@ export const REPLY_NOT_SAVED = 'This reply was not saved to your chat history.';
 export const REPLY_LEFT_NOT_SAVED = 'Not saved: you opened another conversation before this reply arrived.';
 
 // Minimal shapes; the widget's chat-api types are wider and assign to these.
-/** `notSaved` 'left': stored with the reply, its edits applied nowhere (US-15 AC92, `repliesLeft`). */
-export interface Msg { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; isFallback?: boolean; notSaved?: 'left' }
+/** `notSaved`: stored with the reply; 'left', its edits applied nowhere (US-15 AC92, `repliesLeft`), draws a line, any
+ *  other string (a later build's word) draws nothing. */
+export interface Msg { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; isFallback?: boolean; notSaved?: string }
 export interface Conv { id: string; title: string; updatedAt?: string; createdAt?: string }
 export interface Approach { thinking: string; sources: string[] }
 export interface Pending extends Approach { text: string; status: string }
@@ -132,7 +133,12 @@ export function withSaves<M extends Msg>(messages: M[], saves: ChatState['saves'
 /** 'left' when turn `turn`'s reply, landing now, carries edits for a thread the person left: `done` applies them
  *  nowhere, so the reply is stored marked (US-15 AC92). Read as the reply lands, before it is saved and before `done`. */
 export function repliesLeft(s: ChatState, turn: number, r: SendResult): 'left' | undefined {
-  return inFlight(s.turn) && s.turn.turn === turn && s.turn.asked.key !== s.shown.key && r.proposedEdits?.length ? 'left' : undefined;
+  return inFlight(s.turn) && s.turn.turn === turn && leftItsThread(s, s.turn) && r.proposedEdits?.length ? 'left' : undefined;
+}
+/** The person opened another chat since `t` was asked: its reply is not drawn and its edits apply nowhere (AC7a).
+ *  The one rule `done` and `repliesLeft` both read (US-15 AC92). */
+function leftItsThread(s: ChatState, t: { asked: Asked }): boolean {
+  return t.asked.key !== s.shown.key;
 }
 /** Locks Send, also while the shown thread loads or failed to; never draws the indicator. */
 export function busy(s: ChatState, othersBusy: boolean): boolean {
@@ -220,7 +226,7 @@ function done(s: ChatState, t: Extract<Turn, { phase: 'sending' | 'streaming' }>
   const conversations = saved
     ? [{ id: r.conversationId, title: cutText(t.question.content, 80) }, ...s.conversations.filter((c) => c.id !== t.convId && c.id !== r.conversationId)]
     : s.conversations;
-  if (t.asked.key !== s.shown.key) { // left: the reply stays with the thread it was sent from (AC7a)
+  if (leftItsThread(s, t)) { // left: the reply stays with the thread it was sent from (AC7a)
     return relist({ state: { ...idle, conversations }, effects: [...takeEdits(r, t.asked.erase, false), ...ended] });
   }
   const answer: Msg = { id: r.messageId ?? replyIdOf(t.nonce), role: 'assistant', content: r.content, createdAt: now, ...(r.isFallback ? { isFallback: true } : {}) };

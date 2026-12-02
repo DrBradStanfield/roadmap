@@ -26,7 +26,7 @@ import { safeGetItem, safeSetItem, safeRemoveItem } from './storage';
 import * as Sentry from '@sentry/react';
 import { askChatHistory, getChatHistory } from './chat-history-access';
 import { chatAskedUnder } from './chat-erase';
-import { saveExchange } from './chat-history-save';
+import { askReplyMark, saveExchange } from './chat-history-save';
 import { recordFailure } from './error-diagnostics';
 import { ByokAnthropicError, callAnthropicDirectRaw } from './byok-anthropic';
 // Types come from chat-api.ts, the one home callers compile against. `import
@@ -221,7 +221,7 @@ export async function sendMessage(
     isGuest: false,
     ...(proposedEdits.length > 0 ? { proposedEdits } : {}),
   };
-  const notSaved = markReply(result);
+  const notSaved = askReplyMark(markReply, result);
   const saved = saveExchange(opened, asked, {
     conversationId: convId,
     isNew: !conversationId,

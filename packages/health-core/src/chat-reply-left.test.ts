@@ -83,15 +83,39 @@ describe('US-15 AC92: the stored mark', () => {
     expect((await storedTurns(cloud)).messages[1]).not.toHaveProperty('notSaved');
   });
 
-  it('a stored value other than "left" is dropped on read; the turn and its other fields are kept', () => {
+  it('a value that is not a string is dropped on read; the turn and its other fields are kept', () => {
     const ctx = { deviceId: 'd', now: T0 };
     const turnWith = (notSaved: unknown) => ({ id: 'a-1', role: 'assistant', content: 'a1', createdAt: T0, future: 1, notSaved });
-    for (const word of ['history', 'LEFT', 'held', 1, true, null, { x: 1 }]) {
-      const raw = { schemaVersion: 1, conversations: [{ id: 'c1', title: 't', createdAt: T0, updatedAt: T0, messages: [turnWith(word)] }] };
+    for (const value of [1, true, null, { x: 1 }, ['left']]) {
+      const raw = { schemaVersion: 1, conversations: [{ id: 'c1', title: 't', createdAt: T0, updatedAt: T0, messages: [turnWith(value)] }] };
       expect(migrateChatHistoryFile(raw, ctx).conversations[0].messages).toEqual([{ id: 'a-1', role: 'assistant', content: 'a1', createdAt: T0, future: 1 }]);
     }
-    const left = { schemaVersion: 1, conversations: [{ id: 'c1', title: 't', createdAt: T0, updatedAt: T0, messages: [turnWith('left')] }] };
-    expect(migrateChatHistoryFile(left, ctx).conversations[0].messages).toEqual([turnWith('left')]);
+  });
+
+  it("any string is kept whole on read, a later build's word too, in place among the fields", () => {
+    const ctx = { deviceId: 'd', now: T0 };
+    for (const word of ['left', 'later-word', '']) {
+      const turn = { id: 'a-1', role: 'assistant', content: 'a1', createdAt: T0, notSaved: word, future: 1 };
+      const raw = { schemaVersion: 1, conversations: [{ id: 'c1', title: 't', createdAt: T0, updatedAt: T0, messages: [turn] }] };
+      const [read] = migrateChatHistoryFile(raw, ctx).conversations[0].messages;
+      expect(JSON.stringify(read)).toBe(JSON.stringify(turn));
+    }
+  });
+
+  it("a later build's word survives a merge and a rewrite by recordExchange, byte for byte", async () => {
+    const cloud = new MemoryCloud();
+    const later = { id: 'a-0', role: 'assistant', content: 'a0', createdAt: '2026-12-01T10:00:00.000Z', notSaved: 'later-word' };
+    const stored = { schemaVersion: 1, meta: { createdAt: T0, updatedAt: T0, lastDeviceId: 'other', lamport: 1 },
+      conversations: [{ id: 'c1', title: 't', createdAt: T0, updatedAt: T0, messages: [later] }] };
+    await new MemoryAdapter(cloud).write('chat-history.json', stored, null);
+    const s = await ChatSession.open(cloudHost(new MemoryAdapter(cloud)));
+    await s.recordExchange({ ...exchange, isNew: false });
+    const { messages } = await storedTurns(cloud);
+    expect(messages).toHaveLength(3);
+    expect(JSON.stringify(messages[0])).toBe(JSON.stringify(later));
+    const ctx = { deviceId: 'd', now: T0 };
+    const file = migrateChatHistoryFile(structuredClone(stored), ctx);
+    expect(mergeChatHistoryFiles(file, migrateChatHistoryFile(structuredClone(stored), ctx), ctx).conversations[0].messages).toEqual([later]);
   });
 
   describe('the cross-device merge', () => {

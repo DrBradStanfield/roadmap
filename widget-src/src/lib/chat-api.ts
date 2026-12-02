@@ -10,7 +10,7 @@ import { PROXY_PATH, parseJsonResponse } from './server-api';
 import { chatBodyParts, chatQueryParts, fetchWithTransientRetry, getGuestSessionToken, guestThreadGone, setGuestSessionToken, threadNotFound, tokenOf } from './chat-request';
 import { askChatHistory, getChatHistory, hasChatHistoryLayer } from './chat-history-access';
 import { chatAskedUnder } from './chat-erase';
-import { saveExchange } from './chat-history-save';
+import { askReplyMark, saveExchange } from './chat-history-save';
 import type { SaveChange } from '@roadmap/health-core/chat-save';
 import { recordFailure } from './error-diagnostics';
 import { readSubscriptionCard, type SubscriptionCard } from './subscription-card';
@@ -44,8 +44,9 @@ export interface ChatMessage {
   isFallback?: boolean;
   /** Screen only, never stored or sent: the chat-history file has not taken this reply (US-15 AC89, chat-turn.ts saves). */
   historySave?: 'held' | 'lost';
-  /** Stored with the reply: its edits applied nowhere, since it landed after the person left its thread (US-15 AC92). */
-  notSaved?: 'left';
+  /** Stored with the reply: 'left', its edits applied nowhere, since it landed after the person left its thread
+   *  (US-15 AC92); any other string is a later build's word, kept and never drawn. */
+  notSaved?: string;
 }
 
 export interface SendMessageResult {
@@ -115,10 +116,10 @@ export interface ChatError {
   error: string;
 }
 
-/** A sent turn: the reply or the error, and what the reply's save to the chat-history file said (US-15 AC89). */
 /** Asked as the reply lands, before it is saved: 'left' when its edits apply nowhere (US-15 AC92, chat-turn.ts repliesLeft). */
 export type ReplyMark = (result: SendMessageResult) => 'left' | undefined;
 
+/** A sent turn: the reply or the error, and what the reply's save to the chat-history file said (US-15 AC89). */
 export interface ChatSent { result: SendMessageResult | null; error: ChatError | null; saved?: Promise<SaveChange[]> }
 
 // ---------------------------------------------------------------------------
@@ -366,7 +367,7 @@ export async function sendMessage(
     };
     // Local-first: the exchange goes into the user's cloud history file, keyed
     // by the server's canonical conversation id; never awaited here.
-    const notSaved = markReply(result);
+    const notSaved = askReplyMark(markReply, result);
     const saved = saveExchange(opened, asked, {
       conversationId: data.conversationId,
       isNew: !conversationId,
