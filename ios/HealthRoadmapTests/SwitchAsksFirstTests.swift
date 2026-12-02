@@ -157,52 +157,74 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
     private let q = CloudProvider.googleDrive
     private var to: Ask.Purpose { .switchTo(q) }
 
-    /// Every switch state by every event (US-25 AC36).
-    func testTheSwitchAskTransitionTable_US25_AC36() {
+    /// Every state, Disconnect's and the switch's, by every event (US-25 AC36). Each row lists the
+    /// events that move the state; every other event leaves it as it is.
+    func testTheAskTransitionTableWithBothPurposes_US25_AC36() {
+        let other = Ask.Purpose.switchTo(p) // a switch purpose this row is not for
         let events: [Ask.Event] = [
-            .tapped(p, for: to), .tapped(p),
-            .answered(.definite, connected: p), .answered(.transient, connected: p), .answered(.unknown, connected: p),
-            .answered(.expired, connected: p), .answered(.notHeld, connected: p), .answered(nil, connected: p),
-            .answered(.definite, connected: nil),
-            .confirmed, .cancelled,
-            .ended(.eraseRefused), .ended(.done(copied: true)), .ended(.eraseUnsent), .ended(.refused),
-            .providerChanged(p), .providerChanged(q), .providerChanged(nil),
+            .tapped(p, for: to), .tapped(p), .tapped(q, for: other), .tapped(p, for: other), // 0-3
+            .answered(.definite, connected: p), .answered(.transient, connected: p), .answered(.unknown, connected: p), // 4-6
+            .answered(.expired, connected: p), .answered(.notHeld, connected: p), .answered(nil, connected: p), // 7-9
+            .answered(.definite, connected: nil), .answered(.definite, connected: q), // 10-11
+            .confirmed, .cancelled, // 12-13
+            .ended(.eraseRefused, from: p, for: to), .ended(.done(copied: true), from: p, for: to), // 14-15
+            .ended(.done(copied: false), from: p, for: to), .ended(.eraseUnsent, from: p, for: to), // 16-17
+            .ended(.refused, from: p, for: to), .ended(.failed, from: p, for: to), .ended(.unreachable, from: p, for: to), // 18-20
+            .ended(.eraseRefused, from: p), .ended(.done(copied: true), from: p), // 21-22: Disconnect's
+            .ended(.eraseRefused, from: q, for: to), // 23: a run from another cloud
+            .providerChanged(p), .providerChanged(q), .providerChanged(nil), // 24-26
         ]
-        let checking = Ask.checking(p, for: to), confirm = Ask.confirm(p, for: to)
-        let notErased = Ask.notErased(p, for: to), closing = Ask.closing(p, for: to)
+        let answers = Array(5...9)
+        let switchEnds = Array(15...20)
+        func row(_ state: Ask, _ moves: [Int: Ask]) -> (Ask, [Ask]) {
+            (state, events.indices.map { moves[$0] ?? state })
+        }
+        func many(_ indices: [Int], _ next: Ask) -> [Int: Ask] {
+            Dictionary(uniqueKeysWithValues: indices.map { ($0, next) })
+        }
+        let gone = many([25, 26], .idle)
         let table: [(Ask, [Ask])] = [
-            (.idle, [checking, .checking(p),
-                     .idle, .idle, .idle, .idle, .idle, .idle, .idle,
-                     .idle, .idle,
-                     .idle, .idle, .idle, .idle,
-                     .idle, .idle, .idle]),
-            (checking, [checking, checking,
-                        notErased, confirm, confirm, confirm, confirm, confirm, .idle,
-                        checking, checking,
-                        checking, checking, checking, checking,
-                        checking, .idle, .idle]),
-            (confirm, [confirm, confirm,
-                       confirm, confirm, confirm, confirm, confirm, confirm, confirm,
-                       closing, .idle,
-                       confirm, confirm, confirm, confirm,
-                       confirm, .idle, .idle]),
-            (notErased, [notErased, notErased,
-                         notErased, notErased, notErased, notErased, notErased, notErased, notErased,
-                         closing, .idle,
-                         notErased, notErased, notErased, notErased,
-                         notErased, .idle, .idle]),
-            (closing, [closing, closing,
-                       closing, closing, closing, closing, closing, closing, closing,
-                       closing, closing,
-                       notErased, .idle, .idle, .idle,
-                       closing, .idle, .idle]),
+            row(.idle, [0: .checking(p, for: to), 1: .checking(p), 2: .checking(q, for: other), 3: .checking(p, for: other)]),
+            row(.checking(p, for: to), gone.merging(many(answers, .confirm(p, for: to))) { a, _ in a }
+                .merging([4: .notErased(p, for: to), 10: .idle, 11: .idle]) { _, b in b }),
+            row(.checking(p), gone.merging(many(answers, .confirm(p))) { a, _ in a }
+                .merging([4: .notErased(p), 10: .idle, 11: .idle]) { _, b in b }),
+            row(.confirm(p, for: to), gone.merging([12: .closing(p, for: to), 13: .idle]) { _, b in b }),
+            row(.confirm(p), gone.merging([12: .closing(p), 13: .idle]) { _, b in b }),
+            row(.notErased(p, for: to), gone.merging([12: .closing(p, for: to), 13: .idle]) { _, b in b }),
+            row(.notErased(p), gone.merging([12: .closing(p), 13: .idle]) { _, b in b }),
+            // A switch's run ends only on its own outcome: not Disconnect's (21, 22), not another cloud's (23).
+            row(.closing(p, for: to), gone.merging(many(switchEnds, .idle)) { a, _ in a }
+                .merging([14: .notErased(p, for: to)]) { _, b in b }),
+            // Disconnect's run ends only on Disconnect's outcome, never a switch's (14-20).
+            row(.closing(p), gone.merging([21: .notErased(p), 22: .idle]) { _, b in b }),
         ]
         for (state, nexts) in table {
-            XCTAssertEqual(nexts.count, events.count, "\(state): one expected state per event")
-            for (event, next) in zip(events, nexts) {
-                XCTAssertEqual(Ask.transition(state, event), next, "\(state) + \(event)")
+            for (index, (event, next)) in zip(events, nexts).enumerated() {
+                XCTAssertEqual(Ask.transition(state, event), next, "\(state) + [\(index)] \(event)")
             }
         }
+    }
+
+    /// What a press does, decided in the pure layer the rows call: at rest it asks the engine; a
+    /// second tap while it asks does nothing; the confirm's yes runs NOT acknowledged and the
+    /// not-erased question's yes runs acknowledged; another row's question, a run under way, or
+    /// another cloud connected does nothing.
+    func testWhatAPressDoes_US25_AC36() {
+        XCTAssertEqual(Ask.step(.idle, connected: p, for: to), .ask)
+        XCTAssertEqual(Ask.step(.idle, connected: p, for: .disconnect), .ask)
+        XCTAssertEqual(Ask.step(.checking(p, for: to), connected: p, for: to), .nothing, "a second tap starts no second ask")
+        XCTAssertEqual(Ask.step(.confirm(p, for: to), connected: p, for: to), .run(acknowledging: false))
+        XCTAssertEqual(Ask.step(.notErased(p, for: to), connected: p, for: to), .run(acknowledging: true))
+        XCTAssertEqual(Ask.step(.confirm(p), connected: p, for: .disconnect), .run(acknowledging: false))
+        XCTAssertEqual(Ask.step(.notErased(p), connected: p, for: .disconnect), .run(acknowledging: true))
+        XCTAssertEqual(Ask.step(.notErased(p), connected: p, for: to), .nothing, "Disconnect's question is not the switch's")
+        XCTAssertEqual(Ask.step(.notErased(p, for: to), connected: p, for: .disconnect), .nothing)
+        XCTAssertEqual(Ask.step(.closing(p, for: to), connected: p, for: to), .nothing)
+        XCTAssertEqual(Ask.step(.notErased(p, for: to), connected: q, for: to), .nothing)
+        XCTAssertEqual(Ask.step(.idle, connected: nil, for: to), .nothing)
+        // The step agrees with the transition: a run is exactly what `confirmed` does.
+        XCTAssertEqual(Ask.transition(.confirm(p, for: to), .confirmed), .closing(p, for: to))
     }
 
     /// The switch's yes, in the pure layer: from the confirm not acknowledged, from the question
@@ -219,8 +241,9 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
     func testTheQuestionNamesItsRow_US25_AC36() {
         XCTAssertEqual(Ask.confirm(p, for: to).question, to)
         XCTAssertEqual(Ask.notErased(p, for: to).question, to)
+        XCTAssertEqual(Ask.confirm(p).question, .disconnect)
         XCTAssertEqual(Ask.notErased(p).question, .disconnect)
-        for state in [Ask.idle, .checking(p, for: to), .closing(p, for: to), .checking(p)] { XCTAssertNil(state.question, "\(state)") }
+        for state in [Ask.idle, .checking(p, for: to), .closing(p, for: to), .checking(p), .closing(p)] { XCTAssertNil(state.question, "\(state)") }
     }
 
     // MARK: The row, drawn

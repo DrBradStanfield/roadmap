@@ -116,28 +116,28 @@ struct SyncView: View {
         ask = DisconnectAsk.transition(ask, event)
     }
 
-    /// Disconnect, from the row at rest or from its question.
+    /// Disconnect, from the row at rest or from its question: the state says what the press does
+    /// (`DisconnectAsk.step`). At rest the engine is asked, and its answer picks the ordinary
+    /// confirm or the question.
     private func press(_ provider: CloudProvider) {
-        if ask == .confirm(provider) || ask == .notErased(provider) { confirm(provider) } else { tap(provider) }
-    }
-
-    /// The tap asks the engine first; its answer picks the ordinary confirm or the question.
-    private func tap(_ provider: CloudProvider) {
-        send(.tapped(provider))
-        guard ask == .checking(provider) else { return }
-        Task {
-            let held = await sync.eraseHeld()
-            send(.answered(held, connected: sync.provider))
+        switch DisconnectAsk.step(ask, connected: provider, for: .disconnect) {
+        case .ask:
+            send(.tapped(provider))
+            Task {
+                let held = await sync.eraseHeld()
+                send(.answered(held, connected: sync.provider))
+            }
+        case .run(let acknowledging): confirm(provider, acknowledging: acknowledging)
+        case .nothing: break
         }
     }
 
-    /// The yes: the state says where it goes and whether it is acknowledged (`DisconnectAsk.press`).
-    private func confirm(_ provider: CloudProvider) {
-        guard let press = DisconnectAsk.press(ask), press.next == .closing(provider) else { return }
-        ask = press.next
+    /// The yes, acknowledged from the question.
+    private func confirm(_ provider: CloudProvider, acknowledging: Bool) {
+        send(.confirmed)
         Task {
-            let outcome = await sync.disconnectOutcome(acknowledging: press.acknowledging)
-            send(.ended(outcome))
+            let outcome = await sync.disconnectOutcome(acknowledging: acknowledging)
+            send(.ended(outcome, from: provider))
             switch outcome {
             // Refused, not unreachable (re-check N3). `unreachable` is a switch's stop only (AC11n).
             // `eraseRefused` is the question, already in the row.
@@ -201,8 +201,8 @@ struct AskQuestion: View {
             }
             // Side by side while they fit; stacked at large text, so neither word breaks.
             ViewThatFits(in: .horizontal) {
-                HStack { cancelButton; Spacer(); yesButton }
-                VStack(alignment: .leading, spacing: 12) { cancelButton; yesButton }
+                HStack { cancelButton; Spacer(); yesButton(stacked: false) }
+                VStack(alignment: .leading, spacing: 12) { cancelButton; yesButton(stacked: true) }
             }
             // Two buttons in one list row: each takes only its own taps.
             .buttonStyle(.borderless)
@@ -212,7 +212,15 @@ struct AskQuestion: View {
     }
 
     private var cancelButton: some View { Button("Cancel", role: .cancel, action: onCancel) }
-    private var yesButton: some View { Button(yes, role: role, action: onYes).multilineTextAlignment(.leading).disabled(disabled) }
+    /// Stacked, a label that wraps keeps every line flush left.
+    private func yesButton(stacked: Bool) -> some View {
+        Button(role: role, action: onYes) {
+            Text(yes)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
+        }
+        .disabled(disabled)
+    }
 }
 
 /// Disconnect or a switch on the Sync screen (US-25 AC35, AC36): the tap asks the engine, then the
@@ -237,8 +245,25 @@ enum DisconnectAsk: Equatable {
         case answered(HealthEngine.EraseHeld?, connected: CloudProvider?)
         case confirmed
         case cancelled
-        case ended(CloudSync.DisconnectOutcome)
+        /// What the Disconnect or switch run from `from` for `for` did. It ends only that run's own
+        /// closing, so a switch finishing late never resets an ask opened since (AC36).
+        case ended(CloudSync.DisconnectOutcome, from: CloudProvider, for: Purpose = .disconnect)
         case providerChanged(CloudProvider?)
+    }
+
+    /// What a press on the row for `purpose` does, from this state (US-25 AC36).
+    enum Step: Equatable {
+        /// Ask the engine: only from rest, so a second tap starts no second ask.
+        case ask
+        /// Run the Disconnect or switch, acknowledged from the question.
+        case run(acknowledging: Bool)
+        case nothing
+    }
+
+    static func step(_ state: Self, connected: CloudProvider?, for purpose: Purpose) -> Step {
+        guard let connected else { return .nothing }
+        if let press = press(state), press.next == .closing(connected, for: purpose) { return .run(acknowledging: press.acknowledging) }
+        return state == .idle ? .ask : .nothing
     }
 
     static func transition(_ state: Self, _ event: Event) -> Self {
@@ -253,8 +278,8 @@ enum DisconnectAsk: Equatable {
         case (_, .confirmed): press(state)?.next ?? state
         case (.confirm, .cancelled), (.notErased, .cancelled): .idle
         // The engine's answer turned while the Disconnect or switch ran: the question, with no second ask.
-        case (.closing(let provider, let purpose), .ended(.eraseRefused)): .notErased(provider, for: purpose)
-        case (.closing, .ended): .idle
+        case (.closing(let provider, let purpose), .ended(let outcome, let from, let ended)) where from == provider && ended == purpose:
+            outcome == .eraseRefused ? .notErased(provider, for: purpose) : .idle
         default: state
         }
     }

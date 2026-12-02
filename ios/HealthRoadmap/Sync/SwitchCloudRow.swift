@@ -57,31 +57,34 @@ struct SwitchCloudRow: View {
         if let shared { shared.wrappedValue = next } else { own = next }
     }
 
-    /// The row at rest asks the engine; a question's yes runs the switch, acknowledged or not as
-    /// the state says (`DisconnectAsk.press`).
+    /// The state says what the press does (`DisconnectAsk.step`): at rest the engine is asked; a
+    /// question's yes runs the switch, acknowledged from the not-erased question.
     private func press() {
         guard let current = sync.provider else { return }
-        if let step = DisconnectAsk.press(ask), step.next == .closing(current, for: purpose) {
+        switch DisconnectAsk.step(ask, connected: current, for: purpose) {
+        case .ask:
+            send(.tapped(current, for: purpose))
+            Task {
+                let held = await sync.eraseHeld()
+                send(.answered(held, connected: sync.provider))
+            }
+        case .run(let acknowledging):
             send(.confirmed)
-            Task { await switchCloud(from: current, acknowledging: step.acknowledging) }
-            return
-        }
-        send(.tapped(current, for: purpose))
-        guard ask == .checking(current, for: purpose) else { return }
-        Task {
-            let held = await sync.eraseHeld()
-            send(.answered(held, connected: sync.provider))
+            Task { await switchCloud(from: current, acknowledging: acknowledging) }
+        case .nothing: break
         }
     }
 
     private func switchCloud(from current: CloudProvider, acknowledging: Bool) async {
         do {
             let outcome = try await sync.switchTo(provider, acknowledging: acknowledging, authenticate: authenticate)
-            // Moved or failed at the sign-in: the Disconnect part was done.
-            if case .stopped(let closed) = outcome { send(.ended(closed)) } else { send(.ended(.done(copied: true))) }
+            // Moved or failed at the sign-in: the Disconnect part was done. `ended` ends only this
+            // switch's own run (`DisconnectAsk.transition`).
+            let closed: CloudSync.DisconnectOutcome = if case .stopped(let closed) = outcome { closed } else { .done(copied: true) }
+            send(.ended(closed, from: current, for: purpose))
             message = SyncStatusText.switchEnded(outcome, from: current, to: provider, connected: sync.provider)
         } catch {
-            send(.ended(.refused))
+            send(.ended(.refused, from: current, for: purpose))
             message = error.localizedDescription
         }
     }
