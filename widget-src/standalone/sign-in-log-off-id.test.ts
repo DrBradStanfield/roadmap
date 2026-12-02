@@ -27,6 +27,7 @@ const PROVIDER = {
 } as const;
 type Cloud = keyof typeof PROVIDER;
 
+// Refuses every write to refusedKey whatever its size (a real full store refuses only a write that grows it), and only that key (real blocked storage refuses every write), so these rows reach wider than a real browser does.
 function makeStorage(onChange: (key: string) => void): Storage {
   const values = new Map<string, string>();
   return {
@@ -208,6 +209,7 @@ describe.each(['dropbox', 'google-drive'] as const)('US-09 AC45: a %s sign-in ac
 
       const booted = await returningTab(cloud);
       expect(booted.refused).toBe(line);
+      expect(booted.backend).toBe(loggedOff ? 'local' : kept); // opens on the remembered provider
       expect(PROVIDER[cloud].saved.map((key) => localStorage.getItem(key))).toEqual([null, null]);
       expect(PROVIDER[kept].saved.map((key) => localStorage.getItem(key))).toEqual([keptTokens, '{}']);
       // After a log-off the old choice's sign-in is stale, so the load forgets the choice
