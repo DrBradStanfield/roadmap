@@ -33,6 +33,7 @@ async function page(initial: number | null) {
   return view;
 }
 
+const REFUSED = 'Enter a dose greater than 0 and no more than 99999, with up to two decimal places. This dose was not saved.';
 const dose = (container: HTMLElement) => container.querySelector<HTMLInputElement>('.supplement-dose')!;
 
 async function settle(): Promise<void> {
@@ -47,13 +48,13 @@ async function persisted(): Promise<RoadmapFile> {
 describe('US-06 AC25: the web dose box uses the shared limit', () => {
   useHealthToolLifecycle({ fakeTimers: true });
 
-  it('the box max and its error name SUPPLEMENT_DOSE_MAX', async () => {
+  it('the box max is SUPPLEMENT_DOSE_MAX, and a dose over it is not saved and gets the refusal sentence', async () => {
     const view = await page(25);
     expect(dose(view.container).max).toBe(String(SUPPLEMENT_DOSE_MAX));
     fireEvent.change(dose(view.container), { target: { value: '99999.01' } });
     await settle();
     expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 25 });
-    expect(view.getByRole('alert').textContent).toBe(`Enter a dose greater than 0 and no more than ${SUPPLEMENT_DOSE_MAX}. This dose was not saved.`);
+    expect(view.getByRole('alert').textContent).toBe(REFUSED);
   });
 
   it.each([99999.99, 100000])('a stored %s shows as stored and is kept by a unit change', async stored => {
@@ -64,5 +65,29 @@ describe('US-06 AC25: the web dose box uses the shared limit', () => {
     await settle();
     expect((await persisted()).supplements[0]).toMatchObject({ doseValue: stored, doseUnit: 'IU' });
     expect(dose(view.container).value).toBe(String(stored));
+  });
+
+  it('US-06 AC26: a third decimal is refused like a dose over the limit; two are saved', async () => {
+    const view = await page(25);
+    fireEvent.change(dose(view.container), { target: { value: '2.555' } });
+    await settle();
+    expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 25 });
+    expect(view.getByRole('alert').textContent).toBe(REFUSED);
+    expect(dose(view.container).getAttribute('aria-invalid')).toBe('true');
+
+    fireEvent.change(dose(view.container), { target: { value: '2.55' } });
+    await settle();
+    expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 2.55 });
+    expect(view.queryByRole('alert')).toBeNull();
+  });
+
+  it('US-06 AC26: a stored dose with more decimals shows as stored and is never rewritten', async () => {
+    const view = await page(0.125);
+    expect(dose(view.container).value).toBe('0.125');
+    expect(dose(view.container).getAttribute('aria-invalid')).not.toBe('true');
+    fireEvent.change(view.container.querySelector('.supplement-unit')!, { target: { value: 'mg' } });
+    await settle();
+    expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 0.125, doseUnit: 'mg' });
+    expect(dose(view.container).value).toBe('0.125');
   });
 });
