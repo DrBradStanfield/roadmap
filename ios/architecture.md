@@ -242,7 +242,8 @@ three forms; a later Android app follows the same three:
   expected to differ. First use:
   `ChatThreadRead` against chat-turn.ts (`chat-thread-read-cases.json`). No new engine door.
 - **Native constants pinned by fixture.** Limits and words both clients hold are read from one
-  committed fixture (`upload-decisions.json`, UploadDecisionPinsTests).
+  committed fixture (`upload-decisions.json`, UploadDecisionPinsTests; the number boxes' typing
+  widths in `typed-number-cases.json`, TypedNumberTableTests).
 
 ### D3 · Clinical fixes ship over the air, signed (Brad, 2026-10-21; built 2026-10-22, US-25 AC18)
 
@@ -372,8 +373,9 @@ A signature means "the key holder approved this bundle", nothing more.
 - **Typed numbers are read in the binary (US-25 AC21).** `TypedNumber.read` is Swift, a copy
   of health-core's `parseLocalisedNumber` rule, so typing never waits on the engine. An
   over-the-air engine does not change how the app reads a typed number: a change to that rule
-  in health-core needs an app release too (NumberReadingTests holds the copy to the bundled
-  engine's `numberJson`).
+  in health-core needs an app release too. TypedNumberTableTests replays a table generated from
+  health-core (`typed-number-cases.json`, US-25 AC33) and pins the typing widths to
+  `typed-number.ts`; NumberReadingTests checks the engine's Arabic-digit step through `numberJson`.
 - **The bundled engine has a version** (`health-engine.json`, beside the bundle): the
   source commit's UTC minute, not the build time, so a release built later from the same
   source is newer, and an App Store update whose engine is newer deletes older downloads.

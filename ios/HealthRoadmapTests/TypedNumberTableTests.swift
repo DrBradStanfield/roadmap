@@ -1,0 +1,94 @@
+import CryptoKit
+import XCTest
+@testable import HealthRoadmap
+
+/// US-25 AC33: the phone's number boxes hold to the table generated from health-core
+/// (packages/health-core/src/__fixtures__/typed-number-cases.json, made by
+/// typed-number-cases.test.ts and copied here by ios/scripts/build-engine.mjs). The typing
+/// widths are native constants, since a keystroke guard cannot wait on the engine; they must
+/// equal the table's `fields`. `TypedNumber.read` and `question` must answer every case as the
+/// web's reader does. A case count and a table hash other than this port's fail, so a changed
+/// table never passes unread; typed-number-cases.test.ts checks the same hash in CI.
+final class TypedNumberTableTests: XCTestCase {
+    private typealias Row = [String: Any]
+    /// Typed texts this port was checked against; a table with more or fewer fails.
+    private let portedCases = 75
+    /// SHA-256 of the table file's bytes this port was checked against. After a regenerated table,
+    /// check the port against each changed case, then update this pin.
+    static let tableSHA256 = "2cbbfda8d0ce5d992c042330f1100fc22bf2548e9f864b7730e5d548f2d11482"
+
+    private func table() throws -> Row {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "typed-number-cases", withExtension: "json"),
+                                "the case table is missing; run ios/scripts/build-engine.mjs")
+        let data = try Data(contentsOf: url)
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        XCTAssertEqual(hash, Self.tableSHA256, "the table changed: check the port against each changed case, then update tableSHA256")
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? Row)
+    }
+
+    func testTheTypingWidthsAreHealthCores_US25_AC33() throws {
+        let fields = try XCTUnwrap(try table()["fields"] as? [String: Row])
+        XCTAssertEqual(Set(fields.keys), ["pressure", "value", "dose"], "a field the phone does not hold")
+        for (name, kind) in [("pressure", TypedNumber.pressure), ("value", TypedNumber.value), ("dose", TypedNumber.dose)] {
+            let field = try XCTUnwrap(fields[name])
+            XCTAssertEqual(kind.whole, field["whole"] as? Int, "\(name) whole digits")
+            XCTAssertEqual(kind.decimals, field["decimals"] as? Int, "\(name) decimals")
+            XCTAssertEqual(kind.limit, field["limit"] as? Double, "\(name) limit")
+        }
+        XCTAssertEqual(TypedNumber.doseMax, fields["dose"]?["limit"] as? Double, "SUPPLEMENT_DOSE_MAX (US-06 AC25)")
+    }
+
+    private func ranges(_ table: Row) throws -> [ClosedRange<Double>?] {
+        try XCTUnwrap(table["ranges"] as? [Any]).map { range in
+            guard let range = range as? Row else { return nil }
+            return try XCTUnwrap(range["min"] as? Double)...XCTUnwrap(range["max"] as? Double)
+        }
+    }
+
+    /// The engine's `readNumber` maps Arabic-Indic and extended digits and the Arabic decimal
+    /// mark to ASCII first, so each such twin of a table text reads, and is asked about, as its
+    /// ASCII row says, under every range (US-25 AC21, AC33).
+    func testArabicIndicTwinsReadAsTheirASCIIRow_US25_AC33() throws {
+        let table = try table(), ranges = try ranges(table)
+        let cases = try XCTUnwrap(table["cases"] as? [Row])
+        var checked = 0
+        for row in cases {
+            let text = try XCTUnwrap(row["text"] as? String)
+            let reads = try XCTUnwrap(row["reads"] as? [Any]), questions = try XCTUnwrap(row["questions"] as? [Any])
+            for zero in [0x0660, 0x06F0] as [UInt32] {
+                let twin = String(String.UnicodeScalarView(text.unicodeScalars.map { scalar -> Unicode.Scalar in
+                    if ("0"..."9").contains(scalar) { return Unicode.Scalar(zero + scalar.value - 0x30)! }
+                    return scalar == "." ? "\u{066B}" : scalar
+                }))
+                guard twin != text else { continue }
+                checked += 1
+                for (i, range) in ranges.enumerated() {
+                    let label = "\(twin.debugDescription) (twin of \(text.debugDescription)) in \(String(describing: range))"
+                    XCTAssertEqual(TypedNumber.read(twin, range: range), reads[i] as? Double, label)
+                    XCTAssertEqual(TypedNumber.question(twin, range: range), questions[i] as? String, label)
+                }
+            }
+        }
+        XCTAssertGreaterThan(checked, 100, "both digit sets, every table text with a digit or a point")
+    }
+
+    func testEveryTextReadsAsTheWebsReaderSays_US25_AC33() throws {
+        let table = try table()
+        let ranges = try ranges(table)
+        let cases = try XCTUnwrap(table["cases"] as? [Row])
+        XCTAssertEqual(cases.count, portedCases, "the table changed: check the port against it, then update portedCases")
+        for row in cases {
+            let text = try XCTUnwrap(row["text"] as? String)
+            let reads = try XCTUnwrap(row["reads"] as? [Any]), questions = try XCTUnwrap(row["questions"] as? [Any])
+            XCTAssertEqual(reads.count, ranges.count)
+            XCTAssertEqual(questions.count, ranges.count)
+            for (i, range) in ranges.enumerated() {
+                let label = "\(text.debugDescription) in \(String(describing: range))"
+                let read = TypedNumber.read(text, range: range), expected = reads[i] as? Double
+                XCTAssertEqual(read, expected, label)
+                if let read, let expected { XCTAssertEqual(read.sign, expected.sign, "\(label): the sign of zero") }
+                XCTAssertEqual(TypedNumber.question(text, range: range), questions[i] as? String, label)
+            }
+        }
+    }
+}

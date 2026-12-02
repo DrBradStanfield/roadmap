@@ -405,28 +405,38 @@ export function newLogOffId(): void {
  *  chosen provider as plain text, only while `gen` is this device's current
  *  log-off id (US-09 AC45). True when it was written. */
 export function setSignIn(key: string, value: object | string, gen: LogOffId): boolean {
-  if (ownLogOffBegun || gen !== logOffId()) return false;
+  return writeSignIn(key, value, gen) === 'saved';
+}
+/** As setSignIn, naming a write the browser refused as full (US-09 AC71). */
+export type SignInWrite = 'saved' | 'refused' | 'storage-full';
+function writeSignIn(key: string, value: object | string, gen: LogOffId): SignInWrite {
+  if (ownLogOffBegun || gen !== logOffId()) return 'refused';
   try {
     localStorage.setItem(key, signInText(value, gen));
-    return true;
-  } catch {
-    return false;
+    return 'saved';
+  } catch (error) {
+    return storageFull(error) ? 'storage-full' : 'refused';
   }
+}
+/** The browser named a refused write a full store; any other refusal, blocked storage among them, did not. */
+export function storageFull(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'QuotaExceededError';
 }
 const signInText = (value: object | string, gen: LogOffId): string =>
   (typeof value === 'string' ? value : JSON.stringify({ ...value, gen }));
 
 /** Save a sign-in kept in several entries, in order. When one is not saved,
  *  those this call saved are removed, each only while it still holds what this
- *  call wrote, so no partial sign-in is left. True when all were saved. */
-export function setSignIns(entries: Record<string, object>, gen: LogOffId): boolean {
+ *  call wrote, so no partial sign-in is left. 'saved' when all were saved. */
+export function setSignIns(entries: Record<string, object>, gen: LogOffId): SignInWrite {
   const saved: string[] = [];
   for (const [key, value] of Object.entries(entries)) {
-    if (setSignIn(key, value, gen)) { saved.push(key); continue; }
+    const write = writeSignIn(key, value, gen);
+    if (write === 'saved') { saved.push(key); continue; }
     for (const done of saved) if (safeGetItem(done) === signInText(entries[done], gen)) safeRemoveItem(done);
-    return false;
+    return write;
   }
-  return true;
+  return 'saved';
 }
 
 /** The id an entry was saved under; one with none was saved before the first log-off. */
