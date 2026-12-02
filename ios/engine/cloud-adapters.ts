@@ -4,7 +4,7 @@
 // device mirror. Both are built from the natives Swift supplies. Web twins:
 // widget-src/src/storage/dropbox.ts and drive.ts (the cloud) and
 // local-storage-adapter.ts (the mirror). Also: how a cloud failure is named for Swift.
-import { ROADMAP_FILE_NAME, StorageError, ConflictError, UNREACHABLE_HINT, type ReadResult, type StorageAdapter, type WriteResult } from '../../packages/health-core/src/adapter';
+import { ROADMAP_FILE_NAME, StorageError, ConflictError, LostUpdateError, UNREACHABLE_HINT, type ReadResult, type StorageAdapter, type WriteResult } from '../../packages/health-core/src/adapter';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
@@ -140,6 +140,10 @@ export class PhoneCloudAdapter implements StorageAdapter {
   /** Drive's record copies, kept across token refreshes (US-10 AC4a). */
   private readonly recordIds = new Set<string>();
 
+  /** Record writes that reached or may have reached the cloud, landed or not: only ever counts up.
+   *  An erase held by cloud.ts compares it with the count before the erase (US-25 AC34). */
+  writesOut = 0;
+
   constructor(private readonly provider: Provider, private readonly session: number) {
     this.id = provider;
     this.label = LABELS[provider];
@@ -165,8 +169,15 @@ export class PhoneCloudAdapter implements StorageAdapter {
     // Sync status is the record's: the chat file's writes say nothing (adversary R3).
     const record = fileName === ROADMAP_FILE_NAME;
     if (record) __native.notify('saving', '', this.session);
-    const written = await this.run((cloud) => cloud.write(fileName, body, expectedVersion, signal));
-    if (record) __native.notify('saved', '', this.session);
+    const written = await this.run((cloud) => cloud.write(fileName, body, expectedVersion, signal)).catch((error: unknown) => {
+      // Drive's LostUpdateError follows a write that landed; a plain conflict carries no outcome, stored nothing.
+      if (record && (error instanceof LostUpdateError || mayHaveLanded(error))) this.writesOut += 1;
+      throw error;
+    });
+    if (record) {
+      this.writesOut += 1;
+      __native.notify('saved', '', this.session);
+    }
     return written;
   }
 
@@ -304,19 +315,21 @@ function failureKind(error: unknown): 'sign-in' | 'too-new' | 'storage-full' | '
  * How a failed save of an erase failed, for cloudEraseHeld (S50b, US-25 AC16i). 'transient' only
  * for a failure known to pass: a network call with no answer (fetch never answered, a timeout,
  * an abort), 408, 429, a 5xx, or Google's rate or daily limit. 'definite': the provider refused
- * (sign in, storage full, a newer schema, any other status). 'unknown': anything else, a 401 whose
- * refresh was skipped included (its write may have landed). Only 'transient' holds a Disconnect,
+ * (sign in, storage full, a newer schema, any other status) and nothing was written. 'unknown':
+ * anything else, a 401 whose refresh was skipped included, and any refusal met after a write that
+ * may have landed (a later step's, or an upload's answer outside the refusals: US-25 AC34). Only 'transient' holds a Disconnect,
  * so a failure nobody recognised never traps the person. Not the error's outcome, which says
  * whether a write certainly did not land (write-refusal.ts).
  */
 export function eraseFailure(error: unknown): 'transient' | 'definite' | 'unknown' {
-  if (failureKind(error) !== 'unreachable' || (error instanceof StorageError && error.reason === 'reconnect')) return 'definite';
+  const refused = mayHaveLanded(error) ? 'unknown' : 'definite';
+  if (failureKind(error) !== 'unreachable' || (error instanceof StorageError && error.reason === 'reconnect')) return refused;
   if (!(error instanceof StorageError)) return 'unknown';
   const status = error.status;
   if (status === undefined) return noAnswer(error) ? 'transient' : 'unknown';
   if (status === 401) return 'unknown'; // 'unreachable' only when its refresh was skipped (failureKind)
   // A 403 reads 'unreachable' only as Google's rate or daily limit (failureKind).
-  return status === 408 || status === 429 || status >= 500 || status === 403 ? 'transient' : 'definite';
+  return status === 408 || status === 429 || status >= 500 || status === 403 ? 'transient' : refused;
 }
 
 /** A network call that got no answer: fetchOrFail's or untilAborted's failure (a request the
