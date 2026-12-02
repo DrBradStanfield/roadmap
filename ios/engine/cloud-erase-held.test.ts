@@ -54,7 +54,9 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
   });
 
   it('a refused token is definite (a revoked or signed-out grant never holds the person)', async () => {
-    const { engine, state } = await eraseNotSent((dropbox) => { dropbox.uploadsWork = false; });
+    // The erase refused outright (a full Dropbox), so nothing of it went out: after a 500 it may have
+    // landed, and the same refusal reads unknown (US-25 AC34, erase-failure-landed.test.ts).
+    const { engine, state } = await eraseNotSent((dropbox) => { dropbox.full = true; });
     state.signedOut = true;
     expect(await engine.cloudEraseHeld()).toBe('definite');
   });

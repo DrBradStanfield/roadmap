@@ -140,6 +140,10 @@ export class PhoneCloudAdapter implements StorageAdapter {
   /** Drive's record copies, kept across token refreshes (US-10 AC4a). */
   private readonly recordIds = new Set<string>();
 
+  /** Record writes that reached or may have reached the cloud, landed or not: only ever counts up.
+   *  An erase held by cloud.ts compares it with the count before the erase (US-25 AC34). */
+  writesOut = 0;
+
   constructor(private readonly provider: Provider, private readonly session: number) {
     this.id = provider;
     this.label = LABELS[provider];
@@ -165,8 +169,14 @@ export class PhoneCloudAdapter implements StorageAdapter {
     // Sync status is the record's: the chat file's writes say nothing (adversary R3).
     const record = fileName === ROADMAP_FILE_NAME;
     if (record) __native.notify('saving', '', this.session);
-    const written = await this.run((cloud) => cloud.write(fileName, body, expectedVersion, signal));
-    if (record) __native.notify('saved', '', this.session);
+    const written = await this.run((cloud) => cloud.write(fileName, body, expectedVersion, signal)).catch((error: unknown) => {
+      if (record && mayHaveLanded(error)) this.writesOut += 1;
+      throw error;
+    });
+    if (record) {
+      this.writesOut += 1;
+      __native.notify('saved', '', this.session);
+    }
     return written;
   }
 
