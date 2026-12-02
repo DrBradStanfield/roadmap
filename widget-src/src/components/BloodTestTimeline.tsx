@@ -2,7 +2,7 @@
 // Rows = metrics; columns = older batches → 2 most recent → draft column.
 // Values stored in SI canonical throughout; inputs converted on commit.
 
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type MutableRefObject } from 'react';
 import { type ApiMeasurement, BLOOD_TEST_METRICS, METRIC_TO_FIELD, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import { type UnitSystem, type LpaUnit, type MetricType, toCanonicalValue } from '@roadmap/health-core/units';
@@ -107,7 +107,8 @@ export interface BloodTestTimelineProps {
   /** Whom the hints and status colours grade for; null for a known minor,
    *  whose values show with neither (US-07 AC6). */
   grading: Grading;
-  onUploadClick?: () => void;
+  /** The click names its button, the upload window's opener (US-12 AC4a). */
+  onUploadClick?: (e: MouseEvent<HTMLButtonElement>) => void;
   // Set true once Phase 2 (cloud) data has arrived. Save is disabled until
   // then to avoid committing a draft over partially-loaded state.
   hasApiResponse?: boolean;
