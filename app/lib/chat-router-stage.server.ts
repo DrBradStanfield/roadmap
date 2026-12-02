@@ -35,6 +35,19 @@ function routerTurn(message: string, history: ReadonlyArray<{ role: 'user' | 'as
 }
 
 /**
+ * What the router reads from a thread other people write in (US-15 AC75, AC91):
+ * the thread's opener, whoever wrote it, then the asker's own later messages as
+ * user turns, oldest first. `later` excludes the opener, so it never repeats.
+ * Others' later messages and the bot's are left out; the answer still reads the
+ * whole thread. YouTube's opener is the parent comment, Discord's the thread's
+ * first message.
+ */
+export function askerTurns<T>(opener: string | undefined, later: readonly T[], isAsker: (m: T) => boolean, text: (m: T) => string): Array<{ role: 'user'; content: string }> {
+  const turns = later.filter(isAsker).map(m => ({ role: 'user' as const, content: text(m) }));
+  return opener === undefined ? turns : [{ role: 'user', content: opener }, ...turns];
+}
+
+/**
  * Stage 1 on every surface (US-15 AC85): the router's view of the turn
  * (routerTurn) and the classifier's call on that view. `routerHistory` is the
  * surface's own, oldest first: the web's turns (the body's last 20 on the

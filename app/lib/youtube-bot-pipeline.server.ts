@@ -7,7 +7,7 @@
 import * as Sentry from '@sentry/react-router';
 import { isUnreadableAnswer } from './chat-classifier.server';
 import type { RouterResult } from './chat-router.server';
-import { classifyTurn, routeTurn } from './chat-router-stage.server';
+import { askerTurns, classifyTurn, routeTurn } from './chat-router-stage.server';
 import { SILENT_ON_YOUTUBE, YOUTUBE_MODEL } from '../../packages/health-core/src/models';
 import { findBlogByVideoId, type BlogIndexEntry } from './blog-index.server';
 import { loadBlogArticle } from './matched-content';
@@ -195,12 +195,10 @@ export function buildRouterThreadHistory(
   replies: YouTubeReply[],
   candidate: Pick<YouTubeReply, 'id' | 'authorChannelId'>,
 ): Array<{ role: 'user'; content: string }> {
-  const turns = [{ role: 'user' as const, content: originalText }];
-  for (const r of replies) {
-    if (r.id === candidate.id) break;
-    if (candidate.authorChannelId && r.authorChannelId === candidate.authorChannelId) turns.push({ role: 'user', content: r.text });
-  }
-  return turns;
+  const end = replies.findIndex(r => r.id === candidate.id);
+  const earlier = end === -1 ? replies : replies.slice(0, end);
+  const isAsker = (r: YouTubeReply) => !!candidate.authorChannelId && r.authorChannelId === candidate.authorChannelId;
+  return askerTurns(originalText, earlier, isAsker, r => r.text);
 }
 
 // ---------------------------------------------------------------------------
