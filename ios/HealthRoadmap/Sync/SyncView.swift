@@ -93,57 +93,20 @@ struct SyncView: View {
             // One step to another cloud (US-25 AC11n); off while Disconnect asks (US-25 AC35).
             ForEach(SwitchCloudRow.targets(from: provider)) { SwitchCloudRow(sync: sync, provider: $0, authenticate: webAuthenticationSession.signIn, message: $message) }
                 .disabled(ask != .idle)
-            disconnectRow(provider)
+            DisconnectRow(ask: ask, provider: provider, disabled: sync.eraseRunning() || sync.status == .disconnecting,
+                          disconnect: { press(provider) }, cancel: { send(.cancelled) })
         }
-    }
-
-    /// Disconnect, asked in the list itself (US-25 AC35): the row is what `ask` is, never a
-    /// request to present something.
-    @ViewBuilder
-    private func disconnectRow(_ provider: CloudProvider) -> some View {
-        switch ask {
-        case .confirm(let asked) where asked == provider:
-            question("Disconnect from \(provider.label)?", detail: "Your record stays in \(provider.label). This iPhone keeps a copy and saves only here from now on.", provider)
-        case .notErased(let asked) where asked == provider:
-            question(EraseText.notErased(provider), detail: nil, provider)
-        default:
-            Button(role: .destructive) { tap(provider) } label: {
-                HStack {
-                    Text("Disconnect from \(provider.label)")
-                    Spacer()
-                    if ask.working { ProgressView() }
-                }
-            }
-            .disabled(sync.eraseRunning() || sync.status == .disconnecting || ask.working)
-        }
-    }
-
-    /// The question in place of the Disconnect row, with Disconnect's own buttons.
-    private func question(_ title: String, detail: String?, _ provider: CloudProvider) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(.headline)
-            if let detail {
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            HStack {
-                Button("Cancel", role: .cancel) { send(.cancelled) }
-                Spacer()
-                Button("Disconnect", role: .destructive) { confirm(provider) }
-                    .disabled(sync.eraseRunning() || sync.status == .disconnecting)
-            }
-            // Two buttons in one list row: each takes only its own taps.
-            .buttonStyle(.borderless)
-        }
-        .padding(.vertical, 4)
     }
 
     // MARK: Actions
 
     private func send(_ event: DisconnectAsk.Event) {
         ask = DisconnectAsk.transition(ask, event)
+    }
+
+    /// Disconnect, from the row at rest or from its question.
+    private func press(_ provider: CloudProvider) {
+        if ask == .confirm(provider) || ask == .notErased(provider) { confirm(provider) } else { tap(provider) }
     }
 
     /// The tap asks the engine first; its answer picks the ordinary confirm or the question.
@@ -177,17 +140,63 @@ struct SyncView: View {
     }
 }
 
-/// Disconnect on the Sync screen (US-25 AC35), asked inline: the tap asks the engine, then the
-/// row becomes the ordinary confirm, or the question when the provider refused an erase made
-/// here. What the row shows is this state, changed only by `transition`.
+/// The Disconnect row (US-25 AC35): it shows `ask`, never a request to present something. At
+/// rest the button (with a progress indicator while working); on a question, its words and buttons.
+struct DisconnectRow: View {
+    let ask: DisconnectAsk
+    let provider: CloudProvider
+    let disabled: Bool
+    let disconnect: () -> Void
+    let cancel: () -> Void
+
+    var body: some View {
+        switch ask {
+        case .confirm(let asked) where asked == provider:
+            question("Disconnect from \(provider.label)?", detail: "Your record stays in \(provider.label). This iPhone keeps a copy and saves only here from now on.")
+        case .notErased(let asked) where asked == provider:
+            question(EraseText.notErased(provider), detail: nil)
+        default:
+            Button(role: .destructive, action: disconnect) {
+                HStack {
+                    Text("Disconnect from \(provider.label)")
+                    Spacer()
+                    if ask.working { ProgressView() }
+                }
+            }
+            .disabled(disabled || ask.working)
+        }
+    }
+
+    private func question(_ title: String, detail: String?) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.headline)
+            if let detail {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("Cancel", role: .cancel, action: cancel)
+                Spacer()
+                Button("Disconnect", role: .destructive, action: disconnect)
+                    .disabled(disabled)
+            }
+            // Two buttons in one list row: each takes only its own taps.
+            .buttonStyle(.borderless)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// Disconnect on the Sync screen (US-25 AC35): the tap asks the engine, then the row becomes the
+/// confirm, or the question when the provider refused an erase made here. Changed only by `transition`.
 enum DisconnectAsk: Equatable {
     case idle
-    /// The engine is asked.
-    case checking(CloudProvider)
+    case checking(CloudProvider) // the engine is asked
     case confirm(CloudProvider)
     case notErased(CloudProvider)
-    /// The Disconnect runs.
-    case closing(CloudProvider)
+    case closing(CloudProvider) // the Disconnect runs
 
     enum Event: Equatable {
         case tapped(CloudProvider)

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
@@ -299,6 +300,51 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
             let held = await sync.eraseHeld()
             XCTAssertEqual(held, read, answer)
             assertStillOpen(sync)
+        }
+    }
+
+    // MARK: The row, drawn
+
+    /// A rendering aid for the owner's look, not a behaviour test: it draws `DisconnectRow` in each
+    /// state at an iPhone width (393 points, scale 3) on the grouped background, light and dark,
+    /// and the two questions at the largest accessibility text size, writes PNGs to the temporary
+    /// directory and prints their paths. It asserts only that each image was drawn. The row sits in
+    /// a padded rounded card, not in a `List` (ImageRenderer does not draw one).
+    func testDrawTheDisconnectRow_US25_AC35() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "disconnect-row")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let states: [(String, DisconnectAsk)] = [
+            ("idle", .idle), ("checking", .checking(.dropbox)), ("confirm", .confirm(.dropbox)),
+            ("notErased", .notErased(.dropbox)), ("closing", .closing(.dropbox)),
+        ]
+        var shots: [(String, DisconnectAsk, ColorScheme, DynamicTypeSize)] = []
+        for (name, state) in states {
+            shots.append(("\(name)-light", state, .light, .large))
+            shots.append(("\(name)-dark", state, .dark, .large))
+        }
+        for (name, state) in states where name == "confirm" || name == "notErased" {
+            shots.append(("\(name)-light-ax5", state, .light, .accessibility5))
+            shots.append(("\(name)-dark-ax5", state, .dark, .accessibility5))
+        }
+        for (name, state, scheme, size) in shots {
+            let row = DisconnectRow(ask: state, provider: .dropbox, disabled: false, disconnect: {}, cancel: {})
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                .padding(16)
+                .frame(width: 393)
+                .background(Color(uiColor: .systemGroupedBackground))
+                .environment(\.colorScheme, scheme)
+                .dynamicTypeSize(size)
+            let renderer = ImageRenderer(content: row)
+            renderer.scale = 3
+            let image = try XCTUnwrap(renderer.uiImage, name)
+            XCTAssertGreaterThan(image.size.width, 0, name)
+            XCTAssertGreaterThan(image.size.height, 0, name)
+            let url = folder.appending(path: "\(name).png")
+            try XCTUnwrap(image.pngData(), name).write(to: url)
+            print("RENDERED \(url.path(percentEncoded: false))")
         }
     }
 
