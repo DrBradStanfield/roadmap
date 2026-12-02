@@ -15,7 +15,7 @@ import { type McpImportRoute, type McpRefusalReason } from './product-events';
 import { DOCUMENT_TYPES, METRIC_TYPES } from './validation';
 import { PROFILE_FIELDS } from './profile-fields';
 import * as z from './zod';
-import { isReadableRow } from './readable-rows';
+import { asText, isReadableRow } from './readable-rows';
 
 /**
  * Rows one `add_lab_values` call may write. A lab panel is the case this tool
@@ -484,7 +484,7 @@ export type ToolOutcome =
 export function rowValue(row: FileMeasurement | FileLabValue): { value: number; unit: string | null; recordedAt: string } {
   return {
     value: row.value,
-    unit: 'metricType' in row ? CANONICAL_UNITS[row.metricType as MetricType] ?? null : row.unit,
+    unit: 'metricType' in row ? CANONICAL_UNITS[row.metricType as MetricType] ?? null : row.unit == null ? null : asText(row.unit),
     recordedAt: dayOf(row.recordedAt ?? ''),
   };
 }
@@ -495,8 +495,8 @@ export function describe(verb: string, rows: Array<FileMeasurement | FileLabValu
     .map((row) => {
       const name = 'metricType' in row ? row.metricType : row.metricName;
       // A core value reads as it did from `measurements`: the number in its metric's SI unit (US-66).
-      const unit = 'unit' in row && !isCoreRow(row) ? ` ${oneLine(row.unit)}` : '';
-      return `${verb} ${oneLine(name)} ${row.value}${unit} on ${dayOf(row.recordedAt ?? '')} — row ${oneLine(row.id)}`;
+      const unit = 'unit' in row && row.unit != null && !isCoreRow(row) ? ` ${oneLine(asText(row.unit))}` : '';
+      return `${verb} ${oneLine(asText(name))} ${row.value}${unit} on ${dayOf(row.recordedAt ?? '')} — row ${oneLine(row.id)}`;
     })
     .join('\n');
 }

@@ -254,7 +254,7 @@ export class FileAdapter implements StorageAdapter {
       this.replace(next, mode);
       version = stampOf(next);
       // Trimmed only now: a replace that failed leaves every old copy in place.
-      if (!erasing) step('prune old backups', () => this.trim());
+      if (!erasing) step('prune old backups', () => this.trim(this.lastBackup));
       step(ERASE_STEP, () => this.pruneErased(body));
     } finally {
       try {
@@ -402,13 +402,17 @@ export class FileAdapter implements StorageAdapter {
     return basename(dest);
   }
 
-  /** Remove all but the newest few backups. */
-  private trim(): void {
+  /** Remove all but the newest few backups; `made` is this write's own. */
+  private trim(made: string): void {
     // Backups named before the colon-free rule carry `:` (0x3A), which sorts
     // AFTER `-` (0x2D), so a plain sort reads an older colon name as the
     // newest and prunes a newer one instead. Compare on a normalised key.
     const key = (name: string) => name.replace(/:/g, '-');
-    const order = (a: string, b: string) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
+    // Every other copy was made before this write. One named after `made`
+    // (a clock that went back, or `-2` against `-15`) sorts as older, so the
+    // trim keeps the copy `lastBackup` names.
+    const older = (name: string) => Number(key(name) > key(made));
+    const order = (a: string, b: string) => older(b) - older(a) || (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
     // Only names ending the way `backupPath` names do (either separator,
     // optional `-n`). Any other `.bak-` sibling is the person's own copy:
     // rotating it pushed this write's backup out while `lastBackup` named it.
