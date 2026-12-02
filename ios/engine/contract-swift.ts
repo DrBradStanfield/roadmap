@@ -4,7 +4,7 @@
 // contract-drift.test.ts fails when a checked-in file differs from what this writes.
 import { createHash } from 'node:crypto';
 import * as z from '../../packages/health-core/src/zod';
-import { DOORS, EDIT, EVENTS, NATIVES, VALUES, type Arg, type Door } from './contract';
+import { DOORS, EDIT, EVENTS, FAILURE, NATIVES, VALUES, type Arg, type Door } from './contract';
 import { bridgeContractJson, bridgeOptionalJson } from './contract-json';
 
 /** Every file generated from contract.ts, by its path under ios/. */
@@ -20,11 +20,14 @@ export function generatedFiles(): Record<string, string> {
 
 /** A wire type, neutral: what any platform's generator reads. */
 interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'ref'; items?: WireType; ref?: string; enum?: string[] }
-type WireField = WireType & { name: string; optional?: true; nullable?: true };
-type Named = { type: 'object'; fields: WireField[] } | { type: 'union'; discriminator: string; cases: Array<{ tag: string; fields: WireField[] }> };
+/** `const`: a literal field's one value (a failure's `ok: false`), written and checked, never a case's parameter. */
+type WireField = WireType & { name: string; optional?: true; nullable?: true; const?: string | boolean };
+/** An `open` enum reads a value it does not list as unknown, so an engine may add one later. */
+type Named = { type: 'object'; fields: WireField[] } | { type: 'enum'; values: string[]; open?: true }
+  | { type: 'union'; discriminator: string; cases: Array<{ tag: string; fields: WireField[] }> };
 
 const defOf = (schema: z.ZodType) => (schema as unknown as { _zod: { def: Record<string, unknown> & { type: string } } })._zod.def;
-const metaOf = (schema: z.ZodType) => z.globalRegistry.get(schema) as { id?: string; wire?: string } | undefined;
+const metaOf = (schema: z.ZodType) => z.globalRegistry.get(schema) as { id?: string; wire?: string; open?: boolean } | undefined;
 
 /** Optional, nullable and default peeled off a schema, and what they said. */
 function peel(schema: z.ZodType): { inner: z.ZodType; optional: boolean; nullable: boolean } {
@@ -45,7 +48,12 @@ function wireType(schema: z.ZodType, named: Map<string, Named>): WireType {
     case 'string': return { type: 'string' };
     case 'number': return { type: (schema as unknown as { format?: string }).format === 'safeint' ? 'int' : 'number' };
     case 'boolean': return { type: 'bool' };
-    case 'enum': return { type: 'string', enum: Object.values(def.entries as Record<string, string>) };
+    case 'enum': {
+      const values = Object.values(def.entries as Record<string, string>);
+      if (!meta?.id) return { type: 'string', enum: values };
+      named.set(meta.id, { type: 'enum', values, ...(meta.open && { open: true as const }) });
+      return { type: 'ref', ref: meta.id };
+    }
     case 'unknown': return { type: 'unknown' };
     case 'custom':
       if (meta?.wire === 'bytes' || meta?.wire === 'callback') return { type: meta.wire };
@@ -73,8 +81,10 @@ function wireType(schema: z.ZodType, named: Map<string, Named>): WireType {
 function fields(object: z.ZodType, named: Map<string, Named>): WireField[] {
   return Object.entries((object as z.ZodObject).shape).map(([name, schema]) => {
     const { inner, optional, nullable } = peel(schema as z.ZodType);
-    const literal = defOf(inner).type === 'literal';
-    return { name, ...(literal ? { type: 'string' as const } : wireType(inner, named)), ...(optional && { optional: true as const }), ...(nullable && { nullable: true as const }) };
+    const def = defOf(inner);
+    const value = def.type === 'literal' ? (def.values as Array<string | boolean>)[0] : undefined;
+    const literal = value === undefined ? wireType(inner, named) : { type: typeof value === 'boolean' ? 'bool' as const : 'string' as const, const: value };
+    return { name, ...literal, ...(optional && { optional: true as const }), ...(nullable && { nullable: true as const }) };
   });
 }
 
@@ -88,6 +98,7 @@ const argFields = (args: readonly Arg[] | undefined, named: Map<string, Named>):
 export function contractSchema() {
   const named = new Map<string, Named>();
   wireType(EDIT, named);
+  wireType(FAILURE, named);
   const doors = Object.fromEntries((Object.entries(DOORS) as [string, Door][]).map(([name, door]) => [name, {
     kind: door.kind, ...(door.optionalDoor && { optionalDoor: true }),
     args: argFields(door.args, named), ...(door.optionalArgs && { optionalArgs: argFields(door.optionalArgs, named) }),
@@ -141,7 +152,11 @@ export function engineContractSwift(): string {
     '    static let doors = [',
     ...chunk(Object.entries(schema.doors).filter(([, door]) => !('optionalDoor' in door)).map(([name]) => quote(name)).sort(), 6).map((row) => `        ${row.join(', ')},`),
     '    ]', '}'];
-  for (const [name, shape] of Object.entries(schema.types)) lines.push('', ...(shape.type === 'object' ? swiftStruct(name, shape.fields) : swiftUnion(name, shape)));
+  // A union an answer carries (a typed door result, or the failure) is read as well as written.
+  const read = new Set([metaOf(FAILURE)?.id, ...Object.values(schema.doors).map((door) => ('result' in door ? door.result?.ref : undefined))]);
+  for (const [name, shape] of Object.entries(schema.types)) {
+    lines.push('', ...(shape.type === 'object' ? swiftStruct(name, shape.fields) : shape.type === 'enum' ? swiftEnum(name, shape.values, shape.open) : swiftUnion(name, shape, read.has(name))));
+  }
   return lines.join('\n') + '\n';
 }
 
@@ -150,22 +165,61 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 function swiftStruct(name: string, fields: WireField[]): string[] {
+  if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
   return [`struct ${name}: Codable, Equatable, Hashable, Sendable {`, ...fields.map((field) => `    let ${field.name}: ${fieldType(field)}`), '}'];
 }
 
-/** A discriminated union as an enum whose cases carry the fields; encoded with its tag. */
-function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>): string[] {
+/** A named string enum: each value a case, its Swift name the value in camel case. An open one
+ *  also has `unknown(text)` for any value it does not list; `allCases` lists the known ones. */
+function swiftEnum(name: string, values: string[], open?: true): string[] {
+  const caseName = (value: string) => {
+    if (!/^[a-z]+(-[a-z]+)*$/.test(value)) throw new Error(`${name}: "${value}" is not lower-case words joined by dashes`);
+    return value.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+  };
+  if (!open) return [`enum ${name}: String, Codable, CaseIterable, Sendable {`, ...values.map((v) => `    case ${caseName(v)} = ${quote(v)}`), '}'];
+  return [`enum ${name}: Codable, Hashable, Sendable {`, ...values.map((v) => `    case ${caseName(v)}`),
+    '    /// A value this build does not list (a later engine added it), as it was sent.', '    case unknown(String)', '',
+    `    static let allCases: [${name}] = [${values.map((v) => `.${caseName(v)}`).join(', ')}]`, '',
+    '    init(rawValue: String) {', '        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)', '    }', '',
+    '    var rawValue: String {', '        switch self {', ...values.map((v) => `        case .${caseName(v)}: return ${quote(v)}`),
+    '        case .unknown(let text): return text', '        }', '    }', '',
+    '    init(from decoder: Decoder) throws {', '        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))', '    }', '',
+    '    func encode(to encoder: Encoder) throws {', '        var json = encoder.singleValueContainer()', '        try json.encode(rawValue)', '    }', '}'];
+}
+
+/** A discriminated union as an enum whose cases carry the fields, written with its tag; with
+ *  `decodes`, read by it too, each constant checked. */
+function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>, decodes: boolean): string[] {
   const keys = [...new Set([union.discriminator, ...union.cases.flatMap((c) => c.fields.map((f) => f.name))])];
   const param = (field: WireField) => `${field.name}: ${fieldType(field)}${field.optional ? ' = nil' : ''}`;
-  const lines = [`enum ${name}: Encodable, Equatable, Sendable {`];
-  for (const c of union.cases) lines.push(`    case ${c.tag}${c.fields.length ? `(${c.fields.map(param).join(', ')})` : ''}`);
-  lines.push('', `    private enum Key: String, CodingKey {`, `        case ${keys.join(', ')}`, '    }', '',
-    '    func encode(to encoder: Encoder) throws {', '        var json = encoder.container(keyedBy: Key.self)', '        switch self {');
-  for (const c of union.cases) {
-    lines.push(`        case .${c.tag}${c.fields.length ? `(${c.fields.map((f) => `let ${f.name}`).join(', ')})` : ''}:`,
+  const cases = union.cases.map((c) => ({ ...c, params: c.fields.filter((f) => f.const === undefined) }));
+  const lines = [`enum ${name}: ${decodes ? 'Codable' : 'Encodable'}, Equatable, Sendable {`];
+  for (const c of cases) lines.push(`    case ${c.tag}${c.params.length ? `(${c.params.map(param).join(', ')})` : ''}`);
+  lines.push('', `    private enum Key: String, CodingKey {`, `        case ${keys.join(', ')}`, '    }', '');
+  if (decodes) {
+    lines.push('    init(from decoder: Decoder) throws {', '        let json = try decoder.container(keyedBy: Key.self)',
+      `        switch try json.decode(String.self, forKey: .${union.discriminator}) {`);
+    const read = (f: WireField) => `${f.name}: json.${f.optional || f.nullable ? 'decodeIfPresent' : 'decode'}(${swiftType(f)}.self, forKey: .${f.name})`;
+    for (const c of cases) {
+      lines.push(`        case ${quote(c.tag)}:`);
+      for (const f of c.fields.filter((f) => f.const !== undefined)) {
+        lines.push(`            guard try json.decode(${swiftType(f)}.self, forKey: .${f.name}) == ${JSON.stringify(f.const)} else {`,
+          `                throw DecodingError.dataCorruptedError(forKey: .${f.name}, in: json, debugDescription: "${name}: ${f.name} is not ${String(f.const)}")`, '            }');
+      }
+      lines.push(c.params.length ? `            self = try .${c.tag}(${c.params.map(read).join(', ')})` : `            self = .${c.tag}`);
+    }
+    lines.push(`        case let tag:`, `            throw DecodingError.dataCorruptedError(forKey: .${union.discriminator}, in: json, debugDescription: "${name}: no case \\(tag)")`,
+      '        }', '    }', '');
+  }
+  lines.push('    func encode(to encoder: Encoder) throws {', '        var json = encoder.container(keyedBy: Key.self)', '        switch self {');
+  for (const c of cases) {
+    lines.push(`        case .${c.tag}${c.params.length ? `(${c.params.map((f) => `let ${f.name}`).join(', ')})` : ''}:`,
       `            try json.encode(${quote(c.tag)}, forKey: .${union.discriminator})`);
-    // A nullable field is written as null; one that is only optional is left out when nil.
-    for (const f of c.fields) lines.push(`            try json.${f.optional && !f.nullable ? 'encodeIfPresent' : 'encode'}(${f.name}, forKey: .${f.name})`);
+    // A constant is written as it is; a nullable field as null; one that is only optional is left out when nil.
+    for (const f of c.fields) {
+      lines.push(f.const !== undefined ? `            try json.encode(${JSON.stringify(f.const)}, forKey: .${f.name})`
+        : `            try json.${f.optional && !f.nullable ? 'encodeIfPresent' : 'encode'}(${f.name}, forKey: .${f.name})`);
+    }
   }
   lines.push('        }', '    }', '}');
   return lines;

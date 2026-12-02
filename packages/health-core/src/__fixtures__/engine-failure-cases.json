@@ -1,0 +1,344 @@
+{
+  "reference": "ios/engine/contract.ts FAILURE; each case from running its producer (engine-failure-cases.test.ts)",
+  "reasons": {
+    "refused": [
+      "invalid-edit",
+      "invalid-value",
+      "out-of-range",
+      "slot-occupied",
+      "record-changed",
+      "chat-refused",
+      "units-changed",
+      "not-open",
+      "erased",
+      "phone-write",
+      "not-found",
+      "invalid-date",
+      "core-name",
+      "unknown-metric",
+      "core-metric",
+      "unknown-unit",
+      "future-date",
+      "not-active",
+      "value-changed",
+      "invalid-platform",
+      "invalid-state",
+      "invalid-event",
+      "invalid-record",
+      "record-too-new",
+      "engine-error",
+      "invalid-originals",
+      "not-saving",
+      "not-ready"
+    ],
+    "cloud": [
+      "sign-in",
+      "too-new",
+      "storage-full",
+      "unreachable",
+      "not-open",
+      "no-original"
+    ],
+    "failed": [
+      "engine-error",
+      "invalid-record"
+    ]
+  },
+  "cases": [
+    {
+      "producer": "my-data.ts parseEdit",
+      "kind": "refused",
+      "ok": false,
+      "reason": "invalid-edit",
+      "message": "This change could not be read, so it was not saved."
+    },
+    {
+      "producer": "my-data.ts applyEdit units",
+      "kind": "refused",
+      "ok": false,
+      "reason": "invalid-value",
+      "message": "Units are metric or US."
+    },
+    {
+      "producer": "my-data.ts applyEdit add",
+      "kind": "refused",
+      "ok": false,
+      "reason": "out-of-range",
+      "message": "Weight must be at most 300 kg (got 9999)"
+    },
+    {
+      "producer": "my-data.ts applyEdit add",
+      "kind": "refused",
+      "ok": false,
+      "reason": "future-date",
+      "message": "2099-01-01 has not happened yet"
+    },
+    {
+      "producer": "my-data.ts applyEdit add",
+      "kind": "refused",
+      "ok": false,
+      "reason": "invalid-date",
+      "message": "\"xx\" is not a date"
+    },
+    {
+      "producer": "my-data.ts applyEdit add",
+      "kind": "refused",
+      "ok": false,
+      "reason": "slot-occupied",
+      "message": "weight already has a value on 2026-11-01",
+      "existingId": "row-1"
+    },
+    {
+      "producer": "my-data.ts applyEdit correct",
+      "kind": "refused",
+      "ok": false,
+      "reason": "not-found",
+      "message": "No value in this record has id missing"
+    },
+    {
+      "producer": "my-data.ts applyEdit correct",
+      "kind": "refused",
+      "ok": false,
+      "reason": "not-active",
+      "message": "Value row-1 is already entered-in-error; correct the row that replaced it"
+    },
+    {
+      "producer": "my-data.ts applyEdit supplement",
+      "kind": "refused",
+      "ok": false,
+      "reason": "not-found",
+      "message": "There is no such supplement to stop."
+    },
+    {
+      "producer": "my-data.ts applyEdit labAdd",
+      "kind": "refused",
+      "ok": false,
+      "reason": "not-found",
+      "message": "There is no such lab test in your record."
+    },
+    {
+      "producer": "my-data.ts applyEdit labAddName",
+      "kind": "refused",
+      "ok": false,
+      "reason": "core-metric",
+      "message": "\"weight\" is not a lab test: add it from its own row."
+    },
+    {
+      "producer": "my-data.ts applyEdit labAddName",
+      "kind": "refused",
+      "ok": false,
+      "reason": "unknown-unit",
+      "message": "Ferritin: unit not recognised (furlongs). It was not saved. This test takes \u00b5g/L."
+    },
+    {
+      "producer": "record-edits.ts appendMeasurement",
+      "kind": "refused",
+      "ok": false,
+      "reason": "unknown-metric",
+      "message": "\"nope\" is not a core metric (weight, waist, hba1c, ldl, total_cholesterol, hdl, triglycerides, systolic_bp, diastolic_bp, apob, creatinine, psa, lpa)"
+    },
+    {
+      "producer": "record-edits.ts correctValue",
+      "kind": "refused",
+      "ok": false,
+      "reason": "value-changed",
+      "message": "Row row-1 does not hold the value you expected; read the record again before correcting"
+    },
+    {
+      "producer": "blood-pressure.ts applyPressure",
+      "kind": "refused",
+      "ok": false,
+      "reason": "invalid-value",
+      "message": "A blood pressure needs both numbers."
+    },
+    {
+      "producer": "blood-pressure.ts applyPressure",
+      "kind": "refused",
+      "ok": false,
+      "reason": "out-of-range",
+      "message": "The top number (systolic) must be higher than the bottom number (diastolic)."
+    },
+    {
+      "producer": "blood-pressure.ts applyPressure",
+      "kind": "refused",
+      "ok": false,
+      "reason": "slot-occupied",
+      "message": "Blood pressure already has a value on 2026-11-01.",
+      "existingId": "bp-1"
+    },
+    {
+      "producer": "blood-pressure.ts applyPressure",
+      "kind": "refused",
+      "ok": false,
+      "reason": "record-changed",
+      "message": "Your record changed while this was open, so this was not saved. Close this and enter the value again."
+    },
+    {
+      "producer": "guarded-edit.ts guardedEdit",
+      "kind": "refused",
+      "ok": false,
+      "reason": "units-changed",
+      "message": "Your units changed on another device, so this was not saved. Close this and enter the value again."
+    },
+    {
+      "producer": "guarded-edit.ts guardedEdit",
+      "kind": "refused",
+      "ok": false,
+      "reason": "units-changed",
+      "message": "Your Lp(a) unit changed on another device, so this was not saved. Close this and enter the value again."
+    },
+    {
+      "producer": "chat-edits.ts applyChatEdit",
+      "kind": "refused",
+      "ok": false,
+      "reason": "invalid-value",
+      "message": "The chat's suggestion could not be read, so nothing was saved."
+    },
+    {
+      "producer": "chat-edits.ts applyChatEdit",
+      "kind": "refused",
+      "ok": false,
+      "reason": "record-changed",
+      "message": "Your record changed on another device while this was shown. Nothing was saved."
+    },
+    {
+      "producer": "chat-edits.ts applyChatEdit",
+      "kind": "refused",
+      "ok": false,
+      "reason": "chat-refused",
+      "message": "This iPhone's date could not be read. Nothing was saved."
+    },
+    {
+      "producer": "lab-review.ts labRows",
+      "kind": "refused",
+      "ok": false,
+      "reason": "not-found",
+      "message": "That value is not in this report."
+    },
+    {
+      "producer": "lab-review.ts labRows",
+      "kind": "refused",
+      "ok": false,
+      "reason": "invalid-date",
+      "message": "Pick the day of the test: a real day, today or before."
+    },
+    {
+      "producer": "cloud.ts cloudEdit",
+      "kind": "refused",
+      "ok": false,
+      "reason": "not-open",
+      "message": "The cloud record is not open."
+    },
+    {
+      "producer": "upload-doors.ts uploadStart",
+      "kind": "refused",
+      "ok": false,
+      "reason": "invalid-platform",
+      "message": "The upload was started for an unknown device."
+    },
+    {
+      "producer": "upload-doors.ts uploadStep",
+      "kind": "refused",
+      "ok": false,
+      "reason": "invalid-state",
+      "message": "The upload could not be read."
+    },
+    {
+      "producer": "upload-doors.ts uploadStep",
+      "kind": "refused",
+      "ok": false,
+      "reason": "invalid-event",
+      "message": "The upload step could not be read."
+    },
+    {
+      "producer": "upload-doors.ts uploadView",
+      "kind": "refused",
+      "ok": false,
+      "reason": "invalid-record",
+      "message": "Your record could not be read."
+    },
+    {
+      "producer": "upload-doors.ts uploadView",
+      "kind": "refused",
+      "ok": false,
+      "reason": "record-too-new",
+      "message": "A newer version of this app wrote this record. Update the app to open it."
+    },
+    {
+      "producer": "upload-save-door.ts uploadSaveRun",
+      "kind": "refused",
+      "ok": false,
+      "reason": "invalid-originals",
+      "message": "The upload's files could not be read."
+    },
+    {
+      "producer": "upload-save-door.ts uploadSaveRun",
+      "kind": "refused",
+      "ok": false,
+      "reason": "not-open",
+      "message": "The cloud record is not open."
+    },
+    {
+      "producer": "upload-save.ts uploadSave",
+      "kind": "refused",
+      "ok": false,
+      "reason": "not-saving",
+      "message": "The upload is not saving."
+    },
+    {
+      "producer": "entry.ts documentOriginal",
+      "kind": "cloud",
+      "ok": false,
+      "reason": "not-open",
+      "message": "The cloud record is not open."
+    },
+    {
+      "producer": "cloud-adapters.ts failed",
+      "kind": "cloud",
+      "ok": false,
+      "reason": "sign-in",
+      "message": "The record in Dropbox refused this connection\u2019s access. Nothing was read and nothing was written"
+    },
+    {
+      "producer": "cloud-adapters.ts failed",
+      "kind": "cloud",
+      "ok": false,
+      "reason": "storage-full",
+      "message": "The record in Dropbox refused this connection\u2019s access. Nothing was read and nothing was written"
+    },
+    {
+      "producer": "cloud-adapters.ts failed",
+      "kind": "cloud",
+      "ok": false,
+      "reason": "too-new",
+      "message": "This record was written by a newer version of the app: schema v9, and this tool understands v3"
+    },
+    {
+      "producer": "cloud-adapters.ts failed",
+      "kind": "cloud",
+      "ok": false,
+      "reason": "unreachable",
+      "message": "The record in Dropbox did not answer. Nothing was written"
+    }
+  ],
+  "decoderOnly": [
+    {
+      "kind": "refused",
+      "ok": false,
+      "reason": "added-later",
+      "message": "A later engine's refused words."
+    },
+    {
+      "kind": "cloud",
+      "ok": false,
+      "reason": "added-later",
+      "message": "A later engine's cloud words."
+    },
+    {
+      "kind": "failed",
+      "ok": false,
+      "reason": "added-later",
+      "message": "A later engine's failed words."
+    }
+  ]
+}

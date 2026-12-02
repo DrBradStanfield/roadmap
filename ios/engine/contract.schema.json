@@ -901,6 +901,18 @@
         }
       ]
     },
+    "CloudReason": {
+      "type": "enum",
+      "values": [
+        "sign-in",
+        "too-new",
+        "storage-full",
+        "unreachable",
+        "not-open",
+        "no-original"
+      ],
+      "open": true
+    },
     "EditOutcome": {
       "type": "object",
       "fields": [
@@ -1295,6 +1307,82 @@
         }
       ]
     },
+    "EngineFailure": {
+      "type": "union",
+      "discriminator": "kind",
+      "cases": [
+        {
+          "tag": "refused",
+          "fields": [
+            {
+              "name": "ok",
+              "type": "bool",
+              "const": false
+            },
+            {
+              "name": "reason",
+              "type": "ref",
+              "ref": "RefusalReason"
+            },
+            {
+              "name": "message",
+              "type": "string"
+            },
+            {
+              "name": "existingId",
+              "type": "string",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "tag": "cloud",
+          "fields": [
+            {
+              "name": "ok",
+              "type": "bool",
+              "const": false
+            },
+            {
+              "name": "reason",
+              "type": "ref",
+              "ref": "CloudReason"
+            },
+            {
+              "name": "message",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "tag": "failed",
+          "fields": [
+            {
+              "name": "ok",
+              "type": "bool",
+              "const": false
+            },
+            {
+              "name": "reason",
+              "type": "ref",
+              "ref": "FailedReason"
+            },
+            {
+              "name": "message",
+              "type": "string"
+            }
+          ]
+        }
+      ]
+    },
+    "FailedReason": {
+      "type": "enum",
+      "values": [
+        "engine-error",
+        "invalid-record"
+      ],
+      "open": true
+    },
     "HealthRecord": {
       "type": "object",
       "fields": [
@@ -1384,6 +1472,40 @@
           "type": "int"
         }
       ]
+    },
+    "RefusalReason": {
+      "type": "enum",
+      "values": [
+        "invalid-edit",
+        "invalid-value",
+        "out-of-range",
+        "slot-occupied",
+        "record-changed",
+        "chat-refused",
+        "units-changed",
+        "not-open",
+        "erased",
+        "phone-write",
+        "not-found",
+        "invalid-date",
+        "core-name",
+        "unknown-metric",
+        "core-metric",
+        "unknown-unit",
+        "future-date",
+        "not-active",
+        "value-changed",
+        "invalid-platform",
+        "invalid-state",
+        "invalid-event",
+        "invalid-record",
+        "record-too-new",
+        "engine-error",
+        "invalid-originals",
+        "not-saving",
+        "not-ready"
+      ],
+      "open": true
     },
     "UnitConversion": {
       "type": "object",
