@@ -1,5 +1,6 @@
 /**
- * US-30 AC1a: a plan over 64 KB arrives whole when get-plan's output is read through a pipe.
+ * US-30 AC1a: a plan over 64 KB arrives whole when get-plan's output is read through a pipe; a closed pipe
+ * ends the run quietly, any other write error with exit code 1.
  *
  * The tool ended with `process.exit(code)` straight after its one write. A pipe takes about 64 KB at once
  * and Node sends the rest later, so the exit dropped it: the reader got the first 65,536 bytes and exit 0.
@@ -11,7 +12,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -111,5 +112,20 @@ describe('US-30 AC1a: a plan over 64 KB arrives whole through a pipe', () => {
     expect(piped.code).toBe(0);
     expect(piped.bytes).toBe(10);
     expect(piped.stderr).toBe('');
+  }, 120_000);
+
+  // Any other write error is not swallowed. Output on a descriptor opened for reading only fails with EBADF on
+  // macOS and Linux alike, so this row needs no platform guard. A full disk (ENOSPC) is not produced here.
+  it('a write error other than a closed pipe ends the run with exit code 1 and one line on stderr', () => {
+    const readOnly = openSync(recordWith(0), 'r');
+    try {
+      const run = spawnSync(process.execPath, [TSX, TOOL, recordWith(0), '--json'], {
+        cwd: dir, encoding: 'utf8', timeout: 110_000, stdio: ['ignore', readOnly, 'pipe'], env: { PATH: process.env.PATH ?? '', TZ: 'UTC' },
+      });
+      expect(run.status).toBe(1);
+      expect(run.stderr).toBe('get_plan: could not write the plan (EBADF).\n');
+    } finally {
+      closeSync(readOnly);
+    }
   }, 120_000);
 });
