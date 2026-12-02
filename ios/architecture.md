@@ -2099,7 +2099,8 @@ nothing and shows one line in an alert on the same button (`messageAlert`, no ti
 the card stays because its advice applies to anyone who drinks, and About you changes the
 answer. `AlcoholQuestion` holds the prompt per answer and is nil for a non-drinker, whose
 card the engine has already dropped. Any save is checked against the screen recorded at
-the tap. Plan:
+the tap. The question's words come from health-core's `appAlcoholQuestion` through
+`screenJson`, on the reduce-alcohol suggestion, and Swift draws them (US-60 AC7). Plan:
 [docs/drafts/alcohol-question.md](../docs/drafts/alcohol-question.md).
 - **The answer is a profile field** (`profile.alcohol`), written by the engine's own edit
   (`{kind: 'alcohol'}` in `engine/my-data.ts`, health-core's `stampProfile`), so it merges
