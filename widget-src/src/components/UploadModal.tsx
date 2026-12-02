@@ -197,15 +197,15 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
  *  the focus back to the control that opened it, unless the focus has since gone somewhere
  *  outside the window (another dialog it opened). When no control did, or it has left the page
  *  (the floating indicator leaves as the window shows), the focus goes to the floating
- *  indicator if hiding shows it. */
+ *  indicator if hiding shows it. Neither move scrolls the page. */
 function useDialogFocus(open: boolean, opener: HTMLElement | null | undefined, dialogRef: RefObject<HTMLElement>, titleRef: RefObject<HTMLElement>, indicatorRef: RefObject<HTMLElement>) {
   useEffect(() => {
     if (!open) return;
-    titleRef.current?.focus();
+    titleRef.current?.focus({ preventScroll: true });
     return () => {
       const now = document.activeElement;
       const back = opener?.isConnected ? opener : indicatorRef.current;
-      if (now === document.body || dialogRef.current?.contains(now)) back?.focus();
+      if (now === document.body || dialogRef.current?.contains(now)) back?.focus({ preventScroll: true });
     };
   }, [open]);
 }

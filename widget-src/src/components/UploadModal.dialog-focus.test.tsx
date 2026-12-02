@@ -186,14 +186,19 @@ describe('US-12 AC4a: inside a theme\'s <main tabindex="-1">, where Safari puts 
   it.each([
     ['Close', () => fireEvent.click(screen.getByRole('button', { name: 'Close' }))],
     ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
-  ])('%s gives the focus back to the button clicked, not to <main>', (_, hide) => {
+  ])('%s gives the focus back to the button clicked, not to <main>, and neither move scrolls the page', (_, hide) => {
     render(<main tabIndex={-1}><Page /></main>);
     document.querySelector('main')!.focus();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     const opener = screen.getByRole('button', { name: 'Upload lab results' });
     fireEvent.click(opener);
-    expect(document.activeElement).toBe(title());
+    const heading = title();
+    expect(document.activeElement).toBe(heading);
     hide();
     expect(document.activeElement).toBe(opener);
+    const callsOn = (el: HTMLElement) => focus.mock.contexts.flatMap((c, i) => (c === el ? [focus.mock.calls[i]] : []));
+    expect([callsOn(heading), callsOn(opener)]).toEqual([[[{ preventScroll: true }]], [[{ preventScroll: true }]]]);
+    focus.mockRestore();
   });
 });
 

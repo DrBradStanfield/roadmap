@@ -118,7 +118,9 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
   const [correcting, setCorrecting] = useState<DayReading | null>(null);
   // Once it saves, a focus still in its form goes to the saved day's Correct button, kept by day
   // across the record's new rows, or to the title if that day is not on the page (US-03 AC10, H302).
-  // Another day's Correct pressed meanwhile keeps its own form.
+  // Another day's Correct pressed meanwhile keeps its own form. This focus scrolls on purpose: the form sits
+  // above the history, so the Correct button pressed is usually off screen when the save lands, and the
+  // scroll takes the person back to it (WebKit probe 2026-12-02: oldest of 30 readings, 2482px below the view).
   const correctButtons = useRef(new Map<string, HTMLButtonElement>());
   const corrected = (day: string, focusInForm: boolean) => {
     if (correcting && focusInForm) (correctButtons.current.get(day) ?? titleRef.current)?.focus();
