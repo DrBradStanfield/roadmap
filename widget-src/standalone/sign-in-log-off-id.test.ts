@@ -218,6 +218,20 @@ describe.each(['dropbox', 'google-drive'] as const)('US-09 AC45: a %s sign-in ac
     });
   });
 
+  it.each(['full', 'blocked'] as const)('US-09 AC72: a Reconnect to the provider already chosen (US-09 AC48) whose choice write is refused (%s) opens connected, with no line', async (how) => {
+    localStorage.setItem(BACKEND_KEY, cloud); // the choice and config kept, the tokens gone
+    localStorage.setItem(PROVIDER[cloud].saved[1], '{}');
+    await startSignIn(cloud);
+    refusedKey = BACKEND_KEY;
+    refused = how;
+
+    const booted = await returningTab(cloud);
+    expect(booted.backend).toBe(cloud);
+    expect(booted.refused).toBeUndefined();
+    expect(JSON.parse(localStorage.getItem(PROVIDER[cloud].saved[0]) ?? 'null')).toMatchObject({ accessToken: 'at-new', refreshToken: 'rt-new' });
+    expect(localStorage.getItem(BACKEND_KEY)).toBe(cloud);
+  });
+
   it('control: a return with no log-off in between signs in', async () => {
     await other.logOff('local'); // an earlier log-off, before the sign-in began
     await startSignIn(cloud);

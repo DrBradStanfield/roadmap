@@ -10,6 +10,7 @@ import {
   connectRefusal,
   liftLocalInto,
   rememberBackend,
+  rememberedBackend,
   reportConnectFailure,
   resolveRemembered,
   type ResolvedBackend,
@@ -49,8 +50,10 @@ export async function resolveBackend(): Promise<{ resolved: ResolvedBackend; ref
   // A returned adapter saved its own sign-in under the log-off id it began
   // under (US-09 AC45); otherwise the page opens as if nothing was tried. A
   // refused chosen provider takes back the sign-in this return saved, and a
-  // full store says so (AC72).
+  // full store says so (AC72), unless this provider was already the choice
+  // (a Reconnect, AC48): then the remembered choice opens the fresh sign-in.
   if (resumed) {
+    const chosen = rememberedBackend();
     const kept = rememberBackend('dropbox', resumed.gen);
     if (kept === 'saved') {
       markSyncPending();
@@ -58,8 +61,10 @@ export async function resolveBackend(): Promise<{ resolved: ResolvedBackend; ref
       trackProductEvent('cloud_connect_success', { provider: 'dropbox' });
       return { resolved: { adapter: resumed, backend: 'dropbox' } };
     }
-    await resumed.disconnect();
-    if (kept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
+    if (chosen !== 'dropbox') {
+      await resumed.disconnect();
+      if (kept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
+    }
   }
 
   // Returning from a Google Drive OAuth redirect? (Each completeRedirect only
@@ -71,6 +76,7 @@ export async function resolveBackend(): Promise<{ resolved: ResolvedBackend; ref
     refused = connectRefusal(error) ?? signInEndedLine(error) ?? reportConnectFailure(error, 'google-drive');
   }
   if (gdResumed) {
+    const chosen = rememberedBackend();
     const kept = rememberBackend('google-drive', gdResumed.gen);
     if (kept === 'saved') {
       markSyncPending();
@@ -78,8 +84,10 @@ export async function resolveBackend(): Promise<{ resolved: ResolvedBackend; ref
       trackProductEvent('cloud_connect_success', { provider: 'google-drive' });
       return { resolved: { adapter: gdResumed, backend: 'google-drive' } };
     }
-    await gdResumed.disconnect();
-    if (kept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
+    if (chosen !== 'google-drive') {
+      await gdResumed.disconnect();
+      if (kept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
+    }
   }
 
   return { resolved: await resolveRemembered(), refused };
