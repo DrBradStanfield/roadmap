@@ -8,7 +8,7 @@ export const alcoholQuestionTitle = (drinks: boolean) => (drinks ? 'Do you still
 
 /** The line under the question. It says the answer reaches every device only when the record is
  *  in a cloud (a record kept in this browser alone does not), and names About you only where the
- *  page has its Alcohol row (US-60 AC4, AC6). The iPhone's record is always in a cloud. */
+ *  page has its Alcohol row (US-60 AC4, AC6). */
 export const alcoholQuestionMessage = (drinks: boolean, { inCloud, aboutYouRow }: { inCloud: boolean; aboutYouRow?: boolean }) => (drinks
   ? 'Tell us if this has changed.'
   : `Your answer is kept in your record${inCloud ? ', so your plan follows it on every device' : ''}.${aboutYouRow ? ' You can change it in About you.' : ''}`);
@@ -17,11 +17,13 @@ export const alcoholQuestionMessage = (drinks: boolean, { inCloud, aboutYouRow }
 export const stillDrinkLine = (aboutYouRow?: boolean) => `This stays on your plan because the advice applies to anyone who drinks.${aboutYouRow ? ' You can change your answer in About you.' : ''}`;
 
 /** The question's words in the phone app, for the answer the record holds (US-60 AC7, lead M10b):
- *  its record is always in a cloud and its About you always holds the Alcohol answer. The engine
- *  sends them on the reduce-alcohol suggestion; the app keeps no copy. */
+ *  the words the iPhone showed before it read them here, byte for byte. Its unanswered line ends
+ *  "in Settings, under About you." because on the phone About you sits inside the Settings sheet.
+ *  The engine sends them on the reduce-alcohol suggestion; the app keeps no copy. */
 export const appAlcoholQuestion = (answer?: AlcoholAnswer) => {
   const drinks = answer === 'drinks';
-  return { title: alcoholQuestionTitle(drinks), message: alcoholQuestionMessage(drinks, { inCloud: true, aboutYouRow: true }), stillDrinks: stillDrinkLine(true) };
+  const message = drinks ? alcoholQuestionMessage(true, { inCloud: true }) : `${alcoholQuestionMessage(false, { inCloud: true })} You can change it in Settings, under About you.`;
+  return { title: alcoholQuestionTitle(drinks), message, stillDrinks: stillDrinkLine(true) };
 };
 
 /** The plan's suggestions with those words on the reduce-alcohol one, as the engine sends them. */

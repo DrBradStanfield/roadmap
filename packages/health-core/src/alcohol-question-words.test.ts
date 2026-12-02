@@ -28,9 +28,11 @@ describe('US-60 AC3, AC4: the alcohol question\'s words', () => {
     }
   });
 
-  it('US-60 AC7: the phone app gets the cloud wording that names About you, by answer', () => {
-    expect(appAlcoholQuestion()).toEqual({ title: 'Do you drink alcohol?', message: `${KEPT} You can change it in About you.`, stillDrinks: `${STAYS} You can change your answer in About you.` });
-    expect(appAlcoholQuestion('drinks')).toEqual({ title: 'Do you still drink alcohol?', message: 'Tell us if this has changed.', stillDrinks: `${STAYS} You can change your answer in About you.` });
+  it('US-60 AC7: the phone app gets the words the iPhone showed before, byte for byte, by answer', () => {
+    // Copied from main's ios/HealthRoadmap/Plan/PlanCardView.swift before this change (2026-12-02).
+    const stillDrinks = 'This stays on your plan because the advice applies to anyone who drinks. You can change your answer in About you.';
+    expect(appAlcoholQuestion()).toEqual({ title: 'Do you drink alcohol?', message: 'Your answer is kept in your record, so your plan follows it on every device. You can change it in Settings, under About you.', stillDrinks });
+    expect(appAlcoholQuestion('drinks')).toEqual({ title: 'Do you still drink alcohol?', message: 'Tell us if this has changed.', stillDrinks });
   });
 
   it('US-60 AC7: the iPhone app keeps no copy of the words (lead M10b)', () => {

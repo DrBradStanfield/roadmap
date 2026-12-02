@@ -124,7 +124,7 @@ final class AlcoholQuestionTests: XCTestCase {
         }
         let stays = "This stays on your plan because the advice applies to anyone who drinks. You can change your answer in About you."
         let start = try heavyRecord(engine)
-        XCTAssertEqual(try words(start), AlcoholWords(title: "Do you drink alcohol?", message: "Your answer is kept in your record, so your plan follows it on every device. You can change it in About you.", stillDrinks: stays))
+        XCTAssertEqual(try words(start), AlcoholWords(title: "Do you drink alcohol?", message: "Your answer is kept in your record, so your plan follows it on every device. You can change it in Settings, under About you.", stillDrinks: stays))
         XCTAssertEqual(try words(try apply(engine, .alcohol(.drinks), to: start)), AlcoholWords(title: "Do you still drink alcohol?", message: "Tell us if this has changed.", stillDrinks: stays))
     }
 

@@ -53,7 +53,11 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     const data = { ...myData(file, NOW, choices), documents: documentShelf(file) };
     // US-60 AC7: the alcohol question's words ride on the reduce-alcohol card.
     const sections = planSections(withAppAlcoholQuestion(plan.results.suggestions, plan.inputs.alcohol));
-    expect(JSON.parse(screenJson(record, NOW, 'phone', units))).toEqual({
+    const sent = JSON.parse(screenJson(record, NOW, 'phone', units));
+    const alcohol = sent.plan.sections.flatMap((s: { cards: { suggestions: { id: string; alcoholQuestion?: { title: string } }[] }[] }) => s.cards.flatMap((c) => c.suggestions)).find((s: { id: string }) => s.id === 'reduce-alcohol');
+    // US-60 AC7: the sample has no reduce-alcohol card; with a waist it has one, unanswered.
+    expect(alcohol?.alcoholQuestion.title ?? null).toBe(record === sample ? null : 'Do you drink alcohol?');
+    expect(sent).toEqual({
       myData: JSON.parse(JSON.stringify(data)),
       plan: {
         sections: JSON.parse(JSON.stringify(sections)), tiles: JSON.parse(JSON.stringify(tiles)),

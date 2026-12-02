@@ -32,13 +32,15 @@ describe('screenJson: the alcohol question\'s words (US-60 AC7)', () => {
     const { sections, topics } = plan(record(...edits));
     for (const suggestions of [shown(sections.flatMap((s: { cards: Card[] }) => s.cards)), shown(topics.sections.flatMap((s: { cards: Card[] }) => s.cards))]) {
       expect(suggestions.find((s) => s.id === 'reduce-alcohol')?.alcoholQuestion).toEqual(appAlcoholQuestion(answer));
+      expect(suggestions.find((s) => s.id === 'reduce-alcohol')?.alcoholQuestion).toMatchObject({ title: answer ? 'Do you still drink alcohol?' : 'Do you drink alcohol?' });
       expect(suggestions.filter((s) => s.alcoholQuestion).map((s) => s.id)).toEqual(['reduce-alcohol']);
     }
   });
 
   it('a US storefront\'s sections carry them too', () => {
-    const { usProducts, sections } = plan(record(), true);
-    const drawn = shown((usProducts ?? sections).flatMap((s: { cards: Card[] }) => s.cards));
+    const { usProducts } = plan(record(), true);
+    expect(usProducts).toBeDefined();
+    const drawn = shown(usProducts.flatMap((s: { cards: Card[] }) => s.cards));
     expect(drawn.find((s) => s.id === 'reduce-alcohol')?.alcoholQuestion).toEqual(appAlcoholQuestion());
   });
 
