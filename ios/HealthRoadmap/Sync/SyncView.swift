@@ -12,6 +12,8 @@ struct SyncView: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var message: String?
     @State private var confirmDisconnect = false
+    /// Set while Disconnect asks about an erase the cloud refused (US-25 AC35).
+    @State private var notErased: CloudProvider?
 
     var body: some View {
         NavigationStack {
@@ -31,6 +33,7 @@ struct SyncView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .messageAlert("Sync", $message)
+            .notErasedQuestion($notErased) { provider in Task { await disconnect(provider, acknowledging: true) } }
             .animation(.snappy, value: sync.status)
         }
     }
@@ -101,14 +104,15 @@ struct SyncView: View {
 
     // MARK: Actions
 
-    private func disconnect(_ provider: CloudProvider) async {
-        switch await sync.disconnectOutcome() {
+    private func disconnect(_ provider: CloudProvider, acknowledging: Bool = false) async {
+        switch await sync.disconnectOutcome(acknowledging: acknowledging) {
         // Refused, not unreachable (re-check N3). `unreachable` is a switch's stop only (AC11n).
         case .done(copied: true), .refused, .unreachable: break
         case .done(copied: false):
             message = "\(provider.label) could not be reached, so changes made on other devices since the last sync are not on this iPhone. Everything saved on this iPhone is kept."
         case .failed: message = SyncStatusText.disconnectFailed(provider)
         case .eraseUnsent: message = EraseText.unsent(provider)
+        case .eraseRefused: notErased = provider
         }
     }
 }

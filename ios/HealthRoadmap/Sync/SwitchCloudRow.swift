@@ -17,6 +17,8 @@ struct SwitchCloudRow: View {
     @Binding var message: String?
 
     @State private var confirming = false
+    /// The cloud named while the switch asks about an erase it refused (US-25 AC35).
+    @State private var notErased: CloudProvider?
 
     /// The other configured clouds, which a switch from `current` can go to.
     static func targets(from current: CloudProvider) -> [CloudProvider] {
@@ -36,14 +38,32 @@ struct SwitchCloudRow: View {
                     Text(SyncStatusText.switchMessage(from: current, to: provider, recordOpen: sync.recordOpen))
                 }
             }
+            .notErasedQuestion($notErased) { current in Task { await switchCloud(from: current, acknowledging: true) } }
     }
 
-    private func switchCloud(from current: CloudProvider) async {
+    private func switchCloud(from current: CloudProvider, acknowledging: Bool = false) async {
         do {
-            let outcome = try await sync.switchTo(provider, authenticate: authenticate)
+            let outcome = try await sync.switchTo(provider, authenticate: authenticate, acknowledging: acknowledging)
+            if case .stopped(.eraseRefused) = outcome {
+                notErased = current
+                return
+            }
             message = SyncStatusText.switchEnded(outcome, from: current, to: provider, connected: sync.provider)
         } catch {
             message = error.localizedDescription
+        }
+    }
+}
+
+extension View {
+    /// Disconnect's question when the provider refused an erase made here (US-25 AC35): shown
+    /// while `provider` is set, with Disconnect's own buttons; Cancel clears it, and "Disconnect"
+    /// calls `disconnect` with the cloud named.
+    func notErasedQuestion(_ provider: Binding<CloudProvider?>, disconnect: @escaping (CloudProvider) -> Void) -> some View {
+        confirmationDialog(provider.wrappedValue.map(EraseText.notErased) ?? "",
+                           isPresented: Binding(get: { provider.wrappedValue != nil }, set: { if !$0 { provider.wrappedValue = nil } }),
+                           titleVisibility: .visible, presenting: provider.wrappedValue) { asked in
+            Button("Disconnect", role: .destructive) { disconnect(asked) }
         }
     }
 }

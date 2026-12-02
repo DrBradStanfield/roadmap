@@ -606,8 +606,8 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   registered scheme would only let other apps and links open this app with a code.
 - **Google Drive:** PKCE with an iOS client in the **same** Google Cloud project as the web,
   because `drive.file` only shows files the project created. No server token exchange.
-  Built 2026-10-21 but off: `CloudProvider.googleIOSClientId` is empty until Brad creates
-  the iOS client (project 687809032623); the redirect is the client's reversed id,
+  Built 2026-10-21; the iOS client exists (`CloudProvider.googleIOSClientId`, project
+  687809032623), so a person can connect Google Drive on the iPhone. The redirect is the client's reversed id,
   `com.googleusercontent.apps.<id>:/oauth2redirect`. Scope `drive.file` only (the web also
   asks `openid email`, for server reminders the app does not use, D7). A grant without
   `drive.file` is refused at sign-in.
