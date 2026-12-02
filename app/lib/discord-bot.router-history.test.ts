@@ -177,6 +177,15 @@ it('US-15 AC91: a thread whose only earlier person message is another member\'s 
   expectSeen('New synthetic question', 'Thread opener from another member', ['Thread opener from another member']);
 });
 
+it('US-15 AC91: when the earliest fetched message is the bot\'s own, nothing stands in for the opener; the router reads the asker\'s turns only', async () => {
+  await send(message({ thread: [
+    { author: { id: 'bot', bot: true }, content: 'Earlier bot answer', createdTimestamp: at(1) },
+    { author: { id: 'someone-else', bot: false }, content: 'Other member message', createdTimestamp: at(2) },
+    { author: { id: 'author', bot: false }, content: 'My question', createdTimestamp: at(3) },
+  ] }));
+  expectSeen('New synthetic question', 'My question', ['My question']);
+});
+
 it('US-15 AC91: the answer still reads the whole thread, every member a user turn, other bots left out, as on main', async () => {
   await send(message({ thread: twoMemberThread() }));
   const answers = edge.model!.calls.filter(c => c.kind === 'answer');
