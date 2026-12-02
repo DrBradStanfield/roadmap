@@ -421,7 +421,7 @@ describe.each<[string, Array<[string, unknown, Word]>]>([
     ...transport('Self-host'),
     ['Self-host: a revoked or signed-out grant is definite', new StorageError('Self-host rejected the credentials.', undefined, undefined, 401, undefined, 'refused'), 'definite'],
     ['Self-host: 403', status('Self-host', 403), 'definite'],
-    ['Self-host: 405', status('Self-host', 405), 'definite'],
+    ['Self-host: 405 on an upload is outside the refusals, so it may have landed (US-25 AC34)', status('Self-host', 405), 'unknown'],
     ['Self-host: 409 (no parent folder)', status('Self-host', 409), 'definite'],
     ['Self-host: 507 Insufficient Storage reads as a 5xx', status('Self-host', 507), 'transient'],
     ['Self-host: not connected', new StorageError('Self-host is not connected.', undefined, undefined, undefined, undefined, 'refused'), 'unknown'],

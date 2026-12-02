@@ -304,19 +304,21 @@ function failureKind(error: unknown): 'sign-in' | 'too-new' | 'storage-full' | '
  * How a failed save of an erase failed, for cloudEraseHeld (S50b, US-25 AC16i). 'transient' only
  * for a failure known to pass: a network call with no answer (fetch never answered, a timeout,
  * an abort), 408, 429, a 5xx, or Google's rate or daily limit. 'definite': the provider refused
- * (sign in, storage full, a newer schema, any other status). 'unknown': anything else, a 401 whose
- * refresh was skipped included (its write may have landed). Only 'transient' holds a Disconnect,
+ * (sign in, storage full, a newer schema, any other status) and nothing was written. 'unknown':
+ * anything else, a 401 whose refresh was skipped included, and any refusal met after a write that
+ * may have landed (a later step's, or an upload's answer outside the refusals: US-25 AC34). Only 'transient' holds a Disconnect,
  * so a failure nobody recognised never traps the person. Not the error's outcome, which says
  * whether a write certainly did not land (write-refusal.ts).
  */
 export function eraseFailure(error: unknown): 'transient' | 'definite' | 'unknown' {
-  if (failureKind(error) !== 'unreachable' || (error instanceof StorageError && error.reason === 'reconnect')) return 'definite';
+  const refused = mayHaveLanded(error) ? 'unknown' : 'definite';
+  if (failureKind(error) !== 'unreachable' || (error instanceof StorageError && error.reason === 'reconnect')) return refused;
   if (!(error instanceof StorageError)) return 'unknown';
   const status = error.status;
   if (status === undefined) return noAnswer(error) ? 'transient' : 'unknown';
   if (status === 401) return 'unknown'; // 'unreachable' only when its refresh was skipped (failureKind)
   // A 403 reads 'unreachable' only as Google's rate or daily limit (failureKind).
-  return status === 408 || status === 429 || status >= 500 || status === 403 ? 'transient' : 'definite';
+  return status === 408 || status === 429 || status >= 500 || status === 403 ? 'transient' : refused;
 }
 
 /** A network call that got no answer: fetchOrFail's or untilAborted's failure (a request the
