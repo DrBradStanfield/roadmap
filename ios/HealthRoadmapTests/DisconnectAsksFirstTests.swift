@@ -196,21 +196,23 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         let (p, q) = (CloudProvider.dropbox, CloudProvider.googleDrive)
         let rows: [(DisconnectAsk, DisconnectAsk.Event, DisconnectAsk)] = [
             (.idle, .tapped(p), .checking(p)),
-            (.idle, .answered(.definite), .idle),
+            (.idle, .answered(.definite, connected: p), .idle),
             (.idle, .dismissed, .idle),
             (.checking(p), .tapped(q), .checking(p)),
-            (.checking(p), .answered(.definite), .notErased(p)),
-            (.checking(p), .answered(.transient), .confirm(p)),
-            (.checking(p), .answered(.unknown), .confirm(p)),
-            (.checking(p), .answered(.expired), .confirm(p)),
-            (.checking(p), .answered(.notHeld), .confirm(p)),
-            (.checking(p), .answered(nil), .confirm(p)),
+            (.checking(p), .answered(.definite, connected: p), .notErased(p)),
+            (.checking(p), .answered(.transient, connected: p), .confirm(p)),
+            (.checking(p), .answered(.unknown, connected: p), .confirm(p)),
+            (.checking(p), .answered(.expired, connected: p), .confirm(p)),
+            (.checking(p), .answered(.notHeld, connected: p), .confirm(p)),
+            (.checking(p), .answered(nil, connected: p), .confirm(p)),
+            (.checking(p), .answered(.definite, connected: q), .idle),
+            (.checking(p), .answered(.notHeld, connected: nil), .idle),
             (.checking(p), .dismissed, .checking(p)),
-            (.confirm(p), .tapped(q), .confirm(p)),
-            (.confirm(p), .answered(.definite), .confirm(p)),
+            (.confirm(p), .tapped(q), .checking(q)),
+            (.confirm(p), .answered(.definite, connected: p), .confirm(p)),
             (.confirm(p), .dismissed, .idle),
-            (.notErased(p), .tapped(q), .notErased(p)),
-            (.notErased(p), .answered(.notHeld), .notErased(p)),
+            (.notErased(p), .tapped(p), .checking(p)),
+            (.notErased(p), .answered(.notHeld, connected: p), .notErased(p)),
             (.notErased(p), .dismissed, .idle),
         ]
         for (state, event, next) in rows {
@@ -218,6 +220,18 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         }
         XCTAssertEqual(DisconnectAsk.confirm(p).dialog, .confirm)
         XCTAssertEqual(DisconnectAsk.notErased(p).dialog, .notErased)
+        XCTAssertEqual(DisconnectAsk.notErased(q).provider, q)
+        XCTAssertNil(DisconnectAsk.idle.provider)
+    }
+
+    /// A dialog that never showed (a dropped presentation) does not stick: the next tap asks
+    /// again and reaches a dialog.
+    func testATapFromAStaleDialogAsksAgain_US25_AC35() {
+        let stale = DisconnectAsk.notErased(.dropbox)
+        let checking = DisconnectAsk.transition(stale, .tapped(.dropbox))
+        XCTAssertEqual(checking, .checking(.dropbox))
+        XCTAssertEqual(DisconnectAsk.transition(checking, .answered(.definite, connected: .dropbox)), .notErased(.dropbox))
+        XCTAssertEqual(DisconnectAsk.transition(checking, .answered(.notHeld, connected: .dropbox)), .confirm(.dropbox))
     }
 
     /// A second tap while the engine is asked does nothing: no dialog, still asking, buttons off.
