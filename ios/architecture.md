@@ -256,7 +256,12 @@ three forms; a later Android app follows the same three:
   `ChatThreadRead` against chat-turn.ts (`chat-thread-read-cases.json`). No new engine door.
 - **Native constants pinned by fixture.** Limits and words both clients hold are read from one
   committed fixture (`upload-decisions.json`, UploadDecisionPinsTests; the number boxes' typing
-  widths in `typed-number-cases.json`, TypedNumberTableTests).
+  widths in `typed-number-cases.json`, TypedNumberTableTests). The supplement dose rule and its
+  sentence ride in the same table (US-06 AC27, 2026-12-03): each case's `dose` is health-core's
+  `isTypedSupplementDoseAllowed`, and `doseRefused` its `SUPPLEMENT_DOSE_REFUSED`. Swift's
+  `TypedNumber.doseAllowed` and `doseRefused` copy them, since the sheet refuses before the async
+  engine is asked; a drift fails the table test, and the sentence also in CI. No new door: an
+  engine field would still need a native fallback for an older engine.
 
 ### D3 · Clinical fixes ship over the air, signed (Brad, 2026-10-21; built 2026-10-22, US-25 AC18)
 
