@@ -319,8 +319,8 @@ async function runImport(
   if (prepared.payload.candidates.length || prepared.payload.documents.length) {
     const stashed = await surface.stash(prepared.payload, deadline);
     if ('refusal' in stashed) return { text: stashed.refusal, isError: true, reason: 'import' };
-    data.receipt = stashed.receipt;
-    data.receiptExpiresAt = stashed.expiresAt;
+    const { expiresAt, ...receipt } = stashed;
+    Object.assign(data, receipt, { receiptExpiresAt: expiresAt });
   }
   return { text: JSON.stringify(data), isError: false, structured: data };
 }

@@ -49,7 +49,7 @@ const sha256 = (value: unknown) => createHash('sha256').update(JSON.stringify(va
 describe('US-35 AC13 — the published connector text is pinned, and changes only on purpose', () => {
   it.each([
     ['INSTRUCTIONS', INSTRUCTIONS, '0c3ae0d98005027a72dfdb0e2b8816ff02387b042133d5308d1503883a48583c'],
-    ['MCP_TOOLS', MCP_TOOLS, '0f2f73a07fc096cfbb2f5d152d9a9e7a701b2c9866c65501d6e44eaea24ad75e'],
+    ['MCP_TOOLS', MCP_TOOLS, 'd324df884365aed25e7b83362414a7fd5c840e3c1acae09e9a53977e7bc177ae'],
     ['MCP_PROMPTS', MCP_PROMPTS, 'a159ee16a3ce5fefc23ed8f90178a852551350795731fabd30ca7a5f6267c140'],
     ['SERVER_INFO', SERVER_INFO, 'ce1110c13b5b005a4f14f0068138039eecd7fddc888032f08479060ad2da400f'],
   ] as const)('%s hashes to its pinned value (re-taken 2026-11-03, US-32 AC57)', (_name, value, pinned) => {
@@ -65,6 +65,6 @@ describe('US-32 AC50 — the tools/list answer itself is pinned', () => {
       instructions: INSTRUCTIONS,
       callTool: async () => ({ errorMessage: 'not called' }),
     })) as { result: { tools: unknown } };
-    expect(sha256(answer.result.tools)).toBe('d8339011830289937131ca9240942653e6ed49d602133305550cd015c184d9bd');
+    expect(sha256(answer.result.tools)).toBe('baa2888cdec3fec57a1d62e2587505706b60f4b123035986839df0a64e6a3329');
   });
 });

@@ -453,7 +453,7 @@ export const importDocumentsOutput = z.object({
   unrecognized: z.array(z.string()),
   remaining: z.array(z.string()),
   receipt: z.string().optional(),
-  receiptExpiresAt: z.string().optional(),
+  receiptExpiresAt: z.string().optional(), receiptFrom: z.string().optional(),
   next: z.string(),
   written: z.object({
     measurements: z.number().int(),

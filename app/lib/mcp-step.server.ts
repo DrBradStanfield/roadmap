@@ -87,12 +87,12 @@ const notBeforeOf = (kind: StepKind, issued: number): string => new Date((issued
  */
 const issuedAt = (nowMs: number): number => Math.ceil(nowMs / 1000);
 
-/** Sign at `nowMs` with the newest key. The issue time is in every MAC, so a window only ever reads a time we signed. */
-export function signStep(kind: StepKind, fields: readonly string[], conn: string, audience: SealAudience, nowMs: number): { mac: string; issued: number } {
+/** Sign at `nowMs` with the newest key. The issue time is in every MAC, so a window only ever reads a time we signed; `notBefore` is when `openStep` first passes it. */
+export function signStep(kind: StepKind, fields: readonly string[], conn: string, audience: SealAudience, nowMs: number): { mac: string; issued: number; notBefore: string } {
   const keys = sealKeys();
   if (keys.length === 0) throw new Error('MCP_SEAL_KEYS is not configured');
   const issued = issuedAt(nowMs);
-  return { mac: stepMac(keys[0], kind, issued, fields, conn, audience), issued };
+  return { mac: stepMac(keys[0], kind, issued, fields, conn, audience), issued, notBefore: notBeforeOf(kind, issued) };
 }
 
 /** A step checked: `invalid` (not ours, or not for these inputs), or ours with its window's verdict and the moment it may first be used. */
@@ -131,8 +131,8 @@ export function openStep(kind: StepKind, fields: readonly string[], conn: string
 export function issueProposal(subject: string, conn: string, audience: SealAudience, nowMs: number): { receipt: string; notBefore: string } {
   const i = issuedAt(nowMs).toString(16).padStart(8, '0');
   const j = crypto.randomBytes(2).toString('hex');
-  const { mac, issued } = signStep('proposal', [i + j, subject], conn, audience, nowMs);
-  return { receipt: `${i}-${j}-${mac.slice(0, 4)}-${mac.slice(4, 8)}-${mac.slice(8)}`, notBefore: notBeforeOf('proposal', issued) };
+  const { mac, notBefore } = signStep('proposal', [i + j, subject], conn, audience, nowMs);
+  return { receipt: `${i}-${j}-${mac.slice(0, 4)}-${mac.slice(4, 8)}-${mac.slice(8)}`, notBefore };
 }
 
 /**

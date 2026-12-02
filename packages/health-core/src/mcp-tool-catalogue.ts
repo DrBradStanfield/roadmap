@@ -350,6 +350,7 @@ const IMPORT_OUTPUT_SCHEMA: McpToolDefinition['outputSchema'] = {
     remaining: { type: 'array', items: { type: 'string' }, description: 'Folder files not reached in this call. Call again with these as fileNames.' },
     receipt: { type: 'string', description: 'Pass back unchanged in commit. Expires.' },
     receiptExpiresAt: { type: 'string' },
+    receiptFrom: { type: 'string', description: 'When the receipt becomes usable. Do not call commit before it.' },
     next: { type: 'string', description: 'What to do now. Follow it.' },
     written: {
       type: 'object',
