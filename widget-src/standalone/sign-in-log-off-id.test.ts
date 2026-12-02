@@ -27,6 +27,7 @@ const PROVIDER = {
 } as const;
 type Cloud = keyof typeof PROVIDER;
 
+// Refuses every write to refusedKey whatever its size (a real full store refuses only a write that grows it), and only that key (real blocked storage refuses every write), so these rows reach wider than a real browser does.
 function makeStorage(onChange: (key: string) => void): Storage {
   const values = new Map<string, string>();
   return {
@@ -38,6 +39,7 @@ function makeStorage(onChange: (key: string) => void): Storage {
       const changed = values.get(key) !== String(value);
       values.set(key, String(value));
       if (changed) onChange(key);
+      if (key === logOffAfterKey) values.set(LOG_OFF_ID_KEY, 'other-tab-log-off'); // another tab's log-off, in that instant
     },
     removeItem: (key: string) => {
       if (values.delete(key)) onChange(key);
@@ -55,6 +57,8 @@ let logOffDuringExchange = false;
 /** A key this browser refuses to store, as a full or a blocked device store does. */
 let refusedKey: string | null = null;
 let refused: 'full' | 'blocked' = 'full';
+/** A key whose write another tab's log-off follows at once. */
+let logOffAfterKey: string | null = null;
 async function fakeFetch(input: RequestInfo | URL): Promise<Response> {
   const url = String(input);
   calls.push(url);
@@ -93,6 +97,7 @@ beforeEach(async () => {
   logOffDuringExchange = false;
   refusedKey = null;
   refused = 'full';
+  logOffAfterKey = null;
   capture.mockClear();
   vi.stubGlobal('fetch', vi.fn(fakeFetch));
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -175,6 +180,56 @@ describe.each(['dropbox', 'google-drive'] as const)('US-09 AC45: a %s sign-in ac
     expect(booted.refused).toBeUndefined();
     expect(calls.some((url) => url.endsWith(PROVIDER[cloud].exchange))).toBe(true);
     expect(saved(cloud)).toEqual(saved(cloud).map(() => null));
+  });
+
+  describe.each([
+    { cause: 'a full store', line: STORAGE_FULL, loggedOff: false, refuse: () => { refusedKey = BACKEND_KEY; refused = 'full'; } },
+    { cause: 'blocked storage', line: undefined, loggedOff: false, refuse: () => { refusedKey = BACKEND_KEY; refused = 'blocked'; } },
+    { cause: 'a log-off in another tab right after the tokens are saved', line: undefined, loggedOff: true, refuse: () => { logOffAfterKey = PROVIDER[cloud].saved.at(-1)!; } },
+  ])('US-09 AC72: the chosen provider refused by $cause', ({ line, loggedOff, refuse }) => {
+    it('opens as a guest, takes back the tokens this return saved, and shows the full-store line only for a full store', async () => {
+      await startSignIn(cloud);
+      refuse();
+
+      const booted = await returningTab(cloud);
+      expect(booted.backend).toBe('local');
+      expect(booted.refused).toBe(line);
+      expect(saved(cloud)).toEqual(saved(cloud).map(() => null)); // no tokens, no choice
+      expect(capture).not.toHaveBeenCalled(); // not a defect
+    });
+
+    it("leaves a different remembered provider's tokens and choice untouched", async () => {
+      const kept = cloud === 'dropbox' ? 'google-drive' : 'dropbox';
+      const keptTokens = JSON.stringify({ accessToken: 'at-old', refreshToken: 'rt-old', expiresAt: Date.now() + 3_600_000 });
+      localStorage.setItem(PROVIDER[kept].saved[0], keptTokens);
+      localStorage.setItem(PROVIDER[kept].saved[1], '{}');
+      localStorage.setItem(BACKEND_KEY, kept);
+      await startSignIn(cloud);
+      refuse();
+
+      const booted = await returningTab(cloud);
+      expect(booted.refused).toBe(line);
+      expect(booted.backend).toBe(loggedOff ? 'local' : kept); // opens on the remembered provider
+      expect(PROVIDER[cloud].saved.map((key) => localStorage.getItem(key))).toEqual([null, null]);
+      expect(PROVIDER[kept].saved.map((key) => localStorage.getItem(key))).toEqual([keptTokens, '{}']);
+      // After a log-off the old choice's sign-in is stale, so the load forgets the choice
+      // (resolveRemembered, as any load after a log-off does), not the take-back.
+      expect(localStorage.getItem(BACKEND_KEY)).toBe(loggedOff ? null : kept);
+    });
+  });
+
+  it.each(['full', 'blocked'] as const)('US-09 AC72: a Reconnect to the provider already chosen (US-09 AC48) whose choice write is refused (%s) opens connected, with no line', async (how) => {
+    localStorage.setItem(BACKEND_KEY, cloud); // the choice and config kept, the tokens gone
+    localStorage.setItem(PROVIDER[cloud].saved[1], '{}');
+    await startSignIn(cloud);
+    refusedKey = BACKEND_KEY;
+    refused = how;
+
+    const booted = await returningTab(cloud);
+    expect(booted.backend).toBe(cloud);
+    expect(booted.refused).toBeUndefined();
+    expect(JSON.parse(localStorage.getItem(PROVIDER[cloud].saved[0]) ?? 'null')).toMatchObject({ accessToken: 'at-new', refreshToken: 'rt-new' });
+    expect(localStorage.getItem(BACKEND_KEY)).toBe(cloud);
   });
 
   it('control: a return with no log-off in between signs in', async () => {
