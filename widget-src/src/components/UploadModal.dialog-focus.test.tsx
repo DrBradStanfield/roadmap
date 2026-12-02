@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UPLOAD_ENGINE } from '../testing/upload-engine';
 import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { UploadModal } from './UploadModal';
+import { UploadModal, type UploadOpen } from './UploadModal';
 import { SettingsSheet } from './SettingsSheet';
 import { getDocumentArchiveMode, saveUpload } from '../lib/roadmap-data';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
@@ -23,13 +23,14 @@ vi.mock('../lib/archive-payloads', async importOriginal => ({ ...await importOri
 vi.mock('../lib/useIsMobile', () => ({ useIsMobile: () => false }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 
-/** The page: an opener button and the modal, shown and hidden as HealthTool does. */
+/** The page: an opener button and the modal, shown and hidden as HealthTool does: a button passes itself, the click's
+ *  `currentTarget`, as the opener; the floating indicator, which leaves the page as the window shows, passes none. */
 function Page({ startOpen = false, mounted = true, withOpener = true }: { startOpen?: boolean; mounted?: boolean; withOpener?: boolean }) {
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState<UploadOpen>(startOpen && { opener: null });
   return <>
-    {withOpener && <button type="button" onClick={() => setOpen(true)}>Upload lab results</button>}
+    {withOpener && <button type="button" onClick={e => setOpen({ opener: e.currentTarget })}>Upload lab results</button>}
     <button type="button">Somewhere else</button>
-    {mounted && <UploadModal open={open} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} onComplete={() => {}} unitSystem="si" />}
+    {mounted && <UploadModal open={!!open} opener={open ? open.opener : null} onOpen={() => setOpen({ opener: null })} onClose={() => setOpen(false)} onComplete={() => {}} unitSystem="si" />}
   </>;
 }
 
@@ -176,6 +177,28 @@ describe('US-12 AC4a: the upload window is a dialog', () => {
     elsewhere.focus();
     act(() => { rerender(<Page mounted={false} />); });
     expect(document.activeElement).toBe(elsewhere);
+  });
+});
+
+describe('US-12 AC4a: inside a theme\'s <main tabindex="-1">, where Safari puts a clicked button\'s focus', () => {
+  // microvitamin.com: Safari does not focus a clicked button; it focuses the nearest focusable ancestor, <main>.
+  // jsdom does not: the test focuses <main> and clicks the button, as Safari leaves it.
+  it.each([
+    ['Close', () => fireEvent.click(screen.getByRole('button', { name: 'Close' }))],
+    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+  ])('%s gives the focus back to the button clicked, not to <main>, and neither move scrolls the page', (_, hide) => {
+    render(<main tabIndex={-1}><Page /></main>);
+    document.querySelector('main')!.focus();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    const opener = screen.getByRole('button', { name: 'Upload lab results' });
+    fireEvent.click(opener);
+    const heading = title();
+    expect(document.activeElement).toBe(heading);
+    hide();
+    expect(document.activeElement).toBe(opener);
+    const callsOn = (el: HTMLElement) => focus.mock.contexts.flatMap((c, i) => (c === el ? [focus.mock.calls[i]] : []));
+    expect([callsOn(heading), callsOn(opener)]).toEqual([[[{ preventScroll: true }]], [[{ preventScroll: true }]]]);
+    focus.mockRestore();
   });
 });
 

@@ -114,7 +114,8 @@ final class AlcoholQuestionTests: XCTestCase {
     }
 
     /// US-60 AC7: the bundled engine sends the question's words on the reduce-alcohol card, by answer
-    /// (health-core alcohol-question-words.ts appAlcoholQuestion; the app keeps no copy).
+    /// (health-core alcohol-question-words.ts appAlcoholQuestion; the app keeps no copy). No cloud is
+    /// open in the engine here, so the record is on this phone alone and the line claims no other device.
     func testTheEngineSendsTheQuestionsWords_US60_AC7() throws {
         let engine = try HealthEngine()
         func words(_ record: String) throws -> AlcoholWords? {
@@ -124,7 +125,7 @@ final class AlcoholQuestionTests: XCTestCase {
         }
         let stays = "This stays on your plan because the advice applies to anyone who drinks. You can change your answer in About you."
         let start = try heavyRecord(engine)
-        XCTAssertEqual(try words(start), AlcoholWords(title: "Do you drink alcohol?", message: "Your answer is kept in your record, so your plan follows it on every device. You can change it in Settings, under About you.", stillDrinks: stays))
+        XCTAssertEqual(try words(start), AlcoholWords(title: "Do you drink alcohol?", message: "Your answer is kept in your record. You can change it in Settings, under About you.", stillDrinks: stays))
         XCTAssertEqual(try words(try apply(engine, .alcohol(.drinks), to: start)), AlcoholWords(title: "Do you still drink alcohol?", message: "Tell us if this has changed.", stillDrinks: stays))
     }
 

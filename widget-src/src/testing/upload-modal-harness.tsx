@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import type { MetricType, UnitSystem } from '@roadmap/health-core/units';
-import { UploadModal } from '../components/UploadModal';
+import { UploadModal, type UploadOpen } from '../components/UploadModal';
 import { initRoadmapStore } from '../lib/roadmap-data';
 import { BACKEND_KEY } from '../storage/web-record-host';
 import { RoadmapStore } from '../storage/roadmap-store';
@@ -92,13 +92,14 @@ async function start() {
 }
 
 function Page() {
-  const [open, setOpen] = useState(true);
+  // As HealthTool: a button passes itself as the opener; the floating indicator and the first render pass none (US-12 AC4a).
+  const [open, setOpen] = useState<UploadOpen>({ opener: null });
   const [units, setUnits] = useState<Partial<Record<MetricType, UnitSystem>>>({});
   return (
     <div className="health-tool">
-      <button type="button" onClick={() => setOpen(true)}>Upload lab results</button>
+      <button type="button" onClick={e => setOpen({ opener: e.currentTarget })}>Upload lab results</button>
       <UploadModal
-        open={open} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} onComplete={() => {}}
+        open={!!open} opener={open ? open.opener : null} onOpen={() => setOpen({ opener: null })} onClose={() => setOpen(false)} onComplete={() => {}}
         unitSystem="si" metricUnitOverrides={units} age={55} sex="female"
         onSetFieldUnit={(field, to) => setUnits((u) => ({ ...u, [FIELD_METRIC_MAP[field] as MetricType]: to }))}
       />
