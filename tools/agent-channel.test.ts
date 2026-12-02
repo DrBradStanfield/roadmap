@@ -93,6 +93,56 @@ describe("US-63 AC1: configuration comes only from the two agent variables in th
   });
 });
 
+describe('US-63 AC1a: the shared-token check compares the values with the white space at each end removed', () => {
+  // Every request is counted here, the AC17 channel check included.
+  const shared = async (otherLine: string, toolValue = TOKEN, otherFile = '.env') => {
+    const calls: RequestInit[] = [];
+    const toolLines = `${TOKEN_KEY}=${toolValue}\n${CHANNEL_KEY}=${CHANNEL}\n`;
+    writeFileSync(join(root, '.env'), otherFile === '.env' ? `${otherLine}\n${toolLines}` : toolLines);
+    if (otherFile !== '.env') writeFileSync(join(root, otherFile), `${otherLine}\n`);
+    const r = await go(['read'], { env: {}, fetch: async (url: string, init: RequestInit) => { calls.push(init); return routed(url, init); } });
+    return { r, calls };
+  };
+  it.each([
+    ['double quotes, a space before the closing quote', `DISCORD_BOT_TOKEN="${TOKEN} "`, TOKEN, '.env'],
+    ['double quotes, a space after the opening quote', `DISCORD_BOT_TOKEN=" ${TOKEN}"`, TOKEN, '.env'],
+    ['single quotes, a space before the closing quote', `DISCORD_BOT_TOKEN='${TOKEN} '`, TOKEN, '.env'],
+    ['backticks, a space before the closing one', `DISCORD_BOT_TOKEN=\`${TOKEN} \``, TOKEN, '.env'],
+    ['double quotes, a tab before the closing quote', `DISCORD_BOT_TOKEN="${TOKEN}\t"`, TOKEN, '.env'],
+    ['double quotes, a no-break space before the closing quote', `DISCORD_BOT_TOKEN="${TOKEN}\u00a0"`, TOKEN, '.env'],
+    ['double quotes, a written \\n before the closing quote', `DISCORD_BOT_TOKEN="${TOKEN}\\n"`, TOKEN, '.env'],
+    ['both lines in double quotes with the same space', `DISCORD_BOT_TOKEN="${TOKEN} "`, `"${TOKEN} "`, '.env'],
+    ['another DISCORD_*TOKEN key in .env.local', `DISCORD_OTHER_TOKEN="${TOKEN} "`, TOKEN, '.env.local'],
+  ])('refuses the same token written in %s', async (_label, otherLine, toolValue, otherFile) => {
+    const { r, calls } = await shared(otherLine, toolValue, otherFile);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain(`${TOKEN_KEY} is also ${otherLine.split('=')[0]}; this tool needs its own bot`);
+    expect(r.stderr + r.stdout).not.toContain(TOKEN);
+    expect(calls).toEqual([]);
+  });
+  it.each([
+    ['the same token unquoted', `DISCORD_BOT_TOKEN=${TOKEN}`],
+    ['the same token with a space after the closing quote', `DISCORD_BOT_TOKEN="${TOKEN}" `],
+  ])('control: still refuses %s', async (_label, otherLine) => {
+    const { r, calls } = await shared(otherLine);
+    expect(r.stderr).toContain(`${TOKEN_KEY} is also DISCORD_BOT_TOKEN; this tool needs its own bot`);
+    expect(calls).toEqual([]);
+  });
+  it.each([
+    ['a different token', `DISCORD_BOT_TOKEN="${HEALTH_TOKEN} "`],
+    ['a longer token that starts with the same text', `DISCORD_BOT_TOKEN="${TOKEN}-more "`],
+    ['the same text with a space added in the middle', `DISCORD_BOT_TOKEN="${TOKEN.replace('-', '- ')}"`],
+    ['the same text in upper case', `DISCORD_BOT_TOKEN="${TOKEN.toUpperCase()}"`],
+    ['only white space in the quotes', 'DISCORD_BOT_TOKEN=" "'],
+    ['a key that is not DISCORD_*TOKEN', `SLACK_TOKEN="${TOKEN} "`],
+  ])('control: still runs with its own token beside %s', async (_label, otherLine) => {
+    const { r, calls } = await shared(otherLine);
+    expect(r.code).toBe(0);
+    expect(calls.length).toBeGreaterThan(0);
+    for (const init of calls) expect((init.headers as Record<string, string>).Authorization).toBe(`Bot ${TOKEN}`);
+  });
+});
+
 describe('US-63 AC2: one channel, one host', () => {
   it('fetches only the pinned channel URL, whatever the arguments say', async () => {
     await go(['read']);
