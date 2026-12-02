@@ -175,13 +175,13 @@ struct MetricDetailView: View {
     }
 
     /// The other eGFR history, when it exists: creatinine's page links to the lab's eGFR results,
-    /// the lab eGFR's page to creatinine (US-73 AC7).
+    /// the lab eGFR's page to creatinine when the engine says so (US-73 AC7, AC15).
     static func otherEgfr(_ row: MyData.Row, in data: MyData?) -> (title: String, row: MyData.Row)? {
         guard let data else { return nil }
         if row.metric == "creatinine", row.series == nil, let lab = data.labTests?.first(where: HealthPage.isLabEgfr) {
             return ("Lab eGFR results", lab)
         }
-        if HealthPage.isLabEgfr(row), let creatinine = data.bloodTests.first(where: { $0.metric == "creatinine" }), creatinine.latest != nil {
+        if HealthPage.isLabEgfr(row), data.creatinineLink == true, let creatinine = data.bloodTests.first(where: { $0.metric == "creatinine" }) {
             return ("Creatinine", creatinine)
         }
         return nil
