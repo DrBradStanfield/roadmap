@@ -320,7 +320,7 @@ async function runImport(
     const stashed = await surface.stash(prepared.payload, deadline);
     if ('refusal' in stashed) return { text: stashed.refusal, isError: true, reason: 'import' };
     data.receipt = stashed.receipt;
-    data.receiptExpiresAt = stashed.expiresAt;
+    Object.assign(data, stashed.receiptFrom ? { receiptFrom: stashed.receiptFrom } : null, { receiptExpiresAt: stashed.expiresAt });
   }
   return { text: JSON.stringify(data), isError: false, structured: data };
 }

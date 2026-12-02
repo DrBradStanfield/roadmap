@@ -162,7 +162,7 @@ export interface ImportSurface {
    * runs past it.
    */
   budgetMs: number;
-  stash(payload: ImportPayload, deadline: number): Promise<{ receipt: string; expiresAt: string } | ImportRefusal>;
+  stash(payload: ImportPayload, deadline: number): Promise<{ receipt: string; receiptFrom?: string; expiresAt: string } | ImportRefusal>;
   open(commit: ImportCommit, file: RoadmapFile, now: string, deadline: number): Promise<ImportPayload | ImportRefusal>;
   discard(payload: ImportPayload, deadline: number): Promise<void>;
   /**
