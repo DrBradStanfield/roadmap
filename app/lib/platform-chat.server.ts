@@ -74,7 +74,7 @@ Override the following default system prompt behaviours:
 export async function platformChatCompletion(params: {
   message: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
-  /** What the classifier and router read, when it differs from the answer's: a thread's asker-only turns (US-15 AC91). */
+  /** What the classifier and router read, when it differs from the answer's: a thread's opener and asker turns (US-15 AC91). */
   routerHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
   purpose: ChatPurpose;
 }): Promise<PlatformCompletionResult> {

@@ -35,13 +35,16 @@ function routerTurn(message: string, history: ReadonlyArray<{ role: 'user' | 'as
 }
 
 /**
- * The asker's own earlier messages as user turns, oldest first: what the router
- * reads from a thread other people write in (US-15 AC91). Others' messages and
- * the bot's are left out; the answer still reads the whole thread. YouTube puts
- * the parent comment before these (buildRouterThreadHistory); Discord does not.
+ * What the router reads from a thread other people write in (US-15 AC75, AC91):
+ * the thread's opener, whoever wrote it, then the asker's own later messages as
+ * user turns, oldest first. `later` excludes the opener, so it never repeats.
+ * Others' later messages and the bot's are left out; the answer still reads the
+ * whole thread. YouTube's opener is the parent comment, Discord's the thread's
+ * first message.
  */
-export function askerTurns<T>(messages: readonly T[], isAsker: (m: T) => boolean, text: (m: T) => string): Array<{ role: 'user'; content: string }> {
-  return messages.filter(isAsker).map(m => ({ role: 'user' as const, content: text(m) }));
+export function askerTurns<T>(opener: string | undefined, later: readonly T[], isAsker: (m: T) => boolean, text: (m: T) => string): Array<{ role: 'user'; content: string }> {
+  const turns = later.filter(isAsker).map(m => ({ role: 'user' as const, content: text(m) }));
+  return opener === undefined ? turns : [{ role: 'user', content: opener }, ...turns];
 }
 
 /**

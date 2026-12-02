@@ -154,8 +154,9 @@ export async function loadRecentConversation(authorDiscordId: string): Promise<C
  * bot), load the last HISTORY_MSG_LIMIT messages from that thread via the
  * Discord API. The thread channel IS the conversation, so this gives full
  * back-and-forth context without needing a Supabase lookup. The answer reads
- * every member's message (`history`); the router reads the asker's own only
- * (`routerHistory`, US-15 AC91), so another member never counts as their turn.
+ * every member's message (`history`); the router reads the thread's first
+ * message, then the asker's own (`routerHistory`, US-15 AC91), so a follow-up
+ * keeps the thread's topic and another member's later message is left out.
  */
 export async function loadThreadHistory(
   message: GuildMessage,
@@ -170,11 +171,12 @@ export async function loadThreadHistory(
     .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
     .filter(m => !m.author.bot || m.author.id === botUserId)
     .filter(m => m.content.length > 0);
+  const opener = kept[0]?.author.id === botUserId ? undefined : kept[0];
   return {
     history: kept.map(m => ({
       role: (m.author.id === botUserId ? 'assistant' : 'user') as 'user' | 'assistant',
       content: m.content,
     })),
-    routerHistory: askerTurns(kept, m => m.author.id === message.author.id, m => m.content),
+    routerHistory: askerTurns(opener?.content, opener ? kept.slice(1) : kept, m => m.author.id === message.author.id, m => m.content),
   };
 }

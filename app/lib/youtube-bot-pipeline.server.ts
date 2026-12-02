@@ -198,7 +198,7 @@ export function buildRouterThreadHistory(
   const end = replies.findIndex(r => r.id === candidate.id);
   const earlier = end === -1 ? replies : replies.slice(0, end);
   const isAsker = (r: YouTubeReply) => !!candidate.authorChannelId && r.authorChannelId === candidate.authorChannelId;
-  return [{ role: 'user', content: originalText }, ...askerTurns(earlier, isAsker, r => r.text)];
+  return askerTurns(originalText, earlier, isAsker, r => r.text);
 }
 
 // ---------------------------------------------------------------------------
