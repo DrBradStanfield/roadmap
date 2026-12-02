@@ -1,7 +1,7 @@
-// US-60 AC3, AC4: one copy of the "Reduce alcohol intake" Dismiss question's words (lead M10).
+// US-60 AC3, AC4, AC7: one copy of the "Reduce alcohol intake" Dismiss question's words (lead M10).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { alcoholQuestionMessage, alcoholQuestionTitle, stillDrinkLine } from './alcohol-question-words';
+import { alcoholQuestionMessage, alcoholQuestionTitle, appAlcoholQuestion, stillDrinkLine } from './alcohol-question-words';
 
 const KEPT = 'Your answer is kept in your record, so your plan follows it on every device.';
 const STAYS = 'This stays on your plan because the advice applies to anyone who drinks.';
@@ -28,12 +28,17 @@ describe('US-60 AC3, AC4: the alcohol question\'s words', () => {
     }
   });
 
-  it("the iPhone app's Swift code holds the same titles, drinker line and still-drinks line (lead M10b: until it reads this one)", () => {
-    // Code only: a doc comment quoting the words must not satisfy the pin.
+  it('US-60 AC7: the phone app gets the cloud wording that names About you, by answer', () => {
+    expect(appAlcoholQuestion()).toEqual({ title: 'Do you drink alcohol?', message: `${KEPT} You can change it in About you.`, stillDrinks: `${STAYS} You can change your answer in About you.` });
+    expect(appAlcoholQuestion('drinks')).toEqual({ title: 'Do you still drink alcohol?', message: 'Tell us if this has changed.', stillDrinks: `${STAYS} You can change your answer in About you.` });
+  });
+
+  it('US-60 AC7: the iPhone app keeps no copy of the words (lead M10b)', () => {
+    // Code only: a doc comment may name the question.
     const swift = readFileSync(new URL('../../../ios/HealthRoadmap/Plan/PlanCardView.swift', import.meta.url), 'utf8')
       .split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
-    expect(swift).toContain(`var title: String { drinks ? "${alcoholQuestionTitle(true)}" : "${alcoholQuestionTitle(false)}" }`);
-    expect(swift).toContain(`drinks ? "${alcoholQuestionMessage(true, { inCloud: true })}"`);
-    expect(swift).toContain(`static let stillDrinks = "${stillDrinkLine(true)}"`);
+    for (const words of [alcoholQuestionTitle(true), alcoholQuestionTitle(false), 'Tell us if this has changed', 'Your answer is kept', STAYS]) {
+      expect(swift).not.toContain(words);
+    }
   });
 });

@@ -1,6 +1,7 @@
 // The words of the "Reduce alcohol intake" card's Dismiss question (US-60 AC3, AC4), one copy for
-// both apps. The iPhone app keeps its own copy in Swift (ios/HealthRoadmap/Plan/PlanCardView.swift
-// AlcoholQuestion) until it reads this one (lead M10b).
+// both apps. The iPhone app draws what the engine sends from appAlcoholQuestion (US-60 AC7).
+import { REDUCE_ALCOHOL_ID } from './suggestions';
+import type { AlcoholAnswer } from './types';
 
 /** The question: a drinker is asked whether they still drink. */
 export const alcoholQuestionTitle = (drinks: boolean) => (drinks ? 'Do you still drink alcohol?' : 'Do you drink alcohol?');
@@ -14,3 +15,15 @@ export const alcoholQuestionMessage = (drinks: boolean, { inCloud, aboutYouRow }
 
 /** Shown after "I still drink", which saves nothing; it names About you on the same condition. */
 export const stillDrinkLine = (aboutYouRow?: boolean) => `This stays on your plan because the advice applies to anyone who drinks.${aboutYouRow ? ' You can change your answer in About you.' : ''}`;
+
+/** The question's words in the phone app, for the answer the record holds (US-60 AC7, lead M10b):
+ *  its record is always in a cloud and its About you always holds the Alcohol answer. The engine
+ *  sends them on the reduce-alcohol suggestion; the app keeps no copy. */
+export const appAlcoholQuestion = (answer?: AlcoholAnswer) => {
+  const drinks = answer === 'drinks';
+  return { title: alcoholQuestionTitle(drinks), message: alcoholQuestionMessage(drinks, { inCloud: true, aboutYouRow: true }), stillDrinks: stillDrinkLine(true) };
+};
+
+/** The plan's suggestions with those words on the reduce-alcohol one, as the engine sends them. */
+export const withAppAlcoholQuestion = <S extends { id: string }>(suggestions: S[], answer?: AlcoholAnswer) =>
+  suggestions.map((s) => (s.id === REDUCE_ALCOHOL_ID ? { ...s, alcoholQuestion: appAlcoholQuestion(answer) } : s));

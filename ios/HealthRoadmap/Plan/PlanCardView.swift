@@ -30,10 +30,18 @@ struct PlanCardView: View {
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    /// The Dismiss action, on the reduce-alcohol suggestion only (US-60): no other card can be dismissed.
-    func dismiss(for suggestion: Suggestion) -> AlcoholQuestion? {
-        suggestion.id == Suggestion.reduceAlcohol ? askAboutAlcohol : nil
+    /// The Dismiss action and the words the engine sent for it, on the reduce-alcohol suggestion
+    /// only (US-60): no other card can be dismissed, and with no words (an older engine) none shows.
+    func dismiss(for suggestion: Suggestion) -> AlcoholDismiss? {
+        guard suggestion.id == Suggestion.reduceAlcohol, let askAboutAlcohol, let words = suggestion.alcoholQuestion?.value else { return nil }
+        return AlcoholDismiss(question: askAboutAlcohol, words: words)
     }
+}
+
+/// A Dismiss button: the question's choices and the engine's words for it (US-60 AC7).
+struct AlcoholDismiss {
+    let question: AlcoholQuestion
+    let words: AlcoholWords
 }
 
 /// The reduce-alcohol card's question (US-60 AC3). Unanswered, it asks "Do you drink
@@ -54,18 +62,11 @@ struct AlcoholQuestion {
     /// What a choice does: save an answer, or explain why the card stays ("I still drink").
     enum Action: Equatable { case save(MyData.Alcohol), explain }
 
-    var title: String { drinks ? "Do you still drink alcohol?" : "Do you drink alcohol?" }
-    var message: String {
-        drinks ? "Tell us if this has changed."
-            : "Your answer is kept in your record, so your plan follows it on every device. You can change it in Settings, under About you."
-    }
     var hint: String { drinks ? "Asks whether you still drink alcohol" : "Asks whether you drink alcohol" }
     /// The dialog's buttons; "I still drink" saves nothing.
     var choices: [(label: String, action: Action)] {
         drinks ? [("I've stopped", .save(.noDrinking)), ("I still drink", .explain)] : MyData.Alcohol.allCases.map { ($0.label, .save($0)) }
     }
-    /// Shown after "I still drink".
-    static let stillDrinks = "This stays on your plan because the advice applies to anyone who drinks. You can change your answer in About you."
 }
 
 /// A suggestion's title and two lines; a tap opens everything the web shows:
@@ -74,7 +75,7 @@ private struct SuggestionRow: View {
     let suggestion: Suggestion
     let showsIcon: Bool
     /// Shown as a Dismiss button under the text when set.
-    let dismiss: AlcoholQuestion?
+    let dismiss: AlcoholDismiss?
     @State private var expanded = false
     /// The open question's save, so its dialog's arrow points at this Dismiss.
     @State private var answer: ((MyData.Alcohol) -> Void)?
@@ -138,25 +139,25 @@ private struct SuggestionRow: View {
             }
 
             if let dismiss {
-                Button("Dismiss") { answer = dismiss.ask() }
+                Button("Dismiss") { answer = dismiss.question.ask() }
                     .font(.subheadline.weight(.medium))
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .confirmationDialog(dismiss.title, isPresented: Binding(get: { answer != nil }, set: { if !$0 { answer = nil } }), titleVisibility: .visible, presenting: answer) { save in
-                        ForEach(dismiss.choices, id: \.label) { choice in
+                    .confirmationDialog(dismiss.words.title, isPresented: Binding(get: { answer != nil }, set: { if !$0 { answer = nil } }), titleVisibility: .visible, presenting: answer) { save in
+                        ForEach(dismiss.question.choices, id: \.label) { choice in
                             Button(choice.label) {
                                 switch choice.action {
                                 case .save(let answer): save(answer)
-                                case .explain: stillDrinks = AlcoholQuestion.stillDrinks
+                                case .explain: stillDrinks = dismiss.words.stillDrinks
                                 }
                             }
                         }
                     } message: { _ in
-                        Text(dismiss.message)
+                        Text(dismiss.words.message)
                     }
                     .messageAlert("", $stillDrinks)
                     .padding(.leading, showsIcon ? 54 : 0)
-                    .accessibilityHint(dismiss.hint)
+                    .accessibilityHint(dismiss.question.hint)
                     .accessibilityIdentifier("plan.dismissAlcohol")
             }
 

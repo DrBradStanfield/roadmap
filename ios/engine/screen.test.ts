@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as planModule from '../../packages/health-core/src/plan';
 import { planSections, topicSections } from '../../packages/health-core/src/plan-sections';
 import { statTiles } from '../../packages/health-core/src/stat-tiles';
+import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
 import { myData, newRecord, readRecord } from './my-data';
 import { screenJson } from './entry';
 import { documentShelf } from './documents';
@@ -50,7 +51,8 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     const plan = planModule.computePlan(file, new Date(NOW), choices);
     const tiles = statTiles(plan.results, { unitSystem: plan.unitSystem, unitOverrides: choices, sex: plan.inputs.sex });
     const data = { ...myData(file, NOW, choices), documents: documentShelf(file) };
-    const sections = planSections(plan.results.suggestions);
+    // US-60 AC7: the alcohol question's words ride on the reduce-alcohol card.
+    const sections = planSections(withAppAlcoholQuestion(plan.results.suggestions, plan.inputs.alcohol));
     expect(JSON.parse(screenJson(record, NOW, 'phone', units))).toEqual({
       myData: JSON.parse(JSON.stringify(data)),
       plan: {
