@@ -26,7 +26,7 @@ import { useOffline } from './useOffline';
 import { createChatStore, joinChats } from './chatStore';
 import { readThread } from './chatReads';
 import { cutText } from '@roadmap/health-core/chat-history';
-import { busy, initialChatState, isLocalSender, MAX_CHARS, showsPending, withSaves, type ChatEvent, type Effect } from '@roadmap/health-core/chat-turn';
+import { busy, initialChatState, isLocalSender, MAX_CHARS, repliesLeft, showsPending, withSaves, type ChatEvent, type Effect } from '@roadmap/health-core/chat-turn';
 import type { ChatContextPayload } from '@roadmap/health-core/chat-context';
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
 import type { ChatEditRefusal } from '@roadmap/health-core/chat-edit-refusals';
@@ -166,7 +166,8 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
       if (!stream.frame) stream.frame = requestAnimationFrame(flushDeltas);
     };
     const p = latest.current;
-    const { result, error, saved } = await (async () => sendMessage(question, convId, p.guestInputs?.() ?? null, history, onDelta, Boolean(p.onProposeEdit), replyId))()
+    const { result, error, saved } = await (async () => sendMessage(question, convId, p.guestInputs?.() ?? null, history, onDelta, Boolean(p.onProposeEdit), replyId,
+      (r) => repliesLeft(store.getSnapshot(), turn, r)))() // a left reply with edits is saved marked (US-15 AC92)
       .catch(() => {
         // A fixed message: the thrown error can quote the saved plan, which holds health values.
         Sentry.captureMessage('Chat context read failed', { tags: { feature: 'chat' } });
