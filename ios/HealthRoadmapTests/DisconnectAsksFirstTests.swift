@@ -2,8 +2,8 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC35: Disconnect asks first when the cloud did not take an erase made here; a switch
-/// goes on as before. The engine's `cloudEraseHeld` door is scripted (each ask takes the next
+/// US-25 AC35: Disconnect asks first when the cloud did not take an erase made here (a switch's
+/// ask, AC36: SwitchAsksFirstTests). The engine's `cloudEraseHeld` door is scripted (each ask takes the next
 /// answer), except in the last test, which runs the engine as it ships. Dropbox is on file with
 /// its record open.
 @MainActor
@@ -71,8 +71,6 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         throw OAuthClient.Failure.cancelled
     }
 
-    private let cancelledSignIn: OAuthClient.Authenticate = { _, _ in throw OAuthClient.Failure.cancelled }
-
     // MARK: Disconnect
 
     func testADefiniteRefusalAsksFirstAndClosesNothing_US25_AC35() async throws {
@@ -136,14 +134,7 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
 
     // MARK: Switch
 
-    /// A switch never asks (owner ruling, 2 Dec 2026): on "definite" it goes on as before, so the
-    /// Disconnect runs and the sign-in follows.
-    func testASwitchGoesOnAsBeforeWhenTheDoorSaysDefinite_US25_AC35() async throws {
-        let sync = try await open(["definite"])
-        let outcome = try await sync.switchTo(.googleDrive, authenticate: cancelledSignIn)
-        guard case .failed = outcome else { return XCTFail("the Disconnect ran, then the sign-in was cancelled: \(outcome)") }
-        assertOnThePhone(sync)
-    }
+    // A switch on "definite" asks too since AC36: SwitchAsksFirstTests.
 
     func testASwitchStillWaitsOnTransient_US25_AC35() async throws {
         let sync = try await open(["transient"])
@@ -205,8 +196,8 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
             .answered(.expired, connected: p), .answered(.notHeld, connected: p), .answered(nil, connected: p),
             .answered(.definite, connected: q), .answered(.notHeld, connected: nil),
             .confirmed, .cancelled,
-            .ended(.eraseRefused), .ended(.done(copied: true)), .ended(.done(copied: false)), .ended(.eraseUnsent),
-            .ended(.failed), .ended(.refused), .ended(.unreachable),
+            .ended(.eraseRefused, from: p), .ended(.done(copied: true), from: p), .ended(.done(copied: false), from: p), .ended(.eraseUnsent, from: p),
+            .ended(.failed, from: p), .ended(.refused, from: p), .ended(.unreachable, from: p),
             .providerChanged(p), .providerChanged(q), .providerChanged(nil),
         ]
         // Expected next state per event, in the order above.
@@ -273,7 +264,7 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
             (.checking(p), [.answered(nil, connected: p)]),
             (.confirm(p), [.confirmed, .cancelled]),
             (.notErased(p), [.confirmed, .cancelled]),
-            (.closing(p), [.ended(.done(copied: true)), .ended(.eraseRefused)]),
+            (.closing(p), [.ended(.done(copied: true), from: p), .ended(.eraseRefused, from: p)]),
         ]
         for (state, events) in exits {
             for event in events { XCTAssertNotEqual(Ask.transition(state, event), state, "\(state) + \(event) leaves it") }
@@ -285,7 +276,7 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
     func testARefusalWhileClosingShowsTheQuestion_US25_AC35() {
         let closing = Ask.transition(.confirm(p), .confirmed)
         XCTAssertEqual(closing, .closing(p))
-        XCTAssertEqual(Ask.transition(closing, .ended(.eraseRefused)), .notErased(p))
+        XCTAssertEqual(Ask.transition(closing, .ended(.eraseRefused, from: p)), .notErased(p))
     }
 
     /// A second tap while the engine is asked does nothing.

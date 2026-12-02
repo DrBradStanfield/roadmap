@@ -39,8 +39,8 @@ final class CloudSync: CloudPort {
         /// closed or removed (US-25 AC16i). The next Disconnect asks again.
         case eraseUnsent
         /// The provider refused an erase made here and none of it reached the cloud: still open,
-        /// nothing closed or removed (US-25 AC35). Disconnect asks the person first; a yes calls
-        /// again with `acknowledging`. A switch never answers it.
+        /// nothing closed or removed (US-25 AC35, AC36). Disconnect and a switch ask the person
+        /// first; a yes calls again with `acknowledging`.
         case eraseRefused
     }
 
@@ -242,7 +242,7 @@ final class CloudSync: CloudPort {
     /// tokens and the other files go; what fails there, the next launch removes. The cloud
     /// file stays where it is. `done(copied: false)`: the cloud could not be read for the
     /// copy; the phone keeps what it already held.
-    /// `acknowledging`: the person said yes to `eraseRefused`'s question (US-25 AC35). A switch never asks.
+    /// `acknowledging`: the person said yes to `eraseRefused`'s question (US-25 AC35, a switch's AC36).
     /// `forSwitch` (US-25 AC11n, owner D1 a): an unreachable copy-down with a session open, or an
     /// engine throw, stops it as connected as before (`unreachable`); never with no session
     /// ('none'). It also skips the wait for the phone's draw, so the caller's connect follows
@@ -251,11 +251,11 @@ final class CloudSync: CloudPort {
         guard provider != nil else { return .done(copied: true) }
         guard !eraseRunning() else { return .refused }
         // Asked before anything closes; it flushes, so a cloud that answers now takes the erase.
-        // A refused erase that never reached the cloud: Disconnect asks the person first and a yes
-        // asks again (AC35). A switch goes on as before.
+        // A refused erase that never reached the cloud: Disconnect and a switch ask the person first
+        // and a yes asks again (AC35, AC36).
         switch try? await engine.eraseHeld() {
         case .transient?: return .eraseUnsent
-        case .definite? where !forSwitch && !acknowledging: return .eraseRefused
+        case .definite? where !acknowledging: return .eraseRefused
         default: break
         }
         guard !eraseRunning(), send(.disconnectStarted).isEmpty, case .closing(let closing) = connection else { return .refused }
@@ -282,11 +282,12 @@ final class CloudSync: CloudPort {
     /// One step from the connected cloud to `provider` (US-25 AC11n): Disconnect, then connect,
     /// with no await between the Disconnect's end and connect's first step, so no erase or other
     /// connect starts between them. Throws only the erase refusal, before anything changes.
-    func switchTo(_ provider: CloudProvider, authenticate: OAuthClient.Authenticate) async throws -> SwitchOutcome {
+    /// `acknowledging`: the person said yes to the not-erased question (US-25 AC36).
+    func switchTo(_ provider: CloudProvider, acknowledging: Bool = false, authenticate: OAuthClient.Authenticate) async throws -> SwitchOutcome {
         guard !eraseRunning() else { throw Self.waitForErase }
         // No cloud to switch from: one tapped during a switch's own sign-in.
         guard self.provider != nil else { return .stopped(.refused) }
-        let closed = await disconnectOutcome(forSwitch: true)
+        let closed = await disconnectOutcome(forSwitch: true, acknowledging: acknowledging)
         guard case .done = closed else { return .stopped(closed) }
         do {
             try await connect(provider, authenticate: authenticate)

@@ -631,7 +631,9 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   Disconnect row itself becomes the ordinary confirm or, when the engine says the erase never
   reached the cloud, a question in its place, whose yes asks the engine again before going on.
   No pop-up: the row shows its state (`DisconnectAsk`), so nothing waits on a presentation.
-  A switch does not ask. Erase from another device arrives through the merge (the higher
+  A switch asks the same way (AC36): its row rides the same union, each case naming what it is
+  for (Disconnect, or a switch to a named cloud), so on Sync one row asks at a time; the welcome
+  sheet's switch row keeps its own copy of the union. Erase from another device arrives through the merge (the higher
   `eraseEpoch` wins), and `RecordSession`'s erase guard refuses an edit typed against the
   pre-erase screen.
 - **The phone keeps a copy while connected (decision, 2026-10-21, cloud sync build).** The
@@ -738,7 +740,7 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   PR 3 (2026-11-12, US-25 AC11n, lead S24): switching clouds is one step, as on the web. Sync's
   connected branch and the welcome sheet at failed show a "Switch to <cloud>" row per other
   configured cloud (`SwitchCloudRow`), with a confirmation that names the cloud the record is in,
-  read when the dialog shows; with no session open it promises no copy, read from `recordOpen`, the
+  read when the confirm shows (in the list since AC36, no longer a dialog); with no session open it promises no copy, read from `recordOpen`, the
   fact that makes the engine answer 'none' (review R2). The sign-in session is read by the screen,
   which stays while the Disconnect drops the row (R1). `CloudSync.switchTo` is Disconnect, then connect, with no await
   between the Disconnect's end and connect's `signInStarted`, so no erase or connect slips in; it
