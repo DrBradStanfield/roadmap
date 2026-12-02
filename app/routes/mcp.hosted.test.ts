@@ -1331,7 +1331,7 @@ describe('US-10 AC4a: a 401 or 403 after the upload is not "nothing was written"
         return adapter;
       };
       const answer = await callTool(access, 'add_measurement', { metricType: 'ldl', value: 3.2, recordedAt: TODAY });
-      expect(storedRecord().measurements).toEqual([]);
+      expect(storedRecord().labValues.filter((l) => l.core)).toEqual([]);
       expect(answer.isError).toBe(true);
       expect(answer.text).toBe(
         'Dropbox refused this connection’s access to the record. Nothing was read and nothing was written. ' +
@@ -1351,6 +1351,32 @@ describe('US-10 AC4a: a 401 or 403 after the upload is not "nothing was written"
         return adapter;
       };
       const answer = await callTool(access, 'add_measurement', { metricType: 'ldl', value: 3.2, recordedAt: TODAY });
+      expect(answer.isError).toBe(true);
+      expect(answer.text).toBe(
+        'Dropbox refused this connection’s access to the record. Nothing was written. ' +
+          'Ask the user to reconnect the connector, which grants it again.',
+      );
+    });
+  }
+
+  // US-10 AC21: the call's load read the record, then the save's own read was refused: "nothing was read" would be untrue.
+  for (const status of [401, 403] as const) {
+    it(`a ${status} refusing the save's read after the call's load says nothing was written, not that nothing was read`, async () => {
+      seedRecord();
+      const { access } = await connect();
+      makeAdapter = () => {
+        const adapter = new MemoryAdapter(cloud);
+        const read = adapter.read.bind(adapter);
+        let reads = 0;
+        adapter.read = async (...args: Parameters<MemoryAdapter['read']>) => {
+          reads += 1;
+          if (reads > 1) throw new StorageError(`Dropbox read failed (${status})`, undefined, undefined, status, undefined, answerOutcome(status));
+          return read(...args);
+        };
+        return adapter;
+      };
+      const answer = await callTool(access, 'add_measurement', { metricType: 'ldl', value: 3.2, recordedAt: TODAY });
+      expect(storedRecord().labValues.filter((l) => l.core)).toEqual([]);
       expect(answer.isError).toBe(true);
       expect(answer.text).toBe(
         'Dropbox refused this connection’s access to the record. Nothing was written. ' +
@@ -2177,6 +2203,45 @@ describe('US-36 — file_results: propose parks a receipt and charges one, commi
     expect(drag.text).toContain('refresh the connector');
     expect(fetchMock.mock.calls.map(([url]) => url.toString()).filter((url) => url.includes('oaiusercontent'))).toEqual([]);
   });
+
+  // US-10 AC21: a commit's own load read the record, so a later refusal (the pending file, or
+  // the save's own read) says only that nothing was written; a refused first load keeps the old words.
+  const refuseCommitReads = (status: 401 | 403, which: 'pending' | 'save' | 'load') => {
+    makeAdapter = () => {
+      const adapter = new MemoryAdapter(cloud);
+      const read = adapter.read.bind(adapter);
+      let recordReads = 0;
+      adapter.read = async (...args: Parameters<MemoryAdapter['read']>) => {
+        const isRecord = args[0] === ROADMAP_FILE_NAME;
+        if (isRecord) recordReads += 1;
+        const refused = which === 'pending' ? !isRecord : which === 'save' ? isRecord && recordReads > 1 : true;
+        if (refused) throw new StorageError(`Dropbox read failed (${status})`, undefined, undefined, status, undefined, answerOutcome(status));
+        return read(...args);
+      };
+      return adapter;
+    };
+  };
+  const proposeFor = async (tool: 'import_documents' | 'file_results', access: string): Promise<string> => {
+    if (tool === 'import_documents') stubImport({ 'labs.pdf': PDF_BYTES }, () => labReport());
+    const propose = await callTool(access, tool, tool === 'import_documents' ? {} : rows());
+    return OUTPUTS[tool].parse(propose.structured).receipt!;
+  };
+  for (const tool of ['import_documents', 'file_results'] as const) {
+    for (const status of [401, 403] as const) {
+      for (const [which, said] of [['pending', 'Nothing was written.'], ['save', 'Nothing was written.'], ['load', 'Nothing was read and nothing was written.']] as const) {
+        it(`US-10 AC21: ${tool} commit, a ${status} on the ${which} read says "${said}"`, async () => {
+          seedRecord();
+          const { access } = await connect();
+          const receipt = await proposeFor(tool, access);
+          refuseCommitReads(status, which);
+          const commit = await callTool(access, tool, { commit: { receipt, accept: ['c1'], replace: [], approval: APPROVED } }, LATER);
+          expect(storedRecord().labValues.filter((l) => l.core)).toEqual([]);
+          expect(commit.isError).toBe(true);
+          expect(commit.text).toBe(`Dropbox refused this connection’s access to the record. ${said} Ask the user to reconnect the connector, which grants it again.`);
+        });
+      }
+    }
+  }
 });
 
 // ---------------------------------------------------------------------------
