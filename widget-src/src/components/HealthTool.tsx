@@ -28,7 +28,7 @@ import { CHAT_BUBBLES } from './icons';
 import { ChatSection, type ChatPrefetchData } from './ChatSection';
 import { ChatEmbed } from './ChatEmbed';
 import { listConversations } from '../lib/chat-api';
-import { UploadModal } from './UploadModal';
+import { UploadModal, type UploadOpen } from './UploadModal';
 import { useIsMobile, useIsWideDesktop } from '../lib/useIsMobile';
 import { BottomTabBar, panelDomId, tabDomId, type TabId } from './BottomTabBar';
 import { activeCellIn } from './NumericInputCell';
@@ -118,7 +118,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // the form holds that value. The journey redesign deletes it: it rebuilds
   // these fields on the matrices' draft model.
   const typedIn = useRef<Partial<Record<keyof HealthInputs, { value: unknown; unit: UnitSystem }>>>({});
-  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState<UploadOpen>(false);
   const [floatingChatOpen, setFloatingChatOpen] = useState(false);
   const [chatPrefetch, setChatPrefetch] = useState<ChatPrefetch | null>(null);
 
@@ -677,8 +677,8 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
           open, would save pre-erase values into the erased record (US-16 AC2c). */}
       <UploadModal
         key={shownErase}
-        open={showUploadModal}
-        onOpen={() => setShowUploadModal(true)}
+        open={!!showUploadModal} opener={showUploadModal ? showUploadModal.opener : null}
+        onOpen={() => setShowUploadModal({ opener: null })}
         unitSystem={unitSystem}
         metricUnitOverrides={metricUnitOverrides}
         onSetFieldUnit={setFieldUnit}

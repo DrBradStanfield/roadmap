@@ -12,6 +12,7 @@ import { TOPICS, type TopicId } from '@roadmap/health-core/plan-sections';
 import { planTopics, type PlanTopic, type TopicQuestions } from '@roadmap/health-core/plan-topics';
 import type { UsSuggestion } from '@roadmap/health-core/us-products';
 import { UPLOAD_LABS_PLACEMENTS } from '@roadmap/health-core/product-events';
+import type { UploadOpen } from './UploadModal';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { StatTile } from '@roadmap/health-core/stat-tiles';
 import { DocumentLightbox } from './DocumentLightbox';
@@ -102,7 +103,7 @@ export interface MyHealthProps {
   sectionsRef?: RefObject<HTMLDivElement>;
   healthDocuments?: ApiDocument[];
   onDocumentDeleted?: (docId: string) => void;
-  setShowUploadModal?: (show: boolean) => void;
+  setShowUploadModal?: (open: UploadOpen) => void;
   /** US-62 AC31: set while "Your plan is ready." shows; its Got it calls it. */
   onPlanReadyDismiss?: () => void;
   /** The page's title and "Your plan is ready."'s heading: HealthTool moves the focus to them (US-62 AC24, AC25, AC31). */
@@ -178,7 +179,7 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
     // "Upload labs" on the right of three headings (US-73 AC14, Brad's words 2026-11-23), naming its heading.
     const placement = UPLOAD_LABS_PLACEMENTS.find(word => word === id);
     const upload = placement && setShowUploadModal && (
-      <button type="button" className="mh-head-text-btn" onClick={() => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal(true); }}>Upload labs</button>
+      <button type="button" className="mh-head-text-btn" onClick={e => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal({ opener: e.currentTarget }); }}>Upload labs</button>
     );
     return (
       <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`} ref={id === 'supplements' ? plan.supplementsRef : undefined}>

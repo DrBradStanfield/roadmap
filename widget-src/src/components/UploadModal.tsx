@@ -28,8 +28,14 @@ interface UploadModalProps {
   sex?: 'male' | 'female';
   /** Visibility does not end the session or discard review drafts. */
   open: boolean;
+  /** The control that opened the window, the click's `currentTarget` (Safari does not focus a clicked button,
+   *  so `document.activeElement` is not it); none for the floating indicator. Read when the window opens. */
+  opener?: HTMLElement | null;
   onOpen: () => void;
 }
+
+/** HealthTool's upload window state: hidden, or open from a control (US-12 AC4a). */
+export type UploadOpen = false | { opener: HTMLElement | null };
 
 /** Enter or Space on the drop zone opens the file chooser, as a click does (US-12 AC1b). */
 function browseOnKey(e: React.KeyboardEvent, input: HTMLInputElement | null): void {
@@ -38,7 +44,7 @@ function browseOnKey(e: React.KeyboardEvent, input: HTMLInputElement | null): vo
   input?.click();
 }
 
-export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, onComplete, onStart, onClose, age, sex, open, onOpen }: UploadModalProps) {
+export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, onComplete, onStart, onClose, age, sex, open, opener, onOpen }: UploadModalProps) {
   const person = useMemo(() => (age === undefined && sex === undefined ? undefined : { age, sex }), [age, sex]);
   const flow = useUploadFlow({ unitSystem, onComplete, onStart, onClose, person });
   const { phase, files, notices, progress, readError, skipArchive, engine } = flow;
@@ -62,7 +68,7 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const indicatorRef = useRef<HTMLDivElement>(null);
-  useDialogFocus(open, dialogRef, titleRef, indicatorRef);
+  useDialogFocus(open, opener, dialogRef, titleRef, indicatorRef);
 
   useEffect(() => {
     if (!open) return;
@@ -188,18 +194,17 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
 }
 
 /** US-12 AC4a: opening the window moves the focus to its title. Hiding or removing it gives
- *  the focus back to what held it on opening, unless the focus has since gone somewhere
- *  outside the window (another dialog it opened). When that holder has left the page or was
- *  the page itself (the floating indicator leaves as the window shows), the focus goes to the
- *  floating indicator if hiding shows it. */
-function useDialogFocus(open: boolean, dialogRef: RefObject<HTMLElement>, titleRef: RefObject<HTMLElement>, indicatorRef: RefObject<HTMLElement>) {
+ *  the focus back to the control that opened it, unless the focus has since gone somewhere
+ *  outside the window (another dialog it opened). When no control did, or it has left the page
+ *  (the floating indicator leaves as the window shows), the focus goes to the floating
+ *  indicator if hiding shows it. */
+function useDialogFocus(open: boolean, opener: HTMLElement | null | undefined, dialogRef: RefObject<HTMLElement>, titleRef: RefObject<HTMLElement>, indicatorRef: RefObject<HTMLElement>) {
   useEffect(() => {
     if (!open) return;
-    const opener = document.activeElement as HTMLElement; // never null: the page has a body
     titleRef.current?.focus();
     return () => {
       const now = document.activeElement;
-      const back = opener.isConnected && opener !== document.body ? opener : indicatorRef.current;
+      const back = opener?.isConnected ? opener : indicatorRef.current;
       if (now === document.body || dialogRef.current?.contains(now)) back?.focus();
     };
   }, [open]);
