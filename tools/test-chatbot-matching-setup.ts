@@ -15,6 +15,7 @@ import { positiveInt } from './search-knowledge';
 import { EMPTY_CHAT_CONTEXT, buildSystemBlocks, resolveChatContext } from '../app/lib/chat.server';
 import { healthInputSchema } from '../packages/health-core/src/validation';
 import { PRODUCTS_BLOCK_FILES } from '../app/lib/chat-products-block';
+import { flagError } from './harness-flags';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -60,6 +61,10 @@ export const answerCheckMode = args.includes('--answer-check') || fixedHandlesOn
 export const answerCheckRuns = countArg('--answer-check-runs', String(runs));
 // --estimate: price the run and exit before any API call (Brad 2026-11-10).
 const estimateOnly = args.includes('--estimate');
+
+// A word the harness does not read, or a filter or --index with no value, stops the run here (US-15 AC24d).
+const badArgs = flagError(args);
+if (badArgs) { console.error(`Error: ${badArgs}`); process.exit(1); }
 
 // Prefer ANTHROPIC_TEST_API_KEY if set — keeps harness spend isolated from
 // production billing. Falls back to ANTHROPIC_API_KEY for backward compatibility.
