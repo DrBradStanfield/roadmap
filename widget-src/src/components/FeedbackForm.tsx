@@ -1,5 +1,6 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { sendFeedback } from '../lib/server-api';
+import { focusDropped } from '../lib/dropped-focus';
 
 /**
  * The form's mode (US-19 AC3): closed (the "Send feedback" link), open, sending, failed (open,
@@ -28,9 +29,9 @@ export function feedbackTransition(state: FeedbackMode, event: FeedbackEvent): F
 
 const THANKS = 'Thank you for your feedback!';
 
-/** US-19 AC3a/AC4: the thank-you, then the link, take the focus left on the page, never focus held elsewhere, and never scroll. */
+/** US-19 AC3a/AC4: the thank-you, then the link, take a dropped focus (on the page or a container of theirs), never focus held elsewhere, and never scroll. */
 function takeDroppedFocus(el: HTMLElement) {
-  if (document.activeElement === document.body) el.focus({ preventScroll: true });
+  if (focusDropped(el)) el.focus({ preventScroll: true });
 }
 
 /** US-19 AC3a: one status region, there before any send, filled only when one succeeds. A nbsp holds it: a theme may hide p:empty. */

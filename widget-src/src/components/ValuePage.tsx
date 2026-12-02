@@ -22,6 +22,7 @@ import { pressureReadings, readingsOf, type DayReading } from '../lib/my-data-ro
 import { chartTimestamp, formatShortDate } from '../lib/constants';
 import { getShownErase } from '../lib/roadmap-data';
 import { withClaim } from '../lib/sync-claim';
+import { focusDropped } from '../lib/dropped-focus';
 import { ADD_READY, transition } from '../lib/value-add-machine';
 import { ErrorBoundary } from './ErrorBoundary';
 import { scrollToTop } from '../lib/reveal';
@@ -235,7 +236,7 @@ function PressureValue({ reading, ctx }: { reading: DayReading; ctx: RowContext 
 function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef, onWeightAnswered }: {
   metric: MetricType | null; history: ApiMeasurement[]; unit: ReturnType<RowContext['unitOf']>; start: DayReading | null;
   onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>; say: (message: string) => void;
-  /** An ok save of `day`; `focusInForm`: the focus was in the form, or on the body, which a control of its own can leave it on. */
+  /** An ok save of `day`; `focusInForm`: the focus was in the form, or dropped (the body, or a container such as a theme's `<main>`), where a control of its own can leave it. */
   onDone: (day: string, focusInForm: boolean) => void;
   /** True while the form holds text the person typed and has not saved. */
   dirtyRef: MutableRefObject<boolean>;
@@ -333,7 +334,7 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
     }
     say(unchanged ? 'No change.' : taken ? 'Corrected.' : 'Added.');
     const focused = document.activeElement;
-    const focusInForm = !!formRef.current && (formRef.current.contains(focused) || focused === document.body);
+    const focusInForm = !!formRef.current && (formRef.current.contains(focused) || focusDropped(formRef.current));
     setText(''); setDia(''); setDate(today); setSeen(null); setTypedIn(null);
     onDone(date, focusInForm);
   });
