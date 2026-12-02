@@ -26,12 +26,23 @@ struct Suggestion: Decodable, Identifiable {
     let ingredients: [String]?
     /// Dr Brad's product for this card, for a US adult (US-61): only in the engine's `usProducts`.
     let usProduct: USProduct?
+    /// The Dismiss question's words, on the reduce-alcohol suggestion only (US-60 AC7, health-core
+    /// `appAlcoholQuestion`); nil from an older engine, which shows no Dismiss. Read leniently.
+    let alcoholQuestion: Lenient<AlcoholWords>?
 
     /// Whether the card marks, before it is opened, that it cites sources (App Review 1.4.1).
     var hasSources: Bool { !(references ?? []).isEmpty }
 
     /// The one suggestion with a Dismiss button, which asks "Do you drink alcohol?" (US-60).
     static let reduceAlcohol = "reduce-alcohol"
+}
+
+/// The alcohol question's words for the answer the record holds, as the engine sends them (US-60 AC7).
+struct AlcoholWords: Decodable, Sendable, Equatable {
+    let title: String
+    let message: String
+    /// Shown after "I still drink".
+    let stillDrinks: String
 }
 
 /// The plan for one record, as the engine's `screenJson` gave it with My health's rows (US-25 AC2).

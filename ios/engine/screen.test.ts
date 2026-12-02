@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as planModule from '../../packages/health-core/src/plan';
 import { planSections, topicSections } from '../../packages/health-core/src/plan-sections';
 import { statTiles } from '../../packages/health-core/src/stat-tiles';
+import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
 import { myData, newRecord, readRecord } from './my-data';
 import { screenJson } from './entry';
 import { documentShelf } from './documents';
@@ -50,8 +51,13 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     const plan = planModule.computePlan(file, new Date(NOW), choices);
     const tiles = statTiles(plan.results, { unitSystem: plan.unitSystem, unitOverrides: choices, sex: plan.inputs.sex });
     const data = { ...myData(file, NOW, choices), documents: documentShelf(file) };
-    const sections = planSections(plan.results.suggestions);
-    expect(JSON.parse(screenJson(record, NOW, 'phone', units))).toEqual({
+    // US-60 AC7: the alcohol question's words ride on the reduce-alcohol card.
+    const sections = planSections(withAppAlcoholQuestion(plan.results.suggestions, plan.inputs.alcohol));
+    const sent = JSON.parse(screenJson(record, NOW, 'phone', units));
+    const alcohol = sent.plan.sections.flatMap((s: { cards: { suggestions: { id: string; alcoholQuestion?: { title: string } }[] }[] }) => s.cards.flatMap((c) => c.suggestions)).find((s: { id: string }) => s.id === 'reduce-alcohol');
+    // US-60 AC7: the sample has no reduce-alcohol card; with a waist it has one, unanswered.
+    expect(alcohol?.alcoholQuestion.title ?? null).toBe(record === sample ? null : 'Do you drink alcohol?');
+    expect(sent).toEqual({
       myData: JSON.parse(JSON.stringify(data)),
       plan: {
         sections: JSON.parse(JSON.stringify(sections)), tiles: JSON.parse(JSON.stringify(tiles)),
