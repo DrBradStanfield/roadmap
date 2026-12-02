@@ -158,6 +158,28 @@ export const CONVERSION = z.object({
   feetInches: z.object({ feet: z.int(), inches: z.int() }).meta({ id: 'HeightFeetInches' }).nullable(),
 }).meta({ id: 'UnitConversion' });
 
+// --- Failure: one shape for every door's refusal or fault (I-10), declared ahead of use ----------
+// No door answers it yet. Every reason is one the engine gives today (engine-failure-cases.test.ts).
+/** Why the engine refused; `message` holds its words for the person. */
+export const REFUSAL_REASON = z.enum([
+  'invalid-edit', 'invalid-value', 'out-of-range', 'slot-occupied', 'record-changed', 'chat-refused', 'units-changed', 'not-open', 'erased',
+  'phone-write', 'not-found', 'invalid-date', 'core-name', 'unknown-metric', 'core-metric', 'unknown-unit', 'future-date', 'not-active',
+  'value-changed', 'invalid-platform', 'invalid-state', 'invalid-event', 'invalid-record', 'record-too-new', 'engine-error', 'invalid-originals',
+  'not-saving', 'not-ready',
+]).meta({ id: 'RefusalReason' });
+/** What went wrong with the cloud: the app says it in its own words (SyncProblem.swift). */
+export const CLOUD_REASON = z.enum(['sign-in', 'too-new', 'storage-full', 'unreachable', 'not-open', 'no-original']).meta({ id: 'CloudReason' });
+/** A fault; its `message` is for code, never shown. */
+export const FAILED_REASON = z.enum(['engine-error', 'invalid-record']).meta({ id: 'FailedReason' });
+export const FAILURE = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('refused'), ok: z.literal(false), reason: REFUSAL_REASON, message: z.string(), existingId: z.string().optional() }),
+  z.object({ kind: z.literal('cloud'), ok: z.literal(false), reason: CLOUD_REASON, message: z.string() }),
+  z.object({ kind: z.literal('failed'), ok: z.literal(false), reason: FAILED_REASON, message: z.string() }),
+]).meta({ id: 'EngineFailure' });
+/** A door's answer once it carries the failure: its value, or why not. */
+export const answerOf = <T extends z.ZodType>(value: T) => z.union([z.object({ ok: z.literal(true), value }), FAILURE]);
+export type RefusalReason = z.infer<typeof REFUSAL_REASON>;
+
 export type Edit = z.infer<typeof EDIT>;
 export type PressureEdit = z.infer<typeof PRESSURE_EDIT>;
 export type FormEdit = z.infer<typeof FORM_EDIT>;

@@ -10,7 +10,7 @@ import { lpaUnitOf, readUnitChoices, unitsOf } from './unit-choices';
 
 export type Refusal = Extract<EditOutcome, { ok: false }>;
 
-export function refuse(reason: string, message: string): Refusal {
+export function refuse(reason: Refusal['reason'], message: string): Refusal {
   return { ok: false, reason, message };
 }
 

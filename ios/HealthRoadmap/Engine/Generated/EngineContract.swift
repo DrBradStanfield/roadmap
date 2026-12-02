@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 99ec9f06dbf9251d
+// contractHash: 1cb1c3836a8e5d10
 
 import Foundation
 
@@ -9,7 +9,7 @@ extension EngineRelease {
     /// ios/engine/bridge-contract.json (generated from contract.ts).
     static let bridge = "40fc97db4ca12547"
     /// The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json.
-    static let contractHash = "99ec9f06dbf9251d"
+    static let contractHash = "1cb1c3836a8e5d10"
     /// Every door the engine must have (the contract's doors), checked by the self-test.
     static let doors = [
         "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson", "chatMessagesJson",
@@ -26,6 +26,15 @@ struct ChatMedicationRow: Codable, Equatable, Hashable, Sendable {
     let drugName: String
     let doseValue: Double?
     let doseUnit: String?
+}
+
+enum CloudReason: String, Codable, CaseIterable, Sendable {
+    case signIn = "sign-in"
+    case tooNew = "too-new"
+    case storageFull = "storage-full"
+    case unreachable = "unreachable"
+    case notOpen = "not-open"
+    case noOriginal = "no-original"
 }
 
 struct EditOutcome: Codable, Equatable, Hashable, Sendable {
@@ -160,6 +169,66 @@ enum EngineEdit: Encodable, Equatable, Sendable {
     }
 }
 
+enum EngineFailure: Codable, Equatable, Sendable {
+    case refused(reason: RefusalReason, message: String, existingId: String? = nil)
+    case cloud(reason: CloudReason, message: String)
+    case failed(reason: FailedReason, message: String)
+
+    private enum Key: String, CodingKey {
+        case kind, ok, reason, message, existingId
+    }
+
+    init(from decoder: Decoder) throws {
+        let json = try decoder.container(keyedBy: Key.self)
+        switch try json.decode(String.self, forKey: .kind) {
+        case "refused":
+            guard try json.decode(Bool.self, forKey: .ok) == false else {
+                throw DecodingError.dataCorruptedError(forKey: .ok, in: json, debugDescription: "EngineFailure: ok is not false")
+            }
+            self = try .refused(reason: json.decode(RefusalReason.self, forKey: .reason), message: json.decode(String.self, forKey: .message), existingId: json.decodeIfPresent(String.self, forKey: .existingId))
+        case "cloud":
+            guard try json.decode(Bool.self, forKey: .ok) == false else {
+                throw DecodingError.dataCorruptedError(forKey: .ok, in: json, debugDescription: "EngineFailure: ok is not false")
+            }
+            self = try .cloud(reason: json.decode(CloudReason.self, forKey: .reason), message: json.decode(String.self, forKey: .message))
+        case "failed":
+            guard try json.decode(Bool.self, forKey: .ok) == false else {
+                throw DecodingError.dataCorruptedError(forKey: .ok, in: json, debugDescription: "EngineFailure: ok is not false")
+            }
+            self = try .failed(reason: json.decode(FailedReason.self, forKey: .reason), message: json.decode(String.self, forKey: .message))
+        case let tag:
+            throw DecodingError.dataCorruptedError(forKey: .kind, in: json, debugDescription: "EngineFailure: no case \(tag)")
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.container(keyedBy: Key.self)
+        switch self {
+        case .refused(let reason, let message, let existingId):
+            try json.encode("refused", forKey: .kind)
+            try json.encode(false, forKey: .ok)
+            try json.encode(reason, forKey: .reason)
+            try json.encode(message, forKey: .message)
+            try json.encodeIfPresent(existingId, forKey: .existingId)
+        case .cloud(let reason, let message):
+            try json.encode("cloud", forKey: .kind)
+            try json.encode(false, forKey: .ok)
+            try json.encode(reason, forKey: .reason)
+            try json.encode(message, forKey: .message)
+        case .failed(let reason, let message):
+            try json.encode("failed", forKey: .kind)
+            try json.encode(false, forKey: .ok)
+            try json.encode(reason, forKey: .reason)
+            try json.encode(message, forKey: .message)
+        }
+    }
+}
+
+enum FailedReason: String, Codable, CaseIterable, Sendable {
+    case engineError = "engine-error"
+    case invalidRecord = "invalid-record"
+}
+
 struct HealthRecord: Codable, Equatable, Hashable, Sendable {
     let sourceId: String
     let resourceType: String
@@ -187,6 +256,37 @@ struct HealthSample: Codable, Equatable, Hashable, Sendable {
 struct HeightFeetInches: Codable, Equatable, Hashable, Sendable {
     let feet: Int
     let inches: Int
+}
+
+enum RefusalReason: String, Codable, CaseIterable, Sendable {
+    case invalidEdit = "invalid-edit"
+    case invalidValue = "invalid-value"
+    case outOfRange = "out-of-range"
+    case slotOccupied = "slot-occupied"
+    case recordChanged = "record-changed"
+    case chatRefused = "chat-refused"
+    case unitsChanged = "units-changed"
+    case notOpen = "not-open"
+    case erased = "erased"
+    case phoneWrite = "phone-write"
+    case notFound = "not-found"
+    case invalidDate = "invalid-date"
+    case coreName = "core-name"
+    case unknownMetric = "unknown-metric"
+    case coreMetric = "core-metric"
+    case unknownUnit = "unknown-unit"
+    case futureDate = "future-date"
+    case notActive = "not-active"
+    case valueChanged = "value-changed"
+    case invalidPlatform = "invalid-platform"
+    case invalidState = "invalid-state"
+    case invalidEvent = "invalid-event"
+    case invalidRecord = "invalid-record"
+    case recordTooNew = "record-too-new"
+    case engineError = "engine-error"
+    case invalidOriginals = "invalid-originals"
+    case notSaving = "not-saving"
+    case notReady = "not-ready"
 }
 
 struct UnitConversion: Codable, Equatable, Hashable, Sendable {

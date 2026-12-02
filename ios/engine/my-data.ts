@@ -38,7 +38,7 @@ import {
 } from '../../packages/health-core/src/units';
 import { applyPressure, BLOOD_PRESSURE, pressureHistory } from './blood-pressure';
 import { applyChatEdit } from './chat-edits';
-import { EDIT, type Edit } from './contract';
+import { EDIT, type Edit, type RefusalReason } from './contract';
 import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from './unit-choices';
 import { cellFromSI, cellLabel, cellRange, isLpaUnit, labRangeMessage, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { LIMIT_NOT_GRADED, comparatorOf, isComparator } from '../../packages/health-core/src/lab-limits';
@@ -126,7 +126,7 @@ const UNREADABLE_EDIT = 'This change could not be read, so it was not saved.';
 
 /** The app's edit, read where it enters: the Edit, or a refusal when it is not JSON or not an
  *  Edit, so nothing malformed reaches a write (I-2 step 2). */
-export function parseEdit(editJson: string): { ok: true; edit: Edit } | { ok: false; reason: string; message: string } {
+export function parseEdit(editJson: string): { ok: true; edit: Edit } | { ok: false; reason: RefusalReason; message: string } {
   let raw: unknown;
   try { raw = JSON.parse(editJson); } catch { return { ok: false, reason: 'invalid-edit', message: UNREADABLE_EDIT }; }
   const parsed = EDIT.safeParse(raw);
@@ -137,7 +137,7 @@ export function parseEdit(editJson: string): { ok: true; edit: Edit } | { ok: fa
 export type EditOutcome =
   /** `healthRecords`: what a Health Records batch did (US-72), counts only. */
   | { ok: true; file: RoadmapFile; healthRecords?: HealthRecordsCounts }
-  | { ok: false; reason: string; message: string; existingId?: string };
+  | { ok: false; reason: RefusalReason; message: string; existingId?: string };
 
 /** A record a newer app wrote: readRecord refuses it in these words. */
 export const TOO_NEW_RECORD = 'A newer version of this app wrote this record. Update the app to open it.';

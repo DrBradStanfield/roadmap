@@ -12,7 +12,7 @@ import { formatValue } from '../../packages/health-core/src/lab-limits';
 import { comparatorOf } from '../../packages/health-core/src/lab-limits';
 import type { PressureReading } from '../../packages/health-core/src/row-grade';
 import type { HistoryRow, MetricHistory } from './my-data-forms';
-import type { PressureEdit } from './contract';
+import type { PressureEdit, RefusalReason } from './contract';
 
 /** The phone's name for the pair; no row carries it. */
 export const BLOOD_PRESSURE = 'blood_pressure';
@@ -27,7 +27,7 @@ export type { PressureEdit } from './contract';
 
 type Outcome =
   | { ok: true; file: RoadmapFile }
-  | { ok: false; reason: string; message: string; existingId?: string };
+  | { ok: false; reason: RefusalReason; message: string; existingId?: string };
 
 /**
  * Both halves, or neither. Each half is health-core's own write

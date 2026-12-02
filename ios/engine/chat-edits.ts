@@ -24,7 +24,7 @@ import { applyPressure } from './blood-pressure';
 import { cellUnitFor, unitsOf, type UnitChoices } from './unit-choices';
 import { isReadableRow, readableView } from '../../packages/health-core/src/readable-rows';
 import { partRefusal } from '../../packages/health-core/src/chat-edit-refusals';
-import type { ChatEdit } from './contract';
+import type { ChatEdit, RefusalReason } from './contract';
 
 /** The chat's edits, as Swift passes them back to cloudEdit or applyEditJson: contract.ts's CHAT_EDIT (I-2). */
 export type { ChatEdit } from './contract';
@@ -43,7 +43,7 @@ export interface ChatEditsPreview {
 /** For each line, in order: its key and what the record held there (a row id, a pair's ids, a profile value, or null). */
 type Seen = Array<[string, unknown]>;
 
-type Outcome = { ok: true; file: RoadmapFile } | { ok: false; reason: string; message: string };
+type Outcome = { ok: true; file: RoadmapFile } | { ok: false; reason: RefusalReason; message: string };
 
 const UNREADABLE = 'The chat\'s suggestion could not be read, so nothing was saved.';
 const NOTHING_SAVED = 'Nothing was saved.';
