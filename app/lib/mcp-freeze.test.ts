@@ -52,7 +52,7 @@ describe('US-35 AC13 — the published connector text is pinned, and changes onl
     ['MCP_TOOLS', MCP_TOOLS, 'd324df884365aed25e7b83362414a7fd5c840e3c1acae09e9a53977e7bc177ae'],
     ['MCP_PROMPTS', MCP_PROMPTS, 'a159ee16a3ce5fefc23ed8f90178a852551350795731fabd30ca7a5f6267c140'],
     ['SERVER_INFO', SERVER_INFO, 'ce1110c13b5b005a4f14f0068138039eecd7fddc888032f08479060ad2da400f'],
-  ] as const)('%s hashes to its pinned value (re-taken 2026-11-03, US-32 AC57)', (_name, value, pinned) => {
+  ] as const)('%s hashes to its pinned value (re-taken 2026-12-03, US-35 AC20)', (_name, value, pinned) => {
     expect(sha256(value)).toBe(pinned);
   });
 });
