@@ -10,7 +10,8 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { answerOutcome, ConflictError, StorageError, UNREACHABLE_HINT } from '../../packages/health-core/src/adapter';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
-import { eraseFailure } from './cloud-adapters';
+import { eraseFailure, nativeOutcome } from './cloud-adapters';
+import { NativeError, type NativeFailure } from './shim';
 import { HOLD_MS, holdsStill } from './cloud';
 import { add, FakeDrive, FakeDropbox, NOW, phone, recordWith } from './cloud.test-helpers';
 
@@ -53,7 +54,9 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
   });
 
   it('a refused token is definite (a revoked or signed-out grant never holds the person)', async () => {
-    const { engine, state } = await eraseNotSent((dropbox) => { dropbox.uploadsWork = false; });
+    // The erase refused outright (a full Dropbox), so nothing of it went out: after a 500 it may have
+    // landed, and the same refusal reads unknown (US-25 AC34, erase-failure-landed.test.ts).
+    const { engine, state } = await eraseNotSent((dropbox) => { dropbox.full = true; });
     state.signedOut = true;
     expect(await engine.cloudEraseHeld()).toBe('definite');
   });
@@ -197,6 +200,61 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     expect(await engine.cloudEraseHeld()).toBe('unknown');
   });
 
+  // US-25 AC16i (lead H134): Swift sends a typed reason beside its words, and the engine reads the
+  // reason. The words above stay the fallback only for builds 11 to 13, which send none.
+  it('a request whose token swap got no answer, with its typed reason, is transient', async () => {
+    const { dropbox, engine } = await eraseNotSent((d) => { d.uploadsWork = false; });
+    dropbox.refusal = 'Not signed in.';
+    dropbox.reason = { kind: 'no-token', cause: 'no-answer' };
+    expect(await engine.cloudEraseHeld()).toBe('transient');
+  });
+
+  it('a request with no token because sign-in is needed, or for another cause, is unknown', async () => {
+    const { dropbox, engine } = await eraseNotSent((d) => { d.uploadsWork = false; });
+    dropbox.refusal = 'Not signed in.';
+    for (const cause of ['sign-in', 'other', 'a cause this engine does not know']) {
+      dropbox.reason = { kind: 'no-token', cause };
+      expect(await engine.cloudEraseHeld(), cause).toBe('unknown');
+    }
+  });
+
+  it('a refusal in other words, carrying the refused reason, stays unknown', async () => {
+    const { dropbox, engine } = await eraseNotSent((d) => { d.uploadsWork = false; });
+    dropbox.refusal = 'This request is not one the app makes.';
+    dropbox.reason = { kind: 'refused' };
+    expect(await engine.cloudEraseHeld()).toBe('unknown');
+  });
+
+  it('a network failure is read by its code: a passing one holds, any other does not', async () => {
+    const { dropbox, engine } = await eraseNotSent((d) => { d.uploadsWork = false; });
+    dropbox.online = false;
+    dropbox.reason = { kind: 'network', code: -1009 }; // notConnectedToInternet
+    expect(await engine.cloudEraseHeld()).toBe('transient');
+    dropbox.reason = { kind: 'network', code: -1011 }; // badServerResponse
+    expect(await engine.cloudEraseHeld()).toBe('unknown');
+  });
+
+  it('a reason that is sent but cannot be read is unknown, whatever the words say', async () => {
+    const { dropbox, engine } = await eraseNotSent((d) => { d.uploadsWork = false; });
+    dropbox.online = false; // the words: 'The Internet connection appears to be offline.'
+    for (const reason of [{ kind: 'a kind this engine does not know' }, { kind: 'network', code: '-1009' }, 'not JSON']) {
+      dropbox.reason = reason;
+      expect(await engine.cloudEraseHeld(), JSON.stringify(reason)).toBe('unknown');
+    }
+    dropbox.reason = undefined; // no reason sent (builds 11 to 13): the words decide, as before
+    expect(await engine.cloudEraseHeld()).toBe('transient');
+  });
+
+  it('a token refresh read by its typed reason, not its words', async () => {
+    const { engine, state } = await eraseNotSent((d) => { d.uploadsWork = false; });
+    state.tokenError = 'Dropbox could not be reached.';
+    state.tokenCause = 'no-answer';
+    expect(await engine.cloudEraseHeld()).toBe('transient');
+    state.tokenError = 'Dropbox did not answer. Check the connection and try again.';
+    state.tokenCause = 'other';
+    expect(await engine.cloudEraseHeld()).toBe('unknown');
+  });
+
   // Owner 2026-11-14: the hold lasts 24 hours from the erase's FIRST failed send, by time only.
   it('24 hours after the first failed send, the ask answers expired and Disconnect goes ahead as today', async () => {
     const { engine, advance } = await eraseNotSent((d) => { d.uploadsWork = false; });
@@ -228,6 +286,32 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     const { engine } = await eraseNotSent((dropbox) => { dropbox.uploadsWork = false; });
     expect(await engine.cloudClose(true)).toBe('copied');
     expect(await engine.cloudClose(true)).toBe('none');
+  });
+});
+
+// US-25 AC16i (lead H134): the native layer's typed reason, classified. Only a failure known to
+// pass is transient; with no reason (builds 11 to 13) the words decide, as before.
+describe('a native failure by its typed reason (US-25 AC16i)', () => {
+  it.each<[string, NativeError, 'transient' | 'unknown']>([
+    ['refused', native('This app does not send that request.', { kind: 'refused' }), 'unknown'],
+    ['no token: sign in again', native('Not signed in.', { kind: 'no-token', cause: 'sign-in' }), 'unknown'],
+    ['no token: the token endpoint never answered', native('Not signed in.', { kind: 'no-token', cause: 'no-answer' }), 'transient'],
+    ['no token: another cause', native('Not signed in.', { kind: 'no-token', cause: 'other' }), 'unknown'],
+    ...([[-1009, 'notConnectedToInternet'], [-1005, 'networkConnectionLost'], [-1001, 'timedOut'], [-1004, 'cannotConnectToHost'],
+      [-1003, 'cannotFindHost'], [-1006, 'dnsLookupFailed'], [-1020, 'dataNotAllowed'], [-1018, 'internationalRoamingOff'],
+      [-1200, 'secureConnectionFailed'], [-1201, 'serverCertificateHasBadDate'], [-1202, 'serverCertificateUntrusted'],
+      [-1203, 'serverCertificateHasUnknownRoot'], [-1204, 'serverCertificateNotYetValid'], [-1205, 'clientCertificateRejected'],
+      [-1206, 'clientCertificateRequired']] as const)
+      .map(([code, name]): [string, NativeError, 'transient'] => [`network: ${name}`, native('words', { kind: 'network', code }), 'transient']),
+    ...([[-1011, 'badServerResponse'], [-1022, 'appTransportSecurityRequiresSecureConnection'], [-1007, 'httpTooManyRedirects'],
+      [-1100, 'fileDoesNotExist'], [0, 'not a URLError']] as const)
+      .map(([code, name]): [string, NativeError, 'unknown'] => [`network: ${name}`, native('words', { kind: 'network', code }), 'unknown']),
+    ['a reason sent but unreadable, with offline words', native('The Internet connection appears to be offline.', { kind: 'unreadable' }), 'unknown'],
+    ['no reason, a network failure (builds 11 to 13)', native('The Internet connection appears to be offline.'), 'transient'],
+    ['no reason, the allow-list refusal (builds 11 to 13)', native('This app does not send that request.'), 'unknown'],
+    ['no reason, no token (builds 11 to 13)', native('Not signed in.'), 'unknown'],
+  ])('%s', (_name, error, outcome) => {
+    expect(nativeOutcome(error)).toBe(outcome);
   });
 });
 
@@ -270,16 +354,23 @@ describe('the bridge keeps its id with the new door (S50b)', () => {
 type Word = 'transient' | 'definite' | 'unknown';
 const status = (provider: string, code: number, body = '') => new StorageError(`${provider} write failed (${code}): ${body}`, undefined, undefined, code, undefined, answerOutcome(code, true));
 const named = (name: string, message: string) => Object.assign(new Error(message), { name });
-const noAnswer = (provider: string, cause: unknown = new TypeError('The Internet connection appears to be offline.')) =>
+// A request the native layer answered with no response, as the shim rejects it: with a typed
+// reason, or none (builds 11 to 13).
+const native = (words: string, reason?: NativeFailure) => new NativeError(words, reason);
+const noAnswer = (provider: string, cause: unknown = native('The Internet connection appears to be offline.')) =>
   new StorageError(`${provider} did not answer`, UNREACHABLE_HINT, cause, undefined, undefined, 'no-answer');
 const transport = (provider: string): Array<[string, unknown, Word]> => [
   [`${provider}: no network`, noAnswer(provider), 'transient'],
   [`${provider}: a timeout`, noAnswer(provider, named('TimeoutError', 'The operation timed out.')), 'transient'],
   [`${provider}: an abort`, noAnswer(provider, named('AbortError', 'This operation was aborted')), 'transient'],
-  [`${provider}: a write with no answer, which may have landed`, new StorageError(`${provider} did not answer`, 'The change may have landed.', new TypeError('offline'), undefined, undefined, 'may-have-landed'), 'transient'],
+  [`${provider}: a write with no answer, which may have landed`, new StorageError(`${provider} did not answer`, 'The change may have landed.', native('offline'), undefined, undefined, 'may-have-landed'), 'transient'],
   [`${provider}: no answer, rewrapped by the save after an earlier write`, new StorageError(`${provider} did not answer`, 'check what landed', noAnswer(provider), undefined, undefined, 'may-have-landed'), 'transient'],
-  [`${provider}: (i) the app's allow-list refusal, a TypeError like a network failure`, noAnswer(provider, new TypeError('This app does not send that request.')), 'unknown'],
-  [`${provider}: no token for the request`, noAnswer(provider, new TypeError('Not signed in.')), 'unknown'],
+  [`${provider}: (i) the app's allow-list refusal, a TypeError like a network failure`, noAnswer(provider, native('This app does not send that request.')), 'unknown'],
+  [`${provider}: no token for the request`, noAnswer(provider, native('Not signed in.')), 'unknown'],
+  [`${provider}: a TypeError the shim's own code threw`, noAnswer(provider, new TypeError('x is not a function')), 'unknown'],
+  [`${provider}: no network, typed`, noAnswer(provider, native('offline', { kind: 'network', code: -1009 })), 'transient'],
+  [`${provider}: the allow-list refusal in other words, typed`, noAnswer(provider, native('Refused.', { kind: 'refused' })), 'unknown'],
+  [`${provider}: no token, the token endpoint silent, typed`, noAnswer(provider, native('Not signed in.', { kind: 'no-token', cause: 'no-answer' })), 'transient'],
   [`${provider}: (ii) a token failure Swift did not call an outage (a Keychain that will not save)`, new StorageError('The operation couldn’t be completed.', UNREACHABLE_HINT, undefined, undefined, undefined, 'no-answer'), 'unknown'],
   [`${provider}: (iii) a token endpoint answering 503`, new StorageError(`${provider} sign-in failed (503). Try again.`, UNREACHABLE_HINT, undefined, undefined, undefined, 'no-answer'), 'unknown'],
   [`${provider}: 408`, status(provider, 408), 'transient'],
@@ -332,7 +423,7 @@ describe.each<[string, Array<[string, unknown, Word]>]>([
     ...transport('Self-host'),
     ['Self-host: a revoked or signed-out grant is definite', new StorageError('Self-host rejected the credentials.', undefined, undefined, 401, undefined, 'refused'), 'definite'],
     ['Self-host: 403', status('Self-host', 403), 'definite'],
-    ['Self-host: 405', status('Self-host', 405), 'definite'],
+    ['Self-host: 405 on an upload is outside the refusals, so it may have landed (US-25 AC34)', status('Self-host', 405), 'unknown'],
     ['Self-host: 409 (no parent folder)', status('Self-host', 409), 'definite'],
     ['Self-host: 507 Insufficient Storage reads as a 5xx', status('Self-host', 507), 'transient'],
     ['Self-host: not connected', new StorageError('Self-host is not connected.', undefined, undefined, undefined, undefined, 'refused'), 'unknown'],

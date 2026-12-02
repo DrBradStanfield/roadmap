@@ -26,12 +26,12 @@ import { safeGetItem, safeSetItem, safeRemoveItem } from './storage';
 import * as Sentry from '@sentry/react';
 import { askChatHistory, getChatHistory } from './chat-history-access';
 import { chatAskedUnder } from './chat-erase';
-import { saveExchange } from './chat-history-save';
+import { askReplyMark, saveExchange } from './chat-history-save';
 import { recordFailure } from './error-diagnostics';
 import { ByokAnthropicError, callAnthropicDirectRaw } from './byok-anthropic';
 // Types come from chat-api.ts, the one home callers compile against. `import
 // type` is erased, so the Shopify transport never enters the Pages bundle.
-import type { ChatDelta, ChatGate, ChatListResult, ChatMessage, ChatSent } from './chat-api';
+import type { ChatDelta, ChatGate, ChatListResult, ChatMessage, ChatSent, ReplyMark, SendMessageResult } from './chat-api';
 
 // ---------------------------------------------------------------------------
 // API key (this device only)
@@ -149,6 +149,7 @@ export async function sendMessage(
   _canApplyEdits?: boolean,
   // The reply's name: the screen's, so the history file names it alike (US-15 AC89).
   replyId = `a-${Date.now()}`,
+  markReply: ReplyMark = () => undefined, // asked as the reply lands, before it is saved (US-15 AC92)
 ): Promise<ChatSent> {
   const apiKey = getAnthropicKey();
   if (!apiKey) {
@@ -213,23 +214,21 @@ export async function sendMessage(
 
   // Persist to the user's cloud (best-effort, never awaited here).
   const convId = conversationId ?? `conv-${Date.now()}`;
+  const result: SendMessageResult = {
+    conversationId: convId,
+    messageId: replyId,
+    content,
+    isGuest: false,
+    ...(proposedEdits.length > 0 ? { proposedEdits } : {}),
+  };
+  const notSaved = askReplyMark(markReply, result);
   const saved = saveExchange(opened, asked, {
     conversationId: convId,
     isNew: !conversationId,
     userText: message,
     assistantText: content,
     assistantMessageId: replyId,
+    ...(notSaved ? { notSaved } : {}),
   });
-
-  return {
-    result: {
-      conversationId: convId,
-      messageId: replyId,
-      content,
-      isGuest: false,
-      ...(proposedEdits.length > 0 ? { proposedEdits } : {}),
-    },
-    error: null,
-    saved,
-  };
+  return { result, error: null, saved };
 }

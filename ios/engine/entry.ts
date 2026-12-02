@@ -14,6 +14,7 @@ import { bpSysAdvance as sysAdvance } from '../../packages/health-core/src/bp-ad
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
+import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
 import { applyEdit, movedRecord, myData, newRecord, parseEdit, readNumber, readRecord, readView } from './my-data';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
 import { chatEditsPreview } from './chat-edits';
@@ -127,7 +128,9 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     } catch {
       // tiles stay empty
     }
-    const sections = planSections(plan.results.suggestions);
+    // The alcohol question's words ride on its card, wherever the app draws it; they say every
+    // device only while a cloud record is open here (US-60 AC7).
+    const sections = planSections(withAppAlcoholQuestion(plan.results.suggestions, plan.inputs.alcohol, open !== null));
     const usProducts = usProductSections(sections, plan.results, isUS === true, 'ios') ?? undefined;
     view = { sections, tiles, usProducts, ms: Date.now() - start };
   } catch (error) {

@@ -98,8 +98,10 @@ export interface Open {
   unflushed: number;
   /** Set while an erase made here waits for a verified save (S50b, US-25 AC16i): how the last
    *  save of it failed, and `since`, the engine clock's time of its first failed send, which a
-   *  later failure never moves. Read by cloudEraseHeld. Null once any save lands (pending.clear). */
-  held: null | { failure?: 'transient' | 'definite' | 'unknown'; since: number };
+   *  later failure never moves. `writesOut`, the store's count of record writes that reached or may have
+   *  reached the cloud before this erase: a higher count now means the erase may be there (US-25 AC34).
+   *  Read by cloudEraseHeld. Null once any save lands (pending.clear). */
+  held: null | { failure?: 'transient' | 'definite' | 'unknown'; since: number; writesOut: number };
 }
 
 export let open: Open | null = null; // read by entry.ts documentOriginal (US-73 AC12); written only here
@@ -280,6 +282,7 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
   const at = open;
   if (!at) return JSON.stringify({ success: false, error: ERASE_UNREACHABLE, chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null, erased: false, view: null });
   const before = at.session.eraseIdentity;
+  const writesOut = at.host.store.writesOut;
   let chatHistory: string | null = null;
   let cloudChatErased = false;
   let cloudChatProblem: 'unreachable' | 'unreadable' | null = null;
@@ -310,7 +313,7 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
     at.unflushed = 0;
   } else if (erased) {
     at.unflushed += 1; // the background flush retries it
-    at.held = { since: at.held?.since ?? at.host.clock.now() };
+    at.held = { since: at.held?.since ?? at.host.clock.now(), writesOut: at.held?.writesOut ?? writesOut };
   }
   return JSON.stringify({ ...result, cloudChatErased, cloudChatProblem, chatHistory, erased, view: erased ? JSON.parse(view(at)) : null });
 }
@@ -404,7 +407,8 @@ export async function eraseHeld(): Promise<'none' | 'transient' | 'definite' | '
   }
   const held: Open['held'] = at.held; // as the flush's report left it
   if (!held) return 'none';
-  const failure = held.failure ?? 'unknown';
+  // A refusal once the erase reached or may have reached the cloud cannot say it is not there.
+  const failure = held.failure === 'definite' && at.host.store.writesOut > held.writesOut ? 'unknown' : held.failure ?? 'unknown';
   return failure === 'transient' && !holdsStill(held.since, at.host.clock.now()) ? 'expired' : failure;
 }
 

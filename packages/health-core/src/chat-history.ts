@@ -47,6 +47,11 @@ export interface ChatFileMessage {
   /** Assistant turns: a fallback or refusal line, never re-served. Optional and
    *  set once at write: messages are immutable per id, so merge needs no rule. */
   isFallback?: true;
+  /** Assistant turns: 'left', the reply carried edits and landed after the
+   *  person opened another conversation, so none applied (US-15 AC92). Set once
+   *  at write, like `isFallback`. Any other string is a later build's word: kept
+   *  whole and written back, never drawn. */
+  notSaved?: string;
 }
 
 export interface ChatFileConversation {
@@ -120,7 +125,14 @@ export function migrateChatHistoryFile(
       messages: asArray<unknown>(c.messages).filter((m): m is ChatFileMessage =>
         isObject(m) && typeof m.id === 'string' && m.id.length > 0 &&
         (m.role === 'user' || m.role === 'assistant') &&
-        typeof m.content === 'string' && typeof m.createdAt === 'string'),
+        typeof m.content === 'string' && typeof m.createdAt === 'string')
+        // The mark is kept as any string, a later build's word too; only a value that is not one is dropped (US-15 AC92).
+        .map((m) => {
+          if (!('notSaved' in m) || typeof m.notSaved === 'string') return m;
+          const kept = { ...m };
+          delete kept.notSaved;
+          return kept;
+        }),
     }));
 
   return {

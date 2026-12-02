@@ -10,6 +10,7 @@ import { hasChatHistoryLayer, type askChatHistory } from './chat-history-access'
 import { chatAskedUnder, recordEraseIn } from './chat-erase';
 import { recordFailure } from './error-diagnostics';
 import type { ChatHistoryStore } from '../storage/chat-history-store';
+import type { ReplyMark, SendMessageResult } from './chat-api';
 
 type Exchange = Omit<Parameters<ChatHistoryStore['recordExchange']>[0], 'askedMarks' | 'askedUnder' | 'assistantMessageId'> & {
   /** The reply's one id, the screen's too. */
@@ -39,4 +40,18 @@ export function saveExchange(opened: ReturnType<typeof askChatHistory>, asked: s
       Sentry.captureException(recordFailure(error, 'Chat-history save failed'), { tags: { area: 'chat-history', op: 'save' } });
       return held();
     });
+}
+
+/**
+ * The reply's mark, asked by both transports as the reply lands, before its
+ * save (US-15 AC92). A throw neither stops the send nor loses the save: the
+ * reply is saved unmarked, and the throw is reported under its own fixed words.
+ */
+export function askReplyMark(markReply: ReplyMark, result: SendMessageResult): 'left' | undefined {
+  try {
+    return markReply(result);
+  } catch (error) {
+    Sentry.captureException(recordFailure(error, 'Chat reply mark failed'), { tags: { area: 'chat-history', op: 'mark' } });
+    return undefined;
+  }
 }

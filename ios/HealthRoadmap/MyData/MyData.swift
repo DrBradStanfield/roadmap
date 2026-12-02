@@ -114,6 +114,9 @@ struct MyData: Decodable {
     /// The VO2 max bands' row for the person's sex and age today (US-56 AC8); nil from an older
     /// engine, without sex or birth year, or outside 20 to 89. Read leniently.
     let vo2Bands: Lenient<Vo2MaxBands>?
+    /// Whether the lab eGFR's page links to creatinine (US-73 AC15, health-core `creatinineLinkShows`);
+    /// nil from an older engine, which shows no link.
+    var creatinineLink: Bool? = nil
     /// Each metric's input range by unit ("si", "conventional", Lp(a)'s own), what a typed
     /// "1,234" is read against (US-02 AC7); nil from an older engine. Read leniently.
     let inputRanges: Lenient<[String: [String: InputRange]]>?

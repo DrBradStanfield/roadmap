@@ -38,6 +38,10 @@ final class CloudSync: CloudPort {
         /// An erase made here is unsent over a failure that may pass: still open, nothing
         /// closed or removed (US-25 AC16i). The next Disconnect asks again.
         case eraseUnsent
+        /// The provider refused an erase made here and none of it reached the cloud: still open,
+        /// nothing closed or removed (US-25 AC35). Disconnect asks the person first; a yes calls
+        /// again with `acknowledging`. A switch never answers it.
+        case eraseRefused
     }
 
     /// What a switch did (US-25 AC11n).
@@ -219,6 +223,12 @@ final class CloudSync: CloudPort {
         return result
     }
 
+    /// What the engine says of an erase made here, asked at a Disconnect tap (US-25 AC35); nil
+    /// for an unknown word, an engine without the door, or a throw: Disconnect runs as before.
+    func eraseHeld() async -> HealthEngine.EraseHeld? {
+        try? await engine.eraseHeld()
+    }
+
     /// Back to the phone: true unless the cloud could not be read for the copy down, or
     /// the Disconnect was refused or failed (`disconnectOutcome`).
     @discardableResult
@@ -232,15 +242,22 @@ final class CloudSync: CloudPort {
     /// tokens and the other files go; what fails there, the next launch removes. The cloud
     /// file stays where it is. `done(copied: false)`: the cloud could not be read for the
     /// copy; the phone keeps what it already held.
+    /// `acknowledging`: the person said yes to `eraseRefused`'s question (US-25 AC35). A switch never asks.
     /// `forSwitch` (US-25 AC11n, owner D1 a): an unreachable copy-down with a session open, or an
     /// engine throw, stops it as connected as before (`unreachable`); never with no session
     /// ('none'). It also skips the wait for the phone's draw, so the caller's connect follows
     /// with no await between them.
-    func disconnectOutcome(forSwitch: Bool = false) async -> DisconnectOutcome {
+    func disconnectOutcome(forSwitch: Bool = false, acknowledging: Bool = false) async -> DisconnectOutcome {
         guard provider != nil else { return .done(copied: true) }
         guard !eraseRunning() else { return .refused }
         // Asked before anything closes; it flushes, so a cloud that answers now takes the erase.
-        if (try? await engine.eraseHeldOverAPassingFailure()) == true { return .eraseUnsent }
+        // A refused erase that never reached the cloud: Disconnect asks the person first and a yes
+        // asks again (AC35). A switch goes on as before.
+        switch try? await engine.eraseHeld() {
+        case .transient?: return .eraseUnsent
+        case .definite? where !forSwitch && !acknowledging: return .eraseRefused
+        default: break
+        }
         guard !eraseRunning(), send(.disconnectStarted).isEmpty, case .closing(let closing) = connection else { return .refused }
         let closed = try? await engine.cloudClose(copyDown: true)
         // Each step after an await checks this Disconnect still owns the connection (Codex C1).
@@ -420,13 +437,15 @@ final class CloudSync: CloudPort {
     // MARK: CloudPort
 
     func accessToken(provider: String, force: Bool) async -> TokenAnswer {
-        guard let cloud = CloudProvider(rawValue: provider) else { return .failed("Unknown cloud.", signIn: true) }
+        guard let cloud = CloudProvider(rawValue: provider) else { return .failed("Unknown cloud.", cause: .signIn) }
         do {
             return .token(try await oauth.accessToken(cloud, force: force))
         } catch OAuthClient.Failure.signInAgain {
-            return .failed("\(cloud.label) needs you to sign in again.", signIn: true)
+            return .failed("\(cloud.label) needs you to sign in again.", cause: .signIn)
+        } catch OAuthClient.Failure.noAnswer(let why) {
+            return .failed(why, cause: .noAnswer)
         } catch {
-            return .failed(error.localizedDescription, signIn: false)
+            return .failed(error.localizedDescription, cause: .other)
         }
     }
 

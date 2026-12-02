@@ -3,7 +3,7 @@
 Status: **feature complete in the simulator, waiting on Brad's accounts** (2026-10-21,
 overnight). Built and on main: My data with medications, screenings, supplements and
 history (US-25 AC5-AC9); the plan (AC1, AC2, AC6); welcome, rating prompt, icon (AC10);
-Dropbox sync on the shared sync engine (AC11; Google Drive waits on its iOS client id);
+Dropbox and Google Drive sync on the shared sync engine (AC11);
 reminders (AC12); Apple Health (AC13-AC15); erase and export (AC16); chat and lab upload
 behind App Attest (US-52, server routes off until deployed with a team id); over-the-air
 engine updates, signed (D3, AC18, 2026-10-22). What Brad must do before TestFlight:
@@ -191,6 +191,19 @@ it shared, so a fix to `dropbox-rest.ts`, `drive-rest.ts`, `SyncManager` or
   ArrayBuffers, headers as JSON) with `cancelHttp`, `setTimer`/`clearTimer` on the
   engine's queue, and `utf8Encode`/`utf8Decode`. Plus the cloud calls (`CloudPort`): an access
   token, the phone's copy of the health record, the pending marker, and `notify`.
+- Typed failure reasons (2026-12-02, US-25 AC16i, lead H134): when `http` answers with no
+  response, the native layer may pass a typed reason as an optional sixth argument, JSON
+  (`NativeFailure`, `ios/engine/shim.ts`): `{"kind":"refused"}` (its allow-list),
+  `{"kind":"no-token","cause":...}` or `{"kind":"network","code":...}` (the platform's
+  NSURLErrorDomain code, as a number). A reason sent that the engine cannot read counts as
+  unknown, never as no reason. `accessToken`'s answer may carry the token's cause as an optional
+  fourth argument (`TokenCause`: `sign-in`, `no-answer`, `other`). Both are trailing and
+  optional, so `bridge-contract.json` and the bridge id are unchanged. Builds 11 to 13 send
+  neither, and only then does the engine read the words, as before. The engine decides what each reason
+  means (`nativeOutcome`, `cloud-adapters.ts`). An Android native layer must send the same two
+  arguments, mapping its exceptions to the same numeric codes in one table: no network -1009, a timeout
+  -1001, a host not found -1003, a host not reached -1004, a TLS handshake failure -1200, an
+  untrusted certificate -1202.
 - `ios/engine/shim.ts` builds on them exactly what the adapters touch: `fetch`,
   `Response`, `Headers`, `Blob`, `AbortController`, `AbortSignal` (`timeout`, `any`),
   `DOMException`, `setTimeout`/`clearTimeout`, `TextEncoder`/`TextDecoder`. A global the
@@ -242,7 +255,8 @@ three forms; a later Android app follows the same three:
   expected to differ. First use:
   `ChatThreadRead` against chat-turn.ts (`chat-thread-read-cases.json`). No new engine door.
 - **Native constants pinned by fixture.** Limits and words both clients hold are read from one
-  committed fixture (`upload-decisions.json`, UploadDecisionPinsTests).
+  committed fixture (`upload-decisions.json`, UploadDecisionPinsTests; the number boxes' typing
+  widths in `typed-number-cases.json`, TypedNumberTableTests).
 
 ### D3 · Clinical fixes ship over the air, signed (Brad, 2026-10-21; built 2026-10-22, US-25 AC18)
 
@@ -372,8 +386,9 @@ A signature means "the key holder approved this bundle", nothing more.
 - **Typed numbers are read in the binary (US-25 AC21).** `TypedNumber.read` is Swift, a copy
   of health-core's `parseLocalisedNumber` rule, so typing never waits on the engine. An
   over-the-air engine does not change how the app reads a typed number: a change to that rule
-  in health-core needs an app release too (NumberReadingTests holds the copy to the bundled
-  engine's `numberJson`).
+  in health-core needs an app release too. TypedNumberTableTests replays a table generated from
+  health-core (`typed-number-cases.json`, US-25 AC33) and pins the typing widths to
+  `typed-number.ts`; NumberReadingTests checks the engine's Arabic-digit step through `numberJson`.
 - **The bundled engine has a version** (`health-engine.json`, beside the bundle): the
   source commit's UTC minute, not the build time, so a release built later from the same
   source is newer, and an App Store update whose engine is newer deletes older downloads.
@@ -591,8 +606,8 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   registered scheme would only let other apps and links open this app with a code.
 - **Google Drive:** PKCE with an iOS client in the **same** Google Cloud project as the web,
   because `drive.file` only shows files the project created. No server token exchange.
-  Built 2026-10-21 but off: `CloudProvider.googleIOSClientId` is empty until Brad creates
-  the iOS client (project 687809032623); the redirect is the client's reversed id,
+  Built 2026-10-21; the iOS client exists (`CloudProvider.googleIOSClientId`, project
+  687809032623), so a person can connect Google Drive on the iPhone. The redirect is the client's reversed id,
   `com.googleusercontent.apps.<id>:/oauth2redirect`. Scope `drive.file` only (the web also
   asks `openid email`, for server reminders the app does not use, D7). A grant without
   `drive.file` is refused at sign-in.
@@ -611,7 +626,12 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   does not revoke the token at Dropbox (the web does not either). A cloud that cannot be
   read at Disconnect does not stop it (the web stops a switch then): the phone already
   holds every edit made here, and the Sync screen says the newest changes from other
-  devices may be missing. Erase from another device arrives through the merge (the higher
+  devices may be missing. Before Disconnect closes anything it asks the engine about an erase
+  made here (`cloudEraseHeld`, US-25 AC16i, AC35). The Sync screen asks it at the tap, then the
+  Disconnect row itself becomes the ordinary confirm or, when the engine says the erase never
+  reached the cloud, a question in its place, whose yes asks the engine again before going on.
+  No pop-up: the row shows its state (`DisconnectAsk`), so nothing waits on a presentation.
+  A switch does not ask. Erase from another device arrives through the merge (the higher
   `eraseEpoch` wins), and `RecordSession`'s erase guard refuses an edit typed against the
   pre-erase screen.
 - **The phone keeps a copy while connected (decision, 2026-10-21, cloud sync build).** The
@@ -2097,7 +2117,8 @@ nothing and shows one line in an alert on the same button (`messageAlert`, no ti
 the card stays because its advice applies to anyone who drinks, and About you changes the
 answer. `AlcoholQuestion` holds the prompt per answer and is nil for a non-drinker, whose
 card the engine has already dropped. Any save is checked against the screen recorded at
-the tap. Plan:
+the tap. The question's words come from health-core's `appAlcoholQuestion` through
+`screenJson`, on the reduce-alcohol suggestion, and Swift draws them (US-60 AC7). Plan:
 [docs/drafts/alcohol-question.md](../docs/drafts/alcohol-question.md).
 - **The answer is a profile field** (`profile.alcohol`), written by the engine's own edit
   (`{kind: 'alcohol'}` in `engine/my-data.ts`, health-core's `stampProfile`), so it merges

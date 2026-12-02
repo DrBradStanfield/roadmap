@@ -1,0 +1,85 @@
+/**
+ * US-25 AC33: the table the iPhone's number boxes are held to
+ * (ios/HealthRoadmapTests/TypedNumberTableTests.swift). Generated from health-core, never
+ * written by hand: `fields` is TYPED_NUMBER_FIELDS (the typing guard's widths, which the
+ * phone holds as native constants), and each case is what the web's reader answers for a
+ * typed text: parseLocalisedNumber under each of `ranges` (null: no range) and, where it
+ * reads nothing, commaQuestion. The Swift test's `tableSHA256` must equal the committed
+ * table's hash, so a table regenerated without checking the phone fails here, in CI, which
+ * runs no Swift. Texts in Arabic-Indic digits are not here: the web's reader takes ASCII
+ * digits only; the engine's readNumber maps them first (NumberReadingTests checks that door).
+ *
+ * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift
+ * port against each changed case (`git diff` the table), fix it or report the disagreement;
+ * (3) set `tableSHA256` (and `portedCases` if the list grew) in TypedNumberTableTests.swift
+ * to `shasum -a 256` of the new table; (4) run that Swift test class.
+ */
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { commaQuestion, parseLocalisedNumber } from './parseNumber';
+import { TYPED_NUMBER_FIELDS } from './typed-number';
+
+const TEXTS = [
+  // Plain decimals, either mark, and signs.
+  '3.4', '3,4', '0.1', '007', '5.', '.5', '5,', ',5', '+5', '-5', '+.5', '-.5', '-0', '0', '70', '+3,4', '-3,4',
+  '0.30000000000000004', '123456', '99999.999', '123456789012345678901234567890', '9'.repeat(400),
+  // Not plain decimals.
+  '', ' ', '.', ',', '-', '+', '3.4.5', '3,4,5', '1,234.5', '1.234,5', '1e3', '0x10', 'Infinity', 'NaN', '1_000',
+  '12 3', '1 234', '--5', '+-5', '5-', '5+',
+  // JavaScript's trim: spaces, tabs, line ends, no-break and other Unicode spaces; and what it leaves.
+  ' 3.4 ', '\t42\n', ' 5 ', '﻿7', ' 8　', ' 4 ', '\u000B6\u000C', '\u00859', '᠎1', '​2',
+  // US-02 AC7: one comma before exactly three digits reads two ways; two or more groups are thousands.
+  '1,234', '1,050', '1,000', '1,500', '2,500', '100,500', '999,999', '-1,234', '+1,234', '+1,000', ' 12,500 ',
+  ' 1,234 ', '0,123', '1234,567', '1,2345', '1,2', '1,23,456', '1234,567,890',
+  '1,234,567', '12,345,678', '-1,234,567', '+1,234,567',
+];
+
+const RANGES = [null, { min: 0, max: 22.6 }, { min: 0, max: 2000 }, { min: 10, max: 2650 }, { min: 20, max: 300 }, { min: 0.1, max: 30 }, { min: 0, max: 3000 }];
+
+function generate() {
+  const cases = TEXTS.map((text) => ({
+    text,
+    reads: RANGES.map((range) => parseLocalisedNumber(text, range ?? undefined) ?? null),
+    questions: RANGES.map((range) => (parseLocalisedNumber(text, range ?? undefined) === undefined ? commaQuestion(text) : null)),
+  }));
+  return { reference: 'packages/health-core/src/typed-number.ts, parseNumber.ts', fields: TYPED_NUMBER_FIELDS, ranges: RANGES, cases };
+}
+
+/** JSON with every character past ASCII escaped, so the table diffs and hashes the same everywhere. */
+const asciiJson = (value: unknown) =>
+  `${JSON.stringify(value, null, 2).replace(/[\u007f-￿]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}\n`;
+
+describe('US-25 AC33: the number box table, generated from health-core', () => {
+  it('equals the committed table', async () => {
+    const table = generate();
+    expect(new Set(TEXTS).size, 'each text once').toBe(TEXTS.length);
+    await expect(asciiJson(table)).toMatchFileSnapshot('./__fixtures__/typed-number-cases.json');
+  });
+
+  it('matches the hash the Swift port was checked against', () => {
+    const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/typed-number-cases.json'))).digest('hex');
+    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/TypedNumberTableTests.swift'), 'utf8');
+    const pinned = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
+    expect(pinned, 'the table changed: check the Swift port against each changed case, then update tableSHA256').toBe(hash);
+  });
+
+  // CI runs no Swift, so a width changed only in Swift is caught here too: each declaration
+  // must be one whole line of plain numbers, or the match fails.
+  it('the Swift widths equal TYPED_NUMBER_FIELDS', () => {
+    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmap/MyData/TypedNumber.swift'), 'utf8');
+    const field = (name: string, limit = '') => {
+      const m = new RegExp(`^[ \\t]*static let ${name} = TypedNumber\\(whole: (\\d+), decimals: (\\d+)${limit}\\)[ \\t]*$`, 'm').exec(swift);
+      expect(m, `TypedNumber.${name} is declared on one line`).not.toBeNull();
+      return { whole: Number(m?.[1]), decimals: Number(m?.[2]) };
+    };
+    expect(field('pressure')).toEqual(TYPED_NUMBER_FIELDS.pressure);
+    expect(field('value')).toEqual(TYPED_NUMBER_FIELDS.value);
+    const { limit, ...dose } = TYPED_NUMBER_FIELDS.dose;
+    expect(field('dose', ', limit: doseMax')).toEqual(dose);
+    const doseMax = /^[ \t]*static let doseMax: Double = (\d+(?:\.\d+)?)[ \t]*$/m.exec(swift)?.[1];
+    expect(doseMax, 'TypedNumber.doseMax is a plain number').toBeDefined();
+    expect(Number(doseMax)).toBe(limit);
+  });
+});
