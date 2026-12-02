@@ -99,6 +99,22 @@ const isMonth = (w: string) => MONTH.test(w) && (w.toLowerCase() !== 'may' || w 
 /** Words that change what a question means; a placeholder never covers one. */
 const MEANING = /\b(?:not|no|never|cannot|without|unless|except|but|if|than|less|more|only|avoid|stop|instead|before|after)\b|n['’]t\b/i;
 const STREET = /\b(?:st|street|rd|road|ave|avenue|lane|ln|drive|dr|pl|place|cres|crescent|way|tce|terrace|blvd|boulevard|ct|court|close|hwy|highway)\b/i;
+/** A whole word that is a street word, a comma or full stop after it allowed ("way,"). */
+const STREET_WORD = new RegExp(`^${STREET.source}[,.]?$`, 'i');
+/**
+ * May `word` be part of a contact detail (US-15 AC44f)? It holds a digit, `#`,
+ * `@`, `://` or `www.`, starts with a capital letter, or is a street word, so
+ * "98 days of cancer on the way home" is no street address.
+ */
+const isContactWord = (word: string) =>
+  /[\d#@]|:\/\/|\bwww\./i.test(word) || /^\p{Lu}/u.test(word) || STREET_WORD.test(word);
+/**
+ * May `[contact]` stand for `span`? Only contact words (US-15 AC44f), and an
+ * email, a web address, a phone or a numbered street address.
+ */
+const coversContact = (span: string) =>
+  span.split(' ').every(isContactWord) && (/@/.test(span) || /:\/\/|\bwww\./i.test(span) ||
+    /[\d#]{7,}/.test(span.replace(/[\s()+-]/g, '')) || (/^[\d#]/.test(span) && STREET.test(span)));
 /** A masked widget digit (`#`) counts as a digit. */
 const DIGIT = /[\d#]/;
 /** A digit then a dose or lab unit, matched as the Sentry scrub matches it (inches left out, as there). */
@@ -111,14 +127,19 @@ const mayStandFor = (kind: string, span: string, after: string) => covers(kind, 
 
 /** Lower-case words a proper noun may hold ("University of Otago", "van Dijk"). */
 const JOINERS = new Set(['of', 'the', 'de', 'da', 'di', 'du', 'del', 'la', 'le', 'van', 'von', 'der', 'den']);
+const isCapitalOrJoiner = (w: string) => /^\p{Lu}/u.test(w) || JOINERS.has(w);
 /**
  * Is `span` a proper noun: no digit, and every word starting with a capital
  * letter or a joining word, the first a capital (US-15 AC44c)? So "Alice has
  * cancer" is not a name. A single capitalised drug name still passes (AC44).
+ * Any character but a letter, a combining accent or an apostrophe also starts
+ * a word, so "Jane,metformin" and "Stratford-upon-Avon" are not a name, and
+ * "O'Brien-Jones" is (AC44g).
  */
 function isProperNoun(span: string): boolean {
   const words = span.split(' ');
-  return !DIGIT.test(span) && /^\p{Lu}/u.test(span) && words.every((w) => /^\p{Lu}/u.test(w) || JOINERS.has(w));
+  return !DIGIT.test(span) && /^\p{Lu}/u.test(span) &&
+    words.every((w) => isCapitalOrJoiner(w) && w.split(/[^\p{L}\p{M}'’]+/u).every((p) => !p || isCapitalOrJoiner(p)));
 }
 
 /**
@@ -167,9 +188,7 @@ function covers(kind: string, span: string): boolean {
   if (words > limit || MEANING.test(span) || /[.?!;](?:\s|$)/.test(untitled)) return false;
   switch (k) {
     case '[id]': return /^#?[\d#]{4,}$/.test(span) || (/\p{L}/u.test(span) && DIGIT.test(span));
-    case '[contact]':
-      return /@/.test(span) || /:\/\/|\bwww\./i.test(span) || /[\d#]{7,}/.test(span.replace(/[\s()+-]/g, '')) ||
-        (/^[\d#]/.test(span) && STREET.test(span));
+    case '[contact]': return coversContact(span);
     case '[date]': return isDayMonth(span) || /^[\d#]{1,2}[/-][\d#]{1,2}$/.test(span);
     default: return isProperNoun(span); // [name], [place], [job]
   }
