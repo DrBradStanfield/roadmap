@@ -66,6 +66,13 @@ describe('US-05: a first visit with no saved preference shows the detected units
     expect(view.container.querySelector('.basic-info-units')!.textContent).toContain('mg/dL');
   });
 
+  it.each(['America/Indianapolis', 'America/Louisville'])('US-05 AC5a: US English in %s, as the browser names it, shows US units', async (zone) => {
+    visitorIn('en-US', zone);
+    const view = render(<HealthTool />);
+    expect(await unitsShown(view)).toEqual({ pill: 'Switch units. Current: US', weight: 'lbs' });
+    expect(view.container.querySelector('.basic-info-units')!.textContent).toContain('mg/dL');
+  });
+
   it('control: US English outside the US shows metric units: kg and mmol/L', async () => {
     visitorIn('en-US', 'Pacific/Auckland');
     const view = render(<HealthTool />);

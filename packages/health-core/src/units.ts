@@ -547,13 +547,13 @@ export const UNIT_SWAP_FLOORS: Partial<Record<MetricType, number>> = {
  *  Islands, American Samoa), whose labs print US units (US-05 AC5). */
 const CONVENTIONAL_COUNTRIES = new Set(['US', 'LR', 'MM', 'PR', 'VI', 'GU', 'MP', 'AS']);
 
-/** IANA timezone identifiers for the United States and its territories. */
+/** IANA time zones of the US and its territories, plus the older names Intl reports for two (US-05 AC5a). */
 const US_TIMEZONES = new Set([
   'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
   'America/Anchorage', 'America/Phoenix', 'America/Adak', 'America/Detroit',
   'America/Boise', 'America/Juneau', 'America/Sitka', 'America/Yakutat',
   'America/Nome', 'America/Menominee', 'America/Metlakatla',
-  'Pacific/Honolulu',
+  'Pacific/Honolulu', 'America/Indianapolis', 'America/Louisville',
   'America/Puerto_Rico', 'America/St_Thomas', 'Pacific/Guam', 'Pacific/Saipan', 'Pacific/Pago_Pago',
 ]);
 
