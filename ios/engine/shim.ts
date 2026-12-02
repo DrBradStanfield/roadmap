@@ -9,11 +9,56 @@
 // is never replaced. Tested in Node (shim.test.ts) and in JavaScriptCore
 // (ios/HealthRoadmapTests/ShimTests.swift).
 
+/** Why the native layer gave no token (CloudSync.accessToken): only signing in again fixes it,
+ *  the token endpoint never answered, or anything else (a Keychain that will not save, another
+ *  status). Sent as the fourth argument of accessToken's done; builds 11 to 13 send none. */
+export type TokenCause = 'sign-in' | 'no-answer' | 'other';
+const TOKEN_CAUSES: readonly string[] = ['sign-in', 'no-answer', 'other'];
+
+/** Why the native layer answered a request with no response, sent as JSON beside its words
+ *  (EngineNatives.swift; an Android layer sends the same): it refused to send it (its allow-list,
+ *  or a quarantined engine), it had no token for it, or the platform's network call failed, with
+ *  its NSURLErrorDomain code (an Android layer maps its exceptions to the same codes). */
+export type NativeFailure =
+  | { kind: 'refused' }
+  | { kind: 'no-token'; cause: TokenCause }
+  | { kind: 'network'; code: number };
+
+/** A token cause from the native layer: undefined when it sent none, 'other' when it is not one this engine knows. */
+export function readTokenCause(value: unknown): TokenCause | undefined {
+  if (value === undefined || value === null) return undefined;
+  return typeof value === 'string' && TOKEN_CAUSES.includes(value) ? value as TokenCause : 'other';
+}
+
+/** The typed reason in http's sixth argument, or undefined when there is none or it cannot be read. */
+function readNativeFailure(json: string | null | undefined): NativeFailure | undefined {
+  if (typeof json !== 'string') return undefined;
+  let value: { kind?: unknown; cause?: unknown; code?: unknown };
+  try {
+    value = JSON.parse(json) as typeof value;
+  } catch {
+    return undefined;
+  }
+  if (value?.kind === 'refused') return { kind: 'refused' };
+  if (value?.kind === 'no-token') return { kind: 'no-token', cause: readTokenCause(value.cause) ?? 'other' };
+  if (value?.kind === 'network' && typeof value.code === 'number') return { kind: 'network', code: value.code };
+  return undefined;
+}
+
+/** A request the native layer answered with no response. A TypeError, as browsers reject a
+ *  network failure, so fetchOrFail and every message shown are unchanged; `native` is the typed
+ *  reason, undefined from builds 11 to 13. */
+export class NativeError extends TypeError {
+  constructor(message: string, readonly native: NativeFailure | undefined) {
+    super(message);
+  }
+}
+
 /** What Swift gives the engine. Bodies cross as ArrayBuffers; headers as JSON. */
 export interface Natives {
   http(
     method: string, url: string, headers: string, body: ArrayBuffer | null,
-    done: (status: number, statusText: string, headers: string, body: ArrayBuffer | null, error: string | null) => void,
+    done: (status: number, statusText: string, headers: string, body: ArrayBuffer | null, error: string | null, why?: string | null) => void,
   ): number;
   cancelHttp(id: number): void;
   setTimer(ms: number, run: () => void): number;
@@ -213,11 +258,11 @@ function shimFetch(url: string | { toString(): string }, init: FetchInit = {}): 
       native.cancelHttp(id);
       reject(signal!.reason);
     };
-    const id = native.http((init.method ?? 'GET').toUpperCase(), String(url), headers, body, (status, statusText, answerHeaders, answer, error) => {
+    const id = native.http((init.method ?? 'GET').toUpperCase(), String(url), headers, body, (status, statusText, answerHeaders, answer, error, why) => {
       if (settled) return;
       settled = true;
       signal?.removeEventListener('abort', onAbort);
-      if (error !== null) reject(new TypeError(error));
+      if (error !== null) reject(new NativeError(error, readNativeFailure(why)));
       else resolve(new ShimResponse(answer, { status, statusText, headers: JSON.parse(answerHeaders) as Record<string, string> }));
     });
     signal?.addEventListener('abort', onAbort);

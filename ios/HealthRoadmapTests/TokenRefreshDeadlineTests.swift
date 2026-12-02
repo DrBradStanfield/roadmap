@@ -28,8 +28,8 @@ final class TokenRefreshDeadlineTests: XCTestCase {
                 XCTFail("a refresh with no answer gives no token")
             } catch {
                 XCTAssertEqual(error as? OAuthClient.Failure,
-                               .unreachable("\(provider.label) did not answer. Check the connection and try again."),
-                               "the dead-network failure, in its existing words")
+                               .noAnswer("\(provider.label) did not answer. Check the connection and try again."),
+                               "the dead-network failure, in its existing words, typed as no answer (US-25 AC16i)")
             }
             let waited = Date().timeIntervalSince(started)
             XCTAssertGreaterThanOrEqual(waited, 4.5, "\(provider): not before the deadline")
