@@ -47,16 +47,20 @@ export async function resolveBackend(): Promise<{ resolved: ResolvedBackend; ref
     refused = signInEndedLine(error) ?? reportConnectFailure(error, 'dropbox');
   }
   // A returned adapter saved its own sign-in under the log-off id it began
-  // under (US-09 AC45); otherwise the page opens as if nothing was tried,
-  // saying so only when a full store refused the chosen provider (AC72).
-  const kept = resumed && rememberBackend('dropbox', resumed.gen);
-  if (resumed && kept === 'saved') {
-    markSyncPending();
-    await liftLocalInto(resumed, 'dropbox');
-    trackProductEvent('cloud_connect_success', { provider: 'dropbox' });
-    return { resolved: { adapter: resumed, backend: 'dropbox' } };
+  // under (US-09 AC45); otherwise the page opens as if nothing was tried. A
+  // refused chosen provider takes back the sign-in this return saved, and a
+  // full store says so (AC72).
+  if (resumed) {
+    const kept = rememberBackend('dropbox', resumed.gen);
+    if (kept === 'saved') {
+      markSyncPending();
+      await liftLocalInto(resumed, 'dropbox');
+      trackProductEvent('cloud_connect_success', { provider: 'dropbox' });
+      return { resolved: { adapter: resumed, backend: 'dropbox' } };
+    }
+    await resumed.disconnect();
+    if (kept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
   }
-  if (kept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
 
   // Returning from a Google Drive OAuth redirect? (Each completeRedirect only
   // claims a ?code that its own PKCE session entry initiated.)
@@ -66,14 +70,17 @@ export async function resolveBackend(): Promise<{ resolved: ResolvedBackend; ref
   } catch (error) {
     refused = connectRefusal(error) ?? signInEndedLine(error) ?? reportConnectFailure(error, 'google-drive');
   }
-  const gdKept = gdResumed && rememberBackend('google-drive', gdResumed.gen);
-  if (gdResumed && gdKept === 'saved') {
-    markSyncPending();
-    await liftLocalInto(gdResumed, 'google-drive');
-    trackProductEvent('cloud_connect_success', { provider: 'google-drive' });
-    return { resolved: { adapter: gdResumed, backend: 'google-drive' } };
+  if (gdResumed) {
+    const kept = rememberBackend('google-drive', gdResumed.gen);
+    if (kept === 'saved') {
+      markSyncPending();
+      await liftLocalInto(gdResumed, 'google-drive');
+      trackProductEvent('cloud_connect_success', { provider: 'google-drive' });
+      return { resolved: { adapter: gdResumed, backend: 'google-drive' } };
+    }
+    await gdResumed.disconnect();
+    if (kept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
   }
-  if (gdKept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
 
   return { resolved: await resolveRemembered(), refused };
 }
