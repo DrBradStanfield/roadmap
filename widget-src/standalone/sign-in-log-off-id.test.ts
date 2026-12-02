@@ -17,11 +17,12 @@ vi.mock('../src/lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 
 const BACKEND_KEY = 'health_roadmap_backend';
 const SIGN_IN_UNFINISHED = 'Sign-in did not finish because this browser was logged off. Please try again.';
+const STORAGE_FULL = "This browser's storage is full, so your sign-in could not be kept.";
 const LOG_OFF_ID_KEY = 'health_roadmap_log_off_id';
 const EMAIL = 'person@example.test';
 const DRIVE_SCOPE = 'openid email https://www.googleapis.com/auth/drive.file';
 const PROVIDER = {
-  dropbox: { pkce: 'health_roadmap_dropbox_pkce', saved: ['health_roadmap_dropbox_tokens'], exchange: 'https://api.dropboxapi.com/oauth2/token' },
+  dropbox: { pkce: 'health_roadmap_dropbox_pkce', saved: ['health_roadmap_dropbox_tokens', 'health_roadmap_dropbox'], exchange: 'https://api.dropboxapi.com/oauth2/token' },
   'google-drive': { pkce: 'health_roadmap_gdrive_pkce', saved: ['health_roadmap_gdrive_tokens', 'health_roadmap_gdrive'], exchange: '/api/google-token' },
 } as const;
 type Cloud = keyof typeof PROVIDER;
@@ -33,7 +34,7 @@ function makeStorage(onChange: (key: string) => void): Storage {
     key: (i: number) => [...values.keys()][i] ?? null,
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => {
-      if (key === refusedKey) throw new DOMException('full', 'QuotaExceededError');
+      if (key === refusedKey) throw refused === 'full' ? new DOMException('full', 'QuotaExceededError') : new DOMException('blocked', 'SecurityError');
       const changed = values.get(key) !== String(value);
       values.set(key, String(value));
       if (changed) onChange(key);
@@ -51,8 +52,9 @@ const idToken = () => `h.${btoa(JSON.stringify({ email: EMAIL, email_verified: t
 let calls: string[];
 /** Set to log off in the other tab while the code exchange is out. */
 let logOffDuringExchange = false;
-/** A key this browser refuses to store, as a full device store does. */
+/** A key this browser refuses to store, as a full or a blocked device store does. */
 let refusedKey: string | null = null;
+let refused: 'full' | 'blocked' = 'full';
 async function fakeFetch(input: RequestInfo | URL): Promise<Response> {
   const url = String(input);
   calls.push(url);
@@ -90,6 +92,7 @@ beforeEach(async () => {
   calls = [];
   logOffDuringExchange = false;
   refusedKey = null;
+  refused = 'full';
   capture.mockClear();
   vi.stubGlobal('fetch', vi.fn(fakeFetch));
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -149,9 +152,23 @@ describe.each(['dropbox', 'google-drive'] as const)('US-09 AC45: a %s sign-in ac
     expect(capture).not.toHaveBeenCalled();
   });
 
-  it('US-09 AC60: a sign-in this browser cannot store, with no log-off, ends as before, without the log-off line', async () => {
+  it('US-09 AC71: a sign-in a full store cannot keep, with no log-off, opens as a guest and says the storage is full', async () => {
+    await startSignIn(cloud);
+    refusedKey = PROVIDER[cloud].saved.at(-1)!; // the last entry: the first is saved, then taken back
+    refused = 'full';
+
+    const booted = await returningTab(cloud);
+    expect(booted.backend).toBe('local');
+    expect(booted.refused).toBe(STORAGE_FULL);
+    expect(calls.some((url) => url.endsWith(PROVIDER[cloud].exchange))).toBe(true);
+    expect(saved(cloud)).toEqual(saved(cloud).map(() => null));
+    expect(capture).not.toHaveBeenCalled(); // a full device store is not a defect
+  });
+
+  it('US-09 AC71: a sign-in blocked storage refuses, not full, ends as before, with no line', async () => {
     await startSignIn(cloud);
     refusedKey = PROVIDER[cloud].saved[0];
+    refused = 'blocked';
 
     const booted = await returningTab(cloud);
     expect(booted.backend).toBe('local');

@@ -21,7 +21,7 @@ import { dropboxDownload, dropboxListFolder, dropboxRead, dropboxUploadDocument,
 import { answerOutcome, fetchOrFail, ROADMAP_FILE_NAME, sleepUntilAborted, catchUpAfterFailure, StorageError, type ReadResult, type StorageAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS, timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
 import { getSignIn, logOffId, setSignIn, setSignIns, safeRemoveItem, type LogOffId } from '../lib/storage';
-import { claimRedirectCancel, claimRedirectCode, deriveCodeChallenge, generateCodeVerifier, generateState, pkceEntry, signInUnfinished } from './pkce';
+import { claimRedirectCancel, claimRedirectCode, deriveCodeChallenge, generateCodeVerifier, generateState, pkceEntry, unsavedSignIn } from './pkce';
 import { heldGrant, refreshOnce } from './token-flight';
 import { classifyTokenReply, type TokenReplyWord } from '@roadmap/health-core/cloud-identity';
 import { isSignedOut, signInEnded } from './sign-in-state';
@@ -182,7 +182,7 @@ export class DropboxAdapter implements StorageAdapter {
     }, claimed.gen);
     // Strip ?code/&state from the URL so a refresh doesn't re-trigger.
     window.history.replaceState({}, '', config.redirectUri);
-    if (!saved) return claimed.gen !== logOffId() ? signInUnfinished() : null; // a log-off during the exchange; else as before
+    if (saved !== 'saved') return unsavedSignIn(saved, claimed.gen);
     const adapter = new DropboxAdapter(config, claimed.gen);
     adapter.tokenReplyWord = classifyTokenReply(reply); // a word, never the id (US-09 AC67)
     return adapter;
