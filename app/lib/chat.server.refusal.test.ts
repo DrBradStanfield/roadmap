@@ -167,7 +167,7 @@ describe('US-15 AC14: a refusal is its own outcome', () => {
   it('the lines are fixed text', () => {
     expect(REFUSAL_RESPONSES.clinical).toBe("I can't help with that here. Please raise it with your doctor or pharmacist.");
     expect(REFUSAL_RESPONSES.request).toBe("I can't help with that request.");
-    expect(FALLBACK_RESPONSE).toBe("Sorry — I'm having trouble responding right now. Please try again, or email brad@drstanfield.com if it keeps happening.");
+    expect(FALLBACK_RESPONSE).toBe("Sorry — I'm having trouble responding right now. Please try again, or email brad@microvitamin.com if it keeps happening.");
   });
 
   it('a max_tokens stop keeps the answer, appends nothing, and logs only the stop reason', async () => {

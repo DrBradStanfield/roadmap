@@ -237,7 +237,7 @@ export function buildConversationMessages(
  * Exported so api.chat.ts and tests can reference the exact string.
  */
 export const FALLBACK_RESPONSE =
-  "Sorry — I'm having trouble responding right now. Please try again, or email brad@drstanfield.com if it keeps happening.";
+  "Sorry — I'm having trouble responding right now. Please try again, or email brad@microvitamin.com if it keeps happening.";
 
 /** The server's own lines, never the model's answer (US-15 AC42). */
 const ERROR_LINES = new Set([FALLBACK_RESPONSE, REFUSAL_RESPONSES.clinical, REFUSAL_RESPONSES.request]);
