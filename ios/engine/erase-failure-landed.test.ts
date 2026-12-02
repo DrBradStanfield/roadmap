@@ -7,7 +7,7 @@ import { answerOutcome, StorageError, type StorageAdapter } from '../../packages
 import { SyncManager } from '../../packages/health-core/src/sync-manager';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import { eraseFailure } from './cloud-adapters';
-import { add, FakeDropbox, NOW, phone, recordWith } from './cloud.test-helpers';
+import { add, FakeDrive, FakeDropbox, NOW, phone, recordWith } from './cloud.test-helpers';
 
 const CTX = { deviceId: 'ios-1', now: '2026-12-02T00:00:00.000Z' };
 
@@ -153,5 +153,47 @@ describe('US-25 AC34: across the saves of one erase', () => {
     dropbox.uploadsWork = false; // a 500 on an upload: it may have landed
     expect(JSON.parse(await engine.cloudErase(null, NOW, () => '')) as Erased).toMatchObject({ success: false, erased: true });
     expect(await engine.cloudEraseHeld()).toBe('transient');
+  });
+});
+
+// Google Drive throws a LostUpdateError (a ConflictError) after a write that landed: the record
+// was missing at its read-back, or a create landed beside another copy (drive-rest-record.ts).
+describe('US-25 AC34: Google Drive', () => {
+  async function driveOpen() {
+    const drive = new FakeDrive();
+    drive.put(await recordWith(['2026-10-01'], 'web'));
+    const { engine, state } = await phone(drive);
+    await engine.cloudOpen('google-drive', 'ios-1', false, false);
+    return { drive, engine, state };
+  }
+
+  it('the erase PATCH lands, its read-back finds no record (a lost update), then the sign-in ends: unknown', async () => {
+    const { drive, engine, state } = await driveOpen();
+    const answer = drive.answer.bind(drive);
+    let patched = false;
+    drive.answer = (url, headers, body, method) => {
+      if (patched && method === 'GET' && url.includes('/files/file-1') && url.includes('alt=media')) {
+        patched = false;
+        state.signedOut = true; // the save's retry, and every save after it, is refused
+        return { status: 404, headers: {}, body: '' };
+      }
+      const real = answer(url, headers, body, method);
+      if (method === 'PATCH' && body?.includes('"eraseEpoch":1')) patched = true;
+      return real;
+    };
+    expect(JSON.parse(await engine.cloudErase(null, NOW, () => '')) as Erased).toMatchObject({ success: false, erased: true });
+    expect(drive.record.meta.eraseEpoch).toBe(1); // it landed
+    expect(await engine.cloudEraseHeld()).toBe('unknown');
+  });
+
+  it('control: a version conflict that stored nothing, then the sign-in ends: definite', async () => {
+    const { drive, engine, state } = await driveOpen();
+    drive.beforeVersionCheck = () => {
+      drive.put(drive.record); // another device moved the record: the upload is not sent
+      state.signedOut = true;
+    };
+    expect(JSON.parse(await engine.cloudErase(null, NOW, () => '')) as Erased).toMatchObject({ success: false, erased: true });
+    expect(drive.record.meta.eraseEpoch ?? 0).toBe(0);
+    expect(await engine.cloudEraseHeld()).toBe('definite');
   });
 });
