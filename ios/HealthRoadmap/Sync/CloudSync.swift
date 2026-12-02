@@ -420,13 +420,15 @@ final class CloudSync: CloudPort {
     // MARK: CloudPort
 
     func accessToken(provider: String, force: Bool) async -> TokenAnswer {
-        guard let cloud = CloudProvider(rawValue: provider) else { return .failed("Unknown cloud.", signIn: true) }
+        guard let cloud = CloudProvider(rawValue: provider) else { return .failed("Unknown cloud.", cause: .signIn) }
         do {
             return .token(try await oauth.accessToken(cloud, force: force))
         } catch OAuthClient.Failure.signInAgain {
-            return .failed("\(cloud.label) needs you to sign in again.", signIn: true)
+            return .failed("\(cloud.label) needs you to sign in again.", cause: .signIn)
+        } catch OAuthClient.Failure.noAnswer(let why) {
+            return .failed(why, cause: .noAnswer)
         } catch {
-            return .failed(error.localizedDescription, signIn: false)
+            return .failed(error.localizedDescription, cause: .other)
         }
     }
 

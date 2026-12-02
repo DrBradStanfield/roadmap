@@ -191,6 +191,19 @@ it shared, so a fix to `dropbox-rest.ts`, `drive-rest.ts`, `SyncManager` or
   ArrayBuffers, headers as JSON) with `cancelHttp`, `setTimer`/`clearTimer` on the
   engine's queue, and `utf8Encode`/`utf8Decode`. Plus the cloud calls (`CloudPort`): an access
   token, the phone's copy of the health record, the pending marker, and `notify`.
+- Typed failure reasons (2026-12-02, US-25 AC16i, lead H134): when `http` answers with no
+  response, the native layer may pass a typed reason as an optional sixth argument, JSON
+  (`NativeFailure`, `ios/engine/shim.ts`): `{"kind":"refused"}` (its allow-list),
+  `{"kind":"no-token","cause":...}` or `{"kind":"network","code":...}` (the platform's
+  NSURLErrorDomain code, as a number). A reason sent that the engine cannot read counts as
+  unknown, never as no reason. `accessToken`'s answer may carry the token's cause as an optional
+  fourth argument (`TokenCause`: `sign-in`, `no-answer`, `other`). Both are trailing and
+  optional, so `bridge-contract.json` and the bridge id are unchanged. Builds 11 to 13 send
+  neither, and only then does the engine read the words, as before. The engine decides what each reason
+  means (`nativeOutcome`, `cloud-adapters.ts`). An Android native layer must send the same two
+  arguments, mapping its exceptions to the same numeric codes in one table: no network -1009, a timeout
+  -1001, a host not found -1003, a host not reached -1004, a TLS handshake failure -1200, an
+  untrusted certificate -1202.
 - `ios/engine/shim.ts` builds on them exactly what the adapters touch: `fetch`,
   `Response`, `Headers`, `Blob`, `AbortController`, `AbortSignal` (`timeout`, `any`),
   `DOMException`, `setTimeout`/`clearTimeout`, `TextEncoder`/`TextDecoder`. A global the

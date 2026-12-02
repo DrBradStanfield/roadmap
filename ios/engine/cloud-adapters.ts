@@ -12,6 +12,7 @@ import { describeStorageFailure } from '../../packages/health-core/src/sync-mana
 import { mayHaveLanded } from '../../packages/health-core/src/write-refusal';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { NativeError, readTokenCause } from './shim';
 
 export type Provider = 'dropbox' | 'google-drive';
 
@@ -23,8 +24,9 @@ export interface CloudNatives {
    *  The token is the sentinel `native-token:<provider>`: Swift keeps the real one
    *  and swaps it in on an allowed call only (EngineHTTP.swift, US-25 AC18).
    *  On failure, `error` says why and `signIn` whether only signing in again
-   *  fixes it (a refresh token the provider refused) or a retry may (no network). */
-  accessToken(provider: Provider, force: boolean, done: (token: string | null, error: string | null, signIn: boolean) => void): void;
+   *  fixes it (a refresh token the provider refused) or a retry may (no network), and
+   *  `cause` why, typed (shim.ts TokenCause; builds 11 to 13 send none). */
+  accessToken(provider: Provider, force: boolean, done: (token: string | null, error: string | null, signIn: boolean, cause?: string) => void): void;
   /** The phone's record file: `{"text": "..."}`, `{"text": null}` when there is
    *  none, or `{"error": "..."}` when it cannot be read. */
   phoneRead(): string;
@@ -54,14 +56,15 @@ class SignInError extends StorageError {
 
 function accessToken(provider: Provider, force: boolean): Promise<string> {
   return new Promise((resolve, reject) => {
-    __native.accessToken(provider, force, (token, error, signIn) => {
+    __native.accessToken(provider, force, (token, error, signIn, cause) => {
       if (token) resolve(token);
       else if (signIn) reject(new SignInError(error ?? `${LABELS[provider]} needs you to sign in again.`));
       else {
         const failure = new StorageError(error ?? `${LABELS[provider]} did not answer`, UNREACHABLE_HINT, undefined, undefined, undefined, 'no-answer');
-        // Only Swift's words say the token endpoint never answered (OAuthClient.post's catch):
-        // a Keychain that will not save, or another status, is no outage (S50b; lead H134).
-        if (error !== null && / did not answer\./.test(error)) NO_ANSWER.add(failure);
+        // Only a token endpoint that never answered is an outage: a Keychain that will not
+        // save, or another status, is not (S50b). Builds 11 to 13 say so only in words.
+        const typed = readTokenCause(cause);
+        if (typed === undefined ? error !== null && / did not answer\./.test(error) : typed === 'no-answer') NO_ANSWER.add(failure);
         reject(failure);
       }
     });
@@ -71,10 +74,28 @@ function accessToken(provider: Provider, force: boolean): Promise<string> {
 /** Token refreshes whose network call got no answer (`accessToken`): a known outage (S50b). */
 const NO_ANSWER = new WeakSet<object>();
 
-/** What EngineNatives.swift answers in place of a request it never sent: the allow-list's
- *  refusal and a missing token. The shim rejects both as a TypeError, as it does a real network
- *  failure, and only these words tell them apart (lead H134: give them their own error). */
-const NATIVE_REFUSALS: readonly string[] = ['This app does not send that request.', 'Not signed in.'];
+/** Builds 11 to 13 send no typed reason, so only these words of theirs tell a request they
+ *  never sent (the allow-list's refusal, a missing token) from a network failure. */
+const LEGACY_REFUSALS: readonly string[] = ['This app does not send that request.', 'Not signed in.'];
+
+/** URLError codes of a network failure known to pass: no connection, a lost or timed-out one,
+ *  a host not found or not reached, mobile data off or roaming barred for the app, and TLS or
+ *  certificate failures (a Wi-Fi login page, a clock far wrong; owner, 2026-12-02). */
+const PASSING_NETWORK_CODES: ReadonlySet<number> = new Set([
+  -1009, -1005, -1001, -1004, -1003, -1006, // notConnectedToInternet, networkConnectionLost, timedOut, cannotConnectToHost, cannotFindHost, dnsLookupFailed
+  -1020, -1018, // dataNotAllowed, internationalRoamingOff
+  -1200, -1201, -1202, -1203, -1204, -1205, -1206, // secureConnectionFailed and the certificate codes
+]);
+
+/** Whether a request the native layer answered with no response may pass: 'transient', or 'unknown'.
+ *  The words decide only when no reason was sent; a reason sent but unreadable is unknown. */
+export function nativeOutcome(error: NativeError): 'transient' | 'unknown' {
+  const native = error.native;
+  if (native === undefined) return LEGACY_REFUSALS.includes(error.message) ? 'unknown' : 'transient';
+  if (native.kind === 'refused' || native.kind === 'unreadable') return 'unknown';
+  if (native.kind === 'no-token') return native.cause === 'no-answer' ? 'transient' : 'unknown';
+  return PASSING_NETWORK_CODES.has(native.code) ? 'transient' : 'unknown';
+}
 
 /** 401s refreshOn401 did not retry: no fresh token was tried, so the next call starts on one (S57b). */
 const REFRESH_SKIPPED = new WeakSet<object>();
@@ -298,15 +319,16 @@ export function eraseFailure(error: unknown): 'transient' | 'definite' | 'unknow
   return status === 408 || status === 429 || status >= 500 || status === 403 ? 'transient' : 'definite';
 }
 
-/** A network call that got no answer: fetchOrFail's or untilAborted's failure (a TypeError from
- *  the shim that is not one of Swift's own refusals, or an abort or timeout), or a token refresh
- *  Swift said got none (`NO_ANSWER`), found through any rewrap (SyncManager's). */
+/** A network call that got no answer: fetchOrFail's or untilAborted's failure (a request the
+ *  native layer failed in a way that may pass, `nativeOutcome`, or an abort or timeout), or a
+ *  token refresh Swift said got none (`NO_ANSWER`), found through any rewrap (SyncManager's).
+ *  A TypeError the shim's own code threw is no outage. */
 function noAnswer(error: unknown): boolean {
   for (let e = error, depth = 0; e instanceof Error && depth < 8; e = e.cause, depth++) {
     if (NO_ANSWER.has(e)) return true;
     if (!(e instanceof StorageError) || e.status !== undefined) continue;
     const cause = e.cause;
-    if (cause instanceof TypeError && !NATIVE_REFUSALS.includes(cause.message)) return true;
+    if (cause instanceof NativeError && nativeOutcome(cause) === 'transient') return true;
     if (cause instanceof Error && (cause.name === 'AbortError' || cause.name === 'TimeoutError')) return true;
   }
   return false;
