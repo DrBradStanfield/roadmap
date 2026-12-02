@@ -26,6 +26,7 @@ import { isCoreRow } from '../packages/health-core/src/core-rows';
 import { BACKUPS_KEPT, FileAdapter } from '../packages/health-core/src/file-adapter';
 import { comparatorOf, formatGradedOrLimit } from '../packages/health-core/src/lab-limits';
 import { readableSlotRow } from '../packages/health-core/src/mcp-tool-contract';
+import { asText } from '../packages/health-core/src/readable-rows';
 import { oneLine, PlanError } from '../packages/health-core/src/plan';
 import {
   appendLabValue,
@@ -151,16 +152,6 @@ function coreMetricOf(row: Row): MetricType | undefined {
 
 /** What stands in for a value no reader can read: the MCP tools' words. */
 const UNREADABLE = 'a value this app cannot read';
-
-/**
- * A row field as text. A hidden lab row's name or unit may be any JSON (US-65
- * AC1, AC5), and the new row copies it. `String` throws on an object whose own
- * `toString` is not a function; JSON.stringify does not, and the save has just
- * written the same field with it. A removed field prints "undefined".
- */
-function asText(value: unknown): string {
-  return typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value));
-}
 
 /**
  * What to echo back. A core value is STORED unrounded — converting 81 mg/dL
