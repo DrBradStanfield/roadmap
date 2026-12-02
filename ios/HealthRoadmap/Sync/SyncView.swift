@@ -11,7 +11,7 @@ struct SyncView: View {
     /// The switch rows' sign-in, read here: this view stays while they go (US-25 AC11n).
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var message: String?
-    /// Disconnect's one dialog per tap (US-25 AC35).
+    /// Disconnect, asked in the list (US-25 AC35).
     @State private var ask = DisconnectAsk.idle
 
     var body: some View {
@@ -32,6 +32,7 @@ struct SyncView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .messageAlert("Sync", $message)
+            .onChange(of: sync.provider) { _, connected in send(.providerChanged(connected)) }
             .animation(.snappy, value: sync.status)
         }
     }
@@ -76,127 +77,163 @@ struct SyncView: View {
                 ConnectCloudButton(sync: sync, provider: provider, message: $message, connected: {}) {
                     Label("Sign in to \(provider.label) again", systemImage: "person.badge.key")
                 }
+                .disabled(ask.working)
             }
             Button {
                 Task { await sync.syncNow() }
             } label: {
                 Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
             }
-            .disabled(sync.status == .connecting || sync.status == .saving)
+            .disabled(sync.status == .connecting || sync.status == .saving || ask.working)
         } footer: {
             Text("The app reads \(provider.label) when it opens, when you come back to it, and every minute while it is on screen. Changes made on the website appear here on their own.")
         }
 
         Section {
-            // One step to another cloud (US-25 AC11n).
+            // One step to another cloud (US-25 AC11n); off while Disconnect asks (US-25 AC35).
             ForEach(SwitchCloudRow.targets(from: provider)) { SwitchCloudRow(sync: sync, provider: $0, authenticate: webAuthenticationSession.signIn, message: $message) }
-                .disabled(ask.checking)
-            Button(role: .destructive) { askFirst(provider) } label: {
+                .disabled(ask != .idle)
+            disconnectRow(provider)
+        }
+    }
+
+    /// Disconnect, asked in the list itself (US-25 AC35): the row is what `ask` is, never a
+    /// request to present something.
+    @ViewBuilder
+    private func disconnectRow(_ provider: CloudProvider) -> some View {
+        switch ask {
+        case .confirm(let asked) where asked == provider:
+            question("Disconnect from \(provider.label)?", detail: "Your record stays in \(provider.label). This iPhone keeps a copy and saves only here from now on.", provider)
+        case .notErased(let asked) where asked == provider:
+            question(EraseText.notErased(provider), detail: nil, provider)
+        default:
+            Button(role: .destructive) { tap(provider) } label: {
                 HStack {
                     Text("Disconnect from \(provider.label)")
                     Spacer()
-                    // The ask can take a round trip to the cloud: the row says it is working.
-                    if ask.checking { ProgressView() }
+                    if ask.working { ProgressView() }
                 }
             }
-                .disabled(sync.eraseRunning() || sync.status == .disconnecting || ask.checking)
-                // Each dialog names the cloud its own ask was for (`ask.provider`), never a later one.
-                .confirmationDialog("Disconnect from \((ask.provider ?? provider).label)?", isPresented: shown(.confirm), titleVisibility: .visible, presenting: ask.provider) { asked in
-                    Button("Disconnect", role: .destructive) { Task { await disconnect(asked) } }
-                } message: { asked in
-                    Text("Your record stays in \(asked.label). This iPhone keeps a copy and saves only here from now on.")
-                }
+            .disabled(sync.eraseRunning() || sync.status == .disconnecting || ask.working)
         }
-        // In place of the confirm above, never beside it: the ask picks one (US-25 AC35). On the
-        // Section, as two dialogs on one view may not both present.
-        .confirmationDialog(EraseText.notErased(ask.provider ?? provider), isPresented: shown(.notErased), titleVisibility: .visible, presenting: ask.provider) { asked in
-            Button("Disconnect", role: .destructive) { Task { await disconnect(asked, acknowledging: true) } }
+    }
+
+    /// The question in place of the Disconnect row, with Disconnect's own buttons.
+    private func question(_ title: String, detail: String?, _ provider: CloudProvider) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.headline)
+            if let detail {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("Cancel", role: .cancel) { send(.cancelled) }
+                Spacer()
+                Button("Disconnect", role: .destructive) { confirm(provider) }
+                    .disabled(sync.eraseRunning() || sync.status == .disconnecting)
+            }
+            // Two buttons in one list row: each takes only its own taps.
+            .buttonStyle(.borderless)
         }
+        .padding(.vertical, 4)
     }
 
     // MARK: Actions
 
-    /// The tap: ask the engine first, then show the dialog its answer picks. A tap while it asks
-    /// changes nothing; a tap with a dialog still set asks again.
-    private func askFirst(_ provider: CloudProvider) {
-        let next = DisconnectAsk.transition(ask, .tapped(provider))
-        guard next != ask else { return }
-        ask = next
+    private func send(_ event: DisconnectAsk.Event) {
+        ask = DisconnectAsk.transition(ask, event)
+    }
+
+    /// The tap asks the engine first; its answer picks the ordinary confirm or the question.
+    private func tap(_ provider: CloudProvider) {
+        send(.tapped(provider))
+        guard ask == .checking(provider) else { return }
         Task {
             let held = await sync.eraseHeld()
-            ask = DisconnectAsk.transition(ask, .answered(held, connected: sync.provider))
+            send(.answered(held, connected: sync.provider))
         }
     }
 
-    /// True while `ask` shows that dialog; its dismissal (Cancel, or a button) ends it.
-    private func shown(_ dialog: DisconnectAsk.Dialog) -> Binding<Bool> {
-        Binding(get: { ask.dialog == dialog }, set: { if !$0 { ask = DisconnectAsk.transition(ask, .dismissed) } })
-    }
-
-    private func disconnect(_ provider: CloudProvider, acknowledging: Bool = false) async {
-        switch await sync.disconnectOutcome(acknowledging: acknowledging) {
-        // Refused, not unreachable (re-check N3). `unreachable` is a switch's stop only (AC11n).
-        case .done(copied: true), .refused, .unreachable: break
-        case .done(copied: false):
-            message = "\(provider.label) could not be reached, so changes made on other devices since the last sync are not on this iPhone. Everything saved on this iPhone is kept."
-        case .failed: message = SyncStatusText.disconnectFailed(provider)
-        case .eraseUnsent: message = EraseText.unsent(provider)
-        // The engine's answer changed after the ask: ask again, so the question shows once
-        // two engine calls have run since this dialog began to go.
-        case .eraseRefused: askFirst(provider)
+    /// The yes: from the question it is acknowledged, so the engine is asked again inside.
+    private func confirm(_ provider: CloudProvider) {
+        let acknowledging = ask.acknowledging
+        send(.confirmed)
+        guard ask == .closing(provider) else { return }
+        Task {
+            let outcome = await sync.disconnectOutcome(acknowledging: acknowledging)
+            send(.ended(outcome))
+            switch outcome {
+            // Refused, not unreachable (re-check N3). `unreachable` is a switch's stop only (AC11n).
+            // `eraseRefused` is the question, already in the row.
+            case .done(copied: true), .refused, .unreachable, .eraseRefused: break
+            case .done(copied: false):
+                message = "\(provider.label) could not be reached, so changes made on other devices since the last sync are not on this iPhone. Everything saved on this iPhone is kept."
+            case .failed: message = SyncStatusText.disconnectFailed(provider)
+            case .eraseUnsent: message = EraseText.unsent(provider)
+            }
         }
     }
 }
 
-/// Disconnect's dialog on the Sync screen (US-25 AC35), one per tap: the tap asks the engine,
-/// then the ordinary confirm shows, or the question when the provider refused an erase made
-/// here. Plain view state, changed only by `transition`.
+/// Disconnect on the Sync screen (US-25 AC35), asked inline: the tap asks the engine, then the
+/// row becomes the ordinary confirm, or the question when the provider refused an erase made
+/// here. What the row shows is this state, changed only by `transition`.
 enum DisconnectAsk: Equatable {
     case idle
-    /// The engine is asked; Disconnect and the switch rows are off.
+    /// The engine is asked.
     case checking(CloudProvider)
     case confirm(CloudProvider)
     case notErased(CloudProvider)
+    /// The Disconnect runs.
+    case closing(CloudProvider)
 
     enum Event: Equatable {
         case tapped(CloudProvider)
         /// The engine's answer, and the cloud connected when it came.
         case answered(HealthEngine.EraseHeld?, connected: CloudProvider?)
-        /// Cancel, or a button that closed the dialog.
-        case dismissed
+        case confirmed
+        case cancelled
+        case ended(CloudSync.DisconnectOutcome)
+        case providerChanged(CloudProvider?)
     }
-
-    enum Dialog { case confirm, notErased }
 
     static func transition(_ state: Self, _ event: Event) -> Self {
         switch (state, event) {
-        // From a dialog too: if one was never shown, the next tap still reaches a dialog.
-        case (.idle, .tapped(let provider)), (.confirm, .tapped(let provider)), (.notErased, .tapped(let provider)): .checking(provider)
+        // The connected cloud changed: nothing asked for the old one stays.
+        case (_, .providerChanged(let connected)) where state.provider != nil && state.provider != connected: .idle
+        case (.idle, .tapped(let provider)): .checking(provider)
         // An answer for a cloud no longer connected shows nothing.
         case (.checking(let provider), .answered(_, let connected)) where connected != provider: .idle
         case (.checking(let provider), .answered(let held, _)): held == .definite ? .notErased(provider) : .confirm(provider)
-        case (.confirm, .dismissed), (.notErased, .dismissed): .idle
+        case (.confirm(let provider), .confirmed), (.notErased(let provider), .confirmed): .closing(provider)
+        case (.confirm, .cancelled), (.notErased, .cancelled): .idle
+        // The engine's answer turned while the Disconnect ran: the question, with no second ask.
+        case (.closing(let provider), .ended(.eraseRefused)): .notErased(provider)
+        case (.closing, .ended): .idle
         default: state
         }
     }
 
-    var checking: Bool {
-        if case .checking = self { true } else { false }
-    }
-
-    /// The cloud the ask was for; nil at rest.
-    var provider: CloudProvider? {
+    /// The engine is asked or the Disconnect runs.
+    var working: Bool {
         switch self {
-        case .idle: nil
-        case .checking(let provider), .confirm(let provider), .notErased(let provider): provider
+        case .checking, .closing: true
+        case .idle, .confirm, .notErased: false
         }
     }
 
-    var dialog: Dialog? {
+    /// The question's yes is acknowledged (`disconnectOutcome(acknowledging:)`).
+    var acknowledging: Bool {
+        if case .notErased = self { true } else { false }
+    }
+
+    /// The cloud the ask is for; nil at rest.
+    var provider: CloudProvider? {
         switch self {
-        case .confirm: .confirm
-        case .notErased: .notErased
-        case .idle, .checking: nil
+        case .idle: nil
+        case .checking(let provider), .confirm(let provider), .notErased(let provider), .closing(let provider): provider
         }
     }
 }

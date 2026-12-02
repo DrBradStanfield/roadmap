@@ -190,57 +190,106 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         XCTAssertNotEqual((fake.record["meta"] as? [String: Any])?["eraseEpoch"] as? Int, 1, "the cloud never took it")
     }
 
-    // MARK: The screen's one dialog per tap
+    // MARK: The inline ask on the Sync screen
 
+    private typealias Ask = DisconnectAsk
+    private let p = CloudProvider.dropbox
+    private let q = CloudProvider.googleDrive
+
+    /// Every state by every event (US-25 AC35).
     func testTheAskTransitionTable_US25_AC35() {
-        let (p, q) = (CloudProvider.dropbox, CloudProvider.googleDrive)
-        let rows: [(DisconnectAsk, DisconnectAsk.Event, DisconnectAsk)] = [
-            (.idle, .tapped(p), .checking(p)),
-            (.idle, .answered(.definite, connected: p), .idle),
-            (.idle, .dismissed, .idle),
-            (.checking(p), .tapped(q), .checking(p)),
-            (.checking(p), .answered(.definite, connected: p), .notErased(p)),
-            (.checking(p), .answered(.transient, connected: p), .confirm(p)),
-            (.checking(p), .answered(.unknown, connected: p), .confirm(p)),
-            (.checking(p), .answered(.expired, connected: p), .confirm(p)),
-            (.checking(p), .answered(.notHeld, connected: p), .confirm(p)),
-            (.checking(p), .answered(nil, connected: p), .confirm(p)),
-            (.checking(p), .answered(.definite, connected: q), .idle),
-            (.checking(p), .answered(.notHeld, connected: nil), .idle),
-            (.checking(p), .dismissed, .checking(p)),
-            (.confirm(p), .tapped(q), .checking(q)),
-            (.confirm(p), .answered(.definite, connected: p), .confirm(p)),
-            (.confirm(p), .dismissed, .idle),
-            (.notErased(p), .tapped(p), .checking(p)),
-            (.notErased(p), .answered(.notHeld, connected: p), .notErased(p)),
-            (.notErased(p), .dismissed, .idle),
+        let events: [Ask.Event] = [
+            .tapped(p), .tapped(q),
+            .answered(.definite, connected: p), .answered(.transient, connected: p), .answered(.unknown, connected: p),
+            .answered(.expired, connected: p), .answered(.notHeld, connected: p), .answered(nil, connected: p),
+            .answered(.definite, connected: q), .answered(.notHeld, connected: nil),
+            .confirmed, .cancelled,
+            .ended(.eraseRefused), .ended(.done(copied: true)), .ended(.done(copied: false)), .ended(.eraseUnsent),
+            .ended(.failed), .ended(.refused), .ended(.unreachable),
+            .providerChanged(p), .providerChanged(q), .providerChanged(nil),
         ]
-        for (state, event, next) in rows {
-            XCTAssertEqual(DisconnectAsk.transition(state, event), next, "\(state) + \(event)")
+        // Expected next state per event, in the order above.
+        let table: [(Ask, [Ask])] = [
+            (.idle, [.checking(p), .checking(q),
+                     .idle, .idle, .idle, .idle, .idle, .idle, .idle, .idle,
+                     .idle, .idle,
+                     .idle, .idle, .idle, .idle, .idle, .idle, .idle,
+                     .idle, .idle, .idle]),
+            (.checking(p), [.checking(p), .checking(p),
+                            .notErased(p), .confirm(p), .confirm(p), .confirm(p), .confirm(p), .confirm(p), .idle, .idle,
+                            .checking(p), .checking(p),
+                            .checking(p), .checking(p), .checking(p), .checking(p), .checking(p), .checking(p), .checking(p),
+                            .checking(p), .idle, .idle]),
+            (.confirm(p), [.confirm(p), .confirm(p),
+                           .confirm(p), .confirm(p), .confirm(p), .confirm(p), .confirm(p), .confirm(p), .confirm(p), .confirm(p),
+                           .closing(p), .idle,
+                           .confirm(p), .confirm(p), .confirm(p), .confirm(p), .confirm(p), .confirm(p), .confirm(p),
+                           .confirm(p), .idle, .idle]),
+            (.notErased(p), [.notErased(p), .notErased(p),
+                             .notErased(p), .notErased(p), .notErased(p), .notErased(p), .notErased(p), .notErased(p), .notErased(p), .notErased(p),
+                             .closing(p), .idle,
+                             .notErased(p), .notErased(p), .notErased(p), .notErased(p), .notErased(p), .notErased(p), .notErased(p),
+                             .notErased(p), .idle, .idle]),
+            (.closing(p), [.closing(p), .closing(p),
+                           .closing(p), .closing(p), .closing(p), .closing(p), .closing(p), .closing(p), .closing(p), .closing(p),
+                           .closing(p), .closing(p),
+                           .notErased(p), .idle, .idle, .idle, .idle, .idle, .idle,
+                           .closing(p), .idle, .idle]),
+        ]
+        for (state, nexts) in table {
+            XCTAssertEqual(nexts.count, events.count, "\(state): one expected state per event")
+            for (event, next) in zip(events, nexts) {
+                XCTAssertEqual(Ask.transition(state, event), next, "\(state) + \(event)")
+            }
         }
-        XCTAssertEqual(DisconnectAsk.confirm(p).dialog, .confirm)
-        XCTAssertEqual(DisconnectAsk.notErased(p).dialog, .notErased)
-        XCTAssertEqual(DisconnectAsk.notErased(q).provider, q)
-        XCTAssertNil(DisconnectAsk.idle.provider)
     }
 
-    /// A dialog that never showed (a dropped presentation) does not stick: the next tap asks
-    /// again and reaches a dialog.
-    func testATapFromAStaleDialogAsksAgain_US25_AC35() {
-        let stale = DisconnectAsk.notErased(.dropbox)
-        let checking = DisconnectAsk.transition(stale, .tapped(.dropbox))
-        XCTAssertEqual(checking, .checking(.dropbox))
-        XCTAssertEqual(DisconnectAsk.transition(checking, .answered(.definite, connected: .dropbox)), .notErased(.dropbox))
-        XCTAssertEqual(DisconnectAsk.transition(checking, .answered(.notHeld, connected: .dropbox)), .confirm(.dropbox))
+    func testWorkingOnlyWhileAskingOrClosing_US25_AC35() {
+        XCTAssertFalse(Ask.idle.working)
+        XCTAssertTrue(Ask.checking(p).working)
+        XCTAssertFalse(Ask.confirm(p).working)
+        XCTAssertFalse(Ask.notErased(p).working)
+        XCTAssertTrue(Ask.closing(p).working)
+        XCTAssertTrue(Ask.notErased(p).acknowledging)
+        XCTAssertFalse(Ask.confirm(p).acknowledging)
     }
 
-    /// A second tap while the engine is asked does nothing: no dialog, still asking, buttons off.
+    /// Every state but idle has a way out that the screen sends in that state: the engine's
+    /// answer while asking, the row's two buttons on a question, the outcome while closing.
+    func testEveryStateHasAnExitTheScreenSends_US25_AC35() {
+        let exits: [(Ask, [Ask.Event])] = [
+            (.checking(p), [.answered(nil, connected: p)]),
+            (.confirm(p), [.confirmed, .cancelled]),
+            (.notErased(p), [.confirmed, .cancelled]),
+            (.closing(p), [.ended(.done(copied: true)), .ended(.eraseRefused)]),
+        ]
+        for (state, events) in exits {
+            for event in events { XCTAssertNotEqual(Ask.transition(state, event), state, "\(state) + \(event) leaves it") }
+        }
+    }
+
+    /// The engine's answer turned while the Disconnect ran: the question shows in the row, with
+    /// no second ask.
+    func testARefusalWhileClosingShowsTheQuestion_US25_AC35() {
+        let closing = Ask.transition(.confirm(p), .confirmed)
+        XCTAssertEqual(closing, .closing(p))
+        XCTAssertEqual(Ask.transition(closing, .ended(.eraseRefused)), .notErased(p))
+    }
+
+    /// A second tap while the engine is asked does nothing.
     func testASecondTapWhileTheEngineIsAskedDoesNothing_US25_AC35() {
-        let checking = DisconnectAsk.transition(.idle, .tapped(.dropbox))
-        XCTAssertTrue(checking.checking)
-        XCTAssertNil(checking.dialog)
-        XCTAssertEqual(DisconnectAsk.transition(checking, .tapped(.dropbox)), checking)
-        XCTAssertEqual(DisconnectAsk.transition(checking, .tapped(.googleDrive)), checking)
+        let checking = Ask.transition(.idle, .tapped(p))
+        XCTAssertEqual(Ask.transition(checking, .tapped(p)), checking)
+        XCTAssertEqual(Ask.transition(checking, .tapped(q)), checking)
+    }
+
+    /// Another cloud connected, or none: what was asked for the old one goes.
+    func testAProviderChangeResetsTheAsk_US25_AC35() {
+        for state in [Ask.checking(p), .confirm(p), .notErased(p), .closing(p)] {
+            XCTAssertEqual(Ask.transition(state, .providerChanged(q)), .idle, "\(state)")
+            XCTAssertEqual(Ask.transition(state, .providerChanged(nil)), .idle, "\(state)")
+            XCTAssertEqual(Ask.transition(state, .providerChanged(p)), state, "\(state): same cloud, unchanged")
+        }
     }
 
     /// The tap asks the same door the Disconnect asks; an unknown word reads as nothing.

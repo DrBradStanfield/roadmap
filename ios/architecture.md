@@ -627,10 +627,11 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   read at Disconnect does not stop it (the web stops a switch then): the phone already
   holds every edit made here, and the Sync screen says the newest changes from other
   devices may be missing. Before Disconnect closes anything it asks the engine about an erase
-  made here (`cloudEraseHeld`, US-25 AC16i, AC35). The Sync screen asks it at the tap and then
-  shows one dialog: the ordinary confirm, or, when the engine says the erase never reached the
-  cloud, a question in its place, whose yes asks the engine again before going on
-  (`DisconnectAsk`). A switch does not ask. Erase from another device arrives through the merge (the higher
+  made here (`cloudEraseHeld`, US-25 AC16i, AC35). The Sync screen asks it at the tap, then the
+  Disconnect row itself becomes the ordinary confirm or, when the engine says the erase never
+  reached the cloud, a question in its place, whose yes asks the engine again before going on.
+  No pop-up: the row shows its state (`DisconnectAsk`), so nothing waits on a presentation.
+  A switch does not ask. Erase from another device arrives through the merge (the higher
   `eraseEpoch` wins), and `RecordSession`'s erase guard refuses an edit typed against the
   pre-erase screen.
 - **The phone keeps a copy while connected (decision, 2026-10-21, cloud sync build).** The
