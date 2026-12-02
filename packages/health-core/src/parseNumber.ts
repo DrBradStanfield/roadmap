@@ -26,7 +26,10 @@ export function parseLocalisedNumber(s: string, range?: { min: number; max: numb
     const inRange = !!range && thousands >= range.min && thousands <= range.max && Number(t.replace(',', '.')) < range.min;
     return inRange ? thousands : undefined;
   }
-  if (GROUPED_THOUSANDS.test(t)) return range ? Number(t.replace(/,/g, '')) : undefined;
+  if (GROUPED_THOUSANDS.test(t)) {
+    const n = Number(t.replace(/,/g, ''));
+    return range && Number.isFinite(n) ? n : undefined;
+  }
   // Plain decimals only: Number() would also read "0x10", "1e3", "Infinity".
   const normalised = t.replace(/,/g, '.');
   if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(normalised)) return undefined;

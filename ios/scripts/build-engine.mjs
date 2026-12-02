@@ -137,6 +137,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/upload-decisions.json'), join(fixtures, 'upload-decisions.json'));
   // The saved-conversation read's case table, generated from chat-turn.ts (ChatThreadReadTableTests.swift; US-52 AC18).
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/chat-thread-read-cases.json'), join(fixtures, 'chat-thread-read-cases.json'));
+  // The number boxes' typing widths and readings, generated from health-core (TypedNumberTableTests.swift; US-25 AC33).
+  copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/typed-number-cases.json'), join(fixtures, 'typed-number-cases.json'));
   const facts = bundleFacts(engineOut);
   const sidecar = { bridge: bridgeId(), schemaVersion: facts.schemaVersion, version: facts.engineVersion };
   writeFileSync(join(dirname(engineOut), 'health-engine.json'), JSON.stringify(sidecar) + '\n');

@@ -17,7 +17,7 @@ struct TypedNumber {
     /// A measurement or blood test: five whole digits (PSA's range ends at 10000) and three decimals.
     static let value = TypedNumber(whole: 5, decimals: 3)
     /// health-core's SUPPLEMENT_DOSE_MAX (US-06 AC25), copied: typing never waits on the
-    /// engine. ios/engine/supplement-dose-limit.test.ts fails if the two drift.
+    /// engine. TypedNumberTableTests fails if these widths drift from typed-number.ts (US-25 AC33).
     static let doseMax: Double = 99999
     /// A supplement dose: up to 99999, the web's limit (vitamin D runs to 50,000 IU).
     static let dose = TypedNumber(whole: 5, decimals: 2, limit: doseMax)
@@ -100,10 +100,12 @@ extension TypedNumber {
         if typed.wholeMatch(of: groupedThousands) != nil { return "Type the number without commas." }
         guard typed.wholeMatch(of: ambiguousComma) != nil else { return nil }
         let parts = typed.split(separator: ",")
+        // Each reading is printed as a JavaScript number, which drops a leading + (lead I-6).
+        let whole = parts[0].hasPrefix("+") ? parts[0].dropFirst() : parts[0]
         var decimals = String(parts[1])
         while decimals.hasSuffix("0") { decimals.removeLast() }
-        let point = decimals.isEmpty ? String(parts[0]) : "\(parts[0]).\(decimals)"
-        return "Did you mean \(parts[0])\(parts[1]) or \(point)?"
+        let point = decimals.isEmpty ? String(whole) : "\(whole).\(decimals)"
+        return "Did you mean \(whole)\(parts[1]) or \(point)?"
     }
 
     /// 1-3 digits (no leading 0), a comma and exactly 3 digits; and two or more such groups.
