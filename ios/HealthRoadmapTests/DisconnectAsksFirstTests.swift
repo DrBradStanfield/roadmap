@@ -251,8 +251,19 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         XCTAssertFalse(Ask.confirm(p).working)
         XCTAssertFalse(Ask.notErased(p).working)
         XCTAssertTrue(Ask.closing(p).working)
-        XCTAssertTrue(Ask.notErased(p).acknowledging)
-        XCTAssertFalse(Ask.confirm(p).acknowledging)
+    }
+
+    /// The question's Disconnect, in the pure layer: from the ordinary confirm not acknowledged,
+    /// from the question acknowledged, from any other state nothing; it agrees with `confirmed`.
+    func testThePressSaysWhetherItIsAcknowledged_US25_AC35() {
+        XCTAssertEqual(Ask.press(.confirm(p))?.next, .closing(p))
+        XCTAssertEqual(Ask.press(.confirm(p))?.acknowledging, false)
+        XCTAssertEqual(Ask.press(.notErased(p))?.next, .closing(p))
+        XCTAssertEqual(Ask.press(.notErased(p))?.acknowledging, true)
+        for state in [Ask.idle, .checking(p), .closing(p)] { XCTAssertNil(Ask.press(state), "\(state)") }
+        for state in [Ask.idle, .checking(p), .confirm(p), .notErased(p), .closing(p)] {
+            XCTAssertEqual(Ask.transition(state, .confirmed), Ask.press(state)?.next ?? state, "\(state)")
+        }
     }
 
     /// Every state but idle has a way out that the screen sends in that state: the engine's
