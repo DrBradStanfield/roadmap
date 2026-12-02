@@ -190,6 +190,55 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         XCTAssertNotEqual((fake.record["meta"] as? [String: Any])?["eraseEpoch"] as? Int, 1, "the cloud never took it")
     }
 
+    // MARK: The screen's one dialog per tap
+
+    func testTheAskTransitionTable_US25_AC35() {
+        let (p, q) = (CloudProvider.dropbox, CloudProvider.googleDrive)
+        let rows: [(DisconnectAsk, DisconnectAsk.Event, DisconnectAsk)] = [
+            (.idle, .tapped(p), .checking(p)),
+            (.idle, .answered(.definite), .idle),
+            (.idle, .dismissed, .idle),
+            (.checking(p), .tapped(q), .checking(p)),
+            (.checking(p), .answered(.definite), .notErased(p)),
+            (.checking(p), .answered(.transient), .confirm(p)),
+            (.checking(p), .answered(.unknown), .confirm(p)),
+            (.checking(p), .answered(.expired), .confirm(p)),
+            (.checking(p), .answered(.notHeld), .confirm(p)),
+            (.checking(p), .answered(nil), .confirm(p)),
+            (.checking(p), .dismissed, .checking(p)),
+            (.confirm(p), .tapped(q), .confirm(p)),
+            (.confirm(p), .answered(.definite), .confirm(p)),
+            (.confirm(p), .dismissed, .idle),
+            (.notErased(p), .tapped(q), .notErased(p)),
+            (.notErased(p), .answered(.notHeld), .notErased(p)),
+            (.notErased(p), .dismissed, .idle),
+        ]
+        for (state, event, next) in rows {
+            XCTAssertEqual(DisconnectAsk.transition(state, event), next, "\(state) + \(event)")
+        }
+        XCTAssertEqual(DisconnectAsk.confirm(p).dialog, .confirm)
+        XCTAssertEqual(DisconnectAsk.notErased(p).dialog, .notErased)
+    }
+
+    /// A second tap while the engine is asked does nothing: no dialog, still asking, buttons off.
+    func testASecondTapWhileTheEngineIsAskedDoesNothing_US25_AC35() {
+        let checking = DisconnectAsk.transition(.idle, .tapped(.dropbox))
+        XCTAssertTrue(checking.checking)
+        XCTAssertNil(checking.dialog)
+        XCTAssertEqual(DisconnectAsk.transition(checking, .tapped(.dropbox)), checking)
+        XCTAssertEqual(DisconnectAsk.transition(checking, .tapped(.googleDrive)), checking)
+    }
+
+    /// The tap asks the same door the Disconnect asks; an unknown word reads as nothing.
+    func testTheTapReadsTheDoor_US25_AC35() async throws {
+        for (answer, read) in [("definite", .definite), ("transient", .transient), ("a-word-this-build-does-not-know", nil)] as [(String, HealthEngine.EraseHeld?)] {
+            let sync = try await open([answer])
+            let held = await sync.eraseHeld()
+            XCTAssertEqual(held, read, answer)
+            assertStillOpen(sync)
+        }
+    }
+
     // MARK: Words
 
     func testTheQuestionIsTheApprovedSentence_US25_AC35() {

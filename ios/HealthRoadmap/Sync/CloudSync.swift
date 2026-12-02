@@ -223,6 +223,12 @@ final class CloudSync: CloudPort {
         return result
     }
 
+    /// What the engine says of an erase made here, asked at a Disconnect tap (US-25 AC35); nil
+    /// for an unknown word, an engine without the door, or a throw: Disconnect runs as before.
+    func eraseHeld() async -> HealthEngine.EraseHeld? {
+        try? await engine.eraseHeld()
+    }
+
     /// Back to the phone: true unless the cloud could not be read for the copy down, or
     /// the Disconnect was refused or failed (`disconnectOutcome`).
     @discardableResult
