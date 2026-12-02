@@ -4,7 +4,8 @@
  * written by hand: `fields` is TYPED_NUMBER_FIELDS (the typing guard's widths, which the
  * phone holds as native constants), and each case is what the web's reader answers for a
  * typed text: parseLocalisedNumber under each of `ranges` (null: no range) and, where it
- * reads nothing, commaQuestion. The Swift test's `tableSHA256` must equal the committed
+ * reads nothing, commaQuestion. `dose` is whether isTypedSupplementDoseAllowed lets a dose box
+ * save the text, and `doseRefused` the sentence it shows when not (US-06 AC27). The Swift test's `tableSHA256` must equal the committed
  * table's hash, so a table regenerated without checking the phone fails here, in CI, which
  * runs no Swift. Texts in Arabic-Indic digits are not here: the web's reader takes ASCII
  * digits only; the engine's readNumber maps them first (NumberReadingTests checks that door).
@@ -19,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commaQuestion, parseLocalisedNumber } from './parseNumber';
+import { SUPPLEMENT_DOSE_REFUSED, isTypedSupplementDoseAllowed } from './supplement-dose';
 import { TYPED_NUMBER_FIELDS } from './typed-number';
 
 const TEXTS = [
@@ -34,6 +36,8 @@ const TEXTS = [
   '1,234', '1,050', '1,000', '1,500', '2,500', '100,500', '999,999', '-1,234', '+1,234', '+1,000', ' 12,500 ',
   ' 1,234 ', '0,123', '1234,567', '1,2345', '1,2', '1,23,456', '1234,567,890',
   '1,234,567', '12,345,678', '-1,234,567', '+1,234,567',
+  // US-06 AC27: a dose's edges, zero, the limit and the decimals.
+  '0.00', '0,00', '0.001', '-1', '1.23', '1,23', '1.234', '2.50', '99999', '99999.99', '100000',
 ];
 
 const RANGES = [null, { min: 0, max: 22.6 }, { min: 0, max: 2000 }, { min: 10, max: 2650 }, { min: 20, max: 300 }, { min: 0.1, max: 30 }, { min: 0, max: 3000 }];
@@ -43,8 +47,12 @@ function generate() {
     text,
     reads: RANGES.map((range) => parseLocalisedNumber(text, range ?? undefined) ?? null),
     questions: RANGES.map((range) => (parseLocalisedNumber(text, range ?? undefined) === undefined ? commaQuestion(text) : null)),
+    dose: isTypedSupplementDoseAllowed(text),
   }));
-  return { reference: 'packages/health-core/src/typed-number.ts, parseNumber.ts', fields: TYPED_NUMBER_FIELDS, ranges: RANGES, cases };
+  return {
+    reference: 'packages/health-core/src/typed-number.ts, parseNumber.ts, supplement-dose.ts',
+    fields: TYPED_NUMBER_FIELDS, doseRefused: SUPPLEMENT_DOSE_REFUSED, ranges: RANGES, cases,
+  };
 }
 
 /** JSON with every character past ASCII escaped, so the table diffs and hashes the same everywhere. */
@@ -81,5 +89,12 @@ describe('US-25 AC33: the number box table, generated from health-core', () => {
     const doseMax = /^[ \t]*static let doseMax: Double = (\d+(?:\.\d+)?)[ \t]*$/m.exec(swift)?.[1];
     expect(doseMax, 'TypedNumber.doseMax is a plain number').toBeDefined();
     expect(Number(doseMax)).toBe(limit);
+  });
+
+  // US-06 AC27: the phone's dose sheet shows health-core's sentence, byte for byte.
+  it('the Swift dose sentence equals SUPPLEMENT_DOSE_REFUSED', () => {
+    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmap/MyData/TypedNumber.swift'), 'utf8');
+    const sentence = /^[ \t]*static let doseRefused = "([^"\\]*)"[ \t]*$/m.exec(swift)?.[1];
+    expect(sentence, 'TypedNumber.doseRefused is one plain string on one line').toBe(SUPPLEMENT_DOSE_REFUSED);
   });
 });

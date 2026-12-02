@@ -35,6 +35,10 @@ describe('newRecord (AC4)', () => {
     expect(us.profile.unitSystem).toBe('conventional');
     expect(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland').profile.unitSystem).toBe('si');
   });
+
+  it.each(['America/Indianapolis', 'America/Louisville'])('US-05 AC5a: en-US in %s, the name Intl reports, is conventional as on the web', (zone) => {
+    expect(newRecord(NOW, 'phone', 'en-US', zone).profile.unitSystem).toBe('conventional');
+  });
 });
 
 describe('myData (AC5)', () => {

@@ -97,6 +97,9 @@
  *   npx tsx tools/test-chatbot-matching.ts --model <router id> [--thinking-off | --effort-low] --answer-model <answer id>
  *   npx tsx tools/test-chatbot-matching.ts <any flags above> --estimate   # price the run, make no API call
  *
+ * A word the harness does not read, or --category, --source or --index with no value, exits 1 before the key check
+ * and before an API call (US-15 AC24d; the lists and the rule are tools/harness-flags.ts).
+ *
  * Every live run costs money from the same credits as production. Brad 2026-11-10: no run without
  * his yes, and give him the --estimate figures first, the "up to ... if the cache never hits" one as
  * the price he approves (US-15 AC24b). A run prints SUMMARY lines with the actual
