@@ -160,13 +160,15 @@ final class FirstRunTests: XCTestCase {
         var sheetUp = false
         /// RootView's asks for the backup offer (offerAsks).
         var offerAsks = 0
+        /// The phone's own erase holds remote erases (DataEraser.holdsRemoteErases).
+        var holding = false
 
         mutating func recordChanged() {
             let erased = source == counted.source && OnboardingSteps.erasedSince(counted.epoch, epoch: epoch, profile: profile)
             let uncounted = source != counted.source && open
             // The window has a sheet up while the offer's or one of My health's is (RootView's sheetUp).
             let up = sheetUp || offer != .idle
-            switch Cover.onRecordChange(cover: cover, offer: offer, holding: false, sheetUp: up, erasedElsewhere: erased, uncounted: uncounted) {
+            switch Cover.onRecordChange(cover: cover, offer: offer, holding: holding, sheetUp: up, erasedElsewhere: erased, uncounted: uncounted) {
             case .erase?: cover = Cover.transition(cover, .erased).0
             case .closeOffer?: offer = [.promptClosed, .syncClosed].reduce(offer, Offer.transition)
             case .takeCount?: counted = (epoch, source)
@@ -188,6 +190,13 @@ final class FirstRunTests: XCTestCase {
         mutating func sheetClosed(asksOffer: Bool) {
             recordChanged()
             if asksOffer { offerAsks += 1 }
+        }
+        /// MyDataView's Settings onDismiss: the eraser hears the close first (here it lifts the hold),
+        /// then the action looks at the record and asks for the offer.
+        mutating func settingsClosed() {
+            sheetUp = false
+            holding = false
+            sheetClosed(asksOffer: true)
         }
         /// RootView's onChange of tab, and of scenePhase to active: each looks at the record (S65).
         mutating func tabChanged() { recordChanged() }
@@ -246,7 +255,7 @@ final class FirstRunTests: XCTestCase {
 
     /// (iv) S65: an erase from the website lands while one of My health's sheets is up (Settings,
     /// an edit sheet, the upload). The questions wait while it is up, never presented under it,
-    /// and rise when its close (MyDataView's sheetClosed) looks at the record again.
+    /// and rise when its close (SheetClosed, from MyDataView) looks at the record again.
     func testAnEraseUnderAMyHealthSheetWaitsForItsClose_US25_AC16d() {
         var phone = Phone()
         phone.done() // the offer's Sync sheet has gone
@@ -276,6 +285,25 @@ final class FirstRunTests: XCTestCase {
             XCTAssertEqual(phone.cover, .questions(.afterErase), "asksOffer \(asksOffer): the close raises the questions")
             XCTAssertEqual(phone.offerAsks, asksOffer ? 1 : 0, "asksOffer \(asksOffer): only a saving sheet asks for the offer")
         }
+    }
+
+    /// S65, S16: Settings' close lifts the phone's own hold first, then looks, then asks for the
+    /// offer. A look made while the hold still stood would wait, so the order is what raises the
+    /// questions at the close.
+    func testSettingsCloseLiftsTheHoldThenLooksThenAsks_US25_AC16d() {
+        var phone = Phone()
+        phone.done()
+        phone.holding = true // this phone's erase words wait to be seen in Settings
+        phone.sheetUp = true
+        phone.erasedOnTheWebsite()
+        XCTAssertEqual(phone.cover, .none, "held under Settings")
+        var lookFirst = phone
+        lookFirst.sheetUp = false
+        lookFirst.recordChanged() // a look before the hold lifts
+        XCTAssertEqual(lookFirst.cover, .none, "a look before the hold lifts waits")
+        phone.settingsClosed()
+        XCTAssertEqual(phone.cover, .questions(.afterErase), "hold lifted, then the look, raises the questions")
+        XCTAssertEqual(phone.offerAsks, 1, "then the offer is asked, once")
     }
 
     /// (vi) S65: an alert does not report its close (Not saved, Original not opened).

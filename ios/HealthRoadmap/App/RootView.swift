@@ -47,8 +47,7 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planShown: { if !planShowing { planShowing = true } },
-                                         sheetClosed: sheetClosed).firmTopEdge() }
+            NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planShown: { if !planShowing { planShowing = true } }).firmTopEdge() }
                 .tabItem { Label("My health", systemImage: "heart.text.square") }
                 .tag(Tab.health)
             // ChatView keeps its own navigation stack and title.
@@ -72,7 +71,7 @@ struct RootView: View {
         .environment(store)
         .environment(tour)
         .environment(\.analytics, analytics)
-        // Every other sheet or dialog below reports its close here (SheetClosed.swift, S65).
+        // Every sheet or dialog below reports its close here (SheetClosed.swift, S65).
         .environment(\.sheetClosed, SheetClosed(run: closed))
         .onAppear {
             tour.analytics = analytics
@@ -214,8 +213,8 @@ struct RootView: View {
     /// drawn (S72); never the cloud's record a Disconnect still draws, only the phone's once it lands (S73).
     /// An erase from elsewhere closes the backup prompt or Sync sheet first (S48), and waits while
     /// any other sheet or alert is up (S65): every sheet and dialog below calls this again on close
-    /// (MyDataView's through sheetClosed, the rest through SheetClosed.swift), and a tab change or a
-    /// return to the app does for an alert; the questions rise once the sheet has gone.
+    /// (SheetClosed.swift), and a tab change or a return to the app does for an alert; the
+    /// questions rise once the sheet has gone.
     private func recordChanged() {
         let uncounted = source != onboardedSource && countable
         switch Cover.onRecordChange(cover: cover, offer: offer, holding: eraser.holdsRemoteErases,
@@ -273,15 +272,9 @@ struct RootView: View {
     /// No sheet, popover or alert is up in the window.
     private var quiet: Bool { window?.rootViewController?.presentedViewController == nil }
 
-    /// One of My health's sheets closed: Settings hands over any erase words left unseen, which
-    /// show here; an erase from elsewhere that waited for the sheet raises the questions (S65);
-    /// then a due backup offer (US-57 AC8), never right after Sync, where a Disconnect may just have run.
-    private func sheetClosed(_ sheet: MyDataView.ClosedSheet) {
-        if sheet == .settings { eraser.settingsClosed() }
-        closed(asksOffer: sheet != .sync)
-    }
-
-    /// Any sheet or dialog below closed (S65): a look at the record, then a due offer if it asks.
+    /// A sheet or dialog below closed (SheetClosed.swift): an erase from elsewhere that waited for it
+    /// raises the questions (S65); then a due backup offer if the sheet asks (US-57 AC8). Settings'
+    /// close has already handed any unseen erase words to the eraser (MyDataView), which show here.
     private func closed(asksOffer: Bool) {
         recordChanged()
         if asksOffer { offerAsks += 1 }
