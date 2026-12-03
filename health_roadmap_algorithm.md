@@ -1401,7 +1401,7 @@ Only the label and date reach the server, and the labels stay plain, but the dat
 
 ### Missing Profile Fields
 
-The schedule needs a birth year: without one it holds only the annual check-in floor. A stored birth year or month the plan drops (a year before 1900 or after this year, a month outside 1 to 12) is read as the plan reads it (US-23 AC6d): a dropped year gives no screening reminders while a blood-test reminder stays, and a dropped month reads as January. It does not need a sex (US-07 AC8): with no sex on record (or one that is not male or female) the blood-test, medication-review, colorectal and lung reminders run as usual, and only the sexed screenings (breast, cervical, prostate, bone density) drop out.
+The schedule needs a birth year: without one it holds only the annual check-in floor. A stored birth year the plan drops (before 1900 or after this year) gives no screening reminders, as the plan shows no screening cards; the blood-test and medication-review reminders stay. A stored birth month outside 1 to 12 reads as January, as in the plan (US-23 AC6d). It does not need a sex (US-07 AC8): with no sex on record (or one that is not male or female) the blood-test, medication-review, colorectal and lung reminders run as usual, and only the sexed screenings (breast, cervical, prostate, bone density) drop out.
 
 ### Preference Filtering
 
