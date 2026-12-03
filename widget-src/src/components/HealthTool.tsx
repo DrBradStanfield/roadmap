@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } fro
 import { createPortal } from 'react-dom';
 import { calculateHealthResults, knownMinorOf } from '@roadmap/health-core/calculations';
 import { unreadableNote } from '@roadmap/health-core/readable-rows';
-import { medicinesShown, weightMedicationTrigger, lipidMarkerFor } from '@roadmap/health-core/suggestions';
+import { planBasisOf } from '@roadmap/health-core/plan-basis';
 import { validateHealthInputs, getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
 import { planInputsFrom, withLabEgfr, labEgfrOf } from '@roadmap/health-core/plan';
 import { type SuggestionInputs, type AlcoholAnswer, type HealthInputs, isSex } from '@roadmap/health-core/types';
@@ -12,12 +12,11 @@ import { chatContextOf, type ChatContextPayload } from '@roadmap/health-core/cha
 import { statTiles } from '@roadmap/health-core/stat-tiles';
 import { localDay, dayOf } from '@roadmap/health-core/merge';
 import { planPsa } from '@roadmap/health-core/measurement-history';
-import { screeningAge } from '@roadmap/health-core/screening-rules';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import type { MoveTestApi } from './MoveTestPanel';
 import type { VitalsPrefillFn } from './StartingInfoVitals';
 import type { LatestMeasurementsResult } from '../lib/api-types';
-import { InputPanel, type PlanBasis } from './InputPanel';
+import { InputPanel } from './InputPanel';
 import { usePlanView } from './ResultsPanel';
 import { OpenEvidenceContext } from './PlanCards';
 import { PersonButton } from './SettingsSheet';
@@ -365,14 +364,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     );
     // The form follows the plan (US-06 AC5): its age, BMI, weight target, validated height, trigger and
     // lipid marker; the screening questions and the upload gate read the cards' age (US-23 AC6c).
-    // The plan's medicine cards need a known age of 18 or over (US-07 AC6), so without one the form's medication sections are plain fields.
-    const medicines = medicinesShown(healthResults);
-    const planBasis: PlanBasis = {
-      ...healthResults, screeningAge: screeningAge(calcInputs, now),
-      weightMedTrigger: medicines ? weightMedicationTrigger(calcInputs, healthResults) : { on: false, reasons: [] },
-      lipidMarker: medicines ? lipidMarkerFor(calcInputs, healthResults) : null,
-    };
-    return { results: healthResults, isValid: true, validationErrors: errors, planBasis };
+    return { results: healthResults, isValid: true, validationErrors: errors, planBasis: planBasisOf(calcInputs, healthResults, now) };
   }, [planInputs, pressureDays, unitSystem, medications, screenings, history, metricUnitOverrides]);
 
   useEffect(() => {
