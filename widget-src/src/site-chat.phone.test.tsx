@@ -31,9 +31,9 @@ function mediaHolds(query: string, width: number): boolean {
   }));
 }
 
-/** The bubble's `display` at `width`: the last matching rule in source order wins. That is
- *  the cascade here because no earlier matching rule is more specific than a later one. */
-function displayAt(el: Element, width: number): string {
+/** The bubble's `prop` (default `display`) at `width`: the last matching rule in source order
+ *  wins. That is the cascade here because no earlier matching rule is more specific than a later one. */
+function displayAt(el: Element, width: number, prop = 'display'): string {
   const style = document.createElement('style');
   style.textContent = css;
   document.head.appendChild(style);
@@ -45,7 +45,7 @@ function displayAt(el: Element, width: number): string {
       } else if (rule instanceof CSSStyleRule) {
         let matches = false;
         try { matches = el.matches(rule.selectorText); } catch { matches = false; }
-        const value = rule.style.getPropertyValue('display');
+        const value = rule.style.getPropertyValue(prop);
         if (matches && value) display = value;
       }
     }
@@ -93,5 +93,21 @@ describe('US-15 AC53: the store-wide chat bubble shows on a phone', () => {
     const fab = await mountBubble();
     expect(displayAt(fab, 375)).toBe('none');
     expect(displayAt(fab, 1440)).toBe('flex');
+  });
+});
+
+/** Theme layers measured live on 2026-12-03 (US-15 AC95). The bubble mounts at the end of the
+ *  body, after the theme's sections, so at an equal z-index it paints on top. */
+const BLOG_SIDEBAR_Z = 999; // drstanfield.com `#sidebar-blog`, sticky, in the root stacking context
+const CART_DRAWER_Z = 1000; // microvitamin.com Dawn `.drawer`; also the open chat panel
+
+describe('US-15 AC95: the chat bubble stays above the blog sidebar and below the cart drawer', () => {
+  it('sits at or above the sidebar and under the drawer, on a desktop and a phone', async () => {
+    const fab = await mountBubble();
+    for (const width of [1440, 375]) {
+      const z = Number(displayAt(fab, width, 'z-index'));
+      expect(z).toBeGreaterThanOrEqual(BLOG_SIDEBAR_Z);
+      expect(z).toBeLessThan(CART_DRAWER_Z);
+    }
   });
 });
