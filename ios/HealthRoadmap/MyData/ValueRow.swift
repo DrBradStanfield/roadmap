@@ -196,7 +196,7 @@ struct ValueRow: View {
             // phone): the label wraps instead. Under it, at accessibility sizes, it has the row.
             .fixedSize(horizontal: stacked, vertical: false)
         } else {
-            // VoiceOver: "LDL Cholesterol, no value yet, add one", never a bare "Add" beside the lab upload's (US-52 AC7b).
+            // VoiceOver: "LDL cholesterol, no value yet, add one", never a bare "Add" beside the lab upload's (US-52 AC7b).
             Text("Add").foregroundStyle(Color.accentColor).accessibilityLabel("No value yet, add one")
         }
     }

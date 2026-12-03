@@ -1,7 +1,7 @@
 // The vitals grid's props and its row config (StartingInfoVitals.tsx).
 
 import type { MutableRefObject } from 'react';
-import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, type FormStage } from '@roadmap/health-core/mappings';
+import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, type FormStage, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
@@ -69,6 +69,6 @@ export type RowConfig = SimpleRowConfig | BpRowConfig;
 
 export const ROWS: RowConfig[] = [
   { kind: 'simple', metric: 'weight', field: 'weightKg', label: 'Weight' },
-  { kind: 'simple', metric: 'waist', field: 'waistCm', label: 'Waist Circumference' },
+  { kind: 'simple', metric: 'waist', field: 'waistCm', label: METRIC_LABELS.waist },
   { kind: 'bp', label: BLOOD_PRESSURE_LABEL },
 ];

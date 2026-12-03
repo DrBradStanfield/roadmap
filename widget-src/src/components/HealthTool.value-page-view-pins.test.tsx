@@ -56,7 +56,7 @@ async function renderTool(): Promise<View> {
   await flushRoadmapStore();
   const view = render(<HealthTool />);
   await waitFor(() => expect(chat.proposeEdit).toBeTruthy());
-  await waitFor(() => expect(row(view, 'LDL Cholesterol')).toBeTruthy());
+  await waitFor(() => expect(row(view, 'LDL cholesterol')).toBeTruthy());
   return view;
 }
 const row = (view: View, name: string) =>
@@ -69,7 +69,7 @@ const chatLdl = () => act(() => chat.proposeEdit!([{ kind: 'field', field: 'ldlC
 describe('US-16 AC2: a chat edit over an open value page', () => {
   it('with nothing typed, the page closes without a word, its history entry goes, and the grid cell shows', async () => {
     const view = await renderTool();
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     expect(page(view)).not.toBeNull();
     expect(history.state?.hrValuePage).toBe(true);
     chatLdl();
@@ -82,7 +82,7 @@ describe('US-16 AC2: a chat edit over an open value page', () => {
 
   it('after the reveal a row press opens its page again; Back returns to the rows with the table shut', async () => {
     const view = await renderTool();
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     chatLdl();
     await waitFor(() => expect(page(view)).toBeNull());
     expect(table(view).hidden).toBe(false);
@@ -103,7 +103,7 @@ describe('US-16 AC2: a chat edit over an open value page', () => {
     expect(table(view).hidden).toBe(true);
     await new Promise(r => setTimeout(r, 20));
     expect(table(view).hidden).toBe(true);
-    expect(row(view, 'LDL Cholesterol')).toBeTruthy();
+    expect(row(view, 'LDL cholesterol')).toBeTruthy();
   });
 });
 
@@ -127,7 +127,7 @@ describe('US-62 AC10: typed input and Back', () => {
     const view = await renderTool();
     const confirm = vi.fn(() => true);
     vi.stubGlobal('confirm', confirm);
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     fireEvent.change(within(page(view)!).getByLabelText(/Value/), { target: { value: '2.2' } });
     act(() => { history.back(); });
     await waitFor(() => expect(page(view)).toBeNull());
@@ -139,7 +139,7 @@ describe('US-62 AC10: typed input and Back', () => {
     const view = await renderTool();
     const confirm = vi.fn(() => false);
     vi.stubGlobal('confirm', confirm);
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     fireEvent.change(within(page(view)!).getByLabelText(/Value/), { target: { value: '2.2' } });
     fireEvent.click(within(page(view)!).getByRole('button', { name: '‹ Back' }));
     expect(confirm).toHaveBeenCalledWith('Leave without saving the value you typed?');

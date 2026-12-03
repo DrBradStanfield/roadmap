@@ -70,7 +70,7 @@ describe('US-06 AC4: the history lightbox once its reads land together (pins)', 
     const view = render(<HistoryPanel />);
     await landAll();
     expect(view.queryByText('Loading history...')).toBeNull();
-    expect(ticked(view)).toEqual(['LDL Cholesterol', 'Weight', 'Zonulin']);
+    expect(ticked(view)).toEqual(['LDL cholesterol', 'Weight', 'Zonulin']);
     expect(view.container.querySelectorAll('.metric-chart-container h3')).toHaveLength(3);
     expect(view.getByText('Additional Blood Tests')).toBeTruthy();
   });
@@ -85,13 +85,13 @@ describe('US-06 AC4: the history lightbox once its reads land together (pins)', 
     window.history.replaceState(null, '', '/?metric=ldl');
     const view = render(<HistoryPanel />);
     await landAll();
-    expect(ticked(view)).toEqual(['LDL Cholesterol', 'Zonulin']);
+    expect(ticked(view)).toEqual(['LDL cholesterol', 'Zonulin']);
   });
 
   it('a metric with no rows ticks every vital, as with none asked for', async () => {
     const view = render(<HistoryPanel initialMetric="hba1c" />);
     await landAll();
-    expect(ticked(view)).toEqual(['LDL Cholesterol', 'Weight', 'Zonulin']);
+    expect(ticked(view)).toEqual(['LDL cholesterol', 'Weight', 'Zonulin']);
   });
 
   it('a tick the person changes stays changed', async () => {
@@ -99,9 +99,9 @@ describe('US-06 AC4: the history lightbox once its reads land together (pins)', 
     await landAll();
     fireEvent.click(box(view, 'Weight'));
     fireEvent.click(box(view, 'Zonulin'));
-    expect(ticked(view)).toEqual(['LDL Cholesterol']);
+    expect(ticked(view)).toEqual(['LDL cholesterol']);
     fireEvent.click(box(view, 'Zonulin'));
-    expect(ticked(view)).toEqual(['LDL Cholesterol', 'Zonulin']);
+    expect(ticked(view)).toEqual(['LDL cholesterol', 'Zonulin']);
   });
 
   it('empty: no rows anywhere says so', async () => {
@@ -122,7 +122,7 @@ describe('US-06 AC4: the history lightbox once its reads land together (pins)', 
   it('a failed lab read leaves the vitals charted and no lab section', async () => {
     const view = render(<HistoryPanel />);
     await act(async () => { reads.vitals.resolve(VITALS); reads.labs.reject(new Error('read failed')); reads.meds.resolve([]); });
-    expect(ticked(view)).toEqual(['LDL Cholesterol', 'Weight']);
+    expect(ticked(view)).toEqual(['LDL cholesterol', 'Weight']);
     expect(view.queryByText('Additional Blood Tests')).toBeNull();
     expect(mocks.captureException).toHaveBeenCalledOnce();
   });
@@ -138,7 +138,7 @@ describe('US-06 AC4: the history lightbox once its reads land together (pins)', 
     const view = render(<HistoryPanel initialMetric="weight" />);
     await landAll(VITALS, [], STATIN);
     expect(mocks.event).not.toHaveBeenCalled();
-    fireEvent.click(box(view, 'LDL Cholesterol'));
+    fireEvent.click(box(view, 'LDL cholesterol'));
     expect(mocks.event.mock.calls).toEqual([['medication_history_viewed']]);
   });
 });
@@ -153,7 +153,7 @@ describe('US-21 AC3c: the ticks on open do not depend on which read lands last',
     const view = render(<HistoryPanel />);
     for (const read of order) await land(read, rows[read]);
     await waitFor(() => expect(view.queryByText('Loading history...')).toBeNull());
-    expect(ticked(view)).toEqual(['LDL Cholesterol', 'Weight', 'Zonulin']);
+    expect(ticked(view)).toEqual(['LDL cholesterol', 'Weight', 'Zonulin']);
   });
 
   it('vitals in, labs and medications still out: Loading history stays until both settle', async () => {
@@ -165,7 +165,7 @@ describe('US-21 AC3c: the ticks on open do not depend on which read lands last',
     expect(view.getByText('Loading history...')).toBeTruthy();
     await land('meds', []);
     expect(view.queryByText('Loading history...')).toBeNull();
-    expect(ticked(view)).toEqual(['LDL Cholesterol', 'Weight', 'Zonulin']);
+    expect(ticked(view)).toEqual(['LDL cholesterol', 'Weight', 'Zonulin']);
   });
 
   it('labs landing last: a lab chart is drawn on open', async () => {

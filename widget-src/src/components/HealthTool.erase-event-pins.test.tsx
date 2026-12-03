@@ -314,7 +314,7 @@ describe('US-16 AC2a, US-11 AC6: each DRAFTS_CLEARED listener drops its state on
   it('useValuePage: an open value page holding typed text closes, and nothing is saved', async () => {
     await seedGuest(PROFILE, [['weight', 82], ['ldl', 3.9]]);
     const view = await openPage();
-    fireEvent.click(await waitFor(() => mdRow(view, 'LDL Cholesterol')));
+    fireEvent.click(await waitFor(() => mdRow(view, 'LDL cholesterol')));
     fireEvent.change(within(valuePage(view)!).getByLabelText(/Value/), { target: { value: '2.2' } });
     const cleared = vi.fn();
     window.addEventListener(DRAFTS_CLEARED_EVENT, cleared);
@@ -492,7 +492,7 @@ class TwoPassCloud extends MemoryAdapter {
 }
 
 const ldlRow = (view: RenderResult) => [...view.container.querySelectorAll<HTMLElement>('.bt-timeline .bt-row')]
-  .find(r => r.querySelector('.bt-name-label')?.textContent === 'LDL Cholesterol');
+  .find(r => r.querySelector('.bt-name-label')?.textContent === 'LDL cholesterol');
 const heightShown = (view: RenderResult) => view.container.querySelector<HTMLInputElement>('#heightCm')?.value ?? null;
 
 describe('Fix 4 D2 (US-16 AC2a, US-34 AC1): the two-pass fold\'s window, between the erase\'s move and its late REMOTE_CHANGED', () => {

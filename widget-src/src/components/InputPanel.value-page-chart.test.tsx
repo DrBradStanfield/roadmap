@@ -67,7 +67,7 @@ async function openPage(view: RenderResult, label: string, points: number) {
   await waitFor(() => expect(chart.made).toHaveLength(1), { timeout: 10_000 });
   expect(chart.made[0].data.datasets[0].data).toHaveLength(points);
 }
-const openLdlPage = (view: RenderResult) => openPage(view, 'LDL Cholesterol', 2);
+const openLdlPage = (view: RenderResult) => openPage(view, 'LDL cholesterol', 2);
 
 afterEach(() => { cleanup(); chart.made.length = 0; chart.destroyed = 0; });
 

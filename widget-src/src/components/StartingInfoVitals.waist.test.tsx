@@ -26,13 +26,25 @@ function waistRow(cm: number, unit: UnitSystem) {
       plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
   );
   const row = Array.from(view.container.querySelectorAll('.bt-row'))
-    .find((r) => r.querySelector('.bt-name-label')?.textContent === 'Waist Circumference')!;
+    .find((r) => r.querySelector('.bt-name-label')?.textContent === 'Waist')!;
   return [
     row.querySelector('.bt-ref-label')?.textContent,
     row.querySelector('.bt-cell-value .bt-value-num')?.textContent,
     row.querySelector('.bt-cell-value .bt-status-tick')?.className,
   ];
 }
+
+describe('US-62 AC51: the desktop vitals table names its rows as My data and the iPhone do', () => {
+  it('reads Weight, Waist, Blood pressure', () => {
+    const view = render(
+      <StartingInfoVitals vitalsHistory={[]} unitSystem="si"
+        onSave={vi.fn()} onCorrectValue={vi.fn()} formStage={4}
+        plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
+    );
+    expect(Array.from(view.container.querySelectorAll('.bt-row .bt-name-label'), (label) => label.textContent))
+      .toEqual(['Weight', 'Waist', 'Blood pressure']);
+  });
+});
 
 describe('US-06 AC5: the waist shows its plain value, coloured by the plan\'s grade', () => {
   it.each([

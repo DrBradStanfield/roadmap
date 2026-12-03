@@ -365,12 +365,12 @@ export function PlanEmptyPreview() {
           <span className="stat-status">Awaiting</span>
         </div>
         <div className="stat-card stat-card--awaiting">
-          <span className="stat-label">Ideal Body Weight</span>
+          <span className="stat-label">Ideal body weight</span>
           <span className="stat-value">—</span>
           <span className="stat-status">Awaiting</span>
         </div>
         <div className="stat-card stat-card--awaiting">
-          <span className="stat-label">Protein Target</span>
+          <span className="stat-label">Protein target</span>
           <span className="stat-value">—</span>
           <span className="stat-status">Awaiting</span>
         </div>

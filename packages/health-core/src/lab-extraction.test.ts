@@ -1261,12 +1261,12 @@ describe('US-12 AC19: a value not saved is named, with why', () => {
     expect(unreadLines({ droppedValueCount: 5, unreadValues: [
       { name: 'hdl', reason: 'unreadable' }, { name: 'crp', reason: 'unreadable' }, { name: 'lpa', reason: 'unreadable' }, { name: 'hdl', reason: 'unreadable' },
     ] })).toEqual({ lines: [
-      { label: 'HDL Cholesterol, CRP, Lp(a)', reason: 'could not be read' },
+      { label: 'HDL cholesterol, CRP, Lp(a)', reason: 'could not be read' },
     ], otherCount: 1 });
     expect(unreadLines({})).toEqual({ lines: [], otherCount: 0 });
     // US-12 AC20: a server from before it still sends `limit` on the wire; it reads as unreadable, never a throw.
     const olderServer = JSON.parse('{"droppedValueCount":1,"unreadValues":[{"name":"hdl","reason":"limit"}]}');
-    expect(unreadLines(olderServer).lines).toEqual([{ label: 'HDL Cholesterol', reason: 'could not be read' }]);
+    expect(unreadLines(olderServer).lines).toEqual([{ label: 'HDL cholesterol', reason: 'could not be read' }]);
   });
 
   it('unreadLines: one test under two reasons, or refused and unread at once, is one line, so no two lines share a label', () => {
@@ -1277,7 +1277,7 @@ describe('US-12 AC19: a value not saved is named, with why', () => {
     });
     expect(lines).toEqual([
       { label: 'Creatinine', reason: 'This unit is usually a urine result; could not be read' },
-      { label: 'HDL Cholesterol', reason: 'could not be read' },
+      { label: 'HDL cholesterol', reason: 'could not be read' },
     ]);
     expect(new Set(lines.map(l => l.label)).size).toBe(lines.length);
   });

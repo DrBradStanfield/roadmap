@@ -85,8 +85,8 @@ type Case = [string, Person, Array<[string, number, Comparator | undefined]>, st
 
 describe('web and iPhone grade a limit alike, with the same note (US-12 AC21)', () => {
   it.each<Case>([
-    ['LDL "< 3": open', ADULT_MAN, [['ldl', 3, '<']], 'ldl', 'LDL Cholesterol', null, true],
-    ['LDL "> 5": certainly high', ADULT_MAN, [['ldl', 5, '>']], 'ldl', 'LDL Cholesterol', 'bad', false],
+    ['LDL "< 3": open', ADULT_MAN, [['ldl', 3, '<']], 'ldl', 'LDL cholesterol', null, true],
+    ['LDL "> 5": certainly high', ADULT_MAN, [['ldl', 5, '>']], 'ldl', 'LDL cholesterol', 'bad', false],
     ['weight "> 100": certainly far over the 78 kg ideal', ADULT_MAN, [['weight', 100, '>']], 'weight', 'Weight', 'bad', false],
     ['weight "> 78": open', ADULT_MAN, [['weight', 78, '>']], 'weight', 'Weight', null, true],
     ['weight "≥ 83.5": certainly past 83 kg', ADULT_MAN, [['weight', 83.5, '>=']], 'weight', 'Weight', 'bad', false],

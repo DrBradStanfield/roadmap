@@ -98,7 +98,7 @@ describe('US-52 AC8: the lab review and the write', () => {
     expect(review.items.map((i: { ref: string; day: string | null; check: boolean }) => [i.ref, i.day, i.check])).toEqual([
       ['v0', null, false], ['v1', '2025-04-02', true], ['a0', null, false], ['a1', null, false],
     ]);
-    expect(review.items[0]).toMatchObject({ label: 'LDL Cholesterol', value: '3.1', unit: 'mmol/L' });
+    expect(review.items[0]).toMatchObject({ label: 'LDL cholesterol', value: '3.1', unit: 'mmol/L' });
     expect(review.items[0].question).toBeUndefined();
     // The extractor's own question reaches the review (resolveLabValues: "Was this a blood test?").
     const asked = { ...extraction, values: [{ ...extraction.values[0], metric: 'creatinine', question: 'Was this a blood test?' }] };
@@ -118,7 +118,7 @@ describe('US-52 AC8: the lab review and the write', () => {
     const review = JSON.parse(reviewOf(unread));
     expect(review.notSaved).toEqual([
       { label: 'Creatinine', reason: 'unit unknown' },
-      { label: 'HDL Cholesterol, Lp(a), Vitamin D (25-OH)', reason: 'could not be read' },
+      { label: 'HDL cholesterol, Lp(a), Vitamin D (25-OH)', reason: 'could not be read' },
     ]);
     expect(review.unreadCount).toBe(1);
   });
@@ -131,7 +131,7 @@ describe('US-52 AC8: the lab review and the write', () => {
     const { notSaved, unreadCount } = JSON.parse(reviewOf(both));
     expect(notSaved).toEqual([
       { label: 'Creatinine', reason: 'unit unknown; could not be read' },
-      { label: 'HDL Cholesterol', reason: 'could not be read' },
+      { label: 'HDL cholesterol', reason: 'could not be read' },
     ]);
     expect(unreadCount).toBe(0);
   });
@@ -359,7 +359,7 @@ describe('US-13 AC13 / US-52 AC8: the review leads with a summary and rows only 
   it('a ticked reading displaced by another of the same test that day is named in the summary, in the review\'s words', () => {
     const x = lab([ldlHigh, { ...ldlHigh, valueSI: 2.8, displayValue: 2.8, recordedAt: '2026-09-01' }]);
     const summary = JSON.parse(labSaveSummaryJson(JSON.stringify(record()), JSON.stringify(x), JSON.stringify(['v0', 'v1']), '2026-09-01', NOW, DEVICE)).summary;
-    expect(summary).toEqual({ saved: 1, skipped: 0, refused: [], sameDay: ['LDL Cholesterol: another reading of this test is on the same day'] });
+    expect(summary).toEqual({ saved: 1, skipped: 0, refused: [], sameDay: ['LDL cholesterol: another reading of this test is on the same day'] });
     // An equal reading of a written value is left as it was, not named again.
     const equal = lab([ldlHigh, { ...ldlHigh, recordedAt: '2026-09-01' }]);
     expect(JSON.parse(labSaveSummaryJson(JSON.stringify(record()), JSON.stringify(equal), JSON.stringify(['v0', 'v1']), '2026-09-01', NOW, DEVICE)).summary)

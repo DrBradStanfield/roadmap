@@ -45,7 +45,7 @@ describe('US-12 AC20 — lab limits on the phone', () => {
   it('the review shows each limit with its symbol, and an exact value as before', () => {
     const items = labReview(extraction as never, NOW).items;
     expect(items.map((item) => `${item.label}: ${item.value} ${item.unit}`)).toEqual([
-      'LDL Cholesterol: < 2 mmol/L',
+      'LDL cholesterol: < 2 mmol/L',
       'HbA1c: 40 mmol/mol',
       'eGFR: > 90 mL/min/1.73m²',
       'CRP: 1.2 mg/L',
