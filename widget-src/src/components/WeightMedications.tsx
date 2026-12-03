@@ -6,7 +6,7 @@ import { GLP1_NAMES, GLP1_DRUGS, SGLT2I_NAMES, SGLT2I_DRUGS, METFORMIN_OPTIONS, 
 import { medicationsToInputs, type ApiMedication } from '@roadmap/health-core/mappings';
 import { weightMedIntro } from '@roadmap/health-core/suggestions';
 import { weightCascade } from '@roadmap/health-core/medication-cascades';
-import { MEDICATION_TEXT, escalationOptions, doseOptions } from '@roadmap/health-core/medication-form';
+import { MEDICATION_TEXT, escalationOptions, doseOptions, weightCascadeOn } from '@roadmap/health-core/medication-form';
 
 interface WeightMedicationsProps {
   place: Placement;
@@ -22,10 +22,10 @@ interface WeightMedicationsProps {
 export function WeightMedications(props: WeightMedicationsProps) {
   const { place, writeMedication, medications, planBasis } = props;
 
-  // The call site decides this too, for its hide guard; derived here again so
-  // TypeScript narrows weightMedTrigger in the cascade branch. Keep both.
+  // health-core's rule, which the engine's answers read too. The call site asks it again for its
+  // hide guard; asked here so TypeScript narrows weightMedTrigger in the cascade branch.
   const weightMedTrigger = planBasis?.weightMedTrigger;
-  const weightCascadeMode = !!weightMedTrigger?.on;
+  const weightCascadeMode = weightCascadeOn(weightMedTrigger);
 
   const medInputs = medicationsToInputs(medications);
   const cascade = weightCascade(medInputs);

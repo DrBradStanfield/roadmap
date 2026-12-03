@@ -6,7 +6,7 @@ import { medicationsToInputs, type ApiMedication, METRIC_TO_FIELD } from '@roadm
 import { type LipidMarker, LIPID_MEDS_IN_STEPS, lipidTargetSentence } from '@roadmap/health-core/suggestions';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import { lipidCascade } from '@roadmap/health-core/medication-cascades';
-import { MEDICATION_TEXT, escalationOptions, doseOptions } from '@roadmap/health-core/medication-form';
+import { MEDICATION_TEXT, escalationOptions, doseOptions, lipidCascadeOn } from '@roadmap/health-core/medication-form';
 
 interface LipidMedicationsProps {
   place: Placement;
@@ -24,9 +24,9 @@ interface LipidMedicationsProps {
 export function LipidMedications(props: LipidMedicationsProps) {
   const { place, writeMedication, medications, lipidMarker, fieldUnit } = props;
 
-  // The call site decides this too, for its hide guard; derived here again so
-  // TypeScript narrows lipidMarker in the cascade branch. Keep both.
-  const cascadeMode = !!lipidMarker?.elevated;
+  // health-core's rule, which the engine's answers read too. The call site asks it again for its
+  // hide guard; asked here so TypeScript narrows lipidMarker in the cascade branch.
+  const cascadeMode = lipidCascadeOn(lipidMarker);
 
   const medInputs = medicationsToInputs(medications);
   const cascade = lipidCascade(medInputs);

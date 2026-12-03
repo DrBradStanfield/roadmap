@@ -12,7 +12,7 @@ import {
   SUPPLEMENT_DOSE_UNITS, SUPPLEMENT_TEXT,
   screeningMonths, screeningWrites, type FormField, type FormSection,
 } from '../../packages/health-core/src/input-form';
-import { medicationWrites } from '../../packages/health-core/src/medication-form';
+import { answerCascadeOn, medicationWrites } from '../../packages/health-core/src/medication-form';
 import { medicineInputs, planForms, type PlanFormsInput } from '../../packages/health-core/src/plan-forms';
 import { SUPPLEMENT_OPTIONS } from '../../packages/health-core/src/types';
 import { SCREENING_KEYS, screeningSchema, supplementSchema } from '../../packages/health-core/src/upsert-schemas';
@@ -279,11 +279,8 @@ export function applyFormEdit(file: RoadmapFile, edit: Exclude<FormEdit, { kind:
       return { ok: false, reason: 'invalid-value', message: 'That is not an answer this question offers.' };
     }
     // The web resets an escalation answer only while that drug's cascade runs (US-06 AC7).
-    const { planBasis } = basis;
-    const weightField = ['glp1', 'glp1_dose', 'glp1_escalation', 'sglt2i', 'sglt2i_dose', 'metformin'].includes(edit.field);
-    const cascadeMode = weightField ? !!planBasis?.weightMedTrigger?.on : !!planBasis?.lipidMarker?.elevated;
     let next = file;
-    for (const save of medicationWrites(basis.medications, cascadeMode, edit.field, edit.value)) {
+    for (const save of medicationWrites(basis.medications, answerCascadeOn(edit.field, basis.planBasis), edit.field, edit.value)) {
       const outcome = saveMedication(next, { kind: 'medication', ...save });
       if (!outcome.ok) return outcome;
       next = outcome.file;

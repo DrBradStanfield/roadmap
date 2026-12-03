@@ -108,9 +108,22 @@ export function medicationForm(meds: MedicationInputs, basis: MedicationBasis): 
 
 const T = MEDICATION_TEXT;
 
+/** The cholesterol cascade runs while the plan's lipid marker is at or above its target (US-06 AC5). */
+export const lipidCascadeOn = (marker: LipidMarker | null | undefined): marker is LipidMarker & { elevated: true } => !!marker?.elevated;
+/** The weight cascade runs while the plan's weight-medicine trigger is on (US-06 AC5). */
+export const weightCascadeOn = (trigger: WeightMedicationTrigger | null | undefined): trigger is WeightMedicationTrigger & { on: true } => !!trigger?.on;
+
+const WEIGHT_FIELDS = ['glp1', 'glp1_dose', 'glp1_escalation', 'sglt2i', 'sglt2i_dose', 'metformin'];
+/** Whether an answer to `field` (a key of `medicationForm`'s fields) runs its drug's cascade, the flag
+ *  `medicationWrites` takes: a weight question's while the weight trigger is on, a cholesterol one's while
+ *  the lipid marker is elevated. */
+export function answerCascadeOn(field: string, basis: { lipidMarker?: LipidMarker | null; weightMedTrigger?: WeightMedicationTrigger } | null): boolean {
+  return WEIGHT_FIELDS.includes(field) ? weightCascadeOn(basis?.weightMedTrigger) : lipidCascadeOn(basis?.lipidMarker);
+}
+
 function lipidSection(meds: MedicationInputs, basis: MedicationBasis): FormSection | null {
   const marker = basis.lipidMarker;
-  const cascadeMode = !!marker?.elevated;
+  const cascadeMode = lipidCascadeOn(marker);
   if (!cascadeMode && !basis.hasLipidInput) return null;
   const cascade = lipidCascade(meds);
   const statinDrug = meds.statin?.drug ?? 'none';
@@ -169,13 +182,13 @@ function lipidSection(meds: MedicationInputs, basis: MedicationBasis): FormSecti
   // It recommends only while the plan shows a step's card: with every step
   // answered the marker stays elevated and the plan shows none.
   const intro = cascade.suggest.length === 0 ? T.lipidNeutral
-    : `${lipidTargetSentence(marker!, basis.unitFor)} ${LIPID_MEDS_IN_STEPS}`;
+    : `${lipidTargetSentence(marker, basis.unitFor)} ${LIPID_MEDS_IN_STEPS}`;
   return { id: 'lipid-medications', title: T.lipidTitle, intro, groups };
 }
 
 function weightSection(meds: MedicationInputs, basis: MedicationBasis): FormSection | null {
   const trigger = basis.weightMedTrigger;
-  const cascadeMode = trigger.on;
+  const cascadeMode = weightCascadeOn(trigger);
   if (!cascadeMode && !basis.hasWeightInput) return null;
   const cascade = weightCascade(meds);
 
