@@ -9,12 +9,13 @@
 import * as Sentry from '@sentry/react-router';
 import { loadBlogArticle, loadMatchedContent } from './matched-content';
 import { buildChatContextJson } from '../../packages/health-core/src/chat-context';
-import { toolOnlyAck, type ProposedEdit } from '../../packages/health-core/src/chat-edits';
+import { toolOnlyAck } from '../../packages/health-core/src/chat-edits';
 import { chatToolsFor, withRoadmapRound, type ChatTurnMessage, type RoadmapRoundCounts, type ToolResultFor } from '../../packages/health-core/src/run-roadmap';
-import { callAnthropicWithUsage, streamAnthropicWithUsage, isNetworkOrTimeoutError, type AnthropicStreamEvent, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
-import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, REFUSAL_RESPONSES, modelParams, refusalLine, type RefusalCategory } from '../../packages/health-core/src/models';
+import { callAnthropicWithUsage, streamAnthropicWithUsage, isNetworkOrTimeoutError, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
+import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, REFUSAL_RESPONSES, modelParams, refusalLine } from '../../packages/health-core/src/models';
 import { cutText } from '../../packages/health-core/src/chat-history';
-import { PROPOSE_SUBSCRIPTION_CHANGE_TOOL, parseSubscriptionProposal, type SubscriptionProposal } from './subscription-gateway.server';
+import { PROPOSE_SUBSCRIPTION_CHANGE_TOOL, parseSubscriptionProposal } from './subscription-gateway.server';
+import type { ChatCompletionResult, ChatErrorKind, ChatStreamEvent } from './chat-completion-result.server';
 // Every chat doc is one load state, read once at server start (US-15 AC65, AC72, AC80).
 import { requireChatDocs } from './chat-system-prompt.server';
 
@@ -242,11 +243,6 @@ export const FALLBACK_RESPONSE =
 /** The server's own lines, never the model's answer (US-15 AC42). */
 const ERROR_LINES = new Set([FALLBACK_RESPONSE, REFUSAL_RESPONSES.clinical, REFUSAL_RESPONSES.request]);
 
-export type ChatFailureMode = 'api-error' | 'empty-response' | 'refusal';
-
-/** Closed set for the Sentry `errorKind` tag. Derived from the error's shape, never its text. */
-export type ChatErrorKind = 'timeout' | 'http_5xx' | 'overloaded_529' | 'parse' | 'other';
-
 export function classifyChatError(err: unknown): ChatErrorKind {
   if (isNetworkOrTimeoutError(err)) return 'timeout';
   if (err instanceof SyntaxError) return 'parse';
@@ -257,39 +253,8 @@ export function classifyChatError(err: unknown): ChatErrorKind {
   return 'other';
 }
 
-export interface ChatCompletionResult {
-  content: string;
-  usage: AnthropicUsage;
-  /** True when the LLM call failed or returned empty and we substituted the fallback message. */
-  isFallback: boolean;
-  /** True when the model declined: content is a REFUSAL_RESPONSES line. Not a fallback. */
-  isRefusal?: boolean;
-  refusalCategory?: RefusalCategory;
-  /** The API's stop_reason; absent when the call failed. */
-  stopReason?: string;
-  /** Set on a fallback, and 'refusal' on a refusal. */
-  failureMode?: ChatFailureMode;
-  /** Error detail for the conversation failure record; never sent to Sentry. */
-  errorDetail?: string;
-  /** Sentry grouping key for api-error fallbacks; the only error-derived value that leaves the process. */
-  errorKind?: ChatErrorKind;
-  /** Form edits the model proposed via tool_use (additive — empty on normal turns). */
-  proposedEdits?: ProposedEdit[];
-  /** Set when the turn ran run_roadmap (US-15 AC33): how many stated values it used and rejected. Counts only, never a value. */
-  roadmapRun?: RoadmapRoundCounts;
-  /** Set when the turn made a second call (a run_roadmap round, or a value asked about for its unit, US-67 AC2). */
-  toolRound?: true;
-  /** A subscription change the model proposed (US-59); the route turns it into a confirm card or drops it. */
-  subscriptionProposal?: SubscriptionProposal;
-  /** The model the turn ran on (`opts.model`, else CHAT_MODEL); persistence tags the row with it (US-15 AC78). */
-  model?: string;
-}
-
 /** Shown when the model proposed a subscription change with no prose; the card carries the detail (US-59). */
 export const SUBSCRIPTION_TOOL_ONLY_ACK = 'Here is the change for you to confirm.';
-
-/** What the web chat streams: the model's deltas, and a status line between a tool round's two calls. */
-export type ChatStreamEvent = AnthropicStreamEvent | { type: 'status'; text: string };
 
 /** Shown while the second call of a run_roadmap round runs (US-15 AC33). The widget clears the text streamed before any status line (AC38), so the first call's preamble goes. */
 export const ROADMAP_STATUS = 'Running your numbers through the roadmap';
