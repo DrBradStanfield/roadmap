@@ -11,8 +11,7 @@
  *
  * Rows are pure, JSON-serializable data: no functions. What a row names but cannot
  * hold as data lives once in SCREENING_REFS below: a gate that is not an age or a
- * sex (`extraGates`), and age-dependent prose (breastByAge, prostateByAge, the
- * 40-44 breast start card), which a row names with a `ref`.
+ * sex (`extraGates`), and age-dependent prose (notes, start cards), which a row names with a `ref`.
  * Rules that are logic, not data, stay as named branches in code: the lung
  * follow-up past 80 or below 20 pack-years, the raised-PSA card and its "up to
  * date" suppression, the DEXA result branches, and the endometrial bleeding card.
@@ -106,7 +105,7 @@ interface RuleBase {
   readonly evidenceKey: string;
   readonly notes: readonly Note[];
   readonly cards: {
-    readonly start: CardText | { readonly ref: 'breastStart' | 'colorectalStart' | 'dexaStart' };
+    readonly start: CardText | { readonly ref: 'breastStart' | 'colorectalStart' | 'prostateStart' | 'dexaStart' };
     readonly overdue?: CardText;
     readonly upToDate?: CardText;
   };
@@ -243,7 +242,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     evidenceKey: 'screening-prostate',
     notes: [{ ref: 'prostateByAge' }],
     cards: {
-      start: { title: 'Discuss prostate cancer screening', description: 'PSA testing is an option after an informed discussion with your doctor. Benefits and risks vary by individual.' },
+      start: { ref: 'prostateStart' },
       overdue: { title: 'PSA test overdue', description: 'Your next PSA test was due {due}. Please schedule your test.' },
       upToDate: { title: 'PSA test up to date', description: 'Next PSA test due {due}.' },
     },
@@ -306,7 +305,7 @@ export const COLORECTAL_COLONOSCOPY_FROM = 55;
 export const SCREENING_REFS: { readonly [K in GateName]: (s: ScreeningInputs) => boolean }
   & { readonly [K in NoteRef]: (age: number) => string }
   & { readonly breastStart: (age: number) => CardText & { readonly priority: 'attention' | 'info' } }
-  & { readonly colorectalStart: (age: number) => CardText }
+  & { readonly [K in 'colorectalStart' | 'prostateStart']: (age: number) => CardText }
   & { readonly dexaStart: (age: number, sex: string | undefined) => CardText }
   & { readonly colorectalStatus: (card: CardText, age: number, method: string | undefined, result?: string) => CardText } = {
   lungSmoker: (s) => s.lungSmokingHistory === 'former_smoker' || s.lungSmokingHistory === 'current_smoker',
@@ -316,9 +315,10 @@ export const SCREENING_REFS: { readonly [K in GateName]: (s: ScreeningInputs) =>
     : age < BREAST_ANNUAL_OR_BIENNIAL_FROM
       ? 'Annual mammograms are recommended at your age (45–54).'
       : 'Annual or biennial mammograms are recommended at your age (55+).',
-  prostateByAge: (age) => age < 50
-    ? 'Screening usually starts at 50. The American Cancer Society recommends starting at 45 for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor.'
+  prostateByAge: (age) => age < 50 ? 'Screening usually starts at 50. The American Cancer Society recommends starting at 45 for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor.'
     : 'PSA testing is an option after an informed discussion with your doctor.',
+  prostateStart: (age) => ({ title: 'Discuss prostate cancer screening', description: age < 50 ? 'Prostate screening usually starts at 50. The American Cancer Society recommends starting at 45 for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor.'
+    : 'PSA testing is an option after an informed discussion with your doctor. Benefits and risks vary by individual.' }),
   breastStart: (age) => ({
     title: 'Start breast cancer screening',
     priority: age >= BREAST_RECOMMENDED_FROM ? 'attention' : 'info',

@@ -5,7 +5,7 @@ import { DOCUMENT_TYPE_LABELS } from '@roadmap/health-core/document-path';
 import { formatDocumentDate } from '../lib/document-format';
 import { originalPreview } from '@roadmap/health-core/file-kinds';
 import type { DocumentView } from '@roadmap/health-core/document-save';
-import { renderMarkdown } from '../lib/markdown';
+import { renderDocumentMarkdown } from '../lib/markdown';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useModalDialog } from '../lib/use-dialog';
 import './DocumentLightbox.css';
@@ -46,11 +46,12 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
 
   const renderedHtml = useMemo(() => {
     try {
-      return renderMarkdown(doc.contentMd);
+      // A first heading that repeats the title is left out (US-14 AC17); a legacy row may lack one.
+      return renderDocumentMarkdown(doc.contentMd, doc.title ?? null);
     } catch {
       return `<pre style="white-space:pre-wrap">${doc.contentMd.replace(/</g, '&lt;')}</pre>`;
     }
-  }, [doc.contentMd]);
+  }, [doc.contentMd, doc.title]);
 
   // View the archived original (v2 local-first only — fileRef is absent on v1).
   const handleViewOriginal = async () => {

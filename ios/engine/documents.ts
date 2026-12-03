@@ -2,6 +2,7 @@
 // results in the record, as the iPhone lists them. Web twin: MyHealth.tsx
 // HealthRecordsSection, with its rules: live rows only, never a lab report's
 // archive row (its values are the record), scan results apart from the rest.
+import { documentBlocks, IPHONE_BLOCK_RULES, type DocumentBlock } from '../../packages/health-core/src/document-blocks';
 import { byNewestDocument, DOCUMENT_TYPE_LABELS } from '../../packages/health-core/src/document-path';
 import { documentView, isLabArchiveDocument, type DocumentView } from '../../packages/health-core/src/document-save';
 import { originalPreview } from '../../packages/health-core/src/file-kinds';
@@ -17,6 +18,9 @@ export interface ShownDocument {
   day: string | null;
   /** The extracted markdown the page shows. */
   content: string;
+  /** That markdown as health-core's blocks under the iPhone's rules, which the page draws
+   *  (US-14 AC17); an older engine sends none and the page splits `content` itself. */
+  blocks: DocumentBlock[];
   sourceFileName: string | null;
   /** The original in the person's cloud, by its file name and type, with the name Quick Look
    *  may open it under (health-core originalPreview, US-14 AC14; null: it may not open); null
@@ -60,6 +64,7 @@ function shownDocument(d: DocumentView): ShownDocument {
     typeLabel: DOCUMENT_TYPE_LABELS[d.documentType] ?? d.documentType,
     day: d.documentDate,
     content: d.contentMd,
+    blocks: documentBlocks(d.contentMd, d.title, IPHONE_BLOCK_RULES),
     sourceFileName: d.sourceFileName,
     original: d.fileRef ? { name: d.fileRef.split('/').pop() || d.fileRef, mimeType: d.mimeType ?? '', previewName: originalPreview(d.fileRef, d.mimeType)?.name ?? null } : null,
   };
