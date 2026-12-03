@@ -2127,7 +2127,11 @@ A new user answers sex, birth month and year, height and weight, one per screen,
   the prompt, and Sync opens in its onDismiss, so two sheets never overlap. One
   `.task(id: offerAsks)` holds the 1 s wait, so a newer ask restarts it. `FirstRunTests` holds
   both tables. Open: a remote erase while the backup or Sync sheet is up (S9 fault 1) waits for
-  a simulator probe.
+  a simulator probe. Every sheet below the tabs is presented through the closing modifier
+  (`sheet(isPresented:closeAsksOffer:)`, App/SheetClosed.swift), or calls the same `sheetClosed`
+  action from its own onDismiss, so the cover's look happens at its close (S65, 2026-12-03). Not a
+  document's preview or the plan card's dialog: their only close signal is a binding that can
+  change mid-dismissal, so they wait for the next tab change or return to the app.
 
 ### D13 · "Do you drink alcohol?": one profile answer, the engine drops the card (Brad, 2026-10-31, US-60)
 
