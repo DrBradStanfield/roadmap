@@ -16,7 +16,8 @@
  */
 import { eraseLater, readErase } from '@roadmap/health-core/erase-identity';
 import {
-  BT_TIMELINE_DRAFT_KEY, DOC_KEY_PREFIX, dropDraftsOnScreen, LPA_CHECK_KEPT_KEY, safeGetItem, safeRemoveItem, setJson, VITALS_DRAFT_KEY,
+  BT_TIMELINE_DRAFT_KEY, DOC_KEY_PREFIX, dropDraftsOnScreen, getJson, logOffId, LPA_CHECK_KEPT_KEY, safeGetItem, safeRemoveItem, setJson, VITALS_DRAFT_KEY,
+  type LogOffId,
 } from './storage';
 
 /** Originals stored before stamps, as bare data URLs. */
@@ -34,19 +35,23 @@ export function readShownFrom(read: () => Shown): void {
   shown = read;
 }
 
-export interface Stamp { lineage: string; erase: string }
+/** `gen`: the log-off id (storage.ts `logOffId`) it was written under, as a sign-in carries it (US-09 AC45). */
+export interface Stamp { lineage: string; erase: string; gen: LogOffId }
 
-/** `value` as stored: with the page's record and the erase it shows. */
+/** `value` as stored: with the page's record, the erase it shows and the current log-off id. */
 export function stamped<T>(value: T): Stamp & { value: T } {
   const { lineage, erase } = shown();
-  return { lineage, erase, value };
+  return { lineage, erase, gen: logOffId(), value };
 }
+
+/** Written before a log-off made since, by any page: it counts as absent, and goes where it is met. */
+export const fromAnotherLogOff = (stamp: Stamp | null) => !!stamp && stamp.gen !== logOffId();
 
 /** A stored entry's stamp and value. One stored before stamps is all value, with no stamp. */
 export function unstamp(entry: unknown): { stamp: Stamp | null; value: unknown } {
-  const { lineage, erase, value } = (entry ?? {}) as Partial<Stamp> & { value?: unknown };
+  const { lineage, erase, gen, value } = (entry ?? {}) as Partial<Stamp> & { value?: unknown };
   return typeof lineage === 'string' && typeof erase === 'string' && value !== undefined
-    ? { stamp: { lineage, erase }, value } : { stamp: null, value: entry };
+    ? { stamp: { lineage, erase, gen: typeof gen === 'string' ? gen : null }, value } : { stamp: null, value: entry };
 }
 
 /** A stored string's stamp and value: one that is not JSON (an original's data URL from before stamps) is all value. */
@@ -63,26 +68,41 @@ export function unstampText(raw: string): { stamp: Stamp | null; value: unknown 
 const writtenUnder = (stamp: Stamp | null, lineage: string, unstamped: string | null) =>
   (stamp && stamp.lineage === lineage && readErase(stamp.erase) ? stamp.erase : unstamped);
 
-/** Whether an entry stamped `stamp` was written under an older erase than the page shows: a clear owes it. One
- *  judged by a kept erase that is missing is not. */
+/** Whether an entry stamped `stamp` was written under an older erase than the page shows, or before a log-off: a
+ *  clear owes it. One judged by a kept erase that is missing is not. */
 export function olderThanShown(stamp: Stamp | null): boolean {
   const { lineage, erase, unstamped } = shown();
   const at = writtenUnder(stamp, lineage, unstamped);
-  return at != null && eraseLater(erase, at);
+  return fromAnotherLogOff(stamp) || (at != null && eraseLater(erase, at));
 }
 
 /** Whether an entry was written under a later erase of this page's record than it shows: another tab's, after an
  *  erase this page has not taken in yet. The page leaves it as it is. */
 export function newerThanShown(stamp: Stamp | null): boolean {
   const { lineage, erase } = shown();
-  return !!stamp && stamp.lineage === lineage && eraseLater(stamp.erase, erase);
+  return !!stamp && !fromAnotherLogOff(stamp) && stamp.lineage === lineage && eraseLater(stamp.erase, erase);
+}
+
+/** At a page's load: every stamped piece written before a log-off made since, by a page running any code, goes
+ *  (US-09 AC2d, US-11 AC16). */
+export function dropOtherLogOffs(): void {
+  for (const key of [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, ...keysUnder(DOC_KEY_PREFIX)]) {
+    const raw = safeGetItem(key);
+    if (raw !== null && fromAnotherLogOff(unstampText(raw).stamp)) safeRemoveItem(key);
+  }
+  const answers = getJson<unknown>(LPA_CHECK_KEPT_KEY);
+  if (!Array.isArray(answers)) return;
+  const left = answers.filter((entry) => !fromAnotherLogOff(unstamp(entry).stamp));
+  if (!left.length) safeRemoveItem(LPA_CHECK_KEPT_KEY);
+  else if (left.length < answers.length) setJson(LPA_CHECK_KEPT_KEY, left);
 }
 
 /** What a clear is for: the record (`lineage`) and its erase, and the erase this browser last cleared it for
  *  (`unstamped`; '' when none is kept: an unstamped entry then goes). */
 export interface ClearFor { lineage: string; erase: string; unstamped: string }
 
-const clearedBy = (by: ClearFor, stamp: Stamp | null) => eraseLater(by.erase, writtenUnder(stamp, by.lineage, by.unstamped) ?? '');
+const clearedBy = (by: ClearFor, stamp: Stamp | null) =>
+  fromAnotherLogOff(stamp) || eraseLater(by.erase, writtenUnder(stamp, by.lineage, by.unstamped) ?? '');
 
 /** The stored keys under `prefix`. `strict`: a listing that fails throws, else it lists none. */
 function keysUnder(prefix: string, strict = false): string[] {

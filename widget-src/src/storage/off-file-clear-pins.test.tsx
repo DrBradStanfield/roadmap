@@ -492,6 +492,42 @@ describe('US-11 AC16: each leftover carries the erase it was written under; a cl
   });
 });
 
+describe('US-11 AC16, US-09 AC2d: each stamped leftover carries the log-off id it was written under', () => {
+  const LOG_OFF_ID_KEY = 'health_roadmap_log_off_id';
+  const stored = (ref: string) => [localStorage.getItem(BT_TIMELINE_DRAFT_KEY), localStorage.getItem(LPA_CHECK_KEPT_KEY), localStorage.getItem(DOC_KEY_PREFIX + ref)];
+
+  it('a log-off that changes the id and leaves the stamped keys (a page from before stamps): the next load restores, shows and keeps nothing', async () => {
+    localStorage.setItem(LOG_OFF_ID_KEY, 'log-off-one');
+    const tab = await openPage(null);
+    tab.typeDraft('2.7');
+    tab.keepLpa('row-a');
+    const ref = await tab.upload('lipids');
+    expect(stored(ref)).not.toContain(null);
+
+    localStorage.setItem(LOG_OFF_ID_KEY, 'log-off-two'); // that page's log-off: the id moves; the stamped keys stay
+
+    const next = await openPage(null);
+    expect(stored(ref)).toEqual([null, null, null]);
+    expect(next.restoredDraft()).toBeNull();
+    expect(next.lpaAsks(['row-a'])).toEqual(['row-a']);
+    expect(await next.readsOriginal(ref)).toBe(false);
+  });
+
+  it('with no log-off since they were written, the next load restores all three', async () => {
+    localStorage.setItem(LOG_OFF_ID_KEY, 'log-off-one');
+    const tab = await openPage(null);
+    tab.typeDraft('2.7');
+    tab.keepLpa('row-a');
+    const ref = await tab.upload('lipids');
+
+    const next = await openPage(null);
+    expect(stored(ref)).not.toContain(null);
+    expect(next.restoredDraft()).toBe('2.7');
+    expect(next.lpaAsks(['row-a'])).toEqual([]);
+    expect(await next.readsOriginal(ref)).toBe(true);
+  });
+});
+
 describe('US-11 AC16: stamped leftovers live under their own keys', () => {
   it('a page from before stamps finds none of them under the keys it reads', async () => {
     const tab = await openPage(null);
