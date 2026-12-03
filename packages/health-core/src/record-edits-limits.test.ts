@@ -137,6 +137,26 @@ describe('US-12 AC20: an older build\'s correction of a limit is read as exact',
     expect(readableView(file).file.labValues.find((l) => l.id === 'c')).not.toHaveProperty('comparator');
   });
 
+  // The repair walks each row's chain through one index of the array per read, not one per row.
+  it('a long record with 200 chains: each older-build correction reads exact, each move keeps its symbol', () => {
+    const rows = Array.from({ length: 3650 }, (_, i) => lab(`r${i}`, 50 + (i % 40)));
+    for (let k = 0; k < 200; k++) {
+      const parent = lab(`p${k}`, 60, { comparator: '>', status: 'entered-in-error' });
+      // Even k: an older build's correction (value changed, comparator kept). Odd k: a move (same value).
+      rows.push(parent, lab(`c${k}`, k % 2 === 0 ? 85 : 60, { comparator: '>', correctsId: parent.id, source: 'manual_correction' }));
+    }
+    // A chain whose parent a reader cannot read: the walk stops there, so the symbol stays.
+    rows.push(lab('bad', 'synthetic' as unknown as number, { comparator: '>', status: 'entered-in-error' }), lab('orphan', 85, { comparator: '>', correctsId: 'bad', source: 'manual_correction' }));
+    const file = fileWith(...rows);
+    const view = readableView(file).file.labValues;
+    const byId = new Map(view.map((l) => [l.id, l]));
+    for (let k = 0; k < 200; k++) expect(byId.get(`c${k}`)?.comparator, `c${k}`).toBe(k % 2 === 0 ? undefined : '>');
+    expect(byId.get('orphan')?.comparator).toBe('>');
+    expect(byId.has('bad')).toBe(false);
+    expect(view).toHaveLength(rows.length - 1);
+    expect(file.labValues.filter((l) => l.comparator === '>')).toHaveLength(402);
+  });
+
   it('a genuine limit moved twice keeps its symbol', () => {
     const once = move(fileWith(lab('a', 60, { comparator: '>' })), '2026-10-10', '2026-10-08');
     const twice = move(once.file, '2026-10-08', '2026-10-06');

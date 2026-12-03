@@ -20,6 +20,7 @@ import type { HealthInputs, ScreeningInputs } from './types';
 import { comparatorOf, limitRepresentative, type Comparator } from './lab-limits';
 import { cmpStr, stampInstant } from './merge';
 import { PSA_THRESHOLDS, UNIT_DEFS } from './units';
+import { ISO_DATE } from './validation';
 
 export interface DatedMeasurement {
   /** YYYY-MM-DD */
@@ -47,8 +48,7 @@ export type MeasurementHistoryMap = Record<string, DatedMeasurement[]>;
 /** Newest points kept per metric — bounds the chat payload + prompt size. */
 export const HISTORY_CAP_PER_METRIC = 24;
 
-/** What counts as a valid dated point — shared with the server-side sanitizer. */
-export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+export { ISO_DATE };
 
 /** A YYYY-MM-DD the calendar has. `Date.parse` alone takes 2026-02-30 and rolls it to 2 March. */
 export function isCalendarDay(day: string): boolean {
@@ -106,10 +106,10 @@ const latestDayOnEarth = (now: Date) => new Date(now.getTime() + 14 * 3600_000).
 const usablePsa = (r: { value: number; recordedAt?: string | null }, latestDay: string) =>
   inPsaRange(r.value) && isClinicalDay(r.recordedAt) && r.recordedAt.slice(0, 10) <= latestDay;
 
-/** In the PSA range (0 to 10,000 ng/mL), the one a row and an old answer must both meet. */
-const inPsaRange = (value: number | undefined): value is number => {
+/** In the PSA range (0 to 10,000 ng/mL), the one a row must meet (an old answer meets it in `screeningNumber`). */
+const inPsaRange = (value: number) => {
   const { min, max } = UNIT_DEFS.psa.validationRange.si;
-  return value !== undefined && value >= min && value <= max;
+  return value >= min && value <= max;
 };
 
 /**
@@ -139,8 +139,9 @@ export type PsaAnswers = Pick<ScreeningInputs, 'prostatePsaValue' | 'prostateLas
  * limit that does not decide against 4.0 ("< 5", "<= 4.0"), and the newest PSA that does
  * decide is 4.0 or above (or `carried`, the full record's answer, true or false, says so). That is `anchor`,
  * the newest usable deciding row, or the old answer when it is newer by date, by
- * `withPsaMeasurement`'s rule (US-06 AC14): an answer with no date is never newer, and one
- * outside the PSA range decides nothing, as an unusable row.
+ * `withPsaMeasurement`'s rule (US-06 AC14): an answer with no date is never newer. An answer
+ * outside the PSA range arrives as no value: every caller reads `answers` through
+ * `screeningsToInputs`, whose `screeningNumber` drops it (H88).
  */
 const raisedBeforeOf = (
   newest: { value: number; comparator?: unknown },
@@ -149,7 +150,7 @@ const raisedBeforeOf = (
   carried?: boolean,
 ) => {
   const { prostatePsaValue: value, prostateLastDate: day } = answers ?? {};
-  const decider = inPsaRange(value) && day && day > (anchor?.recordedAt ?? '').slice(0, 10) ? { value } : anchor;
+  const decider = value !== undefined && day && day > (anchor?.recordedAt ?? '').slice(0, 10) ? { value } : anchor;
   return psaGrade(newest) === null && (carried ?? (!!decider && psaGrade(decider)! >= PSA_THRESHOLDS.normal));
 };
 
