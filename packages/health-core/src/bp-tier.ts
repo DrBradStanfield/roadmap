@@ -2,7 +2,7 @@
 // cards (suggestions.ts) and the single-topic blood pressure widget (US-75). Normal, Elevated, Stage 1 and
 // Stage 2 are the 2017 ACC/AHA categories; the crisis line, at or above 180 or 120, is the roadmap's own
 // rule (the guideline's crisis algorithm is strictly above), with NHLBI's advice for it.
-import { BP_THRESHOLDS } from './units';
+import { BP_THRESHOLDS, bpTargetFor } from './units';
 
 export type BpTier = 'crisis' | 'stage2' | 'stage1' | 'elevated' | 'normal';
 
@@ -22,6 +22,13 @@ export const BP_TIER_SHORT: Readonly<Record<BpTier, string>> = {
  *  on its own; the BP card checks separately that it has both to display. */
 export function isBpRaised(systolic: number | undefined, diastolic: number | undefined): boolean {
   return (systolic !== undefined && systolic >= BP_THRESHOLDS.stage1Sys)
+    || (diastolic !== undefined && diastolic >= BP_THRESHOLDS.stage1Dia);
+}
+
+/** Above the plan's goal of below {bpTargetFor(age)}/80: the systolic at or above the age's target, or the
+ *  diastolic 80 or more, either half on its own. The low-salt card and the Lp(a) checklist read it (US-07 AC28). */
+export function isBpAboveGoal(systolic: number | undefined, diastolic: number | undefined, age: number | undefined): boolean {
+  return (systolic !== undefined && systolic >= bpTargetFor(age))
     || (diastolic !== undefined && diastolic >= BP_THRESHOLDS.stage1Dia);
 }
 
