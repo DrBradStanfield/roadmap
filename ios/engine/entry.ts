@@ -12,6 +12,7 @@ import { parseLocalisedNumber } from '../../packages/health-core/src/parseNumber
 import { cmToFeetInches, formatDisplayValue, fromCanonicalValue, toCanonicalValue, UNIT_DEFS, type MetricType, type UnitSystem } from '../../packages/health-core/src/units';
 import { labSearch } from '../../packages/health-core/src/lab-extraction';
 import { bpSysAdvance as sysAdvance } from '../../packages/health-core/src/bp-advance';
+import { phoneUnitSystem as unitsForPhone } from '../../packages/health-core/src/phone-units';
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
@@ -228,6 +229,14 @@ export function labSearchJson(text: string): string {
 export function bpSysAdvance(systolic: string, diastolic: string): string {
   checkArgs('bpSysAdvance', arguments);
   return sysAdvance(systolic, diastolic);
+}
+
+/** The units a new record starts in on the phone, as one bare word, "si" or "conventional"
+ *  (health-core phoneUnitSystem, US-05 AC8). An optional door, like labSearchJson: an app reaches
+ *  it only through HealthEngine.optionalCall; the app always runs an engine at least as new as its own. */
+export function phoneUnitSystem(locale: string, timeZone: string, measurement: string, regionMeasurement: string): string {
+  checkArgs('phoneUnitSystem', arguments);
+  return unitsForPhone(locale, timeZone, measurement, regionMeasurement);
 }
 
 /** The upload's verdicts for one pick on the phone, as JSON (health-core upload-rules, US-52 AC7):
