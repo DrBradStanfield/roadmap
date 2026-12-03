@@ -7,7 +7,7 @@ import { numberJson } from './entry';
 
 /** The engine's number door, as the phone reads it. */
 const readNumber = (text: string): number | undefined => JSON.parse(numberJson(text)) ?? undefined;
-import { metricHistory } from './my-data-forms';
+import { metricHistory, planOf } from './my-data-forms';
 import { readUnitChoices } from './unit-choices';
 import { applyEditJson, healthWritesJson, planJson, schemaVersion as engineSchemaVersion, screenJson } from './entry';
 import { createLabValue, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -233,11 +233,12 @@ describe('myData rows: target and previous value (US-62 AC8, AC9)', () => {
     expect(minor).toMatchObject({ latest: { value: '121/79' }, previous: '128/82', target: null });
   });
 
-  it('gives a lone-half latest pressure no previous, so no bracket sits beside the dash (US-25 AC17)', () => {
+  it('shows the newest complete reading over a newer lone half, graded, with the complete one before it (US-07 AC30)', () => {
     const file = adult();
     const sys = file.measurements.find((row) => row.id === idOf(file, 'systolic_bp', '2026-10-02'))!;
     const lone = { ...file, measurements: [...file.measurements, { ...sys, id: 'lone-sys', value: 135, recordedAt: '2026-10-20', createdAt: NOW }] };
-    expect(rows(myData(lone, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '135/–', day: '2026-10-20' }, previous: null });
+    expect(rows(myData(lone, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '121/79', day: '2026-10-02' }, previous: '128/82', status: 'warn' });
+    expect(rows(myData(lone, NOW)).get('blood_pressure')?.trend).toEqual([128, 121]);
     // A full pair after it takes the last complete pair before it, skipping the half-pair day.
     const fixed = edited(lone, { kind: 'bloodPressure', systolic: 118, diastolic: 76, day: '2026-10-21', replace: false });
     expect(rows(myData(fixed, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '118/76' }, previous: '121/79' });
@@ -324,7 +325,7 @@ describe('myData rows: grade and spoken grade (US-62 AC8, US-25 AC17)', () => {
     expect(minor.get('waist')?.status).not.toBeNull();
   });
 
-  it('grades the blood pressure it shows when a merge left two active rows per half on one day (adversary R1)', () => {
+  it('grades the blood pressure it shows when a merge left two active rows per half on one day (adversary R1): the one merge keeps, the plan\'s and the web\'s pick too (US-07 AC30)', () => {
     const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
       { kind: 'profile', sex: 'male', birthYear: 1970, height: 180 },
       { kind: 'bloodPressure', systolic: 118, diastolic: 76, day: '2026-10-02', replace: false });
@@ -334,6 +335,7 @@ describe('myData rows: grade and spoken grade (US-62 AC8, US-25 AC17)', () => {
     }
     const pressure = myData(file, NOW).vitals.find((row) => row.metric === 'blood_pressure')!;
     expect(pressure).toMatchObject({ latest: { value: '150/95' }, status: 'bad', gradeWords: 'high' });
+    expect(planOf(file, NOW, {})?.plan.inputs).toMatchObject({ systolicBp: 150, diastolicBp: 95 });
   });
 
   it('grades a blood pressure with a half saved as a limit only when certain, and an exact pair as before (US-25 AC17, US-12 AC21)', () => {
@@ -359,9 +361,10 @@ describe('myData rows: grade and spoken grade (US-62 AC8, US-25 AC17)', () => {
   it('grades no HDL without sex, and no half-entered blood pressure (US-62 AC13, US-25 AC17)', () => {
     const noSex = rows(myData(edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'add', metric: 'hdl', value: 0.8, day: '2026-10-01' }), NOW));
     expect(noSex.get('hdl')).toMatchObject({ status: null, gradeWords: null });
+    // A newer half day is no reading (US-07 AC30): the row grades the complete one before it.
     const half = adult();
     half.measurements.push({ ...half.measurements.find((row) => row.metricType === 'systolic_bp')!, id: 'half', recordedAt: '2026-10-10', value: 150 });
-    expect(rows(myData(half, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '150/–' }, status: null, gradeWords: null });
+    expect(rows(myData(half, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '125/82' }, status: 'warn', gradeWords: 'above target' });
   });
 });
 
@@ -1035,10 +1038,10 @@ describe('odd rows the migration keeps (adversary R2, R3)', () => {
 // is never labelled as the one the plan uses.
 describe('metricHistory and the plan\'s exclusions (Codex R2)', () => {
   it('says the plan does not use an excluded current value', () => {
-    let file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1966, height: 180 }, { kind: 'add', metric: 'systolic_bp', value: 120, day: '2026-09-01' });
+    let file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1966, height: 180 }, { kind: 'bloodPressure', systolic: 120, diastolic: 80, day: '2026-09-01', replace: false });
     expect(metricHistory(file, 'systolic_bp', NOW).excluded).toBe(false);
-    const row = file.measurements[0];
-    file = { ...file, measurements: [{ ...row, value: 400 }] };
+    const row = file.measurements.find((m) => m.metricType === 'systolic_bp')!;
+    file = { ...file, measurements: file.measurements.map((m) => (m === row ? { ...row, value: 400 } : m)) };
     const history = metricHistory(file, 'systolic_bp', NOW);
     expect(history.excluded).toBe(true);
     expect(history.rows[0].current).toBe(true);

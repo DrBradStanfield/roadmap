@@ -72,10 +72,8 @@ async function webSide(file: RoadmapFile) {
     return (confirmed as Partial<HealthInputs>)[field] !== undefined || !saved ? null : dayOf(saved.recordedAt);
   };
   const planInputs = withLabEgfr(effective, inputDay('creatinine', 'creatinine'), labEgfrOf(store.loadLabValues()), localDay(new Date()));
-  const today = localDay(new Date());
-  const pressureDays = { systolicBp: inputDay('systolicBp', 'systolic_bp') ?? today, diastolicBp: inputDay('diastolicBp', 'diastolic_bp') ?? today };
   const basis = planInputs.heightCm ? planFromInputs({
-    inputs: planInputs, pressureDays, unitSystem, medications: medicationsToInputs(latest.medications),
+    inputs: planInputs, unitSystem, medications: medicationsToInputs(latest.medications),
     screenings: screeningsToInputs(latest.screenings, new Date()), psaRows: store.loadAllHistory(), unitOverrides: {}, now: new Date(),
   }).basis : null;
   return { inputs, effective, basis, medications: latest.medications, screenings: latest.screenings, unitSystem };

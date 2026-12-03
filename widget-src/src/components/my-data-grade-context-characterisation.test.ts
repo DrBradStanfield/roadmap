@@ -77,14 +77,12 @@ async function webContext(file: RoadmapFile) {
     return confirmed[field] !== undefined || !saved ? null : dayOf(saved.recordedAt);
   };
   const planInputs = withLabEgfr(effective, inputDay('creatinine', 'creatinine'), labEgfrOf(store.loadLabValues()), localDay(new Date()));
-  const today = localDay(new Date());
-  const pressureDays = { systolicBp: inputDay('systolicBp', 'systolic_bp') ?? today, diastolicBp: inputDay('diastolicBp', 'diastolic_bp') ?? today };
   let planBasis = null;
   if (planInputs.heightCm) {
     // HealthTool's results memo: the shared planFromInputs on what the page holds (US-30 AC10).
     const now = new Date();
     planBasis = planFromInputs({
-      inputs: planInputs, pressureDays, unitSystem: unitSystemOf(file.profile), medications: medicationsToInputs(latest.medications),
+      inputs: planInputs, unitSystem: unitSystemOf(file.profile), medications: medicationsToInputs(latest.medications),
       screenings: screeningsToInputs(latest.screenings, now), psaRows: history, unitOverrides: {}, now,
     }).basis;
   }
