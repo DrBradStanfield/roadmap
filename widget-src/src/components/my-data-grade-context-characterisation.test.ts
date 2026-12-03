@@ -27,8 +27,9 @@ import { NOW, RECORDS } from './my-data-records.fixture';
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(NOW)); });
 afterAll(() => { vi.useRealTimers(); });
 
-/** The fixture's records, plus three this context turns on: a plan with no sex, an 18th birthday this
- *  month, and a hand-edited sex the record cannot read. */
+/** The fixture's records, plus five this context turns on: a plan with no sex, an 18th birthday this
+ *  month and one next month, a sex with no birth year, and a hand-edited sex the record cannot read.
+ *  eighteenNextMonth and sexNoBirthYear came after the move; their snapshots were written on main's production code. */
 const CASES: Record<string, () => RoadmapFile> = {
   ...RECORDS,
   noSexWithHeight: () => {
@@ -38,6 +39,15 @@ const CASES: Record<string, () => RoadmapFile> = {
   eighteenThisMonth: () => {
     const file = RECORDS.minor();
     return { ...file, profile: { ...file.profile, birthYear: 2008, birthMonth: 11 } };
+  },
+  eighteenNextMonth: () => {
+    const file = RECORDS.minor();
+    return { ...file, profile: { ...file.profile, birthYear: 2008, birthMonth: 12 } };
+  },
+  sexNoBirthYear: () => {
+    const file = RECORDS.minor();
+    const { birthYear: _y, birthMonth: _m, ...profile } = file.profile;
+    return { ...file, profile };
   },
   handEditedSex: () => {
     const file = RECORDS.decade();
