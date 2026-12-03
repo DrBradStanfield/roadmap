@@ -1,10 +1,10 @@
 /**
- * Drift guard: the Sentry scrub logic is duplicated in the repo-root
- * `instrument-scrub.mjs` (a self-contained plain-ESM copy that `instrument.server.mjs`
- * imports, because it runs outside the bundle in Docker where the @roadmap/health-core
- * workspace/dist isn't available — see that file's header). This test asserts the copy
- * behaves IDENTICALLY to the health-core source. If you change scrub behaviour or the
- * sensitive-key lists in either file, update BOTH or this fails.
+ * Drift guard: the repo-root `instrument-scrub.mjs` is generated from the health-core scrub
+ * source by `tools/generate-instrument-scrub.mjs` (esbuild) as one plain-ESM file, because
+ * `instrument.server.mjs` imports it outside the bundle in Docker, where the @roadmap/health-core
+ * workspace/dist isn't available (see that file's header). This test asserts the generated file
+ * behaves IDENTICALLY to the source. Never edit it by hand: change the source and regenerate;
+ * tools/generate-instrument-scrub.test.ts fails CI when it is stale.
  */
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
@@ -18,7 +18,7 @@ import { foldName, LAB_CATALOG, normalizeLabUnit } from './lab-catalog';
 import * as copy from '../../../instrument-scrub.mjs';
 
 // One field per sensitive key currently redacted by the source. If health-core's list grows,
-// add the key here AND to instrument-scrub.mjs (the in-code comments say so).
+// add the key here, then regenerate instrument-scrub.mjs.
 const SENSITIVE_SAMPLE: Record<string, unknown> = {
   content_md: 'document text', document_type: 'lab_report',
   weightKg: 80, weight_kg: 80, weight: 80,

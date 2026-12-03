@@ -10,6 +10,7 @@ import {
   chatMedicationChange, MEDICATION_ANSWERS, readProposedEdits, unsavedProfile,
   type ChatMedicationRow, type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit,
 } from '../../packages/health-core/src/chat-edits';
+import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 import { FIELD_TO_METRIC, METRIC_LABELS } from '../../packages/health-core/src/mappings';
 import { latestDayOnEarth } from '../../packages/health-core/src/merge';
 import { isActive } from '../../packages/health-core/src/blood-tests';
@@ -306,6 +307,6 @@ function dayText(day: string, today: string): string {
 }
 
 function isRealDay(day: unknown): day is string {
-  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  if (typeof day !== 'string' || !ISO_DATE.test(day)) return false;
   return new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day;
 }
