@@ -12,7 +12,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// SHA-256 of the table file's bytes these copies were checked against. After a regenerated
     /// table, check the copies against each changed value, then update this pin.
-    static let tableSHA256 = "f2d4b7a3571ebef51759c4cc0ac1677273c6a4eff5d1885f354061b4515553c3"
+    static let tableSHA256 = "883ee4b8f7fecdbef4d68d80061ee1074a16f3461c153d768099292cb74b4eba"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -50,6 +50,11 @@ final class SharedConstantsTableTests: XCTestCase {
     func testTheBloodPressurePauseIsHealthCores_US25_AC42() throws {
         let ms = try XCTUnwrap(try table()["advancePauseMs"] as? Int)
         XCTAssertEqual(SystolicAdvance.pause, .milliseconds(ms), "ADVANCE_PAUSE_MS")
+    }
+
+    /// US-25 AC43: Lp(a)'s unit menu offers health-core's LPA_UNITS, in the web's order.
+    func testTheLpaUnitsAreHealthCores_US25_AC43() throws {
+        XCTAssertEqual(RecordStore.lpaUnits, try XCTUnwrap(try table()["lpaUnits"] as? [String]), "LPA_UNITS")
     }
 
     /// Only the light values: the web defines no dark ones, and the phone keeps its own.

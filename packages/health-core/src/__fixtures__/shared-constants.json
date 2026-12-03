@@ -81,5 +81,10 @@
     "lpa": "#B2598C",
     "diastolic_bp": "#D37A70"
   },
-  "labTint": "#6680A6"
+  "labTint": "#6680A6",
+  "lpaUnits": [
+    "nmol/L",
+    "mg/dL",
+    "mg/L"
+  ]
 }
