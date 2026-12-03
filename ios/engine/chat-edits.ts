@@ -14,6 +14,7 @@ import { chatMedicationChange, readProposedEdits, unsavedProfile, type ChatMedic
 import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 import { FIELD_TO_METRIC, METRIC_LABELS } from '../../packages/health-core/src/mappings';
 import { latestDayOnEarth } from '../../packages/health-core/src/merge';
+import { SHORT_MONTHS } from '../../packages/health-core/src/record-time';
 import { isActive } from '../../packages/health-core/src/blood-tests';
 import { appendMeasurement, correctValue, findActiveInSlot, measurementValueFault, resolveRecordedAt } from '../../packages/health-core/src/record-edits';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
@@ -300,13 +301,11 @@ function heightText(cm: number, system: 'si' | 'conventional'): string {
   return `${feet} ft ${inches} in`;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 /** "today", "on 2 Nov", or "on 2 Nov 2025" in another year. */
 function dayText(day: string, today: string): string {
   if (day === today) return 'today';
   const [year, month, date] = day.split('-');
-  return `on ${Number(date)} ${MONTHS[Number(month) - 1] ?? month}${year === today.slice(0, 4) ? '' : ` ${year}`}`;
+  return `on ${Number(date)} ${SHORT_MONTHS[Number(month) - 1] ?? month}${year === today.slice(0, 4) ? '' : ` ${year}`}`;
 }
 
 function isRealDay(day: unknown): day is string {

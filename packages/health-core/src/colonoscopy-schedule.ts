@@ -10,10 +10,10 @@
  */
 import { getPostFollowupDueDate, type ScreeningInputs, type Suggestion } from './types';
 import { chainKeys, opensFollowup, ruleOf } from './screening-rules';
+import { SHORT_MONTHS } from './record-time';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** A due month as every screening card prints it: "Jul 2029". */
-export const monthLabel = (d: Date): string => `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+export const monthLabel = (d: Date): string => `${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 
 const CARDS = {
   addDate: { title: 'Add your colonoscopy date', description: "You've marked your colonoscopy as done. Add the month it was done to see when your next colonoscopy is due." },
