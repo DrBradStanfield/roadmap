@@ -32,7 +32,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R22 | Value page Add fields read-only while saving | done | nothing (lead H301, US-03 AC2b) | 2060 | |
 | R10 | Delete all my data and Log off from every failure screen | part done | H122 (design first, iPhone erase series); H123a, the iPhone's cannot-start screen (decided, not started) | 2158 (H123, the web crash screen) | |
 | R16 | The phone reads its constants and rules from the engine | part done | M1 M2 M3 M5 M7 M9 M11 M16 U14, several PRs (M4 and M14 done) | 2365 | |
-| R11 | After a remote erase the questions cover waits on one sheets-closed state | open | leads S16, S65, S71; iPhone erase series | none | |
+| R11 | After a remote erase the questions cover waits on one sheets-closed state | part done | S65's deeper sheets (a value's page, sections) and S71 (design note first); S16 done | 2436 | |
 | R15 | Chat history open is one state that retries | held | lead A2's two lines and marker | 1643, 2078 merged; 2151 held | PR 2151, which failed its final review re-check on 2026-11-26 and needs a design for a save state for each chat message |
 | R19 | Reminders toggle is one union; the switch hold one state | blocked | the switch hold only (lead A4); toggle done (H116, US-17 AC18) | 2058 | R1 (owner's order: R1, then the hold union, behaviour kept; R9 is done) |
 | R21 | One page-hide path | done | nothing (lead H92) | 2095, 2097 | |
