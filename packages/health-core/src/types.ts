@@ -150,8 +150,6 @@ export const STATIN_NAMES = [
   { value: 'not_tolerated', label: 'Not tolerated' },
 ] as const;
 
-export type StatinNameValue = typeof STATIN_NAMES[number]['value'];
-
 /**
  * Potency equivalency table: approximate % LDL-C reduction per dose.
  * Based on BPAC 2021 statin potency table.
@@ -285,8 +283,6 @@ export const GLP1_NAMES = [
   { value: 'no', label: 'No' }, { value: 'not_tolerated', label: 'Not tolerated' },
 ] as const;
 
-export type Glp1NameValue = typeof GLP1_NAMES[number]['value'];
-
 // ===== GLP-1 Escalation Configuration =====
 
 /** The most potent GLP-1 drug — used as the switch target in escalation. */
@@ -328,8 +324,6 @@ export const SGLT2I_NAMES = [
   { value: 'canagliflozin', label: 'Canagliflozin (Invokana)' },
   { value: 'no', label: 'No' }, { value: 'not_tolerated', label: 'Not tolerated' },
 ] as const;
-
-export type Sglt2iNameValue = typeof SGLT2I_NAMES[number]['value'];
 
 // ===== Metformin Configuration =====
 

@@ -1,4 +1,5 @@
 import type { HealthUploadAPI } from '../upload-entry';
+import { HOST_ROOT, resolveUploadUrl } from './host-page';
 
 /** A loader for the upload bundle (upload-entry.ts), added lazily on first use.
  *  Each loader caches its promise, which prevents duplicate script injection. */
@@ -8,8 +9,7 @@ export function createUploadBundleLoader(): () => Promise<HealthUploadAPI> {
     if (window.HealthUpload) return Promise.resolve(window.HealthUpload);
     if (loadPromise) return loadPromise;
 
-    const root = document.getElementById('health-tool-root');
-    const src = root?.dataset.uploadUrl;
+    const src = resolveUploadUrl(document.getElementById(HOST_ROOT.tool));
     if (!src) return Promise.reject(new Error('Upload bundle URL not found'));
 
     loadPromise = new Promise((resolve, reject) => {

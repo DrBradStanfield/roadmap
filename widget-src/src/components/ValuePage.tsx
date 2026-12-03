@@ -185,7 +185,8 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
       {readings.length === 0 ? <p className="md-page-empty">No values yet.</p> : (
         <ul className="md-history">
           {readings.map((r, i) => (
-            <li key={subject.kind === 'bp' ? r.day : r.id} className="md-history-row">
+            // A day's row is kept by its day, so a correction's new row keeps the focus (US-04 AC7).
+            <li key={subject.kind === 'lab' ? r.id : r.day} className="md-history-row">
               <span id={`${titleId}day${i}`} className="md-history-day">{formatShortDate(r.day)}</span>
               {subject.kind === 'bp' ? (
                 <span className="md-history-bp">
