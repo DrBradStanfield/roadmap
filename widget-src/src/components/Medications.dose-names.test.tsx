@@ -9,7 +9,7 @@ import type { LipidMarker } from '@roadmap/health-core/suggestions';
 import { MEDICATION_TEXT } from '@roadmap/health-core/input-form';
 import { LipidMedications } from './LipidMedications';
 import { WeightMedications } from './WeightMedications';
-import type { PlanBasis } from './InputPanel';
+import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import type { Placement } from './MyHealth';
 
 afterEach(cleanup);

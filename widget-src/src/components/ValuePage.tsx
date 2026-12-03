@@ -16,6 +16,7 @@ import { groupLabValues, savedLabText } from '@roadmap/health-core/lab-series';
 import { limitText, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
 import { limitUngraded, pressureStatus, valueStatus } from '@roadmap/health-core/row-grade';
 import { rowTarget } from '@roadmap/health-core/row-target';
+import { creatinineLinkShows } from '@roadmap/health-core/egfr-links';
 import { blockBadNumericKeys, blockNonIntegerKeys, bpSysAdvance, readTypedValue, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import { pressureReadings, readingsOf, type DayReading } from '../lib/my-data-rows';
@@ -155,7 +156,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
       {pageKey === 'creatinine' && labEgfrHeld && (
         <button type="button" className="md-foot-btn md-page-link" onClick={() => onOpen({ kind: 'lab', seriesKey: LAB_EGFR })}>Lab eGFR results</button>
       )}
-      {isLabEgfr(subject) && (
+      {isLabEgfr(subject) && creatinineLinkShows([...activeRowIndex(history).values()]) && (
         <button type="button" className="md-foot-btn md-page-link" onClick={() => onOpen({ kind: 'core', metric: 'creatinine' })}>Creatinine</button>
       )}
 
@@ -365,8 +366,8 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
             <input ref={firstRef} type="text" inputMode="numeric" aria-label="Systolic (top number)" value={text} readOnly={saving} onKeyDown={blockNonIntegerKeys}
                    onChange={e => {
                      typed(setText)(e);
-                     const adv = bpSysAdvance(e.target.value);
-                     advanceToDia(dia === '' && adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
+                     const adv = bpSysAdvance(e.target.value, dia);
+                     advanceToDia(adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
                    }}/>
             <span aria-hidden="true">/</span>
             <input ref={diaRef} type="text" inputMode="numeric" aria-label="Diastolic (bottom number)" value={dia} readOnly={saving} onKeyDown={blockNonIntegerKeys}
@@ -377,7 +378,8 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
       )}
       {taken && <p className="md-add-note">This day has {takenText} already. Saving corrects it.</p>}
       {form.kind === 'ready' && form.message && <p className="error-message" role="alert">{form.message}</p>}
-      <button type="submit" className="md-add-save" disabled={saving}>{taken ? 'Save correction' : 'Add'}</button>
+      {/* Busy, not disabled, while the save runs: a disabled button drops the focus (US-03 AC11); the claim refuses a second press. */}
+      <button type="submit" className="md-add-save" aria-disabled={saving}>{taken ? 'Save correction' : 'Add'}</button>
     </form>
   );
 }

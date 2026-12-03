@@ -47,7 +47,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R27 | AppleHealthSync run state as one union | done | nothing (lead H27 closed 2026-12-02): the union landed in PR 1694; `started` is a once-per-launch install guard and `asking` a claim, neither a mode | 1694 | |
 | R28 | YouTube bot lifecycle as one union; cleanup keeps skips | done | nothing (leads H49, H48) | 1866, 2087 | |
 | R29 | iPhone chat: a failed thread read is one state | done | nothing (lead C24, US-52 AC17); in the next iPhone build | 2202 | |
-| R30 | BP systolic auto-advance rule once in health-core | part done | the web half (lead H73): `useBpPair.ts` and `ValuePage.tsx` still check the diastolic themselves; `ValuePage.tsx` waits on held PR 2146 | 2203 | web half: PR 2146, which failed its final review re-check on 2026-11-26 and needs a design for the Add form's outcome classified in the engine |
+| R30 | BP systolic auto-advance rule once in health-core | part done | the web half (lead H73) is in PR 2433 (US-02 AC13): both web callers pass the diastolic to `bpSysAdvance`; done once it merges | 2203, 2433 | |
 | R31 | Confirmed-values tests get positive controls | done | nothing (lead H95) | 2123 | |
 | R32 | Land the open PRs | held | A29 in draft PR 1788 (behind main, conflicting since 14 Nov); H108 done | 2059 merged (from closed 1778); 1788 held | PR 1788 (its `drive.ts` also in PR 2099) |
 
@@ -69,7 +69,7 @@ to 2343, 2347, 2349 and 2367). Glossary PR 1968, which edited `widget-src/standa
 
 Closed since the last check: R20's iPhone half (lead A25, PR 2360) and R27 (lead H27, no code: the union is PR 1694).
 
-Not independent today: R4 (files held PR 2155 edits), R30's web half (held PR 2146), R1, R3, R17, R19, R32, R33
+Not independent today: R4 (files held PR 2155 edits), R1, R3, R17, R19, R32, R33
 (blocked above).
 
 ### The 25 Nov triage
@@ -237,8 +237,7 @@ which waits for Brad's look.
   says so in the web's words and keeps Send locked.
 - **R30** iPhone half built (US-02 AC12, lead H73): the rule moved to health-core `bp-advance.ts`,
   the sheet asks it through the optional door `bpSysAdvance` and holds its move as one `SystolicAdvance` state.
-  Web half left: `ValuePage.tsx` and `useBpPair.ts` still check the diastolic
-  themselves and could pass it to `bpSysAdvance` instead; `ValuePage.tsx` waits on held PR 2146.
+  Web half: PR 2433 (US-02 AC13, 2026-12-03); held PR 2146 was closed, so `ValuePage.tsx` was free.
 - **R29, R30 and M13 merged** in batch PR 2249 (9d39fc7ec) with PRs 2202, 2203 and 2204. Proof on the batch:
   iPhone unit tests 1206 passed, 0 failed, in both time zones; the full UI suite 33 of 33. Not yet deployed or
   released to the engine at this check.
