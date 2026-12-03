@@ -302,7 +302,10 @@ function mainView(view: ReturnType<typeof uploadView>, s: UploadState) {
   };
 }
 
-const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 24);
+/** US-62 AC52 put three labels in sentence case after the golden was taken: main's words go back before the hash, so that rename alone is excused. */
+const MAIN_LABELS: ReadonlyArray<readonly [string, string]> = [['LDL cholesterol', 'LDL Cholesterol'], ['HDL cholesterol', 'HDL Cholesterol'], ['Total cholesterol', 'Total Cholesterol']];
+const asMainLabels = (text: string) => MAIN_LABELS.reduce((t, [now, was]) => t.replaceAll(now, was), text);
+const hash = (text: string) => createHash('sha256').update(asMainLabels(text)).digest('hex').slice(0, 24);
 
 describe('US-13 AC24: PR 0 is inert with none of its choices set', () => {
   it(`uploadReview, uploadView and uploadSavePlan answer as main did, for ${SEEDS} seeds on both platforms`, () => {
