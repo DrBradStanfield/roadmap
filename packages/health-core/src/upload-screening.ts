@@ -15,7 +15,7 @@ import { longDate } from './upload-text';
 import { isScreeningEligible } from './types';
 import { SCREENING_KEYS } from './upsert-schemas';
 
-/** The screening table's last-date keys (validation.ts SCREENING_KEYS): a box is offered, and a date written, only for these. */
+/** The screening table's last-date keys (upsert-schemas.ts SCREENING_KEYS): a box is offered, and a date written, only for these. */
 const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) => k.endsWith('_last_date')));
 /** A key in the screening table that a letter's box may write. */
 export const isScreeningDateKey = (key: string): boolean => LAST_DATE_KEYS.has(key);
