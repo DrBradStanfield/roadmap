@@ -53,8 +53,9 @@ final class SharedConstantsTableTests: XCTestCase {
     }
 
     /// US-25 AC43: Lp(a)'s unit menu offers health-core's LPA_UNITS, in the web's order.
-    func testTheLpaUnitsAreHealthCores_US25_AC43() throws {
-        XCTAssertEqual(RecordStore.lpaUnits, try XCTUnwrap(try table()["lpaUnits"] as? [String]), "LPA_UNITS")
+    @MainActor func testTheLpaUnitsAreHealthCores_US25_AC43() throws {
+        let units = RecordStore.lpaUnits
+        XCTAssertEqual(units, try XCTUnwrap(try table()["lpaUnits"] as? [String]), "LPA_UNITS")
     }
 
     /// Only the light values: the web defines no dark ones, and the phone keeps its own.
