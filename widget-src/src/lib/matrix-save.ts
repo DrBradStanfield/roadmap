@@ -18,6 +18,7 @@
 //     matrix never sends two values for one slot, it shows them as an error.
 
 import { pressureInverted } from '@roadmap/health-core/validation';
+import { activeBySlot as activeRowIndex, slotOf } from '@roadmap/health-core/day-readings';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { MetricType } from '@roadmap/health-core/units';
 import { cellFromSI, cellText, sameAsSaved, type CellUnit } from './blood-test-cell';
@@ -41,19 +42,9 @@ export type CorrectFn = (id: string, newValue: number, erase: string) => Promise
  *  value landed or changed nothing. */
 export type Refused = Map<string, Exclude<CorrectStatus, 'ok'>>;
 
-/** A (day, metric) slot, as `Refused` and `activeRowIndex` key it. */
-export const slotOf = (date: string, metric: string) => `${date}|${metric}`;
-
-/** Index the active row per (date, metric) from a flat history list. O(N). */
-export function activeRowIndex(history: ApiMeasurement[]): Map<string, ApiMeasurement> {
-  const index = new Map<string, ApiMeasurement>();
-  for (const m of history) {
-    if ((m.status ?? 'active') !== 'active') continue;
-    const key = slotOf(m.recordedAt.slice(0, 10), m.metricType);
-    if (!index.has(key)) index.set(key, m);
-  }
-  return index;
-}
+/** The active row per (date, metric) slot, and the slot key `Refused` uses: health-core's one
+ *  rule, the one My data's rows read (US-62 AC47). */
+export { activeRowIndex, slotOf };
 
 /**
  * Save `tasks` by the rule above. `history` is the store's rows, read just
