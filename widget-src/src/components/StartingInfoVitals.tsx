@@ -18,7 +18,8 @@
 // the matrix's `Sparkline`, `NumericInputCell`, `DraftDateCell`, and `UnitChip`.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type MetricType, type UnitSystem, toCanonicalValue, fromCanonicalValue, formatDisplayValue, getDisplayLabel, bpTargetFor } from '@roadmap/health-core/units';
+import { type MetricType, type UnitSystem, toCanonicalValue, fromCanonicalValue, bpTargetFor } from '@roadmap/health-core/units';
+import { formatDisplayValue, getDisplayLabel } from '@roadmap/health-core/units-display';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { bpStatus, limitUngraded, pressureStatus, valueStatus, type GradeContext, type PressureReading } from '@roadmap/health-core/row-grade';
 import { limitText, LIMIT_NOT_GRADED, type Comparator } from '@roadmap/health-core/lab-limits';

@@ -20,7 +20,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ChatEditTarget } from '../hooks/useChatState';
 import { render, cleanup, fireEvent, waitFor, within, act, type RenderResult } from '@testing-library/react';
-import { formatDisplayValue, toCanonicalValue } from '@roadmap/health-core/units';
+import { toCanonicalValue } from '@roadmap/health-core/units';
+import { formatDisplayValue } from '@roadmap/health-core/units-display';
 import { localDay } from '@roadmap/health-core/merge';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';

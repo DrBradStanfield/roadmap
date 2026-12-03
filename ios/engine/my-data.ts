@@ -32,9 +32,10 @@ import { dayReadings, trendReadings } from '../../packages/health-core/src/day-r
 import { isAlcoholAnswer, type AlcoholAnswer } from '../../packages/health-core/src/types';
 import { readableView, unreadableNote } from '../../packages/health-core/src/readable-rows';
 import {
-  cmToFeetInches, detectUnitSystem, feetInchesToCm, formatDisplayValue, getDisplayLabel, LPA_UNITS, toCanonicalValue, UNIT_DEFS,
-  type LpaUnit, type MetricType, type UnitSystem,
+  LPA_UNITS, toCanonicalValue, UNIT_DEFS, type LpaUnit, type MetricType, type UnitSystem,
 } from '../../packages/health-core/src/units';
+import { cmToFeetInches, feetInchesToCm, formatDisplayValue, getDisplayLabel } from '../../packages/health-core/src/units-display';
+import { detectUnitSystem } from '../../packages/health-core/src/units-locale';
 import { applyPressure, BLOOD_PRESSURE, pressureHistory } from './blood-pressure';
 import { applyChatEdit } from './chat-edits';
 import { EDIT, type Edit, type RefusalReason } from './contract';

@@ -23,7 +23,9 @@ import {
   resolveRecordedAt,
 } from './record-edits';
 import type { RoadmapFile } from './roadmap-file';
-import { formatRange, getDisplayRange, reportedToCanonical, UNIT_DEFS, UNIT_SWAP_FLOORS, type MetricType } from './units';
+import { UNIT_DEFS, type MetricType } from './units';
+import { formatRange, getDisplayRange } from './units-display';
+import { reportedToCanonical, UNIT_SWAP_FLOORS } from './units-reported';
 import { comparatorOf } from './lab-limits';
 import { isAlreadyImported } from './import-documents';
 import type { FileResultsSource } from './mcp-tool-contract';

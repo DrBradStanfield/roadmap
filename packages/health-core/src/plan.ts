@@ -30,9 +30,8 @@ import {
   type Comparator, type InputLimit, type LimitField,
 } from './lab-limits';
 import type { CreatinineDay, HealthInputs, HealthResults, MedicationInputs, ScreeningInputs, SuggestionInputs } from './types';
-import {
-  UNIT_DEFS, formatGradedReading, formatGradedValue, getDisplayLabel, unitSystemOf, type MetricType, type UnitSystem,
-} from './units';
+import { UNIT_DEFS, unitSystemOf, type MetricType, type UnitSystem } from './units';
+import { formatGradedReading, formatGradedValue, getDisplayLabel } from './units-display';
 import { getValidationErrors, PRESSURE_ORDER, sanitizeInputs, validateHealthInputs } from './validation';
 
 /** This project, named once. Every URL that points at the code derives from it. */

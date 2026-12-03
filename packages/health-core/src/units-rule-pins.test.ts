@@ -3,7 +3,9 @@
 // showed the line could change with every existing test still passing.
 // Current behaviour only; nothing here proposes a different line.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LIPID_TREATMENT_TARGETS, detectUnitSystem, formatGradedValue, formatTargetLine } from './units';
+import { LIPID_TREATMENT_TARGETS } from './units';
+import { formatGradedValue, formatTargetLine } from './units-display';
+import { detectUnitSystem } from './units-locale';
 
 afterEach(() => {
   vi.unstubAllGlobals();

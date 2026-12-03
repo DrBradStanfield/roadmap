@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { describe, it, expect, vi } from 'vitest';
 import { buildChatContextJson } from './chat-context';
-import { reportedToCanonical } from './units';
+import { reportedToCanonical } from './units-reported';
 import { EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL } from './chat-edits';
 import {
   runRoadmap, roadmapResultText, roadmapToolResults, withRoadmapRound,

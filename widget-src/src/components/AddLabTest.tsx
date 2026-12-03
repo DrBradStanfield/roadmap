@@ -8,7 +8,7 @@
 // number reads as the matrix says it.
 
 import { useEffect, useReducer, useState, type MutableRefObject } from 'react';
-import { canonicalToReported } from '@roadmap/health-core/units';
+import { canonicalToReported } from '@roadmap/health-core/units-reported';
 import { commaQuestion, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { displayLabUnit, LAB_CATALOG, LAB_GROUPS, labNameForUnit, resolveLabCatalogEntry } from '@roadmap/health-core/lab-catalog';
 import { labRangeMessage } from '@roadmap/health-core/cell-unit';

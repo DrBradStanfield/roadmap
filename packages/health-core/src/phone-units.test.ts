@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { phoneUnitSystem } from './phone-units';
-import { detectUnitSystem } from './units';
+import { detectUnitSystem } from './units-locale';
 
 // US-05 AC8: the phone's starting units, the web's rule with the measurement system as an input.
 // Each row: [BCP 47 tag as the iPhone sends it, time zone, measurement system, the region's own

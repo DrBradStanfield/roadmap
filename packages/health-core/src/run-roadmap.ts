@@ -17,7 +17,8 @@
  */
 import * as z from './zod';
 import type { HealthInputs } from './types';
-import { reportedToCanonical, toCanonicalValue, UNIT_SWAP_FLOORS, type MetricType, type UnitSystem } from './units';
+import { toCanonicalValue, type MetricType, type UnitSystem } from './units';
+import { reportedToCanonical, UNIT_SWAP_FLOORS } from './units-reported';
 import { FIELD_TO_METRIC } from './mappings';
 import { fieldBounds, inRange, PRESSURE_ORDER, pressureInverted, sanitizeInputs } from './validation';
 import { ISO_DATE, isDraftPoint } from './measurement-history';

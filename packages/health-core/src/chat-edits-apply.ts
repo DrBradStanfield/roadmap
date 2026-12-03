@@ -4,7 +4,8 @@
  * network. Split out of chat-edits.ts (pure move).
  */
 import * as z from './zod';
-import { formatHeightDisplay, type UnitSystem } from './units';
+import { type UnitSystem } from './units';
+import { formatHeightDisplay } from './units-display';
 import { ESCALATION_KEY_OF, MEDICATION_KEYS, UNANSWERED_OF } from './validation';
 import { isCalendarDay } from './measurement-history';
 import { EDITABLE_FIELDS, type EditableField, type ProposedEdit, type ProposedMedicationEdit, type ProposedProfileEdit } from './chat-edits';

@@ -32,7 +32,7 @@ vi.mock('../lib/server-api', () => ({
 
 import { AddLabTest, addTransition, RECORD_CHANGED, type AddEvent, type AddMode } from './AddLabTest';
 import { AdditionalLabRows } from './AdditionalLabRows';
-import { reportedToCanonical } from '@roadmap/health-core/units';
+import { reportedToCanonical } from '@roadmap/health-core/units-reported';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { validateTypedValue } from '../lib/blood-test-cell';
 
