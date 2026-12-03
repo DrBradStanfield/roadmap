@@ -55,6 +55,7 @@ describe('My health documents (US-73 AC12)', () => {
     ]);
     expect(others[0]).toEqual({
       id: 'with', title: 'Cardiology follow-up', typeLabel: 'Clinic Letter', day: '2026-09-14', content: '# Letter', sourceFileName: 'Letter.pdf',
+      blocks: [{ kind: 'heading', level: 1, text: 'Letter' }],
       original: { name: '2026-09-14 Cardiology follow-up.pdf', mimeType: 'application/pdf', previewName: '2026-09-14 Cardiology follow-up.pdf' },
     });
     expect(others[1]).toMatchObject({ original: null, sourceFileName: null });
@@ -75,7 +76,7 @@ describe('My health documents (US-73 AC12)', () => {
     };
     expect(screen.myData.vitals.find((row) => row.metric === 'weight')?.latest?.value).toBe('80.0');
     expect(screen.myData.documents.others.map((d) => d.id)).toEqual(['valid', 'untyped', 'legacy']);
-    expect(screen.myData.documents.others[2]).toEqual({ id: 'legacy', title: '', typeLabel: 'Clinic Letter', day: null, content: '', sourceFileName: null, original: null });
+    expect(screen.myData.documents.others[2]).toEqual({ id: 'legacy', title: '', typeLabel: 'Clinic Letter', day: null, content: '', blocks: [], sourceFileName: null, original: null });
     expect(screen.myData.documents.others[1]).toMatchObject({ title: 'Old note', typeLabel: 'Document', content: '' });
   });
 
@@ -85,7 +86,7 @@ describe('My health documents (US-73 AC12)', () => {
     const file = { ...newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), documents: [mistyped, doc('valid', { date: '2026-09-14' })] };
     const { others } = documentShelf(file);
     expect(others.map((d) => d.id)).toEqual(['valid', 'mistyped']);
-    expect(others[1]).toEqual({ id: 'mistyped', title: '', typeLabel: 'Document', day: null, content: '', sourceFileName: null, original: null });
+    expect(others[1]).toEqual({ id: 'mistyped', title: '', typeLabel: 'Document', day: null, content: '', blocks: [], sourceFileName: null, original: null });
     expect(() => JSON.stringify(others)).not.toThrow();
   });
 
@@ -105,5 +106,15 @@ describe('My health documents (US-73 AC12)', () => {
 
   it('an empty record lists none', () => {
     expect(shelf([])).toEqual({ scans: [], others: [] });
+  });
+
+  it('US-14 AC17: sends each document\'s blocks under the iPhone\'s rules, a first heading that repeats the title left out', () => {
+    const { others } = shelf([doc('letter', { title: 'Clinic Letter', date: '2026-02-01', extractedText: '# Clinic Letter\n##### Notes\n+ seen\n1) recheck\none\ntwo' })]);
+    expect(others[0].blocks).toEqual([
+      { kind: 'heading', level: 5, text: 'Notes' },
+      { kind: 'bullets', items: ['seen'] },
+      { kind: 'numbered', items: [{ marker: '1)', text: 'recheck' }] },
+      { kind: 'paragraph', text: 'one\ntwo' },
+    ]);
   });
 });

@@ -162,6 +162,8 @@ struct MyData: Decodable {
         let day: String?
         /// The extracted markdown.
         let content: String
+        /// That markdown as the engine's blocks (US-14 AC17); nil from an older engine.
+        var blocks: SentBlocks? = nil
         let sourceFileName: String?
         /// The original in the person's cloud; nil for a text-only row.
         let original: Original?
