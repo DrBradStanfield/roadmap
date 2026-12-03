@@ -199,7 +199,7 @@ struct MetricDetailView: View {
         shown.series == nil ? lpaUnit ?? value.unit ?? shown.unit : value.unit ?? shown.unit
     }
 
-    /// The row VoiceOver lands on when a correction's sheet closes (H413, US-25 AC40): the value
+    /// The row VoiceOver lands on when a correction's sheet closes (H413, US-25 AC41): the value
     /// itself while still active (nothing saved), else the active row that now holds its day.
     nonisolated static func focusAfterCorrection(of value: MetricHistory.Row, in history: MetricHistory?) -> String? {
         guard let rows = history?.rows else { return nil }

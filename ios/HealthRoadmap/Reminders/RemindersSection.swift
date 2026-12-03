@@ -50,7 +50,7 @@ struct RemindersSection: View {
     enum PermissionRow: Equatable { case openSettings, allow }
 
     /// The row under the switch. A refusal shows the Settings row with reminders off too (S33,
-    /// US-25 AC39): once iOS has its answer, the switch asks again with no sheet, so only Settings can change it.
+    /// US-25 AC40): once iOS has its answer, the switch asks again with no sheet, so only Settings can change it.
     nonisolated static func permissionRow(optedIn: Bool, permission: NotificationPermission?) -> PermissionRow? {
         switch permission {
         case .denied: .openSettings

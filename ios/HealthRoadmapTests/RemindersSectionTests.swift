@@ -1,14 +1,14 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC39 (lead S33): the row under the reminders switch. Once iOS holds a refusal, the
+/// US-25 AC40 (lead S33): the row under the reminders switch. Once iOS holds a refusal, the
 /// switch asks again with no sheet, so the Settings row shows with reminders off too.
 final class RemindersSectionTests: XCTestCase {
-    func testARefusalShowsTheSettingsRowWithRemindersOff_US25_AC39() {
+    func testARefusalShowsTheSettingsRowWithRemindersOff_US25_AC40() {
         XCTAssertEqual(RemindersSection.permissionRow(optedIn: false, permission: .denied), .openSettings)
     }
 
-    func testEveryCaseOfTheRow_US25_AC39() {
+    func testEveryCaseOfTheRow_US25_AC40() {
         let table: [(Bool, NotificationPermission?, RemindersSection.PermissionRow?)] = [
             (true, .denied, .openSettings),
             (false, .denied, .openSettings),
