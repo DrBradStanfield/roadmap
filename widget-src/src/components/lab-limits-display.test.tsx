@@ -136,7 +136,7 @@ describe('US-12 AC20a: the phone blood pressure row', () => {
     ];
     const view = render(<MetricRows rows={[pressureRow(rows, ctx)]} onOpen={() => {}}/>);
     const bp = [...view.container.querySelectorAll('.md-row')]
-      .find(r => r.querySelector('.md-row-label')?.textContent === 'Blood Pressure') as HTMLElement;
+      .find(r => r.querySelector('.md-row-label')?.textContent === 'Blood pressure') as HTMLElement;
     return {
       hollow: bp.querySelectorAll('circle.md-trend-limit').length,
       fills: [...bp.querySelectorAll('.md-row-trend circle')].map(c => c.getAttribute('fill')),

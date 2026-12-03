@@ -903,7 +903,7 @@ describe('US-62 AC12: About you goes low once the onboarding is done and its car
     // The returning layout: the vitals as rows in their topics, the grids hidden but mounted.
     const labels = (topic: string) => Array.from(view.container.querySelectorAll(`[data-topic="${topic}"] .md-row-label`)).map((l) => l.textContent);
     await waitFor(() => expect(labels('weight')).toEqual(['Waist', 'Weight', 'HbA1c']));
-    expect(labels('bloodPressure')[0]).toBe('Blood Pressure');
+    expect(labels('bloodPressure')[0]).toBe('Blood pressure');
     expect(q(view, '.md-table[hidden] .bt-vitals-card')).toBeTruthy();
     openSettings(view.container);
     const about = q(view, '.mh-settings .md-about-you')!;
@@ -1330,7 +1330,7 @@ describe('US-62 AC8 (H71): waist and blood pressure are rows from the start; no 
     expect(q(view, '.mh-page .about-card')).toBeTruthy(); // no landing: About you is still up
     expect(q(view, '#waistCm, #systolicBp, #diastolicBp')).toBeNull();
     expect(rowsOf(view, 'weight')).toEqual([['Waist', 'Add'], ['HbA1c', 'Add']]); // the weight is beside the height, not a row
-    expect(rowsOf(view, 'bloodPressure')[0]).toEqual(['Blood Pressure', 'Add']);
+    expect(rowsOf(view, 'bloodPressure')[0]).toEqual(['Blood pressure', 'Add']);
     expect(tiles(view)).not.toContain('Waist-to-Height');
 
     openRow(view, 'weight', 'Waist');
@@ -1343,7 +1343,7 @@ describe('US-62 AC8 (H71): waist and blood pressure are rows from the start; no 
     fireEvent.click(within(page(view)).getByRole('button', { name: '‹ Back' }));
     await waitFor(() => expect(page(view)).toBeNull(), slow); // Back goes through history: wait for it
 
-    openRow(view, 'bloodPressure', 'Blood Pressure');
+    openRow(view, 'bloodPressure', 'Blood pressure');
     await waitFor(() => expect(within(page(view)).getByLabelText('Systolic (top number)')).toBeTruthy(), slow);
     fireEvent.change(within(page(view)).getByLabelText('Systolic (top number)'), { target: { value: '120' } });
     fireEvent.change(within(page(view)).getByLabelText('Diastolic (bottom number)'), { target: { value: '80' } });
@@ -1352,7 +1352,7 @@ describe('US-62 AC8 (H71): waist and blood pressure are rows from the start; no 
     await waitFor(async () => expect([await activeOn('systolic_bp'), await activeOn('diastolic_bp')]).toEqual([[[120, localToday()]], [[80, localToday()]]]), slow);
     await added(view);
     fireEvent.click(within(page(view)).getByRole('button', { name: '‹ Back' }));
-    await waitFor(() => expect(rowsOf(view, 'bloodPressure')[0]).toEqual(['Blood Pressure', '120/80']), slow);
+    await waitFor(() => expect(rowsOf(view, 'bloodPressure')[0]).toEqual(['Blood pressure', '120/80']), slow);
     expect(rowsOf(view, 'weight')[0][0]).toBe('Waist-to-height');
   });
 

@@ -295,11 +295,19 @@ final class LabSourceTests: XCTestCase {
     // MARK: Checked before reading (US-52 AC10, adversary R3)
 
     /// A folder with no report says so in a folder's words, not a file's.
+    /// It names HEIC, which a folder's walk keeps (US-52 AC21).
     func testAnEmptyFolderIsSaidAsAFolder() async throws {
         let folder = try newFolder("Empty")
         try Data("notes".utf8).write(to: folder.appending(path: "notes.txt"))
         await assertRefused(try await LabFileReader.picked(folder, ask: Self.rules),
-                            "This folder holds no reports the app can read: no PDF, JPEG or PNG.")
+                            "This folder holds no reports the app can read: no PDF, JPEG, PNG or HEIC.")
+    }
+
+    /// A picked file of a kind the app does not read names every kind a picked file is read as,
+    /// HEIC among them (US-52 AC21).
+    func testAFileOfAnotherKindNamesTheKindsAPickedFileIsRead_US52_AC21() async {
+        await assertRefused(try LabFileReader.document(from: Data("notes".utf8), name: "notes.txt", rules: .swift),
+                            "notes.txt is not a PDF, JPEG, PNG, HEIC or ZIP.")
     }
 
     /// A report over its cap in a folder is never read: it goes by its listed size alone, for the
