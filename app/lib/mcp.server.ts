@@ -527,4 +527,3 @@ export async function mcpEndpoint(request: Request, now = new Date().toISOString
   if (!answer) return new Response(null, { status: 202 });
   return Response.json(answer);
 }
-
