@@ -2,6 +2,7 @@
 // golden pins (packages/health-core/src/__fixtures__/upload-decisions.json, unedited), in order.
 import { describe, expect, it } from 'vitest';
 import table from '../../packages/health-core/src/__fixtures__/upload-decisions.json';
+import { fileVerdict } from '../../packages/health-core/src/upload-rules';
 import { uploadVerdictsJson } from './entry';
 
 describe('uploadVerdictsJson (optional door)', () => {
@@ -21,5 +22,14 @@ describe('uploadVerdictsJson (optional door)', () => {
 
   it('answers empty lists for a request that names none', () => {
     expect(JSON.parse(uploadVerdictsJson('{}'))).toMatchObject({ files: [], zipMembers: [] });
+  });
+
+  // US-52 AC19: the reader's other limits and kinds come from the engine, a folder's walk keeping what a direct pick keeps.
+  it('answers the kinds a picked file is read as, with their types, and the reader\'s page and photo limits', () => {
+    const answer = JSON.parse(uploadVerdictsJson('{}'));
+    expect(answer.fileTypes).toEqual({ pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic' });
+    for (const ext of Object.keys(answer.fileTypes)) expect(fileVerdict({ name: `a.${ext}`, bytes: 1, platform: 'phone' }), ext).toBe('keep');
+    for (const ext of ['txt', 'gif', 'zip.txt']) expect(fileVerdict({ name: `a.${ext}`, bytes: 1, platform: 'phone' }), ext).toBe('unsupported');
+    expect(answer.limits).toMatchObject({ pdfPages: 20, textPageChars: 100_000, photoPx: 2000, filesPerPick: 200 });
   });
 });

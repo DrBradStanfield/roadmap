@@ -47,7 +47,8 @@ enum LabFileReader {
         }
     }
 
-    /// The web's limits (IMPORT_LIMITS): pages per PDF, characters per text page, MB per file.
+    /// The web's limits (IMPORT_LIMITS): pages per PDF and characters per text page, read as the
+    /// engine's (`Limits`) and these from an engine before them; MB per file, the app's ceiling.
     static let maxPages = 20
     static let maxTextChars = 100_000
     static let maxFileBytes = 10 * 1024 * 1024
@@ -57,7 +58,7 @@ enum LabFileReader {
     /// The report files in a folder and the folders inside it, with their listed sizes (nil
     /// when not given), walked under a file coordinator so a File Provider lists the folder
     /// onto the phone first (re-check N1). The walk stops at `maxFolderEntries`.
-    static func listed(_ folder: URL) throws -> [(url: URL, size: Int?)] {
+    static func listed(_ folder: URL, kinds: [String: String]) throws -> [(url: URL, size: Int?)] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
         var refused: NSError?
         var walked: Result<[(url: URL, size: Int?)], Error> = .failure(Failure.unreadable(folder.lastPathComponent))
@@ -69,7 +70,7 @@ enum LabFileReader {
                 while let next = walk?.nextObject() {
                     entries += 1
                     guard entries <= maxFolderEntries else { throw Failure.folderTooBig }
-                    guard let file = next as? URL, isReport(file.path),
+                    guard let file = next as? URL, isReport(file.path, kinds: kinds),
                           let values = try? file.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
                     found.append((file, values.fileSize))
                 }
@@ -97,9 +98,9 @@ enum LabFileReader {
         return data
     }
 
-    /// A report file by its name: a PDF or picture, not hidden.
-    static func isReport(_ path: String) -> Bool {
-        lastComponent(path).first != "." && ["pdf", "jpg", "jpeg", "png"].contains(pathExtension(path))
+    /// A report file by its name: one of the engine's `kinds` (`Limits.fileTypes`), not hidden.
+    static func isReport(_ path: String, kinds: [String: String]) -> Bool {
+        lastComponent(path).first != "." && kinds[pathExtension(path)] != nil
     }
 
     /// The web's file cap for a ZIP or folder.
@@ -121,10 +122,10 @@ enum LabFileReader {
         let ext = pathExtension(name)
         let read: Document
         switch ext {
-        case "pdf": read = try pdf(data, name: name)
+        case "pdf": read = try pdf(data, name: name, limits: rules.limits)
         case "jpg", "jpeg", "png", "heic":
             guard let image = UIImage(data: data) else { throw Failure.unreadable(name) }
-            guard let page = redrawn ? Page(type: "image", content: data.base64EncodedString(), mimeType: "image/jpeg") : jpegPage(image)
+            guard let page = redrawn ? Page(type: "image", content: data.base64EncodedString(), mimeType: "image/jpeg") : jpegPage(image, longSide: rules.limits.photoPx)
             else { throw Failure.unreadable(name) }
             read = Document(name: name, pages: [page], truncated: false)
         default: throw Failure.unsupported(name)
@@ -132,12 +133,12 @@ enum LabFileReader {
         return read
     }
 
-    /// The type a browser gives a picked file of each kind, kept with the original.
+    /// The type a browser gives a picked file of each kind, kept with the original: `Limits.today`'s kinds.
     static let mimeTypes = ["pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "heic": "image/heic"]
 
-    private static func pdf(_ data: Data, name: String) throws -> Document {
+    private static func pdf(_ data: Data, name: String, limits: Limits) throws -> Document {
         guard let pdf = PDFDocument(data: data), pdf.pageCount > 0 else { throw Failure.unreadable(name) }
-        let count = min(pdf.pageCount, maxPages)
+        let count = min(pdf.pageCount, limits.pdfPages)
         var pages: [Page] = []
         var cut = false
         for index in 0..<count {
@@ -146,12 +147,12 @@ enum LabFileReader {
             if text.count > textThreshold {
                 let label = "[Page \(index + 1)/\(pdf.pageCount)]\n"
                 // The server counts UTF-16 units, as JavaScript does.
-                let limit = maxTextChars - label.utf16.count
+                let limit = limits.textPageChars - label.utf16.count
                 var kept = String(text.prefix(limit))
                 while kept.utf16.count > limit { kept.removeLast() }
                 cut = cut || kept.count < text.count
                 pages.append(Page(type: "text", content: label + kept, mimeType: nil))
-            } else if let image = render(page), let jpeg = jpegPage(image) {
+            } else if let image = render(page), let jpeg = jpegPage(image, longSide: limits.photoPx) {
                 pages.append(jpeg)
             }
         }
@@ -166,9 +167,9 @@ enum LabFileReader {
         return page.thumbnail(of: CGSize(width: bounds.width * 1.5, height: bounds.height * 1.5), for: .mediaBox)
     }
 
-    /// A JPEG at quality 0.8, the long side at most 2,000 points, as base64.
-    static func jpegPage(_ image: UIImage) -> Page? {
-        jpeg(image).map { Page(type: "image", content: $0.base64EncodedString(), mimeType: "image/jpeg") }
+    /// A JPEG at quality 0.8, the long side at most `longSide` points (the engine's photoPx), as base64.
+    static func jpegPage(_ image: UIImage, longSide: Int = Limits.today.photoPx) -> Page? {
+        jpeg(image, longSide: CGFloat(longSide)).map { Page(type: "image", content: $0.base64EncodedString(), mimeType: "image/jpeg") }
     }
 
     /// The picture as a JPEG at `quality` (0.8), the long side at most `longSide` (2,000) points.

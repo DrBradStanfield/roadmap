@@ -6,6 +6,7 @@
  * (survey D8, D9, D10: later decisions; pinned in __fixtures__/upload-decisions.json).
  * The shared numbers come from IMPORT_LIMITS, which the connector's hints name.
  */
+import { VIEWABLE_KINDS } from './file-kinds';
 import { IMPORT_LIMITS } from './import-hints';
 import { isImportableEntryName } from './lab-extraction';
 
@@ -74,7 +75,11 @@ export type FileVerdict = 'keep' | 'tooLarge' | 'unsupported' | 'hidden';
 
 /** The phone's readers by extension (LabFileReader.document): PDF and pictures. */
 const PHONE_FILE_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'heic'];
-/** What the phone reads inside a ZIP (LabFileReader.isReport): no .heic. */
+/** The phone's kinds with their types (file-kinds.ts): what a picked file, or a folder's walk, keeps by kind (US-52 AC19). */
+export const PHONE_FILE_TYPES: Readonly<Record<string, string>> = Object.fromEntries(
+  VIEWABLE_KINDS.flatMap((k) => k.extensions.filter((e) => PHONE_FILE_EXTENSIONS.includes(e)).map((e) => [e, k.type])),
+);
+/** What the phone reads inside a ZIP (UploadReaderKit's old Swift member rule): no .heic. */
 const PHONE_MEMBER_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png'];
 
 /** The last path component's extension, lowercased, as Swift's `pathExtension` reads it: '' for none or a leading dot alone. */

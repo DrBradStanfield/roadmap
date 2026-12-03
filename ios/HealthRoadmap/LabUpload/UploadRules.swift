@@ -12,6 +12,19 @@ extension LabFileReader {
         case keep, tooLarge, unsupported, hidden
     }
 
+    /// The reader's limits and kinds, from the engine's answer (US-52 AC19): pages per PDF, characters
+    /// per text page, a picture's long side, files per folder, and each kind a picked file is read as,
+    /// with its MIME type. `today` is what an engine before these fields reads as, and today's engine sends.
+    struct Limits: Equatable, Sendable {
+        let pdfPages: Int
+        let textPageChars: Int
+        let photoPx: Int
+        let filesPerPick: Int
+        let fileTypes: [String: String]
+
+        static let today = Limits(pdfPages: maxPages, textPageChars: maxTextChars, photoPx: 2000, filesPerPick: maxFolderFiles, fileTypes: mimeTypes)
+    }
+
     /// The rules a pick is read with (US-52 AC7): health-core's (upload-rules.ts), answered by the
     /// optional door `uploadVerdictsJson` for exactly the files and ZIP members asked. The shared
     /// upload runs only on an engine that has it (`runsSharedUpload`); an answer that cannot be read
@@ -25,20 +38,28 @@ extension LabFileReader {
         let maxMemberBytes: Int
         let maxMembers: Int
         let maxTotalBytes: Int
+        /// The reader's other limits and kinds (US-52 AC19).
+        let limits: Limits
 
         /// Keeps nothing: every file unsupported, every member hidden, no room in a ZIP.
-        static let none = Rules(file: { _, _ in .unsupported }, member: { _ in .hidden }, maxMemberBytes: 0, maxMembers: 0, maxTotalBytes: 0)
+        static let none = Rules(file: { _, _ in .unsupported }, member: { _ in .hidden }, maxMemberBytes: 0, maxMembers: 0, maxTotalBytes: 0,
+                               limits: Limits(pdfPages: maxPages, textPageChars: maxTextChars, photoPx: 2000, filesPerPick: maxFolderFiles, fileTypes: [:]))
 
         /// The engine's answer to `files` and `members`, or `none` when there is none, it cannot be
         /// read, or a limit in it is not above 0 and at most the app's own ceiling. Names are matched
-        /// by their Unicode scalars, as the engine reads them. A file or member not asked keeps
+        /// by their Unicode scalars, as the engine reads them. A limit or `fileTypes` the answer lacks, or
+        /// holds as nothing, reads as today's (an engine before them, US-52 AC19). A file or member not asked keeps
         /// nothing: never expected, since each read asks for what it then checks.
         init(answer: String?, files: [UploadFile], members: [String]) {
             struct Answer: Decodable {
-                struct Limits: Decodable { let fileBytes: Int; let zipMembers: Int; let folderBytes: Int }
+                struct Limits: Decodable {
+                    let fileBytes: Int, zipMembers: Int, folderBytes: Int
+                    let pdfPages: Int?, textPageChars: Int?, photoPx: Int?, filesPerPick: Int?
+                }
                 let limits: Limits
                 let files: [Verdict]
                 let zipMembers: [Verdict]
+                let fileTypes: [String: String]?
             }
             guard let answer, let read = try? JSONDecoder().decode(Answer.self, from: Data(answer.utf8)),
                   read.files.count == files.count, read.zipMembers.count == members.count,
@@ -49,18 +70,23 @@ extension LabFileReader {
             struct Key: Hashable { let name: [UInt32]; let bytes: Int }
             let fileVerdicts = Dictionary(zip(files.map { Key(name: scalars($0.name), bytes: $0.bytes) }, read.files), uniquingKeysWith: { first, _ in first })
             let memberVerdicts = Dictionary(zip(members.map(scalars), read.zipMembers), uniquingKeysWith: { first, _ in first })
+            let today = Limits.today, positive = { (value: Int?) in value.flatMap { $0 > 0 ? $0 : nil } }
+            let limits = Limits(pdfPages: positive(read.limits.pdfPages) ?? today.pdfPages, textPageChars: positive(read.limits.textPageChars) ?? today.textPageChars,
+                                photoPx: positive(read.limits.photoPx) ?? today.photoPx, filesPerPick: positive(read.limits.filesPerPick) ?? today.filesPerPick,
+                                fileTypes: read.fileTypes.flatMap { $0.isEmpty ? nil : $0 } ?? today.fileTypes)
             self.init(file: { name, bytes in fileVerdicts[Key(name: scalars(name), bytes: bytes)] ?? .unsupported },
                       member: { path in memberVerdicts[scalars(path)] ?? .hidden },
-                      maxMemberBytes: read.limits.fileBytes, maxMembers: read.limits.zipMembers, maxTotalBytes: read.limits.folderBytes)
+                      maxMemberBytes: read.limits.fileBytes, maxMembers: read.limits.zipMembers, maxTotalBytes: read.limits.folderBytes, limits: limits)
         }
 
         init(file: @escaping @Sendable (String, Int) -> Verdict, member: @escaping @Sendable (String) -> Verdict,
-             maxMemberBytes: Int, maxMembers: Int, maxTotalBytes: Int) {
+             maxMemberBytes: Int, maxMembers: Int, maxTotalBytes: Int, limits: Limits = .today) {
             self.file = file
             self.member = member
             self.maxMemberBytes = maxMemberBytes
             self.maxMembers = maxMembers
             self.maxTotalBytes = maxTotalBytes
+            self.limits = limits
         }
     }
 
