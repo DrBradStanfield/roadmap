@@ -369,6 +369,14 @@
    },
    {
     "order": 5,
+    "id": "reduce-alcohol",
+    "priority": "attention",
+    "category": "nutrition",
+    "title": "Reduce alcohol intake",
+    "description": "Reduce and ideally completely stop alcohol intake. Alcohol contributes to weight gain, elevated triglycerides, and increased blood pressure."
+   },
+   {
+    "order": 6,
     "id": "exercise",
     "priority": "info",
     "category": "exercise",
@@ -376,7 +384,7 @@
     "description": "Aim for at least 150 minutes of moderate cardio, or 75 vigorous, or a mix (vigorous minutes count double), plus 2-3 resistance training sessions per week. This combination supports cardiovascular health, muscle mass, and metabolic function."
    },
    {
-    "order": 6,
+    "order": 7,
     "id": "sleep",
     "priority": "info",
     "category": "sleep",
@@ -384,7 +392,7 @@
     "description": "Aim for 7-9 hours of sleep per night. Maintain a consistent sleep schedule, limit screens before bed, and keep your bedroom cool and dark."
    },
    {
-    "order": 7,
+    "order": 8,
     "id": "screening-colorectal",
     "priority": "attention",
     "category": "screening",
@@ -392,7 +400,7 @@
     "description": "Colorectal screening is recommended. From 55, Dr Brad suggests a colonoscopy every 10 years. A FIT test every year is also a good option (American Cancer Society). Discuss with your doctor."
    },
    {
-    "order": 8,
+    "order": 9,
     "id": "screening-prostate",
     "priority": "info",
     "category": "screening",
@@ -400,7 +408,7 @@
     "description": "PSA testing is an option after an informed discussion with your doctor. Benefits and risks vary by individual."
    },
    {
-    "order": 9,
+    "order": 10,
     "id": "screening-dexa",
     "priority": "attention",
     "category": "screening",
@@ -408,7 +416,7 @@
     "description": "Dr Brad recommends a DEXA scan for all women from 50 and all men from 60. This is earlier than official guidelines, which recommend it for women from 65 and men from 70, or earlier with risk factors such as a previous fracture, smoking or certain medicines. A DEXA scan measures bone density and can find osteoporosis before a fracture. Discuss with your doctor."
    },
    {
-    "order": 10,
+    "order": 11,
     "id": "supplement-micronutrient-base",
     "priority": "info",
     "category": "supplements",
@@ -416,7 +424,7 @@
     "description": "A meta-analysis of three COSMOS trial sub-studies (2024) found that a daily multivitamin improved global cognition and episodic memory in older adults. This suggests broad micronutrient support may benefit brain health alongside filling common dietary gaps. The WHO's 2026 dementia guideline recommends against vitamin B, vitamin E, omega-3 and multivitamin-mineral supplements to reduce the risk of cognitive decline and dementia in people without a diagnosed deficiency, a strong recommendation based on moderate-certainty evidence. It kept its earlier recommendation without reassessing supplements, and did not cite the COSMOS trials. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR. Guidelines do not recommend a daily multivitamin for everyone. Taking one is Dr Brad's view. Whether it suits you is worth discussing with your doctor or pharmacist."
    },
    {
-    "order": 11,
+    "order": 12,
     "id": "supplement-creatine",
     "priority": "info",
     "category": "supplements",
@@ -424,7 +432,7 @@
     "description": "One of the most-studied supplements: a meta-analysis found creatine (3–5 g/day) significantly increases muscle strength and lean mass with resistance training. There is also an interesting signal that it may help memory, another possible benefit; formal reviews are mixed, with the clearest benefit in older adults. Whether it suits you is worth discussing with your doctor or pharmacist."
    },
    {
-    "order": 12,
+    "order": 13,
     "id": "supplement-collagen",
     "priority": "info",
     "category": "supplements",
@@ -432,7 +440,7 @@
     "description": "Collagen peptides may improve skin hydration and elasticity (Batool 2026). Whether it suits you is worth discussing with your doctor or pharmacist."
    },
    {
-    "order": 13,
+    "order": 14,
     "id": "supplement-lutein-zeaxanthin",
     "priority": "info",
     "category": "supplements",
@@ -440,7 +448,7 @@
     "description": "Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density. In the AREDS trial, a formula containing beta-carotene slowed the progression of macular degeneration. In AREDS2, lutein and zeaxanthin worked as well as beta-carotene, without beta-carotene's lung cancer signal in former smokers. Whether it suits you is worth discussing with your doctor or pharmacist."
    },
    {
-    "order": 14,
+    "order": 15,
     "id": "supplement-tmg",
     "priority": "info",
     "category": "supplements",
@@ -448,7 +456,7 @@
     "description": "TMG lowers blood homocysteine, according to a meta-analysis of randomized trials. Small trials suggest it may improve strength and power. Whether it suits you is worth discussing with your doctor or pharmacist."
    },
    {
-    "order": 15,
+    "order": 16,
     "id": "supplement-omega3",
     "priority": "info",
     "category": "supplements",
@@ -456,7 +464,7 @@
     "description": "A meta-analysis found omega-3 (EPA/DHA) reduces cardiovascular events and cardiac death. Dr Brad thinks it is reasonable for adults to consider up to 1 g a day of EPA and DHA combined; atrial fibrillation risk rises slightly at that dose and more above it. If you have atrial fibrillation or take a blood thinner, check with your doctor first. In one trial (VITACOG), B vitamins slowed brain atrophy only with good omega-3 levels; another (FACIT) found the reverse. WHO's 2026 guideline recommends against omega-3 supplements to reduce the risk of cognitive decline and dementia in people without a diagnosed deficiency, a strong recommendation based on moderate-certainty evidence. It did not consider the omega-3 analyses of VITACOG or FACIT. It does not address omega-3 for heart health. Whether it suits you is worth discussing with your doctor or pharmacist."
    },
    {
-    "order": 16,
+    "order": 17,
     "id": "supplement-sleep",
     "priority": "info",
     "category": "supplements",
@@ -464,7 +472,7 @@
     "description": "An umbrella review of meta-analyses found melatonin may reduce the time taken to fall asleep and may improve sleep quality, with a good safety profile — useful as part of a good sleep-hygiene routine. Whether it suits you is worth discussing with your doctor or pharmacist."
    },
    {
-    "order": 17,
+    "order": 18,
     "id": "skin-moisturizer",
     "priority": "info",
     "category": "skin",
@@ -472,7 +480,7 @@
     "description": "Use a moisturizer containing ceramides and nicotinamide (vitamin B3) daily. Ceramides restore the skin barrier and reduce wrinkles, while nicotinamide improves hydration and reduces pigmentation."
    },
    {
-    "order": 18,
+    "order": 19,
     "id": "skin-sunscreen",
     "priority": "info",
     "category": "skin",
@@ -480,7 +488,7 @@
     "description": "Apply broad-spectrum SPF 50+ sunscreen daily to exposed skin. Beauty of Joseon Relief Sun SPF50+ PA++++ uses newer-generation chemical filters (Tinosorb S, Uvinul A Plus) that are photostable and do not absorb into the bloodstream."
    },
    {
-    "order": 19,
+    "order": 20,
     "id": "skin-retinoid",
     "priority": "info",
     "category": "skin",
@@ -488,7 +496,7 @@
     "description": "Consider discussing a topical retinoid, such as Adapalene or Tretinoin, with your doctor or pharmacist. Retinoids are well studied for skin texture and collagen, and are used at night with daily sunscreen. They must not be used during pregnancy. Tretinoin needs a prescription."
    },
    {
-    "order": 20,
+    "order": 21,
     "id": "skin-advanced",
     "priority": "info",
     "category": "skin",

@@ -45,6 +45,16 @@ issue, and nothing private.
   unchanged) reads "Prostate screening usually starts at 50. The American Cancer Society recommends starting at 45
   for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor." From
   50 the card is unchanged; the ages, gates, raised-PSA rule, intervals and follow-up do not change (US-06 AC28).
+- Three plan rules (PR 2510, US-07 AC28; the exact before and after put to him by the orchestrator, his answer
+  "yes to all"):
+  - Alcohol card without a waist: "With no waist entered and BMI 27 ... we should have the alcohol card". It now
+    reads the elevated BMI category, so BMI 25 to 29.9 with no waist shows it; a healthy waist still keeps it off.
+    The weight-medicine card keeps its own rule (BMI over 28 or a raised marker), so the two differ on purpose.
+  - Low-salt card and the blood pressure goal: "we should factor in diastolic as well". It shows above the goal of
+    below 120/80 (under 65) or 130/80 (from 65): systolic at or above the target, or diastolic 80 or more, either
+    half on its own. A systolic exactly at the target now counts as above goal.
+  - Cholesterol diet card: "yes, it should follow the top card". It follows the plan's one lipid marker (ApoB, else
+    non-HDL, else LDL-c), so ApoB under target beside an LDL over it no longer shows the card.
 
 2026-11-27, Brad's words in quotes:
 - Medicine names: "Capitals everywhere. Every medicine name gets a capital, in titles and sentences." Every medicine
