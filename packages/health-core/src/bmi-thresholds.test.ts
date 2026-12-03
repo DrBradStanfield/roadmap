@@ -40,7 +40,10 @@ describe('BMI rules all move with BMI_THRESHOLDS (US-64, A2-3)', () => {
 
   it('the alcohol card follows the obese and overweight lines', () => {
     const alcohol = (r: HealthResults) => generateSuggestions(inputs, r).some((s) => s.id === REDUCE_ALCOHOL_ID);
-    expect(alcohol(resultsAt(30.5))).toBe(false);
+    // US-07 AC28: below the obese line, a healthy waist keeps it off and no waist turns it on.
+    expect(alcohol(resultsAt(30.5, { waistToHeightRatio: 0.45 }))).toBe(false);
+    expect(alcohol(resultsAt(30.5))).toBe(true);
+    expect(alcohol(resultsAt(25.5))).toBe(false);
     expect(alcohol(resultsAt(25.5, { waistToHeightRatio: 0.55 }))).toBe(false);
     expect(alcohol(resultsAt(31))).toBe(true);
   });
