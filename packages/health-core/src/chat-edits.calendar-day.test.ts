@@ -1,7 +1,8 @@
 // US-16 AC1b: a chat edit dated to a day the calendar does not have is refused where the edit is
 // parsed, the way an edit whose date is not YYYY-MM-DD already is. Synthetic values.
 import { describe, expect, it, vi } from 'vitest';
-import { parseProposedEdit, parseProposedEdits, readProposedEdits } from './chat-edits';
+import { parseProposedEdit, parseProposedEdits } from './chat-edits';
+import { readProposedEdits } from './chat-edits-apply';
 import { CHAT_VALUES_UNREADABLE, refuseUnreadableEdits } from './chat-edit-refusals';
 import { roadmapToolResults, UNIT_SUSPECT, withRoadmapRound } from './run-roadmap';
 

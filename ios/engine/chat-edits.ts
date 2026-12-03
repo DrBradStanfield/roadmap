@@ -7,9 +7,10 @@
 // from the same function that writes it, so the banner and the write agree.
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import {
-  chatMedicationChange, MEDICATION_ANSWERS, readProposedEdits, unsavedProfile,
-  type ChatMedicationRow, type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit,
+  MEDICATION_ANSWERS,
+  type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit,
 } from '../../packages/health-core/src/chat-edits';
+import { chatMedicationChange, readProposedEdits, unsavedProfile, type ChatMedicationRow } from '../../packages/health-core/src/chat-edits-apply';
 import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 import { FIELD_TO_METRIC, METRIC_LABELS } from '../../packages/health-core/src/mappings';
 import { latestDayOnEarth } from '../../packages/health-core/src/merge';

@@ -2,7 +2,8 @@
 // HealthTool hands them to usePlanView, which places a suggestion on the question that asks it,
 // and My health draws a question part only where they name it. InputPanel's renderers draw the
 // same sections; InputPanel.plan-forms.test.tsx pins the two together, both ways.
-import { medicationForm, screeningForm, type FormSection } from '@roadmap/health-core/input-form';
+import { screeningForm, type FormSection } from '@roadmap/health-core/input-form';
+import { medicationForm } from '@roadmap/health-core/medication-form';
 import { medicationsToInputs, METRIC_TO_FIELD, screeningsToInputs, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
 import { screeningNote } from '@roadmap/health-core/screening-note';
 import type { HealthInputs } from '@roadmap/health-core/types';
