@@ -11,6 +11,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { UploadReview } from '@roadmap/health-core/upload-review';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { addMeasurement, getShownErase } from '../lib/roadmap-data';
+import { addPressure } from '../testing/health-tool-harness';
 import { Sentry } from '../lib/sentry';
 import { RoadmapStore } from '../storage/roadmap-store';
 import { adapterSave, eraseHere, parityBundle, readFor, type Probes, type Seed, type Side } from '../testing/upload-save-parity-kit';
@@ -117,11 +118,12 @@ const CASES: Case[] = [
     },
   },
   {
-    // The one refusal a commit can produce: another writer's diastolic lands after the review, so the upload's systolic
-    // reads the wrong way up beside it.
-    name: 'a blood-pressure half from another writer, after the review: the pair reads the wrong way up', cloud: true, files: [pdf('labBP')],
-    beforeValues: async () => { await addMeasurement('diastolic_bp', 130, '2025-09-02', getShownErase()); },
-    holds: (s) => expect(events(s).filter((e) => e.startsWith('measurement_refused'))).toEqual(['measurement_refused {"refusal":"out-of-range"} key diastolic_bp', 'measurement_refused {"refusal":"out-of-range"} key systolic_bp']),
+    // Another writer's blood pressure lands after the review. Every writer saves both numbers (US-02 AC16), so both of
+    // the upload's halves find their slots taken: skipped and counted, none refused. (A half alone arriving by sync from
+    // an older app is merged on save; health-core's upload-save tests cover the commit's own refusal of one.)
+    name: 'a blood pressure from another writer, after the review: both halves skipped, none refused', cloud: true, files: [pdf('labBP')],
+    beforeValues: async () => { await addPressure(140, 90, '2025-09-02'); },
+    holds: (s) => { expect(events(s).filter((e) => e.startsWith('measurement_refused'))).toEqual([]); expect(s.counts).toMatchObject({ skipped: 2, refused: 0 }); },
   },
   {
     // U3, ruled 2026-11-22: one commit or none, so the retry writes everything once and skips nothing.

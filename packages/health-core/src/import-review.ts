@@ -13,6 +13,7 @@ import { UNDATED_PREVIOUS, isUrineOrRatioUnit, type AdditionalLabValue, type Ext
 import { labTestLabel } from './lab-catalog';
 import { DAY_NOT_HAPPENED, LAB_DAY_REFUSAL } from './lab-series';
 import { bulkAppendValues, slotIndex, slotKey, validDay, type BulkAppendResult, type BulkRow } from './record-edits';
+import { OTHER_HALF, PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import { bulkRowTarget } from './bulk-row-target';
 import { coreStored } from './blood-tests';
 import { isClinicalDay } from './measurement-history';
@@ -186,7 +187,9 @@ export const labReason = (r: BulkAppendResult['refused'][number]): NotSavedReaso
  *  its range): it takes no (test, day) slot. The review's groups and the
  *  website's matrix place readings by this one rule. */
 export function refusedAlone(row: BulkRow, now: string): boolean {
-  return bulkAppendValues(createEmptyFile({ deviceId: 'review', now }), [row], now).outcomes[0] === 'refused';
+  const run = bulkAppendValues(createEmptyFile({ deviceId: 'review', now }), [row], now);
+  // A blood pressure half is judged with its pair (US-02 AC16): alone, no row of its own refuses it.
+  return run.outcomes[0] === 'refused' && run.measurementRefusals[0]?.message !== PRESSURE_NEEDS_BOTH;
 }
 
 /** A day no value lands on: a value with no day is written there alone, on an
@@ -281,13 +284,23 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
     values.push({ ...label(s, true), ...inherited } as ClassifiedValue);
   });
 
-  // 3) A value not sent: what ticking it alone would do; with no day, only its refusal.
+  // 3) A value not sent: what ticking it alone would do; with no day, only its refusal. Previewed with the
+  //    person's edit, as it would be sent (never a Replace: it has no slot until it is sent). A blood pressure
+  //    half is never saved alone (US-02 AC16): it is previewed beside its report's other half of that day.
+  const preview = (u: Info & { day: string | null }): BulkRow | null => {
+    const edited = files[u.file].options?.[u.ref]?.edited;
+    return importRow(files[u.file].result, u.ref, u.day ?? PROBE_DAY, edited ? { edited } : {});
+  };
+  const otherHalf = (u: Info, row: BulkRow): BulkRow | undefined => {
+    const other = row.kind === 'measurement' ? OTHER_HALF.get(row.metricType) : undefined;
+    const rows = [...sent.filter((s) => s.file === u.file).map((s) => s.row), ...unsent.filter((v) => v.file === u.file && v !== u).map(preview)];
+    return other ? rows.find((r) => r?.kind === 'measurement' && r.metricType === other && r.recordedAt.slice(0, 10) === row.recordedAt.slice(0, 10)) ?? undefined : undefined;
+  };
   for (const u of unsent) {
-    const file = files[u.file];
-    // Previewed with the person's edit, as it would be sent (never a Replace: it has no slot until it is sent).
-    const edited = file.options?.[u.ref]?.edited;
-    const row = importRow(file.result, u.ref, u.day ?? PROBE_DAY, edited ? { edited } : {})!;
-    const [g] = u.day ? groupsOf([{ row, reasons: [...u.reasons] }], record, held, now) : groupsOf([{ row, reasons: [...u.reasons] }], empty, heldEmpty, now);
+    const row = preview(u)!;
+    const half = otherHalf(u, row);
+    const probe = [{ row, reasons: [...u.reasons] }, ...(half ? [{ row: half, reasons: [] }] : [])];
+    const [g] = u.day ? groupsOf(probe, record, held, now) : groupsOf(probe, empty, heldEmpty, now);
     const shown: Group = u.day || g.group === 'notSaved' || (g.group === 'unsure' && g.reasons.includes('outOfRange')) ? { ...g, writes: false } : { group: 'waiting', writes: false };
     values.push({ ...label(u, false), ...shown } as ClassifiedValue);
   }

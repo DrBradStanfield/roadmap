@@ -252,17 +252,14 @@ describe('explicit local-first data path', () => {
     const added = () => vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'measurement_added');
     beforeEach(() => vi.mocked(trackProductEvent).mockClear());
 
-    it('one row at a time: a waist; a blood pressure once its second half lands', async () => {
+    it('one row at a time: a waist; half a blood pressure is refused alone and counts nothing (US-02 AC16)', async () => {
       await data.addMeasurement('weight', 80, '2026-08-01', data.getShownErase());
       expect(added()).toEqual([]);
       await data.addMeasurement('waist', 90, '2026-08-01', data.getShownErase());
       expect(added()).toEqual([['measurement_added', { measure: 'waist' }]]);
       vi.mocked(trackProductEvent).mockClear();
-      await data.addMeasurement('systolic_bp', 120, '2026-08-01', data.getShownErase());
+      expect((await data.addMeasurement('systolic_bp', 120, '2026-08-01', data.getShownErase())).status).toBe('invalid');
       expect(added()).toEqual([]);
-      await data.addMeasurement('diastolic_bp', 80, '2026-08-01', data.getShownErase());
-      expect(added()).toEqual([['measurement_added', { measure: 'blood_pressure' }]]);
-      vi.mocked(trackProductEvent).mockClear();
       await data.addMeasurement('waist', 91, '2026-08-01', data.getShownErase()); // the slot is taken: nothing added
       expect(added()).toEqual([]);
     });
@@ -283,14 +280,15 @@ describe('explicit local-first data path', () => {
       expect(added()).toEqual([['measurement_added', { measure: 'blood_pressure' }]]);
     });
 
-    it('the first-time fields: a refused half or a taken waist counts nothing; a new pair counts once', async () => {
-      await data.saveChangedMeasurements({ heightCm: 178, systolicBp: 80, diastolicBp: 120 }, { heightCm: 178 }, data.getShownErase()); // the bottom half is refused
+    // The profile save writes one row per field, so a blood pressure half there is refused alone (US-02 AC16); no
+    // production caller sends one (the profile's fields are PREFILL_FIELDS).
+    it('the first-time fields: a refused half or a taken waist counts nothing', async () => {
+      await data.saveChangedMeasurements({ heightCm: 178, systolicBp: 80, diastolicBp: 120 }, { heightCm: 178 }, data.getShownErase());
       expect(added()).toEqual([]);
       await data.addMeasurement('waist', 90, undefined, data.getShownErase()); // today
       vi.mocked(trackProductEvent).mockClear();
-      // The waist slot is taken, so no waist; the diastolic completes the day's pair with the saved 80.
       await data.saveChangedMeasurements({ heightCm: 178, waistCm: 91, diastolicBp: 70 }, { heightCm: 178 }, data.getShownErase());
-      expect(added()).toEqual([['measurement_added', { measure: 'blood_pressure' }]]);
+      expect(added()).toEqual([]);
     });
   });
 });

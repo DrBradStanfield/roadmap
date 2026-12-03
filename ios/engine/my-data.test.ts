@@ -1035,7 +1035,7 @@ describe('odd rows the migration keeps (adversary R2, R3)', () => {
 // is never labelled as the one the plan uses.
 describe('metricHistory and the plan\'s exclusions (Codex R2)', () => {
   it('says the plan does not use an excluded current value', () => {
-    let file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1966, height: 180 }, { kind: 'add', metric: 'systolic_bp', value: 120, day: '2026-09-01' });
+    let file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1966, height: 180 }, { kind: 'bloodPressure', systolic: 120, diastolic: 80, day: '2026-09-01' });
     expect(metricHistory(file, 'systolic_bp', NOW).excluded).toBe(false);
     const row = file.measurements[0];
     file = { ...file, measurements: [{ ...row, value: 400 }] };

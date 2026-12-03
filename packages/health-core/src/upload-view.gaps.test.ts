@@ -9,7 +9,7 @@ import { IMPORT_REVIEW_TEXT, NOT_SAVED_TEXT } from './import-review';
 import { UNDATED_PREVIOUS, type UnifiedExtractionResult } from './lab-extraction';
 import { bulkAppendValues, type BulkRow } from './record-edits';
 import { DAY_NOT_HAPPENED, LAB_DAY_REFUSAL } from './lab-series';
-import type { RoadmapFile } from './roadmap-file';
+import { createMeasurement, type RoadmapFile } from './roadmap-file';
 import { NO_CHOICES, type ChoiceChange } from './upload-choices';
 import { transition, type UploadState } from './upload-flow';
 import { uploadSavePlan } from './upload-plan';
@@ -156,7 +156,9 @@ describe('gaps the list-view property found, fixed (owner rulings 2026-11-20)', 
     const bp = (metric: string, v: number) => core({ metric, valueSI: v, displayValue: v, displayUnit: 'mmHg' });
     const s = open([labRead('f0', { values: [bp('systolic_bp', 120), bp('diastolic_bp', 80)] })]);
     expect(see(s, EMPTY).view.save.label).toBe(IMPORT_REVIEW_TEXT.save(2));
-    const { outcome, done } = await saved(s, EMPTY, held([{ kind: 'measurement', metricType: 'diastolic_bp', value: 125, recordedAt: DAY, source: 'manual' }]));
+    // Another writer's diastolic alone, as an app from before US-02 AC16 saves one: placed as its row.
+    const theirs = { ...EMPTY, measurements: [createMeasurement({ id: 'theirs', metricType: 'diastolic_bp', value: 125, recordedAt: DAY, createdAt: NOW })] };
+    const { outcome, done } = await saved(s, EMPTY, theirs);
     expect(outcome.values).toBe(0);
     expect(done.line).toBe('Saved 0 values.');
     expect(done.notSaved).toEqual(['Blood pressure not saved: the top number (systolic) must be higher than the bottom number (diastolic). Check the report, then enter it again.']);

@@ -2,7 +2,8 @@
 import { importRow, valueDays, type ImportFile } from './import-review';
 import type { AdditionalLabValue, ExtractedValue } from './lab-extraction';
 import { bulkAppendValues, type BulkRow } from './record-edits';
-import { createEmptyFile, type RoadmapFile } from './roadmap-file';
+import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
+import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 
 export const DAY = '2026-11-01';
 export const NOW = '2026-11-02T00:00:00.000Z';
@@ -27,7 +28,13 @@ export function lab(result: Partial<ImportFile['result']>, opts: { day?: string 
 }
 
 type RowInput = BulkRow extends infer R ? R extends BulkRow ? Omit<R, 'source' | 'recordedAt'> & { recordedAt?: string } : never : never;
-/** A record holding these rows, written by the real write path. */
+/** A record holding these rows, written by the real write path. A blood pressure half
+ *  that path refuses alone (US-02 AC16) is placed as its row, as a record from before the rule holds one. */
 export function recordWith(rows: RowInput[]): RoadmapFile {
-  return bulkAppendValues(EMPTY, rows.map((r) => ({ recordedAt: DAY, source: 'manual', ...r }) as BulkRow), NOW).file;
+  const run = bulkAppendValues(EMPTY, rows.map((r) => ({ recordedAt: DAY, source: 'manual', ...r }) as BulkRow), NOW);
+  const alone = run.measurementRefusals.filter((r) => r.message === PRESSURE_NEEDS_BOTH).map(({ index, metricType }) => {
+    const row = rows[index] as { value: number; recordedAt?: string };
+    return createMeasurement({ id: crypto.randomUUID(), metricType, value: row.value, recordedAt: row.recordedAt ?? DAY, createdAt: NOW });
+  });
+  return alone.length ? { ...run.file, measurements: [...run.file.measurements, ...alone] } : run.file;
 }

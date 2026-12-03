@@ -8,11 +8,12 @@ import { act, cleanup, fireEvent } from '@testing-library/react';
 import { openSettings } from './settings';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
-import { createEmptyFile, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
+import { createEmptyFile, createMeasurement, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { RoadmapStore } from '../storage/roadmap-store';
 import {
   addMeasurement,
+  bulkSaveMeasurements,
   flushRoadmapStore,
   initRoadmapStore,
   saveChangedMeasurements,
@@ -124,9 +125,36 @@ export async function seedGuest(
 ): Promise<void> {
   await initRoadmapStore(new LocalStorageAdapter());
   await saveChangedMeasurements(profile, {}, getShownErase());
-  for (const [metric, value] of measurements) await addMeasurement(metric, value, day, getShownErase());
+  // A blood pressure is both numbers in one write (US-02 AC16): a systolic and a diastolic go in together.
+  const pressure = Object.fromEntries(measurements.filter(([metric]) => metric.endsWith('_bp')));
+  for (const [metric, value] of measurements) if (!metric.endsWith('_bp')) await addMeasurement(metric, value, day, getShownErase());
+  if (pressure.systolic_bp !== undefined) await addPressure(pressure.systolic_bp, pressure.diastolic_bp, day);
   for (const [key, drug, dose] of meds) await saveMedication(key, drug, dose ?? null, dose ? 'mg' : null, getShownErase());
   await flushRoadmapStore();
+}
+
+/** A blood pressure as the app saves one: both halves in one write (US-02 AC16). */
+export async function addPressure(systolic: number, diastolic: number, recordedAt: string): Promise<void> {
+  const half = (metricType: string, value: number) => ({ metricType, value, recordedAt, source: 'manual' as const });
+  const { saved } = await bulkSaveMeasurements([half('systolic_bp', systolic), half('diastolic_bp', diastolic)], getShownErase());
+  if (saved.length !== 2) throw new Error('addPressure: the record refused the pair');
+}
+
+/**
+ * Half a blood pressure alone, as a record from before US-02 AC16 (or an older app on another
+ * device) can hold one. Every write today refuses a half alone, so its row goes straight into the
+ * saved file, and the store reads the file again (`reopen`: before the page renders) or hears of it
+ * as a change from elsewhere (an open page).
+ */
+export async function placeHalfAlone(metricType: string, value: number, recordedAt: string, reopen = false): Promise<void> {
+  await flushRoadmapStore();
+  const adapter = new LocalStorageAdapter();
+  const { body, version } = await adapter.read(ROADMAP_FILE_NAME);
+  const file = (body ?? createEmptyFile({ deviceId: 'test', now: new Date().toISOString() })) as RoadmapFile;
+  const row = createMeasurement({ id: crypto.randomUUID(), metricType, value, recordedAt, createdAt: new Date().toISOString() });
+  await adapter.write(ROADMAP_FILE_NAME, { ...file, measurements: [...file.measurements, row] }, version);
+  if (reopen) await initRoadmapStore(new LocalStorageAdapter());
+  else window.dispatchEvent(new Event('hr:remote-changed'));
 }
 
 /** US-62 AC11: rows show on phone and desktop; this shows the grids, which

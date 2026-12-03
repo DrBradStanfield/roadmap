@@ -126,8 +126,10 @@ describe('US-03 AC2, AC2a (double commit): a vitals New cell committed twice in 
     noRefusal(view.container);
   });
 
-  it('a blood pressure: Enter on the diastolic and an upload starting in one render: one insert of each half', async () => {
+  // US-02 AC16: a new reading is one write of both halves (the store's batch), never a half alone.
+  it('a blood pressure: Enter on the diastolic and an upload starting in one render: one write of both halves', async () => {
     const { view, inserts } = await withGrid();
+    const pairs = vi.spyOn(RoadmapStore.prototype, 'bulkSaveMeasurements');
     typeInto(bpHalf(view, 'Systolic'), '128');
     typeInto(bpHalf(view, 'Diastolic'), '82');
     await act(async () => {
@@ -135,7 +137,8 @@ describe('US-03 AC2, AC2a (double commit): a vitals New cell committed twice in 
       await upload.onStart!();
     });
     await settled();
-    expect([insertsOf(inserts, 'systolic_bp'), insertsOf(inserts, 'diastolic_bp')]).toEqual([1, 1]);
+    expect([insertsOf(inserts, 'systolic_bp'), insertsOf(inserts, 'diastolic_bp')]).toEqual([0, 0]);
+    expect(pairs.mock.calls.map(([rows]) => rows.map((r) => [r.metricType, r.value]))).toEqual([[['systolic_bp', 128], ['diastolic_bp', 82]]]);
     expect(await rowsOf('systolic_bp')).toEqual([[128, today(), 'active']]);
     expect(await rowsOf('diastolic_bp')).toEqual([[82, today(), 'active']]);
     noRefusal(view.container);

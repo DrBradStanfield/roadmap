@@ -33,7 +33,7 @@ vi.mock('../lib/chat-api', async original => ({
 import { HealthTool } from './HealthTool';
 import { trackProductEvent } from '../lib/server-api';
 import { openSettings } from '../testing/settings';
-import { trackLiveRefresh, stopLiveRefresh } from '../testing/health-tool-harness';
+import { addPressure, trackLiveRefresh, stopLiveRefresh } from '../testing/health-tool-harness';
 import { seedOpenLabValues } from '../testing/seed-record';
 
 // Adversary R7 (2026-11-02): each Add waits on the store's real async save. Under a
@@ -72,9 +72,10 @@ async function seed(profile: Record<string, unknown> = { sex: 'male', heightCm: 
   for (const [metric, value, day] of [
     ['ldl', 2.9, '2026-04-02'], ['ldl', 3.4, '2026-10-12'], ['hba1c', 36, '2026-10-12'],
     ['weight', 84, '2026-09-20'], ['weight', 81, '2026-10-20'],
-    ['systolic_bp', 132, '2026-09-20'], ['diastolic_bp', 84, '2026-09-20'],
-    ['systolic_bp', 126, '2026-10-20'], ['diastolic_bp', 80, '2026-10-20'],
   ] as const) await addMeasurement(metric, value, `${day}T00:00:00.000Z`, getShownErase());
+  // A blood pressure is both numbers in one write (US-02 AC16).
+  await addPressure(132, 84, '2026-09-20T00:00:00.000Z');
+  await addPressure(126, 80, '2026-10-20T00:00:00.000Z');
   await seedOpenLabValues([
     { metricName: 'sodium', value: 139, unit: 'mmol/L', referenceLow: 135, referenceHigh: 145, recordedAt: '2026-10-12T00:00:00.000Z', source: 'manual' },
     { metricName: 'vitamin_d', value: 72, unit: 'nmol/L', recordedAt: '2026-10-12T00:00:00.000Z', source: 'manual' },
@@ -539,21 +540,21 @@ describe('US-62 AC10 review fixes: what Add expects is frozen when entry begins 
     expect(fileRows('ldl').some(r => r.value === 3.1)).toBe(false);
   });
 
-  it('a blood pressure on an empty day, its systolic filled elsewhere while typed: refused, nothing written', async () => {
+  it('a blood pressure on an empty day, filled elsewhere while typed: refused, nothing written', async () => {
     await seed();
     const view = await renderTool();
     fireEvent.click(row(view, 'Blood Pressure'));
     fireEvent.change(page(view).querySelector('input[type="date"]')!, { target: { value: '2026-10-29' } });
     fireEvent.change(within(page(view)).getByLabelText('Systolic (top number)'), { target: { value: '124' } });
     fireEvent.change(within(page(view)).getByLabelText('Diastolic (bottom number)'), { target: { value: '78' } });
-    await remoteWrite(() => addMeasurement('systolic_bp', 140, '2026-10-29T00:00:00.000Z', getShownErase()));
+    await remoteWrite(() => addPressure(140, 90, '2026-10-29T00:00:00.000Z')); // both numbers, as every writer saves them (US-02 AC16)
     await waitFor(() => expect(fileRows('systolic_bp').some(r => r.recordedAt.startsWith('2026-10-29'))).toBe(true));
     await new Promise(r => setTimeout(r, 50));
     fireEvent.click(page(view).querySelector('.md-add-save')!);
     await waitFor(() => expect(within(page(view)).getByRole('alert').textContent).toMatch(/changed on another device/));
     await flushRoadmapStore();
     expect(fileRows('systolic_bp').filter(r => r.recordedAt.startsWith('2026-10-29')).map(r => [r.value, r.status])).toEqual([[140, 'active']]);
-    expect(fileRows('diastolic_bp').filter(r => r.recordedAt.startsWith('2026-10-29'))).toEqual([]);
+    expect(fileRows('diastolic_bp').filter(r => r.recordedAt.startsWith('2026-10-29')).map(r => [r.value, r.status])).toEqual([[90, 'active']]);
   });
 
   it('the same number again on a held day writes nothing and says "No change."', async () => {

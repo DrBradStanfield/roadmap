@@ -46,7 +46,8 @@ export const WRITE_TOOLS: readonly McpToolDefinition[] = [
     description:
       `Append one core-metric value (${METRIC_TYPES.join(', ')}). Give the value in SI units, or pass ` +
       '`unit` with the unit it was reported in and it is converted. One value per metric per day: if that day ' +
-      'already holds a value the call is refused and you should use correct_value instead. Only when the user ' +
+      'already holds a value the call is refused and you should use correct_value instead. Blood pressure: send ' +
+      'systolic_bp with `diastolic` too; a half alone is refused unless its day holds the other. Only when the user ' +
       'asked to add a value; a failed correction is never turned into an add.',
     inputSchema: inputSchemaOf('add_measurement', addMeasurementInput),
     outputSchema: {
@@ -55,6 +56,7 @@ export const WRITE_TOOLS: readonly McpToolDefinition[] = [
         ...ROW_FIELDS,
         metricType: { type: 'string', description: 'The core metric written.' },
         unit: { type: ['string', 'null'], description: 'The SI unit the value is stored in.' },
+        diastolicId: { type: 'string', description: 'With `diastolic`: the diastolic row written beside the systolic one.' },
       },
       required: ['id', 'metricType', 'value', 'unit', 'recordedAt'],
       additionalProperties: false,

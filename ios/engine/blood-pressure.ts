@@ -4,6 +4,7 @@
 // neither, and reads them back as pairs.
 import type { FileMeasurement, RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { appendMeasurement, correctValue, findActiveInSlot, resolveRecordedAt, slotKey } from '../../packages/health-core/src/record-edits';
+import { appendPressurePair } from '../../packages/health-core/src/record-edits-pressure';
 import { PRESSURE_ORDER, pressureInverted } from '../../packages/health-core/src/validation';
 import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
 import { isActive } from '../../packages/health-core/src/blood-tests';
@@ -30,10 +31,11 @@ type Outcome =
   | { ok: false; reason: RefusalReason; message: string; existingId?: string };
 
 /**
- * Both halves, or neither. Each half is health-core's own write
- * (`appendMeasurement`, or `correctValue` when replacing), applied to the
- * record in turn; the first refusal returns, and the record given is never
- * changed, so a refused half leaves nothing behind.
+ * Both halves, or neither. A new reading is health-core's pair write
+ * (`appendPressurePair`); on a day already holding a half, each half is its
+ * own write (`appendMeasurement`, or `correctValue` when replacing), applied
+ * to the record in turn; the first refusal returns, and the record given is
+ * never changed, so a refused half leaves nothing behind.
  */
 export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string): Outcome {
   const values = [edit.systolic, edit.diastolic];
@@ -53,6 +55,11 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
   // user is overwriting a value they never saw (Codex R1, adversary R3).
   if (edit.replace && !sameIds(edit.seenIds, held.flatMap((row) => (row ? [row.id] : [])))) {
     return { ok: false, reason: 'record-changed', message: CHANGED };
+  }
+  // A day holding neither half takes both at once: a half alone is refused (US-02 AC16).
+  if (!taken) {
+    const pair = appendPressurePair(file, { systolic: edit.systolic, diastolic: edit.diastolic, unit: UNIT, recordedAt: day, now });
+    return pair.ok ? { ok: true, file: pair.file } : { ok: false, reason: pair.reason, message: pair.message };
   }
   let next = file;
   // A lower bottom number goes first, so neither half, written alone, inverts the pair (US-02 AC8).

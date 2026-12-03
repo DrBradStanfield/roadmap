@@ -42,7 +42,7 @@ import {
 } from '../lib/roadmap-data';
 import { BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY } from '../lib/storage';
 import { trackProductEvent } from '../lib/server-api';
-import { openAboutYou, showTables, trackLiveRefresh, stopLiveRefresh, recordOnDisk } from '../testing/health-tool-harness';
+import { addPressure, openAboutYou, placeHalfAlone, showTables, trackLiveRefresh, stopLiveRefresh, recordOnDisk } from '../testing/health-tool-harness';
 import { hidePage, pickDraftDate, press, pressMouse, pressWithoutFocus, releaseMouse, showPage, typeInto, typeWithoutTap } from '../testing/matrix-gestures';
 import { SAME_SLOT, SAVE_ERRORS } from './BloodTestTimeline';
 
@@ -700,9 +700,8 @@ describe('the 2026-09-22 feedback: edits that added new things instead', () => {
   // plan reads 98/100 from two days and keeps its blood pressure card.
   it('US-02 AC8: halves from different days are not judged: 98 then 100 from the day before still gives the BP card', async () => {
     await guest();
-    await addMeasurement('systolic_bp', 150, '2026-10-26', getShownErase());
-    await addMeasurement('diastolic_bp', 100, '2026-10-26', getShownErase());
-    await addMeasurement('systolic_bp', 98, '2026-10-27', getShownErase());
+    await addPressure(150, 100, '2026-10-26');
+    await placeHalfAlone('systolic_bp', 98, '2026-10-27', true); // alone, as a record from before US-02 AC16 holds one
     expect(await activeOn('systolic_bp')).toEqual([[150, '2026-10-26'], [98, '2026-10-27']]);
     const view = render(<HealthTool />);
     await waitFor(() => expect(view.container.textContent).toContain('Blood pressure in the stage 2 range'));
@@ -842,8 +841,7 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
 
   it('US-03 AC6: half a blood pressure in the vitals grid drives nothing; the record\'s pair stays in the plan and the chat', async () => {
     await guest({ weight: 82 });
-    await addMeasurement('systolic_bp', 130, '2026-09-01', getShownErase());
-    await addMeasurement('diastolic_bp', 85, '2026-09-01', getShownErase());
+    await addPressure(130, 85, '2026-09-01');
     const view = await secondVisit();
     await waitFor(() => expect([chat.context?.systolicBp, chat.context?.diastolicBp]).toEqual([130, 85]));
     typeInto(bpHalf(vitalsMatrix(view.container), 'Systolic'), '150');
@@ -1403,11 +1401,12 @@ describe('another writer changes a value the user is working on', () => {
   // typed over a value the user cannot see. A pair typed into the column's
   // empty cell before the half arrived leaves the screen with the cell, and
   // is never written.
+  // US-02 AC16: another writer saves both numbers now, so what arrives is a pair (a column holding
+  // half of one, from a record before the rule, is the next test's).
   it.each([
-    ['its systolic, after both halves', 'systolic_bp', 130, ['Systolic', 'Diastolic'], '130/—'],
-    ['its diastolic, after both halves', 'diastolic_bp', 85, ['Systolic', 'Diastolic'], '—/85'],
-    ['its diastolic, between the two halves', 'diastolic_bp', 85, ['Systolic'], '—/85'],
-  ])('US-03 AC2: a BP typed into an empty column cell, %s filled for that day elsewhere: the column shows that half, and leaving writes nothing', async (_when, metric, value, typed, half) => {
+    ['after both halves', ['Systolic', 'Diastolic']],
+    ['between the two halves', ['Systolic']],
+  ])('US-03 AC2: a BP typed into an empty column cell, a pair filled for that day elsewhere %s were typed: the column shows it, and leaving writes nothing', async (_when, typed) => {
     const view = await returningGuest(); // 1 Sep holds a weight; its BP cell is empty
     const bp = () => row(vitalsMatrix(view.container), 'Blood Pressure');
     for (const which of typed) {
@@ -1416,15 +1415,15 @@ describe('another writer changes a value the user is working on', () => {
     hidePage(); // the phone put the page away: the draft waits on the device
     await wait(300);
     showPage();
-    await addMeasurement(metric, value, '2026-09-01T00:00:00.000Z', getShownErase()); // a connector, meanwhile
+    await addPressure(130, 85, '2026-09-01T00:00:00.000Z'); // a connector, meanwhile
     remoteChange();
-    await waitFor(() => expect(within(bp()).getByText(half)).toBeTruthy());
+    await waitFor(() => expect(within(bp()).getByText('130/85')).toBeTruthy());
     expect(bp().querySelector('.bt-cell-backfill input')).toBeNull();
 
     leaveVitals(view.container);
     await wait(1000);
-    expect(await rowsOf(metric)).toMatchObject([{ value, status: 'active' }]);
-    expect(await rowsOf(metric === 'systolic_bp' ? 'diastolic_bp' : 'systolic_bp')).toEqual([]);
+    expect(await rowsOf('systolic_bp')).toMatchObject([{ value: 130, status: 'active' }]);
+    expect(await rowsOf('diastolic_bp')).toMatchObject([{ value: 85, status: 'active' }]);
   });
 
   // Codex R1 (2026-09-24, round 5): the checks above read the record as the
@@ -1467,19 +1466,19 @@ describe('another writer changes a value the user is working on', () => {
     expect(ldl().value).toBe('3.4');
   });
 
-  it('US-03 AC2: a blood pressure whose half another writer filled while the page could not show it is refused as a pair', async () => {
+  it('US-03 AC2: a blood pressure another writer filled while the page could not show it is refused as a pair', async () => {
     const view = await returningGuest();
     const bp = () => row(vitalsMatrix(view.container), 'Blood Pressure');
     typeInto(bpHalf(vitalsMatrix(view.container), 'Systolic'), '120');
     typeInto(bpHalf(vitalsMatrix(view.container), 'Diastolic'), '80');
     editHeight(view.container);
-    await addMeasurement('systolic_bp', 130, `${localToday()}T00:00:00.000Z`, getShownErase()); // a connector, meanwhile
+    await addPressure(130, 85, `${localToday()}T00:00:00.000Z`); // a connector, meanwhile: both numbers (US-02 AC16)
     remoteChange();
 
     leaveVitals(view.container);
     await wait(1000);
     expect(await rowsOf('systolic_bp')).toMatchObject([{ value: 130, status: 'active' }]);
-    expect(await rowsOf('diastolic_bp')).toEqual([]);
+    expect(await rowsOf('diastolic_bp')).toMatchObject([{ value: 85, status: 'active' }]);
     expect(within(bp()).getByText(SAME_SLOT)).toBeTruthy();
   });
 
@@ -1487,7 +1486,7 @@ describe('another writer changes a value the user is working on', () => {
   // empty pair to type into, and the half already there was corrected unseen.
   it('US-03 AC2: a saved column holding half a blood pressure shows that half, and offers nothing to type over it', async () => {
     await guest({ weight: 82 });
-    await addMeasurement('systolic_bp', 130, '2026-09-01', getShownErase());
+    await placeHalfAlone('systolic_bp', 130, '2026-09-01', true); // alone, as a record from before US-02 AC16 holds one
     const view = await secondVisit();
     const bp = row(vitalsMatrix(view.container), 'Blood Pressure');
     expect(within(bp).getByText('130/—')).toBeTruthy();

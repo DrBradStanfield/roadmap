@@ -445,7 +445,11 @@ describe('US-31 AC5 \u2014 unit labels resolve through the shared resolver (unit
       for (const system of ['si', 'conventional'] as const) {
         const range = def.validationRange[system];
         const typed = (range.min + range.max) / 2;
-        const row = ok(appendMeasurement(base(), {
+        // A blood pressure half completes a day holding its other half (US-02 AC16: never alone).
+        const file = base();
+        if (metric === 'systolic_bp') file.measurements.push(createMeasurement({ id: 'd', metricType: 'diastolic_bp', value: 50, recordedAt: '2026-08-14', createdAt: NOW }));
+        if (metric === 'diastolic_bp') file.measurements.push(createMeasurement({ id: 's', metricType: 'systolic_bp', value: 200, recordedAt: '2026-08-14', createdAt: NOW }));
+        const row = ok(appendMeasurement(file, {
           metricType: metric, value: typed, unit: def.label[system], recordedAt: '2026-08-14', now: NOW,
         })).row;
         // Both labels are the metric's own, so SI wins a tie \u2014 and when the two

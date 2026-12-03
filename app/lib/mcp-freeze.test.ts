@@ -37,6 +37,11 @@
  * are unchanged, and by the diff so are every tool's description and input
  * schema. tools/list grows by 268 characters of output-schema description.
  * Taken while Anthropic's directory review is open, so merging is Brad's call.
+ *
+ * US-02 AC16 (2026-12-04, Brad's ruling: a blood pressure is saved as both
+ * numbers): add_measurement's description gains one sentence, its input an
+ * optional `diastolic`, its output an optional `diastolicId`. MCP_TOOLS and
+ * tools/list re-pinned; INSTRUCTIONS, prompts and server info are unchanged.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -49,10 +54,10 @@ const sha256 = (value: unknown) => createHash('sha256').update(JSON.stringify(va
 describe('US-35 AC13 — the published connector text is pinned, and changes only on purpose', () => {
   it.each([
     ['INSTRUCTIONS', INSTRUCTIONS, '0c3ae0d98005027a72dfdb0e2b8816ff02387b042133d5308d1503883a48583c'],
-    ['MCP_TOOLS', MCP_TOOLS, 'd324df884365aed25e7b83362414a7fd5c840e3c1acae09e9a53977e7bc177ae'],
+    ['MCP_TOOLS', MCP_TOOLS, '80f348b37b43f0cb04b680628ae664a046df9cbd4d9bd6b3e504660b000177e2'],
     ['MCP_PROMPTS', MCP_PROMPTS, 'a159ee16a3ce5fefc23ed8f90178a852551350795731fabd30ca7a5f6267c140'],
     ['SERVER_INFO', SERVER_INFO, 'ce1110c13b5b005a4f14f0068138039eecd7fddc888032f08479060ad2da400f'],
-  ] as const)('%s hashes to its pinned value (re-taken 2026-12-03, US-35 AC20)', (_name, value, pinned) => {
+  ] as const)('%s hashes to its pinned value (re-taken 2026-12-04, US-02 AC16)', (_name, value, pinned) => {
     expect(sha256(value)).toBe(pinned);
   });
 });
@@ -65,6 +70,6 @@ describe('US-32 AC50 — the tools/list answer itself is pinned', () => {
       instructions: INSTRUCTIONS,
       callTool: async () => ({ errorMessage: 'not called' }),
     })) as { result: { tools: unknown } };
-    expect(sha256(answer.result.tools)).toBe('baa2888cdec3fec57a1d62e2587505706b60f4b123035986839df0a64e6a3329');
+    expect(sha256(answer.result.tools)).toBe('10b524e73941dc326f6b871a544918725a516b53471c86bb87515ccb944adbe5');
   });
 });

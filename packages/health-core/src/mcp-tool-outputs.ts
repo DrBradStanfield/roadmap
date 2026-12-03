@@ -80,6 +80,8 @@ export const addMeasurementOutput = z.object({
   value: z.number(),
   unit: z.string().nullable(),
   recordedAt: z.string(),
+  /** With `diastolic`: the diastolic row written beside it (US-02 AC16). */
+  diastolicId: z.string().optional(),
 }).strict();
 
 export const labRowOutput = z.object({

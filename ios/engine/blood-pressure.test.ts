@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyEdit, myData, newRecord } from './my-data';
 import { metricHistory } from './my-data-forms';
-import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { createMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { PRESSURE_NEEDS_BOTH } from '../../packages/health-core/src/pressure-halves';
 
 const NOW = '2026-10-21T08:00:00.000Z';
 const LATER = '2026-10-21T09:00:00.000Z';
@@ -25,8 +26,11 @@ const seen = (file: RoadmapFile, day = '2026-10-20') => file.measurements
   .filter((row) => row.status === 'active' && row.recordedAt.slice(0, 10) === day && row.metricType.endsWith('_bp'))
   .map((row) => row.id);
 /** A pair as the web writes it: each half its own row, 1 ms apart. */
-const webPair = (systolic: number, diastolic: number) => edited(edited(nz(), NOW, { kind: 'add', metric: 'systolic_bp', value: systolic, day: '2026-10-20' }), plus(NOW, 1),
-  { kind: 'add', metric: 'diastolic_bp', value: diastolic, day: '2026-10-20' });
+const webPair = (systolic: number, diastolic: number) => halfAlone(halfAlone(nz(), 'systolic_bp', systolic), 'diastolic_bp', diastolic, plus(NOW, 1));
+/** A half as a writer saved it alone before US-02 AC16: the add door refuses one now, so it is placed as a row. */
+function halfAlone(file: RoadmapFile, metricType: string, value: number, at = NOW): RoadmapFile {
+  return { ...file, measurements: [...file.measurements, createMeasurement({ id: crypto.randomUUID(), metricType, value, recordedAt: '2026-10-20', createdAt: at })] };
+}
 const history = (file: RoadmapFile) => metricHistory(file, 'blood_pressure', LATER).rows.map((row) => [row.day, row.value, row.status]);
 
 describe('blood pressure, one reading (US-25 AC17)', () => {
@@ -70,7 +74,7 @@ describe('blood pressure, one reading (US-25 AC17)', () => {
 
   it('asks before replacing a day that holds either half, and writes nothing until asked', () => {
     // A day holding only a diastolic (another writer): the free systolic is not written alone.
-    const half = edited(nz(), NOW, { kind: 'add', metric: 'diastolic_bp', value: 80, day: '2026-10-20' });
+    const half = halfAlone(nz(), 'diastolic_bp', 80);
     const outcome = applyEdit(half, { kind: 'bloodPressure', systolic: 120, diastolic: 82, day: '2026-10-20' }, LATER);
     expect(outcome).toMatchObject({ ok: false, reason: 'slot-occupied', existingId: half.measurements[0].id });
   });
@@ -90,7 +94,7 @@ describe('blood pressure, one reading (US-25 AC17)', () => {
   });
 
   it('replacing a day that holds one half corrects it and adds the other', () => {
-    const half = edited(nz(), NOW, { kind: 'add', metric: 'diastolic_bp', value: 80, day: '2026-10-20' });
+    const half = halfAlone(nz(), 'diastolic_bp', 80);
     const fixed = edited(half, LATER, { kind: 'bloodPressure', systolic: 120, diastolic: 82, day: '2026-10-20', replace: true, seenIds: seen(half) });
     expect(fixed.measurements.map((row) => [row.metricType, row.value, row.status, row.correctsId ?? null])).toEqual([
       ['diastolic_bp', 80, 'entered-in-error', null],
@@ -199,7 +203,7 @@ describe('blood pressure, one reading (US-25 AC17)', () => {
   });
 
   it('a one-half day shows the half alone before the pair (re-check R1)', () => {
-    const half = edited(nz(), NOW, { kind: 'add', metric: 'diastolic_bp', value: 80, day: '2026-10-20' });
+    const half = halfAlone(nz(), 'diastolic_bp', 80);
     const fixed = edited(half, LATER, { kind: 'bloodPressure', systolic: 120, diastolic: 82, day: '2026-10-20', replace: true, seenIds: seen(half) });
     expect(history(fixed)).toEqual([['2026-10-20', '120/82', 'active'], ['2026-10-20', '–/80', 'entered-in-error']]);
   });
@@ -240,13 +244,13 @@ describe('blood pressure, one reading (US-25 AC17)', () => {
   });
 
   it('a half that never had a partner shows a dash, struck or not', () => {
-    const lone = edited(nz(), NOW, { kind: 'add', metric: 'systolic_bp', value: 120, day: '2026-10-20' });
+    const lone = halfAlone(nz(), 'systolic_bp', 120);
     const fixed = edited(lone, LATER, { kind: 'correct', id: lone.measurements[0].id, value: 125 });
     expect(history(fixed)).toEqual([['2026-10-20', '125/–', 'active'], ['2026-10-20', '120/–', 'entered-in-error']]);
   });
 
   it('a day missing a half shows a dash for it', () => {
-    const file = edited(nz(), NOW, { kind: 'add', metric: 'systolic_bp', value: 120, day: '2026-10-20' });
+    const file = halfAlone(nz(), 'systolic_bp', 120);
     expect(myData(file).vitals[2].latest).toMatchObject({ value: '120/–', day: '2026-10-20' });
     expect(metricHistory(file, 'blood_pressure', NOW).rows[0]).toMatchObject({ value: '120/–', systolic: '120', diastolic: null });
   });
@@ -363,8 +367,20 @@ describe('blood pressure the right way up (US-02 AC8)', () => {
   });
 
   it('one half typed on the web against the other half held is refused too', () => {
-    const sys = edited(nz(), NOW, { kind: 'add', metric: 'systolic_bp', value: 80, day: '2026-10-20' });
+    const sys = halfAlone(nz(), 'systolic_bp', 80);
     expect(applyEdit(sys, { kind: 'add', metric: 'diastolic_bp', value: 120, day: '2026-10-20' }, LATER)).toMatchObject({ ok: false, reason: 'out-of-range', message: expect.stringContaining(`${ORDER} To change both numbers`) });
+  });
+});
+
+// US-02 AC16: the add door takes no blood pressure half alone; it completes a day holding the other.
+describe('US-02 AC16: the add door and half a blood pressure', () => {
+  it('refuses a half on a day holding neither, and writes nothing', () => {
+    expect(applyEdit(nz(), { kind: 'add', metric: 'systolic_bp', value: 120, day: '2026-10-20' }, NOW)).toMatchObject({ ok: false, reason: 'invalid-value', message: PRESSURE_NEEDS_BOTH });
+  });
+
+  it('completes a day holding the other half', () => {
+    const file = edited(halfAlone(nz(), 'systolic_bp', 120), LATER, { kind: 'add', metric: 'diastolic_bp', value: 80, day: '2026-10-20' });
+    expect(file.measurements.filter((row) => row.status === 'active').map((row) => [row.metricType, row.value])).toEqual([['systolic_bp', 120], ['diastolic_bp', 80]]);
   });
 });
 
@@ -372,7 +388,7 @@ describe('blood pressure the right way up (US-02 AC8)', () => {
 // its save must agree on the pair the day holds, or the sheet can never save that day.
 describe('US-25 AC17: a legacy BP half with no status holds its day', () => {
   const legacyHalf = (): RoadmapFile => {
-    const file = edited(nz(), NOW, { kind: 'add', metric: 'systolic_bp', value: 120, day: '2026-10-20' });
+    const file = halfAlone(nz(), 'systolic_bp', 120);
     const { status: _status, ...legacy } = file.measurements[0];
     return { ...file, measurements: [legacy as RoadmapFile['measurements'][number]] };
   };

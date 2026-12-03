@@ -60,6 +60,7 @@ import { migrateFile } from './migrate';
 import { createCoreRow } from './blood-tests';
 import { createEmptyFile, createLabValue, createMeasurement, type FileDocument, type RoadmapFile } from './roadmap-file';
 import { METRIC_TYPES, PRESSURE_ORDER } from './validation';
+import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 
 const CTX = { deviceId: 'us32_test', now: '2026-09-01T09:00:00Z' };
 const NOW = '2026-09-01T09:00:00Z';
@@ -2382,6 +2383,61 @@ describe('US-02 AC8 — import_documents and an inverted blood pressure', () => 
     expect(outcome.text).toContain(`blood pressure on ${LAB_DAY}`);
     expect(outcome.text).toContain('Nothing was written.');
   });
+
+  // US-02 AC16 (Brad 2026-12-04): a blood pressure is saved as both numbers.
+  it('US-02 AC16: a report that read one half, on a day holding neither, offers neither; the preview says why, by day', () => {
+    const { payload, unrecognized } = prepareImport(base(), bundleOf([extracted('half.pdf', answer([bp('systolic_bp', 120), bp('ldl', 3)]))]), IMPORT_CTX);
+    expect(payload.candidates.map((c) => c.metric)).toEqual(['ldl']);
+    expect(unrecognized).toEqual([`Blood pressure on ${LAB_DAY} in half.pdf: ${PRESSURE_NEEDS_BOTH}`]);
+  });
+
+  it('US-02 AC16: one half that completes a half the record holds is offered (file_results too)', () => {
+    const { payload, unrecognized } = prepareImport(withPressure(120), bundleOf([extracted('dia.pdf', answer([bp('diastolic_bp', 80)]))]), IMPORT_CTX);
+    expect(unrecognized).toEqual([]);
+    expect(bpOffered(payload.candidates).map((c) => [c.metric, c.value])).toEqual([['diastolic_bp', 80]]);
+    const viaChat = prepared(labCall([row('systolic_bp', 'Systolic BP', 120, 'mmHg')]));
+    expect(bpOffered(viaChat.payload.candidates)).toEqual([]);
+    expect(viaChat.unrecognized).toEqual([`Blood pressure on ${LAB_DAY} in labs.pdf: ${PRESSURE_NEEDS_BOTH}`]);
+  });
+
+  it('US-02 AC16: accepting one half of an offered pair is refused at commit by name, and nothing is written', () => {
+    const file = base();
+    const { payload } = prepareImport(file, bundleOf([extracted('pair.pdf', answer([bp('systolic_bp', 120), bp('diastolic_bp', 80)]))]), IMPORT_CTX);
+    const sys = payload.candidates.find((c) => c.metric === 'systolic_bp')!;
+    const outcome = importDocumentsCommit(file, payload, { receipt: 'r', accept: [sys.id], replace: [] }, NOW);
+    expect(outcome).toEqual({ status: 'rejected', text: `The selection would leave the blood pressure on ${LAB_DAY} with one number. ${PRESSURE_NEEDS_BOTH} Nothing was written. Accept or replace both halves of that blood pressure, or neither.` });
+  });
+});
+
+// US-02 AC16 (Brad 2026-12-04): add_measurement takes a blood pressure as both numbers in one call.
+describe('US-02 AC16 — add_measurement and a blood pressure', () => {
+  const bpRows = (file: RoadmapFile) => file.measurements.filter((m) => m.status === 'active' && m.metricType.endsWith('_bp')).map((m) => [m.metricType, m.value]);
+
+  it('refuses one half on a day holding neither, says how to send both, and writes nothing', () => {
+    const outcome = addMeasurement(base(), { metricType: 'systolic_bp', value: 120, recordedAt: dayOf(NOW) }, CTX);
+    expect(outcome).toEqual({ status: 'rejected', reason: 'invalid-value', text: `${PRESSURE_NEEDS_BOTH} Nothing was written. Send both in one call: metricType systolic_bp, the top number as value and the bottom number as diastolic.` });
+    expect(callTool('add_measurement', { metricType: 'diastolic_bp', value: 80, recordedAt: dayOf(NOW) }, { file: base(), now: NOW })).toMatchObject({ status: 'rejected', reason: 'invalid-value' });
+  });
+
+  it('saves both numbers in one call, and answers with both row ids', () => {
+    const outcome = addMeasurement(base(), { metricType: 'systolic_bp', value: 120, diastolic: 80, unit: 'mmHg', recordedAt: dayOf(NOW) }, CTX);
+    if (outcome.status !== 'ok') throw new Error(outcome.text);
+    expect(bpRows(outcome.file!)).toEqual([['systolic_bp', 120], ['diastolic_bp', 80]]);
+    const dia = outcome.file!.measurements.find((m) => m.metricType === 'diastolic_bp')!;
+    expect(outcome.data).toMatchObject({ metricType: 'systolic_bp', value: 120, unit: 'mmHg', diastolicId: dia.id });
+    expect(outcome.text.split('\n')).toHaveLength(2);
+  });
+
+  it('completes a day holding one half; refuses a pair onto a held half, naming it; refuses diastolic beside another metric', () => {
+    const held = base();
+    held.measurements.push(createMeasurement({ id: 'sys-held', metricType: 'systolic_bp', value: 120, recordedAt: dayOf(NOW), createdAt: NOW }));
+    const completed = addMeasurement(held, { metricType: 'diastolic_bp', value: 80, recordedAt: dayOf(NOW) }, CTX);
+    expect(completed.status === 'ok' && bpRows(completed.file!)).toEqual([['systolic_bp', 120], ['diastolic_bp', 80]]);
+    const onto = addMeasurement(held, { metricType: 'systolic_bp', value: 125, diastolic: 80, recordedAt: dayOf(NOW) }, CTX);
+    expect(onto).toMatchObject({ status: 'rejected', reason: 'slot-occupied' });
+    expect(onto.text).toContain('row sys-held');
+    expect(addMeasurement(base(), { metricType: 'weight', value: 80, diastolic: 80, recordedAt: dayOf(NOW) }, CTX)).toEqual({ status: 'rejected', reason: 'invalid-value', text: 'diastolic goes with metricType systolic_bp, the top number as value. Nothing was written.' });
+  });
 });
 
 describe('US-35 AC6 — prepareImport slots every candidate against the record', () => {
@@ -3831,9 +3887,11 @@ describe('US-36 AC11 — tools/list stays inside ChatGPT’s budget', () => {
   // raising this again; past ~17,500 characters the list stops fitting.
   // Raised to 16,500 on 2026-11-02 (US-12 AC20): the lab-limit sentences and
   // `comparator` field, with file_results' privacy wording kept word for word.
-  it('keeps name + description + inputSchema under 16,500 characters across all nine tools (≈4,310 tokens of the 5,000 cap)', () => {
+  // Raised to 16,750 on 2026-12-04 (US-02 AC16): add_measurement's blood pressure
+  // sentence and its `diastolic` field (204 characters, ≈4,370 tokens in all).
+  it('keeps name + description + inputSchema under 16,750 characters across all nine tools (≈4,370 tokens of the 5,000 cap)', () => {
     const chars = MCP_TOOLS.reduce((sum, { name, description, inputSchema }) => sum + JSON.stringify({ name, description, inputSchema }).length, 0);
-    expect(chars).toBeLessThanOrEqual(16_500);
+    expect(chars).toBeLessThanOrEqual(16_750);
   });
 });
 

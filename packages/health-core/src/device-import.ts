@@ -152,9 +152,9 @@ export function importDeviceSamples(
       continue;
     }
     // A pair is one systolic and one diastolic. Health shows only the half the
-    // person allowed, and half a reading is not a blood pressure.
+    // person allowed, and half a reading is not a blood pressure: a half with no pairId neither (US-02 AC16).
     const halves = reading.map((sample) => sample.metricType).sort().join();
-    if (typeof reading[0].pairId === 'string' && halves !== 'diastolic_bp,systolic_bp') { skip('invalid'); continue; }
+    if ((typeof reading[0].pairId === 'string' || reading[0].metricType.endsWith('_bp')) && halves !== 'diastolic_bp,systolic_bp') { skip('invalid'); continue; }
     // A blood test is no vital: it lives in `labValues` (US-66, one blood-test table), never here.
     if (reading.some((sample) => !(METRIC_TYPES as readonly string[]).includes(sample.metricType) || isBloodTestKey(sample.metricType)
       || measurementValueFault(sample.metricType, sample.value))) {

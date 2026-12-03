@@ -37,7 +37,7 @@ vi.mock('./ChatSection', () => ({ ChatSection: () => null }));
 vi.mock('./UploadModal', () => ({ UploadModal: () => null }));
 
 import { HealthTool } from './HealthTool';
-import { openAboutYou, showTables } from '../testing/health-tool-harness';
+import { addPressure, openAboutYou, showTables } from '../testing/health-tool-harness';
 import { bmiOnRow, planTitles, suggestionText } from '../testing/plan-on-page';
 import { openSettings } from '../testing/settings';
 
@@ -87,8 +87,7 @@ async function guestWith(r: GuestRecord): Promise<RenderResult> {
   if (r.hba1c) await addMeasurement('hba1c', r.hba1c, day, getShownErase());
   if (r.triglycerides) await addMeasurement('triglycerides', r.triglycerides, day, getShownErase());
   if (r.bp) {
-    await addMeasurement('systolic_bp', r.bp[0], day, getShownErase());
-    await addMeasurement('diastolic_bp', r.bp[1], day, getShownErase());
+    await addPressure(r.bp[0], r.bp[1], day);
   }
   if (r.lipids?.total) await addMeasurement('total_cholesterol', r.lipids.total, day, getShownErase());
   if (r.lipids?.hdl) await addMeasurement('hdl', r.lipids.hdl, day, getShownErase());

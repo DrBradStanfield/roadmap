@@ -21,6 +21,7 @@ import {
   slotKey,
   stampUpdatedAt,
 } from './record-edits';
+import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import type { RoadmapFile } from './roadmap-file';
 import { comparatorOf } from './lab-limits';
 import { IMPORT_REFUSALS } from './import-hints';
@@ -287,11 +288,14 @@ export function importDocumentsCommit(
   }
 
   const applied = bulkAppendValues(file, rows, now);
-  const pressure = applied.measurementRefusals.find((r) => r.message === PRESSURE_ORDER);
+  const pressure = applied.measurementRefusals.find((r) => r.message === PRESSURE_ORDER || r.message === PRESSURE_NEEDS_BOTH);
   if (pressure) {
+    const day = dayOf(rows[pressure.index].recordedAt);
     return {
       status: 'rejected',
-      text: `The selection would leave the blood pressure on ${dayOf(rows[pressure.index].recordedAt)} with the top number (systolic) at or below the bottom number (diastolic). ` +
+      text: (pressure.message === PRESSURE_ORDER
+        ? `The selection would leave the blood pressure on ${day} with the top number (systolic) at or below the bottom number (diastolic). `
+        : `The selection would leave the blood pressure on ${day} with one number. ${PRESSURE_NEEDS_BOTH} `) + // US-02 AC16
         'Nothing was written. Accept or replace both halves of that blood pressure, or neither.',
     };
   }

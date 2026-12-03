@@ -201,6 +201,12 @@ someone's medical history, or lose their data at the next device sync.
    pressure: `get_plan` leaves both halves out of `inputs`, and each blood pressure row in
    `currentValues` has `excluded: true` and an `excludedReason`. Only a pair from one day is
    judged: halves from different days are used.
+   **A blood pressure is both numbers (US-02 AC16, 2026-12-04).** A write leaves each day it touches
+   with both active halves or neither. A half alone, on a day holding no other half, is refused
+   (`invalid-value`, "A blood pressure needs both numbers."). Send both in one `add_measurement` call:
+   `metricType: "systolic_bp"`, the top number as `value`, the bottom as `diastolic` (`--diastolic`
+   in `edit-record add`). Adding the missing half of a day that holds one, and correcting either half,
+   are allowed. Writing the file yourself, append both rows together.
 9. **Timestamps are ISO 8601, and never in the future.** Measurement/lab `createdAt`
    and document `addedAt` are immutable content identity, so load keeps them as
    written. A future measurement/lab `createdAt` can take its day slot; agents must

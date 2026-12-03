@@ -597,7 +597,7 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
   const stable = (json: string) => JSON.stringify(JSON.parse(json), (k, v) => k === 'id' || k === 'generatedAt' ? undefined : v);
 
   it('prints the plan an equivalent record file prints (text and --json)', async () => {
-    const rows = [['ldl', 3.2], ['hba1c', 41], ['systolic_bp', 130]] as const;
+    const rows = [['ldl', 3.2], ['hba1c', 41], ['systolic_bp', 130], ['diastolic_bp', 85]] as const;
     const file = createEmptyFile(CTX);
     Object.assign(file.profile, { sex: 'male', birthYear: new Date().getFullYear() - 52, birthMonth: 1, heightCm: 178, updatedAt: CTX.now, lamport: 1 });
     rows.forEach(([metricType, value], i) => file.measurements.push(createMeasurement({
@@ -608,6 +608,7 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
       { metric: 'ldl', value: 3.2, unit: 'mmol/L', date: '2026-08-20' },
       { metric: 'hba1c', value: 41, unit: 'mmol/mol', date: '2026-08-20' },
       { metric: 'systolic_bp', value: 130, date: '2026-08-20' },
+      { metric: 'diastolic_bp', value: 85, date: '2026-08-20' },
     ]);
 
     const fromFile = await captureRun([path, '--json']);
@@ -619,6 +620,16 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
     expect(text).toContain('from the values you gave.');
     expect(text.replace('the values you gave', 'your record file')).toBe((await captureRun([path])).stdout);
     rmSync(fileDir, { recursive: true, force: true });
+  });
+
+  // US-02 AC16: a blood pressure is both numbers, as every writer takes it.
+  it('US-02 AC16: takes a blood pressure as its two rows of one date, and refuses half of one, computing nothing', async () => {
+    const pair = await captureRun(['--from-values', spec([{ metric: 'diastolic_bp', value: 85, date: '2026-08-20' }, { metric: 'systolic_bp', value: 130, date: '2026-08-20' }]), '--json']);
+    expect(pair.code).toBe(0);
+    expect(JSON.parse(pair.stdout).inputs).toMatchObject({ systolicBp: 130, diastolicBp: 85 });
+    const half = await captureRun(['--from-values', spec([{ metric: 'systolic_bp', value: 130, date: '2026-08-20' }])]);
+    expect(half.code).toBe(1);
+    expect(half.stderr).toContain('values[0]: A blood pressure needs both numbers.');
   });
 
   it('US-21 AC26: refuses a blood test past its plausible range, as edit-record does, computing nothing', async () => {

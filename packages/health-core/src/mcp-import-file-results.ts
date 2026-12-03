@@ -19,9 +19,9 @@ import {
   appendLabValue,
   appendMeasurement,
   type EditContext,
-  PRESSURE_ORDER_HALF,
   resolveRecordedAt,
 } from './record-edits';
+import { isPairRefusal } from './pressure-halves';
 import type { RoadmapFile } from './roadmap-file';
 import { UNIT_DEFS, type MetricType } from './units';
 import { formatRange, getDisplayRange } from './units-display';
@@ -124,7 +124,7 @@ export function fileResultsBundle(request: FileResultsSource, file: RoadmapFile,
       // unit, an out-of-range number and a bad day in the record's own words.
       // A blood pressure half is judged with its pair by prepareImport (US-02 AC8).
       const check = appendMeasurement(file, { metricType: metric, value: row.value, unit, recordedAt: day, now: ctx.now, latestDay: ctx.latestDay });
-      if (!check.ok && check.reason !== 'slot-occupied' && check.message !== PRESSURE_ORDER_HALF) {
+      if (!check.ok && check.reason !== 'slot-occupied' && !isPairRefusal(check.message)) {
         const si = getDisplayRange(metric, 'si');
         const conv = getDisplayRange(metric, 'conventional');
         refuse(check.reason === 'unknown-unit'
