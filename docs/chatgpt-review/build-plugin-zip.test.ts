@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MCP_TOOLS } from '../../packages/health-core/src/mcp-tool-catalogue';
-import { MCP_TOOL_NAMES } from '../../packages/health-core/src/product-events';
+import { MCP_TOOL_NAMES } from '../../packages/health-core/src/mcp-vocab';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFileSync(join(HERE, rel), 'utf8');
