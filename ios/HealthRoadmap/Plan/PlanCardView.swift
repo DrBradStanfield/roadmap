@@ -81,6 +81,8 @@ private struct SuggestionRow: View {
     @State private var answer: ((MyData.Alcohol) -> Void)?
     /// "I still drink"'s line, shown in an alert once the dialog closes.
     @State private var stillDrinks: String?
+    /// The dialog's close looks at the record again (S65); unsure a dismissal is a save, it asks no offer.
+    @Environment(\.sheetClosed) private var sheetClosed
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// A quiet mark that the card cites sources (App Review 1.4.1), shown closed and open so nothing reflows.
@@ -143,7 +145,7 @@ private struct SuggestionRow: View {
                     .font(.subheadline.weight(.medium))
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .confirmationDialog(dismiss.words.title, isPresented: Binding(get: { answer != nil }, set: { if !$0 { answer = nil } }), titleVisibility: .visible, presenting: answer) { save in
+                    .confirmationDialog(dismiss.words.title, isPresented: Binding(get: { answer != nil }, set: { if !$0 { answer = nil; sheetClosed(asksOffer: false) } }), titleVisibility: .visible, presenting: answer) { save in
                         ForEach(dismiss.question.choices, id: \.label) { choice in
                             Button(choice.label) {
                                 switch choice.action {

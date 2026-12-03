@@ -72,6 +72,8 @@ struct RootView: View {
         .environment(store)
         .environment(tour)
         .environment(\.analytics, analytics)
+        // Every other sheet or dialog below reports its close here (SheetClosed.swift, S65).
+        .environment(\.sheetClosed, SheetClosed(run: closed))
         .onAppear {
             tour.analytics = analytics
             tour.ended = { offerAsks += 1 }
@@ -211,8 +213,9 @@ struct RootView: View {
     /// (ShownRecord.open): never the phone's copy of a connected cloud, only the cloud record once
     /// drawn (S72); never the cloud's record a Disconnect still draws, only the phone's once it lands (S73).
     /// An erase from elsewhere closes the backup prompt or Sync sheet first (S48), and waits while
-    /// any other sheet or alert is up (S65): the sheets MyDataView opens call this again on close,
-    /// and a tab change or a return to the app does for the rest; the questions rise once the sheet has gone.
+    /// any other sheet or alert is up (S65): every sheet and dialog below calls this again on close
+    /// (MyDataView's through sheetClosed, the rest through SheetClosed.swift), and a tab change or a
+    /// return to the app does for an alert; the questions rise once the sheet has gone.
     private func recordChanged() {
         let uncounted = source != onboardedSource && countable
         switch Cover.onRecordChange(cover: cover, offer: offer, holding: eraser.holdsRemoteErases,
@@ -275,8 +278,13 @@ struct RootView: View {
     /// then a due backup offer (US-57 AC8), never right after Sync, where a Disconnect may just have run.
     private func sheetClosed(_ sheet: MyDataView.ClosedSheet) {
         if sheet == .settings { eraser.settingsClosed() }
+        closed(asksOffer: sheet != .sync)
+    }
+
+    /// Any sheet or dialog below closed (S65): a look at the record, then a due offer if it asks.
+    private func closed(asksOffer: Bool) {
         recordChanged()
-        if sheet != .sync { offerAsks += 1 }
+        if asksOffer { offerAsks += 1 }
     }
 
     /// Offers the backup when it is due, at a quiet moment: no cover, no sheet up.

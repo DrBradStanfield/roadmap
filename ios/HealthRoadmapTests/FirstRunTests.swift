@@ -158,6 +158,8 @@ final class FirstRunTests: XCTestCase {
         var source = "", open = true, epoch = 0, profile = full
         /// One of My health's sheets is up (Settings, an edit sheet, the upload; S65).
         var sheetUp = false
+        /// RootView's asks for the backup offer (offerAsks).
+        var offerAsks = 0
 
         mutating func recordChanged() {
             let erased = source == counted.source && OnboardingSteps.erasedSince(counted.epoch, epoch: epoch, profile: profile)
@@ -182,6 +184,11 @@ final class FirstRunTests: XCTestCase {
         }
 
         mutating func sheetGone() { recordChanged() }
+        /// RootView.closed, which SheetClosed runs as a section's or page's sheet or dialog closes (S65).
+        mutating func sheetClosed(asksOffer: Bool) {
+            recordChanged()
+            if asksOffer { offerAsks += 1 }
+        }
         /// RootView's onChange of tab, and of scenePhase to active: each looks at the record (S65).
         mutating func tabChanged() { recordChanged() }
         mutating func foreground() { recordChanged() }
@@ -253,7 +260,25 @@ final class FirstRunTests: XCTestCase {
         XCTAssertEqual(phone.cover, .questions(.afterErase), "the sheet's close raises the questions")
     }
 
-    /// (v) S65: a sheet that does not report its close (a supplement's, a value page's, a guide).
+    /// (v) S65: a sheet or dialog below My health (a supplement's, an answer's, a value page's, a
+    /// guide's, a document's preview, a plan card's dialog, chat's history) reports its close through
+    /// SheetClosed: the questions rise at once, with no tab change, and only a sheet that saves asks
+    /// for the backup offer. That a sheet runs the action is SheetClosedTests; this is the decision.
+    func testAnEraseUnderASectionSheetRisesAtItsClose_US25_AC16d() {
+        for asksOffer in [false, true] {
+            var phone = Phone()
+            phone.done()
+            phone.sheetUp = true
+            phone.erasedOnTheWebsite()
+            XCTAssertEqual(phone.cover, .none, "asksOffer \(asksOffer): nothing is presented under the sheet")
+            phone.sheetUp = false
+            phone.sheetClosed(asksOffer: asksOffer)
+            XCTAssertEqual(phone.cover, .questions(.afterErase), "asksOffer \(asksOffer): the close raises the questions")
+            XCTAssertEqual(phone.offerAsks, asksOffer ? 1 : 0, "asksOffer \(asksOffer): only a saving sheet asks for the offer")
+        }
+    }
+
+    /// (vi) S65: an alert does not report its close (Not saved, Original not opened).
     /// It closes with no look; a later look raises the questions. This pins the decision only:
     /// that RootView's tab change and return to the app do look is wiring with no test.
     func testAnEraseUnderAnUnreportedSheetRisesOnALaterLook_US25_AC16d() {
