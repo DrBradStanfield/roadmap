@@ -19,7 +19,7 @@ import { rowTarget } from '@roadmap/health-core/row-target';
 import { creatinineLinkShows } from '@roadmap/health-core/egfr-links';
 import { blockBadNumericKeys, blockNonIntegerKeys, bpSysAdvance, readTypedValue, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
-import { pressureReadings, readingsOf, type DayReading } from '../lib/my-data-rows';
+import { pressureReadings, readingsOf, type DayReading } from '@roadmap/health-core/day-readings';
 import { chartTimestamp, formatShortDate } from '../lib/constants';
 import { getShownErase } from '../lib/roadmap-data';
 import { withClaim } from '../lib/sync-claim';
