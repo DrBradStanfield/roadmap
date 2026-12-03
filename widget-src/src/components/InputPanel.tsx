@@ -5,7 +5,8 @@
 import { SectionIcon } from './icons';
 import { useState, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
 import type { UploadOpen } from './UploadModal';
-import { type HealthInputs, type HealthResults, type ScreeningInputs, type MedicationInputs } from '@roadmap/health-core/types';
+import type { PlanBasis } from '@roadmap/health-core/plan-basis';
+import { type HealthInputs, type ScreeningInputs, type MedicationInputs } from '@roadmap/health-core/types';
 import type { CorrectFn, Refused, SaveTask } from '../lib/matrix-save';
 import { mayStillFit, type Grading } from '../lib/blood-test-cell';
 import { useRangeWait } from '../lib/useRangeWait';
@@ -15,7 +16,6 @@ import type { FieldUnitToggle, UnitSwitchSource } from '../lib/useBloodDraftUnit
 import { useLeaveField, type PanelOnboarding } from '../hooks/useOnboarding';
 
 import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiMedication, type ApiScreening, METRIC_TO_FIELD, screeningsToInputs } from '@roadmap/health-core/mappings';
-import { type WeightMedicationTrigger, type LipidMarker } from '@roadmap/health-core/suggestions';
 import { type UnitSystem, fromCanonicalValue, toCanonicalValue, getDisplayLabel, getDisplayRange, UNIT_DEFS } from '@roadmap/health-core/units';
 import { identityFieldRange } from '@roadmap/health-core/validation';
 import { formatValue } from '@roadmap/health-core/lab-limits';
@@ -44,19 +44,6 @@ import { HeightField, useHeightPair } from './HeightField';
 import { LongitudinalField, WEIGHT_FIELD } from './LongitudinalField';
 import { MyDataTable } from './MyDataTable';
 import { useAboutCardMove } from '../hooks/useAboutCardMove';
-
-/** What the form reads from the plan, so it never recommends, targets or
- *  steps through what the plan does not (US-06 AC5). HealthTool computes it
- *  beside the plan, from the same validated inputs and results: the plan's
- *  age, BMI, weight target (kg) and validated height (cm), which sets the
- *  vitals matrix's waist line. */
-export type PlanBasis = Pick<HealthResults, 'age' | 'bmi' | 'idealBodyWeight' | 'heightCm'> & {
-  weightMedTrigger: WeightMedicationTrigger;
-  /** The plan's lipid marker: ApoB, then non-HDL, then LDL-c. */
-  lipidMarker: LipidMarker | null;
-  /** The age the screening cards read (screeningAge, UTC month): the screening questions read it too (US-23 AC6c). */
-  screeningAge?: number;
-};
 
 
 export interface InputPanelProps {

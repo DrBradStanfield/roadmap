@@ -82,23 +82,6 @@ export function getCategoryGroup(category: ReminderCategory): ReminderGroup {
 }
 
 /**
- * Human-readable labels for reminder categories (used in UI and email preferences page).
- */
-export const REMINDER_CATEGORY_LABELS: Record<ReminderCategory, string> = {
-  screening_colorectal: 'Colorectal screening reminders',
-  screening_breast: 'Mammogram reminders',
-  screening_cervical: 'Cervical screening reminders',
-  screening_lung: 'Lung screening reminders',
-  screening_prostate: 'PSA test reminders',
-  screening_dexa: 'Bone density (DEXA) reminders',
-  blood_test_lipids: 'Lipid panel reminders',
-  blood_test_hba1c: 'HbA1c test reminders',
-  blood_test_creatinine: 'Creatinine test reminders',
-  medication_review: 'Medication review reminders',
-  annual_checkin: 'Annual health check-in reminders',
-};
-
-/**
  * Format a date as "Mon YYYY" for email display.
  */
 export function formatReminderDate(dateStr: string): string {
