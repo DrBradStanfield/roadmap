@@ -32,7 +32,7 @@ import {
   getCategoryGroup,
   isDeclinedMedicine,
 } from './reminders';
-import { knownMinorOf } from './calculations';
+import { birthInBounds, knownMinorOf } from './calculations';
 import { dayOf, localDay } from './merge';
 import { ISO_DATE, isCalendarDay, planPsa } from './measurement-history';
 import type { RoadmapFile } from './roadmap-file';
@@ -321,19 +321,19 @@ export function computeReminderSchedule(file: RoadmapFile, now: Date): ReminderS
   return valid;
 }
 
-/** The age and sex the reminder gates read; none without a birth year. */
+/** The age and sex the screening gates read; none without a birth year the plan keeps (US-23 AC6d). */
 function ageSexOf(file: RoadmapFile, now: Date): { age: number; sex: 'male' | 'female' | undefined } | null {
-  const age = screeningAge(file.profile, now);
-  if (age === undefined) return null; // no age → no eligibility rules can run
+  const age = screeningAge(birthInBounds(file.profile), now);
+  if (age === undefined) return null;
   // No sex (or one that is not male or female) drops only the sexed screenings (US-07 AC8).
   const sex = isSex(file.profile.sex) ? file.profile.sex : undefined;
   return { age, sex };
 }
 
 function computeItemsFromFile(file: RoadmapFile, now: Date): ReminderScheduleItem[] {
+  if (!file.profile.birthYear) return []; // no birth year → no eligibility rules can run
+  // A stored birth year the plan drops gives no screening age: no screening item, the rest as before (US-23 AC6d).
   const person = ageSexOf(file, now);
-  if (!person) return [];
-  const { age, sex } = person;
 
   const measurementDates: MeasurementDates = {};
   // Vitals from `measurements`, blood tests from their core rows (US-66 AC7).
@@ -358,7 +358,7 @@ function computeItemsFromFile(file: RoadmapFile, now: Date): ReminderScheduleIte
   // The screenings the plan reads (US-06/US-15 AC11): a date that is not a
   // real calendar date, or a "last done" date after this month, is dropped.
   // The PSA reminder dates from the newest saved PSA, as the plan's card does (US-06 AC14).
-  return computeNextDueDates({ sex, age }, fileScreenings(file, now), measurementDates, medications, dayOf(now.toISOString()));
+  return computeNextDueDates(person ?? { age: 0 }, person ? fileScreenings(file, now) : undefined, measurementDates, medications, dayOf(now.toISOString()));
 }
 
 function fileScreenings(file: RoadmapFile, now: Date): ScreeningInputs {
