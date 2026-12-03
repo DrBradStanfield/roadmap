@@ -8,7 +8,8 @@
 import { cellRange, rangeMessage } from '@roadmap/health-core/cell-unit';
 import { commaQuestion, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { cmToFeetInches, feetInchesToCm, formatDisplayValue, fromCanonicalValue, rangeFault, toCanonicalValue, type UnitSystem } from '@roadmap/health-core/units';
-import { convertValidationErrorsToUnits, getValidationErrors, validateHealthInputs } from '@roadmap/health-core/validation';
+import { getValidationErrors, validateHealthInputs } from '@roadmap/health-core/validation';
+import { convertValidationErrorsToUnits } from '@roadmap/health-core/validation-units';
 import { NUMERIC_SYNTAX_GUIDANCE, hasNumericSyntax, readTypedValue } from '../lib/blood-test-cell';
 
 export type Field = 'height' | 'weight' | 'waist';

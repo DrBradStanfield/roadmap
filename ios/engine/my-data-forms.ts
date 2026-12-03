@@ -13,7 +13,7 @@ import {
 } from '../../packages/health-core/src/input-form';
 import { planBasisOf } from '../../packages/health-core/src/plan-basis';
 import { SUPPLEMENT_OPTIONS, type HealthInputs } from '../../packages/health-core/src/types';
-import { SCREENING_KEYS, screeningSchema, supplementSchema } from '../../packages/health-core/src/validation';
+import { SCREENING_KEYS, screeningSchema, supplementSchema } from '../../packages/health-core/src/upsert-schemas';
 import { setScreening } from '../../packages/health-core/src/state-edits';
 import { localDay } from '../../packages/health-core/src/merge';
 import { recentTrend } from '../../packages/health-core/src/recent-trend';

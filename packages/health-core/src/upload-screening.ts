@@ -13,7 +13,7 @@ import type { RoadmapFile } from './roadmap-file';
 import { setScreening } from './state-edits';
 import { longDate } from './upload-text';
 import { isScreeningEligible } from './types';
-import { SCREENING_KEYS } from './validation';
+import { SCREENING_KEYS } from './upsert-schemas';
 
 /** The screening table's last-date keys (validation.ts SCREENING_KEYS): a box is offered, and a date written, only for these. */
 const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) => k.endsWith('_last_date')));

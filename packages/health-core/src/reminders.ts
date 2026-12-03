@@ -3,7 +3,8 @@
  * itself (what is due, and when) is `reminder-schedule.ts`.
  */
 import { isTakingDrug } from './history-change';
-import { isEscalationKey, ISO_DATE } from './validation';
+import { ISO_DATE } from './validation';
+import { isEscalationKey } from './upsert-schemas';
 
 // ===== Types =====
 
