@@ -313,12 +313,6 @@ export class DropboxAdapter implements StorageAdapter {
     private readonly options: DocumentAccess = {},
   ) {}
 
-  async connect(): Promise<void> {}
-  isConnected(): boolean {
-    return true;
-  }
-  async disconnect(): Promise<void> {}
-
   read(fileName: string, signal?: AbortSignal): Promise<ReadResult> {
     return dropboxRead(this.accessToken, fileName, signal);
   }

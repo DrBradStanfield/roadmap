@@ -37,6 +37,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PRICES, getArg, modelParams } from '../packages/health-core/src/models';
+import { postMessages, type Fetch } from './anthropic-messages';
 import {
   PATHS, algorithmExcerpt, appendFixQueue, loadInputs, nextState, normalise, pairAllowances, queueLine, selectDue, splitReferences,
   type AllowEntry, type DueItem, type Entry, type EntryType, type LintState, type Topic,
@@ -244,8 +245,6 @@ export function parseFindings(job: Job, text: string, date: string) {
   return { findings: rejected ? [] : findings, rejected, withdrawn, instructionTextSeen: parsed.instruction_text_seen === true || warnings.length > 0, usable: true, warnings };
 }
 
-type Fetch = (url: string, init: RequestInit) => Promise<Response>;
-
 export interface Outcome { id: string; status: 'done' | 'retry' }
 
 const promptTokens = (job: Job) => { const p = buildPrompt(job); return Math.ceil((p.system.length + p.user.length) / CHARS_PER_TOKEN); };
@@ -262,11 +261,7 @@ export async function runJobs(jobs: Job[], o: { apiKey: string; fetchImpl: Fetch
     r.calls++;
     const { system, user } = buildPrompt(job);
     try {
-      const res = await o.fetchImpl('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-api-key': o.apiKey, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ ...modelParams(DETECT_MODEL, MAX_OUTPUT_TOKENS, 'off'), system, messages: [{ role: 'user', content: user }] }),
-      });
+      const res = await postMessages(o.apiKey, { ...modelParams(DETECT_MODEL, MAX_OUTPUT_TOKENS, 'off'), system, messages: [{ role: 'user', content: user }] }, { fetchImpl: o.fetchImpl });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json() as { content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number }; stop_reason?: string };
       r.tokensIn += data.usage?.input_tokens ?? 0;
