@@ -312,8 +312,9 @@ describe('US-07 AC6: the chat context marks a known minor', () => {
   it('US-07 AC6, US-15 AC36: an adult or an unknown age with no height gets the no-plan context, not the minor one', () => {
     expect(contextWithout({ ...MINOR, birthYear: 1970, heightCm: undefined }).profile).not.toHaveProperty('knownMinor');
     expect(contextWithout({ ...MINOR, birthYear: undefined, heightCm: undefined }).profile).not.toHaveProperty('knownMinor');
-    // A birth year outside the plan's bounds is no age, as knownMinorOf reads it.
-    expect(contextWithout({ ...MINOR, birthYear: new Date().getFullYear() + 1, heightCm: undefined }).profile).not.toHaveProperty('knownMinor');
+    // A birth year outside the plan's bounds is no age, as knownMinorOf reads it. Two years on: the cap is the
+    // year at UTC+14, so next year is in bounds from 10:00Z on 31 December.
+    expect(contextWithout({ ...MINOR, birthYear: new Date().getFullYear() + 2, heightCm: undefined }).profile).not.toHaveProperty('knownMinor');
   });
 });
 

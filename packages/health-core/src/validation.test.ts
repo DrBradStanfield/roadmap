@@ -15,7 +15,8 @@ describe('validateInputValue', () => {
   });
 
   it('rejects birth year in the future', () => {
-    expect(validateInputValue('birthYear', new Date().getFullYear() + 1)).toBeUndefined();
+    // Two years on: the cap is the year at UTC+14, so next year is in bounds from 10:00Z on 31 December.
+    expect(validateInputValue('birthYear', new Date().getFullYear() + 2)).toBeUndefined();
   });
 
   it('accepts valid birth year', () => {

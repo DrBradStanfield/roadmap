@@ -219,7 +219,8 @@ describe('knownMinorOf', () => {
   });
 
   it('a birth year out of bounds is no age, as in the plan: not a minor', () => {
-    expect(knownMinorOf({ birthYear: new Date().getFullYear() + 1, birthMonth: 1 })).toBe(false);
+    // Two years on: the cap is the year at UTC+14, so next year is in bounds from 10:00Z on 31 December.
+    expect(knownMinorOf({ birthYear: new Date().getFullYear() + 2, birthMonth: 1 })).toBe(false);
     expect(knownMinorOf({ birthYear: 1899 }, OCT_2026)).toBe(false);
   });
 
