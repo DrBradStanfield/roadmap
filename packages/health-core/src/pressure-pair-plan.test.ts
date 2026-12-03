@@ -59,6 +59,19 @@ describe('US-02 AC8: the plan judges a pair only within one day', () => {
     expect(currentValues(plan).filter((v) => v.metric.endsWith('_bp'))).toEqual([]);
   });
 
+  it('US-07 AC30: the low-salt card and the BP goal read the newest complete reading, never a newer lone half', () => {
+    const ids = (rows: Array<{ metricType: string; value: number; day: string }>) => computePlan(fileWith(rows), NOW).results.suggestions.map((s) => s.id);
+    // 112/72 is under the goal; a newer lone systolic 160 does not move it there.
+    expect(ids([
+      { metricType: 'systolic_bp', value: 112, day: '2026-10-20' }, { metricType: 'diastolic_bp', value: 72, day: '2026-10-20' },
+      { metricType: 'systolic_bp', value: 160, day: '2026-10-28' },
+    ])).not.toContain('low-salt');
+    // A newer lone half above the goal and no complete day: no blood pressure, so no low-salt card.
+    expect(ids([{ metricType: 'systolic_bp', value: 160, day: '2026-10-28' }, { metricType: 'diastolic_bp', value: 70, day: '2026-10-20' }])).not.toContain('low-salt');
+    // The complete day above the goal still shows it.
+    expect(ids([{ metricType: 'systolic_bp', value: 135, day: '2026-10-20' }, { metricType: 'diastolic_bp', value: 78, day: '2026-10-20' }])).toContain('low-salt');
+  });
+
   it('US-07 AC30: an inverted newest complete day is left out with the check card; an older good day does not stand in', () => {
     const plan = computePlan(fileWith([
       { metricType: 'systolic_bp', value: 120, day: '2026-10-20' },
