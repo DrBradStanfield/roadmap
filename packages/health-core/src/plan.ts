@@ -24,6 +24,7 @@ import { latestActivePerMetric, planPsa } from './measurement-history';
 import { cmpStr, dayOf, localDay } from './merge';
 import { refLineFor } from './reference-hints';
 import { computeReminderSchedule, type ReminderScheduleItem } from './reminder-schedule';
+import { REPO_URL, SCHEMA_URL } from './repo-links';
 import { BASE_SCHEMA_VERSION, type FileLabValue, type RoadmapFile } from './roadmap-file';
 import {
   LIMIT_NOT_GRADED, comparatorOf, egfrAsPrinted, formatValue, limitOf, limitSIText, withComparator, withoutLimit, withRowValue,
@@ -34,12 +35,6 @@ import { UNIT_DEFS, unitSystemOf, type MetricType, type UnitSystem } from './uni
 import { formatGradedReading, formatGradedValue, getDisplayLabel } from './units-display';
 import { getValidationErrors, PRESSURE_ORDER, sanitizeInputs, validateHealthInputs } from './validation';
 
-/** This project, named once. Every URL that points at the code derives from it. */
-export const REPO_SLUG = 'DrBradStanfield/roadmap';
-
-/** Where an assistant reads the code, and where report_feedback files an issue. */
-export const REPO_URL = `https://github.com/${REPO_SLUG}`;
-
 /**
  * Whether the repository is public, so agent-facing text may link to it.
  * GitHub flagged the account on 2026-09-18 and the repository answered 404 to
@@ -49,9 +44,6 @@ export const REPO_URL = `https://github.com/${REPO_SLUG}`;
  * meet as a 404 (US-32 AC39). Both settings are tested.
  */
 export const REPO_PUBLIC = true;
-
-export const SCHEMA_URL =
-  `https://raw.githubusercontent.com/${REPO_SLUG}/main/docs/health-roadmap-file.schema.json`;
 
 /**
  * What a model presenting this plan must not do: sand the hedging off a
