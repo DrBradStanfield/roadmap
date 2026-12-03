@@ -23,7 +23,8 @@ import { MEDICATION_NAMES } from '../../packages/health-core/src/medication-anno
 import { PRESSURE_ORDER } from '../../packages/health-core/src/validation';
 import { medicationSchema } from '../../packages/health-core/src/upsert-schemas';
 import { toCanonicalValue, type MetricType } from '../../packages/health-core/src/units';
-import { cmToFeetInches, getDisplayLabel } from '../../packages/health-core/src/units-display';
+import { formatHeightDisplay, getDisplayLabel } from '../../packages/health-core/src/units-display';
+import { sexLabel } from '../../packages/health-core/src/input-form';
 import { cellLabel, cellText } from '../../packages/health-core/src/cell-unit';
 import { applyPressure } from './blood-pressure';
 import { cellUnitFor, unitsOf, type UnitChoices } from './unit-choices';
@@ -283,22 +284,16 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], invalid: string[],
       const raw = file.profile as { sex?: unknown; heightCm?: unknown };
       const held = (value: unknown, words: string | null) => words ?? (value != null ? UNREADABLE_HELD : null);
       if (pending.sex) {
-        lines.push({ text: `Sex: ${pending.sex}`, replaces: held(raw.sex, sex ?? null) });
+        lines.push({ text: `Sex: ${sexLabel(pending.sex)}`, replaces: held(raw.sex, sex ? sexLabel(sex) : null) });
         seen.push(['profile:sex', raw.sex ?? null]);
       }
       if (pending.heightCm !== null) {
-        lines.push({ text: `Height ${heightText(pending.heightCm, system)}`, replaces: held(raw.heightCm, typeof heightCm === 'number' ? heightText(heightCm, system) : null) });
+        lines.push({ text: `Height ${formatHeightDisplay(pending.heightCm, system)}`, replaces: held(raw.heightCm, typeof heightCm === 'number' ? formatHeightDisplay(heightCm, system) : null) });
         seen.push(['profile:heightCm', raw.heightCm ?? null]);
       }
     }
   }
   return { file: next, lines, seen, refusal: null };
-}
-
-function heightText(cm: number, system: 'si' | 'conventional'): string {
-  if (system === 'si') return `${Math.round(cm)} cm`;
-  const { feet, inches } = cmToFeetInches(cm);
-  return `${feet} ft ${inches} in`;
 }
 
 /** "today", "on 2 Nov", or "on 2 Nov 2025" in another year. */

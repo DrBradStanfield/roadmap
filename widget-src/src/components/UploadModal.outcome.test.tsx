@@ -348,7 +348,7 @@ describe('US-12 AC19: each value not saved is named, with why', () => {
     expect(reasonFor('photo.pdf')).toBeNull();
     const { title, lines: items } = notSaved()!;
     expect(title).toBe('3 values not saved');
-    expect(items).toEqual(['Vitamin D (25-OH), HDL Cholesterol: could not be read', '1 other value could not be read']);
+    expect(items).toEqual(['Vitamin D (25-OH), HDL cholesterol: could not be read', '1 other value could not be read']);
     expect(items.join(' ')).not.toMatch(/vitamin_d|\bhdl\b/);
     await waitFor(() => expect(sent()).toHaveLength(1));
     // A count and its reason word only: never a test's name or a value.

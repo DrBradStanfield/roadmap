@@ -64,7 +64,7 @@
         {
           "id": "sample-hdl-2026-05-12",
           "metric": "hdl",
-          "label": "HDL Cholesterol",
+          "label": "HDL cholesterol",
           "value": "1.4",
           "unit": "mmol/L",
           "date": "2026-05-12"
@@ -80,7 +80,7 @@
         {
           "id": "sample-ldl-2026-05-12",
           "metric": "ldl",
-          "label": "LDL Cholesterol",
+          "label": "LDL cholesterol",
           "value": "3.6",
           "unit": "mmol/L",
           "date": "2026-05-12"
@@ -900,7 +900,7 @@
         {
           "id": "sample-hdl-2026-05-12",
           "metric": "hdl",
-          "label": "HDL Cholesterol",
+          "label": "HDL cholesterol",
           "value": "1.4",
           "unit": "mmol/L",
           "date": "2026-05-12"
@@ -916,7 +916,7 @@
         {
           "id": "sample-ldl-2026-05-12",
           "metric": "ldl",
-          "label": "LDL Cholesterol",
+          "label": "LDL cholesterol",
           "value": "3.6",
           "unit": "mmol/L",
           "date": "2026-05-12"
@@ -1754,7 +1754,7 @@
         {
           "id": "sample-hdl-2026-05-12",
           "metric": "hdl",
-          "label": "HDL Cholesterol",
+          "label": "HDL cholesterol",
           "value": "1.4",
           "unit": "mmol/L",
           "date": "2026-05-12"
@@ -1770,7 +1770,7 @@
         {
           "id": "sample-ldl-2026-05-12",
           "metric": "ldl",
-          "label": "LDL Cholesterol",
+          "label": "LDL cholesterol",
           "value": "3.6",
           "unit": "mmol/L",
           "date": "2026-05-12"
@@ -2608,7 +2608,7 @@
         {
           "id": "sample-hdl-2026-05-12",
           "metric": "hdl",
-          "label": "HDL Cholesterol",
+          "label": "HDL cholesterol",
           "value": "1.4",
           "unit": "mmol/L",
           "date": "2026-05-12"
@@ -2624,7 +2624,7 @@
         {
           "id": "sample-ldl-2026-05-12",
           "metric": "ldl",
-          "label": "LDL Cholesterol",
+          "label": "LDL cholesterol",
           "value": "3.6",
           "unit": "mmol/L",
           "date": "2026-05-12"
@@ -2754,7 +2754,7 @@
         {
           "id": "sample-hdl-2026-05-12",
           "metric": "hdl",
-          "label": "HDL Cholesterol",
+          "label": "HDL cholesterol",
           "value": "1.4",
           "unit": "mmol/L",
           "date": "2026-05-12"
@@ -2770,7 +2770,7 @@
         {
           "id": "sample-ldl-2026-05-12",
           "metric": "ldl",
-          "label": "LDL Cholesterol",
+          "label": "LDL cholesterol",
           "value": "3.6",
           "unit": "mmol/L",
           "date": "2026-05-12"
@@ -3628,7 +3628,7 @@
         {
           "id": "hdl",
           "metric": "hdl",
-          "label": "HDL Cholesterol",
+          "label": "HDL cholesterol",
           "value": "39",
           "unit": "mg/dL",
           "date": "2026-03-01"
@@ -3644,7 +3644,7 @@
         {
           "id": "ldl-1-fix",
           "metric": "ldl",
-          "label": "LDL Cholesterol",
+          "label": "LDL cholesterol",
           "value": "131",
           "unit": "mg/dL",
           "date": "2026-03-01"
@@ -3676,7 +3676,7 @@
         {
           "id": "tc",
           "metric": "total_cholesterol",
-          "label": "Total Cholesterol",
+          "label": "Total cholesterol",
           "value": "228",
           "unit": "mg/dL",
           "date": "2026-03-01"

@@ -113,7 +113,7 @@ describe('US-04 AC5: the saved column header', () => {
     expect(onMove).not.toHaveBeenCalled();
     expect(panel()!.textContent).toContain("Move the blood test from 12 Mar '24 to 21 Feb '24? 3 values move.");
     const listed = Array.from(panel()!.querySelectorAll('li')).map(li => li.textContent);
-    expect(listed).toEqual(['LDL Cholesterol 3.2 mmol/L', 'PSA 1.1 ng/mL', 'Ferritin 210 µg/L']);
+    expect(listed).toEqual(['LDL cholesterol 3.2 mmol/L', 'PSA 1.1 ng/mL', 'Ferritin 210 µg/L']);
   });
 
   it('brings the panel into view, since on a phone it opens below the whole table', async () => {
@@ -162,7 +162,7 @@ describe('US-04 AC5: the panel', () => {
     pick(FROM, TO);
     const radios = within(panel()!).getAllByRole('radio') as HTMLInputElement[];
     expect(radios.map(r => r.parentElement!.textContent)).toEqual([' keep 2.9 mmol/L (already there)', ' use 3.2 mmol/L (moving)']);
-    expect(panel()!.querySelector('legend')!.textContent).toBe("LDL Cholesterol on 21 Feb '24:");
+    expect(panel()!.querySelector('legend')!.textContent).toBe("LDL cholesterol on 21 Feb '24:");
     expect(radios.some(r => r.checked)).toBe(false);
     expect(moveButton().disabled).toBe(true);
     fireEvent.click(radios[0]);
@@ -177,7 +177,7 @@ describe('US-04 AC5: the panel', () => {
     const { pick, panel, moveButton } = matrix();
     pick(FROM, TO);
     expect(within(panel()!).queryAllByRole('radio')).toEqual([]);
-    expect(panel()!.querySelector('li')!.textContent).toBe('LDL Cholesterol 3.2 mmol/L (already there, same value)');
+    expect(panel()!.querySelector('li')!.textContent).toBe('LDL cholesterol 3.2 mmol/L (already there, same value)');
     expect(moveButton().disabled).toBe(false);
   });
 
@@ -231,7 +231,7 @@ describe('US-04 AC5: the panel', () => {
     file.labValues.push(createCoreRow({ id: 'ldl1b', metric: 'ldl', value: 3.3, recordedAt: FROM, createdAt: day(FROM) }));
     const { pick, panel } = matrix();
     pick(FROM, TO);
-    expect(panel()!.textContent).toContain("This test has two values for LDL Cholesterol on 12 Mar '24. Correct one first.");
+    expect(panel()!.textContent).toContain("This test has two values for LDL cholesterol on 12 Mar '24. Correct one first.");
     expect(within(panel()!).queryByRole('button', { name: 'Move' })).toBeNull();
   });
 

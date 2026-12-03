@@ -140,7 +140,8 @@ enum OnboardingSteps {
         switch step {
         case .sex: profile.sex.map(MyData.sexLabel)
         case .birth: profile.birthYear.map { year in profile.birthMonth.map { "Born \(DayText.monthName($0)) \(year)" } ?? "Born \(year)" }
-        case .height: profile.feetInches?.text ?? profile.height.map { "\($0) \(profile.heightUnit)" }
+        // A US height as the web prints it, 5'10" (the engine's heightText, US-25 AC45); VoiceOver says it in words (`spoken`).
+        case .height: profile.feetInches.map { profile.heightText ?? $0.text } ?? profile.height.map { "\($0) \(profile.heightUnit)" }
         case .weight: weight.map { "\($0.value) \($0.unit)" }
         case .health, .review: nil
         }

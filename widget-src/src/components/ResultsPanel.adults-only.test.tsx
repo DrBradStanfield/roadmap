@@ -51,9 +51,9 @@ describe('US-07 AC6: a minor\'s tiles hold values, not adult readings', () => {
 
     const tiles = Array.from(container.querySelectorAll('.stat-card'));
     const byLabel = new Map(tiles.map((t) => [t.querySelector('.stat-label')?.textContent, t]));
-    expect([...byLabel.keys()]).toEqual(['BMI', 'LDL Cholesterol', 'Lp(a)', 'HbA1c']);
+    expect([...byLabel.keys()]).toEqual(['BMI', 'LDL cholesterol', 'Lp(a)', 'HbA1c']);
     expect(byLabel.get('BMI')?.querySelector('.stat-value')?.textContent).toBe('26.7');
-    expect(byLabel.get('LDL Cholesterol')?.querySelector('.stat-value')?.textContent).toBe('4.9 mmol/L');
+    expect(byLabel.get('LDL cholesterol')?.querySelector('.stat-value')?.textContent).toBe('4.9 mmol/L');
     expect(byLabel.get('Lp(a)')?.querySelector('.stat-value')?.textContent).toBe('200 nmol/L');
     expect(byLabel.get('HbA1c')?.querySelector('.stat-value')?.textContent).toBe('50 mmol/mol');
     expect(container.querySelectorAll('.stat-status')).toHaveLength(0);
@@ -71,7 +71,7 @@ describe('US-07 AC6: a minor\'s tiles hold values, not adult readings', () => {
     });
     const { container } = render(<ResultsPanel results={results} isValid tiles={results ? statTiles(results, { unitSystem: 'si' }) : []} />);
     const labels = Array.from(container.querySelectorAll('.stat-label')).map((l) => l.textContent);
-    expect(labels).toEqual(expect.arrayContaining(['BMI', 'Ideal Body Weight', 'Protein Target', 'LDL Cholesterol', 'eGFR', 'Lp(a)', 'HbA1c']));
+    expect(labels).toEqual(expect.arrayContaining(['BMI', 'Ideal body weight', 'Protein target', 'LDL cholesterol', 'eGFR', 'Lp(a)', 'HbA1c']));
     expect(container.querySelectorAll('.stat-status').length).toBeGreaterThanOrEqual(6);
   });
 });

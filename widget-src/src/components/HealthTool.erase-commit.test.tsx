@@ -165,7 +165,7 @@ const mdRow = (view: RenderResult, name: string) =>
   [...view.container.querySelectorAll<HTMLButtonElement>('.md-row')].find(b => b.querySelector('.md-row-label')?.textContent === name)!;
 const valuePage = (view: RenderResult) => view.container.querySelector<HTMLElement>('.mh-page-host .md-page');
 const ldlRow = (view: RenderResult) => [...view.container.querySelectorAll<HTMLElement>('.bt-timeline .bt-row')]
-  .find(r => r.querySelector('.bt-name-label')?.textContent === 'LDL Cholesterol');
+  .find(r => r.querySelector('.bt-name-label')?.textContent === 'LDL cholesterol');
 
 const writers: Record<string, Writer> = {
   'the upload review\'s Save': {
@@ -261,7 +261,7 @@ const writers: Record<string, Writer> = {
   'the value page\'s Add': {
     seed: seedWithLdl,
     open: async view => {
-      fireEvent.click(await waitFor(() => mdRow(view, 'LDL Cholesterol')));
+      fireEvent.click(await waitFor(() => mdRow(view, 'LDL cholesterol')));
       fireEvent.change(within(valuePage(view)!).getByLabelText(/Value/), { target: { value: '2.2' } });
     },
     onOld: view => valuePage(view) !== null,

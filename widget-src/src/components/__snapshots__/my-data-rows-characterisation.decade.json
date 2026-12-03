@@ -93,7 +93,7 @@
    "note": null
   },
   "ldl": {
-   "label": "LDL Cholesterol",
+   "label": "LDL cholesterol",
    "target": "Optimal <1.4",
    "day": "2026-11-05",
    "latest": "< 1.5",
@@ -121,7 +121,7 @@
    "note": "Printed as a limit, so the plan cannot grade it against its cutoff."
   },
   "total_cholesterol": {
-   "label": "Total Cholesterol",
+   "label": "Total cholesterol",
    "target": "Optimal <3.5 mmol/L",
    "day": null,
    "latest": null,
@@ -133,7 +133,7 @@
    "note": null
   },
   "hdl": {
-   "label": "HDL Cholesterol",
+   "label": "HDL cholesterol",
    "target": "Optimal >1.0 mmol/L",
    "day": null,
    "latest": null,
@@ -294,7 +294,7 @@
    "note": null
   },
   "ldl": {
-   "label": "LDL Cholesterol",
+   "label": "LDL cholesterol",
    "target": "Optimal <1.4",
    "day": "2026-11-05",
    "latest": "< 1.5",
@@ -313,7 +313,7 @@
    "note": "Printed as a limit, so the plan cannot grade it against its cutoff."
   },
   "total_cholesterol": {
-   "label": "Total Cholesterol",
+   "label": "Total cholesterol",
    "target": "Optimal <3.5 mmol/L",
    "day": null,
    "latest": null,
@@ -324,7 +324,7 @@
    "note": null
   },
   "hdl": {
-   "label": "HDL Cholesterol",
+   "label": "HDL cholesterol",
    "target": "Optimal >1.0 mmol/L",
    "day": null,
    "latest": null,

@@ -8,6 +8,7 @@ import { blockNonIntegerKeys } from '../lib/blood-test-cell';
 import { SEXES } from '@roadmap/health-core/types';
 import { type UnitSystem } from '@roadmap/health-core/units';
 import { formatHeightDisplay } from '@roadmap/health-core/units-display';
+import { sexLabel } from '@roadmap/health-core/input-form';
 import { identityFieldRange, isBirthYearClearlyInvalid } from '@roadmap/health-core/validation';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { useLeaveField } from '../hooks/useOnboarding';
@@ -30,7 +31,7 @@ export function SexField(props: { form: FormKit; aboutYouLow: boolean }) {
             className={`sex-toggle-btn${inputs.sex === sex ? ' sex-toggle-btn--active' : ''}`}
             onClick={() => { updateField('sex', sex); if (!inputs.birthMonth) focusById('birthMonth'); }}
           >
-            {sex === 'male' ? 'Male' : 'Female'}
+            {sexLabel(sex)}
           </button>
         ))}
       </div>
@@ -187,7 +188,7 @@ export function AboutRows(props: AboutRowsProps) {
       value: inputs.heightCm != null ? formatHeightDisplay(inputs.heightCm, unitSystem) : null,
       missing: inputs.heightCm == null || !!allErrors.heightCm || !!unreadable.heightCm },
     { key: 'sex', label: 'Sex', editor: editors.sex,
-      value: inputs.sex === 'male' ? 'Male' : inputs.sex === 'female' ? 'Female' : null,
+      value: inputs.sex ? sexLabel(inputs.sex) : null,
       missing: !inputs.sex || !!allErrors.sex },
     { key: 'birth', label: 'Birth', editor: editors.birth,
       // The plan's age beside it, as the old collapsed summary said it (US-06 AC5): none when the plan sets the year aside.

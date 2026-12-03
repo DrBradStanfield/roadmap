@@ -45,7 +45,7 @@ function bloodGrid(history: ApiMeasurement[] = []) {
 
 describe('US-03 AC1a: nothing in the New column is saved under a day that has not happened', () => {
   it('blood tests: the picker stops at today; under tomorrow or a year typo the typed cell says so and Enter saves nothing; today saves', async () => {
-    const { view, onSaveBatch, date } = bloodGrid(), ldl = draftCell(view.container, 'LDL Cholesterol');
+    const { view, onSaveBatch, date } = bloodGrid(), ldl = draftCell(view.container, 'LDL cholesterol');
     typeInto(ldl, '3.2');
     for (const day of [TOMORROW, YEAR_TYPO]) {
       pick(date, day);
@@ -71,9 +71,9 @@ describe('US-03 AC1a: nothing in the New column is saved under a day that has no
     // A saved column on a past day holding HDL only, so its LDL cell is empty and shown for typing.
     const hdl: ApiMeasurement = { id: 'h1', metricType: 'hdl', value: 1.4, recordedAt: `${PAST}T00:00:00.000Z`, createdAt: `${PAST}T00:00:00.000Z`, status: 'active' };
     const { view, date } = bloodGrid([hdl]);
-    const ldlRow = [...view.container.querySelectorAll('.bt-row')].find((r) => r.querySelector('.bt-name-label')?.textContent === 'LDL Cholesterol')!;
+    const ldlRow = [...view.container.querySelectorAll('.bt-row')].find((r) => r.querySelector('.bt-name-label')?.textContent === 'LDL cholesterol')!;
     const savedCell = ldlRow.querySelector('.bt-cell-backfill') as HTMLElement;
-    typeInto(draftCell(view.container, 'LDL Cholesterol'), '3.2');
+    typeInto(draftCell(view.container, 'LDL cholesterol'), '3.2');
     pick(date, TOMORROW);
     expect([shown(view.container), savedCell.textContent?.includes(NOT_YET)]).toEqual([1, false]);
     typeInto(savedCell.querySelector('input') as HTMLInputElement, '3.0');
@@ -82,7 +82,7 @@ describe('US-03 AC1a: nothing in the New column is saved under a day that has no
 
   it('blood tests, keyboard, then the tick with the focus still in the date (B2): saved under the past day typed; tomorrow typed, no tick', async () => {
     const { view, onSaveBatch, date } = bloodGrid();
-    typeInto(draftCell(view.container, 'LDL Cholesterol'), '3.2');
+    typeInto(draftCell(view.container, 'LDL cholesterol'), '3.2');
     typeKeys(date, CHROME_11272026);
     expect(shown(view.container)).toBe(1);
     expect(view.queryByLabelText('Save typed values')).toBeNull();
@@ -97,13 +97,13 @@ describe('US-03 AC1a: nothing in the New column is saved under a day that has no
   it('blood tests: a chat value dated after today, or a kept draft with such a day, shows that day and is not saved', async () => {
     const { view, onSaveBatch, prefillRef, date } = bloodGrid();
     act(() => { prefillRef.current!('ldl', 3.2, 'si', YEAR_TYPO); });
-    expect([draftCell(view.container, 'LDL Cholesterol').value, date.value, shown(view.container)]).toEqual(['3.2', YEAR_TYPO, 1]);
-    fireEvent.keyDown(draftCell(view.container, 'LDL Cholesterol'), { key: 'Enter' });
+    expect([draftCell(view.container, 'LDL cholesterol').value, date.value, shown(view.container)]).toEqual(['3.2', YEAR_TYPO, 1]);
+    fireEvent.keyDown(draftCell(view.container, 'LDL cholesterol'), { key: 'Enter' });
     cleanup();
     localStorage.setItem(BT_TIMELINE_DRAFT_KEY, JSON.stringify({ draft: { date: YEAR_TYPO, values: { hdl: '1.4' } }, backfills: {}, meta: {} }));
     const kept = bloodGrid();
     expect([kept.date.value, shown(kept.view.container)]).toEqual([YEAR_TYPO, 1]);
-    fireEvent.keyDown(draftCell(kept.view.container, 'HDL Cholesterol'), { key: 'Enter' });
+    fireEvent.keyDown(draftCell(kept.view.container, 'HDL cholesterol'), { key: 'Enter' });
     await wait(0);
     expect([onSaveBatch, kept.onSaveBatch].map((save) => save.mock.calls.length)).toEqual([0, 0]);
   });

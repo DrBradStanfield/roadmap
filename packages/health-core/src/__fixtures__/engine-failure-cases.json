@@ -64,7 +64,7 @@
       "kind": "refused",
       "ok": false,
       "reason": "out-of-range",
-      "message": "Weight must be at most 300 kg (got 9999)"
+      "message": "Max 300 kg"
     },
     {
       "producer": "my-data.ts applyEdit add",

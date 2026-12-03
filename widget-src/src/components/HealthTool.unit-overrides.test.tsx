@@ -75,7 +75,7 @@ describe('US-05 AC6: a stored unit toggle that is not a plain object of units is
     localStorage.setItem(KEY, JSON.stringify({ weightKg: 'conventional', waistCm: 'metric', ldl: 7, lpa: 'si' }));
     const view = render(<HealthTool />);
     expect((await chipOf(view, 'Weight')).textContent).toBe('lbs');
-    const waist = await chipOf(view, 'Waist Circumference');
+    const waist = await chipOf(view, 'Waist');
     expect(waist.textContent).toBe('cm');
     fireEvent.click(waist);
     await waitFor(() => expect(waist.textContent).toBe('in'));

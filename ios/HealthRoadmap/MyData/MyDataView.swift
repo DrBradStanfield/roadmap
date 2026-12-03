@@ -293,7 +293,7 @@ struct MyDataView: View {
         case .named(let name, let units, let seen):
             NamedTestEntry(store: store, name: name, units: units, seen: seen, saved: addedTest)
         case .height(let seen) where seen.units == "conventional":
-            FeetInchesSheet(current: store.myData?.profile.feetInches) { height in
+            FeetInchesSheet(current: store.myData?.profile.feetInches, currentText: store.myData?.profile.heightText) { height in
                 saved(await store.apply(.feetInches(feet: height.feet, inches: height.inches), as: seen))
             }
         case .height(let seen):

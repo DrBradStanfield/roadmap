@@ -465,7 +465,10 @@ final class OnboardingStepsTests: XCTestCase {
         XCTAssertEqual(OnboardingSteps.summary(.weight, profile: metric, weight: (value: "68", unit: "kg")), "68 kg")
         let us = MyData.Profile(sex: "male", birthYear: 1970, birthMonth: 12, height: "70", heightUnit: "in", feetInches: MyData.FeetInches(feet: 5, inches: 10))
         XCTAssertEqual(OnboardingSteps.summary(.sex, profile: us, weight: nil), "Male")
-        XCTAssertEqual(OnboardingSteps.summary(.height, profile: us, weight: nil), "5 ft 10 in")
+        XCTAssertEqual(OnboardingSteps.summary(.height, profile: us, weight: nil), "5 ft 10 in", "an engine with no heightText: as before")
+        var withText = us
+        withText.heightText = "5'10\""
+        XCTAssertEqual(OnboardingSteps.summary(.height, profile: withText, weight: nil), "5'10\"", "the web's form (US-25 AC45)")
         XCTAssertEqual(OnboardingSteps.summary(.weight, profile: us, weight: (value: "150", unit: "lb")), "150 lb")
         XCTAssertNil(OnboardingSteps.summary(.weight, profile: us, weight: nil))
     }
