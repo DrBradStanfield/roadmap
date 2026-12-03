@@ -254,7 +254,7 @@ describe('US-03 AC2, AC2a (double commit): the value page\'s Add pressed twice i
     await settled();
     expect(inserts).toHaveBeenCalledTimes(1);
     expect(caught).toHaveLength(1);
-    expect(add.disabled).toBe(false);
+    expect(add.getAttribute('aria-disabled')).toBe('false');
     expect(said).toEqual([]);
     fireEvent.submit(form);
     await settled();

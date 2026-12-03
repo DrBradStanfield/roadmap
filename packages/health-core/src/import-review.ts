@@ -14,13 +14,12 @@ import { labTestLabel } from './lab-catalog';
 import { DAY_NOT_HAPPENED, LAB_DAY_REFUSAL } from './lab-series';
 import { bulkAppendValues, slotIndex, slotKey, validDay, type BulkAppendResult, type BulkRow } from './record-edits';
 import { bulkRowTarget } from './bulk-row-target';
-import { coreStored, createCoreRow, isBloodTestKey } from './blood-tests';
+import { coreStored } from './blood-tests';
 import { isClinicalDay } from './measurement-history';
 import { placeReadings, readingRank, sameReading, type Quantity } from './review-slots';
 import { METRIC_LABELS } from './mappings';
 import { DOCUMENT_TYPES, type DocumentType } from './validation';
-import { createEmptyFile, createLabValue, createMeasurement, type RoadmapFile } from './roadmap-file';
-import type { Comparator } from './lab-limits';
+import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import type { MetricType } from './units';
 
 /** One file as the review holds it. */
@@ -153,26 +152,6 @@ export type ImportRefusal = { lab: BulkAppendResult['refused'][number] } | { mea
 /** The review: every value's group, and the rows Save submits (the ones it
  *  writes, in order). Submitting `rows` writes each one and refuses none. */
 export interface ImportClassification { values: ClassifiedValue[]; rows: BulkRow[] }
-
-/** The website's history (active rows) as a record, for `classifyImportValues`:
- *  a blood test as a core row, a vital as a measurement, a lab as a lab row,
- *  comparators kept, as the store holds them. */
-export function recordFromHistory(
-  measurements: ReadonlyArray<{ id: string; metricType: string; value: number; recordedAt: string; createdAt?: string; comparator?: Comparator }>,
-  labValues: ReadonlyArray<{ id: string; metricName: string; value: number; unit: string; recordedAt: string; createdAt?: string; referenceLow?: number | null; referenceHigh?: number | null; comparator?: Comparator }>,
-): RoadmapFile {
-  const file = createEmptyFile({ deviceId: 'review', now: '1970-01-01T00:00:00.000Z' });
-  const createdAt = (r: { createdAt?: string; recordedAt: string }) => r.createdAt ?? r.recordedAt;
-  const limit = (c?: Comparator) => (c ? { comparator: c } : null);
-  return {
-    ...file,
-    measurements: measurements.filter((m) => !isBloodTestKey(m.metricType)).map((m) => createMeasurement({ id: m.id, metricType: m.metricType, value: m.value, recordedAt: m.recordedAt, createdAt: createdAt(m), ...limit(m.comparator) })),
-    labValues: [
-      ...measurements.filter((m) => isBloodTestKey(m.metricType)).map((m) => createCoreRow({ id: m.id, metric: m.metricType, value: m.value, recordedAt: m.recordedAt, createdAt: createdAt(m), ...limit(m.comparator) })),
-      ...labValues.map((l) => createLabValue({ id: l.id, metricName: l.metricName, value: l.value, unit: l.unit, referenceLow: l.referenceLow ?? null, referenceHigh: l.referenceHigh ?? null, recordedAt: l.recordedAt, createdAt: createdAt(l), ...limit(l.comparator) })),
-    ],
-  };
-}
 
 /** The record's reading in each slot, as `placeReadings` compares it. */
 function heldReadings(record: RoadmapFile): (slot: string) => Quantity | undefined {

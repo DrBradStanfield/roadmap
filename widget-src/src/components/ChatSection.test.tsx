@@ -54,7 +54,8 @@ vi.mock('../hooks/useChatState', () => ({
 }));
 
 import { ChatSection } from './ChatSection';
-import { DEFAULT_ASSISTANT_NAME, setAssistantName, setChatSurface } from '../lib/assistant-config';
+import { setAssistantName, setChatSurface } from '../lib/assistant-config';
+import { DEFAULT_ASSISTANT_NAME } from '../lib/host-page';
 
 beforeEach(() => {
   setChatSurface('doctor');

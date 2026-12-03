@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { calculateHealthResults } from './calculations';
 import { statTiles } from './stat-tiles';
-import { MEDICATION_TEXT, medicationForm } from './input-form';
+import { MEDICATION_TEXT, medicationForm } from './medication-form';
 import { lipidMarkerFor, weightMedicationTrigger } from './suggestions';
 import { METRIC_GUIDES } from './metric-guides';
 import { BP_TIER_LABEL } from './bp-tier';

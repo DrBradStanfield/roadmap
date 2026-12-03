@@ -17,7 +17,7 @@ import { mergeFiles } from './merge';
 import { computePlan, derivePlanInputs } from './plan';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import { setScreening } from './state-edits';
-import { SCREENING_KEYS } from './validation';
+import { SCREENING_KEYS } from './upsert-schemas';
 import type { HealthResults, ScreeningInputs } from './types';
 
 const ROOT = join(__dirname, '../../..');

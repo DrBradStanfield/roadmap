@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 04c4e4edf9a3d599
+// contractHash: c509696a036c0e9c
 
 import Foundation
 import JavaScriptCore
@@ -281,5 +281,10 @@ extension HealthEngine {
     /// `uploadSaveJson`, its settled value read by `read` on the engine's queue.
     func doorUploadSaveJson<T: Sendable>(stateJson: String, recordJson: String, erase: String, nowIso: String, deviceId: String, originalsJson: String, readOriginal: AnyObject, read: @escaping (JSValue) -> T) async throws -> T? {
         try await optionalCall("uploadSaveJson", [stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal], read: read)
+    }
+
+    /// `phoneUnitSystem`: answers at once; nil from an engine without it.
+    func doorPhoneUnitSystem(locale: String, timeZone: String, measurement: String, regionMeasurement: String) throws -> String? {
+        try optionalCall("phoneUnitSystem", [locale, timeZone, measurement, regionMeasurement])
     }
 }

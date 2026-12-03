@@ -2,7 +2,7 @@
 // not a clinical limit or a file-schema rule: a stored dose above it, or with more
 // decimals, still loads and is kept on an unrelated save. The iPhone's typing guard
 // copies the numbers (TypedNumber.swift), pinned by typed-number.ts's table (US-25 AC33).
-import { parseLocalisedNumber } from './parseNumber';
+import { asciiDigits, parseLocalisedNumber } from './parseNumber';
 
 /** The largest dose a form saves, inclusive (vitamin D runs to 50,000 IU). */
 export const SUPPLEMENT_DOSE_MAX = 99999;
@@ -20,7 +20,7 @@ export function isSupplementDoseAllowed(dose: number | null): boolean {
  *  allows with at most SUPPLEMENT_DOSE_DECIMALS digits after the mark. Only typing is held
  *  to the decimals: a stored dose is never checked or rewritten (US-06 AC26). */
 export function isTypedSupplementDoseAllowed(text: string): boolean {
-  const typed = text.trim();
+  const typed = asciiDigits(text).trim();
   if (typed === '') return true;
   const dose = parseLocalisedNumber(typed);
   const decimals = /[.,](\d*)$/.exec(typed)?.[1].length ?? 0;

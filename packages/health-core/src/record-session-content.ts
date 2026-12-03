@@ -5,7 +5,7 @@
  * No DOM and no Node: engine-portability.test.ts checks.
  */
 import { eraseOf } from './erase-identity';
-import { CLOCK_KEYS } from './merge';
+import { CLOCK_KEYS } from './merge-fields';
 import { activeAddresses, addressKey, shownOptIn } from './reminder-rows';
 import { stableStringify, type RoadmapFile } from './roadmap-file';
 

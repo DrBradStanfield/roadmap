@@ -1,7 +1,7 @@
 import Foundation
 
 /// The medication and screening questions, as the engine describes them
-/// (US-25 AC8). Each one is health-core's `input-form.ts`, the web form's own,
+/// (US-25 AC8). Each one is health-core's (`medication-form.ts`, `input-form.ts`), the web form's own,
 /// so the words, options and hints are never typed in Swift. The app renders
 /// a section, sends back the answer, and the engine decides what is written.
 struct FormSection: Decodable, Identifiable, Equatable {

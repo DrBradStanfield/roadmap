@@ -27,19 +27,8 @@ export class MemoryCloud {
 export class MemoryAdapter implements StorageAdapter {
   readonly id = 'memory' as const;
   readonly label = 'In-memory (test)';
-  private connected = false;
 
   constructor(public readonly cloud: MemoryCloud = new MemoryCloud()) {}
-
-  async connect(): Promise<void> {
-    this.connected = true;
-  }
-  isConnected(): boolean {
-    return this.connected;
-  }
-  async disconnect(): Promise<void> {
-    this.connected = false;
-  }
 
   async read(fileName: string, signal?: AbortSignal): Promise<ReadResult> {
     signal?.throwIfAborted();

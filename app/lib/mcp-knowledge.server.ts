@@ -22,7 +22,7 @@ import { parseFrontmatter, stripFrontmatter } from './frontmatter';
 import { routerView } from './router-view';
 import { safetyBlocks } from './master-safety';
 import type { ToolAnswer } from '../../packages/health-core/src/mcp-tools';
-import type { McpToolDefinition } from '../../packages/health-core/src/mcp-tool-catalogue';
+import type { McpToolDefinition } from '../../packages/health-core/src/mcp-tool-definition';
 
 /** The switch. Only the exact word `on` turns the tools on; unset, empty or anything else is off. */
 export function knowledgeToolsEnabled(): boolean {

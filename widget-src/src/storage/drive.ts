@@ -24,110 +24,22 @@
  * check-to-upload gap of one PATCH round trip remains; verify-after-write
  * catches a writer who lands inside it.
  */
-import { answerOutcome, ConflictError, fetchOrFail, ROADMAP_FILE_NAME, StorageError, jsonBody, type ReadResult, type StorageAdapter, type WriteResult } from '@roadmap/health-core/adapter';
-import { driveCreateFile, driveCreateFolder, driveDownloadDocument, driveDownloadJson, driveEnsureSubfolder, driveFileIsLive, driveFileVersion, driveFindFileId, driveFindFolder, driveUpdateIfVersion, driveUploadDocument, readDriveRecord, DRIVE_API, DRIVE_FOLDER_NAME, writeDriveRecord } from '@roadmap/health-core/drive-rest';
+import { answerOutcome, ConflictError, fetchOrFail, ROADMAP_FILE_NAME, StorageError, jsonBody, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
+import { driveCreateFile, driveDownloadDocument, driveDownloadJson, driveFileIsLive, driveFileVersion, driveFindFileId, driveUpdateIfVersion, driveUploadDocument, readDriveRecord, writeDriveRecord } from '@roadmap/health-core/drive-rest';
 import { splitDocumentRef } from '@roadmap/health-core/document-path';
 import { codeGrantReply, postRefreshGrant } from './drive-token-reply';
 import { heldGrant, refreshOnce } from './token-flight';
 import { isSignedOut, signInEnded } from './sign-in-state';
 import { driveWatchLoop } from './drive-watch';
+import { spentGrant } from './drive-popup-grant';
 import { gis, gisReady, loadGis } from './drive-gis';
 export { gisReady, preloadGis } from './drive-gis';
 import { getSignIn, logOffId, setSignIn, setSignIns, safeRemoveItem, type LogOffId } from '../lib/storage';
 import { claimRedirectCancel, claimRedirectCode, deriveCodeChallenge, generateCodeVerifier, generateState, pkceEntry, unsavedSignIn } from './pkce';
+import { AUTHORIZE_URL, CONFIG_KEY, decodeIdTokenEmail, DriveGrantRefusedError, expiry, grantsDrive, PKCE_KEY, TOKENS_KEY, type DriveTokens, type GoogleDriveConfig, type Stored } from './drive-config';
+import { ensureFolderId, ensureFolderName, ensureInFolderOnce, ensureSubfolderId, liveFolderId, type DriveFolderHost } from './drive-folder';
 
-export interface GoogleDriveConfig {
-  clientId: string;
-  scope: string;
-  /** Must exactly match a redirect URI registered on the Google OAuth client. */
-  redirectUri: string;
-  /** Brad's stateless token-exchange endpoint (api.google-token.ts). */
-  exchangeUrl: string;
-}
-
-export const CONFIG_KEY = 'health_roadmap_gdrive';
-export const TOKENS_KEY = 'health_roadmap_gdrive_tokens';
-const PKCE_KEY = 'health_roadmap_gdrive_pkce';
-const AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
-/** Folder names, file lookup and the upload requests are shared with the hosted
- *  MCP server (`packages/health-core/src/drive-rest.ts`): both must find the
- *  SAME file or the server writes a second record beside the user's. */
-const FOLDER_NAME = DRIVE_FOLDER_NAME;
-
-/** Presence of this object IS the "connected" flag. */
-export interface Stored {
-  /** LEGACY single-file slot (pre-named-files) — folded into `fileIds` at
-   *  construction; kept only so old stored configs still parse. */
-  fileId?: string;
-  /** Cached Drive ids of the record files, keyed by file name. */
-  fileIds?: Record<string, string>;
-  /** Recorded once the app folder exists; also serves as the "migration
-   *  attempted" marker — the root→folder move runs at most once. */
-  folderId?: string;
-  /** The folder's last-known display name — self-heals renames (brand changes)
-   *  even when folderId is cached. */
-  folderName?: string;
-  /** Document subfolder ids (e.g. 'Lab results' → id), cached per device. */
-  subfolders?: Record<string, string>;
-  /** The account's verified email, decoded from the ID token at connect /
-   *  refresh — the reminders control prefills it. Never sent as proof: the
-   *  signed ID token itself is (US-17 AC7). */
-  accountEmail?: string;
-}
-
-/**
- * The verified email inside a Google ID token, or null. No signature check:
- * this runs in the user's own browser on a token Google just handed it, and
- * the only consumer is a prefill. The server verifies the token itself.
- */
-export function decodeIdTokenEmail(idToken: string): string | null {
-  try {
-    const payload = idToken.split('.')[1] ?? '';
-    const bytes = Uint8Array.from(atob(payload.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-    const claims = JSON.parse(new TextDecoder().decode(bytes)) as { email?: string; email_verified?: boolean };
-    return claims.email_verified === true && claims.email ? claims.email.toLowerCase() : null;
-  } catch {
-    return null;
-  }
-}
-
-interface DriveTokens {
-  accessToken: string;
-  /** Absent when the token came from the GIS popup fallback. */
-  refreshToken?: string;
-  expiresAt: number; // epoch ms
-}
-
-function expiry(expiresIn?: number): number {
-  return Date.now() + (expiresIn ?? 3600) * 1000;
-}
-
-/** The one scope Drive access needs; `google-config.ts` builds the request from it. */
-export const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-
-/**
- * Google names the approved scopes on both connect paths (the redirect URL,
- * the popup's token response), so a grant with the Drive box left unticked is
- * known BEFORE any token is kept (US-09 AC15). A response that omits the list
- * is trusted, as it was before the check.
- */
-function grantsDrive(scope?: string): boolean {
-  return typeof scope !== 'string' || scope.split(' ').includes(DRIVE_FILE_SCOPE);
-}
-
-/** A grant without `drive.file`, refused at connect (US-09 AC15). The message
- *  is what the user is told, so it names the box. */
-export class DriveGrantRefusedError extends StorageError {
-  constructor() {
-    super(
-      "Google didn't grant this app access to Google Drive, so nothing was connected. " +
-        "Try again and tick the Google Drive box on Google's permission screen.", undefined, undefined, undefined, undefined, 'refused',
-    );
-    this.name = 'DriveGrantRefusedError';
-  }
-}
-
-export class GoogleDriveAdapter implements StorageAdapter {
+export class GoogleDriveAdapter implements SignInAdapter {
   readonly id = 'google-drive' as const;
   readonly label = 'Google Drive';
   private stored: Stored | null;
@@ -431,10 +343,9 @@ export class GoogleDriveAdapter implements StorageAdapter {
 
   // --- helpers --------------------------------------------------------------
 
-  /** Drive refused the access token (an API 401, access revoked): it is not used again, so the next
-   *  call refreshes and the refresh decides (US-09 AC48). Rethrows: the 401 still fails this call. */
+  /** Drive refused the access token (an API 401): it is spent here and in a stored popup grant (spentGrant), so the next call refreshes and the refresh decides (US-09 AC48, AC73). Rethrows: the 401 still fails this call. */
   private readonly refused = (error: unknown): never => {
-    if (error instanceof StorageError && error.status === 401 && this.tokens) this.tokens = { ...this.tokens, expiresAt: 0 };
+    if (error instanceof StorageError && error.status === 401 && this.tokens) this.tokens = spentGrant(this.tokens, this.gen);
     throw error;
   };
 
@@ -486,103 +397,27 @@ export class GoogleDriveAdapter implements StorageAdapter {
     setSignIn(CONFIG_KEY, this.stored, this.gen);
   }
 
-  /** The app folder for a new secondary file, checked live first. A file made
-   *  inside a trashed folder is itself trashed, so with a cached trashed
-   *  folder every save would make another file the next check forgets (SE-6).
-   *  A dead folder id is forgotten, with the subfolders under it and its
-   *  rename marker, and the folder is found or made again. */
-  private async liveFolderId(): Promise<string> {
-    const id = await this.ensureFolderId();
-    if (await driveFileIsLive(await this.getToken(), id)) return id;
-    const { folderId: _gone, subfolders: _under, folderName: _named, ...rest } = this.stored ?? {};
-    this.stored = rest;
-    setSignIn(CONFIG_KEY, this.stored, this.gen);
-    return this.ensureFolderId();
-  }
+  // --- app folder (drive-folder.ts) ----------------------------------------
 
-  /** Find-or-create the app folder; records its id (the "folder done" marker). */
-  private async ensureFolderId(): Promise<string> {
-    if (this.stored?.folderId) {
-      void this.ensureFolderName(this.stored.folderId); // self-heal renames; never blocks
-      return this.stored.folderId;
-    }
-    const hit = await driveFindFolder(await this.getToken());
-    let id = hit?.id;
-    if (id) void this.ensureFolderName(id, hit!.name);
-    if (!id) {
-      id = await driveCreateFolder(await this.getToken(), FOLDER_NAME);
-      this.stored = { ...(this.stored ?? {}), folderName: FOLDER_NAME }; // fresh create = current name
-    }
-    this.stored = { ...(this.stored ?? {}), folderId: id };
-    setSignIn(CONFIG_KEY, this.stored, this.gen);
-    return id;
-  }
+  /** The folder functions' view of this adapter: live reads and writes of its
+   *  state, its token calls and the two ensures they call back into. */
+  private readonly folder = ((a: GoogleDriveAdapter): DriveFolderHost => ({
+    get stored() { return a.stored; },
+    set stored(stored) { a.stored = stored; },
+    get gen() { return a.gen; },
+    get folderCheckDone() { return a.folderCheckDone; },
+    set folderCheckDone(done) { a.folderCheckDone = done; },
+    getToken: () => a.getToken(),
+    authHeaders: () => a.authHeaders(),
+    ensureFolderId: () => a.ensureFolderId(),
+    ensureFolderName: (folderId, knownName) => a.ensureFolderName(folderId, knownName),
+  }))(this);
 
-  /**
-   * Self-heal the folder's display name after a brand rename — covers folders
-   * whose id was cached before the rename (the find/create paths can't see
-   * them). Marked done once Drive accepts one PATCH per device per rename;
-   * cosmetic, never blocks.
-   */
-  private async ensureFolderName(folderId: string, knownName?: string): Promise<void> {
-    if (this.stored?.folderName === FOLDER_NAME) return;
-    try {
-      if (knownName !== FOLDER_NAME) {
-        const res = await fetchOrFail('Google Drive', `${DRIVE_API}/files/${folderId}`, {
-          method: 'PATCH',
-          headers: { ...(await this.authHeaders()), 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: FOLDER_NAME }),
-        });
-        if (this.stored?.folderId !== folderId || (!res.ok && res.status !== 404)) return; // replaced, or refused: retried; a gone folder is done (US-09 AC40)
-      }
-      this.stored = { ...(this.stored ?? {}), folderName: FOLDER_NAME };
-      setSignIn(CONFIG_KEY, this.stored, this.gen);
-    } catch {
-      /* cosmetic — retried next session */
-    }
-  }
-
-  /**
-   * Find-or-create a document subfolder (e.g. 'Lab results') inside the app
-   * folder; the id is cached per device. The organised-archive folders —
-   * Dropbox/GitHub/WebDAV get these natively from the ref path; Drive needs
-   * real folder objects.
-   */
-  private async ensureSubfolderId(folderName: string): Promise<string> {
-    const cached = this.stored?.subfolders?.[folderName];
-    if (cached) return cached;
-    const parentId = await this.ensureFolderId();
-    const id = await driveEnsureSubfolder(await this.getToken(), folderName, parentId);
-    this.stored = {
-      ...(this.stored ?? {}),
-      subfolders: { ...(this.stored?.subfolders ?? {}), [folderName]: id },
-    };
-    setSignIn(CONFIG_KEY, this.stored, this.gen);
-    return id;
-  }
-
-  /**
-   * One-time migration: files created before the app folder existed (at the
-   * Drive root) are moved into it. No-op once folderId is recorded; cosmetic,
-   * so failures never block sync and retry at most once per session.
-   */
-  private async ensureInFolderOnce(fileId: string): Promise<void> {
-    if (this.folderCheckDone || this.stored?.folderId) return;
-    this.folderCheckDone = true;
-    try {
-      const folderId = await this.ensureFolderId();
-      const meta = await fetchOrFail('Google Drive', `${DRIVE_API}/files/${fileId}?fields=parents`, { headers: await this.authHeaders() });
-      if (!meta.ok) return;
-      const parents = ((await meta.json()) as { parents?: string[] }).parents ?? [];
-      if (parents.includes(folderId)) return;
-      await fetchOrFail('Google Drive', `${DRIVE_API}/files/${fileId}?addParents=${folderId}&removeParents=${parents.join(',')}`, {
-        method: 'PATCH',
-        headers: await this.authHeaders(),
-      });
-    } catch {
-      /* cosmetic — never block sync on the move */
-    }
-  }
+  private liveFolderId(): Promise<string> { return liveFolderId(this.folder); }
+  private ensureFolderId(): Promise<string> { return ensureFolderId(this.folder); }
+  private ensureFolderName(folderId: string, knownName?: string): Promise<void> { return ensureFolderName(this.folder, folderId, knownName); }
+  private ensureSubfolderId(folderName: string): Promise<string> { return ensureSubfolderId(this.folder, folderName); }
+  private ensureInFolderOnce(fileId: string): Promise<void> { return ensureInFolderOnce(this.folder, fileId); }
 
   private async findFileId(name: string): Promise<string | undefined> {
     return driveFindFileId(await this.getToken(), name, undefined, undefined, true);

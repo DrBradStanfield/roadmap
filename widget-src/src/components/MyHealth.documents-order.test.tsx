@@ -7,8 +7,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { InputPanel } from './InputPanel';
+import { withForms } from '../testing/panel-forms';
 import { myHealth } from '../testing/my-health-props';
-import type { ApiDocument } from '../lib/api-types';
+import type { DocumentView } from '@roadmap/health-core/document-save';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -16,22 +17,23 @@ vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 afterEach(cleanup);
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: !q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} }));
 
-const doc = (id: string, documentType: string, documentDate: string | null, createdAt: string): ApiDocument => ({
+const doc = (id: string, documentType: string, documentDate: string | null, createdAt: string): DocumentView => ({
   id, documentType, title: `Title ${id}`, documentDate, contentMd: `# ${id}`, metadata: {}, sourceFileName: null, createdAt,
+  fileRef: null, contentHash: null, mimeType: null,
 });
 
-function titles(documents: ApiDocument[]) {
+function titles(documents: DocumentView[]) {
   const inputs = { sex: 'female' as const, heightCm: 165, birthYear: 1970, birthMonth: 1 };
   const props = {
     ...myHealth({ healthDocuments: documents }),
-    inputs, effectiveInputs: inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
+    inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
     onMedicationChange: vi.fn(), screenings: [], onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age: 56, screeningAge: 56 }, grading: {},
   };
-  const { container } = render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])} />);
+  const { container } = render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
   return [...container.querySelectorAll('.health-records-section')].map(section =>
     [...section.querySelectorAll('.health-record-title')].map(t => t.textContent));
 }

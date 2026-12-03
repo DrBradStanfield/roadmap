@@ -13,7 +13,8 @@ import type { RecordHost } from '@roadmap/health-core/record-host';
 import { ROADMAP_FILE_NAME, StorageError, type StorageAdapter } from '@roadmap/health-core/adapter';
 import { createMeasurement } from '@roadmap/health-core/roadmap-file';
 import { DropboxAdapter, TOKEN_KEY as DROPBOX_TOKENS } from './dropbox';
-import { CONFIG_KEY as DRIVE_CONFIG, GoogleDriveAdapter, TOKENS_KEY as DRIVE_TOKENS } from './drive';
+import { GoogleDriveAdapter } from './drive';
+import { CONFIG_KEY as DRIVE_CONFIG, TOKENS_KEY as DRIVE_TOKENS } from './drive-config';
 import { GitHubAdapter } from './github';
 import { WebDavAdapter } from './webdav';
 

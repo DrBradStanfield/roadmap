@@ -4,18 +4,21 @@
 // Its door list is bridge-contract.json; bridge.test.ts holds the two together.
 import { mergeFiles } from '../../packages/health-core/src/merge';
 import { isCalendarDay } from '../../packages/health-core/src/measurement-history';
-import { computePlan, PlanError, type Plan } from '../../packages/health-core/src/plan';
+import { computePlan, planAndBasis, PlanError, type Plan } from '../../packages/health-core/src/plan';
 import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-file';
 import { planSections, topicSections, type PlanSection, type TopicLayout } from '../../packages/health-core/src/plan-sections';
 import { statTiles, type StatTile } from '../../packages/health-core/src/stat-tiles';
-import { cmToFeetInches, formatDisplayValue, fromCanonicalValue, toCanonicalValue, UNIT_DEFS, type MetricType, type UnitSystem } from '../../packages/health-core/src/units';
+import { parseLocalisedNumber } from '../../packages/health-core/src/parseNumber';
+import { fromCanonicalValue, toCanonicalValue, UNIT_DEFS, type MetricType, type UnitSystem } from '../../packages/health-core/src/units';
+import { cmToFeetInches, formatDisplayValue } from '../../packages/health-core/src/units-display';
 import { labSearch } from '../../packages/health-core/src/lab-extraction';
 import { bpSysAdvance as sysAdvance } from '../../packages/health-core/src/bp-advance';
+import { phoneUnitSystem as unitsForPhone } from '../../packages/health-core/src/phone-units';
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
 import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
-import { applyEdit, movedRecord, myData, newRecord, parseEdit, readNumber, readRecord, readView } from './my-data';
+import { applyEdit, movedRecord, myData, newRecord, parseEdit, readRecord, readView } from './my-data';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
 import { chatEditsPreview } from './chat-edits';
 import { readUnitChoices } from './unit-choices';
@@ -25,7 +28,7 @@ import { eraseHeld, NOT_OPEN, open } from './cloud';
 import { failed } from './cloud-adapters';
 import { StorageError } from '../../packages/health-core/src/adapter';
 import { documentShelf } from './documents';
-import { fileVerdict, UPLOAD_LIMITS, zipMemberVerdict } from '../../packages/health-core/src/upload-rules';
+import { fileVerdict, PHONE_FILE_TYPES, UPLOAD_LIMITS, zipMemberVerdict } from '../../packages/health-core/src/upload-rules';
 import { checkArgs } from './contract';
 import { labReviewGroups } from './lab-review-groups';
 import { uploadPlanOf, uploadStart, uploadStep, uploadUsage, uploadViewOf } from './upload-doors';
@@ -117,11 +120,12 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   checkArgs('screenJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
-  let plan: Plan | null = null;
+  let planned: ReturnType<typeof planAndBasis> | null = null;
   let view: { sections: PlanSection[]; tiles: StatTile[]; usProducts?: UsPlanSection[]; topics?: TopicLayout; ms: number } | { error: string; planError: boolean };
   try {
     const start = Date.now();
-    plan = computePlan(file, new Date(nowIso), choices);
+    planned = planAndBasis(file, new Date(nowIso), choices);
+    const { plan } = planned;
     let tiles: StatTile[] = [];
     try {
       tiles = statTiles(plan.results, { unitSystem: plan.unitSystem, unitOverrides: choices, sex: plan.inputs.sex });
@@ -137,7 +141,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     view = { error: String(error), planError: error instanceof PlanError };
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
-  const data = { ...myData(file, nowIso, choices, plan), documents: documentShelf(file) };
+  const data = { ...myData(file, nowIso, choices, planned), documents: documentShelf(file) };
   if ('sections' in view) {
     try {
       view.topics = topicSections(view.usProducts ?? view.sections, data);
@@ -170,10 +174,11 @@ export function chatEditsJson(recordJson: string, editsJson: string, nowIso: str
   return JSON.stringify(chatEditsPreview(readRecord(recordJson, nowIso, deviceId), JSON.parse(editsJson), nowIso, today, readUnitChoices(unitsJson)));
 }
 
-/** A typed number as JSON: the number, or null when it is not a plain decimal. */
+/** A typed number as JSON, by the web's reader (Arabic-Indic digits too, US-25 AC39): the
+ *  number, or null when it is not a plain decimal. */
 export function numberJson(text: string): string {
   checkArgs('numberJson', arguments);
-  return JSON.stringify(readNumber(text) ?? null);
+  return JSON.stringify(parseLocalisedNumber(text) ?? null);
 }
 
 /** A typed value in the other units, as JSON, by health-core's own factors (units.ts):
@@ -228,9 +233,17 @@ export function bpSysAdvance(systolic: string, diastolic: string): string {
   return sysAdvance(systolic, diastolic);
 }
 
+/** The units a new record starts in on the phone, as one bare word, "si" or "conventional"
+ *  (health-core phoneUnitSystem, US-05 AC8). An optional door, like labSearchJson: an app reaches
+ *  it only through HealthEngine.optionalCall; the app always runs an engine at least as new as its own. */
+export function phoneUnitSystem(locale: string, timeZone: string, measurement: string, regionMeasurement: string): string {
+  checkArgs('phoneUnitSystem', arguments);
+  return unitsForPhone(locale, timeZone, measurement, regionMeasurement);
+}
+
 /** The upload's verdicts for one pick on the phone, as JSON (health-core upload-rules, US-52 AC7):
  *  `request` {files: [{name, bytes}], zipMembers: [path]} answers {limits, files: [verdict],
- *  zipMembers: [verdict]}, in order, each "keep", "tooLarge", "unsupported" or "hidden". An optional
+ *  zipMembers: [verdict], fileTypes}, in order, each "keep", "tooLarge", "unsupported" or "hidden". An optional
  *  door: an app reaches it only through HealthEngine.optionalCall and keeps nothing without it (lead U14). */
 export function uploadVerdictsJson(request: string): string {
   checkArgs('uploadVerdictsJson', arguments);
@@ -239,6 +252,7 @@ export function uploadVerdictsJson(request: string): string {
     limits: UPLOAD_LIMITS.phone,
     files: files.map(({ name, bytes }) => fileVerdict({ name, bytes, platform: 'phone' })),
     zipMembers: zipMembers.map((path) => zipMemberVerdict(path, 'phone')),
+    fileTypes: PHONE_FILE_TYPES,
   });
 }
 

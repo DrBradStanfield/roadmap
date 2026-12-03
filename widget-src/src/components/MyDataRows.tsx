@@ -6,7 +6,7 @@
 import { memo, useId, useLayoutEffect, useRef, useState } from 'react';
 import { type ApiMeasurement, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { type CellUnit, cellLabel } from '@roadmap/health-core/cell-unit';
-import type { EgfrPoint, WhtrPoint } from '@roadmap/health-core/plan';
+import type { EgfrPoint, WhtrPoint } from '@roadmap/health-core/plan-series';
 import type { TopicRow } from '@roadmap/health-core/plan-topics';
 import type { FormSlots, MyHealthProps } from './MyHealth';
 import type { StatTile } from '@roadmap/health-core/stat-tiles';
@@ -16,21 +16,16 @@ import { type Grading, type RowTargetPlan, rowTarget } from '@roadmap/health-cor
 import { type MetricType, WHTR_TARGET } from '@roadmap/health-core/units';
 import { labSeriesRows } from '@roadmap/health-core/lab-series';
 import { recentTrend } from '@roadmap/health-core/recent-trend';
+import { LAB_TINT, METRIC_TINT as TINT } from '@roadmap/health-core/metric-tint';
+import { pressureReadings, readingsOf, trendReadings, type DayReading } from '@roadmap/health-core/day-readings';
 import { savedCellText, trendGeometry } from '../lib/blood-test-cell';
-import { monthYear, pressureReadings, readingsOf, type DayReading } from '../lib/my-data-rows';
+import { monthYear } from '../lib/my-data-rows';
 import { SectionIcon, type SectionKey } from './icons';
 import type { ApiLabValue } from '../lib/api-types';
 
 /** What a row opens: a core metric, the blood pressure, or a lab test's series (`labSlotKey`). */
 export type ValueSubject = { kind: 'core'; metric: MetricType } | { kind: 'bp' } | { kind: 'lab'; seriesKey: string };
 
-/** The iPhone's line colours (MetricChart.swift palette, light), so a trend reads the same on both. */
-const TINT: Record<string, string> = {
-  weight: '#AF52DE', waist: '#5856D6', blood_pressure: '#FF3B30', hba1c: '#D07A00', ldl: '#007AFF',
-  apob: '#2E9ED2', total_cholesterol: '#2A9BB0', hdl: '#2CA84B', triglycerides: '#B28F00',
-  creatinine: '#A2845E', lpa: '#B2598C', diastolic_bp: '#D37A70',
-};
-const LAB_TINT = '#6680A6';
 /** A metric's line colour on its row and its page's chart; a lab test's (null) is one shared slate. */
 export const tintOf = (metric: string | null) => (metric && TINT[metric]) || LAB_TINT;
 
@@ -70,7 +65,7 @@ export interface RowModel {
 
 /** A row's trend points, and which were printed as a limit. */
 function trendOf(readings: DayReading[], isLimit = (r: DayReading) => !!r.comparator): Pick<RowModel, 'trend' | 'trendLimits'> {
-  const recent = recentTrend(readings);
+  const recent = trendReadings(readings, new Date(), false);
   return { trend: recent.map(r => r.value), trendLimits: recent.map(isLimit) };
 }
 

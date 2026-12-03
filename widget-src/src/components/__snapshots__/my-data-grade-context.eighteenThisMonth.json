@@ -1,0 +1,22 @@
+{
+ "web": {
+  "grading": {
+   "sex": "male"
+  },
+  "plan": {
+   "age": 18,
+   "idealBodyWeight": 61.2,
+   "heightCm": 160
+  }
+ },
+ "engine": {
+  "grading": {
+   "sex": "male"
+  },
+  "plan": {
+   "age": 18,
+   "idealBodyWeight": 61.2,
+   "heightCm": 160
+  }
+ }
+}

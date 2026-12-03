@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { ageOnDay, calculateAge, calculateEGFR } from './calculations';
 import { createCoreRow } from './blood-tests';
-import { computePlan, egfrSeries, whtrSeries } from './plan';
+import { computePlan } from './plan';
+import { egfrSeries, whtrSeries } from './plan-series';
 import { createEmptyFile, createMeasurement, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 
 const NOW = '2026-10-21T08:00:00.000Z';

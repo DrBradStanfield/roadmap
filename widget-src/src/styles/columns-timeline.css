@@ -1,0 +1,442 @@
+/* ─── Column headers (Input / Plan) ───────────────────────────── */
+.hr-col-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+  /* The chat column's header is My health's title line, 44px, its card the column's 8px gap below,
+     so the chat card's top lines up with the banner's or the first card's (design review 2026-11-06). */
+  margin-bottom: 0;
+  min-height: 44px;
+}
+.hr-col-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--color-gray-medium);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* One line: a wrapped title would make its header taller than the others. */
+  white-space: nowrap;
+}
+/* 1200 to 1439px: tighter tracking keeps the chat column's title on one line. */
+@media (min-width: 1200px) and (max-width: 1439px) {
+  .hr-col-title { letter-spacing: 0.4px; }
+}
+
+/* US-18 AC6: the refused-window note must be read; the meta grey is below AA. */
+.hr-pdf-blocked {
+  display: block;
+  color: var(--color-text-secondary);
+}
+/* Empty, it stays mounted (so the next refusal is announced) but takes no room. */
+.hr-pdf-blocked:empty {
+  position: absolute;
+}
+
+.hr-col-header--muted .hr-col-title {
+  color: #b8bfc5;
+}
+
+@media (max-width: 768px) {
+  .hr-col-header { display: none; }
+}
+
+/* ─── Inline unit toggle in Basic Information card header ─────── */
+.hr-section-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.hr-section-card-header .health-section-title {
+  margin: 0;
+}
+.basic-info-units {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-gray-medium);
+  white-space: nowrap;
+}
+
+/* ─── 3-column layout (≥1200px viewport) ─────────────────────── */
+@media (min-width: 1200px) {
+  .health-tool-content {
+    grid-template-columns: minmax(0, 1000px) minmax(340px, 420px);
+    row-gap: 0;
+  }
+}
+
+.health-tool-chat {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Chat embed fills the column; match the 8px flex gap + 12px card margin-bottom
+   used by the other two panels so tops and bottoms line up. */
+.health-tool-chat > .chat-embed-root {
+  flex: 1;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.health-tool-chat .chat-embed {
+  flex: 1;
+  margin: 0 0 12px;
+  min-height: 0;
+}
+
+/* Inline chat fills the column instead of floating at bottom-right */
+.chat-expanded.chat-expanded--inline {
+  position: static;
+  width: auto;
+  height: auto;
+  right: auto;
+  bottom: auto;
+  z-index: auto;
+  max-height: none;
+}
+
+/* Mobile: the chat tab is a screen tall, less the top and tab bars, so its
+   tab bar sits at the foot of the screen as on the iPhone. */
+@media (max-width: 768px) {
+  .health-tool-chat {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+  }
+  .chat-embed,
+  .health-tool-chat .chat-embed {
+    margin: 0; /* its panel's padding is the inset */
+    min-height: 300px;
+  }
+  /* The chatbot embed block has no tab panel: the card keeps its own inset. */
+  #health-chatbot-embed-root .chat-embed {
+    margin: 0 10px;
+  }
+  /* A fixed height: the messages scroll inside, so the chat's auto-scroll
+     works and the composer stays on screen. */
+  /* The screen below the card's own top (the theme's sticky header and the card's inset in its
+     panel, measured on the switch in HealthTool) less the tab bar and a 12px gap above it, the
+     cards' rhythm: no void, and the card never runs under the bar (live test 2026-11-06). */
+  .hr-tabpanel .health-tool-chat .chat-embed {
+    flex: none;
+    height: calc(100vh - var(--hr-chat-top, 0px) - var(--hr-tabbar-h, 51px) - 12px);
+    height: calc(100svh - var(--hr-chat-top, 0px) - var(--hr-tabbar-h, 51px) - 12px);
+    min-height: 300px;
+  }
+
+  /* US-62 AC34: the Account panel fills the same screen, so a short Settings never leaves
+     the tab bar floating mid-screen (its top is the theme's header: no card inset). */
+  .hr-tabpanel .mh-account {
+    min-height: calc(100vh - var(--hr-chat-top, 0px) - var(--hr-tabbar-h, 51px) - 32px);
+    min-height: calc(100svh - var(--hr-chat-top, 0px) - var(--hr-tabbar-h, 51px) - 32px);
+  }
+
+  .chat-embed .chat-header-sub {
+    display: none;
+  }
+}
+
+/* =============================================================================
+ * BloodTestTimeline (V2) — timeline-matrix UI for the blood-test section.
+ * Rows = metrics; columns = older batches → 2 most recent → draft column.
+ * Width math at 460px: 16(padding) + 104(name) + 3*94(values) + 58(trend) = 460 exact.
+ * Column widths re-tune via CSS custom props if we ever need to change at media queries.
+ * ============================================================================= */
+/* The parent `.section-card--bt` provides the white card frame; this rule
+   only sets the inner layout. No background/border/shadow here to avoid
+   double-containment. */
+.section-card--bt { padding: 0; overflow: hidden; }
+
+.bt-timeline {
+  /* name(156) is wide enough for "Waist Circumference" — the longest label —
+     on a single line at 12px/600 (text ≈123px + 8+8 padding + 1px border, with
+     a small buffer). The matrix scrolls horizontally with the name column
+     sticky-left, so the extra width just reduces the visible value/trend area
+     (no overflow). */
+  --bt-name-w: 156px;
+  --bt-value-w: 82px;
+  --bt-trend-w: 54px;
+  --bt-h-pad: 8px;
+  --bt-row-min: 56px;
+  /* Status-tick foot height. Also reused as the BP cell's top spacer so the
+     sys/dia group stays optically centred — the two MUST match (see
+     .bt-cell-foot + .bt-cell-value:has(>.bt-vitals-bp-inputs)::before). */
+  --bt-foot-h: 14px;
+  --bt-ink-50: #f6f7f8;
+  --bt-ink-100: #eceef0;
+  --bt-ink-200: #d7dbdf;
+  --bt-ink-400: #7b858e;
+  --bt-ink-500: #5b6670;
+  --bt-ink-700: #2b3036;
+  --bt-ink-900: #111417;
+  --bt-ok: #2f9e75;
+  --bt-warn: #c58b2a;
+  --bt-bad: #c65454;
+  --bt-brand-tint: rgba(0, 163, 139, 0.08);
+
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-timeline-header {
+  padding: 14px 16px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+@media (max-width: 768px) {
+  /* Mobile var values are sized so each cell's `box-sizing: border-box`
+     layout width matches what the pre-border-box (content-box) layout
+     rendered: name 140 = 124 base + 16 padding, value 91 = 82 + 8 + 1
+     border, trend 63 = 54 + 8 + 1. Keeps the visual sizing the user
+     signed off on while still satisfying the precise inner-width calc. */
+  .bt-timeline {
+    --bt-name-w: 152px;
+    --bt-value-w: 91px;
+    --bt-trend-w: 63px;
+  }
+  .bt-timeline-header {
+    /* No horizontal padding here — the parent `.section-card` already
+       supplies 12px on mobile (via the `!important` rule that overrides
+       `.section-card--bt { padding: 0 }`). Adding more padding would
+       push the title 12px further right than sibling cards. */
+    padding: 0 0 10px;
+  }
+}
+.bt-timeline-title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  margin: 0;
+}
+.bt-timeline-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.bt-timeline-actions .btn-primary {
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 8px;
+}
+.bt-saving-indicator {
+  font-size: 12px;
+  color: var(--bt-ink-500);
+  font-weight: 500;
+}
+.bt-save-error {
+  font-size: 12px;
+  color: var(--bt-bad);
+  font-weight: 600;
+}
+/* The vitals matrix has no header: its notice sits under the rows. */
+.bt-timeline-body > .bt-save-error {
+  padding: 6px 0 2px;
+}
+
+/* Mobile-only commit tick — touch devices have no reliable Enter/Done on
+   numeric keypads, so an explicit tap target is needed. */
+.bt-commit-tick,
+.commit-tick-inline {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .bt-commit-tick,
+  .commit-tick-inline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: var(--color-brand-text);
+    color: #fff;
+    cursor: pointer;
+    padding: 0;
+    margin-left: 8px;
+  }
+  .commit-tick-inline { flex-shrink: 0; }
+  .bt-commit-tick:active,
+  .commit-tick-inline:active { transform: scale(0.92); }
+}
+.bt-timeline-divider {
+  height: 1px;
+  background: var(--bt-ink-100);
+  margin: 0 var(--bt-h-pad);
+}
+
+.bt-timeline-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 14px;
+}
+/* Placed AFTER the base rule above so source-order beats it on mobile —
+   otherwise the desktop `padding: 0 14px` clobbers the mobile override. */
+@media (max-width: 768px) {
+  .bt-timeline-body { padding: 0; }
+}
+
+/* Row layout — flex with sticky-left name and sticky-right trend cells, scrollable middle */
+.bt-row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--bt-ink-100);
+  min-height: var(--bt-row-min);
+}
+.bt-row-last { border-bottom: none; }
+.bt-header-row {
+  background: var(--bt-ink-50);
+  border-bottom: 1px solid var(--bt-ink-200);
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   BloodTestTimeline single-scroller layout. Native horizontal scroll moves
+   all rows together; sticky-left name cells and sticky-right trend cells
+   stay anchored. All rules scoped to `.bt-timeline-scroll`.
+   ──────────────────────────────────────────────────────────────────────── */
+.bt-timeline-scroll {
+  overflow-x: auto;
+  /* `overflow-y: hidden` is iOS-Safari critical: with `overflow-x: auto`
+     it stops a competing vertical scroll context that mis-renders sticky
+     cells. Container height is content-determined so nothing is clipped. */
+  overflow-y: hidden;
+  scrollbar-width: none;
+  /* `pan-x` scrolls the matrix horizontally; `pan-y` lets vertical
+     gestures bubble through to the page so users can scroll the page
+     down even when the touch starts on the matrix. */
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+.bt-timeline-scroll::-webkit-scrollbar { display: none; }
+
+/* Explicit pixel width on the inner wrapper (column count comes in as
+   `--bt-col-count` inline via React). With `width: max-content` here,
+   WebKit's `position: sticky` on a flex child lags arbitrarily — the
+   sticky cell scrolls away with the data. A concrete width lets rows
+   use `width: 100%`, and sticky anchors correctly. */
+.bt-timeline-scroll-inner {
+  /* The no-trend variant at `.alr-matrix .bt-timeline-scroll-inner` copies
+     this formula minus the trend term — keep the two in sync. */
+  width: calc(var(--bt-name-w) + var(--bt-col-count) * var(--bt-value-w) + var(--bt-trend-w));
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.bt-timeline-scroll .bt-row {
+  width: 100%;
+}
+/* Force border-box so each cell's layout width equals its `--bt-*` var
+   in both Blink and iOS WebKit — iOS UA stylesheet otherwise applies
+   content-box to these flex cells, making cells 9px wider than the var
+   and throwing off the inner-width calc above. */
+.bt-timeline-scroll .bt-cell-name,
+.bt-timeline-scroll .bt-cell-value,
+.bt-timeline-scroll .bt-cell-trend {
+  box-sizing: border-box;
+}
+
+.bt-row-filler { flex: 1 0 0; min-width: 0; }
+
+/* Sticky name column — anchors to the left of the scroll viewport.
+   `transform: translateZ(0)` forces a GPU compositing layer; without it
+   iOS Safari ≤17 occasionally renders sticky cells at the wrong y. */
+.bt-timeline-scroll .bt-cell-name {
+  position: sticky;
+  left: 0;
+  background: #fff;
+  z-index: 2;
+  transform: translateZ(0);
+}
+/* Sticky trend column — anchors to the right on desktop. On mobile we
+   drop the stickiness (see media query below) so the trend column scrolls
+   with the data, which works better at narrow viewports where the data
+   area would otherwise be uncomfortably small. */
+.bt-timeline-scroll .bt-cell-trend {
+  position: sticky;
+  right: 0;
+  background: #fff;
+  z-index: 2;
+  transform: translateZ(0);
+}
+/* Header sticky-top + its sticky-left/right cells must paint above the
+   body's sticky cells so they don't peek through at the intersections. */
+.bt-timeline-scroll .bt-header-row {
+  z-index: 4;
+}
+.bt-timeline-scroll .bt-header-row .bt-cell-name,
+.bt-timeline-scroll .bt-header-row .bt-cell-trend {
+  background: var(--bt-ink-50);
+  z-index: 5;
+}
+
+@media (max-width: 768px) {
+  /* Trend column scrolls with the data on mobile — more comfortable
+     reading at narrow widths than carving out a permanent right gutter. */
+  .bt-timeline-scroll .bt-cell-trend {
+    position: static;
+    transform: none;
+  }
+}
+
+.bt-cell-name {
+  width: var(--bt-name-w);
+  flex-shrink: 0;
+  padding: 8px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-right: 1px solid var(--bt-ink-100);
+}
+.bt-cell-header {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--bt-ink-500);
+}
+.bt-name-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bt-ink-900);
+  line-height: 1.2;
+}
+.bt-unit-chip {
+  align-self: flex-start;
+  margin-top: 3px;
+  background: var(--bt-ink-50);
+  color: var(--bt-ink-500);
+  border: 1px solid var(--bt-ink-200);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1.2;
+}
+.bt-unit-chip--static {
+  cursor: default;
+}

@@ -17,7 +17,7 @@
  * save of a non-taking status records nothing (v1 logged it as 'initial').
  */
 import type { FileMedication, FileSupplement, HistoryChangeType } from './roadmap-file';
-import { isEscalationKey } from './validation';
+import { isEscalationKey } from './upsert-schemas';
 
 /**
  * Status placeholders stored in `drugName` that mean "not currently taking"

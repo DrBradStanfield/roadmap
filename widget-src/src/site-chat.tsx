@@ -16,7 +16,8 @@ import { ChatSection } from './components/ChatSection';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { loadGuestInputs } from './lib/storage';
 import { observeVisibility } from './lib/observe-visibility';
-import { resolveAssistantName, setAssistantName, resolveChatSurface, setChatSurface, resolveChatArticle, setChatArticle } from './lib/assistant-config';
+import { setAssistantName, setChatSurface, resolveChatArticle, setChatArticle } from './lib/assistant-config';
+import { HOST_ROOT, resolveAssistantName, resolveChatSurface, resolveFabLabel, resolveLoggedIn } from './lib/host-page';
 import { initSentry } from './lib/sentry';
 import './styles.css';
 
@@ -166,8 +167,8 @@ function ChatBubble({ isLoggedIn, fabLabel }: ChatBubbleProps) {
   // dedicated embed block is NOT present. When the embed is on the page, all
   // three UIs (inline, FAB, embed) coexist intentionally and stay in sync.
   useEffect(() => {
-    if (document.getElementById('health-chatbot-embed-root')) return;
-    const widgetRoot = document.getElementById('health-tool-root');
+    if (document.getElementById(HOST_ROOT.chatbotEmbed)) return;
+    const widgetRoot = document.getElementById(HOST_ROOT.tool);
     if (!widgetRoot) return;
 
     const check = () => setWidgetChatOpen(!!widgetRoot.querySelector('.chat-expanded'));
@@ -206,25 +207,21 @@ function ChatBubble({ isLoggedIn, fabLabel }: ChatBubbleProps) {
 }
 
 function mount() {
-  const container = document.getElementById('health-chat-root');
+  const container = document.getElementById(HOST_ROOT.siteChat);
   if (!container) return;
 
   // The Health Roadmap tool renders its own chat FAB, so suppress the
   // site-wide bubble on any page where the tool is present (prevents a double
   // bubble on the homepage / roadmap page). On stores/pages without the tool,
   // the site chat shows everywhere. Replaces the old per-page liquid rules.
-  if (document.getElementById('health-tool-root')) return;
+  if (document.getElementById(HOST_ROOT.tool)) return;
 
   setAssistantName(resolveAssistantName(container));
   setChatSurface(resolveChatSurface(container));
   setChatArticle(resolveChatArticle(location.pathname));
 
-  const isLoggedIn = container.dataset.loggedIn === 'true';
-  const productTitle = container.dataset.productTitle;
-
-  const fabLabel = productTitle
-    ? `Questions about ${productTitle}?`
-    : (container.dataset.fabLabel || 'Need help? Ask here');
+  const isLoggedIn = resolveLoggedIn(container);
+  const fabLabel = resolveFabLabel(container);
 
   container.style.display = '';
   const root = createRoot(container);

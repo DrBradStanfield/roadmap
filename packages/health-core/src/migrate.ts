@@ -31,7 +31,8 @@
 import { foldLegacyCoreRows, moveBloodMeasurements } from './blood-tests';
 import { canonicalLabRow, resolveLabCatalogEntry } from './lab-catalog';
 import { isCalendarDay, isClinicalDay } from './measurement-history';
-import { MAX_COUNTER, stampInstant, unionSlotRows, withoutListed } from './merge';
+import { MAX_COUNTER, stampInstant, withoutListed } from './merge';
+import { unionSlotRows } from './merge-rows';
 import {
   BASE_SCHEMA_VERSION,
   CURRENT_SCHEMA_VERSION,

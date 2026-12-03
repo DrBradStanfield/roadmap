@@ -10,7 +10,8 @@
  *
  * why: mcp-architecture.md §7
  */
-import { fieldsBehind, mergeFiles, rootIdOf, rowRootIds } from './merge';
+import { mergeFiles, rootIdOf, rowRootIds } from './merge';
+import { fieldsBehind } from './merge-fields';
 import { isObject, migrateFile, RecordShapeError } from './migrate';
 import { optInBehind } from './reminder-rows';
 import { APPEND_ONLY_ARRAYS, ROW_ARRAYS, type RoadmapFile } from './roadmap-file';

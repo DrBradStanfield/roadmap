@@ -1,9 +1,12 @@
 import * as z from './zod';
-import { rangeFault, roundBoundInward, UNIT_DEFS, UnitSystem } from './units';
-import { FIELD_METRIC_MAP } from './mappings';
+import { rangeFault, UNIT_DEFS } from './units';
 import { ALCOHOL_ANSWERS, SEXES, type HealthInputs } from './types';
 import { IMPORT_LIMITS } from './import-hints';
 import { latestDayOnEarth } from './merge';
+import { zod3Message } from './zod-message';
+export { zod3Message } from './zod-message';
+export { ESCALATION_KEY_OF, MEDICATION_KEYS, medicationSchema, screeningSchema, UNANSWERED_OF } from './upsert-schemas';
+export { convertValidationErrorsToUnits } from './validation-units';
 
 /**
  * Valid metric types for a measurement row in the roadmap file.
@@ -21,6 +24,18 @@ export type MetricTypeValue = typeof METRIC_TYPES[number];
  *  takes the new year. */
 const latestYear = () => Number(latestDayOnEarth(new Date()).slice(0, 4));
 const notFutureYear = (year: number) => year <= latestYear();
+/** The earliest birth year taken; the iPhone's picker copy is pinned by __fixtures__/shared-constants.json (US-25 AC42). */
+export const BIRTH_YEAR_MIN = 1900;
+
+/** What counts as a valid dated point (YYYY-MM-DD), shared with the server-side sanitizer. Lives
+ *  here, not in measurement-history.ts, which imports this module through mappings.ts. */
+export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A body measurement's schema: UNIT_DEFS' SI range and label, the one copy of those limits (A2-4). */
+const bodyMeasure = (metric: 'height' | 'weight' | 'waist', name: string) => {
+  const { validationRange: { si: { min, max } }, label: { si: unit } } = UNIT_DEFS[metric];
+  return z.number().min(min, `${name} must be at least ${min} ${unit}`).max(max, `${name} must be at most ${max} ${unit}`);
+};
 
 /**
  * Schema for validating health inputs.
@@ -31,29 +46,18 @@ const notFutureYear = (year: number) => year <= latestYear();
  */
 export const healthInputSchema = z.object({
   // Required fields
-  heightCm: z
-    .number()
-    .min(50, 'Height must be at least 50 cm')
-    .max(250, 'Height must be at most 250 cm'),
+  heightCm: bodyMeasure('height', 'Height'),
   // Optional (US-07 AC8): the plan works without it, minus what needs sex.
   sex: z.enum(SEXES, { error: 'Please select male or female' }).optional(),
 
   // Optional body measurements
-  weightKg: z
-    .number()
-    .min(20, 'Weight must be at least 20 kg')
-    .max(300, 'Weight must be at most 300 kg')
-    .optional(),
-  waistCm: z
-    .number()
-    .min(40, 'Waist must be at least 40 cm')
-    .max(200, 'Waist must be at most 200 cm')
-    .optional(),
+  weightKg: bodyMeasure('weight', 'Weight').optional(),
+  waistCm: bodyMeasure('waist', 'Waist').optional(),
 
   // Optional birth info
   birthYear: z
     .number()
-    .min(1900, 'Birth year must be after 1900')
+    .min(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`)
     .refine(notFutureYear, 'Birth year cannot be in the future')
     .optional(),
   birthMonth: z
@@ -124,7 +128,7 @@ export const healthInputSchema = z.object({
     .min(1, 'eGFR must be at least 1 mL/min/1.73m²')
     .max(200, 'eGFR must be at most 200 mL/min/1.73m²')
     .optional(),
-  labEgfrDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'eGFR date must be YYYY-MM-DD').optional(),
+  labEgfrDate: z.string().regex(ISO_DATE, 'eGFR date must be YYYY-MM-DD').optional(),
   labEgfrOutdated: z.literal(true).optional(),
   // US-60: the profile's alcohol answer. Absent: not answered.
   alcohol: z.enum(ALCOHOL_ANSWERS).optional(),
@@ -299,81 +303,6 @@ export function getValidationErrors(errors: z.ZodError): Record<string, string> 
   return errorMap;
 }
 
-/** Zod 3's name for a value's type, as its messages print it. */
-function parsedType(v: unknown): string {
-  if (v === null) return 'null';
-  if (Array.isArray(v)) return 'array';
-  if (typeof v === 'number') return Number.isNaN(v) ? 'nan' : 'number';
-  return typeof v;
-}
-const quoteAll = (values: readonly unknown[], separator = ' | ') =>
-  values.map((v) => (typeof v === 'string' ? `'${v}'` : v)).join(separator);
-const SIZE_NOUN: Record<string, [string, string]> = { array: ['Array must contain', 'element(s)'], string: ['String must contain', 'character(s)'] };
-
-/** Zod 4 refuses ±Infinity as a type; zod 3 ran the number's checks on it, and
- *  the first to fail spoke. With none failing, `.finite()` refused it (a plain
- *  `z.number()` let it through, which zod 4 cannot do). */
-function infinityMessage(schema: z.ZodNumber, n: number): string | undefined {
-  for (const check of schema._zod.def.checks ?? []) {
-    const def = check._zod.def as { check: string; value: number; inclusive: boolean; error?: (issue: unknown) => string | undefined };
-    if (def.check === 'number_format') return 'Expected integer, received float';
-    const code = def.check === 'less_than' && n > def.value ? 'too_big' : def.check === 'greater_than' && n < def.value ? 'too_small' : null;
-    if (!code) continue;
-    const issue = { code, origin: 'number', minimum: def.value, maximum: def.value, inclusive: def.inclusive, input: n } as unknown as z.core.$ZodRawIssue;
-    return def.error?.(issue) ?? zod3Message(issue);
-  }
-  return 'Number must be finite';
-}
-
-/**
- * Zod 3's default English for an issue, so the messages agents and people read
- * (a malformed tool call, a form error, a CLI refusal) kept their words when
- * zod 4 reworded its defaults. Pass as `safeParse(data, { error: zod3Message })`
- * wherever an issue's message is shown; a schema's own message still wins.
- */
-export function zod3Message(issue: z.core.$ZodRawIssue): string | undefined {
-  const { input } = issue;
-  const def = (issue.inst as z.core.$ZodType | undefined)?._zod.def;
-  switch (issue.code) {
-    case 'invalid_type':
-      if (input === undefined) return 'Required';
-      if (typeof input === 'number' && !Number.isNaN(input) && issue.expected === 'number') {
-        return infinityMessage(issue.schema as z.ZodNumber, input);
-      }
-      if (issue.expected === 'int') return 'Expected integer, received float';
-      return `Expected ${issue.expected === 'record' ? 'object' : issue.expected}, received ${parsedType(input)}`;
-    case 'invalid_value':
-      if (def?.type === 'literal') return `Invalid literal value, expected ${JSON.stringify(issue.values[0])}`;
-      if (typeof input !== 'string') return input === undefined ? 'Required' : `Expected ${quoteAll(issue.values)}, received ${parsedType(input)}`;
-      return `Invalid enum value. Expected ${quoteAll(issue.values)}, received '${input}'`;
-    case 'unrecognized_keys':
-      return `Unrecognized key(s) in object: ${quoteAll(issue.keys, ', ')}`;
-    case 'invalid_format':
-      return issue.format === 'regex' ? 'Invalid' : `Invalid ${issue.format === 'guid' ? 'uuid' : issue.format}`;
-    case 'too_small':
-    case 'too_big': {
-      const small = issue.code === 'too_small';
-      const bound = small ? issue.minimum : issue.maximum;
-      const noun = SIZE_NOUN[issue.origin];
-      if (noun) {
-        const strict = issue.origin === 'array' ? (small ? 'more than' : 'less than') : small ? 'over' : 'under';
-        return `${noun[0]} ${issue.exact ? 'exactly' : issue.inclusive ? (small ? 'at least' : 'at most') : strict} ${bound} ${noun[1]}`;
-      }
-      if (issue.origin === 'number') {
-        return small
-          ? `Number must be ${issue.exact ? 'exactly equal to ' : issue.inclusive ? 'greater than or equal to ' : 'greater than '}${bound}`
-          : `Number must be ${issue.exact ? 'exactly' : issue.inclusive ? 'less than or equal to' : 'less than'} ${bound}`;
-      }
-      return 'Invalid input';
-    }
-    case 'invalid_union':
-    case 'custom':
-      return 'Invalid input';
-    default:
-      return undefined;
-  }
-}
-
 /**
  * Valid measurement sources for a measurement row in the roadmap file.
  * Tracks where the measurement came from (for Apple HealthKit deduplication, etc.)
@@ -405,8 +334,6 @@ export const measurementSchema = z.object({
   externalId: z.string().max(200).optional(), // external system ID (e.g. HealthKit sample UUID)
 });
 
-export type ValidatedMeasurement = z.infer<typeof measurementSchema>;
-
 /**
  * Schema for updating profile demographics.
  * All fields are optional integers with the same encoding as the DB.
@@ -416,7 +343,7 @@ export const profileUpdateSchema = z.object({
   birthYear: z
     .number()
     .int()
-    .min(1900, 'Birth year must be after 1900')
+    .min(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`)
     .refine(notFutureYear, 'Birth year cannot be in the future')
     .optional(),
   birthMonth: z
@@ -430,87 +357,6 @@ export const profileUpdateSchema = z.object({
   lastName: z.string().max(100).optional(),
   height: z.number().min(50).max(250).optional(),
 });
-
-export type ValidatedProfileUpdate = z.infer<typeof profileUpdateSchema>;
-
-/**
- * Valid medication keys for the medications table.
- */
-export const MEDICATION_KEYS = [
-  'statin', 'ezetimibe', 'statin_escalation', 'pcsk9i', 'bempedoic_acid',
-  'glp1', 'glp1_escalation', 'sglt2i', 'metformin',
-] as const;
-
-/** Each drug's escalation key: the answer to the plan's "tried a higher dose or a switch?" question, not a medication (US-06 AC11). */
-export const ESCALATION_KEY_OF = { statin: 'statin_escalation', glp1: 'glp1_escalation' } as const;
-
-/** The value each medication key reads as unanswered: a drug's "haven't tried
- *  yet" ('none') or a step's "not yet". A row is never removed, so this is what
- *  the chat's Undo writes for a key that had no row (US-06 AC12). */
-export const UNANSWERED_OF: Record<(typeof MEDICATION_KEYS)[number], string> = {
-  statin: 'none', glp1: 'none', sglt2i: 'none', metformin: 'none',
-  ezetimibe: 'not_yet', pcsk9i: 'not_yet', bempedoic_acid: 'not_yet',
-  statin_escalation: 'not_yet', glp1_escalation: 'not_yet',
-};
-
-const ESCALATION_KEYS = new Set<string>(Object.values(ESCALATION_KEY_OF));
-/** An escalation key holds an answer, not a medication: no history event, no
- *  chart pin, no medication review (US-06 AC11). */
-export function isEscalationKey(key: string): boolean {
-  return ESCALATION_KEYS.has(key);
-}
-
-/**
- * Schema for validating a medication upsert request (FHIR-compatible).
- */
-export const medicationSchema = z.object({
-  medicationKey: z.enum(MEDICATION_KEYS),
-  drugName: z.string().min(1, 'Drug name is required').max(100),
-  doseValue: z.number().positive().nullable().optional(),
-  doseUnit: z.string().max(20).nullable().optional(),
-});
-
-export type ValidatedMedication = z.infer<typeof medicationSchema>;
-
-/**
- * Schema for validating a supplement upsert request.
- */
-export const supplementSchema = z.object({
-  supplementKey: z.string().min(1).max(100).regex(/^[a-z0-9_]+$/, 'Supplement key must be lowercase alphanumeric with underscores'),
-  supplementName: z.string().min(1).max(200).regex(/^[a-zA-Z0-9\s\-+().,'\/]+$/, 'Supplement name contains invalid characters'),
-  doseValue: z.number().positive().nullable().optional(),
-  doseUnit: z.string().max(20).nullable().optional(),
-  status: z.enum(['active', 'stopped']).optional(),
-  startedAt: z.string().optional(),
-});
-
-/**
- * Valid screening keys for the screenings table.
- */
-export const SCREENING_KEYS = [
-  'colorectal_method', 'colorectal_last_date',
-  'colorectal_result', 'colorectal_followup_status', 'colorectal_followup_date', 'colorectal_followup_interval_years',
-  'breast_frequency', 'breast_last_date',
-  'breast_result', 'breast_followup_status', 'breast_followup_date',
-  'cervical_method', 'cervical_last_date',
-  'cervical_result', 'cervical_followup_status', 'cervical_followup_date',
-  'lung_smoking_history', 'lung_pack_years', 'lung_screening', 'lung_last_date',
-  'lung_result', 'lung_followup_status', 'lung_followup_date',
-  'prostate_discussion', 'prostate_psa_value', 'prostate_last_date',
-  'endometrial_discussion', 'endometrial_abnormal_bleeding',
-  'dexa_screening', 'dexa_last_date', 'dexa_result',
-  'dexa_followup_status', 'dexa_followup_date',
-] as const;
-
-/**
- * Schema for validating a screening upsert request.
- */
-export const screeningSchema = z.object({
-  screeningKey: z.enum(SCREENING_KEYS),
-  value: z.string().min(1, 'Screening value is required').max(500),
-});
-
-export type ValidatedScreening = z.infer<typeof screeningSchema>;
 
 // ---------------------------------------------------------------------------
 // Lab Import schemas
@@ -539,13 +385,6 @@ export const labImportRequestSchema = z.object({
 
 export type LabImportRequest = z.infer<typeof labImportRequestSchema>;
 
-/** Bulk measurement save — array variant of measurementSchema */
-export const bulkMeasurementSchema = z.object({
-  bulkMeasurements: z.array(measurementSchema).min(1).max(50),
-});
-
-export type BulkMeasurementRequest = z.infer<typeof bulkMeasurementSchema>;
-
 // ---------------------------------------------------------------------------
 // Health document schemas
 // ---------------------------------------------------------------------------
@@ -570,7 +409,7 @@ export type DocumentType = typeof DOCUMENT_TYPES[number];
  * boundary values slightly outside SI ranges, causing false rejections.
  */
 const IDENTITY_FIELD_RANGES: Record<string, { min: number; max: number }> = {
-  birthYear: { min: 1900, get max() { return latestYear(); } },
+  birthYear: { min: BIRTH_YEAR_MIN, get max() { return latestYear(); } },
   birthMonth: { min: 1, max: 12 },
   systolicBp: { min: 60, max: 250 },
   diastolicBp: { min: 40, max: 150 },
@@ -618,83 +457,4 @@ export function validateInputValue(
 export function isBirthYearClearlyInvalid(value: number): boolean {
   const currentYear = new Date().getFullYear();
   return value > currentYear && String(Math.abs(Math.round(value))).length >= 4;
-}
-
-// ---------------------------------------------------------------------------
-// Unit-aware error message conversion
-// ---------------------------------------------------------------------------
-
-/**
- * Escape special regex characters in a string.
- */
-function escapeRegex(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * Convert a single validation error message from SI units to the user's display units.
- */
-function convertErrorMessage(
-  field: string,
-  message: string,
-  unitSystem: UnitSystem
-): string {
-  // Get the metric type for this field
-  const metricType = FIELD_METRIC_MAP[field as keyof typeof FIELD_METRIC_MAP];
-  if (!metricType) {
-    return message; // Field not mapped, return as-is
-  }
-
-  const unitDef = UNIT_DEFS[metricType];
-  if (!unitDef) {
-    return message; // No unit definition, return as-is
-  }
-
-  const siLabel = unitDef.label.si;
-  const convLabel = unitDef.label[unitSystem];
-  // One unit in both systems (mmHg, PSA's ng/mL): nothing to convert, and the
-  // number regex would split "10,000 ng/mL" at its comma.
-  if (siLabel === convLabel) return message;
-  const decimals = unitDef.decimalPlaces[unitSystem];
-  const fromCanonical = unitDef.fromCanonical[unitSystem];
-
-  // Pattern: "Value must be at least X unit" or "Value must be at most X unit"
-  // Match numbers followed by the SI unit label
-  const regex = new RegExp(`(\\d+\\.?\\d*)\\s*${escapeRegex(siLabel)}`, 'g');
-
-  // Rounded inward, so the number shown is one the field accepts and every
-  // value past it is refused: "at most 499 mg/dL" of LDL let 499 through the
-  // message and not the record (US-35 AC17).
-  return message.replace(regex, (_match, value, offset: number) => {
-    const end = /at most\s*$/.test(message.slice(0, offset)) ? 'max' : 'min';
-    return `${roundBoundInward(fromCanonical(parseFloat(value)), decimals, end).toFixed(decimals)} ${convLabel}`;
-  });
-}
-
-/**
- * Convert validation error messages from SI units to the user's display units.
- *
- * When the user is in US (conventional) mode, error messages like
- * "Weight must be at least 20 kg" will be converted to
- * "Weight must be at least 45 lbs" (20 kg is 44.09 lbs, rounded inward).
- *
- * @param errors - Record of field names to error messages
- * @param unitSystem - The user's current unit system ('si' or 'conventional')
- * @returns Record with error messages converted to the appropriate units
- */
-export function convertValidationErrorsToUnits(
-  errors: Record<string, string>,
-  unitSystem: UnitSystem
-): Record<string, string> {
-  if (unitSystem === 'si') {
-    return errors; // No conversion needed for SI units
-  }
-
-  const converted: Record<string, string> = {};
-
-  for (const [field, message] of Object.entries(errors)) {
-    converted[field] = convertErrorMessage(field, message, unitSystem);
-  }
-
-  return converted;
 }

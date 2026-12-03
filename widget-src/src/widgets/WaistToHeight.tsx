@@ -11,7 +11,8 @@
 // about saving (Brad 2026-11-18: "they don't need to know about saving").
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { localDay } from '@roadmap/health-core/merge';
-import { getDisplayLabel, getDisplayRange, type UnitSystem } from '@roadmap/health-core/units';
+import { type UnitSystem } from '@roadmap/health-core/units';
+import { getDisplayLabel, getDisplayRange } from '@roadmap/health-core/units-display';
 import { formatShortDate } from '../lib/constants';
 import { trackProductEvent } from '../lib/server-api';
 import { useDebouncedSave } from '../lib/useDebouncedSave';

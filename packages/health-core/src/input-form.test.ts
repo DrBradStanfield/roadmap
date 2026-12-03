@@ -2,9 +2,10 @@
 // as data, shared by the web form and the iPhone app.
 import { describe, expect, it } from 'vitest';
 import {
-  anyScreeningEligible, customSupplementAdd, customSupplementKey, customSupplementMatch, medicationForm, medicationWrites, screeningForm, screeningMonths, screeningWrites,
-  type FormField, type FormSection, type MedicationBasis,
+  anyScreeningEligible, customSupplementAdd, customSupplementKey, customSupplementMatch, screeningForm, screeningMonths, screeningWrites,
+  type FormField, type FormSection,
 } from './input-form';
+import { medicationForm, medicationWrites, type MedicationBasis } from './medication-form';
 import { LIPID_MEDS_IN_STEPS } from './suggestions';
 import type { MedicationInputs, ScreeningInputs } from './types';
 

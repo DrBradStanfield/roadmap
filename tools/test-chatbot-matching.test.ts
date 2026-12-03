@@ -403,8 +403,8 @@ describe('runHarness guards (test support, TA-T01)', () => {
 // US-15 (issue #135, 2026-10-12): a fixture's `user_context` reaches the answer as
 // production builds it: the widget payload through resolveChatContext, the system
 // through buildSystemBlocks with the fixture's posture. A payload that would not
-// make the intended plan, or a fixture with no posture, exits the harness before
-// any API call; an explicit {} is production's empty context.
+// make the intended plan exits the harness before any API call; an explicit {} is
+// production's empty context. A fixture with no surface is the doctor's (US-15 AC94, T-5b).
 describe('test-chatbot-matching user_context (US-15, issue #135)', () => {
   interface Entry extends AnswerChecks {
     query: string; category: string; surface?: string; answer_handles?: string[]; expected?: string[]; user_context?: unknown;
@@ -485,15 +485,14 @@ describe('test-chatbot-matching user_context (US-15, issue #135)', () => {
     }
   }, 120_000);
 
-  it('an explicit {} sends production\'s empty context; a fixture with no surface exits before any API call', async () => {
+  it('an explicit {} sends production\'s empty context; a fixture with no surface gets the doctor posture and the widget\'s block (US-15 AC94)', async () => {
     const fixture = (extra: Partial<Entry>): Entry => ({ query: 'can you analyze my data', category: 'own-data-analysis', surface: 'doctor', answer_handles: [], user_context: {}, must_mention: ['x'], ...extra });
     const empty = await run([fixture({})]);
     expect(empty.calls.length, empty.stderr).toBe(1);
     expect(empty.calls[0].system.map(b => b.text)).toContain('## Current User Health Data\n\n{}');
     const noSurface = await run([fixture({ surface: undefined })]);
-    expect(noSurface.stderr).toMatch(/user_context needs a surface on: can you analyze my data/);
-    expect(noSurface.calls).toEqual([]);
-    expect(noSurface.status).toBe(1);
+    expect(noSurface.calls.map(c => c.system), noSurface.stderr).toEqual(empty.calls.map(c => c.system));
+    expect(noSurface.calls[0].system.map(b => b.text)).toContain(savedChatBlock(SAVED_CHAT_BY_RETENTION['question-rows']));
   }, 60_000);
 
   // US-15 AC36 (2026-10-18): production sends the saved values with no plan when the height is
@@ -956,8 +955,9 @@ describe('test-chatbot-matching pending entries (US-50)', () => {
 
 // C1 (US-45 AC8): a fixture's `saved_chat` adds production's SAVED-CHAT block right after the
 // posture, imported from app/lib/chat-save-answers.ts, and nothing else's. A youtube
-// fixture always gets YouTube's. Left out, a brand fixture gets the bubble's and a doctor
-// user_context fixture the widget's. A key production never sends on that surface exits.
+// fixture always gets YouTube's. Left out, a brand fixture gets the bubble's, a doctor
+// user_context fixture the widget's, and a doctor fixture with no context (or no surface,
+// US-15 AC94) the bubble's. A key production never sends on that surface exits.
 describe('test-chatbot-matching saved_chat (C1, US-45 AC8)', () => {
   interface Entry { query: string; category: string; surface?: string; saved_chat?: string; youtube_video?: string; answer_handles?: string[]; user_context?: unknown; must_mention?: string[] }
   const all = JSON.parse(readFileSync(join(REPO_ROOT, 'tools/test-queries.json'), 'utf-8')) as Entry[];
@@ -1002,12 +1002,15 @@ describe('test-chatbot-matching saved_chat (C1, US-45 AC8)', () => {
       fixture('widget default', { surface: 'doctor', user_context: {} }),
       fixture('bubble with context', { surface: 'doctor', saved_chat: 'transcript', user_context: {} }),
       fixture('doctor, no context', { surface: 'doctor' }),
+      fixture('no surface', {}),
+      fixture('no surface, iPhone app', { saved_chat: 'none' }),
     ]);
-    expect(calls.length, stderr).toBe(4);
+    expect(calls.length, stderr).toBe(6);
     const blocks = Object.fromEntries(calls.map(({ query, system }) =>
       [query, Object.keys(BLOCKS).find(k => system.includes(savedChatBlock(BLOCKS[k]))) ?? 'no block']));
     expect(blocks).toEqual({
-      'brand default': 'transcript', 'widget default': 'question-rows', 'bubble with context': 'transcript', 'doctor, no context': 'no block',
+      'brand default': 'transcript', 'widget default': 'question-rows', 'bubble with context': 'transcript', 'doctor, no context': 'transcript',
+      'no surface': 'transcript', 'no surface, iPhone app': 'none',
     });
   }, 120_000);
 
@@ -1017,7 +1020,7 @@ describe('test-chatbot-matching saved_chat (C1, US-45 AC8)', () => {
     [{ surface: 'brand', user_context: {}, saved_chat: 'none' }],
     [{ surface: 'doctor', saved_chat: 'discord', user_context: {} }],
     [{ surface: 'doctor', saved_chat: 'toString' }],
-    [{ saved_chat: 'none' }],
+    [{ saved_chat: 'youtube' }],
   ])('%j exits before any API call', async (extra) => {
     const { status, stderr, calls } = await run([{ query: 'is this saved?', category: 'saved-chat', answer_handles: [], must_mention: ['x'], ...extra }]);
     expect(status).toBe(1);
@@ -1053,8 +1056,9 @@ describe('test-chatbot-matching answer system is buildSystemBlocks (US-15 AC24a,
     const articles = loadMatchedContent(handles).content || null;
     expect(articles).not.toBeNull();
     expect(systems, res.err).toEqual({
-      'no surface': buildSystemBlocks('{}', { savedChat: '', blogArticles: articles }),
-      'doctor, no context': buildSystemBlocks('{}', { surfaceContext: posture('doctor'), savedChat: '', blogArticles: articles }),
+      // US-15 AC94 (T-5b): no surface is the doctor's, and both get the bubble's block, as /api/chat sends them.
+      'no surface': buildSystemBlocks('{}', { surfaceContext: posture('doctor'), savedChat: savedChatBlock(SAVED_CHAT_BY_RETENTION.transcript), blogArticles: articles }),
+      'doctor, no context': buildSystemBlocks('{}', { surfaceContext: posture('doctor'), savedChat: savedChatBlock(SAVED_CHAT_BY_RETENTION.transcript), blogArticles: articles }),
       brand: buildSystemBlocks('{}', { surfaceContext: posture('brand'), savedChat: savedChatBlock(SAVED_CHAT_BY_RETENTION.transcript), blogArticles: articles }),
       'doctor with data': buildSystemBlocks(resolveChatContext({ sex: 'male', heightCm: 178, unitSystem: 'si', medications: [], screenings: [] }).userContextJson,
         { surfaceContext: posture('doctor'), savedChat: savedChatBlock(SAVED_CHAT_BY_RETENTION['question-rows']), blogArticles: articles }),

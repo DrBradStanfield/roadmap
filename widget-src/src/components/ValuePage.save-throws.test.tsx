@@ -34,7 +34,7 @@ describe('US-03 AC2a: a synchronous throw from the save', () => {
       await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       expect(onSave).toHaveBeenCalledTimes(1);
       expect(caught).toHaveLength(1);
-      expect(add.disabled).toBe(false);
+      expect(add.getAttribute('aria-disabled')).toBe('false');
       await act(async () => { fireEvent.click(add); });
       expect(onSave).toHaveBeenCalledTimes(2);
     } finally {
@@ -62,7 +62,7 @@ describe('US-03 AC2a: a synchronous throw from the save', () => {
       expect(onWeightAnswered).toHaveBeenCalledTimes(1);
       expect(onSave).not.toHaveBeenCalled();
       expect(caught).toHaveLength(1);
-      expect(add.disabled).toBe(false);
+      expect(add.getAttribute('aria-disabled')).toBe('false');
       await act(async () => { fireEvent.click(add); });
       expect(onSave).toHaveBeenCalledTimes(1);
     } finally {

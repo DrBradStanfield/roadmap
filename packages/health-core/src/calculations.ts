@@ -84,13 +84,17 @@ export function isKnownMinorOnDay(birthYear: number | undefined, birthMonth: num
   return isKnownMinor(birthYear, birthMonth, new Date(`${day}T12:00:00Z`));
 }
 
+/** The birth info the plan keeps: a birth year or month outside the plan's bounds is dropped, as `computePlan` drops it. */
+export const birthInBounds = (birth: { birthYear?: number; birthMonth?: number }) =>
+  ({ birthYear: validateInputValue('birthYear', birth.birthYear), birthMonth: validateInputValue('birthMonth', birth.birthMonth) });
+
 /**
- * The gate over the birth info the plan keeps: a birth year or month outside
- * the plan's bounds is dropped first, as `computePlan` drops it. Every surface
+ * The gate over the birth info the plan keeps (`birthInBounds`). Every surface
  * asks this one, so none calls someone a minor while the plan says unknown age.
  */
 export function knownMinorOf(birth: { birthYear?: number; birthMonth?: number }, now = new Date()): boolean {
-  return isKnownMinor(validateInputValue('birthYear', birth.birthYear), validateInputValue('birthMonth', birth.birthMonth), now);
+  const { birthYear, birthMonth } = birthInBounds(birth);
+  return isKnownMinor(birthYear, birthMonth, now);
 }
 
 /**

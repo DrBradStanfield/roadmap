@@ -14,11 +14,12 @@
  */
 import type { HealthInputs } from './types';
 import {
-  UNIT_DEFS, formatDisplayValue, formatGradedReading, fromCanonicalValue, type MetricType, type UnitSystem,
-  APOB_RISK_ENHANCING, APOB_THRESHOLDS, BP_THRESHOLDS, CREATININE_GRID_BANDS, EGFR_THRESHOLDS, HBA1C_THRESHOLDS,
-  HDL_GRID_BANDS, HDL_THRESHOLDS, LDL_THRESHOLDS, LIPID_TREATMENT_TARGETS, LPA_THRESHOLDS, PSA_THRESHOLDS,
-  TOTAL_CHOLESTEROL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS, bpTargetFor,
+  UNIT_DEFS, fromCanonicalValue, type MetricType, type UnitSystem, APOB_RISK_ENHANCING, APOB_THRESHOLDS, BP_THRESHOLDS,
+  CREATININE_GRID_BANDS, EGFR_THRESHOLDS, HBA1C_THRESHOLDS, HDL_GRID_BANDS, HDL_THRESHOLDS, LDL_THRESHOLDS,
+  LIPID_TREATMENT_TARGETS, LPA_THRESHOLDS, PSA_THRESHOLDS, TOTAL_CHOLESTEROL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS,
+  bpTargetFor,
 } from './units';
+import { formatDisplayValue, formatGradedReading } from './units-display';
 import { fieldBounds, inRange } from './validation';
 
 /** FHIR Quantity.comparator's codes, as the file stores them. */

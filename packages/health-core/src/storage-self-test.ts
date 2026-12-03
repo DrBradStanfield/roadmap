@@ -59,15 +59,6 @@ class ConflictOnceAdapter implements StorageAdapter {
   readonly label = 'memory(conflict-once)';
   private fired = false;
   constructor(private readonly inner: StorageAdapter, private readonly intrude: () => Promise<void>) {}
-  connect() {
-    return this.inner.connect();
-  }
-  isConnected() {
-    return this.inner.isConnected();
-  }
-  disconnect() {
-    return this.inner.disconnect();
-  }
   read(fileName: string): Promise<ReadResult> {
     return this.inner.read(fileName);
   }

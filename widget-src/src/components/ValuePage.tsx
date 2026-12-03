@@ -16,9 +16,10 @@ import { groupLabValues, savedLabText } from '@roadmap/health-core/lab-series';
 import { limitText, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
 import { limitUngraded, pressureStatus, valueStatus } from '@roadmap/health-core/row-grade';
 import { rowTarget } from '@roadmap/health-core/row-target';
+import { creatinineLinkShows } from '@roadmap/health-core/egfr-links';
 import { blockBadNumericKeys, blockNonIntegerKeys, bpSysAdvance, readTypedValue, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
-import { pressureReadings, readingsOf, type DayReading } from '../lib/my-data-rows';
+import { pressureReadings, readingsOf, type DayReading } from '@roadmap/health-core/day-readings';
 import { chartTimestamp, formatShortDate } from '../lib/constants';
 import { getShownErase } from '../lib/roadmap-data';
 import { withClaim } from '../lib/sync-claim';
@@ -129,6 +130,12 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
 
   // The page leads with the latest value, the iPhone's metric page (design review 2026-11-06).
   const unitOfPoint = (id: string) => (lab?.mixedUnits ? lab.points.find(p => p.id === id)?.unit : lab?.unit);
+  // A lab result's row is kept by the time it was recorded, which a correction keeps, so the
+  // correction's new row keeps the focus (US-04 AC7a); results recorded at one moment keep their ids.
+  const labKey = (id: string) => {
+    const at = lab?.points.find(p => p.id === id)?.recordedAt;
+    return at && lab!.points.filter(p => p.recordedAt === at).length === 1 ? at : id;
+  };
   const shownUnit = (r: DayReading) => (subject.kind === 'bp' ? 'mmHg' : metric ? cellLabel(metric, unit) : unitOfPoint(r.id));
   const latest = readings[0];
   const latestText = latest && (subject.kind === 'bp' ? pressureText(latest)
@@ -155,7 +162,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
       {pageKey === 'creatinine' && labEgfrHeld && (
         <button type="button" className="md-foot-btn md-page-link" onClick={() => onOpen({ kind: 'lab', seriesKey: LAB_EGFR })}>Lab eGFR results</button>
       )}
-      {isLabEgfr(subject) && (
+      {isLabEgfr(subject) && creatinineLinkShows([...activeRowIndex(history).values()]) && (
         <button type="button" className="md-foot-btn md-page-link" onClick={() => onOpen({ kind: 'core', metric: 'creatinine' })}>Creatinine</button>
       )}
 
@@ -184,7 +191,8 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
       {readings.length === 0 ? <p className="md-page-empty">No values yet.</p> : (
         <ul className="md-history">
           {readings.map((r, i) => (
-            <li key={subject.kind === 'bp' ? r.day : r.id} className="md-history-row">
+            // A day's row is kept by its day, so a correction's new row keeps the focus (US-04 AC7).
+            <li key={subject.kind === 'lab' ? labKey(r.id) : r.day} className="md-history-row">
               <span id={`${titleId}day${i}`} className="md-history-day">{formatShortDate(r.day)}</span>
               {subject.kind === 'bp' ? (
                 <span className="md-history-bp">
@@ -365,8 +373,8 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
             <input ref={firstRef} type="text" inputMode="numeric" aria-label="Systolic (top number)" value={text} readOnly={saving} onKeyDown={blockNonIntegerKeys}
                    onChange={e => {
                      typed(setText)(e);
-                     const adv = bpSysAdvance(e.target.value);
-                     advanceToDia(dia === '' && adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
+                     const adv = bpSysAdvance(e.target.value, dia);
+                     advanceToDia(adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
                    }}/>
             <span aria-hidden="true">/</span>
             <input ref={diaRef} type="text" inputMode="numeric" aria-label="Diastolic (bottom number)" value={dia} readOnly={saving} onKeyDown={blockNonIntegerKeys}
@@ -377,7 +385,8 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
       )}
       {taken && <p className="md-add-note">This day has {takenText} already. Saving corrects it.</p>}
       {form.kind === 'ready' && form.message && <p className="error-message" role="alert">{form.message}</p>}
-      <button type="submit" className="md-add-save" disabled={saving}>{taken ? 'Save correction' : 'Add'}</button>
+      {/* Busy, not disabled, while the save runs: a disabled button drops the focus (US-03 AC11); the claim refuses a second press. */}
+      <button type="submit" className="md-add-save" aria-disabled={saving}>{taken ? 'Save correction' : 'Add'}</button>
     </form>
   );
 }

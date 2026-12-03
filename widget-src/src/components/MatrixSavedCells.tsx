@@ -11,6 +11,7 @@ import { MONTHS_SHORT } from '../lib/constants';
 import type { CorrectFn } from '../lib/matrix-save';
 import { getShownErase } from '../lib/roadmap-data';
 import { onPageHide } from '../lib/page-hide';
+import { focusDropped } from '../lib/dropped-focus';
 import { CLOSED, WAIT_MS, type ValueCellEvent, type ValueCellState, type Verdict, isOpen, messageOf, transition } from '../lib/value-cell-state';
 import {
   type CellUnit,
@@ -153,7 +154,11 @@ export function ValueCell({
       if (next.kind === 'blurPending') timer.current = window.setTimeout(() => sendLeave(next.wait), WAIT_MS[next.wait]);
     }
     for (const { row, value: corrected, erase } of effects) {
-      void latest.current?.onCorrect?.(row, corrected, erase).then(result => send({ type: 'result', status: result }));
+      // Whether the editor still holds the focus as the correction answers, or the page it dropped to as
+      // the editor was disabled: an Enter save then gives it to the cell, kept by day, or back to the
+      // editor a refusal keeps open (US-04 AC7, AC7a, H411).
+      void latest.current?.onCorrect?.(row, corrected, erase).then(result =>
+        send({ type: 'result', status: result, hadFocus: !!inputRef.current && focusDropped(inputRef.current) }));
     }
   }, []);
   /** A click-away wait ran out, or the page is going away: sent with what the text would save now. */
@@ -237,6 +242,11 @@ export function ValueCell({
   useLayoutEffect(() => {
     if (isOpen(machine.current)) send({ type: 'unitSwitched', hadFocus: document.activeElement === inputRef.current });
   }, [display]);
+  // A refused Enter save gives the editor back the focus a browser dropped as it was disabled for the
+  // save (US-04 AC7a); the editor stays mounted, so autoFocus does not run again.
+  useEffect(() => {
+    if (state.kind === 'editing' && state.refocus) { inputRef.current?.focus(); send({ type: 'refocused' }); }
+  }, [state]);
   // Each message is said in the matrix's live region too.
   const message = messageOf(state);
   useEffect(() => { if (message) say?.(message); }, [message]);

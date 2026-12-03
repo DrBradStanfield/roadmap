@@ -79,8 +79,9 @@ extension RecordStore {
         row.series == nil ? inputRange(for: row.metric, in: unit) : nil
     }
 
-    /// The units the web's first-visit rule gives this phone's region and time zone, by the
-    /// engine; nil if it cannot say. Onboarding's region default (US-54 AC6, US-05 AC5).
+    /// The units a new record starts in on this phone, by the engine (health-core's
+    /// `phoneUnitSystem`: the web's region rule with the phone's measurement system, so it differs
+    /// from the web in the five cases US-05 AC8 lists); nil if it cannot say. Onboarding's region default (US-54 AC6).
     func regionUnits() async -> String? {
         try? await engine.regionUnits()
     }

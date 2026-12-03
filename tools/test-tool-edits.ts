@@ -40,7 +40,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { parseProposedEdits, type ProposedEdit } from '../packages/health-core/src/chat-edits';
-import { chatToolsFor } from '../packages/health-core/src/run-roadmap';
+import { chatToolsFor } from '../packages/health-core/src/chat-tools';
 import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, getArg as getArgOf, modelParams } from '../packages/health-core/src/models';
 
 const __filename = fileURLToPath(import.meta.url);

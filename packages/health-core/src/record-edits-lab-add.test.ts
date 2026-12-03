@@ -6,7 +6,7 @@ import { LAB_CATALOG, LAB_PLAUSIBLE_RANGES } from './lab-catalog';
 import { groupLabValues, labUnitRefusalLine } from './lab-series';
 import { createEmptyFile, type FileLabValue, type RoadmapFile } from './roadmap-file';
 import { createCoreRow } from './blood-tests';
-import { reportedToCanonical } from './units';
+import { reportedToCanonical } from './units-reported';
 
 const NOW = '2026-10-21T08:00:00.000Z';
 const held = (id: string, metricName: string, value: number, unit: string, day: string): FileLabValue => ({

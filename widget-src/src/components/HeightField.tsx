@@ -8,7 +8,8 @@ import { focusById, type FormKit } from './form-kit';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import type { useAutoAdvance } from '../lib/useAutoAdvance';
 import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
-import { type UnitSystem, getDisplayRange, cmToFeetInches, feetInchesToCm } from '@roadmap/health-core/units';
+import { type UnitSystem } from '@roadmap/health-core/units';
+import { getDisplayRange, cmToFeetInches, feetInchesToCm } from '@roadmap/health-core/units-display';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 
 /** What the feet and inches boxes show (US-02 AC11, H433): a height from the form, or the digits typed in

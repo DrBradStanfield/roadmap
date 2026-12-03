@@ -186,14 +186,31 @@ actor HealthEngine {
         try doorSectionsJson(planJson: planJSON)
     }
 
-    /// A first-launch record, as JSON. Units follow the phone's region.
+    /// A first-launch record, as JSON. Units follow the phone's region, which health-core reads
+    /// from the full BCP 47 tag, a keyword or region override included (US-05 AC7).
     func newRecord(now: Date, deviceId: String, locale: Locale = .current, timeZone: TimeZone = .current) throws -> String {
-        try doorNewRecordJson(nowIso: now.formatted(Self.iso), deviceId: deviceId, locale: Self.languageAndRegion(locale), timeZone: timeZone.identifier)
+        try doorNewRecordJson(nowIso: now.formatted(Self.iso), deviceId: deviceId, locale: locale.identifier(.bcp47), timeZone: timeZone.identifier)
+    }
+
+    /// The units a new record starts in, "si" or "conventional" (US-54 AC6, US-05 AC8): health-core's
+    /// `phoneUnitSystem` for the phone's tag, time zone, measurement system and its region's own one.
+    /// The app always runs an engine at least as new as its bundled one (EngineBoot refuses an
+    /// over-the-air version not above it), so the door is there. Only a broken engine lacks it or
+    /// throws: then `newRecordJson`'s region answer, never a Swift copy of the rule.
+    func regionUnits(locale: Locale = .current, timeZone: TimeZone = .current) throws -> String? {
+        var components = Locale.Components(locale: locale)
+        components.measurementSystem = nil
+        let region = Locale(components: components).measurementSystem.identifier
+        if let units = try? doorPhoneUnitSystem(locale: locale.identifier(.bcp47), timeZone: timeZone.identifier,
+                                                measurement: locale.measurementSystem.identifier, regionMeasurement: region) {
+            return units
+        }
+        return try newRecordUnits(locale: locale, timeZone: timeZone)
     }
 
     /// The units health-core's `detectUnitSystem` gives a region and time zone ("si" or
     /// "conventional"), the web's first-visit rule (US-05 AC5): the units of a first-launch record.
-    func regionUnits(locale: Locale = .current, timeZone: TimeZone = .current) throws -> String? {
+    func newRecordUnits(locale: Locale, timeZone: TimeZone) throws -> String? {
         let record = try newRecord(now: .now, deviceId: "region", locale: locale, timeZone: timeZone)
         let file = try JSONSerialization.jsonObject(with: Data(record.utf8)) as? [String: Any]
         return (file?["profile"] as? [String: Any])?["unitSystem"] as? String
@@ -361,15 +378,6 @@ actor HealthEngine {
         dispatchPrecondition(condition: .onQueue(queue))
         dispatchPrecondition(condition: .notOnQueue(.main))
         #endif
-    }
-
-    /// "en-US": the language and region only. The full identifier can end in a keyword
-    /// (24-hour time adds `-u-hc-h23`), which health-core's `detectUnitSystem` would
-    /// read as the country, and a US phone would start in metric.
-    private static func languageAndRegion(_ locale: Locale) -> String {
-        let language = locale.language.languageCode?.identifier ?? "en"
-        guard let region = locale.region?.identifier else { return language }
-        return "\(language)-\(region)"
     }
 
     /// The instant format JavaScript's `toISOString` writes, milliseconds included.

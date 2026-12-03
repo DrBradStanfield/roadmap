@@ -45,13 +45,13 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   // Auto-advance systolic → diastolic (US-02 AC6): immediately for an
   // unambiguous 3-digit value, after 800ms for a plausible 2-digit one.
   // A pause moves only if systolic has the focus when it ends (AC6b, the hook's rule: leaving
-  // and coming back first still moves); never if dia had content when systolic last changed.
+  // and coming back first still moves); never if dia had content when systolic last changed (health-core's rule).
   const handleSysChange = (raw: string) => {
     const v = raw.replace(/[^0-9]/g, '');
     typedHalf('sys', v);
     onSysChange(v);
-    const adv = bpSysAdvance(v);
-    advanceToDia(dia === '' && adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
+    const adv = bpSysAdvance(v, dia);
+    advanceToDia(adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
   };
   const handleDiaChange = (raw: string) => {
     const v = raw.replace(/[^0-9]/g, '');

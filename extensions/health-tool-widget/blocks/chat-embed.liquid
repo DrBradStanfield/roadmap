@@ -3,6 +3,9 @@
   Roadmap tool (which renders its own chat FAB) is handled in the widget JS by
   detecting #health-tool-root — so no per-page / per-template liquid rules are
   needed here. The bubble label is configurable per store via the block setting.
+  The root's data attributes and their defaults are a contract with the
+  widget bundles, named once in widget-src/src/lib/host-page.ts; host-page.test.ts
+  fails when this block drifts from it.
 {%- endcomment -%}
 <div id="health-chat-root"
   data-logged-in="{% if customer %}true{% else %}false{% endif %}"

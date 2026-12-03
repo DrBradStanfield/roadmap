@@ -44,7 +44,7 @@
 import * as z from './zod';
 import { recordedAtOf } from './device-import';
 import { normalizeLabUnit, resolveLabCatalogEntry } from './lab-catalog';
-import { isClinicalDay } from './measurement-history';
+import { isClinicalDay, ISO_DATE } from './measurement-history';
 import { comparatorOf, isComparator, type Comparator } from './lab-limits';
 import { dayOf, latestDayOnEarth } from './merge';
 import { coreStored, createCoreRow, isActive, isBloodTestKey, labRowSlot } from './blood-tests';
@@ -199,7 +199,7 @@ function compareDigits(a: string, b: string): number {
  */
 function drawnAt(effective: string | undefined, now: string): string | null {
   if (effective === undefined) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(effective)) {
+  if (ISO_DATE.test(effective)) {
     return isClinicalDay(effective) && effective <= latestDayOnEarth(now) ? `${effective}T00:00:00.000Z` : null;
   }
   const at = recordedAtOf(effective, now);

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { InputPanel } from './InputPanel';
+import { withForms } from '../testing/panel-forms';
 import { myHealth } from '../testing/my-health-props';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
@@ -26,9 +27,9 @@ afterEach(() => {
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: !q.includes('max-width') && !q.includes('reduced-motion'), media: q, addEventListener() {}, removeEventListener() {} }));
 
 const inputs = { sex: 'male' as const, heightCm: 180, birthYear: 1960, birthMonth: 1 };
-const props = (aboutYouLow: boolean, stage: 3 | 4, profileLeft: () => boolean) => ({
+const props = (aboutYouLow: boolean, stage: 3 | 4, profileLeft: () => boolean) => withForms({
   ...myHealth({ settingsOpen: true }),
-  inputs, effectiveInputs: inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si' as const,
+  inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si' as const,
   unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
   labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
   onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), screenings: [],

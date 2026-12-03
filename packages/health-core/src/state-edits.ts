@@ -23,7 +23,8 @@
 import { screeningFieldName } from './file-inputs';
 import { classifyMedicationChange, classifySupplementChange } from './history-change';
 import { screeningRange } from './mappings';
-import { laterStamp, stampFields } from './merge';
+import { laterStamp } from './merge';
+import { stampFields } from './merge-fields';
 import { commaQuestion, parseLocalisedNumber } from './parseNumber';
 import { newId, stampUpdatedAt } from './record-edits';
 import { mergeOptIn, ownRow } from './reminder-rows';

@@ -2,7 +2,7 @@
 // one rule for the website and the iPhone (docs/drafts/import-review-redesign.md).
 import { describe, it, expect } from 'vitest';
 import {
-  classifyImportValues, importRow, importSummary, importSummaryText, IMPORT_REVIEW_TEXT, notSavedGroups, recordFromHistory, valueDays,
+  classifyImportValues, importRow, importSummary, importSummaryText, IMPORT_REVIEW_TEXT, notSavedGroups, valueDays,
   type ClassifiedValue, type ImportFile,
 } from './import-review';
 import { UNDATED_PREVIOUS } from './lab-extraction';
@@ -124,24 +124,6 @@ describe('slot precedence (ruling A, US-12 AC12, AC14)', () => {
   it('lists sent values in the order Save must send them: by rank, then file order', () => {
     const out = classify([lab({ values: [core({ recordedAt: '2026-10-01' }), core({ metric: 'hdl', valueSI: 1.2 })] })]);
     expect(out.map((v) => v.ref)).toEqual(['v1', 'v0']);
-  });
-});
-
-describe('the website\'s history as a record', () => {
-  it('classifies alike from the history and from the record it came from, limits included', () => {
-    const history = {
-      measurements: [{ id: 'm1', metricType: 'ldl', value: 2.4, recordedAt: DAY, createdAt: NOW }, { id: 'm2', metricType: 'psa', value: 0.1, recordedAt: DAY, createdAt: NOW, comparator: '<' as const }],
-      labValues: [{ id: 'l1', metricName: 'ferritin', value: 80, unit: 'µg/L', recordedAt: DAY, createdAt: NOW, comparator: '>' as const }],
-    };
-    const fromHistory = recordFromHistory(history.measurements, history.labValues);
-    const fromWrite = recordWith([
-      { kind: 'measurement', metricType: 'ldl', value: 2.4 },
-      { kind: 'measurement', metricType: 'psa', value: 0.1, comparator: '<' },
-      { kind: 'lab', metricName: 'ferritin', value: 80, unit: 'µg/L', comparator: '>' },
-    ]);
-    const files = [lab({ values: [core(), core({ metric: 'psa', valueSI: 0.1, comparator: '<' })], additionalValues: [extra({ comparator: '>' }), extra({ name: 'TSH', unit: 'mIU/L', value: 2 })] })];
-    expect(classify(files, fromHistory)).toEqual(classify(files, fromWrite));
-    expect(classify(files, fromHistory).map(shape)).toEqual([{ group: 'unsure', reasons: ['conflict'] }, { group: 'saved' }, { group: 'saved' }, { group: 'sure' }]);
   });
 });
 

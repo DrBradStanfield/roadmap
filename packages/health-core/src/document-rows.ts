@@ -32,7 +32,7 @@ export interface DocumentFields {
   sourceFileName: string | null;
 }
 
-/** A stored document row as the surfaces read it (the web's ApiDocument). */
+/** A stored document row as the surfaces read it: the web and the iPhone app's one document type. */
 export interface DocumentView {
   id: string;
   documentType: string;
@@ -42,9 +42,11 @@ export interface DocumentView {
   metadata: Record<string, unknown>;
   sourceFileName: string | null;
   createdAt: string;
+  /** Path of the archived original in the user's own cloud; null when none is kept. */
   fileRef: string | null;
+  /** 'sha256-<hex>' of the original's bytes: one dedup key with the connector (US-35 AC6). */
   contentHash: string | null;
-  /** The original's stored type; null when the row holds none. */
+  /** The original's stored type; null when the row holds none. It decides a preview when the ref has no extension (US-14 AC14). */
   mimeType: string | null;
 }
 

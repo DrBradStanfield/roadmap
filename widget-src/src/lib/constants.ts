@@ -2,6 +2,7 @@
  * Shared UI constants for the health widget
  */
 import { recordedTime } from '@roadmap/health-core/medication-annotations';
+import { ISO_DATE } from '@roadmap/health-core/measurement-history';
 
 // Month arrays for date pickers
 export const MONTHS_FULL = [
@@ -45,7 +46,7 @@ export const MONTHS_SHORT = [
  */
 export function formatShortDate(date: string | Date | number): string {
   const slot = typeof date === 'string'
-    ? /^\d{4}-\d{2}-\d{2}$/.test(date) || /T00:00:00(\.000)?Z$/.test(date)
+    ? ISO_DATE.test(date) || /T00:00:00(\.000)?Z$/.test(date)
     : new Date(date).getTime() % 86_400_000 === 0;
   return new Date(date).toLocaleDateString(undefined, {
     month: 'short',

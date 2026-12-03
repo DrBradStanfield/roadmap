@@ -4,14 +4,14 @@ import { deleteDocument, getShownErase, readDocumentFile } from '../lib/roadmap-
 import { DOCUMENT_TYPE_LABELS } from '@roadmap/health-core/document-path';
 import { formatDocumentDate } from '../lib/document-format';
 import { originalPreview } from '@roadmap/health-core/file-kinds';
-import type { ApiDocument } from '../lib/api-types';
+import type { DocumentView } from '@roadmap/health-core/document-save';
 import { renderMarkdown } from '../lib/markdown';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useModalDialog } from '../lib/use-dialog';
 import './DocumentLightbox.css';
 
 interface DocumentLightboxProps {
-  doc: ApiDocument;
+  doc: DocumentView;
   /** The row clicked to open it, where the focus goes back on close; null when none (US-14 AC15). */
   opener?: HTMLElement | null;
   onClose: () => void;
@@ -64,7 +64,7 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
     sendOriginal('opened');
     // Only a vetted passive type opens in a tab, re-typed by the shared table; anything else
     // (an SVG, HTML) would run script with this page's origin, so it downloads (US-14 AC3, AC14).
-    const type = originalPreview(doc.fileRef, doc.mimeType ?? null, blob.type)?.type;
+    const type = originalPreview(doc.fileRef, doc.mimeType, blob.type)?.type;
     const url = URL.createObjectURL(new Blob([blob], { type: type ?? 'application/octet-stream' }));
     if (type) {
       window.open(url, '_blank', 'noopener');

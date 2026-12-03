@@ -134,12 +134,6 @@ export class FileAdapter implements StorageAdapter {
     this.path = path;
   }
 
-  async connect(): Promise<void> {}
-  isConnected(): boolean {
-    return true;
-  }
-  async disconnect(): Promise<void> {}
-
   /**
    * One path, one document. Checked here rather than in the constructor so a
    * caller can still open a record-free tool (report_feedback) after typing a

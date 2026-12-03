@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { rowTarget, healthyWaistBelow, TARGET_NEEDS_HEIGHT, TARGET_NEEDS_SEX } from './row-target';
 import { REFERENCE_HINTS } from './reference-hints';
-import { getDisplayLabel, isWaistToHeightElevated, toCanonicalValue, waistToHeightRatio, type MetricType, type UnitSystem } from './units';
+import {
+  isWaistToHeightElevated, toCanonicalValue, waistToHeightRatio, type MetricType, type UnitSystem,
+} from './units';
+import { getDisplayLabel } from './units-display';
 
 // US-62 AC9: rowTarget is the one source of a value's target text, for the
 // web grids (`full`) and the phone's My data rows (`bare`, no unit).

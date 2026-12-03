@@ -7,7 +7,7 @@ import { appendMeasurement, correctValue, findActiveInSlot, resolveRecordedAt, s
 import { PRESSURE_ORDER, pressureInverted } from '../../packages/health-core/src/validation';
 import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
 import { isActive } from '../../packages/health-core/src/blood-tests';
-import { formatDisplayValue } from '../../packages/health-core/src/units';
+import { formatDisplayValue } from '../../packages/health-core/src/units-display';
 import { formatValue } from '../../packages/health-core/src/lab-limits';
 import { comparatorOf } from '../../packages/health-core/src/lab-limits';
 import type { PressureReading } from '../../packages/health-core/src/row-grade';

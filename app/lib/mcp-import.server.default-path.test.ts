@@ -14,6 +14,8 @@ vi.mock('./product-events.server', async (importOriginal) => {
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 import * as importModule from './mcp-import.server';
 import * as serverModule from './mcp.server';
+import * as zipModule from './mcp-import-zip.server';
+import * as confirmModule from './mcp-confirm.server';
 import { hostedImporter } from './mcp-import.server';
 import { connectionKey, IMPORT_FILES_PER_DAY, importFiles, resetMcpMemory, spendWrites, WRITES_PER_HOUR } from './mcp-grants.server';
 import { machineFiles } from './rate-limiter';
@@ -197,6 +199,27 @@ describe('T29, T30 · the hosted modules hold no setter a test or a stray call c
         "mcpEndpoint",
         "originRejected",
         "unauthorized",
+      ]
+    `);
+  });
+
+  it('the modules split out of them export exactly these names: functions and constants, no table a caller could change', () => {
+    expect(Object.keys(zipModule).sort()).toMatchInlineSnapshot(`
+      [
+        "MAX_IMPORT_FILE_BYTES",
+        "MAX_IMPORT_ZIP_BYTES",
+        "MAX_ZIP_ENTRIES",
+        "sniff",
+        "unzip",
+        "zipRefusal",
+      ]
+    `);
+    expect(Object.keys(confirmModule).sort()).toMatchInlineSnapshot(`
+      [
+        "checkConfirm",
+        "isTwoPhase",
+        "splitConfirm",
+        "withProposal",
       ]
     `);
   });

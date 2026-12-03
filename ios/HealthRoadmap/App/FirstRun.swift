@@ -102,16 +102,18 @@ enum Cover: Equatable {
         case closeOffer
         /// Take the count of a record not yet counted (RootView.takeCount).
         case takeCount
+        /// The questions wait: another sheet is up, and its close asks again (S16, S65).
+        case waitForSheets
     }
 
     /// Only over the bare tabs, with no hold from this phone's own erase. An erase from elsewhere
-    /// closes the backup offer's sheet first, so the cover never presents under it (My health's
-    /// own sheets: S65). The sheet's onDismiss works the erase out again, so a Disconnect confirmed
-    /// just before the pull that reaches showPhone during the close can still hide it (S71).
-    /// `uncounted`: the record shown is one the phone has not counted yet.
-    static func onRecordChange(cover: Cover, offer: Offer, holding: Bool, erasedElsewhere: Bool, uncounted: Bool) -> RecordChange? {
+    /// closes the backup offer's sheet first; with any other sheet up (`sheetUp`) it waits, so the
+    /// cover never presents under a sheet (S48, S65). Each sheet's close works the erase out
+    /// again, so a Disconnect confirmed just before the pull that reaches showPhone during the
+    /// close can still hide it (S71). `uncounted`: the record shown is one the phone has not counted yet.
+    static func onRecordChange(cover: Cover, offer: Offer, holding: Bool, sheetUp: Bool, erasedElsewhere: Bool, uncounted: Bool) -> RecordChange? {
         guard cover == .none, !holding else { return nil }
-        if erasedElsewhere { return offer == .idle ? .erase : .closeOffer }
+        if erasedElsewhere { return offer != .idle ? .closeOffer : sheetUp ? .waitForSheets : .erase }
         return uncounted ? .takeCount : nil
     }
 }

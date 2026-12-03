@@ -18,15 +18,16 @@ import { StrictMode, useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DocumentLightbox } from './DocumentLightbox';
 import { deleteDocument } from '../lib/roadmap-data';
-import type { ApiDocument } from '../lib/api-types';
+import type { DocumentView } from '@roadmap/health-core/document-save';
 
 vi.mock('../lib/roadmap-data', () => ({ readDocumentFile: vi.fn(), deleteDocument: vi.fn(), getShownErase: vi.fn(() => '') }));
 vi.mock('../lib/useIsMobile', () => ({ useIsMobile: () => false }));
 
-const doc: ApiDocument = {
+const doc: DocumentView = {
   id: 'd1', documentType: 'scan_result', title: 'Synthetic chest X-ray', documentDate: '2024-06-01',
   contentMd: 'No acute findings. See [the synthetic guide](https://example.org/guide).', metadata: {},
   sourceFileName: 'scan', createdAt: '2024-06-01T00:00:00Z', fileRef: 'Documents/scan.pdf', contentHash: 'sha256-x',
+  mimeType: null,
 };
 
 const shown: HTMLDialogElement[] = [];
@@ -45,7 +46,7 @@ beforeAll(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); shown.length = 0; document.documentElement.removeAttribute('style'); });
 
 /** A documents list as MyHealth draws it: a row button opens the viewer, a delete takes the row away. */
-function Page({ shownDoc = doc }: { shownDoc?: ApiDocument }) {
+function Page({ shownDoc = doc }: { shownDoc?: DocumentView }) {
   // The row hands the viewer itself as the opener, from the click, as MyHealth's rows do (US-14 AC15).
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [listed, setListed] = useState(true);

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { METRIC_GUIDES } from './metric-guides';
 import { GUIDE_REFERENCES, SUGGESTION_EVIDENCE, STAT_CARD_EVIDENCE, getBmiEvidence, getIbwEvidence, getProteinEvidence } from './evidence';
 import { BLOOD_TEST_METRICS, VITAL_METRICS } from './mappings';
-import { ESCALATION_KEY_OF, MEDICATION_KEYS } from './validation';
+import { ESCALATION_KEY_OF, MEDICATION_KEYS } from './upsert-schemas';
 
 const ROOT = join(__dirname, '../../..');
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
@@ -16,7 +16,7 @@ const FILES = {
   evidence: read('packages/health-core/src/evidence.ts') + read('packages/health-core/src/evidence-screening.ts'),
   html: read('roadmap_text.html'),
   // The app's own drug list, already shown to the user in the medication question.
-  types: read('packages/health-core/src/types.ts'),
+  types: read('packages/health-core/src/types.ts') + read('packages/health-core/src/medication-options.ts'),
 };
 
 /** Brad's decisions on the draft (2026-10-25 and 2026-10-26), the source of a `brad` entry below. */

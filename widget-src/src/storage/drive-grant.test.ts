@@ -6,7 +6,8 @@
  * and the popup token response's `scope`, so neither check makes a request.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { GoogleDriveAdapter, DriveGrantRefusedError, DRIVE_FILE_SCOPE } from './drive';
+import { GoogleDriveAdapter } from './drive';
+import { DriveGrantRefusedError, DRIVE_FILE_SCOPE } from './drive-config';
 import { savePopupGrant } from './drive-popup-grant';
 
 const CONFIG = {
