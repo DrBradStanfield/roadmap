@@ -141,8 +141,9 @@ const LIPID_RISK_ENHANCING: Record<LipidMarker['kind'], { line: number; reason: 
   ldl: { line: LDL_THRESHOLDS.high, reason: 'elevated LDL cholesterol' },
 };
 
-/** Overweight or Obese. getBMICategory counts BMI 25–29.9 with a
- *  waist-to-height ratio under 0.5 as Normal. */
+/** Weight is a concern: Overweight or Obese. getBMICategory counts BMI 25–29.9 with a waist-to-height
+ *  ratio under 0.5 as Normal, and with no waist as Overweight. The weight-medicine trigger, the alcohol card
+ *  and the Lp(a) checklist read it (US-07 AC28). */
 function isBmiElevated(category: string | undefined): boolean {
   return category !== undefined && category !== 'Normal' && category !== 'Underweight';
 }
@@ -347,11 +348,10 @@ export function generateSuggestions(
     });
   }
 
-  // Reduce alcohol — when obesity (BMI >= 30), or overweight with central adiposity, or triglycerides elevated,
+  // Reduce alcohol — when weight is a concern (US-07 AC28) or triglycerides are elevated,
   // unless the person has said they don't drink (US-60)
-  const whrForAlcohol = results.waistToHeightRatio;
   if (inputs.alcohol !== 'none' && (
-    (results.bmi !== undefined && (results.bmi >= BMI_THRESHOLDS.obese || (results.bmi >= BMI_THRESHOLDS.overweight && whrForAlcohol !== undefined && isWaistToHeightElevated(whrForAlcohol)))) ||
+    isBmiElevated(results.bmiCategory) ||
     (inputs.triglycerides !== undefined && inputs.triglycerides >= TRIGLYCERIDES_THRESHOLDS.borderline)
   )) {
     suggestions.push({
@@ -580,8 +580,7 @@ export function generateSuggestions(
 
       // BMI — consider healthy if <25 or if 25-29.9 with healthy waist-to-height ratio
       if (results.bmi !== undefined) {
-        const lpaWhr = results.waistToHeightRatio;
-        const onTarget = results.bmi < BMI_THRESHOLDS.overweight || (results.bmi < BMI_THRESHOLDS.obese && lpaWhr !== undefined && !isWaistToHeightElevated(lpaWhr));
+        const onTarget = !isBmiElevated(results.bmiCategory);
         checklist.push(`${onTarget ? '\u2705' : '\u26A0\uFE0F'} BMI: ${results.bmi} \u2014 target <${BMI_THRESHOLDS.overweight}, or <${BMI_THRESHOLDS.obese} with a healthy waist-to-height ratio`);
       }
 

@@ -2708,10 +2708,10 @@ describe('generateSuggestions', () => {
       expect(suggestions.find(s => s.id === 'reduce-alcohol')).toBeUndefined();
     });
 
-    it('hides alcohol reduction when BMI 25-29.9 and no waist data', () => {
+    it('shows alcohol reduction when BMI 25-29.9 and no waist data (US-07 AC28)', () => {
       const { inputs, results } = createTestData({}, { bmi: 27 });
       const suggestions = generateSuggestions(inputs, results);
-      expect(suggestions.find(s => s.id === 'reduce-alcohol')).toBeUndefined();
+      expect(suggestions.find(s => s.id === 'reduce-alcohol')).toBeDefined();
     });
 
     it('shows alcohol reduction when triglycerides elevated', () => {

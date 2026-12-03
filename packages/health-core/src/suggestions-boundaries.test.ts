@@ -196,10 +196,12 @@ describe('US-07 AC1: conditional lifestyle cards at their lines (doc §4)', () =
     expect(salt(131, 65)).toBe(true);
   });
 
-  it('reduce-alcohol: BMI 30 alone; BMI 25 or more with WHtR 0.5; not BMI 24.9', () => {
+  it('reduce-alcohol: BMI 30 alone; BMI 25 or more with WHtR 0.5 or no waist (US-07 AC28); not BMI 24.9', () => {
     const alc = (bmi: number, waistToHeightRatio?: number) => ids(plan({}, { bmi, waistToHeightRatio })).includes('reduce-alcohol');
-    expect(alc(29.9)).toBe(false);
-    expect(alc(30)).toBe(true);
+    expect(alc(24.9)).toBe(false);
+    expect(alc(25)).toBe(true);
+    expect(alc(29.9, 0.49)).toBe(false);
+    expect(alc(30, 0.4)).toBe(true);
     expect(alc(25, 0.5)).toBe(true);
     expect(alc(24.9, 0.5)).toBe(false);
     expect(alc(25.1, 0.5)).toBe(true);
@@ -213,6 +215,30 @@ describe('US-07 AC1: conditional lifestyle cards at their lines (doc §4)', () =
     expect(waist(29.9)).toBe(true);
     expect(waist(30)).toBe(true);
     expect(waist(27, 0.45)).toBe(false);
+  });
+});
+
+// DRAFT for Brad (2026-12-04): each card reads the same test as the Lp(a) checklist line beside it.
+describe('US-07 AC28: the alcohol card reads the Lp(a) checklist\'s weight goal', () => {
+  const LPA_ELEVATED = 130; // nmol/L, so the checklist shows
+  const lpa = (s: Suggestion[], label: string) =>
+    byId(s, 'lpa-elevated')!.description.split('\n').find((l) => l.includes(` ${label}:`))!.startsWith('⚠');
+
+  it('reduce-alcohol, truth table: BMI 25 to 29.9 needs a waist of half the height or more, or no waist', () => {
+    const rows: Array<[bmi: number, whr: number | undefined, shows: boolean]> = [
+      [24.9, undefined, false], [24.9, 0.6, false],
+      [25, undefined, true], [27, undefined, true], [29.9, undefined, true],
+      [27, 0.49, false], [27, 0.5, true],
+      [30, undefined, true], [30, 0.4, true],
+    ];
+    for (const [bmi, waistToHeightRatio, shows] of rows) {
+      const s = plan({ lpa: LPA_ELEVATED }, { bmi, waistToHeightRatio });
+      expect([bmi, waistToHeightRatio, ids(s).includes('reduce-alcohol')]).toEqual([bmi, waistToHeightRatio, shows]);
+      // The checklist's BMI line warns exactly when the card shows.
+      expect([bmi, waistToHeightRatio, lpa(s, 'BMI')]).toEqual([bmi, waistToHeightRatio, shows]);
+    }
+    // "I don't drink" still leaves it out.
+    expect(ids(plan({ alcohol: 'none' }, { bmi: 27 }))).not.toContain('reduce-alcohol');
   });
 });
 

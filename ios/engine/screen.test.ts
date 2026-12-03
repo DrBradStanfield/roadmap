@@ -57,8 +57,9 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     const sections = planSections(withAppAlcoholQuestion(plan.results.suggestions, plan.inputs.alcohol, false));
     const sent = JSON.parse(screenJson(record, NOW, 'phone', units));
     const alcohol = sent.plan.sections.flatMap((s: { cards: { suggestions: { id: string; alcoholQuestion?: { title: string } }[] }[] }) => s.cards.flatMap((c) => c.suggestions)).find((s: { id: string }) => s.id === 'reduce-alcohol');
-    // US-60 AC7: the sample has no reduce-alcohol card; with a waist it has one, unanswered.
-    expect(alcohol?.alcoholQuestion.title ?? null).toBe(record === sample ? null : 'Do you drink alcohol?');
+    // US-60 AC7: the reduce-alcohol card carries the question, unanswered. US-07 AC28: the sample, with
+    // no waist and a BMI of 25 to 29.9, has the card too.
+    expect(alcohol?.alcoholQuestion.title ?? null).toBe('Do you drink alcohol?');
     expect(sent).toEqual({
       myData: JSON.parse(JSON.stringify(data)),
       plan: {

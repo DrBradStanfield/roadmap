@@ -287,6 +287,24 @@
           ]
         },
         {
+          "id": "reduce-alcohol",
+          "category": "nutrition",
+          "priority": "attention",
+          "title": "Reduce alcohol intake",
+          "description": "Reduce and ideally completely stop alcohol intake. Alcohol contributes to weight gain, elevated triglycerides, and increased blood pressure.",
+          "ingredients": [],
+          "reason": "Alcohol contributes to weight gain (7 calories per gram), raises triglycerides, and elevates blood pressure. The International Society of Hypertension recommends reducing or eliminating alcohol intake for blood pressure management and metabolic health.",
+          "guidelines": [
+            "ISH/ESH 2023"
+          ],
+          "references": [
+            {
+              "label": "Charchar 2023 – ISH lifestyle management of hypertension",
+              "url": "https://doi.org/10.1097/HJH.0000000000003563"
+            }
+          ]
+        },
+        {
           "id": "exercise",
           "category": "exercise",
           "priority": "info",
@@ -1101,6 +1119,24 @@
             {
               "label": "Wei 2009 – Psyllium fibre lowers cholesterol: meta-analysis (Eur J Clin Nutr)",
               "url": "https://doi.org/10.1038/ejcn.2008.49"
+            }
+          ]
+        },
+        {
+          "id": "reduce-alcohol",
+          "category": "nutrition",
+          "priority": "attention",
+          "title": "Reduce alcohol intake",
+          "description": "Reduce and ideally completely stop alcohol intake. Alcohol contributes to weight gain, elevated triglycerides, and increased blood pressure.",
+          "ingredients": [],
+          "reason": "Alcohol contributes to weight gain (7 calories per gram), raises triglycerides, and elevates blood pressure. The International Society of Hypertension recommends reducing or eliminating alcohol intake for blood pressure management and metabolic health.",
+          "guidelines": [
+            "ISH/ESH 2023"
+          ],
+          "references": [
+            {
+              "label": "Charchar 2023 – ISH lifestyle management of hypertension",
+              "url": "https://doi.org/10.1097/HJH.0000000000003563"
             }
           ]
         },
@@ -1937,6 +1973,24 @@
             {
               "label": "Wei 2009 – Psyllium fibre lowers cholesterol: meta-analysis (Eur J Clin Nutr)",
               "url": "https://doi.org/10.1038/ejcn.2008.49"
+            }
+          ]
+        },
+        {
+          "id": "reduce-alcohol",
+          "category": "nutrition",
+          "priority": "attention",
+          "title": "Reduce alcohol intake",
+          "description": "Reduce and ideally completely stop alcohol intake. Alcohol contributes to weight gain, elevated triglycerides, and increased blood pressure.",
+          "ingredients": [],
+          "reason": "Alcohol contributes to weight gain (7 calories per gram), raises triglycerides, and elevates blood pressure. The International Society of Hypertension recommends reducing or eliminating alcohol intake for blood pressure management and metabolic health.",
+          "guidelines": [
+            "ISH/ESH 2023"
+          ],
+          "references": [
+            {
+              "label": "Charchar 2023 – ISH lifestyle management of hypertension",
+              "url": "https://doi.org/10.1097/HJH.0000000000003563"
             }
           ]
         },
@@ -2905,6 +2959,24 @@
             {
               "label": "Wei 2009 – Psyllium fibre lowers cholesterol: meta-analysis (Eur J Clin Nutr)",
               "url": "https://doi.org/10.1038/ejcn.2008.49"
+            }
+          ]
+        },
+        {
+          "id": "reduce-alcohol",
+          "category": "nutrition",
+          "priority": "attention",
+          "title": "Reduce alcohol intake",
+          "description": "Reduce and ideally completely stop alcohol intake. Alcohol contributes to weight gain, elevated triglycerides, and increased blood pressure.",
+          "ingredients": [],
+          "reason": "Alcohol contributes to weight gain (7 calories per gram), raises triglycerides, and elevates blood pressure. The International Society of Hypertension recommends reducing or eliminating alcohol intake for blood pressure management and metabolic health.",
+          "guidelines": [
+            "ISH/ESH 2023"
+          ],
+          "references": [
+            {
+              "label": "Charchar 2023 – ISH lifestyle management of hypertension",
+              "url": "https://doi.org/10.1097/HJH.0000000000003563"
             }
           ]
         },
