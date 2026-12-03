@@ -6,7 +6,7 @@
  * localStorage; the form is a stub that hands back HealthTool's handlers,
  * or the real form when a test types into its blood-test grid.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, waitFor, act, fireEvent } from '@testing-library/react';
 import { buildChatContextJson, type ChatContextPayload } from '@roadmap/health-core/chat-context';
 import { calculateEGFR } from '@roadmap/health-core/calculations';
@@ -41,6 +41,7 @@ import { HealthTool } from './HealthTool';
 import { seedOpenLabValues } from '../testing/seed-record';
 
 const EGFR_UNIT = 'mL/min/1.73m²';
+const NOW = new Date('2026-09-01T12:00:00.000Z');
 
 async function seed(creatinine: Array<[value: number, day: string]>, lab: [value: number, day: string]) {
   await initRoadmapStore(new LocalStorageAdapter());
@@ -58,6 +59,7 @@ const chatEGFR = () => JSON.parse(buildChatContextJson(seen.chat!()!)!).derivedV
 
 useHealthToolLifecycle();
 beforeEach(() => { seen.panel = null; seen.results = null; seen.chat = null; seen.realPanel = false; });
+afterEach(() => { vi.useRealTimers(); });
 
 describe('US-07 AC7: the widget reads the lab eGFR', () => {
   it('US-07 AC7: a misread creatinine (15 µmol/L) saved on the lab eGFR\'s day: tile 40, protein 1.0 g/kg, no high-potassium card, chat eGFR 40', async () => {
@@ -73,6 +75,8 @@ describe('US-07 AC7: the widget reads the lab eGFR', () => {
   });
 
   it('US-07 AC7: a creatinine typed in the grid moves the eGFR only once saved, dated by its saved day', async () => {
+    // The expected eGFR reads today's age, so today is pinned after the saved day (15 Aug) in the same year.
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
     // Saved creatinine before the lab eGFR; one typed and dated after it.
     await seed([[80, '2026-06-01']], [40, '2026-08-01']);
     seen.realPanel = true;
@@ -92,5 +96,9 @@ describe('US-07 AC7: the widget reads the lab eGFR', () => {
     const age = seen.results!.age!;
     await waitFor(() => expect(seen.results?.eGFR).toBe(Math.round(calculateEGFR(80, age, 'female'))));
     expect(seen.results?.eGFRFromLab).toBeUndefined();
+  });
+
+  it('US-07 AC7 tests: the next test reads the real clock again', () => {
+    expect(vi.getMockedSystemTime()).toBeNull();
   });
 });
