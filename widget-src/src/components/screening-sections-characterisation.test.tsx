@@ -88,10 +88,9 @@ async function webSide(file: RoadmapFile) {
   };
   const today = localDay(new Date());
   const planInputs = withLabEgfr(effective, inputDay('creatinine', 'creatinine'), labEgfrOf(store.loadLabValues()), today);
-  const pressureDays = { systolicBp: inputDay('systolicBp', 'systolic_bp') ?? today, diastolicBp: inputDay('diastolicBp', 'diastolic_bp') ?? today };
   const unitSystem = unitSystemOf(file.profile);
   const basis = planInputs.heightCm ? planFromInputs({
-    inputs: planInputs, pressureDays, unitSystem, medications: medicationsToInputs(latest.medications),
+    inputs: planInputs, unitSystem, medications: medicationsToInputs(latest.medications),
     screenings: screeningsToInputs(latest.screenings, new Date()), psaRows: store.loadAllHistory(), unitOverrides: {}, now: new Date(),
   }).basis : null;
   const forms = planForms({ ...medicineInputs(effective), medications: medicationsToInputs(latest.medications), screenings: screeningsToInputs(latest.screenings),

@@ -6,6 +6,7 @@ import { isCoreRow, labRowSlot } from './blood-tests';
 import { dayOf } from './merge';
 import { labSlotKey } from './lab-catalog';
 import { latestActivePerMetric } from './measurement-history';
+import { planCurrentRows } from './day-readings';
 import { resolveCoreMetricName } from './lab-extraction';
 import { computePlan, PlanError, planPayload } from './plan';
 import { CORE_BLOOD_UNITS, type RoadmapFile } from './roadmap-file';
@@ -43,7 +44,8 @@ export function redactRecord(file: RoadmapFile) {
   } = file;
   const { reportEmailCaptured: _emailFlag, ...shownProfile } = plain(profile);
   // By position, never by id: a reused id must not make a second row current.
-  const currentMeasurements = new Set(latestActivePerMetric(measurements.map((m, at) => ({ ...m, at }))).map((r) => r.at));
+  // Blood pressure: the newest complete reading's two rows (US-07 AC30).
+  const currentMeasurements = new Set(planCurrentRows(measurements.map((m, at) => ({ ...m, at }))).map((r) => r.at));
   // A core row counts only in its core unit, as the plan reads it (US-66 AC7).
   const counted = labValues.flatMap((l, at) => (isCoreRow(l) && l.unit !== CORE_BLOOD_UNITS[l.metricName] ? [] : [{ ...l, metricType: labRowSlot(l), at }]));
   const currentLabs = new Set(latestActivePerMetric(counted).map((r) => r.at));

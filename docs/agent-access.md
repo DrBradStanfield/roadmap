@@ -199,8 +199,10 @@ someone's medical history, or lose their data at the next device sync.
    first when lowering them and the top number first when raising them. A day already
    inverted can be fixed one half at a time. The plan reads an inverted day as no blood
    pressure: `get_plan` leaves both halves out of `inputs`, and each blood pressure row in
-   `currentValues` has `excluded: true` and an `excludedReason`. Only a pair from one day is
-   judged: halves from different days are used.
+   `currentValues` has `excluded: true` and an `excludedReason`. The plan's blood pressure is
+   the newest complete reading, both halves from one day: halves from different days are never
+   combined, and a day holding one half is no reading, so it is not in `currentValues` and
+   `read_record` does not mark it `current`.
 9. **Timestamps are ISO 8601, and never in the future.** Measurement/lab `createdAt`
    and document `addedAt` are immutable content identity, so load keeps them as
    written. A future measurement/lab `createdAt` can take its day slot; agents must

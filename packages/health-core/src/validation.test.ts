@@ -642,14 +642,14 @@ describe('US-54 AC5b — a birth month in the future is refused on the month', (
   });
 
   it('validateHealthInputs refuses the month with the person\'s words, and keeps the year', () => {
-    const result = validateHealthInputs({ ...person, birthYear: 2026, birthMonth: 10 }, undefined, AHEAD);
+    const result = validateHealthInputs({ ...person, birthYear: 2026, birthMonth: 10 }, AHEAD);
     expect(result.success).toBe(false);
     expect(getValidationErrors(result.errors!)).toEqual({ birthMonth: 'Your birth month cannot be in the future.' });
-    expect(validateHealthInputs({ ...person, birthYear: 2026, birthMonth: 9 }, undefined, AHEAD).success).toBe(true);
+    expect(validateHealthInputs({ ...person, birthYear: 2026, birthMonth: 9 }, AHEAD).success).toBe(true);
     // A year alone, or a month alone, is no pair.
-    expect(validateHealthInputs({ ...person, birthMonth: 12 }, undefined, AHEAD).success).toBe(true);
+    expect(validateHealthInputs({ ...person, birthMonth: 12 }, AHEAD).success).toBe(true);
     // A half the schema refuses is no half: only its own error shows.
-    expect(getValidationErrors(validateHealthInputs({ ...person, birthYear: 2026, birthMonth: 13 }, undefined, AHEAD).errors!))
+    expect(getValidationErrors(validateHealthInputs({ ...person, birthYear: 2026, birthMonth: 13 }, AHEAD).errors!))
       .toEqual({ birthMonth: 'Month must be between 1 and 12' });
   });
 });

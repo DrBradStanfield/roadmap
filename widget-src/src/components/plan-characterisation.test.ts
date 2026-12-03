@@ -67,7 +67,7 @@ const switched = (system: UnitSystem) => {
 };
 
 /** HealthTool.tsx's plan, on what its store hands it (HealthTool.tsx: `confirmed`, `effectiveInputs`, `inputDay`,
- *  `planInputs`, `pressureDays`, the results memo, `forms`). Units: the record's; per-field chips are device state, none here. */
+ *  `planInputs`, the results memo, `forms`). Units: the record's; per-field chips are device state, none here. */
 async function webPlan(file: RoadmapFile, switchUnits = false) {
   const cloud = new MemoryCloud();
   cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: 1 });
@@ -85,15 +85,13 @@ async function webPlan(file: RoadmapFile, switchUnits = false) {
     return (confirmed as Partial<HealthInputs>)[field] !== undefined || !saved ? null : dayOf(saved.recordedAt);
   };
   const planInputs = withLabEgfr(effective, inputDay('creatinine', 'creatinine'), labEgfrOf(store.loadLabValues()), localDay(new Date()));
-  const today = localDay(new Date());
-  const pressureDays = { systolicBp: inputDay('systolicBp', 'systolic_bp') ?? today, diastolicBp: inputDay('diastolicBp', 'diastolic_bp') ?? today };
   let kept: SuggestionInputs | null = null, results: HealthResults | null = null, basis: ReturnType<typeof planBasisOf> | null = null;
   let dropped: string[] = [], fieldErrors: Record<string, string> | null = null;
   if (planInputs.heightCm) {
     // HealthTool's results memo: the shared planFromInputs on what the page holds, its errors in the page's units.
     const now = new Date();
     const plan = planFromInputs({
-      inputs: planInputs, pressureDays, unitSystem, medications: medicationsToInputs(latest.medications),
+      inputs: planInputs, unitSystem, medications: medicationsToInputs(latest.medications),
       screenings: screeningsToInputs(latest.screenings, now), psaRows: history, unitOverrides: units.metric, now,
     });
     const { errors } = plan.validation;
