@@ -23,7 +23,7 @@ import { RoadmapStore } from '../storage/roadmap-store';
 import { effectiveLpaUnit } from '../lib/lpa-unit';
 import type { ApiLabValue } from '../lib/api-types';
 import { rowModels, subjectKey, type RowModel } from './MyDataRows';
-import { TILE_PAGES } from './ValuePage';
+import { TILE_PAGES } from '@roadmap/health-core/plan-rows';
 import { NOW, RECORDS } from './plan-records.fixture';
 
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(NOW)); });

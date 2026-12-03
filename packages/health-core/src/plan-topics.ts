@@ -11,6 +11,7 @@
 import type { FormSection } from './input-form';
 import { labTestSeries, type LabValueRow } from './lab-series';
 import { BLOOD_TEST_METRICS, METRIC_TO_FIELD } from './mappings';
+import { LAB_EGFR } from './plan-rows';
 import { TOPICS, topicSections, type PlanSectionKey, type TopicCard, type TopicId } from './plan-sections';
 import type { Suggestion } from './types';
 
@@ -77,8 +78,6 @@ export type MyHealthLayout<S extends Suggestion = Suggestion> =
 /** The core blood tests, in the grid's order (PSA is asked under prostate screening); the web's `BLOOD_ROWS`. */
 const BLOOD_ROW_METRICS: readonly string[] = BLOOD_TEST_METRICS.filter((m) => m !== 'psa' && METRIC_TO_FIELD[m]);
 const LIPID_ROW_METRICS = ['apob', 'ldl', 'total_cholesterol', 'hdl', 'triglycerides', 'lpa'] as const;
-/** The lab eGFR's series key: its own row, left out while the plan's eGFR row stands for it (US-73 AC7). */
-const LAB_EGFR = 'egfr';
 
 /** The medicine form's sections and the topic that draws each. */
 const MEDICATION_TOPIC: Readonly<Record<string, TopicId>> = { 'weight-medications': 'weight', 'lipid-medications': 'cholesterol' };

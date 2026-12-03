@@ -17,6 +17,7 @@ import { limitText, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
 import { limitUngraded, pressureStatus, valueStatus } from '@roadmap/health-core/row-grade';
 import { rowTarget } from '@roadmap/health-core/row-target';
 import { creatinineLinkShows } from '@roadmap/health-core/egfr-links';
+import { TILE_PAGES } from '@roadmap/health-core/plan-rows';
 import { blockBadNumericKeys, blockNonIntegerKeys, bpSysAdvance, readTypedValue, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import { pressureReadings, readingsOf, type DayReading } from '@roadmap/health-core/day-readings';
@@ -59,13 +60,6 @@ interface ValuePageProps {
   /** A weight about to be added: the onboarding's answer, as the weight box gives it (US-62 AC13). */
   onWeightAnswered?: () => void;
 }
-
-/** Each tile's explainer on its row's page, by the page's subject (US-62 AC26; TopicPlan.swift
- *  PlanTiles.pages): protein follows weight, as its target does; non-HDL is total cholesterol less HDL. */
-export const TILE_PAGES: Record<string, string[]> = {
-  weight: ['bmi', 'ibw', 'protein'], waist: ['whtr'], hba1c: ['hba1c'], creatinine: ['egfr'], 'lab:egfr': ['egfr'],
-  apob: ['apoB'], ldl: ['ldl'], total_cholesterol: ['nonHdl'], lpa: ['lpa'],
-};
 
 export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onWeightAnswered }: ValuePageProps) {
   const titleId = useId();
