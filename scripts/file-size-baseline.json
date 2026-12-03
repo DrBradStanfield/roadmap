@@ -14,7 +14,6 @@
     "packages/health-core/src/chat-edits.ts": 585,
     "packages/health-core/src/input-form.ts": 582,
     "ios/engine/my-data.ts": 556,
-    "ios/HealthRoadmap/AppleHealthMetrics/LiveMetricPage.swift": 549,
     "app/lib/chat.server.ts": 483,
     "packages/health-core/src/plan.ts": 518,
     "packages/health-core/src/run-roadmap.ts": 505
