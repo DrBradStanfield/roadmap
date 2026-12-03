@@ -11,7 +11,7 @@ const none = { tiles: [], series: { egfr: [], whtr: [] }, egfrCurrent: null, lab
 describe('plan rows (US-62 AC49)', () => {
   it.each([
     ['urgent', 'bad'], ['attention', 'warn'], ['normal', null], ['info', null], [undefined, null],
-  ] as const)('a %s tile grades its row %s', (tone, grade) => {
+  ] as const)('a tile toned %s grades its row %s', (tone, grade) => {
     expect(tileGrade(tile('egfr', '25', { label: 'x', ...(tone && { tone }) }))).toBe(grade);
   });
   it('no tile, no grade', () => expect(tileGrade(undefined)).toBeNull());
