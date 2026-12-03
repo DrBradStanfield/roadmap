@@ -4,9 +4,8 @@ import type { Placement } from './MyHealth';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import { GLP1_NAMES, GLP1_DRUGS, SGLT2I_NAMES, SGLT2I_DRUGS, METFORMIN_OPTIONS, type MedicationInputs } from '@roadmap/health-core/types';
 import { medicationsToInputs, type ApiMedication } from '@roadmap/health-core/mappings';
-import { weightMedIntro } from '@roadmap/health-core/suggestions';
 import { weightCascade } from '@roadmap/health-core/medication-cascades';
-import { MEDICATION_TEXT, escalationOptions, doseOptions, weightCascadeOn } from '@roadmap/health-core/medication-form';
+import { MEDICATION_TEXT, escalationOptions, doseOptions, weightCascadeOn, weightIntro } from '@roadmap/health-core/medication-form';
 
 interface WeightMedicationsProps {
   place: Placement;
@@ -22,8 +21,7 @@ interface WeightMedicationsProps {
 export function WeightMedications(props: WeightMedicationsProps) {
   const { place, writeMedication, medications, planBasis } = props;
 
-  // health-core's rule, which the engine's answers read too. The call site asks it again for its
-  // hide guard; asked here so TypeScript narrows weightMedTrigger in the cascade branch.
+  // health-core's rule, which the engine's answers read too. The call site asks it again for its hide guard.
   const weightMedTrigger = planBasis?.weightMedTrigger;
   const weightCascadeMode = weightCascadeOn(weightMedTrigger);
 
@@ -96,15 +94,13 @@ export function WeightMedications(props: WeightMedicationsProps) {
     </div>
   );
 
-  const neutral = MEDICATION_TEXT.weightNeutral;
-
   // ── Flat mode: all fields visible independently ──
   if (!weightCascadeMode) {
     return (
       <div className="section-card">
         <section className="health-section">
           <h4 className="mh-group-label">{MEDICATION_TEXT.weightTitle}</h4>
-          <p className="health-section-desc">{neutral}</p>
+          <p className="health-section-desc">{MEDICATION_TEXT.weightNeutral}</p>
           {glp1Dropdown}
           {sglt2iDropdown}
           {metforminDropdown}
@@ -123,11 +119,7 @@ export function WeightMedications(props: WeightMedicationsProps) {
     <div className="section-card">
     <section className="health-section medication-cascade">
       <h4 className="mh-group-label">{MEDICATION_TEXT.weightTitle}</h4>
-      <p className="health-section-desc">
-        {/* It recommends only while the plan shows a step's card: with every
-            step answered the trigger stays on and the plan shows none. */}
-        {cascade.suggest.length === 0 ? neutral : weightMedIntro(planBasis!.bmi!, weightMedTrigger.reasons)}
-      </p>
+      <p className="health-section-desc">{weightIntro(weightMedTrigger, planBasis?.bmi, cascade.suggest)}</p>
 
       {glp1Dropdown}
 

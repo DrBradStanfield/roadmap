@@ -3,7 +3,7 @@
  * questions in the plan's own steps, their options, and what an answer
  * writes. Split out of input-form.ts (pure move); the shapes stay there.
  */
-import { lipidCascade, weightCascade } from './medication-cascades';
+import { lipidCascade, weightCascade, type LipidStep, type WeightStep } from './medication-cascades';
 import type { FormField, FormGroup, FormOption, FormSection } from './input-form';
 import type { MedicationSave } from './state-edits';
 import { LIPID_MEDS_IN_STEPS, lipidTargetSentence, weightMedIntro, type LipidMarker, type WeightMedicationTrigger } from './suggestions';
@@ -121,6 +121,17 @@ export function answerCascadeOn(field: string, basis: { lipidMarker?: LipidMarke
   return WEIGHT_FIELDS.includes(field) ? weightCascadeOn(basis?.weightMedTrigger) : lipidCascadeOn(basis?.lipidMarker);
 }
 
+/** The cholesterol questions' intro. It recommends only while the plan shows a step's card: with every
+ *  step answered the marker stays elevated and the plan shows none. */
+export function lipidIntro(marker: LipidMarker | null | undefined, suggest: readonly LipidStep[], unitFor: (metric: MetricType) => UnitSystem): string {
+  return lipidCascadeOn(marker) && suggest.length > 0 ? `${lipidTargetSentence(marker, unitFor)} ${LIPID_MEDS_IN_STEPS}` : T.lipidNeutral;
+}
+
+/** The weight questions' intro, which recommends on the same terms as the cholesterol one. */
+export function weightIntro(trigger: WeightMedicationTrigger | null | undefined, bmi: number | undefined, suggest: readonly WeightStep[]): string {
+  return weightCascadeOn(trigger) && suggest.length > 0 && bmi !== undefined ? weightMedIntro(bmi, trigger.reasons) : T.weightNeutral;
+}
+
 function lipidSection(meds: MedicationInputs, basis: MedicationBasis): FormSection | null {
   const marker = basis.lipidMarker;
   const cascadeMode = lipidCascadeOn(marker);
@@ -179,11 +190,7 @@ function lipidSection(meds: MedicationInputs, basis: MedicationBasis): FormSecti
   if (cascade.bempedoicAcidReached || meds.bempedoicAcid !== undefined) {
     groups.push({ id: 'bempedoic_acid', title: '', notes: [], fields: [{ ...bempedoicField, hint: T.bempedoicAcidHint }] });
   }
-  // It recommends only while the plan shows a step's card: with every step
-  // answered the marker stays elevated and the plan shows none.
-  const intro = cascade.suggest.length === 0 ? T.lipidNeutral
-    : `${lipidTargetSentence(marker, basis.unitFor)} ${LIPID_MEDS_IN_STEPS}`;
-  return { id: 'lipid-medications', title: T.lipidTitle, intro, groups };
+  return { id: 'lipid-medications', title: T.lipidTitle, intro: lipidIntro(marker, cascade.suggest, basis.unitFor), groups };
 }
 
 function weightSection(meds: MedicationInputs, basis: MedicationBasis): FormSection | null {
@@ -240,8 +247,7 @@ function weightSection(meds: MedicationInputs, basis: MedicationBasis): FormSect
   }
   if (cascade.sglt2iReached || meds.sglt2i !== undefined) groups.push({ id: 'sglt2i', title: '', notes: [], fields: sglt2i });
   if (cascade.metforminReached || meds.metformin !== undefined) groups.push({ id: 'metformin', title: '', notes: [], fields: [metforminField] });
-  const intro = cascade.suggest.length === 0 || basis.bmi === undefined ? T.weightNeutral : weightMedIntro(basis.bmi, trigger.reasons);
-  return { id: 'weight-medications', title: T.weightTitle, intro, groups };
+  return { id: 'weight-medications', title: T.weightTitle, intro: weightIntro(trigger, basis.bmi, cascade.suggest), groups };
 }
 
 /**

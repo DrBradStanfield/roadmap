@@ -3,10 +3,10 @@ import { recordedChoice } from './form-kit';
 import type { Placement } from './MyHealth';
 import { STATIN_NAMES, STATIN_DRUGS, EZETIMIBE_OPTIONS, PCSK9I_OPTIONS, BEMPEDOIC_ACID_OPTIONS, type MedicationInputs } from '@roadmap/health-core/types';
 import { medicationsToInputs, type ApiMedication, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
-import { type LipidMarker, LIPID_MEDS_IN_STEPS, lipidTargetSentence } from '@roadmap/health-core/suggestions';
+import type { LipidMarker } from '@roadmap/health-core/suggestions';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import { lipidCascade } from '@roadmap/health-core/medication-cascades';
-import { MEDICATION_TEXT, escalationOptions, doseOptions, lipidCascadeOn } from '@roadmap/health-core/medication-form';
+import { MEDICATION_TEXT, escalationOptions, doseOptions, lipidCascadeOn, lipidIntro } from '@roadmap/health-core/medication-form';
 
 interface LipidMedicationsProps {
   place: Placement;
@@ -95,15 +95,13 @@ export function LipidMedications(props: LipidMedicationsProps) {
     </div>
   );
 
-  const neutral = MEDICATION_TEXT.lipidNeutral;
-
   // ── Flat mode: all fields visible independently (no cascade gating) ──
   if (!cascadeMode) {
     return (
       <div className="section-card">
         <section className="health-section">
           <h4 className="mh-group-label">{MEDICATION_TEXT.lipidTitle}</h4>
-          <p className="health-section-desc">{neutral}</p>
+          <p className="health-section-desc">{MEDICATION_TEXT.lipidNeutral}</p>
           {statinDropdown}
           {ezetimibeDropdown}
           {bempedoicAcidDropdown}
@@ -128,17 +126,12 @@ export function LipidMedications(props: LipidMedicationsProps) {
       {pcsk9iDropdown}
     </div>
   );
-  const introText = lipidTargetSentence(lipidMarker, (metric) => fieldUnit(METRIC_TO_FIELD[metric]));
 
   return (
     <div className="section-card">
     <section className="health-section medication-cascade">
       <h4 className="mh-group-label">{MEDICATION_TEXT.lipidTitle}</h4>
-      <p className="health-section-desc">
-        {/* It recommends only while the plan shows a step's card: with every
-            step answered the marker stays elevated and the plan shows none. */}
-        {cascade.suggest.length === 0 ? neutral : `${introText} ${LIPID_MEDS_IN_STEPS}`}
-      </p>
+      <p className="health-section-desc">{lipidIntro(lipidMarker, cascade.suggest, (metric) => fieldUnit(METRIC_TO_FIELD[metric]))}</p>
 
       {statinDropdown}
 
