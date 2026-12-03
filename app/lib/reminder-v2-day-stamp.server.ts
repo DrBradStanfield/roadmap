@@ -24,6 +24,7 @@
  * a repeat the next day (reported at error level).
  */
 import { requireAdmin } from './reminder-v2.server';
+import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 
 async function readStamp(id: string): Promise<string | null> {
   const { data, error } = await requireAdmin()
@@ -41,7 +42,7 @@ async function readStamp(id: string): Promise<string | null> {
  *  not read back, and then nothing is sent. */
 export async function stampReminderDay(id: string, today: string): Promise<'stamped' | 'attempted-today'> {
   // `today` goes into the `.or()` filter below: a date and nothing else.
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new Error('reminder_optin_v2 day-stamp: malformed date');
+  if (!ISO_DATE.test(today)) throw new Error('reminder_optin_v2 day-stamp: malformed date');
   const stamped = await readStamp(id);
   if (stamped !== null && stamped >= today) return 'attempted-today';
 

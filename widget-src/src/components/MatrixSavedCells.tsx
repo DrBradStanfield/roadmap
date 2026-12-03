@@ -11,6 +11,7 @@ import { MONTHS_SHORT } from '../lib/constants';
 import type { CorrectFn } from '../lib/matrix-save';
 import { getShownErase } from '../lib/roadmap-data';
 import { onPageHide } from '../lib/page-hide';
+import { focusDropped } from '../lib/dropped-focus';
 import { CLOSED, WAIT_MS, type ValueCellEvent, type ValueCellState, type Verdict, isOpen, messageOf, transition } from '../lib/value-cell-state';
 import {
   type CellUnit,
@@ -153,7 +154,10 @@ export function ValueCell({
       if (next.kind === 'blurPending') timer.current = window.setTimeout(() => sendLeave(next.wait), WAIT_MS[next.wait]);
     }
     for (const { row, value: corrected, erase } of effects) {
-      void latest.current?.onCorrect?.(row, corrected, erase).then(result => send({ type: 'result', status: result }));
+      // Whether the editor still holds the focus as the correction answers, or the page it dropped to as
+      // the editor was disabled: an ok save then gives it to the cell, kept by day (US-04 AC7, H411).
+      void latest.current?.onCorrect?.(row, corrected, erase).then(result =>
+        send({ type: 'result', status: result, hadFocus: !!inputRef.current && focusDropped(inputRef.current) }));
     }
   }, []);
   /** A click-away wait ran out, or the page is going away: sent with what the text would save now. */
