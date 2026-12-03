@@ -41,9 +41,9 @@ extension LabFileReader {
         /// The reader's other limits and kinds (US-52 AC19).
         let limits: Limits
 
-        /// Keeps nothing: every file unsupported, every member hidden, no room in a ZIP.
-        static let none = Rules(file: { _, _ in .unsupported }, member: { _ in .hidden }, maxMemberBytes: 0, maxMembers: 0, maxTotalBytes: 0,
-                               limits: Limits(pdfPages: maxPages, textPageChars: maxTextChars, photoPx: 2000, filesPerPick: maxFolderFiles, fileTypes: [:]))
+        /// Keeps nothing: every file unsupported, every member hidden, no room in a ZIP. Its limits are
+        /// today's, so a folder's walk with a failed door still lists its reports, never "no reports".
+        static let none = Rules(file: { _, _ in .unsupported }, member: { _ in .hidden }, maxMemberBytes: 0, maxMembers: 0, maxTotalBytes: 0)
 
         /// The engine's answer to `files` and `members`, or `none` when there is none, it cannot be
         /// read, or a limit in it is not above 0 and at most the app's own ceiling. Names are matched

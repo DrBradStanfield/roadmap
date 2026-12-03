@@ -108,6 +108,18 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         XCTAssertEqual(picked.map { $0.name.split(separator: "/").last.map(String.init) }, ["a.pdf"], "an engine kind this build cannot read is not collected")
     }
 
+    /// A door that fails or answers nothing during a folder pick is not an empty folder: the walk lists
+    /// the folder's reports with today's kinds, and they go on as a failed door's files did before.
+    func testAFailedDoorIsNotAnEmptyFolder_US52_AC19() async throws {
+        let folder = try Self.folder("Failed door")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Self.png.write(to: folder.appending(path: "lab.pdf"))
+        let picked = try await LabFileReader.picked(folder) { files, members in
+            LabFileReader.Rules(answer: nil, files: files, members: members)
+        }
+        XCTAssertEqual(picked.map(\.name), ["\(folder.lastPathComponent)/lab.pdf"], "listed, never the folder-empty refusal")
+    }
+
     // MARK: Helpers
 
     /// A door answer keeping every file and member asked, with today's caps and `limits`/`fileTypes` added when given.
