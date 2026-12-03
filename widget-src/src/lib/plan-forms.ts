@@ -7,7 +7,7 @@ import { medicationsToInputs, METRIC_TO_FIELD, screeningsToInputs, type ApiMedic
 import { screeningNote } from '@roadmap/health-core/screening-note';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
-import type { PlanBasis } from '../components/InputPanel';
+import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 
 /** Which values open the medicine questions without a cascade: any lipid; HbA1c, triglycerides, or weight with height. */
 export function medicineInputs(e: Partial<HealthInputs>): { hasLipidInput: boolean; hasWeightInput: boolean } {

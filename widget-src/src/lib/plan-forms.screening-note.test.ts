@@ -1,7 +1,7 @@
 // US-62 AC41: the screening form and its note read one age, the screening age (US-23 AC6c), so the note
 // shows exactly when the form has no question, also at a birth-month boundary where the plan's age differs.
 import { describe, expect, it } from 'vitest';
-import type { PlanBasis } from '../components/InputPanel';
+import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import { planForms } from './plan-forms';
 
 const NONE_APPLY = 'No screening questions apply at your age and sex yet.';
