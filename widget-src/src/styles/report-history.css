@@ -1,0 +1,533 @@
+/* Disclaimer */
+.health-disclaimer {
+  font-size: 12px;
+  color: var(--color-gray-medium);
+  background: #fff;
+  padding: 16px;
+  border-radius: 8px;
+  line-height: 1.5;
+  border: 1px solid var(--color-gray-border);
+}
+
+.health-disclaimer strong {
+  color: var(--color-gray-dark);
+}
+
+/* Email capture for guest users */
+
+.email-guest-helper {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+
+/* US-44 — the funnel page's optional reminders line names itself. */
+.email-capture-label {
+  display: block;
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-gray-dark);
+}
+
+.email-capture {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  padding: 20px;
+}
+
+.email-capture-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.email-capture-row input[type="email"] {
+  flex: 1;
+  padding: 10px 14px;
+  font-size: 15px;
+  border: 1px solid var(--color-gray-border);
+  border-radius: 8px;
+  outline: none;
+  min-width: 0;
+}
+
+.email-capture-row input[type="email"]:focus {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+}
+
+.email-capture-row input[type="email"].error {
+  border-color: #ef4444;
+}
+
+.email-capture-row .btn-primary {
+  white-space: nowrap;
+  padding: 10px 20px;
+  font-size: 15px;
+  background-color: var(--color-brand-text);
+  border-color: var(--color-brand-text);
+}
+.email-capture-row .btn-primary:hover {
+  background-color: var(--color-brand-text-hover);
+  border-color: var(--color-brand-text-hover);
+}
+
+.email-capture-error {
+  display: block;
+  color: #ef4444;
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.action-btn-small {
+  font-family: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  background: transparent;
+  color: var(--color-brand-text);
+  border: 1px solid var(--color-brand-text);
+  border-radius: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.action-btn-small:hover {
+  background: var(--color-brand-text);
+  color: #fff;
+}
+
+.action-btn-small:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* US-38: the open-source card at the foot of the plan. The storefront theme
+   styles bare `a` inside the widget; the doubled class outranks it. */
+.hr-guide-card.hr-guide-card {
+  display: block;
+  margin: 0;
+  padding: 12px 16px;
+  background: #fff;
+  border: 1px solid var(--color-gray-border);
+  border-left: 3px solid var(--color-brand);
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.hr-guide-card.hr-guide-card:hover {
+  border-color: var(--color-brand);
+}
+.hr-guide-card-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-brand-text);
+}
+
+/* Report action buttons (bottom, after suggestions) */
+.report-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.action-btn {
+  font-size: 14px;
+  padding: 8px 20px;
+  background: transparent;
+  color: var(--color-brand-text);
+  border: 1px solid var(--color-brand-text);
+  border-radius: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.action-btn:hover {
+  background: var(--color-brand-text);
+  color: #fff;
+}
+
+.action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Previous Value Label (longitudinal fields) */
+.previous-value {
+  display: block;
+  font-size: 12px;
+  color: var(--color-brand-text);
+  margin-top: 4px;
+  font-style: italic;
+  text-decoration: none;
+}
+
+.field-meta .previous-value {
+  display: inline;
+  margin-top: 0;
+  font-size: inherit;
+}
+
+.field-meta .field-hint {
+  font-size: inherit;
+}
+
+.field-meta .field-hint + .previous-value::before {
+  content: '|';
+  margin-right: 8px;
+  color: #ccc;
+  font-style: normal;
+}
+
+.previous-value:hover {
+  text-decoration: underline;
+}
+
+/* A saved value's reference under the weight box */
+.previous-reference {
+  display: block;
+  font-size: 12px;
+  color: var(--color-gray-light);
+  margin-bottom: 4px;
+  font-style: italic;
+}
+
+/* Below the input (the weight box): a gap above, none below. */
+.longitudinal-input-row + .previous-reference {
+  margin: 4px 0 0;
+}
+
+/* Save Longitudinal Button */
+/* Primary Button Base */
+.btn-primary {
+  font-weight: 500;
+  background: var(--color-brand-text);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.btn-primary:hover {
+  background: var(--color-brand-text-hover);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+.btn-primary:disabled,
+.feedback-submit[aria-disabled="true"] {
+  background: var(--color-gray-light);
+  cursor: not-allowed;
+}
+
+/* longitudinal inputs flex row (auto-save on blur/Enter — no inline button) */
+.longitudinal-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.longitudinal-input-row input {
+  flex: 1;
+}
+
+/* Save button in account status area */
+/* History Panel */
+.history-panel {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
+    Ubuntu, Cantarell, sans-serif;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px;
+  color: var(--color-text);
+}
+
+.history-panel h2 {
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0 0 20px;
+  color: var(--color-text-heading);
+}
+
+.history-section-title {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 32px 0 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-gray-border);
+  color: var(--color-text-heading);
+}
+
+.metric-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 24px;
+  padding: 16px;
+  background: #f8f9fa;
+  border-radius: 8px;
+}
+
+.metric-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-gray-dark);
+  cursor: pointer;
+  user-select: none;
+}
+
+.metric-checkbox input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.metric-color-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.metric-chart-container {
+  margin-bottom: 24px;
+  padding: 16px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.metric-chart-container h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-gray-dark);
+  margin: 0 0 12px;
+}
+
+.metric-chart-canvas-wrap {
+  position: relative;
+  height: 250px;
+}
+
+.history-loading,
+.history-empty {
+  text-align: center;
+  padding: 48px 24px;
+  color: var(--color-gray-medium);
+  font-size: 15px;
+}
+
+/* Recorded medication changes under a chart. Doubled selectors (0,2,0)
+   out-weigh Horizon's global `ol`/`li`/`p` rules, which otherwise add the
+   theme's list margins, bullets and paragraph spacing. Numbers match the
+   on-canvas pin labels. */
+.metric-chart-events.metric-chart-events {
+  list-style: decimal inside;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+.metric-chart-events.metric-chart-events li {
+  margin: 0;
+  padding: 0;
+}
+.metric-chart-events.metric-chart-events button {
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  padding: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.metric-chart-events.metric-chart-events button[aria-pressed="true"],
+.metric-chart-events.metric-chart-events button:focus-visible {
+  background: #eef2ff;
+  outline: 2px solid #6366f1;
+}
+.history-note.history-note {
+  margin: 0 0 16px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+/* Feedback Section */
+.feedback-section {
+  text-align: center;
+  position: relative;
+  margin-top: 10px;
+}
+
+.privacy-notice-link {
+  text-align: center;
+}
+
+.privacy-notice-link a {
+  font-size: 13px;
+  color: var(--color-gray-medium);
+  text-decoration: none;
+}
+
+.privacy-notice-link a:hover {
+  color: var(--color-brand-text);
+}
+
+.feedback-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.feedback-btn {
+  display: inline-block;
+  padding: 10px 24px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+  background: var(--color-brand-text);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.feedback-btn:hover {
+  background: var(--color-brand-text-hover);
+  color: #fff;
+}
+
+.source-code-link {
+  font-size: 13px;
+  color: var(--color-gray-medium);
+  text-decoration: none;
+}
+
+.source-code-link:hover {
+  color: var(--color-brand-text);
+  text-decoration: underline;
+}
+
+.feedback-form {
+  text-align: left;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.feedback-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-gray-dark);
+  margin-bottom: 12px;
+}
+
+.feedback-input,
+.feedback-textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  font-size: 14px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.feedback-input:focus,
+.feedback-textarea:focus {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 2px rgba(0, 163, 139, 0.15);
+}
+
+.feedback-textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.feedback-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.feedback-submit {
+  padding: 8px 20px;
+  font-size: 14px;
+}
+
+.feedback-cancel {
+  background: none;
+  border: none;
+  font-size: 13px;
+  color: var(--color-gray-medium);
+  cursor: pointer;
+  padding: 8px 4px;
+}
+
+.feedback-cancel:hover {
+  color: var(--color-gray-dark);
+}
+
+.feedback-success {
+  color: var(--color-brand-text);
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.feedback-error {
+  color: var(--color-error);
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+/* Delete Data Section */
+.delete-data-section {
+  text-align: center;
+}
+
+.delete-data-link {
+  background: none;
+  border: none;
+  color: var(--color-error);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+}
+
+.delete-data-link:hover {
+  color: #a71d2a;
+}
+
+.delete-data-link:disabled {
+  color: var(--color-gray-light);
+  cursor: not-allowed;
+}
+
