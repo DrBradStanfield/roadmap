@@ -8,14 +8,14 @@ import { createEmptyFile, type FileLabValue, type FileMeasurement, type RoadmapF
 import type { Plan } from '../../packages/health-core/src/plan';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
-import { addLabValue, appendMeasurement, bulkAppendValues, correctValue, validDay } from '../../packages/health-core/src/record-edits';
+import { appendMeasurement, bulkAppendValues, correctValue, validDay } from '../../packages/health-core/src/record-edits';
 import { labRows, type Extraction } from './lab-review';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
 import { stampProfile, upsertMedication, upsertSupplement } from '../../packages/health-core/src/state-edits';
 import { medicationSchema, zod3Message } from '../../packages/health-core/src/validation';
 import { customSupplementAdd, customSupplementMatch } from '../../packages/health-core/src/input-form';
-import { compareReadings, latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
-import { bloodTableReport, bloodTestKeyOf, currentValueRows, isActive, isCoreRow } from '../../packages/health-core/src/blood-tests';
+import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
+import { bloodTableReport, currentValueRows, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { importDeviceSamples } from '../../packages/health-core/src/device-import';
 import { importHealthRecords, type HealthRecordsCounts } from '../../packages/health-core/src/health-records-import';
 import { applyFormEdit, formsOf, gradeContextOf, planOf, rowText, supplementCheck, ungradedLimit, type FormsView } from './my-data-forms';
@@ -27,7 +27,7 @@ import { creatinineLinkShows } from '../../packages/health-core/src/egfr-links';
 import { type RowTarget, rowTarget } from '../../packages/health-core/src/row-target';
 import { gradeWords, limitUngraded, pressureStatus, valueStatus, type GradeContext, type GradeStatus, type PressureReading } from '../../packages/health-core/src/row-grade';
 import { labTestSeries } from '../../packages/health-core/src/lab-series';
-import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from '../../packages/health-core/src/lab-catalog';
+import { addByName, addSeriesValue } from './lab-adds';
 import { dayReadings, trendReadings } from '../../packages/health-core/src/day-readings';
 import { isAlcoholAnswer, type AlcoholAnswer } from '../../packages/health-core/src/types';
 import { readableView, unreadableNote } from '../../packages/health-core/src/readable-rows';
@@ -39,7 +39,7 @@ import { applyPressure, BLOOD_PRESSURE, pressureHistory } from './blood-pressure
 import { applyChatEdit } from './chat-edits';
 import { EDIT, type Edit, type RefusalReason } from './contract';
 import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from './unit-choices';
-import { cellFromSI, cellLabel, cellRange, isLpaUnit, labRangeMessage, type CellUnit } from '../../packages/health-core/src/cell-unit';
+import { cellFromSI, cellLabel, cellRange, isLpaUnit, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { LIMIT_NOT_GRADED, comparatorOf } from '../../packages/health-core/src/lab-limits';
 
 /** One row of Vitals or Blood tests: the plan's current value, if any, in the user's units. */
@@ -419,47 +419,6 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
     case 'chatUndo':
       return applyChatEdit(file, edit, now, choices);
   }
-}
-
-/**
- * A lab add (US-25 AC25): health-core's one lab add (`addLabValue`), the web's too. The series' newest
- * row names the test as it was printed; the unit is the one the sheet showed (`unit`), else the
- * series' own, so a row synced in while the sheet was open never changes what the number means.
- */
-function addSeriesValue(file: RoadmapFile, edit: Extract<Edit, { kind: 'labAdd' }>, now: string): EditOutcome {
-  const rows = file.labValues.filter((row) => !isCoreRow(row) && labSlotKey(row.metricName) === edit.series);
-  const named = rows.filter(isActive).sort(compareReadings).at(-1);
-  if (!named) return { ok: false, reason: 'not-found', message: 'There is no such lab test in your record.' };
-  // A kept-apart row named like a core test (an old "creatinine" may be urine, US-12 AC11): the add would
-  // write the core value, which this page never shows. It goes on the core test's own row (US-66 AC5).
-  if (bloodTestKeyOf(named.metricName)) return { ok: false, reason: 'core-name', message: 'Add this test from its row in Blood tests.' };
-  const unit = edit.unit ?? displayLabUnit(named.unit ?? '', resolveLabCatalogEntry(named.metricName));
-  const added = addLabValue(file, { metricName: named.metricName, unit, value: edit.value, day: edit.day, existingSeries: true }, now);
-  return added.ok ? { ok: true, file: added.file } : added;
-}
-
-/**
- * The add sheet's add by name (US-73 AC8): the web's general add (AddLabTest.tsx), health-core's
- * `addLabValue`. A core test's name writes its core row, range-checked (US-66 AC6); a catalogue
- * test keeps its key and canonical unit, and a unit it does not take is refused (US-21 AC3, AC4);
- * any other name is a new test in the unit typed. A held day names what it holds and offers it for
- * correcting only when the number differs in the same unit (US-21 AC13). Never a second row.
- */
-function addByName(file: RoadmapFile, edit: Extract<Edit, { kind: 'labAddName' }>, now: string, choices: UnitChoices): EditOutcome {
-  const { name, unit = '' } = edit;
-  const added = addLabValue(file, { metricName: name, unit, value: edit.value, day: edit.day }, now);
-  if (added.ok) return { ok: true, file: added.file };
-  const core = bloodTestKeyOf(name.trim());
-  const { bound, refused: _refused, ...refusal } = added;
-  // Out of range, in the web's words: the end it missed, in the unit typed.
-  const range = bound && core && labRangeMessage(core, unit, bound);
-  if (range) return { ...refusal, message: range };
-  // The correction is the `correct` edit, which reads its number in the unit the core row shows.
-  if (core && refusal.existingId && displayLabUnit(unit) !== cellLabel(core, cellUnitFor(file, core, choices))) {
-    const { existingId: _held, ...rest } = refusal;
-    return rest;
-  }
-  return refusal;
 }
 
 /** An Lp(a) value out of range, said in the unit it was typed in with the web's range
