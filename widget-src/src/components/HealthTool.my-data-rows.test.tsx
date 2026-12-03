@@ -112,7 +112,7 @@ describe('US-62 AC8: one row per value on a phone', () => {
     // Graded as the grid grades it, in a class the breadcrumb scrub drops.
     expect(ldl.querySelector('.md-row-latest')!.className).toContain('md-status-warn');
 
-    const bp = row(view, 'Blood Pressure');
+    const bp = row(view, 'Blood pressure');
     expect(bp.querySelector('.md-row-value')!.textContent).toBe('126/80 (132/84)');
     expect(bp.querySelector('.md-row-meta')!.textContent).toBe('Target <120/80 · Oct 2026');
     // Weight's line is the plan's BMI (US-62 AC21); its ideal weight sits on its page.
@@ -138,9 +138,9 @@ describe('US-62 AC8: one row per value on a phone', () => {
     await seed();
     // The first render, before any effect or promise settles: what a slow phone paints first.
     const view = render(<HealthTool />);
-    const values = () => Object.fromEntries(['HbA1c', 'LDL Cholesterol', 'Weight', 'Blood Pressure', 'Sodium']
+    const values = () => Object.fromEntries(['HbA1c', 'LDL Cholesterol', 'Weight', 'Blood pressure', 'Sodium']
       .map(name => [name, row(view, name)?.querySelector('.md-row-value')?.textContent ?? null]));
-    const expected = { 'HbA1c': '36', 'LDL Cholesterol': '3.4 (2.9)', 'Weight': '81.0 (84.0)', 'Blood Pressure': '126/80 (132/84)', 'Sodium': '139' };
+    const expected = { 'HbA1c': '36', 'LDL Cholesterol': '3.4 (2.9)', 'Weight': '81.0 (84.0)', 'Blood pressure': '126/80 (132/84)', 'Sodium': '139' };
     expect(values()).toEqual(expected);
     await act(async () => { await new Promise(r => setTimeout(r, 20)); });
     expect(values()).toEqual(expected);
@@ -155,7 +155,7 @@ describe('US-62 AC8: one row per value on a phone', () => {
     expect(row(view, 'LDL Cholesterol').querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
     // The BMI's value, as a minor's tile keeps it; no adult target (US-07 AC6).
     expect(row(view, 'Weight').querySelector('.md-row-meta')!.textContent).toMatch(/^BMI \d+(\.\d)? · Oct 2026$/);
-    expect(row(view, 'Blood Pressure').querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
+    expect(row(view, 'Blood pressure').querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
     // The waist leads as its ratio to the height (US-62 AC21), its target the plan's line.
     expect(row(view, 'Waist-to-height').querySelector('.md-row-meta')!.textContent).toBe('Normal <0.5 · Oct 2026');
   });
@@ -229,7 +229,7 @@ describe('US-62 AC10: the value page', () => {
     expect(within(page).getAllByRole('heading', { name: 'LDL Cholesterol' })).toHaveLength(1);
     expect(within(page).getByRole('img', { name: 'LDL Cholesterol chart' })).toBeTruthy();
     fireEvent.click(within(page).getByRole('button', { name: '‹ Back' }));
-    fireEvent.click(await waitFor(() => row(view, 'Blood Pressure')));
+    fireEvent.click(await waitFor(() => row(view, 'Blood pressure')));
     page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
     await waitFor(() => expect(page.querySelectorAll('canvas')).toHaveLength(2));
     expect([...page.querySelectorAll('.metric-chart-container h3')].map(h => h.textContent)).toEqual(['Systolic', 'Diastolic']);
@@ -272,7 +272,7 @@ describe('US-62 AC10: the value page', () => {
   it('a blood pressure on a held day corrects both halves; one changed meanwhile on another device is refused, nothing written', async () => {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'Blood Pressure'));
+    fireEvent.click(row(view, 'Blood pressure'));
     let page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
     fireEvent.click(within(page).getAllByRole('button', { name: /Correct the reading/ })[0]);
     page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
@@ -291,10 +291,21 @@ describe('US-62 AC10: the value page', () => {
     expect(JSON.stringify([fileRows('systolic_bp'), fileRows('diastolic_bp')])).toBe(before);
   });
 
+  it('US-62 AC50: the row and its page say "Blood pressure" in sentence case, as the iPhone does', async () => {
+    await seed();
+    const view = await renderTool();
+    const labels = [...view.container.querySelectorAll('.md-row-label')].map(l => l.textContent);
+    expect(labels).toContain('Blood pressure');
+    expect(labels).not.toContain('Blood Pressure');
+    fireEvent.click(row(view, 'Blood pressure'));
+    const page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
+    expect(page.querySelector('.md-page-title')!.textContent).toBe('Blood pressure');
+  });
+
   it('a reading the wrong way up is refused before it is sent (US-02 AC8)', async () => {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'Blood Pressure'));
+    fireEvent.click(row(view, 'Blood pressure'));
     const page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
     fireEvent.change(within(page).getByLabelText('Systolic (top number)'), { target: { value: '80' } });
     fireEvent.change(within(page).getByLabelText('Diastolic (bottom number)'), { target: { value: '90' } });
@@ -461,7 +472,7 @@ describe('US-62 AC8 (W1-3): the vitals rows show whatever the device mirror held
     if (mirror) expect(JSON.parse(mirror).previousMeasurements.some((m: { metricType: string }) => m.metricType === 'weight')).toBe(vitals);
     const view = await renderTool();
     expect(rowsOf(view, 'weight')).toContain('Waist');
-    expect(rowsOf(view, 'bloodPressure')).toContain('Blood Pressure');
+    expect(rowsOf(view, 'bloodPressure')).toContain('Blood pressure');
     expect(view.container.querySelector('#waistCm, #systolicBp, #diastolicBp')).toBeNull();
   });
 });
@@ -543,7 +554,7 @@ describe('US-62 AC10 review fixes: what Add expects is frozen when entry begins 
   it('a blood pressure on an empty day, filled elsewhere while typed: refused, nothing written', async () => {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'Blood Pressure'));
+    fireEvent.click(row(view, 'Blood pressure'));
     fireEvent.change(page(view).querySelector('input[type="date"]')!, { target: { value: '2026-10-29' } });
     fireEvent.change(within(page(view)).getByLabelText('Systolic (top number)'), { target: { value: '124' } });
     fireEvent.change(within(page(view)).getByLabelText('Diastolic (bottom number)'), { target: { value: '78' } });
@@ -698,7 +709,7 @@ describe('US-02 AC6, AC6c: the Blood Pressure page\'s systolic moves on to the d
   async function systolic() {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'Blood Pressure'));
+    fireEvent.click(row(view, 'Blood pressure'));
     const page = await waitFor(() => { const p = view.container.querySelector<HTMLElement>('.mh-page-host .md-page'); expect(p).not.toBeNull(); return p!; });
     const sys = within(page).getByLabelText('Systolic (top number)');
     act(() => sys.focus());

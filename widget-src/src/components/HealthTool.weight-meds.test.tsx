@@ -162,7 +162,7 @@ afterEach(async () => {
 
 /** The vitals' Blood Pressure row (US-62 AC8). */
 const pressureRow = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll('.md-row')).find((r) => r.querySelector('.md-row-label')?.textContent === 'Blood Pressure');
+  Array.from(container.querySelectorAll('.md-row')).find((r) => r.querySelector('.md-row-label')?.textContent === 'Blood pressure');
 /** Every blood-pressure target on the form: the row's, the plain field's and the grid's. */
 const bpTargets = (container: HTMLElement) =>
   Array.from(container.querySelectorAll('.md-row-meta, .field-hint, .bt-ref-label')).map((h) => h.textContent).filter((t) => t?.includes('/80'));
@@ -451,7 +451,7 @@ describe('US-06 AC5: the form\'s age-based targets and sections follow the plan\
   it('a returning user who clears their height: the matrix states no BP target and colours no BP status', async () => {
     localStorage.setItem('health_roadmap_data', SAVED_WEIGHT_MIRROR);
     const view = await guestWith({ sex: 'male', birthYear: 1970, birthMonth: 1, weight: 80, bp: [135, 85] });
-    const bpRow = () => Array.from(view.container.querySelectorAll('.bt-row')).find((r) => r.textContent?.includes('Blood Pressure'));
+    const bpRow = () => Array.from(view.container.querySelectorAll('.bt-row')).find((r) => r.textContent?.includes('Blood pressure'));
     await waitFor(() => expect(bpRow()?.querySelector('.bt-ref-label')?.textContent).toBe('Target: <120/80 mmHg'));
     expect(Array.from(bpRow()!.querySelectorAll('.bt-status-tick')).map((t) => t.className)).toContain('bt-status-tick bt-status-bad');
     openAboutYou(view.container);
@@ -614,7 +614,7 @@ describe('US-07 AC6: the form withholds its medicine wording when the plan does'
       expect(weight.textContent).toContain('80');
       expect(colours(weight)).toEqual([]);
 
-      const bp = vitalsRow(view.container, 'Blood Pressure')!;
+      const bp = vitalsRow(view.container, 'Blood pressure')!;
       expect(bp.querySelector('.bt-ref-label')).toBeNull();
       expect(bp.textContent).toContain('150');
       expect(colours(bp)).toEqual([]);

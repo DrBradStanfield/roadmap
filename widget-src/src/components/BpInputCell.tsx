@@ -35,7 +35,7 @@ export function BpInputCell({
 }) {
   const cellRef = useRef<HTMLDivElement>(null);
   // The pair's typing rules, shared with the blood pressure widget (US-75 AC2).
-  const { diaRef, onKey, settle, handleSysChange, handleDiaChange, pairError, sysError, diaError } = useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter });
+  const { diaRef, onKey, onBeforeInput, settle, handleSysChange, handleDiaChange, pairError, sysError, diaError } = useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter });
   const error = sysError ?? diaError;
   // Each half's visible error describes it; a title would be captured with
   // the page (US-13 AC10). One error for the pair (a clash) shows once, and
@@ -65,12 +65,12 @@ export function BpInputCell({
         <input className={`bt-input${active ? ` ${ACTIVE_CELL}` : ''}${sysError ? ' bt-input-error' : ''}`}
                inputMode="numeric" pattern="[0-9]*" placeholder="sys" size={1} aria-label="Systolic blood pressure"
                aria-invalid={!!sysError} aria-describedby={describedBy(sysError && sysErrorId, diaOwnError && diaError === pairError && diaErrorId)}
-               value={sys} onChange={e => handleSysChange(e.target.value)} onKeyDown={onKey} onBlur={settle}/>
+               value={sys} onChange={e => handleSysChange(e.target.value)} onBeforeInput={onBeforeInput} onKeyDown={onKey} onBlur={settle}/>
         <span className="bt-vitals-bp-sep">/</span>
         <input ref={diaRef} className={`bt-input${active ? ` ${ACTIVE_CELL}` : ''}${diaError ? ' bt-input-error' : ''}`}
                inputMode="numeric" pattern="[0-9]*" placeholder="dia" size={1} aria-label="Diastolic blood pressure"
                aria-invalid={!!diaError} aria-describedby={describedBy(diaError && (diaOwnError ? diaErrorId : sysErrorId))}
-               value={dia} onChange={e => handleDiaChange(e.target.value)} onKeyDown={onKey} onBlur={settle}/>
+               value={dia} onChange={e => handleDiaChange(e.target.value)} onBeforeInput={onBeforeInput} onKeyDown={onKey} onBlur={settle}/>
       </div>
       <div className="bt-cell-foot">
         {sysError && <span id={sysErrorId} className="bt-input-error-text">{sysError}</span>}

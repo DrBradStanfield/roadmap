@@ -72,7 +72,7 @@ const row = (scope: Element, label: string) => [...scope.querySelectorAll<HTMLEl
   .find((r) => r.querySelector('.bt-name-label')?.textContent === label)!;
 const draftWeight = (view: RenderResult) => row(vitals(view), 'Weight').querySelector('.bt-cell-draft input') as HTMLInputElement;
 const bpHalf = (view: RenderResult, half: 'Systolic' | 'Diastolic') =>
-  row(vitals(view), 'Blood Pressure').querySelector(`.bt-cell-draft input[aria-label="${half} blood pressure"]`) as HTMLInputElement;
+  row(vitals(view), 'Blood pressure').querySelector(`.bt-cell-draft input[aria-label="${half} blood pressure"]`) as HTMLInputElement;
 /** A tap on the page outside every grid, as useSaveOnLeave hears it. */
 const tapOutside = () => { fireEvent.pointerDown(document.body); fireEvent.pointerUp(document.body); };
 /** Let the queued saves and the re-read finish. */

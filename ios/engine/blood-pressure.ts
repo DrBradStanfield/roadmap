@@ -6,6 +6,7 @@ import type { FileMeasurement, RoadmapFile } from '../../packages/health-core/sr
 import { appendMeasurement, correctValue, findActiveInSlot, resolveRecordedAt, slotKey } from '../../packages/health-core/src/record-edits';
 import { appendPressurePair } from '../../packages/health-core/src/record-edits-pressure';
 import { PRESSURE_ORDER, pressureInverted } from '../../packages/health-core/src/validation';
+import { BLOOD_PRESSURE_LABEL } from '../../packages/health-core/src/mappings';
 import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
 import { isActive } from '../../packages/health-core/src/blood-tests';
 import { formatDisplayValue } from '../../packages/health-core/src/units-display';
@@ -151,7 +152,7 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
   }
   return {
     metric: BLOOD_PRESSURE,
-    label: 'Blood pressure',
+    label: BLOOD_PRESSURE_LABEL,
     unit: UNIT,
     excluded: excludedFields.includes('systolicBp') || excludedFields.includes('diastolicBp'),
     rows: pairs,

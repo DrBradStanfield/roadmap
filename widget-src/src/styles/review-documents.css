@@ -327,9 +327,14 @@
 
 .doc-lightbox-content h2 { font-size: 18px; margin: 20px 0 8px; }
 .doc-lightbox-content h3 { font-size: 16px; margin: 16px 0 6px; }
-.doc-lightbox-content h4 { font-size: 14px; margin: 12px 0 4px; }
+.doc-lightbox-content h4,
+.doc-lightbox-content h5,
+.doc-lightbox-content h6 { font-size: 14px; margin: 12px 0 4px; }
 .doc-lightbox-content p { margin: 0 0 8px; }
 .doc-lightbox-content ul { padding-left: 20px; margin: 0 0 8px; }
+/* A numbered line keeps its marker as written ("2)"), as the iPhone draws it (US-14 AC17). */
+.doc-lightbox-content .md-numbered { list-style: none; padding-left: 20px; margin: 0 0 8px; }
+.doc-lightbox-content .md-marker { font-variant-numeric: tabular-nums; }
 .doc-lightbox-content li { margin-bottom: 4px; }
 .doc-lightbox-content strong { font-weight: 600; }
 

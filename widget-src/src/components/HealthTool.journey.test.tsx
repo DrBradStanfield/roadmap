@@ -194,7 +194,7 @@ const draftInput = (scope: Element, label: string) => row(scope, label).querySel
 const backfillInput = (scope: Element, label: string) => row(scope, label).querySelector('.bt-cell-backfill input') as HTMLInputElement;
 /** One half of the blood pressure in the vitals matrix's New column. */
 const bpHalf = (scope: Element, half: 'Systolic' | 'Diastolic') =>
-  row(scope, 'Blood Pressure').querySelector(`.bt-cell-draft input[aria-label="${half} blood pressure"]`) as HTMLInputElement;
+  row(scope, 'Blood pressure').querySelector(`.bt-cell-draft input[aria-label="${half} blood pressure"]`) as HTMLInputElement;
 /** The element, once the page has rendered it. */
 function shown<T extends HTMLElement>(container: HTMLElement, selector: string): Promise<T> {
   return waitFor(() => {
@@ -1408,7 +1408,7 @@ describe('another writer changes a value the user is working on', () => {
     ['between the two halves', ['Systolic']],
   ])('US-03 AC2: a BP typed into an empty column cell, a pair filled for that day elsewhere %s were typed: the column shows it, and leaving writes nothing', async (_when, typed) => {
     const view = await returningGuest(); // 1 Sep holds a weight; its BP cell is empty
-    const bp = () => row(vitalsMatrix(view.container), 'Blood Pressure');
+    const bp = () => row(vitalsMatrix(view.container), 'Blood pressure');
     for (const which of typed) {
       typeInto(bp().querySelector(`.bt-cell-backfill input[aria-label="${which} blood pressure"]`) as HTMLInputElement, which === 'Systolic' ? '120' : '80');
     }
@@ -1468,7 +1468,7 @@ describe('another writer changes a value the user is working on', () => {
 
   it('US-03 AC2: a blood pressure another writer filled while the page could not show it is refused as a pair', async () => {
     const view = await returningGuest();
-    const bp = () => row(vitalsMatrix(view.container), 'Blood Pressure');
+    const bp = () => row(vitalsMatrix(view.container), 'Blood pressure');
     typeInto(bpHalf(vitalsMatrix(view.container), 'Systolic'), '120');
     typeInto(bpHalf(vitalsMatrix(view.container), 'Diastolic'), '80');
     editHeight(view.container);
@@ -1488,7 +1488,7 @@ describe('another writer changes a value the user is working on', () => {
     await guest({ weight: 82 });
     await placeHalfAlone('systolic_bp', 130, '2026-09-01', true); // alone, as a record from before US-02 AC16 holds one
     const view = await secondVisit();
-    const bp = row(vitalsMatrix(view.container), 'Blood Pressure');
+    const bp = row(vitalsMatrix(view.container), 'Blood pressure');
     expect(within(bp).getByText('130/—')).toBeTruthy();
     expect(bp.querySelector('.bt-cell-backfill input')).toBeNull();
   });
