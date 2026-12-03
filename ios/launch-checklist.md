@@ -14,7 +14,7 @@ US-25 and US-52 of [user-stories.md](../docs/user-stories.md).
 | Feature | Where | Review |
 |---|---|---|
 | Medications, screenings with PSA, supplements | AC8 | adversary + Codex |
-| Data tab layout: no title bar, "+" and Sync on the About you line, units on Vitals | AC17, D11 | adversary + Codex |
+| My data (now My health) layout: no title bar, "+" and Sync on the About you line, units on Vitals | AC17, D11 | adversary + Codex |
 | US height in feet and inches; blood pressure on one line, both halves or neither | AC17 | adversary + Codex |
 | Value pages like Apple Health's: chart with scrub, ranges, every value, corrections | AC9, AC17 | adversary + Codex |
 | Dropbox sync on the website's own sync engine | AC11 | adversary + Codex |
@@ -31,7 +31,7 @@ US-25 and US-52 of [user-stories.md](../docs/user-stories.md).
 | Clarity analytics, every screen masked, off until its project id is set (2026-10-22) | US-25 AC19, D9 | adversary + Codex, /simplify |
 | Speed and tidying: plan only while on screen, cached value history, one date format (2026-10-22) | AC6, AC9 | adversary + Codex, /simplify |
 | UI tests (onboarding, large text, the Health sheet, plan refresh) and App Store screenshots (2026-10-22) | US-54, AC10 | adversary + Codex, /simplify |
-| "Delete all my data" (here or on another device) brings the onboarding questions back; the data tab no longer slows with years of blood pressure (17 s to 0.1 s at ten years, on an iPhone 15 Pro Max) | US-54 AC7 | adversary + Codex, /simplify |
+| "Delete all my data" (here or on another device) brings the onboarding questions back; My data (now My health) no longer slows with years of blood pressure (17 s to 0.1 s at ten years, on an iPhone 15 Pro Max) | US-54 AC7 | adversary + Codex, /simplify |
 
 Each piece had one full review and one fix-scoped re-check. Fixes after that were read
 by the orchestrator, not a fresh reviewer.
@@ -97,7 +97,7 @@ by the orchestrator, not a fresh reviewer.
      typing, no full-screen control (build 5, 2026-11-02).
    - **Build 3 is on Brad's iPhone** (Release, 2026-10-27).
    - **Build 4** (f47f152c, uploaded 2026-10-28, TestFlight only so far): the Apple Health
-     cards keep their last readings on the phone, so the data tab opens without the launch jump
+     cards keep their last readings on the phone, so My data (now My health) opens without the launch jump
      (US-56 AC2 and AC15, Brad 2026-10-27, checked on his iPhone), and Chat lowers the
      keyboard on send (US-52 AC6c, checked on his iPhone). Brad approved the new privacy wording (2026-10-27): publish the privacy page
      (`node scripts/build-privacy-page.mjs app --publish`) **when build 4 is submitted, not
