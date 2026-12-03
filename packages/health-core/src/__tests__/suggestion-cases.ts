@@ -10,6 +10,7 @@ import { calculateHealthResults, getBMICategory } from '../calculations';
 import { BMI_THRESHOLDS, BMI_WEIGHT_MEDICINE_ALONE } from '../bmi-thresholds';
 import { LIMIT_CUTOFFS, withRowValue, type Comparator, type LimitField } from '../lab-limits';
 import { mulberry32 } from '../plan-topics.fixtures';
+import { withPsaRows, type PsaRow } from './suggestion-cases-extra';
 import { AGES, EDGE_NOW, FIXTURES, GOLDEN_NOW, monthsAgo } from '../screening-rules.fixtures';
 import { ruleOf, type ScreeningId } from '../screening-rules';
 import { POST_FOLLOWUP_INTERVALS, SCREENING_INTERVALS, type HealthResults, type MedicationInputs, type ScreeningInputs, type SuggestionInputs } from '../types';
@@ -217,7 +218,8 @@ export function medicationCases(): Case[] {
 const FIXTURE_RULE: Record<string, ScreeningId> = { colonoscopy: 'colorectal' };
 
 /**
- * Every screening answer fixture at every age edge. A row for one sex runs at that sex. DEXA's ages
+ * Every screening answer fixture at every age edge, its saved PSA rows mapped as the plan maps them.
+ * A row for one sex runs at that sex. DEXA's ages
  * differ by sex, so it runs at each sex and none; the other rows for both sexes take one sex per age
  * in turn, and no sex at every third age.
  */
@@ -229,7 +231,8 @@ export function screeningCases(now: Date = GOLDEN_NOW): Case[] {
       const sexes = ruleSex ? [ruleSex] : type === 'dexa' ? (['male', 'female', undefined] as const)
         : [i % 2 ? 'female' as const : 'male' as const, ...(i % 3 === 0 ? [undefined] : [])];
       for (const f of fixtures) for (const sex of sexes) {
-        out.push({ name: `${f.name} age=${age} sex=${sex}`, inputs: { heightCm: 170, sex }, results: resultsOf({ age }), screenings: f.s, now });
+        const rows: PsaRow[] = f.psaRows ?? (f.psaRow === undefined ? [] : [[f.psaRow, '2026-04-10']]);
+        out.push({ name: `${f.name} age=${age} sex=${sex}`, inputs: { heightCm: 170, sex }, results: resultsOf({ age }), screenings: withPsaRows(f.s, rows, now), now });
       }
     });
   }
@@ -243,7 +246,11 @@ const localMonthStart = (monthsAfterOct2026: number) => new Date(2026, 9 + month
 /** Clocks at a month or year edge (1 ms before, on, 1 ms after), with last dates due exactly then, and birthdays on the edge. */
 export function edgeNowCases(): Case[] {
   const out: Case[] = [];
-  const routine: Array<[string, string, (last: string) => ScreeningInputs]> = [
+  const routine: Array<[string, string, (last: string) => ScreeningInputs, number?]> = [
+    ['other', 'm50', (l) => ({ colorectalMethod: 'other', colorectalLastDate: l, colorectalResult: 'normal' })],
+    ['other', 'f30', (l) => ({ cervicalMethod: 'other', cervicalLastDate: l, cervicalResult: 'normal' })],
+    ['will_screen', 'm55', (l) => ({ prostateDiscussion: 'will_screen', prostateLastDate: l, prostatePsaValue: 2.0 }), 24],
+    ['will_screen', 'm55', (l) => ({ prostateDiscussion: 'will_screen', prostateLastDate: l, prostatePsaValue: 4.5 }), 3],
     ['fit_annual', 'm50', (l) => ({ colorectalMethod: 'fit_annual', colorectalLastDate: l, colorectalResult: 'normal' })],
     ['colonoscopy_10yr', 'm50', (l) => ({ colorectalMethod: 'colonoscopy_10yr', colorectalLastDate: l, colorectalResult: 'normal' })],
     ['annual', 'f50', (l) => ({ breastFrequency: 'annual', breastLastDate: l, breastResult: 'normal' })],
@@ -260,8 +267,8 @@ export function edgeNowCases(): Case[] {
   for (const k of ANCHORS) {
     const edge = localMonthStart(k).getTime();
     for (const now of [new Date(edge - 1), new Date(edge), new Date(edge + 1)]) {
-      for (const [key, p, make] of routine) {
-        const interval = SCREENING_INTERVALS[key];
+      for (const [key, p, make, months] of routine) {
+        const interval = months ?? SCREENING_INTERVALS[key];
         for (const n of [interval - 1, interval, interval + 1]) {
           const { sex, age } = profile(p);
           out.push({ name: `${key} last=${monthsAgo(n - k)} now=${now.toISOString()}`, inputs: { heightCm: 170, sex }, results: resultsOf({ age }), screenings: make(monthsAgo(n - k)), now });
@@ -320,7 +327,8 @@ export function randomCases(n: number, seed: number): Case[] {
     if (bpShape < 0.7) inputs = { ...inputs, systolicBp: Math.round(near(INPUT_LINES.systolicBp)), diastolicBp: Math.round(near(INPUT_LINES.diastolicBp)) };
     else if (bpShape < 0.8) inputs = coin(0.5) ? { ...inputs, systolicBp: Math.round(near(INPUT_LINES.systolicBp)) } : { ...inputs, diastolicBp: Math.round(near(INPUT_LINES.diastolicBp)) };
     else if (bpShape < 0.85) inputs = { ...inputs, pressureOrder: true };
-    if (coin(0.15)) inputs = withRowValue(inputs, pick(['systolicBp', 'diastolicBp'] as const), pick(LIMIT_CUTOFFS.systolicBp), pick(COMPARATORS));
+    const half = pick(['systolicBp', 'diastolicBp'] as const);
+    if (coin(0.15)) inputs = withRowValue(inputs, half, pick(LIMIT_CUTOFFS[half]), pick(COMPARATORS));
     if (coin(0.4)) inputs.creatinine = 50 + r() * 150;
     if (coin(0.15)) inputs = withRowValue(inputs, 'labEgfr', near(RESULT_LINES.eGFR), coin(0.3) ? pick(COMPARATORS) : null);
     if (coin(0.1)) inputs.labEgfrOutdated = true;

@@ -8,6 +8,13 @@
  * up. Only generateSuggestions stays exported. Mechanical, so a clinical change
  * that lands on suggestions.ts before the split is re-frozen, never hand-copied.
  *
+ * Re-freeze rule: only for an owner-approved clinical change that lands on
+ * suggestions.ts BEFORE split PR 1. Once the split starts, never: the script
+ * refuses a source that imports a module outside SHARED_MODULES (the split's
+ * new builder files) or whose kept code lacks any domain's anchor card.
+ * It also writes the source it froze, gzipped, beside the copy, so the copy
+ * can be checked against it in a shallow clone.
+ *
  *   npx tsx packages/health-core/src/__tests__/freeze-suggestions.ts            # freeze origin/main
  *   npx tsx packages/health-core/src/__tests__/freeze-suggestions.ts --ref <r>  # freeze another ref
  *   npx tsx packages/health-core/src/__tests__/freeze-suggestions.ts --check    # compare, write nothing
@@ -21,10 +28,24 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync, gzipSync } from 'node:zlib';
 
 export const SOURCE_PATH = 'packages/health-core/src/suggestions.ts';
 export const FROZEN_PATH = 'packages/health-core/src/__tests__/suggestions-frozen.ts';
+export const SOURCE_FIXTURE_PATH = 'packages/health-core/src/__tests__/suggestions-frozen.source.gz';
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
+
+/** The live modules the frozen copy shares with the live code. A change to any of them is invisible to the check. */
+export const SHARED_MODULES = [
+  '../types', '../evidence', '../bp-tier', '../bmi-thresholds', '../screening-rules', '../colonoscopy-schedule', '../psa-schedule',
+  '../medication-cascades', '../calculations', '../card-wording', '../lab-limits', '../units', '../units-display',
+] as const;
+
+/** One card id per domain block: the kept code must hold every one, or the source is not the whole function. */
+export const DOMAIN_ANCHORS = [
+  'adults-only', 'measure-waist', 'fiber', 'weight-glp1', 'hba1c-diabetic', 'apob-very-high', 'lpa-elevated', 'total-chol-high',
+  'hdl-low', 'trig-very-high', 'bp-crisis', 'screening-endometrial-bleeding', 'supplement-micronutrient-base', 'skin-sunscreen', 'add-birth-year',
+] as const;
 
 /** Git's id for a file's content (`git hash-object`), so a test can find the source without git. */
 export function gitBlobId(text: string): string {
@@ -58,8 +79,8 @@ function referencedNames(st: ts.Node): Set<string> {
   return out;
 }
 
-/** The frozen copy of `source` (suggestions.ts at commit `sha`). */
-export function freeze(source: string, sha: string): string {
+/** The frozen copy of `source` (suggestions.ts at commit `sha`). Throws on a source the rule above refuses. */
+export function freeze(source: string, sha: string, allowed: readonly string[] = SHARED_MODULES, anchors: readonly string[] = DOMAIN_ANCHORS): string {
   const sf = ts.createSourceFile('suggestions.ts', source, ts.ScriptTarget.Latest, true);
   const imports: ts.ImportDeclaration[] = [];
   const declarations = new Map<string, ts.Statement>();
@@ -87,6 +108,9 @@ export function freeze(source: string, sha: string): string {
     if (!bindings || !ts.isNamedImports(bindings) || imp.importClause?.name) throw new Error('only named imports are expected');
     const names = bindings.elements.filter((e) => used.has(e.name.text)).map((e) => e.getText(sf));
     const from = (imp.moduleSpecifier as ts.StringLiteral).text.replace(/^\.\//, '../');
+    if (names.length && !allowed.includes(from)) {
+      throw new Error(`${SOURCE_PATH} at ${sha} imports ${from}, outside the modules the frozen copy may share: the split has started, or a change added a module. Re-freeze only before split PR 1.`);
+    }
     return names.length ? [`import ${imp.importClause.isTypeOnly ? 'type ' : ''}{ ${names.join(', ')} } from '${from}';`] : [];
   });
 
@@ -98,6 +122,10 @@ export function freeze(source: string, sha: string): string {
       : source.slice(st.getFullStart(), st.getEnd());
     return text;
   });
+
+  const keptText = sf.statements.filter((st) => kept.has(st)).map((st) => st.getText(sf)).join('\n');
+  const missing = anchors.filter((id) => !keptText.includes(`'${id}'`));
+  if (missing.length) throw new Error(`${SOURCE_PATH} at ${sha} is not the whole generateSuggestions: no ${missing.join(', ')}. Re-freeze only before split PR 1.`);
 
   // Each statement keeps the blank lines and comments before it, so the copy reads like the source.
   const body = `${importLines.join('\n')}\n\n${chunks.join('').replace(/^\n+/, '')}\n`;
@@ -118,13 +146,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const ref = refAt >= 0 ? args[refAt + 1] : 'origin/main';
   if (!ref || ref.startsWith('-')) throw new Error('--ref needs a git ref');
   const sha = git('rev-parse', '--verify', `${ref}^{commit}`).trim();
-  const out = freeze(git('show', `${sha}:${SOURCE_PATH}`), sha);
+  const source = git('show', `${sha}:${SOURCE_PATH}`);
+  const out = freeze(source, sha);
   const target = join(ROOT, FROZEN_PATH);
   if (args.includes('--check')) {
-    const same = readFileSync(target, 'utf8') === out;
+    const same = readFileSync(target, 'utf8') === out && gunzipSync(readFileSync(join(ROOT, SOURCE_FIXTURE_PATH))).toString('utf8') === source;
     console.log(same ? `${FROZEN_PATH} is the freeze of ${sha}` : `${FROZEN_PATH} differs from the freeze of ${sha}`);
     process.exit(same ? 0 : 1);
   }
   writeFileSync(target, out);
+  writeFileSync(join(ROOT, SOURCE_FIXTURE_PATH), gzipSync(Buffer.from(source, 'utf8'), { level: 9 }));
   console.log(`wrote ${FROZEN_PATH} from ${sha}`);
 }

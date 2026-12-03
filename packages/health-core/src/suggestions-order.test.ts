@@ -3,12 +3,13 @@
  * generateSuggestions is split into one builder per domain (A2-2). For a fixed
  * list of named records, the snapshot holds each record's cards in order: id,
  * priority and category. Every card id the code can emit appears in at least
- * one record; the list of ids is read from the code (suggestions.ts and the
- * card tables it draws on), not typed here. This test stays after the split.
+ * one record; the list of ids is read from the code (suggestions.ts, any
+ * suggestions-*.ts builder the split adds, and the card tables they draw on),
+ * not typed here. This test stays after the split.
  * Synthetic records only; the clock is mid-month, local, so every zone agrees.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { generateSuggestions } from './suggestions';
 import { getBMICategory } from './calculations';
 import { SCREENING_RULES } from './screening-rules';
@@ -127,13 +128,16 @@ const quoted = (text: string) => [...text.matchAll(/'([a-z0-9-]+)'/g)].map((m) =
 const literalIds = (file: string) => [...SRC(file).matchAll(/\bid: '([a-z0-9-]+)'/g)].map((m) => m[1]);
 const unionOf = (name: string) => quoted(SRC('./medication-cascades.ts').match(new RegExp(`export type ${name} = ([^;]+);`))![1]);
 
-/** Every id the code can emit: suggestions.ts's literal ids and REDUCE_ALCOHOL_ID's value, each cascade step as its
+/** The plan's card code: suggestions.ts and, once the split lands, every suggestions-*.ts builder beside it. */
+const PLAN_FILES = readdirSync(new URL('.', import.meta.url)).filter((f) => /^suggestions(-[a-z-]+)?\.ts$/.test(f)).map((f) => `./${f}`);
+const PLAN = PLAN_FILES.map(SRC).join('\n');
+
+/** Every id the code can emit: the plan files' literal ids and REDUCE_ALCOHOL_ID's value, each cascade step as its
  *  card id, each screening row's start, overdue, up-to-date and follow-up cards, and the PSA and colonoscopy tables' ids. */
 function emittableIds(): string[] {
-  const suggestions = SRC('./suggestions.ts');
   const ids = [
-    ...literalIds('./suggestions.ts'),
-    suggestions.match(/export const REDUCE_ALCOHOL_ID = '([a-z0-9-]+)'/)![1],
+    ...PLAN_FILES.flatMap(literalIds),
+    PLAN.match(/export const REDUCE_ALCOHOL_ID = '([a-z0-9-]+)'/)![1],
     ...unionOf('WeightStep').map((s) => `weight-med-${s}`),
     ...unionOf('LipidStep').map((s) => `med-${s}`),
     ...SCREENING_RULES.flatMap((r) => [
@@ -146,9 +150,9 @@ function emittableIds(): string[] {
     ...literalIds('./colonoscopy-schedule.ts'),
   ];
   // The templates the code fills in, so the list cannot miss a family by reading only literals.
-  expect(suggestions).toContain('id: `weight-med-${step}`');
-  expect(suggestions).toContain('id: `med-${step}`');
-  expect(suggestions).toContain('id: `screening-${r.id}`');
+  expect(PLAN).toContain('id: `weight-med-${step}`');
+  expect(PLAN).toContain('id: `med-${step}`');
+  expect(PLAN).toContain('id: `screening-${r.id}`');
   return [...new Set(ids)].sort();
 }
 

@@ -1,4 +1,4 @@
-// Frozen reference: generateSuggestions from packages/health-core/src/suggestions.ts at 675bf413ff0eee77fbc6dd2d886685224aa4304b (blob de9441dc5179e66181be0c37245ca08edc5ffdb9).
+// Frozen reference: generateSuggestions from packages/health-core/src/suggestions.ts at f932e057fe35fa41ccadd5ffa7b8870add816cbd (blob de9441dc5179e66181be0c37245ca08edc5ffdb9).
 // Test-only (A2-2 split, PR 0). Do not edit: re-freeze with
 //   npx tsx packages/health-core/src/__tests__/freeze-suggestions.ts --ref origin/main
 // Body sha256: 22162f7b3862afb037622184e521d5accb7040a3f863067cbef353430cb22f5f
