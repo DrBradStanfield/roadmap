@@ -3,7 +3,9 @@
  * Moved out of lab-extraction.ts unchanged (US-64, lead A2-8); that file
  * re-exports it, so old import paths keep working.
  */
-import { getDisplayLabel, getDisplayRange, LPA_UNITS, rangeFault, reportedToCanonical, toCanonicalValue, type MetricType, type UnitSystem } from './units';
+import { LPA_UNITS, rangeFault, toCanonicalValue, type MetricType, type UnitSystem } from './units';
+import { getDisplayLabel, getDisplayRange } from './units-display';
+import { reportedToCanonical } from './units-reported';
 import { acceptedLabUnits, foldName, isLooseCatalogueName, LAB_CATALOG, looseFold, normalizeLabUnit, resolveLabCatalogEntry, type LabCatalogEntry } from './lab-catalog';
 import { comparatorOf, type Comparator } from './lab-limits';
 import { BLOOD_TEST_METRICS, METRIC_LABELS } from './mappings';

@@ -44,14 +44,15 @@ import {
   planPayload,
   printable,
   renderJson,
-  SCHEMA_URL,
   shownValue,
   type DisplayRow,
   type Plan,
 } from '../packages/health-core/src/plan';
+import { SCHEMA_URL } from '../packages/health-core/src/repo-links';
 import { createEmptyFile, BASE_SCHEMA_VERSION, type RoadmapFile } from '../packages/health-core/src/roadmap-file';
 import type { Suggestion } from '../packages/health-core/src/types';
-import { formatDisplayValue, getDisplayLabel, hasUnitChoice, UNIT_DEFS, type MetricType } from '../packages/health-core/src/units';
+import { UNIT_DEFS, type MetricType } from '../packages/health-core/src/units';
+import { formatDisplayValue, getDisplayLabel, hasUnitChoice } from '../packages/health-core/src/units-display';
 import { zod3Message } from '../packages/health-core/src/zod-message';
 
 // ---------------------------------------------------------------------------

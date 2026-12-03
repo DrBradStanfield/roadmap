@@ -17,7 +17,8 @@
  */
 import * as z from './zod';
 import type { HealthInputs } from './types';
-import { reportedToCanonical, toCanonicalValue, UNIT_SWAP_FLOORS, type MetricType, type UnitSystem } from './units';
+import { toCanonicalValue, type MetricType, type UnitSystem } from './units';
+import { reportedToCanonical, UNIT_SWAP_FLOORS } from './units-reported';
 import { FIELD_TO_METRIC } from './mappings';
 import { fieldBounds, inRange, PRESSURE_ORDER, pressureInverted, sanitizeInputs } from './validation';
 import { ISO_DATE, isDraftPoint } from './measurement-history';
@@ -27,31 +28,10 @@ import { isKnownMinorOnDay, knownMinorOf } from './calculations';
 import { buildChatContextJson, creatinineDayOf } from './chat-context';
 import { withoutLimit, type InputLimits } from './lab-limits';
 import {
-  APP_CHAT_EDIT_TOOLS, CHAT_EDIT_TOOLS, EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL, PROPOSE_PROFILE_EDIT_TOOL, medicationAnswerMisfit, parseProposedEdit, parseProposedEdits,
+  EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL, medicationAnswerMisfit, parseProposedEdit, parseProposedEdits,
   type EditableField, type ProposedEdit,
 } from './chat-edits';
 import { RUN_ROADMAP_MAX_VALUES, RUN_ROADMAP_TOOL } from './run-roadmap-tool';
-
-/** The website widget's and the Pages chat's tools: the form tools plus run_roadmap. */
-export const CHAT_TOOLS = [...CHAT_EDIT_TOOLS, RUN_ROADMAP_TOOL];
-/** The iPhone app's (US-67 AC1): its own words for the form tools, the same run_roadmap. */
-const APP_CHAT_TOOLS = [...APP_CHAT_EDIT_TOOLS, RUN_ROADMAP_TOOL];
-
-/**
- * The website widget's and the Pages chat's tools for one turn: run_roadmap
- * only when the latest or the previous user message has a digit, since it
- * runs only on stated values ("Lp(a) 75", the unit asked, then "nmol/L"); the
- * form tools always. Tools render before the system prompt, so the two shapes
- * cache separately. `profileEdits` false leaves out propose_profile_edit, for
- * a widget built before it (US-16 AC2), which would apply its edit as a
- * medication. `app`: the iPhone app's words (US-67 AC3).
- */
-export function chatToolsFor(messages: readonly ChatTurnMessage[], profileEdits = true, app = false) {
-  const said = messages.filter(m => m.role === 'user' && typeof m.content === 'string').slice(-2);
-  const run = said.some(m => /\d/.test(m.content as string));
-  const tools = app ? (run ? APP_CHAT_TOOLS : APP_CHAT_EDIT_TOOLS) : run ? CHAT_TOOLS : CHAT_EDIT_TOOLS;
-  return profileEdits ? tools : tools.filter(t => t.name !== PROPOSE_PROFILE_EDIT_TOOL.name);
-}
 
 export interface RoadmapRun {
   /** buildChatContextJson's output for the overlaid payload; null when it makes no plan. */

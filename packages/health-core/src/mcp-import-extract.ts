@@ -28,7 +28,9 @@ import {
   validDay,
 } from './record-edits';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
-import { CANONICAL_UNITS, getDisplayLabel, reportedToCanonical, unitSystemOf, type MetricType, type UnitSystem } from './units';
+import { CANONICAL_UNITS, unitSystemOf, type MetricType, type UnitSystem } from './units';
+import { getDisplayLabel } from './units-display';
+import { reportedToCanonical } from './units-reported';
 import { comparatorOf, formatValue, withComparator, type Comparator } from './lab-limits';
 import { importHint, refusedNote } from './import-hints';
 import { LAB_ARCHIVE_TITLE } from './document-path';

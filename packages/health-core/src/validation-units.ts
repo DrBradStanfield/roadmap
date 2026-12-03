@@ -1,4 +1,5 @@
-import { roundBoundInward, UNIT_DEFS, UnitSystem } from './units';
+import { UNIT_DEFS, UnitSystem } from './units';
+import { roundBoundInward } from './units-display';
 import { FIELD_METRIC_MAP } from './mappings';
 
 // ---------------------------------------------------------------------------

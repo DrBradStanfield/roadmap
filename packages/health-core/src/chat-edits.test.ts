@@ -14,7 +14,8 @@ import {
   type ProposedMedicationEdit,
 } from './chat-edits';
 import { readProposedEdits, chatMedicationChange, unsavedProfile } from './chat-edits-apply';
-import { lookupUnit, UNIT_DEFS, toCanonicalValue, type MetricType, type UnitSystem } from './units';
+import { UNIT_DEFS, toCanonicalValue, type MetricType, type UnitSystem } from './units';
+import { lookupUnit } from './units-reported';
 import { FIELD_TO_METRIC, medicationsToInputs } from './mappings';
 import { lipidCascade, weightCascade } from './medication-cascades';
 import {

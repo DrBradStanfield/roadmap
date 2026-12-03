@@ -23,7 +23,8 @@
  *                               to confirm before it writes anything.
  */
 import * as z from './zod';
-import { lookupUnit, reportedToCanonical, type MetricType, type UnitSystem } from './units';
+import { type MetricType, type UnitSystem } from './units';
+import { lookupUnit, reportedToCanonical } from './units-reported';
 import { FIELD_TO_METRIC, LONGITUDINAL_FIELDS } from './mappings';
 import { MEDICATION_KEYS, sanitizeInputs } from './validation';
 import { escalationOptions } from './medication-form';

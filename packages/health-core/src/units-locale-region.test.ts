@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectUnitSystem } from './units';
+import { detectUnitSystem } from './units-locale';
 
 // US-05 AC7 (lead I-9): the region is the locale's region subtag, wherever it sits. The
 // last hyphen part was read before, so a keyword (24-hour time adds "-u-hc-h23") or a

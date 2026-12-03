@@ -16,7 +16,8 @@ import type { FieldUnitToggle, UnitSwitchSource } from '../lib/useBloodDraftUnit
 import { useLeaveField, type PanelOnboarding } from '../hooks/useOnboarding';
 
 import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiMedication, type ApiScreening, METRIC_TO_FIELD, screeningsToInputs } from '@roadmap/health-core/mappings';
-import { type UnitSystem, fromCanonicalValue, toCanonicalValue, getDisplayLabel, getDisplayRange, UNIT_DEFS } from '@roadmap/health-core/units';
+import { type UnitSystem, fromCanonicalValue, toCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
+import { getDisplayLabel, getDisplayRange } from '@roadmap/health-core/units-display';
 import { identityFieldRange } from '@roadmap/health-core/validation';
 import { formatValue } from '@roadmap/health-core/lab-limits';
 import { rowGradeContext } from '@roadmap/health-core/row-grade';

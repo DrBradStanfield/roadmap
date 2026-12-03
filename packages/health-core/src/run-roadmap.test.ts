@@ -6,12 +6,13 @@
 import { createHash } from 'node:crypto';
 import { describe, it, expect, vi } from 'vitest';
 import { buildChatContextJson } from './chat-context';
-import { reportedToCanonical } from './units';
+import { reportedToCanonical } from './units-reported';
 import { EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL } from './chat-edits';
 import {
   runRoadmap, roadmapResultText, roadmapToolResults, withRoadmapRound,
-  CHAT_TOOLS, chatToolsFor, UNIT_SUSPECT,
+  UNIT_SUSPECT,
 } from './run-roadmap';
+import { CHAT_TOOLS, chatToolsFor } from './chat-tools';
 import { RUN_ROADMAP_MAX_VALUES, RUN_ROADMAP_TOOL } from './run-roadmap-tool';
 
 const PROFILE = {

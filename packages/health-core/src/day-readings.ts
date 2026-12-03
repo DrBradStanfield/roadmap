@@ -26,17 +26,28 @@ export interface DayReading {
   comparator?: Comparator;
 }
 
+/** A (day, metric) slot, as `activeBySlot` and the web's save path key it. */
+export const slotOf = (day: string, metric: string) => `${day}|${metric}`;
+
+/** The active row per (day, metric) slot: the slot's first in array order, a row's day its
+ *  recordedAt as written. The one rule the rows below and the web's save path
+ *  (matrix-save.ts `activeRowIndex`) read, so a correction targets the row shown (US-62 AC47). */
+export function activeBySlot<R extends Pick<DayRow, 'metricType' | 'recordedAt' | 'status'>>(rows: readonly R[]): Map<string, R> {
+  const index = new Map<string, R>();
+  for (const row of rows) {
+    if ((row.status ?? 'active') !== 'active') continue;
+    const slot = slotOf(row.recordedAt.slice(0, 10), row.metricType);
+    if (!index.has(slot)) index.set(slot, row);
+  }
+  return index;
+}
+
 /** Every metric's active value per day (the slot's first, as the matrices and findActiveInSlot
  *  read it), newest first, in one pass. */
 export function dayReadings(rows: readonly DayRow[]): Map<string, DayReading[]> {
-  const seen = new Set<string>();
   const byMetric = new Map<string, DayReading[]>();
-  for (const row of rows) {
-    if ((row.status ?? 'active') !== 'active') continue;
+  for (const row of activeBySlot(rows).values()) {
     const day = row.recordedAt.slice(0, 10);
-    const slot = `${day}|${row.metricType}`;
-    if (seen.has(slot)) continue;
-    seen.add(slot);
     const days = byMetric.get(row.metricType) ?? [];
     byMetric.set(row.metricType, days);
     days.push({ day, id: row.id, value: row.value, ...comparatorOf(row) });

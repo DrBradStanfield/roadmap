@@ -37,7 +37,8 @@ import {
 import type { FileLabValue, FileMeasurement, RoadmapFile } from '../packages/health-core/src/roadmap-file';
 import { recordSync } from '../packages/health-core/src/roadmap-doc';
 import { describeStorageFailure, isStorageFailure } from '../packages/health-core/src/sync-manager';
-import { formatDisplayValue, UNIT_DEFS, type MetricType } from '../packages/health-core/src/units';
+import { UNIT_DEFS, type MetricType } from '../packages/health-core/src/units';
+import { formatDisplayValue } from '../packages/health-core/src/units-display';
 
 export const HELP = `edit_record — add and correct values in your own record file.
 

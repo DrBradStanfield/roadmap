@@ -1,5 +1,7 @@
 import { useState, useEffect, useId, useRef, useMemo, useReducer } from 'react';
-import { type UnitSystem, fromCanonicalValue, getDisplayLabel, UNIT_DEFS, detectUnitSystem } from '@roadmap/health-core/units';
+import { type UnitSystem, fromCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
+import { getDisplayLabel } from '@roadmap/health-core/units-display';
+import { detectUnitSystem } from '@roadmap/health-core/units-locale';
 import { type ApiMeasurement, METRIC_TO_FIELD, FIELD_METRIC_MAP, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { medicationAnnotations, type ChartAnnotation } from '@roadmap/health-core/medication-annotations';
 import { formatValue } from '@roadmap/health-core/lab-limits';

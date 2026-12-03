@@ -1,0 +1,85 @@
+{
+  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts",
+  "birthYearMin": 1900,
+  "latestBirthMonth": [
+    {
+      "now": "2026-06-30T09:59:59Z",
+      "year": 2026,
+      "month": 6
+    },
+    {
+      "now": "2026-06-30T09:59:59Z",
+      "year": 2025,
+      "month": 12
+    },
+    {
+      "now": "2026-06-30T10:00:00Z",
+      "year": 2026,
+      "month": 7
+    },
+    {
+      "now": "2026-06-30T10:00:00Z",
+      "year": 2025,
+      "month": 12
+    },
+    {
+      "now": "2026-12-31T09:59:59Z",
+      "year": 2026,
+      "month": 12
+    },
+    {
+      "now": "2026-12-31T09:59:59Z",
+      "year": 2025,
+      "month": 12
+    },
+    {
+      "now": "2026-12-31T10:00:00Z",
+      "year": 2027,
+      "month": 1
+    },
+    {
+      "now": "2026-12-31T10:00:00Z",
+      "year": 2026,
+      "month": 12
+    },
+    {
+      "now": "2027-01-15T00:00:00Z",
+      "year": 2027,
+      "month": 1
+    },
+    {
+      "now": "2027-01-15T00:00:00Z",
+      "year": 2026,
+      "month": 12
+    },
+    {
+      "now": "2027-01-15T00:00:00Z",
+      "year": 1900,
+      "month": 12
+    }
+  ],
+  "heightFeet": {
+    "min": 1,
+    "max": 8
+  },
+  "heightInches": {
+    "min": 0,
+    "max": 11
+  },
+  "advancePauseMs": 800,
+  "metricTint": {
+    "weight": "#AF52DE",
+    "waist": "#5856D6",
+    "blood_pressure": "#FF3B30",
+    "hba1c": "#D07A00",
+    "ldl": "#007AFF",
+    "apob": "#2E9ED2",
+    "total_cholesterol": "#2A9BB0",
+    "hdl": "#2CA84B",
+    "triglycerides": "#B28F00",
+    "creatinine": "#A2845E",
+    "lpa": "#B2598C",
+    "diastolic_bp": "#D37A70"
+  },
+  "labTint": "#6680A6"
+}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { detectUnitSystem } from './units';
+import { detectUnitSystem } from './units-locale';
 
 // US-05 AC5a: the browser names a time zone the way Intl (CLDR) does, and for
 // two US zones that is the older name: America/Indiana/Indianapolis is reported

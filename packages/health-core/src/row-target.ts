@@ -7,16 +7,9 @@
 import { type CellUnit, isLpaUnit } from './cell-unit';
 import { lpaLine, lpaRefHint, refHintVariant } from './reference-hints';
 import {
-  type MetricType,
-  type UnitSystem,
-  bpTargetFor,
-  elevatedWaistFromCm,
-  formatDisplayValue,
-  formatTargetLine,
-  getDisplayLabel,
-  isWaistToHeightElevated,
-  waistToHeightRatio,
+  type MetricType, type UnitSystem, bpTargetFor, elevatedWaistFromCm, isWaistToHeightElevated, waistToHeightRatio,
 } from './units';
+import { formatDisplayValue, formatTargetLine, getDisplayLabel } from './units-display';
 
 /** Whom a value is graded for against adult thresholds: their sex (some lines
  *  differ by it), or null to grade nothing, as for a known minor (US-07 AC6). */

@@ -48,7 +48,8 @@ import { fileFeedback, type FeedbackFiler, type FeedbackIssue, reportFeedback } 
 import { folderNudge, FOLDER_NUDGE_HINT, FOLDER_NUDGE_MAX } from './mcp-import';
 import { MCP_TOOLS } from './mcp-tool-catalogue';
 import { ageOnDay, calculateEGFR } from './calculations';
-import { computePlan, renderJson, REPO_PUBLIC, REPO_SLUG, REPO_URL, SCHEMA_URL } from './plan';
+import { computePlan, renderJson, REPO_PUBLIC } from './plan';
+import { REPO_SLUG, REPO_URL, SCHEMA_URL } from './repo-links';
 import { dayOf, mergeFiles } from './merge';
 import { stampFields } from './merge-fields';
 import { firstScrubbedValue, scrubText } from './sentry-scrub';
@@ -3277,7 +3278,7 @@ import { CORE_METRIC_ALIASES, resolveCoreMetricName, UNIFIED_SYSTEM_PROMPT } fro
 import { type FileResultsRequest, type FileResultsSource } from './mcp-tool-contract';
 import { fileResultsBundle } from './mcp-import-file-results';
 import { type ImportBundle } from './mcp-import';
-import { reportedToCanonical } from './units';
+import { reportedToCanonical } from './units-reported';
 
 /** One row as the assistant would send it; the report's own spelling, the core key it thinks it is. */
 function row(metric: string, printedName: string, value: number, unit: string, extra: Partial<z.infer<typeof fileResultRow>> = {}) {

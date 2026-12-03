@@ -5,7 +5,7 @@
 import { UNDATED_PREVIOUS, type AdditionalLabValue, type ExtractedValue, type UnifiedExtractionResult } from './lab-extraction';
 import { bulkAppendValues, validDay, type BulkRow } from './record-edits';
 import { knownAs, knownIndex } from './upload-known';
-import { reportedToCanonical } from './units';
+import { reportedToCanonical } from './units-reported';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import type { ChoiceChange } from './upload-choices';
 import type { PickedFile } from './upload-flow';
