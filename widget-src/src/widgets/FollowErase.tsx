@@ -18,6 +18,7 @@ const TreeErase = createContext<string | null>(null);
 /** The page's one follow: the erase every block shows (null while no block is mounted), and the blocks to tell. */
 const page = { shown: null as string | null, blocks: new Set<() => void>() };
 
+// On the widgets page only FollowErase moves the store's mark; nothing else there calls markEraseShown.
 function followPage() {
   const next = getEraseIdentity();
   if (next === page.shown) return;

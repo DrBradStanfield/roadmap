@@ -201,6 +201,24 @@ describe('US-75 AC9: one erase follow for the whole page', () => {
     expect(persisted().profile.heightCm).toBeUndefined();
   });
 
+  it('three roots share one listener, added with the first and removed with the last, and the page starts fresh after', () => {
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const ours = (spy: typeof added) => spy.mock.calls.filter(([type]) => type === REMOTE_CHANGED_EVENT).length;
+    render(<WaistToHeightWidget />);
+    render(<BloodPressureWidget />);
+    render(<BloodPressureWidget />);
+    cleanup();
+    expect([ours(added), ours(removed)]).toEqual([1, 1]);
+    // Cleared with the last block: the next block starts from the store's mark, not the page's last erase.
+    data.markEraseShown('an-older-erase');
+    const seen = vi.fn();
+    const Counted = () => { seen(useTreeErase()); return null; };
+    render(<FollowErase><Counted /></FollowErase>);
+    expect(seen.mock.calls[0][0]).toBe('an-older-erase');
+    expect(seen.mock.calls.at(-1)?.[0]).toBe(data.getEraseIdentity());
+  });
+
   it('two roots: the waist root shows the erased record with the page, and its next step comes back once retyped', async () => {
     unheard();
     await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase()); // shown from the record
