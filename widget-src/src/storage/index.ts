@@ -18,6 +18,7 @@ export { LocalStorageAdapter, signalLogOff } from './local-storage-adapter';
 export { DropboxAdapter, type DropboxConfig } from './dropbox';
 export { GitHubAdapter, type GitHubConfig } from './github';
 export { WebDavAdapter, type WebDavConfig } from './webdav';
-export { GoogleDriveAdapter, DriveGrantRefusedError, DRIVE_FILE_SCOPE, gisReady, preloadGis, type GoogleDriveConfig } from './drive';
+export { GoogleDriveAdapter, gisReady, preloadGis } from './drive';
+export { DriveGrantRefusedError, DRIVE_FILE_SCOPE, type GoogleDriveConfig } from './drive-config';
 export { savePopupGrant } from './drive-popup-grant';
 export { getDeviceId } from './device-id';

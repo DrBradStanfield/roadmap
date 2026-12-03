@@ -10,7 +10,7 @@ import type { LogOffId } from '../src/lib/storage';
 import { dropboxConfig } from './dropbox-config';
 import { googleDriveConfig } from './google-config';
 import type { Backend } from './connect';
-import { CONFIG_KEY as DRIVE_CONFIG_KEY, TOKENS_KEY as DRIVE_TOKENS_KEY } from '../src/storage/drive';
+import { CONFIG_KEY as DRIVE_CONFIG_KEY, TOKENS_KEY as DRIVE_TOKENS_KEY } from '../src/storage/drive-config';
 import { CONFIG_KEY as DROPBOX_CONFIG_KEY, TOKEN_KEY as DROPBOX_TOKEN_KEY } from '../src/storage/dropbox';
 import { CONFIG_KEY as GITHUB_CONFIG_KEY } from '../src/storage/github';
 import { CONFIG_KEY as WEBDAV_CONFIG_KEY } from '../src/storage/webdav';
