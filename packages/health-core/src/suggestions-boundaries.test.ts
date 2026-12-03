@@ -218,7 +218,7 @@ describe('US-07 AC1: conditional lifestyle cards at their lines (doc §4)', () =
   });
 });
 
-// DRAFT for Brad (2026-12-04): each card reads the same test as the Lp(a) checklist line beside it.
+// Approved by Brad 2026-12-04: each card reads the same test as the Lp(a) checklist line beside it.
 describe('US-07 AC28: the alcohol and low-salt cards read the Lp(a) checklist\'s weight and blood pressure goals', () => {
   const LPA_ELEVATED = 130; // nmol/L, so the checklist shows
   const lpa = (s: Suggestion[], label: string) =>
@@ -260,7 +260,7 @@ describe('US-07 AC28: the alcohol and low-salt cards read the Lp(a) checklist\'s
   });
 });
 
-// DRAFT for Brad (2026-12-04, "yes, it should follow the top card").
+// Approved by Brad 2026-12-04 ("yes, it should follow the top card").
 describe('US-07 AC28 (c): the lipid-diet card follows the plan\'s one lipid marker (ApoB, else non-HDL, else LDL-c)', () => {
   it('truth table: shows exactly when the top-ranked marker is at or above its target, as the Lp(a) checklist marks it', () => {
     const rows: Array<[name: string, apoB: number | undefined, nonHdl: number | undefined, ldlC: number | undefined, shows: boolean]> = [

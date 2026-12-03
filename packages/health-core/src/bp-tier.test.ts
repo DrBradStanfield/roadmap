@@ -26,7 +26,7 @@ describe('bpTier (algorithm § Blood Pressure)', () => {
   });
 });
 
-describe('isBpAboveGoal (US-07 AC28, DRAFT for Brad)', () => {
+describe('isBpAboveGoal (US-07 AC28, approved by Brad 2026-12-04)', () => {
   it('above the goal of below {120 or 130}/80: the systolic at its age line or the diastolic at 80, either half alone', () => {
     const cases: Array<[number | undefined, number | undefined, number | undefined, boolean]> = [
       [119, 79, 64, false], [120, 79, 64, true], [119, 80, 64, true],

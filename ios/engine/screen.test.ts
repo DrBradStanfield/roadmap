@@ -39,6 +39,12 @@ const withWaistAndCreatinine = (() => {
   }
   return JSON.stringify(record);
 })();
+/** The sample, answered "I don't drink" (US-60): no reduce-alcohol card at any weight. */
+const noDrink = (() => {
+  const record = JSON.parse(sample);
+  record.profile = { ...record.profile, alcohol: 'none' };
+  return JSON.stringify(record);
+})();
 
 afterEach(() => { computePlan.mockClear(); planAndBasis.mockClear(); });
 
@@ -47,6 +53,7 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     ['the sample', sample, UNITS],
     ['a waist and creatinine, default units', withWaistAndCreatinine, '{}'],
     ['a waist and creatinine, three conventional units', withWaistAndCreatinine, '{"hba1c":"conventional","ldl":"conventional","weight":"conventional"}'],
+    ['the sample, answered "I don\'t drink"', noDrink, UNITS],
   ])('is My data and the plan view, as the separate doors gave them: %s', (_name, record, units) => {
     const file = readRecord(record, NOW, 'phone');
     const choices = JSON.parse(units);
@@ -58,8 +65,8 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     const sent = JSON.parse(screenJson(record, NOW, 'phone', units));
     const alcohol = sent.plan.sections.flatMap((s: { cards: { suggestions: { id: string; alcoholQuestion?: { title: string } }[] }[] }) => s.cards.flatMap((c) => c.suggestions)).find((s: { id: string }) => s.id === 'reduce-alcohol');
     // US-60 AC7: the reduce-alcohol card carries the question, unanswered. US-07 AC28: the sample, with
-    // no waist and a BMI of 25 to 29.9, has the card too.
-    expect(alcohol?.alcoholQuestion.title ?? null).toBe('Do you drink alcohol?');
+    // no waist and a BMI of 25 to 29.9, has the card too; after "I don't drink" there is no card.
+    expect(alcohol?.alcoholQuestion.title ?? null).toBe(record === noDrink ? null : 'Do you drink alcohol?');
     expect(sent).toEqual({
       myData: JSON.parse(JSON.stringify(data)),
       plan: {
