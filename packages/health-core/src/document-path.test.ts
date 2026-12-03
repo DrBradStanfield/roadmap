@@ -134,3 +134,51 @@ describe('buildDocumentRef', () => {
     },
   );
 });
+
+// US-14 AC6a: a generated name never ends in a dot or a space, as `sanitizeTitle` says ("trim trailing dots
+// (Windows)"), after the title's trim and after the 80-character cut. A dot, a space, a dot stripped only once
+// left "Results ." and, cut just after a dot, a name ending in ".". Synthetic titles.
+describe('US-14 AC6a: a generated document name does not end in a dot or a space', () => {
+  // '2024-05-10 ' is 11 units: with no extension the name is cut after 80, so the title's 69th unit is the last kept.
+  const ref = (title: string, sourceFileName: string | null) =>
+    buildDocumentRef({ type: 'other', title, date: '2024-05-10', sourceFileName, existingRefs: [] });
+  const A68 = 'A'.repeat(68);
+
+  it.each([
+    ['Results . .', 'Results'],
+    ['Results. .', 'Results'],
+    ['Results .\t.', 'Results'],
+    ['./.', 'Document'],
+    ['. . .', 'Document'],
+  ])('sanitizeTitle(%j) is %j', (title, cleaned) => {
+    expect(sanitizeTitle(title)).toBe(cleaned);
+  });
+
+  it.each([
+    ['"./.", no extension', './.', null, 'Other documents/2024-05-10 Document'],
+    ['"Results . .", no extension', 'Results . .', null, 'Other documents/2024-05-10 Results'],
+    ['"Results . .", a .pdf source', 'Results . .', 'scan.pdf', 'Other documents/2024-05-10 Results.pdf'],
+    ['68 letters, a dot, 21 more: cut just after the dot', `${A68}.${'B'.repeat(21)}`, null, `Other documents/2024-05-10 ${A68}`],
+    ['67 letters, " .", 21 more: cut just after the dot', `${'A'.repeat(67)} .${'B'.repeat(21)}`, null, `Other documents/2024-05-10 ${'A'.repeat(67)}`],
+    ['67 letters, ". ", 21 more: cut just after the space', `${'A'.repeat(67)}. ${'B'.repeat(21)}`, null, `Other documents/2024-05-10 ${'A'.repeat(67)}`],
+    ['67 letters, a dot, an emoji the cut splits', `${'A'.repeat(67)}.\u{1F600}tail${'B'.repeat(20)}`, null, `Other documents/2024-05-10 ${'A'.repeat(67)}`],
+  ])('the title %s gives the name ending as given', (_label, title, source, expected) => {
+    expect(ref(title, source)).toBe(expected);
+  });
+
+  it.each([
+    ['Results ...', 'Results'],
+    ['Dr A. Example', 'Dr A. Example'],
+    ['v1.2 results', 'v1.2 results'],
+  ])('control: sanitizeTitle(%j) is %j, as on main', (title, cleaned) => {
+    expect(sanitizeTitle(title)).toBe(cleaned);
+  });
+
+  it.each([
+    ['69 letters, a dot, 20 more: cut at a letter', `${'A'.repeat(69)}.${'B'.repeat(20)}`, null, `Other documents/2024-05-10 ${'A'.repeat(69)}`],
+    ['68 letters, a space, 21 more: cut just after the space', `${A68} ${'B'.repeat(21)}`, null, `Other documents/2024-05-10 ${A68}`],
+    ['"Results ...", no extension', 'Results ...', null, 'Other documents/2024-05-10 Results'],
+  ])('control: the title %s gives the name ending as given, as on main', (_label, title, source, expected) => {
+    expect(ref(title, source)).toBe(expected);
+  });
+});
