@@ -7,7 +7,7 @@
 import { Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { byNewestDocument, DOCUMENT_TYPE_LABELS } from '@roadmap/health-core/document-path';
-import { isLabArchiveDocument } from '@roadmap/health-core/document-save';
+import { isLabArchiveDocument, type DocumentView } from '@roadmap/health-core/document-save';
 import { TOPICS, type TopicId } from '@roadmap/health-core/plan-sections';
 import { planTopics, type PlanTopic, type TopicQuestions } from '@roadmap/health-core/plan-topics';
 import type { UsSuggestion } from '@roadmap/health-core/us-products';
@@ -17,7 +17,7 @@ import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { StatTile } from '@roadmap/health-core/stat-tiles';
 import { DocumentLightbox } from './DocumentLightbox';
 import { formatDocumentDate } from '../lib/document-format';
-import type { ApiDocument, ApiLabValue } from '../lib/api-types';
+import type { ApiLabValue } from '../lib/api-types';
 import { revealAndFocus, stickyTop } from '../lib/reveal';
 import { trackProductEvent } from '../lib/server-api';
 import { observeVisibility } from '../lib/observe-visibility';
@@ -101,7 +101,7 @@ export interface MyHealthProps {
   storageAtFoot?: boolean;
   /** The topics' container: `results_viewed` watches it (US-62 AC5). */
   sectionsRef?: RefObject<HTMLDivElement>;
-  healthDocuments?: ApiDocument[];
+  healthDocuments?: DocumentView[];
   onDocumentDeleted?: (docId: string) => void;
   setShowUploadModal?: (open: UploadOpen) => void;
   /** US-62 AC31: set while "Your plan is ready." shows; its Got it calls it. */
@@ -338,9 +338,9 @@ function PlanReadyCard({ onDismiss, settled, titleRef }: { onDismiss: () => void
 // Health Records (scan results, clinic letters, etc.) — raw data display
 // ---------------------------------------------------------------------------
 
-function HealthRecordsSection({ documents, onDeleted }: { documents: ApiDocument[]; onDeleted?: (docId: string) => void }) {
+function HealthRecordsSection({ documents, onDeleted }: { documents: DocumentView[]; onDeleted?: (docId: string) => void }) {
   // The row clicked rides along: the viewer gives it the focus back on close (US-14 AC15).
-  const [selected, setSelected] = useState<{ doc: ApiDocument; opener: HTMLElement } | null>(null);
+  const [selected, setSelected] = useState<{ doc: DocumentView; opener: HTMLElement } | null>(null);
 
   // Handed only what it lists: blood-test reports are left out by My health (their values are the rows).
   const scanResults = documents.filter(d => d.documentType === 'scan_result');
