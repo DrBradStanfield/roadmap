@@ -828,10 +828,10 @@ describe('generateSuggestions', () => {
       expect(suggestions.find(s => s.id === 'low-salt')).toBeDefined();
     });
 
-    it('hides low salt for age <65 when SBP = 120', () => {
+    it('shows low salt for age <65 when SBP = 120, the goal being below 120 (US-07 AC28)', () => {
       const { inputs, results } = createTestData({ systolicBp: 120, diastolicBp: 75 }, { age: 50 });
       const suggestions = generateSuggestions(inputs, results);
-      expect(suggestions.find(s => s.id === 'low-salt')).toBeUndefined();
+      expect(suggestions.find(s => s.id === 'low-salt')).toBeDefined();
     });
 
     it('shows low salt for age ≥65 when SBP > 130', () => {

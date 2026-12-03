@@ -188,12 +188,12 @@ describe('US-07 AC1: conditional lifestyle cards at their lines (doc §4)', () =
     expect(ids(plan({}, {}))).not.toContain('high-potassium');
   });
 
-  it('low-salt: systolic over 120 under 65, over 130 at 65', () => {
+  it('low-salt: systolic at 120 or more under 65, at 130 or more from 65 (US-07 AC28)', () => {
     const salt = (sys: number, age: number) => ids(plan({ systolicBp: sys }, { age })).includes('low-salt');
-    expect(salt(120, 64)).toBe(false);
-    expect(salt(121, 64)).toBe(true);
-    expect(salt(130, 65)).toBe(false);
-    expect(salt(131, 65)).toBe(true);
+    expect(salt(119, 64)).toBe(false);
+    expect(salt(120, 64)).toBe(true);
+    expect(salt(129, 65)).toBe(false);
+    expect(salt(130, 65)).toBe(true);
   });
 
   it('reduce-alcohol: BMI 30 alone; BMI 25 or more with WHtR 0.5 or no waist (US-07 AC28); not BMI 24.9', () => {
@@ -219,7 +219,7 @@ describe('US-07 AC1: conditional lifestyle cards at their lines (doc §4)', () =
 });
 
 // DRAFT for Brad (2026-12-04): each card reads the same test as the Lp(a) checklist line beside it.
-describe('US-07 AC28: the alcohol card reads the Lp(a) checklist\'s weight goal', () => {
+describe('US-07 AC28: the alcohol and low-salt cards read the Lp(a) checklist\'s weight and blood pressure goals', () => {
   const LPA_ELEVATED = 130; // nmol/L, so the checklist shows
   const lpa = (s: Suggestion[], label: string) =>
     byId(s, 'lpa-elevated')!.description.split('\n').find((l) => l.includes(` ${label}:`))!.startsWith('⚠');
@@ -239,6 +239,24 @@ describe('US-07 AC28: the alcohol card reads the Lp(a) checklist\'s weight goal'
     }
     // "I don't drink" still leaves it out.
     expect(ids(plan({ alcohol: 'none' }, { bmi: 27 }))).not.toContain('reduce-alcohol');
+  });
+
+  it('low-salt, truth table: above the goal of below {120 or 130}/80, either half on its own', () => {
+    const rows: Array<[sys: number | undefined, dia: number | undefined, age: number | undefined, shows: boolean]> = [
+      [119, 79, 64, false], [120, 79, 64, true], [119, 80, 64, true],
+      [129, 79, 65, false], [130, 79, 65, true], [125, 80, 65, true],
+      [119, 79, undefined, false], [120, 70, undefined, true],
+      [125, undefined, 40, true], [119, undefined, 40, false],
+      [undefined, 80, 40, true], [undefined, 79, 40, false],
+    ];
+    for (const [systolicBp, diastolicBp, age, shows] of rows) {
+      const s = plan({ systolicBp, diastolicBp, lpa: LPA_ELEVATED }, { age });
+      expect([systolicBp, diastolicBp, age, ids(s).includes('low-salt')]).toEqual([systolicBp, diastolicBp, age, shows]);
+      // With both halves, the checklist's blood pressure line warns exactly when the card shows.
+      if (systolicBp !== undefined && diastolicBp !== undefined) {
+        expect([systolicBp, diastolicBp, age, lpa(s, 'Blood pressure')]).toEqual([systolicBp, diastolicBp, age, shows]);
+      }
+    }
   });
 });
 

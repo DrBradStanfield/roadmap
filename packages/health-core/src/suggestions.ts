@@ -1,6 +1,6 @@
 import type { HealthInputs, HealthResults, SuggestionInputs, Suggestion, MedicationInputs, ScreeningInputs, UsProductCardId } from './types';
 import { SUGGESTION_EVIDENCE } from './evidence';
-import { BP_TIER_LABEL, bpTier, isBpRaised } from './bp-tier';
+import { BP_TIER_LABEL, bpTier, isBpAboveGoal, isBpRaised } from './bp-tier';
 import { BMI_THRESHOLDS, BMI_WEIGHT_MEDICINE_ALONE } from './bmi-thresholds';
 import { getPostFollowupDueDate, getScreeningNextDueDate, MAX_GLP1_DRUG, STATIN_DRUGS, shouldSuggestSwitch } from './types';
 import { SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge, screeningFollowupInfo, type CardText, type FollowupInfo, type ScreeningRule } from './screening-rules';
@@ -286,8 +286,8 @@ export function generateSuggestions(
   // the extra potassium.
   const potassiumSafe = results.eGFR !== undefined && results.eGFR >= EGFR_THRESHOLDS.mildlyDecreased && !inputs.labEgfrOutdated;
 
-  // Low salt — above the age-dependent BP target; the salt substitute line only when potassiumSafe.
-  if (inputs.systolicBp !== undefined && inputs.systolicBp > bpTargetFor(results.age)) {
+  // Low salt — above the age-dependent BP goal (US-07 AC28); the salt substitute line only when potassiumSafe.
+  if (isBpAboveGoal(inputs.systolicBp, inputs.diastolicBp, results.age)) {
     suggestions.push({
       id: 'low-salt',
       category: 'nutrition',
@@ -566,7 +566,7 @@ export function generateSuggestions(
       // Blood pressure, against the plan's age-dependent target
       if (inputs.systolicBp !== undefined && inputs.diastolicBp !== undefined) {
         const sysTarget = bpTargetFor(results.age);
-        const onTarget = inputs.systolicBp < sysTarget && inputs.diastolicBp < 80;
+        const onTarget = !isBpAboveGoal(inputs.systolicBp, inputs.diastolicBp, results.age);
         checklist.push(`${onTarget ? '\u2705' : '\u26A0\uFE0F'} Blood pressure: ${bare('systolicBp', inputs.systolicBp)}/${bare('diastolicBp', inputs.diastolicBp)} mmHg \u2014 target <${sysTarget}/80`);
       } else {
         // A half saved as a limit shows with its limit, and an exact other half beside it (US-12 AC20).
