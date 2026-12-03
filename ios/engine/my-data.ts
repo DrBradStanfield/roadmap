@@ -23,10 +23,10 @@ import { vo2MaxBandsFor, type Vo2MaxBandsRow } from '../../packages/health-core/
 import { calculateAge } from '../../packages/health-core/src/calculations';
 import { creatinineLinkShows } from '../../packages/health-core/src/egfr-links';
 import { type RowTarget, rowTarget } from '../../packages/health-core/src/row-target';
-import { gradeWords, limitUngraded, pressureStatus, valueStatus, type GradeContext, type GradeStatus, type PressureReading } from '../../packages/health-core/src/row-grade';
+import { gradeWords, limitUngraded, pressureStatus, valueStatus, type GradeContext, type GradeStatus } from '../../packages/health-core/src/row-grade';
 import { labTestSeries } from '../../packages/health-core/src/lab-series';
 import { addByName, addSeriesValue } from './lab-adds';
-import { dayReadings, trendReadings } from '../../packages/health-core/src/day-readings';
+import { dayReadings, pressureReadings, trendReadings, type DayReading } from '../../packages/health-core/src/day-readings';
 import { isAlcoholAnswer, type AlcoholAnswer } from '../../packages/health-core/src/types';
 import { readableView, unreadableNote } from '../../packages/health-core/src/readable-rows';
 import {
@@ -39,7 +39,7 @@ import { applyChatEdit } from './chat-edits';
 import { EDIT, type Edit, type RefusalReason } from './contract';
 import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from './unit-choices';
 import { cellFromSI, cellLabel, cellRange, isLpaUnit, type CellUnit } from '../../packages/health-core/src/cell-unit';
-import { LIMIT_NOT_GRADED, comparatorOf } from '../../packages/health-core/src/lab-limits';
+import { LIMIT_NOT_GRADED, comparatorOf, formatValue } from '../../packages/health-core/src/lab-limits';
 
 /** One row of Vitals or Blood tests: the plan's current value, if any, in the user's units. */
 export interface MyDataRow {
@@ -277,8 +277,8 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
       feetInches: heightCm == null || system !== 'conventional' ? null : cmToFeetInches(heightCm),
       alcohol: isAlcoholAnswer(file.profile.alcohol) ? file.profile.alcohol : null,
     },
-    // Blood pressure is one row, as the web's matrix shows it: the newest day's pair.
-    vitals: [...VITAL_METRICS.filter((metric) => metric !== 'systolic_bp' && metric !== 'diastolic_bp').map(row), pressureRow(file, trendOf('systolic_bp'), rowTarget('blood_pressure', 'si', grading, basis), graded)],
+    // Blood pressure is one row, as the web's shows it: the newest complete reading (US-07 AC30).
+    vitals: [...VITAL_METRICS.filter((metric) => metric !== 'systolic_bp' && metric !== 'diastolic_bp').map(row), pressureRow(file, now, rowTarget('blood_pressure', 'si', grading, basis), graded)],
     // PSA is asked for under prostate screening on the web, not with the blood tests.
     bloodTests: BLOOD_TEST_METRICS.filter((metric) => metric !== 'psa').map(row),
     // The web asks for PSA under screening and never colours it.
@@ -423,29 +423,27 @@ function typedRangeMessage(metric: string, typed: number, unit: CellUnit, refusa
   return typed < min ? `Lp(a) must be at least ${min} ${unit} (got ${typed})` : `Lp(a) must be at most ${max} ${unit} (got ${typed})`;
 }
 
-/** The Vitals row for blood pressure: the newest day's pair, from the history's own pairing. */
-function pressureRow(file: RoadmapFile, trend: number[], target: RowTarget | null, graded: GradeContext): MyDataRow {
-  const shown = new Map<string, PressureReading>();
-  const { label, unit, rows } = pressureHistory(file, [], shown);
-  const active = rows.filter((row) => row.status === 'active');
-  const [newest] = active;
-  // The day before's pair, both halves present: a half-pair is no reading (the web's pressureReadings).
-  // A half-pair latest ("135/–", US-25 AC17) gets none, so no bracket sits beside a dash.
-  const whole = (row?: (typeof rows)[number]) => !!row?.systolic && !!row?.diastolic;
-  const previous = whole(newest) ? active.slice(1).find(whole) : undefined;
-  // Graded on the stored halves of the pair it shows, as the web grades stored values: a half-pair has
-  // no grade, and a half printed as a limit is graded only when certain (US-12 AC21).
-  const reading = whole(newest) ? shown.get(newest.id) : undefined;
-  const status = reading ? pressureStatus(reading, graded) : null;
+/** The Vitals row for blood pressure: the newest complete reading and the one before it, the plan's and
+ *  the web's (`pressureReadings`, US-07 AC30); a half day is no reading. As read: "< 125/78" (US-12 AC20). */
+function pressureRow(file: RoadmapFile, now: string, target: RowTarget | null, graded: GradeContext): MyDataRow {
+  const { label, unit, rows } = pressureHistory(file, []);
+  const readings = pressureReadings(file.measurements);
+  const [newest, previous] = readings;
+  const text = (r: DayReading) => `${formatValue('systolic_bp', r.value, 'si', r.comparator)}/${formatValue('diastolic_bp', r.dia!.value, 'si', r.dia!.comparator)}`;
+  // Graded on its stored halves, a half printed as a limit only when certain (US-12 AC21).
+  const status = newest ? pressureStatus(newest, graded) : null;
+  // Its id: the value page's row for that day.
+  const id = newest && (rows.find((row) => row.status === 'active' && row.day === newest.day)?.id ?? `${newest.day}:${newest.id}+${newest.dia!.id}`);
   return {
     metric: BLOOD_PRESSURE, label, unit,
-    latest: newest ? { id: newest.id, value: newest.value, day: newest.day } : null,
-    trend,
+    latest: newest ? { id: id!, value: text(newest), day: newest.day } : null,
+    // As Apple Health, the recent days' exact values; a limit is no point (US-25 AC17f, US-12 AC20).
+    trend: trendReadings(readings, new Date(now), true).map((reading) => reading.value),
     switchable: false,
     target: target?.[newest ? 'bare' : 'alone'] ?? null,
-    previous: previous?.value ?? null,
+    previous: previous ? text(previous) : null,
     ...gradeOf(status, BLOOD_PRESSURE),
-    note: reading && limitUngraded(BLOOD_PRESSURE, status, graded, reading) ? LIMIT_NOT_GRADED : null,
+    note: newest && limitUngraded(BLOOD_PRESSURE, status, graded, newest) ? LIMIT_NOT_GRADED : null,
   };
 }
 

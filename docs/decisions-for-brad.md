@@ -50,6 +50,16 @@ issue, and nothing private.
   again, "B. Move the bridge now, as built." Its code and its three bridge doors are removed, so the bridge id moves
   from `40fc97db4ca12547` to `0c254b5629ad7d96`. App builds up to 16 keep their bundled engine, or the last release
   they took, and take no later engine release; the next app build carries the new bridge (PR 2505, US-52 AC20).
+- Three plan rules (PR 2510, US-07 AC28; the exact before and after put to him by the orchestrator, his answer
+  "yes to all"):
+  - Alcohol card without a waist: "With no waist entered and BMI 27 ... we should have the alcohol card". It now
+    reads the elevated BMI category, so BMI 25 to 29.9 with no waist shows it; a healthy waist still keeps it off.
+    The weight-medicine card keeps its own rule (BMI over 28 or a raised marker), so the two differ on purpose.
+  - Low-salt card and the blood pressure goal: "we should factor in diastolic as well". It shows above the goal of
+    below 120/80 (under 65) or 130/80 (from 65): systolic at or above the target, or diastolic 80 or more, either
+    half on its own. A systolic exactly at the target now counts as above goal.
+  - Cholesterol diet card: "yes, it should follow the top card". It follows the plan's one lipid marker (ApoB, else
+    non-HDL, else LDL-c), so ApoB under target beside an LDL over it no longer shows the card.
 
 2026-11-27, Brad's words in quotes:
 - Medicine names: "Capitals everywhere. Every medicine name gets a capital, in titles and sentences." Every medicine

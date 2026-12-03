@@ -40,7 +40,7 @@ async function drawnRows(file: RoadmapFile) {
   const history = store.loadAllHistory();
   const labValues = store.loadLabValues();
   const unitSystem = unitSystemOf(file.profile);
-  // HealthTool.tsx: `confirmed`, `effectiveInputs`, `inputDay`, `planInputs`, `pressureDays`, the results memo.
+  // HealthTool.tsx: `confirmed`, `effectiveInputs`, `inputDay`, `planInputs`, the results memo.
   const { waistCm: _w, systolicBp: _s, diastolicBp: _d, ...confirmed } = inputs;
   const effective = mergeLongitudinalInputs(confirmed, previous);
   const inputDay = (field: keyof HealthInputs, metric: string) => {
@@ -49,12 +49,11 @@ async function drawnRows(file: RoadmapFile) {
   };
   const today = localDay(new Date());
   const planInputs = withLabEgfr(effective, inputDay('creatinine', 'creatinine'), labEgfrOf(labValues), today);
-  const pressureDays = { systolicBp: inputDay('systolicBp', 'systolic_bp') ?? today, diastolicBp: inputDay('diastolicBp', 'diastolic_bp') ?? today };
   let results: HealthResults | null = null, basis: PlanBasis | null = null;
   if (planInputs.heightCm) {
     const now = new Date();
     ({ results, basis } = planFromInputs({
-      inputs: planInputs, pressureDays, unitSystem, medications: medicationsToInputs(latest.medications),
+      inputs: planInputs, unitSystem, medications: medicationsToInputs(latest.medications),
       screenings: screeningsToInputs(latest.screenings, now), psaRows: history, unitOverrides: {}, now,
     }));
   }

@@ -1,6 +1,6 @@
 import type { HealthInputs, HealthResults, SuggestionInputs, Suggestion, MedicationInputs, ScreeningInputs, UsProductCardId } from './types';
 import { SUGGESTION_EVIDENCE } from './evidence';
-import { BP_TIER_LABEL, bpTier, isBpRaised } from './bp-tier';
+import { BP_TIER_LABEL, bpTier, isBpAboveGoal, isBpRaised } from './bp-tier';
 import { BMI_THRESHOLDS, BMI_WEIGHT_MEDICINE_ALONE } from './bmi-thresholds';
 import { getPostFollowupDueDate, getScreeningNextDueDate, MAX_GLP1_DRUG, STATIN_DRUGS, shouldSuggestSwitch } from './types';
 import { SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge, screeningFollowupInfo, type CardText, type FollowupInfo, type ScreeningRule } from './screening-rules';
@@ -81,8 +81,8 @@ export interface LipidMarker {
 }
 
 /** A lipid value at or above its on-treatment target: the target itself is
- *  above target (US-07 AC5). The plan's marker and its lipid-diet card both
- *  read this one test. */
+ *  above target (US-07 AC5). The plan's one marker reads it; the lipid-diet card,
+ *  the medicine cascade and the Lp(a) checklist read that marker (US-07 AC28). */
 function atOrAboveTarget(value: number | undefined, target: number): boolean {
   return value !== undefined && value >= target;
 }
@@ -141,8 +141,9 @@ const LIPID_RISK_ENHANCING: Record<LipidMarker['kind'], { line: number; reason: 
   ldl: { line: LDL_THRESHOLDS.high, reason: 'elevated LDL cholesterol' },
 };
 
-/** Overweight or Obese. getBMICategory counts BMI 25–29.9 with a
- *  waist-to-height ratio under 0.5 as Normal. */
+/** Weight is a concern: Overweight or Obese. getBMICategory counts BMI 25–29.9 with a waist-to-height
+ *  ratio under 0.5 as Normal, and with no waist as Overweight. The weight-medicine trigger, the alcohol card
+ *  and the Lp(a) checklist read it (US-07 AC28). */
 function isBmiElevated(category: string | undefined): boolean {
   return category !== undefined && category !== 'Normal' && category !== 'Underweight';
 }
@@ -285,8 +286,8 @@ export function generateSuggestions(
   // the extra potassium.
   const potassiumSafe = results.eGFR !== undefined && results.eGFR >= EGFR_THRESHOLDS.mildlyDecreased && !inputs.labEgfrOutdated;
 
-  // Low salt — above the age-dependent BP target; the salt substitute line only when potassiumSafe.
-  if (inputs.systolicBp !== undefined && inputs.systolicBp > bpTargetFor(results.age)) {
+  // Low salt — above the age-dependent BP goal (US-07 AC28); the salt substitute line only when potassiumSafe.
+  if (isBpAboveGoal(inputs.systolicBp, inputs.diastolicBp, results.age)) {
     suggestions.push({
       id: 'low-salt',
       category: 'nutrition',
@@ -297,11 +298,9 @@ export function generateSuggestions(
     });
   }
 
-  // Whether any atherogenic marker is at or above its on-treatment target, the
-  // marker's own test (used for lipid-diet, US-07 AC5)
-  const hasElevatedLipids = atOrAboveTarget(inputs.apoB, LIPID_TREATMENT_TARGETS.apobGl)
-    || atOrAboveTarget(results.nonHdlCholesterol, LIPID_TREATMENT_TARGETS.nonHdlMmol)
-    || atOrAboveTarget(inputs.ldlC, LIPID_TREATMENT_TARGETS.ldlMmol);
+  // The plan's one lipid marker (ApoB > non-HDL > LDL-c): lipid-diet, the medicine cascade and the
+  // Lp(a) checklist all read whether it is at or above its target (US-07 AC5, AC28)
+  const lipidMarker = lipidMarkerFor(inputs, results);
 
   // Fiber — shown to everyone, lipid-diet or not (Brad 2026-11-05)
   suggestions.push({
@@ -324,8 +323,8 @@ export function generateSuggestions(
     });
   }
 
-  // Lipid-lowering diet — specific foods when any atherogenic marker is borderline or above
-  if (hasElevatedLipids) {
+  // Lipid-lowering diet — specific foods when the plan's lipid marker is at or above its target
+  if (lipidMarker?.elevated) {
     suggestions.push({
       id: 'lipid-diet',
       category: 'nutrition',
@@ -347,11 +346,10 @@ export function generateSuggestions(
     });
   }
 
-  // Reduce alcohol — when obesity (BMI >= 30), or overweight with central adiposity, or triglycerides elevated,
+  // Reduce alcohol — when weight is a concern (US-07 AC28) or triglycerides are elevated,
   // unless the person has said they don't drink (US-60)
-  const whrForAlcohol = results.waistToHeightRatio;
   if (inputs.alcohol !== 'none' && (
-    (results.bmi !== undefined && (results.bmi >= BMI_THRESHOLDS.obese || (results.bmi >= BMI_THRESHOLDS.overweight && whrForAlcohol !== undefined && isWaistToHeightElevated(whrForAlcohol)))) ||
+    isBmiElevated(results.bmiCategory) ||
     (inputs.triglycerides !== undefined && inputs.triglycerides >= TRIGLYCERIDES_THRESHOLDS.borderline)
   )) {
     suggestions.push({
@@ -433,7 +431,6 @@ export function generateSuggestions(
   // atherogenic particle burden; non-HDL is next best; LDL-c is fallback.
   const apoB = inputs.apoB, hasApoBData = apoB !== undefined; // locals, so the checks below narrow them
   const nonHdl = results.nonHdlCholesterol, hasNonHdlData = nonHdl !== undefined;
-  const lipidMarker = lipidMarkerFor(inputs, results);
 
   // Track whether medication cascade will absorb lipid context,
   // so we can suppress standalone atherogenic marker cards and total cholesterol.
@@ -566,7 +563,7 @@ export function generateSuggestions(
       // Blood pressure, against the plan's age-dependent target
       if (inputs.systolicBp !== undefined && inputs.diastolicBp !== undefined) {
         const sysTarget = bpTargetFor(results.age);
-        const onTarget = inputs.systolicBp < sysTarget && inputs.diastolicBp < 80;
+        const onTarget = !isBpAboveGoal(inputs.systolicBp, inputs.diastolicBp, results.age);
         checklist.push(`${onTarget ? '\u2705' : '\u26A0\uFE0F'} Blood pressure: ${bare('systolicBp', inputs.systolicBp)}/${bare('diastolicBp', inputs.diastolicBp)} mmHg \u2014 target <${sysTarget}/80`);
       } else {
         // A half saved as a limit shows with its limit, and an exact other half beside it (US-12 AC20).
@@ -580,8 +577,7 @@ export function generateSuggestions(
 
       // BMI — consider healthy if <25 or if 25-29.9 with healthy waist-to-height ratio
       if (results.bmi !== undefined) {
-        const lpaWhr = results.waistToHeightRatio;
-        const onTarget = results.bmi < BMI_THRESHOLDS.overweight || (results.bmi < BMI_THRESHOLDS.obese && lpaWhr !== undefined && !isWaistToHeightElevated(lpaWhr));
+        const onTarget = !isBmiElevated(results.bmiCategory);
         checklist.push(`${onTarget ? '\u2705' : '\u26A0\uFE0F'} BMI: ${results.bmi} \u2014 target <${BMI_THRESHOLDS.overweight}, or <${BMI_THRESHOLDS.obese} with a healthy waist-to-height ratio`);
       }
 

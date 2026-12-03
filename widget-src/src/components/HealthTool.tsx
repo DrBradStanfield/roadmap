@@ -164,15 +164,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     () => withLabEgfr(effectiveInputs, inputDay('creatinine', 'creatinine'), labEgfr, localDay(new Date())),
     [inputDay, effectiveInputs, labEgfr],
   );
-  // US-02 AC8: the pair is judged only when both halves are from one day. A
-  // typed half counts as today's, the day it would be saved with.
-  const pressureDays = useMemo(() => {
-    const today = localDay(new Date());
-    return {
-      systolicBp: inputDay('systolicBp', 'systolic_bp') ?? today,
-      diastolicBp: inputDay('diastolicBp', 'diastolic_bp') ?? today,
-    };
-  }, [inputDay]);
 
   // The form is the onboarding (US-62 AC13): the first answer the record
   // lacks. The chatbot embed reads the same rule. What the person has
@@ -241,14 +232,14 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     // follows (US-06 AC5). One instant for the plan's cards and the screening questions (US-23 AC6c).
     const now = new Date();
     const plan = planFromInputs({
-      inputs: planInputs, pressureDays, unitSystem, medications: medicationsToInputs(medications),
+      inputs: planInputs, unitSystem, medications: medicationsToInputs(medications),
       screenings: screeningsToInputs(screenings, now), psaRows: history, unitOverrides: metricUnitOverrides, now,
     });
     // Convert error messages to user's unit system (e.g., "20 kg" → "44 lbs")
     const { errors } = plan.validation;
     const validationErrors = errors ? convertValidationErrorsToUnits(getValidationErrors(errors), unitSystem) : null;
     return { results: plan.results, isValid: !!plan.results, validationErrors, planBasis: plan.basis };
-  }, [planInputs, pressureDays, unitSystem, medications, screenings, history, metricUnitOverrides]);
+  }, [planInputs, unitSystem, medications, screenings, history, metricUnitOverrides]);
 
   const errors = validationErrors ?? NO_ERRORS; // the field errors, in the commit that made them
 

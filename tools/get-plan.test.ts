@@ -121,7 +121,7 @@ async function widgetInputs(file: RoadmapFile, draft?: { value: number; day: str
 
 /** The web form's plan and its chat (chatContextOf, as HealthTool sends it, then the server's builder) over `web`. */
 function webPlanAndChat(file: RoadmapFile, web: Partial<HealthInputs>) {
-  const plan = calculateHealthResults(planInputsFrom(web, validateHealthInputs(web, undefined, NOW))!, 'si', undefined, undefined, undefined, NOW);
+  const plan = calculateHealthResults(planInputsFrom(web, validateHealthInputs(web, NOW))!, 'si', undefined, undefined, undefined, NOW);
   const chat = JSON.parse(buildChatContextJson(chatContextOf(web, 'si', [], [], currentValueRows(file)))!);
   return {
     plan: { eGFR: plan.eGFR, ids: plan.suggestions.map((s) => s.id) },

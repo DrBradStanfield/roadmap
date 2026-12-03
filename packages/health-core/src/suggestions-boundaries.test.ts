@@ -188,18 +188,20 @@ describe('US-07 AC1: conditional lifestyle cards at their lines (doc §4)', () =
     expect(ids(plan({}, {}))).not.toContain('high-potassium');
   });
 
-  it('low-salt: systolic over 120 under 65, over 130 at 65', () => {
+  it('low-salt: systolic at 120 or more under 65, at 130 or more from 65 (US-07 AC28)', () => {
     const salt = (sys: number, age: number) => ids(plan({ systolicBp: sys }, { age })).includes('low-salt');
-    expect(salt(120, 64)).toBe(false);
-    expect(salt(121, 64)).toBe(true);
-    expect(salt(130, 65)).toBe(false);
-    expect(salt(131, 65)).toBe(true);
+    expect(salt(119, 64)).toBe(false);
+    expect(salt(120, 64)).toBe(true);
+    expect(salt(129, 65)).toBe(false);
+    expect(salt(130, 65)).toBe(true);
   });
 
-  it('reduce-alcohol: BMI 30 alone; BMI 25 or more with WHtR 0.5; not BMI 24.9', () => {
+  it('reduce-alcohol: BMI 30 alone; BMI 25 or more with WHtR 0.5 or no waist (US-07 AC28); not BMI 24.9', () => {
     const alc = (bmi: number, waistToHeightRatio?: number) => ids(plan({}, { bmi, waistToHeightRatio })).includes('reduce-alcohol');
-    expect(alc(29.9)).toBe(false);
-    expect(alc(30)).toBe(true);
+    expect(alc(24.9)).toBe(false);
+    expect(alc(25)).toBe(true);
+    expect(alc(29.9, 0.49)).toBe(false);
+    expect(alc(30, 0.4)).toBe(true);
     expect(alc(25, 0.5)).toBe(true);
     expect(alc(24.9, 0.5)).toBe(false);
     expect(alc(25.1, 0.5)).toBe(true);
@@ -213,6 +215,72 @@ describe('US-07 AC1: conditional lifestyle cards at their lines (doc §4)', () =
     expect(waist(29.9)).toBe(true);
     expect(waist(30)).toBe(true);
     expect(waist(27, 0.45)).toBe(false);
+  });
+});
+
+// Approved by Brad 2026-12-04: each card reads the same test as the Lp(a) checklist line beside it.
+describe('US-07 AC28: the alcohol and low-salt cards read the Lp(a) checklist\'s weight and blood pressure goals', () => {
+  const LPA_ELEVATED = 130; // nmol/L, so the checklist shows
+  const lpa = (s: Suggestion[], label: string) =>
+    byId(s, 'lpa-elevated')!.description.split('\n').find((l) => l.includes(` ${label}:`))!.startsWith('⚠');
+
+  it('reduce-alcohol, truth table: BMI 25 to 29.9 needs a waist of half the height or more, or no waist', () => {
+    const rows: Array<[bmi: number, whr: number | undefined, shows: boolean]> = [
+      [24.9, undefined, false], [24.9, 0.6, false],
+      [25, undefined, true], [27, undefined, true], [29.9, undefined, true],
+      [27, 0.49, false], [27, 0.5, true],
+      [30, undefined, true], [30, 0.4, true],
+    ];
+    for (const [bmi, waistToHeightRatio, shows] of rows) {
+      const s = plan({ lpa: LPA_ELEVATED }, { bmi, waistToHeightRatio });
+      expect([bmi, waistToHeightRatio, ids(s).includes('reduce-alcohol')]).toEqual([bmi, waistToHeightRatio, shows]);
+      // The checklist's BMI line warns exactly when the card shows.
+      expect([bmi, waistToHeightRatio, lpa(s, 'BMI')]).toEqual([bmi, waistToHeightRatio, shows]);
+    }
+    // "I don't drink" still leaves it out.
+    expect(ids(plan({ alcohol: 'none' }, { bmi: 27 }))).not.toContain('reduce-alcohol');
+  });
+
+  it('low-salt, truth table: above the goal of below {120 or 130}/80, either half on its own', () => {
+    const rows: Array<[sys: number | undefined, dia: number | undefined, age: number | undefined, shows: boolean]> = [
+      [119, 79, 64, false], [120, 79, 64, true], [119, 80, 64, true],
+      [129, 79, 65, false], [130, 79, 65, true], [125, 80, 65, true],
+      [119, 79, undefined, false], [120, 70, undefined, true],
+      [125, undefined, 40, true], [119, undefined, 40, false],
+      [undefined, 80, 40, true], [undefined, 79, 40, false],
+    ];
+    for (const [systolicBp, diastolicBp, age, shows] of rows) {
+      const s = plan({ systolicBp, diastolicBp, lpa: LPA_ELEVATED }, { age });
+      expect([systolicBp, diastolicBp, age, ids(s).includes('low-salt')]).toEqual([systolicBp, diastolicBp, age, shows]);
+      // With both halves, the checklist's blood pressure line warns exactly when the card shows.
+      if (systolicBp !== undefined && diastolicBp !== undefined) {
+        expect([systolicBp, diastolicBp, age, lpa(s, 'Blood pressure')]).toEqual([systolicBp, diastolicBp, age, shows]);
+      }
+    }
+  });
+});
+
+// Approved by Brad 2026-12-04 ("yes, it should follow the top card").
+describe('US-07 AC28 (c): the lipid-diet card follows the plan\'s one lipid marker (ApoB, else non-HDL, else LDL-c)', () => {
+  it('truth table: shows exactly when the top-ranked marker is at or above its target, as the Lp(a) checklist marks it', () => {
+    const rows: Array<[name: string, apoB: number | undefined, nonHdl: number | undefined, ldlC: number | undefined, shows: boolean]> = [
+      ['ApoB under target, LDL over', 0.45, undefined, 2.0, false],
+      ['ApoB under target, non-HDL and LDL over', 0.45, 2.5, 2.0, false],
+      ['ApoB at target, LDL under', 0.5, undefined, 1.0, true],
+      ['no ApoB, non-HDL over, LDL under', undefined, 1.7, 1.0, true],
+      ['no ApoB, non-HDL under, LDL over', undefined, 1.5, 1.45, false],
+      ['no ApoB, non-HDL at target', undefined, 1.6, undefined, true],
+      ['LDL alone at target', undefined, undefined, 1.4, true],
+      ['LDL alone under target', undefined, undefined, 1.39, false],
+      ['no lipid', undefined, undefined, undefined, false],
+    ];
+    for (const [name, apoB, nonHdlCholesterol, ldlC, shows] of rows) {
+      const s = plan({ apoB, ldlC, lpa: 130 }, { nonHdlCholesterol });
+      expect([name, ids(s).includes('lipid-diet')]).toEqual([name, shows]);
+      // With a lipid on record, the checklist's lipid line warns exactly when the card shows.
+      const lipidLine = byId(s, 'lpa-elevated')!.description.split('Your modifiable risk factors:\n')[1].split('\n')[0];
+      if (apoB !== undefined || nonHdlCholesterol !== undefined || ldlC !== undefined) expect([name, lipidLine.startsWith('⚠')]).toEqual([name, shows]);
+    }
   });
 });
 
