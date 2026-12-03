@@ -280,12 +280,12 @@ export function screeningMonths(when: 'past' | 'future', today: string): string[
   return months;
 }
 
+/** A sex answer as both clients print it: About you's row and buttons, and a chat edit's line (US-25 AC45). */
+export const sexLabel = (sex: 'male' | 'female'): string => (sex === 'male' ? 'Male' : 'Female');
+
 // ---------------------------------------------------------------------------
 // Supplements
 // ---------------------------------------------------------------------------
-
-/** A sex answer as both clients print it: About you's row and buttons, and a chat edit's line (US-25 AC45). */
-export const sexLabel = (sex: 'male' | 'female'): string => (sex === 'male' ? 'Male' : 'Female');
 
 export const SUPPLEMENT_TEXT = {
   title: 'Supplements',
