@@ -40,6 +40,6 @@ describe('US-11 AC6 — drafts typed before the record opens', () => {
     expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull(); // nothing changed yet
     typeInto(m.waist, '90');
 
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).draft.values).toEqual({ weight: '80', waist: '90' });
+    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '80', waist: '90' });
   });
 });

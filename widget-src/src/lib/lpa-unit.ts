@@ -9,6 +9,7 @@ import type { LpaUnit, UnitSystem } from '@roadmap/health-core/units';
 import { getLpaUnit, getShownErase, setLpaUnit } from './roadmap-data';
 import { trackProductEvent } from './server-api';
 import { getJson, LPA_CHECK_KEPT_KEY, pageOnChosenRecord, safeGetItem, setJson } from './storage';
+import { stamped, unstamp } from './leftover-stamp';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
 
 /**
@@ -87,10 +88,13 @@ const keptHere = new Set<string>();
 
 // Read on every page, ungated: kept ids are random row ids, so another record's ids never match this
 // page's rows, and gating the read would only make a page off the chosen record ask again.
-const keptIds = (): unknown[] => {
+// Each stored answer carries the erase it was kept under (US-11 AC16); one from before stamps is a bare id.
+const storedAnswers = (): unknown[] => {
   const kept = getJson<unknown>(LPA_CHECK_KEPT_KEY);
-  return [...(Array.isArray(kept) ? kept : []), ...keptHere];
+  return Array.isArray(kept) ? kept : [];
 };
+const storedIds = () => storedAnswers().map((entry) => unstamp(entry).value);
+const keptIds = (): unknown[] => [...storedIds(), ...keptHere];
 
 /** The row asked about, and the number the user would have typed into the
  *  mg/L field: the stored value over 0.24, to 2 places, float noise gone
@@ -120,8 +124,8 @@ export function keepLpaAsIs(id: string): void {
   // written only by a page on the chosen record (US-11 AC6): any other keeps
   // them on this page only, as when the browser refuses the store, so the
   // answer still frees Move (AC2e).
-  if (pageOnChosenRecord()) setJson(LPA_CHECK_KEPT_KEY, [...keptIds(), id]);
-  if (!getJson<unknown[]>(LPA_CHECK_KEPT_KEY)?.includes(id)) keptHere.add(id);
+  if (pageOnChosenRecord()) setJson(LPA_CHECK_KEPT_KEY, [...storedAnswers(), ...[...keptHere, id].map(stamped)]);
+  if (!storedIds().includes(id)) keptHere.add(id);
   for (const onChange of listeners) onChange();
 }
 

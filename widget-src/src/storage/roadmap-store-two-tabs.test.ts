@@ -29,6 +29,9 @@ vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 const FILE_KEY = 'health_roadmap_file_v2';
 const REV_KEY = 'health_roadmap_file_v2_rev';
 const TODAY = '2026-09-25T00:00:00.000Z';
+/** A draft A's matrix typed while it showed the record before B's erase, stored with that erase (US-11 AC16). */
+const draftBeforeErase = (values: Record<string, string>) =>
+  JSON.stringify({ erase: '[0,null]', value: { draft: { date: '2026-09-25', values } } });
 
 function stored(): RoadmapFile {
   return JSON.parse(localStorage.getItem(FILE_KEY)!) as RoadmapFile;
@@ -201,8 +204,8 @@ describe('US-10 AC5 — a tab-close write never drops another tab\'s save', () =
     vi.setSystemTime(new Date('2026-09-25T10:01:00.000Z'));
     expect((await b.deleteAllData()).success).toBe(true);
     // A's matrix, still open on the old record, typed on after B's erase.
-    localStorage.setItem(BT_TIMELINE_DRAFT_KEY, '{"draft":{"date":"2026-09-25","values":{"ldl":"3.2"}}}');
-    localStorage.setItem(VITALS_DRAFT_KEY, '{"draft":{"date":"2026-09-25","values":{"weight":"84"}}}');
+    localStorage.setItem(BT_TIMELINE_DRAFT_KEY, draftBeforeErase({ ldl: '3.2' }));
+    localStorage.setItem(VITALS_DRAFT_KEY, draftBeforeErase({ weight: '84' }));
     const cleared = vi.fn();
     const changed = vi.fn();
     window.addEventListener(DRAFTS_CLEARED_EVENT, cleared);
@@ -905,8 +908,8 @@ describe('US-34 AC6 — another tab\'s save reaches this tab as it lands', () =>
     // A's matrices still hold drafts typed on the old record. One localStorage
     // and one window serve both tabs here, so B's erase already cleared them:
     // they are put back, and the listeners attached, after it.
-    localStorage.setItem(BT_TIMELINE_DRAFT_KEY, '{"draft":{"date":"2026-09-25","values":{"ldl":"3.2"}}}');
-    localStorage.setItem(VITALS_DRAFT_KEY, '{"draft":{"date":"2026-09-25","values":{"weight":"84"}}}');
+    localStorage.setItem(BT_TIMELINE_DRAFT_KEY, draftBeforeErase({ ldl: '3.2' }));
+    localStorage.setItem(VITALS_DRAFT_KEY, draftBeforeErase({ weight: '84' }));
     const cleared = vi.fn();
     window.addEventListener(DRAFTS_CLEARED_EVENT, cleared);
     heard.mockClear();

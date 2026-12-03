@@ -15,6 +15,7 @@ import type { LpaUnit, UnitSystem } from '@roadmap/health-core/units';
 import type { CellUnit } from './blood-test-cell';
 import { DRAFTS_CLEARED_EVENT, ownLogOffHasBegun, pageOnChosenRecord, safeGetItem, safeRemoveItem, safeSetItem } from './storage';
 import type { SaveTask } from './matrix-save';
+import { olderThanShown, stamped, unstamp } from './leftover-stamp';
 
 type Typed<K extends string> = Partial<Record<K, string>>;
 /** The rows a cell expects under its slots (`SaveTask.expected`). */
@@ -63,11 +64,12 @@ const refusalOf = (column: string | null, day: string, typed: unknown, meta: Cel
   (column === null && typed && notYet(day) ? DAY_NOT_HAPPENED : meta?.refused ?? null);
 
 /** The draft this device kept, or null. The storage is untrusted: anything
- *  not shaped like a draft is ignored. */
+ *  not shaped like a draft is ignored. One written under an older erase than
+ *  the page shows is owed a clear, never restored (US-11 AC16). */
 function loadDraft<K extends string>(storageKey: string): MatrixDraft<K> | null {
   try {
-    const kept = JSON.parse(safeGetItem(storageKey) ?? 'null');
-    if (!isObject(kept)) return null;
+    const { erase, value: kept } = unstamp(JSON.parse(safeGetItem(storageKey) ?? 'null'));
+    if (!isObject(kept) || olderThanShown(erase)) return null;
     const { draft, backfills, meta } = kept as Partial<MatrixDraft<K>>;
     return {
       draft: { date: keptDay(draft?.date), values: isObject(draft?.values) ? draft.values : {} },
@@ -155,7 +157,7 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
     // key alone: it may hold the chosen record's draft (US-11 AC6, AC2c).
     if (ownLogOffHasBegun()) { safeRemoveItem(storageKey); return; }
     if (!pageOnChosenRecord()) return;
-    if (holdsText(state)) safeSetItem(storageKey, JSON.stringify(state));
+    if (holdsText(state)) safeSetItem(storageKey, JSON.stringify(stamped(state)));
     else safeRemoveItem(storageKey);
   }, [storageKey, state]);
 

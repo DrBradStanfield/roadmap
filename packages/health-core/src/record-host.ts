@@ -94,7 +94,7 @@ export function clearOffFile(host: RecordHost, after: RoadmapFile, ctx: SyncCont
   } catch {
     /* unreadable: it names nothing */
   }
-  host.clearOffFileData(new Set(kept.documents.filter((d) => !d.deleted && d.fileRef).map((d) => d.fileRef)));
+  host.clearOffFileData(new Set(kept.documents.filter((d) => !d.deleted && d.fileRef).map((d) => d.fileRef)), eraseIdentityOf(after));
 }
 
 /**
@@ -181,10 +181,12 @@ interface HostBase {
    *  stored originals), cleared by an erase made here (US-11 AC1) or taken in
    *  from another device (AC6). `keepOriginals`: the `fileRef`s whose stored
    *  originals stay, the engine's call (`RecordSession.clearOffFileData`);
-   *  every other original goes. A host whose tab does not own that data
+   *  every other original goes. `erase`: the record's erase identity; a host
+   *  that stamps each piece with the erase it was written under removes only
+   *  those written under an older one (US-11 AC16). A host whose tab does not own that data
    *  (`ownsOffFileData`) clears none of it, and drops only what its screen holds.
    *  Throws when the owner's clear cannot say every store it meant to clear is clear. */
-  clearOffFileData(keepOriginals: ReadonlySet<string>): void;
+  clearOffFileData(keepOriginals: ReadonlySet<string>, erase: string): void;
   /** The erase identity (`eraseIdentityOf`) this device's off-file data was
    *  last cleared for, kept across loads with the store id it was cleared on and
    *  nothing else: the erase's epoch and time only. Null unless this host's

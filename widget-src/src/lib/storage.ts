@@ -8,6 +8,7 @@ import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { isComparator } from '@roadmap/health-core/lab-limits';
 import { isClinicalDay } from '@roadmap/health-core/measurement-history';
 import { randomId } from './random-id';
+import { clearedBy, unstamp, unstampText, type ClearFor } from './leftover-stamp';
 
 /** The mirror: HealthTool's copy of the saved record, which the chatbot embed
  *  and the blog bubble read (US-15 AC10). It holds what is saved, never a
@@ -269,21 +270,31 @@ export const IDENTITY_DAY_KEY = 'hr_cloud_identity_day_';
  * Remove the stored document blobs, both matrices' unsaved drafts and the
  * Lp(a) check's kept answers — the on-device health data an erase would
  * otherwise leave behind. `keepDocument` spares the blobs of documents an
- * erase did not remove (US-09 AC20, AC23): by default none is spared.
- * Answers whether every key it removed reads back as gone: safeRemoveItem
- * drops the error of a remove the storage refused (US-11 AC6). The check reads
- * strictly: a read or a listing that throws is not clean.
+ * erase did not remove (US-09 AC20, AC23): by default none is spared. `by`:
+ * an erase's clear removes only what was written under an older erase
+ * (leftover-stamp.ts, US-11 AC16); without it (log-off) everything goes.
+ * Answers whether nothing it meant to remove reads back as stored:
+ * safeRemoveItem drops the error of a remove the storage refused (US-11 AC6).
+ * The check reads strictly: a read or a listing that throws is not clean.
  */
-export function clearOffFileHealthData(keepDocument: (ref: string) => boolean = () => false): boolean {
-  const keep = (key: string) => keepDocument(key.slice(DOC_KEY_PREFIX.length));
-  safeRemoveItem(BT_TIMELINE_DRAFT_KEY);
-  safeRemoveItem(VITALS_DRAFT_KEY);
+export function clearOffFileHealthData(keepDocument: (ref: string) => boolean = () => false, by?: ClearFor): boolean {
+  const older = (raw: string | null) => raw !== null && (!by || clearedBy(by, unstampText(raw).erase));
+  // A kept original is never read: it can be large.
+  const goes = (key: string, read: (key: string) => string | null) =>
+    (!key.startsWith(DOC_KEY_PREFIX) || !keepDocument(key.slice(DOC_KEY_PREFIX.length))) && older(read(key));
+  const answersLeft = (raw: string | null) => {
+    const { value: list } = unstampText(raw ?? 'null');
+    return by && Array.isArray(list) ? list.filter((entry) => !clearedBy(by, unstamp(entry).erase)) : [];
+  };
+  for (const key of [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, ...keysUnder(DOC_KEY_PREFIX)]) if (goes(key, safeGetItem)) safeRemoveItem(key);
   dropDraftsOnScreen();
-  removeByPrefix(DOC_KEY_PREFIX, keep);
-  safeRemoveItem(LPA_CHECK_KEPT_KEY);
+  const answers = safeGetItem(LPA_CHECK_KEPT_KEY), left = answersLeft(answers);
+  if (!left.length) safeRemoveItem(LPA_CHECK_KEPT_KEY);
+  else if (JSON.stringify(left) !== answers) setJson(LPA_CHECK_KEPT_KEY, left);
   try {
-    return Object.keys(localStorage).filter((key) => key.startsWith(DOC_KEY_PREFIX)).every(keep)
-      && [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY].every((key) => localStorage.getItem(key) === null);
+    const kept = localStorage.getItem(LPA_CHECK_KEPT_KEY);
+    return [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, ...Object.keys(localStorage).filter((key) => key.startsWith(DOC_KEY_PREFIX))]
+      .every((key) => !goes(key, (k) => localStorage.getItem(k))) && (kept === null || kept === JSON.stringify(answersLeft(kept)));
   } catch {
     return false;
   }

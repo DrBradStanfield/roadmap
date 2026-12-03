@@ -71,7 +71,7 @@ describe('US-11 AC6: a matrix mounted before the record opens', () => {
       .find(r => r.querySelector('.bt-name-label')?.textContent === 'Waist Circumference')!
       .querySelector<HTMLElement>('.bt-cell-draft')!.querySelector('input')!;
     fireEvent.change(waist, { target: { value: '90' } });
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).draft.values).toEqual({ weight: '80', waist: '90' });
+    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '80', waist: '90' });
   });
 });
 
@@ -81,7 +81,7 @@ describe('US-11 AC6: a fallback page while its cloud stays chosen', () => {
     await fallbackPage();
     const m = await vitals();
     fireEvent.change(m.weight, { target: { value: '80' } });
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).draft.values).toEqual({ weight: '80' });
+    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '80' });
 
     await act(async () => { fireEvent.keyDown(m.weight, { key: 'Enter' }); });
     expect(m.onSave).toHaveBeenCalledTimes(1);

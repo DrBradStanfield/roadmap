@@ -296,3 +296,84 @@ describe('US-09 AC2d: log-off removes every off-file leftover, those written aft
     expect(await next.readsOriginal(ref)).toBe(false);
   });
 });
+
+describe('US-11 AC16: each leftover carries the erase it was written under; a clear removes only older ones', () => {
+  it('a tab taking an erase in late keeps the draft and the Lp(a) answer another tab wrote under that erase', async () => {
+    const cloud = await chosenCloud();
+    const x = await openPage(cloud);
+    const y = await openPage(cloud);
+    await eraseElsewhere(cloud);
+    later();
+    expect(await x.store.refreshFromRemote()).toBe(true);
+    x.store.showErase(x.store.eraseIdentity); // X's page shows the new erase
+    x.typeDraft('3.1');
+    x.keepLpa('row-x');
+
+    later();
+    expect(await y.store.refreshFromRemote()).toBe(true); // Y takes the same erase in late
+
+    expect((await openPage(cloud)).restoredDraft()).toBe('3.1');
+    expect((await openPage(cloud)).lpaAsks(['row-x'])).toEqual([]);
+  });
+
+  it('a page showing the newer erase restores nothing of a draft another tab typed under the older one', async () => {
+    const cloud = await chosenCloud();
+    const x = await openPage(cloud);
+    const y = await openPage(cloud);
+    await eraseElsewhere(cloud);
+    later();
+    expect(await x.store.refreshFromRemote()).toBe(true);
+    x.store.showErase(x.store.eraseIdentity);
+
+    y.typeDraft('2.7'); // Y still shows the older erase
+
+    expect(x.restoredDraft()).toBeNull();
+  });
+
+  it('same tab: both clears of its erase fail; a draft typed after the erase survives the next load', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    tab.typeDraft('2.7');
+    const remove = Storage.prototype.removeItem;
+    const refused = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
+      if (key === BT_TIMELINE_DRAFT_KEY) throw new Error('refused');
+      remove.call(this, key);
+    });
+    expect((await tab.store.deleteAllData()).success).toBe(true);
+    tab.store.clearOffFileData(); // the page's second try (roadmap-data.ts clearOffFileAfterErase)
+    refused.mockRestore();
+    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).not.toBeNull();
+    tab.store.showErase(tab.store.eraseIdentity);
+
+    tab.typeDraft('3.1');
+
+    expect((await openPage(cloud)).restoredDraft()).toBe('3.1');
+  });
+
+  it('a draft stored before stamps counts as written under the erase this browser last cleared for', async () => {
+    const cloud = await chosenCloud();
+    const x = await openPage(cloud);
+    const y = await openPage(cloud);
+    const legacy = JSON.stringify({ draft: { values: { ldl: '2.7' } }, backfills: {}, meta: {} });
+    localStorage.setItem(BT_TIMELINE_DRAFT_KEY, legacy);
+    await eraseElsewhere(cloud);
+    later();
+    expect(await x.store.refreshFromRemote()).toBe(true); // from before the erase: gone
+    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+
+    localStorage.setItem(BT_TIMELINE_DRAFT_KEY, legacy); // stored after X cleared, by a page from before stamps
+    later();
+    expect(await y.store.refreshFromRemote()).toBe(true); // Y takes the same erase in late: it stays
+
+    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBe(legacy);
+  });
+
+  it('an original is stored with the erase the page shows, and one stored before stamps (a bare data URL) still reads', async () => {
+    const tab = await openPage(null);
+    const ref = await tab.upload('lipids');
+    expect(JSON.parse(localStorage.getItem(DOC_KEY_PREFIX + ref)!).erase).toBe(tab.store.shownErase);
+    localStorage.setItem(`${DOC_KEY_PREFIX}old.pdf`, `data:application/pdf;base64,${btoa('%PDF-1.4 old')}`);
+    expect(await tab.readsOriginal(ref)).toBe(true);
+    expect(await tab.readsOriginal('old.pdf')).toBe(true);
+  });
+});

@@ -126,7 +126,7 @@ describe('US-11 AC6 — matrix drafts belong to the record this browser has chos
     const m = vitals();
 
     typeInto(m.weight, '82');
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).draft.values).toEqual({ weight: '82' });
+    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '82' });
 
     await act(async () => { expect((await guest.erase()).success).toBe(true); });
     expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();

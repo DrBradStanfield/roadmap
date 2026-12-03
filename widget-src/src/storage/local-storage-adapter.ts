@@ -13,6 +13,7 @@ import {
 } from '../lib/storage';
 import { ConflictError, ROADMAP_FILE_NAME, StorageError, type ReadResult, type StorageAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { WritesStoppedError } from '../lib/error-diagnostics';
+import { stamped, unstampText } from '../lib/leftover-stamp';
 
 // The roadmap file keeps its ORIGINAL keys (existing users' device data lives
 // under them); other named files (chat-history.json, …) get namespaced keys.
@@ -218,8 +219,9 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 
   async readDocument(ref: string): Promise<Blob> {
-    const dataUrl = safeGetItem(DOC_KEY_PREFIX + ref);
-    if (dataUrl == null) throw new StorageError(`document not found: ${ref}`, undefined, undefined, undefined, undefined, 'refused');
+    const stored = safeGetItem(DOC_KEY_PREFIX + ref);
+    const dataUrl = stored == null ? null : unstampText(stored).value; // a bare data URL from before stamps reads too (US-11 AC16)
+    if (typeof dataUrl !== 'string') throw new StorageError(`document not found: ${ref}`, undefined, undefined, undefined, undefined, 'refused');
     return (await fetch(dataUrl)).blob(); // data: URLs are fetchable → preserves mime type
   }
 
@@ -230,7 +232,7 @@ export class LocalStorageAdapter implements StorageAdapter {
     try {
       // Direct setItem (not safeSetItem) so a quota overflow surfaces instead of
       // silently dropping the document — no silent data loss.
-      localStorage.setItem(DOC_KEY_PREFIX + ref, dataUrl);
+      localStorage.setItem(DOC_KEY_PREFIX + ref, JSON.stringify(stamped(dataUrl)));
     } catch (error) {
       throw new StorageError(
         'Could not store the document in this browser (its storage is likely full). Connect a cloud backend for documents.',

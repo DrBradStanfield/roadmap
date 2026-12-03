@@ -119,9 +119,12 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
     // Another tab takes an erase in without clearing, dropping only the drafts on its screen, and its own erase
     // is refused first (US-11 AC6).
     // An owner's clear that does not read back throws, so the erase cleared for stays and the next load clears again.
-    clearOffFileData: (keepOriginals: ReadonlySet<string>) => {
+    // Only what was written under an older erase goes; one stored before stamps counts as written under the erase
+    // last cleared for, or goes when none is kept (US-11 AC16).
+    clearOffFileData: (keepOriginals: ReadonlySet<string>, erase: string) => {
       if (!ownsOffFileData(store.id)) return dropDraftsOnScreen();
-      if (!clearOffFileHealthData((ref) => keepOriginals.has(ref))) throw new Error('Off-file data still stored');
+      const by = { erase, unstamped: clearedEraseFor(store.id) ?? '' };
+      if (!clearOffFileHealthData((ref) => keepOriginals.has(ref), by)) throw new Error('Off-file data still stored');
     },
     clearedErase: () => clearedEraseFor(store.id),
     noteCleared: (identity: string) => noteClearedFor(store.id, identity),

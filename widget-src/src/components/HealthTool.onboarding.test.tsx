@@ -667,7 +667,7 @@ describe('US-62 AC13 review fixes, round 3 (PR 421)', () => {
     await waitFor(() => expect((q(view, '#weightKg') as HTMLInputElement).value).toBe('80'));
     const bmi = Array.from(view.container.querySelectorAll('.stat-card')).find((c) => c.querySelector('.stat-label')?.textContent === 'BMI');
     expect(bmi?.querySelector('.stat-value')?.textContent).toBe('27.7'); // 80 kg at 170 cm
-    expect(JSON.parse(localStorage.getItem('health_roadmap_vitals_draft') ?? '{}')?.draft?.values?.weight).toBeUndefined();
+    expect(JSON.parse(localStorage.getItem('health_roadmap_vitals_draft') ?? '{}')?.value?.draft?.values?.weight).toBeUndefined();
     expect(weightPlaces(view)).toHaveLength(1);
   });
 

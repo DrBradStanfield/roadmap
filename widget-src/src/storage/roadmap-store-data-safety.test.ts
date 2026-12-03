@@ -1150,8 +1150,9 @@ describe('RoadmapStore.deleteUserData clears off-file health data (US-11 AC1)', 
   // the matrix restored them, and a leave committed them into the new record.
   it('clears both drafts when an erase made on another device arrives, by a re-read or by a save', async () => {
     const drafts = [DRAFT_KEY, VITALS_DRAFT_KEY].map((k) => [k, localStorage.getItem(k)!] as const);
-    // jsdom has one localStorage for every device: this device's drafts go back.
-    const putBack = () => { for (const [k, v] of drafts) localStorage.setItem(k, v); };
+    // jsdom has one localStorage for every device: this device's drafts go back, each with the erase it was typed
+    // under (US-11 AC16).
+    const putBack = () => { for (const [k, v] of drafts) localStorage.setItem(k, JSON.stringify({ erase: '[0,null]', value: JSON.parse(v) })); };
     // What a matrix on screen hears, so it drops its own copy (round 4).
     const heard = vi.fn();
     vi.stubGlobal('window', new EventTarget());
@@ -1202,11 +1203,13 @@ describe('RoadmapStore.deleteUserData clears off-file health data (US-11 AC1)', 
 
     vi.setSystemTime(new Date('2026-09-18T10:01:00.000Z'));
     await (await RoadmapStore.create(new MemoryAdapter(cloud))).deleteAllData(); // the other device
-    localStorage.setItem(KEPT_KEY, '["row-1"]'); // jsdom has one localStorage for every device: this device's goes back
+    // jsdom has one localStorage for every device: this device's goes back, with the erase it was kept under (US-11 AC16)
+    const kept = JSON.stringify([{ erase: '[0,null]', value: 'row-1' }]);
+    localStorage.setItem(KEPT_KEY, kept);
     expect(await page.refreshFromRemote()).toBe(true);
     expect(localStorage.getItem(KEPT_KEY)).toBeNull();
 
-    localStorage.setItem(KEPT_KEY, '["row-1"]');
+    localStorage.setItem(KEPT_KEY, kept);
     vi.setSystemTime(new Date('2026-09-18T10:02:00.000Z'));
     otherPage.addMeasurement('weight', 81, '2024-02-01T00:00:00.000Z', otherPage.shownErase); // made before it heard of the erase
     await otherPage.flush();

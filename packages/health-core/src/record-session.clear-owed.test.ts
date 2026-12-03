@@ -14,6 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ROADMAP_FILE_NAME } from './adapter';
+import { eraseLater } from './erase-identity';
 import { MemoryAdapter, MemoryCloud } from './memory-adapter';
 import { RecordSession } from './record-session';
 import type { RecordHost } from './record-host';
@@ -28,6 +29,8 @@ interface Device {
   loggedOff: boolean;
   key: { lineage: string; erase: string } | null;
   drafts: Map<string, string>;
+  /** The erase each draft was written under; none for one stored before stamps. */
+  stamps: Map<string, string>;
   kept: Set<string>;
   originals: Set<string>;
   /** Times a page not owning the stores dropped only the drafts on its screen. */
@@ -35,7 +38,7 @@ interface Device {
 }
 
 const newDevice = (chosen: string): Device => ({
-  chosen, loggedOff: false, key: null, drafts: new Map(), kept: new Set(), originals: new Set(), screenDrops: 0,
+  chosen, loggedOff: false, key: null, drafts: new Map(), stamps: new Map(), kept: new Set(), originals: new Set(), screenDrops: 0,
 });
 
 /** A MemoryAdapter standing for the store `id` ('local' is the device record). */
@@ -52,7 +55,7 @@ function fakeHost(store: MemoryAdapter, device: Device) {
   const host = {
     tier: 'cloud',
     store,
-    clearOffFileData: (keep: ReadonlySet<string>) => {
+    clearOffFileData: (keep: ReadonlySet<string>, erase: string) => {
       if (!owns()) { device.screenDrops += 1; return; }
       clears.calls += 1;
       if (clears.failing) throw new Error('clear refused');
@@ -60,7 +63,12 @@ function fakeHost(store: MemoryAdapter, device: Device) {
       for (const ref of [...device.originals]) if (!keep.has(ref)) device.originals.delete(ref);
       // A remove the storage refused leaves its key; the host's read-back finds it.
       if (clears.leavesDraft) throw new Error('off-file data still stored');
-      device.drafts.clear();
+      // A draft goes when written under an older erase than the one cleared for; one with no stamp counts as
+      // written under the kept erase (US-11 AC16).
+      const unstamped = device.key?.erase ?? erase;
+      for (const name of [...device.drafts.keys()]) {
+        if (eraseLater(erase, device.stamps.get(name) ?? unstamped)) device.drafts.delete(name);
+      }
     },
     ownsOffFileData: owns,
     clearedErase: () => (owns() && device.key?.lineage === store.id ? device.key.erase : null),
@@ -480,10 +488,9 @@ describe('US-11 AC6: two tabs of one device on one record', () => {
   });
 });
 
-// Limit, today's behaviour: the device cannot tell a draft typed after an erase in one tab from one typed
-// before it in another, so a tab that takes the erase in late clears both.
-describe('US-11 AC6: every owner tab that takes a later erase in clears the stored data', () => {
-  it('two owner tabs at E2: X takes E3 in and clears; a draft typed in X is stored; Y taking E3 in late clears it, and the key stays at E3', async () => {
+// Each draft carries the erase it was written under, so a tab taking an erase in late clears only the older ones.
+describe('US-11 AC6, AC16: every owner tab that takes a later erase in clears what was written before it', () => {
+  it('two owner tabs at E2: X takes E3 in and clears; a tab taking E3 in late keeps the draft another tab typed under E3, and the key stays at E3', async () => {
     const { other, fake: x, cloud, id } = await cloudAtEpoch(2);
     const tabX = await RecordSession.open(x.host);
     const y = fakeHost(provider(cloud, id), x.device);
@@ -498,10 +505,13 @@ describe('US-11 AC6: every owner tab that takes a later erase in clears the stor
     expect(x.device.key).toEqual({ lineage: id, erase: e3 });
 
     x.device.drafts.set('vitals', 'typed-in-x-after-e3'); // stored by X, for the record at E3
+    x.device.stamps.set('vitals', e3);
+    x.device.drafts.set('blood', 'typed-in-y-before-e3'); // stored by Y, still showing E2
+    x.device.stamps.set('blood', tabY.eraseIdentity);
     expect(await tabY.refreshFromRemote()).toBe(true);
     expect(tabY.eraseIdentity).toBe(e3);
     expect(y.clears.calls).toBe(1);
-    expect([...x.device.drafts]).toEqual([]);
+    expect([...x.device.drafts]).toEqual([['vitals', 'typed-in-x-after-e3']]);
     expect(x.device.key).toEqual({ lineage: id, erase: e3 });
   });
 });
