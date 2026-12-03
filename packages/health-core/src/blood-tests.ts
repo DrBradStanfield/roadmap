@@ -11,7 +11,8 @@
  */
 import { CORE_SUFFIX, isBloodTestKey, isCoreRow, isFoldRow, labRowSlot, v2FormOf } from './core-rows';
 import { resolveCoreMetricName } from './lab-extraction';
-import { dayOf, rowIsNewer } from './merge';
+import { dayOf } from './merge';
+import { rowIsNewer } from './merge-rows';
 import { measurementValueFault } from './record-edits';
 import { CORE_BLOOD_UNITS, createLabValue, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import { reportedToCanonical, type MetricType } from './units';

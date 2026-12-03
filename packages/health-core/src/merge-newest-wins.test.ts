@@ -5,7 +5,8 @@
  * a newer edit had replaced.
  */
 import { describe, it, expect } from 'vitest';
-import { mergeFiles, stampFields, stampInstant } from './merge';
+import { mergeFiles, stampInstant } from './merge';
+import { stampFields } from './merge-fields';
 import { migrateFile } from './migrate';
 import { setReminderRow, upsertMedication } from './state-edits';
 import {
