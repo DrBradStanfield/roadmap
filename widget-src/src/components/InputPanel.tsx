@@ -16,7 +16,7 @@ import type { ApiLabValue, ApiSupplement } from '../lib/api-types';
 import type { FieldUnitToggle, UnitSwitchSource } from '../lib/useBloodDraftUnits';
 import { useLeaveField, type PanelOnboarding } from '../hooks/useOnboarding';
 
-import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiMedication, type ApiScreening, METRIC_TO_FIELD, screeningsToInputs } from '@roadmap/health-core/mappings';
+import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiMedication, type ApiScreening, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
 import { type UnitSystem, fromCanonicalValue, toCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
 import { getDisplayLabel, getDisplayRange } from '@roadmap/health-core/units-display';
 import { identityFieldRange } from '@roadmap/health-core/validation';
@@ -24,7 +24,7 @@ import { formatValue } from '@roadmap/health-core/lab-limits';
 import { rowGradeContext } from '@roadmap/health-core/row-grade';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { localDay } from '@roadmap/health-core/merge';
-import { anyScreeningEligible, screeningWrites, readScreening, dexaEligible } from '@roadmap/health-core/input-form';
+import { screeningWrites, readScreening } from '@roadmap/health-core/input-form';
 import { medicationWrites } from '@roadmap/health-core/medication-form';
 import { monthOptions } from '../lib/month-options';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
@@ -384,24 +384,20 @@ export function InputPanel({
     return section ? <WeightMedications place={place} writeMedication={writeMedication} medications={medications} weightMedTrigger={planBasis?.weightMedTrigger} intro={section.intro}/> : null;
   };
 
-  // Null, not an empty element, when no screening applies: My health draws a topic for any element (US-62 AC17).
+  // The screening sections draw where the forms hold them (health-core planForms, US-30 AC14). Null, not an empty
+  // element, otherwise: My health draws a topic for any element (US-62 AC17).
+  const screeningHeld = (id: string) => forms.screenings.some((s) => s.id === id);
   const renderScreening = (place: Placement) => {
-    const age = planBasis?.screeningAge;
-    if (age === undefined || !anyScreeningEligible(age, inputs.sex, screeningsToInputs(screenings))) return null;
-    return <ScreeningQuestions place={place} form={form} screenings={screenings} onScreeningChange={onScreeningChange}
-                               psaDate={psaDate} onPsaDateChange={onPsaDateChange} onPsaCommit={onPsaCommit} bloodTestHistory={bloodTestHistory}
-                               age={age} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>;
+    const age = planBasis?.screeningAge; // always set where the forms hold a screening section; read for the questions
+    return age !== undefined && screeningHeld('cancer-screening')
+      ? <ScreeningQuestions place={place} form={form} screenings={screenings} onScreeningChange={onScreeningChange}
+                            psaDate={psaDate} onPsaDateChange={onPsaDateChange} onPsaCommit={onPsaCommit} bloodTestHistory={bloodTestHistory}
+                            age={age} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>
+      : null;
   };
-
-  const renderBoneDensity = (place: Placement) => {
-    const age = planBasis?.screeningAge;
-    if (age === undefined) return null;
-
-    const sex = inputs.sex;
-    if (!dexaEligible(age, sex)) return null;
-
-    return <BoneDensity place={place} screenings={screenings} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>;
-  };
+  const renderBoneDensity = (place: Placement) => screeningHeld('bone-density')
+    ? <BoneDensity place={place} screenings={screenings} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>
+    : null;
 
   const aboutCard = (
     <div key="about" ref={aboutRef} className={`section-card about-card${aboutYouLow ? ' md-about-you' : ''}`}

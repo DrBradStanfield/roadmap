@@ -5,8 +5,10 @@
  * section the forms do not name, the question is dropped from the page; if the forms name one the
  * renderer does not draw, a suggestion is placed on a question that is not there. For generated
  * records, every section a renderer draws is named by the forms, and every section they name is drawn.
- * Since US-30 AC13 InputPanel draws the medicine sections from the forms it is handed, so for those two this
- * pins that it reads them; the screening renderers still keep their own gates.
+ * Since US-30 AC13 InputPanel draws the medicine sections from the forms it is handed, and since US-30 AC14 the
+ * screening sections too, so for all four this pins that it reads them. The screening sweep below was written
+ * while InputPanel kept its own screening gates (SH-PLAN-5); the rule itself now rests on the snapshots in
+ * screening-sections-characterisation.test.tsx, written then.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
