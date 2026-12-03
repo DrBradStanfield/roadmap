@@ -186,9 +186,10 @@ actor HealthEngine {
         try doorSectionsJson(planJson: planJSON)
     }
 
-    /// A first-launch record, as JSON. Units follow the phone's region.
+    /// A first-launch record, as JSON. Units follow the phone's region, which health-core reads
+    /// from the full BCP 47 tag, a keyword or region override included (US-05 AC7).
     func newRecord(now: Date, deviceId: String, locale: Locale = .current, timeZone: TimeZone = .current) throws -> String {
-        try doorNewRecordJson(nowIso: now.formatted(Self.iso), deviceId: deviceId, locale: Self.languageAndRegion(locale), timeZone: timeZone.identifier)
+        try doorNewRecordJson(nowIso: now.formatted(Self.iso), deviceId: deviceId, locale: locale.identifier(.bcp47), timeZone: timeZone.identifier)
     }
 
     /// The units health-core's `detectUnitSystem` gives a region and time zone ("si" or
@@ -361,15 +362,6 @@ actor HealthEngine {
         dispatchPrecondition(condition: .onQueue(queue))
         dispatchPrecondition(condition: .notOnQueue(.main))
         #endif
-    }
-
-    /// "en-US": the language and region only. The full identifier can end in a keyword
-    /// (24-hour time adds `-u-hc-h23`), which health-core's `detectUnitSystem` would
-    /// read as the country, and a US phone would start in metric.
-    private static func languageAndRegion(_ locale: Locale) -> String {
-        let language = locale.language.languageCode?.identifier ?? "en"
-        guard let region = locale.region?.identifier else { return language }
-        return "\(language)-\(region)"
     }
 
     /// The instant format JavaScript's `toISOString` writes, milliseconds included.

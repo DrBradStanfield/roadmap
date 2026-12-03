@@ -12,10 +12,10 @@ import XCTest
 final class TypedNumberTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// Typed texts this port was checked against; a table with more or fewer fails.
-    private let portedCases = 86
+    private let portedCases = 104
     /// SHA-256 of the table file's bytes this port was checked against. After a regenerated table,
     /// check the port against each changed case, then update this pin.
-    static let tableSHA256 = "c63b59f1031d2148d3ec9a9f52840525ae4580f412549a20454d34c6cfa8cbaf"
+    static let tableSHA256 = "d104e72afc22ca36aeb7f2af0d9c91fd8931e3e8309b294b467923c61e541ad8"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "typed-number-cases", withExtension: "json"),
@@ -38,6 +38,21 @@ final class TypedNumberTableTests: XCTestCase {
         XCTAssertEqual(TypedNumber.doseMax, fields["dose"]?["limit"] as? Double, "SUPPLEMENT_DOSE_MAX (US-06 AC25)")
     }
 
+    /// US-25 AC39: each box takes as typed what health-core's `acceptsTyped` takes for its
+    /// field (each case's `accepts`), the one written rule.
+    func testTheTypingRuleIsHealthCores_US25_AC39() throws {
+        for row in try XCTUnwrap(try table()["cases"] as? [Row]) {
+            // Foundation's JSON reader drops a leading U+FEFF from a string (probed 2026-12-03),
+            // so the table's "\u{FEFF}7", the one text with one, arrives as "7"; put it back.
+            let read = try XCTUnwrap(row["text"] as? String), text = read == "7" ? "\u{FEFF}7" : read
+            let accepts = try XCTUnwrap(row["accepts"] as? [String: Bool])
+            XCTAssertEqual(Set(accepts.keys), ["pressure", "value", "dose"], "a field the phone does not hold")
+            for (name, kind) in [("pressure", TypedNumber.pressure), ("value", TypedNumber.value), ("dose", TypedNumber.dose)] {
+                XCTAssertEqual(kind.accepts(text), accepts[name], "\(name): \(text.debugDescription)")
+            }
+        }
+    }
+
     /// US-06 AC27: the dose sheet refuses what the web's dose box refuses (each case's `dose`,
     /// health-core's isTypedSupplementDoseAllowed), in health-core's words (`doseRefused`).
     func testTheDoseRuleIsHealthCores_US06_AC27() throws {
@@ -56,7 +71,7 @@ final class TypedNumberTableTests: XCTestCase {
         }
     }
 
-    /// The engine's `readNumber` maps Arabic-Indic and extended digits and the Arabic decimal
+    /// health-core's reader maps Arabic-Indic and extended digits and the Arabic decimal
     /// mark to ASCII first, so each such twin of a table text reads, and is asked about, as its
     /// ASCII row says, under every range (US-25 AC21, AC33).
     func testArabicIndicTwinsReadAsTheirASCIIRow_US25_AC33() throws {

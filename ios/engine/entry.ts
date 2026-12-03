@@ -8,6 +8,7 @@ import { computePlan, PlanError, type Plan } from '../../packages/health-core/sr
 import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-file';
 import { planSections, topicSections, type PlanSection, type TopicLayout } from '../../packages/health-core/src/plan-sections';
 import { statTiles, type StatTile } from '../../packages/health-core/src/stat-tiles';
+import { parseLocalisedNumber } from '../../packages/health-core/src/parseNumber';
 import { cmToFeetInches, formatDisplayValue, fromCanonicalValue, toCanonicalValue, UNIT_DEFS, type MetricType, type UnitSystem } from '../../packages/health-core/src/units';
 import { labSearch } from '../../packages/health-core/src/lab-extraction';
 import { bpSysAdvance as sysAdvance } from '../../packages/health-core/src/bp-advance';
@@ -15,7 +16,7 @@ import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
 import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
-import { applyEdit, movedRecord, myData, newRecord, parseEdit, readNumber, readRecord, readView } from './my-data';
+import { applyEdit, movedRecord, myData, newRecord, parseEdit, readRecord, readView } from './my-data';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
 import { chatEditsPreview } from './chat-edits';
 import { readUnitChoices } from './unit-choices';
@@ -170,10 +171,11 @@ export function chatEditsJson(recordJson: string, editsJson: string, nowIso: str
   return JSON.stringify(chatEditsPreview(readRecord(recordJson, nowIso, deviceId), JSON.parse(editsJson), nowIso, today, readUnitChoices(unitsJson)));
 }
 
-/** A typed number as JSON: the number, or null when it is not a plain decimal. */
+/** A typed number as JSON, by the web's reader (Arabic-Indic digits too, US-25 AC39): the
+ *  number, or null when it is not a plain decimal. */
 export function numberJson(text: string): string {
   checkArgs('numberJson', arguments);
-  return JSON.stringify(readNumber(text) ?? null);
+  return JSON.stringify(parseLocalisedNumber(text) ?? null);
 }
 
 /** A typed value in the other units, as JSON, by health-core's own factors (units.ts):

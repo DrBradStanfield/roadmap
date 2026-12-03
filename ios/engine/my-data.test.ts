@@ -2,7 +2,11 @@
 // health-core's own write functions. The app runs this same code in
 // JavaScriptCore; these tests run it in Node.
 import { describe, expect, it } from 'vitest';
-import { applyEdit, myData, newRecord, readNumber, readRecord, readView, Refusal } from './my-data';
+import { applyEdit, myData, newRecord, readRecord, readView, Refusal } from './my-data';
+import { numberJson } from './entry';
+
+/** The engine's number door, as the phone reads it. */
+const readNumber = (text: string): number | undefined => JSON.parse(numberJson(text)) ?? undefined;
 import { metricHistory } from './my-data-forms';
 import { readUnitChoices } from './unit-choices';
 import { applyEditJson, healthWritesJson, planJson, schemaVersion as engineSchemaVersion, screenJson } from './entry';
@@ -500,7 +504,7 @@ describe('applyEdit (AC4/AC5)', () => {
   });
 });
 
-describe('readNumber (AC5, adversary R2)', () => {
+describe('the number door (AC5, adversary R2)', () => {
   it('reads either decimal mark, as the web does, and refuses what it cannot read whole', () => {
     expect(readNumber('3.4')).toBe(3.4);
     expect(readNumber('3,4')).toBe(3.4);

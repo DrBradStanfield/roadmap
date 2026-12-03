@@ -141,4 +141,20 @@ describe('parseLocalisedNumber: an ambiguous comma (US-02 AC7)', () => {
     expect(commaQuestion('1,2')).toBeNull();
     expect(commaQuestion('1234')).toBeNull();
   });
+
+  // US-25 AC39 (lead M20): an Arabic or Persian keypad types its own digits and the Arabic
+  // decimal mark; both clients read them as their ASCII twins, here, in the shared reader.
+  it('US-25 AC39: reads Arabic-Indic and extended digits and the Arabic decimal mark', () => {
+    expect(parseLocalisedNumber('\u0661\u0662\u066B\u0665')).toBe(12.5);
+    expect(parseLocalisedNumber('\u06F8\u06F0')).toBe(80);
+    expect(parseLocalisedNumber('\u0663.\u0664')).toBe(3.4);
+    expect(parseLocalisedNumber(' \u0667 ')).toBe(7);
+    expect(parseLocalisedNumber('\u0661,\u0662\u0663\u0664', { min: 10, max: 2650 })).toBe(1234);
+    expect(parseLocalisedNumber('\u0661,\u0662\u0663\u0664')).toBeUndefined();
+    expect(commaQuestion('\u0661,\u0662\u0663\u0664')).toBe('Did you mean 1234 or 1.234?');
+    expect(commaQuestion('\u06F1,\u06F2\u06F3\u06F4,\u06F5\u06F6\u06F7')).toBe('Type the number without commas.');
+    // Other scripts' digits are not read: full-width, Devanagari.
+    expect(parseLocalisedNumber('\uFF15')).toBeUndefined();
+    expect(parseLocalisedNumber('\u0967\u0968')).toBeUndefined();
+  });
 });

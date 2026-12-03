@@ -7,8 +7,9 @@
  * reads nothing, commaQuestion. `dose` is whether isTypedSupplementDoseAllowed lets a dose box
  * save the text, and `doseRefused` the sentence it shows when not (US-06 AC27). The Swift test's `tableSHA256` must equal the committed
  * table's hash, so a table regenerated without checking the phone fails here, in CI, which
- * runs no Swift. Texts in Arabic-Indic digits are not here: the web's reader takes ASCII
- * digits only; the engine's readNumber maps them first (NumberReadingTests checks that door).
+ * runs no Swift. `accepts` is acceptsTyped per field, the keystroke rule
+ * (TypedNumber.accepts on the phone replays it). Arabic-Indic texts read as their ASCII twins
+ * in the shared reader (US-25 AC39).
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift
  * port against each changed case (`git diff` the table), fix it or report the disagreement;
@@ -21,7 +22,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commaQuestion, parseLocalisedNumber } from './parseNumber';
 import { SUPPLEMENT_DOSE_REFUSED, isTypedSupplementDoseAllowed } from './supplement-dose';
-import { TYPED_NUMBER_FIELDS } from './typed-number';
+import { acceptsTyped, TYPED_NUMBER_FIELDS, type TypedNumberField } from './typed-number';
 
 const TEXTS = [
   // Plain decimals, either mark, and signs.
@@ -38,8 +39,14 @@ const TEXTS = [
   '1,234,567', '12,345,678', '-1,234,567', '+1,234,567',
   // US-06 AC27: a dose's edges, zero, the limit and the decimals.
   '0.00', '0,00', '0.001', '-1', '1.23', '1,23', '1.234', '2.50', '99999', '99999.99', '100000',
+  // US-25 AC39: each field's widths and limit as typed.
+  '120', '1000', '1234', '5.123', '5,1234', '99999.995', '99999.9951',
+  // US-25 AC39: Arabic-Indic and extended digits and the Arabic decimal mark read as ASCII; other scripts' digits do not.
+  '\u0661\u0662\u066B\u0665', '\u06F1\u06F2\u066B\u06F5', '\u0661,\u0665', '\u0663.\u0664', ' \u0667 ', '-\u0661\u0662',
+  '\u0661,\u0662\u0663\u0664', '\u0661,\u0662\u0663\u0664,\u0665\u0666\u0667', '\u06F8\u06F0', '\uFF15', '\u0967\u0968',
 ];
 
+const FIELDS = Object.keys(TYPED_NUMBER_FIELDS) as TypedNumberField[];
 const RANGES = [null, { min: 0, max: 22.6 }, { min: 0, max: 2000 }, { min: 10, max: 2650 }, { min: 20, max: 300 }, { min: 0.1, max: 30 }, { min: 0, max: 3000 }];
 
 function generate() {
@@ -48,6 +55,7 @@ function generate() {
     reads: RANGES.map((range) => parseLocalisedNumber(text, range ?? undefined) ?? null),
     questions: RANGES.map((range) => (parseLocalisedNumber(text, range ?? undefined) === undefined ? commaQuestion(text) : null)),
     dose: isTypedSupplementDoseAllowed(text),
+    accepts: Object.fromEntries(FIELDS.map((field) => [field, acceptsTyped(text, field)])),
   }));
   return {
     reference: 'packages/health-core/src/typed-number.ts, parseNumber.ts, supplement-dose.ts',

@@ -2,6 +2,13 @@
 const AMBIGUOUS_COMMA = /^[+-]?[1-9]\d{0,2},\d{3}$/;
 const GROUPED_THOUSANDS = /^[+-]?[1-9]\d{0,2}(,\d{3}){2,}$/;
 
+/** Arabic-Indic and extended (Persian) digits and the Arabic decimal mark as ASCII: an
+ *  Arabic or Persian keypad types its own, and web and iPhone read them alike (US-25 AC39).
+ *  Both digit blocks start on a multiple of 16, so a digit's value is its code mod 16. */
+export function asciiDigits(s: string): string {
+  return s.replace(/[\u0660-\u0669\u06F0-\u06F9\u066B]/g, (c) => (c === '\u066B' ? '.' : String(c.charCodeAt(0) % 16)));
+}
+
 /**
  * Locale-aware decimal parser.
  *
@@ -17,10 +24,10 @@ const GROUPED_THOUSANDS = /^[+-]?[1-9]\d{0,2}(,\d{3}){2,}$/;
  * reading is never chosen. Otherwise it is refused, and `commaQuestion` says
  * what to ask. Two or more comma groups ("1,234,567") are thousands, read only
  * against a range, which the caller then checks. A comma and a dot together
- * are refused.
+ * are refused. Arabic-Indic digits read as their ASCII twins (`asciiDigits`).
  */
 export function parseLocalisedNumber(s: string, range?: { min: number; max: number }): number | undefined {
-  const t = s.trim();
+  const t = asciiDigits(s).trim();
   if (AMBIGUOUS_COMMA.test(t)) {
     const thousands = Number(t.replace(',', ''));
     const inRange = !!range && thousands >= range.min && thousands <= range.max && Number(t.replace(',', '.')) < range.min;
@@ -41,7 +48,7 @@ export function parseLocalisedNumber(s: string, range?: { min: number; max: numb
  *  "Did you mean 1234 or 1.234?", or, for grouped thousands with no range to
  *  check them, to type it plainly; null when the comma is not the reason. */
 export function commaQuestion(s: string): string | null {
-  const t = s.trim();
+  const t = asciiDigits(s).trim();
   if (GROUPED_THOUSANDS.test(t)) return 'Type the number without commas.';
   return AMBIGUOUS_COMMA.test(t) ? `Did you mean ${Number(t.replace(',', ''))} or ${Number(t.replace(',', '.'))}?` : null;
 }
