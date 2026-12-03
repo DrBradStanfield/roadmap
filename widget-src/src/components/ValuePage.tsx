@@ -6,7 +6,7 @@
 // is the grid's own AddLabTest. No save path of its own.
 
 import { lazy, Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject } from 'react';
-import { type ApiMeasurement, METRIC_LABELS } from '@roadmap/health-core/mappings';
+import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { type CellUnit, cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
 import type { MetricType } from '@roadmap/health-core/units';
 import { RANGE_NOT_DIAGNOSIS, rangeShown, type StatTile } from '@roadmap/health-core/stat-tiles';
@@ -82,7 +82,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
   const pageTiles = (TILE_PAGES[pageKey] ?? []).flatMap(key => tiles.filter(t => t.key === key));
   // A lab eGFR can always be reached and corrected, whichever eGFR the row shows (US-73 AC7).
   const labEgfrHeld = series.some(s => s.seriesKey === LAB_EGFR);
-  const label = subject.kind === 'bp' ? 'Blood Pressure' : metric ? METRIC_LABELS[metric] ?? metric : lab?.label ?? '';
+  const label = subject.kind === 'bp' ? BLOOD_PRESSURE_LABEL : metric ? METRIC_LABELS[metric] ?? metric : lab?.label ?? '';
   const latestLab = lab && labValues.find(v => v.id === lab.points[lab.points.length - 1].id);
   const target = subject.kind === 'bp' ? rowTarget('blood_pressure', 'si', ctx.grading, ctx.plan)
     : metric ? rowTarget(metric, unit, ctx.grading, ctx.plan)

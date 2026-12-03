@@ -37,10 +37,10 @@ enum LabFileReader {
         var errorDescription: String? {
             switch self {
             case .unreadable(let name): "\(name) could not be opened."
-            case .unsupported(let name): "\(name) is not a PDF, JPEG, PNG or ZIP."
+            case .unsupported(let name): "\(name) is not a PDF, JPEG, PNG, HEIC or ZIP."
             case .tooLarge(let name): "\(name) is larger than the website's limit (10 MB a file, 20 MB a ZIP of up to 200 files)."
             case .folderTooLarge: "This folder holds more than 200 MB of reports. Pick a smaller folder, or the reports one at a time."
-            case .folderEmpty: "This folder holds no reports the app can read: no PDF, JPEG or PNG."
+            case .folderEmpty: "This folder holds no reports the app can read: no PDF, JPEG, PNG or HEIC."
             case .folderTooBig: "This folder holds more than 5,000 files. Pick a smaller folder."
             case .empty: "There was nothing in this file the app can read."
             }

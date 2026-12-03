@@ -68,7 +68,7 @@
    "subject": {
     "kind": "bp"
    },
-   "label": "Blood Pressure",
+   "label": "Blood pressure",
    "target": "Target <130/80 mmHg",
    "day": null,
    "latest": null,

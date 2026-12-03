@@ -68,7 +68,7 @@
    "subject": {
     "kind": "bp"
    },
-   "label": "Blood Pressure",
+   "label": "Blood pressure",
    "target": "Target <120/80",
    "day": "2026-11-12",
    "latest": "70/90",

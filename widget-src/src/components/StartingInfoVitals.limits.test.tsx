@@ -36,12 +36,12 @@ function cell(history: ApiMeasurement[], label: string, plan: { age?: number; id
 
 describe('US-12 AC21: the vitals table grades a limit only when certain', () => {
   it('blood pressure "< 125/78" reads with its symbol, has no colour and says the note', () => {
-    expect(cell([row('s', 'systolic_bp', 125, '<'), row('d', 'diastolic_bp', 78)], 'Blood Pressure')).toEqual({ text: '< 125/78', grade: 'none', note: true });
+    expect(cell([row('s', 'systolic_bp', 125, '<'), row('d', 'diastolic_bp', 78)], 'Blood pressure')).toEqual({ text: '< 125/78', grade: 'none', note: true });
   });
 
   it('blood pressure "> 160/< 90" is certainly high; an exact pair as before', () => {
-    expect(cell([row('s', 'systolic_bp', 160, '>'), row('d', 'diastolic_bp', 90, '<')], 'Blood Pressure')).toEqual({ text: '> 160/< 90', grade: 'bad', note: false });
-    expect(cell([row('s', 'systolic_bp', 125), row('d', 'diastolic_bp', 78)], 'Blood Pressure')).toEqual({ text: '125/78', grade: 'warn', note: false });
+    expect(cell([row('s', 'systolic_bp', 160, '>'), row('d', 'diastolic_bp', 90, '<')], 'Blood pressure')).toEqual({ text: '> 160/< 90', grade: 'bad', note: false });
+    expect(cell([row('s', 'systolic_bp', 125), row('d', 'diastolic_bp', 78)], 'Blood pressure')).toEqual({ text: '125/78', grade: 'warn', note: false });
   });
 
   it('weight "> 73" reads with its symbol, has no colour and says the note; "> 90" is certainly red', () => {
@@ -50,7 +50,7 @@ describe('US-12 AC21: the vitals table grades a limit only when certain', () => 
   });
 
   it('no plan: no colour and no note, as an exact value', () => {
-    expect(cell([row('s', 'systolic_bp', 125, '<'), row('d', 'diastolic_bp', 78)], 'Blood Pressure', null)).toEqual({ text: '< 125/78', grade: 'none', note: false });
+    expect(cell([row('s', 'systolic_bp', 125, '<'), row('d', 'diastolic_bp', 78)], 'Blood pressure', null)).toEqual({ text: '< 125/78', grade: 'none', note: false });
   });
 
   it('draws a limit hollow on the trend, off the line, as the phone rows do', () => {
