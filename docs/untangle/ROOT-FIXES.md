@@ -21,7 +21,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R2 | report_feedback's value check uses the scrub's rule | done | nothing (lead H70) | 2090 | |
 | R3 | Erase side steps run after the record write lands | part done | steps 1b (the read rule), 2 (the web order), 3 (the iPhone) (lead S59a) | 2134 | step 1b: a design ruling (orchestrator) |
 | R5 | Every store write takes its erase as an argument | done | nothing (leads H18-H24, H107, H109) | 2070, 2081, 2096, 2104, 2105, 2106, 2128 | |
-| R4 | Off-file leftovers carry the erase they were written under | part done | PR 3 (the stamps) and PR 4 (delete the per-browser key) (lead A23); no longer waits on R5; its files overlap held PR 2155 | 2140, 2182 | |
+| R4 | Off-file leftovers carry the erase they were written under | part done | PR 3 (the stamps) in review, PR 2439 (US-11 AC16); PR 4 (delete the per-browser key, lead A23) left: it edits `ios/engine/cloud.ts` and `app-doors.ts` | 2140, 2182, 2439 | |
 | R6 | Every storage failure carries a typed reason | part done | web: H127's other checks (design first); phone half: H134, M6, S57d (M8 done, PR 2366) | 2085, 2108, 2115, 2116, 2118, 2136, 2188, 2366 | H127: a design; PR 2099 was closed unmerged on 2026-11-27, so its Drive grant check's `drive.ts` is held only by PR 1788 |
 | R7 | iPhone keeps the landed record's erase epoch apart from its drawing | open | leads H113, H130, H200; iPhone erase series, one at a time | none | |
 | R8 | The unsent erase is one persisted owed state | open | leads H119, H120 (H121 waits on words); iPhone erase series | none | |
