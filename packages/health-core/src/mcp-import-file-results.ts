@@ -28,6 +28,7 @@ import { formatRange, getDisplayRange } from './units-display';
 import { reportedToCanonical, UNIT_SWAP_FLOORS } from './units-reported';
 import { comparatorOf } from './lab-limits';
 import { isAlreadyImported } from './import-documents';
+import { documentKey } from './document-rows';
 import type { FileResultsSource } from './mcp-tool-contract';
 import type { ImportBundle, ImportRefusal } from './mcp-import';
 
@@ -73,7 +74,7 @@ export function fileResultsBundle(request: FileResultsSource, file: RoadmapFile,
   if (!isLab && !request.document) {
     return { refusal: `A ${classification.replace(/_/g, ' ')} is filed from its document block: send title, type and date (null if none is printed). Nothing was written.` };
   }
-  const contentHash = request.document?.sha256 ? `sha256-${request.document.sha256}` : '';
+  const contentHash = request.document?.sha256 ? documentKey(request.document.sha256) : '';
   const date = isLab ? request.collectedOn! : request.document?.date ?? null;
   if (isAlreadyImported(file, name, contentHash, date)) return { route: 'assistant', files: [{ name, contentHash, status: 'already_imported', date }], remaining: [] };
 
