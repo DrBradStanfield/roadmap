@@ -109,24 +109,29 @@ final class FirstRunTests: XCTestCase {
         XCTAssertFalse(Offer.offering(backUp: true).prompting, "Back up closes the prompt")
     }
 
-    /// Every cover x offer x hold x erase x count (S48). Only over the bare tabs with no hold from
-    /// this phone's own erase: an erase from elsewhere raises the questions with no offer up, and
-    /// closes the backup prompt or Sync sheet first from every other offer state; with no erase,
-    /// a record not yet counted is counted, whatever the offer.
-    func testAnEraseClosesTheOfferFirst_US25_AC16d() {
+    /// Every cover x offer x hold x sheet x erase x count (S48, S65). Only over the bare tabs with
+    /// no hold from this phone's own erase: an erase from elsewhere closes the backup prompt or Sync
+    /// sheet first from every offer state but idle; with no offer up it waits while any other sheet
+    /// is up, and raises the questions once none is; with no erase, a record not yet counted is
+    /// counted, whatever the offer or sheet.
+    func testAnEraseClosesTheOfferFirstAndWaitsForSheets_US25_AC16d() {
         let covers: [Cover] = [.deciding, .welcome, .questions(.fresh), .questions(.onlyMissing), .questions(.afterErase), .none]
         let offers: [Offer] = [.idle, .offering(backUp: false), .offering(backUp: true), .sync]
         for cover in covers {
             for offer in offers {
                 for holding in [false, true] {
-                    for erased in [false, true] {
-                        for uncounted in [false, true] {
-                            var want: Cover.RecordChange?
-                            if cover == .none, !holding {
-                                want = erased ? (offer == .idle ? .erase : .closeOffer) : uncounted ? .takeCount : nil
+                    for sheetUp in [false, true] {
+                        for erased in [false, true] {
+                            for uncounted in [false, true] {
+                                var want: Cover.RecordChange?
+                                if cover == .none, !holding {
+                                    want = erased ? (offer != .idle ? .closeOffer : sheetUp ? .waitForSheets : .erase)
+                                        : uncounted ? .takeCount : nil
+                                }
+                                let got = Cover.onRecordChange(cover: cover, offer: offer, holding: holding, sheetUp: sheetUp,
+                                                               erasedElsewhere: erased, uncounted: uncounted)
+                                XCTAssertEqual(got, want, "\(cover) x \(offer) x holding \(holding) x sheetUp \(sheetUp) x erased \(erased) x uncounted \(uncounted)")
                             }
-                            let got = Cover.onRecordChange(cover: cover, offer: offer, holding: holding, erasedElsewhere: erased, uncounted: uncounted)
-                            XCTAssertEqual(got, want, "\(cover) x \(offer) x holding \(holding) x erased \(erased) x uncounted \(uncounted)")
                         }
                     }
                 }
@@ -151,15 +156,19 @@ final class FirstRunTests: XCTestCase {
         var counted = (epoch: 0, source: "")
         /// `open`: ShownRecord.open, the source's own record drawn (S72, S73).
         var source = "", open = true, epoch = 0, profile = full
+        /// One of My health's sheets is up (Settings, an edit sheet, the upload; S65).
+        var sheetUp = false
 
         mutating func recordChanged() {
             let erased = source == counted.source && OnboardingSteps.erasedSince(counted.epoch, epoch: epoch, profile: profile)
             let uncounted = source != counted.source && open
-            switch Cover.onRecordChange(cover: cover, offer: offer, holding: false, erasedElsewhere: erased, uncounted: uncounted) {
+            // The window has a sheet up while the offer's or one of My health's is (RootView's sheetUp).
+            let up = sheetUp || offer != .idle
+            switch Cover.onRecordChange(cover: cover, offer: offer, holding: false, sheetUp: up, erasedElsewhere: erased, uncounted: uncounted) {
             case .erase?: cover = Cover.transition(cover, .erased).0
             case .closeOffer?: offer = [.promptClosed, .syncClosed].reduce(offer, Offer.transition)
             case .takeCount?: counted = (epoch, source)
-            case nil: break
+            case .waitForSheets?, nil: break
             }
         }
 
@@ -223,6 +232,22 @@ final class FirstRunTests: XCTestCase {
         phone.erasedOnTheWebsite()
         phone.done()
         XCTAssertEqual(phone.cover, .questions(.afterErase))
+    }
+
+    /// (iv) S65: an erase from the website lands while one of My health's sheets is up (Settings,
+    /// an edit sheet, the upload). The questions wait while it is up, never presented under it,
+    /// and rise when its close (MyDataView's sheetClosed) looks at the record again.
+    func testAnEraseUnderAMyHealthSheetWaitsForItsClose_US25_AC16d() {
+        var phone = Phone()
+        phone.done() // the offer's Sync sheet has gone
+        phone.sheetUp = true
+        phone.erasedOnTheWebsite()
+        XCTAssertEqual(phone.cover, .none, "nothing is presented under the sheet")
+        phone.recordChanged() // another look while it is still up
+        XCTAssertEqual(phone.cover, .none)
+        phone.sheetUp = false
+        phone.sheetGone()
+        XCTAssertEqual(phone.cover, .questions(.afterErase), "the sheet's close raises the questions")
     }
 
     // MARK: The count at a finish (S43)
@@ -371,7 +396,8 @@ final class FirstRunTests: XCTestCase {
         XCTAssertEqual(phone.counted.epoch, 0)
         (phone.open, phone.epoch) = (true, 2)
         let uncounted = phone.source != phone.counted.source && phone.open
-        XCTAssertEqual(Cover.onRecordChange(cover: phone.cover, offer: phone.offer, holding: false, erasedElsewhere: false, uncounted: uncounted),
+        XCTAssertEqual(Cover.onRecordChange(cover: phone.cover, offer: phone.offer, holding: false, sheetUp: false,
+                                            erasedElsewhere: false, uncounted: uncounted),
                        .takeCount, "the opening finds the record uncounted")
         phone.recordChanged()
         XCTAssertEqual(phone.counted.epoch, 2, "the cloud's count")
