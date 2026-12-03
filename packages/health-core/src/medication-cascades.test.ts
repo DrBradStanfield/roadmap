@@ -14,7 +14,7 @@ import { calculateHealthResults } from './calculations';
 import { generateSuggestions } from './suggestions';
 import { weightCascade, lipidCascade } from './medication-cascades';
 import { goldenRecord, type CalculateHealthResults, type GoldenRecord } from './medication-cascades.golden';
-import { MEDICATION_KEYS, UNANSWERED_OF } from './validation';
+import { MEDICATION_KEYS, UNANSWERED_OF } from './upsert-schemas';
 import { medicationsToInputs } from './mappings';
 import {
   GLP1_DRUGS, STATIN_DRUGS, METFORMIN_OPTIONS, EZETIMIBE_OPTIONS, BEMPEDOIC_ACID_OPTIONS, PCSK9I_OPTIONS,

@@ -6,7 +6,7 @@
  */
 import type { FileMedication } from './roadmap-file';
 import { isTakingDrug } from './history-change';
-import { isEscalationKey } from './validation';
+import { isEscalationKey } from './upsert-schemas';
 import { stampInstant } from './merge';
 import { compareRecordedAt } from './measurement-history';
 

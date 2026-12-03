@@ -12,7 +12,8 @@
  * Hand-written checks, not Zod: this runs over every row on every read.
  */
 import { BLOOD_TEST_METRICS } from './mappings';
-import { MEDICATION_KEYS, METRIC_TYPES } from './validation';
+import { METRIC_TYPES } from './validation';
+import { MEDICATION_KEYS } from './upsert-schemas';
 import { LPA_UNITS, UNIT_SYSTEMS } from './units';
 import { ALCOHOL_ANSWERS, isSex } from './types';
 import { isComparator } from './lab-limits';

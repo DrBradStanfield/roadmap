@@ -24,7 +24,7 @@ import type { SyncManager } from './sync-manager';
 import { CANONICAL_UNITS } from './units';
 import { IMPORT_REFUSALS } from './import-hints';
 import { type McpRefusalReason } from './mcp-vocab';
-import { zod3Message } from './validation';
+import { zod3Message } from './zod-message';
 import * as z from './zod';
 import { asText, readableView } from './readable-rows';
 import {

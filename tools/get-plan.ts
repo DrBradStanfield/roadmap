@@ -52,7 +52,7 @@ import {
 import { createEmptyFile, BASE_SCHEMA_VERSION, type RoadmapFile } from '../packages/health-core/src/roadmap-file';
 import type { Suggestion } from '../packages/health-core/src/types';
 import { formatDisplayValue, getDisplayLabel, hasUnitChoice, UNIT_DEFS, type MetricType } from '../packages/health-core/src/units';
-import { zod3Message } from '../packages/health-core/src/validation';
+import { zod3Message } from '../packages/health-core/src/zod-message';
 
 // ---------------------------------------------------------------------------
 // Load — the untrusted-bytes boundary

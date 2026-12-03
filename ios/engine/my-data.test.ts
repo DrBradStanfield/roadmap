@@ -7,7 +7,7 @@ import { metricHistory } from './my-data-forms';
 import { readUnitChoices } from './unit-choices';
 import { applyEditJson, healthWritesJson, planJson, schemaVersion as engineSchemaVersion, screenJson } from './entry';
 import { createLabValue, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { supplementSchema } from '../../packages/health-core/src/validation';
+import { supplementSchema } from '../../packages/health-core/src/upsert-schemas';
 import { stampProfile, upsertSupplement } from '../../packages/health-core/src/state-edits';
 import { mergeFiles } from '../../packages/health-core/src/merge';
 import { gradeWords, savedStatus } from '../../packages/health-core/src/row-grade';
