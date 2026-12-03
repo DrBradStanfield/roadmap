@@ -3,7 +3,8 @@
  * source it names, never a hand edit. The source is read from the working
  * tree while suggestions.ts is unchanged, else from git by its blob id; a
  * shallow clone without that blob skips the full check, and the body hash
- * still catches an edit.
+ * still catches an edit. Skipped inside the weekly mutation run, as the
+ * differential test is: Stryker's workers carry STRYKER_MUTATOR_WORKER.
  */
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -14,6 +15,7 @@ import { FROZEN_PATH, ROOT, SOURCE_PATH, bodyHash, freeze, gitBlobId } from './f
 const frozen = readFileSync(join(ROOT, FROZEN_PATH), 'utf8');
 const [, sha, blob] = frozen.match(/ at ([0-9a-f]{40}) \(blob ([0-9a-f]{40})\)\.\n/) ?? [];
 const HEADER_LINES = 4;
+const UNDER_MUTATION_RUN = process.env.STRYKER_MUTATOR_WORKER !== undefined;
 
 function recordedSource(): string | null {
   const live = readFileSync(join(ROOT, SOURCE_PATH), 'utf8');
@@ -24,9 +26,9 @@ function recordedSource(): string | null {
     return null;
   }
 }
-const source = blob ? recordedSource() : null;
+const source = blob && !UNDER_MUTATION_RUN ? recordedSource() : null;
 
-describe('US-07 AC29: the frozen generateSuggestions is the script\'s output', () => {
+describe.skipIf(UNDER_MUTATION_RUN)('US-07 AC29: the frozen generateSuggestions is the script\'s output', () => {
   it('names its source commit and blob, and its body matches the hash in its header', () => {
     expect(sha, 'the header names the commit').toMatch(/^[0-9a-f]{40}$/);
     const body = frozen.split('\n').slice(HEADER_LINES).join('\n');
