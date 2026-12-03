@@ -62,7 +62,7 @@ interface ValuePageProps {
 
 /** Each tile's explainer on its row's page, by the page's subject (US-62 AC26; TopicPlan.swift
  *  PlanTiles.pages): protein follows weight, as its target does; non-HDL is total cholesterol less HDL. */
-const TILE_PAGES: Record<string, string[]> = {
+export const TILE_PAGES: Record<string, string[]> = {
   weight: ['bmi', 'ibw', 'protein'], waist: ['whtr'], hba1c: ['hba1c'], creatinine: ['egfr'], 'lab:egfr': ['egfr'],
   apob: ['apoB'], ldl: ['ldl'], total_cholesterol: ['nonHdl'], lpa: ['lpa'],
 };
