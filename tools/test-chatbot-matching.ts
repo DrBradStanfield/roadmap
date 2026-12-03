@@ -9,9 +9,11 @@
  * server-module import chain. The prompt + index + model fully determine
  * routing behavior, so sharing those files catches any drift. The one server
  * import is app/lib/matched-content.ts, the Sentry-free loader production uses
- * for matched articles (its only dependency is blog-index.server.ts, so tsx can
- * follow it). It reads from process.cwd(): run from the repo root. The router
- * view and its index block come from app/lib/router-view.ts, as in production.
+ * for matched articles (it and the files it imports reach everything by
+ * relative path, health-core included: blog-index.server.ts deep-imports
+ * measurement-history.ts, so tsx can follow them). It reads from process.cwd():
+ * run from the repo root. The router view and its index block come from
+ * app/lib/router-view.ts, as in production.
  *
  * Each query runs N times; pass = at least one expected handle appears in
  * the intersection of all runs (consistently returned across retries).

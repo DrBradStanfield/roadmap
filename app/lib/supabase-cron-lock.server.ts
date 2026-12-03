@@ -4,6 +4,7 @@
  */
 import * as Sentry from '@sentry/react-router';
 import { supabaseAdmin } from './supabase-client.server';
+import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 
 /** Names of seeded `cron_lock` rows. New crons must add their lock name here AND
  *  seed a row in supabase/rls-policies.sql — typo on either side silently disables
@@ -127,7 +128,7 @@ export async function tryAcquireCronLock(
   // filter below — guard against anything that could contain `,` or `)` so a
   // future caller can't accidentally bypass the lock. The cutoff comes from
   // toISOString, which has neither.
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return 'closed';
+  if (!ISO_DATE.test(today)) return 'closed';
   if (machineId !== null && !SAFE_ID.test(machineId)) {
     reportUnsafeId();
     return 'closed';
