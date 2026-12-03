@@ -79,8 +79,8 @@ describe('bridge contract (US-25 AC18)', () => {
   });
 
   // Append-only: a shipped app decodes each optional door's answer. A door or a field may be added
-  // here; none is ever renamed, retyped or dropped, and a door's arguments never change. One exception: labReviewGroupsJson
-  // left with the first lab import (US-52 AC20); an app that asks for it gets nil from optionalCall.
+  // here; none is ever renamed, retyped or dropped, and a door's arguments never change. An optional door goes only with a bridge
+  // move, which no earlier build crosses: labReviewGroupsJson did (US-52 AC20, ios/architecture.md D3).
   // `bytes`: a door answering a Promise of an ArrayBuffer, not JSON. With no cloud open here it
   // rejects; its bytes answer is pinned in cloud.test.ts (US-73 AC12).
   // `words`: a door answering a Promise of one bare word, never JSON (S50b).

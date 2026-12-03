@@ -230,6 +230,26 @@ export async function resolve(specifier, context, next) {
     expect(manifest().minAppBuild).toBe(11);
   }, 240_000);
 
+  // US-52 AC20: a new bridge's folder holds no manifest, and CI passes no --min-app-build, so its first
+  // release starts at the committed floor rather than 1, which the floor would refuse.
+  it('a bridge\'s first release starts at the floor; one below it still refuses; a later one carries its value', () => {
+    const committed = join(__dirname, '..', 'engine-floor.json');
+    const floor = JSON.parse(readFileSync(committed, 'utf8')).minAppBuild as number;
+    expect(existsSync(join(dir, 'manifest.json'))).toBe(false);
+    const low = probedBuild('2026-10-22T12:00:00Z', ['--floor', committed, '--min-app-build', String(floor - 1)]);
+    expect(low.run.status).not.toBe(0);
+    expect(low.run.stderr).toContain(`is below the floor ${floor}`);
+    expect(low.spawned).toBe('');
+    const first = build('2026-10-22T12:01:00Z', ['--floor', committed]);
+    expect(first.status, first.stderr).toBe(0);
+    expect(manifest().minAppBuild).toBe(floor);
+    const raised = build('2026-10-22T12:02:00Z', ['--floor', committed, '--min-app-build', String(floor + 5)]);
+    expect(raised.status, raised.stderr).toBe(0);
+    const carried = build('2026-10-22T12:03:00Z', ['--floor', committed]);
+    expect(carried.status, carried.stderr).toBe(0);
+    expect(manifest().minAppBuild).toBe(floor + 5);
+  }, 360_000);
+
   // PR 1218 R3: a floor file the build cannot read as a whole number fails closed, never passes.
   // A floor below 1 too (PR 1218 re-check N2, lead H29): no app build is below it, so it guards nothing.
   it('refuses a floor file without a whole-number minAppBuild of at least 1, and keeps the last manifest', () => {

@@ -106,7 +106,7 @@ one contract, which hashes to `40fc97db4ca12547` with the story numbered US-72 i
 `EngineRelease.bridge` and `bridge.test.ts` carry it. The earlier ids `9bf2188d4f963385` and
 `ad98aa80d4353126` never shipped.
 
-**Bridge moved, 2026-12-04 (US-52 AC20; Brad: "do it. delete the stale code. I don't care about cutting the current build off from the over-the-air updates").** The first lab import's three doors, `labReviewJson`, `labSaveSummaryJson` and `cloudLabImport`, left the contract with their code, so it hashes to `0c254b5629ad7d96`; `EngineRelease.bridge` (generated), `bridge.test.ts`, `contract.test.ts` and `cloud-erase-held.test.ts` carry it. Every build cut before it, build 16 (in App Review that day) included, keeps `40fc97db4ca12547`: it runs its bundled engine, or the last release it took from `ios/engine-release/bridge-40fc97db4ca12547/`, and gets no later engine release; it needs the next app build. That folder stays on `main` for them. The first release on the new bridge has no earlier manifest in `bridge-0c254b5629ad7d96/`, so `release-build.mjs` takes `minAppBuild` 1, below the floor in `ios/engine-floor.json` (11), and refuses: the automatic CI release (which passes no `--min-app-build`) fails until one release is cut from the Mac with `--min-app-build` at the floor or above, as after PR 1218 (engine-updates.md); later releases carry that value over.
+**Bridge moved, 2026-12-04 (US-52 AC20; Brad: "do it. delete the stale code. I don't care about cutting the current build off from the over-the-air updates").** The first lab import's three doors, `labReviewJson`, `labSaveSummaryJson` and `cloudLabImport`, left the contract with their code, so it hashes to `0c254b5629ad7d96`; `EngineRelease.bridge` (generated), `bridge.test.ts`, `contract.test.ts` and `cloud-erase-held.test.ts` carry it. Every build cut before it, build 16 (in App Review that day) included, keeps `40fc97db4ca12547`: it runs its bundled engine, or the last release it took from `ios/engine-release/bridge-40fc97db4ca12547/`, and gets no later engine release; it needs the next app build. That folder stays on `main` for them. The first release on the new bridge has no earlier manifest in `bridge-0c254b5629ad7d96/`, so `release-build.mjs` starts its `minAppBuild` at the floor in `ios/engine-floor.json` (11) instead of 1, and the automatic CI release cuts it unattended (`release-engine.test.ts`); later releases carry that value over.
 
 Speed, measured 2026-10-21 (Node 22, esbuild bundle, an Intel iMac, the sample record
 padded to 526 rows; `--jitless` stands in for an app's JavaScriptCore, which runs without a
@@ -340,7 +340,8 @@ A signature means "the key holder approved this bundle", nothing more.
   `HealthEngine.optionalCall`, which answers nil for a door the engine lacks (the feature
   unavailable, never a crash). That nil is the insurance, not the expected path. The frozen
   shapes are append-only (`bridge.test.ts` snapshots each door's arguments and answer), and
-  `EngineSelfTest`'s door list never names one. Enforced:
+  `EngineSelfTest`'s door list never names one. An optional door is removed only together with a
+  bridge move, which no earlier build crosses: `labReviewGroupsJson` left that way (2026-12-04, US-52 AC20). Enforced:
   `bridge.test.ts` (every export is in the contract or an optional door, never both, with its
   arity and argument names) and `EngineBridgeContractTests` (outside the contract and the
   self-test list, in the bundled engine with its arity, and no Swift call to it but through
