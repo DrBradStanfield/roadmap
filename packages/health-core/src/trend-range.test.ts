@@ -1,8 +1,8 @@
 /**
  * US-62 AC8a (Brad 2026-11-09): a small trend line's vertical range is at least ±5% of
  * the latest value, so a tiny change draws nearly flat while a real change fills it.
- * The iPhone's twin (ValueRow.swift `Sparkline.range`) is tested on these same cases in
- * MyDataLayoutTests.testATrendsRangeIsAtLeastFivePercentEachWay_US62_AC8a.
+ * The iPhone's twin (ValueRow.swift `Sparkline.range`) is tested on the cases
+ * trend-range-cases.test.ts generates (MyDataLayoutTests.testATrendsRangeIsAtLeastFivePercentEachWay_US62_AC8a).
  */
 import { describe, expect, it } from 'vitest';
 import { trendRange } from './recent-trend';
