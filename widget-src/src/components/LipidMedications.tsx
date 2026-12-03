@@ -2,11 +2,10 @@
 import { recordedChoice } from './form-kit';
 import type { Placement } from './MyHealth';
 import { STATIN_NAMES, STATIN_DRUGS, EZETIMIBE_OPTIONS, PCSK9I_OPTIONS, BEMPEDOIC_ACID_OPTIONS, type MedicationInputs } from '@roadmap/health-core/types';
-import { medicationsToInputs, type ApiMedication, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
+import { medicationsToInputs, type ApiMedication } from '@roadmap/health-core/mappings';
 import type { LipidMarker } from '@roadmap/health-core/suggestions';
-import type { UnitSystem } from '@roadmap/health-core/units';
 import { lipidCascade } from '@roadmap/health-core/medication-cascades';
-import { MEDICATION_TEXT, escalationOptions, doseOptions, lipidCascadeOn, lipidIntro } from '@roadmap/health-core/medication-form';
+import { MEDICATION_TEXT, escalationOptions, doseOptions, lipidCascadeOn } from '@roadmap/health-core/medication-form';
 
 interface LipidMedicationsProps {
   place: Placement;
@@ -15,17 +14,16 @@ interface LipidMedicationsProps {
   medications: ApiMedication[];
   /** The plan's lipid marker, which sets cascade or flat mode (US-06 AC5). */
   lipidMarker: LipidMarker | null | undefined;
-  /** The unit a field shows in. */
-  fieldUnit: (field: string) => UnitSystem;
+  /** The section's intro from HealthTool's forms (health-core planForms, which the engine draws too). */
+  intro: string;
 }
 
 // Cholesterol medications, for a plan with an elevated lipid marker or any lipid
 // entered. The caller checks both, so My health draws no empty topic (US-62 AC17).
 export function LipidMedications(props: LipidMedicationsProps) {
-  const { place, writeMedication, medications, lipidMarker, fieldUnit } = props;
+  const { place, writeMedication, medications, lipidMarker, intro } = props;
 
-  // health-core's rule, which the engine's answers read too. InputPanel calls it for its hide guard;
-  // called here so TypeScript narrows lipidMarker in the cascade branch.
+  // health-core's rule, which the engine's answers read too; it narrows lipidMarker in the cascade branch.
   const cascadeMode = lipidCascadeOn(lipidMarker);
 
   const medInputs = medicationsToInputs(medications);
@@ -101,7 +99,7 @@ export function LipidMedications(props: LipidMedicationsProps) {
       <div className="section-card">
         <section className="health-section">
           <h4 className="mh-group-label">{MEDICATION_TEXT.lipidTitle}</h4>
-          <p className="health-section-desc">{MEDICATION_TEXT.lipidNeutral}</p>
+          <p className="health-section-desc">{intro}</p>
           {statinDropdown}
           {ezetimibeDropdown}
           {bempedoicAcidDropdown}
@@ -131,7 +129,7 @@ export function LipidMedications(props: LipidMedicationsProps) {
     <div className="section-card">
     <section className="health-section medication-cascade">
       <h4 className="mh-group-label">{MEDICATION_TEXT.lipidTitle}</h4>
-      <p className="health-section-desc">{lipidIntro(lipidMarker, cascade.suggest, (metric) => fieldUnit(METRIC_TO_FIELD[metric]))}</p>
+      <p className="health-section-desc">{intro}</p>
 
       {statinDropdown}
 

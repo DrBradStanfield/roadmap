@@ -376,7 +376,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
   const inputPanelProps = {
     inputs,
-    effectiveInputs,
     onChange: handleInputChange,
     errors: birthRefused ? { ...errors, birthMonth: birthRefused } : errors,
     unitSystem,
@@ -413,6 +412,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     onboarding: { stage: formStage, reached, fullForm, aboutYouLow, profileLeft, answered: answeredIn, rested, left },
     setShowUploadModal,
     planBasis,
+    forms,
     grading,
     // On a phone a chat edit opens the grids, so the filled cell shows (US-62 AC11).
     revealCell,

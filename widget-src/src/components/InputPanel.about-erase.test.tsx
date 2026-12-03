@@ -7,6 +7,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { InputPanel } from './InputPanel';
+import { withForms } from '../testing/panel-forms';
 import { myHealth } from '../testing/my-health-props';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
@@ -16,9 +17,9 @@ afterEach(cleanup);
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: !q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} }));
 
 const inputs = { sex: 'male' as const, heightCm: 180, birthYear: 1960, birthMonth: 1 };
-const props = (aboutYouLow: boolean) => ({
+const props = (aboutYouLow: boolean) => withForms({
   ...myHealth({ settingsOpen: true }), // About you, low, sits in Settings (US-62 AC24)
-  inputs, effectiveInputs: inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si' as const,
+  inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si' as const,
   unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
   labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
   onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), screenings: [],

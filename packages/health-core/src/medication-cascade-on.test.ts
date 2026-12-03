@@ -44,12 +44,13 @@ describe('the medicine intros recommend only while the cascade runs and a step i
   });
 });
 
-// A text check only: the clients' files, comments stripped, hold none of the rule's old copies. It cannot see a
-// copy written another way; the characterisation above sees what each client does.
-it('the web components and the engine hold no copy of the rule or the intros (US-30 AC12)', () => {
+// A text check only: the clients' files, comments stripped, hold none of the rule's old copies, nor (US-30 AC13) a
+// call to the intro builders: the web draws planForms' intro. It cannot see a copy written another way; the
+// characterisation above sees what each client does.
+it('the web components and the engine hold no copy of the rule or the intros (US-30 AC12, AC13)', () => {
   const code = (path: string) => readFileSync(join(__dirname, '../../..', path), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
   for (const path of ['widget-src/src/components/InputPanel.tsx', 'widget-src/src/components/LipidMedications.tsx', 'widget-src/src/components/WeightMedications.tsx', 'ios/engine/my-data-forms.ts']) {
-    for (const copy of [/\.elevated\b/, /MedTrigger\?\.on\b/, /\['glp1', 'glp1_dose'/, /\blipidTargetSentence\b/, /\bweightMedIntro\b/, /\bLIPID_MEDS_IN_STEPS\b/]) {
+    for (const copy of [/\.elevated\b/, /MedTrigger\?\.on\b/, /\['glp1', 'glp1_dose'/, /\blipidTargetSentence\b/, /\bweightMedIntro\b/, /\bLIPID_MEDS_IN_STEPS\b/, /\blipidIntro\b/, /\bweightIntro\b/]) {
       expect(code(path), `${path} ${copy}`).not.toMatch(copy);
     }
   }

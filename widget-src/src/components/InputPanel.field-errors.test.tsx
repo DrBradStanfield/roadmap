@@ -9,6 +9,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, isInaccessible, render, screen } from '@testing-library/react';
 import { InputPanel } from './InputPanel';
+import { withForms } from '../testing/panel-forms';
 import { myHealth } from '../testing/my-health-props';
 import { openAboutYou } from '../testing/health-tool-harness';
 
@@ -29,7 +30,7 @@ function renderPanel({ errors = {}, unitSystem = 'si', onboarding = DONE, previo
   const inputs = onboarding === DONE ? { sex: 'male' as const, heightCm: 180, birthYear: 1960, birthMonth: 1, weightKg: weightKg ?? undefined, psa: 2 } : { heightCm: 180, weightKg: weightKg ?? undefined };
   const props = {
     ...myHealth({ settingsOpen: onboarding === DONE }),
-    inputs, effectiveInputs: inputs, onChange: vi.fn(), errors, unitSystem,
+    inputs, onChange: vi.fn(), errors, unitSystem,
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements, bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
     onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(),
@@ -41,7 +42,7 @@ function renderPanel({ errors = {}, unitSystem = 'si', onboarding = DONE, previo
     onSupplementDelete: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: true, onboarding, planBasis: { age: 66, screeningAge: 66 }, grading: {},
   };
-  const view = render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])} />);
+  const view = render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
   if (onboarding === DONE) openAboutYou(view.container);
   return (id: string) => view.container.querySelector<HTMLInputElement>(`#${id}`)!;
 }
