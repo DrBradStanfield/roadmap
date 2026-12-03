@@ -1861,7 +1861,9 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   `engine/bridge-optional.json` holds the both-way additions that keep it (D3, D14).
   Both are generated from `engine/contract.ts`, the one source (I-2, 2026-11-13):
   edit it, then `npx tsx ios/scripts/gen-contract.ts`; `engine/contract.test.ts` fails
-  when either file differs from what it generates. The same script writes
+  when either file differs from what it generates. Its optional doors live in
+  `engine/contract-optional-doors.ts` and its wire types in `engine/contract-wire.ts`
+  (split 2026-12-03, a pure move; `DOORS` spreads the optional doors in at their old place). The same script writes
   `engine/contract.schema.json` (the bridge, neutral, for any platform's generator) and the
   app's Swift, checked in: `HealthRoadmap/Engine/Generated/EngineContract.swift` (the bridge
   id, the doors list, the wire types: EngineEdit, EditOutcome, UnitConversion and the shapes
