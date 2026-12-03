@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { newRecord } from './my-data';
 import { chatEditsJson } from './entry';
 import type { ChatEditsPreview } from './chat-edits';
-import { readProposedEdits } from '../../packages/health-core/src/chat-edits';
+import { readProposedEdits } from '../../packages/health-core/src/chat-edits-apply';
 import { refuseUnreadableEdits } from '../../packages/health-core/src/chat-edit-refusals';
 import { localDay } from '../../packages/health-core/src/merge';
 

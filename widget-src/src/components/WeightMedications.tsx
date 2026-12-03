@@ -6,7 +6,7 @@ import { GLP1_NAMES, GLP1_DRUGS, SGLT2I_NAMES, SGLT2I_DRUGS, METFORMIN_OPTIONS, 
 import { medicationsToInputs, type ApiMedication } from '@roadmap/health-core/mappings';
 import { weightMedIntro } from '@roadmap/health-core/suggestions';
 import { weightCascade } from '@roadmap/health-core/medication-cascades';
-import { MEDICATION_TEXT, escalationOptions, doseOptions } from '@roadmap/health-core/input-form';
+import { MEDICATION_TEXT, escalationOptions, doseOptions } from '@roadmap/health-core/medication-form';
 
 interface WeightMedicationsProps {
   place: Placement;

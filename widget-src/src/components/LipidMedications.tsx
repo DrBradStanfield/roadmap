@@ -6,7 +6,7 @@ import { medicationsToInputs, type ApiMedication, METRIC_TO_FIELD } from '@roadm
 import { type LipidMarker, LIPID_MEDS_IN_STEPS, lipidTargetSentence } from '@roadmap/health-core/suggestions';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import { lipidCascade } from '@roadmap/health-core/medication-cascades';
-import { MEDICATION_TEXT, escalationOptions, doseOptions } from '@roadmap/health-core/input-form';
+import { MEDICATION_TEXT, escalationOptions, doseOptions } from '@roadmap/health-core/medication-form';
 
 interface LipidMedicationsProps {
   place: Placement;

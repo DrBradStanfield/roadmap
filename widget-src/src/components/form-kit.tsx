@@ -6,7 +6,8 @@ import { describedBy } from '../lib/aria';
 import type { useRangeWait } from '../lib/useRangeWait';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
-import { optionsShowing, type FormOption } from '@roadmap/health-core/input-form';
+import type { FormOption } from '@roadmap/health-core/input-form';
+import { optionsShowing } from '@roadmap/health-core/medication-form';
 
 /** Every surface opens metric history in the local lightbox. */
 export const interceptHistory = (metric: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
