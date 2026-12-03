@@ -19,6 +19,7 @@ import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiMedication, type ApiScre
 import { type UnitSystem, fromCanonicalValue, toCanonicalValue, getDisplayLabel, getDisplayRange, UNIT_DEFS } from '@roadmap/health-core/units';
 import { identityFieldRange } from '@roadmap/health-core/validation';
 import { formatValue } from '@roadmap/health-core/lab-limits';
+import { rowGradeContext } from '@roadmap/health-core/row-grade';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { localDay } from '@roadmap/health-core/merge';
 import { anyScreeningEligible, screeningWrites, readScreening, dexaEligible } from '@roadmap/health-core/input-form';
@@ -166,8 +167,7 @@ export function InputPanel({
   // "All results as a table" shows them; so does a chat edit that filled one.
   const [lpaUnit] = useLpaUnit(unitSystem);
   const rowCtx = useMemo<RowContext>(() => ({
-    grading,
-    plan: planBasis,
+    ...rowGradeContext(grading, planBasis),
     unitOf: m => (m === 'lpa' ? lpaUnit : unitOverrides[METRIC_TO_FIELD[m]] ?? unitSystem),
   }), [grading, planBasis, lpaUnit, unitOverrides, unitSystem]);
   // My data's view state: the open value page, its history entry and the table (lib/useValuePage).

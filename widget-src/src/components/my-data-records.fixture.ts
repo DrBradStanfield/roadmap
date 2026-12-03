@@ -1,4 +1,4 @@
-// The synthetic records My data's characterisation tests feed both clients (US-62 AC45, AC46): ten
+// The synthetic records My data's characterisation tests feed both clients (US-62 AC45, AC48): ten
 // years of values, corrections, limits, a half-pair blood pressure, a day after today, both sexes,
 // no sex, a minor, no height, both unit systems. Built through the iPhone engine's own edits.
 import type { Comparator } from '@roadmap/health-core/lab-limits';

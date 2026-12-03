@@ -30,8 +30,7 @@ import { cellFromSI, cellLabel, limitCellText, type CellUnit } from '../../packa
 import { LIMIT_NOT_GRADED, comparatorOf, formatGradedOrLimit, isComparator, type Comparator } from '../../packages/health-core/src/lab-limits';
 import { groupLabValues, labValueLabel, mixedUnitsNote, savedLabText } from '../../packages/health-core/src/lab-series';
 import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from '../../packages/health-core/src/lab-catalog';
-import { limitUngraded, pressureStatus, valueStatus, type GradeContext, type PressureReading } from '../../packages/health-core/src/row-grade';
-import { knownMinorOf } from '../../packages/health-core/src/calculations';
+import { gradingOf, limitUngraded, pressureStatus, rowGradeContext, valueStatus, type GradeContext, type PressureReading } from '../../packages/health-core/src/row-grade';
 import { screeningNote } from '../../packages/health-core/src/screening-note';
 import { medicationAnnotations, medicationChanges } from '../../packages/health-core/src/medication-annotations';
 
@@ -331,13 +330,9 @@ export function rowText(metric: MetricType, row: { value: number; comparator?: C
   return metric === 'psa' ? formatGradedOrLimit('psa', row.value, 'si', comparator) : limitCellText(metric, row.value, unit, comparator);
 }
 
-/** Whom and against what plan My data's values are graded, as the web's rows grade them (InputPanel.tsx
- *  rowCtx): no adult lines for a known minor (US-07 AC6), and the plan's age, weight target and height. */
+/** Whom and against what plan My data's values are graded: health-core's one rule, the web's too (US-62 AC48). */
 export function gradeContextOf(file: RoadmapFile, now: string, plan: Plan | null): GradeContext {
-  return {
-    grading: knownMinorOf(file.profile, new Date(now)) ? null : { sex: file.profile.sex ?? undefined },
-    plan: plan && { age: plan.results.age, idealBodyWeight: plan.results.idealBodyWeight, heightCm: plan.results.heightCm },
-  };
+  return rowGradeContext(gradingOf(file.profile, new Date(now)), plan?.results ?? null);
 }
 
 /**

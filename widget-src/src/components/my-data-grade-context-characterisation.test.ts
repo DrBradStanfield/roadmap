@@ -1,4 +1,4 @@
-// US-62 AC46 (characterisation, written on main's code before the shared grading-context move): the context a
+// US-62 AC48 (characterisation, written on main's code before the shared grading-context move): the context a
 // My data row is graded in, as the web builds it (HealthTool.tsx: the plan's basis and `grading`, which
 // InputPanel.tsx's rowCtx carries) and as the iPhone engine builds it (my-data-forms.ts gradeContextOf over
 // planOf), for the same records. The web side reads the record through its own store and runs the plan
@@ -6,7 +6,8 @@
 // reads is recorded for each side; the snapshot pins both as on main, and any difference is pinned, not resolved.
 // Run under TZ=UTC, America/Los_Angeles and Pacific/Auckland: one snapshot for all three.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { calculateHealthResults, knownMinorOf } from '@roadmap/health-core/calculations';
+import { calculateHealthResults } from '@roadmap/health-core/calculations';
+import { gradingOf, rowGradeContext } from '@roadmap/health-core/row-grade';
 import { planBasisOf } from '@roadmap/health-core/plan-basis';
 import { validateHealthInputs } from '@roadmap/health-core/validation';
 import { planInputsFrom, withLabEgfr, labEgfrOf } from '@roadmap/health-core/plan';
@@ -61,7 +62,8 @@ async function webContext(file: RoadmapFile) {
   const latest = store.loadLatestMeasurements();
   const previous = latest.previousMeasurements;
   const history = store.loadAllHistory();
-  const { waistCm: _w, systolicBp: _s, diastolicBp: _d, ...confirmed } = inputs;
+  const { waistCm: _w, systolicBp: _s, diastolicBp: _d, ...rest } = inputs;
+  const confirmed: Partial<HealthInputs> = rest;
   const effective = mergeLongitudinalInputs(confirmed, previous);
   const inputDay = (field: keyof HealthInputs, metric: string) => {
     const saved = previous.find((m) => m.metricType === metric);
@@ -81,8 +83,8 @@ async function webContext(file: RoadmapFile) {
       planBasis = planBasisOf(calcInputs, results, now);
     }
   }
-  const grading = knownMinorOf(effective) ? null : { sex: inputs.sex };
-  return { grading, plan: planBasis };
+  // HealthTool's grading and InputPanel's rowCtx, as they call health-core since the move.
+  return rowGradeContext(gradingOf(effective, new Date()), planBasis);
 }
 
 function engineContext(file: RoadmapFile) {
@@ -90,7 +92,7 @@ function engineContext(file: RoadmapFile) {
   return gradeContextOf(view, NOW, planOf(view, NOW, {}));
 }
 
-describe('My data grading context, web and iPhone engine, as built on main (US-62 AC46)', () => {
+describe('My data grading context, web and iPhone engine, as built on main (US-62 AC48)', () => {
   it.each(Object.keys(CASES))('%s', async (name) => {
     const file = CASES[name]();
     await expect(JSON.stringify({ web: print(await webContext(file)), engine: print(engineContext(file)) }, null, 1))
