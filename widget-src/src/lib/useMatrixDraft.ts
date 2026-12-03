@@ -158,15 +158,14 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
     // (a log-off elsewhere since it loaded, a sign-in or switch in another tab,
     // or a page still loading) keeps typed values on screen only and leaves the
     // key alone: it may hold the chosen record's draft (US-11 AC6, AC2c).
-    // The draft under the key from before stamps goes with every write here: this one replaces it (US-11 AC16).
+    // The draft under the key from before stamps goes once this one is stored in its place (US-11 AC16).
     const legacy = legacyKey(storageKey);
     if (ownLogOffHasBegun()) { safeRemoveItem(storageKey); if (legacy) safeRemoveItem(legacy); return; }
     if (!pageOnChosenRecord()) return;
     // A draft another tab wrote under a later erase than this page shows stays as it is (US-11 AC16).
     if (newerThanShown(unstampText(safeGetItem(storageKey) ?? 'null').stamp)) return;
-    if (legacy) safeRemoveItem(legacy);
-    if (holdsText(state)) safeSetItem(storageKey, JSON.stringify(stamped(state)));
-    else safeRemoveItem(storageKey);
+    const replaced = holdsText(state) ? safeSetItem(storageKey, JSON.stringify(stamped(state))) : (safeRemoveItem(storageKey), true);
+    if (legacy && replaced) safeRemoveItem(legacy);
   }, [storageKey, state]);
 
   // An erase, made here or taken in from another device, clears the drafts

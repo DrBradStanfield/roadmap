@@ -1,11 +1,11 @@
 /**
  * Each piece of health data this browser keeps outside the record (a matrix
  * draft, a kept Lp(a) answer, a stored original) is stored with the record it
- * was written under and the erase the page showed then, in the same write:
- * `{ lineage, erase, value }` (US-11 AC16, root fix R4). Erases are ordered
- * only within one record, so a stamp from another record, or none, is judged
- * as the per-browser rule judged it: by the erase this browser last cleared
- * for. A clear removes only what was written under an older erase, so what
+ * was written under, the erase the page showed then and the log-off id the
+ * page loaded with, in the same write: `{ lineage, erase, gen, value }`
+ * (US-11 AC16, root fix R4). Erases are ordered only within one record, so
+ * a stamp from another record, or none, is judged as the per-browser rule
+ * judged it: by the erase this browser last cleared for. A clear removes only what was written under an older erase, so what
  * another tab wrote under that erase stays.
  *
  * Stamped pieces live under their own keys (storage.ts: `_v2` keys and the
@@ -15,9 +15,10 @@
  * copies them over.
  */
 import { eraseLater, readErase } from '@roadmap/health-core/erase-identity';
+import { clearedEraseFor } from './cleared-erase';
 import {
-  BT_TIMELINE_DRAFT_KEY, DOC_KEY_PREFIX, dropDraftsOnScreen, getJson, logOffId, LPA_CHECK_KEPT_KEY, safeGetItem, safeRemoveItem, setJson, VITALS_DRAFT_KEY,
-  type LogOffId,
+  BT_TIMELINE_DRAFT_KEY, DOC_KEY_PREFIX, dropDraftsOnScreen, getJson, logOffId, logOffIdAtLoad, LPA_CHECK_KEPT_KEY, recordOfPage, safeGetItem, safeRemoveItem, setJson,
+  VITALS_DRAFT_KEY, type LogOffId,
 } from './storage';
 
 /** Originals stored before stamps, as bare data URLs. */
@@ -30,18 +31,29 @@ export const legacyKey = (key: string) => (key.endsWith('_v2') ? key.slice(0, -3
 interface Shown { lineage: string; erase: string; unstamped: string | null }
 let shown: () => Shown = () => ({ lineage: '', erase: '', unstamped: null });
 
-/** The data layer names what the page is on once its record opens (roadmap-data.ts). */
-export function readShownFrom(read: () => Shown): void {
-  shown = read;
+/**
+ * Once the page's record opens (roadmap-data.ts): what it is on, then the pass that removes what a log-off or an
+ * older erase of its record left (`clearOwed`: the record session's clear, which keeps the originals it names). A
+ * fallback page stands on the cloud it fell back from, whose draft keys it uses, so it stamps and judges by the erase
+ * this browser last cleared that cloud for; with none kept it restores and rewrites no piece of that cloud.
+ */
+export function startLeftovers(backendId: string, shownErase: () => string, clearOwed: () => void): void {
+  shown = () => {
+    const lineage = recordOfPage() ?? backendId;
+    const kept = clearedEraseFor(lineage);
+    return { lineage, erase: lineage === backendId ? shownErase() : kept ?? '', unstamped: kept };
+  };
+  dropOtherLogOffs();
+  if (leftoversOwed()) clearOwed();
 }
 
 /** `gen`: the log-off id (storage.ts `logOffId`) it was written under, as a sign-in carries it (US-09 AC45). */
 export interface Stamp { lineage: string; erase: string; gen: LogOffId }
 
-/** `value` as stored: with the page's record, the erase it shows and the current log-off id. */
+/** `value` as stored: with the page's record, the erase it shows and the log-off id it loaded with. */
 export function stamped<T>(value: T): Stamp & { value: T } {
   const { lineage, erase } = shown();
-  return { lineage, erase, gen: logOffId(), value };
+  return { lineage, erase, gen: logOffIdAtLoad, value };
 }
 
 /** Written before a log-off made since, by any page: it counts as absent, and goes where it is met. */
@@ -85,7 +97,7 @@ export function newerThanShown(stamp: Stamp | null): boolean {
 
 /** At a page's load: every stamped piece written before a log-off made since, by a page running any code, goes
  *  (US-09 AC2d, US-11 AC16). */
-export function dropOtherLogOffs(): void {
+function dropOtherLogOffs(): void {
   for (const key of [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, ...keysUnder(DOC_KEY_PREFIX)]) {
     const raw = safeGetItem(key);
     if (raw !== null && fromAnotherLogOff(unstampText(raw).stamp)) safeRemoveItem(key);
@@ -95,6 +107,18 @@ export function dropOtherLogOffs(): void {
   const left = answers.filter((entry) => !fromAnotherLogOff(unstamp(entry).stamp));
   if (!left.length) safeRemoveItem(LPA_CHECK_KEPT_KEY);
   else if (left.length < answers.length) setJson(LPA_CHECK_KEPT_KEY, left);
+}
+
+/** Whether a stamped piece on the page's record was written under an older erase than the page shows: a lagging
+ *  tab's, or one an erase made by a page from before stamps left. The load then runs the record's clear. */
+function leftoversOwed(): boolean {
+  const { lineage, erase } = shown();
+  const owed = (stamp: Stamp | null) => !!stamp && stamp.lineage === lineage && readErase(stamp.erase) != null && eraseLater(erase, stamp.erase);
+  const answers = getJson<unknown>(LPA_CHECK_KEPT_KEY);
+  return [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, ...keysUnder(DOC_KEY_PREFIX)].some((key) => {
+    const raw = safeGetItem(key);
+    return raw !== null && owed(unstampText(raw).stamp);
+  }) || (Array.isArray(answers) && answers.some((entry) => owed(unstamp(entry).stamp)));
 }
 
 /** What a clear is for: the record (`lineage`) and its erase, and the erase this browser last cleared it for

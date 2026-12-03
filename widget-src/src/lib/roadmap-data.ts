@@ -22,8 +22,7 @@ import { PROXY_PATH, parseJsonResponse, trackProductEvent } from './server-api';
 import { countRefusedSpellings } from './refused-spellings';
 import { clearLocalStorage } from './storage';
 import { SHOPIFY_SURFACE } from './build-flags';
-import { dropOtherLogOffs, readShownFrom } from './leftover-stamp';
-import { clearedEraseFor } from './cleared-erase';
+import { startLeftovers } from './leftover-stamp';
 import type { StorageAdapter } from '@roadmap/health-core/adapter';
 import type { ScreeningPerson } from '@roadmap/health-core/upload-screening';
 import { SAVE_FAILED, type UploadEngine, type UploadSaveAnswer, type WebSaving, type WebUploadIO } from '../storage/upload-save-store';
@@ -46,9 +45,8 @@ export async function initRoadmapStore(adapter: StorageAdapter, cloudUnreachable
   // The page about to render shows this erase; it moves the mark as it shows
   // another, and the store refuses a write made against an older one (US-16 AC2a).
   store.showErase(store.eraseIdentity);
-  // Each off-file leftover is stored with the record and the erase shown (US-11 AC16).
-  readShownFrom(() => ({ lineage: store?.backendId ?? '', erase: getShownErase(), unstamped: store ? clearedEraseFor(store.backendId) : null }));
-  dropOtherLogOffs();
+  // Each off-file leftover is stored with the record and the erase shown; what a log-off or an erase owes goes (US-11 AC16).
+  startLeftovers(store.backendId, getShownErase, () => store?.clearOffFileData());
   // US-66 AC13: the open moved blood tests into one table and wrote it: counts only, never a name or value.
   void store.bloodTablesUnified.then((report) => { if (report) trackProductEvent('blood_tests_unified', report); });
   // Both surfaces init here, so this is the one place the live re-read starts

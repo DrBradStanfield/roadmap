@@ -128,7 +128,8 @@ export function keepLpaAsIs(id: string): void {
   // them on this page only, as when the browser refuses the store, so the
   // answer still frees Move (AC2e).
   const answer = stamped(id);
-  if (pageOnChosenRecord()) setJson(LPA_CHECK_KEPT_KEY, [...listAt(LPA_CHECK_KEPT_KEY), ...keptHere.values(), answer]);
+  const heldHere = [...keptHere.values()].filter((held) => !olderThanShown(held)); // one from before an erase stays off the device
+  if (pageOnChosenRecord()) setJson(LPA_CHECK_KEPT_KEY, [...listAt(LPA_CHECK_KEPT_KEY), ...heldHere, answer]);
   if (!storedIds().includes(id)) keptHere.set(id, answer);
   for (const onChange of listeners) onChange();
 }

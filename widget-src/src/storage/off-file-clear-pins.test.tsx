@@ -528,6 +528,90 @@ describe('US-11 AC16, US-09 AC2d: each stamped leftover carries the log-off id i
   });
 });
 
+describe('US-11 AC16: a load removes what an older erase of its record left', () => {
+  const left = () => [localStorage.getItem(BT_TIMELINE_DRAFT_KEY), localStorage.getItem(LPA_CHECK_KEPT_KEY)];
+
+  it('a draft and an Lp(a) answer a lagging tab wrote under the older erase, after another tab cleared, do not stay past the next load', async () => {
+    const cloud = await chosenCloud();
+    const x = await openPage(cloud);
+    const y = await openPage(cloud);
+    await eraseElsewhere(cloud);
+    later();
+    expect(await x.store.refreshFromRemote()).toBe(true); // X clears; the kept erase moves
+    y.typeDraft('2.7'); // Y still shows the older erase, and closes before it re-reads
+    y.keepLpa('row-y');
+    expect(left()).not.toContain(null);
+
+    const next = await openPage(cloud);
+    expect(left()).toEqual([null, null]);
+    expect(next.lpaAsks(['row-y'])).toEqual(['row-y']);
+    expect(next.restoredDraft()).toBeNull();
+  });
+
+  it('the same after an erase made by a page from before stamps, which moved the kept erase and left the stamped keys', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    tab.typeDraft('2.7');
+    tab.keepLpa('row-a');
+    await eraseElsewhere(cloud);
+    const { MemoryAdapter } = await import('@roadmap/health-core/memory-adapter');
+    const { eraseIdentityOf } = await import('@roadmap/health-core/erase-identity');
+    const { body } = await new MemoryAdapter(cloud).read(ROADMAP_FILE_NAME);
+    localStorage.setItem('health_roadmap_cleared_erase', JSON.stringify({ lineage: MEMORY, erase: eraseIdentityOf(body as never) }));
+
+    const next = await openPage(cloud);
+    expect(left()).toEqual([null, null]);
+    expect(next.lpaAsks(['row-a'])).toEqual(['row-a']);
+    expect(next.restoredDraft()).toBeNull();
+  });
+
+  it('an on-device page standing in for its cloud restores nothing a lagging tab wrote under the older cloud erase, and stores it as nothing of its own', async () => {
+    const cloud = await chosenCloud();
+    const x = await openPage(cloud);
+    const y = await openPage(cloud);
+    await eraseElsewhere(cloud);
+    later();
+    expect(await x.store.refreshFromRemote()).toBe(true);
+    y.typeDraft('2.7');
+    y.keepLpa('row-y');
+
+    const fallback = await openPage(null, true); // the cloud could not be read
+    expect(fallback.restoredDraft()).toBeNull();
+    expect(fallback.lpaAsks(['row-y'])).toEqual(['row-y']);
+
+    const back = await openPage(cloud);
+    expect(left()).toEqual([null, null]);
+    expect(back.restoredDraft()).toBeNull();
+  });
+});
+
+describe('US-11 AC16: readers meet what the load did not remove', () => {
+  it('a draft or an original from another log-off, met after the load, is absent, and the original goes', async () => {
+    const tab = await openPage(null);
+    const ref = await tab.upload('lipids');
+    const other = (raw: string) => JSON.stringify({ ...JSON.parse(raw), gen: 'another-log-off' });
+    localStorage.setItem(DOC_KEY_PREFIX + ref, other(localStorage.getItem(DOC_KEY_PREFIX + ref)!));
+    localStorage.setItem(BT_TIMELINE_DRAFT_KEY, JSON.stringify({ lineage: 'local', erase: tab.store.shownErase, gen: 'another-log-off', value: JSON.parse(LEGACY_DRAFT) }));
+
+    expect(await tab.readsOriginal(ref)).toBe(false);
+    expect(localStorage.getItem(DOC_KEY_PREFIX + ref)).toBeNull();
+    expect(tab.restoredDraft()).toBeNull();
+  });
+
+  it('a draft from before stamps stays under its old key when the stamped copy cannot be stored', async () => {
+    const tab = await openPage(null);
+    localStorage.setItem(OLD_BT_KEY, LEGACY_DRAFT);
+    const set = Storage.prototype.setItem;
+    const refused = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === BT_TIMELINE_DRAFT_KEY) throw new Error('full');
+      set.call(this, key, value);
+    });
+    expect(tab.restoredDraft()).toBe('2.7');
+    refused.mockRestore();
+    expect(localStorage.getItem(OLD_BT_KEY)).toBe(LEGACY_DRAFT);
+  });
+});
+
 describe('US-11 AC16: stamped leftovers live under their own keys', () => {
   it('a page from before stamps finds none of them under the keys it reads', async () => {
     const tab = await openPage(null);

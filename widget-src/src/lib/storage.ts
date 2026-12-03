@@ -123,9 +123,13 @@ export function ownsOffFileData(storeId: string): boolean {
  *  fallback page, the cloud whose record opened last on a cloud. A page still loading is on no record yet and owns
  *  nothing. useMatrixDraft reads and writes its draft key, and keepLpaAsIs writes its answer, only while it holds. */
 export function pageOnChosenRecord(): boolean {
-  const record = healthWrites.mode === 'device' ? 'local' : healthWrites.mode === 'fallback' ? healthWrites.backend
-    : healthWrites.mode === 'cloud' ? healthWrites.storeId : null;
+  const record = recordOfPage();
   return record !== null && ownsOffFileData(record);
+}
+/** The record this page's off-file data belongs to, as above; null while loading or stopped. */
+export function recordOfPage(): string | null {
+  return healthWrites.mode === 'device' ? 'local' : healthWrites.mode === 'fallback' ? healthWrites.backend
+    : healthWrites.mode === 'cloud' ? healthWrites.storeId : null;
 }
 
 interface StoredData {
@@ -363,7 +367,7 @@ export function logOffId(): LogOffId {
   return safeGetItem(LOG_OFF_ID_KEY);
 }
 /** Read once at load; a page restored from the back-forward cache keeps it and is refused. Do not re-read it on pageshow (US-09 AC2c). */
-const logOffIdAtLoad: LogOffId = logOffId();
+export const logOffIdAtLoad: LogOffId = logOffId();
 /** A synchronous claim, not a mode: set before log-off's first await and never
  *  cleared (the page reloads), so a sign-in finishing during log-off's awaits
  *  is refused even when a full localStorage dropped the new id. It is not
