@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { bloodTestRows } from './blood-tests';
-import { addLabValues, addMeasurement, readRecord } from './mcp-tools';
+import { addLabValues, addMeasurement } from './mcp-tools';
+import { readRecord } from './mcp-read-tools';
 import {
   appendLabValue, appendMeasurement, bulkAppendValues, correctValue, findActiveInSlot, moveBloodTest, placeMeasurement,
   planBloodTestMove, slotIndex, slotKey,

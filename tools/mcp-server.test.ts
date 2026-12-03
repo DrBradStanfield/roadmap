@@ -410,7 +410,7 @@ describe('US-32 — nothing that could reach the network is imported', () => {
     join(here, '..', 'packages', 'health-core', 'src', 'file-adapter.ts'),
     join(here, '..', 'packages', 'health-core', 'src', 'mcp-tools.ts'),
     // Split out of mcp-tools.ts (issue #429): the same guarantee covers the moved code.
-    ...['mcp-tool-contract.ts', 'mcp-feedback.ts', 'mcp-import.ts', 'mcp-import-extract.ts', 'mcp-import-file-results.ts', 'mcp-tool-catalogue.ts', 'mcp-refusals.ts'].map((name) => join(here, '..', 'packages', 'health-core', 'src', name)),
+    ...['mcp-tool-contract.ts', 'mcp-feedback.ts', 'mcp-import.ts', 'mcp-import-extract.ts', 'mcp-import-file-results.ts', 'mcp-tool-catalogue.ts', 'mcp-refusals.ts', 'mcp-read-tools.ts', 'mcp-tool-outputs.ts', 'mcp-tool-definition.ts', 'mcp-tool-catalogue-reads.ts', 'mcp-tool-catalogue-writes.ts', 'mcp-tool-catalogue-imports.ts'].map((name) => join(here, '..', 'packages', 'health-core', 'src', name)),
     join(here, '..', 'packages', 'health-core', 'src', 'plan.ts'),
     // Split out of plan.ts: the same guarantee covers the moved code.
     join(here, '..', 'packages', 'health-core', 'src', 'plan-series.ts'),

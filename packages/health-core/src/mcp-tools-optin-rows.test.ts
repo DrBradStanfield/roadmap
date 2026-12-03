@@ -4,7 +4,8 @@
  * row inside it goes with it. Synthetic tokens and addresses.
  */
 import { describe, expect, it } from 'vitest';
-import { callTool, getPlan, readRecord, redactRecord } from './mcp-tools';
+import { callTool } from './mcp-tools';
+import { getPlan, readRecord, redactRecord } from './mcp-read-tools';
 import { mergeFiles } from './merge';
 import { createEmptyFile, type FileReminderOptIn, type RoadmapFile } from './roadmap-file';
 
