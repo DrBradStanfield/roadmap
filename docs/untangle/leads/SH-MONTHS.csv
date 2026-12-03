@@ -1,0 +1,2 @@
+id,section,title,status,evidence,pr,durability_check,needs_brad
+SH-MONTHS,S6 record edits and iPhone engine,Short month names copied in four files,in progress,"2026-12-04, US-25 AC43: SHORT_MONTHS in record-time.ts, read by colonoscopy-schedule.ts, upload-text.ts, widget-src/src/lib/constants.ts and ios/engine/chat-edits.ts. Left: reminders.ts keeps its own list (not in this PR).",,short-months.test.ts,

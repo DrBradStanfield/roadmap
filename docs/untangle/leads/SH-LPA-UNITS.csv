@@ -1,0 +1,2 @@
+id,section,title,status,evidence,pr,durability_check,needs_brad
+SH-LPA-UNITS,S6 record edits and iPhone engine,iPhone Lp(a) unit list copied from LPA_UNITS,in progress,"2026-12-04, US-25 AC43: shared-constants.json carries LPA_UNITS; RecordStore+Units.swift lpaUnits is checked against it.",,shared-constants.test.ts (Swift declaration read from source) and SharedConstantsTableTests.swift,
