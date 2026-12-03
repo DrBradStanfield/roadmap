@@ -1,0 +1,575 @@
+/* Results Panel */
+.health-results-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 100%;
+}
+
+
+.plan-empty-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+}
+
+.plan-empty-intro {
+  margin: 0;
+  padding: 17px;
+  border: 1px solid #d4ebe4;
+  border-radius: 10px;
+  background: #f1faf6;
+  color: var(--color-gray-dark);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.plan-empty-intro strong {
+  color: var(--color-brand-text);
+  font-weight: 600;
+}
+
+.stat-card--awaiting {
+  background: #fafbfc;
+  box-shadow: none;
+  border: 1px solid #eceff2;
+  color: #9aa1a8;
+}
+
+.stat-card--awaiting .stat-label {
+  color: #b8bfc5;
+}
+
+.stat-card--awaiting .stat-value {
+  color: #c2c8ce;
+  font-weight: 500;
+}
+
+.stat-card--awaiting .stat-status {
+  color: #d3a36d;
+  background: transparent;
+}
+
+.plan-empty-example {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plan-empty-example-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9aa1a8;
+}
+
+.plan-empty-example-card {
+  opacity: 0.6;
+}
+
+.plan-empty-example-card .suggestion-title,
+.plan-empty-example-card .suggestion-desc {
+  color: var(--color-gray-medium);
+}
+
+/* Quick Stats */
+.results-section-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 16px;
+  color: var(--color-gray-dark);
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+/* A lone tile (the onboarding's BMI) spans the row: no void beside it (design re-check 2026-11-06). */
+.stats-grid > .stat-card:only-child {
+  grid-column: 1 / -1;
+}
+
+/* Two tiles a row on a phone. After the base rule, or the base rule wins. A
+   long title ("Ideal Body Weight") wraps rather than spill at 320px. */
+@media (max-width: 768px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .stats-grid .stat-label {
+    white-space: normal;
+  }
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  padding: 16px;
+  border-radius: 8px;
+  text-align: center;
+  min-width: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, grid-column 0.2s ease;
+}
+
+.stat-card-open {
+  grid-column: 1 / -1;
+}
+
+.stat-card-clickable {
+  cursor: pointer;
+}
+
+.stat-card-clickable:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
+}
+
+.stat-detail {
+  width: 100%;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-gray-border);
+  text-align: left;
+  animation: stat-detail-in 0.25s ease-out;
+}
+
+@keyframes stat-detail-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.stat-detail-text {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+  margin: 0 0 6px;
+  white-space: pre-line;
+}
+
+.stat-detail-guidelines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.stat-label {
+  display: block;
+  font-size: 12px;
+  color: var(--color-gray-medium);
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+
+.stat-value {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-heading);
+}
+
+.stat-status {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  margin-top: 4px;
+  /* No tone (IBW's height, the protein rate): neutral gray, as on the iPhone. */
+  color: var(--color-gray-medium);
+}
+
+.stat-status.status-normal {
+  color: var(--color-brand-text);
+}
+
+.stat-status.status-info {
+  color: #d97706;
+}
+
+.stat-status.status-attention {
+  color: #ea580c;
+}
+
+.stat-status.status-urgent {
+  color: #dc2626;
+}
+
+/* Suggestions */
+.suggestions-group {
+  margin-bottom: 20px;
+}
+
+.suggestions-group:last-child {
+  margin-bottom: 0;
+}
+
+.suggestions-group-title {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid;
+}
+
+.suggestions-group-title.urgent {
+  color: var(--color-error);
+  border-color: var(--color-error);
+}
+
+.suggestions-group-title.attention {
+  color: #fd7e14;
+  border-color: #fd7e14;
+}
+
+.suggestions-group-title.info {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.suggestions-group-title.supplements {
+  color: var(--color-brand-text);
+  border-color: var(--color-brand);
+}
+
+.suggestions-group-title.skin {
+  color: #D63384;
+  border-color: #D63384;
+}
+
+/* Suggestion Cards */
+.suggestion-card {
+  background-color: #fff;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 12px;
+  border-left: 4px solid;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  animation: card-enter 0.3s ease backwards;
+}
+
+.suggestion-card:nth-child(2) { animation-delay: 0.05s; }
+.suggestion-card:nth-child(3) { animation-delay: 0.1s; }
+.suggestion-card:nth-child(4) { animation-delay: 0.15s; }
+.suggestion-card:nth-child(5) { animation-delay: 0.2s; }
+.suggestion-card:nth-child(6) { animation-delay: 0.25s; }
+.suggestion-card:nth-child(7) { animation-delay: 0.3s; }
+.suggestion-card:nth-child(8) { animation-delay: 0.35s; }
+
+.suggestion-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* Clickable suggestion body: entire title+description area toggles evidence */
+.suggestion-card-clickable .suggestion-body,
+.suggestion-subsection-clickable .suggestion-body {
+  cursor: pointer;
+}
+
+.suggestion-card-clickable .suggestion-body:hover .suggestion-title,
+.suggestion-subsection-clickable .suggestion-body:hover .suggestion-title {
+  color: var(--color-brand-text);
+}
+.suggestion-attention .suggestion-body:hover .suggestion-title { color: #fd7e14; }
+.suggestion-info .suggestion-body:hover .suggestion-title { color: var(--color-primary); }
+.suggestion-urgent .suggestion-body:hover .suggestion-title { color: var(--color-error); }
+.skin-card .suggestion-body:hover .suggestion-title { color: #D63384; }
+
+.suggestion-card:last-child {
+  margin-bottom: 0;
+}
+
+.suggestion-card.suggestion-urgent {
+  border-left-color: var(--color-error);
+}
+
+.suggestion-card.suggestion-attention {
+  border-left-color: #fd7e14;
+}
+
+.suggestion-card.suggestion-info {
+  border-left-color: var(--color-primary);
+}
+
+.suggestion-card.supplement-card {
+  border-left-color: var(--color-brand);
+}
+
+.suggestion-ingredients {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  list-style: disc;
+  color: var(--color-text-secondary);
+  font-size: 0.9em;
+  line-height: 1.5;
+}
+
+.suggestion-ingredients li {
+  margin: 2px 0;
+}
+
+.supplement-card .suggestion-title a {
+  color: var(--color-brand-text);
+}
+
+.supplement-card .suggestion-title a:hover {
+  color: var(--color-brand-text-hover);
+}
+
+.suggestion-card.skin-card {
+  border-left-color: #D63384;
+}
+
+.skin-card .suggestion-title a {
+  color: #D63384;
+}
+
+.skin-card .suggestion-title a:hover {
+  color: #b02a6e;
+}
+
+/* Suggestion highlight for new/changed recommendations */
+.suggestion-highlight {
+  animation: highlight-fade-in 0.5s ease backwards;
+}
+.suggestion-fade-out {
+  animation: highlight-fade-out 0.5s ease forwards !important;
+}
+@keyframes highlight-fade-in {
+  from { background-color: #fff; }
+}
+@keyframes highlight-fade-out {
+  to { background-color: #fff; }
+}
+.suggestion-urgent.suggestion-highlight,
+.suggestion-urgent .suggestion-highlight { background-color: rgba(220, 53, 69, 0.06); }
+.suggestion-attention.suggestion-highlight,
+.suggestion-attention .suggestion-highlight { background-color: rgba(253, 126, 20, 0.06); }
+.suggestion-info.suggestion-highlight,
+.suggestion-info .suggestion-highlight { background-color: rgba(0, 102, 204, 0.06); }
+.supplement-card.suggestion-highlight { background-color: rgba(0, 163, 139, 0.06); }
+.skin-card.suggestion-highlight { background-color: rgba(214, 51, 132, 0.06); }
+
+/* Grouped suggestion card subsections */
+.grouped-card .grouped-subsections {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.suggestion-subsection:not(:last-child) {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.suggestion-subsection .suggestion-title {
+  margin-bottom: 0.25rem;
+}
+
+.suggestion-subsection .suggestion-desc {
+  margin: 0;
+}
+
+/* US-60: "Reduce alcohol intake"'s Dismiss, and its question. */
+.suggestion-subsection-actions {
+  float: right;
+  margin-left: 8px;
+}
+.suggestion-dismiss {
+  background: none;
+  border: 1px solid var(--color-gray-border);
+  border-radius: 6px;
+  color: var(--color-gray-medium);
+  font-size: 12px;
+  padding: 2px 10px;
+  cursor: pointer;
+  /* 44px to press on every width (live test 2026-11-06: 21px on desktop). */
+  min-height: 44px;
+}
+.suggestion-dismiss:hover { color: var(--color-text-heading); }
+.health-tool .supplement-remove {
+  min-width: 44px;
+  min-height: 44px;
+}
+.upload-modal.alcohol-dialog {
+  max-width: 360px;
+  padding: 20px;
+  text-align: center;
+  font-family: var(--font-family-base); /* portaled outside .health-tool */
+}
+.alcohol-dialog-title {
+  margin: 0 0 16px;
+  font-size: 18px;
+  color: var(--color-text-heading);
+}
+.alcohol-dialog-note {
+  margin: 0 0 16px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-text-heading);
+}
+.alcohol-dialog-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.suggestion-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* US-62 AC15: the iPhone's symbols. A section title's tinted symbol sits
+   before its words; a plan card leads with its category's symbol on a 40px
+   square tinted at 14% (radius 12, as CategoryIcon). */
+.section-icon {
+  display: inline-flex;
+  vertical-align: -3px;
+  margin-right: 8px;
+}
+.suggestion-header-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.category-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.suggestion-badge {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+
+.suggestion-badge.suggestion-urgent {
+  background: #fce4e4;
+  color: var(--color-error);
+}
+
+.suggestion-badge.suggestion-attention {
+  background: #fff3e0;
+  color: #fd7e14;
+}
+
+.suggestion-badge.suggestion-info {
+  background: #e3f2fd;
+  color: var(--color-primary);
+}
+
+.suggestion-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 8px;
+  color: var(--color-text-heading);
+}
+
+.suggestion-desc {
+  font-size: 14px;
+  color: var(--color-gray-medium);
+  margin: 0;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+/* Evidence section: tags + toggle on one line, content below */
+.suggestion-evidence-section {
+  margin-top: 6px;
+}
+
+.suggestion-evidence-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.guideline-tag {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--color-gray-medium);
+  background: var(--color-gray-bg, #f5f5f5);
+  border: 1px solid var(--color-gray-border);
+  border-radius: 10px;
+  padding: 1px 8px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.guideline-tag-clickable {
+  cursor: pointer;
+}
+
+.guideline-tag-clickable:hover {
+  background: var(--color-gray-border);
+}
+
+.evidence-toggle {
+  font-size: 13px;
+  color: var(--color-brand-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.evidence-toggle:hover {
+  text-decoration: underline;
+}
+
+.evidence-reason {
+  font-size: 13px;
+  color: var(--color-gray-medium);
+  line-height: 1.55;
+  margin: 8px 0 4px;
+  white-space: pre-line;
+}
+
+.evidence-refs {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 6px;
+}
+
+.evidence-refs a {
+  font-size: 12px;
+  color: var(--color-brand-text);
+  text-decoration: none;
+  line-height: 1.5;
+}
+
+.evidence-refs a:hover {
+  text-decoration: underline;
+}
+
+/* Evidence links inherit section color */
+.suggestion-attention .evidence-toggle,
+.suggestion-attention .evidence-refs a { color: #fd7e14; }
+.suggestion-info .evidence-toggle,
+.suggestion-info .evidence-refs a { color: var(--color-primary); }
+.suggestion-urgent .evidence-toggle,
+.suggestion-urgent .evidence-refs a { color: var(--color-error); }
+.skin-card .evidence-toggle,
+.skin-card .evidence-refs a { color: #D63384; }
+

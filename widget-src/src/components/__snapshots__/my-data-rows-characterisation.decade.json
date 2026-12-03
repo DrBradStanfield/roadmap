@@ -1,0 +1,375 @@
+{
+ "web": {
+  "weight": {
+   "label": "Weight",
+   "target": "Target 78.0",
+   "day": "2026-11-16",
+   "latest": "78.0",
+   "previous": "79.2",
+   "unit": "kg",
+   "trend": [
+    85,
+    83,
+    81.5,
+    79.2
+   ],
+   "trendLimits": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "status": "ok",
+   "note": null
+  },
+  "waist": {
+   "label": "Waist",
+   "target": "Target <90",
+   "day": "2026-11-07",
+   "latest": "93",
+   "previous": "95",
+   "unit": "cm",
+   "trend": [
+    95,
+    93
+   ],
+   "trendLimits": [
+    false,
+    false
+   ],
+   "status": "warn",
+   "note": null
+  },
+  "hba1c": {
+   "label": "HbA1c",
+   "target": "Normal <39",
+   "day": "2026-08-14",
+   "latest": "39",
+   "previous": "36",
+   "unit": "mmol/mol",
+   "trend": [
+    39,
+    36,
+    39,
+    36,
+    39,
+    36,
+    39
+   ],
+   "trendLimits": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "status": "warn",
+   "note": null
+  },
+  "creatinine": {
+   "label": "Creatinine",
+   "target": "Normal 60–110 µmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "µmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "status": null,
+   "note": null
+  },
+  "apob": {
+   "label": "ApoB",
+   "target": "Optimal <0.50 g/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "g/L",
+   "trend": [],
+   "trendLimits": [],
+   "status": null,
+   "note": null
+  },
+  "ldl": {
+   "label": "LDL Cholesterol",
+   "target": "Optimal <1.4",
+   "day": "2026-11-05",
+   "latest": "< 1.5",
+   "previous": "2.3",
+   "unit": "mmol/L",
+   "trend": [
+    2.4,
+    2.1,
+    2.5,
+    2.2,
+    2.6,
+    2.3,
+    1.5
+   ],
+   "trendLimits": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "status": null,
+   "note": "Printed as a limit, so the plan cannot grade it against its cutoff."
+  },
+  "total_cholesterol": {
+   "label": "Total Cholesterol",
+   "target": "Optimal <3.5 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "status": null,
+   "note": null
+  },
+  "hdl": {
+   "label": "HDL Cholesterol",
+   "target": "Optimal >1.0 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "status": null,
+   "note": null
+  },
+  "triglycerides": {
+   "label": "Triglycerides",
+   "target": "Normal <1.7 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "status": null,
+   "note": null
+  },
+  "lpa": {
+   "label": "Lp(a)",
+   "target": "Normal <75 nmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "nmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "status": null,
+   "note": null
+  },
+  "blood_pressure": {
+   "label": "Blood Pressure",
+   "target": "Target <120/80",
+   "day": "2026-11-10",
+   "latest": "131/84",
+   "previous": "127/80",
+   "unit": "mmHg",
+   "trend": [
+    127,
+    131
+   ],
+   "trendLimits": [
+    false,
+    false
+   ],
+   "status": "bad",
+   "note": null
+  },
+  "lab:vitamin_d": {
+   "label": "Vitamin D (25-OH)",
+   "target": null,
+   "day": "2026-11-06",
+   "latest": "< 30",
+   "previous": "75",
+   "unit": "nmol/L",
+   "trend": [
+    60,
+    75,
+    30
+   ],
+   "trendLimits": [
+    false,
+    false,
+    true
+   ],
+   "status": null,
+   "note": null
+  }
+ },
+ "engine": {
+  "weight": {
+   "label": "Weight",
+   "target": "Target 78.0",
+   "day": "2026-11-16",
+   "latest": "78.0",
+   "previous": "79.2",
+   "unit": "kg",
+   "trend": [
+    85,
+    83,
+    81.5,
+    79.2
+   ],
+   "status": "ok",
+   "note": null
+  },
+  "waist": {
+   "label": "Waist",
+   "target": "Target <90",
+   "day": "2026-11-07",
+   "latest": "93",
+   "previous": "95",
+   "unit": "cm",
+   "trend": [
+    95,
+    93
+   ],
+   "status": "warn",
+   "note": null
+  },
+  "blood_pressure": {
+   "label": "Blood pressure",
+   "target": "Target <120/80",
+   "day": "2026-11-14",
+   "latest": "138/–",
+   "previous": null,
+   "unit": "mmHg",
+   "trend": [
+    127,
+    131,
+    138
+   ],
+   "status": null,
+   "note": null
+  },
+  "hba1c": {
+   "label": "HbA1c",
+   "target": "Normal <39",
+   "day": "2026-08-14",
+   "latest": "39",
+   "previous": "36",
+   "unit": "mmol/mol",
+   "trend": [
+    39,
+    36,
+    39,
+    36,
+    39,
+    36,
+    39
+   ],
+   "status": "warn",
+   "note": null
+  },
+  "creatinine": {
+   "label": "Creatinine",
+   "target": "Normal 60–110 µmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "µmol/L",
+   "trend": [],
+   "status": null,
+   "note": null
+  },
+  "apob": {
+   "label": "ApoB",
+   "target": "Optimal <0.50 g/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "g/L",
+   "trend": [],
+   "status": null,
+   "note": null
+  },
+  "ldl": {
+   "label": "LDL Cholesterol",
+   "target": "Optimal <1.4",
+   "day": "2026-11-05",
+   "latest": "< 1.5",
+   "previous": "2.3",
+   "unit": "mmol/L",
+   "trend": [
+    2,
+    2.4,
+    2.1,
+    2.5,
+    2.2,
+    2.6,
+    2.3
+   ],
+   "status": null,
+   "note": "Printed as a limit, so the plan cannot grade it against its cutoff."
+  },
+  "total_cholesterol": {
+   "label": "Total Cholesterol",
+   "target": "Optimal <3.5 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "status": null,
+   "note": null
+  },
+  "hdl": {
+   "label": "HDL Cholesterol",
+   "target": "Optimal >1.0 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "status": null,
+   "note": null
+  },
+  "triglycerides": {
+   "label": "Triglycerides",
+   "target": "Normal <1.7 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "status": null,
+   "note": null
+  },
+  "lpa": {
+   "label": "Lp(a)",
+   "target": "Normal <75 nmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "nmol/L",
+   "trend": [],
+   "status": null,
+   "note": null
+  },
+  "lab:vitamin_d": {
+   "label": "Vitamin D (25-OH)",
+   "target": null,
+   "day": "2026-11-06",
+   "latest": "< 30",
+   "previous": "75",
+   "unit": "nmol/L",
+   "trend": [
+    60,
+    75
+   ],
+   "status": null,
+   "note": null
+  }
+ }
+}

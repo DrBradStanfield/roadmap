@@ -38,8 +38,8 @@ import { isAlreadyImported, type ImportedMatch } from './import-documents';
 import { DOCUMENT_TYPES, type DocumentType, PRESSURE_ORDER, pressureInverted } from './validation';
 import * as z from './zod';
 import { isReadableRow } from './readable-rows';
+import { importFileOutput } from './mcp-tool-outputs';
 import {
-  importFileOutput,
   MAX_DOCUMENT_TEXT,
   MAX_IMPORT_CANDIDATES,
   MAX_UNRECOGNIZED_LINE_LENGTH,

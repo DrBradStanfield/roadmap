@@ -28,7 +28,7 @@ import { type RowTarget, rowTarget } from '../../packages/health-core/src/row-ta
 import { gradeWords, limitUngraded, pressureStatus, valueStatus, type GradeContext, type GradeStatus, type PressureReading } from '../../packages/health-core/src/row-grade';
 import { labTestSeries } from '../../packages/health-core/src/lab-series';
 import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from '../../packages/health-core/src/lab-catalog';
-import { trendWindow } from '../../packages/health-core/src/recent-trend';
+import { dayReadings, trendReadings } from '../../packages/health-core/src/day-readings';
 import { isAlcoholAnswer, type AlcoholAnswer } from '../../packages/health-core/src/types';
 import { readableView, unreadableNote } from '../../packages/health-core/src/readable-rows';
 import {
@@ -41,7 +41,7 @@ import { applyChatEdit } from './chat-edits';
 import { EDIT, type Edit, type RefusalReason } from './contract';
 import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from './unit-choices';
 import { cellFromSI, cellLabel, cellRange, isLpaUnit, labRangeMessage, type CellUnit } from '../../packages/health-core/src/cell-unit';
-import { LIMIT_NOT_GRADED, comparatorOf, isComparator } from '../../packages/health-core/src/lab-limits';
+import { LIMIT_NOT_GRADED, comparatorOf } from '../../packages/health-core/src/lab-limits';
 
 /** One row of Vitals or Blood tests: the plan's current value, if any, in the user's units. */
 export interface MyDataRow {
@@ -233,9 +233,12 @@ export function newRecord(now: string, deviceId: string, locale: string, timeZon
  *  that has it passes it, so the forms are not planned twice (entry.ts screenJson). */
 export function myData(file: RoadmapFile, now = new Date().toISOString(), choices: UnitChoices = {}, plan: Plan | null = planOf(file, now, choices)): MyData & FormsView {
   const system = unitsOf(file);
-  const current = new Map(latestActivePerMetric(currentValueRows(file)).map((row) => [row.metricType, row]));
-  const days = activeDays(file);
-  const trend = trends(days, now, (metric, valueSI) => cellFromSI(metric as MetricType, valueSI, cellUnitFor(file, metric, choices)));
+  const values = currentValueRows(file);
+  const current = new Map(latestActivePerMetric(values).map((row) => [row.metricType, row]));
+  const days = dayReadings(values);
+  // As Apple Health, the recent days' exact values (US-25 AC17f), in the user's units; a limit is no point (US-12 AC20).
+  const trendOf = (metric: string) => trendReadings(days.get(metric) ?? [], new Date(now), true)
+    .map((reading) => cellFromSI(metric as MetricType, reading.value, cellUnitFor(file, metric, choices)));
   // What the web's rows grade against (InputPanel.tsx rowCtx): none for a known minor (US-07 AC6),
   // and the plan's age, weight target and height once there is a plan.
   const graded = gradeContextOf(file, now, plan);
@@ -244,7 +247,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
     const latest = current.get(metric);
     const shown = cellUnitFor(file, metric, choices);
     const day = latest?.recordedAt.slice(0, 10);
-    const before = day && [...(days.get(metric)?.keys() ?? [])].filter((d) => d < day).sort().at(-1);
+    const before = day && days.get(metric)?.find((reading) => reading.day < day);
     return {
       metric,
       label: METRIC_LABELS[metric] ?? metric,
@@ -252,10 +255,10 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
       latest: latest
         ? { id: latest.id, value: rowText(metric as MetricType, latest, shown), day: latest.recordedAt.slice(0, 10) }
         : null,
-      trend: trend.get(metric) ?? [],
+      trend: trendOf(metric),
       switchable: SWITCHABLE.has(metric),
       target: rowTarget(metric as MetricType, shown, grading, basis)?.[latest ? 'bare' : 'alone'] ?? null,
-      previous: before ? rowText(metric as MetricType, days.get(metric)!.get(before)!, shown) : null,
+      previous: before ? rowText(metric as MetricType, before, shown) : null,
       ...gradeOf(latest ? valueStatus(metric as MetricType, latest.value, graded, comparatorOf(latest).comparator) : null, metric),
       note: latest && ungradedLimit(metric as MetricType, latest, graded) ? LIMIT_NOT_GRADED : null,
     };
@@ -277,7 +280,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
       alcohol: isAlcoholAnswer(file.profile.alcohol) ? file.profile.alcohol : null,
     },
     // Blood pressure is one row, as the web's matrix shows it: the newest day's pair.
-    vitals: [...VITAL_METRICS.filter((metric) => metric !== 'systolic_bp' && metric !== 'diastolic_bp').map(row), pressureRow(file, trend, rowTarget('blood_pressure', 'si', grading, basis), graded)],
+    vitals: [...VITAL_METRICS.filter((metric) => metric !== 'systolic_bp' && metric !== 'diastolic_bp').map(row), pressureRow(file, trendOf('systolic_bp'), rowTarget('blood_pressure', 'si', grading, basis), graded)],
     // PSA is asked for under prostate screening on the web, not with the blood tests.
     bloodTests: BLOOD_TEST_METRICS.filter((metric) => metric !== 'psa').map(row),
     // The web asks for PSA under screening and never colours it.
@@ -470,7 +473,7 @@ function typedRangeMessage(metric: string, typed: number, unit: CellUnit, refusa
 }
 
 /** The Vitals row for blood pressure: the newest day's pair, from the history's own pairing. */
-function pressureRow(file: RoadmapFile, trend: Map<string, number[]>, target: RowTarget | null, graded: GradeContext): MyDataRow {
+function pressureRow(file: RoadmapFile, trend: number[], target: RowTarget | null, graded: GradeContext): MyDataRow {
   const shown = new Map<string, PressureReading>();
   const { label, unit, rows } = pressureHistory(file, [], shown);
   const active = rows.filter((row) => row.status === 'active');
@@ -486,7 +489,7 @@ function pressureRow(file: RoadmapFile, trend: Map<string, number[]>, target: Ro
   return {
     metric: BLOOD_PRESSURE, label, unit,
     latest: newest ? { id: newest.id, value: newest.value, day: newest.day } : null,
-    trend: trend.get('systolic_bp') ?? [],
+    trend,
     switchable: false,
     target: target?.[newest ? 'bare' : 'alone'] ?? null,
     previous: previous?.value ?? null,
@@ -506,35 +509,4 @@ function labTestRows(file: RoadmapFile, now: string): MyDataRow[] {
   return labTestSeries(file.labValues, new Date(now)).map(({ seriesKey, label, unit, latest, previous, target, trend }) => ({
     metric: seriesKey, series: 'lab', label, unit, latest, trend, switchable: false, target, previous, ...gradeOf(null, seriesKey), note: null,
   }));
-}
-
-/** A current value: a vital, or a core blood-test row shaped as one (US-66 AC7). */
-type ValueRow = ReturnType<typeof currentValueRows>[number];
-
-/** Each metric's active row per day (the slot's first, as findActiveInSlot reads it), in one pass:
- *  the vitals and the core blood-test rows (US-66 AC7). */
-function activeDays(file: RoadmapFile): Map<string, Map<string, ValueRow>> {
-  const byMetric = new Map<string, Map<string, ValueRow>>();
-  for (const row of currentValueRows(file)) {
-    const days = byMetric.get(row.metricType) ?? new Map<string, ValueRow>();
-    byMetric.set(row.metricType, days);
-    const day = row.recordedAt.slice(0, 10);
-    if (!days.has(day)) days.set(day, row);
-  }
-  return byMetric;
-}
-
-/** Every metric's trend, from `activeDays`, oldest first. As Apple Health, the last 30 days (today, the
- *  phone's local day, and the 29 before), or the last seven days however old when those 30
- *  hold fewer than two (US-25 AC17f). A day after today (an import that kept another zone's
- *  offset) is left out of both, as the phone leaves out a night dated after today. */
-function trends(byMetric: Map<string, Map<string, ValueRow>>, now: string, shown: (metric: string, valueSI: number) => number): Map<string, number[]> {
-  const recent = trendWindow(new Date(now));
-  const out = new Map<string, number[]>();
-  for (const [metric, days] of byMetric) {
-    // A day whose row is a lab limit has no exact value to draw (US-12 AC20).
-    const exact = [...days.keys()].filter((day) => !isComparator(days.get(day)!.comparator)).sort();
-    out.set(metric, recent(exact, (day) => day).map((day) => shown(metric, days.get(day)!.value)));
-  }
-  return out;
 }
