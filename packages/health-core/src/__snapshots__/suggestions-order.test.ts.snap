@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`US-07 AC28: the plan's card order, record by record > each record's cards, in order, with priority and category 1`] = `
+exports[`US-07 AC29: the plan's card order, record by record > each record's cards, in order, with priority and category 1`] = `
 {
   "ApoB on target, LDL above it: still the lipid diet": [
     "protein-target info nutrition",

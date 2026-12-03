@@ -1,5 +1,5 @@
 /**
- * US-07 AC28: suggestions-frozen.ts is the freeze script's output for the
+ * US-07 AC29: suggestions-frozen.ts is the freeze script's output for the
  * source it names, never a hand edit. The source is read from the working
  * tree while suggestions.ts is unchanged, else from git by its blob id; a
  * shallow clone without that blob skips the full check, and the body hash
@@ -26,7 +26,7 @@ function recordedSource(): string | null {
 }
 const source = blob ? recordedSource() : null;
 
-describe('US-07 AC28: the frozen generateSuggestions is the script\'s output', () => {
+describe('US-07 AC29: the frozen generateSuggestions is the script\'s output', () => {
   it('names its source commit and blob, and its body matches the hash in its header', () => {
     expect(sha, 'the header names the commit').toMatch(/^[0-9a-f]{40}$/);
     const body = frozen.split('\n').slice(HEADER_LINES).join('\n');

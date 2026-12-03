@@ -1,5 +1,5 @@
 /**
- * US-07 AC28 (A2-2 PR 0): while generateSuggestions is split into one card
+ * US-07 AC29 (A2-2 PR 0): while generateSuggestions is split into one card
  * builder per domain, the live function must return exactly what the frozen
  * copy of the old one returns: the whole array after withEvidence, compared as
  * JSON, so order, ids and every field count. The inputs are generated
@@ -46,7 +46,7 @@ afterAll(() => {
   else process.env.TZ = startZone;
 });
 
-describe('US-07 AC28: the live plan matches the frozen plan, card for card', () => {
+describe('US-07 AC29: the live plan matches the frozen plan, card for card', () => {
   it('every threshold, just below, at and just above, over five records', () => expectSame(thresholdCases()));
   it('every lab printed as a limit, either way, at and beside its cutoffs, and each lab left out', () => expectSame(limitCases()));
   it('sex, known and unknown age, a known minor, both unit systems, each per-metric override, half and swapped blood pressure', () => expectSame(demographicCases()));

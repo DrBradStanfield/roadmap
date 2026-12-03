@@ -1,5 +1,5 @@
 /**
- * US-07 AC28: the plan's card order, pinned on today's main before
+ * US-07 AC29: the plan's card order, pinned on today's main before
  * generateSuggestions is split into one builder per domain (A2-2). For a fixed
  * list of named records, the snapshot holds each record's cards in order: id,
  * priority and category. Every card id the code can emit appears in at least
@@ -154,7 +154,7 @@ function emittableIds(): string[] {
 
 const order = (s: Suggestion[]) => s.map((c) => `${c.id} ${c.priority} ${c.category}`);
 
-describe('US-07 AC28: the plan\'s card order, record by record', () => {
+describe('US-07 AC29: the plan\'s card order, record by record', () => {
   const plans = Object.fromEntries(Object.entries(RECORDS).map(([name, r]) => [name, plan(r)]));
 
   it('each record\'s cards, in order, with priority and category', () => {
