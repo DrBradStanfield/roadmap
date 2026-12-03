@@ -11,12 +11,6 @@ export function showAllValues(): void {
   if (button) fireEvent.click(button);
 }
 
-/** `showAllValues` after a render, passing the render's result through. */
-export function showingAll<T>(rendered: T): T {
-  showAllValues();
-  return rendered;
-}
-
 /** A file the list read with nothing to say: its plain status, not a reason. */
 const READ_STATUS = 'Read';
 
