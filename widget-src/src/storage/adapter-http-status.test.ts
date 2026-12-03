@@ -9,7 +9,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { DropboxAdapter } from './dropbox';
-import { GoogleDriveAdapter, DRIVE_FILE_SCOPE } from './drive';
+import { GoogleDriveAdapter } from './drive';
+import { DRIVE_FILE_SCOPE } from './drive-config';
 import { failureTags } from '../lib/error-diagnostics';
 
 const STATUSES: Array<[number, string]> = [[400, '4xx'], [401, '401'], [429, '429'], [503, '5xx']];
