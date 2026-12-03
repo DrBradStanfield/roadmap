@@ -124,10 +124,11 @@ describe('the plan, web page and computePlan, as built on main (US-30 AC9)', () 
     await expect(JSON.stringify(printed, null, 1)).toMatchFileSnapshot(`./__snapshots__/plan-characterisation.${name}.json`);
   });
 
-  // US-30 AC10: the page plans through the shared function, never its own validate, strip or calculate,
-  // so the snapshots above, whose web side calls planFromInputs, read what HealthTool runs.
-  it('HealthTool plans through planFromInputs alone', () => {
-    const code = readFileSync(join(__dirname, 'HealthTool.tsx'), 'utf8');
+  // US-30 AC10, a text check only: HealthTool.tsx's code, comments stripped, names `planFromInputs(` exactly once
+  // and none of the five step names below. It cannot see the call's arguments, whether its result is used, or
+  // planning moved into another module; HealthTool.plan-from-inputs.test.tsx checks the call and its use on the page.
+  it('HealthTool.tsx calls planFromInputs once and names none of the steps it holds', () => {
+    const code = readFileSync(join(__dirname, 'HealthTool.tsx'), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
     expect(code.match(/\bplanFromInputs\(/g)).toHaveLength(1);
     for (const own of ['calculateHealthResults', 'planInputsFrom', 'validateHealthInputs', 'planBasisOf', 'planPsa']) expect(code, own).not.toMatch(new RegExp(`\\b${own}\\b`));
   });
