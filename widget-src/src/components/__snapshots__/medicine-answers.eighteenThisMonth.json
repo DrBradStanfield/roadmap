@@ -1,0 +1,178 @@
+{
+ "differ": {},
+ "introDiffer": {},
+ "answers": {
+  "glp1=dulaglutide": {
+   "cascade": false,
+   "writes": [
+    "glp1=dulaglutide 0.75mg"
+   ]
+  },
+  "glp1=no": {
+   "cascade": false,
+   "writes": [
+    "glp1=no"
+   ]
+  },
+  "glp1=not_tolerated": {
+   "cascade": false,
+   "writes": [
+    "glp1=not_tolerated"
+   ]
+  },
+  "glp1=other": {
+   "cascade": false,
+   "writes": [
+    "glp1=other"
+   ]
+  },
+  "glp1=semaglutide_injection": {
+   "cascade": false,
+   "writes": [
+    "glp1=semaglutide_injection 0.25mg"
+   ]
+  },
+  "glp1=semaglutide_oral": {
+   "cascade": false,
+   "writes": [
+    "glp1=semaglutide_oral 3mg"
+   ]
+  },
+  "glp1=tirzepatide": {
+   "cascade": false,
+   "writes": [
+    "glp1=tirzepatide 2.5mg"
+   ]
+  },
+  "metformin=ir_1000": {
+   "cascade": false,
+   "writes": [
+    "metformin=ir_1000"
+   ]
+  },
+  "metformin=ir_1500": {
+   "cascade": false,
+   "writes": [
+    "metformin=ir_1500"
+   ]
+  },
+  "metformin=ir_2000": {
+   "cascade": false,
+   "writes": [
+    "metformin=ir_2000"
+   ]
+  },
+  "metformin=ir_500": {
+   "cascade": false,
+   "writes": [
+    "metformin=ir_500"
+   ]
+  },
+  "metformin=no": {
+   "cascade": false,
+   "writes": [
+    "metformin=no"
+   ]
+  },
+  "metformin=not_tolerated": {
+   "cascade": false,
+   "writes": [
+    "metformin=not_tolerated"
+   ]
+  },
+  "metformin=xr_1000": {
+   "cascade": false,
+   "writes": [
+    "metformin=xr_1000"
+   ]
+  },
+  "metformin=xr_1500": {
+   "cascade": false,
+   "writes": [
+    "metformin=xr_1500"
+   ]
+  },
+  "metformin=xr_2000": {
+   "cascade": false,
+   "writes": [
+    "metformin=xr_2000"
+   ]
+  },
+  "metformin=xr_500": {
+   "cascade": false,
+   "writes": [
+    "metformin=xr_500"
+   ]
+  },
+  "sglt2i=canagliflozin": {
+   "cascade": false,
+   "writes": [
+    "sglt2i=canagliflozin 100mg"
+   ]
+  },
+  "sglt2i=dapagliflozin": {
+   "cascade": false,
+   "writes": [
+    "sglt2i=dapagliflozin 5mg"
+   ]
+  },
+  "sglt2i=empagliflozin": {
+   "cascade": false,
+   "writes": [
+    "sglt2i=empagliflozin 10mg"
+   ]
+  },
+  "sglt2i=no": {
+   "cascade": false,
+   "writes": [
+    "sglt2i=no"
+   ]
+  },
+  "sglt2i=not_tolerated": {
+   "cascade": false,
+   "writes": [
+    "sglt2i=not_tolerated"
+   ]
+  },
+  "statin=atorvastatin": {
+   "cascade": true,
+   "writes": [
+    "statin=atorvastatin 10mg"
+   ]
+  },
+  "statin=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "statin=not_tolerated"
+   ]
+  },
+  "statin=pitavastatin": {
+   "cascade": true,
+   "writes": [
+    "statin=pitavastatin 1mg"
+   ]
+  },
+  "statin=pravastatin": {
+   "cascade": true,
+   "writes": [
+    "statin=pravastatin 20mg"
+   ]
+  },
+  "statin=rosuvastatin": {
+   "cascade": true,
+   "writes": [
+    "statin=rosuvastatin 5mg"
+   ]
+  },
+  "statin=simvastatin": {
+   "cascade": true,
+   "writes": [
+    "statin=simvastatin 10mg"
+   ]
+  }
+ },
+ "intros": {
+  "lipid-medications": "Your LDL-c is 4.0 mmol/L. Guidelines set goals by heart risk. Dr Brad aims for below 1.4 mmol/L, the guideline goal for very high risk. In addition to a great diet, cholesterol-lowering medications can be added in steps, each one to discuss with your doctor.",
+  "weight-medications": "Are you currently taking any weight or diabetes medications? Recording these helps track your health over time. Discuss any you take with your doctor."
+ }
+}
