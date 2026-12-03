@@ -1,0 +1,76 @@
+import CryptoKit
+import SwiftUI
+import XCTest
+@testable import HealthRoadmap
+
+/// US-25 AC42: the phone's hand-held copies of health-core values equal the table generated
+/// from health-core (packages/health-core/src/__fixtures__/shared-constants.json, made by
+/// shared-constants.test.ts and copied here by ios/scripts/build-engine.mjs). The phone keeps
+/// them as native constants; this test is the pin. A table hash other than this one fails, so
+/// a changed table never passes unread; shared-constants.test.ts checks the same hash in CI.
+final class SharedConstantsTableTests: XCTestCase {
+    private typealias Row = [String: Any]
+    /// SHA-256 of the table file's bytes these copies were checked against. After a regenerated
+    /// table, check the copies against each changed value, then update this pin.
+    static let tableSHA256 = "f2d4b7a3571ebef51759c4cc0ac1677273c6a4eff5d1885f354061b4515553c3"
+
+    private func table() throws -> Row {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
+                                "the table is missing; run ios/scripts/build-engine.mjs")
+        let data = try Data(contentsOf: url)
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        XCTAssertEqual(hash, Self.tableSHA256, "the table changed: check the copies, then update tableSHA256")
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? Row)
+    }
+
+    private func range(_ row: Any?) throws -> ClosedRange<Int> {
+        let row = try XCTUnwrap(row as? Row)
+        return try XCTUnwrap(row["min"] as? Int)...XCTUnwrap(row["max"] as? Int)
+    }
+
+    func testTheBirthPickerBoundsAreHealthCores_US25_AC42() throws {
+        let table = try table()
+        XCTAssertEqual(DayText.earliestBirthYear, table["birthYearMin"] as? Int, "BIRTH_YEAR_MIN")
+        XCTAssertEqual(DayText.birthYears(now: Date()).last, DayText.earliestBirthYear)
+        let cases = try XCTUnwrap(table["latestBirthMonth"] as? [Row])
+        XCTAssertFalse(cases.isEmpty)
+        for row in cases {
+            let now = try XCTUnwrap(ISO8601DateFormatter().date(from: try XCTUnwrap(row["now"] as? String)))
+            let year = try XCTUnwrap(row["year"] as? Int)
+            XCTAssertEqual(DayText.latestBirthMonth(year: year, now: now), row["month"] as? Int, "\(year) at \(row["now"] ?? "")")
+        }
+    }
+
+    func testTheHeightWheelsAreHealthCores_US25_AC42() throws {
+        let table = try table()
+        XCTAssertEqual(FeetInchesSheet.feetRange, try range(table["heightFeet"]), "feet across UNIT_DEFS' height range")
+        XCTAssertEqual(FeetInchesSheet.inchesRange, try range(table["heightInches"]), "inches")
+    }
+
+    func testTheBloodPressurePauseIsHealthCores_US25_AC42() throws {
+        let ms = try XCTUnwrap(try table()["advancePauseMs"] as? Int)
+        XCTAssertEqual(SystolicAdvance.pause, .milliseconds(ms), "ADVANCE_PAUSE_MS")
+    }
+
+    /// Only the light values: the web defines no dark ones, and the phone keeps its own.
+    func testThePaletteLightValuesAreHealthCores_US25_AC42() throws {
+        let table = try table()
+        let tints = try XCTUnwrap(table["metricTint"] as? [String: String])
+        XCTAssertFalse(tints.isEmpty)
+        var expected = tints.filter { $0.key != MyData.bloodPressure && $0.key != "diastolic_bp" }.mapValues { [$0] }
+        expected[MyData.bloodPressure] = [try XCTUnwrap(tints[MyData.bloodPressure]), try XCTUnwrap(tints["diastolic_bp"])]
+        expected["psa"] = [try XCTUnwrap(table["labTint"] as? String)]
+        for (metric, hexes) in expected {
+            let colors = try XCTUnwrap(MetricChart.palette[metric], "\(metric) has no colour on the phone")
+            XCTAssertEqual(colors.map(Self.lightHex), hexes, metric)
+        }
+        XCTAssertEqual(Self.lightHex(MetricChart.labTint), table["labTint"] as? String, "the lab slate")
+    }
+
+    /// "#RRGGBB" of a colour as light mode draws it.
+    private static func lightHex(_ color: Color) -> String {
+        var (r, g, b, a): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return String(format: "#%02X%02X%02X", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded()))
+    }
+}

@@ -6,6 +6,10 @@ import SwiftUI
 struct FeetInchesSheet: View {
     let current: MyData.FeetInches?
     let save: (MyData.FeetInches) async -> RecordStore.ApplyResult
+    /// The feet and inches health-core's height range prints as, copied; pinned by
+    /// SharedConstantsTableTests (US-25 AC42).
+    static let feetRange = 1...8
+    static let inchesRange = 0...11
 
     @Environment(\.dismiss) private var dismiss
     @State private var feet = 5
@@ -18,8 +22,8 @@ struct FeetInchesSheet: View {
             Form {
                 Section {
                     HStack(spacing: 0) {
-                        wheel("Feet", selection: $feet, values: 1...8, unit: "ft")
-                        wheel("Inches", selection: $inches, values: 0...11, unit: "in")
+                        wheel("Feet", selection: $feet, values: Self.feetRange, unit: "ft")
+                        wheel("Inches", selection: $inches, values: Self.inchesRange, unit: "in")
                     }
                 } footer: {
                     if let message = state.message {

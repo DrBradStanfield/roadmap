@@ -119,7 +119,8 @@ struct MetricChart: View {
     nonisolated static var labTint: Color { palette["psa"]![0] }
 
     /// Hand-chosen pairs, light then dark, 0xRRGGBB: each reads as a line on its card (3:1,
-    /// MyDataLayoutTests) and is calmer in dark mode (Brad 2026-10-23). Built once.
+    /// MyDataLayoutTests) and is calmer in dark mode (Brad 2026-10-23). Built once. The light
+    /// values the web also draws are health-core's metric-tint.ts, pinned by SharedConstantsTableTests (US-25 AC42).
     nonisolated static let palette: [String: [Color]] = [
         "weight": [Color(light: 0xAF52DE, dark: 0xBE88DA)],
         "waist": [Color(light: 0x5856D6, dark: 0x8684CF)],
