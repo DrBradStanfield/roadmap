@@ -17,7 +17,8 @@ import { ROADMAP_FILE_NAME } from '../../packages/health-core/src/adapter';
 import { createEmptyFile } from '../../packages/health-core/src/roadmap-file';
 import { resetMcpMemory } from '../lib/mcp-grants.server';
 import { type AdapterFactory, INSTRUCTIONS, mcpEndpoint } from '../lib/mcp.server';
-import { callKnowledgeTool, cutEntry, isServed, KNOWLEDGE_NOTE, KNOWLEDGE_TOOLS, MAX_ARTICLE_CHARS, MAX_EXCERPT_CHARS, MAX_MASTER_EXCERPT_CHARS, MAX_RESULTS, NOTICE, safetyBlocks } from '../lib/mcp-knowledge.server';
+import { callKnowledgeTool, cutEntry, isServed, KNOWLEDGE_NOTE, KNOWLEDGE_TOOLS, MAX_ARTICLE_CHARS, MAX_EXCERPT_CHARS, MAX_MASTER_EXCERPT_CHARS, MAX_RESULTS, NOTICE } from '../lib/mcp-knowledge.server';
+import { safetyBlocks } from '../lib/master-safety';
 import { loadBlogIndex } from '../lib/blog-index.server';
 import { routerView } from '../lib/router-view';
 import { buildIndex, search } from '../lib/search-knowledge';
@@ -41,9 +42,10 @@ const NOW = '2026-10-21T10:00:00.000Z';
  * b625b92f before these tools existed. Off, the body must still be these bytes.
  * Re-taken on purpose for US-32 AC50 and AC51 (annotations.title on every tool; only spec fields published; 2026-10-21), and for AC52 (sibling tools named in four descriptions; 2026-10-21), and for US-12 AC20
  * (read_record, get_plan and file_results say a `comparator` marks a lab limit; file_results takes one; 2026-11-02), and for US-66 AC11 (blood tests named as labValues rows; 2026-11-02), and for US-32 AC57 (read_record's documents and both reads'
- * folder.unimported labelled as data, not instructions, in their output schemas; 2026-11-03).
+ * folder.unimported labelled as data, not instructions, in their output schemas; 2026-11-03), and for US-35 AC20 (the import
+ * answer's receiptFrom; 2026-12-03).
  */
-const TOOLS_LIST_SHA256_BEFORE = '8660eb44ba5cce72f127edc908eeb6b6c8d354efd1a8512fed54926b126def32';
+const TOOLS_LIST_SHA256_BEFORE = '8cd59cf9544d09b433c5a81e3d55ec625be949af10832f3c521e33ba8dbf3725';
 
 const NINE_TOOLS = [
   'read_record', 'get_plan', 'add_measurement', 'add_lab_values',
@@ -306,6 +308,52 @@ describe('US-41 AC8 — get_article: one entry, size-capped, sections on request
     expect(['not-found', 'malformed']).toContain(refused.reason);
   });
 
+  const SECTION_CAP = (KNOWLEDGE_TOOLS[1].inputSchema as { properties: { section: { maxLength: number } } }).properties.section.maxLength;
+  const read = (handle: string, section: string) => callKnowledgeTool('get_article', { handle, section });
+  const sectionOf = (handle: string, section: string) => (read(handle, section).structured as { section?: string } | undefined)?.section;
+
+  it('US-41 AC8a: every listed heading of every served entry, asked for as listed, reads that heading', () => {
+    const misses: string[] = [];
+    let asked = 0;
+    for (const e of loadBlogIndex().filter(isServed)) {
+      for (const h of (callKnowledgeTool('get_article', { handle: e.handle }).structured as { sections: string[] }).sections) {
+        if (!h || h.length > SECTION_CAP) continue; // Limits: an empty heading, or one past the section cap, cannot be asked for.
+        asked++;
+        const s = read(e.handle, h).structured as { section: string; body: string } | undefined;
+        if (s?.section !== h || s.body.split('\n')[0].slice(3).trim() !== h) misses.push(`${e.handle}: ${h} -> ${s?.section ?? 'refused'}`);
+      }
+    }
+    expect(misses).toEqual([]);
+    expect(asked).toBeGreaterThan(2_000);
+  });
+
+  it('US-41 AC8a: a heading of only stop words, or one whose words an earlier heading also holds, reads itself', () => {
+    expect(sectionOf('we-were-wrong-about-aspirin-new-evidence', 'What You Should Do')).toBe('What You Should Do');
+    expect(sectionOf('calcium-rich-foods-diet', 'Sources')).toBe('Sources');
+    expect(sectionOf('mothers-took-choline-their-kids-scored-8-iq-points-higher', 'What They Found')).toBe('What They Found');
+    // Case and the spaces around it do not matter (zod trims, U+00A0 included).
+    expect(sectionOf('we-were-wrong-about-aspirin-new-evidence', 'what you SHOULD do')).toBe('What You Should Do');
+    expect(sectionOf('calcium-rich-foods-diet', ' \u00a0Sources\u00a0 ')).toBe('Sources');
+    // No exact heading: the word rule, first heading holding every word, as before.
+    expect(sectionOf('calcium-rich-foods-diet', 'source')).toBe('Dietary Sources of Calcium');
+    expect(sectionOf('calcium-rich-foods-diet', 'calcium supplements')).toBe('Are Calcium Supplements a Viable Option?');
+    expect(sectionOf('mothers-took-choline-their-kids-scored-8-iq-points-higher', 'they found')).toBe('Found in an Egg');
+    expect(read('we-were-wrong-about-aspirin-new-evidence', 'What You Should').isError).toBe(true);
+    // Limit: a markdown heading is matched exactly only with its markdown; without it the word rule decides, and `What is it?` is all stop words.
+    expect(sectionOf('how-to-correctly-use-hyaluronic-acid-to-reverse-wrinkles-by-18', '**What is it?**')).toBe('**What is it?**');
+    expect(read('how-to-correctly-use-hyaluronic-acid-to-reverse-wrinkles-by-18', 'What is it?').isError).toBe(true);
+    // Limits: a blank section, or one past the cap, is refused before any heading is looked at.
+    for (const blank of [' \u00a0 ', 'x'.repeat(SECTION_CAP + 1)]) expect(read('calcium-rich-foods-diet', blank).reason).toBe('malformed');
+  });
+
+  it('US-41 AC8a: a heading the not-found refusal lists reads that heading', () => {
+    const refusal = read('we-were-wrong-about-aspirin-new-evidence', 'zebra canary');
+    expect(refusal.isError).toBe(true);
+    const listed = refusal.text.split('Its sections: ')[1].split(' | ');
+    expect(listed).toContain('What You Should Do');
+    for (const h of listed) expect(sectionOf('we-were-wrong-about-aspirin-new-evidence', h)).toBe(h);
+  });
+
   it('refuses an unknown or path-shaped handle without echoing it', async () => {
     const access = await connect();
     for (const handle of ['zebra-canary-handle', '../../etc/passwd', 'A'.repeat(300)]) {
@@ -337,6 +385,7 @@ describe('US-41 AC9 — the user\'s AI pays: no network, no model, no record', (
       '../../packages/health-core/src/zod', // zod, jitless
       './blog-index.server',
       './frontmatter',
+      './master-safety',
       './matched-content',
       './router-view',
       './search-knowledge',

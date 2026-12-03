@@ -96,6 +96,24 @@ describe('US-03 AC10 (H302): the focus after a blood pressure\'s Correct saves o
     expect(document.activeElement).toBe(p.view.container.querySelector('h3.md-page-title'));
   });
 
+  it('inside a theme\'s <main tabindex="-1">, which WebKit focuses on a click of Add, the focus still goes to the Correct button', async () => {
+    // microvitamin.com: Safari does not focus a clicked button; it focuses <main>, the nearest focusable ancestor.
+    const onSave = vi.fn<Save>(async () => new Map());
+    const p = bpPage(onSave);
+    const main = document.createElement('main');
+    main.tabIndex = -1;
+    document.body.appendChild(main);
+    main.appendChild(p.view.container);
+    fireEvent.click(p.corrects()[1]);
+    fireEvent.change(p.systolic(), { target: { value: '125' } });
+    fireEvent.change(p.diastolic(), { target: { value: '80' } });
+    main.focus();
+    await act(async () => { fireEvent.submit(p.form()); });
+    await settled();
+    expect(document.activeElement).toBe(p.corrects()[1]);
+    main.remove();
+  });
+
   it('a correction moved to another day hands the focus to the Correct button of the day saved', async () => {
     const onSave = vi.fn<Save>(async () => new Map());
     const p = await correctOlderDay(onSave, DAYS[0]);

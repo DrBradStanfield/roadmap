@@ -9,7 +9,9 @@ import { refuseUnreadableEdits, type ChatEditRefusal } from '@roadmap/health-cor
 import { PROXY_PATH, parseJsonResponse } from './server-api';
 import { chatBodyParts, chatQueryParts, fetchWithTransientRetry, getGuestSessionToken, guestThreadGone, setGuestSessionToken, threadNotFound, tokenOf } from './chat-request';
 import { askChatHistory, getChatHistory, hasChatHistoryLayer } from './chat-history-access';
-import { chatAskedUnder, recordEraseIn } from './chat-erase';
+import { chatAskedUnder } from './chat-erase';
+import { askReplyMark, saveExchange } from './chat-history-save';
+import type { SaveChange } from '@roadmap/health-core/chat-save';
 import { recordFailure } from './error-diagnostics';
 import { readSubscriptionCard, type SubscriptionCard } from './subscription-card';
 import type { ChatHistoryStore } from '../storage/chat-history-store';
@@ -40,6 +42,11 @@ export interface ChatMessage {
   createdAt: string;
   /** Assistant turns only: the server substituted its own text (a fallback or a refusal line), never re-served. */
   isFallback?: boolean;
+  /** Screen only, never stored or sent: the chat-history file has not taken this reply (US-15 AC89, chat-turn.ts saves). */
+  historySave?: 'held' | 'lost';
+  /** Stored with the reply: 'left', its edits applied nowhere, since it landed after the person left its thread
+   *  (US-15 AC92); any other string is a later build's word, kept and never drawn. */
+  notSaved?: string;
 }
 
 export interface SendMessageResult {
@@ -108,6 +115,12 @@ export interface ChatReply {
 export interface ChatError {
   error: string;
 }
+
+/** Asked as the reply lands, before it is saved: 'left' when its edits apply nowhere (US-15 AC92, chat-turn.ts repliesLeft). */
+export type ReplyMark = (result: SendMessageResult) => 'left' | undefined;
+
+/** A sent turn: the reply or the error, and what the reply's save to the chat-history file said (US-15 AC89). */
+export interface ChatSent { result: SendMessageResult | null; error: ChatError | null; saved?: Promise<SaveChange[]> }
 
 // ---------------------------------------------------------------------------
 // Chat gate — BYOK hook point
@@ -250,6 +263,9 @@ export async function sendMessage(
   onDelta: (delta: ChatDelta) => void = () => {},
   // Only the widget's own chat applies form edits, so only it asks for the tools (US-15 AC19).
   canApplyEdits = false,
+  // The reply's name when the server gives none: the screen's, so the history file names it alike (US-15 AC89).
+  replyId = `a-${Date.now()}`,
+  markReply: ReplyMark = () => undefined,
   // The log-off id the question is sent under, read before the token (US-09 AC68).
   gen = logOffId(),
   sessionToken = getGuestSessionToken(),
@@ -257,7 +273,7 @@ export async function sendMessage(
   // The reply is saved only under the erase marks taken as the question is
   // asked, without the send waiting (US-11 AC2h).
   opened: ReturnType<typeof askChatHistory> = LOCAL_FIRST ? askChatHistory() : Promise.resolve({ store: null }),
-): Promise<{ result: SendMessageResult | null; error: ChatError | null }> {
+): Promise<ChatSent> {
   if (LOCAL_FIRST && conversationId) {
     const [prevUser, prevAssistant] = history.slice(-2);
     if (prevUser?.role === 'user' && prevUser.content === message && prevAssistant?.role === 'assistant'
@@ -305,7 +321,7 @@ export async function sendMessage(
     // once into a new conversation on it, passed directly in case storage
     // refused the save above. A customer's 404 is shown.
     if (conversationId && guestThreadGone(response.status, data, gen)) {
-      return sendMessage(message, null, guestInputs, [], onDelta, canApplyEdits, gen, newToken ?? sessionToken, asked, opened);
+      return sendMessage(message, null, guestInputs, [], onDelta, canApplyEdits, replyId, markReply, gen, newToken ?? sessionToken, asked, opened);
     }
 
     if (response.status === 429) return { result: null, error: { error: CHAT_LIMIT_MESSAGE } };
@@ -328,28 +344,6 @@ export async function sendMessage(
       };
     }
 
-    // Local-first: mirror the exchange into the user's cloud history file,
-    // keyed by the server's canonical conversation id, unless an erase began
-    // since the question (US-11 AC2h). Fire-and-forget — history must never
-    // block or fail the chat itself.
-    void opened
-      .then(({ store, askedMarks }) =>
-        chatAskedUnder() !== asked ? undefined : store?.recordExchange({
-          askedMarks,
-          askedUnder: recordEraseIn(asked),
-          conversationId: data.conversationId,
-          isNew: !conversationId,
-          userText: message,
-          assistantText: data.content,
-          assistantMessageId: data.messageId,
-          ...(data.isFallback === true ? { isFallback: true } : {}),
-        }),
-      )
-      .catch((error) => {
-        // A turn missing from the history file is reported, not only dropped (US-15 AC47).
-        Sentry.captureException(recordFailure(error, 'Chat-history save failed'), { tags: { area: 'chat-history', op: 'save' } });
-      });
-
     // The reply's edits are read once, here, as the phone reads them (US-67 AC2): an unknown kind is
     // left out, and an entry of a known kind that is not its shape refuses every edit of its part.
     // A missing or non-list `proposedEdits` is no edits, as the iPhone takes it.
@@ -359,20 +353,31 @@ export async function sendMessage(
       Sentry.captureMessage('Chat edits unreadable', { level: 'warning', tags: { feature: 'chat-edits', invalid: [...new Set(read.invalid)].join(',') } });
     }
     const { edits, refusals } = refuseUnreadableEdits(read);
-    return {
-      result: {
-        conversationId: data.conversationId,
-        messageId: data.messageId,
-        content: data.content,
-        sessionToken: newToken,
-        isGuest: data.isGuest,
-        ...(data.isFallback === true ? { isFallback: true } : {}),
-        ...(edits.length > 0 ? { proposedEdits: edits } : {}),
-        ...(refusals.length > 0 ? { editRefusals: refusals } : {}),
-        ...(readSubscriptionCard(data.subscriptionCard) ? { subscriptionCard: readSubscriptionCard(data.subscriptionCard)! } : {}),
-      },
-      error: null,
+    const messageId = data.messageId ?? replyId;
+    const result: SendMessageResult = {
+      conversationId: data.conversationId,
+      messageId,
+      content: data.content,
+      sessionToken: newToken,
+      isGuest: data.isGuest,
+      ...(data.isFallback === true ? { isFallback: true } : {}),
+      ...(edits.length > 0 ? { proposedEdits: edits } : {}),
+      ...(refusals.length > 0 ? { editRefusals: refusals } : {}),
+      ...(readSubscriptionCard(data.subscriptionCard) ? { subscriptionCard: readSubscriptionCard(data.subscriptionCard)! } : {}),
     };
+    // Local-first: the exchange goes into the user's cloud history file, keyed
+    // by the server's canonical conversation id; never awaited here.
+    const notSaved = askReplyMark(markReply, result);
+    const saved = saveExchange(opened, asked, {
+      conversationId: data.conversationId,
+      isNew: !conversationId,
+      userText: message,
+      assistantText: data.content,
+      assistantMessageId: messageId,
+      ...(data.isFallback === true ? { isFallback: true } : {}),
+      ...(notSaved ? { notSaved } : {}),
+    });
+    return { result, error: null, saved };
   } catch (error) {
     // Fixed words only: the error can quote the chat (US-15 AC47).
     console.warn('Chat send failed');

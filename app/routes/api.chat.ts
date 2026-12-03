@@ -21,7 +21,6 @@ import {
   resolveChatContext,
   buildSystemBlocks,
   buildConversationMessages,
-  loadMatchedArticlesFromHandles,
   surfacePosture,
   getChatCompletion,
   reportChatFallback,
@@ -29,13 +28,10 @@ import {
   MAX_MESSAGE_LENGTH,
 } from '../lib/chat.server';
 import { reportRouterFailure, redactForWidget } from '../lib/chat-router.server';
-import { routerTurn, runRouter } from '../lib/chat-router-stage.server';
-import { matchEventRow, matchEventText, answerColumns } from '../lib/chat-persist.server';
-import { loadBlogIndex } from '../lib/blog-index.server';
-import { openArticle, preferMasters } from '../lib/router-view';
+import { classifyTurn, routeTurn } from '../lib/chat-router-stage.server';
+import { matchEventRow, matchEventText, answerRow } from '../lib/chat-persist.server';
 import { reportChatError, validConversationId, readClientHistory, streamTurn, type Turn } from '../lib/chat-turn-io.server';
 import { getCachedOrders, refreshSubscriptionIfStale } from '../lib/chat-customer-cache.server';
-import { classifyMessage, shouldFireRouter } from '../lib/chat-classifier.server';
 import { claimChatTurn, CHAT_BUSY_REPLY, type DedupHistoryItem } from '../lib/chat-dedup.server';
 import { PURGED_TEXT, clearConversationMatchEvents } from '../lib/chat-purge-cron.server';
 import { retentionOf, savedChatOf } from '../lib/chat-retention';
@@ -392,8 +388,6 @@ async function chatAction(request: Request, app: boolean) {
     const runTurn = async (write: (line: object) => void): Promise<{ status?: number; reply: object }> => {
       write({ type: 'status', text: 'Reading your question' });
 
-      const routerInput = routerTurn(message, history);
-
       // Stage 1: classifier + (signed-in) orders fetch dispatch first so their
       // network round-trips overlap the synchronous context assembly below.
       // Health context is client-supplied on every v2 surface — the v1
@@ -410,32 +404,27 @@ async function chatAction(request: Request, app: boolean) {
       const subscriptionsPromise = subscriptionsOn && !auth.isGuest && auth.customerId
         ? getCachedSubscriptions(request, auth.customerId)
         : Promise.resolve(null);
-      const classifierPromise = classifyMessage(routerInput.current, routerInput.first, routerInput.recent, 'CHAT');
+      const classifierPromise = classifyTurn(message, history, 'CHAT');
       const context = resolveChatContext(body.guestInputs);
-      const [orderSummary, classifierResult, subscriptions] = await Promise.all([ordersPromise, classifierPromise, subscriptionsPromise]);
+      const [orderSummary, classified, subscriptions] = await Promise.all([ordersPromise, classifierPromise, subscriptionsPromise]);
+      const { turn: routerInput, classifier: classifierResult } = classified;
 
       // Stage 2: router fires ONLY when the classifier didn't bypass it.
       // Trade-off: +150-300ms on ROUTE turns vs the previous parallel design,
       // since the router now waits for the classifier to return. See
       // claude_business docs/chat-architecture.md § Pre-router classifier for the timing analysis.
-      const fireRouter = shouldFireRouter(classifierResult);
-      if (fireRouter) write({ type: 'status', text: 'Finding relevant articles' });
-      const routerResult = fireRouter
-        ? await runRouter(routerInput, 'CHAT', (r) => reportRouterFailure(r, 'shopify'))
-        : null;
-
-      const tAfterContext = Date.now();
+      // The shared router stage (US-15 AC83) then runs US-50 AC14 and loads the
+      // content. The chat's open post (`articleHandle`, untrusted, a lookup only)
+      // stays when picked; the whole message is read (Codex C2), never logged.
+      const routed = await routeTurn(routerInput, classifierResult, message, 'CHAT', (r) => reportRouterFailure(r, 'shopify'), {
+        open: body.articleHandle,
+        onRouterStart: () => write({ type: 'status', text: 'Finding relevant articles' }),
+      });
+      const { routerResult } = routed;
+      const tAfterContext = routed.routerDoneAt;
 
       const routerSkipped = classifierResult.routerSkipped;
       const effectiveHandles = routerResult?.handles ?? [];
-      // US-50 AC14, only on a turn the router ran: an older post gives way to
-      // its topic masters, unless the chat is open on it (`articleHandle`,
-      // untrusted, a lookup only) or the message gives its URL or handle. The
-      // whole message is read here (Codex C2), a lookup only, never logged.
-      const index = loadBlogIndex();
-      const routed = routerResult
-        ? preferMasters(effectiveHandles, index, message, { open: openArticle(index, body.articleHandle) })
-        : { handles: [], replaced: [] };
 
       // Create or validate conversation. A widget conversation exists only in the
       // user's file; the id here is a grouping key for its telemetry rows.
@@ -473,9 +462,9 @@ async function chatAction(request: Request, app: boolean) {
         }
       }
 
-      // Load content from the routed handles after AC14's filter — [] when classifier said SKIP (router never ran).
+      // The content the stage loaded (none when the classifier said SKIP).
       // The stream names the articles loaded, by their index titles (US-15 AC20).
-      const articles = loadMatchedArticlesFromHandles(routed.handles);
+      const articles = routed.matched;
       if (articles?.titles.length) write({ type: 'sources', titles: articles.titles });
 
       // Build system blocks + messages, call LLM
@@ -571,14 +560,13 @@ async function chatAction(request: Request, app: boolean) {
         // once its message_id names a row that exists.
         Promise.resolve(auth.client!
           .from('chat_messages')
-          .insert({
+          .insert(answerRow({
             id: assistantMessageId,
-            conversation_id: activeConversationId,
-            user_id: auth.userId,
-            role: 'assistant',
+            conversationId: activeConversationId,
+            userId: auth.userId,
             content: completion.content,
-            ...answerColumns(completion),
-          })
+            completion,
+          }))
           .then(({ error: msgError }: { error: { message: string } | null }) => {
             if (msgError) {
               reportChatError('Chat: Failed to save assistant message');

@@ -56,8 +56,9 @@ function callers(name: string, call = true, files: Source[] = FILES): string[] {
 // Each guarded name and the module that defines it (path without extension).
 const DEFINED_IN: Record<string, string> = {
   classifyMessage: 'app/lib/chat-classifier.server',
+  classifyTurn: 'app/lib/chat-router-stage.server',
   routeQuery: 'app/lib/chat-router.server',
-  runRouter: 'app/lib/chat-router-stage.server',
+  routeTurn: 'app/lib/chat-router-stage.server',
   getChatCompletion: 'app/lib/chat.server',
   platformChatCompletion: 'app/lib/platform-chat.server',
   runPipeline: 'app/lib/youtube-bot-pipeline.server',
@@ -123,8 +124,13 @@ function entries(name: string, files: Source[] = FILES): string[] {
 const MODEL_CALLERS = ['app/lib/platform-chat.server.ts', 'app/lib/youtube-bot-pipeline.server.ts', 'app/routes/api.chat.ts'];
 
 describe('US-15 AC65: chat model entries, pinned (add a missing-prompt guard before changing this list)', () => {
-  it.each(['classifyMessage', 'runRouter', 'getChatCompletion'])('%s is called or imported only by the three chat pipelines', (name) => {
+  it.each(['classifyTurn', 'routeTurn', 'getChatCompletion'])('%s is called or imported only by the three chat pipelines', (name) => {
     expect(entries(name)).toEqual(MODEL_CALLERS);
+  });
+
+  // US-15 AC85: the classifier call has one caller, the stage-1 step the three pipelines share.
+  it('classifyMessage is called or imported only by the shared router stage', () => {
+    expect(entries('classifyMessage')).toEqual(['app/lib/chat-router-stage.server.ts']);
   });
 
   // US-15 AC74: the router call has one caller, the stage the three pipelines share.

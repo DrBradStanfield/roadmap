@@ -1,0 +1,1940 @@
+{
+  "reference": "packages/health-core/src/typed-number.ts, parseNumber.ts, supplement-dose.ts",
+  "fields": {
+    "pressure": {
+      "whole": 3,
+      "decimals": 0
+    },
+    "value": {
+      "whole": 5,
+      "decimals": 3
+    },
+    "dose": {
+      "whole": 5,
+      "decimals": 2,
+      "limit": 99999
+    }
+  },
+  "doseRefused": "Enter a dose greater than 0 and no more than 99999, with up to two decimal places. This dose was not saved.",
+  "ranges": [
+    null,
+    {
+      "min": 0,
+      "max": 22.6
+    },
+    {
+      "min": 0,
+      "max": 2000
+    },
+    {
+      "min": 10,
+      "max": 2650
+    },
+    {
+      "min": 20,
+      "max": 300
+    },
+    {
+      "min": 0.1,
+      "max": 30
+    },
+    {
+      "min": 0,
+      "max": 3000
+    }
+  ],
+  "cases": [
+    {
+      "text": "3.4",
+      "reads": [
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "3,4",
+      "reads": [
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "0.1",
+      "reads": [
+        0.1,
+        0.1,
+        0.1,
+        0.1,
+        0.1,
+        0.1,
+        0.1
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "007",
+      "reads": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "5.",
+      "reads": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": ".5",
+      "reads": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "5,",
+      "reads": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": ",5",
+      "reads": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "+5",
+      "reads": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "-5",
+      "reads": [
+        -5,
+        -5,
+        -5,
+        -5,
+        -5,
+        -5,
+        -5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "+.5",
+      "reads": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "-.5",
+      "reads": [
+        -0.5,
+        -0.5,
+        -0.5,
+        -0.5,
+        -0.5,
+        -0.5,
+        -0.5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "-0",
+      "reads": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "0",
+      "reads": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "70",
+      "reads": [
+        70,
+        70,
+        70,
+        70,
+        70,
+        70,
+        70
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "+3,4",
+      "reads": [
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "-3,4",
+      "reads": [
+        -3.4,
+        -3.4,
+        -3.4,
+        -3.4,
+        -3.4,
+        -3.4,
+        -3.4
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "0.30000000000000004",
+      "reads": [
+        0.30000000000000004,
+        0.30000000000000004,
+        0.30000000000000004,
+        0.30000000000000004,
+        0.30000000000000004,
+        0.30000000000000004,
+        0.30000000000000004
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "123456",
+      "reads": [
+        123456,
+        123456,
+        123456,
+        123456,
+        123456,
+        123456,
+        123456
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "99999.999",
+      "reads": [
+        99999.999,
+        99999.999,
+        99999.999,
+        99999.999,
+        99999.999,
+        99999.999,
+        99999.999
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "123456789012345678901234567890",
+      "reads": [
+        1.2345678901234568e+29,
+        1.2345678901234568e+29,
+        1.2345678901234568e+29,
+        1.2345678901234568e+29,
+        1.2345678901234568e+29,
+        1.2345678901234568e+29,
+        1.2345678901234568e+29
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": " ",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": ".",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": ",",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "-",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "+",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "3.4.5",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "3,4,5",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "1,234.5",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "1.234,5",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "1e3",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "0x10",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "Infinity",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "NaN",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "1_000",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "12 3",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "1 234",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "--5",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "+-5",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "5-",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "5+",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": " 3.4 ",
+      "reads": [
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "\t42\n",
+      "reads": [
+        42,
+        42,
+        42,
+        42,
+        42,
+        42,
+        42
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "\u00a05\u00a0",
+      "reads": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "\ufeff7",
+      "reads": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "\u20038\u3000",
+      "reads": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "\u20284\u2029",
+      "reads": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "\u000b6\f",
+      "reads": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "\u00859",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "\u180e1",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "\u200b2",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "1,234",
+      "reads": [
+        null,
+        null,
+        null,
+        1234,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?",
+        null,
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?"
+      ],
+      "dose": false
+    },
+    {
+      "text": "1,050",
+      "reads": [
+        null,
+        null,
+        null,
+        1050,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean 1050 or 1.05?",
+        "Did you mean 1050 or 1.05?",
+        "Did you mean 1050 or 1.05?",
+        null,
+        "Did you mean 1050 or 1.05?",
+        "Did you mean 1050 or 1.05?",
+        "Did you mean 1050 or 1.05?"
+      ],
+      "dose": false
+    },
+    {
+      "text": "1,000",
+      "reads": [
+        null,
+        null,
+        null,
+        1000,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean 1000 or 1?",
+        "Did you mean 1000 or 1?",
+        "Did you mean 1000 or 1?",
+        null,
+        "Did you mean 1000 or 1?",
+        "Did you mean 1000 or 1?",
+        "Did you mean 1000 or 1?"
+      ],
+      "dose": false
+    },
+    {
+      "text": "1,500",
+      "reads": [
+        null,
+        null,
+        null,
+        1500,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean 1500 or 1.5?",
+        "Did you mean 1500 or 1.5?",
+        "Did you mean 1500 or 1.5?",
+        null,
+        "Did you mean 1500 or 1.5?",
+        "Did you mean 1500 or 1.5?",
+        "Did you mean 1500 or 1.5?"
+      ],
+      "dose": false
+    },
+    {
+      "text": "2,500",
+      "reads": [
+        null,
+        null,
+        null,
+        2500,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean 2500 or 2.5?",
+        "Did you mean 2500 or 2.5?",
+        "Did you mean 2500 or 2.5?",
+        null,
+        "Did you mean 2500 or 2.5?",
+        "Did you mean 2500 or 2.5?",
+        "Did you mean 2500 or 2.5?"
+      ],
+      "dose": false
+    },
+    {
+      "text": "100,500",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean 100500 or 100.5?",
+        "Did you mean 100500 or 100.5?",
+        "Did you mean 100500 or 100.5?",
+        "Did you mean 100500 or 100.5?",
+        "Did you mean 100500 or 100.5?",
+        "Did you mean 100500 or 100.5?",
+        "Did you mean 100500 or 100.5?"
+      ],
+      "dose": false
+    },
+    {
+      "text": "999,999",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean 999999 or 999.999?",
+        "Did you mean 999999 or 999.999?",
+        "Did you mean 999999 or 999.999?",
+        "Did you mean 999999 or 999.999?",
+        "Did you mean 999999 or 999.999?",
+        "Did you mean 999999 or 999.999?",
+        "Did you mean 999999 or 999.999?"
+      ],
+      "dose": false
+    },
+    {
+      "text": "-1,234",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean -1234 or -1.234?",
+        "Did you mean -1234 or -1.234?",
+        "Did you mean -1234 or -1.234?",
+        "Did you mean -1234 or -1.234?",
+        "Did you mean -1234 or -1.234?",
+        "Did you mean -1234 or -1.234?",
+        "Did you mean -1234 or -1.234?"
+      ],
+      "dose": false
+    },
+    {
+      "text": "+1,234",
+      "reads": [
+        null,
+        null,
+        null,
+        1234,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?",
+        null,
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?"
+      ],
+      "dose": false
+    },
+    {
+      "text": "+1,000",
+      "reads": [
+        null,
+        null,
+        null,
+        1000,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean 1000 or 1?",
+        "Did you mean 1000 or 1?",
+        "Did you mean 1000 or 1?",
+        null,
+        "Did you mean 1000 or 1?",
+        "Did you mean 1000 or 1?",
+        "Did you mean 1000 or 1?"
+      ],
+      "dose": false
+    },
+    {
+      "text": " 12,500 ",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean 12500 or 12.5?",
+        "Did you mean 12500 or 12.5?",
+        "Did you mean 12500 or 12.5?",
+        "Did you mean 12500 or 12.5?",
+        "Did you mean 12500 or 12.5?",
+        "Did you mean 12500 or 12.5?",
+        "Did you mean 12500 or 12.5?"
+      ],
+      "dose": false
+    },
+    {
+      "text": "\u00a01,234\u00a0",
+      "reads": [
+        null,
+        null,
+        null,
+        1234,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?",
+        null,
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?"
+      ],
+      "dose": false
+    },
+    {
+      "text": "0,123",
+      "reads": [
+        0.123,
+        0.123,
+        0.123,
+        0.123,
+        0.123,
+        0.123,
+        0.123
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "1234,567",
+      "reads": [
+        1234.567,
+        1234.567,
+        1234.567,
+        1234.567,
+        1234.567,
+        1234.567,
+        1234.567
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "1,2345",
+      "reads": [
+        1.2345,
+        1.2345,
+        1.2345,
+        1.2345,
+        1.2345,
+        1.2345,
+        1.2345
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "1,2",
+      "reads": [
+        1.2,
+        1.2,
+        1.2,
+        1.2,
+        1.2,
+        1.2,
+        1.2
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "1,23,456",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "1234,567,890",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "1,234,567",
+      "reads": [
+        null,
+        1234567,
+        1234567,
+        1234567,
+        1234567,
+        1234567,
+        1234567
+      ],
+      "questions": [
+        "Type the number without commas.",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "12,345,678",
+      "reads": [
+        null,
+        12345678,
+        12345678,
+        12345678,
+        12345678,
+        12345678,
+        12345678
+      ],
+      "questions": [
+        "Type the number without commas.",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "-1,234,567",
+      "reads": [
+        null,
+        -1234567,
+        -1234567,
+        -1234567,
+        -1234567,
+        -1234567,
+        -1234567
+      ],
+      "questions": [
+        "Type the number without commas.",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "+1,234,567",
+      "reads": [
+        null,
+        1234567,
+        1234567,
+        1234567,
+        1234567,
+        1234567,
+        1234567
+      ],
+      "questions": [
+        "Type the number without commas.",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "0.00",
+      "reads": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "0,00",
+      "reads": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "0.001",
+      "reads": [
+        0.001,
+        0.001,
+        0.001,
+        0.001,
+        0.001,
+        0.001,
+        0.001
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "-1",
+      "reads": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "1.23",
+      "reads": [
+        1.23,
+        1.23,
+        1.23,
+        1.23,
+        1.23,
+        1.23,
+        1.23
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "1,23",
+      "reads": [
+        1.23,
+        1.23,
+        1.23,
+        1.23,
+        1.23,
+        1.23,
+        1.23
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "1.234",
+      "reads": [
+        1.234,
+        1.234,
+        1.234,
+        1.234,
+        1.234,
+        1.234,
+        1.234
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "2.50",
+      "reads": [
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "99999",
+      "reads": [
+        99999,
+        99999,
+        99999,
+        99999,
+        99999,
+        99999,
+        99999
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true
+    },
+    {
+      "text": "99999.99",
+      "reads": [
+        99999.99,
+        99999.99,
+        99999.99,
+        99999.99,
+        99999.99,
+        99999.99,
+        99999.99
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    },
+    {
+      "text": "100000",
+      "reads": [
+        100000,
+        100000,
+        100000,
+        100000,
+        100000,
+        100000,
+        100000
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false
+    }
+  ]
+}

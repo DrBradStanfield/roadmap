@@ -11,16 +11,12 @@ import {
   buildSystemBlocks,
   buildConversationMessages,
   getChatCompletion,
-  loadMatchedArticlesFromHandles,
   surfacePosture,
 } from './chat.server';
 import type { ChatFailureMode } from './chat.server';
 import { DISCORD_SAVED_CHAT, savedChatBlock } from './chat-save-answers';
 import { reportRouterFailure, type RouterResult } from './chat-router.server';
-import { routerTurn, runRouter } from './chat-router-stage.server';
-import { classifyMessage, shouldFireRouter } from './chat-classifier.server';
-import { loadBlogIndex } from './blog-index.server';
-import { preferMasters } from './router-view';
+import { classifyTurn, routeTurn, type RouterTurn } from './chat-router-stage.server';
 import type { AnthropicUsage, ChatPurpose } from './anthropic.server';
 import { Classification, type RefusalCategory } from '../../packages/health-core/src/models';
 
@@ -39,6 +35,8 @@ export interface PlatformCompletionResult {
   stopReason?: string;
   failureMode?: ChatFailureMode;
   errorDetail?: string;
+  /** What the classifier and router read (US-15 AC75), for the stored match row. */
+  turn: RouterTurn;
   /** Router-call result. null when the classifier said SKIP (router never ran). */
   routerResult: RouterResult | null;
   /** US-50 AC14: router picks replaced by their masters, and masters loaded reduced. */
@@ -76,14 +74,14 @@ Override the following default system prompt behaviours:
 export async function platformChatCompletion(params: {
   message: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
+  /** What the classifier and router read, when it differs from the answer's: a thread's opener and asker turns (US-15 AC91). */
+  routerHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
   purpose: ChatPurpose;
 }): Promise<PlatformCompletionResult> {
-  const { message, history, purpose } = params;
-
-  const routerInput = routerTurn(message, history);
+  const { message, history, routerHistory = history, purpose } = params;
 
   // Stage 1: classifier (Discord has no per-user data fetch to parallelize with).
-  const classifierResult = await classifyMessage(routerInput.current, routerInput.first, routerInput.recent, purpose);
+  const { turn, classifier: classifierResult } = await classifyTurn(message, routerHistory, purpose);
   const classifier = {
     classification: classifierResult.classification,
     routerSkipped: classifierResult.routerSkipped,
@@ -93,18 +91,11 @@ export async function platformChatCompletion(params: {
 
   // US-15 AC48: spam gets no reply on Discord, so no router or answer call either.
   if (classifierResult.classification === Classification.SPAM) {
-    return { silent: true, content: '', usage: classifierResult.usage, isFallback: false, routerResult: null, replaced: [], classifier };
+    return { silent: true, content: '', usage: classifierResult.usage, isFallback: false, turn, routerResult: null, replaced: [], classifier };
   }
 
-  // Stage 2: router fires only when the classifier didn't bypass it (ROUTE/ERROR → fire).
-  const routerResult: RouterResult | null = shouldFireRouter(classifierResult)
-    ? await runRouter(routerInput, purpose, (r) => reportRouterFailure(r, 'discord'))
-    : null;
-
-  // US-50 AC14: an older post gives way to its topic masters unless the message gives its URL or handle.
-  const index = loadBlogIndex();
-  const routed = routerResult ? preferMasters(routerResult.handles, index, message) : { handles: [], replaced: [] };
-  const matched = loadMatchedArticlesFromHandles(routed.handles);
+  // Stage 2: the shared router stage (US-15 AC83): router, masters, content.
+  const { routerResult, replaced, matched } = await routeTurn(turn, classifierResult, message, purpose, (r) => reportRouterFailure(r, 'discord'));
   const blogArticles = matched?.content ?? null;
 
   // Discord is a doctor-family surface (Brad's community) → strict doctor posture.
@@ -122,8 +113,9 @@ export async function platformChatCompletion(params: {
     stopReason: completion.stopReason,
     failureMode: completion.failureMode,
     errorDetail: completion.errorDetail,
+    turn,
     routerResult,
-    replaced: routed.replaced,
+    replaced,
     reduced: matched?.reduced,
     classifier,
   };

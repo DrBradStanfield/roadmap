@@ -11,5 +11,5 @@ import { CONFIG_KEY, TOKENS_KEY } from './drive';
 
 export function savePopupGrant(token: { accessToken: string; expiresAt: number }, gen: LogOffId): boolean {
   if (safeGetItem(BACKEND_KEY) !== 'google-drive') return false;
-  return setSignIns({ [TOKENS_KEY]: token, [CONFIG_KEY]: getSignIn<object>(CONFIG_KEY) ?? {} }, gen);
+  return setSignIns({ [TOKENS_KEY]: token, [CONFIG_KEY]: getSignIn<object>(CONFIG_KEY) ?? {} }, gen) === 'saved';
 }

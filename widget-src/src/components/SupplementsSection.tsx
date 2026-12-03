@@ -6,6 +6,7 @@ import { Fragment, useEffect, useId, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom';
 import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { SUPPLEMENT_DOSE_MAX, SUPPLEMENT_DOSE_REFUSED, isTypedSupplementDoseAllowed } from '@roadmap/health-core/supplement-dose';
 import { SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, customSupplementMatch } from '@roadmap/health-core/input-form';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
@@ -103,7 +104,7 @@ useEffect(() => {
                 aria-labelledby={`${nameId(row)} ${wordId('dose')}`}
                 placeholder="Dose"
                 min={Number.MIN_VALUE}
-                max={99999}
+                max={SUPPLEMENT_DOSE_MAX}
                 step="any"
                 onKeyDown={blockBadNumericKeys}
                 value={supplementDoseDrafts[s.supplementKey] ?? s.doseValue ?? ''}
@@ -114,7 +115,7 @@ useEffect(() => {
                   const val = raw ? parseLocalisedNumber(raw) ?? null : null;
                   // Autosave bypasses native form validation. Keep invalid drafts
                   // out of the accepted row, including badInput's empty value.
-                  const invalid = e.target.validity.badInput || (raw !== '' && (val === null || val <= 0 || val > 99999));
+                  const invalid = e.target.validity.badInput || !isTypedSupplementDoseAllowed(raw);
                   setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: invalid ? raw : undefined }));
                   if (invalid) return;
                   onSupplementChange(s.supplementKey, s.supplementName, val, s.doseUnit);
@@ -140,7 +141,7 @@ useEffect(() => {
               </button>
             </div>
             {supplementDoseDrafts[s.supplementKey] !== undefined && (
-              <span className="error-message" id={doseErrorId(row)} role="alert">Enter a dose greater than 0 and no more than 99999. This dose was not saved.</span>
+              <span className="error-message" id={doseErrorId(row)} role="alert">{SUPPLEMENT_DOSE_REFUSED}</span>
             )}
           </Fragment>
         ))}

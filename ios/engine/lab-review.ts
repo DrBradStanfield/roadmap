@@ -12,6 +12,7 @@ import { labPlausibleNote, labUnitRefusalLine, labValueLabel } from '../../packa
 import { isReadableRow } from '../../packages/health-core/src/readable-rows';
 import { withComparator } from '../../packages/health-core/src/lab-limits';
 import { classifyReport } from './lab-review-groups';
+import type { RefusalReason } from './contract';
 import { notSavedGroups, type ClassifiedValue, type ImportRefusal } from '../../packages/health-core/src/import-review';
 
 /** The server's answer (`data` of POST /api/app/v1/lab-import). */
@@ -136,7 +137,7 @@ export function labReview(extraction: Extraction, now: string, file: RoadmapFile
 
 /** `rows`: what Save submits. `summary`: what that save does to each ticked value, from the
  *  same classification, so the receipt and the write never disagree. */
-export type LabRowsResult = { ok: true; rows: BulkRow[]; summary: LabSaveSummary } | { ok: false; reason: string; message: string };
+export type LabRowsResult = { ok: true; rows: BulkRow[]; summary: LabSaveSummary } | { ok: false; reason: RefusalReason; message: string };
 
 /**
  * The rows Save submits for the ticked values, each on its own day or the report's:

@@ -651,7 +651,7 @@
 }
 
 .stat-status.status-normal {
-  color: #16a34a;
+  color: var(--color-brand-text);
 }
 
 .stat-status.status-info {
@@ -1267,7 +1267,8 @@
   transform: scale(0.98);
 }
 
-.btn-primary:disabled {
+.btn-primary:disabled,
+.feedback-submit[aria-disabled="true"] {
   background: var(--color-gray-light);
   cursor: not-allowed;
 }
@@ -1537,7 +1538,7 @@
 }
 
 .feedback-success {
-  color: var(--color-success);
+  color: var(--color-brand-text);
   font-size: 14px;
   font-weight: 500;
   margin: 0;
@@ -1820,8 +1821,8 @@
 .upload-modal-header h3:focus {
   outline: none;
 }
-/* The phone's upload sheet runs edge to edge: no backdrop strips beside it. */
-.upload-modal-backdrop:has(> .upload-modal--mobile:not(.alcohol-dialog):not(.doc-lightbox)) {
+/* The phone's upload sheet and document viewer run edge to edge: no backdrop strips beside them (US-14 AC16). */
+.upload-modal-backdrop:has(> .upload-modal--mobile:not(.alcohol-dialog)) {
   padding: 0;
 }
 
@@ -2320,6 +2321,14 @@
 .doc-lightbox {
   max-width: 800px;
 }
+
+/* The viewer is a native <dialog> that is its own backdrop (US-14 AC7a): undo the browser's dialog box. */
+.doc-lightbox-dialog {
+  width: auto; height: auto; max-width: none; max-height: none;
+  border: 0; color: inherit; overflow: visible;
+}
+.doc-lightbox-dialog:not([open]) { display: none; }
+.doc-lightbox-dialog::backdrop { background: transparent; }
 
 .doc-lightbox-title-row {
   display: flex;
@@ -2825,6 +2834,14 @@
 .chat-message--assistant .chat-message-content em {
   font-style: italic;
   color: var(--color-gray-medium);
+}
+
+/* Under a reply the chat-history file did not take (US-15 AC89). */
+.chat-message-unsaved {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
 }
 
 /* Loading dots */

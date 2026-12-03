@@ -27,7 +27,7 @@ import { IMPORT_REFUSALS } from './import-hints';
 import { type McpRefusalReason } from './product-events';
 import { zod3Message } from './validation';
 import * as z from './zod';
-import { readableView } from './readable-rows';
+import { asText, readableView } from './readable-rows';
 import {
   addLabValuesInput,
   addLabValuesOutput,
@@ -246,17 +246,16 @@ export function correctValueTool(
     data: {
       id: row.id,
       correctsId: request.id,
-      metric: 'metricType' in row ? row.metricType : row.metricName,
+      metric: asText('metricType' in row ? row.metricType : row.metricName),
       ...rowValue(row),
     },
   };
 }
 
 /**
- * Both phases over one record: the surface reads and parks, the tool layer
- * slots and applies. The extract runs the loop's `beforeCall` like any write
- * (the hosted server charges the call there); the commit does not — its
- * surface verifies the receipt first and charges after.
+ * Both phases over one record: the surface reads and parks, the tool layer slots and applies. The extract
+ * runs the loop's `beforeCall` like any write (the hosted server charges the call there); the commit does
+ * not — its surface verifies the receipt first and charges after. Both run `onLoad`.
  */
 async function runImport(
   sync: SyncManager<RoadmapFile>,
@@ -286,6 +285,7 @@ async function runImport(
   const deadline = Date.now() + surface.budgetMs;
   const signal = deadlineSignal(deadline);
   const file = await sync.load(signal);
+  options.onLoad?.(file);
   const latestDay = options.latestDay ?? localDay(now);
 
   if (request.commit) {
@@ -320,7 +320,7 @@ async function runImport(
     const stashed = await surface.stash(prepared.payload, deadline);
     if ('refusal' in stashed) return { text: stashed.refusal, isError: true, reason: 'import' };
     data.receipt = stashed.receipt;
-    data.receiptExpiresAt = stashed.expiresAt;
+    Object.assign(data, stashed.receiptFrom ? { receiptFrom: stashed.receiptFrom } : null, { receiptExpiresAt: stashed.expiresAt });
   }
   return { text: JSON.stringify(data), isError: false, structured: data };
 }
@@ -459,13 +459,14 @@ export function toolContent(answer: ToolAnswer): Record<string, unknown> {
 
 export interface RunToolOptions {
   /**
-   * A guard the surface adds of its own, run on the opened record BEFORE the
-   * tool. Return refusal text to stop the call. It comes first so that a
-   * refused write still spends what it costs the surface: the hosted server
-   * charges its write allowance here, because free guesses at a value an agent
-   * does not know ARE the falsification attack (design §3).
+   * A guard the surface adds of its own, run on the opened record BEFORE the tool. Return refusal
+   * text to stop the call. It comes first so that a refused write still spends what it costs the
+   * surface: the hosted server charges its write allowance here, because free guesses at a value
+   * an agent does not know ARE the falsification attack (design §3).
    */
   beforeCall?(file: RoadmapFile): GuardRefusal | null;
+  /** Told the record the moment its load answers, on every record call, the import commit included (US-10 AC21). */
+  onLoad?(file: RoadmapFile): void;
   /** Appended to a successful save — where the bytes landed, and the adapter's warning. */
   savedNote?(warning?: string): string;
   /**
@@ -497,15 +498,13 @@ export interface RunToolOptions {
 }
 
 /**
- * Run one tool against the user's record: read fresh (another device or the
- * app itself may have written since the last call), run the tool, and only if
- * the tool produced a new file, save it through `SyncManager` — read, migrate,
- * merge, conditional write, verify. Both MCP servers run these few lines, so
- * neither surface can lose the file in a way the other would not.
+ * Run one tool against the user's record: read fresh (another device or the app itself may have
+ * written since the last call), run the tool, and only if the tool produced a new file, save it
+ * through `SyncManager` — read, migrate, merge, conditional write, verify. Both MCP servers run
+ * these few lines, so neither surface can lose the file in a way the other would not.
  *
- * `RECORD_FREE_TOOLS` are run without opening anything: `report_feedback`
- * never touches the record, and opening it first turned "my record is missing"
- * into a failed bug report.
+ * `RECORD_FREE_TOOLS` are run without opening anything: `report_feedback` never touches the
+ * record, and opening it first turned "my record is missing" into a failed bug report.
  *
  * Storage failures are thrown, not worded here: each surface catches them and
  * says them its own way through `describeStorageFailure`.
@@ -539,6 +538,7 @@ export async function runToolOverSync(
   if (imports && options.importer) return runImport(sync, name, imports, args, now, options, options.importer);
 
   const file = await sync.load();
+  options.onLoad?.(file);
   const refusal = options.beforeCall?.(file);
   if (refusal) return { ...refusal, isError: true };
 

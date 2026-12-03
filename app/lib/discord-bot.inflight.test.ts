@@ -61,7 +61,7 @@ async function deliver(message: ReturnType<typeof makeMessage>) {
 }
 
 const completion = { content: 'Synthetic answer', usage: { inputTokens: 1, outputTokens: 1, cacheCreationTokens: 0, cacheReadTokens: 0 },
-  isFallback: false, routerResult: null, classifier: { classification: 'ANSWER', routerSkipped: true } };
+  isFallback: false, turn: { current: '', recent: [] }, routerResult: null, classifier: { classification: 'ANSWER', routerSkipped: true } };
 
 let stop: () => void;
 beforeEach(async () => {

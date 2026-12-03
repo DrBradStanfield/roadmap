@@ -53,7 +53,7 @@ describe('chat-api streaming (US-15 AC16/AC17)', () => {
       { type: 'text', text: 'Final ' },
       { type: 'text', text: 'answer' },
     ]);
-    expect(result).toEqual({ conversationId: 'c1', messageId: null, content: 'Final answer', sessionToken: undefined, isGuest: undefined });
+    expect(result).toEqual({ conversationId: 'c1', messageId: expect.stringMatching(/^a-/), content: 'Final answer', sessionToken: undefined, isGuest: undefined }); // no replyId passed: the default name (US-15 AC89)
     // The cloud history gets the final answer only, never the thinking.
     await Promise.resolve();
     await Promise.resolve();

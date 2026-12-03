@@ -4,7 +4,7 @@
  * code exchange transits Brad's stateless endpoint (decision record §14), but
  * tokens live only in the user's browser (implementation plan §4.2).
  */
-import { logOffId, type LogOffId } from '../lib/storage';
+import { logOffId, type LogOffId, type SignInWrite } from '../lib/storage';
 
 /** Base64url-encode raw bytes (no padding) per RFC 7636. */
 function base64UrlEncode(bytes: ArrayBuffer): string {
@@ -68,8 +68,22 @@ export class SignInUnfinishedError extends Error {
     this.name = 'SignInUnfinishedError';
   }
 }
-export function signInUnfinished(): never {
+function signInUnfinished(): never {
   throw new SignInUnfinishedError();
+}
+/** A sign-in this browser's full store could not keep (US-09 AC71): it ends here, with nothing saved. */
+export class SignInStorageFullError extends Error {
+  constructor() {
+    super('Sign-in could not be kept.');
+    this.name = 'SignInStorageFullError';
+  }
+}
+/** How an exchanged sign-in whose entries were not saved ends: a log-off since it began
+ *  (AC60), a full store (AC71), else null, as a guest with no line. */
+export function unsavedSignIn(write: Exclude<SignInWrite, 'saved'>, gen: LogOffId): null {
+  if (gen !== logOffId()) signInUnfinished();
+  if (write === 'storage-full') throw new SignInStorageFullError();
+  return null;
 }
 
 /**

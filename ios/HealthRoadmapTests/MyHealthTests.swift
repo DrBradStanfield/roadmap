@@ -216,6 +216,14 @@ final class MyHealthTests: XCTestCase {
         XCTAssertEqual(whtr.trend.count, 2)
     }
 
+    /// US-62 AC43: the row draws the engine's trend, the web's window, not the newest seven rows.
+    func testTheWaistToHeightTrendIsTheEnginesWindow_US62_AC43() throws {
+        let rows = (1...9).map { #"{"id":"whtr:w\#($0)","value":"0.50","day":"2026-0\#($0)-01","status":"active","current":false,"correction":false,"number":0.5}"# }
+        let json = #"{"metric":"whtr","label":"Waist-to-height","unit":"","excluded":false,"markers":[],"rows":[\#(rows.joined(separator: ","))],"trend":[0.51,0.52]}"#
+        let history = try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8))
+        XCTAssertEqual(DerivedRow(history)?.trend, [0.51, 0.52], "the engine's window, not the newest seven rows")
+    }
+
     /// The eGFR row is the plan's current eGFR: the tile's value and status on the day and from
     /// the source the engine names; the series gives only the bracketed value and the trend
     /// (Codex R1, R3; adversary R2). Its tap opens that source's page; the lab's own row leaves
@@ -334,6 +342,23 @@ final class MyHealthTests: XCTestCase {
         XCTAssertEqual(MetricDetailView.otherEgfr(lab, in: data)?.title, "Creatinine")
         let plain = try drawn(try text(sample())).myData
         XCTAssertNil(MetricDetailView.otherEgfr(try XCTUnwrap(plain.bloodTests.first { $0.metric == "creatinine" }), in: plain), "no lab eGFR, no link")
+    }
+
+    /// The lab eGFR's page links to creatinine as the engine says (health-core creatinineLinkShows),
+    /// and not at all from an engine that says nothing (US-73 AC15).
+    func testTheCreatinineLinkFollowsTheEngine_US73_AC15() throws {
+        let noCreatinine = try drawn(try record(labs: [Self.lab("e1", "egfr", 72, Self.egfrUnit, "2026-07-01")])).myData
+        let lone = try XCTUnwrap(noCreatinine.labTests?.first(where: HealthPage.isLabEgfr))
+        XCTAssertEqual(noCreatinine.creatinineLink, false)
+        XCTAssertNil(MetricDetailView.otherEgfr(lone, in: noCreatinine), "no creatinine value, no link")
+        var data = try drawn(try kidneysAndWaist()).myData
+        let lab = try XCTUnwrap(data.labTests?.first(where: HealthPage.isLabEgfr))
+        XCTAssertEqual(data.creatinineLink, true)
+        XCTAssertEqual(MetricDetailView.otherEgfr(lab, in: data)?.title, "Creatinine")
+        data.creatinineLink = false
+        XCTAssertNil(MetricDetailView.otherEgfr(lab, in: data), "the engine's word, not the app's")
+        data.creatinineLink = nil
+        XCTAssertNil(MetricDetailView.otherEgfr(lab, in: data), "an older engine sends none: no link")
     }
 
     /// Waist's own value sets the column when there is no ratio (no height).

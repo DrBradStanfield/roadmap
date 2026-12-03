@@ -22,8 +22,9 @@ import { importHealthRecords, type HealthRecordsCounts } from '../../packages/he
 import { applyFormEdit, formsOf, gradeContextOf, planOf, rowText, supplementCheck, ungradedLimit, type FormsView } from './my-data-forms';
 import { BLOOD_TEST_METRICS, METRIC_LABELS, VITAL_METRICS } from '../../packages/health-core/src/mappings';
 import { METRIC_GUIDES, type MetricGuide } from '../../packages/health-core/src/metric-guides';
-import { APPLE_LOW_FROM_60, FRIEND_2022_TREADMILL, type Vo2MaxCutPoints } from '../../packages/health-core/src/vo2max-bands';
+import { vo2MaxBandsFor, type Vo2MaxBandsRow } from '../../packages/health-core/src/vo2max-bands';
 import { calculateAge } from '../../packages/health-core/src/calculations';
+import { creatinineLinkShows } from '../../packages/health-core/src/egfr-links';
 import { type RowTarget, rowTarget } from '../../packages/health-core/src/row-target';
 import { gradeWords, limitUngraded, pressureStatus, valueStatus, type GradeContext, type GradeStatus, type PressureReading } from '../../packages/health-core/src/row-grade';
 import { labTestSeries } from '../../packages/health-core/src/lab-series';
@@ -37,7 +38,7 @@ import {
 } from '../../packages/health-core/src/units';
 import { applyPressure, BLOOD_PRESSURE, pressureHistory } from './blood-pressure';
 import { applyChatEdit } from './chat-edits';
-import { EDIT, type Edit } from './contract';
+import { EDIT, type Edit, type RefusalReason } from './contract';
 import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from './unit-choices';
 import { cellFromSI, cellLabel, cellRange, isLpaUnit, labRangeMessage, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { LIMIT_NOT_GRADED, comparatorOf, isComparator } from '../../packages/health-core/src/lab-limits';
@@ -108,8 +109,10 @@ export interface MyData {
   guides: Record<string, MetricGuide>;
   /** The VO2 max bands' row for the person's sex and age today (US-56 AC8, FRIEND 2022); null
    *  without both, under 20 or at 90 and over. `p20` is the Low line: from 60, Apple's
-   *  (APPLE_LOW_FROM_60). Only the table comes out: no VO2 max goes in (AC1). */
-  vo2Bands: (Vo2MaxCutPoints & { sex: 'male' | 'female' }) | null;
+   *  (APPLE_LOW_FROM_60), with the bands, labels and note the app draws (AC16). No VO2 max goes in (AC1). */
+  vo2Bands: Vo2MaxBandsRow | null;
+  /** Whether the lab eGFR's page links to creatinine (US-73 AC15): health-core `creatinineLinkShows`. */
+  creatinineLink: boolean;
   /** Each metric's input range (`cellRange`) by unit: "si", "conventional", and Lp(a)'s own
    *  three. What a typed "1,234" is read against (US-02 AC7); input bounds, not targets. */
   inputRanges: Record<string, Record<string, { min: number; max: number }>>;
@@ -123,7 +126,7 @@ const UNREADABLE_EDIT = 'This change could not be read, so it was not saved.';
 
 /** The app's edit, read where it enters: the Edit, or a refusal when it is not JSON or not an
  *  Edit, so nothing malformed reaches a write (I-2 step 2). */
-export function parseEdit(editJson: string): { ok: true; edit: Edit } | { ok: false; reason: string; message: string } {
+export function parseEdit(editJson: string): { ok: true; edit: Edit } | { ok: false; reason: RefusalReason; message: string } {
   let raw: unknown;
   try { raw = JSON.parse(editJson); } catch { return { ok: false, reason: 'invalid-edit', message: UNREADABLE_EDIT }; }
   const parsed = EDIT.safeParse(raw);
@@ -134,7 +137,7 @@ export function parseEdit(editJson: string): { ok: true; edit: Edit } | { ok: fa
 export type EditOutcome =
   /** `healthRecords`: what a Health Records batch did (US-72), counts only. */
   | { ok: true; file: RoadmapFile; healthRecords?: HealthRecordsCounts }
-  | { ok: false; reason: string; message: string; existingId?: string };
+  | { ok: false; reason: RefusalReason; message: string; existingId?: string };
 
 /** A record a newer app wrote: readRecord refuses it in these words. */
 export const TOO_NEW_RECORD = 'A newer version of this app wrote this record. Update the app to open it.';
@@ -294,19 +297,13 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
     psa: { ...row('psa'), ...gradeOf(null, 'psa'), note: null },
     labTests: labTestRows(file, now),
     guides: METRIC_GUIDES,
-    vo2Bands: vo2BandsOf(sex, birthYear, birthMonth, now),
+    vo2Bands: sex && birthYear !== undefined ? vo2MaxBandsFor(sex, calculateAge(birthYear, birthMonth ?? 1, new Date(now))) : null,
+    creatinineLink: creatinineLinkShows([...current.values()]),
     inputRanges: Object.fromEntries((Object.keys(UNIT_DEFS) as MetricType[]).map((metric) => [metric, Object.fromEntries(
       [...(['si', 'conventional'] as const), ...(metric === 'lpa' ? LPA_UNITS : [])].map((unit) => [unit, cellRange(metric, unit)]),
     )])),
     ...formsOf(file, now, choices, plan),
   };
-}
-
-function vo2BandsOf(sex: 'male' | 'female' | undefined, birthYear: number | undefined, birthMonth: number | undefined, now: string): MyData['vo2Bands'] {
-  if (!sex || birthYear === undefined) return null;
-  const age = calculateAge(birthYear, birthMonth ?? 1, new Date(now));
-  const row = FRIEND_2022_TREADMILL[sex].find((r) => age >= r.fromAge && age <= r.toAge);
-  return row ? { sex, ...row, p20: age >= 60 ? APPLE_LOW_FROM_60[sex] : row.p20 } : null;
 }
 
 export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: UnitChoices = {}): EditOutcome {

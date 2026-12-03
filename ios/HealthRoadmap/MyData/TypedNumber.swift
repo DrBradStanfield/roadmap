@@ -9,13 +9,21 @@ struct TypedNumber {
     let whole: Int
     /// Most digits after it; 0 allows no decimal mark at all.
     let decimals: Int
+    /// The largest value, inclusive, or nil for none past the digit counts.
+    var limit: Double? = nil
 
     /// Blood pressure: whole mmHg, three digits.
     static let pressure = TypedNumber(whole: 3, decimals: 0)
     /// A measurement or blood test: five whole digits (PSA's range ends at 10000) and three decimals.
     static let value = TypedNumber(whole: 5, decimals: 3)
-    /// A supplement dose: up to 99999.99, the web's own limit (vitamin D runs to 50,000 IU).
-    static let dose = TypedNumber(whole: 5, decimals: 2)
+    /// health-core's SUPPLEMENT_DOSE_MAX (US-06 AC25), copied: typing never waits on the
+    /// engine. TypedNumberTableTests fails if these widths drift from typed-number.ts (US-25 AC33).
+    static let doseMax: Double = 99999
+    /// A supplement dose: up to 99999, the web's limit (vitamin D runs to 50,000 IU).
+    static let dose = TypedNumber(whole: 5, decimals: 2, limit: doseMax)
+    /// health-core's SUPPLEMENT_DOSE_REFUSED (US-06 AC26, AC27), copied: typed-number-cases.test.ts
+    /// and TypedNumberTableTests fail if it drifts.
+    static let doseRefused = "Enter a dose greater than 0 and no more than 99999, with up to two decimal places. This dose was not saved."
 
     /// Whether `text` fits this field. Anything else is refused, never rewritten: a
     /// rewrite could turn a paste of "1,234.5" into a different number (review R2).
@@ -24,7 +32,9 @@ struct TypedNumber {
         guard parts.count <= (decimals > 0 ? 2 : 1),
               parts.allSatisfy({ $0.allSatisfy { $0.isASCII && $0.isNumber } })
         else { return false }
-        return parts[0].count <= whole && (parts.count == 1 || parts[1].count <= decimals)
+        guard parts[0].count <= whole && (parts.count == 1 || parts[1].count <= decimals) else { return false }
+        guard let limit, let typed = Double(parts.joined(separator: ".")) else { return true }
+        return typed <= limit
     }
 
     /// The text to put back after a change from `old` to `new`, or nil to keep `new`.
@@ -93,10 +103,24 @@ extension TypedNumber {
         if typed.wholeMatch(of: groupedThousands) != nil { return "Type the number without commas." }
         guard typed.wholeMatch(of: ambiguousComma) != nil else { return nil }
         let parts = typed.split(separator: ",")
+        // Each reading is printed as a JavaScript number, which drops a leading + (lead I-6).
+        let whole = parts[0].hasPrefix("+") ? parts[0].dropFirst() : parts[0]
         var decimals = String(parts[1])
         while decimals.hasSuffix("0") { decimals.removeLast() }
-        let point = decimals.isEmpty ? String(parts[0]) : "\(parts[0]).\(decimals)"
-        return "Did you mean \(parts[0])\(parts[1]) or \(point)?"
+        let point = decimals.isEmpty ? String(whole) : "\(whole).\(decimals)"
+        return "Did you mean \(whole)\(parts[1]) or \(point)?"
+    }
+
+    /// health-core's `isTypedSupplementDoseAllowed` (US-06 AC27): nothing typed, or a number above 0
+    /// and at most `doseMax` with at most `dose.decimals` digits after the mark. Each case of the
+    /// shared table pins it (TypedNumberTableTests). The one known difference: Arabic-Indic digits
+    /// read here and not in health-core, but the typing guard refuses them (lead M20).
+    static func doseAllowed(_ text: String) -> Bool {
+        let typed = ascii(text)
+        if typed.isEmpty { return true }
+        guard let number = read(typed) else { return false }
+        let decimals = typed.firstMatch(of: /[.,]([0-9]*)$/)?.1.count ?? 0
+        return number > 0 && number <= doseMax && decimals <= dose.decimals
     }
 
     /// 1-3 digits (no leading 0), a comma and exactly 3 digits; and two or more such groups.

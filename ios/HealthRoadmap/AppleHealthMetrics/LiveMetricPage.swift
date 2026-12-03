@@ -105,7 +105,7 @@ struct LiveMetricPage: View {
                 } header: {
                     Text("Fitness bands for \(bands.title)")
                 } footer: {
-                    Text("These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests.")
+                    Text(bands.note)
                 }
             }
         }
@@ -247,7 +247,7 @@ struct LiveMetricPage: View {
 
     /// A band's shading: deeper for fitter, calm in both modes; its name is always in text.
     static func shade(_ band: Vo2MaxBand, tint: Color) -> Color {
-        let opacity: Double = switch band {
+        let opacity: Double = switch band.band {
         case .low: 0.05
         case .belowAverage: 0.11
         case .aboveAverage: 0.18

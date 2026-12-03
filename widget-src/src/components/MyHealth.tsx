@@ -12,6 +12,7 @@ import { TOPICS, type TopicId } from '@roadmap/health-core/plan-sections';
 import { planTopics, type PlanTopic, type TopicQuestions } from '@roadmap/health-core/plan-topics';
 import type { UsSuggestion } from '@roadmap/health-core/us-products';
 import { UPLOAD_LABS_PLACEMENTS } from '@roadmap/health-core/product-events';
+import type { UploadOpen } from './UploadModal';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { StatTile } from '@roadmap/health-core/stat-tiles';
 import { DocumentLightbox } from './DocumentLightbox';
@@ -102,7 +103,7 @@ export interface MyHealthProps {
   sectionsRef?: RefObject<HTMLDivElement>;
   healthDocuments?: ApiDocument[];
   onDocumentDeleted?: (docId: string) => void;
-  setShowUploadModal?: (show: boolean) => void;
+  setShowUploadModal?: (open: UploadOpen) => void;
   /** US-62 AC31: set while "Your plan is ready." shows; its Got it calls it. */
   onPlanReadyDismiss?: () => void;
   /** The page's title and "Your plan is ready."'s heading: HealthTool moves the focus to them (US-62 AC24, AC25, AC31). */
@@ -178,7 +179,7 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
     // "Upload labs" on the right of three headings (US-73 AC14, Brad's words 2026-11-23), naming its heading.
     const placement = UPLOAD_LABS_PLACEMENTS.find(word => word === id);
     const upload = placement && setShowUploadModal && (
-      <button type="button" className="mh-head-text-btn" onClick={() => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal(true); }}>Upload labs</button>
+      <button type="button" className="mh-head-text-btn" onClick={e => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal({ opener: e.currentTarget }); }}>Upload labs</button>
     );
     return (
       <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`} ref={id === 'supplements' ? plan.supplementsRef : undefined}>
@@ -338,7 +339,8 @@ function PlanReadyCard({ onDismiss, settled, titleRef }: { onDismiss: () => void
 // ---------------------------------------------------------------------------
 
 function HealthRecordsSection({ documents, onDeleted }: { documents: ApiDocument[]; onDeleted?: (docId: string) => void }) {
-  const [selectedDoc, setSelectedDoc] = useState<ApiDocument | null>(null);
+  // The row clicked rides along: the viewer gives it the focus back on close (US-14 AC15).
+  const [selected, setSelected] = useState<{ doc: ApiDocument; opener: HTMLElement } | null>(null);
 
   // Handed only what it lists: blood-test reports are left out by My health (their values are the rows).
   const scanResults = documents.filter(d => d.documentType === 'scan_result');
@@ -356,7 +358,7 @@ function HealthRecordsSection({ documents, onDeleted }: { documents: ApiDocument
               <button
                 key={doc.id}
                 className="health-record-item"
-                onClick={() => setSelectedDoc(doc)}
+                onClick={(e) => setSelected({ doc, opener: e.currentTarget })}
               >
                 <span className="health-record-date">{formatDocumentDate(doc.documentDate)}</span>
                 <span className="health-record-title">{doc.title}</span>
@@ -374,7 +376,7 @@ function HealthRecordsSection({ documents, onDeleted }: { documents: ApiDocument
               <button
                 key={doc.id}
                 className="health-record-item"
-                onClick={() => setSelectedDoc(doc)}
+                onClick={(e) => setSelected({ doc, opener: e.currentTarget })}
               >
                 <span className="health-record-date">{formatDocumentDate(doc.documentDate)}</span>
                 <span className="health-record-info">
@@ -389,10 +391,11 @@ function HealthRecordsSection({ documents, onDeleted }: { documents: ApiDocument
         </section>
       )}
 
-      {selectedDoc && (
+      {selected && (
         <DocumentLightbox
-          doc={selectedDoc}
-          onClose={() => setSelectedDoc(null)}
+          doc={selected.doc}
+          opener={selected.opener}
+          onClose={() => setSelected(null)}
           onDeleted={onDeleted}
         />
       )}

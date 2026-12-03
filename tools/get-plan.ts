@@ -481,5 +481,14 @@ export async function run(argv: string[]): Promise<number> {
 // through a symlinked folder a plain compare never matched (US-32 AC56).
 const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : '';
 if (entry === realpathSync(fileURLToPath(import.meta.url))) {
-  run(process.argv.slice(2)).then((code) => process.exit(code));
+  // The run ends on its own, with no process.exit: a pipe takes about 64 KB at once and Node sends the rest
+  // later, so an exit straight after the write cut a longer plan short, with exit 0 (US-30 AC1a).
+  // A reader that closes the pipe early makes the rest of the write fail (EPIPE): the run ends with exit 0 and
+  // no stack on stderr. Any other write error (a full disk) ends it with exit 1 and one line.
+  process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code === 'EPIPE') return;
+    process.stderr.write(`get_plan: could not write the plan (${error.code ?? error.message}).\n`);
+    process.exit(1);
+  });
+  run(process.argv.slice(2)).then((code) => { process.exitCode = code; });
 }

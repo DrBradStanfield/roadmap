@@ -16,7 +16,7 @@ interface Sent { method: string; url: string; headers: Record<string, string>; b
  *  timers run when the test says. */
 function fakeNative() {
   const sent: Sent[] = [];
-  const answers = new Map<number, (status: number, statusText: string, headers: string, body: ArrayBuffer | null, error: string | null) => void>();
+  const answers = new Map<number, (status: number, statusText: string, headers: string, body: ArrayBuffer | null, error: string | null, why?: string | null) => void>();
   const cancelled: number[] = [];
   const timers = new Map<number, () => void>();
   let next = 1;
@@ -45,7 +45,7 @@ function fakeNative() {
   };
   const answer = (id: number, status: number, body: string | null, headers: Record<string, string> = {}) =>
     answers.get(id)!(status, status === 200 ? 'OK' : 'Conflict', JSON.stringify(headers), body == null ? null : encode(body), null);
-  const fail = (id: number, error: string) => answers.get(id)!(0, '', '{}', null, error);
+  const fail = (id: number, error: string, ...why: string[]) => answers.get(id)!(0, '', '{}', null, error, ...why);
   const runTimers = () => {
     const due = [...timers.entries()];
     timers.clear();
@@ -107,6 +107,30 @@ describe('the JavaScriptCore shim (US-25 AC11)', () => {
     const pending = run<Promise<unknown>>("fetch('https://x').then(() => 'ok', (e) => [e instanceof TypeError, e.message])");
     fake.fail(fake.sent[0].id, 'The Internet connection appears to be offline.');
     expect(await pending).toEqual([true, 'The Internet connection appears to be offline.']);
+  });
+
+  // US-25 AC16i (lead H134): the native layer's typed reason rides on the TypeError, its words unchanged.
+  it('a native failure rejects with a TypeError carrying its typed reason, unreadable when it cannot be read; none from builds 11 to 13', async () => {
+    const { fake, run } = await shimmed();
+    const read = "(e) => JSON.stringify([e instanceof TypeError, e.name, e.message, e.native ?? null])";
+    const answers = [
+      ['{"kind":"network","code":-1009}', { kind: 'network', code: -1009 }],
+      ['{"kind":"refused"}', { kind: 'refused' }],
+      ['{"kind":"no-token","cause":"no-answer"}', { kind: 'no-token', cause: 'no-answer' }],
+      ['{"kind":"no-token","cause":"later"}', { kind: 'no-token', cause: 'other' }],
+      ['{"kind":"something new"}', { kind: 'unreadable' }],
+      ['{"kind":"network","code":"-1009"}', { kind: 'unreadable' }],
+      ['not JSON', { kind: 'unreadable' }],
+      ['null', { kind: 'unreadable' }],
+    ] as const;
+    for (const [why, native] of answers) {
+      const pending = run<Promise<string>>(`fetch('https://x').then(() => 'ok', ${read})`);
+      fake.fail(fake.sent.at(-1)!.id, 'Words shown.', why);
+      expect(JSON.parse(await pending), why).toEqual([true, 'TypeError', 'Words shown.', native]);
+    }
+    const legacy = run<Promise<string>>(`fetch('https://x').then(() => 'ok', ${read})`);
+    fake.fail(fake.sent.at(-1)!.id, 'Not signed in.');
+    expect(JSON.parse(await legacy)).toEqual([true, 'TypeError', 'Not signed in.', null]);
   });
 
   it('an abort cancels the request and rejects with an AbortError; an aborted signal never sends', async () => {

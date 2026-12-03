@@ -6,7 +6,7 @@ import UserNotifications
 /// (US-25 AC12, ios/architecture.md D7). No server and no email: iOS delivers them.
 ///
 /// Every refresh rebuilds from scratch: remove our pending ones, add the engine's
-/// soonest batch (iOS holds 64). The app refreshes on launch, on return to the
+/// soonest batch (the engine cuts it to iOS's 64). The app refreshes on launch, on return to the
 /// foreground and on every change to the record, so the batch refills itself.
 ///
 /// The opt-in is this phone's: a small file beside the record, in the folder backups
@@ -43,10 +43,10 @@ final class ReminderScheduler {
 
     /// Our notifications, and only ours, start with this.
     nonisolated static let prefix = "reminder."
-    /// iOS keeps at most 64 pending notifications per app.
-    static let limit = 64
-    /// The hour, on the phone's clock, a reminder shows on its day.
-    static let hour = 9
+    /// Insurance, never the normal path: the hour for a notification the engine sent without
+    /// one, as a stale bundled engine would (an archive made without build-engine.mjs). The
+    /// engine's `hour` always wins; a Node test keeps this equal to NOTIFY_HOUR (US-25 AC32).
+    static let fallbackHour = 9
 
     private let center: NotificationScheduling
     private let optInFile: URL
@@ -160,14 +160,17 @@ final class ReminderScheduler {
         let ours = await center.pendingIdentifiers().filter { $0.hasPrefix(Self.prefix) }
         center.removePending(ours)
         guard let next, optedIn, permission == .allowed else { return }
-        for notification in next.notifications.prefix(Self.limit) {
+        // The engine's list is already cut to iOS's 64, soonest first, each with its hour (US-25 AC32).
+        for notification in next.notifications {
             try? await center.add(Self.request(for: notification))
         }
     }
 
     /// The notification for one day. The lock screen can be read by anyone holding
     /// the phone, so it says only that a check-up is due; which one is inside the app (D7).
+    /// At the engine's hour, or `fallbackHour` when it sent none, so no reminder is dropped.
     static func request(for notification: PhoneReminders.Notification) -> UNNotificationRequest {
+        let hour = notification.hour ?? fallbackHour
         let content = UNMutableNotificationContent()
         content.title = "Dr Brad"
         content.body = "A check-up is due. Open the app to see which."

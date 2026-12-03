@@ -4,6 +4,7 @@
 // through the slots this hands its `children`.
 import { SectionIcon } from './icons';
 import { useState, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
+import type { UploadOpen } from './UploadModal';
 import { type HealthInputs, type HealthResults, type ScreeningInputs, type MedicationInputs } from '@roadmap/health-core/types';
 import type { CorrectFn, Refused, SaveTask } from '../lib/matrix-save';
 import { mayStillFit, type Grading } from '../lib/blood-test-cell';
@@ -121,7 +122,7 @@ export interface InputPanelProps {
   // form shows); HealthTool uses that to route vitals chat edits here vs the field.
   vitalsPrefillRef?: MutableRefObject<VitalsPrefillFn | null>;
   onboarding: PanelOnboarding;
-  setShowUploadModal?: (show: boolean) => void;
+  setShowUploadModal?: (open: UploadOpen) => void;
   /** What the plan was computed from. Null until there is a plan (no valid
    *  sex or height). */
   planBasis: PlanBasis | null;

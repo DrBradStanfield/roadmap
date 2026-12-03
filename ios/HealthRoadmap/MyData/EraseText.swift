@@ -67,6 +67,18 @@ enum EraseText {
         "Your record is erased on this iPhone, but \(provider.label) could not take the erase just now. The app sends it when \(provider.label) answers; until then the copy there is unchanged."
     }
 
+    /// What Disconnect asks when the provider refused an erase made here and none of
+    /// it reached the cloud (US-25 AC35; owner-approved words). Its buttons are Disconnect's own.
+    static func notErased(_ provider: CloudProvider) -> String {
+        "Your record in \(provider.label) was not erased. Disconnect anyway?"
+    }
+
+    /// The same question when the person switches away from `provider` (US-25 AC36; owner-approved
+    /// words). Its buttons are "Cancel" and "Switch".
+    static func notErasedSwitch(_ provider: CloudProvider) -> String {
+        "Your record in \(provider.label) was not erased. Switch anyway?"
+    }
+
     /// Erased here, but the cloud has not taken it yet: the app sends it later.
     static func notSent(provider: CloudProvider, chatErased: Bool, cloudChat: CloudChat) -> String {
         var text = unsent(provider)

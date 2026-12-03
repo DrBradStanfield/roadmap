@@ -7,8 +7,9 @@
  * to below the 50th, Above Average the 50th to below the 80th, High the 80th and above.
  * Each band includes its lower bound. Ages 20 to 89, by the table's decades.
  *
- * The table only: the iPhone app's engine serves the person's row on My health (`vo2Bands`,
- * ios/engine/my-data.ts), and the app applies its cut-points to a value (Vo2MaxBands.swift).
+ * The table, the bands, their labels and the note under them (US-56 AC16): the iPhone app's engine
+ * serves the person's row on My health (`vo2Bands`, ios/engine/my-data.ts), and the app only places
+ * a value in the bands it is sent (Vo2MaxBands.swift).
  */
 
 export interface Vo2MaxCutPoints {
@@ -47,3 +48,52 @@ export const FRIEND_2022_TREADMILL: Record<'male' | 'female', readonly Vo2MaxCut
     { fromAge: 80, toAge: 89, p20: 12.6, p50: 15.4, p80: 18.4 },
   ],
 };
+
+export type Vo2MaxBandKey = 'low' | 'belowAverage' | 'aboveAverage' | 'high';
+
+/** The bands' names, as the app shows them in the legend, on the card and to VoiceOver. */
+export const VO2MAX_BAND_LABELS: Record<Vo2MaxBandKey, string> = {
+  low: 'Low',
+  belowAverage: 'Below Average',
+  aboveAverage: 'Above Average',
+  high: 'High',
+};
+
+/** The sentence under the legend: the bands' source and the caveat. */
+export const VO2MAX_BANDS_NOTE = "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests.";
+
+/** One band, mL/kg/min: from its lower bound (null for Low) to below the next one's (null for High). */
+export interface Vo2MaxBand {
+  band: Vo2MaxBandKey;
+  label: string;
+  from: number | null;
+  below: number | null;
+}
+
+/** The person's row: the cut-points (`p20` is the Low line), the bands with room, low to high, and the note. */
+export interface Vo2MaxBandsRow extends Vo2MaxCutPoints {
+  sex: 'male' | 'female';
+  bands: Vo2MaxBand[];
+  note: string;
+}
+
+/**
+ * The bands for a sex and an age, or null outside 20 to 89. A value belongs to the first band it is
+ * below the `below` of; each band includes its lower bound. A band with no room is left out: for men
+ * 80 to 89 Apple's 18 sits above P50 (17.6), so there is no Below Average.
+ */
+export function vo2MaxBandsFor(sex: 'male' | 'female', age: number): Vo2MaxBandsRow | null {
+  const row = FRIEND_2022_TREADMILL[sex].find((r) => age >= r.fromAge && age <= r.toAge);
+  if (!row) return null;
+  const p20 = age >= 60 ? APPLE_LOW_FROM_60[sex] : row.p20;
+  const bounds: Array<[Vo2MaxBandKey, number | null, number | null]> = [
+    ['low', null, p20],
+    ['belowAverage', p20, row.p50],
+    ['aboveAverage', Math.max(p20, row.p50), row.p80],
+    ['high', Math.max(p20, row.p80), null],
+  ];
+  const bands = bounds
+    .filter(([, from, below]) => from === null || below === null || from < below)
+    .map(([band, from, below]) => ({ band, label: VO2MAX_BAND_LABELS[band], from, below }));
+  return { sex, ...row, p20, bands, note: VO2MAX_BANDS_NOTE };
+}

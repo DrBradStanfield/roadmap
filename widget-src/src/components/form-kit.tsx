@@ -10,7 +10,7 @@ import { optionsShowing, type FormOption } from '@roadmap/health-core/input-form
 
 /** Every surface opens metric history in the local lightbox. */
 export const interceptHistory = (metric: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
-  if (openHistoryLightbox(metric)) e.preventDefault();
+  if (openHistoryLightbox(metric, e.currentTarget)) e.preventDefault();
 };
 
 /** Focuses an element by id on the next frame, once React has drawn it. */
