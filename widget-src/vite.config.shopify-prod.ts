@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { execSync } from 'child_process';
+import { ASSETS_DIR, gitHash, release, sharedResolve } from './vite.shared';
 
 // The LOCAL-FIRST production Shopify widget, built straight into the
 // production theme extension (extensions/health-tool-widget/assets). Same
@@ -15,13 +15,6 @@ import { execSync } from 'child_process';
 //    nothing is referenced/leaked publicly. The deploy workflow uploads the maps
 //    to Sentry then strips them before `shopify app deploy` (10MB limit).
 // Deploys with `npx shopify app deploy --allow-updates` (production app).
-let gitHash = 'dev';
-try {
-  gitHash = execSync('git rev-parse --short HEAD').toString().trim();
-} catch {
-  /* not a git checkout */
-}
-const release = `health-tool-widget@${gitHash}`;
 
 export default defineConfig({
   plugins: [react()],
@@ -36,13 +29,9 @@ export default defineConfig({
     // defines it, so those features stay off there.
     'import.meta.env.VITE_SHOPIFY_SURFACE': JSON.stringify('true'),
   },
-  resolve: {
-    alias: {
-      '@roadmap/health-core': resolve(__dirname, '../packages/health-core/src'),
-    },
-  },
+  resolve: sharedResolve,
   build: {
-    outDir: resolve(__dirname, '../extensions/health-tool-widget/assets'),
+    outDir: ASSETS_DIR,
     emptyOutDir: false, // assets dir also holds the upload bundle
     sourcemap: 'hidden',
     rollupOptions: {
