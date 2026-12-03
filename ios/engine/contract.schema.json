@@ -706,36 +706,6 @@
         }
       ]
     },
-    "labReviewGroupsJson": {
-      "kind": "sync",
-      "optionalDoor": true,
-      "args": [
-        {
-          "name": "recordJson",
-          "type": "string"
-        },
-        {
-          "name": "extractionJson",
-          "type": "string"
-        },
-        {
-          "name": "refsJson",
-          "type": "string"
-        },
-        {
-          "name": "reportDay",
-          "type": "string"
-        },
-        {
-          "name": "nowIso",
-          "type": "string"
-        },
-        {
-          "name": "deviceId",
-          "type": "string"
-        }
-      ]
-    },
     "cloudOnline": {
       "kind": "sync",
       "optionalDoor": true,
@@ -1223,26 +1193,6 @@
           "fields": [
             {
               "name": "name",
-              "type": "string"
-            }
-          ]
-        },
-        {
-          "tag": "labImport",
-          "fields": [
-            {
-              "name": "extractionJson",
-              "type": "string"
-            },
-            {
-              "name": "refs",
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            {
-              "name": "reportDay",
               "type": "string"
             }
           ]

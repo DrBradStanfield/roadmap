@@ -50,8 +50,7 @@ export const offeredValues = (result: Offers): OfferedValue[] => [
   ...(result.additionalValues ?? []).map((value, i): OfferedValue => ({ ref: `a${i}`, kind: 'lab', value })),
 ];
 
-/** The value a ref names, or undefined when the extraction holds none: the shared engine's reader (ios/engine/lab-review.ts
- *  still parses refs itself). */
+/** The value a ref names, or undefined when the extraction holds none: the shared engine's reader. */
 export function valueAt(result: Offers, ref: string): OfferedValue | undefined {
   const i = Number(ref.slice(1));
   const core = ref[0] === 'v' && Number.isInteger(i) ? result.values?.[i] : undefined;
@@ -100,8 +99,8 @@ export function importRow(result: ImportFile['result'], ref: string, day: string
 /**
  * One report as `classifyImportValues` takes it, from the values the person ticked: each on its
  * own day, else `day` (the test's), an undated previous column's on `undatedDay`; a value with no
- * real past day is not sent. `options`: a ref's Replace (`correctsId`) and edited number, as `importRow` takes them. The one row rule the iPhone (ios/engine lab-review-groups.ts
- * `classifyReport`) and the shared upload (upload-review.ts) both build with.
+ * real past day is not sent. `options`: a ref's Replace (`correctsId`) and edited number, as `importRow` takes them. The one row rule the shared upload
+ * (upload-review.ts) builds with.
  */
 export function reportImportFile(
   result: ImportFile['result'], ticked: Iterable<string>, day: string | null, now: string, undatedDay: string | null = null,

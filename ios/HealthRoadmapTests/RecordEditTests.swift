@@ -119,7 +119,6 @@ final class RecordEditTests: XCTestCase {
             "supplement": .form(.supplement(key: "creatine", name: "Creatine", dose: nil, unit: nil, stopped: false)),
             "supplementStopped": .form(.supplement(key: "creatine", name: "Creatine", dose: 5, unit: "g", stopped: true)),
             "customSupplement": .form(.customSupplement(name: "Magnesium")),
-            "labImport": .labImport(extractionJSON: "{}", refs: ["v0"], reportDay: "2026-10-20"),
             "chatEdits": .chatEdits(part: .review, edits: try opaque("chatEdits", "edits"), today: "2026-10-21"),
             "chatEditsSeen": .chatEdits(part: .review, edits: try opaque("chatEditsSeen", "edits"), today: "2026-10-21", seen: try opaque("chatEditsSeen", "seen")),
             "chatUndo": .engineEdit(try JSONDecoder().decode(OpaqueJSON.self, from: JSONSerialization.data(withJSONObject: try XCTUnwrap(expected["chatUndo"])))),

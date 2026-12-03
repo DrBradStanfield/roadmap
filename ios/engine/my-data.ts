@@ -7,8 +7,7 @@
 import { createEmptyFile, type FileLabValue, type FileMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
-import { appendMeasurement, bulkAppendValues, correctValue, validDay } from '../../packages/health-core/src/record-edits';
-import { labRows, type Extraction } from './lab-review';
+import { appendMeasurement, correctValue, validDay } from '../../packages/health-core/src/record-edits';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
 import { stampProfile, upsertMedication, upsertSupplement } from '../../packages/health-core/src/state-edits';
 import { medicationSchema, zod3Message } from '../../packages/health-core/src/validation';
@@ -122,6 +121,10 @@ export type { Edit } from './contract';
 
 /** The words for an edit that is not JSON or not an Edit (I-2 step 2). */
 const UNREADABLE_EDIT = 'This change could not be read, so it was not saved.';
+
+/** A retired door's answer (US-52 AC20): the refusal of an edit kind this engine does not know.
+ *  labReviewJson, labSaveSummaryJson and cloudLabImport answer it until bridge-contract.json drops them. */
+export const RETIRED_DOOR = JSON.stringify({ ok: false, reason: 'invalid-edit' satisfies RefusalReason, message: UNREADABLE_EDIT });
 
 /** The app's edit, read where it enters: the Edit, or a refusal when it is not JSON or not an
  *  Edit, so nothing malformed reaches a write (I-2 step 2). */
@@ -405,12 +408,6 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
     case 'medicationField':
     case 'screening':
       return applyFormEdit(file, edit, now, (next, save) => applyEdit(next, save, now));
-    case 'labImport': {
-      const rows = labRows(JSON.parse(edit.extractionJson) as Extraction, edit.refs, edit.reportDay, now, file);
-      if (!rows.ok) return rows;
-      // Only the rows the import review writes (classifyReport): none held, none refused.
-      return { ok: true, file: bulkAppendValues(file, rows.rows, now).file };
-    }
     case 'labAdd':
       return addSeriesValue(file, edit, now);
     case 'labAddName':

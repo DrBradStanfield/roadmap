@@ -18,8 +18,7 @@ import { copyCloudDown, liftDeviceCopy } from '../../packages/health-core/src/re
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter, type CloudNatives, type Provider } from './cloud-adapters';
 import { eraseChatText } from './app-doors';
-import { labRows, type Extraction } from './lab-review';
-import { movedBloodTests, parseEdit, type Edit } from './my-data';
+import { movedBloodTests, parseEdit, RETIRED_DOOR } from './my-data';
 import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-edit';
 import { checkArgs } from './contract';
 
@@ -218,7 +217,10 @@ export function commit(at: Open, next: RoadmapFile, erase: string, nowIso: strin
 export function cloudEdit(editJson: string, erase: string, shownUnits: string, nowIso: string, unitsJson?: string, shownLpaUnit?: string): string {
   checkArgs('cloudEdit', arguments);
   const read = parseEdit(editJson);
-  return JSON.stringify(read.ok ? editSession(read.edit, erase, shownUnits, nowIso, unitsJson, shownLpaUnit) : read);
+  if (!read.ok) return JSON.stringify(read);
+  const at = open;
+  if (!at) return JSON.stringify(refuse('not-open', NOT_OPEN));
+  return JSON.stringify(guardedEdit(cloudTarget(at, erase, nowIso), read.edit, { units: shownUnits, lpaUnit: shownLpaUnit, choicesJson: unitsJson }, nowIso));
 }
 
 /** The open session as an edit's target (guarded-edit.ts), at the erase the screen showed. */
@@ -231,29 +233,11 @@ function cloudTarget(at: Open, erase: string, nowIso: string): EditTarget {
   };
 }
 
-/** cloudEdit's work, answering an object, so cloudLabImport adds its summary without a JSON round trip of the record. */
-function editSession(edit: Edit, erase: string, shownUnits: string, nowIso: string, unitsJson?: string, shownLpaUnit?: string) {
-  const at = open;
-  if (!at) return refuse('not-open', NOT_OPEN);
-  return guardedEdit(cloudTarget(at, erase, nowIso), edit, { units: shownUnits, lpaUnit: shownLpaUnit, choicesJson: unitsJson }, nowIso);
-}
-
-/**
- * A lab report's ticked values through the session (US-52 AC8), and what saving
- * them did, in one synchronous step: the summary is taken against the working copy
- * the import lands on, so a value another device brought in is never counted as
- * saved. Answers cloudEdit's outcome with `summary` when it was taken.
- */
+/** Retired with the first lab import (US-52 AC20): the shared upload's Save writes a report.
+ *  bridge-contract.json still names it, so it stays and answers RETIRED_DOOR, as labReviewJson. */
 export function cloudLabImport(extractionJson: string, refsJson: string, reportDay: string, erase: string, shownUnits: string, nowIso: string, unitsJson: string): string {
   checkArgs('cloudLabImport', arguments);
-  const at = open;
-  if (!at) return JSON.stringify(refuse('not-open', NOT_OPEN));
-  const refs = JSON.parse(refsJson) as string[];
-  const rows = labRows(JSON.parse(extractionJson) as Extraction, refs, reportDay, nowIso, at.session.file);
-  if (!rows.ok) return JSON.stringify(rows);
-  const summary = rows.summary;
-  const outcome = editSession({ kind: 'labImport', extractionJson, refs, reportDay }, erase, shownUnits, nowIso, unitsJson);
-  return JSON.stringify(outcome.ok ? { ...outcome, summary } : outcome);
+  return RETIRED_DOOR;
 }
 
 /**

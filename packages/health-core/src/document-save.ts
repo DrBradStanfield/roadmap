@@ -159,8 +159,8 @@ export interface DocumentSavePlan {
  * 1. The web's old review, `isDocDuplicate` (useReviewDocuments.ts; gone with the list, where every read letter saves, US-13 AC14): an exact
  *    `sourceFileName` match unticks the keep box. Titles drift between reads;
  *    the name does not, and the bytes are not hashed yet.
- * 2. iPhone review, `alreadySaved` (ios/engine/lab-review.ts): the same
- *    exact-name rule, so the app's card starts as the web's does.
+ * 2. The iPhone's first review, `alreadySaved` (lab-review.ts; gone with the first lab import, US-52 AC20):
+ *    the same exact-name rule, so the app's card started as the web's did.
  * 3. Here: by hash, skipping only a row that holds a stored original and
  *    that the record still knows (`knownIndex`: a lab archive row only while
  *    its values live); a same-hash metadata-only row of the same kind (lab

@@ -209,20 +209,6 @@
       "message": "This iPhone's date could not be read. Nothing was saved."
     },
     {
-      "producer": "lab-review.ts labRows",
-      "kind": "refused",
-      "ok": false,
-      "reason": "not-found",
-      "message": "That value is not in this report."
-    },
-    {
-      "producer": "lab-review.ts labRows",
-      "kind": "refused",
-      "ok": false,
-      "reason": "invalid-date",
-      "message": "Pick the day of the test: a real day, today or before."
-    },
-    {
       "producer": "cloud.ts cloudEdit",
       "kind": "refused",
       "ok": false,

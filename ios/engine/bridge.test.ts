@@ -79,7 +79,8 @@ describe('bridge contract (US-25 AC18)', () => {
   });
 
   // Append-only: a shipped app decodes each optional door's answer. A door or a field may be added
-  // here; none is ever renamed, retyped or dropped, and a door's arguments never change.
+  // here; none is ever renamed, retyped or dropped, and a door's arguments never change. One exception: labReviewGroupsJson
+  // left with the first lab import (US-52 AC20); an app that asks for it gets nil from optionalCall.
   // `bytes`: a door answering a Promise of an ArrayBuffer, not JSON. With no cloud open here it
   // rejects; its bytes answer is pinned in cloud.test.ts (US-73 AC12).
   // `words`: a door answering a Promise of one bare word, never JSON (S50b).
@@ -89,13 +90,6 @@ describe('bridge contract (US-25 AC18)', () => {
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'] }, // US-05 AC8
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true },
     cloudOnline: { args: [], call: [], shape: {} }, // US-09 AC30: '{}', nothing to read
-    // US-13 AC13: one sure LDL on an empty record (no record text), ticked.
-    labReviewGroupsJson: {
-      args: ['recordJson', 'extractionJson', 'refsJson', 'reportDay', 'nowIso', 'deviceId'],
-      call: ['', JSON.stringify({ classification: 'lab_report', reportDate: '2026-10-01', values: [{ metric: 'ldl', valueSI: 3.1, displayValue: 3.1, displayUnit: 'mmol/L', displaySystem: 'si', confidence: 'high' }] }),
-        '["v0"]', '2026-10-01', NOW, 'phone'],
-      shape: { summary: 'string', items: [{ ref: 'string', group: 'string' }], sure: { willSave: 'string', showAll: 'string', hide: 'string' }, saveRefs: ['string'], save: 'string' },
-    },
     cloudEraseHeld: { args: [], call: [], words: ['none', 'transient', 'definite', 'unknown', 'expired'] }, // S50b: 'none' with no cloud open
     uploadVerdictsJson: {
       args: ['request'],

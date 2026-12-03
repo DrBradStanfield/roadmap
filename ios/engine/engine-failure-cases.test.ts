@@ -27,7 +27,6 @@ import { CLOUD_REASON, FAILED_REASON, FAILURE, REFUSAL_REASON, answerOf, type Re
 import { applyEdit, newRecord, parseEdit, type EditOutcome } from './my-data';
 import { applyPressure } from './blood-pressure';
 import { applyChatEdit } from './chat-edits';
-import { labRows, type LabRowsResult } from './lab-review';
 import { guardedEdit } from './guarded-edit';
 import type { UploadRefusalReason } from './upload-doors';
 import { cloudEdit } from './cloud';
@@ -42,11 +41,10 @@ export const producersWithin: [
   Within<Reason<ReturnType<typeof parseEdit>>, RefusalReason>, // my-data.ts
   Within<Reason<ReturnType<typeof applyPressure>>, RefusalReason>, // blood-pressure.ts
   Within<Reason<ReturnType<typeof applyChatEdit>>, RefusalReason>, // chat-edits.ts
-  Within<Reason<LabRowsResult>, RefusalReason>, // lab-review.ts
   Within<EditRejectionReason, RefusalReason>, // health-core record-edits.ts
   Within<UploadRefusalReason, RefusalReason>, // upload-doors.ts
   Within<Reason<UploadSaveResult>, RefusalReason>, // health-core upload-save.ts
-] = [true, true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true];
 /** The check bites: a reason typed as any string is not inside the enum. */
 export const plainTextIsNot: Within<string, RefusalReason> = false;
 
@@ -110,8 +108,6 @@ async function generate() {
     refused('chat-edits.ts applyChatEdit', applyChatEdit(file, { kind: 'chatEdits', part: 'x', edits: [], today: '2026-11-02' }, NOW)),
     refused('chat-edits.ts applyChatEdit', applyChatEdit(file, { kind: 'chatEdits', part: 'review', edits: [field], today: '2026-11-02', seen: ['gone'] }, NOW)),
     refused('chat-edits.ts applyChatEdit', applyChatEdit(file, { kind: 'chatEdits', part: 'review', edits: [field], today: 'xx' }, NOW)),
-    refused('lab-review.ts labRows', labRows({ values: [] } as never, ['v3'], DAY, NOW, file)),
-    refused('lab-review.ts labRows', labRows({ values: [{ metric: 'ldlC', value: 3, unit: 'mmol/L' }] } as never, ['v0'], 'xx', NOW, file)),
     refused('cloud.ts cloudEdit', JSON.parse(cloudEdit(JSON.stringify({ kind: 'units', unitSystem: 'si' }), 'e1', 'si', NOW))),
     refused('upload-doors.ts uploadStart', JSON.parse(uploadStartJson('nope'))),
     refused('upload-doors.ts uploadStep', JSON.parse(uploadStepJson('{', '{}', '', 'phone'))),
