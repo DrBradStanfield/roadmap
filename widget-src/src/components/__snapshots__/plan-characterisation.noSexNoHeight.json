@@ -1,0 +1,160 @@
+{
+ "differ": {},
+ "same": {
+  "dropped": [],
+  "forms.medications": [
+   {
+    "id": "lipid-medications",
+    "title": "Your cholesterol medications",
+    "intro": "Are you currently taking any cholesterol medications? Recording these helps track your health over time. Discuss any you take with your doctor.",
+    "groups": [
+     {
+      "id": "statin",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "statin",
+        "label": "Statin",
+        "options": [
+         {
+          "value": "none",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "atorvastatin",
+          "label": "Atorvastatin"
+         },
+         {
+          "value": "pitavastatin",
+          "label": "Pitavastatin"
+         },
+         {
+          "value": "pravastatin",
+          "label": "Pravastatin"
+         },
+         {
+          "value": "rosuvastatin",
+          "label": "Rosuvastatin"
+         },
+         {
+          "value": "simvastatin",
+          "label": "Simvastatin"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "none"
+       }
+      ]
+     },
+     {
+      "id": "ezetimibe",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "ezetimibe",
+        "label": "On Ezetimibe 10mg?",
+        "options": [
+         {
+          "value": "not_yet",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "yes",
+          "label": "Yes"
+         },
+         {
+          "value": "no",
+          "label": "No"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "not_yet"
+       }
+      ]
+     },
+     {
+      "id": "bempedoic_acid",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "bempedoic_acid",
+        "label": "Bempedoic acid",
+        "options": [
+         {
+          "value": "not_yet",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "bempedoic_acid",
+          "label": "Bempedoic acid (Nexletol)"
+         },
+         {
+          "value": "bempedoic_acid_ezetimibe",
+          "label": "Bempedoic acid with Ezetimibe (Nexlizet)"
+         },
+         {
+          "value": "none",
+          "label": "Not taking"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "not_yet"
+       }
+      ]
+     },
+     {
+      "id": "pcsk9i",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "pcsk9i",
+        "label": "On a PCSK9 inhibitor?",
+        "options": [
+         {
+          "value": "not_yet",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "yes",
+          "label": "Yes"
+         },
+         {
+          "value": "no",
+          "label": "No"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "not_yet"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "forms.screeningNote": "Screening questions appear once your sex, birth year and height are in About you.",
+  "forms.screenings": [],
+  "plan": "none"
+ },
+ "webFieldErrors": null,
+ "engineError": "This record has no usable height (Required)"
+}
