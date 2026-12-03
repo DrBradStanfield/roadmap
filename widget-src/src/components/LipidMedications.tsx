@@ -24,8 +24,8 @@ interface LipidMedicationsProps {
 export function LipidMedications(props: LipidMedicationsProps) {
   const { place, writeMedication, medications, lipidMarker, fieldUnit } = props;
 
-  // health-core's rule, which the engine's answers read too. The call site asks it again for its
-  // hide guard; asked here so TypeScript narrows lipidMarker in the cascade branch.
+  // health-core's rule, which the engine's answers read too. InputPanel calls it for its hide guard;
+  // called here so TypeScript narrows lipidMarker in the cascade branch.
   const cascadeMode = lipidCascadeOn(lipidMarker);
 
   const medInputs = medicationsToInputs(medications);

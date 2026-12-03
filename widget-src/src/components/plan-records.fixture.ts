@@ -118,6 +118,8 @@ export const RECORDS: Record<string, () => RoadmapFile> = {
   weightNoMeds: () => woman(1970, [...obese]),
   weightGlp1: () => meds(woman(1970, [...obese]), [['glp1', 'semaglutide', 1], ['glp1_escalation', 'not_yet', null]]),
   weightSglt2: () => meds(woman(1970, [...obese]), [['glp1', 'no', null], ['sglt2i', 'not_tolerated', null], ['metformin', 'none', null]]),
+  // Listed drugs with doses, so the dose questions show while the weight trigger is on (SH-PLAN-3).
+  weightGlp1Sglt2Doses: () => meds(woman(1970, [...obese]), [['glp1', 'semaglutide_injection', 2.4], ['glp1_escalation', 'not_tolerated', null], ['sglt2i', 'empagliflozin', 10]]),
   outOfRange: () => raw(raw(man(1970, [['weight', 80, 30], ['ldl', 3.0, 30]]), 'weight', 400, at(2)), 'ldl', 40, at(2)),
   handEditedSex: () => { const file = man(1966, [...highLdl]); return { ...file, profile: { ...file.profile, sex: 'Male' as unknown as 'male' } }; },
   birthYear1893: () => { const file = screened(woman(1970, [['weight', 62, 5]]), { breastFrequency: 'annual', breastLastDate: '2019-05', dexaScreening: 'dexa_scan', dexaLastDate: '2019-05' }); return { ...file, profile: { ...file.profile, birthYear: 1893 } }; },

@@ -21,7 +21,7 @@ interface WeightMedicationsProps {
 export function WeightMedications(props: WeightMedicationsProps) {
   const { place, writeMedication, medications, planBasis } = props;
 
-  // health-core's rule, which the engine's answers read too. The call site asks it again for its hide guard.
+  // health-core's rule, which the engine's answers read too. InputPanel calls it for its hide guard.
   const weightMedTrigger = planBasis?.weightMedTrigger;
   const weightCascadeMode = weightCascadeOn(weightMedTrigger);
 

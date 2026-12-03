@@ -24,7 +24,7 @@ import { rowGradeContext } from '@roadmap/health-core/row-grade';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { localDay } from '@roadmap/health-core/merge';
 import { anyScreeningEligible, screeningWrites, readScreening, dexaEligible } from '@roadmap/health-core/input-form';
-import { medicationWrites } from '@roadmap/health-core/medication-form';
+import { lipidCascadeOn, medicationWrites, weightCascadeOn } from '@roadmap/health-core/medication-form';
 import { monthOptions } from '../lib/month-options';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import { useMoveTest, type MoveTestApi } from './MoveTestPanel';
@@ -381,7 +381,7 @@ export function InputPanel({
     // 1. Cascade: the plan's lipid marker is at or above its target
     // 2. Flat: any lipid value entered (allows recording meds when values are controlled)
     // 3. Hidden: no lipid values entered
-    const cascadeMode = !!lipidMarker?.elevated;
+    const cascadeMode = lipidCascadeOn(lipidMarker);
     const hasAnyLipidInput = effectiveApoB !== undefined || effectiveLdl !== undefined
       || effectiveTotalChol !== undefined || effectiveHdl !== undefined;
 
@@ -399,7 +399,7 @@ export function InputPanel({
 
     // Three modes: cascade (the plan's trigger is on), flat, hidden
     const weightMedTrigger = planBasis?.weightMedTrigger;
-    const weightCascadeMode = !!weightMedTrigger?.on;
+    const weightCascadeMode = weightCascadeOn(weightMedTrigger);
 
     // Flat mode: any relevant input entered but no cascade trigger
     const hasAnyWeightInput = effectiveHba1c !== undefined || effectiveTrigs !== undefined
