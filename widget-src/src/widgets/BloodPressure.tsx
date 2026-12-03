@@ -55,7 +55,7 @@ function ReadingBoxes({ index, typed, note, onChange, onEnter, next, sysRef }: {
         <label htmlFor={`${id}-${h}`}>{LABEL[h]}</label>
         <input id={`${id}-${h}`} ref={h === 'sys' ? sysRef : pair.diaRef} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
           value={typed[h]} onChange={(e) => (h === 'sys' ? pair.handleSysChange : pair.handleDiaChange)(e.target.value)}
-          onKeyDown={pair.onKey} onBlur={pair.settle} aria-invalid={invalid} aria-describedby={described} />
+          onBeforeInput={pair.onBeforeInput} onKeyDown={pair.onKey} onBlur={pair.settle} aria-invalid={invalid} aria-describedby={described} />
         {error && <span id={errorId(h)} className="error-message">{error}</span>}
       </div>
     );

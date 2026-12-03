@@ -198,7 +198,7 @@ describe.each(SEQUENCES.map(sequence => ({ label: name(sequence), sequence })))(
 
   it(`US-03 AC5: an open blood-pressure draft stays on the device; the record is not written`, async () => {
     const view = await page();
-    const bp = row(vitalsMatrix(view), 'Blood Pressure');
+    const bp = row(vitalsMatrix(view), 'Blood pressure');
     typeInto(bp.querySelector('.bt-cell-draft input[aria-label="Systolic blood pressure"]') as HTMLInputElement, '120');
     typeInto(bp.querySelector('.bt-cell-draft input[aria-label="Diastolic blood pressure"]') as HTMLInputElement, '80');
     const before = writes.mock.calls.length;

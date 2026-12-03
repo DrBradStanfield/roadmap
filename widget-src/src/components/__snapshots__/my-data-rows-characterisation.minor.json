@@ -131,7 +131,7 @@
    "note": null
   },
   "blood_pressure": {
-   "label": "Blood Pressure",
+   "label": "Blood pressure",
    "target": null,
    "day": "2026-11-09",
    "latest": "112/70",

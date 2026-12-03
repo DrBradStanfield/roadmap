@@ -101,6 +101,9 @@ export const METRIC_LABELS: Record<string, string> = {
   lpa: 'Lp(a)',
 };
 
+/** Blood pressure's name as a row and a page show it, on the web and the iPhone alike (US-62 AC50): no record row carries it. */
+export const BLOOD_PRESSURE_LABEL = 'Blood pressure';
+
 /**
  * Fields that are always pre-filled from saved data (demographics + height,
  * and the alcohol answer, US-60).

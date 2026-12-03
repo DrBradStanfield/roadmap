@@ -4,7 +4,7 @@
 // value's page (ValuePage). Phone and desktop alike.
 
 import { memo, useId, useLayoutEffect, useRef, useState } from 'react';
-import { type ApiMeasurement, METRIC_LABELS } from '@roadmap/health-core/mappings';
+import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { type CellUnit, cellLabel } from '@roadmap/health-core/cell-unit';
 import type { TopicRow } from '@roadmap/health-core/plan-topics';
 import { LAB_EGFR, planRows, type ValueSubject } from '@roadmap/health-core/plan-rows';
@@ -94,7 +94,7 @@ export function pressureRow(history: ApiMeasurement[], ctx: RowContext): RowMode
   const status = latest ? pressureStatus(latest, ctx) : null;
   return {
     subject: { kind: 'bp' },
-    label: 'Blood Pressure',
+    label: BLOOD_PRESSURE_LABEL,
     target: rowTarget('blood_pressure', 'si', ctx.grading, ctx.plan)?.[latest ? 'bare' : 'alone'] ?? null,
     day: latest?.day ?? null,
     latest: latest ? pressureText(latest) : null,
