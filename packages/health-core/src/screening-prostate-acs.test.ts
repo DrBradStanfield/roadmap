@@ -40,9 +40,10 @@ describe('US-06 AC23: the form note under 50 names the ACS 2026 groups', () => {
     expect(SCREENING_REFS.prostateByAge(50)).toBe('PSA testing is an option after an informed discussion with your doctor.');
     expect(after).not.toBe(before);
   });
-  it('the start card keeps its text, and the rule keeps its ages (no logic change)', () => {
+  // From 50 the start card keeps its text; 45 to 49 has its own since US-06 AC28 (screening-prostate-start.test.ts).
+  it('the start card keeps its text from 50, and the rule keeps its ages (no logic change)', () => {
     const rule = SCREENING_RULES.find((r) => r.id === 'prostate')!;
-    expect(rule.cards.start).toHaveProperty('description','PSA testing is an option after an informed discussion with your doctor. Benefits and risks vary by individual.');
+    expect(SCREENING_REFS.prostateStart(50)).toHaveProperty('description', 'PSA testing is an option after an informed discussion with your doctor. Benefits and risks vary by individual.');
     expect(rule.cardAges).toEqual([45]);
   });
 });
@@ -60,7 +61,8 @@ describe('US-06 AC23: the evidence and algorithm files follow the amendment', ()
     const [before] = quotes(specLine('**Algorithm doc**', '- Before:'));
     const [after] = quotes(specLine('**Algorithm doc**', '- After:'));
     expect(ALGO).not.toContain(`\n${before}\n`);
-    expect(ALGO).toContain(`\n${after}\n`);
+    // US-06 AC28 (Brad 2026-12-04): the start card at 45 to 49 names the men too.
+    expect(ALGO).toContain(`\n${after.replace('the 45-49 note names', 'the 45-49 note and start card name')}\n`);
   });
 });
 

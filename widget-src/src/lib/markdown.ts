@@ -1,8 +1,10 @@
 /**
- * Simple markdown → HTML renderer for health documents.
+ * Simple markdown → HTML renderers: renderMarkdown for the chat's answers, renderDocumentMarkdown
+ * for a stored document (health-core's blocks, US-14 AC17).
  * Handles: headers, bold, italic, lists, tables, line breaks.
  * No external dependencies.
  */
+import { documentBlocks, WEB_BLOCK_RULES, type DocumentBlock } from '@roadmap/health-core/document-blocks';
 
 function escapeHtml(text: string): string {
   return text
@@ -76,6 +78,40 @@ export function renderMarkdown(md: string): string {
   if (inTable) html.push('</table></div>');
 
   return html.join('\n');
+}
+
+/** A stored document's markdown as the viewer shows it: health-core's blocks under the iPhone's
+ *  rules Brad chose, the web's own rules where he has not ruled (US-14 AC17). Every text goes
+ *  through the same escape and link rules as renderMarkdown. */
+export function renderDocumentMarkdown(md: string, title: string | null): string {
+  return documentBlocks(md, title, WEB_BLOCK_RULES).map(renderBlock).join('\n');
+}
+
+function renderBlock(block: DocumentBlock): string {
+  const text = (value: string) => inlineFormat(escapeHtml(value));
+  switch (block.kind) {
+    case 'heading': {
+      // Level n draws as h(n+1), as renderMarkdown does; levels 5 and 6 both draw as h6.
+      const tag = `h${Math.min(block.level + 1, 6)}`;
+      return `<${tag}>${text(block.text)}</${tag}>`;
+    }
+    case 'paragraph':
+      return `<p>${text(block.text)}</p>`;
+    case 'bullets':
+      return ['<ul>', ...block.items.map((item) => `<li>${text(item)}</li>`), '</ul>'].join('\n');
+    case 'numbered':
+      // The marker as written ("1.", "2)"), as the iPhone draws it.
+      return ['<ol class="md-numbered">', ...block.items.map((item) => `<li><span class="md-marker">${escapeHtml(item.marker)}</span> ${text(item.text)}</li>`), '</ol>'].join('\n');
+    case 'table':
+      return [
+        '<div class="md-table-wrap"><table class="md-table">',
+        ...block.rows.map((row, index) => {
+          const tag = index === 0 ? 'th' : 'td'; // the first row is the header
+          return `<tr>${row.map((cell) => `<${tag}>${text(cell)}</${tag}>`).join('')}</tr>`;
+        }),
+        '</table></div>',
+      ].join('\n');
+  }
 }
 
 /** Apply inline formatting: **bold**, *italic*, `code`, [links](url) */
