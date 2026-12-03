@@ -191,12 +191,18 @@ final class FirstRunTests: XCTestCase {
             recordChanged()
             if asksOffer { offerAsks += 1 }
         }
-        /// MyDataView's Settings onDismiss: the eraser hears the close first (here it lifts the hold),
-        /// then the action looks at the record and asks for the offer.
+        /// MyDataView's Settings onDismiss: the eraser hears the close first, which moves unseen words
+        /// to RootView's alert and keeps the hold (DataEraser: done to held); then the action looks
+        /// at the record and asks for the offer.
         mutating func settingsClosed() {
             sheetUp = false
-            holding = false
             sheetClosed(asksOffer: true)
+        }
+        /// RootView's alert for the held words: OK sends seen(), which lifts the hold, and
+        /// onChange(of: holdLifts) looks at the record again.
+        mutating func wordsSeen() {
+            holding = false
+            recordChanged()
         }
         /// RootView's onChange of tab, and of scenePhase to active: each looks at the record (S65).
         mutating func tabChanged() { recordChanged() }
@@ -269,8 +275,8 @@ final class FirstRunTests: XCTestCase {
         XCTAssertEqual(phone.cover, .questions(.afterErase), "the sheet's close raises the questions")
     }
 
-    /// (v) S65: a sheet or dialog below My health (a supplement's, an answer's, a value page's, a
-    /// guide's, a document's preview, a plan card's dialog, chat's history) reports its close through
+    /// (v) S65: a sheet below My health or Chat (a supplement's, an answer's, a value page's, a
+    /// guide's, chat's history) reports its close through
     /// SheetClosed: the questions rise at once, with no tab change, and only a sheet that saves asks
     /// for the backup offer. That a sheet runs the action is SheetClosedTests; this is the decision.
     func testAnEraseUnderASectionSheetRisesAtItsClose_US25_AC16d() {
@@ -287,26 +293,25 @@ final class FirstRunTests: XCTestCase {
         }
     }
 
-    /// S65, S16: Settings' close lifts the phone's own hold first, then looks, then asks for the
-    /// offer. A look made while the hold still stood would wait, so the order is what raises the
-    /// questions at the close.
-    func testSettingsCloseLiftsTheHoldThenLooksThenAsks_US25_AC16d() {
+    /// S65, S16: Settings closes on this phone's own erase words, unseen, while an erase from the
+    /// website lands. The close keeps the hold (the words move to RootView's alert), so its look
+    /// waits and the questions never cover the words; it still asks for the offer once. OK on the
+    /// words lifts the hold, and that look raises the questions.
+    func testSettingsCloseKeepsTheHoldUntilTheWordsAreSeen_US25_AC16d() {
         var phone = Phone()
         phone.done()
         phone.holding = true // this phone's erase words wait to be seen in Settings
         phone.sheetUp = true
         phone.erasedOnTheWebsite()
         XCTAssertEqual(phone.cover, .none, "held under Settings")
-        var lookFirst = phone
-        lookFirst.sheetUp = false
-        lookFirst.recordChanged() // a look before the hold lifts
-        XCTAssertEqual(lookFirst.cover, .none, "a look before the hold lifts waits")
         phone.settingsClosed()
-        XCTAssertEqual(phone.cover, .questions(.afterErase), "hold lifted, then the look, raises the questions")
-        XCTAssertEqual(phone.offerAsks, 1, "then the offer is asked, once")
+        XCTAssertEqual(phone.cover, .none, "the close keeps the hold: the words show first")
+        XCTAssertEqual(phone.offerAsks, 1, "the close asks for the offer once")
+        phone.wordsSeen()
+        XCTAssertEqual(phone.cover, .questions(.afterErase), "OK on the words lifts the hold; the look raises the questions")
     }
 
-    /// (vi) S65: an alert does not report its close (Not saved, Original not opened).
+    /// (vi) S65: an alert, a document's preview or a plan card's dialog does not report its close.
     /// It closes with no look; a later look raises the questions. This pins the decision only:
     /// that RootView's tab change and return to the app do look is wiring with no test.
     func testAnEraseUnderAnUnreportedSheetRisesOnALaterLook_US25_AC16d() {

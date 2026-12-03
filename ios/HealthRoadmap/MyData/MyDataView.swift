@@ -40,7 +40,7 @@ struct MyDataView: View {
     /// never right after Sync, where a Disconnect may just have run.
     @Environment(\.sheetClosed) private var sheetClosed
     /// Settings' close hands any unseen erase words to RootView before the record is looked at.
-    @Environment(DataEraser.self) private var eraser: DataEraser?
+    @Environment(DataEraser.self) private var eraser
     @State var entry: Entry?
     /// The metric whose page is pushed.
     @State private var detail: MyData.Row?
@@ -104,7 +104,7 @@ struct MyDataView: View {
             }
             // Settings' own saves wait for it to close before the backup offer (US-57 AC8).
             .sheet(isPresented: $showSettings, onDismiss: {
-                eraser?.settingsClosed()
+                eraser.settingsClosed()
                 sheetClosed(asksOffer: true)
             }) {
                 NavigationStack { MyDataView(engine: engine, store: store, sync: sync, layout: .settings) }

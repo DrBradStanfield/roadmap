@@ -56,7 +56,6 @@ struct DocumentPage: View {
     /// The original, written to a temporary file for Quick Look; removed when the preview closes.
     @State private var preview: URL?
     @State private var problem: String?
-    @Environment(\.sheetClosed) private var sheetClosed
 
     var body: some View {
         List {
@@ -95,11 +94,7 @@ struct DocumentPage: View {
         // An alert, not a footer: a footer under the letter sat behind the tab bar (design review).
         .messageAlert("Original not opened", $problem)
         .quickLookPreview($preview)
-        // The preview's close looks at the record again; it asks no backup offer (S65).
-        .onChange(of: preview) { old, new in
-            Self.remove(old)
-            if new == nil { sheetClosed(asksOffer: false) }
-        }
+        .onChange(of: preview) { old, _ in Self.remove(old) }
         // Copies a closed app left behind go when a page opens with none of its own (review R2).
         .onAppear { if preview == nil, reading == nil { Self.sweep() } }
         .onDisappear { reading?.cancel() }
