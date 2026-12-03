@@ -308,29 +308,6 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
 /** A read document's kind as the review counts it: one this build names, else `other`. */
 export const documentKind = (t: string): DocumentType => ((DOCUMENT_TYPES as readonly string[]).includes(t) ? t as DocumentType : 'other');
 
-/** What the review found, for its first line (D4, D7). `documents` by kind, in `DOCUMENT_TYPES` order. */
-export interface ImportSummary {
-  values: number;
-  documents: Array<{ kind: DocumentType; count: number }>;
-  files: number;
-}
-
-/** The values read as numbers from lab reports, and the documents by kind. A
- *  refused or unread row is not "found": it is counted under "Not saved". */
-export function importSummary(files: ReadonlyArray<Pick<ImportFile, 'result'>>): ImportSummary {
-  let values = 0;
-  const kinds = new Map<DocumentType, number>();
-  for (const { result } of files) {
-    if (result.classification === 'lab_report') values += (result.values?.length ?? 0) + (result.additionalValues?.length ?? 0);
-    // A document counts by its kind, values or not: a clinic letter that prints an LDL is still a letter.
-    if (result.document && result.document.classification !== 'lab_report') {
-      const kind = documentKind(result.document.classification);
-      kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
-    }
-  }
-  return { values, documents: DOCUMENT_TYPES.filter((k) => kinds.has(k)).map((kind) => ({ kind, count: kinds.get(kind)! })), files: files.length };
-}
-
 /** "1 value", "2 values": the review's one count form. */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -343,17 +320,6 @@ export const KIND_WORDS: Record<DocumentType, [string, string]> = {
   vaccination_record: ['vaccination record', 'vaccination records'],
   other: ['other document', 'other documents'],
 };
-
-/** The summary line (strings 1 to 3): "Found 12 blood test values and 1 clinic letter in 3 files". */
-export function importSummaryText({ values, documents, files }: ImportSummary): string {
-  const parts = [
-    ...(values > 0 ? [plural(values, 'blood test value')] : []),
-    ...documents.map(({ kind, count }) => plural(count, ...KIND_WORDS[kind])),
-  ];
-  if (parts.length === 0) return 'No blood test values or documents found.';
-  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
-  return `Found ${list}${files > 1 ? ` in ${files} files` : ''}`;
-}
 
 /** Each not-saved reason in the person's words (strings 17 to 23), after the tests' labels and a colon. */
 export const NOT_SAVED_TEXT: Record<NotSavedReason, string> = {
