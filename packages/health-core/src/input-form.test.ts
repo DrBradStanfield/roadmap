@@ -2,7 +2,7 @@
 // as data, shared by the web form and the iPhone app.
 import { describe, expect, it } from 'vitest';
 import {
-  anyScreeningEligible, customSupplementAdd, customSupplementKey, customSupplementMatch, screeningForm, screeningMonths, screeningWrites,
+  customSupplementAdd, customSupplementKey, customSupplementMatch, screeningForm, screeningMonths, screeningWrites,
   type FormField, type FormSection,
 } from './input-form';
 import { medicationForm, medicationWrites, type MedicationBasis } from './medication-form';
@@ -246,13 +246,16 @@ describe('screeningForm', () => {
     expect(screeningForm(86, 'female', {})[0].groups.map((g) => g.id)).toEqual(['breast', 'cervical', 'endometrial']);
     const ldct = { lungSmokingHistory: 'former_smoker', lungPackYears: 25, lungScreening: 'annual_ldct' } as ScreeningInputs;
     expect(screeningForm(86, undefined, ldct)[0].groups.map((g) => g.id)).toEqual(['lung']);
-    // The web's gate (InputPanel) says the same at every age and sex, so the web draws no empty section either.
+    // At every age and sex the section is never empty, and shows exactly from its first group's age (cervical 25 for a
+    // woman, colorectal 35 otherwise); with no sex it ends after colorectal's 85, unless the LDCT answer keeps lung.
+    // The web draws the section the form holds (US-30 AC14), so it draws no empty section either.
     for (const scr of [{}, ldct]) {
       for (const sex of ['male', 'female', undefined]) {
         for (let age = 0; age <= 110; age++) {
           const cancer = screeningForm(age, sex, scr).find((s) => s.id === 'cancer-screening');
           expect(cancer?.groups.length ?? 1, `${age} ${sex}`).toBeGreaterThan(0);
-          expect(anyScreeningEligible(age, sex, scr), `${age} ${sex}`).toBe(!!cancer);
+          const shows = age >= (sex === 'female' ? 25 : 35) && (sex !== undefined || scr === ldct || age <= 85);
+          expect(!!cancer, `${age} ${sex}`).toBe(shows);
         }
       }
     }

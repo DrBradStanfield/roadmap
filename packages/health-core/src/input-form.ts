@@ -119,8 +119,8 @@ export function followupDateLabel(name: string | undefined, status: string): str
   return status === 'completed' ? `When was the ${name ?? 'follow-up'} completed?` : `When is the ${name ?? 'follow-up'} scheduled?`;
 }
 
-/** Whether the cancer section shows (the web shows the card only then): only when one of its groups does (US-07 AC1k). */
-export function anyScreeningEligible(age: number, sex: string | undefined, scr: ScreeningInputs): boolean {
+/** Whether the cancer section shows: only when one of its groups does (US-07 AC1k). */
+function anyScreeningEligible(age: number, sex: string | undefined, scr: ScreeningInputs): boolean {
   return CANCER.some((r) => groupShown(r, age, sex, scr));
 }
 /** Whether a cancer group shows. Lung's stays past 80 while it holds an answer, its questions with it (US-07 AC1g). */
@@ -145,7 +145,7 @@ function lungGroupShown(age: number, scr: ScreeningInputs): boolean {
 }
 
 /** DEXA applies to women from 50 and men from 60. */
-export function dexaEligible(age: number, sex: string | undefined): boolean {
+function dexaEligible(age: number, sex: string | undefined): boolean {
   return ruleTakes(DEXA, DEXA.groupAges, age, sex);
 }
 
