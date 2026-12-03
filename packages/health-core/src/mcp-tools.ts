@@ -19,8 +19,7 @@ import { latestActivePerMetric } from './measurement-history';
 import { resolveCoreMetricName } from './lab-extraction';
 import { computePlan, PlanError, planPayload } from './plan';
 import { appendLabValue, appendMeasurement, type EditContext, correctValue } from './record-edits';
-import type { FileLabValue, RoadmapFile } from './roadmap-file';
-import { CORE_BLOOD_UNITS } from './roadmap-file';
+import { CORE_BLOOD_UNITS, type FileLabValue, type RoadmapFile } from './roadmap-file';
 import type { SyncManager } from './sync-manager';
 import { CANONICAL_UNITS } from './units';
 import { IMPORT_REFUSALS } from './import-hints';
@@ -53,7 +52,8 @@ import {
   updateProfileOutput,
 } from './mcp-tool-contract';
 import { type FeedbackFiler, fileFeedback, reportFeedback } from './mcp-feedback';
-import { extractNext, fitReceipt, importDocumentsCommit, type ImportSurface, type ImportTool, prepareImport } from './mcp-import';
+import { importDocumentsCommit, type ImportSurface, type ImportTool } from './mcp-import';
+import { extractNext, fitReceipt, prepareImport } from './mcp-import-extract';
 import { MCP_TOOLS } from './mcp-tool-catalogue';
 import { batchRejection, rejection } from './mcp-refusals';
 import { updateProfile } from './profile-edits';
