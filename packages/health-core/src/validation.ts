@@ -404,8 +404,6 @@ export const measurementSchema = z.object({
   externalId: z.string().max(200).optional(), // external system ID (e.g. HealthKit sample UUID)
 });
 
-export type ValidatedMeasurement = z.infer<typeof measurementSchema>;
-
 /**
  * Schema for updating profile demographics.
  * All fields are optional integers with the same encoding as the DB.
@@ -429,8 +427,6 @@ export const profileUpdateSchema = z.object({
   lastName: z.string().max(100).optional(),
   height: z.number().min(50).max(250).optional(),
 });
-
-export type ValidatedProfileUpdate = z.infer<typeof profileUpdateSchema>;
 
 /**
  * Valid medication keys for the medications table.
@@ -468,8 +464,6 @@ export const medicationSchema = z.object({
   doseValue: z.number().positive().nullable().optional(),
   doseUnit: z.string().max(20).nullable().optional(),
 });
-
-export type ValidatedMedication = z.infer<typeof medicationSchema>;
 
 /**
  * Schema for validating a supplement upsert request.
@@ -509,8 +503,6 @@ export const screeningSchema = z.object({
   value: z.string().min(1, 'Screening value is required').max(500),
 });
 
-export type ValidatedScreening = z.infer<typeof screeningSchema>;
-
 // ---------------------------------------------------------------------------
 // Lab Import schemas
 // ---------------------------------------------------------------------------
@@ -537,13 +529,6 @@ export const labImportRequestSchema = z.object({
 });
 
 export type LabImportRequest = z.infer<typeof labImportRequestSchema>;
-
-/** Bulk measurement save — array variant of measurementSchema */
-export const bulkMeasurementSchema = z.object({
-  bulkMeasurements: z.array(measurementSchema).min(1).max(50),
-});
-
-export type BulkMeasurementRequest = z.infer<typeof bulkMeasurementSchema>;
 
 // ---------------------------------------------------------------------------
 // Health document schemas
