@@ -3,7 +3,8 @@
  * list: upload-view.property.test-helpers.ts.
  */
 import type { BulkRow } from './record-edits';
-import { rangeFault, reportedToCanonical, UNIT_DEFS, type MetricType } from './units';
+import { rangeFault, UNIT_DEFS, type MetricType } from './units';
+import { reportedToCanonical } from './units-reported';
 import type { RoadmapFile } from './roadmap-file';
 import type { ChoiceChange } from './upload-choices';
 import { inFlight, transition, type UploadState } from './upload-flow';

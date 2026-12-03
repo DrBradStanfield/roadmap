@@ -16,7 +16,7 @@ import { migrateFile } from './migrate';
 import { appendLabValue, bulkAppendValues } from './record-edits';
 import { limitRepresentative } from './lab-limits';
 import { CORE_BLOOD_UNITS, createEmptyFile, createLabValue, createMeasurement, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
-import { reportedToCanonical } from './units';
+import { reportedToCanonical } from './units-reported';
 
 const OPTS = { deviceId: 'dev', now: '2026-10-01T00:00:00Z' };
 

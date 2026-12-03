@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as units from './units';
+import { reportedToCanonical } from './units-reported';
 import { LAB_CATALOG } from './lab-catalog';
 import {
   LIMIT_CUTOFFS, LIMIT_LABEL_CUTOFFS, limitLabelValue, limitNumber, bandDecides, limitRepresentative, readPrintedLimit, withComparator, withRowValue, type LimitField,
@@ -221,8 +222,8 @@ describe('US-12 AC20 — every conversion a limit passes through keeps its order
     const spellings = ['umol/l', 'micromol/l', 'lb', 'mmol/mol', '%', 'ug/l', 'mg/dl', 'mg/l', 'mmhg'];
     for (const metric of Object.keys(units.UNIT_DEFS) as units.MetricType[]) {
       for (const unit of spellings) {
-        const a = units.reportedToCanonical(metric, 2, unit);
-        const b = units.reportedToCanonical(metric, 3, unit);
+        const a = reportedToCanonical(metric, 2, unit);
+        const b = reportedToCanonical(metric, 3, unit);
         if (a && b) expect(b.valueSI, `${metric} ${unit}`).toBeGreaterThan(a.valueSI);
       }
     }

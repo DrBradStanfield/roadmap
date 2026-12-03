@@ -15,7 +15,8 @@ import { dayOf } from './merge';
 import { rowIsNewer } from './merge-rows';
 import { measurementValueFault } from './record-edits';
 import { CORE_BLOOD_UNITS, createLabValue, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
-import { reportedToCanonical, type MetricType } from './units';
+import { type MetricType } from './units';
+import { reportedToCanonical } from './units-reported';
 
 export { isBloodTestKey, isCoreRow, labRowSlot };
 

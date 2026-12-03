@@ -42,7 +42,7 @@ vi.mock('../lib/chat-classifier.server', () => ({
 process.env.ANTHROPIC_API_KEY ??= 'sk-test-dummy';
 
 import { action } from './api.chat';
-import { reportedToCanonical } from '../../packages/health-core/src/units';
+import { reportedToCanonical } from '../../packages/health-core/src/units-reported';
 import { SERVER_VISITOR_ID } from '../lib/product-events.server';
 
 const question = 'analyse my data: LDL 169 mg/dL, weight 83.7 kg, HDL 1.23 mmol';

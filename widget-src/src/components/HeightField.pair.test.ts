@@ -1,7 +1,7 @@
 // US-02 AC11, AC11a, AC11b (H433): what the feet and inches boxes show is one named state, changed only by
 // `transition`. Each row: a state, an event, the state that follows.
 import { describe, expect, it } from 'vitest';
-import { cmToFeetInches, feetInchesToCm } from '@roadmap/health-core/units';
+import { cmToFeetInches, feetInchesToCm } from '@roadmap/health-core/units-display';
 import { transition, typedHeightCm, type HeightPairEvent, type HeightPairState } from './HeightField';
 
 const cm5ft10 = feetInchesToCm(5, 10);

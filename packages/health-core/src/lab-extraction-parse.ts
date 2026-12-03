@@ -4,7 +4,8 @@
  * re-exports it, so old import paths keep working.
  */
 import * as z from './zod';
-import { reportedToCanonical, type MetricType } from './units';
+import { type MetricType } from './units';
+import { reportedToCanonical } from './units-reported';
 import { foldName, labNameForUnit, normalizeLabUnit } from './lab-catalog';
 import { cutText } from './chat-history';
 import { parseLocalisedNumber } from './parseNumber';

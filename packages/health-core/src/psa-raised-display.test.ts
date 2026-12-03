@@ -14,7 +14,7 @@
 import { describe, expect, it } from 'vitest';
 import { computePlan, planPayload } from './plan';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
-import { formatGradedReading } from './units';
+import { formatGradedReading } from './units-display';
 import type { Comparator } from './lab-limits';
 
 const NOW = new Date('2026-11-03T12:00:00.000Z');

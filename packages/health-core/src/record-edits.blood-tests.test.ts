@@ -11,7 +11,7 @@ import {
   planBloodTestMove, slotIndex, slotKey,
 } from './record-edits';
 import { createEmptyFile, createLabValue, createMeasurement, type FileLabValue, type RoadmapFile } from './roadmap-file';
-import { reportedToCanonical } from './units';
+import { reportedToCanonical } from './units-reported';
 
 const NOW = '2026-09-01T09:00:00Z';
 const EDIT = { now: NOW, latestDay: '2026-09-01' };

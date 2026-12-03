@@ -17,7 +17,8 @@
  */
 import * as z from './zod';
 import type { HealthInputs } from './types';
-import { reportedToCanonical, toCanonicalValue, UNIT_SWAP_FLOORS, type MetricType, type UnitSystem } from './units';
+import { toCanonicalValue, type MetricType, type UnitSystem } from './units';
+import { reportedToCanonical, UNIT_SWAP_FLOORS } from './units-reported';
 import { FIELD_TO_METRIC } from './mappings';
 import { fieldBounds, inRange, PRESSURE_ORDER, pressureInverted, sanitizeInputs } from './validation';
 import { ISO_DATE, isDraftPoint } from './measurement-history';
@@ -26,10 +27,8 @@ import { resolveRecordedAt } from './record-edits';
 import { isKnownMinorOnDay, knownMinorOf } from './calculations';
 import { buildChatContextJson, creatinineDayOf } from './chat-context';
 import { withoutLimit, type InputLimits } from './lab-limits';
-import {
-  APP_CHAT_EDIT_TOOLS, CHAT_EDIT_TOOLS, EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL, PROPOSE_PROFILE_EDIT_TOOL, medicationAnswerMisfit, parseProposedEdit, parseProposedEdits,
-  type EditableField, type ProposedEdit,
-} from './chat-edits';
+import { APP_CHAT_EDIT_TOOLS, CHAT_EDIT_TOOLS, EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL, PROPOSE_PROFILE_EDIT_TOOL, medicationAnswerMisfit, parseProposedEdit, parseProposedEdits,
+  type EditableField, type ProposedEdit } from './chat-edits';
 
 /** Most stated values one turn reads; the rest are rejected. */
 export const RUN_ROADMAP_MAX_VALUES = 20;

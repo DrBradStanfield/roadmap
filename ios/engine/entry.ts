@@ -9,7 +9,8 @@ import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-f
 import { planSections, topicSections, type PlanSection, type TopicLayout } from '../../packages/health-core/src/plan-sections';
 import { statTiles, type StatTile } from '../../packages/health-core/src/stat-tiles';
 import { parseLocalisedNumber } from '../../packages/health-core/src/parseNumber';
-import { cmToFeetInches, formatDisplayValue, fromCanonicalValue, toCanonicalValue, UNIT_DEFS, type MetricType, type UnitSystem } from '../../packages/health-core/src/units';
+import { fromCanonicalValue, toCanonicalValue, UNIT_DEFS, type MetricType, type UnitSystem } from '../../packages/health-core/src/units';
+import { cmToFeetInches, formatDisplayValue } from '../../packages/health-core/src/units-display';
 import { labSearch } from '../../packages/health-core/src/lab-extraction';
 import { bpSysAdvance as sysAdvance } from '../../packages/health-core/src/bp-advance';
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';

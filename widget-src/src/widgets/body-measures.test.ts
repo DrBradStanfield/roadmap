@@ -10,7 +10,8 @@ import { calculateHealthResults, getBMICategory } from '@roadmap/health-core/cal
 import { localDay } from '@roadmap/health-core/merge';
 import { rowTarget } from '@roadmap/health-core/row-target';
 import { statTiles } from '@roadmap/health-core/stat-tiles';
-import { feetInchesToCm, toCanonicalValue } from '@roadmap/health-core/units';
+import { toCanonicalValue } from '@roadmap/health-core/units';
+import { feetInchesToCm } from '@roadmap/health-core/units-display';
 import { createMeasurement, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { rangeMessage } from '@roadmap/health-core/cell-unit';
 import { RoadmapStore } from '../storage/roadmap-store';

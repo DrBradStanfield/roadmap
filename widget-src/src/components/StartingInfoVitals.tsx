@@ -20,18 +20,15 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { ApiMeasurement, FormStage } from '@roadmap/health-core/mappings';
 import type { HealthInputs } from '@roadmap/health-core/types';
-import { type MetricType, type UnitSystem, toCanonicalValue, fromCanonicalValue, formatDisplayValue, getDisplayLabel, bpTargetFor } from '@roadmap/health-core/units';
+import { type MetricType, type UnitSystem, toCanonicalValue, fromCanonicalValue, bpTargetFor } from '@roadmap/health-core/units';
+import { formatDisplayValue, getDisplayLabel } from '@roadmap/health-core/units-display';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { bpStatus, limitUngraded, pressureStatus, valueStatus, type GradeContext, type PressureReading } from '@roadmap/health-core/row-grade';
 import { limitText, LIMIT_NOT_GRADED, type Comparator } from '@roadmap/health-core/lab-limits';
 import { rowTarget } from '@roadmap/health-core/row-target';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import { slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
-import {
-  blockBadNumericKeys,
-  readTypedValue,
-  validateTypedValue,
-} from '../lib/blood-test-cell';
+import { blockBadNumericKeys, readTypedValue, validateTypedValue } from '../lib/blood-test-cell';
 import { VITALS_DRAFT_KEY } from '../lib/storage';
 import { FIELD_OF, vitalsCellsOf, type VitalsKey } from '../lib/vitals-cells';
 import { buildColumns, type DateColumn } from '../lib/vitals-columns';

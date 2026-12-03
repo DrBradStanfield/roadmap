@@ -23,15 +23,15 @@
  *                               to confirm before it writes anything.
  */
 import * as z from './zod';
-import { formatHeightDisplay, lookupUnit, reportedToCanonical, type MetricType, type UnitSystem } from './units';
+import { type MetricType, type UnitSystem } from './units';
+import { formatHeightDisplay } from './units-display';
+import { lookupUnit, reportedToCanonical } from './units-reported';
 import { FIELD_TO_METRIC, LONGITUDINAL_FIELDS } from './mappings';
 import { ESCALATION_KEY_OF, MEDICATION_KEYS, sanitizeInputs, UNANSWERED_OF } from './validation';
 import { escalationOptions } from './input-form';
 import { isCalendarDay } from './measurement-history';
-import {
-  BEMPEDOIC_ACID_OPTIONS, EZETIMIBE_OPTIONS, GLP1_NAMES, METFORMIN_OPTIONS, PCSK9I_OPTIONS, SGLT2I_NAMES, STATIN_NAMES,
-  type HealthInputs,
-} from './types';
+import { BEMPEDOIC_ACID_OPTIONS, EZETIMIBE_OPTIONS, GLP1_NAMES, METFORMIN_OPTIONS, PCSK9I_OPTIONS, SGLT2I_NAMES, STATIN_NAMES,
+  type HealthInputs } from './types';
 
 // ---------------------------------------------------------------------------
 // Field enum — derived from LONGITUDINAL_FIELDS so it can never drift
