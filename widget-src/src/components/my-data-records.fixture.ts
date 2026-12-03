@@ -10,8 +10,8 @@ import { applyEdit, newRecord } from '../../../ios/engine/my-data';
 export const NOW = '2026-11-15T09:00:00.000Z';
 export const at = (ago: number) => new Date(Date.parse(NOW) - ago * 86_400_000).toISOString().slice(0, 10);
 
-type EditIn = Parameters<typeof applyEdit>[1];
-function apply(file: RoadmapFile, edit: EditIn): RoadmapFile {
+export type EditIn = Parameters<typeof applyEdit>[1];
+export function apply(file: RoadmapFile, edit: EditIn): RoadmapFile {
   const out = applyEdit(file, edit, NOW);
   if (!out.ok) throw new Error(`${JSON.stringify(edit)}: ${out.message}`);
   return out.file;
@@ -29,7 +29,7 @@ function limit(file: RoadmapFile, metric: string, value: number, comparator: Com
 /** A man, metric, 180 cm: ten years of monthly weight and blood pressure, quarterly LDL and HbA1c,
  *  a recent month of weights, the newest weight corrected, an LDL limit, a half-pair newest
  *  pressure, a weight dated after today, and an extra lab test with a limit. */
-function decade(): RoadmapFile {
+export function decade(): RoadmapFile {
   let file = apply(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1965, height: 180 } as EditIn);
   for (let m = 120; m >= 2; m--) {
     file = apply(file, { kind: 'add', metric: 'weight', value: 90 - m / 10, day: at(m * 30) });
@@ -56,7 +56,7 @@ function decade(): RoadmapFile {
 }
 
 /** A woman in US units, a few values each, a pressure whose bottom half is a limit. */
-function sparseWoman(): RoadmapFile {
+export function sparseWoman(): RoadmapFile {
   let file = apply(newRecord(NOW, 'phone', 'en-US', 'America/New_York'), { kind: 'profile', sex: 'female', birthYear: 1980, height: 65 } as EditIn);
   for (const [metric, a, b] of [['weight', 70, 68], ['ldl', 3.1, 2.8], ['hdl', 1.4, 1.5], ['triglycerides', 1.2, 1.0], ['lpa', 40, 45]] as const) {
     file = apply(file, { kind: 'add', metric, value: a, day: at(90) });

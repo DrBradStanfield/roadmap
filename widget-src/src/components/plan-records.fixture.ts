@@ -1,24 +1,15 @@
 // The synthetic records the plan characterisation feeds the web and the iPhone engine (US-30 AC9).
-// The first five builders are copied from PR 2481's my-data-records.fixture.ts (not on main when this
-// was written); the rest add what the plan turns on: sex, age bounds, height, each lipid marker, glucose
+// The shared builders (NOW, at, apply, decade, sparseWoman) are my-data-records.fixture.ts's; the
+// rest add what the plan turns on: sex, age bounds, height, each lipid marker, glucose
 // ranges, a raised PSA, each screening's ages, the medicine steps, both unit systems, stored values the
 // plan refuses. Built through the iPhone engine's own edits; rows an import would leave are pushed raw.
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import type { FileScreenings, RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
-import { applyEdit, newRecord } from '../../../ios/engine/my-data';
+import { newRecord } from '../../../ios/engine/my-data';
+import { NOW, apply, at, decade, sparseWoman, type EditIn } from './my-data-records.fixture';
 
-// The same calendar day, 15 Nov, in UTC, America/Los_Angeles and Pacific/Auckland (CI's zones).
-export const NOW = '2026-11-15T09:00:00.000Z';
-export const at = (ago: number) => new Date(Date.parse(NOW) - ago * 86_400_000).toISOString().slice(0, 10);
+export { NOW, at };
 
-type EditIn = Parameters<typeof applyEdit>[1];
-function apply(file: RoadmapFile, edit: EditIn): RoadmapFile {
-  const out = applyEdit(file, edit, NOW);
-  if (!out.ok) throw new Error(`${JSON.stringify(edit)}: ${out.message}`);
-  return out.file;
-}
-const idOf = (file: RoadmapFile, metric: string, day: string) =>
-  [...file.measurements, ...file.labValues].find((r) => ('metricType' in r ? r.metricType : r.metricName) === metric && r.recordedAt.startsWith(day) && (r.status ?? 'active') === 'active')!.id;
 /** A row as an import would leave it: a limit, or a value the app's adds refuse. */
 function raw(file: RoadmapFile, metric: string, value: number, day: string, comparator?: Comparator): RoadmapFile {
   const like = [...file.measurements, ...file.labValues].find((r) => ('metricType' in r ? r.metricType : r.metricName) === metric);
@@ -41,45 +32,6 @@ const meds = (file: RoadmapFile, rows: ReadonlyArray<readonly [string, string, n
   rows.reduce((f, [medicationKey, drugName, doseValue]) =>
     apply(f, { kind: 'medication', medicationKey, drugName, doseValue, doseUnit: doseValue === null ? null : 'mg' } as EditIn), file);
 const screened = (file: RoadmapFile, answers: Partial<FileScreenings>): RoadmapFile => ({ ...file, screenings: { ...file.screenings, ...answers } });
-
-/** A man, metric, 180 cm: ten years of monthly weight and blood pressure, quarterly LDL and HbA1c,
- *  a recent month of weights, the newest weight corrected, an LDL limit, a half-pair newest
- *  pressure, a weight dated after today, and an extra lab test with a limit. (PR 2481's) */
-function decade(): RoadmapFile {
-  let file = apply(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1965, height: 180 } as EditIn);
-  for (let m = 120; m >= 2; m--) {
-    file = apply(file, { kind: 'add', metric: 'weight', value: 90 - m / 10, day: at(m * 30) });
-    file = pressure(file, 120 + (m % 9), 75 + (m % 5), m * 30 + 1);
-    if (m % 3 === 0) {
-      file = apply(file, { kind: 'add', metric: 'ldl', value: 2 + (m % 7) / 10, day: at(m * 30 + 2) });
-      file = apply(file, { kind: 'add', metric: 'hba1c', value: 36 + (m % 6), day: at(m * 30 + 3) });
-    }
-  }
-  for (const ago of [20, 12, 6, 3]) file = apply(file, { kind: 'add', metric: 'weight', value: 80 + ago / 4, day: at(ago) });
-  file = apply(file, { kind: 'correct', id: idOf(file, 'weight', at(3)), value: 79.2 });
-  file = pressure(file, 131, 84, 5);
-  file = pressure(file, 127, 80, 15);
-  file = { ...file, measurements: [...file.measurements, { ...file.measurements.find((r) => r.metricType === 'systolic_bp')!, id: 'half-sys', value: 138, recordedAt: at(1) }] };
-  file = raw(file, 'ldl', 1.5, at(10), '<');
-  file = apply(file, { kind: 'add', metric: 'waist', value: 95, day: at(400) });
-  file = apply(file, { kind: 'add', metric: 'waist', value: 92, day: at(8) });
-  file = apply(file, { kind: 'correct', id: idOf(file, 'waist', at(8)), value: 93 });
-  file = { ...file, measurements: [...file.measurements, { ...file.measurements.find((r) => r.metricType === 'weight')!, id: 'future-w', value: 78, recordedAt: at(-1) }] };
-  file = apply(file, { kind: 'labAddName', name: 'Vitamin D', value: 60, unit: 'nmol/L', day: at(200) } as EditIn);
-  file = apply(file, { kind: 'labAddName', name: 'Vitamin D', value: 75, unit: 'nmol/L', day: at(40) } as EditIn);
-  return raw(file, file.labValues.at(-1)!.metricName, 30, at(9), '<');
-}
-
-/** A woman in US units, a few values each, a pressure whose bottom half is a limit. (PR 2481's) */
-function sparseWoman(): RoadmapFile {
-  let file = person({ sex: 'female', birthYear: 1980, height: 65 }, [], 'en-US');
-  for (const [metric, a, b] of [['weight', 70, 68], ['ldl', 3.1, 2.8], ['hdl', 1.4, 1.5], ['triglycerides', 1.2, 1.0], ['lpa', 40, 45]] as const) {
-    file = apply(file, { kind: 'add', metric, value: a, day: at(90) });
-    file = apply(file, { kind: 'add', metric, value: b, day: at(4) });
-  }
-  file = pressure(pressure(pressure(file, 118, 72, 60), 122, 74, 2), 119, 73, 1);
-  return { ...file, measurements: file.measurements.map((r) => (r.metricType === 'diastolic_bp' && r.recordedAt.startsWith(at(1)) ? { ...r, comparator: '<' as const } : r)) };
-}
 
 const man = (birthYear: number, values: ReadonlyArray<readonly [string, number, number]> = []) => person({ sex: 'male', birthYear, height: 178 }, values);
 const woman = (birthYear: number, values: ReadonlyArray<readonly [string, number, number]> = []) => person({ sex: 'female', birthYear, height: 165 }, values);
