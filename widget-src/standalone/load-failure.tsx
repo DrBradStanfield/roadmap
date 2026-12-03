@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { isStorageFailure } from '@roadmap/health-core/sync-manager';
 import { RecordShapeError, SchemaTooNewError } from '@roadmap/health-core/migrate';
 import { StorageError } from '@roadmap/health-core/adapter';
+import { HOST_ROOT } from '../src/lib/host-page';
 
 /**
  * A record this build refuses (US-65 AC5): a newer schema, not a record, or
@@ -57,7 +58,7 @@ export function LoadFailurePanel({ error, connectFailed, neutral = false, classN
  * failed on the way (US-09 AC1a) is said here too, or this panel hides it (#925).
  */
 export function showLoadFailure(error: unknown, connectFailed?: string): never {
-  const container = document.getElementById('health-tool-root');
+  const container = document.getElementById(HOST_ROOT.tool);
   if (container && isStorageFailure(error)) {
     createRoot(container).render(<LoadFailurePanel error={error} connectFailed={connectFailed} />);
   }

@@ -10,8 +10,9 @@ import { reportedToCanonical } from './units-reported';
 import { EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL } from './chat-edits';
 import {
   runRoadmap, roadmapResultText, roadmapToolResults, withRoadmapRound,
-  RUN_ROADMAP_MAX_VALUES, RUN_ROADMAP_TOOL, CHAT_TOOLS, chatToolsFor, UNIT_SUSPECT,
+  CHAT_TOOLS, chatToolsFor, UNIT_SUSPECT,
 } from './run-roadmap';
+import { RUN_ROADMAP_MAX_VALUES, RUN_ROADMAP_TOOL } from './run-roadmap-tool';
 
 const PROFILE = {
   unitSystem: 'si', medications: [], screenings: [],
