@@ -133,7 +133,8 @@ enum LabFileReader {
         return read
     }
 
-    /// The type a browser gives a picked file of each kind, kept with the original: `Limits.today`'s kinds.
+    /// The type a browser gives a picked file of each kind, kept with the original: the kinds `document`
+    /// reads, `Limits.today`'s, and the most an engine's `fileTypes` may name.
     static let mimeTypes = ["pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "heic": "image/heic"]
 
     private static func pdf(_ data: Data, name: String, limits: Limits) throws -> Document {
@@ -147,7 +148,7 @@ enum LabFileReader {
             if text.count > textThreshold {
                 let label = "[Page \(index + 1)/\(pdf.pageCount)]\n"
                 // The server counts UTF-16 units, as JavaScript does.
-                let limit = limits.textPageChars - label.utf16.count
+                let limit = max(0, limits.textPageChars - label.utf16.count)
                 var kept = String(text.prefix(limit))
                 while kept.utf16.count > limit { kept.removeLast() }
                 cut = cut || kept.count < text.count

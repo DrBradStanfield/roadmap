@@ -75,9 +75,9 @@ export type FileVerdict = 'keep' | 'tooLarge' | 'unsupported' | 'hidden';
 
 /** The phone's readers by extension (LabFileReader.document): PDF and pictures. */
 const PHONE_FILE_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'heic'];
-/** The phone's kinds with their types (file-kinds.ts): what a picked file, or a folder's walk, keeps by kind (US-52 AC19). */
+/** Each kind a picked file is read as, with its type (file-kinds.ts): a folder's walk keeps these, so it keeps what a direct pick keeps (US-52 AC19). */
 export const PHONE_FILE_TYPES: Readonly<Record<string, string>> = Object.fromEntries(
-  VIEWABLE_KINDS.flatMap((k) => k.extensions.filter((e) => PHONE_FILE_EXTENSIONS.includes(e)).map((e) => [e, k.type])),
+  PHONE_FILE_EXTENSIONS.map((e) => [e, VIEWABLE_KINDS.find((k) => (k.extensions as readonly string[]).includes(e))?.type ?? '']),
 );
 /** What the phone reads inside a ZIP (UploadReaderKit's old Swift member rule): no .heic. */
 const PHONE_MEMBER_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png'];

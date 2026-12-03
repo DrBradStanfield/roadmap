@@ -71,6 +71,43 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         XCTAssertEqual(engine.blocking { $0.uploadRules(files: [], members: []) }.limits, today, "today's engine sends today's values")
     }
 
+    /// Each engine limit is held to 1 through today's value (a missing one reads as today's), and the
+    /// kinds to those this build's reader reads: empty reads as today's, an unknown kind is never collected.
+    func testEngineLimitsAreClampedAndKindsHeldToWhatTheAppReads_US52_AC19() async throws {
+        let today = LabFileReader.Limits.today
+        func limits(_ extra: String?, _ fileTypes: String? = nil) -> LabFileReader.Limits {
+            LabFileReader.Rules(answer: Self.answer(files: [], members: [], limits: extra, fileTypes: fileTypes), files: [], members: []).limits
+        }
+        let cases: [(String, LabFileReader.Limits, [Int])] = [
+            ("one field only", limits(#""pdfPages":5"#), [5, today.textPageChars, today.photoPx, today.filesPerPick]),
+            ("zero and negative", limits(#""pdfPages":0,"textPageChars":-3,"photoPx":0,"filesPerPick":-1"#), [1, 1, 1, 1]),
+            ("oversized", limits(#""pdfPages":21,"textPageChars":100001,"photoPx":99999,"filesPerPick":500"#),
+             [today.pdfPages, today.textPageChars, today.photoPx, today.filesPerPick]),
+        ]
+        for (what, read, expected) in cases {
+            XCTAssertEqual([read.pdfPages, read.textPageChars, read.photoPx, read.filesPerPick], expected, what)
+            XCTAssertEqual(read.fileTypes, today.fileTypes, what)
+        }
+        XCTAssertEqual(limits(nil, "{}").fileTypes, today.fileTypes, "an empty fileTypes reads as today's kinds")
+        let unknown = #"{"pdf":"application/pdf","webp":"image/webp"}"#
+        XCTAssertEqual(limits(nil, unknown).fileTypes, ["pdf": "application/pdf"], "a kind this build cannot read is dropped")
+
+        // A tiny text page reads without a crash: the page keeps its label and is marked cut.
+        let tiny = LabFileReader.Rules(file: { _, _ in .keep }, member: { _ in .keep }, maxMemberBytes: 1 << 20, maxMembers: 1, maxTotalBytes: 1 << 20,
+                                       limits: limits(#""textPageChars":1"#))
+        let read = try LabFileReader.document(from: Self.textPDF(pages: 1), name: "r.pdf", rules: tiny)
+        XCTAssertEqual(read.pages.map(\.content), ["[Page 1/1]\n"])
+        XCTAssertTrue(read.truncated)
+
+        let folder = try Self.folder("Unknown kind")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["a.pdf", "b.webp"] { try Self.png.write(to: folder.appending(path: name)) }
+        let picked = try await LabFileReader.picked(folder) { files, members in
+            LabFileReader.Rules(answer: Self.answer(files: files, members: members, limits: nil, fileTypes: unknown), files: files, members: members)
+        }
+        XCTAssertEqual(picked.map { $0.name.split(separator: "/").last.map(String.init) }, ["a.pdf"], "an engine kind this build cannot read is not collected")
+    }
+
     // MARK: Helpers
 
     /// A door answer keeping every file and member asked, with today's caps and `limits`/`fileTypes` added when given.
