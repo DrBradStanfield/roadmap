@@ -21,7 +21,7 @@ vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('./HistoryPanel', () => ({ TimeSeriesChart: () => null, MixedUnitsNote: () => null }));
 
 import { ValuePage } from './ValuePage';
-import type { ValueSubject } from './MyDataRows';
+import type { ValueSubject } from '@roadmap/health-core/plan-rows';
 
 afterEach(cleanup);
 

@@ -141,6 +141,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/typed-number-cases.json'), join(fixtures, 'typed-number-cases.json'));
   // The iPhone's copied constants (picker bounds, pause, palette), generated from health-core (SharedConstantsTableTests.swift; US-25 AC42).
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/shared-constants.json'), join(fixtures, 'shared-constants.json'));
+  // The rows built from the plan, generated from health-core planRows (PlanRowsPinTests.swift; US-62 AC49).
+  copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/plan-rows-cases.json'), join(fixtures, 'plan-rows-cases.json'));
   // The small trend line's range cases, generated from recent-trend.ts (MyDataLayoutTests.swift; US-62 AC8a, US-25 AC43).
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/trend-range-cases.json'), join(fixtures, 'trend-range-cases.json'));
   // The document key's cases, generated from document-rows.ts (DocumentKeyTableTests.swift; US-35 AC6, US-25 AC43).

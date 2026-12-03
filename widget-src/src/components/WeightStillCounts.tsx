@@ -5,7 +5,7 @@ import type { MouseEvent } from 'react';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { formatShortDate } from '../lib/constants';
-import type { ValueSubject } from './MyDataRows';
+import type { ValueSubject } from '@roadmap/health-core/plan-rows';
 
 const savedToday = (recordedAt: string) => dayOf(recordedAt) === localDay(new Date());
 
