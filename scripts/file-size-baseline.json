@@ -22,8 +22,6 @@
     "widget-src/src/components/StartingInfoVitals.tsx": 555,
     "ios/HealthRoadmap/AppleHealthMetrics/LiveMetricPage.swift": 549,
     "app/lib/chat.server.ts": 518,
-    "packages/health-core/src/plan.ts": 518,
-    "packages/health-core/src/mcp-tool-contract.ts": 515,
-    "packages/health-core/src/run-roadmap.ts": 505
+    "packages/health-core/src/mcp-tool-contract.ts": 515
   }
 }
