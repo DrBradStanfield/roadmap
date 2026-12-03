@@ -12,6 +12,7 @@ import { resolve } from 'node:path';
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import { PICKER_TITLE, PLAN_STORAGE_CTA, PLAN_STORAGE_NOTICE } from '../src/lib/storage-notice';
+import { STYLES_TEXT } from '../src/testing/styles-text';
 
 vi.mock('../src/storage', () => ({
   GoogleDriveAdapter: class {},
@@ -260,7 +261,7 @@ describe('US-09 AC19 — the storage button pulses once the guest has their PDF'
     const css = flat('standalone.css');
     expect(css).toContain('.hr-sync-btn-attention { -webkit-animation: attention-pulse 2s ease-in-out infinite; animation: attention-pulse 2s ease-in-out infinite; }');
     expect(css).not.toMatch(/@(-webkit-)?keyframes attention-pulse/); // the form's keyframes, not a copy
-    expect(flat('../src/styles.css')).toMatch(/@keyframes attention-pulse/);
+    expect(STYLES_TEXT.replace(/\s+/g, ' ')).toMatch(/@keyframes attention-pulse/);
     const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce) {'));
     expect(reduced).toMatch(/^@media \(prefers-reduced-motion: reduce\) \{ \.hr-sync-btn-attention \{ -webkit-animation: none; animation: none; box-shadow: [^;}]+; \} \}/);
     expect(css).toContain('@media print { .hr-sync-btn-attention { -webkit-animation: none; animation: none; box-shadow: none; } }');
