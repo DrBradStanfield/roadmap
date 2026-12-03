@@ -205,7 +205,8 @@ export class RoadmapStore {
    *  profile is the screen's (`shown`): an answer typed is read before its save lands. */
   loadDerivedSeries(shown: Partial<Pick<RoadmapFile['profile'], 'heightCm' | 'sex' | 'birthYear' | 'birthMonth'>>, now = new Date()): DerivedSeries {
     const file = { ...this.view, profile: { ...this.view.profile, ...shown } };
-    return { whtr: whtrSeries(file), egfr: egfrSeries(file, now) };
+    const rows = currentValueRows(file); // read once for both series
+    return { whtr: whtrSeries(file, rows), egfr: egfrSeries(file, now, rows) };
   }
 
   /** Non-tombstoned documents — the ONE place the deleted-filter invariant lives. */

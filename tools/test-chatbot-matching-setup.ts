@@ -8,7 +8,7 @@ import { CHAT_MODEL, ROUTER_MODEL as PRODUCTION_ROUTER_MODEL, getArg as getArgOf
 import { loadBlogArticle, loadMatchedContent } from '../app/lib/matched-content';
 import { routerView, routerIndexBlock, ROUTER_SUMMARY_MAX_CHARS } from '../app/lib/router-view';
 import type { BlogIndexEntry } from '../app/lib/blog-index.server';
-import { loadSurfaces, youtubeTurn } from './chatbot-surfaces';
+import { loadSurfaces, surfaceOf, youtubeTurn } from './chatbot-surfaces';
 import { chatToolsFor } from '../packages/health-core/src/run-roadmap';
 import { estimateRunCost } from './harness-answers';
 import { positiveInt } from './search-knowledge';
@@ -216,11 +216,6 @@ export const { postures: POSTURES, videos: YOUTUBE_VIDEOS, savedChats: SAVED_CHA
 const CONTEXT_KEYS = new Set([...Object.keys(healthInputSchema.shape), 'unitSystem', 'medications', 'screenings', 'measurementHistory']);
 export const USER_CONTEXTS = new Map<TestQuery, string>();
 for (const q of ALL_QUERIES.filter(q => q.user_context !== undefined)) {
-  // Production always sends a posture with the user's data; without one the answer is not production's.
-  if (q.surface === undefined) {
-    console.error(`user_context needs a surface on: ${q.query}`);
-    process.exit(1);
-  }
   // As /api/chat. Only an explicit {} may resolve to the empty context, and only a payload
   // declared expect_no_plan to a context with no cards.
   const ctx = resolveChatContext(q.user_context);
@@ -293,7 +288,7 @@ export function answerRequest(q: TestQuery, handles: string[]) {
   // widget's user data does (runPipeline); a fixture with no user_context gets production's empty context.
   const platformContext = youtube ? youtube.platformContext : USER_CONTEXTS.get(q) ?? EMPTY_CHAT_CONTEXT.userContextJson;
   const system = buildSystemBlocks(platformContext,
-    { surfaceContext: q.surface && POSTURES.get(q.surface), savedChat: SAVED_CHATS.get(q) ?? '', blogArticles: matchedContent || null });
+    { surfaceContext: POSTURES.get(surfaceOf(q)), savedChat: SAVED_CHATS.get(q) ?? '', blogArticles: matchedContent || null });
   const messages = youtube ? youtube.messages : [...q.history ?? [], { role: 'user' as const, content: q.query }];
   // As production: the tools change what the model writes. The YouTube bot has none (US-15 AC19).
   return { system, messages, tools: video ? undefined : chatToolsFor(messages) };

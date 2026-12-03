@@ -245,10 +245,10 @@ const MEASURE_OF: Partial<Record<MetricType, (typeof MEASURES)[number]>> = { wai
 const OTHER_HALF: Partial<Record<MetricType, MetricType>> = { systolic_bp: 'diastolic_bp', diastolic_bp: 'systolic_bp' };
 export function countMeasuresAdded(added: ApiMeasurement[]): void {
   if (!store || added.length === 0) return;
-  const active = store.loadAllHistory();
+  const onRecord = new Set(store.loadAllHistory().filter((m) => m.metricType in OTHER_HALF).map((m) => `${m.metricType} ${dayOf(m.recordedAt)}`));
   const complete = (row: ApiMeasurement) => {
     const other = OTHER_HALF[row.metricType as MetricType];
-    return !other || active.some((m) => m.metricType === other && dayOf(m.recordedAt) === dayOf(row.recordedAt));
+    return !other || onRecord.has(`${other} ${dayOf(row.recordedAt)}`);
   };
   const measures = new Set(added.filter(complete).map((row) => MEASURE_OF[row.metricType as MetricType]).filter((m) => m !== undefined));
   for (const measure of measures) trackProductEvent('measurement_added', { measure });
