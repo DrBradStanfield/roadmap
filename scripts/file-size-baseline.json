@@ -11,8 +11,6 @@
     "packages/health-core/src/lab-catalog.ts": 802,
     "widget-src/src/components/HealthTool.tsx": 723,
     "app/routes/api.chat.ts": 686,
-    "app/lib/chat.server.ts": 483,
-    "packages/health-core/src/plan.ts": 518,
-    "packages/health-core/src/run-roadmap.ts": 505
+    "app/lib/chat.server.ts": 483
   }
 }

@@ -38,7 +38,7 @@ import type { FileDocument, FileReminderOptIn, FileSupplement, RoadmapFile } fro
 import { type HealthInputs, isAlcoholAnswer } from '@roadmap/health-core/types';
 import type { LpaUnit } from '@roadmap/health-core/units';
 import { isCoreRow, currentValueRows } from '@roadmap/health-core/blood-tests';
-import { egfrSeries, whtrSeries, type EgfrPoint, type WhtrPoint } from '@roadmap/health-core/plan';
+import { egfrSeries, whtrSeries, type EgfrPoint, type WhtrPoint } from '@roadmap/health-core/plan-series';
 import { isReadableRow, readableView } from '@roadmap/health-core/readable-rows';
 import { ROADMAP_DOC } from '@roadmap/health-core/roadmap-doc';
 import type { StorageAdapter } from '@roadmap/health-core/adapter';

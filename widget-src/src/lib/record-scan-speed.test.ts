@@ -10,7 +10,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { createEmptyFile, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { placeMeasurement } from '@roadmap/health-core/record-edits';
-import { egfrSeries, whtrSeries } from '@roadmap/health-core/plan';
+import { egfrSeries, whtrSeries } from '@roadmap/health-core/plan-series';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { countMeasuresAdded, initRoadmapStore, loadDerivedSeries } from './roadmap-data';
