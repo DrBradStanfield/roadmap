@@ -25,13 +25,6 @@ issue, and nothing private.
   check the range in the plan too, so an answer over 200 stops counting; or lift the chat's check, so it counts in
   both. Either changes a clinical gate. Recommendation: none
   yet; the lead and PR 1604 leave the choice to you.
-- **The 45 to 49 prostate card.** Issue: you kept this card ("KEEP the 45-49 card", 14 Nov) and asked to look again
-  before it is built. What to look at: its sentence, drafted in
-  [drafts/screening-words-2026-11-12.md](drafts/screening-words-2026-11-12.md) (Change 5), and when it shows: men
-  aged 45 to 49, with the card from 50 unchanged
-  ([drafts/prostate-stop-age-and-flag-line-design.md](drafts/prostate-stop-age-and-flag-line-design.md), section 10,
-  item 6). PR 1610 marks Change 5's older words as superseded in part. Options: approve the sentence as drafted;
-  edit it; drop the card. Recommendation: none until you have looked, as you asked.
 
 ### Product and code decisions
 
@@ -46,6 +39,12 @@ issue, and nothing private.
   signed in CI, and no Engine release run waits at its signing step.
 
 ## Decided
+
+2026-12-04, Brad's words in quotes:
+- The 45 to 49 prostate card: for men aged 45 to 49, "Discuss prostate cancer screening" (priority info, title
+  unchanged) reads "Prostate screening usually starts at 50. The American Cancer Society recommends starting at 45
+  for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor." From
+  50 the card is unchanged; the ages, gates, raised-PSA rule, intervals and follow-up do not change (US-06 AC28).
 
 2026-11-27, Brad's words in quotes:
 - Medicine names: "Capitals everywhere. Every medicine name gets a capital, in titles and sentences." Every medicine
