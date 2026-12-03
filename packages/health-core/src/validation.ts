@@ -209,7 +209,7 @@ export function pressureInverted(systolic: number | undefined, diastolic: number
 /**
  * US-02 AC8 (Brad 2026-10-30): the inputs hold an inverted blood pressure the
  * plan must leave out. The pair is one reading, both halves from one day
- * (US-07 AC28). A half the schema refuses is no half: it cannot knock out the other.
+ * (US-07 AC30). A half the schema refuses is no half: it cannot knock out the other.
  */
 export function inputsPressureInverted(inputs: Partial<HealthInputs>): boolean {
   const { systolicBp, diastolicBp } = inputs;

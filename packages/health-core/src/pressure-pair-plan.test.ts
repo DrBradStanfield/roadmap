@@ -1,6 +1,6 @@
 /**
  * US-02 AC8 (Brad 2026-10-30): an inverted same-day pair is no blood pressure
- * in the plan. US-07 AC28 (Brad 2026-12-04): the plan's blood pressure is the
+ * in the plan. US-07 AC30 (Brad 2026-12-04): the plan's blood pressure is the
  * newest complete reading, both halves from one day; halves from different
  * days are never combined.
  *
@@ -32,7 +32,7 @@ const bpCards = (plan: ReturnType<typeof computePlan>) =>
   plan.results.suggestions.map((s) => s.id).filter((id) => BP_CARDS.includes(id));
 
 describe('US-02 AC8: the plan judges a pair only within one day', () => {
-  it('US-07 AC28 (N1): 150/100 on Monday, then systolic 98 on Tuesday: the plan uses Monday\'s 150/100, nothing is excluded', () => {
+  it('US-07 AC30 (N1): 150/100 on Monday, then systolic 98 on Tuesday: the plan uses Monday\'s 150/100, nothing is excluded', () => {
     const plan = computePlan(fileWith([
       { metricType: 'systolic_bp', value: 150, day: '2026-10-26' },
       { metricType: 'diastolic_bp', value: 100, day: '2026-10-26' },
@@ -45,7 +45,7 @@ describe('US-02 AC8: the plan judges a pair only within one day', () => {
     expect(currentValues(plan).filter((v) => v.excluded)).toEqual([]);
   });
 
-  it('US-07 AC28: halves from different days never combine: no blood pressure, the measure card, no BP row', () => {
+  it('US-07 AC30: halves from different days never combine: no blood pressure, the measure card, no BP row', () => {
     const plan = computePlan(fileWith([
       { metricType: 'systolic_bp', value: 150, day: '2026-10-26' },
       { metricType: 'diastolic_bp', value: 95, day: '2026-10-27' },
@@ -59,7 +59,7 @@ describe('US-02 AC8: the plan judges a pair only within one day', () => {
     expect(currentValues(plan).filter((v) => v.metric.endsWith('_bp'))).toEqual([]);
   });
 
-  it('US-07 AC28: an inverted newest complete day is left out with the check card; an older good day does not stand in', () => {
+  it('US-07 AC30: an inverted newest complete day is left out with the check card; an older good day does not stand in', () => {
     const plan = computePlan(fileWith([
       { metricType: 'systolic_bp', value: 120, day: '2026-10-20' },
       { metricType: 'diastolic_bp', value: 80, day: '2026-10-20' },
@@ -104,7 +104,7 @@ describe('US-02 AC8: validateHealthInputs judges the pair as one reading', () =>
   const pairIssues = (r: ReturnType<typeof validateHealthInputs>) =>
     (r.errors?.issues ?? []).filter((i) => i.message === PRESSURE_ORDER).map((i) => i.path[0]);
 
-  it('US-02 AC8, US-07 AC28: the inputs\' pair is one day\'s reading: both halves get the order issue', () => {
+  it('US-02 AC8, US-07 AC30: the inputs\' pair is one day\'s reading: both halves get the order issue', () => {
     expect(pairIssues(validateHealthInputs(BASE))).toEqual(['systolicBp', 'diastolicBp']);
   });
 
@@ -140,7 +140,7 @@ describe('US-02 AC8: the chat context', () => {
     expect(c.excludedFields).toEqual(['systolicBp', 'diastolicBp']);
   });
 
-  it('US-07 AC28: no snapshot pair: the history fills no blood pressure, a half-day or a whole one, and names none excluded', () => {
+  it('US-07 AC30: no snapshot pair: the history fills no blood pressure, a half-day or a whole one, and names none excluded', () => {
     for (const measurementHistory of [
       { systolic_bp: [{ date: '2026-10-27', value: 98 }], diastolic_bp: [{ date: '2026-10-27', value: 100 }] },
       { systolic_bp: [{ date: '2026-10-28', value: 150 }], diastolic_bp: [{ date: '2026-10-26', value: 95 }] },
@@ -153,7 +153,7 @@ describe('US-02 AC8: the chat context', () => {
     }
   });
 
-  it('US-07 AC28: the snapshot\'s pair is the plan\'s one-day reading: judged as one, whatever days the history shows', () => {
+  it('US-07 AC30: the snapshot\'s pair is the plan\'s one-day reading: judged as one, whatever days the history shows', () => {
     const c = ctx({
       ...PROFILE, systolicBp: 98, diastolicBp: 100,
       measurementHistory: {
@@ -165,7 +165,7 @@ describe('US-02 AC8: the chat context', () => {
     expect(c.excludedFields).toEqual(['systolicBp', 'diastolicBp']);
   });
 
-  it('US-07 AC28: a good snapshot pair stays when the history\'s newest half is a lone, newer one', () => {
+  it('US-07 AC30: a good snapshot pair stays when the history\'s newest half is a lone, newer one', () => {
     const c = ctx({
       ...PROFILE, systolicBp: 150, diastolicBp: 100,
       measurementHistory: {

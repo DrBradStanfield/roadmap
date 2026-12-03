@@ -2,7 +2,7 @@
 // One function for both paths: computePlan calls it once it has read the file into inputs (the iPhone
 // engine, the CLI, the hosted MCP, the chat), and the web page's HealthTool.tsx calls it with what it
 // holds, typed values and answers not yet saved among them. Each caller builds its own inputs, its blood
-// pressure one day's pair (US-07 AC28); nothing from here on may differ. Its own file: plan.ts stays under 500 lines.
+// pressure one day's pair (US-07 AC30); nothing from here on may differ. Its own file: plan.ts stays under 500 lines.
 import { calculateHealthResults } from './calculations';
 import { withPsaMeasurement, type ApiMeasurement } from './mappings';
 import { planPsa } from './measurement-history';

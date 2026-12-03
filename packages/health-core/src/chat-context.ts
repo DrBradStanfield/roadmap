@@ -219,7 +219,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   const { history: measurementHistory } = historyOf(raw.measurementHistory);
   // US-02 AC8: a blood pressure the wrong way up is no blood pressure, for the
   // plan and for latestValues alike. The snapshot's pair is one day's reading,
-  // the plan's own (US-07 AC28), so it is judged as one.
+  // the plan's own (US-07 AC30), so it is judged as one.
   const pressure = inputsPressureInverted(sanitized);
   if (pressure) {
     delete sanitized.systolicBp;
@@ -300,7 +300,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
     && [inputs, medications, screenings].every(o => Object.values(o).every(v => v === undefined))) return null;
   // A field the plan left out (out of range, or a pressure the wrong way up)
   // gets no older value either: the plan reads as if none was entered (US-03 AC7).
-  // Nor does a blood pressure the snapshot lacks: a half-day is no reading (US-07 AC28).
+  // Nor does a blood pressure the snapshot lacks: a half-day is no reading (US-07 AC30).
   for (const [field, value] of Object.entries(latestFromHistory(measurementHistory))) {
     if (excludedFields.includes(field) || field === 'systolicBp' || field === 'diastolicBp') continue;
     latestValues[field] ??= `${value}`;

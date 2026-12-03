@@ -42,29 +42,31 @@ describe('day-readings (US-62 AC45)', () => {
   });
 });
 
-describe('the record\'s current blood pressure (US-07 AC28)', () => {
+describe('the record\'s current blood pressure (US-07 AC30)', () => {
   const sys = (id: string, value: number, day: string, extra: Partial<DayRow> = {}) => row(id, 'systolic_bp', value, day, extra);
   const dia = (id: string, value: number, day: string, extra: Partial<DayRow> = {}) => row(id, 'diastolic_bp', value, day, extra);
   const ids = (rows: readonly DayRow[]) => rows.map(r => r.id).sort();
+  // The records' rows: a status is a string or absent, never null.
+  const plan = (rows: DayRow[]) => planCurrentRows(rows as Array<DayRow & { status?: string }>);
 
-  it('US-07 AC28: halves from different days never combine: no complete day, no blood pressure', () => {
+  it('US-07 AC30: halves from different days never combine: no complete day, no blood pressure', () => {
     const rows = [sys('s1', 150, '2026-10-26'), dia('d1', 95, '2026-10-27')];
     expect(currentPressure(rows)).toBeNull();
-    expect(ids(planCurrentRows(rows))).toEqual([]);
+    expect(ids(plan(rows))).toEqual([]);
   });
 
-  it('US-07 AC28: the newest complete day wins over a newer lone half, and the other metrics keep their newest row', () => {
+  it('US-07 AC30: the newest complete day wins over a newer lone half, and the other metrics keep their newest row', () => {
     const rows = [
       sys('s1', 150, '2026-10-26'), dia('d1', 95, '2026-10-26'),
       sys('s2', 118, '2026-10-28'), row('w1', 'weight', 80, '2026-10-01'), row('w2', 'weight', 79, '2026-10-29'),
     ];
     expect(currentPressure(rows)).toEqual({ day: '2026-10-26', sys: rows[0], dia: rows[1] });
-    expect(ids(planCurrentRows(rows))).toEqual(['d1', 's1', 'w2']);
+    expect(ids(plan(rows))).toEqual(['d1', 's1', 'w2']);
     // The rows' own readings agree with it.
     expect(pressureReadings(rows)[0]).toMatchObject({ day: '2026-10-26', id: 's1', dia: { id: 'd1' } });
   });
 
-  it('US-07 AC28: a struck half is no half; the pair is each slot\'s row as activeBySlot picks it, returned as given', () => {
+  it('US-07 AC30: a struck half is no half; the pair is each slot\'s row as activeBySlot picks it, returned as given', () => {
     const rows = [
       sys('s9', 140, '2026-10-28', { status: 'entered-in-error' }), dia('d9', 90, '2026-10-28'),
       sys('s1', 122, '2026-10-20T07:00:00Z'), dia('d1', 78, '2026-10-20T07:00:00Z'), sys('s2', 130, '2026-10-20T19:00:00Z'),
@@ -75,7 +77,7 @@ describe('the record\'s current blood pressure (US-07 AC28)', () => {
     expect(pair?.dia).toBe(rows[3]);
   });
 
-  it('US-07 AC28: an inverted complete day is still the reading the plan judges (US-02 AC8 then leaves it out)', () => {
+  it('US-07 AC30: an inverted complete day is still the reading the plan judges (US-02 AC8 then leaves it out)', () => {
     const rows = [sys('s1', 120, '2026-10-20'), dia('d1', 80, '2026-10-20'), sys('s2', 98, '2026-10-27'), dia('d2', 100, '2026-10-27')];
     expect(currentPressure(rows)).toMatchObject({ day: '2026-10-27', sys: { id: 's2' }, dia: { id: 'd2' } });
   });

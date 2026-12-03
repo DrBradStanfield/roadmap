@@ -278,7 +278,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
       feetInches: heightCm == null || system !== 'conventional' ? null : cmToFeetInches(heightCm),
       alcohol: isAlcoholAnswer(file.profile.alcohol) ? file.profile.alcohol : null,
     },
-    // Blood pressure is one row, as the web's shows it: the newest complete reading (US-07 AC28).
+    // Blood pressure is one row, as the web's shows it: the newest complete reading (US-07 AC30).
     vitals: [...VITAL_METRICS.filter((metric) => metric !== 'systolic_bp' && metric !== 'diastolic_bp').map(row), pressureRow(file, now, rowTarget('blood_pressure', 'si', grading, basis), graded)],
     // PSA is asked for under prostate screening on the web, not with the blood tests.
     bloodTests: BLOOD_TEST_METRICS.filter((metric) => metric !== 'psa').map(row),
@@ -431,7 +431,7 @@ function typedRangeMessage(metric: string, typed: number, unit: CellUnit, refusa
 }
 
 /** The Vitals row for blood pressure: the newest complete reading and the one before it, the plan's and
- *  the web's (`pressureReadings`, US-07 AC28); a half day is no reading. As read: "< 125/78" (US-12 AC20). */
+ *  the web's (`pressureReadings`, US-07 AC30); a half day is no reading. As read: "< 125/78" (US-12 AC20). */
 function pressureRow(file: RoadmapFile, now: string, target: RowTarget | null, graded: GradeContext): MyDataRow {
   const { label, unit, rows } = pressureHistory(file, []);
   const readings = pressureReadings(file.measurements);

@@ -233,7 +233,7 @@ describe('myData rows: target and previous value (US-62 AC8, AC9)', () => {
     expect(minor).toMatchObject({ latest: { value: '121/79' }, previous: '128/82', target: null });
   });
 
-  it('shows the newest complete reading over a newer lone half, graded, with the complete one before it (US-07 AC28)', () => {
+  it('shows the newest complete reading over a newer lone half, graded, with the complete one before it (US-07 AC30)', () => {
     const file = adult();
     const sys = file.measurements.find((row) => row.id === idOf(file, 'systolic_bp', '2026-10-02'))!;
     const lone = { ...file, measurements: [...file.measurements, { ...sys, id: 'lone-sys', value: 135, recordedAt: '2026-10-20', createdAt: NOW }] };
@@ -325,7 +325,7 @@ describe('myData rows: grade and spoken grade (US-62 AC8, US-25 AC17)', () => {
     expect(minor.get('waist')?.status).not.toBeNull();
   });
 
-  it('grades the blood pressure it shows when a merge left two active rows per half on one day (adversary R1): the slot\'s first, the plan\'s and the web\'s pick (US-07 AC28)', () => {
+  it('grades the blood pressure it shows when a merge left two active rows per half on one day (adversary R1): the slot\'s first, the plan\'s and the web\'s pick (US-07 AC30)', () => {
     const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
       { kind: 'profile', sex: 'male', birthYear: 1970, height: 180 },
       { kind: 'bloodPressure', systolic: 118, diastolic: 76, day: '2026-10-02', replace: false });
@@ -361,7 +361,7 @@ describe('myData rows: grade and spoken grade (US-62 AC8, US-25 AC17)', () => {
   it('grades no HDL without sex, and no half-entered blood pressure (US-62 AC13, US-25 AC17)', () => {
     const noSex = rows(myData(edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'add', metric: 'hdl', value: 0.8, day: '2026-10-01' }), NOW));
     expect(noSex.get('hdl')).toMatchObject({ status: null, gradeWords: null });
-    // A newer half day is no reading (US-07 AC28): the row grades the complete one before it.
+    // A newer half day is no reading (US-07 AC30): the row grades the complete one before it.
     const half = adult();
     half.measurements.push({ ...half.measurements.find((row) => row.metricType === 'systolic_bp')!, id: 'half', recordedAt: '2026-10-10', value: 150 });
     expect(rows(myData(half, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '125/82' }, status: 'warn', gradeWords: 'above target' });

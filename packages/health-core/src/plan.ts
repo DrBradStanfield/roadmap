@@ -114,7 +114,7 @@ export interface PlanInputs {
 
 /**
  * File → inputs, exactly as the widget derives them: the newest active row per
- * metric (US-07 AC4), blood pressure the newest complete reading (AC28),
+ * metric (US-07 AC4), blood pressure the newest complete reading (AC30),
  * mapped through `measurementsToInputs` over the file's profile, medications
  * and screenings converted by health-core. Per-field display-unit overrides
  * are deliberately absent — those live in the browser's localStorage, never in the record, so the CLI renders in `profile.unitSystem`.

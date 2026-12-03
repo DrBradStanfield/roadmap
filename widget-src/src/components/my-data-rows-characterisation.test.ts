@@ -63,8 +63,8 @@ describe('My data rows, web and iPhone engine, as they print on main (US-62 AC45
   });
 });
 
-// US-07 AC28: both clients' Blood pressure rows show the plan's reading, the newest complete one.
-describe('the Blood pressure row is the plan\'s reading, on both clients (US-07 AC28)', () => {
+// US-07 AC30: both clients' Blood pressure rows show the plan's reading, the newest complete one.
+describe('the Blood pressure row is the plan\'s reading, on both clients (US-07 AC30)', () => {
   it.each(Object.keys(RECORDS))('%s', (name) => {
     const file = RECORDS[name]();
     const web = webRows(file).blood_pressure, engine = engineRows(file).blood_pressure;

@@ -89,7 +89,7 @@ function sameIds(seen: unknown, held: string[]): boolean {
  */
 export function pressureHistory(file: RoadmapFile, excludedFields: readonly string[], shown?: Map<string, PressureReading>): Omit<MetricHistory, 'markers'> {
   const rows = file.measurements.filter((row) => (HALVES as readonly string[]).includes(row.metricType));
-  // The reading the plan counts (US-07 AC28): the newest complete day's two rows.
+  // The reading the plan counts (US-07 AC30): the newest complete day's two rows.
   const reading = currentPressure(rows);
   const current = new Set(reading ? [reading.sys.id, reading.dia.id] : []);
   // One pass each, not one per day: a filter per day was quadratic, 17 s for ten years

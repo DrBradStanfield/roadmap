@@ -245,7 +245,7 @@ describe('blood pressure, one reading (US-25 AC17)', () => {
     expect(history(fixed)).toEqual([['2026-10-20', '125/–', 'active'], ['2026-10-20', '120/–', 'entered-in-error']]);
   });
 
-  it('a day missing a half is no reading on the row (US-07 AC28); the value page shows a dash for it', () => {
+  it('a day missing a half is no reading on the row (US-07 AC30); the value page shows a dash for it', () => {
     const file = edited(nz(), NOW, { kind: 'add', metric: 'systolic_bp', value: 120, day: '2026-10-20' });
     expect(myData(file).vitals[2].latest).toBeNull();
     expect(metricHistory(file, 'blood_pressure', NOW).rows[0]).toMatchObject({ value: '120/–', systolic: '120', diastolic: null });
@@ -377,7 +377,7 @@ describe('US-25 AC17: a legacy BP half with no status holds its day', () => {
     return { ...file, measurements: [legacy as RoadmapFile['measurements'][number]] };
   };
 
-  it('the page shows it as the pair now, not one the plan counts (US-07 AC28), and the sheet saves with the seenIds it gives: a correction', () => {
+  it('the page shows it as the pair now, not one the plan counts (US-07 AC30), and the sheet saves with the seenIds it gives: a correction', () => {
     const file = legacyHalf();
     const id = file.measurements[0].id;
     const page = metricHistory(file, 'blood_pressure', LATER).rows;

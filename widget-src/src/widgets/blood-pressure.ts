@@ -59,7 +59,7 @@ export function averageOf(pairs: readonly Pair[]): Pair {
 }
 
 /** The record's latest pair (US-75 AC3): its newest complete reading in the readable record, the plan's
- *  and the rows' (`currentPressure`, US-07 AC28), with that day and the two rows shown. */
+ *  and the rows' (`currentPressure`, US-07 AC30), with that day and the two rows shown. */
 export function recordPair(): { pair: Pair; day: string; ids: Ids } | null {
   const file = readableRecordSync();
   const reading = file && currentPressure(file.measurements);
