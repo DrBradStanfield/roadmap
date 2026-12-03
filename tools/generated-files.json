@@ -17,6 +17,8 @@
         "packages/health-core/src/lab-limits.ts",
         "packages/health-core/src/mappings.ts",
         "packages/health-core/src/merge.ts",
+        "packages/health-core/src/merge-fields.ts",
+        "packages/health-core/src/merge-rows.ts",
         "packages/health-core/src/parseNumber.ts",
         "packages/health-core/src/record-time.ts",
         "packages/health-core/src/reminder-rows.ts",
