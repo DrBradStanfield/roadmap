@@ -10,7 +10,9 @@
     "packages/health-core/src/calculations.ts",
     "packages/health-core/src/suggestions.ts",
     "packages/health-core/src/units.ts",
-    "packages/health-core/src/merge.ts"
+    "packages/health-core/src/merge.ts",
+    "packages/health-core/src/merge-rows.ts",
+    "packages/health-core/src/merge-fields.ts"
   ],
   "reporters": [
     "json",
