@@ -6,7 +6,7 @@
 import { useRef } from 'react';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
-import { blockNonIntegerKeys, bpDiaAdvance, bpSysAdvance, mayStillFit, validateTypedValue } from './blood-test-cell';
+import { blockNonIntegerKeys, bpDiaAdvance, bpSysAdvance, mayStillFit, refuseTypedPast, validateTypedValue } from './blood-test-cell';
 import { useAutoAdvance } from './useAutoAdvance';
 import { useRangeWait } from './useRangeWait';
 
@@ -64,5 +64,6 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   const pairError = clash ?? (pressureInverted(parseLocalisedNumber(sys), parseLocalisedNumber(dia)) ? PRESSURE_ORDER : undefined);
   const sysError = rangeError('sys', sys) ?? pairError;
   const diaError = rangeError('dia', dia) ?? pairError;
-  return { diaRef, onKey, settle: rangeWait.settle, handleSysChange, handleDiaChange, pairError, sysError, diaError };
+  // Each half takes health-core's typed blood pressure: three digits (US-25 AC39).
+  return { diaRef, onKey, onBeforeInput: refuseTypedPast('pressure'), settle: rangeWait.settle, handleSysChange, handleDiaChange, pairError, sysError, diaError };
 }

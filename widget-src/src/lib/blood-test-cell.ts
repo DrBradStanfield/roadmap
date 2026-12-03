@@ -45,11 +45,15 @@ export function blockNonIntegerKeys(e: React.KeyboardEvent<HTMLInputElement>) {
 
 /** A text box's `onBeforeInput` for `field`: typed text that would break health-core's
  *  typing rule (one decimal mark, the field's digit widths; US-25 AC39) is not inserted,
- *  as the iPhone's boxes undo it. A paste through `insertedText` keeps its own messages. */
+ *  as the iPhone's boxes undo it. A paste through `insertedText` keeps its own messages;
+ *  any other paste is judged as typed text.
+ *  Blank text passes: a browser without TextEvent reports Enter as "\r", and refusing it
+ *  would stop the form's submit. */
 export function refuseTypedPast(field: TypedNumberField) {
   return (e: React.FormEvent<HTMLInputElement> & { data?: string | null }) => {
+    if (!e.data?.trim()) return;
     const { value, selectionStart, selectionEnd } = e.currentTarget;
-    const next = value.slice(0, selectionStart ?? value.length) + (e.data ?? '') + value.slice(selectionEnd ?? value.length);
+    const next = value.slice(0, selectionStart ?? value.length) + e.data + value.slice(selectionEnd ?? value.length);
     if (refusesTypedChange(field, value, next)) e.preventDefault();
   };
 }
