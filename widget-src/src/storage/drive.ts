@@ -31,6 +31,7 @@ import { codeGrantReply, postRefreshGrant } from './drive-token-reply';
 import { heldGrant, refreshOnce } from './token-flight';
 import { isSignedOut, signInEnded } from './sign-in-state';
 import { driveWatchLoop } from './drive-watch';
+import { spentGrant } from './drive-popup-grant';
 import { gis, gisReady, loadGis } from './drive-gis';
 export { gisReady, preloadGis } from './drive-gis';
 import { getSignIn, logOffId, setSignIn, setSignIns, safeRemoveItem, type LogOffId } from '../lib/storage';
@@ -431,10 +432,9 @@ export class GoogleDriveAdapter implements StorageAdapter {
 
   // --- helpers --------------------------------------------------------------
 
-  /** Drive refused the access token (an API 401, access revoked): it is not used again, so the next
-   *  call refreshes and the refresh decides (US-09 AC48). Rethrows: the 401 still fails this call. */
+  /** Drive refused the access token (an API 401): it is spent here and in a stored popup grant (spentGrant), so the next call refreshes and the refresh decides (US-09 AC48, AC73). Rethrows: the 401 still fails this call. */
   private readonly refused = (error: unknown): never => {
-    if (error instanceof StorageError && error.status === 401 && this.tokens) this.tokens = { ...this.tokens, expiresAt: 0 };
+    if (error instanceof StorageError && error.status === 401 && this.tokens) this.tokens = spentGrant(this.tokens, this.gen);
     throw error;
   };
 

@@ -11,7 +11,7 @@ import {
   SUPPLEMENT_DOSE_UNITS, SUPPLEMENT_TEXT, medicationForm, medicationWrites, screeningForm,
   screeningMonths, screeningWrites, type FormField, type FormSection,
 } from '../../packages/health-core/src/input-form';
-import { lipidMarkerFor, medicinesShown, weightMedicationTrigger } from '../../packages/health-core/src/suggestions';
+import { planBasisOf } from '../../packages/health-core/src/plan-basis';
 import { SUPPLEMENT_OPTIONS, type HealthInputs } from '../../packages/health-core/src/types';
 import { SCREENING_KEYS, screeningSchema, supplementSchema } from '../../packages/health-core/src/validation';
 import { setScreening } from '../../packages/health-core/src/state-edits';
@@ -31,7 +31,6 @@ import { groupLabValues, labValueLabel, mixedUnitsNote, savedLabText } from '../
 import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from '../../packages/health-core/src/lab-catalog';
 import { limitUngraded, pressureStatus, valueStatus, type GradeContext, type PressureReading } from '../../packages/health-core/src/row-grade';
 import { knownMinorOf } from '../../packages/health-core/src/calculations';
-import { screeningAge } from '../../packages/health-core/src/screening-rules';
 import { screeningNote } from '../../packages/health-core/src/screening-note';
 import { medicationAnnotations, medicationChanges } from '../../packages/health-core/src/medication-annotations';
 
@@ -141,20 +140,19 @@ export function planOf(file: RoadmapFile, now: string, choices: UnitChoices): Pl
 }
 
 /** What the medication and screening questions read: the age the screening cards read (US-23 AC6c), the plan's BMI,
- *  trigger and lipid marker, as the web's PlanBasis. `plan`: the record's plan (`planOf`); null gives no age and no cascades. */
+ *  trigger and lipid marker: health-core's planBasisOf, as the web reads it. `plan`: the record's plan (`planOf`); null gives no age and no cascades. */
 function basisOf(file: RoadmapFile, choices: UnitChoices, plan: Plan | null) {
   const derived = derivePlanInputs(file);
   const raw = derived.inputs;
   const hasLipidInput = raw.apoB !== undefined || raw.ldlC !== undefined || raw.totalCholesterol !== undefined || raw.hdlC !== undefined;
   const hasWeightInput = raw.hba1c !== undefined || raw.triglycerides !== undefined || (raw.weightKg !== undefined && raw.heightCm !== undefined);
-  const results = plan?.results;
-  const medicines = !!results && medicinesShown(results);
+  const planBasis = plan ? planBasisOf(plan.inputs as HealthInputs, plan.results, new Date(plan.generatedAt)) : null;
   return {
-    derived, age: plan ? screeningAge(plan.inputs, new Date(plan.generatedAt)) : undefined, sex: raw.sex,
+    derived, age: planBasis?.screeningAge, sex: raw.sex,
     medication: {
-      lipidMarker: medicines ? lipidMarkerFor(plan!.inputs as HealthInputs, results!) : null,
-      weightMedTrigger: medicines ? weightMedicationTrigger(plan!.inputs as HealthInputs, results!) : { on: false, reasons: [] },
-      bmi: results?.bmi,
+      lipidMarker: planBasis?.lipidMarker ?? null,
+      weightMedTrigger: planBasis?.weightMedTrigger ?? { on: false, reasons: [] },
+      bmi: planBasis?.bmi,
       hasLipidInput,
       hasWeightInput,
       unitFor: (metric: MetricType) => systemFor(file, metric, choices),

@@ -8,7 +8,7 @@
  */
 import { beforeAll, describe, it, expect, vi } from 'vitest';
 import Ajv2020 from 'ajv/dist/2020';
-import { isRefusalReason, MCP_REFUSAL_REASONS, MCP_TOOL_NAMES } from './product-events';
+import { isRefusalReason, MCP_REFUSAL_REASONS, MCP_TOOL_NAMES } from './mcp-vocab';
 import * as z from './zod';
 import {
   addLabValues,
@@ -2109,7 +2109,7 @@ describe('US-32 — a question about one metric is not a question about document
 
 describe('US-32 — the counter\u2019s tool names and the tools themselves', () => {
   it('names exactly the published tools, in the same order', () => {
-    // MCP_TOOL_NAMES lives in product-events.ts so a server route can validate
+    // MCP_TOOL_NAMES lives in mcp-vocab.ts so a server route can validate
     // a counter without importing the clinical engine. This is the tie.
     expect(MCP_TOOLS.map((tool) => tool.name)).toEqual([...MCP_TOOL_NAMES]);
   });
