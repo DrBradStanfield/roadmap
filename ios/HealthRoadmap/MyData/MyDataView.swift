@@ -35,10 +35,12 @@ struct MyDataView: View {
     var layout: Layout = .health
     /// A plan card came on screen: the review prompt waits for it (US-25 AC10).
     var planShown: () -> Void = {}
-    /// One of this tab's sheets closed (`settings`: the Settings sheet), after it has gone: an erase
-    /// from elsewhere that waited for it raises the questions (S65), and a backup offer its saves made
-    /// due can show (US-57 AC8). The Settings layout's own sheets close inside Settings, so it passes none.
-    var sheetClosed: (_ settings: Bool) -> Void = { _ in }
+    /// Which of this tab's sheets closed: Settings and Sync each mean something more to RootView.
+    enum ClosedSheet { case settings, sync, other }
+    /// One of the sheets this view opens closed, after it has gone: an erase from elsewhere that
+    /// waited for it raises the questions (S65), and a backup offer its saves made due can show
+    /// (US-57 AC8). The Settings layout's own sheets close inside Settings, so it passes none.
+    var sheetClosed: (ClosedSheet) -> Void = { _ in }
     @State var entry: Entry?
     /// The metric whose page is pushed.
     @State private var detail: MyData.Row?
@@ -88,20 +90,20 @@ struct MyDataView: View {
             // Read from Health each time My health shows and on return to the app; nothing is kept (US-56 AC2).
             .task { await live?.refresh() }
             .onChange(of: scenePhase) { if scenePhase == .active { live?.wake() } }
-            .sheet(isPresented: $showSync, onDismiss: { sheetClosed(false) }) { SyncView(sync: sync) }
+            .sheet(isPresented: $showSync, onDismiss: { sheetClosed(.sync) }) { SyncView(sync: sync) }
             // Here, not on the header's "+": a sheet declared in a section header took
             // its grey text, large font and icon-only labels (seen 2026-10-22).
-            .sheet(isPresented: $addingLabs, onDismiss: { sheetClosed(false) }) { LabUploadSheet(engine: engine, store: store) }
+            .sheet(isPresented: $addingLabs, onDismiss: { sheetClosed(.other) }) { LabUploadSheet(engine: engine, store: store) }
             .sheet(isPresented: $addingTest, onDismiss: {
                 let picked = pickedTest.flatMap { Self.entry(for: $0, now: store.screen, data: store.myData) }
                 pickedTest = nil
                 // A pick opens its entry sheet, whose own close reports.
-                if let picked { entry = picked } else { sheetClosed(false) }
+                if let picked { entry = picked } else { sheetClosed(.other) }
             }) {
                 if let data = store.myData { AddBloodTestSheet(engine: engine, data: data) { pickedTest = PickedTest(pick: $0, seen: store.screen) } }
             }
             // Settings' own saves wait for it to close before the backup offer (US-57 AC8).
-            .sheet(isPresented: $showSettings, onDismiss: { sheetClosed(true) }) {
+            .sheet(isPresented: $showSettings, onDismiss: { sheetClosed(.settings) }) {
                 NavigationStack { MyDataView(engine: engine, store: store, sync: sync, layout: .settings) }
             }
             .animation(.spring(duration: 0.35, bounce: 0.2), value: store.myData?.profile.alcohol?.value)
@@ -128,7 +130,7 @@ struct MyDataView: View {
 
     private func editing(_ view: some View) -> some View {
         view
-            .sheet(item: $entry, onDismiss: { sheetClosed(false) }) { entry in
+            .sheet(item: $entry, onDismiss: { sheetClosed(.other) }) { entry in
                 sheet(for: entry)
                     .presentationDetents([.medium, .large])
             }

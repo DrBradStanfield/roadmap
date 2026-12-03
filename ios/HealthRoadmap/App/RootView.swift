@@ -57,7 +57,9 @@ struct RootView: View {
                 .tag(Tab.chat)
         }
         .sensoryFeedback(.selection, trigger: tab)
-        .onChange(of: tab) { offerCloud() }
+        // A tab change is a look at the record too: an erase from elsewhere that waited for a sheet
+        // that does not report its close rises here (S65).
+        .onChange(of: tab) { recordChanged(); offerCloud() }
         // Clarity starts only once the whole window is masked (Analytics.swift, D9).
         .background(WindowReader {
             window = $0
@@ -132,6 +134,7 @@ struct RootView: View {
         .task(id: store.readable?.json) { await reminders.refresh() }
         .onChange(of: scenePhase) {
             guard scenePhase == .active else { return }
+            recordChanged() // so does a return to the app (S65)
             Task { await reminders.refresh() }
             store.redraw() // the plan reads the time (Codex R1)
         }
@@ -208,8 +211,8 @@ struct RootView: View {
     /// (ShownRecord.open): never the phone's copy of a connected cloud, only the cloud record once
     /// drawn (S72); never the cloud's record a Disconnect still draws, only the phone's once it lands (S73).
     /// An erase from elsewhere closes the backup prompt or Sync sheet first (S48), and waits while
-    /// any other sheet or alert is up (S65): every sheet's onDismiss calls this again, and the
-    /// questions rise once the sheet has gone.
+    /// any other sheet or alert is up (S65): the sheets MyDataView opens call this again on close,
+    /// and a tab change or a return to the app does for the rest; the questions rise once the sheet has gone.
     private func recordChanged() {
         let uncounted = source != onboardedSource && countable
         switch Cover.onRecordChange(cover: cover, offer: offer, holding: eraser.holdsRemoteErases,
@@ -269,11 +272,11 @@ struct RootView: View {
 
     /// One of My health's sheets closed: Settings hands over any erase words left unseen, which
     /// show here; an erase from elsewhere that waited for the sheet raises the questions (S65);
-    /// then a due backup offer (US-57 AC8).
-    private func sheetClosed(settings: Bool) {
-        if settings { eraser.settingsClosed() }
+    /// then a due backup offer (US-57 AC8), never right after Sync, where a Disconnect may just have run.
+    private func sheetClosed(_ sheet: MyDataView.ClosedSheet) {
+        if sheet == .settings { eraser.settingsClosed() }
         recordChanged()
-        offerAsks += 1
+        if sheet != .sync { offerAsks += 1 }
     }
 
     /// Offers the backup when it is due, at a quiet moment: no cover, no sheet up.

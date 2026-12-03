@@ -182,6 +182,9 @@ final class FirstRunTests: XCTestCase {
         }
 
         mutating func sheetGone() { recordChanged() }
+        /// RootView's onChange of tab, and of scenePhase to active: each looks at the record (S65).
+        mutating func tabChanged() { recordChanged() }
+        mutating func foreground() { recordChanged() }
         /// Sync's Connect opens a cloud record whose erase count is 2.
         mutating func connect() { (source, open, epoch) = ("dropbox", true, 2); recordChanged() }
         /// The website erases; the next pull lands it.
@@ -248,6 +251,23 @@ final class FirstRunTests: XCTestCase {
         phone.sheetUp = false
         phone.sheetGone()
         XCTAssertEqual(phone.cover, .questions(.afterErase), "the sheet's close raises the questions")
+    }
+
+    /// (v) S65: a sheet that does not report its close (a supplement's, a value page's, a guide).
+    /// It closes with no look; the next tab change, or the app's return to the foreground, is one
+    /// (RootView's onChange of tab and of scenePhase run recordChanged), and the questions rise.
+    func testAnEraseUnderAnUnreportedSheetRisesOnTheNextTabChangeOrForeground_US25_AC16d() {
+        let looks: [(String, (inout Phone) -> Void)] = [("tab change", { $0.tabChanged() }), ("foreground", { $0.foreground() })]
+        for (why, look) in looks {
+            var phone = Phone()
+            phone.done()
+            phone.sheetUp = true
+            phone.erasedOnTheWebsite()
+            phone.sheetUp = false // closed, and nothing looked
+            XCTAssertEqual(phone.cover, .none, "\(why): no look yet")
+            look(&phone)
+            XCTAssertEqual(phone.cover, .questions(.afterErase), "\(why): the look raises the questions")
+        }
     }
 
     // MARK: The count at a finish (S43)
