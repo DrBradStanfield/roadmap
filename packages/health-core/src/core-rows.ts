@@ -5,7 +5,7 @@
  * close an import cycle through `validation.ts`.
  */
 import { labSlotKey } from './lab-catalog';
-import { baseIdOf } from './merge';
+import { baseIdOf } from './merge-rows';
 import { CORE_BLOOD_UNITS, type FileLabValue } from './roadmap-file';
 import type { MetricType } from './units';
 
