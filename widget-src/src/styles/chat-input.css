@@ -268,7 +268,7 @@
   color: #fff;
   border: none;
   cursor: pointer;
-  z-index: 99;
+  z-index: 999; /* Ties a blog sidebar's 999 and wins by DOM order; under a 1000 drawer (US-15 AC95). */
   display: flex;
   align-items: center;
   justify-content: center;
