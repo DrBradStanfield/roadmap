@@ -2,7 +2,9 @@
 // (Brad's ruling 2026-12-04): what each door answers, for the app to show as it is.
 import { describe, expect, it } from 'vitest';
 import { applyEdit, myData, newRecord } from './my-data';
-import { screenJson } from './entry';
+import { chatEditsJson, screenJson } from './entry';
+import type { ChatEditsPreview } from './chat-edits';
+import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
 import { stampProfile } from '../../packages/health-core/src/state-edits';
 import { cellRange, typedRangeError, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { LPA_UNITS, UNIT_DEFS, type MetricType } from '../../packages/health-core/src/units';
@@ -81,5 +83,34 @@ describe('the supplements already taken (US-06 AC29)', () => {
   it('a taken name typed again changes nothing, as the hidden Add would', () => {
     const file = withSupplements();
     expect(applyEdit(file, { kind: 'customSupplement', name: 'TAURINE' }, NOW)).toEqual({ ok: true, file });
+  });
+});
+
+// US-25 AC45: height and sex answers in the web's forms, from health-core formatHeightDisplay and sexLabel.
+describe('height and sex answers (US-25 AC45)', () => {
+  const profile = (input: object) => parseProposedEdit('propose_profile_edit', input)!;
+  const review = (file: RoadmapFile, edits: unknown) =>
+    (JSON.parse(chatEditsJson(JSON.stringify(file), JSON.stringify(edits), NOW, 'phone', '2026-10-21')) as ChatEditsPreview).review!.lines;
+
+  it('a chat edit\'s lines say Male or Female and a US height as 5\'10"', () => {
+    expect(review(usRecord(), [profile({ sex: 'male', height: { value: 70, unit: 'in' } })])).toEqual([
+      { text: 'Sex: Male', replaces: null },
+      { text: 'Height 5\'10"', replaces: null },
+    ]);
+    const held = (applyEdit(usRecord(), { kind: 'profile', sex: 'female', heightFeet: 5, heightInches: 4 }, NOW) as { ok: true; file: RoadmapFile }).file;
+    expect(review(held, [profile({ sex: 'male', height: { value: 70, unit: 'in' } })])).toEqual([
+      { text: 'Sex: Male', replaces: 'Female' },
+      { text: 'Height 5\'10"', replaces: '5\'4"' },
+    ]);
+    expect(review(metricRecord(), [profile({ height: { value: 178, unit: 'cm' } })])).toEqual([{ text: 'Height 178 cm', replaces: null }]);
+  });
+
+  it('My data\'s profile carries the height as the web\'s About you prints it', () => {
+    const us = (applyEdit(usRecord(), { kind: 'profile', heightFeet: 5, heightInches: 10 }, NOW) as { ok: true; file: RoadmapFile }).file;
+    const metric = (applyEdit(metricRecord(), { kind: 'profile', height: 177.8 }, NOW) as { ok: true; file: RoadmapFile }).file;
+    expect(myData(us, NOW).profile.heightText).toBe('5\'10"');
+    expect(myData(metric, NOW).profile.heightText).toBe('178 cm');
+    expect(myData(metricRecord(), NOW).profile.heightText).toBeNull();
+    expect(JSON.parse(screenJson(JSON.stringify(us), NOW, 'phone')).myData.profile.heightText).toBe('5\'10"');
   });
 });

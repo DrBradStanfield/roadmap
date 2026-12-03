@@ -33,7 +33,7 @@ import { readableView, unreadableNote } from '../../packages/health-core/src/rea
 import {
   LPA_UNITS, toCanonicalValue, UNIT_DEFS, type LpaUnit, type MetricType, type UnitSystem,
 } from '../../packages/health-core/src/units';
-import { cmToFeetInches, feetInchesToCm, formatDisplayValue, getDisplayLabel } from '../../packages/health-core/src/units-display';
+import { cmToFeetInches, feetInchesToCm, formatDisplayValue, formatHeightDisplay, getDisplayLabel } from '../../packages/health-core/src/units-display';
 import { detectUnitSystem } from '../../packages/health-core/src/units-locale';
 import { applyPressure, BLOOD_PRESSURE, pressureHistory } from './blood-pressure';
 import { applyChatEdit } from './chat-edits';
@@ -90,8 +90,10 @@ export interface MyData {
     birthMonth: number | null;
     height: string | null;
     heightUnit: string;
-    /** A US height as the web shows it, 5 ft 10 in; null in metric or with no height. */
+    /** A US height's whole feet and inches, for the wheels; null in metric or with no height. */
     feetInches: { feet: number; inches: number } | null;
+    /** The height as the web's About you prints it, 5'10" or 178 cm (formatHeightDisplay, US-25 AC45); null with none. */
+    heightText: string | null;
     /** "Do you drink alcohol?" (US-60): null when not answered, or a value this engine does not know. */
     alcohol: AlcoholAnswer | null;
   };
@@ -276,6 +278,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
       height: heightCm == null ? null : formatDisplayValue('height', heightCm, system),
       heightUnit: getDisplayLabel('height', system),
       feetInches: heightCm == null || system !== 'conventional' ? null : cmToFeetInches(heightCm),
+      heightText: heightCm == null ? null : formatHeightDisplay(heightCm, system),
       alcohol: isAlcoholAnswer(file.profile.alcohol) ? file.profile.alcohol : null,
     },
     // Blood pressure is one row, as the web's matrix shows it: the newest day's pair.

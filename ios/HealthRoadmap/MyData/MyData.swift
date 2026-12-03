@@ -13,6 +13,9 @@ struct MyData: Decodable {
         let heightUnit: String
         /// A US height in feet and inches, by health-core's `cmToFeetInches`; nil in metric (AC17).
         let feetInches: FeetInches?
+        /// The height as the web prints it, 5'10" or 178 cm (health-core formatHeightDisplay, US-25 AC45);
+        /// nil with no height or from an engine before it.
+        var heightText: String? = nil
         /// "Do you drink alcohol?" (US-60); nil when not answered, from an older engine, or
         /// unreadable. Read leniently, so a value this app does not know never hides My health.
         var alcohol: Lenient<Alcohol>? = nil
@@ -319,6 +322,7 @@ enum RecordEdit: Encodable, Equatable {
 }
 
 extension HeightFeetInches {
+    /// "5 ft 10 in": what VoiceOver says for a US height the screen prints as 5'10" (US-25 AC45).
     var text: String { "\(feet) ft \(inches) in" }
 }
 

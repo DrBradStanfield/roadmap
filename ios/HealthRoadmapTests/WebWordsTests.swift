@@ -51,4 +51,17 @@ final class WebWordsTests: XCTestCase {
         // With no list from the engine, Add shows as before.
         XCTAssertTrue(AddSupplementSheet.canAdd("taurine", choices: supplements.choices, taken: []))
     }
+
+    /// US-25 AC45: a US height shows as the web prints it, 5'10", and VoiceOver says "5 ft 10 in".
+    func testAUSHeightShowsAsTheWebPrintsIt_US25_AC45() async throws {
+        let store = try await usStore()
+        await XCTAssertSaved(await store.apply(.feetInches(feet: 5, inches: 10)))
+        let profile = try XCTUnwrap(store.myData?.profile)
+        XCTAssertEqual(profile.heightText, "5'10\"")
+        let parts = ValueRow.heightParts(try XCTUnwrap(profile.feetInches), text: profile.heightText)
+        XCTAssertEqual(parts.map(\.0), ["5'10\""])
+        XCTAssertEqual(parts.map(\.2), ["5 ft 10 in"])
+        // From an engine before it: feet and inches side by side, as before.
+        XCTAssertEqual(ValueRow.heightParts(try XCTUnwrap(profile.feetInches), text: nil).map(\.1), ["ft", "in"])
+    }
 }
