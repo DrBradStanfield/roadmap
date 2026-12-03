@@ -37,18 +37,18 @@ export { gisReady, preloadGis } from './drive-gis';
 import { getSignIn, logOffId, setSignIn, setSignIns, safeRemoveItem, type LogOffId } from '../lib/storage';
 import { claimRedirectCancel, claimRedirectCode, deriveCodeChallenge, generateCodeVerifier, generateState, pkceEntry, unsavedSignIn } from './pkce';
 import { AUTHORIZE_URL, CONFIG_KEY, decodeIdTokenEmail, DriveGrantRefusedError, expiry, grantsDrive, PKCE_KEY, TOKENS_KEY, type DriveTokens, type GoogleDriveConfig, type Stored } from './drive-config';
-import { ensureFolderId, ensureFolderName, ensureInFolderOnce, ensureSubfolderId, liveFolderId } from './drive-folder';
+import { ensureFolderId, ensureFolderName, ensureInFolderOnce, ensureSubfolderId, liveFolderId, type DriveFolderHost } from './drive-folder';
 
 export class GoogleDriveAdapter implements StorageAdapter {
   readonly id = 'google-drive' as const;
   readonly label = 'Google Drive';
-  /** @internal */ stored: Stored | null;
+  private stored: Stored | null;
   private tokens: DriveTokens | null;
   /** Signed ID token from the most recent server refresh (openid grants only) —
    *  consumed by getReminderIdToken; never persisted. */
   private lastIdToken: string | null = null;
-  /** @internal At-most-once-per-session guard for the cosmetic folder migration. */
-  folderCheckDone = false;
+  /** At-most-once-per-session guard for the cosmetic folder migration. */
+  private folderCheckDone = false;
   /** The record's copies as last found or made, winner first (US-10 AC4a). */
   private readonly recordIds = new Set<string>();
 
@@ -399,22 +399,36 @@ export class GoogleDriveAdapter implements StorageAdapter {
 
   // --- app folder (drive-folder.ts) ----------------------------------------
 
-  private liveFolderId(): Promise<string> { return liveFolderId(this); }
-  /** @internal */ ensureFolderId(): Promise<string> { return ensureFolderId(this); }
-  /** @internal */ ensureFolderName(folderId: string, knownName?: string): Promise<void> { return ensureFolderName(this, folderId, knownName); }
-  private ensureSubfolderId(folderName: string): Promise<string> { return ensureSubfolderId(this, folderName); }
-  private ensureInFolderOnce(fileId: string): Promise<void> { return ensureInFolderOnce(this, fileId); }
+  /** The folder functions' view of this adapter: live reads and writes of its
+   *  state, its token calls and the two ensures they call back into. */
+  private readonly folder = ((a: GoogleDriveAdapter): DriveFolderHost => ({
+    get stored() { return a.stored; },
+    set stored(stored) { a.stored = stored; },
+    get gen() { return a.gen; },
+    get folderCheckDone() { return a.folderCheckDone; },
+    set folderCheckDone(done) { a.folderCheckDone = done; },
+    getToken: () => a.getToken(),
+    authHeaders: () => a.authHeaders(),
+    ensureFolderId: () => a.ensureFolderId(),
+    ensureFolderName: (folderId, knownName) => a.ensureFolderName(folderId, knownName),
+  }))(this);
+
+  private liveFolderId(): Promise<string> { return liveFolderId(this.folder); }
+  private ensureFolderId(): Promise<string> { return ensureFolderId(this.folder); }
+  private ensureFolderName(folderId: string, knownName?: string): Promise<void> { return ensureFolderName(this.folder, folderId, knownName); }
+  private ensureSubfolderId(folderName: string): Promise<string> { return ensureSubfolderId(this.folder, folderName); }
+  private ensureInFolderOnce(fileId: string): Promise<void> { return ensureInFolderOnce(this.folder, fileId); }
 
   private async findFileId(name: string): Promise<string | undefined> {
     return driveFindFileId(await this.getToken(), name, undefined, undefined, true);
   }
 
-  /** @internal */ async authHeaders(): Promise<Record<string, string>> {
+  private async authHeaders(): Promise<Record<string, string>> {
     return { Authorization: `Bearer ${await this.getToken()}` };
   }
 
-  /** @internal Valid cached token → server refresh → otherwise interaction is needed. Signed out, only a valid popup grant passes: a raise names one only once expired, so it is the reconnect's (US-09 AC48, Codex R2). */
-  async getToken(): Promise<string> {
+  /** Valid cached token → server refresh → otherwise interaction is needed. Signed out, only a valid popup grant passes: a raise names one only once expired, so it is the reconnect's (US-09 AC48, Codex R2). */
+  private async getToken(): Promise<string> {
     const refreshed = this.hasValidToken() && !(isSignedOut(this.id) && this.tokens!.refreshToken) ? 'ok' : await this.refresh();
     if (refreshed === 'ok') return this.tokens!.accessToken;
     throw new StorageError('Google Drive needs to be reconnected.', undefined, undefined, undefined, refreshed === 'none' ? 'reconnect' : undefined, refreshed === 'none' ? 'refused' : 'no-answer'); // US-09 AC30; before its call, so nothing sent

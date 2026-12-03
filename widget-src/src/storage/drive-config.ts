@@ -1,7 +1,8 @@
 /**
  * What Google Drive's web sign-in keeps and checks: the adapter's config, its
  * storage keys, the stored shapes, the ID-token email, the scope check and the
- * refused-grant error. Moved out of drive.ts unchanged.
+ * refused-grant error. Moved out of drive.ts as they were; five names gained
+ * `export` so the adapter can import them.
  */
 import { StorageError } from '@roadmap/health-core/adapter';
 
