@@ -10,6 +10,7 @@ import { isActive } from '../../packages/health-core/src/blood-tests';
 import { formatDisplayValue } from '../../packages/health-core/src/units-display';
 import { formatValue } from '../../packages/health-core/src/lab-limits';
 import { comparatorOf } from '../../packages/health-core/src/lab-limits';
+import { typedRangeError } from '../../packages/health-core/src/cell-unit';
 import type { PressureReading } from '../../packages/health-core/src/row-grade';
 import type { HistoryRow, MetricHistory } from './my-data-forms';
 import type { PressureEdit, RefusalReason } from './contract';
@@ -40,6 +41,9 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
   if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) {
     return { ok: false, reason: 'invalid-value', message: 'A blood pressure needs both numbers.' };
   }
+  // The web's order (ValuePage.tsx): each half's range in its cell words, the top first, then the pair's order (US-25 AC44).
+  const range = HALVES.map((metric, index) => typedRangeError(metric, values[index], 'si')).find(Boolean);
+  if (range) return { ok: false, reason: 'out-of-range', message: range };
   if (pressureInverted(edit.systolic, edit.diastolic)) return { ok: false, reason: 'out-of-range', message: PRESSURE_ORDER };
   const day = resolveRecordedAt(edit.day, { now });
   if (typeof day !== 'string') return day;

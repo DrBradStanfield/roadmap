@@ -1,0 +1,63 @@
+// The iPhone engine answers with the web's words where the two clients said different things
+// (Brad's ruling 2026-12-04): what each door answers, for the app to show as it is.
+import { describe, expect, it } from 'vitest';
+import { applyEdit, newRecord } from './my-data';
+import { stampProfile } from '../../packages/health-core/src/state-edits';
+import { cellRange, typedRangeError, type CellUnit } from '../../packages/health-core/src/cell-unit';
+import { LPA_UNITS, UNIT_DEFS, type MetricType } from '../../packages/health-core/src/units';
+import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+
+const NOW = '2026-10-21T08:00:00.000Z';
+const DAY = '2026-10-20';
+const metricRecord = () => newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
+const usRecord = () => newRecord(NOW, 'phone', 'en-US', 'America/New_York');
+const refusal = (outcome: ReturnType<typeof applyEdit>) => (outcome.ok ? 'saved' : outcome.message);
+
+// US-25 AC44: a value typed past its range is refused in the web's cell words, in the unit typed.
+describe('out-of-range words on the iPhone (US-25 AC44)', () => {
+  // PSA keeps the record's words: the web says its range two ways (the screening form and the upload).
+  const typed = (Object.keys(UNIT_DEFS) as MetricType[]).filter((m) => m !== 'height' && m !== 'psa');
+
+  it('answers every metric\'s add and correction with typedRangeError, in both unit systems and Lp(a)\'s three units', () => {
+    for (const metric of typed) {
+      const units: CellUnit[] = metric === 'lpa' ? [...LPA_UNITS] : ['si', 'conventional'];
+      for (const unit of units) {
+        const base = unit === 'conventional' ? usRecord() : metricRecord();
+        const file = metric === 'lpa' ? stampProfile(base, { lpaUnit: unit as 'mg/L' }, NOW) : base;
+        const { min, max, minExclusive } = cellRange(metric, unit);
+        // Below: half the floor, or the floor itself when it is excluded (a floor of 0 included has no below to type).
+        for (const value of [max * 2 + 1, ...(minExclusive ? [min] : min > 0 ? [min / 2] : [])]) {
+          const outcome = metric.endsWith('_bp')
+            ? applyEdit(file, { kind: 'bloodPressure', systolic: metric === 'systolic_bp' ? value : 120, diastolic: metric === 'diastolic_bp' ? value : 80, day: DAY }, NOW)
+            : applyEdit(file, { kind: 'add', metric, value, day: DAY }, NOW);
+          expect(refusal(outcome), `${metric} ${unit} ${value}`).toBe(typedRangeError(metric, value, unit));
+        }
+      }
+    }
+  });
+
+  it('pins the old and new words a person reads', () => {
+    // Was "Weight must be at most 300 kg (got 408.2336184920758)" on a US phone.
+    expect(refusal(applyEdit(usRecord(), { kind: 'add', metric: 'weight', value: 900, day: DAY }, NOW))).toBe('Max 661 lbs');
+    expect(refusal(applyEdit(metricRecord(), { kind: 'add', metric: 'weight', value: 900, day: DAY }, NOW))).toBe('Max 300 kg');
+    // A per-test unit (the web's chip) on a metric record: the unit the row shows.
+    expect(refusal(applyEdit(metricRecord(), { kind: 'add', metric: 'weight', value: 900, day: DAY }, NOW, { weight: 'conventional' }))).toBe('Max 661 lbs');
+    expect(refusal(applyEdit(usRecord(), { kind: 'add', metric: 'ldl', value: 26.8, day: DAY }, NOW, { ldl: 'si' }))).toBe('Max 12.9 mmol/L');
+    expect(refusal(applyEdit(metricRecord(), { kind: 'add', metric: 'ldl', value: 0, day: DAY }, NOW))).toBe('Must be above 0 mmol/L');
+    // Blood pressure's range comes before its order, as on the web: was the order sentence.
+    expect(refusal(applyEdit(metricRecord(), { kind: 'bloodPressure', systolic: 30, diastolic: 80, day: DAY }, NOW))).toBe('Min 60 mmHg');
+    expect(refusal(applyEdit(metricRecord(), { kind: 'bloodPressure', systolic: 120, diastolic: 301, day: DAY }, NOW))).toBe('Max 150 mmHg');
+  });
+
+  it('keeps the record\'s words for PSA and for a blood pressure the wrong way up', () => {
+    expect(refusal(applyEdit(metricRecord(), { kind: 'add', metric: 'psa', value: 20001, day: DAY }, NOW))).toBe('PSA must be at most 10,000 ng/mL (got 20001)');
+    expect(refusal(applyEdit(metricRecord(), { kind: 'bloodPressure', systolic: 80, diastolic: 90, day: DAY }, NOW)))
+      .toBe('The top number (systolic) must be higher than the bottom number (diastolic).');
+  });
+
+  it('says a correction\'s range in the unit the row shows', () => {
+    const file = applyEdit(usRecord(), { kind: 'add', metric: 'weight', value: 180, day: DAY }, NOW) as { ok: true; file: RoadmapFile };
+    const id = file.file.measurements[0].id;
+    expect(refusal(applyEdit(file.file, { kind: 'correct', id, value: 900 }, NOW))).toBe('Max 661 lbs');
+  });
+});

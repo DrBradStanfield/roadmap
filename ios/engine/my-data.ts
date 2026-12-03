@@ -39,7 +39,7 @@ import { applyPressure, BLOOD_PRESSURE, pressureHistory } from './blood-pressure
 import { applyChatEdit } from './chat-edits';
 import { EDIT, type Edit, type RefusalReason } from './contract';
 import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from './unit-choices';
-import { cellFromSI, cellLabel, cellRange, isLpaUnit, type CellUnit } from '../../packages/health-core/src/cell-unit';
+import { cellFromSI, cellLabel, cellRange, isCellMetric, isLpaUnit, typedRangeError, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { LIMIT_NOT_GRADED, comparatorOf } from '../../packages/health-core/src/lab-limits';
 
 /** One row of Vitals or Blood tests: the plan's current value, if any, in the user's units. */
@@ -421,13 +421,12 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
   }
 }
 
-/** An Lp(a) value out of range, said in the unit it was typed in with the web's range
- *  (`cellRange`, its matrix's "Max 3000 mg/L"); the record's words, in nmol/L, are for an agent.
- *  Any other refusal keeps the record's words. */
+/** A value out of range in the web's cell words, in the unit it was typed in ("Max 661 lbs",
+ *  US-25 AC44); the record's words, in SI, are for an agent. Any other refusal keeps the record's
+ *  words, and so does PSA, whose range the web words two ways (its screening form and the upload). */
 function typedRangeMessage(metric: string, typed: number, unit: CellUnit, refusal: { reason: string; message: string }): string {
-  if (metric !== 'lpa' || refusal.reason !== 'out-of-range') return refusal.message;
-  const { min, max } = cellRange('lpa', unit);
-  return typed < min ? `Lp(a) must be at least ${min} ${unit} (got ${typed})` : `Lp(a) must be at most ${max} ${unit} (got ${typed})`;
+  const words = refusal.reason === 'out-of-range' && metric !== 'psa' && isCellMetric(metric) && typedRangeError(metric, typed, unit);
+  return words || refusal.message;
 }
 
 /** The Vitals row for blood pressure: the newest day's pair, from the history's own pairing. */
