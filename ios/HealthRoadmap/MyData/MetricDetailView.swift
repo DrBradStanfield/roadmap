@@ -199,6 +199,14 @@ struct MetricDetailView: View {
         shown.series == nil ? lpaUnit ?? value.unit ?? shown.unit : value.unit ?? shown.unit
     }
 
+    /// The row VoiceOver lands on when a correction's sheet closes (H413, US-25 AC40): the value
+    /// itself while still active (nothing saved), else the active row that now holds its day.
+    nonisolated static func focusAfterCorrection(of value: MetricHistory.Row, in history: MetricHistory?) -> String? {
+        guard let rows = history?.rows else { return nil }
+        if rows.contains(where: { $0.id == value.id && $0.isActive }) { return value.id }
+        return rows.first { $0.isActive && $0.day == value.day }?.id
+    }
+
     /// A core metric's "About" guide (US-58); none for a lab test, whatever its name (review N1).
     static func guide(for row: MyData.Row, in guides: MetricGuides?) -> MetricGuide? {
         row.series == nil ? guides?[row.metric] : nil
@@ -305,6 +313,8 @@ private struct AllDataView: View {
     let row: MyData.Row
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
     @State private var editing: MetricDetailView.Editing?
+    /// The row VoiceOver is on; set to the corrected row when a correction's sheet closes (H413).
+    @AccessibilityFocusState private var focused: String?
 
     var body: some View {
         // The rows last read; a tap waits until they are read for the record as it is now
@@ -314,16 +324,19 @@ private struct AllDataView: View {
             if let history = store.shownChart(for: row.metric, series: row.series)?.history {
                 Section {
                     ForEach(history.rows) { value in
-                        if value.isActive {
-                            Button { editing = .correct(value, MetricDetailView.live(row, in: store) ?? row, store.screen) } label: {
+                        Group {
+                            if value.isActive {
+                                Button { editing = .correct(value, MetricDetailView.live(row, in: store) ?? row, store.screen) } label: {
+                                    HistoryRow(row: value, unit: history.unit, excluded: history.excluded)
+                                }
+                                .tint(.primary)
+                                .disabled(store.unitSwitches > 0 || !current)
+                                .accessibilityHint("Opens a correction")
+                            } else {
                                 HistoryRow(row: value, unit: history.unit, excluded: history.excluded)
                             }
-                            .tint(.primary)
-                            .disabled(store.unitSwitches > 0 || !current)
-                            .accessibilityHint("Opens a correction")
-                        } else {
-                            HistoryRow(row: value, unit: history.unit, excluded: history.excluded)
                         }
+                        .accessibilityFocused($focused, equals: value.id)
                     }
                 } footer: {
                     Text("Tap a value to correct it. The old value stays in your record, struck through and kept as a mistake.")
@@ -335,17 +348,23 @@ private struct AllDataView: View {
         .navigationBarTitleDisplayMode(.inline)
         // Joins the page beneath's read of the same revision: one engine call.
         .task(id: store.revision) { _ = await store.chart(for: row.metric, series: row.series) }
-        .editingSheet($editing, store: store, saved: saved)
+        .editingSheet($editing, store: store, saved: saved) { closed in
+            guard case .correct(let value, _, _) = closed else { return }
+            // Joins the read the save started: the corrected row is in it.
+            Task { focused = MetricDetailView.focusAfterCorrection(of: value, in: await store.chart(for: row.metric, series: row.series)?.history) }
+        }
     }
 }
 
 private extension View {
     /// Presents a new value's or a correction's sheet; a correction reopens on its new screen
-    /// when Lp(a)'s unit changes in it.
+    /// when Lp(a)'s unit changes in it. `closed` hears the item when its sheet goes.
     func editingSheet(_ editing: Binding<MetricDetailView.Editing?>, store: RecordStore,
-                      saved: @escaping (RecordStore.ApplyResult) -> RecordStore.ApplyResult) -> some View {
+                      saved: @escaping (RecordStore.ApplyResult) -> RecordStore.ApplyResult,
+                      closed: @escaping (MetricDetailView.Editing) -> Void = { _ in }) -> some View {
         sheet(item: editing) { item in
             EditingSheet(store: store, editing: item, saved: saved) { editing.wrappedValue = $0 }
+                .onDisappear { closed(item) }
         }
     }
 }
