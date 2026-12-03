@@ -130,6 +130,12 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
 
   // The page leads with the latest value, the iPhone's metric page (design review 2026-11-06).
   const unitOfPoint = (id: string) => (lab?.mixedUnits ? lab.points.find(p => p.id === id)?.unit : lab?.unit);
+  // A lab result's row is kept by the time it was recorded, which a correction keeps, so the
+  // correction's new row keeps the focus (US-04 AC7a); results recorded at one moment keep their ids.
+  const labKey = (id: string) => {
+    const at = lab?.points.find(p => p.id === id)?.recordedAt;
+    return at && lab!.points.filter(p => p.recordedAt === at).length === 1 ? at : id;
+  };
   const shownUnit = (r: DayReading) => (subject.kind === 'bp' ? 'mmHg' : metric ? cellLabel(metric, unit) : unitOfPoint(r.id));
   const latest = readings[0];
   const latestText = latest && (subject.kind === 'bp' ? pressureText(latest)
@@ -186,7 +192,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
         <ul className="md-history">
           {readings.map((r, i) => (
             // A day's row is kept by its day, so a correction's new row keeps the focus (US-04 AC7).
-            <li key={subject.kind === 'lab' ? r.id : r.day} className="md-history-row">
+            <li key={subject.kind === 'lab' ? labKey(r.id) : r.day} className="md-history-row">
               <span id={`${titleId}day${i}`} className="md-history-day">{formatShortDate(r.day)}</span>
               {subject.kind === 'bp' ? (
                 <span className="md-history-bp">
