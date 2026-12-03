@@ -9,7 +9,7 @@
     "ios/scripts/app-store-video-compose.swift": 882,
     "packages/health-core/src/units.ts": 463,
     "packages/health-core/src/lab-catalog.ts": 802,
-    "widget-src/src/components/HealthTool.tsx": 723,
+    "widget-src/src/components/HealthTool.tsx": 478,
     "app/routes/api.chat.ts": 686,
     "app/lib/chat.server.ts": 483
   }
