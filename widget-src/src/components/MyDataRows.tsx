@@ -6,7 +6,7 @@
 import { memo, useId, useLayoutEffect, useRef, useState } from 'react';
 import { type ApiMeasurement, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { type CellUnit, cellLabel } from '@roadmap/health-core/cell-unit';
-import type { EgfrPoint, WhtrPoint } from '@roadmap/health-core/plan';
+import type { EgfrPoint, WhtrPoint } from '@roadmap/health-core/plan-series';
 import type { TopicRow } from '@roadmap/health-core/plan-topics';
 import type { FormSlots, MyHealthProps } from './MyHealth';
 import type { StatTile } from '@roadmap/health-core/stat-tiles';
