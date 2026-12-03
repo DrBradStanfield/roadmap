@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What a sheet or dialog opened below RootView runs once it has closed (S65, US-25 AC16d):
+/// What a sheet opened below RootView runs once it has closed (S65, US-25 AC16d):
 /// RootView looks at the record again, so an erase from elsewhere that waited for the sheet
 /// raises the questions at once, and, when `asksOffer`, asks for a due backup offer.
 struct SheetClosed {

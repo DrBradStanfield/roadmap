@@ -71,7 +71,7 @@ struct RootView: View {
         .environment(store)
         .environment(tour)
         .environment(\.analytics, analytics)
-        // Every sheet or dialog below reports its close here (SheetClosed.swift, S65).
+        // Every sheet below reports its close here (SheetClosed.swift, S65).
         .environment(\.sheetClosed, SheetClosed(run: closed))
         .onAppear {
             tour.analytics = analytics
@@ -212,9 +212,9 @@ struct RootView: View {
     /// (ShownRecord.open): never the phone's copy of a connected cloud, only the cloud record once
     /// drawn (S72); never the cloud's record a Disconnect still draws, only the phone's once it lands (S73).
     /// An erase from elsewhere closes the backup prompt or Sync sheet first (S48), and waits while
-    /// any other sheet or alert is up (S65): every sheet and dialog below calls this again on close
-    /// (SheetClosed.swift), and a tab change or a return to the app does for an alert; the
-    /// questions rise once the sheet has gone.
+    /// any other sheet or alert is up (S65): every sheet below calls this again on close
+    /// (SheetClosed.swift); dialogs, the document preview, alerts and the tour popover rely on a
+    /// tab change or a return to the app. The questions rise once the sheet has gone.
     private func recordChanged() {
         let uncounted = source != onboardedSource && countable
         switch Cover.onRecordChange(cover: cover, offer: offer, holding: eraser.holdsRemoteErases,
@@ -272,7 +272,7 @@ struct RootView: View {
     /// No sheet, popover or alert is up in the window.
     private var quiet: Bool { window?.rootViewController?.presentedViewController == nil }
 
-    /// A sheet or dialog below closed (SheetClosed.swift): an erase from elsewhere that waited for it
+    /// A sheet below closed (SheetClosed.swift): an erase from elsewhere that waited for it
     /// raises the questions (S65); then a due backup offer if the sheet asks (US-57 AC8). Settings'
     /// close has already handed any unseen erase words to the eraser (MyDataView), which show here.
     private func closed(asksOffer: Bool) {
