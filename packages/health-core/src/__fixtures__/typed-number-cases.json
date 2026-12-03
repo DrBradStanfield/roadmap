@@ -64,7 +64,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "3,4",
@@ -86,7 +91,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "0.1",
@@ -108,7 +118,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "007",
@@ -130,7 +145,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": true,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "5.",
@@ -152,7 +172,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": ".5",
@@ -174,7 +199,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "5,",
@@ -196,7 +226,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": ",5",
@@ -218,7 +253,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "+5",
@@ -240,7 +280,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "-5",
@@ -262,7 +307,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "+.5",
@@ -284,7 +334,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "-.5",
@@ -306,7 +361,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "-0",
@@ -328,7 +388,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "0",
@@ -350,7 +415,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": true,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "70",
@@ -372,7 +442,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": true,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "+3,4",
@@ -394,7 +469,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "-3,4",
@@ -416,7 +496,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "0.30000000000000004",
@@ -438,7 +523,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "123456",
@@ -460,7 +550,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "99999.999",
@@ -482,7 +577,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "123456789012345678901234567890",
@@ -504,7 +604,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
@@ -526,7 +631,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "",
@@ -548,7 +658,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": true,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": " ",
@@ -570,7 +685,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": ".",
@@ -592,7 +712,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": ",",
@@ -614,7 +739,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "-",
@@ -636,7 +766,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "+",
@@ -658,7 +793,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "3.4.5",
@@ -680,7 +820,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "3,4,5",
@@ -702,7 +847,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "1,234.5",
@@ -724,7 +874,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "1.234,5",
@@ -746,7 +901,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "1e3",
@@ -768,7 +928,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "0x10",
@@ -790,7 +955,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "Infinity",
@@ -812,7 +982,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "NaN",
@@ -834,7 +1009,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "1_000",
@@ -856,7 +1036,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "12 3",
@@ -878,7 +1063,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "1 234",
@@ -900,7 +1090,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "--5",
@@ -922,7 +1117,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "+-5",
@@ -944,7 +1144,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "5-",
@@ -966,7 +1171,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "5+",
@@ -988,7 +1198,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": " 3.4 ",
@@ -1010,7 +1225,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "\t42\n",
@@ -1032,7 +1252,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "\u00a05\u00a0",
@@ -1054,7 +1279,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "\ufeff7",
@@ -1076,7 +1306,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "\u20038\u3000",
@@ -1098,7 +1333,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "\u20284\u2029",
@@ -1120,7 +1360,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "\u000b6\f",
@@ -1142,7 +1387,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "\u00859",
@@ -1164,7 +1414,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "\u180e1",
@@ -1186,7 +1441,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "\u200b2",
@@ -1208,7 +1468,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "1,234",
@@ -1230,7 +1495,12 @@
         "Did you mean 1234 or 1.234?",
         "Did you mean 1234 or 1.234?"
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "1,050",
@@ -1252,7 +1522,12 @@
         "Did you mean 1050 or 1.05?",
         "Did you mean 1050 or 1.05?"
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "1,000",
@@ -1274,7 +1549,12 @@
         "Did you mean 1000 or 1?",
         "Did you mean 1000 or 1?"
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "1,500",
@@ -1296,7 +1576,12 @@
         "Did you mean 1500 or 1.5?",
         "Did you mean 1500 or 1.5?"
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "2,500",
@@ -1318,7 +1603,12 @@
         "Did you mean 2500 or 2.5?",
         "Did you mean 2500 or 2.5?"
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "100,500",
@@ -1340,7 +1630,12 @@
         "Did you mean 100500 or 100.5?",
         "Did you mean 100500 or 100.5?"
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "999,999",
@@ -1362,7 +1657,12 @@
         "Did you mean 999999 or 999.999?",
         "Did you mean 999999 or 999.999?"
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "-1,234",
@@ -1384,7 +1684,12 @@
         "Did you mean -1234 or -1.234?",
         "Did you mean -1234 or -1.234?"
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "+1,234",
@@ -1406,7 +1711,12 @@
         "Did you mean 1234 or 1.234?",
         "Did you mean 1234 or 1.234?"
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "+1,000",
@@ -1428,7 +1738,12 @@
         "Did you mean 1000 or 1?",
         "Did you mean 1000 or 1?"
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": " 12,500 ",
@@ -1450,7 +1765,12 @@
         "Did you mean 12500 or 12.5?",
         "Did you mean 12500 or 12.5?"
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "\u00a01,234\u00a0",
@@ -1472,7 +1792,12 @@
         "Did you mean 1234 or 1.234?",
         "Did you mean 1234 or 1.234?"
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "0,123",
@@ -1494,7 +1819,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "1234,567",
@@ -1516,7 +1846,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "1,2345",
@@ -1538,7 +1873,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "1,2",
@@ -1560,7 +1900,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "1,23,456",
@@ -1582,7 +1927,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "1234,567,890",
@@ -1604,7 +1954,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "1,234,567",
@@ -1626,7 +1981,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "12,345,678",
@@ -1648,7 +2008,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "-1,234,567",
@@ -1670,7 +2035,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "+1,234,567",
@@ -1692,7 +2062,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "0.00",
@@ -1714,7 +2089,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "0,00",
@@ -1736,7 +2116,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "0.001",
@@ -1758,7 +2143,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "-1",
@@ -1780,7 +2170,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     },
     {
       "text": "1.23",
@@ -1802,7 +2197,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "1,23",
@@ -1824,7 +2224,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "1.234",
@@ -1846,7 +2251,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "2.50",
@@ -1868,7 +2278,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "99999",
@@ -1890,7 +2305,12 @@
         null,
         null
       ],
-      "dose": true
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
     },
     {
       "text": "99999.99",
@@ -1912,7 +2332,12 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
     },
     {
       "text": "100000",
@@ -1934,7 +2359,498 @@
         null,
         null
       ],
-      "dose": false
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": "120",
+      "reads": [
+        120,
+        120,
+        120,
+        120,
+        120,
+        120,
+        120
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true,
+      "accepts": {
+        "pressure": true,
+        "value": true,
+        "dose": true
+      }
+    },
+    {
+      "text": "1000",
+      "reads": [
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
+    },
+    {
+      "text": "1234",
+      "reads": [
+        1234,
+        1234,
+        1234,
+        1234,
+        1234,
+        1234,
+        1234
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": true
+      }
+    },
+    {
+      "text": "5.123",
+      "reads": [
+        5.123,
+        5.123,
+        5.123,
+        5.123,
+        5.123,
+        5.123,
+        5.123
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
+    },
+    {
+      "text": "5,1234",
+      "reads": [
+        5.1234,
+        5.1234,
+        5.1234,
+        5.1234,
+        5.1234,
+        5.1234,
+        5.1234
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": "99999.995",
+      "reads": [
+        99999.995,
+        99999.995,
+        99999.995,
+        99999.995,
+        99999.995,
+        99999.995,
+        99999.995
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": true,
+        "dose": false
+      }
+    },
+    {
+      "text": "99999.9951",
+      "reads": [
+        99999.9951,
+        99999.9951,
+        99999.9951,
+        99999.9951,
+        99999.9951,
+        99999.9951,
+        99999.9951
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": "\u0661\u0662\u066b\u0665",
+      "reads": [
+        12.5,
+        12.5,
+        12.5,
+        12.5,
+        12.5,
+        12.5,
+        12.5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": "\u06f1\u06f2\u066b\u06f5",
+      "reads": [
+        12.5,
+        12.5,
+        12.5,
+        12.5,
+        12.5,
+        12.5,
+        12.5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": "\u0661,\u0665",
+      "reads": [
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": "\u0663.\u0664",
+      "reads": [
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4,
+        3.4
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": " \u0667 ",
+      "reads": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": "-\u0661\u0662",
+      "reads": [
+        -12,
+        -12,
+        -12,
+        -12,
+        -12,
+        -12,
+        -12
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": "\u0661,\u0662\u0663\u0664",
+      "reads": [
+        null,
+        null,
+        null,
+        1234,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?",
+        null,
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?",
+        "Did you mean 1234 or 1.234?"
+      ],
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": "\u0661,\u0662\u0663\u0664,\u0665\u0666\u0667",
+      "reads": [
+        null,
+        1234567,
+        1234567,
+        1234567,
+        1234567,
+        1234567,
+        1234567
+      ],
+      "questions": [
+        "Type the number without commas.",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": "\u06f8\u06f0",
+      "reads": [
+        80,
+        80,
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": true,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": "\uff15",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
+    },
+    {
+      "text": "\u0967\u0968",
+      "reads": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "questions": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "dose": false,
+      "accepts": {
+        "pressure": false,
+        "value": false,
+        "dose": false
+      }
     }
   ]
 }

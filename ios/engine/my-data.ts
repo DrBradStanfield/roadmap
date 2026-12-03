@@ -8,7 +8,6 @@ import { createEmptyFile, type FileLabValue, type FileMeasurement, type RoadmapF
 import type { Plan } from '../../packages/health-core/src/plan';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
-import { parseLocalisedNumber } from '../../packages/health-core/src/parseNumber';
 import { addLabValue, appendMeasurement, bulkAppendValues, correctValue, validDay } from '../../packages/health-core/src/record-edits';
 import { labRows, type Extraction } from './lab-review';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
@@ -221,19 +220,6 @@ function deepFreeze<T>(value: T): T {
     for (const inner of Object.values(value)) deepFreeze(inner);
   }
   return value;
-}
-
-/**
- * A typed number, read by the web's rule: either decimal mark, nothing else.
- * An Arabic or Persian keypad types its own digits and the Arabic decimal
- * mark (٫); they become ASCII first, or Save would never light up.
- */
-export function readNumber(text: string): number | undefined {
-  const ascii = text
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-    .replace(/٫/g, '.');
-  return parseLocalisedNumber(ascii);
 }
 
 /** A first-launch record. Units follow the phone's region, as the web's do. */

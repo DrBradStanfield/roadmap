@@ -8,6 +8,7 @@ import { rangeMessage, cellRange, cellToSI, limitCellText, type CellUnit } from 
 import { ENTER_A_NUMBER, hasNumericSyntax, NUMERIC_SYNTAX_GUIDANCE, readTypedValue } from '@roadmap/health-core/cell-input';
 import { statusOf, type GradeStatus } from '@roadmap/health-core/row-grade';
 import { trendRange } from '@roadmap/health-core/recent-trend';
+import { refusesTypedChange, type TypedNumberField } from '@roadmap/health-core/typed-number';
 
 import type React from 'react';
 
@@ -40,6 +41,17 @@ export function blockBadNumericKeys(e: React.KeyboardEvent<HTMLInputElement>) {
 /** Integer-only fields (BP, birth year, pack-years): digits only. */
 export function blockNonIntegerKeys(e: React.KeyboardEvent<HTMLInputElement>) {
   blockKeysOutside(/[0-9]/, e);
+}
+
+/** A text box's `onBeforeInput` for `field`: typed text that would break health-core's
+ *  typing rule (one decimal mark, the field's digit widths; US-25 AC39) is not inserted,
+ *  as the iPhone's boxes undo it. A paste through `insertedText` keeps its own messages. */
+export function refuseTypedPast(field: TypedNumberField) {
+  return (e: React.FormEvent<HTMLInputElement> & { data?: string | null }) => {
+    const { value, selectionStart, selectionEnd } = e.currentTarget;
+    const next = value.slice(0, selectionStart ?? value.length) + (e.data ?? '') + value.slice(selectionEnd ?? value.length);
+    if (refusesTypedChange(field, value, next)) e.preventDefault();
+  };
 }
 
 // The blood pressure auto-advance rules live in health-core, which the iPhone reads too.

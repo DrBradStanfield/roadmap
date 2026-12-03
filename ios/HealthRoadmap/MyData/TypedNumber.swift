@@ -25,8 +25,10 @@ struct TypedNumber {
     /// and TypedNumberTableTests fail if it drifts.
     static let doseRefused = "Enter a dose greater than 0 and no more than 99999, with up to two decimal places. This dose was not saved."
 
-    /// Whether `text` fits this field. Anything else is refused, never rewritten: a
-    /// rewrite could turn a paste of "1,234.5" into a different number (review R2).
+    /// Whether `text` fits this field: health-core's `acceptsTyped` (typed-number.ts), which
+    /// the web's boxes call; TypedNumberTableTests replays its cases (US-25 AC39). Anything
+    /// else is refused, never rewritten: a rewrite could turn a paste of "1,234.5" into a
+    /// different number (review R2).
     func accepts(_ text: String) -> Bool {
         let parts = text.split(separator: /[.,]/, maxSplits: 2, omittingEmptySubsequences: false)
         guard parts.count <= (decimals > 0 ? 2 : 1),
@@ -57,8 +59,8 @@ extension View {
 }
 
 extension TypedNumber {
-    /// A typed number by the web's rule: the engine's `readNumber` (ios/engine/my-data.ts)
-    /// over health-core's `parseLocalisedNumber`. Arabic-Indic digits and decimal mark
+    /// A typed number by the web's rule: health-core's `parseLocalisedNumber`, which the
+    /// engine's number door calls. Arabic-Indic digits and decimal mark
     /// become ASCII, JavaScript's `trim` runs, a comma is a decimal mark, and only a plain
     /// decimal reads; anything else is nil. One comma before exactly three digits ("1,234")
     /// is 1234 or 1.234: thousands only when they are inside `range` (the field's input range
@@ -113,8 +115,7 @@ extension TypedNumber {
 
     /// health-core's `isTypedSupplementDoseAllowed` (US-06 AC27): nothing typed, or a number above 0
     /// and at most `doseMax` with at most `dose.decimals` digits after the mark. Each case of the
-    /// shared table pins it (TypedNumberTableTests). The one known difference: Arabic-Indic digits
-    /// read here and not in health-core, but the typing guard refuses them (lead M20).
+    /// shared table pins it (TypedNumberTableTests), Arabic-Indic texts included (US-25 AC39).
     static func doseAllowed(_ text: String) -> Bool {
         let typed = ascii(text)
         if typed.isEmpty { return true }

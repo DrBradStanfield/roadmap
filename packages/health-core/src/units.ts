@@ -578,9 +578,8 @@ export function detectUnitSystem(locale?: string, timezone?: string): UnitSystem
   const lang = locale ?? (typeof navigator !== 'undefined' ? navigator.language : undefined);
   if (!lang) return 'si';
 
-  // Extract country code from locale (e.g. "en-US" → "US", "en-NZ" → "NZ")
-  const parts = lang.split('-');
-  const country = parts.length > 1 ? parts[parts.length - 1].toUpperCase() : null;
+  // The region subtag ("en-US", "zh-Hant-TW", "en-US-u-hc-h23"), or an iPhone's region override ("-u-rg-nzzzzz"), US-05 AC7.
+  const country = (/-u(?:-\w+)*?-rg-([a-z]{2})zzzz\b/i.exec(lang) ?? /^[a-z]{2,3}(?:-[a-z]{4})?-([a-z]{2}|\d{3})\b/i.exec(lang))?.[1].toUpperCase() ?? null;
 
   if (country && CONVENTIONAL_COUNTRIES.has(country)) {
     // Cross-check timezone for en-US: many non-US users use US English

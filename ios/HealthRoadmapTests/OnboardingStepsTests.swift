@@ -80,6 +80,19 @@ final class OnboardingStepsTests: XCTestCase {
         XCTAssertEqual(try units("en-US-u-ms-metric", "America/New_York"), "si", "metric chosen in Settings wins")
     }
 
+    /// US-05 AC7: the engine reads the region from the phone's full tag, so 24-hour time
+    /// (`hc-h23`) leaves a US phone in US units, and Settings' Region (`rg`) is the region.
+    func testTheEngineReadsTheRegionFromTheFullTag_US05_AC7() throws {
+        func engineUnits(_ id: String, _ zone: String) throws -> String? {
+            try engine.blocking { try $0.regionUnits(locale: Locale(identifier: id), timeZone: TimeZone(identifier: zone)!) }
+        }
+        XCTAssertEqual(try engineUnits("en_US@hours=h23", "America/Chicago"), "conventional")
+        XCTAssertEqual(try engineUnits("en_US", "America/Chicago"), "conventional")
+        XCTAssertEqual(try engineUnits("en_GB@rg=uszzzz", "America/Denver"), "conventional")
+        XCTAssertEqual(try engineUnits("en_US@rg=nzzzzz", "Pacific/Auckland"), "si")
+        XCTAssertEqual(try engineUnits("en_NZ", "Pacific/Auckland"), "si")
+    }
+
     func testARecordWithValuesOrFromTheCloudKeepsItsUnits_AC6() async {
         XCTAssertNil(OnboardingSteps.regionUnits(hasValues: true, onlyMissing: false, current: "conventional", locale: Locale(identifier: "fr_FR"), engine: "si"))
         XCTAssertNil(OnboardingSteps.regionUnits(hasValues: false, onlyMissing: true, current: "conventional", locale: Locale(identifier: "fr_FR"), engine: "si"), "a web user's choice is never overwritten")
