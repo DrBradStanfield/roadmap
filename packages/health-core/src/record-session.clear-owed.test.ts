@@ -64,8 +64,8 @@ function fakeHost(store: MemoryAdapter, device: Device) {
       // A remove the storage refused leaves its key; the host's read-back finds it.
       if (clears.leavesDraft) throw new Error('off-file data still stored');
       // A draft goes when written under an older erase than the one cleared for; one with no stamp counts as
-      // written under the kept erase (US-11 AC16).
-      const unstamped = device.key?.erase ?? erase;
+      // written under the kept erase, or goes when none is kept, as web-record-host.ts rules (US-11 AC16).
+      const unstamped = (device.key?.lineage === store.id ? device.key.erase : null) ?? '';
       for (const name of [...device.drafts.keys()]) {
         if (eraseLater(erase, device.stamps.get(name) ?? unstamped)) device.drafts.delete(name);
       }

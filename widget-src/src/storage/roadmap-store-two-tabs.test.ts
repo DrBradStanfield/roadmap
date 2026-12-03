@@ -31,7 +31,7 @@ const REV_KEY = 'health_roadmap_file_v2_rev';
 const TODAY = '2026-09-25T00:00:00.000Z';
 /** A draft A's matrix typed while it showed the record before B's erase, stored with that erase (US-11 AC16). */
 const draftBeforeErase = (values: Record<string, string>) =>
-  JSON.stringify({ erase: '[0,null]', value: { draft: { date: '2026-09-25', values } } });
+  JSON.stringify({ lineage: 'local', erase: '[0,null]', value: { draft: { date: '2026-09-25', values } } });
 
 function stored(): RoadmapFile {
   return JSON.parse(localStorage.getItem(FILE_KEY)!) as RoadmapFile;

@@ -21,7 +21,7 @@ import { seedDocuments } from '../testing/seed-record';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 
-const DOC_PREFIX = 'health_roadmap_doc_v2:';
+const DOC_PREFIX = 'health_roadmap_doc_v3:';
 const blobKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(DOC_PREFIX));
 const pdf = () => new Blob(['%PDF-1.4 lipids'], { type: 'application/pdf' });
 

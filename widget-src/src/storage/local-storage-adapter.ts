@@ -13,7 +13,7 @@ import {
 } from '../lib/storage';
 import { ConflictError, ROADMAP_FILE_NAME, StorageError, type ReadResult, type StorageAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { WritesStoppedError } from '../lib/error-diagnostics';
-import { stamped, unstampText } from '../lib/leftover-stamp';
+import { LEGACY_DOC_KEY_PREFIX, stamped, unstampText } from '../lib/leftover-stamp';
 
 // The roadmap file keeps its ORIGINAL keys (existing users' device data lives
 // under them); other named files (chat-history.json, …) get namespaced keys.
@@ -117,6 +117,7 @@ export class LocalStorageAdapter implements StorageAdapter {
     // their prefixes — clear both so log-off leaves no health data behind on a
     // shared device. Documents go first: the named-file fence write can throw.
     removeByPrefix(DOC_KEY_PREFIX);
+    removeByPrefix(LEGACY_DOC_KEY_PREFIX);
     clearLocalNamedFiles();
   }
 
@@ -219,8 +220,9 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 
   async readDocument(ref: string): Promise<Blob> {
-    const stored = safeGetItem(DOC_KEY_PREFIX + ref);
-    const dataUrl = stored == null ? null : unstampText(stored).value; // a bare data URL from before stamps reads too (US-11 AC16)
+    // One stored before stamps, a bare data URL under the old prefix, reads too (US-11 AC16).
+    const stored = safeGetItem(DOC_KEY_PREFIX + ref) ?? safeGetItem(LEGACY_DOC_KEY_PREFIX + ref);
+    const dataUrl = stored == null ? null : unstampText(stored).value;
     if (typeof dataUrl !== 'string') throw new StorageError(`document not found: ${ref}`, undefined, undefined, undefined, undefined, 'refused');
     return (await fetch(dataUrl)).blob(); // data: URLs are fetchable → preserves mime type
   }

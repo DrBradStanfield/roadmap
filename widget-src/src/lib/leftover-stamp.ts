@@ -1,52 +1,138 @@
 /**
  * Each piece of health data this browser keeps outside the record (a matrix
- * draft, a kept Lp(a) answer, a stored original) is stored with the erase the
- * page showed when it was written, in the same write: `{ erase, value }`
- * (US-11 AC16, root fix R4). A clear for an erase removes only what was
- * written under an older one, so what another tab wrote under that erase
- * stays, and running the clear again removes nothing more.
+ * draft, a kept Lp(a) answer, a stored original) is stored with the record it
+ * was written under and the erase the page showed then, in the same write:
+ * `{ lineage, erase, value }` (US-11 AC16, root fix R4). Erases are ordered
+ * only within one record, so a stamp from another record, or none, is judged
+ * as the per-browser rule judged it: by the erase this browser last cleared
+ * for. A clear removes only what was written under an older erase, so what
+ * another tab wrote under that erase stays.
+ *
+ * Stamped pieces live under their own keys (storage.ts: `_v2` keys and the
+ * `doc_v3:` prefix), so a page from before stamps finds none and never reads
+ * one as its old shape. The keys from before stamps are read as unstamped,
+ * and an erase's clear or log-off removes them by the same rule; nothing
+ * copies them over.
  */
 import { eraseLater, readErase } from '@roadmap/health-core/erase-identity';
+import {
+  BT_TIMELINE_DRAFT_KEY, DOC_KEY_PREFIX, dropDraftsOnScreen, LPA_CHECK_KEPT_KEY, safeGetItem, safeRemoveItem, setJson, VITALS_DRAFT_KEY,
+} from './storage';
 
-let shownErase: () => string = () => '';
+/** Originals stored before stamps, as bare data URLs. */
+export const LEGACY_DOC_KEY_PREFIX = 'health_roadmap_doc_v2:';
+/** The key a draft or the Lp(a) answers were stored under before stamps; null for a key that had none. */
+export const legacyKey = (key: string) => (key.endsWith('_v2') ? key.slice(0, -3) : null);
 
-/** The data layer names the erase the page shows once its record opens (roadmap-data.ts). */
-export function readShownEraseFrom(read: () => string): void {
-  shownErase = read;
+/** What the page is on: its record's store id, the erase it shows, and the erase this browser last cleared that
+ *  record for (null: none kept). */
+interface Shown { lineage: string; erase: string; unstamped: string | null }
+let shown: () => Shown = () => ({ lineage: '', erase: '', unstamped: null });
+
+/** The data layer names what the page is on once its record opens (roadmap-data.ts). */
+export function readShownFrom(read: () => Shown): void {
+  shown = read;
 }
 
-/** `value` as stored: with the erase the page shows. */
-export const stamped = <T>(value: T) => ({ erase: shownErase(), value });
+export interface Stamp { lineage: string; erase: string }
 
-type Entry = { erase: string | null; value: unknown };
-
-/** A stored entry's erase and value. One stored before stamps is all value, with no erase. */
-export function unstamp(entry: unknown): Entry {
-  const { erase, value } = (entry ?? {}) as { erase?: unknown; value?: unknown };
-  return typeof erase === 'string' && value !== undefined ? { erase, value } : { erase: null, value: entry };
+/** `value` as stored: with the page's record and the erase it shows. */
+export function stamped<T>(value: T): Stamp & { value: T } {
+  const { lineage, erase } = shown();
+  return { lineage, erase, value };
 }
 
-/** A stored string's erase and value: one that is not JSON (an original's data URL from before stamps) is all value. */
-export function unstampText(raw: string): Entry {
+/** A stored entry's stamp and value. One stored before stamps is all value, with no stamp. */
+export function unstamp(entry: unknown): { stamp: Stamp | null; value: unknown } {
+  const { lineage, erase, value } = (entry ?? {}) as Partial<Stamp> & { value?: unknown };
+  return typeof lineage === 'string' && typeof erase === 'string' && value !== undefined
+    ? { stamp: { lineage, erase }, value } : { stamp: null, value: entry };
+}
+
+/** A stored string's stamp and value: one that is not JSON (an original's data URL from before stamps) is all value. */
+export function unstampText(raw: string): { stamp: Stamp | null; value: unknown } {
   try {
     return unstamp(JSON.parse(raw));
   } catch {
-    return { erase: null, value: raw };
+    return { stamp: null, value: raw };
   }
 }
 
-/** What a clear is for: the record's erase, and the erase an entry with no
- *  readable stamp counts as written under, the one this browser last cleared
- *  for, so such an entry goes exactly when the per-browser rule cleared it
- *  ('' when none is kept: it goes). */
-export interface ClearFor { erase: string; unstamped: string }
+/** The erase an entry counts as written under for a record: its own on that record; else the erase kept for the
+ *  record (`unstamped`). */
+const writtenUnder = (stamp: Stamp | null, lineage: string, unstamped: string | null) =>
+  (stamp && stamp.lineage === lineage && readErase(stamp.erase) ? stamp.erase : unstamped);
 
-/** Whether a clear for `by` removes an entry stamped `erase`: written under an older erase. */
-export function clearedBy(by: ClearFor, erase: string | null): boolean {
-  return eraseLater(by.erase, erase != null && readErase(erase) ? erase : by.unstamped);
+/** Whether an entry stamped `stamp` was written under an older erase than the page shows: a clear owes it. One
+ *  judged by a kept erase that is missing is not. */
+export function olderThanShown(stamp: Stamp | null): boolean {
+  const { lineage, erase, unstamped } = shown();
+  const at = writtenUnder(stamp, lineage, unstamped);
+  return at != null && eraseLater(erase, at);
 }
 
-/** Whether an entry stamped `erase` was written under an older erase than the page shows: a clear owes it. */
-export function olderThanShown(erase: string | null): boolean {
-  return erase != null && readErase(erase) != null && eraseLater(shownErase(), erase);
+/** Whether an entry was written under a later erase of this page's record than it shows: another tab's, after an
+ *  erase this page has not taken in yet. The page leaves it as it is. */
+export function newerThanShown(stamp: Stamp | null): boolean {
+  const { lineage, erase } = shown();
+  return !!stamp && stamp.lineage === lineage && eraseLater(stamp.erase, erase);
+}
+
+/** What a clear is for: the record (`lineage`) and its erase, and the erase this browser last cleared it for
+ *  (`unstamped`; '' when none is kept: an unstamped entry then goes). */
+export interface ClearFor { lineage: string; erase: string; unstamped: string }
+
+const clearedBy = (by: ClearFor, stamp: Stamp | null) => eraseLater(by.erase, writtenUnder(stamp, by.lineage, by.unstamped) ?? '');
+
+/** The stored keys under `prefix`. `strict`: a listing that fails throws, else it lists none. */
+function keysUnder(prefix: string, strict = false): string[] {
+  try {
+    return Object.keys(localStorage).filter((key) => key.startsWith(prefix));
+  } catch (error) {
+    if (strict) throw error;
+    return [];
+  }
+}
+
+/**
+ * Remove the stored document blobs, both matrices' unsaved drafts and the
+ * Lp(a) check's kept answers, under the keys from before stamps too: the
+ * on-device health data an erase would otherwise leave behind. `keepDocument`
+ * spares the blobs of documents an erase did not remove (US-09 AC20, AC23): by
+ * default none is spared. `by`: an erase's clear removes only what was written
+ * under an older erase (US-11 AC16); without it (log-off) everything goes.
+ * Answers whether nothing it meant to remove reads back as stored:
+ * safeRemoveItem drops the error of a remove the storage refused (US-11 AC6).
+ * The check reads strictly: a read or a listing that throws is not clean.
+ */
+export function clearOffFileHealthData(keepDocument: (ref: string) => boolean = () => false, by?: ClearFor): boolean {
+  const drafts = [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY].flatMap((key) => [key, legacyKey(key)!]);
+  const answerKeys = [LPA_CHECK_KEPT_KEY, legacyKey(LPA_CHECK_KEPT_KEY)!];
+  const refOf = (key: string) => [DOC_KEY_PREFIX, LEGACY_DOC_KEY_PREFIX].map((p) => (key.startsWith(p) ? key.slice(p.length) : null)).find((r) => r !== null);
+  // A kept original is never read: it can be large.
+  const goes = (key: string, read: (key: string) => string | null) => {
+    const ref = refOf(key);
+    if (ref != null && keepDocument(ref)) return false;
+    const raw = read(key);
+    return raw !== null && (!by || clearedBy(by, unstampText(raw).stamp));
+  };
+  const answersLeft = (raw: string | null) => {
+    const { value: list } = unstampText(raw ?? 'null');
+    return by && Array.isArray(list) ? list.filter((entry) => !clearedBy(by, unstamp(entry).stamp)) : [];
+  };
+  const docs = (strict?: boolean) => [DOC_KEY_PREFIX, LEGACY_DOC_KEY_PREFIX].flatMap((p) => keysUnder(p, strict));
+  for (const key of [...drafts, ...docs()]) if (goes(key, safeGetItem)) safeRemoveItem(key);
+  dropDraftsOnScreen();
+  for (const key of answerKeys) {
+    const answers = safeGetItem(key), left = answersLeft(answers);
+    if (!left.length) safeRemoveItem(key);
+    else if (JSON.stringify(left) !== answers) setJson(key, left);
+  }
+  try {
+    const read = (key: string) => localStorage.getItem(key);
+    return [...drafts, ...docs(true)].every((key) => !goes(key, read))
+      && answerKeys.every((key) => { const kept = read(key); return kept === null || kept === JSON.stringify(answersLeft(kept)); });
+  } catch {
+    return false;
+  }
 }

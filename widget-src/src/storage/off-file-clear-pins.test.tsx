@@ -27,6 +27,11 @@ vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 
 const BACKEND_KEY = 'health_roadmap_backend';
+/** The keys from before stamps (leftover-stamp.ts), and a draft as stored there. */
+const OLD_BT_KEY = 'health_roadmap_bt_timeline_draft';
+const OLD_LPA_KEY = 'health_roadmap_lpa_check_kept';
+const OLD_DOC_PREFIX = 'health_roadmap_doc_v2:';
+const LEGACY_DRAFT = JSON.stringify({ draft: { values: { ldl: '2.7' } }, backfills: {}, meta: {} });
 const MEMORY = 'memory'; // MemoryAdapter's id
 const draftKeys = () => [localStorage.getItem(BT_TIMELINE_DRAFT_KEY), localStorage.getItem(VITALS_DRAFT_KEY)];
 const originalKeys = () => Object.keys(localStorage).filter((key) => key.startsWith(DOC_KEY_PREFIX)).sort();
@@ -85,6 +90,18 @@ async function openPage(cloud: MemoryCloudType | null, cloudUnreachable = false)
       React.act(() => root!.unmount());
       root = null;
       return shown;
+    },
+    /** The blood-test matrix mounted and left on screen until `unmount`. */
+    holdMatrix() {
+      mount();
+      const held = root!;
+      root = null;
+      return {
+        type: (value: string) => React.act(() => matrix!.type([null, 'ldl'], value)),
+        /** Run `step` with the matrix's renders and effects applied, as a browser applies them. */
+        within: (step: () => Promise<void>) => React.act(step),
+        unmount: () => React.act(() => held.unmount()),
+      };
     },
     keepLpa: (id: string) => keepLpaAsIs(id),
     /** The rows among `ids` the Lp(a) check asks about on this page. */
@@ -354,26 +371,160 @@ describe('US-11 AC16: each leftover carries the erase it was written under; a cl
     const cloud = await chosenCloud();
     const x = await openPage(cloud);
     const y = await openPage(cloud);
-    const legacy = JSON.stringify({ draft: { values: { ldl: '2.7' } }, backfills: {}, meta: {} });
-    localStorage.setItem(BT_TIMELINE_DRAFT_KEY, legacy);
+    localStorage.setItem(OLD_BT_KEY, LEGACY_DRAFT);
     await eraseElsewhere(cloud);
     later();
     expect(await x.store.refreshFromRemote()).toBe(true); // from before the erase: gone
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+    expect(localStorage.getItem(OLD_BT_KEY)).toBeNull();
 
-    localStorage.setItem(BT_TIMELINE_DRAFT_KEY, legacy); // stored after X cleared, by a page from before stamps
+    localStorage.setItem(OLD_BT_KEY, LEGACY_DRAFT); // stored after X cleared, by a page from before stamps
     later();
     expect(await y.store.refreshFromRemote()).toBe(true); // Y takes the same erase in late: it stays
 
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBe(legacy);
+    expect(localStorage.getItem(OLD_BT_KEY)).toBe(LEGACY_DRAFT);
   });
 
-  it('an original is stored with the erase the page shows, and one stored before stamps (a bare data URL) still reads', async () => {
+  it('an original is stored with the record and erase the page shows, and one stored before stamps (a bare data URL) still reads', async () => {
     const tab = await openPage(null);
     const ref = await tab.upload('lipids');
-    expect(JSON.parse(localStorage.getItem(DOC_KEY_PREFIX + ref)!).erase).toBe(tab.store.shownErase);
-    localStorage.setItem(`${DOC_KEY_PREFIX}old.pdf`, `data:application/pdf;base64,${btoa('%PDF-1.4 old')}`);
+    expect(JSON.parse(localStorage.getItem(DOC_KEY_PREFIX + ref)!)).toMatchObject({ lineage: 'local', erase: tab.store.shownErase });
+    localStorage.setItem(`${OLD_DOC_PREFIX}old.pdf`, `data:application/pdf;base64,${btoa('%PDF-1.4 old')}`);
     expect(await tab.readsOriginal(ref)).toBe(true);
     expect(await tab.readsOriginal('old.pdf')).toBe(true);
+  });
+
+  it('a guest draft survives connecting a cloud record erased elsewhere: erases of two records are never compared', async () => {
+    const cloud = await chosenCloud();
+    await eraseElsewhere(cloud); // the cloud record was erased once, on another device
+    localStorage.clear(); // a browser that never saw this cloud
+    const guest = await openPage(null);
+    guest.typeDraft('2.7');
+    localStorage.setItem(BACKEND_KEY, MEMORY); // connect
+
+    expect((await openPage(cloud)).restoredDraft()).toBe('2.7');
+    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).not.toBeNull();
+  });
+
+  it('a draft typed on the on-device page during an outage comes back on the cloud when no erase came meanwhile', async () => {
+    const cloud = await chosenCloud();
+    await eraseElsewhere(cloud);
+    await openPage(cloud); // this browser's load takes that erase in
+    const fallback = await openPage(null, true); // the cloud could not be read
+    fallback.typeDraft('3.4');
+
+    expect((await openPage(cloud)).restoredDraft()).toBe('3.4');
+  });
+
+  it('a tab still showing the older erase neither restores nor rewrites a draft another tab typed under the newer one', async () => {
+    const cloud = await chosenCloud();
+    const x = await openPage(cloud);
+    const y = await openPage(cloud);
+    await eraseElsewhere(cloud);
+    later();
+    expect(await y.store.refreshFromRemote()).toBe(true);
+    y.store.showErase(y.store.eraseIdentity);
+    y.typeDraft('3.1');
+    const typed = localStorage.getItem(BT_TIMELINE_DRAFT_KEY);
+
+    expect(x.restoredDraft()).toBeNull(); // X remounts its matrix, still on the older erase
+    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBe(typed);
+    later();
+    expect(await x.store.refreshFromRemote()).toBe(true);
+    expect((await openPage(cloud)).restoredDraft()).toBe('3.1');
+  });
+
+  it('a mounted matrix holding no text, in a tab taking the erase in late, leaves the draft another tab typed after it', async () => {
+    const cloud = await chosenCloud();
+    const x = await openPage(cloud);
+    const y = await openPage(cloud);
+    const onScreen = y.holdMatrix();
+    await eraseElsewhere(cloud);
+    later();
+    expect(await x.store.refreshFromRemote()).toBe(true); // one window here: this drops Y's screen too
+    onScreen.type('2');
+    onScreen.type(''); // typed, then emptied: nothing on screen, still mounted
+    x.store.showErase(x.store.eraseIdentity);
+    x.typeDraft('3.1');
+
+    later();
+    await onScreen.within(async () => expect(await y.store.refreshFromRemote()).toBe(true)); // React runs what it hears
+    onScreen.unmount();
+
+    expect((await openPage(cloud)).restoredDraft()).toBe('3.1');
+  });
+
+  it('a draft from before stamps that a failed clear left is not restored after the erase, and is gone at the next load', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    localStorage.setItem(OLD_BT_KEY, LEGACY_DRAFT);
+    const remove = Storage.prototype.removeItem;
+    const refused = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
+      if (key === OLD_BT_KEY) throw new Error('refused');
+      remove.call(this, key);
+    });
+    expect((await tab.store.deleteAllData()).success).toBe(true);
+    tab.store.clearOffFileData();
+    tab.store.showErase(tab.store.eraseIdentity);
+
+    expect(tab.restoredDraft()).toBeNull();
+    refused.mockRestore();
+    expect((await openPage(cloud)).restoredDraft()).toBeNull();
+    expect(localStorage.getItem(OLD_BT_KEY)).toBeNull();
+  });
+
+  it('an Lp(a) answer kept on screen only before an erase is not stored as kept under the newer erase', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    const set = Storage.prototype.setItem;
+    const refused = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === LPA_CHECK_KEPT_KEY) throw new Error('full');
+      set.call(this, key, value);
+    });
+    tab.keepLpa('row-old'); // the browser refuses the store: kept on this page only
+    refused.mockRestore();
+    expect((await tab.store.deleteAllData()).success).toBe(true);
+    tab.store.showErase(tab.store.eraseIdentity);
+
+    tab.keepLpa('row-new');
+
+    expect(tab.lpaAsks(['row-old', 'row-new'])).toEqual(['row-old']);
+    expect((await openPage(cloud)).lpaAsks(['row-old', 'row-new'])).toEqual(['row-old']);
+  });
+});
+
+describe('US-11 AC16: stamped leftovers live under their own keys', () => {
+  it('a page from before stamps finds none of them under the keys it reads', async () => {
+    const tab = await openPage(null);
+    tab.typeDraft('2.7');
+    tab.keepLpa('row-a');
+    const ref = await tab.upload('lipids');
+
+    expect([localStorage.getItem(OLD_BT_KEY), localStorage.getItem(OLD_LPA_KEY), localStorage.getItem(OLD_DOC_PREFIX + ref)]).toEqual([null, null, null]);
+    expect([localStorage.getItem(BT_TIMELINE_DRAFT_KEY), localStorage.getItem(LPA_CHECK_KEPT_KEY), localStorage.getItem(DOC_KEY_PREFIX + ref)]).not.toContain(null);
+  });
+
+  it('an erase and log-off remove what is stored under the keys from before stamps too', async () => {
+    const seedOld = () => {
+      localStorage.setItem(OLD_BT_KEY, LEGACY_DRAFT);
+      localStorage.setItem(OLD_LPA_KEY, '["row-a"]');
+      localStorage.setItem(`${OLD_DOC_PREFIX}old.pdf`, 'data:application/pdf;base64,AAAA');
+    };
+    const oldKeys = () => [localStorage.getItem(OLD_BT_KEY), localStorage.getItem(OLD_LPA_KEY), localStorage.getItem(`${OLD_DOC_PREFIX}old.pdf`)];
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    seedOld();
+    tab.typeDraft('2.7');
+    expect((await tab.store.deleteAllData()).success).toBe(true);
+    expect(oldKeys()).toEqual([null, null, null]);
+    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+
+    seedOld();
+    tab.typeDraft('3.1');
+    vi.stubGlobal('location', { reload: vi.fn() });
+    vi.stubGlobal('fetch', vi.fn(() => { throw new Error('no network in this test'); }));
+    const { logOff } = await import('../../standalone/connect');
+    await logOff('self-host');
+    expect(oldKeys()).toEqual([null, null, null]);
+    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
   });
 });

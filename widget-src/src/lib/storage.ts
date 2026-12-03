@@ -8,8 +8,6 @@ import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { isComparator } from '@roadmap/health-core/lab-limits';
 import { isClinicalDay } from '@roadmap/health-core/measurement-history';
 import { randomId } from './random-id';
-import { clearedBy, unstamp, unstampText, type ClearFor } from './leftover-stamp';
-
 /** The mirror: HealthTool's copy of the saved record, which the chatbot embed
  *  and the blog bubble read (US-15 AC10). It holds what is saved, never a
  *  value typed into the form and not yet saved. */
@@ -255,50 +253,20 @@ export function clearLocalStorage(): void {
 // to name them: a prefix wipe of `health_roadmap_*` would take the cloud
 // tokens, the remembered backend, the device id and the consent flags with it,
 // logging the user out and resetting decisions they already made.
+// Each holds stamped entries; the keys from before stamps are leftover-stamp.ts's (US-11 AC16).
 /** Uploaded document blobs (LocalStorageAdapter writes them under this). */
-export const DOC_KEY_PREFIX = 'health_roadmap_doc_v2:';
+export const DOC_KEY_PREFIX = 'health_roadmap_doc_v3:';
 /** The blood-test matrix's typed-but-unsaved values (BloodTestTimeline). */
-export const BT_TIMELINE_DRAFT_KEY = 'health_roadmap_bt_timeline_draft';
+export const BT_TIMELINE_DRAFT_KEY = 'health_roadmap_bt_timeline_draft_v2';
 /** The vitals matrix's typed-but-unsaved values (StartingInfoVitals). */
-export const VITALS_DRAFT_KEY = 'health_roadmap_vitals_draft';
+export const VITALS_DRAFT_KEY = 'health_roadmap_vitals_draft_v2';
 /** The Lp(a) rows the user kept as saved when asked (US-05 AC3, lpa-unit.ts). */
-export const LPA_CHECK_KEPT_KEY = 'health_roadmap_lpa_check_kept';
+export const LPA_CHECK_KEPT_KEY = 'health_roadmap_lpa_check_kept_v2';
 /** US-09 AC67: followed by the provider; holds the UTC day of the last cloud id count. Log-off removes them. */
 export const IDENTITY_DAY_KEY = 'hr_cloud_identity_day_';
 
-/**
- * Remove the stored document blobs, both matrices' unsaved drafts and the
- * Lp(a) check's kept answers — the on-device health data an erase would
- * otherwise leave behind. `keepDocument` spares the blobs of documents an
- * erase did not remove (US-09 AC20, AC23): by default none is spared. `by`:
- * an erase's clear removes only what was written under an older erase
- * (leftover-stamp.ts, US-11 AC16); without it (log-off) everything goes.
- * Answers whether nothing it meant to remove reads back as stored:
- * safeRemoveItem drops the error of a remove the storage refused (US-11 AC6).
- * The check reads strictly: a read or a listing that throws is not clean.
- */
-export function clearOffFileHealthData(keepDocument: (ref: string) => boolean = () => false, by?: ClearFor): boolean {
-  const older = (raw: string | null) => raw !== null && (!by || clearedBy(by, unstampText(raw).erase));
-  // A kept original is never read: it can be large.
-  const goes = (key: string, read: (key: string) => string | null) =>
-    (!key.startsWith(DOC_KEY_PREFIX) || !keepDocument(key.slice(DOC_KEY_PREFIX.length))) && older(read(key));
-  const answersLeft = (raw: string | null) => {
-    const { value: list } = unstampText(raw ?? 'null');
-    return by && Array.isArray(list) ? list.filter((entry) => !clearedBy(by, unstamp(entry).erase)) : [];
-  };
-  for (const key of [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, ...keysUnder(DOC_KEY_PREFIX)]) if (goes(key, safeGetItem)) safeRemoveItem(key);
-  dropDraftsOnScreen();
-  const answers = safeGetItem(LPA_CHECK_KEPT_KEY), left = answersLeft(answers);
-  if (!left.length) safeRemoveItem(LPA_CHECK_KEPT_KEY);
-  else if (JSON.stringify(left) !== answers) setJson(LPA_CHECK_KEPT_KEY, left);
-  try {
-    const kept = localStorage.getItem(LPA_CHECK_KEPT_KEY);
-    return [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, ...Object.keys(localStorage).filter((key) => key.startsWith(DOC_KEY_PREFIX))]
-      .every((key) => !goes(key, (k) => localStorage.getItem(k))) && (kept === null || kept === JSON.stringify(answersLeft(kept)));
-  } catch {
-    return false;
-  }
-}
+/** The clear of all the above, by the erase each was written under (leftover-stamp.ts, US-11 AC6, AC16). */
+export { clearOffFileHealthData } from './leftover-stamp';
 
 /** Fired by `dropDraftsOnScreen`: a matrix on screen drops its own copy of
  *  the draft too (useMatrixDraft), or its next keystroke writes it back. */

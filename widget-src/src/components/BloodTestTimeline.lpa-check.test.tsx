@@ -475,7 +475,7 @@ describe('US-05 AC3 — a double click answers one question', () => {
     fireEvent.click(neither(m), { detail: 1 });
     fireEvent.click(neither(m), { detail: 2 });
     await wait(0);
-    expect(JSON.parse(localStorage.getItem('health_roadmap_lpa_check_kept')!).map((kept: { value: string }) => kept.value)).toEqual(['row0']);
+    expect(JSON.parse(localStorage.getItem('health_roadmap_lpa_check_kept_v2')!).map((kept: { value: string }) => kept.value)).toEqual(['row0']);
     expect(m.notices()).toHaveLength(1);
     expect(m.answers()).toEqual([{ answer: 'keep' }]);
   });
@@ -485,7 +485,7 @@ describe('US-05 AC3 — a double click answers one question', () => {
     await wait(REST);
     fireEvent.click(neither(m), { detail: 2 });
     await wait(0);
-    expect(localStorage.getItem('health_roadmap_lpa_check_kept')).toBeNull();
+    expect(localStorage.getItem('health_roadmap_lpa_check_kept_v2')).toBeNull();
     expect(m.notices()).toHaveLength(2);
   });
 

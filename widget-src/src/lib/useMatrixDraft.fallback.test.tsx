@@ -16,7 +16,7 @@ vi.mock('./sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 
 const LOG_OFF_ID_KEY = 'health_roadmap_log_off_id';
 const BACKEND_KEY = 'health_roadmap_backend';
-const VITALS_DRAFT_KEY = 'health_roadmap_vitals_draft';
+const VITALS_DRAFT_KEY = 'health_roadmap_vitals_draft_v2';
 const LPA_KEPT_KEY = 'health_roadmap_lpa_check_kept';
 const THEIRS = JSON.stringify({ draft: { values: { weight: '79' } }, backfills: {}, meta: {} });
 

@@ -177,7 +177,7 @@ describe('US-11 AC6 — only the tab on the chosen record clears off-file data',
     const eraser = await RecordSession.open(webRecordHost(new MemoryAdapter(cloud)));
     expect((await eraser.erase()).success).toBe(true);
     // Typed in the tab while it still showed the record before the erase (US-11 AC16).
-    for (const key of [VITALS_DRAFT_KEY, BT_TIMELINE_DRAFT_KEY]) localStorage.setItem(key, JSON.stringify({ erase: tab.shownErase, value: {} }));
+    for (const key of [VITALS_DRAFT_KEY, BT_TIMELINE_DRAFT_KEY]) localStorage.setItem(key, JSON.stringify({ lineage: 'memory', erase: tab.shownErase, value: {} }));
 
     later();
     await tab.refreshFromRemote();

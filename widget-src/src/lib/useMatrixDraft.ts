@@ -15,7 +15,7 @@ import type { LpaUnit, UnitSystem } from '@roadmap/health-core/units';
 import type { CellUnit } from './blood-test-cell';
 import { DRAFTS_CLEARED_EVENT, ownLogOffHasBegun, pageOnChosenRecord, safeGetItem, safeRemoveItem, safeSetItem } from './storage';
 import type { SaveTask } from './matrix-save';
-import { olderThanShown, stamped, unstamp } from './leftover-stamp';
+import { legacyKey, newerThanShown, olderThanShown, stamped, unstampText } from './leftover-stamp';
 
 type Typed<K extends string> = Partial<Record<K, string>>;
 /** The rows a cell expects under its slots (`SaveTask.expected`). */
@@ -64,12 +64,15 @@ const refusalOf = (column: string | null, day: string, typed: unknown, meta: Cel
   (column === null && typed && notYet(day) ? DAY_NOT_HAPPENED : meta?.refused ?? null);
 
 /** The draft this device kept, or null. The storage is untrusted: anything
- *  not shaped like a draft is ignored. One written under an older erase than
- *  the page shows is owed a clear, never restored (US-11 AC16). */
+ *  not shaped like a draft is ignored. One stored before stamps is read from
+ *  its old key. One written under an older erase of this record than the page
+ *  shows is owed a clear, and one under a later erase is another tab's: neither
+ *  is restored (US-11 AC16). */
 function loadDraft<K extends string>(storageKey: string): MatrixDraft<K> | null {
   try {
-    const { erase, value: kept } = unstamp(JSON.parse(safeGetItem(storageKey) ?? 'null'));
-    if (!isObject(kept) || olderThanShown(erase)) return null;
+    const legacy = legacyKey(storageKey);
+    const { stamp, value: kept } = unstampText(safeGetItem(storageKey) ?? (legacy && safeGetItem(legacy)) ?? 'null');
+    if (!isObject(kept) || olderThanShown(stamp) || newerThanShown(stamp)) return null;
     const { draft, backfills, meta } = kept as Partial<MatrixDraft<K>>;
     return {
       draft: { date: keptDay(draft?.date), values: isObject(draft?.values) ? draft.values : {} },
@@ -155,8 +158,13 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
     // (a log-off elsewhere since it loaded, a sign-in or switch in another tab,
     // or a page still loading) keeps typed values on screen only and leaves the
     // key alone: it may hold the chosen record's draft (US-11 AC6, AC2c).
-    if (ownLogOffHasBegun()) { safeRemoveItem(storageKey); return; }
+    // The draft under the key from before stamps goes with every write here: this one replaces it (US-11 AC16).
+    const legacy = legacyKey(storageKey);
+    if (ownLogOffHasBegun()) { safeRemoveItem(storageKey); if (legacy) safeRemoveItem(legacy); return; }
     if (!pageOnChosenRecord()) return;
+    // A draft another tab wrote under a later erase than this page shows stays as it is (US-11 AC16).
+    if (newerThanShown(unstampText(safeGetItem(storageKey) ?? 'null').stamp)) return;
+    if (legacy) safeRemoveItem(legacy);
     if (holdsText(state)) safeSetItem(storageKey, JSON.stringify(stamped(state)));
     else safeRemoveItem(storageKey);
   }, [storageKey, state]);
@@ -164,9 +172,10 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
   // An erase, made here or taken in from another device, clears the drafts
   // on the device (US-11 AC6). A matrix on screen drops its own copy too, or
   // its next keystroke would write the draft back and its next leave commit
-  // it into the new record.
+  // it into the new record. One holding no text changes nothing, so it never
+  // removes a draft another tab wrote after the erase (US-11 AC16).
   useEffect(() => {
-    const drop = () => setState(EMPTY);
+    const drop = () => setState((s) => (holdsText(s) ? EMPTY : s));
     window.addEventListener(DRAFTS_CLEARED_EVENT, drop);
     return () => window.removeEventListener(DRAFTS_CLEARED_EVENT, drop);
   }, []);

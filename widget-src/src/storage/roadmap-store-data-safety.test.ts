@@ -1150,9 +1150,12 @@ describe('RoadmapStore.deleteUserData clears off-file health data (US-11 AC1)', 
   // the matrix restored them, and a leave committed them into the new record.
   it('clears both drafts when an erase made on another device arrives, by a re-read or by a save', async () => {
     const drafts = [DRAFT_KEY, VITALS_DRAFT_KEY].map((k) => [k, localStorage.getItem(k)!] as const);
-    // jsdom has one localStorage for every device: this device's drafts go back, each with the erase it was typed
-    // under (US-11 AC16).
-    const putBack = () => { for (const [k, v] of drafts) localStorage.setItem(k, JSON.stringify({ erase: '[0,null]', value: JSON.parse(v) })); };
+    // jsdom has one localStorage for every device: this device's drafts go back, as this code stores them: under the
+    // stamped keys, with the record and erase they were typed under (US-11 AC16).
+    const putBack = () => {
+      for (const [k, v] of drafts) localStorage.setItem(`${k}_v2`, JSON.stringify({ lineage: 'memory', erase: '[0,null]', value: JSON.parse(v) }));
+    };
+    const stamped = () => [localStorage.getItem(`${DRAFT_KEY}_v2`), localStorage.getItem(`${VITALS_DRAFT_KEY}_v2`)];
     // What a matrix on screen hears, so it drops its own copy (round 4).
     const heard = vi.fn();
     vi.stubGlobal('window', new EventTarget());
@@ -1173,6 +1176,7 @@ describe('RoadmapStore.deleteUserData clears off-file health data (US-11 AC1)', 
     expect(await page.refreshFromRemote()).toBe(true);
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+    expect(stamped()).toEqual([null, null]);
     expect(heard).toHaveBeenCalledTimes(1);
 
     putBack();
@@ -1181,8 +1185,7 @@ describe('RoadmapStore.deleteUserData clears off-file health data (US-11 AC1)', 
     await otherPage.flush();
     // Typed after the erase, so it survives it (US-09 AC23); the pre-erase row does not.
     expect(otherPage.loadAllHistory().map((m) => m.value)).toEqual([81]);
-    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+    expect(stamped()).toEqual([null, null]);
     expect(heard).toHaveBeenCalledTimes(2);
     for (const [k, v] of Object.entries(KEEP)) expect(localStorage.getItem(k)).toBe(v);
   });
@@ -1191,7 +1194,7 @@ describe('RoadmapStore.deleteUserData clears off-file health data (US-11 AC1)', 
   // answers name rows of the erased record, so an erase made on another
   // device takes them here too, by a re-read or by a save.
   it('clears the Lp(a) check\'s kept answers when an erase made on another device arrives, by a re-read or by a save', async () => {
-    const KEPT_KEY = 'health_roadmap_lpa_check_kept';
+    const KEPT_KEY = 'health_roadmap_lpa_check_kept_v2';
     vi.stubGlobal('window', new EventTarget());
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-09-18T10:00:00.000Z'));
@@ -1204,7 +1207,7 @@ describe('RoadmapStore.deleteUserData clears off-file health data (US-11 AC1)', 
     vi.setSystemTime(new Date('2026-09-18T10:01:00.000Z'));
     await (await RoadmapStore.create(new MemoryAdapter(cloud))).deleteAllData(); // the other device
     // jsdom has one localStorage for every device: this device's goes back, with the erase it was kept under (US-11 AC16)
-    const kept = JSON.stringify([{ erase: '[0,null]', value: 'row-1' }]);
+    const kept = JSON.stringify([{ lineage: 'memory', erase: '[0,null]', value: 'row-1' }]);
     localStorage.setItem(KEPT_KEY, kept);
     expect(await page.refreshFromRemote()).toBe(true);
     expect(localStorage.getItem(KEPT_KEY)).toBeNull();

@@ -20,8 +20,8 @@ vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 const LOG_OFF_ID_KEY = 'health_roadmap_log_off_id';
 const BACKEND_KEY = 'health_roadmap_backend';
 const MIRROR_KEY = 'health_roadmap_data';
-const LPA_KEPT_KEY = 'health_roadmap_lpa_check_kept';
-const VITALS_DRAFT_KEY = 'health_roadmap_vitals_draft';
+const LPA_KEPT_KEY = 'health_roadmap_lpa_check_kept_v2';
+const VITALS_DRAFT_KEY = 'health_roadmap_vitals_draft_v2';
 const FILE_KEY = 'health_roadmap_file_v2';
 
 const med = { id: 'm1', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 20, doseUnit: 'mg', updatedAt: '2026-10-20T00:00:00.000Z' } as never;
@@ -180,7 +180,7 @@ describe('US-09 AC2c controls', () => {
 });
 
 describe('US-09 AC2c: document originals on a page that runs on its device copy', () => {
-  const DOC_PREFIX = 'health_roadmap_doc_v2:';
+  const DOC_PREFIX = 'health_roadmap_doc_v3:';
   const scan = () => [{ documentType: 'other', title: 'Synthetic scan', documentDate: '2026-10-01', contentMd: '',
     metadata: {}, sourceFileName: 'synthetic-scan.pdf', file: new Blob(['synthetic'], { type: 'application/pdf' }) }];
   const storedOriginals = () => Object.keys(localStorage).filter((key) => key.startsWith(DOC_PREFIX));
