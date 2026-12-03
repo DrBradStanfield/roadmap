@@ -8,12 +8,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cascaded, nest } from '../testing/css-cascade';
+import { STYLES_TEXT } from '../testing/styles-text';
 
 const PHONE = 390;
 const DESKTOP = 1280;
 afterEach(() => { document.body.replaceChildren(); });
 
-const css = readFileSync(resolve(__dirname, '../styles.css'), 'utf8');
+const css = STYLES_TEXT;
 /** Every declaration block whose selector list names `selector`. */
 const blocks = (selector: RegExp) => [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, sel]) => selector.test(sel)).map(([, , body]) => body);
 
