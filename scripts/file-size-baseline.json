@@ -1,8 +1,7 @@
 {
   "limit": 500,
   "exempt": {
-    "packages/health-core/src/evidence.ts": "data table: reasons, guideline tags and DOIs per suggestion id (3 functions, the rest literal)",
-    "packages/health-core/src/mcp-tool-catalogue.ts": "data table: the published MCP tool and prompt text (mostly literals)"
+    "packages/health-core/src/evidence.ts": "data table: reasons, guideline tags and DOIs per suggestion id (3 functions, the rest literal)"
   },
   "files": {
     "packages/health-core/src/suggestions.ts": 1114,
@@ -17,13 +16,11 @@
     "widget-src/src/storage/drive.ts": 631,
     "packages/health-core/src/chat-edits.ts": 585,
     "packages/health-core/src/input-form.ts": 582,
-    "packages/health-core/src/mcp-tools.ts": 559,
     "ios/engine/my-data.ts": 556,
     "widget-src/src/components/StartingInfoVitals.tsx": 555,
     "ios/HealthRoadmap/AppleHealthMetrics/LiveMetricPage.swift": 549,
     "app/lib/chat.server.ts": 518,
     "packages/health-core/src/plan.ts": 518,
-    "packages/health-core/src/mcp-tool-contract.ts": 515,
     "packages/health-core/src/run-roadmap.ts": 505
   }
 }

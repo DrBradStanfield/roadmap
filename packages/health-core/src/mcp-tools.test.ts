@@ -17,11 +17,10 @@ import {
   runToolOverSync,
   RECORD_FREE_TOOLS,
   correctValueTool,
-  getPlan,
   OUTPUTS,
-  readRecord,
-  redactRecord,
 } from './mcp-tools';
+import { getPlan, readRecord, redactRecord } from './mcp-read-tools';
+import { readRecordOutput } from './mcp-tool-outputs';
 import { updateProfile } from './profile-edits';
 import {
   addLabValuesInput,
@@ -39,7 +38,6 @@ import {
   MAX_LAB_ROWS_PER_CALL,
   MAX_FEEDBACK_URL_LENGTH,
   readRecordInput,
-  readRecordOutput,
   SI_NOTE,
   reportFeedbackInput,
   updateProfileInput,
@@ -2118,7 +2116,8 @@ describe('US-32 — the counter\u2019s tool names and the tools themselves', () 
 // ---------------------------------------------------------------------------
 // US-35 — import_documents: extract never writes, commit applies a selection
 // ---------------------------------------------------------------------------
-import { importDocumentsOutput, MAX_DOCUMENT_TEXT, MAX_UNRECOGNIZED_LINES } from './mcp-tool-contract';
+import { MAX_DOCUMENT_TEXT, MAX_UNRECOGNIZED_LINES } from './mcp-tool-contract';
+import { importDocumentsOutput } from './mcp-tool-outputs';
 import { dedupFileName } from './document-rows';
 import {
   IMPORT_HOSTED_ONLY,
