@@ -1,8 +1,8 @@
 // The plan from inputs in hand (US-30 AC10): validate, strip, calculate, and the basis the form reads.
 // One function for both paths: computePlan calls it once it has read the file into inputs (the iPhone
 // engine, the CLI, the hosted MCP, the chat), and the web page's HealthTool.tsx calls it with what it
-// holds, typed values and answers not yet saved among them. Each caller builds its own inputs and its
-// own blood pressure days; nothing from here on may differ. Its own file: plan.ts stays under 500 lines.
+// holds, typed values and answers not yet saved among them. Each caller builds its own inputs, its blood
+// pressure one day's pair (US-07 AC28); nothing from here on may differ. Its own file: plan.ts stays under 500 lines.
 import { calculateHealthResults } from './calculations';
 import { withPsaMeasurement, type ApiMeasurement } from './mappings';
 import { planPsa } from './measurement-history';
@@ -10,7 +10,7 @@ import { withoutLimit } from './lab-limits';
 import { planBasisOf, type PlanBasis } from './plan-basis';
 import type { HealthInputs, HealthResults, MedicationInputs, ScreeningInputs, SuggestionInputs } from './types';
 import type { MetricType, UnitSystem } from './units';
-import { PRESSURE_ORDER, validateHealthInputs, type PressureDays } from './validation';
+import { PRESSURE_ORDER, validateHealthInputs } from './validation';
 
 /**
  * What the plan computes from (US-07 AC11): the inputs with every field
@@ -35,8 +35,6 @@ export function planInputsFrom(inputs: Partial<HealthInputs>, validation: Return
 export interface PlanFromInputs {
   /** The inputs the plan reads, the lab's eGFR already chosen (withLabEgfr). */
   inputs: Partial<HealthInputs>;
-  /** The day each blood pressure half was measured: the pair is judged only when both are one day's (US-02 AC8). */
-  pressureDays: PressureDays;
   unitSystem: UnitSystem;
   medications: MedicationInputs;
   /** The person's answers; the prostate cards add the newest usable saved PSA from `psaRows` (US-06 AC14). */
@@ -55,8 +53,8 @@ export type InputsPlan = { validation: ReturnType<typeof validateHealthInputs> }
   | { kept: SuggestionInputs; results: HealthResults; basis: HealthResults & PlanBasis }
 );
 
-export function planFromInputs({ inputs, pressureDays, unitSystem, medications, screenings, psaRows, unitOverrides, now }: PlanFromInputs): InputsPlan {
-  const validation = validateHealthInputs(inputs, pressureDays, now);
+export function planFromInputs({ inputs, unitSystem, medications, screenings, psaRows, unitOverrides, now }: PlanFromInputs): InputsPlan {
+  const validation = validateHealthInputs(inputs, now);
   // Sex is not required (US-07 AC8): a bad one is stripped like any field.
   const kept = planInputsFrom(inputs, validation);
   if (!kept) return { validation, kept, results: null, basis: null };

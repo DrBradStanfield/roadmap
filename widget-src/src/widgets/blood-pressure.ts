@@ -8,7 +8,8 @@
 import { bpTier, type BpTier } from '@roadmap/health-core/bp-tier';
 import { isActive } from '@roadmap/health-core/blood-tests';
 import { calculateHealthResults } from '@roadmap/health-core/calculations';
-import { dayOf, localDay } from '@roadmap/health-core/merge';
+import { currentPressure } from '@roadmap/health-core/day-readings';
+import { localDay } from '@roadmap/health-core/merge';
 import { PlanError, computePlan } from '@roadmap/health-core/plan';
 import { bulkAppendValues, slotIndex, slotKey } from '@roadmap/health-core/record-edits';
 import type { FileMeasurement } from '@roadmap/health-core/roadmap-file';
@@ -57,24 +58,14 @@ export function averageOf(pairs: readonly Pair[]): Pair {
   return { sys: mean('sys'), dia: mean('dia') };
 }
 
-/** The record's latest pair (US-75 AC3): the newest day holding both an active systolic and an active
- *  diastolic in the readable record, with that day and the two rows shown. */
+/** The record's latest pair (US-75 AC3): its newest complete reading in the readable record, the plan's
+ *  and the rows' (`currentPressure`, US-07 AC28), with that day and the two rows shown. */
 export function recordPair(): { pair: Pair; day: string; ids: Ids } | null {
   const file = readableRecordSync();
-  if (!file) return null;
-  const byDay = new Map<string, Partial<Record<'sys' | 'dia', FileMeasurement>>>();
-  for (const m of file.measurements) {
-    const h = HALVES.find((x) => METRIC[x] === m.metricType);
-    if (!h || !isActive(m)) continue;
-    const day = byDay.get(dayOf(m.recordedAt)) ?? {};
-    // One active row per slot; should a record hold two, the later-created one.
-    if (!day[h] || m.createdAt > day[h]!.createdAt) day[h] = m;
-    byDay.set(dayOf(m.recordedAt), day);
-  }
-  const days = [...byDay].filter(([, d]) => d.sys && d.dia).sort(([a], [b]) => (a < b ? 1 : -1));
-  if (days.length === 0) return null;
-  const [day, { sys, dia }] = days[0];
-  return { pair: { sys: sys!.value, dia: dia!.value }, day, ids: { sys: sys!.id, dia: dia!.id } };
+  const reading = file && currentPressure(file.measurements);
+  if (!reading) return null;
+  const { day, sys, dia } = reading;
+  return { pair: { sys: sys.value, dia: dia.value }, day, ids: { sys: sys.id, dia: dia.id } };
 }
 
 /** What the checker shows: the average, the stage (null for a known minor), and the card for it. */

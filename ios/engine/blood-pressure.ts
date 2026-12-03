@@ -5,7 +5,7 @@
 import type { FileMeasurement, RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { appendMeasurement, correctValue, findActiveInSlot, resolveRecordedAt, slotKey } from '../../packages/health-core/src/record-edits';
 import { PRESSURE_ORDER, pressureInverted } from '../../packages/health-core/src/validation';
-import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
+import { currentPressure } from '../../packages/health-core/src/day-readings';
 import { isActive } from '../../packages/health-core/src/blood-tests';
 import { formatDisplayValue } from '../../packages/health-core/src/units-display';
 import { formatValue } from '../../packages/health-core/src/lab-limits';
@@ -88,7 +88,9 @@ function sameIds(seen: unknown, held: string[]): boolean {
  */
 export function pressureHistory(file: RoadmapFile, excludedFields: readonly string[], shown?: Map<string, PressureReading>): Omit<MetricHistory, 'markers'> {
   const rows = file.measurements.filter((row) => (HALVES as readonly string[]).includes(row.metricType));
-  const current = new Set(latestActivePerMetric(rows).map((row) => row.id));
+  // The reading the plan counts (US-07 AC28): the newest complete day's two rows.
+  const reading = currentPressure(rows);
+  const current = new Set(reading ? [reading.sys.id, reading.dia.id] : []);
   // One pass each, not one per day: a filter per day was quadratic, 17 s for ten years
   // of daily readings on an iPhone 15 Pro Max.
   const byDay = new Map<string, FileMeasurement[]>();

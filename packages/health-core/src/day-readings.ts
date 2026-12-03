@@ -2,8 +2,10 @@
 // web (MyDataRows.tsx, ValuePage.tsx) and the iPhone engine (ios/engine/my-data.ts): one active
 // value per day, newest first, and a blood pressure as the days both halves were read. The input
 // is what both stores hand their rows: `currentValueRows`, the web's as `valueView` rows.
+// The plan reads its blood pressure here too (`planCurrentRows`, US-07 AC28), so no reader differs.
 
 import { comparatorOf, type Comparator } from './lab-limits';
+import { latestActivePerMetric } from './measurement-history';
 import { recentTrend } from './recent-trend';
 
 /** A stored value as the rows read it: a measurement, or a core blood-test row shaped as one. */
@@ -62,14 +64,41 @@ export function readingsOf(rows: readonly DayRow[], metric: string): DayReading[
   return dayReadings(rows.filter(row => row.metricType === metric)).get(metric) ?? [];
 }
 
-/** A blood pressure per day, both halves present (a half-pair is no reading:
- *  BP is atomic, `bpPairReady`), newest first. */
+type SlotRow = Pick<DayRow, 'metricType' | 'recordedAt' | 'status'>;
+
+/** Each day both halves of a blood pressure were read, newest first: the day's active systolic and
+ *  diastolic rows, each its slot's as `activeBySlot` picks it, returned as given. A half-pair is no
+ *  reading (BP is atomic, `bpPairReady`), and halves from two days never make one (US-07 AC28). */
+export function pressurePairs<R extends SlotRow>(rows: readonly R[]): Array<{ day: string; sys: R; dia: R }> {
+  const slots = activeBySlot(rows);
+  const pairs: Array<{ day: string; sys: R; dia: R }> = [];
+  for (const sys of slots.values()) {
+    if (sys.metricType !== 'systolic_bp') continue;
+    const day = sys.recordedAt.slice(0, 10);
+    const dia = slots.get(slotOf(day, 'diastolic_bp'));
+    if (dia) pairs.push({ day, sys, dia });
+  }
+  return pairs.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+}
+
+/** The record's blood pressure (US-07 AC28): its newest complete reading, or null with none. */
+export function currentPressure<R extends SlotRow>(rows: readonly R[]): { day: string; sys: R; dia: R } | null {
+  return pressurePairs(rows)[0] ?? null;
+}
+
+/** The rows the plan reads (US-07 AC4, AC28): the newest active row per metric, and for blood
+ *  pressure the two halves of the newest complete reading, or none. */
+export function planCurrentRows<R extends SlotRow & { id: string; createdAt?: string; status?: string }>(rows: R[]): R[] {
+  const pair = currentPressure(rows);
+  const latest = latestActivePerMetric(rows).filter(r => r.metricType !== 'systolic_bp' && r.metricType !== 'diastolic_bp');
+  return pair ? [...latest, pair.sys, pair.dia] : latest;
+}
+
+/** A blood pressure per day, both halves present, newest first (`pressurePairs`). */
 export function pressureReadings(rows: readonly DayRow[]): DayReading[] {
-  const dia = new Map(readingsOf(rows, 'diastolic_bp').map(r => [r.day, r]));
-  return readingsOf(rows, 'systolic_bp').flatMap(sys => {
-    const d = dia.get(sys.day);
-    return d ? [{ ...sys, dia: { id: d.id, value: d.value, ...comparatorOf(d) } }] : [];
-  });
+  return pressurePairs(rows).map(({ day, sys, dia }) => ({
+    day, id: sys.id, value: sys.value, ...comparatorOf(sys), dia: { id: dia.id, value: dia.value, ...comparatorOf(dia) },
+  }));
 }
 
 /** A row's trend days (`recentTrend`), oldest first. `exactOnly`: a day printed as a limit is no

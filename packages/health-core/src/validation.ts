@@ -206,18 +206,13 @@ export function pressureInverted(systolic: number | undefined, diastolic: number
   return systolic !== undefined && diastolic !== undefined && systolic <= diastolic;
 }
 
-/** The day (YYYY-MM-DD) each blood pressure half was measured; null or absent is unknown, e.g. a typed draft. */
-export type PressureDays = { systolicBp?: string | null; diastolicBp?: string | null };
-
 /**
  * US-02 AC8 (Brad 2026-10-30): the inputs hold an inverted blood pressure the
- * plan must leave out. The pair is judged as one reading, so halves from two
- * known, different days are not judged. A half the schema refuses is no half:
- * it cannot knock out the other.
+ * plan must leave out. The pair is one reading, both halves from one day
+ * (US-07 AC28). A half the schema refuses is no half: it cannot knock out the other.
  */
-export function inputsPressureInverted(inputs: Partial<HealthInputs>, days: PressureDays = {}): boolean {
+export function inputsPressureInverted(inputs: Partial<HealthInputs>): boolean {
   const { systolicBp, diastolicBp } = inputs;
-  if (days.systolicBp && days.diastolicBp && days.systolicBp !== days.diastolicBp) return false;
   return isInputFieldValid('systolicBp', systolicBp) && isInputFieldValid('diastolicBp', diastolicBp)
     && pressureInverted(systolicBp, diastolicBp);
 }
@@ -262,14 +257,14 @@ export function birthKept(inputs: Pick<Partial<HealthInputs>, 'birthYear' | 'bir
  * so every plan leaves both out, as it leaves out any field the schema refuses.
  * A birth month in the future is an error on the month (US-54 AC5b).
  */
-export function validateHealthInputs(data: unknown, days?: PressureDays, now: string | Date = new Date()): {
+export function validateHealthInputs(data: unknown, now: string | Date = new Date()): {
   success: boolean;
   data?: ValidatedHealthInputs;
   errors?: z.ZodError;
 } {
   const result = healthInputSchema.safeParse(data, { error: zod3Message });
   const inputs = (data ?? {}) as Partial<HealthInputs>;
-  const pair = inputsPressureInverted(inputs, days)
+  const pair = inputsPressureInverted(inputs)
     ? (['systolicBp', 'diastolicBp'] as const).map((field) => ({ code: 'custom' as const, path: [field], message: PRESSURE_ORDER, input: data }))
     : [];
   // As with the pair, a half the schema refuses is no half.

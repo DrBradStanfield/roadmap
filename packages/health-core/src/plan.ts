@@ -20,6 +20,7 @@ import {
   type ApiMeasurement,
 } from './mappings';
 import { latestActivePerMetric } from './measurement-history';
+import { planCurrentRows } from './day-readings';
 import { cmpStr, dayOf, localDay } from './merge';
 import { planFromInputs } from './plan-from-inputs';
 import type { PlanBasis } from './plan-basis';
@@ -113,15 +114,15 @@ export interface PlanInputs {
 
 /**
  * File → inputs, exactly as the widget derives them: the newest active row per
- * metric (US-07 AC4) mapped through `measurementsToInputs` over the file's
- * profile, medications and screenings converted by health-core. Per-field
- * display-unit overrides are deliberately absent — those live in the browser's
- * localStorage, never in the record, so the CLI renders in `profile.unitSystem`.
+ * metric (US-07 AC4), blood pressure the newest complete reading (AC28),
+ * mapped through `measurementsToInputs` over the file's profile, medications
+ * and screenings converted by health-core. Per-field display-unit overrides
+ * are deliberately absent — those live in the browser's localStorage, never in the record, so the CLI renders in `profile.unitSystem`.
  */
 export function derivePlanInputs(file: RoadmapFile, now = new Date()): PlanInputs {
   // Vitals from `measurements`, blood tests from their core rows (US-66 AC7).
   const active = currentValueRows(file) as ApiMeasurement[];
-  const currentRows = latestActivePerMetric(active);
+  const currentRows = planCurrentRows(active);
   const creatinine = currentRows.find((r) => r.metricType === 'creatinine');
   return {
     inputs: withLabEgfr(
@@ -270,15 +271,9 @@ export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?:
  *  engine's questions read it, so it is not computed twice. The basis stays out of the Plan, whose JSON is the bridge's. */
 export function planAndBasis(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): { plan: Plan; basis: PlanBasis } {
   const derived = derivePlanInputs(file, now);
-  const day = (metric: string) => {
-    const row = derived.currentRows.find((r) => r.metricType === metric);
-    return row ? dayOf(row.recordedAt) : null;
-  };
-
   // `needsSex` says what a missing sex costs. US-06 AC14: the prostate cards read the newest usable saved PSA; `screenings` stays the record's answers.
   const plan = planFromInputs({
-    inputs: derived.inputs, pressureDays: { systolicBp: day('systolic_bp'), diastolicBp: day('diastolic_bp') },
-    unitSystem: derived.unitSystem, medications: derived.medications, screenings: derived.screenings,
+    inputs: derived.inputs, unitSystem: derived.unitSystem, medications: derived.medications, screenings: derived.screenings,
     psaRows: currentValueRows(file) as ApiMeasurement[], unitOverrides, now,
   });
   const { validation } = plan;
