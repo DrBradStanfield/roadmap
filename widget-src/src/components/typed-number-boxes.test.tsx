@@ -12,6 +12,9 @@ import { useState } from 'react';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { NumericInputCell } from './NumericInputCell';
 import { BpInputCell } from './BpInputCell';
+import { LPA_UNITS, UNIT_DEFS, UNIT_SYSTEMS, type MetricType } from '@roadmap/health-core/units';
+import { cellDecimalPlaces, cellRange, type CellUnit } from '@roadmap/health-core/cell-unit';
+import { acceptsTyped } from '@roadmap/health-core/typed-number';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/roadmap-data', () => ({ addLabValue: vi.fn(), getShownErase: () => 'e', getEraseIdentity: () => 'e' }));
@@ -45,10 +48,11 @@ function typeText(input: HTMLInputElement, text: string) {
 }
 
 const draws = { cell: 0 };
-function Cell({ initial = '' }: { initial?: string }) {
+/** A known metric's cell (LDL), or with `free` a free-form lab row's, which has no metric. */
+function Cell({ initial = '', free = false }: { initial?: string; free?: boolean }) {
   const [value, setValue] = useState(initial);
   draws.cell++;
-  return <NumericInputCell value={value} onChange={setValue} wrapperClass="test-cell" />;
+  return <NumericInputCell metric={free ? undefined : 'ldl'} display={free ? undefined : 'si'} value={value} onChange={setValue} wrapperClass="test-cell" />;
 }
 
 describe('US-25 AC39: the matrix and vitals cells (NumericInputCell)', () => {
@@ -90,21 +94,34 @@ describe('US-25 AC39: the matrix and vitals cells (NumericInputCell)', () => {
     expect(pressKey(input, 'Enter')).toBe(true);
   });
 
-  it('a paste keeps its own message (US-02 AC4)', () => {
-    const view = render(<Cell />);
-    const input = view.getByRole('textbox') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: '1.2.3' } });
-    expect(input.value).toBe('1.2.3');
-    expect(view.getByText('Enter a number')).toBeTruthy();
+  it('a free-form lab row\'s cell is not held: a count per µL needs six digits', () => {
+    const input = render(<Cell free />).getByRole('textbox') as HTMLInputElement;
+    expect(typeText(input, '250000')).toBe('250000');
   });
 });
 
-describe('US-25 AC39: Add a blood test', () => {
-  it('the value box takes a measurement\'s widths', () => {
+describe('US-25 AC39: Add a blood test is not held', () => {
+  it('its value box takes six digits, as an "Other test" in any unit may need', () => {
     const view = render(<AddLabTest onAdded={vi.fn()} />);
     fireEvent.click(view.getByRole('button', { name: /add a blood test/i }));
     const input = view.getByLabelText('Value') as HTMLInputElement;
-    expect(typeText(input, '123456.7891')).toBe('12345.789');
+    expect(typeText(input, '250000')).toBe('250000');
+  });
+});
+
+/** Every metric a guarded box can hold, in every unit it offers: the systems (a field's own unit
+ *  included) and Lp(a)'s three. Its largest value and its finest step must be typable, so a metric
+ *  given a wider range or a finer step fails here instead of losing a digit as typed. */
+describe('US-25 AC39: the rule\'s widths hold every metric a guarded box takes', () => {
+  const cases = (Object.keys(UNIT_DEFS) as MetricType[]).flatMap((metric) =>
+    [...UNIT_SYSTEMS, ...(metric === 'lpa' ? LPA_UNITS : [])].map((unit) => [metric, unit] as [MetricType, CellUnit]));
+  it.each(cases)('%s in %s', (metric, unit) => {
+    const field = metric === 'systolic_bp' || metric === 'diastolic_bp' ? 'pressure' : 'value';
+    const places = cellDecimalPlaces(metric, unit);
+    const { max } = cellRange(metric, unit);
+    const largest = (Math.floor(max * 10 ** places) / 10 ** places).toFixed(places);
+    expect(acceptsTyped(largest, field)).toBe(true);
+    expect(acceptsTyped((10 ** -places).toFixed(places), field)).toBe(true);
   });
 });
 

@@ -136,7 +136,8 @@ export function NumericInputCell({
         onChange(text);
       }}
       {...insertedText(value, text => onChange(numericCellText(text)))}
-      onBeforeInput={refuseTypedPast('value')}
+      // A known metric's cell only: a free-form lab row's value may need more digits (a count per µL).
+      onBeforeInput={metric ? refuseTypedPast('value') : undefined}
       onKeyDown={e => { if (e.key === 'Enter') rangeWait.settle(); onKeyDown(e); }}
       onFocus={onFocus}
       onBlur={e => { rangeWait.settle(); onBlur?.(e); }}

@@ -20,7 +20,6 @@ import type { Comparator } from '@roadmap/health-core/lab-limits';
 import { bloodTestKeyOf, coreStored } from '@roadmap/health-core/blood-tests';
 import { UnitChip } from './UnitChip';
 import { SAVE_ERRORS, saveErrorText } from './MatrixSavedCells';
-import { refuseTypedPast } from '../lib/blood-test-cell';
 import { addLabValue, getEraseIdentity, getShownErase } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import type { CorrectFn } from '../lib/matrix-save';
@@ -248,7 +247,6 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
           inputMode="decimal"
           placeholder="Value"
           value={valueStr}
-          onBeforeInput={refuseTypedPast('value')}
           onChange={e => { setValueStr(e.target.value); clearNotice(); }}
         />
         {entry

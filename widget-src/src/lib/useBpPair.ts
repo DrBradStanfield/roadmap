@@ -24,8 +24,8 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   const diaRef = useRef<HTMLInputElement>(null);
   const advanceToDia = useAutoAdvance();
   const advanceToNext = useAutoAdvance();
-  // BP is integer-only (US-02 AC4) — block non-digit keystrokes; paste is
-  // sanitised in the change handlers below.
+  // BP is integer-only (US-02 AC4) — block non-digit keystrokes, and a digit past
+  // three (onBeforeInput below); paste is sanitised in the change handlers below.
   const onKey: React.KeyboardEventHandler<HTMLInputElement> = (e) => {
     blockNonIntegerKeys(e);
     if (e.key === 'Enter') { e.preventDefault(); rangeWait.settle(); onEnter(); }
