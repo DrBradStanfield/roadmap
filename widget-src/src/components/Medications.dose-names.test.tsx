@@ -5,11 +5,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ApiMedication } from '@roadmap/health-core/mappings';
-import type { LipidMarker } from '@roadmap/health-core/suggestions';
+import type { LipidMarker, WeightMedicationTrigger } from '@roadmap/health-core/suggestions';
 import { MEDICATION_TEXT } from '@roadmap/health-core/medication-form';
 import { LipidMedications } from './LipidMedications';
 import { WeightMedications } from './WeightMedications';
-import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import type { Placement } from './MyHealth';
 
 afterEach(cleanup);
@@ -18,16 +17,16 @@ const place: Placement = { on: () => null, in: () => null, noteShown: () => fals
 const med = (medicationKey: string, drugName: string, doseValue: number | null): ApiMedication =>
   ({ id: `m-${medicationKey}`, medicationKey, drugName, doseValue, doseUnit: doseValue === null ? null : 'mg', updatedAt: '2026-01-02T00:00:00.000Z' });
 const elevated: LipidMarker = { kind: 'ldl', label: 'LDL', value: 4.2, target: 2.6, elevated: true };
-const weightOn = { bmi: 32, weightMedTrigger: { on: true, reasons: [] } } as unknown as PlanBasis;
+const weightOn: WeightMedicationTrigger = { on: true, reasons: [] };
 
 const lipid = (medications: ApiMedication[], lipidMarker: LipidMarker | null = null) => {
   const writeMedication = vi.fn();
-  render(<LipidMedications place={place} writeMedication={writeMedication} medications={medications} lipidMarker={lipidMarker} fieldUnit={() => 'si'}/>);
+  render(<LipidMedications place={place} writeMedication={writeMedication} medications={medications} lipidMarker={lipidMarker} intro=""/>);
   return writeMedication;
 };
-const weight = (medications: ApiMedication[], planBasis: PlanBasis | null = null) => {
+const weight = (medications: ApiMedication[], weightMedTrigger?: WeightMedicationTrigger) => {
   const writeMedication = vi.fn();
-  render(<WeightMedications place={place} writeMedication={writeMedication} medications={medications} planBasis={planBasis}/>);
+  render(<WeightMedications place={place} writeMedication={writeMedication} medications={medications} weightMedTrigger={weightMedTrigger} intro=""/>);
   return writeMedication;
 };
 const select = (name: string) => screen.getByRole('combobox', { name }) as HTMLSelectElement;

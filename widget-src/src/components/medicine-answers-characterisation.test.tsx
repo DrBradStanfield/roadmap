@@ -8,7 +8,8 @@
  * Engine: my-data-forms.ts applyFormEdit, its writes the save calls.
  * (B) The intro the web draws under each medicine title, and the intro health-core's planForms builds for that
  * section with HealthTool's unit rule (a field's chip, else the record's units), with no chip, every chip
- * switched, and each chip switched alone.
+ * switched, and each chip switched alone. Since US-30 AC13 InputPanel is handed those forms, as HealthTool hands
+ * them, and draws their intro; the snapshots, written before, pin that the drawn sentence did not change.
  * The web side is built as plan-characterisation.test.ts's webPlan builds it (HealthTool's steps over its store).
  * Each record's table is pinned in a file snapshot; `differ` lists every answer where the clients part.
  * Run under TZ=UTC, America/Los_Angeles and Pacific/Auckland: one snapshot for all three.
@@ -81,6 +82,10 @@ async function webSide(file: RoadmapFile) {
 }
 type Web = Awaited<ReturnType<typeof webSide>>;
 
+/** The questions HealthTool builds for the record with these unit chips (by field). */
+const formsFor = (web: Web, chips: Record<string, UnitSystem>) => planForms({ ...medicineInputs(web.effective), medications: medicationsToInputs(web.medications),
+  screenings: screeningsToInputs(web.screenings), planBasis: web.basis, sex: web.inputs.sex, unitFor: (metric) => chips[METRIC_TO_FIELD[metric]] ?? web.unitSystem });
+
 /** InputPanel's two medicine slots, drawn with these unit chips (by field). */
 function drawMedicines(web: Web, chips: Record<string, UnitSystem>, onMedicationChange = vi.fn()) {
   const props = {
@@ -88,13 +93,13 @@ function drawMedicines(web: Web, chips: Record<string, UnitSystem>, onMedication
       const place: Placement = { on: () => null, in: () => null, noteShown: () => true };
       return <>{form.lipidMedications(place)}{form.weightMedications(place)}</>;
     },
-    inputs: web.inputs, effectiveInputs: web.effective, onChange: vi.fn(), errors: {}, unitSystem: web.unitSystem,
+    inputs: web.inputs, onChange: vi.fn(), errors: {}, unitSystem: web.unitSystem,
     unitOverrides: chips, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
     medications: web.medications, onMedicationChange, screenings: web.screenings, onScreeningChange: vi.fn(),
     supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: web.basis, grading: {},
+    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: web.basis, forms: formsFor(web, chips), grading: {},
   };
   return render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>);
 }
@@ -151,9 +156,7 @@ function intros(web: Web, chips: Record<string, UnitSystem>) {
     drawn[id] = section.querySelector('.health-section-desc')?.textContent ?? '';
   }
   view.unmount();
-  const forms = planForms({ ...medicineInputs(web.effective), medications: medicationsToInputs(web.medications), screenings: screeningsToInputs(web.screenings),
-    planBasis: web.basis, sex: web.inputs.sex, unitFor: (metric) => chips[METRIC_TO_FIELD[metric]] ?? web.unitSystem });
-  const built = Object.fromEntries(forms.medications.map((s) => [s.id, s.intro]));
+  const built = Object.fromEntries(formsFor(web, chips).medications.map((s) => [s.id, s.intro]));
   return { drawn, built };
 }
 

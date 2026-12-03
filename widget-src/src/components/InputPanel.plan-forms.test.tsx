@@ -5,6 +5,8 @@
  * section the forms do not name, the question is dropped from the page; if the forms name one the
  * renderer does not draw, a suggestion is placed on a question that is not there. For generated
  * records, every section a renderer draws is named by the forms, and every section they name is drawn.
+ * Since US-30 AC13 InputPanel draws the medicine sections from the forms it is handed, so for those two this
+ * pins that it reads them; the screening renderers still keep their own gates.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
@@ -56,13 +58,13 @@ function drawn(rec: Record): string[] {
   let slots: FormSlots | null = null;
   const props = {
     children: (form: FormSlots) => { slots = form; return null; },
-    inputs: rec.inputs, effectiveInputs: rec.inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
+    inputs: rec.inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
     medications: rec.medications, onMedicationChange: vi.fn(), screenings: rec.screenings, onScreeningChange: vi.fn(),
     supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: rec.basis, grading: {},
+    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: rec.basis, forms: formsOf(rec), grading: {},
   };
   render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>);
   const form = slots as FormSlots | null;
@@ -75,10 +77,13 @@ function drawn(rec: Record): string[] {
   return parts.filter(([, node]) => node !== null && node !== undefined && node !== false).map(([id]) => id).sort();
 }
 
+/** HealthTool's forms for the record, which it hands InputPanel. */
+const formsOf = (rec: Record) => planForms({ ...medicineInputs(rec.inputs), medications: medicationsToInputs(rec.medications), screenings: screeningsToInputs(rec.screenings),
+  planBasis: rec.basis, sex: rec.inputs.sex, unitFor: () => 'si' });
+
 /** The sections HealthTool's forms name for the same record. */
 function named(rec: Record): string[] {
-  const forms = planForms({ ...medicineInputs(rec.inputs), medications: medicationsToInputs(rec.medications), screenings: screeningsToInputs(rec.screenings),
-    planBasis: rec.basis, sex: rec.inputs.sex, unitFor: () => 'si' });
+  const forms = formsOf(rec);
   return [...forms.medications, ...forms.screenings].map(s => s.id).sort();
 }
 
