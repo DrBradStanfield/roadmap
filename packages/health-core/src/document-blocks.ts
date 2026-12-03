@@ -38,9 +38,44 @@ export const WEB_BLOCK_RULES: BlockRules = { lineBreaks: 'lf', trimLines: false,
 
 /** Swift's CharacterSet.newlines, each character a break of its own. */
 const ANY_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/;
-/** Swift's CharacterSet.whitespaces (space separators and tab), trimmed from both ends. */
-const SPACES = /^[\t\p{Zs}]+|[\t\p{Zs}]+$/gu;
-const trimSpaces = (text: string) => text.replace(SPACES, '');
+/** Swift's CharacterSet.whitespaces (space separators and tab), trimmed from both ends. A loop, not
+ *  a pattern: a pattern for the trailing run backtracks over every run inside a line (review, PR 2509). */
+const isSpace = (char: string) => char === '\t' || /\p{Zs}/u.test(char);
+function trimSpaces(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && isSpace(text[start])) start++;
+  while (end > start && isSpace(text[end - 1])) end--;
+  return text.slice(start, end);
+}
+
+/** The characters a pattern's `.` does not match. */
+const LINE_END = /[\n\r\u2028\u2029]/;
+/** What `^<marker>\s+(.+)$` captures from `line` after a marker of `length` characters, or null
+ *  when it does not match; found in one pass, where the pattern backtracks over a long run of spaces. */
+function textAfter(line: string, length: number): string | null {
+  let end = length;
+  while (end < line.length && /\s/.test(line[end])) end++;
+  // All whitespace: `\s+` gives back its last character for `.+`, so it needs two.
+  if (end === line.length) end -= 1;
+  if (end <= length) return null;
+  const text = line.slice(end);
+  return LINE_END.test(text) ? null : text;
+}
+
+/** `^(#{1,6})\s+(.+)$`: the level and text, or null. */
+function headingOf(line: string): { level: number; text: string } | null {
+  const level = /^#*/.exec(line)![0].length;
+  const text = level >= 1 && level <= 6 ? textAfter(line, level) : null;
+  return text === null ? null : { level, text };
+}
+
+/** `^(\d+[.)])\s+(.+)$`: the marker as written and the text, or null. */
+function numberedOf(line: string): { marker: string; text: string } | null {
+  const marker = /^\d+[.)]/.exec(line)?.[0];
+  const text = marker ? textAfter(line, marker.length) : null;
+  return marker && text !== null ? { marker, text } : null;
+}
 
 /** A table row's cells, 'separator' for an alignment row, or null for a line that is no table row. */
 function tableRow(raw: string, edges: BlockRules['tableEdges']): string[] | 'separator' | null {
@@ -82,18 +117,18 @@ export function documentBlocks(markdown: string, title: string | null, rules: Bl
       open = null;
       continue;
     }
-    const heading = /^(#{1,6})\s+(.+)$/.exec(line);
-    const bullet = (rules.trimLines ? /^[-*+]\s+(.+)$/ : /^[-*+]\s+([\s\S]*)$/).exec(line);
-    const numbered = /^(\d+[.)])\s+(.+)$/.exec(line);
+    const heading = headingOf(line);
+    // iPhone `^[-*+]\s+(.+)$`; web `^[-*+]\s+([\s\S]*)$`, which never backtracks.
+    const bullet = '-*+'.includes(line[0]) ? (rules.trimLines ? textAfter(line, 1) : /^.\s+([\s\S]*)$/.exec(line)?.[1] ?? null) : null;
+    const numbered = numberedOf(line);
     if (heading) {
-      open = start({ kind: 'heading', level: heading[1].length, text: heading[2] });
-    } else if (bullet) {
-      if (open?.kind === 'bullets') open.items.push(bullet[1]);
-      else open = start({ kind: 'bullets', items: [bullet[1]] });
+      open = start({ kind: 'heading', ...heading });
+    } else if (bullet !== null) {
+      if (open?.kind === 'bullets') open.items.push(bullet);
+      else open = start({ kind: 'bullets', items: [bullet] });
     } else if (numbered) {
-      const item = { marker: numbered[1], text: numbered[2] };
-      if (open?.kind === 'numbered') open.items.push(item);
-      else open = start({ kind: 'numbered', items: [item] });
+      if (open?.kind === 'numbered') open.items.push(numbered);
+      else open = start({ kind: 'numbered', items: [numbered] });
     } else {
       open = null;
       if (rules.joinParagraphs) paragraph.push(line);

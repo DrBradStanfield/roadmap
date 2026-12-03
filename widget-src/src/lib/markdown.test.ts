@@ -172,6 +172,11 @@ describe('renderDocumentMarkdown — the dangerouslySetInnerHTML boundary (US-14
     expect(result).not.toContain('onmouseover="');
   });
 
+  it('draws a numbered marker only when it is digits and "." or ")"; HTML before the dot stays an escaped paragraph', () => {
+    expect(renderDocumentMarkdown('1<img src=x onerror=alert(1)>. x', null)).toBe('<p>1&lt;img src=x onerror=alert(1)&gt;. x</p>');
+    expect(renderDocumentMarkdown('12) x', null)).toBe('<ol class="md-numbered">\n<li><span class="md-marker">12)</span> x</li>\n</ol>');
+  });
+
   it('compares the title on the raw text: an HTML heading stays escaped unless it repeats the title', () => {
     expect(renderDocumentMarkdown(`# ${attack}\nText`, 'Letter')).toBe(`<h2>${escaped}</h2>\n<p>Text</p>`);
     expect(renderDocumentMarkdown(`# ${attack}\nText`, attack)).toBe('<p>Text</p>');
