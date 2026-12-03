@@ -68,7 +68,7 @@
   on iOS WebKit <15.4 → hasOwnProperty.call, floors kept at ES2020). app/ is
   still ungated — a standing task.
 - `[noise][server]` 2026-08-23, sharpened 12-01 — Probe errors: OAuth `exitIframe=javascript:`
-  → "Refusing to redirect"; misses → "No route matches URL" (72 pools all: read each new event),
+  → "Refusing to redirect"; misses → "No route matches URL" (72 and 7X: read each new event),
   POST / → 76, OPTIONS → 7F. Sentry keeps only host/UA/content-type/length/accept
   (instrument-scrub KEPT_HEADERS): no Origin, no ACRM, no body. Wontfix ONLY if unsigned AND
   a named tool UA (curl, Go-http-client, fasthttp, l9scan) or a secret/config/GraphQL guess
