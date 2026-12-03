@@ -7,18 +7,20 @@ import XCTest
 /// map) are a copy of health-core's `planRows`, kept until every app in use reads the engine's own.
 /// This pins the copy: for every case in the table generated from planRows
 /// (packages/health-core/src/__fixtures__/plan-rows-cases.json, made by
-/// widget-src/src/components/plan-rows-cases.test.ts and copied here by ios/scripts/build-engine.mjs),
+/// ios/engine/plan-rows-cases.test.ts and copied here by ios/scripts/build-engine.mjs),
 /// the page is built from the engine's answers for the case's record at the table's instant, and each
 /// row is compared as the tab draws it (MyDataView+Sections.swift). A case count or table hash other
 /// than this one fails, so a changed table is never passed unread; plan-rows-cases.test.ts checks
 /// the hash against the committed table, so CI fails when the table changes and this pin does not.
+/// CI only compiles this test; it passed on a Mac on 2026-12-04, in UTC and Pacific/Auckland, against
+/// the table pinned below.
 @MainActor
 final class PlanRowsPinTests: XCTestCase {
     private typealias Row = [String: Any]
-    /// The records this copy was checked against; a table with more or fewer fails.
+    /// The records in the table this test last passed against; a table with more or fewer fails.
     private let portedCases = 37
-    /// SHA-256 of the table file's bytes this copy was checked against. After a regenerated table,
-    /// check the copy against each changed case, then update this pin.
+    /// SHA-256 of the table file's bytes this test last passed against. After a regenerated table,
+    /// run this test against it, then update this pin.
     static let tableSHA256 = "17f36ebb4868f9482db0aabde40fe34bb22f2d566335264cc18481ade8e7ffd5"
 
     private func table() throws -> Row {

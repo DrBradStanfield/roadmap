@@ -21,8 +21,6 @@ import { monthYear } from '../lib/my-data-rows';
 import { SectionIcon, type SectionKey } from './icons';
 import type { ApiLabValue } from '../lib/api-types';
 
-export { LAB_EGFR, type ValueSubject };
-
 /** A metric's line colour on its row and its page's chart; a lab test's (null) is one shared slate. */
 export const tintOf = (metric: string | null) => (metric && TINT[metric]) || LAB_TINT;
 

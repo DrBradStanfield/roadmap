@@ -10,12 +10,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { planRows, tileGrade, TILE_PAGES, type PlanRowsInput } from '@roadmap/health-core/plan-rows';
-import { planTopics } from '@roadmap/health-core/plan-topics';
-import type { StatTile } from '@roadmap/health-core/stat-tiles';
-import { historyJson, screenJson } from '../../../ios/engine/entry';
-import type { MetricHistory } from '../../../ios/engine/my-data-forms';
-import { NOW, RECORDS } from './plan-records.fixture';
+import { planRows, tileGrade, TILE_PAGES, type PlanRowsInput } from '../../packages/health-core/src/plan-rows';
+import { planTopics } from '../../packages/health-core/src/plan-topics';
+import type { StatTile } from '../../packages/health-core/src/stat-tiles';
+import { historyJson, screenJson } from './entry';
+import type { MetricHistory } from './my-data-forms';
+import { NOW, RECORDS } from '../../widget-src/src/components/plan-records.fixture';
 
 const DEVICE = 'plan-rows-pin';
 type Row = { metric: string; series?: string | null; latest: { day: string } | null };
@@ -60,11 +60,11 @@ describe('the plan rows the iPhone is pinned to (US-62 AC49)', () => {
     expect(cases.some((c) => c.whtr?.previous)).toBe(true);
     expect(cases.some((c) => c.weightTarget)).toBe(true);
     await expect(JSON.stringify({ now: NOW, tilePages: TILE_PAGES, lipidOrder, cases }, null, 1) + '\n')
-      .toMatchFileSnapshot('../../../packages/health-core/src/__fixtures__/plan-rows-cases.json');
+      .toMatchFileSnapshot('../../packages/health-core/src/__fixtures__/plan-rows-cases.json');
   });
 
   it('the Swift copy was checked against this table (PlanRowsPinTests tableSHA256)', () => {
-    const repo = join(__dirname, '../../..');
+    const repo = join(__dirname, '../..');
     const hash = createHash('sha256').update(readFileSync(join(repo, 'packages/health-core/src/__fixtures__/plan-rows-cases.json'))).digest('hex');
     const swift = readFileSync(join(repo, 'ios/HealthRoadmapTests/PlanRowsPinTests.swift'), 'utf8');
     expect(/static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1], 'the table changed: check the Swift copy against each changed case, then update tableSHA256').toBe(hash);
