@@ -12,8 +12,8 @@ Connect retention as the signal, existing users skip). The story is US-54 in
 ## The problem
 
 Today a new user sees one welcome screen, taps "Get started", and lands on the full
-data form. It has about thirty rows. Nothing says which ones the plan needs. A person who
-fills in nothing gets "Your plan needs a few details" on the plan tab.
+My data (now My health) form. It has about thirty rows. Nothing says which ones the plan needs. A person who
+fills in nothing gets "Your plan needs a few details" on My plan (now My health).
 
 The plan runs on height alone (health-core's one `PlanError` asks for it; US-07 AC8,
 2026-10-31). Sex adds the healthy weight, protein target, a calculated eGFR, the HDL
@@ -182,8 +182,8 @@ tests heading. The list below is the 2026-10-25 tour, kept for its reasons.
 1. **The snapshot**, one tip for the whole row of tiles: "A snapshot of your health. Tap
    any tile to learn more." Every tile opens its "what it is" line, for good.
 2. **The first Foundation card**: "Start here. Each step comes with the reason and the
-   evidence." The plan tab scrolls the card into view when the tip is due.
-3. **Blood tests, on the data tab**: "The more data you add, the more personal your plan. You
+   evidence." My plan (now My health) scrolls the card into view when the tip is due.
+3. **Blood tests, on My data (now My health)**: "The more data you add, the more personal your plan. You
    can upload lab reports to fill these in for you." Its action, "Add a lab report",
    opens the lab upload.
 
