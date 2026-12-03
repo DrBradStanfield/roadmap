@@ -17,7 +17,8 @@ import {
   METRIC_TYPES,
 } from './validation';
 import { MEDICATION_KEYS } from './upsert-schemas';
-import { mergeFiles, stampFields } from './merge';
+import { mergeFiles } from './merge';
+import { stampFields } from './merge-fields';
 import { migrateFile } from './migrate';
 import {
   createEmptyFile,
