@@ -858,12 +858,10 @@
   font-size: 12px;
   padding: 2px 10px;
   cursor: pointer;
-}
-.suggestion-dismiss:hover { color: var(--color-text-heading); }
-/* 44px to press on every width (live test 2026-11-06: 21px on desktop). */
-.suggestion-dismiss {
+  /* 44px to press on every width (live test 2026-11-06: 21px on desktop). */
   min-height: 44px;
 }
+.suggestion-dismiss:hover { color: var(--color-text-heading); }
 .health-tool .supplement-remove {
   min-width: 44px;
   min-height: 44px;
@@ -2396,6 +2394,9 @@
   border-top: 1px solid var(--color-gray-border);
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .doc-delete-btn {
@@ -4111,12 +4112,6 @@
   margin-top: 1px;
 }
 .bt-cell-draft-date .bt-draft-date-icon { color: var(--color-brand-text); }
-.bt-cell-draft-date .bt-date-day {
-  color: var(--color-brand-text);
-}
-.bt-cell-draft-date .bt-date-year {
-  color: var(--color-brand-text);
-}
 .bt-cell-draft-date svg { color: var(--color-brand-text); flex-shrink: 0; }
 .bt-draft-date-icon { margin-top: 2px; }
 .bt-date-hidden-icon {
@@ -4679,7 +4674,6 @@
 }
 
 /* --- View-original in the document lightbox (v2 archive) --- */
-.doc-lightbox-footer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .doc-view-original-btn {
   background: #fff; color: var(--color-brand-text); border: 1px solid var(--color-brand); border-radius: 8px;
   font-size: 13px; font-weight: 600; padding: 8px 14px; cursor: pointer;
@@ -4807,6 +4801,7 @@
 .about-row {
   display: flex;
   gap: 10px;
+  min-height: 48px;
 }
 .md-row,
 .about-row {
@@ -4883,9 +4878,6 @@
   font-size: 15px;
 }
 /* US-62 AC12: About you as rows; a tap opens the field in the row's place. */
-.about-row {
-  min-height: 48px;
-}
 .about-row-label {
   flex: 1 1 auto;
   font-size: 15px;
@@ -5451,8 +5443,6 @@
   border: 0;
   border-radius: 10px;
   background: var(--bt-ink-50);
-}
-.mh-row-suggestion {
   margin: 8px 0 16px;
   padding: 10px 12px;
 }
