@@ -1842,6 +1842,8 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   health-core's own (`createEmptyFile`, `updateProfile`, `stampProfile`,
   `appendMeasurement`, `correctValue`, `upsertMedication`, `upsertSupplement`), with
   values in the user's units (US-25 AC7). Not yet through `RecordSession.edit` (D4).
+- `engine/lab-adds.ts`: the add sheet's lab adds (`labAdd`, `labAddName`), health-core's
+  `addLabValue`, called by `applyEdit` in `my-data.ts`.
 - `engine/blood-pressure.ts`: the `bloodPressure` edit (both halves or neither) and the
   paired history (D11). Tested by `engine/blood-pressure.test.ts`.
 - `engine/my-data-forms.ts`: the medication, screening and supplement questions
