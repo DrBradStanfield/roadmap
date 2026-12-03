@@ -2578,8 +2578,8 @@
       "dose": true,
       "accepts": {
         "pressure": false,
-        "value": false,
-        "dose": false
+        "value": true,
+        "dose": true
       }
     },
     {
@@ -2605,8 +2605,8 @@
       "dose": true,
       "accepts": {
         "pressure": false,
-        "value": false,
-        "dose": false
+        "value": true,
+        "dose": true
       }
     },
     {
@@ -2632,8 +2632,8 @@
       "dose": true,
       "accepts": {
         "pressure": false,
-        "value": false,
-        "dose": false
+        "value": true,
+        "dose": true
       }
     },
     {
@@ -2659,8 +2659,8 @@
       "dose": true,
       "accepts": {
         "pressure": false,
-        "value": false,
-        "dose": false
+        "value": true,
+        "dose": true
       }
     },
     {
@@ -2740,7 +2740,7 @@
       "dose": false,
       "accepts": {
         "pressure": false,
-        "value": false,
+        "value": true,
         "dose": false
       }
     },
@@ -2793,9 +2793,9 @@
       ],
       "dose": true,
       "accepts": {
-        "pressure": false,
-        "value": false,
-        "dose": false
+        "pressure": true,
+        "value": true,
+        "dose": true
       }
     },
     {

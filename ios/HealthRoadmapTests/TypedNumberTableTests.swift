@@ -15,7 +15,7 @@ final class TypedNumberTableTests: XCTestCase {
     private let portedCases = 104
     /// SHA-256 of the table file's bytes this port was checked against. After a regenerated table,
     /// check the port against each changed case, then update this pin.
-    static let tableSHA256 = "fa6a906876ade361ecf139e55679d760d065b5cde42689775346c7b930077600"
+    static let tableSHA256 = "d104e72afc22ca36aeb7f2af0d9c91fd8931e3e8309b294b467923c61e541ad8"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "typed-number-cases", withExtension: "json"),

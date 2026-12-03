@@ -31,4 +31,8 @@ describe('US-05 AC7: the region is read from its subtag', () => {
     expect(detectUnitSystem('es-419', 'America/Mexico_City')).toBe('si');
     expect(detectUnitSystem('my-MM', 'Asia/Yangon')).toBe('conventional');
   });
+
+  it('known limit: a language-extension subtag hides the region', () => {
+    expect(detectUnitSystem('zh-cmn-Hans-US', 'America/New_York')).toBe('si');
+  });
 });

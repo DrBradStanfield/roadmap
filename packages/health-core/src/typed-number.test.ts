@@ -28,7 +28,14 @@ describe('US-25 AC39: what a number box takes as it is typed', () => {
     ['-5', false, false, false],
     [' 5', false, false, false],
     ['5a', false, false, false],
-    ['٥', false, false, false],
+    // An Arabic or Persian keypad's digits and decimal mark count as their ASCII twins.
+    ['٥', true, true, true],
+    ['۸۰', true, true, true],
+    ['١٢٫٥', false, true, true],
+    ['١٢٣٤٥٦', false, false, false],
+    ['١٫٢٣٤', false, true, false],
+    ['５', false, false, false],
+    ['१', false, false, false],
   ])('%j: pressure %s, value %s, dose %s', (text, pressure, value, dose) => {
     expect(acceptsTyped(text, 'pressure')).toBe(pressure);
     expect(acceptsTyped(text, 'value')).toBe(value);

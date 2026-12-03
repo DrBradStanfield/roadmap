@@ -3,6 +3,7 @@
 // written here once; a keystroke guard cannot wait on the async engine, so each native
 // client holds its own copy (iPhone: TypedNumber.swift), pinned to these by
 // __fixtures__/typed-number-cases.json (typed-number-cases.test.ts).
+import { asciiDigits } from './parseNumber';
 import { SUPPLEMENT_DOSE_DECIMALS, SUPPLEMENT_DOSE_MAX } from './supplement-dose';
 
 /** Per box: most digits before the decimal mark, most after it (0: no mark), and the
@@ -18,12 +19,14 @@ export const TYPED_NUMBER_FIELDS = {
 
 export type TypedNumberField = keyof typeof TYPED_NUMBER_FIELDS;
 
-/** Whether `text` fits `field` as typed: ASCII digits, at most one decimal mark of either
- *  kind (none where the field has no decimals), and no more digits or value than it holds.
+/** Whether `text` fits `field` as typed: digits, at most one decimal mark of either kind
+ *  (none where the field has no decimals), and no more digits or value than it holds. An
+ *  Arabic or Persian keypad's digits and decimal mark count as the reader maps them
+ *  (`asciiDigits`), so a box takes what it can read.
  *  Anything else is refused, never rewritten: a rewrite could turn "1,234.5" into another number. */
 export function acceptsTyped(text: string, field: TypedNumberField): boolean {
   const spec: { whole: number; decimals: number; limit?: number } = TYPED_NUMBER_FIELDS[field];
-  const parts = text.split(/[.,]/);
+  const parts = asciiDigits(text).split(/[.,]/);
   if (parts.length > (spec.decimals > 0 ? 2 : 1) || !parts.every((part) => /^[0-9]*$/.test(part))) return false;
   if (parts[0].length > spec.whole || (parts[1]?.length ?? 0) > spec.decimals) return false;
   return spec.limit === undefined || !(Number(parts.join('.')) > spec.limit);

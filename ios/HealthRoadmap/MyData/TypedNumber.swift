@@ -26,11 +26,12 @@ struct TypedNumber {
     static let doseRefused = "Enter a dose greater than 0 and no more than 99999, with up to two decimal places. This dose was not saved."
 
     /// Whether `text` fits this field: health-core's `acceptsTyped` (typed-number.ts);
-    /// TypedNumberTableTests replays its cases (US-25 AC39). Anything
+    /// TypedNumberTableTests replays its cases (US-25 AC39). Arabic-Indic digits and the
+    /// Arabic decimal mark count as `read` maps them, so a box takes what it can read. Anything
     /// else is refused, never rewritten: a rewrite could turn a paste of "1,234.5" into a
     /// different number (review R2).
     func accepts(_ text: String) -> Bool {
-        let parts = text.split(separator: /[.,]/, maxSplits: 2, omittingEmptySubsequences: false)
+        let parts = Self.asciiDigits(text).split(separator: /[.,]/, maxSplits: 2, omittingEmptySubsequences: false)
         guard parts.count <= (decimals > 0 ? 2 : 1),
               parts.allSatisfy({ $0.allSatisfy { $0.isASCII && $0.isNumber } })
         else { return false }
@@ -131,17 +132,22 @@ extension TypedNumber {
     /// Arabic-Indic digits and the Arabic decimal mark as ASCII, then JavaScript's `trim`.
     /// A comma is kept: `read` decides what it means.
     private static func ascii(_ text: String) -> String {
-        var scalars = text.unicodeScalars.map { scalar -> Unicode.Scalar in
+        var scalars = Array(asciiDigits(text).unicodeScalars)[...]
+        while let first = scalars.first, isJavaScriptSpace(first) { scalars.removeFirst() }
+        while let last = scalars.last, isJavaScriptSpace(last) { scalars.removeLast() }
+        return String(String.UnicodeScalarView(scalars))
+    }
+
+    /// health-core's `asciiDigits`: Arabic-Indic and extended digits and the Arabic decimal mark as ASCII.
+    private static func asciiDigits(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.map { scalar -> Unicode.Scalar in
             switch scalar.value {
             case 0x0660...0x0669: Unicode.Scalar(scalar.value - 0x0660 + 0x30)!
             case 0x06F0...0x06F9: Unicode.Scalar(scalar.value - 0x06F0 + 0x30)!
             case 0x066B: "."
             default: scalar
             }
-        }[...]
-        while let first = scalars.first, isJavaScriptSpace(first) { scalars.removeFirst() }
-        while let last = scalars.last, isJavaScriptSpace(last) { scalars.removeLast() }
-        return String(String.UnicodeScalarView(scalars))
+        }))
     }
 
     /// What JavaScript's `trim` removes: its WhiteSpace and LineTerminator.
