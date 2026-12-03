@@ -139,7 +139,7 @@ extension TypedNumber {
     }
 
     /// health-core's `asciiDigits`: Arabic-Indic and extended digits and the Arabic decimal mark as ASCII.
-    private static func asciiDigits(_ text: String) -> String {
+    static func asciiDigits(_ text: String) -> String {
         String(String.UnicodeScalarView(text.unicodeScalars.map { scalar -> Unicode.Scalar in
             switch scalar.value {
             case 0x0660...0x0669: Unicode.Scalar(scalar.value - 0x0660 + 0x30)!

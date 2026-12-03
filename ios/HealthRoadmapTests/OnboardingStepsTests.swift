@@ -162,6 +162,21 @@ final class OnboardingStepsTests: XCTestCase {
         XCTAssertEqual(box.text, "80")
     }
 
+    /// US-25 AC39: feet and inches typed on an Arabic or Persian keypad read as their ASCII
+    /// twins, as the boxes take them; empty inches still mean 0.
+    func testFeetAndInchesReadArabicIndicDigits_US25_AC39() {
+        func height(_ feet: String, _ inches: String) -> MyData.FeetInches? {
+            var box = TypedAnswer(metric: "height", us: true)
+            (box.feet, box.inches) = (feet, inches)
+            return box.feetInches
+        }
+        XCTAssertEqual(height("5", "11"), MyData.FeetInches(feet: 5, inches: 11))
+        XCTAssertEqual(height("\u{0665}", "\u{0661}\u{0661}"), height("5", "11"))
+        XCTAssertEqual(height("\u{06F5}", "\u{06F1}\u{06F1}"), height("5", "11"))
+        XCTAssertEqual(height("\u{0665}", ""), MyData.FeetInches(feet: 5, inches: 0))
+        XCTAssertNil(height("", "11"))
+    }
+
     /// A weight typed in lb is saved as the right number in the units the edit reads.
     func testATypedWeightIsSavedInTheEditsUnits_AC6() async {
         var weight = TypedAnswer(metric: "weight", us: true)
