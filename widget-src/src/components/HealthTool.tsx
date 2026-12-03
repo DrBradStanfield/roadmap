@@ -1,18 +1,16 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { calculateHealthResults } from '@roadmap/health-core/calculations';
 import { unreadableNote } from '@roadmap/health-core/readable-rows';
-import { planBasisOf } from '@roadmap/health-core/plan-basis';
 import { gradingOf } from '@roadmap/health-core/row-grade';
-import { validateHealthInputs, getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
-import { planInputsFrom, withLabEgfr, labEgfrOf } from '@roadmap/health-core/plan';
-import { type SuggestionInputs, type AlcoholAnswer, type HealthInputs, isSex } from '@roadmap/health-core/types';
+import { getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
+import { withLabEgfr, labEgfrOf } from '@roadmap/health-core/plan';
+import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
+import { type AlcoholAnswer, type HealthInputs, isSex } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
-import { LONGITUDINAL_FIELDS, medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs, computeFormStage, weightStepOpen, withPsaMeasurement } from '@roadmap/health-core/mappings';
+import { LONGITUDINAL_FIELDS, medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs, computeFormStage, weightStepOpen } from '@roadmap/health-core/mappings';
 import { chatContextOf, type ChatContextPayload } from '@roadmap/health-core/chat-context';
 import { statTiles } from '@roadmap/health-core/stat-tiles';
 import { localDay, dayOf } from '@roadmap/health-core/merge';
-import { planPsa } from '@roadmap/health-core/measurement-history';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import type { MoveTestApi } from './MoveTestPanel';
 import type { VitalsPrefillFn } from './StartingInfoVitals';
@@ -344,27 +342,17 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
       return { results: null, isValid: false, validationErrors: null, planBasis: null };
     }
 
-    const validation = validateHealthInputs(planInputs, pressureDays);
+    // computePlan's own steps from inputs on (US-30 AC10): validate, strip, calculate, and the basis the form
+    // follows (US-06 AC5). One instant for the plan's cards and the screening questions (US-23 AC6c).
+    const now = new Date();
+    const plan = planFromInputs({
+      inputs: planInputs, pressureDays, unitSystem, medications: medicationsToInputs(medications),
+      screenings: screeningsToInputs(screenings, now), psaRows: history, unitOverrides: metricUnitOverrides, now,
+    });
     // Convert error messages to user's unit system (e.g., "20 kg" → "44 lbs")
-    const errors = validation.errors ? convertValidationErrorsToUnits(getValidationErrors(validation.errors), unitSystem) : null;
-    // health-core's one strip (US-07 AC11): refused fields left out so the rest still plans, a swapped pair marked.
-    const calcInputs: SuggestionInputs | null = planInputsFrom(planInputs, validation);
-    if (!calcInputs) {
-      return { results: null, isValid: false, validationErrors: errors, planBasis: null };
-    }
-
-    const now = new Date(); // one instant for the plan's cards and the screening questions (US-23 AC6c)
-    const healthResults = calculateHealthResults(
-      calcInputs,
-      unitSystem,
-      medicationsToInputs(medications),
-      // US-06 AC14: the prostate cards read the newest usable saved PSA, as computePlan does.
-      withPsaMeasurement(screeningsToInputs(screenings), planPsa(history, now, screeningsToInputs(screenings))),
-      metricUnitOverrides, now,
-    );
-    // The form follows the plan (US-06 AC5): its age, BMI, weight target, validated height, trigger and
-    // lipid marker; the screening questions and the upload gate read the cards' age (US-23 AC6c).
-    return { results: healthResults, isValid: true, validationErrors: errors, planBasis: planBasisOf(calcInputs, healthResults, now) };
+    const { errors } = plan.validation;
+    const validationErrors = errors ? convertValidationErrorsToUnits(getValidationErrors(errors), unitSystem) : null;
+    return { results: plan.results, isValid: !!plan.results, validationErrors, planBasis: plan.basis };
   }, [planInputs, pressureDays, unitSystem, medications, screenings, history, metricUnitOverrides]);
 
   const errors = validationErrors ?? NO_ERRORS; // the field errors, in the commit that made them

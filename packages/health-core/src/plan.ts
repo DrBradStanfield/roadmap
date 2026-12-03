@@ -7,7 +7,7 @@
  * `renderJson` is the agent-facing shape, and both surfaces return it.
  */
 import { currentValueRows, isActive, isCoreRow } from './blood-tests';
-import { calculateHealthResults, isKnownMinorOnDay, missingPlanInputs } from './calculations';
+import { isKnownMinorOnDay, missingPlanInputs } from './calculations';
 import { fileProfileToApi, fileScreeningRows } from './file-inputs';
 import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from './lab-catalog';
 import {
@@ -17,11 +17,11 @@ import {
   measurementsToInputs,
   medicationsToInputs,
   screeningsToInputs,
-  withPsaMeasurement,
   type ApiMeasurement,
 } from './mappings';
-import { latestActivePerMetric, planPsa } from './measurement-history';
+import { latestActivePerMetric } from './measurement-history';
 import { cmpStr, dayOf, localDay } from './merge';
+import { planFromInputs } from './plan-from-inputs';
 import { refLineFor } from './reference-hints';
 import { computeReminderSchedule, type ReminderScheduleItem } from './reminder-schedule';
 import { REPO_URL, SCHEMA_URL } from './repo-links';
@@ -30,10 +30,13 @@ import {
   LIMIT_NOT_GRADED, comparatorOf, egfrAsPrinted, formatValue, limitOf, limitSIText, withComparator, withoutLimit, withRowValue,
   type Comparator, type InputLimit, type LimitField,
 } from './lab-limits';
-import type { CreatinineDay, HealthInputs, HealthResults, MedicationInputs, ScreeningInputs, SuggestionInputs } from './types';
+import type { CreatinineDay, HealthInputs, HealthResults, MedicationInputs, ScreeningInputs } from './types';
 import { UNIT_DEFS, unitSystemOf, type MetricType, type UnitSystem } from './units';
 import { formatGradedReading, formatGradedValue, getDisplayLabel } from './units-display';
-import { getValidationErrors, PRESSURE_ORDER, sanitizeInputs, validateHealthInputs } from './validation';
+import { getValidationErrors, sanitizeInputs } from './validation';
+
+// The strip every plan caller shares lives beside the plan from inputs; its importers read it here too.
+export { planInputsFrom } from './plan-from-inputs';
 
 /**
  * Whether the repository is public, so agent-facing text may link to it.
@@ -252,30 +255,11 @@ export interface Plan extends PlanInputs {
 export const PRESSURE_EXCLUDED = 'the top number is not above the bottom one, so the plan ignores this day’s blood pressure';
 
 /**
- * What the plan computes from (US-07 AC11): the inputs with every field
- * validation refused left out, so the rest still plans. A pair left out as
- * swapped is marked `pressureOrder`, which turns the blood pressure prompt
- * into "check your reading". Null when the height itself is refused: no plan.
- * The plan, the web form and the iPhone all strip through this one rule.
- */
-export function planInputsFrom(inputs: Partial<HealthInputs>, validation: ReturnType<typeof validateHealthInputs>): SuggestionInputs | null {
-  const issues = validation.errors?.issues ?? [];
-  const invalid = new Set(issues.map((i) => String(i.path[0])));
-  if (invalid.has('heightCm')) return null;
-  const stripped: Record<string, unknown> = { ...inputs };
-  let limits = inputs.limits;
-  // A field left out goes with its limit (US-12 AC20): an inverted pressure printed as a limit too.
-  for (const field of invalid) { stripped[field] = undefined; limits = withoutLimit(limits, field).limits; }
-  if (limits) stripped.limits = limits; else delete stripped.limits;
-  if (issues.some((i) => i.message === PRESSURE_ORDER)) stripped.pressureOrder = true;
-  return stripped as unknown as SuggestionInputs;
-}
-
-/**
  * The whole plan. Invalid fields are stripped before calculating (the widget
  * does the same), so one bad number costs its own suggestion, not the report.
  * `unitOverrides`: per-metric display units, the web's per-field toggles (US-05), so a
  * target reads in the unit the person chose for that test; absent, `unitSystem` throughout.
+ * From inputs on, the web page's own steps (planFromInputs, US-30 AC10).
  */
 export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): Plan {
   const derived = derivePlanInputs(file, now);
@@ -284,17 +268,21 @@ export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?:
     return row ? dayOf(row.recordedAt) : null;
   };
 
-  const validation = validateHealthInputs(derived.inputs, { systolicBp: day('systolic_bp'), diastolicBp: day('diastolic_bp') }, now);
-  // Sex is not required (US-07 AC8): a bad one is stripped like any field, and `needsSex` says what it costs.
-  const planInputs = planInputsFrom(derived.inputs, validation);
-  if (!planInputs) {
+  // `needsSex` says what a missing sex costs. US-06 AC14: the prostate cards read the newest usable saved PSA; `screenings` stays the record's answers.
+  const plan = planFromInputs({
+    inputs: derived.inputs, pressureDays: { systolicBp: day('systolic_bp'), diastolicBp: day('diastolic_bp') },
+    unitSystem: derived.unitSystem, medications: derived.medications, screenings: derived.screenings,
+    psaRows: currentValueRows(file) as ApiMeasurement[], unitOverrides, now,
+  });
+  const { validation } = plan;
+  if (!plan.kept) {
     throw new PlanError(
       `This record has no usable height (${getValidationErrors(validation.errors!).heightCm})`,
       'The plan needs it. Ask the user for their height and set it on the record — with `update_profile` if you ' +
         'have it, otherwise in the app — then run this again.',
     );
   }
-  const { pressureOrder, ...inputs } = planInputs;
+  const { pressureOrder, ...inputs } = plan.kept;
   return {
     ...derived,
     inputs,
@@ -302,10 +290,7 @@ export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?:
     ...(pressureOrder ? { pressureOrder } : {}),
     generatedAt: now.toISOString(),
     today: localDay(now),
-    // US-06 AC14: the prostate cards read the newest usable saved PSA; `screenings` above stays the record's answers.
-    results: calculateHealthResults(planInputs, derived.unitSystem, derived.medications,
-      withPsaMeasurement(derived.screenings, planPsa(currentValueRows(file) as ApiMeasurement[], now, derived.screenings)),
-      unitOverrides, now),
+    results: plan.results,
     due: computeReminderSchedule(file, now),
     labs: derivePlanLabs(file),
   };
