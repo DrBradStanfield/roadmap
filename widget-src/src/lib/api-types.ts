@@ -11,6 +11,7 @@
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import type { DocumentType } from '@roadmap/health-core/validation';
+import type { DocumentView } from '@roadmap/health-core/document-save';
 import type { ApiMeasurement, ApiMedication, ApiScreening } from '@roadmap/health-core/mappings';
 import type { MedicationChange } from '@roadmap/health-core/medication-annotations';
 import type { MeasurementRefusal } from '@roadmap/health-core/record-edits';
@@ -37,7 +38,7 @@ export interface LatestMeasurementsResult {
   /** Reminder notification preferences. */
   reminderPreferences: ApiReminderPreference[];
   /** Active health documents — for the home panel + upload-review dup index. */
-  documents: ApiDocument[];
+  documents: DocumentView[];
 }
 
 export type AddMeasurementResult =
@@ -144,24 +145,6 @@ export interface ApiLabValue {
   createdAt: string;
   /** Printed as a limit: `value` is its bound (US-12 AC20). */
   comparator?: Comparator;
-}
-
-/** Saved document from the API */
-export interface ApiDocument {
-  id: string;
-  documentType: string;
-  title: string;
-  documentDate: string | null;
-  contentMd: string;
-  metadata: Record<string, unknown>;
-  sourceFileName: string | null;
-  createdAt: string;
-  /** Path of the archived original in the user's own cloud (v2 local-first only). */
-  fileRef?: string | null;
-  /** 'sha256-<hex>' of the original's bytes — ONE dedup key with the connector (US-35 AC6). */
-  contentHash?: string | null;
-  /** The original's stored type, as the row holds it; it decides a preview when the ref has no extension (US-14 AC14). */
-  mimeType?: string | null;
 }
 
 /** The upload's quota preflight. Only `quota`, the server's daily limit, names

@@ -10,7 +10,8 @@
 //   a deleted document leaves the list (dropDocument).
 import { useCallback, useMemo, useState } from 'react';
 import { BLOOD_TEST_METRICS, VITAL_METRICS, type ApiMeasurement, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
-import type { ApiDocument, ApiLabValue, ApiSupplement } from '../lib/api-types';
+import type { DocumentView } from '@roadmap/health-core/document-save';
+import type { ApiLabValue, ApiSupplement } from '../lib/api-types';
 import { loadAllHistorySync, loadLabValuesSync } from '../lib/roadmap-data';
 
 const sameRows = (a: ApiMeasurement[], b: ApiMeasurement[]) =>
@@ -21,7 +22,7 @@ export interface RecordLists {
   medications: ApiMedication[];
   screenings: ApiScreening[];
   supplements?: ApiSupplement[];
-  documents: ApiDocument[];
+  documents: DocumentView[];
 }
 
 /** The row under `key`, rebuilt from the one it replaces (if any), or added at the end. */
@@ -40,7 +41,7 @@ export function useRecordState(initialPrevious: () => ApiMeasurement[]) {
   const [history, setHistory] = useState<ApiMeasurement[]>(loadAllHistorySync);
   const bloodTestHistory = useMemo(() => history.filter(r => BLOOD_TEST_METRICS.includes(r.metricType)), [history]);
   const vitalsHistory = useMemo(() => history.filter(r => VITAL_METRICS.includes(r.metricType)), [history]);
-  const [documentHistory, setDocumentHistory] = useState<ApiDocument[]>([]);
+  const [documentHistory, setDocumentHistory] = useState<DocumentView[]>([]);
   const [labValueHistory, setLabValueHistory] = useState<ApiLabValue[]>(() => loadLabValuesSync() ?? []);
   const [medications, setMedications] = useState<ApiMedication[]>([]);
   const [screenings, setScreenings] = useState<ApiScreening[]>([]);

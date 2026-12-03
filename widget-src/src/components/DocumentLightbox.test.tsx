@@ -9,12 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DocumentLightbox, deleteTransition, originalTransition, type DeleteStep, type OriginalView } from './DocumentLightbox';
 import { deleteDocument, readDocumentFile } from '../lib/roadmap-data';
-import type { ApiDocument } from '../lib/api-types';
+import type { DocumentView } from '@roadmap/health-core/document-save';
 
 vi.mock('../lib/roadmap-data', () => ({ readDocumentFile: vi.fn(), deleteDocument: vi.fn(), getShownErase: () => 'erase-shown' }));
 vi.mock('../lib/useIsMobile', () => ({ useIsMobile: () => false }));
 
-const doc = (fileRef: string, mimeType: string | null = null): ApiDocument => ({
+const doc = (fileRef: string, mimeType: string | null = null): DocumentView => ({
   id: 'd1', documentType: 'other', title: 'Scan', documentDate: '2024-06-01', contentMd: 'text',
   metadata: {}, sourceFileName: 'scan', createdAt: '2024-06-01T00:00:00Z', fileRef, contentHash: 'sha256-x', mimeType,
 });
