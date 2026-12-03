@@ -116,6 +116,16 @@ async function refreshOn401<T>(call: (force: boolean) => Promise<T>): Promise<T>
   }
 }
 
+/** Whether the next token ask must force a refresh (S57b): 'owed' after a 401 refreshOn401 did not
+ *  retry. A call claims an owed refresh when it asks, before its await, so a call already waiting on
+ *  a token never pays it off; a claimed ask that fails owes it again (US-25 AC38). */
+type RefreshState = { kind: 'current' } | { kind: 'owed' };
+type RefreshEvent = { type: 'unretried-401' } | { type: 'claimed' } | { type: 'claim-failed' };
+
+export function refreshTransition(_state: RefreshState, event: RefreshEvent): RefreshState {
+  return { kind: event.type === 'claimed' ? 'current' : 'owed' };
+}
+
 /** True when `error`, or an error it wraps (SyncManager rewraps), is a 401 refreshOn401 did not retry. */
 function refreshSkipped(error: unknown): boolean {
   for (let e = error, depth = 0; e instanceof Error && depth < 8; e = e.cause, depth++) if (REFRESH_SKIPPED.has(e)) return true;
@@ -135,8 +145,7 @@ export class PhoneCloudAdapter implements StorageAdapter {
   readonly id: Provider;
   readonly label: string;
   private current: { token: string; adapter: StorageAdapter } | null = null;
-  /** A 401 went unretried (refreshOn401): the next call asks for a fresh token first (S57b). */
-  private refreshNext = false;
+  private refresh: RefreshState = { kind: 'current' };
   /** Drive's record copies, kept across token refreshes (US-10 AC4a). */
   private readonly recordIds = new Set<string>();
 
@@ -194,15 +203,19 @@ export class PhoneCloudAdapter implements StorageAdapter {
       return await refreshOn401(async (force) => call(await this.adapter(force)));
     } catch (error) {
       // The failed write is not retried; the same error goes on, its mark intact.
-      if (refreshSkipped(error)) this.refreshNext = true;
+      if (refreshSkipped(error)) this.refresh = refreshTransition(this.refresh, { type: 'unretried-401' });
       throw error;
     }
   }
 
   /** One adapter per token, so Drive's file-id cache lives as long as the token. */
   private async adapter(force: boolean): Promise<StorageAdapter> {
-    const token = await accessToken(this.provider, force || this.refreshNext);
-    this.refreshNext = false;
+    const claimed = this.refresh.kind === 'owed';
+    if (claimed) this.refresh = refreshTransition(this.refresh, { type: 'claimed' });
+    const token = await accessToken(this.provider, force || claimed).catch((error: unknown) => {
+      if (claimed) this.refresh = refreshTransition(this.refresh, { type: 'claim-failed' });
+      throw error;
+    });
     if (this.current?.token !== token) {
       const options = { documents: 'write' } as const;
       // No oldest-first chat lookup: EngineHTTP.swift allows no orderBy (US-10 AC4a).
@@ -289,8 +302,12 @@ export class PhoneFileAdapter implements StorageAdapter {
   }
 }
 
+/** Every word `failureKind` answers. SyncProblem.Kind holds each one (sync-problem-kinds.test.ts). */
+export const FAILURE_KINDS = ['sign-in', 'too-new', 'storage-full', 'unreachable'] as const;
+type FailureKind = (typeof FAILURE_KINDS)[number];
+
 /** What went wrong, as one word Swift turns into plain words (SyncProblem.swift). */
-function failureKind(error: unknown): 'sign-in' | 'too-new' | 'storage-full' | 'unreachable' {
+function failureKind(error: unknown): FailureKind {
   if (error instanceof SignInError) return 'sign-in';
   // A 401 after an upload that may have landed was never retried on a fresh token, so signing
   // in again is not yet known to be needed: the next call refreshes first (S57b).
