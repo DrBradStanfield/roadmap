@@ -39,7 +39,7 @@ final class TypedNumberTableTests: XCTestCase {
     }
 
     /// US-25 AC39: each box takes as typed what health-core's `acceptsTyped` takes for its
-    /// field (each case's `accepts`), the rule the web's boxes call.
+    /// field (each case's `accepts`), the one written rule.
     func testTheTypingRuleIsHealthCores_US25_AC39() throws {
         for row in try XCTUnwrap(try table()["cases"] as? [Row]) {
             // Foundation's JSON reader drops a leading U+FEFF from a string (probed 2026-12-03),

@@ -7,8 +7,8 @@
  * reads nothing, commaQuestion. `dose` is whether isTypedSupplementDoseAllowed lets a dose box
  * save the text, and `doseRefused` the sentence it shows when not (US-06 AC27). The Swift test's `tableSHA256` must equal the committed
  * table's hash, so a table regenerated without checking the phone fails here, in CI, which
- * runs no Swift. `accepts` is acceptsTyped per field, the keystroke rule both clients
- * follow (TypedNumber.accepts on the phone). Arabic-Indic texts read as their ASCII twins
+ * runs no Swift. `accepts` is acceptsTyped per field, the keystroke rule
+ * (TypedNumber.accepts on the phone replays it). Arabic-Indic texts read as their ASCII twins
  * in the shared reader (US-25 AC39).
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift

@@ -1,6 +1,6 @@
 // US-25 AC17b, AC33, AC39: what each number box takes as it is typed. Field widths,
-// not clinical limits: the engine's range check still decides what is saved. The web's
-// boxes call this rule; a keystroke guard cannot wait on the async engine, so each native
+// not clinical limits: the engine's range check still decides what is saved. The rule is
+// written here once; a keystroke guard cannot wait on the async engine, so each native
 // client holds its own copy (iPhone: TypedNumber.swift), pinned to these by
 // __fixtures__/typed-number-cases.json (typed-number-cases.test.ts).
 import { SUPPLEMENT_DOSE_DECIMALS, SUPPLEMENT_DOSE_MAX } from './supplement-dose';

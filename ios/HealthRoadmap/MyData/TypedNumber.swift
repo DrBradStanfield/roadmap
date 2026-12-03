@@ -25,8 +25,8 @@ struct TypedNumber {
     /// and TypedNumberTableTests fail if it drifts.
     static let doseRefused = "Enter a dose greater than 0 and no more than 99999, with up to two decimal places. This dose was not saved."
 
-    /// Whether `text` fits this field: health-core's `acceptsTyped` (typed-number.ts), which
-    /// the web's boxes call; TypedNumberTableTests replays its cases (US-25 AC39). Anything
+    /// Whether `text` fits this field: health-core's `acceptsTyped` (typed-number.ts);
+    /// TypedNumberTableTests replays its cases (US-25 AC39). Anything
     /// else is refused, never rewritten: a rewrite could turn a paste of "1,234.5" into a
     /// different number (review R2).
     func accepts(_ text: String) -> Bool {

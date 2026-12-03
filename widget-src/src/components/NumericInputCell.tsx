@@ -17,7 +17,6 @@ import {
   type CellUnit,
   type Grading,
   blockBadNumericKeys,
-  refuseTypedPast,
   numericCellText,
   lineBreaksAsSpaces,
   hasNumericSyntax,
@@ -136,7 +135,6 @@ export function NumericInputCell({
         onChange(text);
       }}
       {...insertedText(value, text => onChange(numericCellText(text)))}
-      onBeforeInput={refuseTypedPast('value')}
       onKeyDown={e => { if (e.key === 'Enter') rangeWait.settle(); onKeyDown(e); }}
       onFocus={onFocus}
       onBlur={e => { rangeWait.settle(); onBlur?.(e); }}
