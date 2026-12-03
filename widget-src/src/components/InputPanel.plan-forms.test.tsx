@@ -101,5 +101,35 @@ describe("US-62 AC40: HealthTool's forms name exactly the sections InputPanel's 
   it.each(seeds)('seed %i: both ways', seed => {
     const rec = record(seed);
     expect(drawn(rec), JSON.stringify(rec)).toEqual(named(rec));
+    // Cancer screening's note (US-62 AC41) stands exactly where neither screening section draws.
+    expect(formsOf(rec).screeningNote !== null, JSON.stringify(rec)).toBe(!drawn(rec).some(id => SCREENING_IDS.includes(id)));
+  });
+});
+
+const SCREENING_IDS = ['cancer-screening', 'bone-density'];
+/** Answer sets that open or keep a group: lung past 80 (a stored LDCT answer, an abnormal CT), each group's own. */
+const ANSWER_SETS: Array<Array<[string, string]>> = [
+  [], [['lung_screening', 'annual_ldct']], [['lung_result', 'abnormal']], [['lung_smoking_history', 'former_smoker'], ['lung_pack_years', '25']],
+  [['dexa_screening', 'dexa_scan']], [['prostate_discussion', 'will_screen']], [['colorectal_method', 'fit_annual']], [['cervical_method', 'hpv_every_5yr']],
+];
+
+describe('US-62 AC40, SH-PLAN-5: the screening sections at every age, sex and opening answer', () => {
+  // Every whole age from 14 to 90 crosses each group's edges (25, 35, 40, 45, 50, 60, 80, 85); no age, and no plan.
+  const ages: Array<number | undefined> = [undefined, ...Array.from({ length: 77 }, (_, i) => i + 14)];
+  it.each(ANSWER_SETS.map((set, i) => [i, set] as const))('answer set %i', (_, set) => {
+    const differ: string[] = [];
+    for (const sex of SEXES) for (const age of [...ages, 'no plan' as const]) {
+      const rec: Record = {
+        inputs: { sex, heightCm: 170 }, medications: [],
+        basis: age === 'no plan' ? null : age === undefined ? {} : { age, screeningAge: age },
+        screenings: set.map(([screeningKey, value], i): ApiScreening => ({ id: `s${i}`, screeningKey, value, updatedAt: '' })),
+      };
+      const d = drawn(rec), n = named(rec).filter(id => SCREENING_IDS.includes(id));
+      const noteShown = formsOf(rec).screeningNote !== null;
+      if (JSON.stringify(d.filter(id => SCREENING_IDS.includes(id))) !== JSON.stringify(n) || noteShown === d.some(id => SCREENING_IDS.includes(id))) {
+        differ.push(`${sex ?? 'no sex'} ${age ?? 'no age'}: drawn ${d.join('+') || 'none'}, forms ${n.join('+') || 'none'}, note ${noteShown}`);
+      }
+    }
+    expect(differ).toEqual([]);
   });
 });
