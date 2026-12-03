@@ -10,12 +10,11 @@
  * and checked by computed style in tools/webkit-verify.mjs.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { flushRoadmapStore, initRoadmapStore, saveChangedMeasurements, getShownErase } from '../lib/roadmap-data';
 import { cascaded } from '../testing/css-cascade';
+import { STYLES_TEXT } from '../testing/styles-text';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/server-api', async original => ({
@@ -189,7 +188,7 @@ describe('US-20 AC6: the bottom tab bar', () => {
   it('the bar lives inside the widget, sticky, opaque, never fixed', async () => {
     const view = await renderPhone();
     expect(view.getByRole('tablist').closest('.health-tool')).not.toBeNull();
-    const css = readFileSync(resolve(__dirname, '../styles.css'), 'utf8');
+    const css = STYLES_TEXT;
     const rule = (selector: string) => {
       const at = css.indexOf(`  ${selector} {`);
       expect(at).toBeGreaterThan(-1);
