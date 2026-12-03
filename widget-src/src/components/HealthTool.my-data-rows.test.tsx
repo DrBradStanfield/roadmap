@@ -33,7 +33,7 @@ vi.mock('../lib/chat-api', async original => ({
 import { HealthTool } from './HealthTool';
 import { trackProductEvent } from '../lib/server-api';
 import { openSettings } from '../testing/settings';
-import { addPressure, trackLiveRefresh, stopLiveRefresh } from '../testing/health-tool-harness';
+import { addPressure, placeHalfAlone, trackLiveRefresh, stopLiveRefresh } from '../testing/health-tool-harness';
 import { seedOpenLabValues } from '../testing/seed-record';
 
 // Adversary R7 (2026-11-02): each Add waits on the store's real async save. Under a
@@ -551,21 +551,22 @@ describe('US-62 AC10 review fixes: what Add expects is frozen when entry begins 
     expect(fileRows('ldl').some(r => r.value === 3.1)).toBe(false);
   });
 
-  it('a blood pressure on an empty day, filled elsewhere while typed: refused, nothing written', async () => {
+  it('a blood pressure on an empty day, its systolic filled elsewhere while typed: refused, nothing written', async () => {
     await seed();
     const view = await renderTool();
     fireEvent.click(row(view, 'Blood pressure'));
     fireEvent.change(page(view).querySelector('input[type="date"]')!, { target: { value: '2026-10-29' } });
     fireEvent.change(within(page(view)).getByLabelText('Systolic (top number)'), { target: { value: '124' } });
     fireEvent.change(within(page(view)).getByLabelText('Diastolic (bottom number)'), { target: { value: '78' } });
-    await remoteWrite(() => addPressure(140, 90, '2026-10-29T00:00:00.000Z')); // both numbers, as every writer saves them (US-02 AC16)
+    // An older app on another device (today's writers save both numbers, US-02 AC16).
+    await remoteWrite(() => placeHalfAlone('systolic_bp', 140, '2026-10-29T00:00:00.000Z'));
     await waitFor(() => expect(fileRows('systolic_bp').some(r => r.recordedAt.startsWith('2026-10-29'))).toBe(true));
     await new Promise(r => setTimeout(r, 50));
     fireEvent.click(page(view).querySelector('.md-add-save')!);
     await waitFor(() => expect(within(page(view)).getByRole('alert').textContent).toMatch(/changed on another device/));
     await flushRoadmapStore();
     expect(fileRows('systolic_bp').filter(r => r.recordedAt.startsWith('2026-10-29')).map(r => [r.value, r.status])).toEqual([[140, 'active']]);
-    expect(fileRows('diastolic_bp').filter(r => r.recordedAt.startsWith('2026-10-29')).map(r => [r.value, r.status])).toEqual([[90, 'active']]);
+    expect(fileRows('diastolic_bp').filter(r => r.recordedAt.startsWith('2026-10-29'))).toEqual([]);
   });
 
   it('the same number again on a held day writes nothing and says "No change."', async () => {

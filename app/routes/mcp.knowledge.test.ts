@@ -46,7 +46,7 @@ const NOW = '2026-10-21T10:00:00.000Z';
  * answer's receiptFrom; 2026-12-03), and for US-02 AC16 (add_measurement's blood pressure sentence, `diastolic` in and
  * `diastolicId` out; 2026-12-04).
  */
-const TOOLS_LIST_SHA256_BEFORE = '77491f76f12b5830b259866551dce559868647a9adea27f47ccef0ab46aef7b0';
+const TOOLS_LIST_SHA256_BEFORE = 'e2b377b46d83d57fba40f803c3988e566b06d98e84c5c1b9cbe6f45800663f79';
 
 const NINE_TOOLS = [
   'read_record', 'get_plan', 'add_measurement', 'add_lab_values',

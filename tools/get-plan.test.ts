@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { calculateHealthResults } from '@roadmap/health-core/calculations';
 import { createEmptyFile, createMeasurement, type FileLabValue, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs } from '@roadmap/health-core/mappings';
-import { mergeFiles } from '@roadmap/health-core/merge';
+import { localDay, mergeFiles } from '@roadmap/health-core/merge';
 import { migrateFile } from '@roadmap/health-core/migrate';
 import { toOldShape } from '@roadmap/health-core/blood-tests';
 import type { HealthInputs } from '@roadmap/health-core/types';
@@ -630,6 +630,17 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
     const half = await captureRun(['--from-values', spec([{ metric: 'systolic_bp', value: 130, date: '2026-08-20' }])]);
     expect(half.code).toBe(1);
     expect(half.stderr).toContain('values[0]: A blood pressure needs both numbers.');
+  });
+
+  it('US-02 AC16: pairs on the resolved date (no date is today), and the second half meets every row\'s own checks', async () => {
+    const today = localDay(new Date());
+    const pair = await captureRun(['--from-values', spec([{ metric: 'systolic_bp', value: 130 }, { metric: 'diastolic_bp', value: 85, date: today }]), '--json']);
+    expect(pair.code).toBe(0);
+    expect(JSON.parse(pair.stdout).inputs).toMatchObject({ systolicBp: 130, diastolicBp: 85 });
+    const refused = async (values: unknown[]) => (await captureRun(['--from-values', spec(values)])).stderr;
+    expect(await refused([{ metric: 'foo_bp', value: 130, date: today }, { metric: 'diastolic_bp', value: 85, date: today }])).toContain('values[0]: "foo_bp" is not a core metric');
+    expect(await refused([{ metric: 'systolic_bp', value: 130, date: today }, { metric: 'diastolic_bp', test: 'x', value: 85, date: today }])).toContain('values[1]: give either metric');
+    expect(await refused([{ metric: 'systolic_bp', value: 130, date: today }, { metric: 'diastolic_bp', value: 85, unit: 'furlongs', date: today }])).toContain('values[1]: diastolic_bp is measured in mmHg');
   });
 
   it('US-21 AC26: refuses a blood test past its plausible range, as edit-record does, computing nothing', async () => {

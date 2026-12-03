@@ -43,7 +43,7 @@ export function saveTasksToStore(tasks: SaveTask[], erase: string, onCorrect: Co
     async (date, systolic, diastolic) => {
       const recordedAt = ensureIsoDatetime(date);
       const row = (metricType: string, value: number) => ({ metricType, value, recordedAt, source: 'manual' as const });
-      const written = await bulkSaveMeasurements([row('systolic_bp', systolic), row('diastolic_bp', diastolic)], erase);
+      const written = await bulkSaveMeasurements([row('systolic_bp', systolic), row('diastolic_bp', diastolic)], erase, counted);
       return written.saved.length === 2 ? 'ok' : written.errorCount ? 'error' : written.skippedDuplicates ? 'changed' : 'invalid';
     },
   );

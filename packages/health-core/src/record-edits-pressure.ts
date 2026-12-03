@@ -38,3 +38,34 @@ export function appendPressurePair(file: RoadmapFile, request: AppendPressurePai
   if (written.saved.length !== HALVES.length) return { ok: false, reason: 'invalid-value', message: written.measurementRefusals[0]?.message ?? PRESSURE_NEEDS_BOTH };
   return { ok: true, file: written.file, rows: written.saved };
 }
+
+/**
+ * Core values given one by one (a list a person or agent typed): each as
+ * `appendMeasurement` takes it, except a systolic and a diastolic on one
+ * resolved day, which are one reading and land together. Each half first
+ * meets its own checks, in its own unit. The first refusal stops it, with the
+ * index of the value refused, and the record given is never changed.
+ */
+export function appendMeasurements(file: RoadmapFile, values: AppendMeasurementRequest[]): { ok: true; file: RoadmapFile } | (EditRejection & { index: number }) {
+  const day = (v: AppendMeasurementRequest) => resolveRecordedAt(v.recordedAt, v);
+  const partner = new Map<number, number>();
+  values.forEach((v, i) => {
+    if (v.metricType !== 'systolic_bp' || typeof day(v) !== 'string') return;
+    const j = values.findIndex((w, k) => w.metricType === 'diastolic_bp' && !partner.has(k) && day(w) === day(v));
+    if (j >= 0) partner.set(i, j).set(j, i);
+  });
+  let next = file;
+  for (const [i, v] of values.entries()) {
+    const j = partner.get(i);
+    if (j !== undefined && v.metricType === 'diastolic_bp') continue; // written with its systolic
+    const own = (j === undefined ? [] : [i, j]).map((k) => ({ k, tried: appendMeasurement(next, values[k]) }))
+      .find(({ tried }) => !tried.ok && tried.message !== PRESSURE_NEEDS_BOTH);
+    if (own && !own.tried.ok) return { ...own.tried, index: own.k };
+    // Both halves passed alone, in mmHg (the only unit either system has), so the pair is written as given.
+    const result = j === undefined ? appendMeasurement(next, v)
+      : appendPressurePair(next, { now: v.now, latestDay: v.latestDay, source: v.source, recordedAt: day(v) as string, systolic: v.value, diastolic: values[j].value });
+    if (!result.ok) return { ...result, index: i };
+    next = result.file;
+  }
+  return { ok: true, file: next };
+}

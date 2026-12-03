@@ -323,7 +323,7 @@
     },
     "diastolic": {
      "type": "number",
-     "description": "Blood pressure only: the bottom number, with metricType systolic_bp."
+     "description": "Blood pressure only: the bottom number."
     },
     "recordedAt": {
      "type": "string",

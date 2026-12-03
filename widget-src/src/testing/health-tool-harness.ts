@@ -81,6 +81,8 @@ export const drain = async () => { for (let i = 0; i < 20; i++) await new Promis
 export const settle = async (ms = 0) => { await act(async () => { await new Promise(r => setTimeout(r, ms)); await drain(); }); };
 
 const liveRefreshStops: Array<() => void> = [];
+/** The last store whose live re-read started: the open page's, for a change that arrives by sync. */
+let liveStore: RoadmapStore | null = null;
 
 /**
  * Call in beforeEach: each page's real live re-read still starts, and
@@ -93,6 +95,7 @@ const liveRefreshStops: Array<() => void> = [];
 export function trackLiveRefresh(Store: typeof RoadmapStore = RoadmapStore): void {
   const start = Store.prototype.startLiveRefresh;
   vi.spyOn(Store.prototype, 'startLiveRefresh').mockImplementation(function (this: RoadmapStore) {
+    liveStore = this;
     const stop = start.call(this);
     liveRefreshStops.push(stop);
     return stop;
@@ -143,8 +146,8 @@ export async function addPressure(systolic: number, diastolic: number, recordedA
 /**
  * Half a blood pressure alone, as a record from before US-02 AC16 (or an older app on another
  * device) can hold one. Every write today refuses a half alone, so its row goes straight into the
- * saved file, and the store reads the file again (`reopen`: before the page renders) or hears of it
- * as a change from elsewhere (an open page).
+ * saved file, and the store reads the file again (`reopen`: before the page renders) or, on an open
+ * page (with `trackLiveRefresh`), takes it in as a sync brings it.
  */
 export async function placeHalfAlone(metricType: string, value: number, recordedAt: string, reopen = false): Promise<void> {
   await flushRoadmapStore();
@@ -153,8 +156,11 @@ export async function placeHalfAlone(metricType: string, value: number, recorded
   const file = (body ?? createEmptyFile({ deviceId: 'test', now: new Date().toISOString() })) as RoadmapFile;
   const row = createMeasurement({ id: crypto.randomUUID(), metricType, value, recordedAt, createdAt: new Date().toISOString() });
   await adapter.write(ROADMAP_FILE_NAME, { ...file, measurements: [...file.measurements, row] }, version);
-  if (reopen) await initRoadmapStore(new LocalStorageAdapter());
-  else window.dispatchEvent(new Event('hr:remote-changed'));
+  if (reopen) { await initRoadmapStore(new LocalStorageAdapter()); return; }
+  // Past the automatic re-read's five-second pause, as a sync arriving later would be.
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10_000);
+  try { await liveStore?.refreshFromRemote(); } finally { clock.mockRestore(); }
+  if (!liveStore?.file.measurements.some((m) => m.id === row.id)) throw new Error('placeHalfAlone: the open record did not take the half in');
 }
 
 /** US-62 AC11: rows show on phone and desktop; this shows the grids, which

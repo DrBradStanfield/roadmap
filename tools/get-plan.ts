@@ -30,8 +30,8 @@ import * as z from '../packages/health-core/src/zod';
 import { FileAdapter } from '../packages/health-core/src/file-adapter';
 import { FIELD_METRIC_MAP } from '../packages/health-core/src/mappings';
 import { updateProfile } from '../packages/health-core/src/profile-edits';
-import { appendLabValue, appendMeasurement } from '../packages/health-core/src/record-edits';
-import { appendPressurePair } from '../packages/health-core/src/record-edits-pressure';
+import { appendLabValue, type AppendMeasurementRequest } from '../packages/health-core/src/record-edits';
+import { appendMeasurements } from '../packages/health-core/src/record-edits-pressure';
 import { recordSync } from '../packages/health-core/src/roadmap-doc';
 import { readableView } from '../packages/health-core/src/readable-rows';
 import { describeStorageFailure, isStorageFailure } from '../packages/health-core/src/sync-manager';
@@ -128,9 +128,8 @@ export function recordFromValues(raw: string, now = new Date()): RoadmapFile {
   // In memory only, so no profile timestamp to keep.
   if (spec.unitSystem) file = { ...file, profile: { ...file.profile, unitSystem: spec.unitSystem } };
 
-  const paired = new Set<number>(); // US-02 AC16: a blood pressure's two rows of one date are one reading, written together
+  const core: Array<{ i: number; req: AppendMeasurementRequest }> = []; // written after: a date's blood pressure is one reading (US-02 AC16)
   for (const [i, row] of spec.values.entries()) {
-    if (paired.has(i)) continue;
     const where = `values[${i}]`;
     if (!row.metric === !row.test) throw new PlanError(`${where}: give either metric (a core metric) or test (a blood test by name)`, VALUES_SHAPE);
     // A metric with two unit labels (LDL mmol/L or mg/dL) never guesses; a lab
@@ -140,15 +139,14 @@ export function recordFromValues(raw: string, now = new Date()): RoadmapFile {
       const { si, conventional } = UNIT_DEFS[metric].label;
       throw new PlanError(`${where}: ${oneLine(row.metric)} needs a unit (${si} or ${conventional})`, 'Add "unit", e.g. {"metric":"ldl","value":3.2,"unit":"mmol/L"}.');
     }
-    const j = row.metric?.endsWith('_bp') ? spec.values.findIndex((r, k) => k > i && r.metric?.endsWith('_bp') && r.metric !== row.metric && r.date === row.date) : -1;
-    const result = j > 0 && paired.add(j) ? appendPressurePair(file, { systolic: (row.metric === 'systolic_bp' ? row : spec.values[j]).value, diastolic: (row.metric === 'systolic_bp' ? spec.values[j] : row).value, unit: row.unit, recordedAt: row.date, now: at })
-      : row.metric
-      ? appendMeasurement(file, { metricType: row.metric, value: row.value, unit: row.unit, recordedAt: row.date, now: at })
-      : appendLabValue(file, { metricName: row.test!, value: row.value, unit: row.unit ?? '', recordedAt: row.date, now: at });
+    if (row.metric) { core.push({ i, req: { metricType: row.metric, value: row.value, unit: row.unit, recordedAt: row.date, now: at } }); continue; }
+    const result = appendLabValue(file, { metricName: row.test!, value: row.value, unit: row.unit ?? '', recordedAt: row.date, now: at });
     if (!result.ok) throw new PlanError(`${where}: ${oneLine(result.message)}`, 'Nothing was computed. Run with --help for the options.');
     file = result.file;
   }
-  return file;
+  const written = appendMeasurements(file, core.map((c) => c.req));
+  if (!written.ok) throw new PlanError(`values[${core[written.index].i}]: ${oneLine(written.message)}`, 'Nothing was computed. Run with --help for the options.');
+  return written.file;
 }
 
 function readValues(source: string): string {

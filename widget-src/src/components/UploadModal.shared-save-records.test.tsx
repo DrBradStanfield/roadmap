@@ -11,7 +11,8 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { UploadReview } from '@roadmap/health-core/upload-review';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { addMeasurement, getShownErase } from '../lib/roadmap-data';
-import { addPressure } from '../testing/health-tool-harness';
+import { createMeasurement, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
+import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { Sentry } from '../lib/sentry';
 import { RoadmapStore } from '../storage/roadmap-store';
 import { adapterSave, eraseHere, parityBundle, readFor, type Probes, type Seed, type Side } from '../testing/upload-save-parity-kit';
@@ -37,6 +38,8 @@ const LIMIT_READS: Record<string, Awaited<ReturnType<typeof labImport>>> = {
   lpaLimit: { result: { classification: 'lab_report', document: null, reportDate: '2025-09-02', additionalValues: [],
     values: [{ metric: 'lpa', valueSI: 10, displayValue: 10, displayUnit: 'nmol/L', displaySystem: 'si', confidence: 'high', comparator: '<' }] } } as unknown as Awaited<ReturnType<typeof labImport>>,
 };
+/** The store the shared Save runs in, so a seed can bring another device's change into it as a sync would. */
+let liveStore: RoadmapStore | null = null;
 const P: Probes =Object.assign(probes, { sentryCalls: () => vi.mocked(Sentry.captureException).mock.calls.length });
 beforeEach(() => {
   vi.mocked(checkLabImportQuota).mockResolvedValue({ allowed: true, remaining: 60 });
@@ -45,6 +48,7 @@ beforeEach(() => {
   // A failed first Save (`failFirst`): the shared Save rejects once.
   const shared = RoadmapStore.prototype.saveUpload;
   vi.spyOn(RoadmapStore.prototype, 'saveUpload').mockImplementation(function (this: RoadmapStore, ...a) {
+    liveStore = this;
     if (P.failNext.shared) { P.failNext.shared = false; return Promise.reject(new Error('Synthetic test: the store threw')); }
     return shared.apply(this, a);
   });
@@ -118,12 +122,22 @@ const CASES: Case[] = [
     },
   },
   {
-    // Another writer's blood pressure lands after the review. Every writer saves both numbers (US-02 AC16), so both of
-    // the upload's halves find their slots taken: skipped and counted, none refused. (A half alone arriving by sync from
-    // an older app is merged on save; health-core's upload-save tests cover the commit's own refusal of one.)
-    name: 'a blood pressure from another writer, after the review: both halves skipped, none refused', cloud: true, files: [pdf('labBP')],
-    beforeValues: async () => { await addPressure(140, 90, '2025-09-02'); },
-    holds: (s) => { expect(events(s).filter((e) => e.startsWith('measurement_refused'))).toEqual([]); expect(s.counts).toMatchObject({ skipped: 2, refused: 0 }); },
+    // The one refusal a commit can produce: another writer's diastolic lands after the review, so the upload's systolic
+    // reads the wrong way up beside it. Every writer today saves both numbers (US-02 AC16), so the half is an older
+    // app's on another device: its row goes into the cloud's file, and the open record reads it as a sync brings it.
+    name: 'a blood-pressure half from another writer, after the review: the pair reads the wrong way up', cloud: true, files: [pdf('labBP')],
+    beforeValues: async (cloud) => {
+      // A fresh record has no file in the cloud yet: the other device's copy is this one's, plus its half.
+      const held = cloud.files.get(ROADMAP_FILE_NAME);
+      const file = held ? JSON.parse(held.json) as RoadmapFile : structuredClone(liveStore!.file);
+      file.measurements.push(createMeasurement({ id: 'older-app-half', metricType: 'diastolic_bp', value: 130, recordedAt: '2025-09-02', createdAt: new Date().toISOString() }));
+      cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: (held?.version ?? 0) + 1 });
+      // Past the automatic re-read's five-second pause, as a sync that arrives later would be.
+      const later = Date.now() + 10_000;
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+      try { expect(await liveStore!.refreshFromRemote()).toBe(true); } finally { clock.mockRestore(); }
+    },
+    holds: (s) => expect(events(s).filter((e) => e.startsWith('measurement_refused'))).toEqual(['measurement_refused {"refusal":"out-of-range"} key diastolic_bp', 'measurement_refused {"refusal":"out-of-range"} key systolic_bp']),
   },
   {
     // U3, ruled 2026-11-22: one commit or none, so the retry writes everything once and skips nothing.

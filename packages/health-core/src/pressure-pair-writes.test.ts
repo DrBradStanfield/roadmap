@@ -127,6 +127,14 @@ describe('US-02 AC16: a device import (Apple Health)', () => {
     expect([result.added, result.skipped.invalid, result.file.measurements.length]).toEqual([0, 1, 0]);
   });
 
+  it('a pair whose halves fall on two calendar days is invalid, both halves, and nothing is written', () => {
+    const result = importDeviceSamples(withRows(), [
+      sample('systolic_bp', 120, { pairId: 'p', measuredAt: '2026-10-20T23:59:59+13:00' }),
+      sample('diastolic_bp', 80, { pairId: 'p', measuredAt: '2026-10-21T00:00:01+13:00' }),
+    ], { now: NOW, source: 'apple_health' });
+    expect([result.added, result.skipped.invalid, result.file.measurements.length]).toEqual([0, 2, 0]);
+  });
+
   it('a paired reading still imports, both halves', () => {
     const result = importDeviceSamples(withRows(), [sample('systolic_bp', 120, { pairId: 'p' }), sample('diastolic_bp', 80, { pairId: 'p' })], { now: NOW, source: 'apple_health' });
     expect(result.added).toBe(2);

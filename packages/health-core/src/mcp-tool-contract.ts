@@ -107,7 +107,7 @@ export const addMeasurementInput = z.object({
   value: z.number().describe('The number, in SI units unless `unit` says otherwise.'),
   unit: z.string().min(1).max(MAX_NAME_LENGTH).describe('The unit `value` is in, e.g. "mg/dL". Omit if it is already SI.').optional(),
   // US-02 AC16: a blood pressure is saved as both numbers, so both travel in one call.
-  diastolic: z.number().describe('Blood pressure only: the bottom number, with metricType systolic_bp.').optional(),
+  diastolic: z.number().describe('Blood pressure only: the bottom number.').optional(),
   recordedAt: DAY.describe('The user’s local calendar date, YYYY-MM-DD. Ask if you do not know it.'),
 }).strict();
 

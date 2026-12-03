@@ -298,11 +298,12 @@ function countMeasurementRefused(reason: MeasurementRefusal['reason'], metricTyp
   else if (reason === 'out-of-range') trackProductEvent('measurement_refused', { refusal: reason }, metricType);
   else trackProductEvent('measurement_refused', { refusal: reason });
 }
-export async function bulkSaveMeasurements(measurements: BulkMeasurementInput[], erase: string): Promise<BulkSaveResult> {
+/** `counted` false: the caller counts the rows itself once the store has kept them (US-74 review C8), as `addMeasurement`. */
+export async function bulkSaveMeasurements(measurements: BulkMeasurementInput[], erase: string, counted = true): Promise<BulkSaveResult> {
   if (!store) return { saved: [], skippedDuplicates: 0, errorCount: measurements.length, refused: [] };
   const result = store.bulkSaveMeasurements(measurements, erase);
   for (const row of result.refused) countMeasurementRefused(row.reason, row.metricType);
-  countMeasuresAdded(result.saved.filter((row) => !row.correctsId));
+  if (counted) countMeasuresAdded(result.saved.filter((row) => !row.correctsId));
   return result;
 }
 /** A lab value a person adds (US-21 AC2, US-25 AC25), by health-core's one lab add; null when nothing could be written. */

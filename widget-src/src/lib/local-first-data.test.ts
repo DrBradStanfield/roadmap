@@ -5,6 +5,7 @@ import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { ERASE_UNREACHABLE, RoadmapStore } from '../storage/roadmap-store';
 import { initRoadmapStore, flushRoadmapStore } from './roadmap-data';
 import * as data from './roadmap-data';
+import { saveTasksToStore } from '../hooks/useLongitudinalSave';
 import { getChatHistory } from './chat-history-access';
 import { trackProductEvent } from './server-api';
 import { refusedLabs, uploadOpen, type PickedReport } from '../testing/upload-save-kit';
@@ -261,6 +262,17 @@ describe('explicit local-first data path', () => {
       expect((await data.addMeasurement('systolic_bp', 120, '2026-08-01', data.getShownErase())).status).toBe('invalid');
       expect(added()).toEqual([]);
       await data.addMeasurement('waist', 91, '2026-08-01', data.getShownErase()); // the slot is taken: nothing added
+      expect(added()).toEqual([]);
+    });
+
+    // US-02 AC16: a new reading from a grid is one batch of both halves; a caller that counts its own rows
+    // (`counted` false, US-74 review C8) still counts nothing here.
+    it('a grid\'s new blood pressure counts once; with counted false, not at all', async () => {
+      const task = (date: string) => ({ date, values: { systolic_bp: 120, diastolic_bp: 80 }, expected: {}, unit: 'si' as const });
+      expect((await saveTasksToStore([task('2026-08-05')], data.getShownErase(), data.correctValue)).size).toBe(0);
+      expect(added()).toEqual([['measurement_added', { measure: 'blood_pressure' }]]);
+      vi.mocked(trackProductEvent).mockClear();
+      expect((await saveTasksToStore([task('2026-08-06')], data.getShownErase(), data.correctValue, false)).size).toBe(0);
       expect(added()).toEqual([]);
     });
 

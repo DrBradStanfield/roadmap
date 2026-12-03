@@ -155,6 +155,8 @@ export function importDeviceSamples(
     // person allowed, and half a reading is not a blood pressure: a half with no pairId neither (US-02 AC16).
     const halves = reading.map((sample) => sample.metricType).sort().join();
     if ((typeof reading[0].pairId === 'string' || reading[0].metricType.endsWith('_bp')) && halves !== 'diastolic_bp,systolic_bp') { skip('invalid'); continue; }
+    // Its halves on two calendar days would land as two lone halves: one reading is one day (US-02 AC16).
+    if (new Set(times.map((time) => (time as string).slice(0, 10))).size > 1) { skip('invalid'); continue; }
     // A blood test is no vital: it lives in `labValues` (US-66, one blood-test table), never here.
     if (reading.some((sample) => !(METRIC_TYPES as readonly string[]).includes(sample.metricType) || isBloodTestKey(sample.metricType)
       || measurementValueFault(sample.metricType, sample.value))) {

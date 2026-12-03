@@ -3888,7 +3888,7 @@ describe('US-36 AC11 — tools/list stays inside ChatGPT’s budget', () => {
   // Raised to 16,500 on 2026-11-02 (US-12 AC20): the lab-limit sentences and
   // `comparator` field, with file_results' privacy wording kept word for word.
   // Raised to 16,750 on 2026-12-04 (US-02 AC16): add_measurement's blood pressure
-  // sentence and its `diastolic` field (204 characters, ≈4,370 tokens in all).
+  // sentence and its `diastolic` field (197 characters: 16,478 to 16,675, ≈4,355 tokens in all).
   it('keeps name + description + inputSchema under 16,750 characters across all nine tools (≈4,370 tokens of the 5,000 cap)', () => {
     const chars = MCP_TOOLS.reduce((sum, { name, description, inputSchema }) => sum + JSON.stringify({ name, description, inputSchema }).length, 0);
     expect(chars).toBeLessThanOrEqual(16_750);

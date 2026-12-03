@@ -6,9 +6,9 @@
  * import, and a device import.
  */
 import { describe, it, expect } from 'vitest';
-import { appendMeasurement, bulkAppendValues, correctValue, placeMeasurement, PRESSURE_ORDER_HALF } from './record-edits';
+import { appendMeasurement, bulkAppendValues, correctValue, placeMeasurement } from './record-edits';
 import { PRESSURE_ORDER } from './validation';
-import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
+import { PRESSURE_NEEDS_BOTH, PRESSURE_ORDER_HALF } from './pressure-halves';
 import { importDeviceSamples } from './device-import';
 import { calculateHealthResults } from './calculations';
 import { mergeFiles } from './merge';

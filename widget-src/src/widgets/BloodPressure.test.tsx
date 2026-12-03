@@ -38,15 +38,20 @@ const addPressure = async (systolic: number, diastolic: number, at = ensureIsoDa
   const half = (metricType: string, value: number) => ({ metricType, value, recordedAt: at, source: 'manual' as const });
   expect((await data.bulkSaveMeasurements([half('systolic_bp', systolic), half('diastolic_bp', diastolic)], data.getShownErase())).saved).toHaveLength(2);
 };
-/** Half a blood pressure alone, as a record from before US-02 AC16 holds one: every write refuses it, so the row
- *  goes into the cloud's file and the store opens it again. Before the page renders only. */
-const placeHalfAlone = async (metricType: string, value: number, at: string) => {
+/** The store the page runs in, for a change that arrives by sync. */
+let liveStore: RoadmapStore | null = null;
+/** Half a blood pressure alone, as a record from before US-02 AC16 (or an older app on another device) holds one:
+ *  every write refuses it, so the row goes into the cloud's file, and the store opens it again (`reopen`, before the
+ *  page renders) or takes it in as a sync brings it (an open page). */
+const placeHalfAlone = async (metricType: string, value: number, at: string, reopen = true) => {
   await data.flushRoadmapStore();
   const adapter = new MemoryAdapter(cloud);
   const { body, version } = await adapter.read(ROADMAP_FILE_NAME);
-  const file = body as RoadmapFile;
+  const file = (body ?? structuredClone(data.recordFileSync()!)) as RoadmapFile;
   await adapter.write(ROADMAP_FILE_NAME, { ...file, measurements: [...file.measurements, createMeasurement({ id: crypto.randomUUID(), metricType, value, recordedAt: at, createdAt: new Date().toISOString() })] }, version);
-  await data.initRoadmapStore(new MemoryAdapter(cloud));
+  if (reopen) { await data.initRoadmapStore(new MemoryAdapter(cloud)); return; }
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10_000); // past the re-read's five-second pause
+  try { expect(await liveStore!.refreshFromRemote()).toBe(true); } finally { clock.mockRestore(); }
 };
 /** The record as the store last wrote it to the cloud; none written yet reads as no rows. */
 const persisted = (): RoadmapFile => {
@@ -75,7 +80,7 @@ const calls = (name: string) => vi.mocked(trackProductEvent).mock.calls.filter((
 const tierCard = (file: RoadmapFile) => computePlan(file).results.suggestions.find((s) => s.id.startsWith('bp-') && s.id !== 'bp-measure' && s.category === 'blood_pressure' && s.id !== 'measure-bp');
 
 beforeEach(async () => {
-  vi.spyOn(RoadmapStore.prototype, 'startLiveRefresh').mockReturnValue(() => {});
+  vi.spyOn(RoadmapStore.prototype, 'startLiveRefresh').mockImplementation(function (this: RoadmapStore) { liveStore = this; return () => {}; });
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no HTTP')));
   localStorage.clear();
   localStorage.setItem('health_roadmap_backend', 'memory');
@@ -305,12 +310,12 @@ describe('US-75 blood pressure widget', () => {
 
   it('AC5 (Codex R3): a slot holding a row the page did not show refuses both halves; nothing is half saved', async () => {
     render(<BloodPressureWidget />);
-    // Another tab writes today's pair after the page opened: the page has not seen it.
-    await addPressure(125, 70);
-    await data.flushRoadmapStore();
+    // Another device writes today's diastolic after the page opened (an older app: today's writers save both numbers,
+    // US-02 AC16), and a sync brings it in: the page has not seen it.
+    await placeHalfAlone('diastolic_bp', 70, ensureIsoDatetime(localDay(new Date())), false);
     enterPair(1, '150', '95');
     await leave();
-    expect([active('systolic_bp'), active('diastolic_bp')]).toEqual([[125], [70]]);
+    expect([active('systolic_bp'), active('diastolic_bp')]).toEqual([[], [70]]);
     // A newer edit, typed after the change, may replace it (as US-74 AC4).
     enterPair(1, '150', '96');
     await leave();

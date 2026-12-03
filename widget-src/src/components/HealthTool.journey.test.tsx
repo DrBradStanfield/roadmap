@@ -1401,12 +1401,11 @@ describe('another writer changes a value the user is working on', () => {
   // typed over a value the user cannot see. A pair typed into the column's
   // empty cell before the half arrived leaves the screen with the cell, and
   // is never written.
-  // US-02 AC16: another writer saves both numbers now, so what arrives is a pair (a column holding
-  // half of one, from a record before the rule, is the next test's).
   it.each([
-    ['after both halves', ['Systolic', 'Diastolic']],
-    ['between the two halves', ['Systolic']],
-  ])('US-03 AC2: a BP typed into an empty column cell, a pair filled for that day elsewhere %s were typed: the column shows it, and leaving writes nothing', async (_when, typed) => {
+    ['its systolic, after both halves', 'systolic_bp', 130, ['Systolic', 'Diastolic'], '130/—'],
+    ['its diastolic, after both halves', 'diastolic_bp', 85, ['Systolic', 'Diastolic'], '—/85'],
+    ['its diastolic, between the two halves', 'diastolic_bp', 85, ['Systolic'], '—/85'],
+  ])('US-03 AC2: a BP typed into an empty column cell, %s filled for that day elsewhere: the column shows that half, and leaving writes nothing', async (_when, metric, value, typed, half) => {
     const view = await returningGuest(); // 1 Sep holds a weight; its BP cell is empty
     const bp = () => row(vitalsMatrix(view.container), 'Blood pressure');
     for (const which of typed) {
@@ -1415,15 +1414,15 @@ describe('another writer changes a value the user is working on', () => {
     hidePage(); // the phone put the page away: the draft waits on the device
     await wait(300);
     showPage();
-    await addPressure(130, 85, '2026-09-01T00:00:00.000Z'); // a connector, meanwhile
+    await placeHalfAlone(metric, value, '2026-09-01T00:00:00.000Z'); // an older app on another device, meanwhile (US-02 AC16: today's writers save both)
     remoteChange();
-    await waitFor(() => expect(within(bp()).getByText('130/85')).toBeTruthy());
+    await waitFor(() => expect(within(bp()).getByText(half)).toBeTruthy());
     expect(bp().querySelector('.bt-cell-backfill input')).toBeNull();
 
     leaveVitals(view.container);
     await wait(1000);
-    expect(await rowsOf('systolic_bp')).toMatchObject([{ value: 130, status: 'active' }]);
-    expect(await rowsOf('diastolic_bp')).toMatchObject([{ value: 85, status: 'active' }]);
+    expect(await rowsOf(metric)).toMatchObject([{ value, status: 'active' }]);
+    expect(await rowsOf(metric === 'systolic_bp' ? 'diastolic_bp' : 'systolic_bp')).toEqual([]);
   });
 
   // Codex R1 (2026-09-24, round 5): the checks above read the record as the
@@ -1466,13 +1465,16 @@ describe('another writer changes a value the user is working on', () => {
     expect(ldl().value).toBe('3.4');
   });
 
+  // What this pins is the page held back by a profile edit (US-03 AC2), so the other writer saves a whole reading,
+  // as every writer does since US-02 AC16: a half alone cannot reach this copy while its own save waits, only by the
+  // merge of that save. The half alone arriving while a pair is typed is the it.each above.
   it('US-03 AC2: a blood pressure another writer filled while the page could not show it is refused as a pair', async () => {
     const view = await returningGuest();
     const bp = () => row(vitalsMatrix(view.container), 'Blood pressure');
     typeInto(bpHalf(vitalsMatrix(view.container), 'Systolic'), '120');
     typeInto(bpHalf(vitalsMatrix(view.container), 'Diastolic'), '80');
     editHeight(view.container);
-    await addPressure(130, 85, `${localToday()}T00:00:00.000Z`); // a connector, meanwhile: both numbers (US-02 AC16)
+    await addPressure(130, 85, `${localToday()}T00:00:00.000Z`); // a connector, meanwhile
     remoteChange();
 
     leaveVitals(view.container);

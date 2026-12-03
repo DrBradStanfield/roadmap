@@ -276,9 +276,6 @@ export function measurementValueFault(metricType: string, value: number): EditRe
   return reject('out-of-range', parsed.error?.issues[0]?.message ?? 'Value out of range');
 }
 
-/** Blood pressure's pair rules, one half and a batch (US-02 AC8, AC16): pressure-halves.ts. */
-export { PRESSURE_ORDER_HALF } from './pressure-halves';
-
 /**
  * The file with this row appended and `meta.updatedAt` moved to the write
  * clock — rule 6. Forward ONLY, like `mergeFiles` (merge.ts): `meta.updatedAt`
