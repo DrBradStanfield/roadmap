@@ -6,7 +6,8 @@
 // nothing clinical.
 import { CORE_BLOOD_UNITS, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { isActive, isCoreRow } from '../../packages/health-core/src/blood-tests';
-import { computePlan, derivePlanInputs, egfrSeries, whtrSeries, type Plan } from '../../packages/health-core/src/plan';
+import { computePlan, derivePlanInputs, type Plan } from '../../packages/health-core/src/plan';
+import { egfrSeries, whtrSeries } from '../../packages/health-core/src/plan-series';
 import {
   SUPPLEMENT_DOSE_UNITS, SUPPLEMENT_TEXT, screeningForm,
   screeningMonths, screeningWrites, type FormField, type FormSection,

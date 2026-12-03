@@ -5,7 +5,9 @@
  *
  * Liquid cannot import this file, so the blocks repeat the names and defaults:
  * blocks/app-block.liquid (#health-tool-root), blocks/chat-embed.liquid
- * (#health-chat-root), blocks/chatbot-embed.liquid (#health-chatbot-embed-root).
+ * (#health-chat-root), blocks/chatbot-embed.liquid (#health-chatbot-embed-root),
+ * and the single-topic blocks (.hr-widget): blocks/waist-to-height.liquid,
+ * blocks/blood-pressure.liquid.
  * host-page.test.ts reads those files and fails when they drift from here.
  */
 
@@ -27,7 +29,13 @@ export const HOST_ATTR = {
   loggedIn: 'data-logged-in',
   fabLabel: 'data-fab-label',
   productTitle: 'data-product-title',
+  widget: 'data-widget',
+  nextUrl: 'data-next-url',
+  nextLabel: 'data-next-label',
 } as const;
+
+/** The single-topic blocks (US-74 AC8): one per topic, many per page. */
+export const WIDGET_BLOCK_SELECTOR = `.hr-widget[${HOST_ATTR.widget}]`;
 
 /** The chat's name when the shop sets none (the education store). */
 export const DEFAULT_ASSISTANT_NAME = 'Brad AI';
@@ -75,4 +83,19 @@ export function resolveLoggedIn(root: HTMLElement | null): boolean {
 export function resolveFabLabel(root: HTMLElement | null): string {
   const productTitle = read(root, 'productTitle');
   return productTitle ? `Questions about ${productTitle}?` : (read(root, 'fabLabel') || DEFAULT_FAB_LABEL);
+}
+
+/** A single-topic block's topic, as written (src/widgets/router.tsx routes it). */
+export function resolveWidgetTopic(root: HTMLElement | null): string | undefined {
+  return read(root, 'widget');
+}
+
+/** The block's next-page link setting, as written (may be empty). */
+export function resolveNextUrl(root: HTMLElement | null): string | undefined {
+  return read(root, 'nextUrl');
+}
+
+/** The block's next-page label setting, as written (may be empty). */
+export function resolveNextLabel(root: HTMLElement | null): string | undefined {
+  return read(root, 'nextLabel');
 }
