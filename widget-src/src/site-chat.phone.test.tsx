@@ -96,6 +96,42 @@ describe('US-15 AC53: the store-wide chat bubble shows on a phone', () => {
   });
 });
 
+/** The two themes' phone menus as read live on 2026-12-04 (US-15 AC96). Both keep the drawer in a
+ *  `<details id="Details-menu-drawer-container">` that the browser marks `open` while it shows:
+ *  Dawn (microvitamin.com) adds `menu-opening`, Horizon (drstanfield.com) adds `menu-open`. */
+function addThemeMenu(markup: string): void {
+  const header = document.createElement('div');
+  header.className = 'section-header';
+  header.innerHTML = markup;
+  document.body.appendChild(header);
+}
+
+describe('US-15 AC96: the chat bubble hides while a theme menu is open', () => {
+  it('Dawn (microvitamin.com) open menu: the bubble is not displayed', async () => {
+    addThemeMenu('<details id="Details-menu-drawer-container" class="menu-drawer-container menu-opening" open><summary aria-expanded="true">Menu</summary><div id="menu-drawer" class="menu-drawer"></div></details>');
+    const fab = await mountBubble();
+    expect(displayAt(fab, 390)).toBe('none');
+  });
+
+  it('Horizon (drstanfield.com) open menu: the bubble is not displayed', async () => {
+    addThemeMenu('<details id="Details-menu-drawer-container" class="menu-drawer-container menu-open" open><summary aria-expanded="true">Menu</summary><div class="menu-drawer"></div></details>');
+    const fab = await mountBubble();
+    expect(displayAt(fab, 390)).toBe('none');
+  });
+
+  it('closed menu: the bubble shows', async () => {
+    addThemeMenu('<details id="Details-menu-drawer-container" class="menu-drawer-container"><summary aria-expanded="false">Menu</summary><div class="menu-drawer"></div></details>');
+    const fab = await mountBubble();
+    expect(displayAt(fab, 390)).toBe('flex');
+  });
+
+  it('unknown menu markup, or the Dawn cart drawer open: the bubble shows as before', async () => {
+    addThemeMenu('<details id="some-other-menu" open><summary aria-expanded="true">Menu</summary></details><div class="menu-drawer menu-open"></div><cart-drawer class="drawer active"></cart-drawer>');
+    const fab = await mountBubble();
+    expect(displayAt(fab, 390)).toBe('flex');
+  });
+});
+
 /** Theme layers measured live on 2026-12-03 (US-15 AC95). The bubble mounts at the end of the
  *  body, after the theme's sections, so at an equal z-index it paints on top. */
 const BLOG_SIDEBAR_Z = 999; // drstanfield.com `#sidebar-blog`, sticky, in the root stacking context
