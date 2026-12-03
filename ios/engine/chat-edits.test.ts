@@ -148,8 +148,8 @@ describe('US-67 AC4: height and sex', () => {
     expect(file.profile.heightCm).toBeCloseTo(177.8, 6);
     expect(file.profile.sex).toBe('male');
     expect(preview(us(), edits).review!.lines).toEqual([
-      { text: 'Sex: male', replaces: null },
-      { text: 'Height 5 ft 10 in', replaces: null },
+      { text: 'Sex: Male', replaces: null },
+      { text: 'Height 5\'10"', replaces: null },
     ]);
     expect(preview(metric(), [profile({ height: { value: 178, unit: 'cm' } })]).review!.lines).toEqual([{ text: 'Height 178 cm', replaces: null }]);
   });
@@ -158,7 +158,7 @@ describe('US-67 AC4: height and sex', () => {
     const file = saved(metric(), 'review', [profile({ sex: 'female', height: { value: 165, unit: 'cm' } })]);
     expect(preview(file, [profile({ sex: 'female', height: { value: 165.2, unit: 'cm' } })]).review).toBeNull();
     expect(saved(file, 'review', [profile({ sex: 'female' })])).toBe(file);
-    expect(preview(file, [profile({ sex: 'male' })]).review!.lines).toEqual([{ text: 'Sex: male', replaces: 'female' }]);
+    expect(preview(file, [profile({ sex: 'male' })]).review!.lines).toEqual([{ text: 'Sex: Male', replaces: 'Female' }]);
   });
 });
 

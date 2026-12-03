@@ -109,6 +109,9 @@ struct SupplementsView: Decodable, Equatable {
     let choices: [Choice]
     /// The dose units a row offers.
     let units: [String]
+    /// Names whose add would change nothing, each an active supplement's (health-core takenSupplementNames,
+    /// US-06 AC29): the add sheet hides Add for them. Nil from an engine before it: Add shows as before.
+    var takenNames: [String]?
 }
 
 /// The months a screening date may name, YYYY-MM, oldest first.

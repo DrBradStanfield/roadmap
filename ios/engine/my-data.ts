@@ -12,7 +12,7 @@ import { labRows, type Extraction } from './lab-review';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
 import { stampProfile, upsertMedication, upsertSupplement } from '../../packages/health-core/src/state-edits';
 import { medicationSchema, zod3Message } from '../../packages/health-core/src/validation';
-import { customSupplementAdd, customSupplementMatch } from '../../packages/health-core/src/input-form';
+import { customSupplementAdd, supplementTaken } from '../../packages/health-core/src/input-form';
 import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
 import { bloodTableReport, currentValueRows, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { importDeviceSamples } from '../../packages/health-core/src/device-import';
@@ -33,13 +33,13 @@ import { readableView, unreadableNote } from '../../packages/health-core/src/rea
 import {
   LPA_UNITS, toCanonicalValue, UNIT_DEFS, type LpaUnit, type MetricType, type UnitSystem,
 } from '../../packages/health-core/src/units';
-import { cmToFeetInches, feetInchesToCm, formatDisplayValue, getDisplayLabel } from '../../packages/health-core/src/units-display';
+import { cmToFeetInches, feetInchesToCm, formatDisplayValue, formatHeightDisplay, getDisplayLabel } from '../../packages/health-core/src/units-display';
 import { detectUnitSystem } from '../../packages/health-core/src/units-locale';
 import { applyPressure, BLOOD_PRESSURE, pressureHistory } from './blood-pressure';
 import { applyChatEdit } from './chat-edits';
 import { EDIT, type Edit, type RefusalReason } from './contract';
 import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from './unit-choices';
-import { cellFromSI, cellLabel, cellRange, isLpaUnit, type CellUnit } from '../../packages/health-core/src/cell-unit';
+import { cellFromSI, cellLabel, cellRange, isCellMetric, isLpaUnit, typedRangeError, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { LIMIT_NOT_GRADED, comparatorOf, formatValue } from '../../packages/health-core/src/lab-limits';
 
 /** One row of Vitals or Blood tests: the plan's current value, if any, in the user's units. */
@@ -90,8 +90,10 @@ export interface MyData {
     birthMonth: number | null;
     height: string | null;
     heightUnit: string;
-    /** A US height as the web shows it, 5 ft 10 in; null in metric or with no height. */
+    /** A US height's whole feet and inches, for the wheels; null in metric or with no height. */
     feetInches: { feet: number; inches: number } | null;
+    /** The height as the web's About you prints it, 5'10" or 178 cm (formatHeightDisplay, US-25 AC45); null with none. */
+    heightText: string | null;
     /** "Do you drink alcohol?" (US-60): null when not answered, or a value this engine does not know. */
     alcohol: AlcoholAnswer | null;
   };
@@ -276,6 +278,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
       height: heightCm == null ? null : formatDisplayValue('height', heightCm, system),
       heightUnit: getDisplayLabel('height', system),
       feetInches: heightCm == null || system !== 'conventional' ? null : cmToFeetInches(heightCm),
+      heightText: heightCm == null ? null : formatHeightDisplay(heightCm, system),
       alcohol: isAlcoholAnswer(file.profile.alcohol) ? file.profile.alcohol : null,
     },
     // Blood pressure is one row, as the web's shows it: the newest complete reading (US-07 AC30).
@@ -400,7 +403,7 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
     }
     case 'customSupplement':
       // A name already taken keeps its dose: adding it again changes nothing (US-06 AC1a).
-      if (customSupplementMatch(edit.name, file.supplements)?.status === 'active') return { ok: true, file };
+      if (supplementTaken(edit.name, file.supplements)) return { ok: true, file };
       return applyEdit(file, { kind: 'supplement', ...customSupplementAdd(edit.name, file.supplements), status: 'active' }, now);
     case 'medicationField':
     case 'screening':
@@ -421,13 +424,12 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
   }
 }
 
-/** An Lp(a) value out of range, said in the unit it was typed in with the web's range
- *  (`cellRange`, its matrix's "Max 3000 mg/L"); the record's words, in nmol/L, are for an agent.
- *  Any other refusal keeps the record's words. */
+/** A value out of range in the web's cell words, in the unit it was typed in ("Max 661 lbs",
+ *  US-25 AC44); the record's words, in SI, are for an agent. Any other refusal keeps the record's
+ *  words, and so does PSA, whose range the web words two ways (its screening form and the upload). */
 function typedRangeMessage(metric: string, typed: number, unit: CellUnit, refusal: { reason: string; message: string }): string {
-  if (metric !== 'lpa' || refusal.reason !== 'out-of-range') return refusal.message;
-  const { min, max } = cellRange('lpa', unit);
-  return typed < min ? `Lp(a) must be at least ${min} ${unit} (got ${typed})` : `Lp(a) must be at most ${max} ${unit} (got ${typed})`;
+  const words = refusal.reason === 'out-of-range' && metric !== 'psa' && isCellMetric(metric) && typedRangeError(metric, typed, unit);
+  return words || refusal.message;
 }
 
 /** The Vitals row for blood pressure: the newest complete reading and the one before it, the plan's and

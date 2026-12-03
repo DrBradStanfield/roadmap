@@ -23,8 +23,10 @@ struct ValueRow: View {
     var gradeWords: String?
     /// Why a value printed as a limit has no grade, said in the grade's place, as the web's row says it.
     var note: String?
-    /// A US height, shown as 5 ft 10 in in place of the value (AC17).
+    /// A US height, shown in place of the value (AC17): as `heightText` when given, else feet and inches side by side.
     var feetInches: MyData.FeetInches?
+    /// That height as the web prints it, 5'10" (the engine's heightText, US-25 AC45); nil from an engine before it.
+    var heightText: String?
     /// The recent days, drawn small beside the value (AC17d).
     var trend: [Double] = []
     var tint: Color = .blue
@@ -163,7 +165,7 @@ struct ValueRow: View {
     @ViewBuilder
     private func reading(_ value: String?, _ unit: String, previous: String? = nil, feetInches: MyData.FeetInches? = nil, stacked: Bool) -> some View {
         if let value {
-            let parts = feetInches.map { [(String($0.feet), "ft"), (String($0.inches), "in")] } ?? [(value, unit)]
+            let parts = feetInches.map { Self.heightParts($0, text: heightText) } ?? [(value, unit, value)]
             // The unit under the value, but for a US height; at accessibility sizes too, where
             // beside "92.4 (94.1)" it broke as "k" over "g" (US-73, largest size).
             let under = feetInches == nil
@@ -187,8 +189,10 @@ struct ValueRow: View {
                         // VoiceOver: "3.4, above optimal, previous 2.9"; brackets and colour alone say
                         // nothing out loud (the web's rule).
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(spokenLabel(parts[index].0, previous: previous))
-                        Text(parts[index].1).font(stacked ? .caption : .subheadline).foregroundStyle(.secondary)
+                        .accessibilityLabel(spokenLabel(parts[index].2, previous: previous))
+                        if feetInches == nil || !parts[index].1.isEmpty {
+                            Text(parts[index].1).font(stacked ? .caption : .subheadline).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -260,6 +264,14 @@ extension ValueRow {
         case .bad: Color.status("urgent")
         case .ok, nil: nil
         }
+    }
+
+    /// A US height's parts as the row draws them, (shown, unit, what VoiceOver says): the web's 5'10"
+    /// whole when `text` is given (US-25 AC45), said as "5 ft 10 in"; else feet and inches side by
+    /// side, each said as its number, as before.
+    nonisolated static func heightParts(_ height: MyData.FeetInches, text: String?) -> [(String, String, String)] {
+        if let text { return [(text, "", height.text)] }
+        return [(String(height.feet), "ft", String(height.feet)), (String(height.inches), "in", String(height.inches))]
     }
 
     /// What VoiceOver says for this row's value, its grade words included (the hidden column's

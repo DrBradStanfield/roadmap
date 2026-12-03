@@ -4,7 +4,7 @@
 // the iPhone app's My health both read and write through these.
 
 import {
-  LPA_UNITS, UNIT_DEFS, fromCanonicalValue, toCanonicalValue, type LpaUnit, type MetricType, type UnitSystem,
+  LPA_UNITS, UNIT_DEFS, fromCanonicalValue, rangeFault, toCanonicalValue, type LpaUnit, type MetricType, type UnitSystem,
   type ValidationRange,
 } from './units';
 import { formatDisplayValue, getDisplayLabel, getDisplayRange, unitDecimalPlaces } from './units-display';
@@ -88,6 +88,13 @@ export function rangeMessage(metric: MetricType, display: CellUnit, fault: 'abov
   const range = cellRange(metric, display);
   const unit = cellLabel(metric, display);
   return fault === 'below' ? `${range.minExclusive ? 'Must be above' : 'Min'} ${range.min} ${unit}` : `Max ${range.max} ${unit}`;
+}
+
+/** `rangeMessage` for a number typed in `display` past an end of its range, else null: the web's
+ *  typed cells and the iPhone's adds and corrections say the same (US-25 AC44). */
+export function typedRangeError(metric: MetricType, typed: number, display: CellUnit): string | null {
+  const fault = rangeFault(cellRange(metric, display), typed);
+  return fault ? rangeMessage(metric, display, fault) : null;
 }
 
 /** `rangeMessage` for a value typed in a printed unit (a lab add by name): the range in that

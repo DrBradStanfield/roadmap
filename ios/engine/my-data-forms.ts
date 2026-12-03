@@ -9,7 +9,7 @@ import { isActive, isCoreRow } from '../../packages/health-core/src/blood-tests'
 import { derivePlanInputs, planAndBasis, type Plan } from '../../packages/health-core/src/plan';
 import { egfrSeries, whtrSeries } from '../../packages/health-core/src/plan-series';
 import {
-  SUPPLEMENT_DOSE_UNITS, SUPPLEMENT_TEXT,
+  SUPPLEMENT_DOSE_UNITS, SUPPLEMENT_TEXT, takenSupplementNames,
   screeningMonths, screeningWrites, type FormField, type FormSection,
 } from '../../packages/health-core/src/input-form';
 import { answerCascadeOn, medicationWrites } from '../../packages/health-core/src/medication-form';
@@ -54,6 +54,8 @@ export interface SupplementsView {
   /** The catalogue not already taken: featured first (the web's quick-add chips), then the rest. */
   choices: Array<{ key: string; name: string; featured: boolean; dose: number | null; unit: string | null }>;
   units: string[];
+  /** Names a typed add would leave as they are (health-core takenSupplementNames, US-06 AC29): the add sheet hides Add for one. */
+  takenNames: string[];
 }
 
 export interface FormsView {
@@ -203,7 +205,7 @@ function formsAndBasis(file: RoadmapFile, now: string, choices: UnitChoices, pla
       forms: {
         medications: [], screenings: [],
         screeningNote: 'Your medication, screening and supplement answers could not be read from this record.',
-        supplements: { intro: SUPPLEMENT_TEXT.intro, active: [], stopped: [], choices: [], units: [...SUPPLEMENT_DOSE_UNITS] },
+        supplements: { intro: SUPPLEMENT_TEXT.intro, active: [], stopped: [], choices: [], units: [...SUPPLEMENT_DOSE_UNITS], takenNames: [] },
         months: { past: [], future: [] },
       },
       basis: null,
@@ -225,6 +227,7 @@ function buildForms(file: RoadmapFile, now: string, basis: PlanFormsInput): Form
         key: o.key, name: o.name, featured: o.category === 'featured', dose: o.defaultDose ?? null, unit: o.defaultUnit ?? null,
       })),
       units: [...SUPPLEMENT_DOSE_UNITS],
+      takenNames: takenSupplementNames(file.supplements),
     },
     months: { past: screeningMonths('past', today), future: screeningMonths('future', today) },
   };
