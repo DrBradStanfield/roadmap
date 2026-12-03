@@ -13,7 +13,12 @@ import { earlyRefusal, issueProposal, openProposal, STEP_WINDOWS, UUID } from '.
 import type { McpConfirmReason } from './product-events.server';
 
 /** The tools that take two calls here (US-36 AC9), and how each names its arguments for the receipt — off their own declarations. */
-export const TWO_PHASE = new Map(MCP_TOOLS.flatMap((tool) => (tool.twoPhase ? [[tool.name, tool.canonicalArgs ?? ((args: unknown) => args)] as const] : [])));
+const TWO_PHASE = new Map(MCP_TOOLS.flatMap((tool) => (tool.twoPhase ? [[tool.name, tool.canonicalArgs ?? ((args: unknown) => args)] as const] : [])));
+
+/** Whether a tool takes two calls here: the table read-only, for the call and its counter. */
+export function isTwoPhase(name: string): boolean {
+  return TWO_PHASE.has(name);
+}
 
 // ---------------------------------------------------------------------------
 // Two-phase for the permanent tools (US-36 AC9)

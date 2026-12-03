@@ -41,7 +41,7 @@ import { type McpProvider, providerAccessToken, providerLabel } from './mcp-prov
 import { checkCorrection, checkProfileUpdate, MAX_CORRECTION_AGE_DAYS } from './mcp-corrections.server';
 import { unpackSealed } from './mcp-seal.server';
 import { clockFrom } from './mcp-step.server';
-import { checkConfirm, splitConfirm, TWO_PHASE, withProposal } from './mcp-confirm.server';
+import { checkConfirm, isTwoPhase, splitConfirm, withProposal } from './mcp-confirm.server';
 
 /** One JSON-RPC message. A lab panel of 50 rows is a few KB; this is slack. */
 const RPC_BODY_CAP = 1024 * 1024;
@@ -158,7 +158,7 @@ async function callHostedTool(
   if (!isToolName(name)) return refuse(`No tool named ${name}.`, 'malformed');
   /** The record as the loop loaded it: the nudge reads it (no second read), and a refusal knows a read answered (AC21). */
   let opened: RoadmapFile | undefined;
-  const twoPhase = TWO_PHASE.has(name) ? splitConfirm(args) : null;
+  const twoPhase = isTwoPhase(name) ? splitConfirm(args) : null;
   /** A verified confirm receipt: this is the second call, and the write runs uncharged. */
   let confirmed = false;
   if (twoPhase) {
@@ -313,7 +313,7 @@ function countToolCall(
  * client blocked, the failure ChatGPT's safety layer produced on 2026-10-07.
  */
 function stepOf(name: string, args: unknown): 'propose' | 'confirm' | undefined {
-  if (!TWO_PHASE.has(name)) return undefined;
+  if (!isTwoPhase(name)) return undefined;
   return splitConfirm(args).confirm === undefined ? 'propose' : 'confirm';
 }
 
