@@ -42,4 +42,10 @@ describe('US-62 AC41: the screening note', () => {
     expect(source).toMatch(/\bplanForms\(/);
     for (const note of [NO_AGE, NO_SEX, NONE_APPLY]) expect(source).not.toContain(note);
   });
+  // US-30 AC11: the engine reads the basis computePlan's pipeline computed (planAndBasis), never its own.
+  it('US-30 AC11: the iPhone engine computes no plan basis of its own', () => {
+    const source = readFileSync(new URL('../../../ios/engine/my-data-forms.ts', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/\bplanBasisOf\b/);
+    expect(source).toMatch(/\bplanAndBasis\(/);
+  });
 });

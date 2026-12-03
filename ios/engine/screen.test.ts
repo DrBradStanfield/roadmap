@@ -97,6 +97,7 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     expect(screen.plan.error).toMatch(/^PlanError: /);
     expect(screen.plan.sections).toBeUndefined();
     expect(planAndBasis).toHaveBeenCalledTimes(1);
+    expect(computePlan).not.toHaveBeenCalled();
   });
 
   // US-07 AC8: no sex is no longer a PlanError; the plan comes without the parts that need it.
