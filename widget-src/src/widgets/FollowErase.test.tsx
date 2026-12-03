@@ -16,7 +16,8 @@ import * as data from '../lib/roadmap-data';
 import { BloodPressureWidget } from './BloodPressure';
 import { WaistToHeightWidget } from './WaistToHeight';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
-import { useTreeErase } from './FollowErase';
+import { useEffect } from 'react';
+import { FollowErase, useTreeErase } from './FollowErase';
 
 /** While `gate` is set, the widgets' wait for the store's flush is held: a save stays in flight, the next one queued. */
 const flush = vi.hoisted(() => ({ gate: null as null | Promise<void> }));
@@ -175,50 +176,61 @@ describe('US-75 AC8: the widgets page follows a newer erase by starting over', (
     const Reads = () => <>{useTreeErase()}</>;
     expect(() => render(<Reads />)).toThrow('useTreeErase outside FollowErase');
   });
+});
 
-  // Each block is its own React root (standalone/widgets.tsx). One that mounts after the store took the erase in
-  // follows it at once and moves the page's mark, while a root mounted before, its news not yet heard, still shows
-  // the old tree. That tree's saves keep the old erase.
-  it('two roots: the waist root\'s height timer fires after the other root followed, before it did: nothing written', async () => {
-    unheard();
+// US-75 AC9 (lead H423): the page follows a newer erase once, and every block moves with it. Each block is its own
+// React root (standalone/widgets.tsx); here each render is a root of its own too.
+describe('US-75 AC9: one erase follow for the whole page', () => {
+  it('two roots: when the second follows an erase as it mounts, the first starts over with it, each once', async () => {
+    unheard(); // the first root never hears the re-read's news itself
+    const mounts = vi.fn();
+    const Counted = () => { const erase = useTreeErase(); useEffect(() => { mounts(erase); }, [erase]); return null; };
+    render(<FollowErase><Counted /></FollowErase>);
     render(<WaistToHeightWidget />);
-    fireEvent.input(screen.getByLabelText(/^Height/, { selector: 'input' }), { target: { value: '178' } }); // the 500 ms timer
+    const height = () => screen.getByLabelText(/^Height/, { selector: 'input' }) as HTMLInputElement;
+    fireEvent.input(height(), { target: { value: '178' } });
     await anotherDeviceErases();
     await reread();
-    render(<BloodPressureWidget />); // a second root: it follows the erase as it mounts
+    render(<BloodPressureWidget />); // a third root: it follows the erase as it mounts
+    await pause(0);
     expect(data.getShownErase()).toBe(data.getEraseIdentity());
-    expect((screen.getByLabelText(/^Height/, { selector: 'input' }) as HTMLInputElement).value).toBe('178'); // not followed
-    await pause(600);
+    expect(height().value).toBe(''); // the waist block started over too
+    expect(mounts.mock.calls.map(([erase]) => erase === data.getEraseIdentity())).toEqual([false, true]); // once
+    await pause(600); // the height's 500 ms timer, armed before the erase, went with its tree
     await act(() => data.flushRoadmapStore());
     expect(persisted().profile.heightCm).toBeUndefined();
   });
 
-  it('two roots: the waist root\'s next step, pressed before it followed: nothing written, and the link stays (US-74 AC4)', async () => {
+  it('two roots: the waist root shows the erased record with the page, and its next step comes back once retyped', async () => {
     unheard();
-    await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase()); // shown from the record, so only the waist saves
+    await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase()); // shown from the record
     const navigate = vi.fn();
     render(<WaistToHeightWidget nextUrl="/next" navigate={navigate} />);
+    const box = (label: RegExp) => screen.getByLabelText(label, { selector: 'input' }) as HTMLInputElement;
     await anotherDeviceErases();
     await reread();
     render(<BloodPressureWidget />); // a second root: it follows the erase as it mounts
-    fireEvent.input(screen.getByLabelText(/^Waist/, { selector: 'input' }), { target: { value: '88' } });
+    await pause(0);
+    expect(box(/^Height/).value).toBe(''); // the erased record has no height: no result, so no next step
+    fireEvent.input(box(/^Waist/), { target: { value: '88' } });
+    expect(screen.queryByRole('link')).toBeNull();
+    fireEvent.input(box(/^Height/), { target: { value: '178' } });
     fireEvent.click(screen.getByRole('link'));
     await pause(50);
     await act(() => data.flushRoadmapStore());
-    expect(persisted().profile.heightCm).toBeUndefined();
-    expect(active('waist')).toEqual([]);
-    expect(navigate).not.toHaveBeenCalled();
+    expect(active('waist')).toEqual([88]);
+    expect(navigate).toHaveBeenCalledWith('/next');
   });
 
-  it('two roots: a reading typed in a root not yet followed, after the other root followed, is never written', async () => {
+  it('two roots: a reading typed in the first root, after the second followed, is kept under the newer erase', async () => {
     unheard();
     render(<BloodPressureWidget />);
     await anotherDeviceErases();
     await reread();
-    render(<WaistToHeightWidget />); // a second root: it follows the erase as it mounts
-    expect(data.getShownErase()).toBe(data.getEraseIdentity());
-    enterPair(1, '128', '82'); // typed in the root that has not followed
+    render(<WaistToHeightWidget />); // a second root: it follows the erase as it mounts, and the first with it
+    await pause(0);
+    enterPair(1, '128', '82');
     await leave();
-    expect(active('systolic_bp')).toEqual([]);
+    expect(active('systolic_bp')).toEqual([128]);
   });
 });
