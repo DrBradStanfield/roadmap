@@ -21,7 +21,7 @@ final class PlanRowsPinTests: XCTestCase {
     private let portedCases = 37
     /// SHA-256 of the table file's bytes this test last passed against. After a regenerated table,
     /// run this test against it, then update this pin.
-    static let tableSHA256 = "17f36ebb4868f9482db0aabde40fe34bb22f2d566335264cc18481ade8e7ffd5"
+    static let tableSHA256 = "cd297d8f07ecf8c7a7a8a3d37a89b3c418423a88a8fc50823fef3505805eb431"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "plan-rows-cases", withExtension: "json"),
