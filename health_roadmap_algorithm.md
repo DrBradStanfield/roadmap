@@ -578,6 +578,8 @@ With no sex on record the plan grades no HDL, so `hdl-low` does not show (US-07 
 - Age < 65: < 120/80
 - Age >= 65: < 130/80
 
+**At goal** means below both numbers: systolic below the age's target and diastolic below 80. A reading is above goal when the systolic is at or above the target or the diastolic is 80 or more, either half on its own (`isBpAboveGoal` in `bp-tier.ts`). The low-salt card shows above goal, and the Lp(a) checklist's blood pressure line shows ✅ only at goal, as the stage 1 card's goal sentence ("Dr Brad aims for below …/80"), the Lp(a) checklist and the form's colours state it. A reading in the Elevated range (systolic from the target to 129, diastolic under 80) gets the low-salt card but no blood pressure tier card (US-07 AC28, approved by Brad 2026-12-04; until then the low-salt card read the systolic alone, strictly over the target).
+
 ### eGFR (mL/min/1.73m^2)
 
 | Constant | Value | Meaning |
@@ -817,10 +819,10 @@ Evidence: `measure-waist` keeps AACE 2025, NICE and Ashwell 2012 (WHtR a better 
 
 | ID | Condition | Priority | Notes |
 |----|-----------|----------|-------|
-| `low-salt` | systolicBp > 120 (age < 65) or > 130 (age >= 65) | info | Target: <1,500 mg/day (ACC/AHA 2017). Salt substitute line (US-07 AC13, Brad 2026-11-02), shown only with a current eGFR of 45 or more (Brad 2026-11-09): the same `potassiumSafe` check as the `high-potassium` card (eGFR >= `EGFR_THRESHOLDS.mildlyDecreased` and not `labEgfrOutdated`), so with no eGFR, an eGFR below 45 or one a newer creatinine has outdated it is left out: "A potassium-enriched salt substitute can also help cut sodium, but not if you are pregnant, have kidney disease or diabetes, have been told to limit potassium, or take a potassium-sparing diuretic, a potassium supplement, an ACE inhibitor or an ARB, unless your doctor agrees." Sources: SSaSS (Neal 2021, N Engl J Med, DOI: 10.1056/NEJMoa2105675); 2025 AHA/ACC guideline (useful except in kidney disease or with medicines that reduce potassium excretion; Gulati 2025, DOI: 10.1016/j.jacc.2025.07.010); diabetes, pregnancy and older people from NICE NG136 1.4.5 (verified 2026-11-09: not for older people, people with diabetes, pregnant women, people with kidney disease or people taking some antihypertensives, such as ACE inhibitors and ARBs). The card names pregnancy; the reason adds that NICE also advises against them for older people (Brad 2026-11-09). |
+| `low-salt` | Above the blood pressure goal (section 3): systolic 120 or more (age < 65) or 130 or more (age >= 65), or diastolic 80 or more, either half on its own (US-07 AC28; until then systolicBp > 120 or > 130, the diastolic not read) | info | Target: <1,500 mg/day (ACC/AHA 2017). Salt substitute line (US-07 AC13, Brad 2026-11-02), shown only with a current eGFR of 45 or more (Brad 2026-11-09): the same `potassiumSafe` check as the `high-potassium` card (eGFR >= `EGFR_THRESHOLDS.mildlyDecreased` and not `labEgfrOutdated`), so with no eGFR, an eGFR below 45 or one a newer creatinine has outdated it is left out: "A potassium-enriched salt substitute can also help cut sodium, but not if you are pregnant, have kidney disease or diabetes, have been told to limit potassium, or take a potassium-sparing diuretic, a potassium supplement, an ACE inhibitor or an ARB, unless your doctor agrees." Sources: SSaSS (Neal 2021, N Engl J Med, DOI: 10.1056/NEJMoa2105675); 2025 AHA/ACC guideline (useful except in kidney disease or with medicines that reduce potassium excretion; Gulati 2025, DOI: 10.1016/j.jacc.2025.07.010); diabetes, pregnancy and older people from NICE NG136 1.4.5 (verified 2026-11-09: not for older people, people with diabetes, pregnant women, people with kidney disease or people taking some antihypertensives, such as ACE inhibitors and ARBs). The card names pregnancy; the reason adds that NICE also advises against them for older people (Brad 2026-11-09). |
 | `high-potassium` | eGFR >= 45 (safe kidney function), from an eGFR no newer creatinine has outdated (US-07 AC8, section 1) | info | |
 | `trig-nutrition` | triglycerides 150 mg/dL (about 1.7 mmol/L) or more | attention | Its text names "limit alcohol" among the key measures, except for someone who answered "I don't drink": then "Key measures: reduce sugar intake, and reduce total fat and calorie intake." (US-60, Brad 2026-10-31). Its evidence reason is one text for everyone: "reducing sugar and total calorie intake, and reducing alcohol for people who drink." |
-| `reduce-alcohol` | (BMI >= 30, OR (BMI >= 25 AND WHtR >= 0.5), OR triglycerides 150 mg/dL (about 1.7 mmol/L) or more), and the person has not answered "I don't drink" | attention | "I drink" or no answer keeps the card (US-60) |
+| `reduce-alcohol` | (BMI classified Overweight or Obese (section 1: BMI >= 30, or BMI 25–29.9 with WHtR >= 0.5 or no waist on record), OR triglycerides 150 mg/dL (about 1.7 mmol/L) or more), and the person has not answered "I don't drink" | attention | "I drink" or no answer keeps the card (US-60). The weight test is the Lp(a) checklist's BMI line, the elevated BMI category (`isBmiElevated`), which the weight-medication trigger also reads as one of its parts, so with no waist a BMI of 25–29.9 shows the card (US-07 AC28, approved by Brad 2026-12-04; until then it needed a waist on record). The two weight cards differ on purpose (Brad 2026-12-04): with no waist, a BMI of 25–29.9 shows this card, while the weight-medicine card needs more there, a BMI over 28 or a raised marker (section 6), and a missing waist is never its raised waist-to-height marker |
 
 ### The Alcohol Question (US-60)
 
@@ -923,9 +925,9 @@ Source: `suggestions.ts` (nutrition section) + `evidence.ts`
 
 ### Trigger
 
-Any atherogenic marker at or above its optimal line (each marker checked on its own, not through the hierarchy):
-- ApoB ≥ 0.5 g/L (50 mg/dL), OR
-- Non-HDL ≥ 1.6 mmol/L (62 mg/dL), OR
+The plan's one lipid marker (ApoB, else non-HDL, else LDL-C: `lipidMarkerFor`) at or above its on-treatment target, the same test as the medicine cascade and the Lp(a) checklist's lipid line (US-07 AC28, approved by Brad 2026-12-04: "yes, it should follow the top card"; until then any one marker at or above its line, each checked on its own, so ApoB under target beside an LDL over it still showed the card):
+- ApoB ≥ 0.5 g/L (50 mg/dL), when ApoB is on record; else
+- Non-HDL ≥ 1.6 mmol/L (62 mg/dL), when total cholesterol and HDL are on record; else
 - LDL-C ≥ 1.4 mmol/L (55 mg/dL)
 
 **NOT suppressed by medication cascade** — diet is always complementary to medications.
