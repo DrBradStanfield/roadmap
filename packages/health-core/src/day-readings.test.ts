@@ -6,15 +6,15 @@ const row = (id: string, metricType: string, value: number, recordedAt: string, 
   ({ id, metricType, value, recordedAt, ...extra });
 
 describe('day-readings (US-62 AC45)', () => {
-  it('one active value per day, the slot\'s first, newest day first; a struck row is no value', () => {
+  it('one active value per day, the one merge keeps (later createdAt; US-07 AC30), newest day first; a struck row is no value', () => {
     const rows = [
       row('a', 'weight', 80, '2026-01-01T09:00:00Z'),
       row('x', 'weight', 99, '2026-03-01', { status: 'entered-in-error' }),
-      row('b', 'weight', 79, '2026-03-01'),
-      row('c', 'weight', 70, '2026-03-01T20:00:00Z'),
+      row('b', 'weight', 79, '2026-03-01', { createdAt: '2026-03-01T09:00:00Z' }),
+      row('c', 'weight', 70, '2026-03-01T20:00:00Z', { createdAt: '2026-03-02T09:00:00Z' }),
       row('d', 'ldl', 2.5, '2026-02-01', { comparator: '<' }),
     ];
-    expect(readingsOf(rows, 'weight')).toEqual([{ day: '2026-03-01', id: 'b', value: 79 }, { day: '2026-01-01', id: 'a', value: 80 }]);
+    expect(readingsOf(rows, 'weight')).toEqual([{ day: '2026-03-01', id: 'c', value: 70 }, { day: '2026-01-01', id: 'a', value: 80 }]);
     expect(dayReadings(rows).get('ldl')).toEqual([{ day: '2026-02-01', id: 'd', value: 2.5, comparator: '<' }]);
     expect(readingsOf(rows, 'hdl')).toEqual([]);
   });
@@ -66,14 +66,14 @@ describe('the record\'s current blood pressure (US-07 AC30)', () => {
     expect(pressureReadings(rows)[0]).toMatchObject({ day: '2026-10-26', id: 's1', dia: { id: 'd1' } });
   });
 
-  it('US-07 AC30: a struck half is no half; the pair is each slot\'s row as activeBySlot picks it, returned as given', () => {
+  it('US-07 AC30: a struck half is no half; the pair is each slot\'s row as merge keeps it (with no createdAt, the larger id), returned as given', () => {
     const rows = [
       sys('s9', 140, '2026-10-28', { status: 'entered-in-error' }), dia('d9', 90, '2026-10-28'),
       sys('s1', 122, '2026-10-20T07:00:00Z'), dia('d1', 78, '2026-10-20T07:00:00Z'), sys('s2', 130, '2026-10-20T19:00:00Z'),
     ];
     const pair = currentPressure(rows);
     expect(pair?.day).toBe('2026-10-20');
-    expect(pair?.sys).toBe(rows[2]);
+    expect(pair?.sys).toBe(rows[4]);
     expect(pair?.dia).toBe(rows[3]);
   });
 
