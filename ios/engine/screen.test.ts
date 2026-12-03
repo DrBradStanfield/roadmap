@@ -1,5 +1,6 @@
 // US-25 AC2, AC22: one door answers both My data and the Plan tab (screenJson), from
-// one read of the record and one computePlan, so the two always show the same record.
+// one read of the record and one computePlan, so the two always show the same record. Since US-30 AC11
+// that one plan is planAndBasis, computePlan's plan with the basis the questions read.
 // A plan that cannot be made never blanks My data.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,9 +15,10 @@ import { documentShelf } from './documents';
 
 vi.mock('../../packages/health-core/src/plan', async (original) => {
   const real = await original<typeof planModule>();
-  return { ...real, computePlan: vi.fn(real.computePlan) };
+  return { ...real, computePlan: vi.fn(real.computePlan), planAndBasis: vi.fn(real.planAndBasis) };
 });
 const computePlan = vi.mocked(planModule.computePlan);
+const planAndBasis = vi.mocked(planModule.planAndBasis);
 vi.mock('../../packages/health-core/src/plan-sections', async (original) => {
   const real = await original<typeof import('../../packages/health-core/src/plan-sections')>();
   return { ...real, topicSections: vi.fn(real.topicSections) };
@@ -38,7 +40,7 @@ const withWaistAndCreatinine = (() => {
   return JSON.stringify(record);
 })();
 
-afterEach(() => computePlan.mockClear());
+afterEach(() => { computePlan.mockClear(); planAndBasis.mockClear(); });
 
 describe('screenJson (US-25 AC2, AC22)', () => {
   it.each([
@@ -72,8 +74,8 @@ describe('screenJson (US-25 AC2, AC22)', () => {
   it('times the plan alone: computePlan through the tiles and the layout, not My data (D2\'s plan budget)', () => {
     let clock = 1000;
     const now = vi.spyOn(Date, 'now').mockImplementation(() => clock);
-    const real = computePlan.getMockImplementation()!;
-    computePlan.mockImplementationOnce((...args) => { clock += 7; return real(...args); });
+    const real = planAndBasis.getMockImplementation()!;
+    planAndBasis.mockImplementationOnce((...args) => { clock += 7; return real(...args); });
     try {
       expect(JSON.parse(screenJson(sample, NOW, 'phone', UNITS)).plan.ms).toBe(7);
     } finally {
@@ -83,7 +85,8 @@ describe('screenJson (US-25 AC2, AC22)', () => {
 
   it('plans the record once per call', () => {
     screenJson(sample, NOW, 'phone', UNITS);
-    expect(computePlan).toHaveBeenCalledTimes(1);
+    expect(planAndBasis).toHaveBeenCalledTimes(1);
+    expect(computePlan).not.toHaveBeenCalled();
   });
 
   it('answers a record with no height with My data and health-core\'s PlanError', () => {
@@ -93,7 +96,7 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     expect(screen.plan.planError).toBe(true);
     expect(screen.plan.error).toMatch(/^PlanError: /);
     expect(screen.plan.sections).toBeUndefined();
-    expect(computePlan).toHaveBeenCalledTimes(1);
+    expect(planAndBasis).toHaveBeenCalledTimes(1);
   });
 
   // US-07 AC8: no sex is no longer a PlanError; the plan comes without the parts that need it.
@@ -109,7 +112,7 @@ describe('screenJson (US-25 AC2, AC22)', () => {
   });
 
   it('keeps My data when the plan throws anything else, and says it was not a PlanError', () => {
-    computePlan.mockImplementationOnce(() => { throw new Error('broken on purpose'); });
+    planAndBasis.mockImplementationOnce(() => { throw new Error('broken on purpose'); });
     const screen = JSON.parse(screenJson(sample, NOW, 'phone', '{}'));
     expect(screen.myData.vitals.length).toBeGreaterThan(0);
     expect(screen.plan).toEqual({ error: 'Error: broken on purpose', planError: false });

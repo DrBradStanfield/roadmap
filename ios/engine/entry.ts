@@ -4,7 +4,7 @@
 // Its door list is bridge-contract.json; bridge.test.ts holds the two together.
 import { mergeFiles } from '../../packages/health-core/src/merge';
 import { isCalendarDay } from '../../packages/health-core/src/measurement-history';
-import { computePlan, PlanError, type Plan } from '../../packages/health-core/src/plan';
+import { computePlan, planAndBasis, PlanError, type Plan } from '../../packages/health-core/src/plan';
 import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-file';
 import { planSections, topicSections, type PlanSection, type TopicLayout } from '../../packages/health-core/src/plan-sections';
 import { statTiles, type StatTile } from '../../packages/health-core/src/stat-tiles';
@@ -120,11 +120,12 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   checkArgs('screenJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
-  let plan: Plan | null = null;
+  let planned: ReturnType<typeof planAndBasis> | null = null;
   let view: { sections: PlanSection[]; tiles: StatTile[]; usProducts?: UsPlanSection[]; topics?: TopicLayout; ms: number } | { error: string; planError: boolean };
   try {
     const start = Date.now();
-    plan = computePlan(file, new Date(nowIso), choices);
+    planned = planAndBasis(file, new Date(nowIso), choices);
+    const { plan } = planned;
     let tiles: StatTile[] = [];
     try {
       tiles = statTiles(plan.results, { unitSystem: plan.unitSystem, unitOverrides: choices, sex: plan.inputs.sex });
@@ -140,7 +141,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     view = { error: String(error), planError: error instanceof PlanError };
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
-  const data = { ...myData(file, nowIso, choices, plan), documents: documentShelf(file) };
+  const data = { ...myData(file, nowIso, choices, planned), documents: documentShelf(file) };
   if ('sections' in view) {
     try {
       view.topics = topicSections(view.usProducts ?? view.sections, data);

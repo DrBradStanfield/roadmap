@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * US-62 AC40: My health draws a question part only where HealthTool's forms (lib/plan-forms.ts)
+ * US-62 AC40: My health draws a question part only where HealthTool's forms (health-core plan-forms.ts)
  * name its section, and draws what InputPanel's renderer for it returns. If a renderer draws a
  * section the forms do not name, the question is dropped from the page; if the forms name one the
  * renderer does not draw, a suggestion is placed on a question that is not there. For generated
@@ -9,12 +9,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { mulberry32 } from '@roadmap/health-core/plan-topics.fixtures';
-import type { ApiMedication, ApiScreening } from '@roadmap/health-core/mappings';
+import { medicationsToInputs, screeningsToInputs, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { InputPanel } from './InputPanel';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import type { FormSlots, Placement } from './MyHealth';
-import { medicineInputs, planForms } from '../lib/plan-forms';
+import { medicineInputs, planForms } from '@roadmap/health-core/plan-forms';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -77,7 +77,8 @@ function drawn(rec: Record): string[] {
 
 /** The sections HealthTool's forms name for the same record. */
 function named(rec: Record): string[] {
-  const forms = planForms({ ...medicineInputs(rec.inputs), medications: rec.medications, screenings: rec.screenings, planBasis: rec.basis, sex: rec.inputs.sex, unitOverrides: {}, unitSystem: 'si' });
+  const forms = planForms({ ...medicineInputs(rec.inputs), medications: medicationsToInputs(rec.medications), screenings: screeningsToInputs(rec.screenings),
+    planBasis: rec.basis, sex: rec.inputs.sex, unitFor: () => 'si' });
   return [...forms.medications, ...forms.screenings].map(s => s.id).sort();
 }
 

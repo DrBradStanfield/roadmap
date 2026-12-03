@@ -94,7 +94,7 @@ async function webContext(file: RoadmapFile) {
 
 function engineContext(file: RoadmapFile) {
   const view = readableView(file).file;
-  return gradeContextOf(view, NOW, planOf(view, NOW, {}));
+  return gradeContextOf(view, NOW, planOf(view, NOW, {})?.plan ?? null);
 }
 
 describe('My data grading context, web and iPhone engine, as built on main (US-62 AC48)', () => {

@@ -10,9 +10,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { planBasisOf } from '@roadmap/health-core/plan-basis';
+import { planBasisOf, type PlanBasis } from '@roadmap/health-core/plan-basis';
 import { convertValidationErrorsToUnits, getValidationErrors } from '@roadmap/health-core/validation';
-import { computePlan, labEgfrOf, PlanError, withLabEgfr, type Plan } from '@roadmap/health-core/plan';
+import { computePlan, labEgfrOf, planAndBasis, PlanError, withLabEgfr } from '@roadmap/health-core/plan';
 import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
 import { medicationsToInputs, mergeLongitudinalInputs, METRIC_TO_FIELD, screeningsToInputs } from '@roadmap/health-core/mappings';
 import { localDay, dayOf } from '@roadmap/health-core/merge';
@@ -24,7 +24,7 @@ import type { RoadmapFile } from '../../../packages/health-core/src/roadmap-file
 import { readView } from '../../../ios/engine/my-data';
 import { formsOf } from '../../../ios/engine/my-data-forms';
 import { RoadmapStore } from '../storage/roadmap-store';
-import { medicineInputs, planForms } from '../lib/plan-forms';
+import { medicineInputs, planForms } from '@roadmap/health-core/plan-forms';
 import { NOW, RECORDS } from './plan-records.fixture';
 
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(NOW)); });
@@ -35,9 +35,9 @@ type Parts = Record<string, unknown>;
 
 const suggestionsOf = (results: HealthResults) => results.suggestions.map((s, order) =>
   ({ order, id: s.id, priority: s.priority, category: s.category, title: s.title, description: s.description }));
-const basisOf = (b: ReturnType<typeof planBasisOf>) => ({ screeningAge: b.screeningAge ?? null, weightMedTrigger: b.weightMedTrigger, lipidMarker: b.lipidMarker });
+const basisOf = (b: PlanBasis) => ({ screeningAge: b.screeningAge ?? null, weightMedTrigger: b.weightMedTrigger, lipidMarker: b.lipidMarker });
 
-function parts(kept: SuggestionInputs | null, dropped: string[], results: HealthResults | null, basis: ReturnType<typeof planBasisOf> | null,
+function parts(kept: SuggestionInputs | null, dropped: string[], results: HealthResults | null, basis: PlanBasis | null,
   forms: { medications: unknown; screenings: unknown; screeningNote: unknown }): Parts {
   const out: Parts = { plan: results ? 'made' : 'none', dropped: [...dropped].sort() };
   if (kept) {
@@ -101,20 +101,24 @@ async function webPlan(file: RoadmapFile, switchUnits = false) {
     dropped = [...new Set(errors?.issues.map((i) => String(i.path[0])) ?? [])];
     ({ kept, results, basis } = plan);
   }
-  const forms = planForms({ ...medicineInputs(effective), medications: latest.medications, screenings: latest.screenings, planBasis: basis, sex: inputs.sex, unitOverrides: units.field, unitSystem });
+  // HealthTool's `forms`: a target reads in its field's chip, else the page's units.
+  const forms = planForms({ ...medicineInputs(effective), medications: medicationsToInputs(latest.medications), screenings: screeningsToInputs(latest.screenings),
+    planBasis: basis, sex: inputs.sex, unitFor: (metric) => units.field[METRIC_TO_FIELD[metric]] ?? unitSystem });
   return { parts: parts(kept, dropped, results, basis, forms), fieldErrors };
 }
 
-/** The engine's plan: the record read as entry.ts reads it (readView), computePlan, and the forms beside it. */
+/** The engine's plan: the record read as entry.ts reads it (readView), computePlan's plan and the basis its
+ *  pipeline computed (planAndBasis, as screenJson calls it), and the forms beside them. */
 function enginePlan(file: RoadmapFile, now = NOW, switchUnits = false) {
   const view = readView(JSON.stringify(file), now, 'test-device');
   const choices = switchUnits ? switched(unitSystemOf(view.profile)).metric : {};
-  let plan: Plan | null = null, error: string | null = null;
-  try { plan = computePlan(view, new Date(now), choices); } catch (e) { if (!(e instanceof PlanError)) throw e; error = e.message; }
-  const forms = formsOf(view, now, choices, plan);
-  if (!plan) return { parts: parts(null, [], null, null, forms), error };
+  let planned: ReturnType<typeof planAndBasis> | null = null, error: string | null = null;
+  try { planned = planAndBasis(view, new Date(now), choices); } catch (e) { if (!(e instanceof PlanError)) throw e; error = e.message; }
+  const forms = formsOf(view, now, choices, planned);
+  if (!planned) return { parts: parts(null, [], null, null, forms), error };
+  const { plan, basis } = planned;
   const kept = { ...plan.inputs, ...(plan.pressureOrder ? { pressureOrder: true } : {}) } as SuggestionInputs;
-  return { parts: parts(kept, plan.excluded, plan.results, planBasisOf(plan.inputs as HealthInputs, plan.results, new Date(plan.generatedAt)), forms), error };
+  return { parts: parts(kept, plan.excluded, plan.results, basis, forms), error };
 }
 
 /** Each part once where both paths agree, both values where they differ. */
@@ -157,6 +161,17 @@ describe('the plan, web page and computePlan, as built on main (US-30 AC9)', () 
   it('switching the units reaches the medicine questions (the case above is not blind to them)', async () => {
     const meds = async (switchUnits: boolean) => JSON.stringify((await webPlan(RECORDS.apoBMarker(), switchUnits)).parts['forms.medications']);
     expect(await meds(true)).not.toEqual(await meds(false));
+  });
+
+  // US-30 AC11: the engine reads the basis computePlan's pipeline computed instead of computing it again. Its plan is
+  // computePlan's, the same JSON byte for byte, and its basis is the one planBasisOf gives over that plan.
+  it.each(Object.keys(RECORDS))('%s: planAndBasis is computePlan and the basis over it', (name) => {
+    const view = readView(JSON.stringify(RECORDS[name]()), NOW, 'test-device');
+    let planned: ReturnType<typeof planAndBasis>;
+    try { planned = planAndBasis(view, new Date(NOW), {}); } catch (e) { expect(() => computePlan(view, new Date(NOW), {})).toThrow((e as Error).message); return; }
+    const { plan, basis } = planned;
+    expect(JSON.stringify(plan)).toBe(JSON.stringify(computePlan(view, new Date(NOW), {})));
+    expect(basis).toEqual(planBasisOf(plan.inputs as HealthInputs, plan.results, new Date(plan.generatedAt)));
   });
 
   // An instant on two calendar days: 30 Nov in Los Angeles, 1 Dec in UTC and Auckland. The plan's local
