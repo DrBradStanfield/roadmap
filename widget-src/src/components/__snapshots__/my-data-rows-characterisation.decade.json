@@ -241,16 +241,15 @@
   "blood_pressure": {
    "label": "Blood pressure",
    "target": "Target <120/80",
-   "day": "2026-11-14",
-   "latest": "138/–",
-   "previous": null,
+   "day": "2026-11-10",
+   "latest": "131/84",
+   "previous": "127/80",
    "unit": "mmHg",
    "trend": [
     127,
-    131,
-    138
+    131
    ],
-   "status": null,
+   "status": "bad",
    "note": null
   },
   "hba1c": {

@@ -319,7 +319,7 @@
    }
   },
   "inputs.sex": "male",
-  "inputs.systolicBp": 138,
+  "inputs.systolicBp": 131,
   "inputs.unitSystem": "si",
   "inputs.waistCm": 93,
   "inputs.weightKg": 78,
@@ -395,7 +395,7 @@
     "priority": "attention",
     "category": "blood_pressure",
     "title": "Blood pressure in the stage 1 range",
-    "description": "Your BP of 138/84 mmHg is in the range the ACC/AHA guideline calls stage 1 hypertension. Consider discussing it with your doctor. Dr Brad aims for below 120/80. Ask your doctor what blood pressure goal is right for you.\n\nKey lifestyle measures: reduce sodium intake (<1,500mg/day), exercise regularly (150+ min/week), and prioritize quality sleep (7-9 hours)."
+    "description": "Your BP of 131/84 mmHg is in the range the ACC/AHA guideline calls stage 1 hypertension. Consider discussing it with your doctor. Dr Brad aims for below 120/80. Ask your doctor what blood pressure goal is right for you.\n\nKey lifestyle measures: reduce sodium intake (<1,500mg/day), exercise regularly (150+ min/week), and prioritize quality sleep (7-9 hours)."
    },
    {
     "order": 7,

@@ -47,7 +47,7 @@ describe('HealthTool draws the plan planFromInputs returns (US-30 AC10)', () => 
     await waitFor(() => expect(view.container.querySelector('.suggestion-title')).not.toBeNull());
     const last = calls.at(-1) as PlanFromInputs;
     expect(last.psaRows.some((r) => r.metricType === 'psa' && r.value === 6.5)).toBe(true);
-    expect(last).toMatchObject({ unitSystem: 'si', unitOverrides: {}, pressureDays: { systolicBp: today, diastolicBp: today } });
+    expect(last).toMatchObject({ unitSystem: 'si', unitOverrides: {} });
     expect(last.inputs.heightCm).toBe(178);
     // The real plan holds "Elevated PSA" (HealthTool.psa-plan.test.tsx); the page draws the wrapped one.
     expect(planTitles(view.container)).not.toContain('Elevated PSA');

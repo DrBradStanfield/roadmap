@@ -86,7 +86,6 @@ import {
 } from './measurement-history';
 import { calculateAge, calculateHealthResults, knownMinorOf, missingPlanInputs } from './calculations';
 import { comparatorOf, egfrAsPrinted, isComparator, isLimitField, limitOf, limitSIText, withoutLimit, withRowValue, type Comparator, type LimitField } from './lab-limits';
-import { localDay } from './merge';
 
 /** What a client sends as the chat's context. A row carries only the fields
  *  the builder reads: never its id, update time or lamport clock. */
@@ -218,9 +217,10 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   for (const field of outOfRange) delete sanitized[field];
   // Saved points only from here on: a draft creatinine point lends its day and nothing else (US-07 AC7).
   const { history: measurementHistory } = historyOf(raw.measurementHistory);
-  // US-02 AC8: a blood pressure the wrong way up from one day is no blood
-  // pressure, for the plan and for latestValues alike.
-  const pressure = pressureOf(sanitized, measurementHistory);
+  // US-02 AC8: a blood pressure the wrong way up is no blood pressure, for the
+  // plan and for latestValues alike. The snapshot's pair is one day's reading,
+  // the plan's own (US-07 AC30), so it is judged as one.
+  const pressure = inputsPressureInverted(sanitized);
   if (pressure) {
     delete sanitized.systolicBp;
     delete sanitized.diastolicBp;
@@ -300,8 +300,9 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
     && [inputs, medications, screenings].every(o => Object.values(o).every(v => v === undefined))) return null;
   // A field the plan left out (out of range, or a pressure the wrong way up)
   // gets no older value either: the plan reads as if none was entered (US-03 AC7).
+  // Nor does a blood pressure the snapshot lacks: a half-day is no reading (US-07 AC30).
   for (const [field, value] of Object.entries(latestFromHistory(measurementHistory))) {
-    if (excludedFields.includes(field)) continue;
+    if (excludedFields.includes(field) || field === 'systolicBp' || field === 'diastolicBp') continue;
     latestValues[field] ??= `${value}`;
   }
 
@@ -346,24 +347,6 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
       })),
     } : {}),
   }, null, 2);
-}
-
-/**
- * US-02 AC8: the blood pressure latestValues would hold (the snapshot's, else
- * the history's latest) is one day's reading the wrong way up. A snapshot
- * half's day is its history point's when the latest point holds the same
- * value; a half that differs is an unsaved draft, so today's, as HealthTool
- * dates a typed half.
- */
-function pressureOf(snapshot: Partial<HealthInputs>, history: MeasurementHistoryMap): boolean {
-  const today = localDay(new Date());
-  const half = (field: 'systolicBp' | 'diastolicBp', metric: string) => {
-    const latest = history[metric]?.at(-1);
-    const value = snapshot[field] ?? latest?.value;
-    return { value, day: latest && latest.value === value ? latest.date : today };
-  };
-  const [sys, dia] = [half('systolicBp', 'systolic_bp'), half('diastolicBp', 'diastolic_bp')];
-  return inputsPressureInverted({ systolicBp: sys.value, diastolicBp: dia.value }, { systolicBp: sys.day, diastolicBp: dia.day });
 }
 
 /** The age the plan would compute, for a context with no plan (US-15 AC36). */

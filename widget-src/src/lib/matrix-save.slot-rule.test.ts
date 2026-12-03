@@ -1,8 +1,7 @@
 // US-62 AC47: the save path's slot rule (`activeRowIndex`) is the display's
-// (`dayReadings`): one active row per (metric, day), the first in array order.
-// The expected outputs were recorded on main before the rule moved to
-// health-core; the row each slot holds, and so the row a correction targets,
-// must not change.
+// (`dayReadings`): one active row per (metric, day). US-07 AC30: a slot holding
+// two active rows keeps the one merge keeps (`rowIsNewer`: later createdAt, then
+// the larger id), whatever the array order; the outputs below moved with it.
 import { describe, expect, it } from 'vitest';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { dayReadings } from '@roadmap/health-core/day-readings';
@@ -57,7 +56,7 @@ const records: Record<string, ApiMeasurement[]> = {
 const slots = (rows: ApiMeasurement[]) => [...activeRowIndex(rows)].map(([slot, r]) => `${slot} -> ${r.id}`);
 
 describe('activeRowIndex holds the display rule (US-62 AC47)', () => {
-  it('picks the same row per slot as recorded on main', () => {
+  it('picks the row merge would keep in each slot (US-07 AC30)', () => {
     expect(Object.fromEntries(Object.entries(records).map(([name, rows]) => [name, slots(rows)]))).toMatchInlineSnapshot(`
       {
         "a correction chain": [
@@ -68,27 +67,27 @@ describe('activeRowIndex holds the display rule (US-62 AC47)', () => {
         ],
         "every row entered in error": [],
         "limit values": [
-          "2024-03-05|crp -> l1",
+          "2024-03-05|crp -> l2",
           "2024-03-06|crp -> l3",
         ],
         "malformed or short recordedAt": [
           "2024|weight -> s1",
-          "2024-03-07|weight -> s2",
+          "2024-03-07|weight -> s3",
           "|waist -> s4",
           "not a date|waist -> s5",
         ],
         "null and missing status": [
           "2024-03-04|ldl -> n1",
-          "2024-03-04|hdl -> u1",
+          "2024-03-04|hdl -> u2",
         ],
         "several metrics on one day": [
           "2024-03-08|weight -> m1",
-          "2024-03-08|systolic_bp -> m2",
+          "2024-03-08|systolic_bp -> m5",
           "2024-03-08|diastolic_bp -> m3",
           "2024-03-08|ldl -> m4",
         ],
         "two active on one day": [
-          "2024-03-01|weight -> w-am",
+          "2024-03-01|weight -> w-pm",
         ],
         "two active on one day, reversed": [
           "2024-03-01|weight -> w-pm",
