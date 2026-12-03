@@ -33,6 +33,9 @@
      replaces these children on mount. Shimmer styles live in health-plan-v2.css
      (.hr-skeleton*). NBSP inside each block dodges the storefront's
      `div:empty { display:none }` rule. -->
+{% comment %} The root's data attributes and their defaults are a contract with the
+     widget bundles, named once in widget-src/src/lib/host-page.ts; host-page.test.ts
+     fails when this block drifts from it. {% endcomment %}
 <div
   id="health-tool-root"
   data-logged-in="true"

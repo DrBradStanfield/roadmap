@@ -28,15 +28,16 @@ export const UNIT_FIRST = 'Not saved: choose the unit first, then type the value
  * `openAt`, the erase the page showed as it opened, which the correction is
  * written under, however late its save runs (US-16 AC2a).
  * - closed: the saved value shows, with `message` if the last edit said one;
- *   `refocus`: the focus comes back to the cell (a unit switch closed the
- *   editor that had it).
+ *   `refocus`: the focus comes back to the cell (a unit switch, or an ok
+ *   save asked by Enter, closed the editor that had it; US-04 AC7).
  * - editing: the editor is open with the focus; `error` a refusal it shows.
  * - blurPending: the focus left; the click-away save waits. `delay`: 150 ms,
  *   so a click on the cell's neighbours runs first. `press`: due during a
  *   press, it waits for the release (its click has not run), a second at most
  *   (a release can be lost). `release`: a task on, so the click runs first.
  *   Coming back cancels it (PR 1691); the page going away runs it.
- * - saving: the correction is out; the editor shows it, disabled.
+ * - saving: the correction is out; the editor shows it, disabled. `how`: asked
+ *   by Enter, from the editor that had the focus, or by a leave.
  * - savingClosed: a unit switch closed the editor while its save was out;
  *   the save reports its own result.
  */
@@ -44,7 +45,7 @@ export type ValueCellState =
   | { kind: 'closed'; message?: string; refocus?: true }
   | { kind: 'editing'; row: string; unit?: CellUnit; openAt: string; typed: string; error?: string }
   | { kind: 'blurPending'; row: string; unit?: CellUnit; openAt: string; typed: string; error?: string; wait: 'delay' | 'press' | 'release' }
-  | { kind: 'saving'; row: string; unit?: CellUnit; openAt: string; typed: string }
+  | { kind: 'saving'; row: string; unit?: CellUnit; openAt: string; typed: string; how: 'enter' | 'leave' }
   | { kind: 'savingClosed' };
 
 /** How long each click-away wait lasts, in ms. */
@@ -67,7 +68,7 @@ export type ValueCellEvent =
   | { type: 'pageHidden'; verdict: Verdict } // the tab was hidden or the page went away
   | { type: 'escape' }
   | { type: 'submitted'; how: 'enter' | 'leave'; verdict: Verdict }
-  | { type: 'result'; status: CorrectStatus } // the correction answered
+  | { type: 'result'; status: CorrectStatus; hadFocus: boolean } // the correction answered; `hadFocus`: the editor, or the page it dropped to, holds the focus
   | { type: 'unitSwitched'; hadFocus: boolean } // the unit shown changed
   | { type: 'leftForUnit'; edited: boolean } // a press on, or Tab to, a unit control that governs this editor
   | { type: 'refocused' }; // the cell took the focus back
@@ -95,7 +96,7 @@ function submit(s: Extract<ValueCellState, { kind: 'editing' | 'blurPending' }>,
   if (verdict === 'unitChanged') return closed(UNIT_CHANGED);
   if (verdict === 'unchanged') return closed();
   if (verdict === 'unusable') return how === 'enter' ? stay(s) : closed();
-  return { state: { kind: 'saving', row: s.row, unit: s.unit, openAt: s.openAt, typed: s.typed }, effects: [{ type: 'save', row: s.row, value: verdict.save, erase: s.openAt }] };
+  return { state: { kind: 'saving', row: s.row, unit: s.unit, openAt: s.openAt, typed: s.typed, how }, effects: [{ type: 'save', row: s.row, value: verdict.save, erase: s.openAt }] };
 }
 
 /** The only way the editor's mode changes. Every pair not named leaves it as it is. */
@@ -142,7 +143,7 @@ export function transition(state: ValueCellState, event: ValueCellEvent): Step {
       if (event.type !== 'result') return stay(state);
       // A value replaced meanwhile closes the editor, and the cell says the
       // edit went; any other failure keeps it open for a retry.
-      if (event.status === 'ok') return closed();
+      if (event.status === 'ok') return state.how === 'enter' && event.hadFocus ? stay({ kind: 'closed', refocus: true }) : closed();
       if (event.status === 'changed') return closed(saveErrorText(event.status));
       return stay({ kind: 'editing', row: state.row, unit: state.unit, openAt: state.openAt, typed: state.typed, error: saveErrorText(event.status) });
     case 'savingClosed':
