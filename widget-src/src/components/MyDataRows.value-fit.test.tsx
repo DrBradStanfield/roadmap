@@ -15,7 +15,7 @@ import { cascaded } from '../testing/css-cascade';
 afterEach(cleanup);
 
 const bp: RowModel = {
-  subject: { kind: 'bp' }, label: 'Blood Pressure', target: 'Target <130/80', day: '2026-05-10',
+  subject: { kind: 'bp' }, label: 'Blood pressure', target: 'Target <130/80', day: '2026-05-10',
   latest: '142/100', previous: '150/104', unit: 'mmHg', trend: [150, 142], tint: '#e5484d', status: 'bad', graded: 'blood_pressure',
 };
 

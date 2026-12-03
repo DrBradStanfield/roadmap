@@ -970,7 +970,7 @@ describe('US-16 AC1 (R1): a chat waist or pressure sent before the whole form mo
 
   it.each([
     ['a waist', [{ field: 'waistCm', displayValue: 91 }], 'Waist Circumference', ['91'], ['waist']],
-    ['a blood pressure pair', [{ field: 'systolicBp', displayValue: 120 }, { field: 'diastolicBp', displayValue: 80 }], 'Blood Pressure', ['120', '80'], ['systolic_bp', 'diastolic_bp']],
+    ['a blood pressure pair', [{ field: 'systolicBp', displayValue: 120 }, { field: 'diastolicBp', displayValue: 80 }], 'Blood pressure', ['120', '80'], ['systolic_bp', 'diastolic_bp']],
   ])('%s from the chat at stage 2: the open form shows it in the grid, unsaved, and a weight blur saves none of it', async (_what, edits, label, shownValues, metrics) => {
     const view = await open();
     await measurements(view); // stage 2: the sex question
