@@ -4,9 +4,6 @@ import {
   parseProposedEdit,
   parseProposedEdits,
   toolOnlyAck,
-  readProposedEdits,
-  chatMedicationChange,
-  unsavedProfile,
   medicationAnswerMisfit,
   EDITABLE_FIELDS,
   PROPOSE_FIELD_EDIT_TOOL,
@@ -16,6 +13,7 @@ import {
   type ProposedFieldEdit,
   type ProposedMedicationEdit,
 } from './chat-edits';
+import { readProposedEdits, chatMedicationChange, unsavedProfile } from './chat-edits-apply';
 import { UNIT_DEFS, toCanonicalValue, type MetricType, type UnitSystem } from './units';
 import { lookupUnit } from './units-reported';
 import { FIELD_TO_METRIC, medicationsToInputs } from './mappings';

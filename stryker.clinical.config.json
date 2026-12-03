@@ -13,7 +13,9 @@
     "packages/health-core/src/units-display.ts",
     "packages/health-core/src/units-reported.ts",
     "packages/health-core/src/units-locale.ts",
-    "packages/health-core/src/merge.ts"
+    "packages/health-core/src/merge.ts",
+    "packages/health-core/src/merge-rows.ts",
+    "packages/health-core/src/merge-fields.ts"
   ],
   "reporters": [
     "json",

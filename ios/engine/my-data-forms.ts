@@ -8,9 +8,10 @@ import { CORE_BLOOD_UNITS, type RoadmapFile } from '../../packages/health-core/s
 import { isActive, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { computePlan, derivePlanInputs, egfrSeries, whtrSeries, type Plan } from '../../packages/health-core/src/plan';
 import {
-  SUPPLEMENT_DOSE_UNITS, SUPPLEMENT_TEXT, medicationForm, medicationWrites, screeningForm,
+  SUPPLEMENT_DOSE_UNITS, SUPPLEMENT_TEXT, screeningForm,
   screeningMonths, screeningWrites, type FormField, type FormSection,
 } from '../../packages/health-core/src/input-form';
+import { medicationForm, medicationWrites } from '../../packages/health-core/src/medication-form';
 import { planBasisOf } from '../../packages/health-core/src/plan-basis';
 import { SUPPLEMENT_OPTIONS, type HealthInputs } from '../../packages/health-core/src/types';
 import { SCREENING_KEYS, screeningSchema, supplementSchema } from '../../packages/health-core/src/upsert-schemas';

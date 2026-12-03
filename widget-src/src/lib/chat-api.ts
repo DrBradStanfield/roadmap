@@ -4,7 +4,8 @@
  */
 import * as Sentry from '@sentry/react';
 import { MAX_HISTORY_MESSAGES } from '@roadmap/health-core/chat-history';
-import { readProposedEdits, type ProposedEdit } from '@roadmap/health-core/chat-edits';
+import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
+import { readProposedEdits } from '@roadmap/health-core/chat-edits-apply';
 import { refuseUnreadableEdits, type ChatEditRefusal } from '@roadmap/health-core/chat-edit-refusals';
 import { PROXY_PATH, parseJsonResponse } from './server-api';
 import { chatBodyParts, chatQueryParts, fetchWithTransientRetry, getGuestSessionToken, guestThreadGone, setGuestSessionToken, threadNotFound, tokenOf } from './chat-request';

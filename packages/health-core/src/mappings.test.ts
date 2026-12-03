@@ -16,7 +16,7 @@ import {
   type ApiMedication,
   type ApiScreening,
 } from './mappings';
-import { medicationWrites } from './input-form';
+import { medicationWrites } from './medication-form';
 
 describe('FIELD_TO_METRIC / METRIC_TO_FIELD', () => {
   it('are inverses of each other', () => {
