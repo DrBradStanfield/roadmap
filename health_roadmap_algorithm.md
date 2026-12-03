@@ -178,7 +178,7 @@ Source: `units.ts`
 | psa | 1 | 1 |
 | lpa | 0 | 1 (mg/dL; mg/L, a tenth of it, at 0) |
 
-An additional lab test (one this table does not list) shows its stored value to up to two decimal places with no trailing zeros. Below 0.1 it keeps two significant figures instead, so a suppressed TSH of 0.004 mIU/L shows as 0.004, not 0, and 0.0456 as 0.046 (`formatLabValue`, US-21 AC25, Brad 2026-11-04). A value printed as a limit shows as printed ("< 0.005"). Display only: the stored number is unchanged.
+An additional lab test (one this table does not list) shows its stored value to up to two decimal places with no trailing zeros. Below 0.1 it keeps two significant figures instead, so a suppressed TSH of 0.004 mIU/L shows as 0.004, not 0, and 0.0456 as 0.046 (`formatLabValue`, US-21 AC25, Brad 2026-11-04). A value printed as a limit shows as printed ("< 0.005"). A limit converted from another unit that four decimals do not hold is rounded at two significant figures below 0.1, away from its band: testosterone printed "< 2.5 ng/dL" shows "< 0.087" nmol/L (US-21 AC25a). Display only: the stored number is unchanged.
 
 ### Lab catalogue conversions
 
