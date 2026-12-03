@@ -1,19 +1,12 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { execSync } from 'child_process';
+import { gitHash, release, sharedResolve } from './vite.shared';
 
 // Standalone static build for GitHub Pages / self-host (front door B).
 //   index.html → the full Health Roadmap app (Phase 1+), local-first storage
 //
 // base '/roadmap/' targets https://drbradstanfield.github.io/roadmap/.
-let gitHash = 'dev';
-try {
-  gitHash = execSync('git rev-parse --short HEAD').toString().trim();
-} catch {
-  /* not a git checkout */
-}
-const release = `health-tool-widget@${gitHash}`;
 
 const BYOK_CHAT = resolve(__dirname, 'src/lib/byok-chat.ts');
 const REAL_CHAT_API = /\/widget-src\/src\/lib\/chat-api\.ts$/;
@@ -61,11 +54,7 @@ export default defineConfig(({ command }) => ({
     // identical across both local-first builds.
     'import.meta.env.VITE_LOCAL_FIRST': JSON.stringify('true'),
   },
-  resolve: {
-    alias: {
-      '@roadmap/health-core': resolve(__dirname, '../packages/health-core/src'),
-    },
-  },
+  resolve: sharedResolve,
   build: {
     outDir: resolve(__dirname, 'dist-pages'),
     emptyOutDir: true,
