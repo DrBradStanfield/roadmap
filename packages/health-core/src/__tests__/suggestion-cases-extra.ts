@@ -161,7 +161,7 @@ export function extraShapeCases(): Case[] {
   }
   for (const status of [undefined, 'scheduled', 'completed'] as const) {
     const s = { colorectalMethod: 'unlisted', colorectalLastDate: '2026-04', colorectalResult: 'abnormal', ...(status ? { colorectalFollowupStatus: status, colorectalFollowupDate: '2026-06' } : {}),
-      cervicalMethod: 'unlisted', cervicalLastDate: '2026-04', cervicalResult: 'abnormal', ...(status ? { cervicalFollowupStatus: status, cervicalFollowupDate: '2026-06' } : {}) } as ScreeningInputs;
+      cervicalMethod: 'unlisted', cervicalLastDate: '2026-04', cervicalResult: 'abnormal', ...(status ? { cervicalFollowupStatus: status, cervicalFollowupDate: '2026-06' } : {}) } as unknown as ScreeningInputs; // an unlisted method: not a type the form writes
     out.push({ name: `unknown method fu=${status}`, inputs: { heightCm: 170, sex: 'female' }, results: resultsOf({ age: 50 }), screenings: s, now });
   }
   const base: SuggestionInputs = { heightCm: 175, sex: 'male', systolicBp: 135, diastolicBp: 85 };
