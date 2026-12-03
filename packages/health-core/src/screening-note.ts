@@ -1,6 +1,6 @@
 // The note Cancer screening shows where no screening question applies (US-62 AC41). The iPhone's
-// approved words, the one copy both clients read: the web's plan-forms.ts and the iPhone engine's
-// my-data-forms.ts buildForms (US-62 AC42).
+// approved words, the one copy both clients read, through health-core's planForms (plan-forms.ts,
+// US-62 AC42, US-30 AC11).
 import type { FormSection } from './input-form';
 
 /** The note, or null while any screening question applies. */

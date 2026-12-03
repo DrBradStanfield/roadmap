@@ -5,7 +5,7 @@ import { withLabEgfr, labEgfrOf } from '@roadmap/health-core/plan';
 import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
 import type { AlcoholAnswer, HealthInputs } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
-import { LONGITUDINAL_FIELDS, medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs, computeFormStage, weightStepOpen } from '@roadmap/health-core/mappings';
+import { LONGITUDINAL_FIELDS, METRIC_TO_FIELD, medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs, computeFormStage, weightStepOpen } from '@roadmap/health-core/mappings';
 import { localDay, dayOf } from '@roadmap/health-core/merge';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import type { VitalsPrefillFn } from './StartingInfoVitals';
@@ -15,7 +15,7 @@ import { usePlanView } from './ResultsPanel';
 import { OpenEvidenceContext } from './PlanCards';
 import { MyHealth, type FormSlots } from './MyHealth';
 import { revealAndFocus } from '../lib/reveal';
-import { medicineInputs, planForms } from '../lib/plan-forms';
+import { medicineInputs, planForms } from '@roadmap/health-core/plan-forms';
 import { ChatEmbed } from './ChatEmbed';
 import { FloatingChat } from './FloatingChat';
 import { UploadModal, type UploadOpen } from './UploadModal';
@@ -325,10 +325,10 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     });
   }, [selectTab]);
 
-  // The form's medicine and screening questions (lib/plan-forms.ts): a suggestion sits on the question that asks it (US-62 AC20).
+  // The form's medicine and screening questions (health-core plan-forms.ts, the engine's too; a target in its field's chip): US-62 AC20.
   const { hasLipidInput, hasWeightInput } = medicineInputs(effectiveInputs);
-  const forms = useMemo(() => planForms({ hasLipidInput, hasWeightInput, medications, screenings, planBasis, sex: inputs.sex, unitOverrides, unitSystem }),
-    [hasLipidInput, hasWeightInput, medications, screenings, planBasis, inputs.sex, unitOverrides, unitSystem]);
+  const forms = useMemo(() => planForms({ hasLipidInput, hasWeightInput, medications: medicationsToInputs(medications), screenings: screeningsToInputs(screenings), planBasis,
+    sex: inputs.sex, unitFor: (metric) => unitOverrides[METRIC_TO_FIELD[metric]] ?? unitSystem }), [hasLipidInput, hasWeightInput, medications, screenings, planBasis, inputs.sex, unitOverrides, unitSystem]);
 
   const plan = usePlanView({
     results, shownErase, isValid, tiles, forms, cardsShown: fullForm, // US-07 AC3: MyHealth draws the cards only then

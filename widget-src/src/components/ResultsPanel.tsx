@@ -10,7 +10,7 @@ import { planSections, topicSections, type TopicId } from '@roadmap/health-core/
 // US-61 AC5: called only under SHOPIFY_SURFACE, so the Pages build drops the module.
 import { usProductSections, type UsPlanSection, type UsProduct } from '@roadmap/health-core/us-products';
 import { trackProductEvent } from '../lib/server-api';
-import type { PlanForms } from '../lib/plan-forms';
+import type { PlanForms } from '@roadmap/health-core/plan-forms';
 import { SHOPIFY_SURFACE } from '../lib/build-flags';
 import { GuideLink } from './GuideLink';
 import { FeedbackForm } from './FeedbackForm';

@@ -22,6 +22,7 @@ import {
 import { latestActivePerMetric } from './measurement-history';
 import { cmpStr, dayOf, localDay } from './merge';
 import { planFromInputs } from './plan-from-inputs';
+import type { PlanBasis } from './plan-basis';
 import { refLineFor } from './reference-hints';
 import { computeReminderSchedule, type ReminderScheduleItem } from './reminder-schedule';
 import { REPO_URL, SCHEMA_URL } from './repo-links';
@@ -262,6 +263,12 @@ export const PRESSURE_EXCLUDED = 'the top number is not above the bottom one, so
  * From inputs on, the web page's own steps (planFromInputs, US-30 AC10).
  */
 export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): Plan {
+  return planAndBasis(file, now, unitOverrides).plan;
+}
+
+/** computePlan's plan, and the basis the form reads that its planFromInputs computed (US-30 AC11): the iPhone
+ *  engine's questions read it, so it is not computed twice. The basis stays out of the Plan, whose JSON is the bridge's. */
+export function planAndBasis(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): { plan: Plan; basis: PlanBasis } {
   const derived = derivePlanInputs(file, now);
   const day = (metric: string) => {
     const row = derived.currentRows.find((r) => r.metricType === metric);
@@ -283,7 +290,7 @@ export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?:
     );
   }
   const { pressureOrder, ...inputs } = plan.kept;
-  return {
+  return { basis: plan.basis, plan: {
     ...derived,
     inputs,
     excluded: [...new Set(validation.errors?.issues.map((i) => String(i.path[0])) ?? [])],
@@ -293,7 +300,7 @@ export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?:
     results: plan.results,
     due: computeReminderSchedule(file, now),
     labs: derivePlanLabs(file),
-  };
+  } };
 }
 
 // ---------------------------------------------------------------------------

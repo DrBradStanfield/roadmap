@@ -28,7 +28,7 @@ const CORE = [...VITAL_METRICS.filter((m) => !m.endsWith('_bp')), ...BLOOD_TEST_
 
 function webRows(file: RoadmapFile): Record<string, Printed> {
   const history = currentValueRows(file).map(valueView) as ApiMeasurement[];
-  const ctx = { ...gradeContextOf(file, NOW, planOf(file, NOW, {})), unitOf: (m: MetricType) => cellUnitFor(file, m, {}) };
+  const ctx = { ...gradeContextOf(file, NOW, planOf(file, NOW, {})?.plan ?? null), unitOf: (m: MetricType) => cellUnitFor(file, m, {}) };
   const labs = file.labValues.filter((r) => (r.status ?? 'active') === 'active' && !isCoreRow(r)) as unknown as ApiLabValue[];
   const row = rowModels({
     ctx, labs, tiles: [], series: { egfr: [], whtr: [] }, egfrCurrent: null,

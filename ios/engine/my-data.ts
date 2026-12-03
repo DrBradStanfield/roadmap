@@ -5,7 +5,6 @@
 // twins: the widget's InputPanel.tsx and BloodTestTimeline.tsx, writing through
 // RoadmapStore.
 import { createEmptyFile, type FileLabValue, type FileMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import type { Plan } from '../../packages/health-core/src/plan';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import { appendMeasurement, bulkAppendValues, correctValue, validDay } from '../../packages/health-core/src/record-edits';
@@ -18,7 +17,7 @@ import { latestActivePerMetric } from '../../packages/health-core/src/measuremen
 import { bloodTableReport, currentValueRows, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { importDeviceSamples } from '../../packages/health-core/src/device-import';
 import { importHealthRecords, type HealthRecordsCounts } from '../../packages/health-core/src/health-records-import';
-import { applyFormEdit, formsOf, gradeContextOf, planOf, rowText, supplementCheck, ungradedLimit, type FormsView } from './my-data-forms';
+import { applyFormEdit, formsOf, gradeContextOf, planOf, rowText, supplementCheck, ungradedLimit, type FormsView, type Planned } from './my-data-forms';
 import { BLOOD_TEST_METRICS, METRIC_LABELS, VITAL_METRICS } from '../../packages/health-core/src/mappings';
 import { METRIC_GUIDES, type MetricGuide } from '../../packages/health-core/src/metric-guides';
 import { vo2MaxBandsFor, type Vo2MaxBandsRow } from '../../packages/health-core/src/vo2max-bands';
@@ -229,9 +228,9 @@ export function newRecord(now: string, deviceId: string, locale: string, timeZon
   return { ...file, profile: { ...file.profile, unitSystem: detectUnitSystem(locale, timeZone) } };
 }
 
-/** `plan`: the record's plan for `now` and `choices` (null: it could not be made); a caller
- *  that has it passes it, so the forms are not planned twice (entry.ts screenJson). */
-export function myData(file: RoadmapFile, now = new Date().toISOString(), choices: UnitChoices = {}, plan: Plan | null = planOf(file, now, choices)): MyData & FormsView {
+/** `planned`: the record's plan for `now` and `choices` with its basis (null: it could not be made); a
+ *  caller that has it passes it, so the forms are not planned twice (entry.ts screenJson). */
+export function myData(file: RoadmapFile, now = new Date().toISOString(), choices: UnitChoices = {}, planned: Planned | null = planOf(file, now, choices)): MyData & FormsView {
   const system = unitsOf(file);
   const values = currentValueRows(file);
   const current = new Map(latestActivePerMetric(values).map((row) => [row.metricType, row]));
@@ -241,7 +240,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
     .map((reading) => cellFromSI(metric as MetricType, reading.value, cellUnitFor(file, metric, choices)));
   // What the web's rows grade against (InputPanel.tsx rowCtx): none for a known minor (US-07 AC6),
   // and the plan's age, weight target and height once there is a plan.
-  const graded = gradeContextOf(file, now, plan);
+  const graded = gradeContextOf(file, now, planned?.plan ?? null);
   const { grading, plan: basis } = graded;
   const row = (metric: string): MyDataRow => {
     const latest = current.get(metric);
@@ -292,7 +291,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
     inputRanges: Object.fromEntries((Object.keys(UNIT_DEFS) as MetricType[]).map((metric) => [metric, Object.fromEntries(
       [...(['si', 'conventional'] as const), ...(metric === 'lpa' ? LPA_UNITS : [])].map((unit) => [unit, cellRange(metric, unit)]),
     )])),
-    ...formsOf(file, now, choices, plan),
+    ...formsOf(file, now, choices, planned),
   };
 }
 
