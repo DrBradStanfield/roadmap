@@ -6,14 +6,11 @@
 // reads is recorded for each side; the snapshot pins both as on main, and any difference is pinned, not resolved.
 // Run under TZ=UTC, America/Los_Angeles and Pacific/Auckland: one snapshot for all three.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { calculateHealthResults } from '@roadmap/health-core/calculations';
 import { gradingOf, rowGradeContext } from '@roadmap/health-core/row-grade';
-import { planBasisOf } from '@roadmap/health-core/plan-basis';
-import { validateHealthInputs } from '@roadmap/health-core/validation';
-import { planInputsFrom, withLabEgfr, labEgfrOf } from '@roadmap/health-core/plan';
-import { medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs, withPsaMeasurement } from '@roadmap/health-core/mappings';
+import { withLabEgfr, labEgfrOf } from '@roadmap/health-core/plan';
+import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
+import { medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs } from '@roadmap/health-core/mappings';
 import { localDay, dayOf } from '@roadmap/health-core/merge';
-import { planPsa } from '@roadmap/health-core/measurement-history';
 import { unitSystemOf } from '@roadmap/health-core/units';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
@@ -84,14 +81,12 @@ async function webContext(file: RoadmapFile) {
   const pressureDays = { systolicBp: inputDay('systolicBp', 'systolic_bp') ?? today, diastolicBp: inputDay('diastolicBp', 'diastolic_bp') ?? today };
   let planBasis = null;
   if (planInputs.heightCm) {
-    const calcInputs = planInputsFrom(planInputs, validateHealthInputs(planInputs, pressureDays));
-    if (calcInputs) {
-      const now = new Date();
-      const screenings = screeningsToInputs(latest.screenings);
-      const results = calculateHealthResults(calcInputs, unitSystemOf(file.profile), medicationsToInputs(latest.medications),
-        withPsaMeasurement(screenings, planPsa(history, now, screenings)), {}, now);
-      planBasis = planBasisOf(calcInputs, results, now);
-    }
+    // HealthTool's results memo: the shared planFromInputs on what the page holds (US-30 AC10).
+    const now = new Date();
+    planBasis = planFromInputs({
+      inputs: planInputs, pressureDays, unitSystem: unitSystemOf(file.profile), medications: medicationsToInputs(latest.medications),
+      screenings: screeningsToInputs(latest.screenings, now), psaRows: history, unitOverrides: {}, now,
+    }).basis;
   }
   // HealthTool's grading and InputPanel's rowCtx, as they call health-core since the move.
   return rowGradeContext(gradingOf(effective, new Date()), planBasis);

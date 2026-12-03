@@ -1,20 +1,21 @@
 // US-30 AC9 (characterisation, written on main's code): the plan as the web page builds it (HealthTool.tsx's
-// own steps: its store's prefill and latest rows, mergeLongitudinalInputs, withLabEgfr, validate,
-// planInputsFrom, calculateHealthResults, planBasisOf, planForms) and as the iPhone engine, the CLI, the
-// hosted MCP and the chat build it (health-core computePlan, read as entry.ts reads a record), for the
-// same records. For each record, every part a person sees from the plan is printed once under `same`
-// when both paths agree, or under `differ` with each path's value. The snapshot pins both; a new
-// difference, or one that goes away, fails it. The web side here is a copy of HealthTool's steps,
-// so a change to HealthTool's plan code needs the same change here (webPlan names the steps it copies).
+// steps: its store's prefill and latest rows, mergeLongitudinalInputs, withLabEgfr, then planFromInputs and
+// planForms) and as the iPhone engine, the CLI, the hosted MCP and the chat build it (health-core computePlan,
+// read as entry.ts reads a record), for the same records. For each record, every part a person sees from the
+// plan is printed once under `same` when both paths agree, or under `differ` with each path's value. The
+// snapshot pins both; a new difference, or one that goes away, fails it. US-30 AC10: from inputs on, both
+// sides call health-core's planFromInputs, the function HealthTool's results memo calls; the web side's
+// inputs are still this test's copy of how HealthTool builds them (webPlan names the steps it copies).
 // Run under TZ=UTC, America/Los_Angeles and Pacific/Auckland: one snapshot for all three.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { calculateHealthResults } from '@roadmap/health-core/calculations';
 import { planBasisOf } from '@roadmap/health-core/plan-basis';
-import { convertValidationErrorsToUnits, getValidationErrors, validateHealthInputs } from '@roadmap/health-core/validation';
-import { computePlan, labEgfrOf, planInputsFrom, PlanError, withLabEgfr, type Plan } from '@roadmap/health-core/plan';
-import { medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs, withPsaMeasurement } from '@roadmap/health-core/mappings';
+import { convertValidationErrorsToUnits, getValidationErrors } from '@roadmap/health-core/validation';
+import { computePlan, labEgfrOf, PlanError, withLabEgfr, type Plan } from '@roadmap/health-core/plan';
+import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
+import { medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs } from '@roadmap/health-core/mappings';
 import { localDay, dayOf } from '@roadmap/health-core/merge';
-import { planPsa } from '@roadmap/health-core/measurement-history';
 import { unitSystemOf } from '@roadmap/health-core/units';
 import type { HealthInputs, HealthResults, SuggestionInputs } from '@roadmap/health-core/types';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
@@ -79,17 +80,16 @@ async function webPlan(file: RoadmapFile) {
   let kept: SuggestionInputs | null = null, results: HealthResults | null = null, basis: ReturnType<typeof planBasisOf> | null = null;
   let dropped: string[] = [], fieldErrors: Record<string, string> | null = null;
   if (planInputs.heightCm) {
-    const validation = validateHealthInputs(planInputs, pressureDays);
-    fieldErrors = validation.errors ? convertValidationErrorsToUnits(getValidationErrors(validation.errors), unitSystem) : null;
-    dropped = [...new Set(validation.errors?.issues.map((i) => String(i.path[0])) ?? [])];
-    kept = planInputsFrom(planInputs, validation);
-    if (kept) {
-      const now = new Date();
-      const screenings = screeningsToInputs(latest.screenings);
-      results = calculateHealthResults(kept, unitSystem, medicationsToInputs(latest.medications),
-        withPsaMeasurement(screenings, planPsa(history, now, screenings)), {}, now);
-      basis = planBasisOf(kept, results, now);
-    }
+    // HealthTool's results memo: the shared planFromInputs on what the page holds, its errors in the page's units.
+    const now = new Date();
+    const plan = planFromInputs({
+      inputs: planInputs, pressureDays, unitSystem, medications: medicationsToInputs(latest.medications),
+      screenings: screeningsToInputs(latest.screenings, now), psaRows: history, unitOverrides: {}, now,
+    });
+    const { errors } = plan.validation;
+    fieldErrors = errors ? convertValidationErrorsToUnits(getValidationErrors(errors), unitSystem) : null;
+    dropped = [...new Set(errors?.issues.map((i) => String(i.path[0])) ?? [])];
+    ({ kept, results, basis } = plan);
   }
   const forms = planForms({ ...medicineInputs(effective), medications: latest.medications, screenings: latest.screenings, planBasis: basis, sex: inputs.sex, unitOverrides: {}, unitSystem });
   return { parts: parts(kept, dropped, results, basis, forms), fieldErrors };
@@ -122,6 +122,15 @@ describe('the plan, web page and computePlan, as built on main (US-30 AC9)', () 
     const web = await webPlan(file), engine = enginePlan(file);
     const printed = { ...compare(web.parts, engine.parts), webFieldErrors: web.fieldErrors, engineError: engine.error };
     await expect(JSON.stringify(printed, null, 1)).toMatchFileSnapshot(`./__snapshots__/plan-characterisation.${name}.json`);
+  });
+
+  // US-30 AC10, a text check only: HealthTool.tsx's code, comments stripped, names `planFromInputs(` exactly once
+  // and none of the five step names below. It cannot see the call's arguments, whether its result is used, or
+  // planning moved into another module; HealthTool.plan-from-inputs.test.tsx checks the call and its use on the page.
+  it('HealthTool.tsx calls planFromInputs once and names none of the steps it holds', () => {
+    const code = readFileSync(join(__dirname, 'HealthTool.tsx'), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+    expect(code.match(/\bplanFromInputs\(/g)).toHaveLength(1);
+    for (const own of ['calculateHealthResults', 'planInputsFrom', 'validateHealthInputs', 'planBasisOf', 'planPsa']) expect(code, own).not.toMatch(new RegExp(`\\b${own}\\b`));
   });
 
   // An instant on two calendar days: 30 Nov in Los Angeles, 1 Dec in UTC and Auckland. The plan's local
