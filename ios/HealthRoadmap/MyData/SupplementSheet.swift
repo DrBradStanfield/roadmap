@@ -112,6 +112,8 @@ struct SupplementSheet: View {
 /// Add a supplement: search health-core's list, or add the typed name as your own.
 struct AddSupplementSheet: View {
     let choices: [SupplementsView.Choice]
+    /// The supplements already taken, by name: no Add for these (US-06 AC29).
+    let taken: [String]
     let save: (FormEdit) async -> RecordStore.ApplyResult
 
     @Environment(\.dismiss) private var dismiss
@@ -165,9 +167,12 @@ struct AddSupplementSheet: View {
         typed.isEmpty ? choices : choices.filter { $0.name.localizedCaseInsensitiveContains(typed) }
     }
 
-    /// A typed name with no exact match on the list can always be added (the web's rule).
-    private var canAddTyped: Bool {
-        !typed.isEmpty && !choices.contains { $0.name.caseInsensitiveCompare(typed) == .orderedSame }
+    private var canAddTyped: Bool { Self.canAdd(typed, choices: choices, taken: taken) }
+
+    /// The web's rule: a typed name can be added unless it is a choice on the list or a supplement
+    /// already taken (`taken`, the engine's takenNames, US-06 AC29), whose add would change nothing.
+    nonisolated static func canAdd(_ typed: String, choices: [SupplementsView.Choice], taken: [String]) -> Bool {
+        !typed.isEmpty && !(choices.map(\.name) + taken).contains { $0.caseInsensitiveCompare(typed) == .orderedSame }
     }
 
     private func submit(_ edit: FormEdit) {

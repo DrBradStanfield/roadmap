@@ -39,4 +39,16 @@ final class WebWordsTests: XCTestCase {
         }
         XCTAssertEqual(low, "Min 16 in")
     }
+
+    /// US-06 AC29: a typed name that is a supplement already taken offers no Add; another name does.
+    func testNoAddForASupplementAlreadyTaken_US06_AC29() async throws {
+        let store = try await usStore()
+        await XCTAssertSaved(await store.apply(.form(.customSupplement(name: "Taurine"))))
+        let supplements = try XCTUnwrap(store.myData?.supplements)
+        let taken = try XCTUnwrap(supplements.takenNames)
+        XCTAssertFalse(AddSupplementSheet.canAdd("taurine", choices: supplements.choices, taken: taken))
+        XCTAssertTrue(AddSupplementSheet.canAdd("Glycine", choices: supplements.choices, taken: taken))
+        // With no list from the engine, Add shows as before.
+        XCTAssertTrue(AddSupplementSheet.canAdd("taurine", choices: supplements.choices, taken: []))
+    }
 }

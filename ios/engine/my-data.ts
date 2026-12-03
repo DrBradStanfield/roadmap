@@ -12,7 +12,7 @@ import { labRows, type Extraction } from './lab-review';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
 import { stampProfile, upsertMedication, upsertSupplement } from '../../packages/health-core/src/state-edits';
 import { medicationSchema, zod3Message } from '../../packages/health-core/src/validation';
-import { customSupplementAdd, customSupplementMatch } from '../../packages/health-core/src/input-form';
+import { customSupplementAdd, supplementTaken } from '../../packages/health-core/src/input-form';
 import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
 import { bloodTableReport, currentValueRows, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { importDeviceSamples } from '../../packages/health-core/src/device-import';
@@ -400,7 +400,7 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
     }
     case 'customSupplement':
       // A name already taken keeps its dose: adding it again changes nothing (US-06 AC1a).
-      if (customSupplementMatch(edit.name, file.supplements)?.status === 'active') return { ok: true, file };
+      if (supplementTaken(edit.name, file.supplements)) return { ok: true, file };
       return applyEdit(file, { kind: 'supplement', ...customSupplementAdd(edit.name, file.supplements), status: 'active' }, now);
     case 'medicationField':
     case 'screening':

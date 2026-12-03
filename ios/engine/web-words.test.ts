@@ -1,7 +1,8 @@
 // The iPhone engine answers with the web's words where the two clients said different things
 // (Brad's ruling 2026-12-04): what each door answers, for the app to show as it is.
 import { describe, expect, it } from 'vitest';
-import { applyEdit, newRecord } from './my-data';
+import { applyEdit, myData, newRecord } from './my-data';
+import { screenJson } from './entry';
 import { stampProfile } from '../../packages/health-core/src/state-edits';
 import { cellRange, typedRangeError, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { LPA_UNITS, UNIT_DEFS, type MetricType } from '../../packages/health-core/src/units';
@@ -59,5 +60,26 @@ describe('out-of-range words on the iPhone (US-25 AC44)', () => {
     const file = applyEdit(usRecord(), { kind: 'add', metric: 'weight', value: 180, day: DAY }, NOW) as { ok: true; file: RoadmapFile };
     const id = file.file.measurements[0].id;
     expect(refusal(applyEdit(file.file, { kind: 'correct', id, value: 900 }, NOW))).toBe('Max 661 lbs');
+  });
+});
+
+// US-06 AC29: the screen names the supplements already taken, so the add sheet hides Add for them.
+describe('the supplements already taken (US-06 AC29)', () => {
+  const withSupplements = () => [
+    { kind: 'customSupplement', name: 'Taurine ' } as const,
+    { kind: 'customSupplement', name: 'Glycine' } as const,
+  ].reduce((file, edit) => (applyEdit(file, edit, NOW) as { ok: true; file: RoadmapFile }).file, metricRecord());
+
+  it('answers each active supplement\'s name, trimmed, and no stopped one', () => {
+    const file = withSupplements();
+    const glycine = file.supplements.find((s) => s.supplementName === 'Glycine')!;
+    const stopped = (applyEdit(file, { kind: 'supplement', supplementKey: glycine.supplementKey, supplementName: 'Glycine', status: 'stopped' }, NOW) as { ok: true; file: RoadmapFile }).file;
+    expect(myData(stopped, NOW).supplements.takenNames).toEqual(['Taurine']);
+    expect(JSON.parse(screenJson(JSON.stringify(stopped), NOW, 'phone')).myData.supplements.takenNames).toEqual(['Taurine']);
+  });
+
+  it('a taken name typed again changes nothing, as the hidden Add would', () => {
+    const file = withSupplements();
+    expect(applyEdit(file, { kind: 'customSupplement', name: 'TAURINE' }, NOW)).toEqual({ ok: true, file });
   });
 });
