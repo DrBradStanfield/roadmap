@@ -169,3 +169,20 @@ describe('US-62 AC10b (H78): the value page focus ring', () => {
     }
   });
 });
+
+describe('US-62 AC46: the vitals table sits inside the blood-tests card, inset like the blood-test table', () => {
+  // The tree MyHealth.tsx and MyDataTable.tsx draw under "All results as a table".
+  const card = ['section-card section-card--bt mh-rows-card', 'md-table'];
+  const vitals = () => nest(...card, 'section|health-section', 'bt-timeline bt-vitals-card');
+  const blood = () => nest(...card, 'bt-timeline');
+
+  it('no side margin on the vitals table at any width, as the blood-test table has none', () => {
+    expect(cascaded(nest('section-card section-card--bt'), 'padding-left', DESKTOP)).toBe('0'); // the card adds no inset to pull back
+    for (const width of [DESKTOP, 1440, PHONE]) {
+      for (const side of ['margin-left', 'margin-right']) {
+        expect(cascaded(vitals(), side, width)).toBeUndefined();
+        expect(cascaded(blood(), side, width)).toBeUndefined();
+      }
+    }
+  });
+});

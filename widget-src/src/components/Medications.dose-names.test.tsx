@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ApiMedication } from '@roadmap/health-core/mappings';
 import type { LipidMarker } from '@roadmap/health-core/suggestions';
-import { MEDICATION_TEXT } from '@roadmap/health-core/input-form';
+import { MEDICATION_TEXT } from '@roadmap/health-core/medication-form';
 import { LipidMedications } from './LipidMedications';
 import { WeightMedications } from './WeightMedications';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';

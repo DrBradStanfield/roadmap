@@ -10,7 +10,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { LIPID_MEDS_IN_STEPS, type LipidMarker } from '@roadmap/health-core/suggestions';
-import { medicationForm, screeningForm, screeningMonths, type FormSection } from '@roadmap/health-core/input-form';
+import { screeningForm, screeningMonths, type FormSection } from '@roadmap/health-core/input-form';
+import { medicationForm } from '@roadmap/health-core/medication-form';
 import { localDay } from '@roadmap/health-core/merge';
 import { medicationsToInputs, screeningsToInputs, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
 import type { HealthInputs } from '@roadmap/health-core/types';
