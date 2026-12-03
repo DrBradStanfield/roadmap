@@ -53,13 +53,14 @@
  *                             phrase list cannot pin down, such as whose order a first step belongs to.
  *                             A regex that does not compile exits the harness before any API call.
  *   surface?: 'doctor' | 'brand' | 'youtube'  answer check only: the posture block, or for 'youtube'
- *                             the YouTube bot's whole prompt, with youtube_video; saved_chat? (C1). See tools/chatbot-surfaces.ts.
+ *                             the YouTube bot's whole prompt, with youtube_video; saved_chat? (C1). Left out,
+ *                             'doctor', production's default (T-5b). See tools/chatbot-surfaces.ts.
  *   user_context?: object      answer check only: the raw payload a widget sends as the chat's context
  *                             (chatContextOf's shape: form fields, unitSystem, medications, screenings).
  *                             It goes through production's resolveChatContext, and the answer call
  *                             gets it in production's buildSystemBlocks (as every answer call does,
- *                             US-15 AC24a) with the fixture's posture, which it must name: the widget's is
- *                             'doctor'. An explicit {} is production's empty context ('{}', no data
+ *                             US-15 AC24a) with the fixture's posture (the widget's is 'doctor').
+ *                             An explicit {} is production's empty context ('{}', no data
  *                             entered). Any other payload that makes no plan undeclared, has a key the
  *                             widget never sends, or loses a field to its range exits the harness before
  *                             any API call.
@@ -67,9 +68,10 @@
  *                             answer gets the saved values with no cards, as production sends them
  *                             (US-15 AC36). A payload that does make a plan then exits the harness before
  *                             any API call.
- *   history?: {role, content}[]  answer check only: earlier turns of the conversation, sent before the
- *                             query as the widget sends its history: alternating user and assistant
- *                             text, from a user turn to an assistant one. Any other shape exits the
+ *   history?: {role, content}[]  earlier turns of the conversation, sent before the query as the widget
+ *                             sends its history: alternating user and assistant text, from a user turn
+ *                             to an assistant one. The router reads its user turns as production does
+ *                             (US-15 AC75). Any other shape exits the
  *                             harness before any API call.
  *   pending?: string           the reason the entry is not run yet (e.g. its content is unmerged). Listed,
  *                             never run or scored, unless --include-pending is passed.
@@ -170,7 +172,7 @@ if (hiddenIn('expected') !== 'none' || hiddenIn('must_not_route') !== 'none') {
 // limit on the first real query.
 if (filtered.length > 0) {
   console.log('Warming prompt cache...');
-  const warmResult = await routeQuery('health', true, false);
+  const warmResult = await routeQuery('health', [], true, false);
   if (warmResult.rateLimited) {
     console.error('\nWarmup rate-limited. If on Anthropic Tier 1 (50K ITPM), wait 60s and retry.');
     process.exit(1);

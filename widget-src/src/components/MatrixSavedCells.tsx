@@ -155,7 +155,8 @@ export function ValueCell({
     }
     for (const { row, value: corrected, erase } of effects) {
       // Whether the editor still holds the focus as the correction answers, or the page it dropped to as
-      // the editor was disabled: an ok save then gives it to the cell, kept by day (US-04 AC7, H411).
+      // the editor was disabled: an Enter save then gives it to the cell, kept by day, or back to the
+      // editor a refusal keeps open (US-04 AC7, AC7a, H411).
       void latest.current?.onCorrect?.(row, corrected, erase).then(result =>
         send({ type: 'result', status: result, hadFocus: !!inputRef.current && focusDropped(inputRef.current) }));
     }
@@ -241,6 +242,11 @@ export function ValueCell({
   useLayoutEffect(() => {
     if (isOpen(machine.current)) send({ type: 'unitSwitched', hadFocus: document.activeElement === inputRef.current });
   }, [display]);
+  // A refused Enter save gives the editor back the focus a browser dropped as it was disabled for the
+  // save (US-04 AC7a); the editor stays mounted, so autoFocus does not run again.
+  useEffect(() => {
+    if (state.kind === 'editing' && state.refocus) { inputRef.current?.focus(); send({ type: 'refocused' }); }
+  }, [state]);
   // Each message is said in the matrix's live region too.
   const message = messageOf(state);
   useEffect(() => { if (message) say?.(message); }, [message]);

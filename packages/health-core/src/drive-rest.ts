@@ -118,12 +118,6 @@ export class DriveAdapter implements StorageAdapter {
     private readonly recordIds = new Set<string>(),
   ) {}
 
-  async connect(): Promise<void> {}
-  isConnected(): boolean {
-    return true;
-  }
-  async disconnect(): Promise<void> {}
-
   /**
    * Step 1: read the version FIRST, then the bytes it belongs to.
    *

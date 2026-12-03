@@ -13,10 +13,10 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020';
 import {
   MEASUREMENT_SOURCES,
-  MEDICATION_KEYS,
   DOCUMENT_TYPES,
   METRIC_TYPES,
 } from './validation';
+import { MEDICATION_KEYS } from './upsert-schemas';
 import { mergeFiles } from './merge';
 import { stampFields } from './merge-fields';
 import { migrateFile } from './migrate';

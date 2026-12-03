@@ -2125,11 +2125,11 @@ import {
   IMPORT_HOSTED_ONLY,
   importDocumentsCommit,
   isAlreadyImported,
-  prepareImport,
   type ExtractedFile,
   type ImportPayload,
   type ImportSurface,
 } from './mcp-import';
+import { prepareImport } from './mcp-import-extract';
 import { MemoryAdapter, MemoryCloud } from './memory-adapter';
 import { recordSync } from './roadmap-doc';
 import { ROADMAP_FILE_NAME } from './adapter';
@@ -3276,7 +3276,8 @@ describe('US-37 AC1 — the nudge names folder files no live document row names'
 // ---------------------------------------------------------------------------
 import { CORE_METRIC_ALIASES, resolveCoreMetricName, UNIFIED_SYSTEM_PROMPT } from './lab-extraction';
 import { type FileResultsRequest, type FileResultsSource } from './mcp-tool-contract';
-import { fileResultsBundle, type ImportBundle } from './mcp-import';
+import { fileResultsBundle } from './mcp-import-file-results';
+import { type ImportBundle } from './mcp-import';
 import { reportedToCanonical } from './units';
 
 /** One row as the assistant would send it; the report's own spelling, the core key it thinks it is. */

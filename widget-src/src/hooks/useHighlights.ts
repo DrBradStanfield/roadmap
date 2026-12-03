@@ -85,7 +85,15 @@ export function useHighlights(suggestions: Suggestion[] | undefined, held: boole
     const timer = setTimeout(() => send({ type: 'settled' }), 3000);
     return () => clearTimeout(timer);
   }, []);
-  useEffect(() => { send({ type: 'sync', plan: planOf(suggestions), held }); }, [suggestions, held]);
+  // A new plan or hold is taken in as it renders, not after its commit: the page draws once per change.
+  // A sync that changes nothing sets nothing (no extra render) and is not recorded, so later renders ask
+  // it again, and it stays a no-op: still and held have no timer; settling's hands its baseline, which
+  // the no-op sync's plan already matches, to still or held; a sync while glowing or fading always changes the state.
+  const [synced, setSynced] = useState({ suggestions, held });
+  if (synced.suggestions !== suggestions || synced.held !== held) {
+    const next = transition(glow, { type: 'sync', plan: planOf(suggestions), held });
+    if (next !== glow) { setSynced({ suggestions, held }); setGlow(next); }
+  }
   // One glow run, glowing then fading, keeps its `ids` object: its two timers start
   // with it, and any other phase or a restarted glow cancels them.
   const run = glow.phase === 'glowing' || glow.phase === 'fading' ? glow.ids : null;

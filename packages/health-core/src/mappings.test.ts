@@ -655,7 +655,7 @@ describe('screeningsToInputs', () => {
   });
 
   it('covers every date key: six "last done", five follow-up', async () => {
-    const { SCREENING_KEYS } = await import('./validation');
+    const { SCREENING_KEYS } = await import('./upsert-schemas');
     const dates = SCREENING_KEYS.filter(k => k.endsWith('_date')).sort();
     expect([...LAST, ...FOLLOWUP].map(([k]) => k).sort()).toEqual(dates);
   });

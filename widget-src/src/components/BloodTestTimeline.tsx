@@ -2,7 +2,7 @@
 // Rows = metrics; columns = older batches → 2 most recent → draft column.
 // Values stored in SI canonical throughout; inputs converted on commit.
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type MouseEvent, type MutableRefObject } from 'react';
 import { type ApiMeasurement, BLOOD_TEST_METRICS, METRIC_TO_FIELD, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import { type UnitSystem, type LpaUnit, type MetricType, toCanonicalValue } from '@roadmap/health-core/units';
@@ -133,7 +133,8 @@ export type BloodTestPrefillFn = (
   date: string | null,
 ) => string | null;
 
-export function BloodTestTimeline({
+/** Memoised: its props hold still while a profile field is typed, so a keystroke leaves the grid as drawn. */
+export const BloodTestTimeline = memo(function BloodTestTimeline({
   bloodTestHistory, unitSystem, unitOverrides, onToggleFieldUnit, startUnitOf, onUnitSwitch,
   onSaveBatch, onCorrectValue, move, isSaving, grading, onUploadClick,
   hasApiResponse, flushRef, prefillRef, onHoldsText,
@@ -471,4 +472,4 @@ export function BloodTestTimeline({
       {onCorrectValue && <LpaChecks rows={bloodTestHistory} unitSystem={unitSystem} onCorrect={onCorrectValue} waiting={lpaEditors > 0}/>}
     </div>
   );
-}
+});

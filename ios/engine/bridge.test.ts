@@ -99,7 +99,7 @@ describe('bridge contract (US-25 AC18)', () => {
     uploadVerdictsJson: {
       args: ['request'],
       call: [JSON.stringify({ files: [{ name: 'a.pdf', bytes: 1 }], zipMembers: ['a.pdf'] })],
-      shape: { limits: { fileBytes: 'number', zipBytes: 'number', zipMembers: 'number', folderBytes: 'number' }, files: ['string'], zipMembers: ['string'] },
+      shape: { limits: { fileBytes: 'number', zipBytes: 'number', zipMembers: 'number', folderBytes: 'number', pdfPages: 'number', textPageChars: 'number', photoPx: 'number', filesPerPick: 'number' }, files: ['string'], zipMembers: ['string'], fileTypes: { pdf: 'string', heic: 'string' } },
     },
     // Shared upload PR 12 (US-52 AC8c): one phone pick of one file, on an empty record.
     uploadStartJson: { args: ['platform'], call: ['phone'], shape: { phase: 'string', platform: 'string', run: 'number' } },

@@ -73,8 +73,9 @@ import type { CreatinineDay, HealthInputs, SuggestionInputs } from './types';
 import { MEDICATION_ANSWERS } from './chat-edits';
 import type { UnitSystem } from './units';
 import {
-  healthInputSchema, inRange, inputsPressureInverted, sanitizeInputs, excludedInputFields, MEDICATION_KEYS, SCREENING_KEYS,
+  healthInputSchema, inRange, inputsPressureInverted, sanitizeInputs, excludedInputFields,
 } from './validation';
+import { MEDICATION_KEYS, SCREENING_KEYS } from './upsert-schemas';
 import {
   FIELD_UNITS, LONGITUDINAL_FIELDS, METRIC_TO_FIELD, medicationsToInputs, screeningRange, screeningsToInputs, withPsaMeasurement,
   type ApiMedication, type ApiScreening,

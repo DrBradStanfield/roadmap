@@ -353,6 +353,7 @@ A signature means "the key holder approved this bundle", nothing more.
   `HealthEngine.uploadRules`. The Swift copy of the rules went with the old per-report flow (2026-11-20,
   lead U14): the shared upload runs only on an engine with the door, and an answer it cannot read keeps
   nothing (`Rules.none`). No floor bump: builds 12 and 13 keep their own copy.
+  Since 2026-12-03 (US-52 AC19) it also answers `fileTypes` (health-core `PHONE_FILE_TYPES`), which a folder's walk keeps, held to the kinds the reader reads; the reader takes `pdfPages`, `textPageChars`, `photoPx` and `filesPerPick` from `limits`, each kept within 1 and `LabFileReader.Limits.today`, the values an engine before them reads as.
   Fourth (2026-11-15, import review series PRs 5-6, US-13 AC13): `labReviewGroupsJson(recordJson,
   extractionJson, refsJson, reportDay, nowIso, deviceId)`, one report's groups (sure, unsure, saved,
   not saved), every word the review shows and the refs Save sends, from health-core `import-review.ts`
