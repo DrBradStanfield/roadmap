@@ -45,10 +45,6 @@ import { LongitudinalField, WEIGHT_FIELD } from './LongitudinalField';
 import { MyDataTable } from './MyDataTable';
 import { useAboutCardMove } from '../hooks/useAboutCardMove';
 
-/** What the form reads from the plan, so it never recommends, targets or steps through what the plan does not
- *  (US-06 AC5). HealthTool computes it beside the plan with health-core's planBasisOf. */
-export type { PlanBasis };
-
 
 export interface InputPanelProps {
   /** My health, laid out from the form's parts (US-62 phase 5). */

@@ -25,7 +25,7 @@ import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { bpStatus, limitUngraded, pressureStatus, valueStatus, type GradeContext, type PressureReading } from '@roadmap/health-core/row-grade';
 import { limitText, LIMIT_NOT_GRADED, type Comparator } from '@roadmap/health-core/lab-limits';
 import { rowTarget } from '@roadmap/health-core/row-target';
-import type { PlanBasis } from './InputPanel';
+import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import { slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import {
   blockBadNumericKeys,

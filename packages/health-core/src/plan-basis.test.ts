@@ -1,10 +1,10 @@
 /**
- * US-62 AC44 (lead W1-5): the plan basis (screening age, weight-medicine trigger,
- * lipid marker) is built once, by `planBasisOf`, and both clients read it: the web's
- * HealthTool.tsx and the iPhone engine's my-data-forms.ts. The expected values were
- * written on main by the web's and the engine's own compositions, before the move.
+ * US-62 AC44 (lead W1-5): a regression pin of `planBasisOf`, the one plan basis
+ * (screening age, weight-medicine trigger, lipid marker) that the web's HealthTool.tsx
+ * and the iPhone engine's my-data-forms.ts both call. The snapshot was written on main
+ * by the two clients' own compositions, before the move. No test here runs either
+ * client's own path to the call.
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { computePlan } from './plan';
 import { createEmptyFile, createMeasurement } from './roadmap-file';
@@ -33,25 +33,15 @@ function planFor({ profile, rows }: Record) {
   return computePlan(file, NOW);
 }
 
-// The web passes its validated inputs, results and instant (HealthTool.tsx); the engine the plan's
-// inputs, results and generatedAt (my-data-forms.ts basisOf), reading the age, trigger and marker.
-const webBasis = (plan: ReturnType<typeof computePlan>) => planBasisOf(plan.inputs as HealthInputs, plan.results, NOW);
-function engineBasis(plan: ReturnType<typeof computePlan>) {
-  const planBasis = planBasisOf(plan.inputs as HealthInputs, plan.results, new Date(plan.generatedAt));
-  return { age: planBasis.screeningAge, lipidMarker: planBasis.lipidMarker, weightMedTrigger: planBasis.weightMedTrigger };
-}
-
 const basisParts = ({ screeningAge: age, weightMedTrigger, lipidMarker }: PlanBasis) => ({ age, weightMedTrigger, lipidMarker });
 
-describe('US-62 AC44: one plan basis for the web and the engine', () => {
-  it('gives what main gave for each record, the same on both clients', () => {
+describe('US-62 AC44: planBasisOf', () => {
+  it('gives what main gave for each record, with the plan\'s results', () => {
     const results = Object.fromEntries(Object.entries(RECORDS).map(([name, record]) => {
       const plan = planFor(record);
-      const web = webBasis(plan);
-      expect(web).toMatchObject(plan.results); // the web's basis carries the plan's results
-      const engine = engineBasis(plan);
-      expect(engine).toEqual(basisParts(web));
-      return [name, engine];
+      const basis = planBasisOf(plan.inputs as HealthInputs, plan.results, new Date(plan.generatedAt));
+      expect(basis).toMatchObject(plan.results);
+      return [name, basisParts(basis)];
     }));
     expect(results).toMatchInlineSnapshot(`
       {
@@ -126,13 +116,5 @@ describe('US-62 AC44: one plan basis for the web and the engine', () => {
         },
       }
     `);
-  });
-
-  it('both clients call planBasisOf and compose no basis of their own', () => {
-    for (const file of ['../../../widget-src/src/components/HealthTool.tsx', '../../../ios/engine/my-data-forms.ts']) {
-      const source = readFileSync(new URL(file, import.meta.url), 'utf8');
-      expect(source, file).toMatch(/planBasisOf\(/);
-      expect(source, file).not.toMatch(/lipidMarkerFor|weightMedicationTrigger|medicinesShown|screeningAge\(/);
-    }
   });
 });

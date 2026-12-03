@@ -5,7 +5,8 @@ import { lipidMarkerFor, medicinesShown, weightMedicationTrigger, type LipidMark
 import { screeningAge } from './screening-rules';
 import type { HealthInputs, HealthResults } from './types';
 
-/** The plan's age, BMI, weight target (kg) and validated height (cm), which sets the vitals matrix's waist line. */
+/** What the form reads from the plan, so it never recommends, targets or steps through what the plan does not
+ *  (US-06 AC5): the plan's age, BMI, weight target (kg) and validated height (cm), which sets the vitals matrix's waist line. */
 export type PlanBasis = Pick<HealthResults, 'age' | 'bmi' | 'idealBodyWeight' | 'heightCm'> & {
   weightMedTrigger: WeightMedicationTrigger;
   /** The plan's lipid marker: ApoB, then non-HDL, then LDL-c. */

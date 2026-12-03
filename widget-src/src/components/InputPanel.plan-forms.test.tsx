@@ -11,7 +11,8 @@ import { cleanup, render } from '@testing-library/react';
 import { mulberry32 } from '@roadmap/health-core/plan-topics.fixtures';
 import type { ApiMedication, ApiScreening } from '@roadmap/health-core/mappings';
 import type { HealthInputs } from '@roadmap/health-core/types';
-import { InputPanel, type PlanBasis } from './InputPanel';
+import { InputPanel } from './InputPanel';
+import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import type { FormSlots, Placement } from './MyHealth';
 import { medicineInputs, planForms } from '../lib/plan-forms';
 
