@@ -925,9 +925,9 @@ Source: `suggestions.ts` (nutrition section) + `evidence.ts`
 
 ### Trigger
 
-Any atherogenic marker at or above its optimal line (each marker checked on its own, not through the hierarchy):
-- ApoB ≥ 0.5 g/L (50 mg/dL), OR
-- Non-HDL ≥ 1.6 mmol/L (62 mg/dL), OR
+The plan's one lipid marker (ApoB, else non-HDL, else LDL-C: `lipidMarkerFor`) at or above its on-treatment target, the same test as the medicine cascade and the Lp(a) checklist's lipid line (US-07 AC28, DRAFT for Brad 2026-12-04: "yes, it should follow the top card"; until then any one marker at or above its line, each checked on its own, so ApoB under target beside an LDL over it still showed the card):
+- ApoB ≥ 0.5 g/L (50 mg/dL), when ApoB is on record; else
+- Non-HDL ≥ 1.6 mmol/L (62 mg/dL), when total cholesterol and HDL are on record; else
 - LDL-C ≥ 1.4 mmol/L (55 mg/dL)
 
 **NOT suppressed by medication cascade** — diet is always complementary to medications.

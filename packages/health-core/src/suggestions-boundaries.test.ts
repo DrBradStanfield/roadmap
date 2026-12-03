@@ -260,6 +260,30 @@ describe('US-07 AC28: the alcohol and low-salt cards read the Lp(a) checklist\'s
   });
 });
 
+// DRAFT for Brad (2026-12-04, "yes, it should follow the top card").
+describe('US-07 AC28 (c): the lipid-diet card follows the plan\'s one lipid marker (ApoB, else non-HDL, else LDL-c)', () => {
+  it('truth table: shows exactly when the top-ranked marker is at or above its target, as the Lp(a) checklist marks it', () => {
+    const rows: Array<[name: string, apoB: number | undefined, nonHdl: number | undefined, ldlC: number | undefined, shows: boolean]> = [
+      ['ApoB under target, LDL over', 0.45, undefined, 2.0, false],
+      ['ApoB under target, non-HDL and LDL over', 0.45, 2.5, 2.0, false],
+      ['ApoB at target, LDL under', 0.5, undefined, 1.0, true],
+      ['no ApoB, non-HDL over, LDL under', undefined, 1.7, 1.0, true],
+      ['no ApoB, non-HDL under, LDL over', undefined, 1.5, 1.45, false],
+      ['no ApoB, non-HDL at target', undefined, 1.6, undefined, true],
+      ['LDL alone at target', undefined, undefined, 1.4, true],
+      ['LDL alone under target', undefined, undefined, 1.39, false],
+      ['no lipid', undefined, undefined, undefined, false],
+    ];
+    for (const [name, apoB, nonHdlCholesterol, ldlC, shows] of rows) {
+      const s = plan({ apoB, ldlC, lpa: 130 }, { nonHdlCholesterol });
+      expect([name, ids(s).includes('lipid-diet')]).toEqual([name, shows]);
+      // With a lipid on record, the checklist's lipid line warns exactly when the card shows.
+      const lipidLine = byId(s, 'lpa-elevated')!.description.split('Your modifiable risk factors:\n')[1].split('\n')[0];
+      if (apoB !== undefined || nonHdlCholesterol !== undefined || ldlC !== undefined) expect([name, lipidLine.startsWith('⚠')]).toEqual([name, shows]);
+    }
+  });
+});
+
 describe('US-07 AC1a: the elevated Lp(a) checklist grades each factor at its target (doc §4 Lp(a))', () => {
   const LPA = 130; // nmol/L, elevated
   const checklist = (inputs: Partial<HealthInputs>, results: Partial<HealthResults> = {}, meds?: MedicationInputs) =>

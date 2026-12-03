@@ -81,8 +81,8 @@ export interface LipidMarker {
 }
 
 /** A lipid value at or above its on-treatment target: the target itself is
- *  above target (US-07 AC5). The plan's marker and its lipid-diet card both
- *  read this one test. */
+ *  above target (US-07 AC5). The plan's one marker reads it; the lipid-diet card,
+ *  the medicine cascade and the Lp(a) checklist read that marker (US-07 AC28). */
 function atOrAboveTarget(value: number | undefined, target: number): boolean {
   return value !== undefined && value >= target;
 }
@@ -298,11 +298,9 @@ export function generateSuggestions(
     });
   }
 
-  // Whether any atherogenic marker is at or above its on-treatment target, the
-  // marker's own test (used for lipid-diet, US-07 AC5)
-  const hasElevatedLipids = atOrAboveTarget(inputs.apoB, LIPID_TREATMENT_TARGETS.apobGl)
-    || atOrAboveTarget(results.nonHdlCholesterol, LIPID_TREATMENT_TARGETS.nonHdlMmol)
-    || atOrAboveTarget(inputs.ldlC, LIPID_TREATMENT_TARGETS.ldlMmol);
+  // The plan's one lipid marker (ApoB > non-HDL > LDL-c): lipid-diet, the medicine cascade and the
+  // Lp(a) checklist all read whether it is at or above its target (US-07 AC5, AC28)
+  const lipidMarker = lipidMarkerFor(inputs, results);
 
   // Fiber — shown to everyone, lipid-diet or not (Brad 2026-11-05)
   suggestions.push({
@@ -325,8 +323,8 @@ export function generateSuggestions(
     });
   }
 
-  // Lipid-lowering diet — specific foods when any atherogenic marker is borderline or above
-  if (hasElevatedLipids) {
+  // Lipid-lowering diet — specific foods when the plan's lipid marker is at or above its target
+  if (lipidMarker?.elevated) {
     suggestions.push({
       id: 'lipid-diet',
       category: 'nutrition',
@@ -433,7 +431,6 @@ export function generateSuggestions(
   // atherogenic particle burden; non-HDL is next best; LDL-c is fallback.
   const apoB = inputs.apoB, hasApoBData = apoB !== undefined; // locals, so the checks below narrow them
   const nonHdl = results.nonHdlCholesterol, hasNonHdlData = nonHdl !== undefined;
-  const lipidMarker = lipidMarkerFor(inputs, results);
 
   // Track whether medication cascade will absorb lipid context,
   // so we can suppress standalone atherogenic marker cards and total cholesterol.
