@@ -162,7 +162,7 @@ describe('US-62 AC13: each step reveals the next', () => {
     const view = await open();
     await measurements(view);
     fireEvent.click(view.getByRole('radio', { name: 'Female' }));
-    await waitFor(() => expect(tiles(view)).toEqual(expect.arrayContaining(['BMI', 'Ideal Body Weight', 'Protein Target'])));
+    await waitFor(() => expect(tiles(view)).toEqual(expect.arrayContaining(['BMI', 'Ideal body weight', 'Protein target'])));
     expect(q(view, '#birthMonth')).toBeTruthy();
     expect(view.getByText(WHY_BIRTH)).toBeTruthy();
     expect(fullForm(view)).toBe(false);
@@ -1331,14 +1331,14 @@ describe('US-62 AC8 (H71): waist and blood pressure are rows from the start; no 
     expect(q(view, '#waistCm, #systolicBp, #diastolicBp')).toBeNull();
     expect(rowsOf(view, 'weight')).toEqual([['Waist', 'Add'], ['HbA1c', 'Add']]); // the weight is beside the height, not a row
     expect(rowsOf(view, 'bloodPressure')[0]).toEqual(['Blood pressure', 'Add']);
-    expect(tiles(view)).not.toContain('Waist-to-Height');
+    expect(tiles(view)).not.toContain('Waist-to-height');
 
     openRow(view, 'weight', 'Waist');
     await waitFor(() => expect(within(page(view)).getByRole('heading', { name: 'Waist' })).toBeTruthy(), slow);
     fireEvent.change(within(page(view)).getByLabelText(/^Value/), { target: { value: '90' } });
     fireEvent.click(within(page(view)).getByRole('button', { name: 'Add' }));
     await waitFor(async () => expect(await activeOn('waist')).toEqual([[90, localToday()]]), slow);
-    await waitFor(() => expect(tiles(view)).toContain('Waist-to-Height'), slow);
+    await waitFor(() => expect(tiles(view)).toContain('Waist-to-height'), slow);
     await added(view);
     fireEvent.click(within(page(view)).getByRole('button', { name: '‹ Back' }));
     await waitFor(() => expect(page(view)).toBeNull(), slow); // Back goes through history: wait for it

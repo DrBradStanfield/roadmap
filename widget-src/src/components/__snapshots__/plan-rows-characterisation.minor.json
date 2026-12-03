@@ -128,7 +128,7 @@
     "kind": "core",
     "metric": "ldl"
    },
-   "label": "LDL Cholesterol",
+   "label": "LDL cholesterol",
    "target": null,
    "day": "2026-11-09",
    "latest": "2.4",
@@ -152,7 +152,7 @@
     "kind": "core",
     "metric": "total_cholesterol"
    },
-   "label": "Total Cholesterol",
+   "label": "Total cholesterol",
    "target": null,
    "day": null,
    "latest": null,
@@ -170,7 +170,7 @@
     "kind": "core",
     "metric": "hdl"
    },
-   "label": "HDL Cholesterol",
+   "label": "HDL cholesterol",
    "target": null,
    "day": null,
    "latest": null,
@@ -280,7 +280,7 @@
     "kind": "core",
     "metric": "ldl"
    },
-   "label": "LDL Cholesterol",
+   "label": "LDL cholesterol",
    "target": null,
    "day": "2026-11-09",
    "latest": "2.4",
@@ -304,7 +304,7 @@
     "kind": "core",
     "metric": "total_cholesterol"
    },
-   "label": "Total Cholesterol",
+   "label": "Total cholesterol",
    "target": null,
    "day": null,
    "latest": null,
@@ -322,7 +322,7 @@
     "kind": "core",
     "metric": "hdl"
    },
-   "label": "HDL Cholesterol",
+   "label": "HDL cholesterol",
    "target": null,
    "day": null,
    "latest": null,

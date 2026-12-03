@@ -134,7 +134,7 @@ function typeHeight(view: RenderResult, value: string) {
 }
 /** The saved LDL clicked open and retyped; `leave` blurs it, so its click-away save is asked for. */
 function retypeLdl(view: RenderResult, value: string, { leave }: { leave: boolean }): HTMLInputElement {
-  const ldl = row(bloodMatrix(view), 'LDL Cholesterol');
+  const ldl = row(bloodMatrix(view), 'LDL cholesterol');
   fireEvent.click(ldl.querySelector('.bt-cell-clickable')!);
   const editor = ldl.querySelector('.bt-cell-correcting input') as HTMLInputElement;
   fireEvent.change(editor, { target: { value } });
@@ -185,7 +185,7 @@ describe.each(SEQUENCES.map(sequence => ({ label: name(sequence), sequence })))(
     const editor = retypeLdl(view, '3.4', { leave: false });
     const seen = hide(sequence, () => activeValues('ldl'));
     expect(seen).toEqual(sequence.map(() => [3.0]));
-    expect(row(bloodMatrix(view), 'LDL Cholesterol').querySelector('.bt-cell-correcting input')).toBe(editor);
+    expect(row(bloodMatrix(view), 'LDL cholesterol').querySelector('.bt-cell-correcting input')).toBe(editor);
   });
 
   it(`US-01 AC4 + US-04 AC1: a typed height and an editor's click-away save both reach disk from one hide`, async () => {

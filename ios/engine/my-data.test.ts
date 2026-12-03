@@ -52,11 +52,11 @@ describe('myData (AC5)', () => {
     expect(myData({ ...file, meta: { ...file.meta, eraseEpoch: 3 } }).eraseEpoch).toBe(3);
   });
 
-  it('lists the web\'s vitals and blood tests, PSA left to screening', () => {
+  it('lists the web\'s vitals and blood tests, PSA left to screening (labels in sentence case, US-62 AC52)', () => {
     const data = myData(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
     expect(data.vitals.map((row) => row.metric)).toEqual(['weight', 'waist', 'blood_pressure']);
     expect(data.bloodTests.map((row) => row.metric)).toEqual(['hba1c', 'creatinine', 'apob', 'ldl', 'total_cholesterol', 'hdl', 'triglycerides', 'lpa']);
-    expect(data.bloodTests.find((row) => row.metric === 'ldl')).toMatchObject({ label: 'LDL Cholesterol', unit: 'mmol/L', latest: null });
+    expect(data.bloodTests.find((row) => row.metric === 'ldl')).toMatchObject({ label: 'LDL cholesterol', unit: 'mmol/L', latest: null });
   });
 
   it('shows the plan\'s current value, in the user\'s units', () => {

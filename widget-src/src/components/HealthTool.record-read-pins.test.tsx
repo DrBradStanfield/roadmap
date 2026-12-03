@@ -427,7 +427,7 @@ describe('US-04 AC1, US-34 AC7: a unit switch from another device never changes 
   /** The blood-test matrix's LDL row, once it is on the page. */
   const ldlRow = (view: RenderResult) => waitFor(() => {
     const row = Array.from(view.container.querySelectorAll<HTMLElement>('.bt-timeline .bt-row'))
-      .find((r) => r.querySelector('.bt-name-label')?.textContent === 'LDL Cholesterol');
+      .find((r) => r.querySelector('.bt-name-label')?.textContent === 'LDL cholesterol');
     if (!row) throw new Error('no LDL row');
     return row;
   });
@@ -978,7 +978,7 @@ describe('US-34 AC4a: the page\'s own save re-reads the values, and a held chang
     expect(calls('remote_change_applied')).toEqual([]);
   }
   const ldlRow = (view: RenderResult) => Array.from(view.container.querySelectorAll<HTMLElement>('.bt-timeline .bt-row'))
-    .find((r) => r.querySelector('.bt-name-label')?.textContent === 'LDL Cholesterol')!;
+    .find((r) => r.querySelector('.bt-name-label')?.textContent === 'LDL cholesterol')!;
   // endsHold: the save first flushes the profile's (useLongitudinalSave), and that save settles, refused or not (AC8).
   const OWN_SAVES: Array<[string, (view: RenderResult) => Promise<void>, (view: RenderResult) => void | Promise<void>, endsHold: boolean]> = [
     // Since H71 (2026-11-13) a record with data but no weight shows a Weight row, not a field: its page's Add saves.

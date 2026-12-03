@@ -102,7 +102,7 @@ describe('US-05 AC2 — the Lp(a) field: three units on one control', () => {
     expect(m.hint()).toBe('Normal: <30 mg/dL');
     // Lp(a) has no two-way chip; every other field keeps its own.
     expect(m.lpa().querySelector('.bt-unit-chip')).toBeNull();
-    expect(m.row('LDL Cholesterol').querySelector('.bt-unit-chip')?.textContent).toBe('mg/dL');
+    expect(m.row('LDL cholesterol').querySelector('.bt-unit-chip')?.textContent).toBe('mg/dL');
   });
 
   it('any other unit setting opens in nmol/L', () => {
