@@ -10,14 +10,14 @@ import * as Sentry from '@sentry/react-router';
 import { loadBlogArticle, loadMatchedContent } from './matched-content';
 import { buildChatContextJson } from '../../packages/health-core/src/chat-context';
 import { toolOnlyAck } from '../../packages/health-core/src/chat-edits';
-import { chatToolsFor, withRoadmapRound, type ChatTurnMessage, type RoadmapRoundCounts, type ToolResultFor } from '../../packages/health-core/src/run-roadmap';
+import { chatToolsFor } from '../../packages/health-core/src/chat-tools';
+import { withRoadmapRound, type ChatTurnMessage, type RoadmapRoundCounts, type ToolResultFor } from '../../packages/health-core/src/run-roadmap';
 import { callAnthropicWithUsage, streamAnthropicWithUsage, isNetworkOrTimeoutError, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
 import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, REFUSAL_RESPONSES, modelParams, refusalLine } from '../../packages/health-core/src/models';
 import { cutText } from '../../packages/health-core/src/chat-history';
 import { PROPOSE_SUBSCRIPTION_CHANGE_TOOL, parseSubscriptionProposal } from './subscription-gateway.server';
 import type { ChatCompletionResult, ChatErrorKind, ChatStreamEvent } from './chat-completion-result.server';
-// Every chat doc is one load state, read once at server start (US-15 AC65, AC72, AC80).
-import { requireChatDocs } from './chat-system-prompt.server';
+import { requireChatDocs } from './chat-system-prompt.server'; // Every chat doc is one load state, read once at server start (US-15 AC65, AC72, AC80).
 
 // ---------------------------------------------------------------------------
 // Constants

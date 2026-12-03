@@ -18,7 +18,8 @@
  * data; for the full cited experience the copy points at drstanfield.com.
  */
 import { buildChatContextJson, MINOR_CHAT_RULE, NO_PLAN_CHAT_RULE, NO_SEX_CHAT_RULE, LIMIT_CHAT_RULE } from '@roadmap/health-core/chat-context';
-import { chatToolsFor, withRoadmapRound, type ChatTurnMessage } from '@roadmap/health-core/run-roadmap';
+import { chatToolsFor } from '@roadmap/health-core/chat-tools';
+import { withRoadmapRound, type ChatTurnMessage } from '@roadmap/health-core/run-roadmap';
 import { MAX_HISTORY_MESSAGES } from '@roadmap/health-core/chat-history';
 import { toolOnlyAck, type ProposedEdit } from '@roadmap/health-core/chat-edits';
 import { modelParams } from '@roadmap/health-core/models';

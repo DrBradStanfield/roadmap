@@ -9,7 +9,7 @@ import { loadBlogArticle, loadMatchedContent } from '../app/lib/matched-content'
 import { routerView, routerIndexBlock, ROUTER_SUMMARY_MAX_CHARS } from '../app/lib/router-view';
 import type { BlogIndexEntry } from '../app/lib/blog-index.server';
 import { loadSurfaces, surfaceOf, youtubeTurn } from './chatbot-surfaces';
-import { chatToolsFor } from '../packages/health-core/src/run-roadmap';
+import { chatToolsFor } from '../packages/health-core/src/chat-tools';
 import { estimateRunCost } from './harness-answers';
 import { positiveInt } from './search-knowledge';
 import { EMPTY_CHAT_CONTEXT, buildSystemBlocks, resolveChatContext } from '../app/lib/chat.server';

@@ -48,7 +48,8 @@ import { fileFeedback, type FeedbackFiler, type FeedbackIssue, reportFeedback } 
 import { folderNudge, FOLDER_NUDGE_HINT, FOLDER_NUDGE_MAX } from './mcp-import';
 import { MCP_TOOLS } from './mcp-tool-catalogue';
 import { ageOnDay, calculateEGFR } from './calculations';
-import { computePlan, renderJson, REPO_PUBLIC, REPO_SLUG, REPO_URL, SCHEMA_URL } from './plan';
+import { computePlan, renderJson, REPO_PUBLIC } from './plan';
+import { REPO_SLUG, REPO_URL, SCHEMA_URL } from './repo-links';
 import { dayOf, mergeFiles } from './merge';
 import { stampFields } from './merge-fields';
 import { firstScrubbedValue, scrubText } from './sentry-scrub';
