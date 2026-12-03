@@ -15,12 +15,14 @@ const STATES = {
   closed: CLOSED,
   closedSaid: { kind: 'closed', message: UNIT_CHANGED },
   closedRefocus: { kind: 'closed', message: UNIT_CHANGED, refocus: true },
+  closedSavedRefocus: { kind: 'closed', refocus: true },
   editing: { kind: 'editing', ...at },
   editingRefused: { kind: 'editing', ...at, error: SAVE_ERRORS.error },
   delay: { kind: 'blurPending', ...at, wait: 'delay' },
   press: { kind: 'blurPending', ...at, wait: 'press' },
   release: { kind: 'blurPending', ...at, wait: 'release' },
-  saving: { kind: 'saving', ...at },
+  saving: { kind: 'saving', ...at, how: 'leave' },
+  savingEnter: { kind: 'saving', ...at, how: 'enter' },
   savingClosed: { kind: 'savingClosed' },
 } satisfies Record<string, ValueCellState>;
 type S = keyof typeof STATES;
@@ -43,10 +45,11 @@ const EVENTS = {
   leaveUnusable: { type: 'submitted', how: 'leave', verdict: 'unusable' },
   submitUnchanged: { type: 'submitted', how: 'enter', verdict: 'unchanged' },
   submitUnitChanged: { type: 'submitted', how: 'enter', verdict: 'unitChanged' },
-  ok: { type: 'result', status: 'ok' },
-  changed: { type: 'result', status: 'changed' },
-  failed: { type: 'result', status: 'error' },
-  refusedByEngine: { type: 'result', status: { refused: 'The engine said no.' } },
+  ok: { type: 'result', status: 'ok', hadFocus: false },
+  okFocused: { type: 'result', status: 'ok', hadFocus: true }, // the editor, or the page, still held the focus
+  changed: { type: 'result', status: 'changed', hadFocus: true },
+  failed: { type: 'result', status: 'error', hadFocus: true },
+  refusedByEngine: { type: 'result', status: { refused: 'The engine said no.' }, hadFocus: true },
   unitSwitched: { type: 'unitSwitched', hadFocus: false },
   unitSwitchedFocused: { type: 'unitSwitched', hadFocus: true },
   leftForUnitEdited: { type: 'leftForUnit', edited: true },
@@ -56,7 +59,9 @@ const EVENTS = {
 type E = keyof typeof EVENTS;
 
 const to = (state: ValueCellState): Step => ({ state, effects: [] });
-const saves: Step = { state: { kind: 'saving', ...at }, effects: [{ type: 'save', row: 'r1', value: 1.7, erase: 'erase-at-open' }] };
+const saving = (how: 'enter' | 'leave'): Step => ({ state: { kind: 'saving', ...at, how }, effects: [{ type: 'save', row: 'r1', value: 1.7, erase: 'erase-at-open' }] });
+const saves = saving('leave');
+const savesOnEnter = saving('enter');
 const editingAgain = { kind: 'editing', ...at } as const;
 const closedWith = (message: string): Step => to({ kind: 'closed', message });
 
@@ -68,9 +73,19 @@ const leavingOpen: Partial<Record<E, Step>> = {
   leftForUnitUntouched: to(CLOSED),
 };
 const pendingSubmits: Partial<Record<E, Step>> = {
-  enterSave: saves, leaveUnusable: to(CLOSED), submitUnchanged: to(CLOSED), submitUnitChanged: closedWith(UNIT_CHANGED),
+  enterSave: savesOnEnter, leaveUnusable: to(CLOSED), submitUnchanged: to(CLOSED), submitUnitChanged: closedWith(UNIT_CHANGED),
   pageHidden: saves, // R2: a save already asked for by leaving runs as the page goes away
   focused: to(editingAgain), // PR 1691: coming back cancels the pending save
+};
+
+const savingRow: Partial<Record<E, Step>> = {
+  ok: to(CLOSED),
+  okFocused: to(CLOSED),
+  changed: closedWith(SAVE_ERRORS.changed),
+  failed: to({ kind: 'editing', ...at, error: SAVE_ERRORS.error }),
+  refusedByEngine: to({ kind: 'editing', ...at, error: 'The engine said no.' }),
+  unitSwitched: to({ kind: 'savingClosed' }),
+  unitSwitchedFocused: to({ kind: 'savingClosed' }),
 };
 
 const TABLE: Record<S, Partial<Record<E, Step>>> = {
@@ -80,12 +95,16 @@ const TABLE: Record<S, Partial<Record<E, Step>>> = {
     opened: to({ kind: 'editing', row: 'r2', unit: 'conventional', openAt: 'erase-2', typed: '62' }),
     refocused: closedWith(UNIT_CHANGED),
   },
+  closedSavedRefocus: {
+    opened: to({ kind: 'editing', row: 'r2', unit: 'conventional', openAt: 'erase-2', typed: '62' }),
+    refocused: to(CLOSED),
+  },
   editing: {
     ...leavingOpen,
     typed: to({ kind: 'editing', ...at, typed: '3.6' }),
     blurred: to({ kind: 'blurPending', ...at, wait: 'delay' }),
     escape: to(CLOSED),
-    enterSave: saves, leaveUnusable: to(CLOSED), submitUnchanged: to(CLOSED), submitUnitChanged: closedWith(UNIT_CHANGED),
+    enterSave: savesOnEnter, leaveUnusable: to(CLOSED), submitUnchanged: to(CLOSED), submitUnitChanged: closedWith(UNIT_CHANGED),
     // enterUnusable: stays open for the editor to say why. pageHidden: text
     // left in an open editor, refocused or not, is not saved (US-04 AC1).
   },
@@ -94,7 +113,7 @@ const TABLE: Record<S, Partial<Record<E, Step>>> = {
     typed: to({ kind: 'editing', ...at, typed: '3.6' }), // typing clears the refusal
     blurred: to({ kind: 'blurPending', ...at, error: SAVE_ERRORS.error, wait: 'delay' }),
     escape: to(CLOSED),
-    enterSave: saves, leaveUnusable: to(CLOSED), submitUnchanged: to(CLOSED), submitUnitChanged: closedWith(UNIT_CHANGED),
+    enterSave: savesOnEnter, leaveUnusable: to(CLOSED), submitUnchanged: to(CLOSED), submitUnitChanged: closedWith(UNIT_CHANGED),
   },
   delay: {
     ...leavingOpen, ...pendingSubmits,
@@ -103,16 +122,14 @@ const TABLE: Record<S, Partial<Record<E, Step>>> = {
   },
   press: { ...leavingOpen, ...pendingSubmits, released: to({ kind: 'blurPending', ...at, wait: 'release' }), pressCapDue: saves },
   release: { ...leavingOpen, ...pendingSubmits, releaseDue: saves },
-  saving: {
-    ok: to(CLOSED),
-    changed: closedWith(SAVE_ERRORS.changed),
-    failed: to({ kind: 'editing', ...at, error: SAVE_ERRORS.error }),
-    refusedByEngine: to({ kind: 'editing', ...at, error: 'The engine said no.' }),
-    unitSwitched: to({ kind: 'savingClosed' }),
-    unitSwitchedFocused: to({ kind: 'savingClosed' }),
-  },
+  // A save asked by leaving: the focus had gone, so an ok save closes without taking it back.
+  saving: savingRow,
+  // US-04 AC7 (H411): a save asked by Enter closes, once ok, with the focus back on the cell if the
+  // editor, or the page it dropped to, still held it; the editor that had it is gone.
+  savingEnter: { ...savingRow, okFocused: to({ kind: 'closed', refocus: true }) },
   savingClosed: {
     ok: to(CLOSED),
+    okFocused: to(CLOSED),
     changed: closedWith(SAVE_ERRORS.changed),
     failed: closedWith(SAVE_ERRORS.error),
     refusedByEngine: closedWith('The engine said no.'),
@@ -188,7 +205,7 @@ describe('stale events', () => {
 
 describe('isOpen and messageOf', () => {
   it('the editor shows in editing, blurPending and saving', () => {
-    expect((Object.keys(STATES) as S[]).filter(s => isOpen(STATES[s]))).toEqual(['editing', 'editingRefused', 'delay', 'press', 'release', 'saving']);
+    expect((Object.keys(STATES) as S[]).filter(s => isOpen(STATES[s]))).toEqual(['editing', 'editingRefused', 'delay', 'press', 'release', 'saving', 'savingEnter']);
   });
   it('says the closed message or the open refusal, nothing while saving', () => {
     expect(messageOf(STATES.closedSaid)).toBe(UNIT_CHANGED);
