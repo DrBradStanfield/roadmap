@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { InputPanel } from './InputPanel';
 import { myHealth } from '../testing/my-health-props';
-import type { ApiDocument } from '../lib/api-types';
+import type { DocumentView } from '@roadmap/health-core/document-save';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -16,11 +16,12 @@ vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 afterEach(cleanup);
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: !q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} }));
 
-const doc = (id: string, documentType: string, documentDate: string | null, createdAt: string): ApiDocument => ({
+const doc = (id: string, documentType: string, documentDate: string | null, createdAt: string): DocumentView => ({
   id, documentType, title: `Title ${id}`, documentDate, contentMd: `# ${id}`, metadata: {}, sourceFileName: null, createdAt,
+  fileRef: null, contentHash: null, mimeType: null,
 });
 
-function titles(documents: ApiDocument[]) {
+function titles(documents: DocumentView[]) {
   const inputs = { sex: 'female' as const, heightCm: 165, birthYear: 1970, birthMonth: 1 };
   const props = {
     ...myHealth({ healthDocuments: documents }),
