@@ -18,7 +18,8 @@ import { appendMeasurement, correctValue, findActiveInSlot, measurementValueFaul
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
 import { upsertMedication } from '../../packages/health-core/src/state-edits';
 import { MEDICATION_NAMES } from '../../packages/health-core/src/medication-annotations';
-import { medicationSchema, PRESSURE_ORDER } from '../../packages/health-core/src/validation';
+import { PRESSURE_ORDER } from '../../packages/health-core/src/validation';
+import { medicationSchema } from '../../packages/health-core/src/upsert-schemas';
 import { cmToFeetInches, getDisplayLabel, toCanonicalValue, type MetricType } from '../../packages/health-core/src/units';
 import { cellLabel, cellText } from '../../packages/health-core/src/cell-unit';
 import { applyPressure } from './blood-pressure';

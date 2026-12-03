@@ -67,6 +67,7 @@ import { useChatEdits } from './ChatEdits';
 /** The onboarding's answers (US-62 AC13): only an edit to one of them counts as a step. */
 const ONBOARDING_FIELDS: ReadonlyArray<keyof HealthInputs> = ['heightCm', 'weightKg', 'sex', 'birthMonth', 'birthYear'];
 const LANDING_FIELDS: ReadonlyArray<keyof HealthInputs> = ['weightKg', 'birthYear'];
+const NO_ERRORS: Record<string, string> = {};
 
 /** The chat list fetched ahead of time, and the record (`epoch`) it was listed for. */
 type ChatPrefetch = { epoch: number; data: ChatPrefetchData };
@@ -98,7 +99,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     setPreviousMeasurements, setHistory, setLabValueHistory,
     applyLists, clearForErase, patchMedication, patchScreening, patchSupplement, stopSupplement, dropDocument,
   } = useRecordState(() => mountRead.current?.result?.previousMeasurements ?? []);
-  const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Filled by each matrix with its commit, so a lab upload commits both
   // drafts before its own save (US-03 AC5).
@@ -367,9 +367,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     return { results: healthResults, isValid: true, validationErrors: errors, planBasis: planBasisOf(calcInputs, healthResults, now) };
   }, [planInputs, pressureDays, unitSystem, medications, screenings, history, metricUnitOverrides]);
 
-  useEffect(() => {
-    setErrors(validationErrors ?? {});
-  }, [validationErrors]);
+  const errors = validationErrors ?? NO_ERRORS; // the field errors, in the commit that made them
 
   // US-07 AC6: the form withholds its adult readings from a known minor by the
   // validated birth year and month alone, with or without a plan (Codex R1:

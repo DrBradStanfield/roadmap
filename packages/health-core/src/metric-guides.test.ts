@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { METRIC_GUIDES } from './metric-guides';
 import { GUIDE_REFERENCES, SUGGESTION_EVIDENCE, STAT_CARD_EVIDENCE, getBmiEvidence, getIbwEvidence, getProteinEvidence } from './evidence';
 import { BLOOD_TEST_METRICS, VITAL_METRICS } from './mappings';
-import { ESCALATION_KEY_OF, MEDICATION_KEYS } from './validation';
+import { ESCALATION_KEY_OF, MEDICATION_KEYS } from './upsert-schemas';
 
 const ROOT = join(__dirname, '../../..');
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');

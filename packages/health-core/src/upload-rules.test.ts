@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import table from './__fixtures__/upload-decisions.json';
 import { IMPORT_LIMITS } from './import-hints';
 import { isImportableEntryName } from './lab-extraction';
-import { fileVerdict, requestFlags, UPLOAD_LIMITS, zipMemberVerdict, type FileVerdict } from './upload-rules';
+import { VIEWABLE_KINDS } from './file-kinds';
+import { fileVerdict, PHONE_FILE_TYPES, requestFlags, UPLOAD_LIMITS, zipMemberVerdict, type FileVerdict } from './upload-rules';
 
 const MB = 1024 * 1024;
 
@@ -24,6 +25,21 @@ describe('UPLOAD_LIMITS', () => {
     expect(UPLOAD_LIMITS.phone.zipBytes).toBe(IMPORT_LIMITS.zipMb * MB);
     expect(UPLOAD_LIMITS.web.zipBytes).toBe(IMPORT_LIMITS.zipMb * MB);
     expect(UPLOAD_LIMITS.phone.zipMembers).toBe(IMPORT_LIMITS.websiteFiles);
+  });
+});
+
+// US-52 AC19: the phone's folder walk keeps PHONE_FILE_TYPES, so it must be exactly the kinds a direct pick keeps.
+describe('PHONE_FILE_TYPES', () => {
+  const kinds = ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'gif', 'webp', 'txt', 'zip', 'docx', 'tiff'];
+  it('names every kind a direct pick keeps, and only those', () => {
+    const kept = kinds.filter((ext) => fileVerdict({ name: `a.${ext}`, bytes: 1, kind: 'file', platform: 'phone' }) === 'keep');
+    expect(Object.keys(PHONE_FILE_TYPES).sort()).toEqual(kept.sort());
+    for (const ext of Object.keys(PHONE_FILE_TYPES)) expect(fileVerdict({ name: `a.${ext}`, bytes: 1, platform: 'phone' }), ext).toBe('keep');
+  });
+  it('gives each kind its preview type', () => {
+    for (const [ext, type] of Object.entries(PHONE_FILE_TYPES)) {
+      expect(VIEWABLE_KINDS.find((k) => k.type === type)?.extensions as readonly string[] | undefined, ext).toContain(ext);
+    }
   });
 });
 

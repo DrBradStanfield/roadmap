@@ -25,7 +25,7 @@ import { eraseHeld, NOT_OPEN, open } from './cloud';
 import { failed } from './cloud-adapters';
 import { StorageError } from '../../packages/health-core/src/adapter';
 import { documentShelf } from './documents';
-import { fileVerdict, UPLOAD_LIMITS, zipMemberVerdict } from '../../packages/health-core/src/upload-rules';
+import { fileVerdict, PHONE_FILE_TYPES, UPLOAD_LIMITS, zipMemberVerdict } from '../../packages/health-core/src/upload-rules';
 import { checkArgs } from './contract';
 import { labReviewGroups } from './lab-review-groups';
 import { uploadPlanOf, uploadStart, uploadStep, uploadUsage, uploadViewOf } from './upload-doors';
@@ -230,7 +230,7 @@ export function bpSysAdvance(systolic: string, diastolic: string): string {
 
 /** The upload's verdicts for one pick on the phone, as JSON (health-core upload-rules, US-52 AC7):
  *  `request` {files: [{name, bytes}], zipMembers: [path]} answers {limits, files: [verdict],
- *  zipMembers: [verdict]}, in order, each "keep", "tooLarge", "unsupported" or "hidden". An optional
+ *  zipMembers: [verdict], fileTypes}, in order, each "keep", "tooLarge", "unsupported" or "hidden". An optional
  *  door: an app reaches it only through HealthEngine.optionalCall and keeps nothing without it (lead U14). */
 export function uploadVerdictsJson(request: string): string {
   checkArgs('uploadVerdictsJson', arguments);
@@ -239,6 +239,7 @@ export function uploadVerdictsJson(request: string): string {
     limits: UPLOAD_LIMITS.phone,
     files: files.map(({ name, bytes }) => fileVerdict({ name, bytes, platform: 'phone' })),
     zipMembers: zipMembers.map((path) => zipMemberVerdict(path, 'phone')),
+    fileTypes: PHONE_FILE_TYPES,
   });
 }
 

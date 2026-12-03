@@ -225,7 +225,7 @@ Source list: `BLOOD_TEST_METRICS` (`hba1c`, `creatinine`, `psa`, `apob`, `ldl`, 
 
 ## Medication classes
 
-Source list: `MEDICATION_KEYS` in `validation.ts` without the two escalation keys (`statin`, `ezetimibe`, `pcsk9i`, `bempedoic_acid`, `glp1`, `sglt2i`, `metformin`); drug names from `types.ts` (`STATIN_NAMES`, `GLP1_NAMES`, `SGLT2I_NAMES`, `BEMPEDOIC_ACID_OPTIONS`, `METFORMIN_OPTIONS`); questions from `input-form.ts`, as shown by `MedicationsSection.swift`.
+Source list: `MEDICATION_KEYS` in `upsert-schemas.ts` without the two escalation keys (`statin`, `ezetimibe`, `pcsk9i`, `bempedoic_acid`, `glp1`, `sglt2i`, `metformin`); drug names from `types.ts` (`STATIN_NAMES`, `GLP1_NAMES`, `SGLT2I_NAMES`, `BEMPEDOIC_ACID_OPTIONS`, `METFORMIN_OPTIONS`); questions from `input-form.ts`, as shown by `MedicationsSection.swift`.
 
 **NEEDS BRAD (applies to every medication entry):** the side effects listed below are standard prescribing facts, but most are not in the three clinical files. roadmap_text.html covers side effects only for GLP-1 medications (stomach upset, gallstones), metformin (stomach upset, the exercise effect) and, in the algorithm, simvastatin 80 mg (muscle risk). Do you want side effects on these pages at all, and if so, which ones? Each one flagged below is new text.
 
