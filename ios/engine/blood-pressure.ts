@@ -42,14 +42,15 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
   if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) {
     return { ok: false, reason: 'invalid-value', message: 'A blood pressure needs both numbers.' };
   }
-  // The web's order (ValuePage.tsx): each half's range in its cell words, the top first, then the pair's order (US-25 AC44).
-  const range = HALVES.map((metric, index) => typedRangeError(metric, values[index], 'si')).find(Boolean);
+  const day = resolveRecordedAt(edit.day, { now });
+  const held = HALVES.map((metric) => (typeof day === 'string' ? findActiveInSlot(file, 'measurement', metric, day) : undefined));
+  // The web's order (ValuePage.tsx): each changed half's range in its cell words, the top first, then the
+  // pair's order (US-25 AC44). A half the edit leaves as it is is not judged again, as before.
+  const range = HALVES.map((metric, index) => (unchanged(held[index], values[index]) ? null : typedRangeError(metric, values[index], 'si'))).find(Boolean);
   if (range) return { ok: false, reason: 'out-of-range', message: range };
   if (pressureInverted(edit.systolic, edit.diastolic)) return { ok: false, reason: 'out-of-range', message: PRESSURE_ORDER };
-  const day = resolveRecordedAt(edit.day, { now });
   if (typeof day !== 'string') return day;
   // Ask before touching a day that holds either half, so a free half is never written alone.
-  const held = HALVES.map((metric) => findActiveInSlot(file, 'measurement', metric, day));
   const taken = held.find((row) => row !== undefined);
   if (taken && !edit.replace) {
     return { ok: false, reason: 'slot-occupied', message: `Blood pressure already has a value on ${day}.`, existingId: taken.id };
@@ -67,7 +68,7 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
     const old = held[index];
     // Only a changed half is corrected. Re-correcting an unchanged one would join
     // merge's last-writer-wins and could undo another device's fix of that half.
-    if (old && Math.abs(old.value - values[index]) < 1e-9) continue;
+    if (unchanged(old, values[index])) continue;
     const result = old
       ? correctValue(next, { id: old.id, newValue: values[index], unit: UNIT, now })
       : appendMeasurement(next, { metricType, value: values[index], unit: UNIT, recordedAt: day, now });
@@ -76,6 +77,9 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
   }
   return { ok: true, file: next };
 }
+
+/** A half the day already holds at this value: the edit leaves it as it is. */
+const unchanged = (old: { value: number } | undefined, value: number) => !!old && Math.abs(old.value - value) < 1e-9;
 
 function sameIds(seen: unknown, held: string[]): boolean {
   if (!Array.isArray(seen) || seen.length !== held.length) return false;

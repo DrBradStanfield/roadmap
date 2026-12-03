@@ -58,6 +58,18 @@ describe('out-of-range words on the iPhone (US-25 AC44)', () => {
       .toBe('The top number (systolic) must be higher than the bottom number (diastolic).');
   });
 
+  it('range-checks only the blood pressure half an edit changes, so a day holding an old 260 can still take a new bottom number', () => {
+    const saved = (applyEdit(metricRecord(), { kind: 'bloodPressure', systolic: 120, diastolic: 80, day: DAY }, NOW) as { ok: true; file: RoadmapFile }).file;
+    // A top number saved before the range held (260 > 250), as an old record can hold it.
+    const legacy: RoadmapFile = { ...saved, measurements: saved.measurements.map((m) => (m.metricType === 'systolic_bp' ? { ...m, value: 260 } : m)) };
+    const seenIds = legacy.measurements.map((m) => m.id);
+    const bottom = applyEdit(legacy, { kind: 'bloodPressure', systolic: 260, diastolic: 85, day: DAY, replace: true, seenIds }, NOW);
+    expect(bottom.ok).toBe(true);
+    const halves = (bottom as { ok: true; file: RoadmapFile }).file.measurements.filter((m) => m.status === 'active').map((m) => [m.metricType, m.value]);
+    expect(halves).toEqual(expect.arrayContaining([['systolic_bp', 260], ['diastolic_bp', 85]]));
+    expect(refusal(applyEdit(legacy, { kind: 'bloodPressure', systolic: 251, diastolic: 80, day: DAY, replace: true, seenIds }, NOW))).toBe('Max 250 mmHg');
+  });
+
   it('says a correction\'s range in the unit the row shows', () => {
     const file = applyEdit(usRecord(), { kind: 'add', metric: 'weight', value: 180, day: DAY }, NOW) as { ok: true; file: RoadmapFile };
     const id = file.file.measurements[0].id;

@@ -63,5 +63,8 @@ final class WebWordsTests: XCTestCase {
         XCTAssertEqual(parts.map(\.2), ["5 ft 10 in"])
         // From an engine before it: feet and inches side by side, as before.
         XCTAssertEqual(ValueRow.heightParts(try XCTUnwrap(profile.feetInches), text: nil).map(\.1), ["ft", "in"])
+        // Onboarding's summary line prints it the same way, and VoiceOver still says it in words.
+        XCTAssertEqual(OnboardingSteps.summary(.height, profile: profile, weight: nil), "5'10\"")
+        XCTAssertEqual(OnboardingSteps.spoken(.height, text: "5'10\"", profile: profile), "Height, 5 feet 10 inches")
     }
 }
