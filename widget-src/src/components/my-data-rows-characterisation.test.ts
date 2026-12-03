@@ -36,7 +36,7 @@ const idOf = (file: RoadmapFile, metric: string, day: string) =>
 function limit(file: RoadmapFile, metric: string, value: number, comparator: Comparator, day: string): RoadmapFile {
   const like = [...file.measurements, ...file.labValues].find((r) => ('metricType' in r ? r.metricType : r.metricName) === metric);
   if (!like) throw new Error(`no ${metric} row to copy`);
-  const row = { ...like, id: `lim-${metric}-${day}`, value, recordedAt: day, comparator, correctsId: undefined, status: 'active' as const };
+  const row = { ...like, id: `lim-${metric}-${day}`, value, recordedAt: day, comparator, correctsId: null, status: 'active' as const };
   return 'metricType' in row ? { ...file, measurements: [...file.measurements, row] } : { ...file, labValues: [...file.labValues, row] };
 }
 

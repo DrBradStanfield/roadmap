@@ -1,0 +1,38 @@
+// US-62 AC45: the days My data's rows read, one copy for the web and the iPhone engine.
+import { describe, expect, it } from 'vitest';
+import { dayReadings, pressureReadings, readingsOf, trendReadings, type DayRow } from './day-readings';
+
+const row = (id: string, metricType: string, value: number, recordedAt: string, extra: Partial<DayRow> = {}): DayRow =>
+  ({ id, metricType, value, recordedAt, ...extra });
+
+describe('day-readings (US-62 AC45)', () => {
+  it('one active value per day, the slot\'s first, newest day first; a struck row is no value', () => {
+    const rows = [
+      row('a', 'weight', 80, '2026-01-01T09:00:00Z'),
+      row('x', 'weight', 99, '2026-03-01', { status: 'entered-in-error' }),
+      row('b', 'weight', 79, '2026-03-01'),
+      row('c', 'weight', 70, '2026-03-01T20:00:00Z'),
+      row('d', 'ldl', 2.5, '2026-02-01', { comparator: '<' }),
+    ];
+    expect(readingsOf(rows, 'weight')).toEqual([{ day: '2026-03-01', id: 'b', value: 79 }, { day: '2026-01-01', id: 'a', value: 80 }]);
+    expect(dayReadings(rows).get('ldl')).toEqual([{ day: '2026-02-01', id: 'd', value: 2.5, comparator: '<' }]);
+    expect(readingsOf(rows, 'hdl')).toEqual([]);
+  });
+
+  it('a blood pressure is a day with both halves; a half-pair is no reading', () => {
+    const rows = [
+      row('s1', 'systolic_bp', 120, '2026-01-01'), row('d1', 'diastolic_bp', 70, '2026-01-01', { comparator: '<' }),
+      row('s2', 'systolic_bp', 138, '2026-01-05'),
+    ];
+    expect(pressureReadings(rows)).toEqual([{ day: '2026-01-01', id: 's1', value: 120, dia: { id: 'd1', value: 70, comparator: '<' } }]);
+  });
+
+  it('the trend keeps a limit day for the web and drops it for the iPhone', () => {
+    const readings = [
+      { day: '2026-01-20', id: 'c', value: 3 }, { day: '2026-01-15', id: 'b', value: 2, comparator: '<' as const }, { day: '2026-01-10', id: 'a', value: 1 },
+    ];
+    const now = new Date('2026-01-21T12:00:00Z');
+    expect(trendReadings(readings, now, false).map(r => r.id)).toEqual(['a', 'b', 'c']);
+    expect(trendReadings(readings, now, true).map(r => r.id)).toEqual(['a', 'c']);
+  });
+});
