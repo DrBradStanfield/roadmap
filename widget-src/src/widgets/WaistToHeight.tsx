@@ -17,7 +17,7 @@ import { formatShortDate } from '../lib/constants';
 import { trackProductEvent } from '../lib/server-api';
 import { useDebouncedSave } from '../lib/useDebouncedSave';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
-import { blockBadNumericKeys } from '../lib/blood-test-cell';
+import { blockBadNumericKeys, refuseTypedPast } from '../lib/blood-test-cell';
 import { HeightBoxes } from '../components/HeightField';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
 import { recordDays, recordMeasured, resultsFor, safeHref, startingUnits } from './body-measures';
@@ -179,7 +179,7 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
       <div className="health-field">
         <label htmlFor={ids[field]}>{LABEL[field]} <span>({getDisplayLabel(field, system)})</span>{optional && <> <small>(optional)</small></>}</label>
         <input id={ids[field]} type="text" inputMode="decimal" pattern="[0-9.,]*" autoComplete="off"
-          value={boxes[field].text} onChange={(e) => edit(field)(e.target.value)} onBlur={leave(field)}
+          value={boxes[field].text} onChange={(e) => edit(field)(e.target.value)} onBeforeInput={refuseTypedPast('value')} onBlur={leave(field)}
           onKeyDown={(e) => { blockBadNumericKeys(e); enter(e); }}
           aria-invalid={!!error} aria-describedby={described(field, note ? noteId : undefined)} />
         {note && <span id={noteId} className="hr-widget-day">{note}</span>}
