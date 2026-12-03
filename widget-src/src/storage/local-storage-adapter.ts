@@ -103,12 +103,6 @@ export class LocalStorageAdapter implements StorageAdapter {
   readonly id = 'local' as const;
   readonly label = 'This browser only';
 
-  async connect(): Promise<void> {
-    /* nothing to authorise */
-  }
-  isConnected(): boolean {
-    return true;
-  }
   async disconnect(): Promise<void> {
     safeRemoveItem(fileKey(ROADMAP_FILE_NAME));
     safeRemoveItem(versionKey(ROADMAP_FILE_NAME));

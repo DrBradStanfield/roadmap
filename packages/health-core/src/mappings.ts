@@ -10,7 +10,6 @@
 import type { AlcoholAnswer, HealthInputs } from './types';
 import { encodeSex, decodeSex, encodeUnitSystem, decodeUnitSystem, isAlcoholAnswer, isSex } from './types';
 import { CANONICAL_UNITS, PSA_THRESHOLDS, rangeFault, UNIT_DEFS, type MetricType, type ValidationRange } from './units';
-import type { ApiScreening } from './screening-inputs';
 import { birthKept } from './validation';
 import { comparatorOf, limitOf, limitRepresentative, withRowValue } from './lab-limits';
 import { CORE_BLOOD_UNITS } from './roadmap-file';
@@ -351,35 +350,6 @@ export function diffInputsToMeasurements(
   }
 
   return changes;
-}
-
-/**
- * Check if an API response contains meaningful user-entered health data.
- * An auto-created profile row with all NULL fields does NOT count as "has data."
- *
- * Used by both sync-embed.liquid (duplicated in plain JS) and HealthTool.tsx
- * to decide whether localStorage→cloud sync should be skipped.
- *
- * Bug history: Before this check, the code used `!!profile` which is always
- * truthy for auto-created profile rows ({sex: null, birthYear: null, ...}),
- * causing sync to never run for new users.
- */
-export function hasCloudData(
-  profile: ApiProfile | null | undefined,
-  measurements: ApiMeasurement[],
-  medications?: ApiMedication[],
-  screenings?: ApiScreening[],
-): boolean {
-  if (measurements.length > 0) return true;
-  if (medications && medications.length > 0) return true;
-  if (screenings && screenings.length > 0) return true;
-  if (profile && (
-    profile.sex != null ||
-    profile.birthYear != null ||
-    profile.height != null ||
-    profile.unitSystem != null
-  )) return true;
-  return false;
 }
 
 /**

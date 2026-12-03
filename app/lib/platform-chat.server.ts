@@ -13,7 +13,7 @@ import {
   getChatCompletion,
   surfacePosture,
 } from './chat.server';
-import type { ChatFailureMode } from './chat.server';
+import type { ChatFailureMode } from './chat-completion-result.server';
 import { DISCORD_SAVED_CHAT, savedChatBlock } from './chat-save-answers';
 import { reportRouterFailure, type RouterResult } from './chat-router.server';
 import { classifyTurn, routeTurn, type RouterTurn } from './chat-router-stage.server';

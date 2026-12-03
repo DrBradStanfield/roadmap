@@ -12,28 +12,13 @@ import { GLP1_INCREASE_TEXT, GLP1_SWITCH_TEXT, HBA1C_DIABETES_REASON, HBA1C_PRED
   doseCardText, glp1CardText, lipidBorderlineText, lipidStepCard, lipidTargetText, lpaLipidTargetNote, metforminText, proteinText, sglt2iText, weightIntroText } from './card-wording';
 import { LIMIT_NOT_GRADED, formatLimit, formatValue, limitOf, limitSIText, type Comparator, type InputLimit, type LimitField } from './lab-limits';
 import {
-  type UnitSystem,
-  type MetricType,
-  formatDisplayValue,
-  formatTargetLine,
-  formatGradedReading,
-  formatGradedValue,
-  getDisplayLabel,
-  HBA1C_THRESHOLDS,
-  LDL_THRESHOLDS,
-  HDL_THRESHOLDS,
-  TRIGLYCERIDES_THRESHOLDS,
-  TOTAL_CHOLESTEROL_THRESHOLDS,
-  NON_HDL_THRESHOLDS,
-  BP_THRESHOLDS,
-  APOB_THRESHOLDS,
-  APOB_RISK_ENHANCING,
-  LIPID_TREATMENT_TARGETS,
-  isWaistToHeightElevated,
-  bpTargetFor,
-  EGFR_THRESHOLDS,
-  LPA_THRESHOLDS,
+  type UnitSystem, type MetricType, HBA1C_THRESHOLDS, LDL_THRESHOLDS, HDL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS,
+  TOTAL_CHOLESTEROL_THRESHOLDS, NON_HDL_THRESHOLDS, BP_THRESHOLDS, APOB_THRESHOLDS, APOB_RISK_ENHANCING,
+  LIPID_TREATMENT_TARGETS, isWaistToHeightElevated, bpTargetFor, EGFR_THRESHOLDS, LPA_THRESHOLDS,
 } from './units';
+import {
+  formatDisplayValue, formatTargetLine, formatGradedReading, formatGradedValue, getDisplayLabel,
+} from './units-display';
 
 /** The card whose Dismiss asks "Do you drink alcohol?" (US-60). */
 export const REDUCE_ALCOHOL_ID = 'reduce-alcohol';

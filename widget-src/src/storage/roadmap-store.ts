@@ -38,7 +38,7 @@ import type { FileDocument, FileReminderOptIn, FileSupplement, RoadmapFile } fro
 import { type HealthInputs, isAlcoholAnswer } from '@roadmap/health-core/types';
 import type { LpaUnit } from '@roadmap/health-core/units';
 import { isCoreRow, currentValueRows } from '@roadmap/health-core/blood-tests';
-import { egfrSeries, whtrSeries, type EgfrPoint, type WhtrPoint } from '@roadmap/health-core/plan';
+import { egfrSeries, whtrSeries, type EgfrPoint, type WhtrPoint } from '@roadmap/health-core/plan-series';
 import { isReadableRow, readableView } from '@roadmap/health-core/readable-rows';
 import { ROADMAP_DOC } from '@roadmap/health-core/roadmap-doc';
 import type { StorageAdapter } from '@roadmap/health-core/adapter';
@@ -205,7 +205,8 @@ export class RoadmapStore {
    *  profile is the screen's (`shown`): an answer typed is read before its save lands. */
   loadDerivedSeries(shown: Partial<Pick<RoadmapFile['profile'], 'heightCm' | 'sex' | 'birthYear' | 'birthMonth'>>, now = new Date()): DerivedSeries {
     const file = { ...this.view, profile: { ...this.view.profile, ...shown } };
-    return { whtr: whtrSeries(file), egfr: egfrSeries(file, now) };
+    const rows = currentValueRows(file); // read once for both series
+    return { whtr: whtrSeries(file, rows), egfr: egfrSeries(file, now, rows) };
   }
 
   /** Non-tombstoned documents — the ONE place the deleted-filter invariant lives. */

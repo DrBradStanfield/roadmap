@@ -873,6 +873,28 @@
           "type": "callback"
         }
       ]
+    },
+    "phoneUnitSystem": {
+      "kind": "sync",
+      "optionalDoor": true,
+      "args": [
+        {
+          "name": "locale",
+          "type": "string"
+        },
+        {
+          "name": "timeZone",
+          "type": "string"
+        },
+        {
+          "name": "measurement",
+          "type": "string"
+        },
+        {
+          "name": "regionMeasurement",
+          "type": "string"
+        }
+      ]
     }
   },
   "types": {

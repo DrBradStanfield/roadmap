@@ -9,6 +9,7 @@ import * as Sentry from '@sentry/react-router';
 import * as z from '../../packages/health-core/src/zod';
 import { REMINDER_CATEGORIES } from '../../packages/health-core/src/reminders';
 import { SCHEDULE_LABELS } from '../../packages/health-core/src/reminder-schedule';
+import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 
 // ---------------------------------------------------------------------------
 // Request rules
@@ -32,7 +33,7 @@ export const scheduleSchema = z
         label: z.string().min(1).max(80),
         dueAt: z
           .string()
-          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .regex(ISO_DATE)
           // A regex-valid impossible date ('2026-99-99') survives to the email
           // builders, where new Date().toISOString() THROWS — poisoning every
           // future send for that row (daily cron error, no email, forever).

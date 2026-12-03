@@ -1,31 +1,30 @@
 // Weight and diabetes medicine questions, one section of the form (moved out of InputPanel).
 import { recordedChoice } from './form-kit';
 import type { Placement } from './MyHealth';
-import type { PlanBasis } from '@roadmap/health-core/plan-basis';
+import type { WeightMedicationTrigger } from '@roadmap/health-core/suggestions';
 import { GLP1_NAMES, GLP1_DRUGS, SGLT2I_NAMES, SGLT2I_DRUGS, METFORMIN_OPTIONS, type MedicationInputs } from '@roadmap/health-core/types';
 import { medicationsToInputs, type ApiMedication } from '@roadmap/health-core/mappings';
-import { weightMedIntro } from '@roadmap/health-core/suggestions';
 import { weightCascade } from '@roadmap/health-core/medication-cascades';
-import { MEDICATION_TEXT, escalationOptions, doseOptions } from '@roadmap/health-core/input-form';
+import { MEDICATION_TEXT, escalationOptions, doseOptions, weightCascadeOn } from '@roadmap/health-core/medication-form';
 
 interface WeightMedicationsProps {
   place: Placement;
   /** Sends one medication answer's writes, in order (health-core's rules). */
   writeMedication: (meds: MedicationInputs, cascadeMode: boolean, field: string, value: string) => void;
   medications: ApiMedication[];
-  /** The plan's weight-medicine trigger sets cascade or flat mode (US-06 AC5); its BMI, the intro. */
-  planBasis: PlanBasis | null;
+  /** The plan's weight-medicine trigger, which sets cascade or flat mode (US-06 AC5). */
+  weightMedTrigger: WeightMedicationTrigger | undefined;
+  /** The section's intro from HealthTool's forms (health-core planForms, which the engine draws too). */
+  intro: string;
 }
 
 // Weight and diabetes medications, for a plan whose trigger is on or with any
 // relevant value entered. The caller checks both, so My health draws no empty topic (US-62 AC17).
 export function WeightMedications(props: WeightMedicationsProps) {
-  const { place, writeMedication, medications, planBasis } = props;
+  const { place, writeMedication, medications, weightMedTrigger, intro } = props;
 
-  // The call site decides this too, for its hide guard; derived here again so
-  // TypeScript narrows weightMedTrigger in the cascade branch. Keep both.
-  const weightMedTrigger = planBasis?.weightMedTrigger;
-  const weightCascadeMode = !!weightMedTrigger?.on;
+  // health-core's rule, which the engine's answers read too.
+  const weightCascadeMode = weightCascadeOn(weightMedTrigger);
 
   const medInputs = medicationsToInputs(medications);
   const cascade = weightCascade(medInputs);
@@ -96,15 +95,13 @@ export function WeightMedications(props: WeightMedicationsProps) {
     </div>
   );
 
-  const neutral = MEDICATION_TEXT.weightNeutral;
-
   // ── Flat mode: all fields visible independently ──
   if (!weightCascadeMode) {
     return (
       <div className="section-card">
         <section className="health-section">
           <h4 className="mh-group-label">{MEDICATION_TEXT.weightTitle}</h4>
-          <p className="health-section-desc">{neutral}</p>
+          <p className="health-section-desc">{intro}</p>
           {glp1Dropdown}
           {sglt2iDropdown}
           {metforminDropdown}
@@ -123,11 +120,7 @@ export function WeightMedications(props: WeightMedicationsProps) {
     <div className="section-card">
     <section className="health-section medication-cascade">
       <h4 className="mh-group-label">{MEDICATION_TEXT.weightTitle}</h4>
-      <p className="health-section-desc">
-        {/* It recommends only while the plan shows a step's card: with every
-            step answered the trigger stays on and the plan shows none. */}
-        {cascade.suggest.length === 0 ? neutral : weightMedIntro(planBasis!.bmi!, weightMedTrigger.reasons)}
-      </p>
+      <p className="health-section-desc">{intro}</p>
 
       {glp1Dropdown}
 

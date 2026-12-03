@@ -14,6 +14,7 @@ import {
   markSyncPending,
   signalLogOff,
   type GitHubAdapter,
+  type SignInAdapter,
   type StorageAdapter,
   type WebDavAdapter,
 } from '../src/storage';
@@ -197,7 +198,7 @@ export function rememberSignIn(saved: boolean, backend: CloudBackend, gen: LogOf
 
 /** The adapter for a connected cloud backend (null for the on-device tier);
  *  `gen` as in Provider.adapter. */
-export function adapterFor(backend: Backend, gen?: LogOffId): StorageAdapter | null {
+export function adapterFor(backend: Backend, gen?: LogOffId): SignInAdapter | null {
   return providerOf(backend)?.adapter(gen) ?? null;
 }
 

@@ -2,39 +2,17 @@ import { describe, it, expect } from 'vitest';
 import { lpaRefHint } from './reference-hints';
 import { rowTarget } from './row-target';
 import {
-  lookupUnit,
-  reportedToCanonical,
-  canonicalToReported,
-  LPA_UNITS,
-  toCanonicalValue,
-  fromCanonicalValue,
-  formatDisplayValue,
-  getDisplayLabel,
-  getDisplayRange,
-  detectUnitSystem,
-  UNIT_DEFS,
-  HBA1C_THRESHOLDS,
-  LDL_THRESHOLDS,
-  LPA_THRESHOLDS,
-  inchesToFeetInches,
-  feetInchesToInches,
-  cmToFeetInches,
-  feetInchesToCm,
-  formatHeightDisplay,
-  CANONICAL_UNITS,
-  LIPID_TREATMENT_TARGETS,
-  formatTargetLine,
-  formatGradedValue,
-  unitDecimalPlaces,
-  waistToHeightRatio,
-  isWaistToHeightElevated,
-  elevatedWaistFromCm,
-  type MetricType,
-  type UnitSystem,
-  hasUnitChoice,
-  rangeFault,
-  formatRange,
+  LPA_UNITS, toCanonicalValue, fromCanonicalValue, UNIT_DEFS, HBA1C_THRESHOLDS, LDL_THRESHOLDS, LPA_THRESHOLDS,
+  CANONICAL_UNITS, LIPID_TREATMENT_TARGETS, waistToHeightRatio, isWaistToHeightElevated, elevatedWaistFromCm,
+  type MetricType, type UnitSystem, rangeFault,
 } from './units';
+import {
+  formatDisplayValue, getDisplayLabel, getDisplayRange, inchesToFeetInches, feetInchesToInches, cmToFeetInches,
+  feetInchesToCm, formatHeightDisplay, formatTargetLine, formatGradedValue, unitDecimalPlaces, hasUnitChoice,
+  formatRange,
+} from './units-display';
+import { lookupUnit, reportedToCanonical, canonicalToReported } from './units-reported';
+import { detectUnitSystem } from './units-locale';
 import { METRIC_TYPES } from './validation';
 import { getLpaStatus } from './calculations';
 

@@ -18,7 +18,8 @@ import {
   setReminderRows, getShownErase,
 } from '../lib/roadmap-data';
 import { formatShortDate } from '../lib/constants';
-import { formatDisplayValue, type MetricType } from '@roadmap/health-core/units';
+import { type MetricType } from '@roadmap/health-core/units';
+import { formatDisplayValue } from '@roadmap/health-core/units-display';
 import { recordTextInAttributes } from '../testing/no-record-text-in-attributes';
 import { seedOpenDocuments, seedOpenLabValues } from '../testing/seed-record';
 import { UPLOAD_ENGINE } from '../testing/upload-engine';

@@ -1,7 +1,7 @@
 // My data's table (US-62 AC11): the vitals and blood-test grids, the move
 // panel and the additional lab rows, kept mounted under the rows. Split from
 // InputPanel.tsx (W1-2, US-64).
-import type { Dispatch, SetStateAction } from 'react';
+import { useCallback, type Dispatch, type MouseEvent, type SetStateAction } from 'react';
 import type { FormStage } from '@roadmap/health-core/mappings';
 import type { PanelOnboarding } from '../hooks/useOnboarding';
 import { BloodTestTimeline } from './BloodTestTimeline';
@@ -35,6 +35,8 @@ export function MyDataTable({
   bloodTestPrefillRef, labValues, onLabValueAdded,
 }: MyDataTableProps) {
   const knownMinor = grading === null;
+  // One function while the page lives: with BloodTestTimeline's other props, a keystroke elsewhere leaves the grid as drawn.
+  const onUploadClick = useCallback((e: MouseEvent<HTMLButtonElement>) => setShowUploadModal?.({ opener: e.currentTarget }), [setShowUploadModal]);
   const renderVitalsMatrix = () => (
     <section className="health-section">
       <StartingInfoVitals
@@ -68,7 +70,7 @@ export function MyDataTable({
       onHoldsText={setDraftedBlood}
       isSaving={isSavingLongitudinal}
       grading={grading}
-      onUploadClick={e => setShowUploadModal?.({ opener: e.currentTarget })}
+      onUploadClick={onUploadClick}
       hasApiResponse={hasApiResponse}
       flushRef={bloodTestFlushRef}
       prefillRef={bloodTestPrefillRef}

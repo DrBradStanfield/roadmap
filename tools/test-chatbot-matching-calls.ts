@@ -4,16 +4,14 @@ import { CHAT_EFFORT, CHAT_MAX_TOKENS, PROMPT_CACHE, modelParams, toStat } from 
 import { withRoadmapRound, type ChatContentBlock } from '../packages/health-core/src/run-roadmap';
 import { preferMasters } from '../app/lib/router-view';
 import { scoreAnswer } from './harness-answers';
+import { postMessages as postMessagesOf } from './anthropic-messages';
+import { routerUserText } from './chatbot-surfaces';
 import { parseRouterReply } from '../app/lib/router-reply';
 import {
   ANSWER_MODEL, FULL_INDEX, ROUTER_INDEX_BLOCK, ROUTER_MODEL, ROUTER_PROMPT, VALID_HANDLES, answerCheckRuns, answerRequest,
   answerStats, apiKey, callStats, concurrency, hasAnswerCheck, repairHandle, runs, suite, thinkingOff, type TestQuery,
 } from './test-chatbot-matching-setup';
 export let apiErrorCount = 0;
-
-// ---------------------------------------------------------------------------
-// Anthropic API call — minimal fetch glue, same body shape as routeQuery
-// ---------------------------------------------------------------------------
 
 interface RouteResult {
   handles: string[];
@@ -25,23 +23,15 @@ interface RouteResult {
 // kill a 304-case run (2026-09-29).
 async function postMessages(body: object, timeoutMs: number): Promise<Response | string> {
   try {
-    return await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey!,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    return await postMessagesOf(apiKey!, body, { timeoutMs });
   } catch (err) {
     if (err instanceof Error && err.name === 'TimeoutError') return 'timeout';
     return String((err as { cause?: { code?: string } }).cause?.code ?? err).slice(0, 100);
   }
 }
 
-export async function routeQuery(currentMessage: string, retryOnRateLimit = true, record = true): Promise<RouteResult> {
+/** One router call on the turn production's router reads (US-15 AC75): the query and the fixture's earlier turns. */
+export async function routeQuery(currentMessage: string, history: TestQuery['history'] = [], retryOnRateLimit = true, record = true): Promise<RouteResult> {
   const t0 = Date.now();
   const body = {
     ...modelParams(ROUTER_MODEL, 200, thinkingOff ? 'off' : 'low'),
@@ -49,7 +39,7 @@ export async function routeQuery(currentMessage: string, retryOnRateLimit = true
       { type: 'text', text: ROUTER_PROMPT, cache_control: PROMPT_CACHE },
       { type: 'text', text: ROUTER_INDEX_BLOCK, cache_control: PROMPT_CACHE },
     ],
-    messages: [{ role: 'user', content: `Current query: ${currentMessage}` }],
+    messages: [{ role: 'user', content: routerUserText(currentMessage, history) }],
   };
 
   const res = await postMessages(body, 30_000);
@@ -65,7 +55,7 @@ export async function routeQuery(currentMessage: string, retryOnRateLimit = true
     const retryAfter = parseInt(res.headers.get('retry-after') ?? '30', 10);
     process.stdout.write(` [429, waiting ${retryAfter}s]`);
     await new Promise(r => setTimeout(r, retryAfter * 1000));
-    return routeQuery(currentMessage, false, record);
+    return routeQuery(currentMessage, history, false, record);
   }
 
   if (!res.ok) {
@@ -170,7 +160,7 @@ async function runOne(q: TestQuery): Promise<QueryResult> {
   const fixed = !Array.isArray(q.expected);
   const allRuns: string[][] = [];
   for (let i = 0; !fixed && i < runs; i++) {
-    const { handles } = await routeQuery(q.query);
+    const { handles } = await routeQuery(q.query, q.history);
     allRuns.push(handles);
   }
   const intersection = fixed ? q.answer_handles! : allRuns[0].filter(h => allRuns.every(run => run.includes(h)));

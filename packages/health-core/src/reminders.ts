@@ -3,7 +3,8 @@
  * itself (what is due, and when) is `reminder-schedule.ts`.
  */
 import { isTakingDrug } from './history-change';
-import { isEscalationKey } from './validation';
+import { ISO_DATE } from './validation';
+import { isEscalationKey } from './upsert-schemas';
 
 // ===== Types =====
 
@@ -87,7 +88,7 @@ export function getCategoryGroup(category: ReminderCategory): ReminderGroup {
 export function formatReminderDate(dateStr: string): string {
   const date = new Date(dateStr);
   // Date-only inputs name a calendar month, not an instant in the local zone.
-  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
+  const dateOnly = ISO_DATE.test(dateStr);
   const month = dateOnly ? date.getUTCMonth() : date.getMonth();
   const year = dateOnly ? date.getUTCFullYear() : date.getFullYear();
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

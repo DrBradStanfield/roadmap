@@ -20,12 +20,10 @@ struct RemindersSection: View {
                     Task { if on { await ask() } else { await scheduler.optOut() } }
                 }
             ))
-            if scheduler.optedIn {
-                switch scheduler.permission {
-                case .denied: Button("Notifications are off in Settings. Turn them on") { openSettings() }
-                case .notAsked: Button("Allow notifications") { Task { await ask() } }
-                case .allowed, nil: EmptyView()
-                }
+            switch Self.permissionRow(optedIn: scheduler.optedIn, permission: scheduler.permission) {
+            case .openSettings: Button("Notifications are off in Settings. Turn them on") { openSettings() }
+            case .allow: Button("Allow notifications") { Task { await ask() } }
+            case nil: EmptyView()
             }
             ForEach(scheduler.reminders?.upcoming ?? [], id: \.category) { item in
                 HStack(alignment: .firstTextBaseline) {
@@ -46,6 +44,18 @@ struct RemindersSection: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Allow notifications for Dr Brad in Settings to get reminders.")
+        }
+    }
+
+    enum PermissionRow: Equatable { case openSettings, allow }
+
+    /// The row under the switch. A refusal shows the Settings row with reminders off too (S33,
+    /// US-25 AC40): once iOS has its answer, the switch asks again with no sheet, so only Settings can change it.
+    nonisolated static func permissionRow(optedIn: Bool, permission: NotificationPermission?) -> PermissionRow? {
+        switch permission {
+        case .denied: .openSettings
+        case .notAsked: optedIn ? .allow : nil
+        case .allowed, nil: nil
         }
     }
 

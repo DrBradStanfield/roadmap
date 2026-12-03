@@ -8,9 +8,11 @@ import { getEgfrStatus, getHba1cStatus, getLipidStatus, getLpaStatus, getProtein
 import { lipidMarkerFor, type LipidMarker } from './suggestions';
 import { LIMIT_NOT_GRADED, formatLimit, formatValue, limitLabelValue, limitSIText, type LimitField } from './lab-limits';
 import {
-  APOB_THRESHOLDS, LDL_THRESHOLDS, NON_HDL_THRESHOLDS, formatDisplayValue, formatGradedReading, formatGradedValue, formatHeightDisplay,
-  getDisplayLabel, isWaistToHeightElevated, type MetricType, type UnitSystem,
+  APOB_THRESHOLDS, LDL_THRESHOLDS, NON_HDL_THRESHOLDS, isWaistToHeightElevated, type MetricType, type UnitSystem,
 } from './units';
+import {
+  formatDisplayValue, formatGradedReading, formatGradedValue, formatHeightDisplay, getDisplayLabel,
+} from './units-display';
 
 /** A status's weight: the web's `status-*` class without its prefix. */
 export type StatTone = 'normal' | 'info' | 'attention' | 'urgent';

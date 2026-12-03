@@ -30,10 +30,8 @@
  * screening op — those are last-write-wins current state, which a second
  * writer can only edit safely with the lamport discipline this does not take on.
  */
-import {
-  canonicalLabRow, canonicalLabValue, correctionOffScale, type CountFault, displayLabUnit, foldName, labCountFault, type LabCatalogEntry, LAB_PLAUSIBLE_RANGES, labPlausibleBound,
-  labNameForUnit, labSlotKey, looseFold, labUnitRefusal, normalizeLabUnit, resolveLabCatalogEntry, type StoredLabRow,
-} from './lab-catalog';
+import { canonicalLabRow, canonicalLabValue, correctionOffScale, type CountFault, displayLabUnit, foldName, labCountFault, type LabCatalogEntry, LAB_PLAUSIBLE_RANGES,
+  labPlausibleBound, labNameForUnit, labSlotKey, looseFold, labUnitRefusal, normalizeLabUnit, resolveLabCatalogEntry, type StoredLabRow } from './lab-catalog';
 import { bloodTestKeyOf, coreStored, createCoreRow, isActive, isBloodTestKey, isCoreRow, labRowSlot } from './blood-tests';
 import { bulkRowTarget, outcomeLog, type BulkRowOutcome } from './bulk-row-target';
 import { METRIC_TO_FIELD } from './mappings';
@@ -41,7 +39,8 @@ import { resolveCoreMetricName } from './lab-extraction';
 import { dayOf, latestStamp, localDay, rootIdOf } from './merge';
 import { isCalendarDay, isClinicalDay } from './measurement-history';
 import { CORE_BLOOD_UNITS, createLabValue, createMeasurement, recordSchemaVersion, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
-import { canonicalToReported, reportedToCanonical, UNIT_DEFS, type MetricType } from './units';
+import { UNIT_DEFS, type MetricType } from './units';
+import { canonicalToReported, reportedToCanonical } from './units-reported';
 import { comparatorOf, type Comparator } from './lab-limits';
 import { formatLabValue, LAB_DAY_REFUSAL, labNumberText, labUnitRefusalLine, savedLabText } from './lab-series';
 import { asText, withEffectiveComparator } from './readable-rows';

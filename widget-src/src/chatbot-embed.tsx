@@ -12,7 +12,8 @@ import { ChatEmbed } from './components/ChatEmbed';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { computeFormStage, type FormStage } from '@roadmap/health-core/mappings';
 import { loadFromLocalStorage, loadGuestInputs, MIRROR_CHANGED_EVENT, MIRROR_KEY } from './lib/storage';
-import { resolveAssistantName, setAssistantName } from './lib/assistant-config';
+import { setAssistantName } from './lib/assistant-config';
+import { HOST_ROOT, resolveAssistantName, resolveLoggedIn } from './lib/host-page';
 import { initSentry } from './lib/sentry';
 import './styles.css';
 
@@ -49,12 +50,12 @@ function ChatEmbedRoot({ isLoggedIn }: { isLoggedIn: boolean }) {
 }
 
 function mount() {
-  const container = document.getElementById('health-chatbot-embed-root');
+  const container = document.getElementById(HOST_ROOT.chatbotEmbed);
   if (!container) return;
 
   setAssistantName(resolveAssistantName(container));
 
-  const isLoggedIn = container.dataset.loggedIn === 'true';
+  const isLoggedIn = resolveLoggedIn(container);
 
   const root = createRoot(container);
   root.render(

@@ -6,14 +6,16 @@
 // nothing clinical.
 import { CORE_BLOOD_UNITS, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { isActive, isCoreRow } from '../../packages/health-core/src/blood-tests';
-import { computePlan, derivePlanInputs, egfrSeries, whtrSeries, type Plan } from '../../packages/health-core/src/plan';
+import { derivePlanInputs, planAndBasis, type Plan } from '../../packages/health-core/src/plan';
+import { egfrSeries, whtrSeries } from '../../packages/health-core/src/plan-series';
 import {
-  SUPPLEMENT_DOSE_UNITS, SUPPLEMENT_TEXT, medicationForm, medicationWrites, screeningForm,
+  SUPPLEMENT_DOSE_UNITS, SUPPLEMENT_TEXT,
   screeningMonths, screeningWrites, type FormField, type FormSection,
 } from '../../packages/health-core/src/input-form';
-import { planBasisOf } from '../../packages/health-core/src/plan-basis';
-import { SUPPLEMENT_OPTIONS, type HealthInputs } from '../../packages/health-core/src/types';
-import { SCREENING_KEYS, screeningSchema, supplementSchema } from '../../packages/health-core/src/validation';
+import { answerCascadeOn, medicationWrites } from '../../packages/health-core/src/medication-form';
+import { medicineInputs, planForms, type PlanFormsInput } from '../../packages/health-core/src/plan-forms';
+import { SUPPLEMENT_OPTIONS } from '../../packages/health-core/src/types';
+import { SCREENING_KEYS, screeningSchema, supplementSchema } from '../../packages/health-core/src/upsert-schemas';
 import { setScreening } from '../../packages/health-core/src/state-edits';
 import { localDay } from '../../packages/health-core/src/merge';
 import { recentTrend } from '../../packages/health-core/src/recent-trend';
@@ -29,9 +31,7 @@ import { cellFromSI, cellLabel, limitCellText, type CellUnit } from '../../packa
 import { LIMIT_NOT_GRADED, comparatorOf, formatGradedOrLimit, isComparator, type Comparator } from '../../packages/health-core/src/lab-limits';
 import { groupLabValues, labValueLabel, mixedUnitsNote, savedLabText } from '../../packages/health-core/src/lab-series';
 import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from '../../packages/health-core/src/lab-catalog';
-import { limitUngraded, pressureStatus, valueStatus, type GradeContext, type PressureReading } from '../../packages/health-core/src/row-grade';
-import { knownMinorOf } from '../../packages/health-core/src/calculations';
-import { screeningNote } from '../../packages/health-core/src/screening-note';
+import { gradingOf, limitUngraded, pressureStatus, rowGradeContext, valueStatus, type GradeContext, type PressureReading } from '../../packages/health-core/src/row-grade';
 import { medicationAnnotations, medicationChanges } from '../../packages/health-core/src/medication-annotations';
 
 /** A supplement as the tab lists it. */
@@ -130,33 +130,26 @@ export interface MedicationMarker {
 /** The edits this file answers: contract.ts's FORM_EDIT, part of its EDIT (I-2). */
 export type { FormEdit } from './contract';
 
-/** The record's plan for `now` and `choices`; null when it cannot be made (no usable height; US-07 AC8). */
-export function planOf(file: RoadmapFile, now: string, choices: UnitChoices): Plan | null {
+/** The record's plan, and the basis its pipeline computed for the form. */
+export type Planned = ReturnType<typeof planAndBasis>;
+
+/** The record's plan for `now` and `choices`, with its basis; null when it cannot be made (no usable height; US-07 AC8). */
+export function planOf(file: RoadmapFile, now: string, choices: UnitChoices): Planned | null {
   try {
-    return computePlan(file, new Date(now), choices);
+    return planAndBasis(file, new Date(now), choices);
   } catch {
     return null;
   }
 }
 
-/** What the medication and screening questions read: the age the screening cards read (US-23 AC6c), the plan's BMI,
- *  trigger and lipid marker: health-core's planBasisOf, as the web reads it. `plan`: the record's plan (`planOf`); null gives no age and no cascades. */
-function basisOf(file: RoadmapFile, choices: UnitChoices, plan: Plan | null) {
-  const derived = derivePlanInputs(file);
-  const raw = derived.inputs;
-  const hasLipidInput = raw.apoB !== undefined || raw.ldlC !== undefined || raw.totalCholesterol !== undefined || raw.hdlC !== undefined;
-  const hasWeightInput = raw.hba1c !== undefined || raw.triglycerides !== undefined || (raw.weightKg !== undefined && raw.heightCm !== undefined);
-  const planBasis = plan ? planBasisOf(plan.inputs as HealthInputs, plan.results, new Date(plan.generatedAt)) : null;
+/** What the medication and screening questions read (health-core planForms, the web's too): the record's answers and
+ *  inputs, the plan's basis as its pipeline computed it (the age the screening cards read, US-23 AC6c; BMI, trigger and
+ *  lipid marker), and the phone's unit choices. `planned`: the record's plan (`planOf`); null gives no age and no cascades. */
+function basisOf(file: RoadmapFile, choices: UnitChoices, planned: Planned | null): PlanFormsInput {
+  const { inputs, medications, screenings } = derivePlanInputs(file);
   return {
-    derived, age: planBasis?.screeningAge, sex: raw.sex,
-    medication: {
-      lipidMarker: planBasis?.lipidMarker ?? null,
-      weightMedTrigger: planBasis?.weightMedTrigger ?? { on: false, reasons: [] },
-      bmi: planBasis?.bmi,
-      hasLipidInput,
-      hasWeightInput,
-      unitFor: (metric: MetricType) => systemFor(file, metric, choices),
-    },
+    ...medicineInputs(inputs), medications, screenings, planBasis: planned?.basis ?? null, sex: inputs.sex,
+    unitFor: (metric) => systemFor(file, metric, choices),
   };
 }
 
@@ -194,16 +187,16 @@ function listable(file: RoadmapFile, status: 'active' | 'stopped') {
  * row this code did not foresee) gets no questions and a plain note, so the
  * rest of My data still opens and saves (adversary R2).
  */
-export function formsOf(file: RoadmapFile, now: string, choices: UnitChoices, plan: Plan | null): FormsView {
-  return formsAndBasis(file, now, choices, plan).forms;
+export function formsOf(file: RoadmapFile, now: string, choices: UnitChoices, planned: Planned | null): FormsView {
+  return formsAndBasis(file, now, choices, planned).forms;
 }
 
 /** The forms, and the basis they were built on (null when they could not be): an
  *  answer is checked against the forms and written from the same basis, so the plan
  *  behind them is computed once per call. */
-function formsAndBasis(file: RoadmapFile, now: string, choices: UnitChoices, plan: Plan | null): { forms: FormsView; basis: Basis | null } {
+function formsAndBasis(file: RoadmapFile, now: string, choices: UnitChoices, planned: Planned | null): { forms: FormsView; basis: PlanFormsInput | null } {
   try {
-    const basis = basisOf(file, choices, plan);
+    const basis = basisOf(file, choices, planned);
     return { forms: buildForms(file, now, basis), basis };
   } catch {
     return {
@@ -218,17 +211,12 @@ function formsAndBasis(file: RoadmapFile, now: string, choices: UnitChoices, pla
   }
 }
 
-type Basis = ReturnType<typeof basisOf>;
-
-function buildForms(file: RoadmapFile, now: string, basis: Basis): FormsView {
-  const screenings = screeningForm(basis.age, basis.sex, basis.derived.screenings);
+function buildForms(file: RoadmapFile, now: string, basis: PlanFormsInput): FormsView {
   const taking = new Set(file.supplements.filter((s) => s.status === 'active').map((s) => s.supplementKey));
   const featuredFirst = [...SUPPLEMENT_OPTIONS].sort((a, b) => Number(b.category === 'featured') - Number(a.category === 'featured'));
   const today = localDay(new Date(now));
   return {
-    medications: medicationForm(basis.derived.medications, basis.medication),
-    screenings,
-    screeningNote: screeningNote(basis.age, basis.sex, screenings), // the web's own words (US-62 AC42)
+    ...planForms(basis), // the web's own questions and note (US-62 AC42)
     supplements: {
       intro: SUPPLEMENT_TEXT.intro,
       active: listable(file, 'active').map((s) => supplementRow(s, file.supplementHistory)),
@@ -291,11 +279,8 @@ export function applyFormEdit(file: RoadmapFile, edit: Exclude<FormEdit, { kind:
       return { ok: false, reason: 'invalid-value', message: 'That is not an answer this question offers.' };
     }
     // The web resets an escalation answer only while that drug's cascade runs (US-06 AC7).
-    const { medication } = basis;
-    const weightField = ['glp1', 'glp1_dose', 'glp1_escalation', 'sglt2i', 'sglt2i_dose', 'metformin'].includes(edit.field);
-    const cascadeMode = weightField ? medication.weightMedTrigger.on : !!medication.lipidMarker?.elevated;
     let next = file;
-    for (const save of medicationWrites(basis.derived.medications, cascadeMode, edit.field, edit.value)) {
+    for (const save of medicationWrites(basis.medications, answerCascadeOn(edit.field, basis.planBasis), edit.field, edit.value)) {
       const outcome = saveMedication(next, { kind: 'medication', ...save });
       if (!outcome.ok) return outcome;
       next = outcome.file;
@@ -313,7 +298,7 @@ export function applyFormEdit(file: RoadmapFile, edit: Exclude<FormEdit, { kind:
   if (!basis || !field || !offered(field, edit.value, forms.months)) {
     return { ok: false, reason: 'invalid-value', message: 'That is not an answer this question offers.' };
   }
-  const writes = screeningWrites(basis.derived.screenings, edit.key, edit.value);
+  const writes = screeningWrites(basis.screenings, edit.key, edit.value);
   return { ok: true, file: writes.reduce((next, [key, value]) => setScreening(next, key, value, now), file) };
 }
 
@@ -330,13 +315,9 @@ export function rowText(metric: MetricType, row: { value: number; comparator?: C
   return metric === 'psa' ? formatGradedOrLimit('psa', row.value, 'si', comparator) : limitCellText(metric, row.value, unit, comparator);
 }
 
-/** Whom and against what plan My data's values are graded, as the web's rows grade them (InputPanel.tsx
- *  rowCtx): no adult lines for a known minor (US-07 AC6), and the plan's age, weight target and height. */
+/** Whom and against what plan My data's values are graded: health-core's one rule, the web's too (US-62 AC48). */
 export function gradeContextOf(file: RoadmapFile, now: string, plan: Plan | null): GradeContext {
-  return {
-    grading: knownMinorOf(file.profile, new Date(now)) ? null : { sex: file.profile.sex ?? undefined },
-    plan: plan && { age: plan.results.age, idealBodyWeight: plan.results.idealBodyWeight, heightCm: plan.results.heightCm },
-  };
+  return rowGradeContext(gradingOf(file.profile, new Date(now)), plan?.results ?? null);
 }
 
 /**
@@ -391,7 +372,7 @@ export function derivedHistory(file: RoadmapFile, series: 'egfr' | 'whtr', now: 
   if (series === 'egfr') {
     const entry = resolveLabCatalogEntry('egfr')!;
     // The plan's own pick (withLabEgfr): the lab's, a limit included, or ours from the creatinine.
-    const plan = planOf(file, now, {});
+    const plan = planOf(file, now, {})?.plan;
     const fromLab = !!(plan?.results.eGFRFromLab || plan?.results.limits?.labEgfr);
     const day = fromLab ? plan?.inputs.labEgfrDate : plan?.results.eGFR !== undefined ? plan?.inputs.creatinineDay : undefined;
     return {
@@ -426,7 +407,7 @@ export function ungradedLimit(metric: MetricType, row: { value: number; comparat
 
 export function metricHistory(file: RoadmapFile, metric: string, now = new Date().toISOString(), choices: UnitChoices = {}): MetricHistory {
   // No plan yet (no usable height): nothing is excluded, and nothing used.
-  const plan = planOf(file, now, {});
+  const plan = planOf(file, now, {})?.plan ?? null;
   const excludedFields = plan?.excluded ?? [];
   // An active value printed as a limit says the plan cannot grade it by the web's rule (US-12 AC20, AC21).
   const ctx = gradeContextOf(file, now, plan);

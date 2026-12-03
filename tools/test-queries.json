@@ -9493,7 +9493,6 @@
         "content": "Some trials suggest magnesium may help sleep a little, mostly in people who run low. It is worth checking with your doctor first if you take other medicines."
       }
     ],
-    "pending": "The router harness sends the query alone; this case waits until it sends the earlier turns, as production now does on every surface (US-15 AC75).",
     "notes": "US-15 AC75, 2026-11-26: a YouTube follow-up whose topic is only in the earlier comment. Production now gives the router the parent comment on YouTube, as on web and Discord. Not measured (no paid run). Pass: a magnesium entry. Fail: nothing routed, or an unrelated entry."
   },
   {
@@ -9515,7 +9514,6 @@
         "content": "A few have good evidence for most people, and which ones fit depends on your diet and health. It is worth checking with your doctor first if you take other medicines."
       }
     ],
-    "pending": "The router harness sends the query alone; this case waits until it sends the earlier turns, as production now does on every surface (US-15 AC75).",
     "notes": "chat-health W48: widget follow-up 2026-11-22, paraphrased. A terse ask for more after a supplement-stack question; the topic is only in the earlier turn. Production routed the supplement-stack entries on the first turn, then nothing on the follow-up (routing miss). W48 replay through production routerTurn+routeQuery with that history: [] 3/3. Pass: a supplement-stack entry. Fail: nothing routed, or an unrelated entry."
   },
   {

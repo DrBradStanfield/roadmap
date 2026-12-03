@@ -353,6 +353,7 @@ A signature means "the key holder approved this bundle", nothing more.
   `HealthEngine.uploadRules`. The Swift copy of the rules went with the old per-report flow (2026-11-20,
   lead U14): the shared upload runs only on an engine with the door, and an answer it cannot read keeps
   nothing (`Rules.none`). No floor bump: builds 12 and 13 keep their own copy.
+  Since 2026-12-03 (US-52 AC19) it also answers `fileTypes` (health-core `PHONE_FILE_TYPES`), which a folder's walk keeps, held to the kinds the reader reads; the reader takes `pdfPages`, `textPageChars`, `photoPx` and `filesPerPick` from `limits`, each kept within 1 and `LabFileReader.Limits.today`, the values an engine before them reads as.
   Fourth (2026-11-15, import review series PRs 5-6, US-13 AC13): `labReviewGroupsJson(recordJson,
   extractionJson, refsJson, reportDay, nowIso, deviceId)`, one report's groups (sure, unsure, saved,
   not saved), every word the review shows and the refs Save sends, from health-core `import-review.ts`
@@ -1841,6 +1842,8 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   health-core's own (`createEmptyFile`, `updateProfile`, `stampProfile`,
   `appendMeasurement`, `correctValue`, `upsertMedication`, `upsertSupplement`), with
   values in the user's units (US-25 AC7). Not yet through `RecordSession.edit` (D4).
+- `engine/lab-adds.ts`: the add sheet's lab adds (`labAdd`, `labAddName`), health-core's
+  `addLabValue`, called by `applyEdit` in `my-data.ts`.
 - `engine/blood-pressure.ts`: the `bloodPressure` edit (both halves or neither) and the
   paired history (D11). Tested by `engine/blood-pressure.test.ts`.
 - `engine/my-data-forms.ts`: the medication, screening and supplement questions
@@ -1860,7 +1863,9 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   `engine/bridge-optional.json` holds the both-way additions that keep it (D3, D14).
   Both are generated from `engine/contract.ts`, the one source (I-2, 2026-11-13):
   edit it, then `npx tsx ios/scripts/gen-contract.ts`; `engine/contract.test.ts` fails
-  when either file differs from what it generates. The same script writes
+  when either file differs from what it generates. Its optional doors live in
+  `engine/contract-optional-doors.ts` and its wire types in `engine/contract-wire.ts`
+  (split 2026-12-03, a pure move; `DOORS` spreads the optional doors in at their old place). The same script writes
   `engine/contract.schema.json` (the bridge, neutral, for any platform's generator) and the
   app's Swift, checked in: `HealthRoadmap/Engine/Generated/EngineContract.swift` (the bridge
   id, the doors list, the wire types: EngineEdit, EditOutcome, UnitConversion and the shapes
@@ -1937,7 +1942,10 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   - `Onboarding/`: the new-user flow (D12, US-54). `OnboardingSteps` (which questions,
     resume, region units, Health's sex and birth month and year), `TypedAnswer` (a typed
     height or weight and its entry-only unit switch), `OnboardingFlow` (the flow's one named
-    state, below), `OnboardingView` and `OnboardingPage` (one screen's layout). The tour after it (US-57): `TourState` (the tour's one
+    state, below), `OnboardingView` and `OnboardingPage` (one screen's layout). A new record's region
+    units are health-core's `phoneUnitSystem` through the optional door of that name (US-05 AC8, lead
+    M11): Swift sends its tag, time zone, measurement system and the region's own one; a broken engine
+    without the door gets `newRecordJson`'s region answer (`HealthEngine.regionUnits`), no Swift copy. The tour after it (US-57): `TourState` (the tour's one
     state and its pure `transition`; `TourSight`, the facts My health's list reports), `TourTips`
     (`TourGuide`, which runs it; the three tips, one line each, as the app's own popovers; the step kept
     in TipKit's store; `TourSetup` hides the tour under `--ui-testing` unless `--show-tips`), `TourList`
@@ -2124,7 +2132,11 @@ A new user answers sex, birth month and year, height and weight, one per screen,
   the prompt, and Sync opens in its onDismiss, so two sheets never overlap. One
   `.task(id: offerAsks)` holds the 1 s wait, so a newer ask restarts it. `FirstRunTests` holds
   both tables. Open: a remote erase while the backup or Sync sheet is up (S9 fault 1) waits for
-  a simulator probe.
+  a simulator probe. Every sheet below the tabs is presented through the closing modifier
+  (`sheet(isPresented:closeAsksOffer:)`, App/SheetClosed.swift), or calls the same `sheetClosed`
+  action from its own onDismiss, so the cover's look happens at its close (S65, 2026-12-03). Not a
+  document's preview or the plan card's dialog: their only close signal is a binding that can
+  change mid-dismissal, so they wait for the next tab change or return to the app.
 
 ### D13 · "Do you drink alcohol?": one profile answer, the engine drops the card (Brad, 2026-10-31, US-60)
 

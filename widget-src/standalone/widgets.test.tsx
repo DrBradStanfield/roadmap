@@ -32,6 +32,13 @@ vi.mock('../src/widgets/router', async (importOriginal) => {
   return { widgetFor: (name: string | undefined) => (widget.throws && name === 'waist-to-height' ? Throwing : real.widgetFor(name)) };
 });
 
+/** Every root the entry creates, so teardown unmounts them: FollowErase's page-wide follow ends with its last block. */
+const roots = vi.hoisted(() => [] as Array<{ unmount: () => void }>);
+vi.mock('react-dom/client', async (importOriginal) => {
+  const real = await importOriginal<typeof import('react-dom/client')>();
+  return { ...real, createRoot: (...args: Parameters<typeof real.createRoot>) => { const root = real.createRoot(...args); roots.push(root); return root; } };
+});
+
 import { startWidgets } from './widgets';
 
 const STARTED = Symbol.for('health-widgets.started');
@@ -46,6 +53,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
+  act(() => { for (const root of roots.splice(0)) root.unmount(); });
   document.body.innerHTML = '';
   vi.restoreAllMocks();
 });

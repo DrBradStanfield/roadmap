@@ -1,0 +1,463 @@
+/* Design Tokens */
+:root {
+  /* Primary */
+  --color-primary: #0066cc;
+  --color-primary-hover: #0052a3;
+  /* The brand green is for marks only: logo, chart lines, edges, focus rings,
+     and fills under dark labels. White on it is 3.18:1 and it is 2.85:1 as
+     text on the grey page, both below 4.5:1. Green text, links and buttons
+     with a white label use the deeper shade of the same hue (contrast pinned
+     in brand-contrast.test.ts). */
+  --color-brand: #00a38b;
+  --color-brand-text: #007c6a;
+  --color-brand-text-hover: #006b5b;
+  /* A grade as text on white (US-62 AC8): amber-700 and red-700, both above 4.5:1. */
+  --color-grade-warn-text: #b45309;
+  --color-grade-bad-text: #b91c1c;
+
+  /* Grays */
+  --color-gray-light: #888;
+  --color-gray-medium: #666;
+  --color-gray-dark: #333;
+  --color-gray-border: #ddd;
+
+  /* Status */
+  --color-error: #dc3545;
+  --color-success: #16a34a;
+  --color-warning: #fd7e14;
+
+  /* Text */
+  --color-text: #1a1a1a;
+  --color-text-heading: #111;
+  --color-text-secondary: #666;
+
+  /* Layout */
+  --container-max-width: 1200px;
+  --font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
+    Ubuntu, Cantarell, sans-serif;
+
+  /* Spacing */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
+
+}
+
+/* US-65: the one calm line about entries this build could not read. */
+.hr-unreadable-note {
+  margin: 0 16px 12px;
+  font-size: 14px;
+  color: var(--color-gray-medium);
+}
+
+/* Health Tool Container */
+.health-tool {
+  font-family: var(--font-family-base);
+  /* Break out of any parent width constraint (e.g. Shopify .page-width 1200px cage),
+     then re-cap to 1600px and recenter in the viewport. */
+  width: min(100vw, 1600px);
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 24px 0;
+  color: var(--color-text);
+  isolation: isolate;
+  background: #f8f9fa;
+  box-shadow: 0 0 0 100vmax #f8f9fa;
+  clip-path: inset(0 -100vmax);
+  /* The grids' ink scale, for everything inside the widget. */
+  --bt-ink-50: #f6f7f8;
+  --bt-ink-100: #eceef0;
+  --bt-ink-200: #d7dbdf;
+  --bt-ink-400: #7b858e;
+  --bt-ink-500: #5b6670;
+  --bt-ink-700: #2b3036;
+  --bt-ink-900: #111417;
+  --bt-warn: #c58b2a;
+}
+/* Hidden means hidden, whatever display a class sets (the grids under the rows, the PDF's copy). */
+.health-tool [hidden] {
+  display: none !important;
+}
+
+/* US-62 AC16, AC27: one My health column, centred: its section list, then
+   the topics, no wider than 720px; from 1200px the chat column sits beside it. */
+.health-tool-content {
+  display: grid;
+  grid-template-columns: minmax(0, 960px);
+  justify-content: center;
+  gap: 32px;
+  align-items: start;
+  padding: 0 24px;
+}
+
+@media (max-width: 768px) {
+  .health-tool {
+    padding: 0;
+  }
+
+  .section-card {
+    padding: 12px !important;
+  }
+
+  /* The phone's panels; only the active one shows (the others are [hidden]). Their 16px
+     sides are every tab's one card inset, as the iPhone's grouped lists (Brad 2026-11-10):
+     cards set no side margin of their own on a phone. */
+  .hr-tabpanel {
+    padding: 16px;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  .hr-tabpanel .section-card {
+    margin-bottom: 0;
+  }
+
+  /* One gap between My health's cards (desktop keeps 20px), US-62 AC14. */
+  .hr-tabpanel .health-input-panel {
+    gap: 16px;
+  }
+
+  /* US-20 AC6: the bottom tab bar, as on the iPhone. Sticky at the widget's
+     foot, never fixed: a sticky child cannot leave its container, so it never
+     floats over the page above or below the widget. Opaque, so nothing shows
+     through it. */
+  .hr-tabbar {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    background: #f8f8fa;
+    border-top: 1px solid var(--color-gray-border);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .hr-tab {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-height: 49px;
+    padding: 6px 4px 4px;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--color-gray-medium);
+    background: none;
+    border: none;
+    cursor: pointer;
+  }
+
+  .hr-tab--active {
+    color: var(--color-brand-text);
+  }
+
+  .hr-tab-icon {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+/* The form, locked while this tab's erase runs (US-16 AC2a): a plain box. */
+.health-form-lock.health-form-lock {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.health-tool-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Input Panel */
+.health-input-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.health-section {
+  padding-bottom: 9px;
+}
+
+.section-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.health-section-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 16px;
+  color: var(--color-gray-dark);
+}
+
+/* The profile's fields: a grid, so each step's group keeps its own row. */
+.prefill-fields-wrapper {
+  display: grid;
+  grid-template-rows: 1fr;
+  grid-auto-rows: auto;
+}
+
+.health-section-desc {
+  font-size: 13px;
+  color: var(--color-gray-medium);
+  margin: 0 0 16px;
+  line-height: 1.4;
+}
+
+/* Every drop-down draws one chevron, inset from the right edge, in place of
+   the browser's own arrow, which WebKit and the theme push flush against the
+   border (Brad 2026-11-02). Specificity 0,3,1 beats the theme's select rules
+   and the padding shorthands above. */
+.health-tool select:not([multiple]):not([size]) {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b7280' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 8px;
+  padding-right: 36px;
+}
+/* The 80px dose-unit select: a compact inset, so "capsules" is not clipped. */
+.health-tool select.supplement-unit:not([multiple]):not([size]) {
+  background-position: right 6px center;
+  padding-right: 20px;
+}
+
+.health-tool .sex-toggle {
+  display: flex;
+  overflow: hidden;
+}
+
+/* Scoped under .health-tool to match .sex-toggle — keeps the toggle buttons
+   immune to the stale site-chat copy / any future theme `button` leak (same
+   specificity tactic as the input/select rules above). */
+.health-tool .sex-toggle-btn {
+  flex: 1;
+  /* Buttons fill the toggle's fixed height; no vertical padding (the
+     container sets the height) so they can't render taller/shorter than
+     the inputs sharing their row. min-height:0 + line-height:normal keep
+     Horizon's inherited line-height from inflating the button past the
+     container's fixed height. */
+  min-height: 0;
+  padding: 0 var(--control-padding-x);
+  font-size: var(--control-font-size);
+  line-height: normal;
+  font-weight: 500;
+  border: none;
+  background: #fff;
+  color: var(--color-gray-medium);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.health-tool .sex-toggle-btn:first-child {
+  border-right: 1px solid var(--color-gray-border);
+}
+
+.health-tool .sex-toggle-btn--active {
+  background: var(--color-brand-text);
+  color: #fff;
+}
+
+.field-meta {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.field-hint {
+  color: var(--color-gray-light);
+}
+
+.field-hint-attention {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--color-brand-text);
+  line-height: 1.4;
+}
+
+.field-hint-attention--centered {
+  /* Clear of the why-line above it, at every stage and width. */
+  margin-top: 20px;
+  text-align: center;
+}
+
+/* US-62 AC13: height and weight, two equal boxes side by side, phone and desktop. */
+.sex-height-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+/* The row is one field: 16px to the next question, as between every field. */
+.sex-height-row > .health-field {
+  margin-bottom: 0;
+}
+/* US-62 AC38: a saved weight cleared from its box, across the whole row. */
+.weight-still-counts {
+  /* Clear of the box above, so the link's tap area (13px over its line) never covers it. */
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+  /* No "weight history." alone on the last line. */
+  text-wrap: pretty;
+}
+.weight-still-counts .nowrap {
+  white-space: nowrap;
+}
+/* A 44px tap height; the line box stays the text's. */
+.weight-still-counts a {
+  display: inline-block;
+  padding: 13px 0;
+  margin: -13px 0;
+  color: var(--color-brand-text);
+  text-decoration: underline;
+}
+
+@media (min-width: 768px) {
+  .sex-height-row {
+    gap: 20px;
+  }
+
+  .health-tool {
+    width: min(100vw - 40px, 1600px);
+  }
+}
+
+.med-step-hint {
+  font-size: 13px;
+  color: var(--color-gray-medium);
+  margin: -2px 0 6px;
+  line-height: 1.4;
+}
+
+.health-field-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* US-62 AC13: each profile question below the height row. */
+.profile-step {
+  margin-top: 16px;
+}
+
+/* US-62 AC13: why a question is asked, shown under it (it was a tooltip). */
+.field-why {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-gray-medium);
+}
+
+.profile-step .health-field-group .health-field {
+  margin-bottom: 0;
+}
+
+.profile-step + .health-field {
+  margin-top: 16px;
+}
+
+/* About you's card travels to the column's foot (US-62 AC12): never the
+   browser's scroll anchor, so the page does not follow it down. */
+.about-card {
+  overflow-anchor: none;
+}
+
+/* A drug name and its dose. The name keeps room for its longest label
+   ("Semaglutide injection (Ozempic/Wegovy)"); a panel too narrow for both
+   puts the dose on its own line instead of cutting either off. */
+.statin-selection-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.statin-selection-row select:first-child {
+  flex: 2 1 22em;
+}
+
+.statin-selection-row select:last-child {
+  flex: 1 1 7em;
+}
+
+/* A screening date with no month picked: "Month and year" reads as a prompt, not an answer. */
+.health-tool .health-field select.month-select:has(> option[value=""]:checked) {
+  color: var(--color-text-secondary);
+}
+
+.health-tool .health-field select.month-select option,
+.health-tool .health-field select.month-select optgroup {
+  color: var(--color-text);
+}
+
+/* PSA inline row: value input + month + year on one line */
+.psa-inline-row {
+  display: flex;
+  gap: 8px;
+}
+
+.psa-inline-row input[type="number"] {
+  flex: 0 0 80px;
+}
+
+.psa-inline-row input[type="date"] {
+  flex: 1;
+}
+
+/* Screening Section */
+.screening-group {
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-gray-border);
+}
+
+.screening-group:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.screening-group h4 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-gray-dark);
+  margin: 0 0 12px;
+}
+
+.screening-notice {
+  font-size: 14px;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+
+.screening-age-message {
+  font-size: 14px;
+  color: var(--color-gray-medium);
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+

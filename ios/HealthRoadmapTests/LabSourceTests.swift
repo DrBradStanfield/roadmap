@@ -324,8 +324,8 @@ final class LabSourceTests: XCTestCase {
     }
 
     /// Re-check N2: a listed size can understate the bytes (or be missing), so the reads keep
-    /// their own total. Here the files grow after the listing (as the rules are asked), before
-    /// they are read.
+    /// their own total. Here the files grow after the listing (as the rules are asked for their
+    /// sizes, not the walk's first question, US-52 AC19), before they are read.
     func testAFolderWhoseReadsOutgrowTheCapIsRefused() async throws {
         let folder = try newFolder("Growing")
         for name in ["a.png", "b.png", "c.png"] { try Self.png.write(to: folder.appending(path: name)) }
@@ -334,7 +334,7 @@ final class LabSourceTests: XCTestCase {
         }
         let grown = folder
         await assertRefused(try await LabFileReader.picked(folder: folder, maxBytes: Self.png.count * 3 + 100) { files, members in
-            for name in ["b.png", "c.png"] { try? big.write(to: grown.appending(path: name)) }
+            if !files.isEmpty { for name in ["b.png", "c.png"] { try? big.write(to: grown.appending(path: name)) } }
             return await Self.rules(files, members)
         }, "This folder holds more than 200 MB of reports. Pick a smaller folder, or the reports one at a time.")
     }

@@ -13,7 +13,8 @@ import { printedNote, shownValue, typedTextError, type ShownValue } from './cell
 import { DAY_NOT_HAPPENED } from './lab-series';
 import { validDay } from './record-edits';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
-import { hasUnitChoice, LPA_UNITS, type LpaUnit, type MetricType, type UnitSystem } from './units';
+import { LPA_UNITS, type LpaUnit, type MetricType, type UnitSystem } from './units';
+import { hasUnitChoice } from './units-display';
 import { candidates, type Candidate, type RowFault } from './upload-candidates';
 import type { TypedText } from './upload-choices';
 import type { UploadState } from './upload-flow';

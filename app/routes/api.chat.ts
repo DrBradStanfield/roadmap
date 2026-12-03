@@ -9,14 +9,9 @@
 import { type LoaderFunctionArgs, type ActionFunctionArgs } from "react-router";
 import { getAuthenticatedUser, getCustomerId } from '../lib/route-helpers.server';
 import { getClientIp } from '../lib/local-first-route.server';
-import { cappedBody } from '../lib/capped-body.server';
-import { takeWebChatTurn } from '../lib/rate-limiter';
-import { clientKey } from '../lib/ip-key.server';
-import { authenticate, type AdminApiContext } from '../shopify.server';
-import { createUserClient, type SupabaseClient } from '../lib/supabase-client.server';
-import { logAudit } from '../lib/supabase-identity.server';
+import { authenticate } from '../shopify.server';
+import { createUserClient } from '../lib/supabase-client.server';
 import { getOrCreateGuestSession, GuestRateLimitError } from '../lib/supabase-guest.server';
-import { getProfile } from '../lib/supabase-account.server';
 import {
   resolveChatContext,
   buildSystemBlocks,
@@ -24,17 +19,17 @@ import {
   surfacePosture,
   getChatCompletion,
   reportChatFallback,
-  generateTitle,
-  MAX_MESSAGE_LENGTH,
 } from '../lib/chat.server';
-import { reportRouterFailure, redactForWidget } from '../lib/chat-router.server';
+import { reportRouterFailure } from '../lib/chat-router.server';
 import { classifyTurn, routeTurn } from '../lib/chat-router-stage.server';
-import { matchEventRow, matchEventText, answerRow } from '../lib/chat-persist.server';
+import { matchEventRow, matchEventText } from '../lib/chat-persist.server';
 import { reportChatError, validConversationId, readClientHistory, streamTurn, type Turn } from '../lib/chat-turn-io.server';
-import { getCachedOrders, refreshSubscriptionIfStale } from '../lib/chat-customer-cache.server';
+import { getCachedOrders } from '../lib/chat-customer-cache.server';
 import { claimChatTurn, CHAT_BUSY_REPLY, type DedupHistoryItem } from '../lib/chat-dedup.server';
-import { PURGED_TEXT, clearConversationMatchEvents } from '../lib/chat-purge-cron.server';
 import { retentionOf, savedChatOf } from '../lib/chat-retention';
+import { readChatBody, refuseTurn } from '../lib/chat-web-request.server';
+import { type AuthResult, conversationNotFound, checkConversationParent, loadMessages, listConversations, deleteConversation, readStoredHistory } from '../lib/chat-web-conversations.server';
+import { openTurnRows, writeTurnRows } from '../lib/chat-web-turn-rows.server';
 import { recordServerEvent } from '../lib/product-events.server';
 import { subscriptionActionsEnabled, getCachedSubscriptions, formatSubscriptionBlock, subscriptionCard, SUBSCRIPTION_HELP_LINE } from '../lib/subscription-gateway.server';
 import { chatDocs } from '../lib/chat-system-prompt.server';
@@ -42,15 +37,6 @@ import { chatDocs } from '../lib/chat-system-prompt.server';
 // ---------------------------------------------------------------------------
 // Unified auth: handles both authenticated users and guests
 // ---------------------------------------------------------------------------
-
-interface AuthResult {
-  client: SupabaseClient | null;
-  userId: string;
-  customerId: string | null;
-  admin: AdminApiContext | null | undefined;
-  isGuest: boolean;
-  sessionToken?: string;
-}
 
 async function getAuthOrGuest(
   request: Request,
@@ -85,27 +71,6 @@ async function getAuthOrGuest(
   };
 }
 
-// A guest's 404 hands back its session, which a changed IP may just have
-// minted, so the client's one resend reuses it (US-15 AC6a).
-const conversationNotFound = (auth?: AuthResult) => Response.json({
-  success: false, error: 'Conversation not found',
-  ...(auth?.isGuest ? { sessionToken: auth.sessionToken, isGuest: true } : {}),
-}, { status: 404 });
-
-async function checkConversationParent(auth: AuthResult, conversationId: string): Promise<Response | null> {
-  const { data: parent, error } = await auth.client!
-    .from('chat_conversations')
-    .select('id')
-    .eq('id', conversationId)
-    .eq('user_id', auth.userId)
-    .maybeSingle();
-  if (error) {
-    reportChatError('Chat: Failed to check conversation');
-    return Response.json({ success: false, error: 'Failed to check conversation' }, { status: 500 });
-  }
-  return parent ? null : conversationNotFound(auth);
-}
-
 // ---------------------------------------------------------------------------
 // GET — list conversations or load conversation messages
 // ---------------------------------------------------------------------------
@@ -136,71 +101,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
     const auth = await getAuthOrGuest(request, sessionToken, url.searchParams.get('localFirst') === '1');
 
-    if (conversationId) {
-      const parentFailure = await checkConversationParent(auth, conversationId);
-      if (parentFailure) return parentFailure;
-      const { data, error } = await auth.client!
-        .from('chat_messages')
-        .select('id, role, content, created_at')
-        .eq('conversation_id', conversationId)
-        .order('created_at', { ascending: true });
-
-      if (error) {
-        reportChatError('Chat: Failed to load messages');
-        return Response.json({ success: false, error: 'Failed to load messages' }, { status: 500 });
-      }
-
-      return Response.json({
-        success: true,
-        // A turn past the 30-day window keeps its place in the thread but not
-        // its words (US-15 AC8, chat-purge-cron.server.ts).
-        messages: (data ?? []).map((m: { id: string; role: string; content: string | null; created_at: string }) => ({
-          id: m.id,
-          role: m.role,
-          content: m.content ?? PURGED_TEXT,
-          createdAt: m.created_at,
-        })),
-        ...(auth.isGuest ? { sessionToken: auth.sessionToken } : {}),
-      });
-    }
-
-    const { data: convData, error: convError } = await auth.client!
-      .from('chat_conversations')
-      .select('id, title, created_at, updated_at')
-      .order('updated_at', { ascending: false })
-      .limit(50);
-
-    if (convError) {
-      reportChatError('Chat: Failed to list conversations');
-      return Response.json({ success: false, error: 'Failed to load conversations' }, { status: 500 });
-    }
-
-    // Off the response path: load profile + refresh subscription plan from
-    // Shopify tags at most once per 24h. Guest requests have no profile to refresh.
-    if (!auth.isGuest && auth.customerId) {
-      const customerId = auth.customerId;
-      (async () => {
-        const profile = await getProfile(auth.client!);
-        if (!profile) return;
-        await refreshSubscriptionIfStale(
-          { admin: auth.admin, customerId, userId: auth.userId },
-          profile,
-        );
-      })().catch(() => {
-        reportChatError('Chat: Subscription refresh failed');
-      });
-    }
-
-    return Response.json({
-      success: true,
-      conversations: (convData ?? []).map((c: { id: string; title: string; created_at: string; updated_at: string }) => ({
-        id: c.id,
-        title: c.title,
-        updatedAt: c.updated_at,
-        createdAt: c.created_at,
-      })),
-      ...(auth.isGuest ? { sessionToken: auth.sessionToken, isGuest: true } : {}),
-    });
+    // Awaited, so a throw meets this catch.
+    if (conversationId) return await loadMessages(auth, conversationId);
+    return await listConversations(auth);
   } catch (error) {
     // One ladder for both handlers (the action's catch mirrors it): the
     // app-proxy check rejects an unsigned request by THROWING a 400 Response,
@@ -235,22 +138,6 @@ const APP_ATTESTED = Symbol.for('roadmap.us52.app-attested');
  *  (api.app.v1.chat.ts). It has no Shopify session and no guest session. */
 const APP_AUTH: AuthResult = { client: null, userId: 'app', customerId: null, admin: null, isGuest: true };
 
-/** The message checks, then US-15 AC45's turn cap, in that order; null when the turn may run. */
-function refuseTurn(message: unknown, request: Request, app: boolean): Response | null {
-  if (!message || typeof message !== 'string') {
-    return Response.json({ success: false, error: 'message required' }, { status: 400 });
-  }
-  if (message.length > MAX_MESSAGE_LENGTH) {
-    return Response.json({ success: false, error: `Message too long (max ${MAX_MESSAGE_LENGTH} chars)` }, { status: 400 });
-  }
-  // US-15 AC45: a web turn counts against its IP's day and the machine's,
-  // whatever session it carries. The app's turn was counted by its gate.
-  if (!app && !takeWebChatTurn(clientKey(request, 'shopify'))) {
-    return Response.json({ success: false, error: 'rate_limited' }, { status: 429 });
-  }
-  return null;
-}
-
 /**
  * The send-a-message action. `app`: the iPhone app's turn (US-52 AC5), which
  * runs the widget's path (history and context in the body, no transcript stored)
@@ -266,59 +153,14 @@ async function chatAction(request: Request, app: boolean) {
     }
     if (request.method !== 'DELETE' && chatDocs().kind === 'missing') return Response.json({ success: false, error: 'Chat is temporarily disabled' }, { status: 503 }); // US-15 AC65: before auth, guest session, claim and model; DELETE still runs
 
-    // 2 MB: 20 prior turns at their longest plus the plan context come to
-    // well under half of it (US-09 AC25).
-    const text = await cappedBody(request, 2 * 1024 * 1024);
-    if (text === null) return Response.json({ success: false, error: 'Request too large' }, { status: 413 });
-    // A malformed body is client error, not ours: Node's SyntaxError message
-    // quotes the offending text, so it must not reach the outer capture.
-    let body;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      return Response.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
-    }
-
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return Response.json({ success: false, error: 'JSON object required' }, { status: 400 });
-    }
-    // Omitted/null means a new conversation; an explicitly empty ID is invalid.
-    if (app && request.method !== 'POST') return Response.json({ success: false, error: 'POST only' }, { status: 405 });
-    if ((body.conversationId != null || request.method === 'DELETE') && !validConversationId(body.conversationId)) {
-      return Response.json({ success: false, error: 'Invalid conversationId' }, { status: 400 });
-    }
+    const parsed = await readChatBody(request, app);
+    if (parsed instanceof Response) return parsed;
+    const { body } = parsed;
 
     const auth = app ? APP_AUTH : await getAuthOrGuest(request, body.sessionToken, body.localFirst === true);
 
     // ----- DELETE -----
-    if (request.method === 'DELETE') {
-      const { conversationId } = body;
-      const parentFailure = await checkConversationParent(auth, conversationId);
-      if (parentFailure) return parentFailure;
-      const { error } = await auth.client!
-        .from('chat_conversations')
-        .delete()
-        .eq('id', conversationId)
-        .eq('user_id', auth.userId);
-
-      if (error) {
-        reportChatError('Chat: Failed to delete conversation');
-        return Response.json({ success: false, error: 'Failed to delete' }, { status: 500 });
-      }
-
-      // US-15 AC44: blank the conversation's router rows too, through the
-      // service role (the user's client has no UPDATE grant on that table),
-      // filtered by this user. A failure is reported and the delete stands:
-      // the archive step also skips a question whose conversation is gone.
-      try {
-        await clearConversationMatchEvents(conversationId, auth.userId);
-      } catch {
-        reportChatError('Chat: Failed to clear match events');
-      }
-
-      logAudit(auth.userId, 'CHAT_CONVERSATION_DELETED', 'chat', conversationId);
-      return Response.json({ success: true });
-    }
+    if (request.method === 'DELETE') return await deleteConversation(auth, body.conversationId);
 
     // ----- POST — send message -----
     const { message, conversationId } = body;
@@ -337,21 +179,7 @@ async function chatAction(request: Request, app: boolean) {
     let history: Turn[] = retention !== 'transcript' ? readClientHistory(body.history) : [];
     let storedHistory: DedupHistoryItem[] = [];
     if (conversationId && retention === 'transcript') {
-      const { data: historyRows, error: historyError } = await auth.client!
-        .from('chat_messages')
-        .select('role, content, created_at, is_fallback, failure_mode')
-        .eq('conversation_id', conversationId)
-        .order('created_at', { ascending: true });
-      if (historyError) reportChatError('Chat: Failed to load conversation history');
-      // Purged turns are gone, not empty: send the model only the words that
-      // are still there, and never dedup against a blank (US-15 AC8).
-      const live = (historyRows ?? []).filter(
-        (m: { content: string | null }) => m.content !== null,
-      ) as DedupHistoryItem[];
-      // The purge is per row, so on the one tick where the cutoff falls between
-      // a question and its reply the history could open on an assistant turn.
-      // Start it at the first user turn, as readClientHistory does.
-      storedHistory = live.slice(Math.max(0, live.findIndex((m) => m.role === 'user')));
+      storedHistory = await readStoredHistory(auth, conversationId);
       history = storedHistory;
     }
 
@@ -426,41 +254,9 @@ async function chatAction(request: Request, app: boolean) {
       const routerSkipped = classifierResult.routerSkipped;
       const effectiveHandles = routerResult?.handles ?? [];
 
-      // Create or validate conversation. A widget conversation exists only in the
-      // user's file; the id here is a grouping key for its telemetry rows.
-      let activeConversationId = conversationId;
-      if (!activeConversationId && retention !== 'transcript') activeConversationId = crypto.randomUUID();
-      if (!activeConversationId) {
-        const title = generateTitle(message);
-        const { data: conv, error: convError } = await auth.client!
-          .from('chat_conversations')
-          .insert({ user_id: auth.userId, title })
-          .select('id')
-          .single();
-
-        if (convError || !conv) {
-          reportChatError('Chat: Failed to create conversation');
-          return { status: 500, reply: { success: false, error: 'Failed to create conversation' } };
-        }
-        activeConversationId = conv.id;
-      }
-
-      // Insert user message (history already loaded above for existing convs)
-      if (retention === 'transcript') {
-        const { error: userMsgError } = await auth.client!
-          .from('chat_messages')
-          .insert({
-            conversation_id: activeConversationId,
-            user_id: auth.userId,
-            role: 'user',
-            content: message,
-          });
-
-        if (userMsgError) {
-          reportChatError('Chat: Failed to save user message');
-          return { status: 500, reply: { success: false, error: 'Failed to save message' } };
-        }
-      }
+      const opened = await openTurnRows(auth, retention, conversationId, message);
+      if ('failure' in opened) return opened.failure;
+      const activeConversationId = opened.conversationId;
 
       // The content the stage loaded (none when the classifier said SKIP).
       // The stream names the articles loaded, by their index titles (US-15 AC20).
@@ -542,54 +338,7 @@ async function chatAction(request: Request, app: boolean) {
         isFallback: completion.isFallback,
         failureMode: completion.failureMode,
       });
-      const logMatchEvent = () => Promise.resolve(auth.client!
-        .from('chat_match_events')
-        .insert(retention !== 'transcript' ? redactForWidget(matchEvent) : matchEvent)
-        .then(({ error: matchError }: { error: { message: string } | null }) => {
-          if (matchError) {
-            reportChatError('Chat: Match-event insert failed');
-          }
-        })).catch(() => reportChatError('Chat: Match-event insert failed'));
-
-      if (retention === 'none') {
-        // D9: the app's turn leaves no row on the server.
-      } else if (retention === 'question-rows') {
-        logMatchEvent();
-      } else {
-        // Fire-and-forget: save the assistant message, then log the match event
-        // once its message_id names a row that exists.
-        Promise.resolve(auth.client!
-          .from('chat_messages')
-          .insert(answerRow({
-            id: assistantMessageId,
-            conversationId: activeConversationId,
-            userId: auth.userId,
-            content: completion.content,
-            completion,
-          }))
-          .then(({ error: msgError }: { error: { message: string } | null }) => {
-            if (msgError) {
-              reportChatError('Chat: Failed to save assistant message');
-              return;
-            }
-            logMatchEvent();
-          })).catch(() => reportChatError('Chat: Failed to save assistant message'));
-
-        Promise.resolve(auth.client!
-          .from('chat_conversations')
-          .update({ updated_at: new Date().toISOString() })
-          .eq('id', activeConversationId)
-          .then(({ error: tsError }: { error: { message: string } | null }) => {
-            if (tsError) {
-              reportChatError('Chat: Failed to update conversation timestamp');
-            }
-          })).catch(() => reportChatError('Chat: Failed to update conversation timestamp'));
-      }
-
-      if (retention !== 'none') logAudit(auth.userId, 'CHAT_MESSAGE', 'chat', activeConversationId, {
-        cacheRead: completion.usage.cacheReadTokens,
-        cacheCreation: completion.usage.cacheCreationTokens,
-      });
+      writeTurnRows({ auth, retention, matchEvent, assistantMessageId, activeConversationId, completion });
 
       console.log(JSON.stringify({
         evt: 'chat_timing',

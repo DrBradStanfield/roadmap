@@ -1,3 +1,8 @@
+{%- comment -%}
+  The root's data attributes and their defaults are a contract with the
+  widget bundles, named once in widget-src/src/lib/host-page.ts; host-page.test.ts
+  fails when this block drifts from it.
+{%- endcomment -%}
 <div id="health-chatbot-embed-root"
   data-clarity-mask="true"
   data-logged-in="{% if customer %}true{% else %}false{% endif %}"

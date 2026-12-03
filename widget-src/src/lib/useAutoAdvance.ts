@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { ADVANCE_PAUSE_MS } from '@roadmap/health-core/bp-advance';
 
 /**
  * Auto-advance focus once a typed value is complete: fires immediately, or
@@ -28,7 +29,7 @@ export function useAutoAdvance(frame = false): (opts: { ambiguous: boolean; adva
     if (!opts) return;
     if (opts.ambiguous) {
       const from = document.activeElement;
-      timer.current = setTimeout(() => { if (document.activeElement === from) opts.advance(); }, 800);
+      timer.current = setTimeout(() => { if (document.activeElement === from) opts.advance(); }, ADVANCE_PAUSE_MS);
     }
     else if (frame) raf.current = requestAnimationFrame(opts.advance);
     else opts.advance();

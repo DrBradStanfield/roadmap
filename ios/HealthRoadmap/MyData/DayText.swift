@@ -106,6 +106,9 @@ enum DayText {
 
     /// Birth years a picker offers, newest first.
     static func birthYears(now: Date) -> [Int] {
-        Array((1900...gregorian.component(.year, from: now)).reversed())
+        Array((earliestBirthYear...gregorian.component(.year, from: now)).reversed())
     }
+
+    /// health-core's BIRTH_YEAR_MIN, copied; pinned by SharedConstantsTableTests (US-25 AC42).
+    static let earliestBirthYear = 1900
 }

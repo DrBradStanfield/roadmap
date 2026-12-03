@@ -7,18 +7,23 @@
 // from the same function that writes it, so the banner and the write agree.
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import {
-  chatMedicationChange, MEDICATION_ANSWERS, readProposedEdits, unsavedProfile,
-  type ChatMedicationRow, type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit,
+  MEDICATION_ANSWERS,
+  type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit,
 } from '../../packages/health-core/src/chat-edits';
+import { chatMedicationChange, readProposedEdits, unsavedProfile, type ChatMedicationRow } from '../../packages/health-core/src/chat-edits-apply';
+import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 import { FIELD_TO_METRIC, METRIC_LABELS } from '../../packages/health-core/src/mappings';
 import { latestDayOnEarth } from '../../packages/health-core/src/merge';
+import { SHORT_MONTHS } from '../../packages/health-core/src/record-time';
 import { isActive } from '../../packages/health-core/src/blood-tests';
 import { appendMeasurement, correctValue, findActiveInSlot, measurementValueFault, resolveRecordedAt } from '../../packages/health-core/src/record-edits';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
 import { upsertMedication } from '../../packages/health-core/src/state-edits';
 import { MEDICATION_NAMES } from '../../packages/health-core/src/medication-annotations';
-import { medicationSchema, PRESSURE_ORDER } from '../../packages/health-core/src/validation';
-import { cmToFeetInches, getDisplayLabel, toCanonicalValue, type MetricType } from '../../packages/health-core/src/units';
+import { PRESSURE_ORDER } from '../../packages/health-core/src/validation';
+import { medicationSchema } from '../../packages/health-core/src/upsert-schemas';
+import { toCanonicalValue, type MetricType } from '../../packages/health-core/src/units';
+import { cmToFeetInches, getDisplayLabel } from '../../packages/health-core/src/units-display';
 import { cellLabel, cellText } from '../../packages/health-core/src/cell-unit';
 import { applyPressure } from './blood-pressure';
 import { cellUnitFor, unitsOf, type UnitChoices } from './unit-choices';
@@ -296,16 +301,14 @@ function heightText(cm: number, system: 'si' | 'conventional'): string {
   return `${feet} ft ${inches} in`;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 /** "today", "on 2 Nov", or "on 2 Nov 2025" in another year. */
 function dayText(day: string, today: string): string {
   if (day === today) return 'today';
   const [year, month, date] = day.split('-');
-  return `on ${Number(date)} ${MONTHS[Number(month) - 1] ?? month}${year === today.slice(0, 4) ? '' : ` ${year}`}`;
+  return `on ${Number(date)} ${SHORT_MONTHS[Number(month) - 1] ?? month}${year === today.slice(0, 4) ? '' : ` ${year}`}`;
 }
 
 function isRealDay(day: unknown): day is string {
-  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  if (typeof day !== 'string' || !ISO_DATE.test(day)) return false;
   return new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day;
 }

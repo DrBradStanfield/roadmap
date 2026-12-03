@@ -1,0 +1,463 @@
+/* ─── Loading skeleton ───────────────────────────────────────────────
+   Rendered as the static children of #health-tool-root (in app-block.liquid
+   on prod, index.html on Pages) so it paints before the JS module loads.
+   React's createRoot().render() replaces these children on mount. The block
+   sizes mirror the real widget's above-the-fold layout (a column header + a
+   tall "Your information" card on the left, a results card on the right) so
+   mounting causes near-zero layout shift. Shimmer = a moving gradient sweep. */
+.hr-skeleton {
+  /* Reserve the same outer box the mounted .health-tool will occupy: same
+     full-bleed width strategy (so the inner grid resolves to identical column
+     widths — no horizontal jump), 24px top/bottom padding, same bg strip. */
+  width: min(100vw, 1600px);
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 24px 0;
+  background: #f8f9fa;
+}
+.hr-skeleton-content {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 32px;
+  align-items: start;
+}
+.hr-skeleton-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+/* Column header placeholder: 32px with its margins, plus the 16px gap, is the
+   real header's 28px + 12px margin + 8px gap, so the cards do not jump. */
+.hr-skel-colhead {
+  height: 20px;
+  width: 160px;
+  margin: 4px 4px 8px;
+}
+/* Card placeholder (matches .section-card: white frame, 12px radius, 24px pad). */
+.hr-skel-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.hr-skel-card + .hr-skel-card { margin-top: 4px; } /* 20px apart, as the cards */
+/* Generic shimmer line/block inside a card. */
+.hr-skel-line {
+  height: 14px;
+  border-radius: 6px;
+  margin-bottom: 14px;
+}
+.hr-skel-line:last-child { margin-bottom: 0; }
+.hr-skel-line--title { height: 20px; width: 45%; margin-bottom: 22px; }
+/* Mirror the live input geometry (--control-*) so the skeleton placeholder
+   doesn't jump height/radius when the real controls hydrate. */
+.hr-skel-line--input { height: var(--control-height); border-radius: var(--control-radius); margin-bottom: 18px; }
+.hr-skel-line--short { width: 35%; }
+.hr-skel-line--med { width: 65%; }
+
+/* The shimmer itself: a muted base with a brighter band swept across by
+   animating background-position. One definition reused by every block. */
+.hr-skel-colhead,
+.hr-skel-line {
+  background-color: #e7eaec;
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  background-position: -150% 0;
+  animation: hr-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes hr-shimmer {
+  to { background-position: 150% 0; }
+}
+
+/* ≥1200px: 3-column (input / results / chat), matching .health-tool-content. */
+@media (min-width: 1200px) {
+  .hr-skeleton-content { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.95fr); }
+}
+/* Mobile-only tab-bar strip (shown only inside the ≤768px block below). */
+.hr-skel-tabbar { display: none; }
+/* ≤768px: single column + the bottom tab bar's strip, matching the mobile widget. */
+@media (max-width: 768px) {
+  .hr-skeleton { padding: 0; }
+  .hr-skeleton-content {
+    grid-template-columns: 1fr;
+    gap: 0;
+    /* 49px: the top bar (33px, Sign in) and the panel's 16px; 16px sides, the panel's. */
+    padding: 49px 16px 16px;
+  }
+  .hr-skeleton-col:not(:first-child) { display: none; }
+  .hr-skel-colhead { display: none; }
+  .hr-skel-tabbar {
+    display: block;
+    position: sticky;
+    bottom: 0;
+    height: 51px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: #f8f8fa;
+    border-top: 1px solid var(--color-gray-border);
+  }
+}
+
+/* Accessibility: no motion → a static muted block, no sweep. */
+@media (prefers-reduced-motion: reduce) {
+  .hr-skel-colhead,
+  .hr-skel-line {
+    background-image: none;
+    animation: none;
+  }
+}
+
+/* Card entrance animation */
+@keyframes card-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Print / Save-as-PDF: getReportHtml() clones .health-results-panel into a new
+   window with this same CSS and calls print() synchronously. The cloned cards
+   restart their staggered card-enter animation (animation-delay + `backwards`
+   fill holds opacity:0 during the delay), so the print snapshot captures them
+   mid-stagger — later cards faded/invisible. Force every entrance animation in
+   the printed plan to its settled state so the PDF always shows full opacity. */
+@media print {
+  .suggestion-card,
+  .stat-detail,
+  .med-step-enter,
+  .suggestion-highlight,
+  .suggestion-fade-out {
+    -webkit-animation: none !important;
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* Step/element entrance animation (medication steps, inline save button) */
+@keyframes step-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.med-step-enter {
+  animation: step-enter 0.25s ease-out;
+}
+
+/* Progressive disclosure: smooth reveal of new form stages.
+   Opacity-only to avoid CLS from translateY shifting layout. */
+.stage-reveal {
+  -webkit-animation: stage-reveal 0.3s ease-out;
+  animation: stage-reveal 0.3s ease-out;
+}
+@-webkit-keyframes stage-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes stage-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Attention cue: pulsing glow guides user to the next field */
+.field-attention select,
+.field-attention input,
+.field-attention .sex-toggle {
+  -webkit-animation: attention-pulse 2s ease-in-out infinite;
+  animation: attention-pulse 2s ease-in-out infinite;
+}
+@-webkit-keyframes attention-pulse {
+  0%, 100% { -webkit-box-shadow: 0 0 4px 2px rgba(0, 163, 139, 0.18); box-shadow: 0 0 4px 2px rgba(0, 163, 139, 0.18); }
+  50% { -webkit-box-shadow: 0 0 6px 3px rgba(0, 163, 139, 0.38); box-shadow: 0 0 6px 3px rgba(0, 163, 139, 0.38); }
+}
+@keyframes attention-pulse {
+  0%, 100% { -webkit-box-shadow: 0 0 4px 2px rgba(0, 163, 139, 0.18); box-shadow: 0 0 4px 2px rgba(0, 163, 139, 0.18); }
+  50% { -webkit-box-shadow: 0 0 6px 3px rgba(0, 163, 139, 0.38); box-shadow: 0 0 6px 3px rgba(0, 163, 139, 0.38); }
+}
+
+/* ---------------------------------------------------------------------------
+   Upload Lab Results — Button
+   --------------------------------------------------------------------------- */
+
+.upload-lab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------------------------
+   Upload Modal
+   --------------------------------------------------------------------------- */
+
+.upload-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  /* Must stay above the floating chat panel (z-index 1000). */
+  z-index: 1100;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.upload-modal {
+  font-family: var(--font-family-base); /* portaled outside .health-tool, as the list's harness root is */
+  background: #fff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 720px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+}
+
+.upload-modal--mobile {
+  max-width: 100%;
+  max-height: 100vh;
+  height: 100vh;
+  border-radius: 0;
+}
+
+.upload-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-gray-border);
+}
+
+.upload-modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--color-text-heading);
+}
+/* The title takes the focus on opening (US-12 AC4a): a target, not a control, so no ring. */
+.upload-modal-header h3:focus {
+  outline: none;
+}
+/* The phone's upload sheet and document viewer run edge to edge: no backdrop strips beside them (US-14 AC16). */
+.upload-modal-backdrop:has(> .upload-modal--mobile:not(.alcohol-dialog)) {
+  padding: 0;
+}
+
+.upload-modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: var(--color-gray-medium);
+  padding: 0 4px;
+}
+
+.upload-modal-body {
+  padding: 20px;
+}
+
+/* Connect-first panel (device-only tier): encourage cloud connect before
+   the file picker so originals get a durable, organised home. */
+.upload-connect-first {
+  text-align: center;
+  padding: 28px 24px;
+  border: 2px dashed var(--color-gray-border);
+  border-radius: 12px;
+}
+.upload-connect-title {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.upload-connect-text {
+  margin: 0 auto 18px;
+  max-width: 420px;
+  color: var(--color-gray-medium);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.upload-btn-primary {
+  background: var(--color-brand-text);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 22px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.upload-btn-primary:hover { filter: brightness(1.05); }
+.upload-connect-skip {
+  display: block;
+  margin: 14px auto 0;
+  background: none;
+  border: none;
+  color: var(--color-gray-medium);
+  font-size: 12.5px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Drop zone */
+.upload-dropzone {
+  border: 2px dashed var(--color-gray-border);
+  border-radius: 12px;
+  padding: 40px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.upload-dropzone:hover {
+  border-color: var(--color-brand);
+  background: rgba(0, 163, 139, 0.08);
+}
+
+.upload-dropzone-icon {
+  font-size: 36px;
+  margin-bottom: 8px;
+}
+
+.upload-dropzone-text {
+  font-size: 15px;
+  color: var(--color-gray-dark);
+  margin: 0 0 4px;
+}
+
+.upload-dropzone-hint {
+  font-size: 13px;
+  color: var(--color-gray-light);
+  margin: 0;
+}
+
+.upload-file-list {
+  margin-top: 12px;
+}
+
+.upload-file-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 13px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.upload-file-size {
+  color: var(--color-gray-light);
+}
+
+.upload-error {
+  color: var(--color-error);
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+/* Processing */
+.upload-processing {
+  text-align: center;
+  padding: 40px 0;
+}
+
+.upload-progress-bar {
+  height: 6px;
+  background: #e8e8e8;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.upload-progress-fill {
+  height: 100%;
+  background: var(--color-brand);
+  border-radius: 3px;
+  transition: width 0.3s ease;
+  font-size: 0;
+  line-height: 0;
+  overflow: hidden;
+}
+
+.upload-progress-fill--smooth {
+  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.upload-progress-file {
+  font-size: 13px;
+  color: var(--color-gray-light);
+  margin: 0 0 20px;
+}
+
+.upload-cancel-btn {
+  padding: 8px 20px;
+  font-size: 14px;
+}
+
+/* Done */
+.upload-done {
+  text-align: center;
+  padding: 40px 0;
+}
+
+.upload-done-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--color-success);
+  color: #fff;
+  font-size: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+}
+
+.upload-done-text {
+  font-size: 16px;
+  color: var(--color-text);
+  margin: 0 0 20px;
+}
+
+.upload-done-skipped {
+  font-size: 13.5px;
+  color: var(--color-text-secondary);
+  margin: -8px 0 20px;
+  max-width: 480px;
+  line-height: 1.45;
+}
+
+.upload-done-btn {
+  padding: 10px 32px;
+  font-size: 15px;
+}
+
+/* US-12 AC9: the files a run did not fully read */
+.upload-file-notices {
+  text-align: left;
+  font-size: 13.5px;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+  max-width: 480px;
+  margin: 8px auto 16px;
+}
+
+.upload-file-notices-title {
+  margin: 0 0 4px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.upload-file-notices ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.upload-file-notice-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+

@@ -17,7 +17,7 @@
  *     writes degrade to last-write-wins — see the implementation build log.
  * iOS note: WebDAV is the only self-host path on iOS (no File System Access API).
  */
-import { answerOutcome, ConflictError, StorageError, fetchOrFail, type ReadResult, type StorageAdapter, type WriteResult } from '@roadmap/health-core/adapter';
+import { answerOutcome, ConflictError, StorageError, fetchOrFail, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS } from '@roadmap/health-core/transfer-deadline';
 import { getSignIn, logOffId, setSignIn, safeRemoveItem, type LogOffId } from '../lib/storage';
 import { encodeStoragePath, legacyDocumentUrl } from './storage-path';
@@ -41,7 +41,7 @@ function basicAuth(username: string, password: string): string {
   return `Basic ${bytesToBase64(new TextEncoder().encode(`${username}:${password}`))}`;
 }
 
-export class WebDavAdapter implements StorageAdapter {
+export class WebDavAdapter implements SignInAdapter {
   readonly id = 'self-host' as const;
   readonly label = 'Self-host (WebDAV)';
   private config: WebDavConfig | null;

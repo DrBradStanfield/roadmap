@@ -202,8 +202,12 @@ export function useLongitudinalSave({
   /** A save the page needs landed now (an upload's re-read): the waiting one runs at once. */
   const flushPendingSave = useCallback(() => longitudinalDebounce.flush(), [longitudinalDebounce]);
 
+  /** The save the page hands down: one function for the page's life, running the latest save when called,
+   *  so a keystroke never redraws the grids that take it. */
+  const saveLatest = useCallback((...args: Parameters<typeof handleSaveLongitudinal>) => handleSaveLongitudinalRef.current(...args), []);
+
   return {
-    handleSaveLongitudinal, scheduleLongitudinalSave, flushLongitudinalSave, commitPsa, stagePendingSave,
+    handleSaveLongitudinal: saveLatest, scheduleLongitudinalSave, flushLongitudinalSave, commitPsa, stagePendingSave,
     cancelPendingSave, flushPendingSave, isSavingLongitudinal, psaDate, setPsaDate,
   };
 }

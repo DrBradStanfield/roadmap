@@ -6,31 +6,21 @@
 import { memo, useId, useLayoutEffect, useRef, useState } from 'react';
 import { type ApiMeasurement, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { type CellUnit, cellLabel } from '@roadmap/health-core/cell-unit';
-import type { EgfrPoint, WhtrPoint } from '@roadmap/health-core/plan';
 import type { TopicRow } from '@roadmap/health-core/plan-topics';
+import { LAB_EGFR, planRows, type ValueSubject } from '@roadmap/health-core/plan-rows';
 import type { FormSlots, MyHealthProps } from './MyHealth';
-import type { StatTile } from '@roadmap/health-core/stat-tiles';
 import { type Comparator, limitText, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
 import { type GradeStatus, gradeWords, limitUngraded, pressureStatus, valueStatus } from '@roadmap/health-core/row-grade';
 import { type Grading, type RowTargetPlan, rowTarget } from '@roadmap/health-core/row-target';
-import { type MetricType, WHTR_TARGET } from '@roadmap/health-core/units';
+import type { MetricType } from '@roadmap/health-core/units';
 import { labSeriesRows } from '@roadmap/health-core/lab-series';
-import { recentTrend } from '@roadmap/health-core/recent-trend';
+import { LAB_TINT, METRIC_TINT as TINT } from '@roadmap/health-core/metric-tint';
+import { pressureReadings, readingsOf, trendReadings, type DayReading } from '@roadmap/health-core/day-readings';
 import { savedCellText, trendGeometry } from '../lib/blood-test-cell';
-import { monthYear, pressureReadings, readingsOf, type DayReading } from '../lib/my-data-rows';
+import { monthYear } from '../lib/my-data-rows';
 import { SectionIcon, type SectionKey } from './icons';
 import type { ApiLabValue } from '../lib/api-types';
 
-/** What a row opens: a core metric, the blood pressure, or a lab test's series (`labSlotKey`). */
-export type ValueSubject = { kind: 'core'; metric: MetricType } | { kind: 'bp' } | { kind: 'lab'; seriesKey: string };
-
-/** The iPhone's line colours (MetricChart.swift palette, light), so a trend reads the same on both. */
-const TINT: Record<string, string> = {
-  weight: '#AF52DE', waist: '#5856D6', blood_pressure: '#FF3B30', hba1c: '#D07A00', ldl: '#007AFF',
-  apob: '#2E9ED2', total_cholesterol: '#2A9BB0', hdl: '#2CA84B', triglycerides: '#B28F00',
-  creatinine: '#A2845E', lpa: '#B2598C', diastolic_bp: '#D37A70',
-};
-const LAB_TINT = '#6680A6';
 /** A metric's line colour on its row and its page's chart; a lab test's (null) is one shared slate. */
 export const tintOf = (metric: string | null) => (metric && TINT[metric]) || LAB_TINT;
 
@@ -70,7 +60,7 @@ export interface RowModel {
 
 /** A row's trend points, and which were printed as a limit. */
 function trendOf(readings: DayReading[], isLimit = (r: DayReading) => !!r.comparator): Pick<RowModel, 'trend' | 'trendLimits'> {
-  const recent = recentTrend(readings);
+  const recent = trendReadings(readings, new Date(), false);
   return { trend: recent.map(r => r.value), trendLimits: recent.map(isLimit) };
 }
 
@@ -119,8 +109,6 @@ export function pressureRow(history: ApiMeasurement[], ctx: RowContext): RowMode
 }
 
 /** The lab tests beyond the core ones, one row per series, as the grid groups them (health-core's `labSeriesRows`). */
-/** The lab eGFR's series key (`labSlotKey`): its own row, page and correction (US-73 AC7). */
-export const LAB_EGFR = 'egfr';
 /** A row or page subject that is the lab's eGFR series. */
 export const isLabEgfr = (s: ValueSubject) => s.kind === 'lab' && s.seriesKey === LAB_EGFR;
 
@@ -279,71 +267,21 @@ export function TopicHeading({ title, icon, id, action }: { title: string; icon:
   );
 }
 
-/** A plan tile's status as a row's grade: amber for attention, red for urgent (TopicPlan.swift PlanTiles.grade). */
-const tileGrade = (tile: StatTile | undefined): GradeStatus =>
-  tile?.status?.tone === 'urgent' ? 'bad' : tile?.status?.tone === 'attention' ? 'warn' : null;
-
-/** Waist-to-height (US-62 AC21): health-core's series (waist over the current height), its
- *  target "Normal <0.5", graded by the plan's tile; it opens the waist page. None without a ratio. */
-function whtrRow(series: WhtrPoint[], tile: StatTile | undefined): RowModel | null {
-  const [latest, previous] = series;
-  if (!latest) return null;
-  return {
-    key: 'whtr', subject: { kind: 'core', metric: 'waist' }, label: 'Waist-to-height', target: WHTR_TARGET,
-    day: latest.day, latest: latest.ratio.toFixed(2), previous: previous ? previous.ratio.toFixed(2) : null, unit: '',
-    trend: recentTrend(series).map(p => p.ratio), tint: TINT.waist, status: tileGrade(tile), graded: 'waist',
-  };
-}
-
-/** Weight, its target line the plan's BMI ("BMI 27.4"), else its own (US-62 AC21). */
-function weightRow(history: ApiMeasurement[], ctx: RowContext, bmi: StatTile | undefined): RowModel {
-  const row = coreRow('weight', history, ctx);
-  return bmi ? { ...row, target: `${bmi.label} ${bmi.value}` } : row;
-}
-
-/** Non-HDL when the plan works it out (its lipid marker's tile): it opens total cholesterol's page. */
-function nonHdlRow(tile: StatTile | undefined, total: RowModel): RowModel | null {
-  if (!tile) return null;
-  return {
-    key: 'nonHdl', subject: total.subject, label: tile.label, target: tile.status?.label ?? null, day: total.day,
-    latest: tile.value, previous: null, unit: tile.unit, trend: [], tint: TINT.total_cholesterol, status: tileGrade(tile), graded: '',
-  };
-}
-
-/**
- * The one eGFR row (US-62 AC21, US-73 AC7): the plan's current eGFR, its tile's value
- * and status, on the day and from the source the plan used; the series gives only the
- * previous value and the trend. It opens the page of its source: the lab eGFR's, or
- * creatinine's. None without the plan's eGFR.
- */
-function egfrRow(series: EgfrPoint[], tile: StatTile | undefined, current: { day: string; source: 'lab' | 'calculated' } | null, labEgfrHeld: boolean): RowModel | null {
-  if (!tile || !current) return null;
-  const at = series.find(p => p.day === current.day && p.source === current.source);
-  const older = series.filter(p => p.day < current.day);
-  const lab = current.source === 'lab';
-  return {
-    key: 'egfr',
-    subject: lab && labEgfrHeld ? { kind: 'lab', seriesKey: LAB_EGFR } : { kind: 'core', metric: 'creatinine' },
-    label: 'eGFR', target: [tile.status?.label, lab ? 'Lab result' : 'Calculated'].filter(Boolean).join(' · '),
-    day: current.day, latest: tile.value, previous: older[0] ? String(older[0].value) : null, unit: tile.unit,
-    // The plan's point and up to six before it, as the iPhone draws it (TopicPlan.swift HealthPage.egfr: prefix(7)).
-    trend: [...(at ? [at] : []), ...older].slice(0, 7).map(p => p.value).reverse(),
-    tint: TINT.creatinine, status: tileGrade(tile), graded: '',
-  };
-}
-
 /** A row `planTopics` names, as the web draws it (US-62 AC21, AC40); a lab row's limits stay hollow on its trend (US-12 AC20). */
 export function rowModels(src: Omit<FormSlots['rows'], 'open' | 'withoutWeight'> & Pick<MyHealthProps, 'tiles' | 'series' | 'egfrCurrent'>): (row: TopicRow) => RowModel | null {
-  const tileOf = (key: string) => src.tiles.find(t => t.key === key);
   const labs = new Map(labRows(src.labs).map(r => [subjectKey(r.subject), r]));
-  const egfr = egfrRow(src.series.egfr, tileOf('egfr'), src.egfrCurrent, labs.has(`lab:${LAB_EGFR}`));
+  const plan = planRows({
+    tiles: src.tiles, series: src.series, egfrCurrent: src.egfrCurrent, labEgfrHeld: labs.has(`lab:${LAB_EGFR}`),
+    totalCholesterolDay: readingsOf(src.blood, 'total_cholesterol')[0]?.day ?? null,
+  });
   return row => {
     switch (row.kind) {
-      case 'core': return row.metric === 'weight' ? weightRow(src.vitals, src.ctx, tileOf('bmi')) : coreRow(row.metric as MetricType, row.metric === 'waist' ? src.vitals : src.blood, src.ctx);
+      case 'core': {
+        const core = coreRow(row.metric as MetricType, row.metric === 'waist' || row.metric === 'weight' ? src.vitals : src.blood, src.ctx);
+        return row.metric === 'weight' && plan.weightTarget ? { ...core, target: plan.weightTarget } : core;
+      }
       case 'bp': return pressureRow(src.vitals, src.ctx);
-      case 'whtr': return whtrRow(src.series.whtr, tileOf('whtr'));
-      case 'nonHdl': return nonHdlRow(tileOf('nonHdl'), coreRow('total_cholesterol', src.blood, src.ctx));
-      case 'egfr': return egfr;
+      case 'whtr': case 'nonHdl': case 'egfr': return plan[row.kind];
       case 'lab': return labs.get(`lab:${row.seriesKey}`) ?? null;
       case 'deviceHealth': return null;
     }

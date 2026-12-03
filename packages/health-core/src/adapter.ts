@@ -283,11 +283,6 @@ export interface StorageAdapter {
   readonly id: StorageBackendId;
   readonly label: string;
 
-  /** Establish folder/repo-scoped access (OAuth/PKCE, pasted token, or local pick). */
-  connect(): Promise<void>;
-  isConnected(): boolean;
-  disconnect(): Promise<void>;
-
   /**
    * Read the named record file. Returns {body:null, version:null} if it doesn't exist yet.
    *
@@ -343,6 +338,19 @@ export interface StorageAdapter {
    * the origin that one tab wrote (US-34 AC6).
    */
   watch?(fileName: string, onChange: () => void, signal: AbortSignal): void;
+}
+
+/**
+ * A browser adapter that keeps its own sign-in on the device (US-09 AC74). An
+ * engine adapter is handed its token or path and has no such lifecycle.
+ */
+export interface SignInAdapter extends StorageAdapter {
+  /** Establish folder/repo-scoped access (OAuth/PKCE or a pasted token). */
+  connect(): Promise<void>;
+  /** A stored sign-in is there. */
+  isConnected(): boolean;
+  /** Drop the sign-in from this device; the cloud file is never touched. */
+  disconnect(): Promise<void>;
 }
 
 /**

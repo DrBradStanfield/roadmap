@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { createCoreRow } from '../../packages/health-core/src/blood-tests';
 import { calculateEGFR } from '../../packages/health-core/src/calculations';
 import type { FormField, FormSection } from '../../packages/health-core/src/input-form';
-import { whtrSeries } from '../../packages/health-core/src/plan';
+import { whtrSeries } from '../../packages/health-core/src/plan-series';
 import { recentTrend } from '../../packages/health-core/src/recent-trend';
 import type { TopicLayout } from '../../packages/health-core/src/plan-sections';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from '../../packages/health-core/src/roadmap-file';

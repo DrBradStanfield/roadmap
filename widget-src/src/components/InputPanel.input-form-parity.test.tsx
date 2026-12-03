@@ -10,11 +10,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { LIPID_MEDS_IN_STEPS, type LipidMarker } from '@roadmap/health-core/suggestions';
-import { medicationForm, screeningForm, screeningMonths, type FormSection } from '@roadmap/health-core/input-form';
+import { screeningForm, screeningMonths, type FormSection } from '@roadmap/health-core/input-form';
+import { medicationForm } from '@roadmap/health-core/medication-form';
 import { localDay } from '@roadmap/health-core/merge';
 import { medicationsToInputs, screeningsToInputs, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { InputPanel } from './InputPanel';
+import { withForms } from '../testing/panel-forms';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import { MY_HEALTH_PROPS } from '../testing/my-health-props';
 
@@ -44,7 +46,7 @@ function renderPanel(state: State): HTMLElement {
   const inputs = { sex: state.sex, heightCm: 178, birthYear: 1970, birthMonth: 1, ...state.inputs };
   const props = {
     ...MY_HEALTH_PROPS,
-    inputs, effectiveInputs: inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
+    inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
     medications: medicationRows(state.medications), onMedicationChange: vi.fn(),
@@ -53,7 +55,7 @@ function renderPanel(state: State): HTMLElement {
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { screeningAge: state.basis.age, ...state.basis }, grading: {},
   };
-  return render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])} />).container;
+  return render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />).container;
 }
 
 /** The web's select id for a field key. */

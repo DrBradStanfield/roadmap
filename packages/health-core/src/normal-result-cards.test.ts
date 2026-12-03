@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { createEmptyFile, createMeasurement } from './roadmap-file';
 import { computePlan, planPayload } from './plan';
 import { STAT_CARD_EVIDENCE, SUGGESTION_EVIDENCE } from './evidence';
-import { reportedToCanonical } from './units';
+import { reportedToCanonical } from './units-reported';
 
 const NOW = new Date('2026-10-31T12:00:00.000Z');
 

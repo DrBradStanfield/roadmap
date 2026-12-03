@@ -20,7 +20,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ChatEditTarget } from '../hooks/useChatState';
 import { render, cleanup, fireEvent, waitFor, within, act, type RenderResult } from '@testing-library/react';
-import { formatDisplayValue, toCanonicalValue } from '@roadmap/health-core/units';
+import { toCanonicalValue } from '@roadmap/health-core/units';
+import { formatDisplayValue } from '@roadmap/health-core/units-display';
 import { localDay } from '@roadmap/health-core/merge';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
@@ -1018,7 +1019,6 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
     const cloud = new MemoryCloud();
     const adapter = new HangingAdapter(cloud);
     localStorage.setItem(BACKEND_KEY, 'memory'); // a cloud page runs with its backend remembered: its drafts are its own
-    await adapter.connect();
     await initRoadmapStore(adapter);
     await saveChangedMeasurements({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, {}, getShownErase());
     await addMeasurement('weight', 82, '2026-09-01', getShownErase());
@@ -1759,7 +1759,6 @@ describe('US-11: an erase made here', () => {
     }
     const cloud = new MemoryCloud();
     const adapter = new HeldWrite(cloud);
-    await adapter.connect();
     localStorage.setItem(BACKEND_KEY, 'memory'); // a cloud page runs with its backend remembered
     await initRoadmapStore(adapter);
     await saveChangedMeasurements({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, {}, getShownErase());
@@ -1821,7 +1820,6 @@ describe('US-11: an erase made on another device', () => {
   it('clears this device\'s drafts when the page takes it in; starting again brings nothing back', async () => {
     const cloud = new MemoryCloud();
     const adapter = new MemoryAdapter(cloud);
-    await adapter.connect();
     localStorage.setItem(BACKEND_KEY, 'memory'); // a cloud page runs with its backend remembered: it owns the off-file clear
     await initRoadmapStore(adapter);
     await saveChangedMeasurements({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, {}, getShownErase());
@@ -1861,7 +1859,6 @@ describe('US-11: an erase made on another device', () => {
   it('clears a draft still on screen: no keystroke brings it back, and leaving commits nothing', async () => {
     const cloud = new MemoryCloud();
     const adapter = new MemoryAdapter(cloud);
-    await adapter.connect();
     localStorage.setItem(BACKEND_KEY, 'memory'); // a cloud page runs with its backend remembered: it owns the off-file clear
     await initRoadmapStore(adapter);
     await saveChangedMeasurements({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, {}, getShownErase());
@@ -1933,7 +1930,6 @@ describe('US-34 AC6: another tab of this browser saves', () => {
   it('a change from another device, on a cloud, counts as the cloud\'s', async () => {
     const cloud = new MemoryCloud();
     const adapter = new MemoryAdapter(cloud);
-    await adapter.connect();
     await initRoadmapStore(adapter);
     await saveChangedMeasurements({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, {}, getShownErase());
     await addMeasurement('weight', 82, '2026-09-01', getShownErase());

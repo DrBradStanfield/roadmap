@@ -6,6 +6,7 @@ import { SectionIcon } from './icons';
 import { useState, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
 import type { UploadOpen } from './UploadModal';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
+import type { PlanForms } from '@roadmap/health-core/plan-forms';
 import { type HealthInputs, type ScreeningInputs, type MedicationInputs } from '@roadmap/health-core/types';
 import type { CorrectFn, Refused, SaveTask } from '../lib/matrix-save';
 import { mayStillFit, type Grading } from '../lib/blood-test-cell';
@@ -15,13 +16,16 @@ import type { ApiLabValue, ApiSupplement } from '../lib/api-types';
 import type { FieldUnitToggle, UnitSwitchSource } from '../lib/useBloodDraftUnits';
 import { useLeaveField, type PanelOnboarding } from '../hooks/useOnboarding';
 
-import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiMedication, type ApiScreening, METRIC_TO_FIELD, screeningsToInputs } from '@roadmap/health-core/mappings';
-import { type UnitSystem, fromCanonicalValue, toCanonicalValue, getDisplayLabel, getDisplayRange, UNIT_DEFS } from '@roadmap/health-core/units';
+import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiMedication, type ApiScreening, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
+import { type UnitSystem, fromCanonicalValue, toCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
+import { getDisplayLabel, getDisplayRange } from '@roadmap/health-core/units-display';
 import { identityFieldRange } from '@roadmap/health-core/validation';
 import { formatValue } from '@roadmap/health-core/lab-limits';
+import { rowGradeContext } from '@roadmap/health-core/row-grade';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { localDay } from '@roadmap/health-core/merge';
-import { anyScreeningEligible, medicationWrites, screeningWrites, readScreening, dexaEligible } from '@roadmap/health-core/input-form';
+import { screeningWrites, readScreening } from '@roadmap/health-core/input-form';
+import { medicationWrites } from '@roadmap/health-core/medication-form';
 import { monthOptions } from '../lib/month-options';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import { useMoveTest, type MoveTestApi } from './MoveTestPanel';
@@ -50,9 +54,6 @@ export interface InputPanelProps {
   /** My health, laid out from the form's parts (US-62 phase 5). */
   children: (form: FormSlots) => ReactNode;
   inputs: Partial<HealthInputs>;
-  /** What the plan reads: the form, and the record's latest values under it
-   *  (never a grid's draft). The medication cascades follow it. */
-  effectiveInputs: Partial<HealthInputs>;
   /** One field's new value; `unit`: the unit a weight or waist was typed in. */
   onChange: <K extends keyof HealthInputs>(field: K, value: HealthInputs[K] | undefined, unit?: UnitSystem) => void;
   errors: Record<string, string>;
@@ -113,6 +114,8 @@ export interface InputPanelProps {
   /** What the plan was computed from. Null until there is a plan (no valid
    *  sex or height). */
   planBasis: PlanBasis | null;
+  /** HealthTool's medicine and screening questions (health-core planForms, the engine's too). */
+  forms: PlanForms;
   /** Whom the blood tests' hints and colours grade for. Null for a known minor
    *  by the validated birth info, plan or no plan: the form withholds its
    *  adult targets, hints and colours (US-07 AC6). */
@@ -123,7 +126,7 @@ export interface InputPanelProps {
 }
 
 export function InputPanel({
-  children, inputs, effectiveInputs, onChange: updateField, errors: allErrors, unitSystem, onUnitSwitch,
+  children, inputs, onChange: updateField, errors: allErrors, unitSystem, onUnitSwitch,
   unitOverrides, onToggleFieldUnit, startUnitOf,
   previousMeasurements, bloodTestHistory, vitalsHistory, labValues, onLabValueAdded, onSaveBloodTestBatch,
   onCorrectValue, moveTest,
@@ -133,7 +136,7 @@ export function InputPanel({
   scheduleLongitudinalSave, flushLongitudinalSave,
   isSavingLongitudinal, hasApiResponse,
   bloodTestFlushRef, vitalsFlushRef, bloodTestPrefillRef, vitalsPrefillRef,
-  onboarding, setShowUploadModal, planBasis, grading, revealCell = null,
+  onboarding, setShowUploadModal, planBasis, forms, grading, revealCell = null,
 }: InputPanelProps) {
   const { stage: formStage, reached, fullForm, aboutYouLow, profileLeft: onProfileLeft, answered, rested, left } = onboarding;
   const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
@@ -165,8 +168,7 @@ export function InputPanel({
   // "All results as a table" shows them; so does a chat edit that filled one.
   const [lpaUnit] = useLpaUnit(unitSystem);
   const rowCtx = useMemo<RowContext>(() => ({
-    grading,
-    plan: planBasis,
+    ...rowGradeContext(grading, planBasis),
     unitOf: m => (m === 'lpa' ? lpaUnit : unitOverrides[METRIC_TO_FIELD[m]] ?? unitSystem),
   }), [grading, planBasis, lpaUnit, unitOverrides, unitSystem]);
   // My data's view state: the open value page, its history entry and the table (lib/useValuePage).
@@ -370,62 +372,32 @@ export function InputPanel({
     for (const [k, v] of screeningWrites(scr, key, value)) onScreeningChange(k, v);
   };
 
-  // Cholesterol medications: a cascade when the plan's lipid marker is elevated (US-06 AC5), flat when any lipid is entered.
+  // The medicine sections draw where HealthTool's forms hold them (health-core planForms: a cascade while the plan's
+  // marker or trigger is on, US-06 AC5, flat once a relevant value is entered), with the forms' intro (US-30 AC13).
+  const medicineSection = (id: string) => forms.medications.find((s) => s.id === id);
   const renderLipidMedications = (place: Placement) => {
-    const { apoB: effectiveApoB, ldlC: effectiveLdl, totalCholesterol: effectiveTotalChol, hdlC: effectiveHdl } = effectiveInputs;
-    const lipidMarker = planBasis?.lipidMarker;
-
-    // Three modes:
-    // 1. Cascade: the plan's lipid marker is at or above its target
-    // 2. Flat: any lipid value entered (allows recording meds when values are controlled)
-    // 3. Hidden: no lipid values entered
-    const cascadeMode = !!lipidMarker?.elevated;
-    const hasAnyLipidInput = effectiveApoB !== undefined || effectiveLdl !== undefined
-      || effectiveTotalChol !== undefined || effectiveHdl !== undefined;
-
-    if (!cascadeMode && !hasAnyLipidInput) return null;
-
-    return <LipidMedications place={place} writeMedication={writeMedication} medications={medications} lipidMarker={lipidMarker} fieldUnit={fieldUnit}/>;
+    const section = medicineSection('lipid-medications');
+    return section ? <LipidMedications place={place} writeMedication={writeMedication} medications={medications} lipidMarker={planBasis?.lipidMarker} intro={section.intro}/> : null;
   };
-
-  // Weight and diabetes medications: they recommend only when the plan's trigger is on (US-06 AC5).
   const renderWeightMedications = (place: Placement) => {
-    const {
-      weightKg: effectiveWeight, heightCm: effectiveHeight,
-      hba1c: effectiveHba1c, triglycerides: effectiveTrigs,
-    } = effectiveInputs;
-
-    // Three modes: cascade (the plan's trigger is on), flat, hidden
-    const weightMedTrigger = planBasis?.weightMedTrigger;
-    const weightCascadeMode = !!weightMedTrigger?.on;
-
-    // Flat mode: any relevant input entered but no cascade trigger
-    const hasAnyWeightInput = effectiveHba1c !== undefined || effectiveTrigs !== undefined
-      || (effectiveWeight !== undefined && effectiveHeight !== undefined);
-
-    if (!weightCascadeMode && !hasAnyWeightInput) return null;
-
-    return <WeightMedications place={place} writeMedication={writeMedication} medications={medications} planBasis={planBasis}/>;
+    const section = medicineSection('weight-medications');
+    return section ? <WeightMedications place={place} writeMedication={writeMedication} medications={medications} weightMedTrigger={planBasis?.weightMedTrigger} intro={section.intro}/> : null;
   };
 
-  // Null, not an empty element, when no screening applies: My health draws a topic for any element (US-62 AC17).
+  // The screening sections draw where the forms hold them (health-core planForms, US-30 AC14). Null, not an empty
+  // element, otherwise: My health draws a topic for any element (US-62 AC17).
+  const screeningHeld = (id: string) => forms.screenings.some((s) => s.id === id);
   const renderScreening = (place: Placement) => {
-    const age = planBasis?.screeningAge;
-    if (age === undefined || !anyScreeningEligible(age, inputs.sex, screeningsToInputs(screenings))) return null;
-    return <ScreeningQuestions place={place} form={form} screenings={screenings} onScreeningChange={onScreeningChange}
-                               psaDate={psaDate} onPsaDateChange={onPsaDateChange} onPsaCommit={onPsaCommit} bloodTestHistory={bloodTestHistory}
-                               age={age} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>;
+    const age = planBasis?.screeningAge; // always set where the forms hold a screening section; read for the questions
+    return age !== undefined && screeningHeld('cancer-screening')
+      ? <ScreeningQuestions place={place} form={form} screenings={screenings} onScreeningChange={onScreeningChange}
+                            psaDate={psaDate} onPsaDateChange={onPsaDateChange} onPsaCommit={onPsaCommit} bloodTestHistory={bloodTestHistory}
+                            age={age} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>
+      : null;
   };
-
-  const renderBoneDensity = (place: Placement) => {
-    const age = planBasis?.screeningAge;
-    if (age === undefined) return null;
-
-    const sex = inputs.sex;
-    if (!dexaEligible(age, sex)) return null;
-
-    return <BoneDensity place={place} screenings={screenings} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>;
-  };
+  const renderBoneDensity = (place: Placement) => screeningHeld('bone-density')
+    ? <BoneDensity place={place} screenings={screenings} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>
+    : null;
 
   const aboutCard = (
     <div key="about" ref={aboutRef} className={`section-card about-card${aboutYouLow ? ' md-about-you' : ''}`}

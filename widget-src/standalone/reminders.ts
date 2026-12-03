@@ -128,6 +128,8 @@ function noReminderLane(backend: never): never {
  * whose storage is blocked.
  */
 let switchHoldsOldToken = false;
+/** Tests only: a fresh page load, without re-importing the module. */
+export function resetSwitchHoldForTests(): void { switchHoldsOldToken = false; }
 const SWITCH_CANCELLED_KEY = 'hr_reminders_switch_cancelled';
 
 /** The stored object as it was read: absent both times, or the same token's

@@ -452,7 +452,9 @@ Six things differ from the local path, and they are differences you will hit:
   accepts the connection and then goes quiet fails the call rather than hanging it.
   Reading and saving a record gets 30 s; a larger upload gets proportionally longer, so
   a slow uplink is not cut off mid-send. Browsers without the timeout API run unbounded.
-  Nothing was written; ask again.
+  A read that times out wrote nothing; ask again. A save or upload that times out after
+  it was sent may have landed, and the reply says so: read the record again before
+  trying it a second time.
 
 Trust model, revocation, and the residual risks we accepted knowingly:
 [mcp-architecture.md](mcp-architecture.md). The short version: your record still lives

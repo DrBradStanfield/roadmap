@@ -7,7 +7,7 @@
  * (another tab moved it): the reconnect then reloads onto that choice.
  */
 import { BACKEND_KEY, getSignIn, safeGetItem, setSignIn, setSignIns, type LogOffId } from '../lib/storage';
-import { CONFIG_KEY, TOKENS_KEY } from './drive';
+import { CONFIG_KEY, TOKENS_KEY } from './drive-config';
 
 type Grant = { accessToken: string; refreshToken?: string; expiresAt: number };
 

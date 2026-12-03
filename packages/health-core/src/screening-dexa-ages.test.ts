@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { generateSuggestions } from './suggestions';
 import { SUGGESTION_EVIDENCE } from './evidence';
-import { dexaEligible, screeningForm } from './input-form';
+import { screeningForm } from './input-form';
 import { computeNextDueDates } from './reminder-schedule';
 import type { HealthResults, ScreeningInputs } from './types';
 
@@ -61,7 +61,6 @@ describe('US-07 AC22: who gets the bone density card, questions and reminder', (
   });
 
   it('the questions: the bone density section opens for a man at 60, not at 59', () => {
-    expect([59, 60].map((a) => dexaEligible(a, 'male'))).toEqual([false, true]);
     const hasBone = (age: number) => screeningForm(age, 'male', {}).some((s) => s.id === 'bone-density');
     expect([59, 60].map(hasBone)).toEqual([false, true]);
   });

@@ -7,7 +7,8 @@
 import { describe, it, expect } from 'vitest';
 import { generateSuggestions, weightMedIntro } from './suggestions';
 import { calculateHealthResults, getBMICategory } from './calculations';
-import { MEDICATION_TEXT, medicationForm, screeningForm } from './input-form';
+import { screeningForm } from './input-form';
+import { MEDICATION_TEXT, medicationForm } from './medication-form';
 import { lipidMarkerFor, weightMedicationTrigger } from './suggestions';
 import { SUGGESTION_EVIDENCE } from './evidence';
 import { planSections } from './plan-sections';

@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
-import { detectUnitSystem, type MetricType, type UnitSystem } from '@roadmap/health-core/units';
+import { type MetricType, type UnitSystem } from '@roadmap/health-core/units';
+import { detectUnitSystem } from '@roadmap/health-core/units-locale';
 import { getJson, loadUnitPreference, safeRemoveItem, safeSetItem, saveUnitPreference } from '../lib/storage';
 import { heldUnits, opposite, pendingUnits, seenUnits, transition, type Units, type UnitsEvent } from './units-machine';
 

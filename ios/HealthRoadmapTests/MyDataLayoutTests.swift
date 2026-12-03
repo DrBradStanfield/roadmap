@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 import XCTest
 @testable import HealthRoadmap
@@ -372,25 +373,29 @@ final class MyDataLayoutTests: XCTestCase {
         }
     }
 
+    /// SHA-256 of trend-range-cases.json's bytes `Sparkline.range` was checked against. After a
+    /// regenerated table, check the twin against each changed case, then update this pin.
+    static let trendRangeTableSHA256 = "d164c8217f01882b81188ba813e6cd0bea1ec6e8420a4d3cd9d0d6e2141b4d1a"
+
     /// US-62 AC8a (Brad 2026-11-09): a trend's vertical range is at least ±5% of the latest value,
-    /// so 0.57 to 0.58 draws nearly flat while a real change fills the line. The same cases as
-    /// health-core's trend-range.test.ts, which tests the web's `trendRange`.
-    func testATrendsRangeIsAtLeastFivePercentEachWay_US62_AC8a() {
-        let fill = { (points: [Double]) in
+    /// so 0.57 to 0.58 draws nearly flat while a real change fills the line. The cases are generated
+    /// from health-core's `trendRange` (packages/health-core/src/__fixtures__/trend-range-cases.json,
+    /// made by trend-range-cases.test.ts, copied here by ios/scripts/build-engine.mjs; US-25 AC43).
+    func testATrendsRangeIsAtLeastFivePercentEachWay_US62_AC8a() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "trend-range-cases", withExtension: "json"),
+                                "the case table is missing; run ios/scripts/build-engine.mjs")
+        let data = try Data(contentsOf: url)
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        XCTAssertEqual(hash, Self.trendRangeTableSHA256, "the table changed: check Sparkline.range, then update the pin")
+        let table = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let cases = try XCTUnwrap(table["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for row in cases {
+            let points = try XCTUnwrap(row["points"] as? [Double])
             let (low, high) = Sparkline.range(points)
-            return (points.max()! - points.min()!) / (high - low)
+            XCTAssertEqual(low, try XCTUnwrap(row["low"] as? Double), "low of \(points)")
+            XCTAssertEqual(high, try XCTUnwrap(row["high"] as? Double), "high of \(points)")
         }
-        let waist = Sparkline.range([0.57, 0.58])
-        XCTAssertEqual(waist.high - waist.low, 0.058, accuracy: 1e-9, "±5% of 0.58")
-        XCTAssertEqual((waist.low + waist.high) / 2, 0.575, accuracy: 1e-9, "about the points' middle")
-        XCTAssertLessThan(fill([0.57, 0.58]), 0.2, "a tiny change draws nearly flat")
-        XCTAssertTrue(Sparkline.range([100, 92, 85]) == (85, 100), "a real change keeps its full height")
-        XCTAssertEqual(fill([100, 92, 85]), 1)
-        let a1c = Sparkline.range([42, 41]), rising = Sparkline.range([41, 42])
-        XCTAssertEqual(a1c.high - a1c.low, 4.1, accuracy: 1e-9, "read from the latest point")
-        XCTAssertEqual(rising.high - rising.low, 4.2, accuracy: 1e-9)
-        XCTAssertTrue(Sparkline.range([5, 5, 5]) == (4.75, 5.25), "equal points across the middle")
-        XCTAssertTrue(Sparkline.range([0, 0]) == (-0.5, 0.5), "all zeros over a span of one")
     }
 
     /// US-62 AC8a: the band a row's trend is drawn over is its ink, capped at 0.8 x its width and

@@ -4,10 +4,11 @@
 // the iPhone app's My health both read and write through these.
 
 import {
-  LPA_UNITS, UNIT_DEFS, canonicalToReported, formatDisplayValue, fromCanonicalValue, getDisplayLabel, getDisplayRange,
-  lookupUnit, reportedToCanonical, toCanonicalValue, unitDecimalPlaces,
-  type LpaUnit, type MetricType, type UnitSystem, type ValidationRange,
+  LPA_UNITS, UNIT_DEFS, fromCanonicalValue, toCanonicalValue, type LpaUnit, type MetricType, type UnitSystem,
+  type ValidationRange,
 } from './units';
+import { formatDisplayValue, getDisplayLabel, getDisplayRange, unitDecimalPlaces } from './units-display';
+import { canonicalToReported, lookupUnit, reportedToCanonical } from './units-reported';
 import { limitNumber, withComparator, type Comparator } from './lab-limits';
 
 /** The unit a core cell is typed and shown in: one of its metric's two

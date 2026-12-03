@@ -65,7 +65,7 @@ import { persistYouTubeTurn } from './youtube-bot-store.server';
 import { CHAT_MODEL } from './chat.server';
 import { matchEventRow, answerRow } from './chat-persist.server';
 import type { RouterResult } from './chat-router.server';
-import type { ChatCompletionResult } from './chat.server';
+import type { ChatCompletionResult } from './chat-completion-result.server';
 
 beforeEach(() => {
   vi.mocked(matchEventRow).mockClear();

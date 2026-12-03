@@ -11,7 +11,7 @@ import { createEmptyFile, createLabValue } from './roadmap-file';
 import { mergeFiles } from './merge';
 import { bulkAppendValues } from './record-edits';
 import { scrubText } from './sentry-scrub';
-import { prepareImport } from './mcp-import';
+import { prepareImport } from './mcp-import-extract';
 
 /** The model's answer for a synthetic lipid report, mocked: no read is made. */
 function read(values: unknown[], additionalValues: unknown[] = []) {

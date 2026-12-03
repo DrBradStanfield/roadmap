@@ -25,14 +25,27 @@ describe('US-62 AC41: the screening note', () => {
     expect(screeningNote(55, 'female', screenings)).toBeNull();
   });
 
-  // US-62 AC42 (lead W1-5b): both clients read this one copy; neither keeps its own words.
-  it.each([
-    ['the web', '../../../widget-src/src/lib/plan-forms.ts'],
-    ['the iPhone engine', '../../../ios/engine/my-data-forms.ts'],
-  ])('US-62 AC42: %s reads screeningNote and holds no copy of the words', (_, path) => {
-    const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+  // US-62 AC42 (lead W1-5b): both clients read this one copy; neither keeps its own words. Since US-30 AC11
+  // the one caller is health-core's planForms, which both clients build their questions with.
+  it('US-62 AC42: planForms reads screeningNote and holds no copy of the words', () => {
+    const source = readFileSync(new URL('./plan-forms.ts', import.meta.url), 'utf8');
     expect(source).toMatch(/import \{ screeningNote \} from '[^']*screening-note';/);
     expect(source).toMatch(/screeningNote\([\w.]+, [\w.]+, \w+\)/);
     for (const note of [NO_AGE, NO_SEX, NONE_APPLY]) expect(source).not.toContain(note);
+  });
+  it.each([
+    ['the web', '../../../widget-src/src/components/HealthTool.tsx'],
+    ['the iPhone engine', '../../../ios/engine/my-data-forms.ts'],
+  ])('US-62 AC42: %s builds its questions with planForms and holds no copy of the words', (_, path) => {
+    const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+    expect(source).toMatch(/import \{[^}]*\bplanForms\b[^}]*\} from '[^']*plan-forms';/);
+    expect(source).toMatch(/\bplanForms\(/);
+    for (const note of [NO_AGE, NO_SEX, NONE_APPLY]) expect(source).not.toContain(note);
+  });
+  // US-30 AC11: the engine reads the basis computePlan's pipeline computed (planAndBasis), never its own.
+  it('US-30 AC11: the iPhone engine computes no plan basis of its own', () => {
+    const source = readFileSync(new URL('../../../ios/engine/my-data-forms.ts', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/\bplanBasisOf\b/);
+    expect(source).toMatch(/\bplanAndBasis\(/);
   });
 });

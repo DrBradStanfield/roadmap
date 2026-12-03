@@ -8,7 +8,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DRIVE_LEGACY_FOLDER_NAME } from '@roadmap/health-core/drive-rest';
-import { DRIVE_FILE_SCOPE, GoogleDriveAdapter } from './drive';
+import { GoogleDriveAdapter } from './drive';
+import { DRIVE_FILE_SCOPE } from './drive-config';
 
 const CONFIG = {
   clientId: 'test-client-id',

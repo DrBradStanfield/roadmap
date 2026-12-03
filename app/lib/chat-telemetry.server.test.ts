@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Sentry from '@sentry/react-router';
-import { classifyChatError, getChatCompletion, reportChatFallback, type ChatErrorKind } from './chat.server';
+import { classifyChatError, getChatCompletion, reportChatFallback } from './chat.server';
+import type { ChatErrorKind } from './chat-completion-result.server';
 import { routeTurn } from './chat-router-stage.server';
 import { reportRouterFailure } from './chat-router.server';
 import { classifyMessage } from './chat-classifier.server';

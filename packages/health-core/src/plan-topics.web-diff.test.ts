@@ -78,7 +78,7 @@ const drawn = (t: PlanTopic): Drawn => ({
 });
 
 /** A world as the web would describe it under the rulings: no device health source, and the note
- *  wherever the screening form is empty (the engine's rule, my-data-forms.ts:228). */
+ *  wherever the screening form is empty (both clients' rule, plan-forms.ts planForms). */
 const asWeb = (w: World): World => ({ ...w, facts: { ...w.facts, deviceHealth: false, screeningNote: w.forms.screenings.length === 0 } });
 
 /** D3: where the web draws no screening form, the rule draws the note as Cancer screening's questions:
