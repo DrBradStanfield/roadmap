@@ -14,9 +14,9 @@ import { planBasisOf } from '@roadmap/health-core/plan-basis';
 import { convertValidationErrorsToUnits, getValidationErrors } from '@roadmap/health-core/validation';
 import { computePlan, labEgfrOf, PlanError, withLabEgfr, type Plan } from '@roadmap/health-core/plan';
 import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
-import { medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs } from '@roadmap/health-core/mappings';
+import { medicationsToInputs, mergeLongitudinalInputs, METRIC_TO_FIELD, screeningsToInputs } from '@roadmap/health-core/mappings';
 import { localDay, dayOf } from '@roadmap/health-core/merge';
-import { unitSystemOf } from '@roadmap/health-core/units';
+import { unitSystemOf, type MetricType, type UnitSystem } from '@roadmap/health-core/units';
 import type { HealthInputs, HealthResults, SuggestionInputs } from '@roadmap/health-core/types';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import { ROADMAP_FILE_NAME } from '../../../packages/health-core/src/adapter';
@@ -57,9 +57,18 @@ function parts(kept: SuggestionInputs | null, dropped: string[], results: Health
   return out;
 }
 
+/** Every metric with a unit chip but Lp(a) (its own control) switched to the other system: the web keys its chips by
+ *  field and plans with them by metric (useUnits' metricUnitOverrides); the engine keys them by metric (UnitChoices). */
+const switched = (system: UnitSystem) => {
+  const metric: Partial<Record<MetricType, UnitSystem>> = {}, field: Partial<Record<string, UnitSystem>> = {};
+  const other: UnitSystem = system === 'si' ? 'conventional' : 'si';
+  for (const [m, f] of Object.entries(METRIC_TO_FIELD)) if (m !== 'lpa') { metric[m as MetricType] = other; field[f] = other; }
+  return { metric, field };
+};
+
 /** HealthTool.tsx's plan, on what its store hands it (HealthTool.tsx: `confirmed`, `effectiveInputs`, `inputDay`,
  *  `planInputs`, `pressureDays`, the results memo, `forms`). Units: the record's; per-field chips are device state, none here. */
-async function webPlan(file: RoadmapFile) {
+async function webPlan(file: RoadmapFile, switchUnits = false) {
   const cloud = new MemoryCloud();
   cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: 1 });
   const store = await RoadmapStore.create(new MemoryAdapter(cloud));
@@ -68,6 +77,7 @@ async function webPlan(file: RoadmapFile) {
   const previous = latest.previousMeasurements;
   const history = store.loadAllHistory();
   const unitSystem = unitSystemOf(file.profile);
+  const units = switchUnits ? switched(unitSystem) : { metric: {}, field: {} };
   const { waistCm: _w, systolicBp: _s, diastolicBp: _d, ...confirmed } = inputs;
   const effective = mergeLongitudinalInputs(confirmed, previous);
   const inputDay = (field: keyof HealthInputs, metric: string) => {
@@ -84,23 +94,24 @@ async function webPlan(file: RoadmapFile) {
     const now = new Date();
     const plan = planFromInputs({
       inputs: planInputs, pressureDays, unitSystem, medications: medicationsToInputs(latest.medications),
-      screenings: screeningsToInputs(latest.screenings, now), psaRows: history, unitOverrides: {}, now,
+      screenings: screeningsToInputs(latest.screenings, now), psaRows: history, unitOverrides: units.metric, now,
     });
     const { errors } = plan.validation;
     fieldErrors = errors ? convertValidationErrorsToUnits(getValidationErrors(errors), unitSystem) : null;
     dropped = [...new Set(errors?.issues.map((i) => String(i.path[0])) ?? [])];
     ({ kept, results, basis } = plan);
   }
-  const forms = planForms({ ...medicineInputs(effective), medications: latest.medications, screenings: latest.screenings, planBasis: basis, sex: inputs.sex, unitOverrides: {}, unitSystem });
+  const forms = planForms({ ...medicineInputs(effective), medications: latest.medications, screenings: latest.screenings, planBasis: basis, sex: inputs.sex, unitOverrides: units.field, unitSystem });
   return { parts: parts(kept, dropped, results, basis, forms), fieldErrors };
 }
 
 /** The engine's plan: the record read as entry.ts reads it (readView), computePlan, and the forms beside it. */
-function enginePlan(file: RoadmapFile, now = NOW) {
+function enginePlan(file: RoadmapFile, now = NOW, switchUnits = false) {
   const view = readView(JSON.stringify(file), now, 'test-device');
+  const choices = switchUnits ? switched(unitSystemOf(view.profile)).metric : {};
   let plan: Plan | null = null, error: string | null = null;
-  try { plan = computePlan(view, new Date(now), {}); } catch (e) { if (!(e instanceof PlanError)) throw e; error = e.message; }
-  const forms = formsOf(view, now, {}, plan);
+  try { plan = computePlan(view, new Date(now), choices); } catch (e) { if (!(e instanceof PlanError)) throw e; error = e.message; }
+  const forms = formsOf(view, now, choices, plan);
   if (!plan) return { parts: parts(null, [], null, null, forms), error };
   const kept = { ...plan.inputs, ...(plan.pressureOrder ? { pressureOrder: true } : {}) } as SuggestionInputs;
   return { parts: parts(kept, plan.excluded, plan.results, planBasisOf(plan.inputs as HealthInputs, plan.results, new Date(plan.generatedAt)), forms), error };
@@ -131,6 +142,21 @@ describe('the plan, web page and computePlan, as built on main (US-30 AC9)', () 
     const code = readFileSync(join(__dirname, 'HealthTool.tsx'), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
     expect(code.match(/\bplanFromInputs\(/g)).toHaveLength(1);
     for (const own of ['calculateHealthResults', 'planInputsFrom', 'validateHealthInputs', 'planBasisOf', 'planPsa']) expect(code, own).not.toMatch(new RegExp(`\\b${own}\\b`));
+  });
+
+  // SH-PLAN-2 (characterisation, written on main's code): the medicine and screening questions and the basis they
+  // read, with every unit chip switched, so the lipid target sentence reads each client's unit rule (web: its field
+  // chip, else the record's units; engine: its metric choice, else the record's units).
+  it.each(Object.keys(RECORDS))('%s, the forms with every unit switched', async (name) => {
+    const file = RECORDS[name]();
+    const pick = (p: Parts) => Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('forms.') || k === 'basis' || k === 'results.bmi'));
+    const { differ, same } = compare(pick((await webPlan(file, true)).parts), pick(enginePlan(file, NOW, true).parts));
+    expect(differ).toEqual({});
+    expect(Object.keys(same)).toContain('forms.medications');
+  });
+  it('switching the units reaches the medicine questions (the case above is not blind to them)', async () => {
+    const meds = async (switchUnits: boolean) => JSON.stringify((await webPlan(RECORDS.apoBMarker(), switchUnits)).parts['forms.medications']);
+    expect(await meds(true)).not.toEqual(await meds(false));
   });
 
   // An instant on two calendar days: 30 Nov in Los Angeles, 1 Dec in UTC and Auckland. The plan's local
