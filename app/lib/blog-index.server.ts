@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import path from 'path';
+import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 
 export interface BlogIndexEntry {
   title: string;
@@ -27,7 +28,7 @@ export interface BlogIndexEntry {
 }
 
 /** A topic master (US-50 AC1): a reference with a review date. */
-export const isMaster = (entry: BlogIndexEntry) => entry.type === 'reference' && /^\d{4}-\d{2}-\d{2}$/.test(entry.reviewed ?? '');
+export const isMaster = (entry: BlogIndexEntry) => entry.type === 'reference' && ISO_DATE.test(entry.reviewed ?? '');
 
 /** A condition guide (US-70 AC1): a guideline marked `kind: condition`. */
 export const isConditionGuide = (entry: BlogIndexEntry | undefined) => entry?.type === 'guideline' && entry.kind === 'condition';

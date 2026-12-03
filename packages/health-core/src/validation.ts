@@ -22,6 +22,16 @@ export type MetricTypeValue = typeof METRIC_TYPES[number];
 const latestYear = () => Number(latestDayOnEarth(new Date()).slice(0, 4));
 const notFutureYear = (year: number) => year <= latestYear();
 
+/** What counts as a valid dated point (YYYY-MM-DD), shared with the server-side sanitizer. Lives
+ *  here, not in measurement-history.ts, which imports this module through mappings.ts. */
+export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A body measurement's schema: UNIT_DEFS' SI range and label, the one copy of those limits (A2-4). */
+const bodyMeasure = (metric: 'height' | 'weight' | 'waist', name: string) => {
+  const { validationRange: { si: { min, max } }, label: { si: unit } } = UNIT_DEFS[metric];
+  return z.number().min(min, `${name} must be at least ${min} ${unit}`).max(max, `${name} must be at most ${max} ${unit}`);
+};
+
 /**
  * Schema for validating health inputs.
  *
@@ -31,24 +41,13 @@ const notFutureYear = (year: number) => year <= latestYear();
  */
 export const healthInputSchema = z.object({
   // Required fields
-  heightCm: z
-    .number()
-    .min(50, 'Height must be at least 50 cm')
-    .max(250, 'Height must be at most 250 cm'),
+  heightCm: bodyMeasure('height', 'Height'),
   // Optional (US-07 AC8): the plan works without it, minus what needs sex.
   sex: z.enum(SEXES, { error: 'Please select male or female' }).optional(),
 
   // Optional body measurements
-  weightKg: z
-    .number()
-    .min(20, 'Weight must be at least 20 kg')
-    .max(300, 'Weight must be at most 300 kg')
-    .optional(),
-  waistCm: z
-    .number()
-    .min(40, 'Waist must be at least 40 cm')
-    .max(200, 'Waist must be at most 200 cm')
-    .optional(),
+  weightKg: bodyMeasure('weight', 'Weight').optional(),
+  waistCm: bodyMeasure('waist', 'Waist').optional(),
 
   // Optional birth info
   birthYear: z
@@ -124,7 +123,7 @@ export const healthInputSchema = z.object({
     .min(1, 'eGFR must be at least 1 mL/min/1.73m²')
     .max(200, 'eGFR must be at most 200 mL/min/1.73m²')
     .optional(),
-  labEgfrDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'eGFR date must be YYYY-MM-DD').optional(),
+  labEgfrDate: z.string().regex(ISO_DATE, 'eGFR date must be YYYY-MM-DD').optional(),
   labEgfrOutdated: z.literal(true).optional(),
   // US-60: the profile's alcohol answer. Absent: not answered.
   alcohol: z.enum(ALCOHOL_ANSWERS).optional(),
