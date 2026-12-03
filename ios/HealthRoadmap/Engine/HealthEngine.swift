@@ -192,9 +192,26 @@ actor HealthEngine {
         try doorNewRecordJson(nowIso: now.formatted(Self.iso), deviceId: deviceId, locale: locale.identifier(.bcp47), timeZone: timeZone.identifier)
     }
 
+    /// The units a new record starts in, "si" or "conventional" (US-54 AC6, US-05 AC8): health-core's
+    /// `phoneUnitSystem` for the phone's tag, time zone, measurement system and its region's own one.
+    /// An engine without that door: today's rule, the US system first, then a system chosen over
+    /// the region's in Settings, then `newRecordJson`'s region answer; the same answer.
+    func regionUnits(locale: Locale = .current, timeZone: TimeZone = .current) throws -> String? {
+        var components = Locale.Components(locale: locale)
+        components.measurementSystem = nil
+        let region = Locale(components: components).measurementSystem
+        if let units = try doorPhoneUnitSystem(locale: locale.identifier(.bcp47), timeZone: timeZone.identifier,
+                                               measurement: locale.measurementSystem.identifier, regionMeasurement: region.identifier) {
+            return units
+        }
+        let chosen = locale.measurementSystem != region
+        let regionRule = try? newRecordUnits(locale: locale, timeZone: timeZone)
+        return TypedAnswer.system(locale.measurementSystem == .us || (!chosen && regionRule == "conventional"))
+    }
+
     /// The units health-core's `detectUnitSystem` gives a region and time zone ("si" or
     /// "conventional"), the web's first-visit rule (US-05 AC5): the units of a first-launch record.
-    func regionUnits(locale: Locale = .current, timeZone: TimeZone = .current) throws -> String? {
+    func newRecordUnits(locale: Locale, timeZone: TimeZone) throws -> String? {
         let record = try newRecord(now: .now, deviceId: "region", locale: locale, timeZone: timeZone)
         let file = try JSONSerialization.jsonObject(with: Data(record.utf8)) as? [String: Any]
         return (file?["profile"] as? [String: Any])?["unitSystem"] as? String
