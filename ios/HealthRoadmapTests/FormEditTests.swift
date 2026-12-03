@@ -182,7 +182,10 @@ final class FormEditTests: XCTestCase {
         record = try saved(engine, .add(metric: "ldl", value: 2.9, day: "2026-09-15"), record)
         // The report's "< 2" as a saved upload holds it: a core lab row with its comparator.
         var file = try object(record)
-        file["labValues"] = (file["labValues"] as? [[String: Any]] ?? []) + [ReviewFixesTests.lab("limit", "ldl", 2, "mmol/L", "2026-10-01", core: true, comparator: "<")]
+        let limit: [String: Any] = ["id": "limit", "metricName": "ldl", "value": 2, "unit": "mmol/L", "referenceLow": NSNull(), "referenceHigh": NSNull(),
+                                    "recordedAt": "2026-10-01", "createdAt": "2026-10-01T08:00:00Z", "source": "lab_import", "status": "active",
+                                    "correctsId": NSNull(), "core": true, "comparator": "<"]
+        file["labValues"] = (file["labValues"] as? [[String: Any]] ?? []) + [limit]
         record = String(decoding: try JSONSerialization.data(withJSONObject: file), as: UTF8.self)
 
         let ldl = try XCTUnwrap(engine.blocking { [now] in try $0.myData(recordJSON: record, now: now, deviceId: "test") }.bloodTests.first { $0.metric == "ldl" })
