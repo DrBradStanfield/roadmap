@@ -254,9 +254,9 @@ final class FirstRunTests: XCTestCase {
     }
 
     /// (v) S65: a sheet that does not report its close (a supplement's, a value page's, a guide).
-    /// It closes with no look; the next tab change, or the app's return to the foreground, is one
-    /// (RootView's onChange of tab and of scenePhase run recordChanged), and the questions rise.
-    func testAnEraseUnderAnUnreportedSheetRisesOnTheNextTabChangeOrForeground_US25_AC16d() {
+    /// It closes with no look; a later look raises the questions. This pins the decision only:
+    /// that RootView's tab change and return to the app do look is wiring with no test.
+    func testAnEraseUnderAnUnreportedSheetRisesOnALaterLook_US25_AC16d() {
         let looks: [(String, (inout Phone) -> Void)] = [("tab change", { $0.tabChanged() }), ("foreground", { $0.foreground() })]
         for (why, look) in looks {
             var phone = Phone()
