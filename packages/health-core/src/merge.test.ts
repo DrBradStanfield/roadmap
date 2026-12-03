@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { baseIdOf, mergeFiles, rootIdOf, rowRootIds, stampFields } from './merge';
+import { mergeFiles, rootIdOf, rowRootIds } from './merge';
+import { baseIdOf } from './merge-rows';
+import { stampFields } from './merge-fields';
 import { migrateFile } from './migrate';
 import {
   createEmptyFile,

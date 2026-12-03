@@ -14,7 +14,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StorageError } from '@roadmap/health-core/adapter';
 import { failureTags } from '../lib/error-diagnostics';
-import { DRIVE_FILE_SCOPE, GoogleDriveAdapter } from './drive';
+import { GoogleDriveAdapter } from './drive';
+import { DRIVE_FILE_SCOPE } from './drive-config';
 import { GOOGLE_TIMEOUT_MS } from '../../../app/routes/api.google-token';
 
 const CONFIG = {

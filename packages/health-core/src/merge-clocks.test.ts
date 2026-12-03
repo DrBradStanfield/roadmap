@@ -5,7 +5,8 @@
  * the serialisations a merge spends.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mergeFiles, stampFields, stampInstant } from './merge';
+import { mergeFiles, stampInstant } from './merge';
+import { stampFields } from './merge-fields';
 import { createEmptyFile, stableStringify, type RoadmapFile, type RoadmapProfile, type SyncStamp } from './roadmap-file';
 
 vi.mock('./roadmap-file', async (original) => {

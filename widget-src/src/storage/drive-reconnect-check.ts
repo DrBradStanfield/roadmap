@@ -8,7 +8,7 @@
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { driveFileVersion } from '@roadmap/health-core/drive-rest';
 import { BACKEND_KEY, getSignIn, logOffId, safeGetItem } from '../lib/storage';
-import { CONFIG_KEY, TOKENS_KEY, type Stored } from './drive';
+import { CONFIG_KEY, TOKENS_KEY, type Stored } from './drive-config';
 import { LocalStorageAdapter } from './local-storage-adapter';
 
 /** The stored Drive sign-in a reconnect began under: the remembered home, the log-off id, the cached record
