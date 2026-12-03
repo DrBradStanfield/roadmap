@@ -2,10 +2,9 @@
 
 exports[`US-07 AC29: the plan's card order, record by record > each record's cards, in order, with priority and category 1`] = `
 {
-  "ApoB on target, LDL above it: still the lipid diet": [
+  "ApoB on target, LDL above it: no lipid diet (the top marker decides)": [
     "protein-target info nutrition",
     "fiber info nutrition",
-    "lipid-diet info nutrition",
     "exercise info exercise",
     "sleep info sleep",
     "supplement-micronutrient-base info supplements",

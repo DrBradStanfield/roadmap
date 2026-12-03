@@ -73,7 +73,7 @@ const RECORDS: Record<string, Rec> = {
   'low HDL beside very high triglycerides': { inputs: { ...BP_OK, hdlC: 0.9, triglycerides: 6.0 } },
   'very high LDL hides high total cholesterol': { inputs: { ...BP_OK, ldlC: 5.0, totalCholesterol: 7 } },
   'high LDL hides high total cholesterol': { inputs: { ...BP_OK, ldlC: 4.2, totalCholesterol: 6.5 } },
-  'ApoB on target, LDL above it: still the lipid diet': { inputs: { ...BP_OK, apoB: 0.45, ldlC: 3.0 } },
+  'ApoB on target, LDL above it: no lipid diet (the top marker decides)': { inputs: { ...BP_OK, apoB: 0.45, ldlC: 3.0 } },
   'weight medicine, cascade not answered': weightOn({}),
   'GLP-1 with no dose': weightOn({ glp1: { drug: 'tirzepatide', dose: null } }),
   'GLP-1 at a low dose': weightOn({ glp1: { drug: 'tirzepatide', dose: 2.5 } }),
