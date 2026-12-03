@@ -1,4 +1,4 @@
-// US-62 AC8 (characterisation, written on main before the shared day-readings move): what the web's
+// US-62 AC45 (characterisation of AC8's rows, written on main's code before the shared day-readings move): what the web's
 // My health rows (MyDataRows.tsx rowModels) and the iPhone engine's My data rows (ios/engine/my-data.ts
 // myData) each print for the same synthetic records: ten years of values, corrections, limits, a
 // half-pair blood pressure, a day after today, both sexes, no sex, a minor, no height, both unit
@@ -18,7 +18,9 @@ import { valueView } from '../storage/store-value-saves';
 import { rowModels, type RowModel } from './MyDataRows';
 import type { ApiLabValue } from '../lib/api-types';
 
-const NOW = '2026-11-15T12:00:00.000Z';
+// The same calendar day, 15 Nov, in UTC, America/Los_Angeles and Pacific/Auckland (CI's zones),
+// so the weight dated 16 Nov is after today in all three.
+const NOW = '2026-11-15T09:00:00.000Z';
 const at = (ago: number) => new Date(Date.parse(NOW) - ago * 86_400_000).toISOString().slice(0, 10);
 
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(NOW)); });
@@ -78,7 +80,8 @@ function sparseWoman(): RoadmapFile {
   }
   file = apply(file, { kind: 'bloodPressure', systolic: 118, diastolic: 72, day: at(60), replace: false } as EditIn);
   file = apply(file, { kind: 'bloodPressure', systolic: 122, diastolic: 74, day: at(2), replace: false } as EditIn);
-  return limit(limit(file, 'systolic_bp', 115, '<', at(1)), 'diastolic_bp', 70, '<', at(1));
+  file = apply(file, { kind: 'bloodPressure', systolic: 119, diastolic: 73, day: at(1), replace: false } as EditIn);
+  return { ...file, measurements: file.measurements.map((r) => (r.metricType === 'diastolic_bp' && r.recordedAt.startsWith(at(1)) ? { ...r, comparator: '<' as const } : r)) };
 }
 
 /** No sex and no height: no plan, nothing to grade a weight by. */
@@ -132,7 +135,7 @@ function engineRows(file: RoadmapFile): Record<string, Printed> {
   }]));
 }
 
-describe('My data rows, web and iPhone engine, as they print on main (US-62 AC8)', () => {
+describe('My data rows, web and iPhone engine, as they print on main (US-62 AC45)', () => {
   it.each(Object.keys(RECORDS))('%s', async (name) => {
     const file = RECORDS[name]();
     await expect(JSON.stringify({ web: webRows(file), engine: engineRows(file) }, null, 1))

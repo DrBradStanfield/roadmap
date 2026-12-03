@@ -11,11 +11,9 @@
     85,
     83,
     81.5,
-    79.2,
-    78
+    79.2
    ],
    "trendLimits": [
-    false,
     false,
     false,
     false,
@@ -221,8 +219,7 @@
     85,
     83,
     81.5,
-    79.2,
-    78
+    79.2
    ],
    "status": "ok",
    "note": null

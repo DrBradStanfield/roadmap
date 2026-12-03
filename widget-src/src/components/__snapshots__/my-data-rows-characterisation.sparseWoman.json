@@ -154,12 +154,12 @@
    "label": "Blood Pressure",
    "target": "Target <120/80",
    "day": "2026-11-14",
-   "latest": "< 115/< 70",
+   "latest": "119/< 73",
    "previous": "122/74",
    "unit": "mmHg",
    "trend": [
     122,
-    115
+    119
    ],
    "trendLimits": [
     false,
@@ -199,12 +199,12 @@
    "label": "Blood pressure",
    "target": "Target <120/80",
    "day": "2026-11-14",
-   "latest": "< 115/< 70",
+   "latest": "119/< 73",
    "previous": "122/74",
    "unit": "mmHg",
    "trend": [
-    118,
-    122
+    122,
+    119
    ],
    "status": "ok",
    "note": null

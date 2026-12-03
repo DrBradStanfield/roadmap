@@ -41,7 +41,8 @@ export function dayReadings(rows: readonly DayRow[]): Map<string, DayReading[]> 
     byMetric.set(row.metricType, days);
     days.push({ day, id: row.id, value: row.value, ...comparatorOf(row) });
   }
-  for (const days of byMetric.values()) days.sort((a, b) => b.day.localeCompare(a.day));
+  // Code-unit order, as the engine sorted its days: the same on every host, whatever its locale.
+  for (const days of byMetric.values()) days.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
   return byMetric;
 }
 

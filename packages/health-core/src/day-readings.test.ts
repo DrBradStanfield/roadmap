@@ -19,6 +19,11 @@ describe('day-readings (US-62 AC45)', () => {
     expect(readingsOf(rows, 'hdl')).toEqual([]);
   });
 
+  it('days sort in code-unit order, as the engine sorted them, whatever the host locale', () => {
+    const rows = [row('a', 'weight', 80, '2026-01-10'), row('b', 'weight', 75, '2025_12_01'), row('c', 'weight', 70, '20251201')];
+    expect(readingsOf(rows, 'weight').map(r => r.id)).toEqual(['a', 'b', 'c']);
+  });
+
   it('a blood pressure is a day with both halves; a half-pair is no reading', () => {
     const rows = [
       row('s1', 'systolic_bp', 120, '2026-01-01'), row('d1', 'diastolic_bp', 70, '2026-01-01', { comparator: '<' }),
