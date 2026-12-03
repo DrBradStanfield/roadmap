@@ -1,0 +1,10 @@
+/* US-15 AC96: hide the store-wide chat bubble while the theme's phone menu is open. Both stores'
+   themes (Dawn on microvitamin.com, Horizon on drstanfield.com, read 2026-12-04) hold the menu in
+   `details#Details-menu-drawer-container`, and the browser sets `open` on it while it shows. The
+   menu sits in a low header stacking context (z-index 3 or 18), so no bubble z-index can go under
+   it. Fails safe: if a theme renames the element, or the browser lacks `:has()`, the rule matches
+   nothing and the bubble shows as before. `display: none` also takes it out of focus and the
+   accessibility tree. The open chat panel is a different element and stays as it is. */
+body:has(details#Details-menu-drawer-container[open]) .chat-fab {
+  display: none;
+}
