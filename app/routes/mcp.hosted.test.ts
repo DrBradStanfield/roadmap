@@ -2250,7 +2250,7 @@ describe('US-36 — file_results: propose parks a receipt and charges one, commi
 import { INSTRUCTIONS } from '../lib/mcp.server';
 import { OPEN_SOURCE_NOTE, SI_NOTE } from '../../packages/health-core/src/mcp-tool-contract';
 import { REPO_PUBLIC, REPO_URL } from '../../packages/health-core/src/plan';
-import { MCP_REFUSAL_REASONS } from '../../packages/health-core/src/product-events';
+import { MCP_REFUSAL_REASONS } from '../../packages/health-core/src/mcp-vocab';
 
 function toolCallEvents(): Record<string, unknown>[] {
   return serverEvents((name) => name === 'mcp_tool_call').map(([, meta]) => meta);

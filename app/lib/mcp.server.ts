@@ -26,7 +26,8 @@ import { DOCUMENT_TEXT_NOTE, MAX_APPROVAL_LENGTH, OPEN_SOURCE_NOTE, SI_NOTE } fr
 import { folderNudge } from '../../packages/health-core/src/mcp-import';
 import { MCP_TOOLS } from '../../packages/health-core/src/mcp-tool-catalogue';
 import { dispatchRpc, INVALID_REQUEST, PROTOCOL_VERSION, rpcFailure, SERVER_INFO, type RpcToolOutcome } from '../../packages/health-core/src/mcp-rpc';
-import { importFilesBucket, isRefusalReason, MCP_KNOWLEDGE_TOOL_NAMES, MCP_TOOL_NAMES, type McpRefusalReason, type McpToolName } from '../../packages/health-core/src/product-events';
+import { importFilesBucket } from '../../packages/health-core/src/product-events';
+import { isRefusalReason, MCP_KNOWLEDGE_TOOL_NAMES, MCP_TOOL_NAMES, type McpRefusalReason, type McpToolName } from '../../packages/health-core/src/mcp-vocab';
 import { KNOWN_CLIENTS, type McpClientLabel } from './mcp-clients.server';
 import { cappedBody } from './capped-body.server';
 import { hostedImporter, type HostedWiring } from './mcp-import.server';
