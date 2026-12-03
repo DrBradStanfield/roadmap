@@ -14,7 +14,8 @@ import { medicationForm, screeningForm, screeningMonths, type FormSection } from
 import { localDay } from '@roadmap/health-core/merge';
 import { medicationsToInputs, screeningsToInputs, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
 import type { HealthInputs } from '@roadmap/health-core/types';
-import { InputPanel, type PlanBasis } from './InputPanel';
+import { InputPanel } from './InputPanel';
+import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import { MY_HEALTH_PROPS } from '../testing/my-health-props';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));

@@ -1,7 +1,7 @@
 // Weight and diabetes medicine questions, one section of the form (moved out of InputPanel).
 import { recordedChoice } from './form-kit';
 import type { Placement } from './MyHealth';
-import type { PlanBasis } from './InputPanel';
+import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import { GLP1_NAMES, GLP1_DRUGS, SGLT2I_NAMES, SGLT2I_DRUGS, METFORMIN_OPTIONS, type MedicationInputs } from '@roadmap/health-core/types';
 import { medicationsToInputs, type ApiMedication } from '@roadmap/health-core/mappings';
 import { weightMedIntro } from '@roadmap/health-core/suggestions';
