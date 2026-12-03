@@ -1,8 +1,7 @@
-// The engine doors for the iPhone app's chat and lab upload (US-52), JSON in
+// The engine doors for the iPhone app's chat (US-52), JSON in
 // and out like entry.ts's. Each is health-core's own function: the chat
-// context the web widget sends (chatContextOf), the chat history file
-// (ChatSession, over an in-memory device host the app's file fills), and the
-// first lab import's two retired doors.
+// context the web widget sends (chatContextOf) and the chat history file
+// (ChatSession, over an in-memory device host the app's file fills).
 import { chatContextOf } from '../../packages/health-core/src/chat-context';
 import { ChatSession } from '../../packages/health-core/src/chat-session';
 import { fileScreeningRows } from '../../packages/health-core/src/file-inputs';
@@ -10,7 +9,7 @@ import type { ApiMedication } from '../../packages/health-core/src/mappings';
 import { derivePlanInputs } from '../../packages/health-core/src/plan';
 import { currentValueRows } from '../../packages/health-core/src/blood-tests';
 import type { RecordHost } from '../../packages/health-core/src/record-host';
-import { readView, Refusal, RETIRED_DOOR } from './my-data';
+import { readView, Refusal } from './my-data';
 import { checkArgs } from './contract';
 
 /** What the chat sends with a question (US-52 AC5): the widget's payload, built from the record. */
@@ -118,19 +117,4 @@ export async function eraseChatText(historyText: string | null, nowIso: string, 
   await (await ChatSession.open(host)).eraseAll();
   const body = written();
   return body == null ? null : JSON.stringify(body);
-}
-
-// --- The first lab import's doors, retired (US-52 AC20) ----------------------
-
-/** Retired: the shared upload (`upload*Json`) reviews and saves a report. bridge-contract.json
- *  still names this door, so it stays and answers RETIRED_DOOR (cloudLabImport too). */
-export function labReviewJson(extractionJson: string, nowIso: string, recordJson: string, sourceFileName: string, contentHash: string, deviceId: string): string {
-  checkArgs('labReviewJson', arguments);
-  return RETIRED_DOOR;
-}
-
-/** Retired, as labReviewJson. */
-export function labSaveSummaryJson(recordJson: string, extractionJson: string, refsJson: string, reportDay: string, nowIso: string, deviceId: string): string {
-  checkArgs('labSaveSummaryJson', arguments);
-  return RETIRED_DOOR;
 }

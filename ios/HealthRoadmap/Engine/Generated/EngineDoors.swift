@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: afbd16b5b3a82285
+// contractHash: 212a066e0b6559cd
 
 import Foundation
 import JavaScriptCore
@@ -82,11 +82,6 @@ extension HealthEngine {
         try call("cloudHidden", [])
     }
 
-    /// `cloudLabImport`: answers at once.
-    func doorCloudLabImport(extractionJson: String, refsJson: String, reportDay: String, erase: String, shownUnits: String, nowIso: String, unitsJson: String) throws -> String {
-        try call("cloudLabImport", [extractionJson, refsJson, reportDay, erase, shownUnits, nowIso, unitsJson])
-    }
-
     /// `cloudOpen`: answers a Promise.
     func doorCloudOpen(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool) async throws -> String {
         try await callAsync("cloudOpen", [provider, deviceId, firstConnect, mergePhone])
@@ -137,16 +132,6 @@ extension HealthEngine {
         var arguments: [Any] = [recordJson, metric, nowIso, deviceId, unitsJson]
         if let series { arguments.append(series) }
         return try call("historyJson", arguments)
-    }
-
-    /// `labReviewJson`: answers at once.
-    func doorLabReviewJson(extractionJson: String, nowIso: String, recordJson: String, sourceFileName: String, contentHash: String, deviceId: String) throws -> String {
-        try call("labReviewJson", [extractionJson, nowIso, recordJson, sourceFileName, contentHash, deviceId])
-    }
-
-    /// `labSaveSummaryJson`: answers at once.
-    func doorLabSaveSummaryJson(recordJson: String, extractionJson: String, refsJson: String, reportDay: String, nowIso: String, deviceId: String) throws -> String {
-        try call("labSaveSummaryJson", [recordJson, extractionJson, refsJson, reportDay, nowIso, deviceId])
     }
 
     /// `mergeJson`: answers at once.

@@ -18,7 +18,7 @@ import { copyCloudDown, liftDeviceCopy } from '../../packages/health-core/src/re
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter, type CloudNatives, type Provider } from './cloud-adapters';
 import { eraseChatText } from './app-doors';
-import { movedBloodTests, parseEdit, RETIRED_DOOR } from './my-data';
+import { movedBloodTests, parseEdit } from './my-data';
 import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-edit';
 import { checkArgs } from './contract';
 
@@ -231,13 +231,6 @@ function cloudTarget(at: Open, erase: string, nowIso: string): EditTarget {
     commit: (next) => commit(at, next, erase, nowIso),
     answer: () => ({ record: JSON.stringify(at.session.file), erase: at.session.eraseIdentity }),
   };
-}
-
-/** Retired with the first lab import (US-52 AC20): the shared upload's Save writes a report.
- *  bridge-contract.json still names it, so it stays and answers RETIRED_DOOR, as labReviewJson. */
-export function cloudLabImport(extractionJson: string, refsJson: string, reportDay: string, erase: string, shownUnits: string, nowIso: string, unitsJson: string): string {
-  checkArgs('cloudLabImport', arguments);
-  return RETIRED_DOOR;
 }
 
 /**

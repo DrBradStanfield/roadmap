@@ -122,10 +122,6 @@ export type { Edit } from './contract';
 /** The words for an edit that is not JSON or not an Edit (I-2 step 2). */
 const UNREADABLE_EDIT = 'This change could not be read, so it was not saved.';
 
-/** A retired door's answer (US-52 AC20): the refusal of an edit kind this engine does not know.
- *  labReviewJson, labSaveSummaryJson and cloudLabImport answer it until bridge-contract.json drops them. */
-export const RETIRED_DOOR = JSON.stringify({ ok: false, reason: 'invalid-edit' satisfies RefusalReason, message: UNREADABLE_EDIT });
-
 /** The app's edit, read where it enters: the Edit, or a refusal when it is not JSON or not an
  *  Edit, so nothing malformed reaches a write (I-2 step 2). */
 export function parseEdit(editJson: string): { ok: true; edit: Edit } | { ok: false; reason: RefusalReason; message: string } {

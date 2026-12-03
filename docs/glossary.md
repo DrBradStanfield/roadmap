@@ -112,7 +112,7 @@ it is scanned; it does not read comments, identifiers or tests.
   `bloodTestHistory` and `labValueHistory` hold different lists and both stay.
 - **Stored names:** record key `labValues` and row type `FileLabValue`; plan category `bloodwork`; MCP tools
   `add_lab_values` and `add_todays_results`; events `blood_test_moved`, `blood_tests_unified`, `lab_row_added`,
-  `lab_rows_viewed`; engine doors `labReviewJson`, `labSaveSummaryJson`, `labSearchJson`, `cloudLabImport`; the iPhone
+  `lab_rows_viewed`; engine door `labSearchJson`; the iPhone
   analytics event "Blood test added".
 
 ## G5. Blood tests outside the core set (Agreed)

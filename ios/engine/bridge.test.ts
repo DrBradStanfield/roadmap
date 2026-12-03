@@ -281,9 +281,10 @@ describe('bridge contract (US-25 AC18)', () => {
   // Moved again 2026-11-02 for US-72 (D10): the healthRecords edit kind is named in the
   // contract, so an app that sends it never runs an older engine without the case.
   // Moved 2026-11-03: the two merged (US-67's door and the healthRecords edit).
-  it('the contract hashes to exactly the bridge id the app serves (40fc97db4ca12547)', () => {
+  // Moved 2026-12-04: the first lab import's three doors left the contract (US-52 AC20).
+  it('the contract hashes to exactly the bridge id the app serves (0c254b5629ad7d96)', () => {
     const bytes = readFileSync(join(__dirname, 'bridge-contract.json'));
-    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('40fc97db4ca12547');
+    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('0c254b5629ad7d96');
     expect(contract.doors.screenJson.args).toEqual(['recordJson', 'nowIso', 'deviceId', 'unitsJson']);
     expect(optional.doors.screenJson.optionalArgs).toEqual(['isUS']);
   });

@@ -1,9 +1,9 @@
-// US-52 AC5, AC6, AC20: the engine doors the app's chat uses, and the first lab
-// import's retired doors, run in Node (AppChatLabTests.swift runs the chat's in JavaScriptCore).
+// US-52 AC5, AC6, AC20: the engine doors the app's chat uses, and the first lab import's
+// doors gone, run in Node (AppChatLabTests.swift runs the chat's in JavaScriptCore).
 import { describe, expect, it } from 'vitest';
 import {
   chatContextJson, chatDeleteJson, chatListJson, chatMessagesJson, chatRecordExchangeJson,
-  labReviewJson, labSaveSummaryJson, settledJson,
+  settledJson,
 } from './app-doors';
 import { applyEdit, newRecord } from './my-data';
 import { erasePhoneJson } from './erase';
@@ -70,21 +70,6 @@ describe('US-52 AC6: chat history through ChatSession', () => {
   });
 });
 
-describe('US-52 AC20: the first lab import\'s doors are retired', () => {
-  it('labReviewJson, labSaveSummaryJson and cloudLabImport answer the refusal of an edit kind the engine does not know', async () => {
-    const { cloudLabImport } = await import('./cloud');
-    const { applyEditJson } = await import('./entry');
-    const refusal = { ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' };
-    const file = JSON.stringify(record());
-    const x = JSON.stringify({ classification: 'lab_report', reportDate: '2026-10-01', values: [{ metric: 'ldl', valueSI: 3.1, displayValue: 3.1, displayUnit: 'mmol/L', displaySystem: 'si', confidence: 'high' }] });
-    expect(JSON.parse(labReviewJson(x, NOW, file, 'Bloods.pdf', '', DEVICE))).toEqual(refusal);
-    expect(JSON.parse(labSaveSummaryJson(file, x, '["v0"]', '2026-10-01', NOW, DEVICE))).toEqual(refusal);
-    expect(JSON.parse(cloudLabImport(x, '["v0"]', '2026-10-01', '', 'si', NOW, '{}'))).toEqual(refusal);
-    // The edit they wrote left the contract: applyEditJson refuses it in the same words.
-    const edit = JSON.stringify({ kind: 'labImport', extractionJson: x, refs: ['v0'], reportDay: '2026-10-01' });
-    expect(JSON.parse(applyEditJson(file, edit, NOW, DEVICE, '{}'))).toMatchObject(refusal);
-  });
-});
 
 describe('US-52 AC13d: every stored file name is health-core\'s', () => {
   it('one call names a read: a ZIP member by zipMemberName, any other file on one line and capped', async () => {
@@ -108,5 +93,19 @@ describe('US-25 AC6b: a settled door marks words meant for the person (review R8
     expect(await door(() => erasePhoneJson('[]', null, NOW, DEVICE)))
       .toEqual({ ok: false, message: 'This file is not a health record.', refused: true });
     expect(await door(() => erasePhoneJson('{"hello":1}', null, NOW, DEVICE))).toMatchObject({ ok: false, refused: false });
+  });
+});
+
+describe('US-52 AC20: the first lab import is gone from the engine', () => {
+  it('no door of it is in the contract or the engine, and applyEditJson refuses its edit', async () => {
+    const entry = await import('./entry');
+    const { DOORS } = await import('./contract');
+    const { OPTIONAL_DOORS } = await import('./contract-optional-doors');
+    for (const name of ['labReviewJson', 'labSaveSummaryJson', 'cloudLabImport', 'labReviewGroupsJson']) {
+      expect([name, name in entry, name in DOORS, name in OPTIONAL_DOORS]).toEqual([name, false, false, false]);
+    }
+    const edit = JSON.stringify({ kind: 'labImport', extractionJson: '{}', refs: ['v0'], reportDay: '2026-10-01' });
+    expect(JSON.parse(entry.applyEditJson(JSON.stringify(record()), edit, NOW, DEVICE)))
+      .toMatchObject({ ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
   });
 });
