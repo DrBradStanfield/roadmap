@@ -357,7 +357,7 @@ final class UploadSessionGuardsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(started, .refused("Something went wrong, so this report was not read. Please try again."))
         // The reader's own refusals keep their words.
         let folderWords = await upload.start({ throw LabFileReader.Failure.folderEmpty }, needsConsent: false)
-        XCTAssertEqual(folderWords, .refused("This folder holds no reports the app can read: no PDF, JPEG or PNG."))
+        XCTAssertEqual(folderWords, .refused("This folder holds no reports the app can read: no PDF, JPEG, PNG or HEIC."))
     }
 
     /// A Save that sends nothing counts nothing (US-52 AC8c): tapped while the page holds a blocker

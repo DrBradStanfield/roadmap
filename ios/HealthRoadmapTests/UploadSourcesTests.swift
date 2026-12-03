@@ -242,7 +242,7 @@ final class UploadSourcesTests: XCTestCase {
         try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
         let refused = session(store)
         let words = await refused.start({ try await LabFileReader.picked(empty, ask: LabSourceTests.rules) }, needsConsent: false)
-        XCTAssertEqual(words, .refused("This folder holds no reports the app can read: no PDF, JPEG or PNG."))
+        XCTAssertEqual(words, .refused("This folder holds no reports the app can read: no PDF, JPEG, PNG or HEIC."))
         refused.end()
 
         let jpeg = try XCTUnwrap(Self.picture(0.5).jpegData(compressionQuality: 0.9))
