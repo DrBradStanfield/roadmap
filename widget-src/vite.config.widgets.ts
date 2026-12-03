@@ -1,15 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { resolve } from 'path';
-import { execSync } from 'child_process';
-
-let gitHash = 'dev';
-try {
-  gitHash = execSync('git rev-parse --short HEAD').toString().trim();
-} catch {
-  /* not a git checkout */
-}
-const release = `health-tool-widget@${gitHash}`;
+import { iifeBuild, release, sharedResolve } from './vite.shared';
 
 /** The full app's field styles (src/components/fields.css), scoped to the
  *  widget's root on the way into this bundle, so they never reach the store's
@@ -51,26 +42,6 @@ export default defineConfig({
     // through the app proxy, and trackProductEvent no-ops without this.
     'import.meta.env.VITE_SHOPIFY_SURFACE': JSON.stringify('true'),
   },
-  build: {
-    lib: {
-      entry: resolve(__dirname, 'standalone/widgets.tsx'),
-      name: 'HealthWidgets',
-      fileName: () => 'health-widgets.js',
-      formats: ['iife'],
-    },
-    outDir: resolve(__dirname, '../extensions/health-tool-widget/assets'),
-    emptyOutDir: false,
-    rollupOptions: {
-      output: {
-        assetFileNames: 'health-widgets.[ext]',
-      },
-    },
-    cssCodeSplit: false,
-    sourcemap: 'hidden',
-  },
-  resolve: {
-    alias: {
-      '@roadmap/health-core': resolve(__dirname, '../packages/health-core/src'),
-    },
-  },
+  build: iifeBuild('standalone/widgets.tsx', 'HealthWidgets', 'health-widgets'),
+  resolve: sharedResolve,
 });

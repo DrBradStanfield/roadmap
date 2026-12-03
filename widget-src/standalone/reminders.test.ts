@@ -24,6 +24,10 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { FileReminderOptIn } from '@roadmap/health-core/roadmap-file';
+import * as reminders from './reminders';
+
+const flags = vi.hoisted(() => ({ shopifySurface: true }));
+vi.mock('../src/lib/build-flags', () => ({ LOCAL_FIRST: true, get SHOPIFY_SURFACE() { return flags.shopifySurface; } }));
 
 type FetchMock = ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>>;
 
@@ -116,11 +120,12 @@ function postedBody(f: FetchMock, n = 0): Record<string, unknown> {
   return JSON.parse((f.mock.calls[n][1] as RequestInit).body as string);
 }
 
-/** Import under a chosen build surface — the Shopify gate is module-level. */
+/** A fresh page under a chosen build surface: the module is imported once, the Shopify gate read
+ *  through a getter, and its one page-lifetime state (the switch hold) cleared on each call. */
 async function loadReminders(shopifySurface = true) {
-  vi.resetModules();
-  vi.doMock('../src/lib/build-flags', () => ({ SHOPIFY_SURFACE: shopifySurface, LOCAL_FIRST: true }));
-  return import('./reminders');
+  flags.shopifySurface = shopifySurface;
+  reminders.resetSwitchHoldForTests();
+  return reminders;
 }
 
 beforeEach(() => {
