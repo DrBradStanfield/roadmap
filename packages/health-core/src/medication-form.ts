@@ -123,12 +123,12 @@ export function answerCascadeOn(field: string, basis: { lipidMarker?: LipidMarke
 
 /** The cholesterol questions' intro. It recommends only while the plan shows a step's card: with every
  *  step answered the marker stays elevated and the plan shows none. */
-export function lipidIntro(marker: LipidMarker | null | undefined, suggest: readonly LipidStep[], unitFor: (metric: MetricType) => UnitSystem): string {
+function lipidIntro(marker: LipidMarker | null | undefined, suggest: readonly LipidStep[], unitFor: (metric: MetricType) => UnitSystem): string {
   return lipidCascadeOn(marker) && suggest.length > 0 ? `${lipidTargetSentence(marker, unitFor)} ${LIPID_MEDS_IN_STEPS}` : T.lipidNeutral;
 }
 
 /** The weight questions' intro, which recommends on the same terms as the cholesterol one. */
-export function weightIntro(trigger: WeightMedicationTrigger | null | undefined, bmi: number | undefined, suggest: readonly WeightStep[]): string {
+function weightIntro(trigger: WeightMedicationTrigger | null | undefined, bmi: number | undefined, suggest: readonly WeightStep[]): string {
   return weightCascadeOn(trigger) && suggest.length > 0 && bmi !== undefined ? weightMedIntro(bmi, trigger.reasons) : T.weightNeutral;
 }
 

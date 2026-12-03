@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import type { PlanForms, PlanFormsInput } from '@roadmap/health-core/plan-forms';
 import { MEDICATION_TEXT } from '@roadmap/health-core/medication-form';
-import { seedGuest, showTables, useHealthToolLifecycle } from '../testing/health-tool-harness';
+import { openAboutYou, seedGuest, showTables, useHealthToolLifecycle } from '../testing/health-tool-harness';
 
 const built = vi.hoisted(() => [] as PlanForms[]);
 vi.mock('@roadmap/health-core/plan-forms', async (importOriginal) => {
@@ -84,4 +84,16 @@ describe('the page draws the cholesterol intro from the forms HealthTool builds 
     expect(drawnIntro()).toBe(builtIntro());
     view.unmount();
   });
+});
+
+it("a refused height: the cholesterol section still draws, flat, with the forms' neutral intro (US-30 AC13)", async () => {
+  await seedGuest({ sex: 'male', heightCm: 178, birthYear: 1965, birthMonth: 1, unitSystem: 'si' }, [['apob', 1.4]]);
+  const view = render(<HealthTool />);
+  const drawnIntro = () => [...view.container.querySelectorAll('section')].find((s) => s.querySelector('h4')?.textContent === MEDICATION_TEXT.lipidTitle)
+    ?.querySelector('.health-section-desc')?.textContent;
+  await waitFor(() => expect(drawnIntro()).toContain('g/L')); // the cascade's sentence, with a plan
+  openAboutYou(view.container);
+  fireEvent.change(view.container.querySelector<HTMLInputElement>('#heightCm')!, { target: { value: '30' } });
+  await waitFor(() => expect(drawnIntro()).toBe(`${MEDICATION_TEXT.lipidNeutral} [forms]`));
+  view.unmount();
 });

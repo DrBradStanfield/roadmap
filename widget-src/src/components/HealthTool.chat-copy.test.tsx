@@ -166,11 +166,13 @@ describe('US-15 AC10: the chat copy holds what is saved, never an unsaved typed 
       await waitFor(() => expect(panel.props!.errors.birthMonth).toBe('October 2026 is in the future, so it was not saved.'));
       expect([panel.props!.inputs.birthYear, panel.props!.inputs.birthMonth]).toEqual([1970, undefined]);
 
+      expect(panel.props!.planBasis?.age).not.toBe(46); // born 1970, no month
       // Another device's change, with no more typing here, reaches the form and the plan.
       await saveChangedMeasurements({ sex: 'male', heightCm: 180, birthYear: 1980, birthMonth: 3 }, { sex: 'male', heightCm: 180, birthYear: 1970 }, getShownErase());
       act(() => { window.dispatchEvent(new Event(REMOTE_CHANGED_EVENT)); });
       await waitFor(() => expect([panel.props!.inputs.birthYear, panel.props!.inputs.birthMonth]).toEqual([1980, 3]));
-      expect([panel.props!.effectiveInputs.birthYear, panel.props!.effectiveInputs.birthMonth]).toEqual([1980, 3]);
+      // The plan reads it too: born March 1980, 46 on 1 Sep 2026 (born 1970 it was 55 or 56).
+      expect(panel.props!.planBasis?.age).toBe(46);
 
       act(() => panel.props!.onChange('birthMonth', 4)); // the next birth edit clears the sentence
       await waitFor(() => expect(panel.props!.errors.birthMonth).toBeUndefined());

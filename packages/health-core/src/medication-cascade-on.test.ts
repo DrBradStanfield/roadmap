@@ -5,7 +5,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerCascadeOn, lipidIntro, MEDICATION_TEXT, weightIntro } from './medication-form';
+import { answerCascadeOn, MEDICATION_TEXT, medicationForm, type MedicationBasis } from './medication-form';
+import { lipidCascade, weightCascade } from './medication-cascades';
+import type { MedicationInputs } from './types';
 import type { LipidMarker } from './suggestions';
 
 const WEIGHT = ['glp1', 'glp1_dose', 'glp1_escalation', 'sglt2i', 'sglt2i_dose', 'metformin'];
@@ -28,19 +30,31 @@ describe('answerCascadeOn: a weight answer follows the weight trigger, a cholest
   });
 });
 
-describe('the medicine intros recommend only while the cascade runs and a step is suggested (US-30 AC12)', () => {
-  const si = () => 'si' as const;
+describe('the medicine intros recommend only while the cascade runs and a step is suggested (US-30 AC12, AC13)', () => {
+  // What a caller sees: the intro medicationForm (so planForms) puts on each section.
+  const intro = (id: string, meds: MedicationInputs, basis: Partial<MedicationBasis>) => medicationForm(meds, {
+    lipidMarker: null, weightMedTrigger: trigger(false), bmi: undefined, hasLipidInput: true, hasWeightInput: true, unitFor: () => 'si', ...basis,
+  }).find((s) => s.id === id)?.intro;
+  // Every step answered, so the plan suggests none.
+  const lipidDone: MedicationInputs = { statin: { drug: 'not_tolerated', dose: null }, pcsk9i: 'yes', ezetimibe: 'yes', bempedoicAcid: 'bempedoic_acid' };
+  const weightDone: MedicationInputs = { glp1: { drug: 'other', dose: null }, glp1Escalation: 'not_tolerated', sglt2i: { drug: 'empagliflozin', dose: 10 }, metformin: 'xr_1000' };
+  it('the answers used for "no step" suggest none', () => {
+    expect(lipidCascade(lipidDone).suggest).toEqual([]);
+    expect(weightCascade(weightDone).suggest).toEqual([]);
+  });
   it('cholesterol', () => {
-    expect(lipidIntro(marker(true), ['statin'], si)).toMatch(/^Your LDL-c is 4\.6 mmol\/L\..* medications can be added in steps/);
-    expect(lipidIntro(marker(true), [], si)).toBe(MEDICATION_TEXT.lipidNeutral);
-    expect(lipidIntro(marker(false), ['statin'], si)).toBe(MEDICATION_TEXT.lipidNeutral);
-    expect(lipidIntro(null, ['statin'], si)).toBe(MEDICATION_TEXT.lipidNeutral);
+    const lipid = (meds: MedicationInputs, lipidMarker: LipidMarker | null) => intro('lipid-medications', meds, { lipidMarker });
+    expect(lipid({}, marker(true))).toMatch(/^Your LDL-c is 4\.6 mmol\/L\..* medications can be added in steps/);
+    expect(lipid(lipidDone, marker(true))).toBe(MEDICATION_TEXT.lipidNeutral);
+    expect(lipid({}, marker(false))).toBe(MEDICATION_TEXT.lipidNeutral);
+    expect(lipid({}, null)).toBe(MEDICATION_TEXT.lipidNeutral);
   });
   it('weight', () => {
-    expect(weightIntro(trigger(true), 32, ['glp1'])).toMatch(/^At a BMI of 32 and elevated triglycerides/);
-    expect(weightIntro(trigger(true), 32, [])).toBe(MEDICATION_TEXT.weightNeutral);
-    expect(weightIntro(trigger(false), 32, ['glp1'])).toBe(MEDICATION_TEXT.weightNeutral);
-    expect(weightIntro(trigger(true), undefined, ['glp1'])).toBe(MEDICATION_TEXT.weightNeutral);
+    const weight = (meds: MedicationInputs, on: boolean, bmi: number | undefined) => intro('weight-medications', meds, { weightMedTrigger: trigger(on), bmi });
+    expect(weight({}, true, 32)).toMatch(/^At a BMI of 32 and elevated triglycerides/);
+    expect(weight(weightDone, true, 32)).toBe(MEDICATION_TEXT.weightNeutral);
+    expect(weight({}, false, 32)).toBe(MEDICATION_TEXT.weightNeutral);
+    expect(weight({}, true, undefined)).toBe(MEDICATION_TEXT.weightNeutral);
   });
 });
 
