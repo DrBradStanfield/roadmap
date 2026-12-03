@@ -194,19 +194,18 @@ actor HealthEngine {
 
     /// The units a new record starts in, "si" or "conventional" (US-54 AC6, US-05 AC8): health-core's
     /// `phoneUnitSystem` for the phone's tag, time zone, measurement system and its region's own one.
-    /// An engine without that door: today's rule, the US system first, then a system chosen over
-    /// the region's in Settings, then `newRecordJson`'s region answer; the same answer.
+    /// The app always runs an engine at least as new as its bundled one (EngineBoot refuses an
+    /// over-the-air version not above it), so the door is there. Only a broken engine lacks it or
+    /// throws: then `newRecordJson`'s region answer, never a Swift copy of the rule.
     func regionUnits(locale: Locale = .current, timeZone: TimeZone = .current) throws -> String? {
         var components = Locale.Components(locale: locale)
         components.measurementSystem = nil
-        let region = Locale(components: components).measurementSystem
-        if let units = try doorPhoneUnitSystem(locale: locale.identifier(.bcp47), timeZone: timeZone.identifier,
-                                               measurement: locale.measurementSystem.identifier, regionMeasurement: region.identifier) {
+        let region = Locale(components: components).measurementSystem.identifier
+        if let units = try? doorPhoneUnitSystem(locale: locale.identifier(.bcp47), timeZone: timeZone.identifier,
+                                                measurement: locale.measurementSystem.identifier, regionMeasurement: region) {
             return units
         }
-        let chosen = locale.measurementSystem != region
-        let regionRule = try? newRecordUnits(locale: locale, timeZone: timeZone)
-        return TypedAnswer.system(locale.measurementSystem == .us || (!chosen && regionRule == "conventional"))
+        return try newRecordUnits(locale: locale, timeZone: timeZone)
     }
 
     /// The units health-core's `detectUnitSystem` gives a region and time zone ("si" or

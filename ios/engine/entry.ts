@@ -233,7 +233,7 @@ export function bpSysAdvance(systolic: string, diastolic: string): string {
 
 /** The units a new record starts in on the phone, as one bare word, "si" or "conventional"
  *  (health-core phoneUnitSystem, US-05 AC8). An optional door, like labSearchJson: an app reaches
- *  it only through HealthEngine.optionalCall, and without it keeps its own rule, the same answer. */
+ *  it only through HealthEngine.optionalCall; the app always runs an engine at least as new as its own. */
 export function phoneUnitSystem(locale: string, timeZone: string, measurement: string, regionMeasurement: string): string {
   checkArgs('phoneUnitSystem', arguments);
   return unitsForPhone(locale, timeZone, measurement, regionMeasurement);

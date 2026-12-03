@@ -93,58 +93,51 @@ final class OnboardingStepsTests: XCTestCase {
         XCTAssertEqual(try engineUnits("en_NZ", "Pacific/Auckland"), "si")
     }
 
-    /// US-05 AC8 rows: a tag and a time zone. The phone's measurement systems are Foundation's.
-    private static let unitRows: [(id: String, zone: String)] = [
-        ("en-US", "America/New_York"), ("en-US", "Pacific/Auckland"), ("en-GB", "Europe/London"), ("en", "America/New_York"),
-        ("es-419", "America/Mexico_City"), ("zh-Hant-TW", "Asia/Taipei"), ("sr-Latn-RS", "Europe/Belgrade"),
-        ("en-GB-u-rg-uszzzz", "America/Denver"), ("en-GB-u-rg-uszzzz", "Europe/London"), ("en-US-POSIX", "America/Chicago"),
-        ("fr-CA", "America/Toronto"), ("en-LR", "Africa/Monrovia"), ("my-MM", "Asia/Yangon"),
-        ("en-US-u-ms-metric", "America/New_York"), ("en-GB-u-ms-ussystem", "Europe/London"),
+    /// US-05 AC8 rows: a tag, a time zone, the phone's starting units before AC8 (pinned from
+    /// that build's results, never worked out here) and the web's region rule alone. The phone's
+    /// measurement systems are Foundation's for each tag.
+    private static let unitRows: [(id: String, zone: String, phone: String, web: String)] = [
+        ("en-US", "America/New_York", "conventional", "conventional"), ("en-US", "Pacific/Auckland", "conventional", "si"),
+        ("en-GB", "Europe/London", "si", "si"), ("en", "America/New_York", "conventional", "si"),
+        ("es-419", "America/Mexico_City", "si", "si"), ("zh-Hant-TW", "Asia/Taipei", "si", "si"),
+        ("sr-Latn-RS", "Europe/Belgrade", "si", "si"), ("en-GB-u-rg-uszzzz", "America/Denver", "conventional", "conventional"),
+        ("en-GB-u-rg-uszzzz", "Europe/London", "conventional", "si"), ("en-US-POSIX", "America/Chicago", "conventional", "conventional"),
+        ("fr-CA", "America/Toronto", "si", "si"), ("en-LR", "Africa/Monrovia", "conventional", "conventional"),
+        ("my-MM", "Asia/Yangon", "conventional", "conventional"), ("en-US-u-ms-metric", "America/New_York", "si", "conventional"),
+        ("en-GB-u-ms-ussystem", "Europe/London", "conventional", "si"),
     ]
 
-    /// The rule the phone used before US-05 AC8, frozen here: the US system first, then a system
-    /// chosen over the region's, then the engine's region answer.
-    private static func todaysRule(_ locale: Locale, region: String?) -> String {
-        var components = Locale.Components(locale: locale)
-        components.measurementSystem = nil
-        let chosen = locale.measurementSystem != Locale(components: components).measurementSystem
-        return locale.measurementSystem == .us || (!chosen && region == "conventional") ? "conventional" : "si"
-    }
-
     /// US-05 AC8: the phone's starting units come from the engine's `phoneUnitSystem` door and
-    /// equal today's rule in every row, so no user's starting units change. The five rows where
-    /// today's answer differs from the web's region rule alone are pinned: an open question.
+    /// equal the pinned answers in every row, so no user's starting units change. The five rows
+    /// where the phone differs from the web's region rule alone are pinned: an open question.
     func testThePhonesStartingUnitsAreTodaysThroughTheEngine_US05_AC8() throws {
-        var differ: [String] = []
-        for (id, zone) in Self.unitRows {
-            let locale = Locale(identifier: id), timeZone = TimeZone(identifier: zone)!
+        for row in Self.unitRows {
+            let locale = Locale(identifier: row.id), timeZone = TimeZone(identifier: row.zone)!
             var components = Locale.Components(locale: locale)
             components.measurementSystem = nil
             let regionSystem = Locale(components: components).measurementSystem.identifier
             let door = try engine.blocking {
-                try $0.doorPhoneUnitSystem(locale: locale.identifier(.bcp47), timeZone: zone, measurement: locale.measurementSystem.identifier, regionMeasurement: regionSystem)
+                try $0.doorPhoneUnitSystem(locale: locale.identifier(.bcp47), timeZone: row.zone, measurement: locale.measurementSystem.identifier, regionMeasurement: regionSystem)
             }
-            XCTAssertNotNil(door, "\(id): the bundled engine has the door")
-            let region = try engine.blocking { try $0.newRecordUnits(locale: locale, timeZone: timeZone) }
-            let today = Self.todaysRule(locale, region: region)
-            XCTAssertEqual(try engine.blocking { try $0.regionUnits(locale: locale, timeZone: timeZone) }, today, "\(id) \(zone)")
-            XCTAssertEqual(door, today, "\(id) \(zone)")
-            if region != today { differ.append("\(id) \(zone)") }
+            XCTAssertEqual(door, row.phone, "\(row.id) \(row.zone): the door")
+            XCTAssertEqual(try engine.blocking { try $0.regionUnits(locale: locale, timeZone: timeZone) }, row.phone, "\(row.id) \(row.zone)")
+            XCTAssertEqual(try engine.blocking { try $0.newRecordUnits(locale: locale, timeZone: timeZone) }, row.web, "\(row.id) \(row.zone): the region rule")
         }
-        XCTAssertEqual(differ, ["en-US Pacific/Auckland", "en America/New_York", "en-GB-u-rg-uszzzz Europe/London",
-                                "en-US-u-ms-metric America/New_York", "en-GB-u-ms-ussystem Europe/London"])
+        XCTAssertEqual(Self.unitRows.filter { $0.phone != $0.web }.map { "\($0.id) \($0.zone)" },
+                       ["en-US Pacific/Auckland", "en America/New_York", "en-GB-u-rg-uszzzz Europe/London",
+                        "en-US-u-ms-metric America/New_York", "en-GB-u-ms-ussystem Europe/London"])
     }
 
-    /// US-05 AC8: an engine without the door (an older over-the-air engine) gives today's rule.
-    func testAnEngineWithoutTheDoorKeepsTodaysRule_US05_AC8() throws {
+    /// US-05 AC8: a broken engine without the door gets `newRecordJson`'s region answer, the web's
+    /// rule; no Swift copy of the phone's rule exists to fall back on.
+    func testAnEngineWithoutTheDoorGivesTheRegionAnswer_US05_AC8() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let strip = "HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.phoneUnitSystem; return o; })(HealthEngine);"
-        let older = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
-        XCTAssertNil(try older.blocking { try $0.doorPhoneUnitSystem(locale: "en-US", timeZone: "America/New_York", measurement: "ussystem", regionMeasurement: "ussystem") })
-        for (id, zone) in Self.unitRows {
-            let locale = Locale(identifier: id), timeZone = TimeZone(identifier: zone)!
-            let region = try older.blocking { try $0.newRecordUnits(locale: locale, timeZone: timeZone) }
-            XCTAssertEqual(try older.blocking { try $0.regionUnits(locale: locale, timeZone: timeZone) }, Self.todaysRule(locale, region: region), "\(id) \(zone)")
+        let broken = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
+        XCTAssertNil(try broken.blocking { try $0.doorPhoneUnitSystem(locale: "en-US", timeZone: "America/New_York", measurement: "ussystem", regionMeasurement: "ussystem") })
+        for row in Self.unitRows {
+            let locale = Locale(identifier: row.id), timeZone = TimeZone(identifier: row.zone)!
+            XCTAssertEqual(try broken.blocking { try $0.regionUnits(locale: locale, timeZone: timeZone) }, row.web, "\(row.id) \(row.zone)")
         }
     }
 

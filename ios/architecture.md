@@ -1942,8 +1942,8 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     height or weight and its entry-only unit switch), `OnboardingFlow` (the flow's one named
     state, below), `OnboardingView` and `OnboardingPage` (one screen's layout). A new record's region
     units are health-core's `phoneUnitSystem` through the optional door of that name (US-05 AC8, lead
-    M11): Swift sends its tag, time zone, measurement system and the region's own one; an engine without
-    the door gets today's rule (`HealthEngine.regionUnits`). The tour after it (US-57): `TourState` (the tour's one
+    M11): Swift sends its tag, time zone, measurement system and the region's own one; a broken engine
+    without the door gets `newRecordJson`'s region answer (`HealthEngine.regionUnits`), no Swift copy. The tour after it (US-57): `TourState` (the tour's one
     state and its pure `transition`; `TourSight`, the facts My health's list reports), `TourTips`
     (`TourGuide`, which runs it; the three tips, one line each, as the app's own popovers; the step kept
     in TipKit's store; `TourSetup` hides the tour under `--ui-testing` unless `--show-tips`), `TourList`
