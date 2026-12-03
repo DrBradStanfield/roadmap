@@ -9,7 +9,9 @@
   {%- endif -%}
   <div class="hr-widget-layout">
     {% comment %} Clarity: mask this node and every descendant (US-75 AC7). The NBSP dodges the
-         storefront's `div:empty { display:none }` rule. {% endcomment %}
+         storefront's `div:empty { display:none }` rule.
+         The class and data attributes are a contract with the widget bundle, named once in
+         widget-src/src/lib/host-page.ts; host-page.test.ts fails when this block drifts. {% endcomment %}
     <div
       class="hr-widget"
       data-widget="blood-pressure"
