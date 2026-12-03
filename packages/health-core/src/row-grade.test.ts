@@ -3,7 +3,7 @@
 // the widget's own (widget-src/src/lib/blood-test-cell.test.ts), run here against
 // health-core; the rest pin the vitals grades and words the widget had no test for.
 import { describe, expect, it } from 'vitest';
-import { bpStatus, gradeWords, limitUngraded, pressureStatus, savedStatus, statusOf, valueStatus, type GradeContext, type PressureReading } from './row-grade';
+import { bpStatus, gradeWords, gradingOf, limitUngraded, pressureStatus, rowGradeContext, savedStatus, statusOf, valueStatus, type GradeContext, type PressureReading } from './row-grade';
 
 describe('statusOf: the widget\'s cases (US-07 AC5, US-03 AC7, US-62 AC13, US-07 AC6)', () => {
   it.each([
@@ -222,5 +222,37 @@ describe('vitals printed as a limit: graded only when certain (US-12 AC21)', () 
     expect([valueStatus('ldl', 3, ctx, '<'), valueStatus('ldl', 5, ctx, '>'), valueStatus('ldl', 1, ctx, '<')]).toEqual([null, 'bad', 'ok']);
     expect(limitUngraded('ldl', null, ctx, { value: 3, comparator: '<' })).toBe(true);
     expect(limitUngraded('ldl', null, { grading: null, plan: ctx.plan }, { value: 3, comparator: '<' })).toBe(false);
+  });
+});
+
+describe('gradingOf and rowGradeContext: My data\'s grading context on both clients (US-62 AC48)', () => {
+  const now = new Date('2026-11-15T12:00:00Z');
+
+  it('a known minor gets no grading, one month either side of 18', () => {
+    expect(gradingOf({ sex: 'male', birthYear: 2013 }, now)).toBeNull();
+    expect(gradingOf({ sex: 'male', birthYear: 2008, birthMonth: 12 }, now)).toBeNull();
+    expect(gradingOf({ sex: 'male', birthYear: 2008, birthMonth: 11 }, now)).toEqual({ sex: 'male' });
+  });
+
+  it('an adult or an unknown age gets the sex, known or not; an odd sex string is unknown', () => {
+    expect(gradingOf({ sex: 'female' }, now)).toEqual({ sex: 'female' });
+    expect(gradingOf({ birthYear: 1980 }, now)).toEqual({ sex: undefined });
+    expect(gradingOf({ sex: null, birthYear: 1980 }, now)).toEqual({ sex: undefined });
+    expect(gradingOf({ sex: 'Male', birthYear: 1980 }, now)).toBe(gradingOf({ birthYear: 1980 }, now));
+  });
+
+  it('the same answer is the same object on every call; another sex is another object', () => {
+    const male = gradingOf({ sex: 'male', birthYear: 1980 }, now);
+    expect(gradingOf({ sex: 'male', birthYear: 1975, birthMonth: 3 }, new Date())).toBe(male);
+    expect(gradingOf({ sex: 'female', birthYear: 1980 }, now)).not.toBe(male);
+    expect(gradingOf({ birthYear: 1980 }, now)).not.toBe(male);
+  });
+
+  it('rowGradeContext keeps exactly the plan\'s age, weight target and height, or none', () => {
+    const plan = { age: 61, idealBodyWeight: 78, heightCm: 180, bmi: 25, suggestions: [] } as unknown as Parameters<typeof rowGradeContext>[1];
+    const ctx = rowGradeContext({ sex: 'male' }, plan);
+    expect(ctx).toEqual({ grading: { sex: 'male' }, plan: { age: 61, idealBodyWeight: 78, heightCm: 180 } });
+    expect(Object.keys(ctx.plan!)).toEqual(['age', 'idealBodyWeight', 'heightCm']);
+    expect(rowGradeContext(null, null)).toEqual({ grading: null, plan: null });
   });
 });

@@ -24,7 +24,7 @@ import {
   rangeFault,
   waistToHeightRatio,
 } from './units';
-import { getLipidStatus } from './calculations';
+import { getLipidStatus, knownMinorOf } from './calculations';
 import { METRIC_TO_FIELD } from './mappings';
 import { certainValue, isLimitField, limitLabelValue, limitRepresentative, linesReached, type Comparator } from './lab-limits';
 
@@ -122,6 +122,22 @@ export function bpStatus(sys: number | null | undefined, dia: number | null | un
 export interface GradeContext {
   grading: Grading;
   plan: RowTargetPlan | null;
+}
+
+/** One object per answer, so a memoised cell sees the same grading until the answer changes. */
+const GRADINGS = { male: { sex: 'male' }, female: { sex: 'female' }, unknown: { sex: undefined } } as const;
+
+/** Whom My data's values are graded for, on both clients (US-62 AC48): no adult lines for a known
+ *  minor (US-07 AC6), else the person's sex, known or not. `now`: the day the age is read on. */
+export function gradingOf(person: { sex?: string | null; birthYear?: number; birthMonth?: number }, now: Date): Grading {
+  if (knownMinorOf(person, now)) return null;
+  return person.sex === 'male' || person.sex === 'female' ? GRADINGS[person.sex] : GRADINGS.unknown;
+}
+
+/** The context a My data row is graded in, on both clients (US-62 AC48): whom (`gradingOf`), and
+ *  the plan's age, weight target and validated height, or none before there is a plan. */
+export function rowGradeContext(grading: Grading, plan: RowTargetPlan | null): GradeContext {
+  return { grading, plan: plan && { age: plan.age, idealBodyWeight: plan.idealBodyWeight, heightCm: plan.heightCm } };
 }
 
 /** A saved core limit's input field, when the plan can read one (US-12 AC20). */

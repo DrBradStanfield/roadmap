@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { calculateHealthResults, knownMinorOf } from '@roadmap/health-core/calculations';
+import { calculateHealthResults } from '@roadmap/health-core/calculations';
 import { unreadableNote } from '@roadmap/health-core/readable-rows';
 import { planBasisOf } from '@roadmap/health-core/plan-basis';
+import { gradingOf } from '@roadmap/health-core/row-grade';
 import { validateHealthInputs, getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
 import { planInputsFrom, withLabEgfr, labEgfrOf } from '@roadmap/health-core/plan';
 import { type SuggestionInputs, type AlcoholAnswer, type HealthInputs, isSex } from '@roadmap/health-core/types';
@@ -50,7 +51,6 @@ import { trackProductEvent } from '../lib/server-api';
 import { observeVisibility } from '../lib/observe-visibility';
 import { onPageHide } from '../lib/page-hide';
 import type { CorrectFn } from '../lib/matrix-save';
-import type { Grading } from '../lib/blood-test-cell';
 import { SHOPIFY_SURFACE } from '../lib/build-flags';
 import { useRecordState } from '../hooks/useRecordState';
 import { useOnboarding } from '../hooks/useOnboarding';
@@ -371,10 +371,9 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
   // US-07 AC6: the form withholds its adult readings from a known minor by the
   // validated birth year and month alone, with or without a plan (Codex R1:
-  // with no height or sex the blood-test matrix still shows). Memoised: the
-  // review's cells are memo components.
-  const knownMinor = knownMinorOf(effectiveInputs);
-  const grading = useMemo<Grading>(() => (knownMinor ? null : { sex: inputs.sex }), [knownMinor, inputs.sex]);
+  // with no height or sex the blood-test matrix still shows). One object per
+  // answer, so the review's memo cells keep it (health-core gradingOf, US-62 AC48).
+  const grading = gradingOf(effectiveInputs, new Date());
 
   // Mobile tab state
   const isMobile = useIsMobile();
