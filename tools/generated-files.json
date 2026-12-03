@@ -16,6 +16,7 @@
         "packages/health-core/src/import-hints.ts",
         "packages/health-core/src/lab-limits.ts",
         "packages/health-core/src/mappings.ts",
+        "packages/health-core/src/medication-options.ts",
         "packages/health-core/src/merge.ts",
         "packages/health-core/src/merge-fields.ts",
         "packages/health-core/src/merge-rows.ts",
