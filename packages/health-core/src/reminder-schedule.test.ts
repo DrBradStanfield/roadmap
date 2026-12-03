@@ -358,7 +358,8 @@ describe('computeReminderSchedule — US-07 AC6: a known minor is due nothing', 
   // the schedule call someone a minor while the plan calls them unknown-age.
   it('a stored birth year past this year: unknown age in the plan, and the schedule is not withheld', () => {
     const now = new Date();
-    const p = profile(now.getFullYear() + 1, 1);
+    // Two years on: the cap is the year at UTC+14, so next year is in bounds from 10:00Z on 31 December.
+    const p = profile(now.getFullYear() + 2, 1);
     const f = { ...withHba1c(p), profile: { ...p, heightCm: 165 } };
     const plan = computePlan(f, now);
     expect([plan.excluded, plan.results.age, plan.results.knownMinor]).toEqual([['birthYear'], undefined, undefined]);
