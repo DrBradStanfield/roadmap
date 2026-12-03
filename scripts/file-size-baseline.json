@@ -18,7 +18,6 @@
     "packages/health-core/src/mcp-tools.ts": 559,
     "ios/engine/my-data.ts": 556,
     "widget-src/src/components/StartingInfoVitals.tsx": 555,
-    "ios/HealthRoadmap/AppleHealthMetrics/LiveMetricPage.swift": 549,
     "app/lib/chat.server.ts": 518,
     "packages/health-core/src/plan.ts": 518,
     "packages/health-core/src/mcp-tool-contract.ts": 515,
