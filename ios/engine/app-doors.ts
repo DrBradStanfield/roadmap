@@ -1,8 +1,7 @@
-// The engine doors for the iPhone app's chat and lab upload (US-52), JSON in
+// The engine doors for the iPhone app's chat (US-52), JSON in
 // and out like entry.ts's. Each is health-core's own function: the chat
-// context the web widget sends (chatContextOf), the chat history file
-// (ChatSession, over an in-memory device host the app's file fills), and the
-// lab review and save summary (lab-review.ts, bulkAppendValues).
+// context the web widget sends (chatContextOf) and the chat history file
+// (ChatSession, over an in-memory device host the app's file fills).
 import { chatContextOf } from '../../packages/health-core/src/chat-context';
 import { ChatSession } from '../../packages/health-core/src/chat-session';
 import { fileScreeningRows } from '../../packages/health-core/src/file-inputs';
@@ -10,8 +9,7 @@ import type { ApiMedication } from '../../packages/health-core/src/mappings';
 import { derivePlanInputs } from '../../packages/health-core/src/plan';
 import { currentValueRows } from '../../packages/health-core/src/blood-tests';
 import type { RecordHost } from '../../packages/health-core/src/record-host';
-import { labReview, labRows, type Extraction } from './lab-review';
-import { readRecord, readView, Refusal } from './my-data';
+import { readView, Refusal } from './my-data';
 import { checkArgs } from './contract';
 
 /** What the chat sends with a question (US-52 AC5): the widget's payload, built from the record. */
@@ -119,29 +117,4 @@ export async function eraseChatText(historyText: string | null, nowIso: string, 
   await (await ChatSession.open(host)).eraseAll();
   const body = written();
   return body == null ? null : JSON.stringify(body);
-}
-
-// --- Lab upload review -------------------------------------------------------
-
-/** What the review screen shows for the server's extraction (US-52 AC8), and
- *  for a document whether the record already holds one from `sourceFileName`, and
- *  a held metadata-only row for the original's `contentHash` (AC13d, US-14 AC4).
- *  `recordJson` '' checks no record. */
-export function labReviewJson(extractionJson: string, nowIso: string, recordJson: string, sourceFileName: string, contentHash: string, deviceId: string): string {
-  checkArgs('labReviewJson', arguments);
-  const extraction = JSON.parse(extractionJson) as Extraction;
-  // The record is read only for a document's dedup: a lab report's card never needs it.
-  // Raw, as the save dedups on it (US-65): a hidden document still holds its file name.
-  const file = recordJson && extraction.document ? readRecord(recordJson, nowIso, deviceId) : null;
-  return JSON.stringify(labReview(extraction, nowIso, file, sourceFileName || null, contentHash || null));
-}
-
-/** What saving the ticked values would do: `{ ok, summary }` or the refusal. The record is not changed.
- *  Read raw, as the save writes it (US-65), so the receipt counts what really lands. */
-export function labSaveSummaryJson(recordJson: string, extractionJson: string, refsJson: string, reportDay: string, nowIso: string, deviceId: string): string {
-  checkArgs('labSaveSummaryJson', arguments);
-  const file = readRecord(recordJson, nowIso, deviceId);
-  const rows = labRows(JSON.parse(extractionJson) as Extraction, JSON.parse(refsJson) as string[], reportDay, nowIso, file);
-  if (!rows.ok) return JSON.stringify(rows);
-  return JSON.stringify({ ok: true, summary: rows.summary });
 }

@@ -94,8 +94,6 @@ export interface Engine {
   applyEditJson(record: string, edit: string, now: string, device: string): string;
   historyJson(record: string, metric: string, now: string, device: string, unitsJson?: string): string;
   cloudOpen(provider: string, device: string, first: boolean, mergePhone: boolean): Promise<string>;
-  cloudLabImport(extraction: string, refs: string, reportDay: string, erase: string, units: string, now: string, unitsJson: string): string;
-  labSaveSummaryJson(record: string, extraction: string, refs: string, reportDay: string, now: string, device: string): string;
   cloudEdit(edit: string, erase: string, units: string, now: string, unitsJson?: string, shownLpaUnit?: string): string;
   chatEditsJson(record: string, edits: string, now: string, device: string, today: string, unitsJson?: string): string;
   cloudVisible(): string;

@@ -3,7 +3,7 @@
 // session, and answers what the app's `saved` event carries. Synthetic values, names and bytes only.
 import { describe, expect, it } from 'vitest';
 import { NO_CHOICES as NO } from '../../packages/health-core/src/upload-choices';
-import { uploadSaveJson, uploadStepJson, uploadViewJson } from './entry';
+import { newRecordJson, uploadSaveJson, uploadStepJson, uploadViewJson } from './entry';
 import { FakeDropbox, NOW, phone, recordWith, type Engine } from './cloud.test-helpers';
 import { TOO_NEW_RECORD } from './my-data';
 import { UPLOAD_LIMITS } from '../../packages/health-core/src/upload-rules';
@@ -47,6 +47,24 @@ describe('uploadSaveJson on the phone\'s record (US-52 AC8c)', () => {
     const at = async (record: string) => JSON.parse(await uploadSaveJson(MIXED, record, '', NOW, 'phone', ORIGINALS, bytesOf)) as Answer;
     expect(await at('{not json')).toMatchObject({ ok: false, reason: 'invalid-record' });
     expect(await at(JSON.stringify({ schemaVersion: 999 }))).toMatchObject({ ok: false, reason: 'record-too-new', message: TOO_NEW_RECORD });
+  });
+
+  it('US-65, US-52 AC20: a hidden active row holds its day, so the save lands no second active row there and counts what it wrote', async () => {
+    const DAY = '2026-10-01T00:00:00Z';
+    // An LDL the engine cannot read (its value is a word), active on the report's day: hidden, kept as it is.
+    const hidden = { id: 'l1', metricType: 'ldl', value: 'synthetic', recordedAt: DAY, createdAt: DAY, source: 'manual', status: 'active', correctsId: null, externalId: null };
+    const base = JSON.parse(newRecordJson(NOW, 'phone', 'en-NZ', 'Pacific/Auckland')) as RoadmapFile;
+    const start = JSON.stringify({ ...base, measurements: [hidden] });
+    const answer = JSON.parse(await uploadSaveJson(saving([read('lab', lab('2026-10-01'))]), start, '', NOW, 'phone', ORIGINALS, bytesOf)) as Answer;
+    expect(answer.ok).toBe(true);
+    const record = JSON.parse(answer.record) as RoadmapFile;
+    const onDay = (key: string) => [...record.measurements.map((m) => ({ key: m.metricType, day: m.recordedAt, status: m.status })),
+      ...record.labValues.map((l) => ({ key: l.metricName, day: l.recordedAt, status: l.status }))]
+      .filter((r) => r.key === key && r.day.startsWith('2026-10-01') && r.status === 'active');
+    // One active row per (metric, day): the hidden LDL keeps the slot; Ferritin, free, is written.
+    expect(onDay('ldl')).toHaveLength(1);
+    expect(onDay('Ferritin')).toHaveLength(1);
+    expect(answer.outcome.values).toBe(1);
   });
 
   it('with an erase but no cloud session open, refuses not-open and writes nothing (review R1)', async () => {

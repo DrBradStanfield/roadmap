@@ -1,23 +1,22 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: c509696a036c0e9c
+// contractHash: 212a066e0b6559cd
 
 import Foundation
 
 extension EngineRelease {
     /// The native bridge this binary serves: the first 16 hex digits of the SHA-256 of
     /// ios/engine/bridge-contract.json (generated from contract.ts).
-    static let bridge = "40fc97db4ca12547"
+    static let bridge = "0c254b5629ad7d96"
     /// The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json.
-    static let contractHash = "c509696a036c0e9c"
+    static let contractHash = "212a066e0b6559cd"
     /// Every door the engine must have (the contract's doors), checked by the self-test.
     static let doors = [
         "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson", "chatMessagesJson",
         "chatRecordExchangeJson", "cloudClose", "cloudEdit", "cloudErase", "cloudFlush", "cloudHidden",
-        "cloudLabImport", "cloudOpen", "cloudRefresh", "cloudVisible", "convertJson", "documentSave",
-        "erasePhoneJson", "fileNamesJson", "healthWritesJson", "historyJson", "labReviewJson", "labSaveSummaryJson",
-        "mergeJson", "newRecordJson", "numberJson", "planJson", "remindersJson", "screenJson",
-        "sectionsJson", "settledJson",
+        "cloudOpen", "cloudRefresh", "cloudVisible", "convertJson", "documentSave", "erasePhoneJson",
+        "fileNamesJson", "healthWritesJson", "historyJson", "mergeJson", "newRecordJson", "numberJson",
+        "planJson", "remindersJson", "screenJson", "sectionsJson", "settledJson",
     ]
 }
 
@@ -91,14 +90,13 @@ enum EngineEdit: Encodable, Equatable, Sendable {
     case medicationField(field: String, value: String)
     case screening(key: String, value: String)
     case customSupplement(name: String)
-    case labImport(extractionJson: String, refs: [String], reportDay: String)
     case labAdd(series: String, value: Double, day: String? = nil, unit: String? = nil)
     case labAddName(name: String, value: Double, unit: String, day: String? = nil)
     case chatEdits(part: String, edits: OpaqueJSON, today: String, seen: OpaqueJSON? = nil)
     case chatUndo(medications: [ChatMedicationRow])
 
     private enum Key: String, CodingKey {
-        case kind, sex, birthYear, birthMonth, height, heightFeet, heightInches, systolic, diastolic, day, replace, seenIds, unitSystem, alcohol, unit, metric, value, id, medicationKey, drugName, doseValue, doseUnit, supplementKey, supplementName, status, startedAt, samples, records, field, key, name, extractionJson, refs, reportDay, series, part, edits, today, seen, medications
+        case kind, sex, birthYear, birthMonth, height, heightFeet, heightInches, systolic, diastolic, day, replace, seenIds, unitSystem, alcohol, unit, metric, value, id, medicationKey, drugName, doseValue, doseUnit, supplementKey, supplementName, status, startedAt, samples, records, field, key, name, series, part, edits, today, seen, medications
     }
 
     func encode(to encoder: Encoder) throws {
@@ -168,11 +166,6 @@ enum EngineEdit: Encodable, Equatable, Sendable {
         case .customSupplement(let name):
             try json.encode("customSupplement", forKey: .kind)
             try json.encode(name, forKey: .name)
-        case .labImport(let extractionJson, let refs, let reportDay):
-            try json.encode("labImport", forKey: .kind)
-            try json.encode(extractionJson, forKey: .extractionJson)
-            try json.encode(refs, forKey: .refs)
-            try json.encode(reportDay, forKey: .reportDay)
         case .labAdd(let series, let value, let day, let unit):
             try json.encode("labAdd", forKey: .kind)
             try json.encode(series, forKey: .series)

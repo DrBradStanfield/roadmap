@@ -7,8 +7,7 @@
 import { createEmptyFile, type FileLabValue, type FileMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
-import { appendMeasurement, bulkAppendValues, correctValue, validDay } from '../../packages/health-core/src/record-edits';
-import { labRows, type Extraction } from './lab-review';
+import { appendMeasurement, correctValue, validDay } from '../../packages/health-core/src/record-edits';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
 import { stampProfile, upsertMedication, upsertSupplement } from '../../packages/health-core/src/state-edits';
 import { medicationSchema, zod3Message } from '../../packages/health-core/src/validation';
@@ -408,12 +407,6 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
     case 'medicationField':
     case 'screening':
       return applyFormEdit(file, edit, now, (next, save) => applyEdit(next, save, now));
-    case 'labImport': {
-      const rows = labRows(JSON.parse(edit.extractionJson) as Extraction, edit.refs, edit.reportDay, now, file);
-      if (!rows.ok) return rows;
-      // Only the rows the import review writes (classifyReport): none held, none refused.
-      return { ok: true, file: bulkAppendValues(file, rows.rows, now).file };
-    }
     case 'labAdd':
       return addSeriesValue(file, edit, now);
     case 'labAddName':

@@ -3,7 +3,7 @@
 // threw the whole screen call, and the person saw none of their record.
 // Synthetic values only.
 import { describe, expect, it } from 'vitest';
-import { applyEditJson, chatContextJson, healthWritesJson, historyJson, labReviewJson, labSaveSummaryJson, newRecordJson, planJson, remindersJson, screenJson } from './entry';
+import { applyEditJson, chatContextJson, healthWritesJson, historyJson, newRecordJson, planJson, remindersJson, screenJson } from './entry';
 import { unitsOf } from './unit-choices';
 
 const NOW = '2026-11-01T00:00:00.000Z';
@@ -54,18 +54,6 @@ describe('US-65: the engine opens a record with unreadable entries', () => {
     expect(JSON.parse(healthWritesJson(JSON.stringify({ ...base, profile, measurements: [h1, w2] }), NOW, 'phone'))).toEqual([]);
   });
 
-  it('the lab receipt counts what the save writes: a hidden active row holds its day', () => {
-    const extraction = { classification: 'lab_report', reportDate: '2026-10-01', values: [
-      { metric: 'ldl', valueSI: 3.1, displayValue: 3.1, displayUnit: 'mmol/L', displaySystem: 'si', confidence: 'high' },
-    ], additionalValues: [] };
-    const record = JSON.stringify({ ...base, profile, measurements: [weight, { ...weight, id: 'l1', metricType: 'ldl', value: 'synthetic' }] });
-    const receipt = JSON.parse(labSaveSummaryJson(record, JSON.stringify(extraction), JSON.stringify(['v0']), '2026-10-01', NOW, 'phone'));
-    const saved = JSON.parse(applyEditJson(record, JSON.stringify({ kind: 'labImport', extractionJson: JSON.stringify(extraction), refs: ['v0'], reportDay: '2026-10-01' }), NOW, 'phone'));
-    // The hidden row moves to a core lab row on read (US-66 AC2), still hidden, still holding its day.
-    const ldlRows = saved.ok ? JSON.parse(saved.record).labValues.filter((l: { core?: boolean; metricName: string }) => l.core === true && l.metricName === 'ldl').length : 1;
-    expect(receipt.summary.saved).toBe(ldlRows - 1);
-  });
-
   it('an unreadable unit system reads as metric for screens and for writes alike', () => {
     const record = JSON.stringify({ ...base, profile: { ...profile, unitSystem: 'synthetic' }, measurements: [weight] });
     expect(JSON.parse(screenJson(record, NOW, 'phone')).myData.unitSystem).toBe('si');
@@ -82,16 +70,6 @@ describe('US-65: the engine opens a record with unreadable entries', () => {
     const screen = JSON.parse(screenJson(record, NOW, 'phone'));
     expect(screen.myData.profile.height).toBeNull();
     expect(screen.myData.unreadableNote).toBe('2 entries in your record could not be read, so they are kept unchanged and not shown.');
-  });
-
-  it('the lab review finds a hidden held document as the save does, and shows only the extraction', () => {
-    // A metadata-only row for these bytes, hidden by a numeric title: held, never shown.
-    const doc = { id: 'd1', title: 7, type: 'clinic_letter', date: '2026-09-01', fileRef: '', contentHash: 'sha256-x', mimeType: 'application/pdf', extractedText: '', addedAt: DAY };
-    const letter = { classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [],
-      document: { classification: 'clinic_letter', title: 'Heart clinic', documentDate: '2026-09-14', contentMarkdown: '# Letter', metadata: {} } };
-    const review = JSON.parse(labReviewJson(JSON.stringify(letter), NOW, JSON.stringify({ ...base, profile, documents: [doc] }), 'Letter.pdf', 'sha256-x', 'phone'));
-    expect(review.document).toMatchObject({ title: 'Heart clinic', held: true });
-    expect(typeof review.document.title).toBe('string');
   });
 
   it('a readable record carries no line', () => {
