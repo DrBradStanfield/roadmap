@@ -34,6 +34,26 @@ describe('US-12 AC20 — reading a printed limit', () => {
     expect(limitNumber(60, 0, '>')).toBe('60');
   });
 
+  // US-21 AC25a: below 0.1, at least two significant figures, at 0 and 2 places here.
+  it.each([
+    [0.00042123, 2, '<', '0.00043'],
+    [0.00042123, 2, '>', '0.00042'],
+    [-0.04511, 0, '<', '-0.045'],
+    [1e-8, 0, '<', '0.00000001'],
+  ] as const)('US-21 AC25a: %s at %s places (%s) shows %s', (value, dp, comparator, text) => {
+    expect(limitNumber(value, dp, comparator)).toBe(text);
+  });
+
+  it.each([
+    [0.0565611, 2, '<', '0.057'],
+    [0.0565611, 2, '>', '0.056'],
+    [0.15678, 0, '<', '0.2'],
+    [0.056561123, 3, '<', '0.0566'],
+    [1.4999999, 1, '<', '1.50'],
+  ] as const)('control: %s at %s places (%s) shows %s, as on main', (value, dp, comparator, text) => {
+    expect(limitNumber(value, dp, comparator)).toBe(text);
+  });
+
   it('shows ≤ and ≥ only in display, with a space after the symbol', () => {
     expect(withComparator('60', '>')).toBe('> 60');
     expect(withComparator('5', '<=')).toBe('≤ 5');

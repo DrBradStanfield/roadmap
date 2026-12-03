@@ -45,6 +45,16 @@ describe('addLabValue (US-25 AC25)', () => {
   });
 });
 
+// US-21 AC25a: the taken-day refusal names a converted limit below 0.1 with two significant figures,
+// where it read "That test already has < 0.1 nmol/L". Synthetic values.
+describe('addLabValue — a held converted limit (US-21 AC25a)', () => {
+  it('names a held "< 2.5 ng/dL" testosterone as < 0.087 nmol/L', () => {
+    const file = record([{ ...held('t1', 'testosterone_total', 0.08675, 'nmol/L', '2026-10-01'), comparator: '<' }]);
+    expect(addLabValue(file, { metricName: 'testosterone_total', unit: 'nmol/L', value: 0.5, day: '2026-10-01' }, NOW))
+      .toMatchObject({ ok: false, reason: 'slot-occupied', message: 'That test already has < 0.087 nmol/L for that date.' });
+  });
+});
+
 // US-73 AC8 (with US-66 AC6): a vital is no lab test, and a test nothing names needs the unit it was
 // reported in, as appendLabValue refuses both (record-edits.test.ts, the MCP tools).
 describe('addLabValue — a vital\'s name or no unit (US-73 AC8)', () => {

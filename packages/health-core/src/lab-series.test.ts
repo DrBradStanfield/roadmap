@@ -2,6 +2,7 @@
 // with its symbol and is flagged on the trend, so the web draws it hollow; the iPhone leaves it off.
 import { describe, expect, it } from 'vitest';
 import { formatLabValue, labSeriesRows, mixedUnitsNote, savedLabText } from './lab-series';
+import { canonicalLabRow, LAB_CATALOG } from './lab-catalog';
 
 const NOW = new Date('2026-10-21T08:00:00.000Z');
 const lab = (id: string, value: number, recordedAt: string, extra: Record<string, unknown> = {}) => ({
@@ -92,6 +93,49 @@ describe('formatLabValue keeps two significant figures below 0.1 (US-21 AC25)', 
     const [row] = labSeriesRows([tsh('a', 0.004, '2026-10-01T00:00:00.000Z'), tsh('b', 0.03, '2026-10-10T00:00:00.000Z')], NOW);
     expect(row).toMatchObject({ latest: { value: '0.03' }, previous: '0.004' });
     expect(savedLabText(0.005, '<')).toBe('< 0.005');
+  });
+});
+
+// US-21 AC25a (Brad, Discord 2026-11-04: at least two significant figures below 0.1): a limit
+// converted into the catalogue's unit that four decimals cannot hold kept one decimal place, so
+// "< 2.5 ng/dL" testosterone (stored 0.08675 nmol/L) read "< 0.1" and "> 1.3 ng/dL" read "> 0.0".
+// It keeps two significant figures now, still rounded away from its band (US-12 AC20). Synthetic values.
+describe('US-21 AC25a: a converted limit below 0.1 keeps two significant figures', () => {
+  const testosterone = LAB_CATALOG.find((e) => e.key === 'testosterone_total')!;
+  const stored = (ngdl: number) => canonicalLabRow(testosterone, { value: ngdl, unit: 'ng/dL' })!.stored.value;
+
+  it.each([
+    ['< 2.5 ng/dL', '< 0.087', 2.5, '<'],
+    ['< 1.3 ng/dL', '< 0.046', 1.3, '<'],
+    ['≤ 1.3 ng/dL', '≤ 0.046', 1.3, '<='],
+    ['> 1.3 ng/dL', '> 0.045', 1.3, '>'],
+    ['≥ 2.5 ng/dL', '≥ 0.086', 2.5, '>='],
+    ['> 0.0012 ng/dL', '> 0.000042', 0.0012, '>'],
+  ] as const)('testosterone printed %s reads %s in nmol/L', (_, text, ngdl, comparator) => {
+    expect(savedLabText(stored(ngdl), comparator)).toBe(text);
+  });
+
+  it('control: a bound that rounds up to 0.1 reads 0.1, as formatLabValue shows a value', () => {
+    expect(savedLabText(0.09999, '<')).toBe('< 0.1');
+    expect(formatLabValue(0.09999)).toBe('0.1');
+  });
+
+  it.each([
+    [0.005, '<', '< 0.005'],
+    [0.0347, '<', '< 0.0347'],
+    [20, '<', '< 20'],
+    [60, '>', '> 60'],
+    [0.15678, '<', '< 0.2'],
+    [0.15678, '>', '> 0.1'],
+  ] as const)('control: a bound of %s (%s) reads %s, as on main', (value, comparator, text) => {
+    expect(savedLabText(value, comparator)).toBe(text);
+  });
+
+  it('the rows both apps draw show the converted limit with two figures', () => {
+    const row = (id: string, value: number, recordedAt: string) =>
+      ({ id, metricName: 'testosterone_total', value, unit: 'nmol/L', recordedAt, comparator: '<' as const });
+    const [drawn] = labSeriesRows([row('a', stored(1.3), '2026-10-01T00:00:00.000Z'), row('b', stored(2.5), '2026-10-10T00:00:00.000Z')], NOW);
+    expect(drawn).toMatchObject({ latest: { value: '< 0.087' }, previous: '< 0.046' });
   });
 });
 
