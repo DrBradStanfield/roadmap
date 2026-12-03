@@ -25,7 +25,8 @@ enum SystolicAdvance: Equatable {
         case pauseEnded(systolic: String, focused: Bool)
     }
 
-    /// The web's pause (`useAutoAdvance`, 800 ms).
+    /// health-core's ADVANCE_PAUSE_MS, the web's pause (`useAutoAdvance`); pinned by
+    /// SharedConstantsTableTests (US-25 AC42).
     static let pause = Duration.milliseconds(800)
 
     /// The state that follows, and whether the focus moves to the diastolic now.

@@ -24,6 +24,8 @@ export type MetricTypeValue = typeof METRIC_TYPES[number];
  *  takes the new year. */
 const latestYear = () => Number(latestDayOnEarth(new Date()).slice(0, 4));
 const notFutureYear = (year: number) => year <= latestYear();
+/** The earliest birth year taken; the iPhone's picker copy is pinned by __fixtures__/shared-constants.json (US-25 AC42). */
+export const BIRTH_YEAR_MIN = 1900;
 
 /** What counts as a valid dated point (YYYY-MM-DD), shared with the server-side sanitizer. Lives
  *  here, not in measurement-history.ts, which imports this module through mappings.ts. */
@@ -55,7 +57,7 @@ export const healthInputSchema = z.object({
   // Optional birth info
   birthYear: z
     .number()
-    .min(1900, 'Birth year must be after 1900')
+    .min(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`)
     .refine(notFutureYear, 'Birth year cannot be in the future')
     .optional(),
   birthMonth: z
@@ -341,7 +343,7 @@ export const profileUpdateSchema = z.object({
   birthYear: z
     .number()
     .int()
-    .min(1900, 'Birth year must be after 1900')
+    .min(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`)
     .refine(notFutureYear, 'Birth year cannot be in the future')
     .optional(),
   birthMonth: z
@@ -407,7 +409,7 @@ export type DocumentType = typeof DOCUMENT_TYPES[number];
  * boundary values slightly outside SI ranges, causing false rejections.
  */
 const IDENTITY_FIELD_RANGES: Record<string, { min: number; max: number }> = {
-  birthYear: { min: 1900, get max() { return latestYear(); } },
+  birthYear: { min: BIRTH_YEAR_MIN, get max() { return latestYear(); } },
   birthMonth: { min: 1, max: 12 },
   systolicBp: { min: 60, max: 250 },
   diastolicBp: { min: 40, max: 150 },
