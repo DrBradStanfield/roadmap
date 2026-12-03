@@ -515,18 +515,18 @@ describe('US-06 AC5: the vitals matrix takes its weight and waist targets from t
     expect(await matrixTarget(view.container, 'Weight')).toBe(`Target: ${ibw}`);
     // At 178 cm the plan's ratio rounds to 0.50 from 88.11 cm: 88 cm is
     // healthy and 89 cm elevated, so the label is the first elevated value.
-    expect(await matrixTarget(view.container, 'Waist Circumference')).toBe('Target: <89 cm');
+    expect(await matrixTarget(view.container, 'Waist')).toBe('Target: <89 cm');
   });
 
   /** The status ticks on the waist row. */
   const waistTicks = (container: HTMLElement) => Array.from(
-    Array.from(container.querySelectorAll('.bt-row')).find((r) => r.textContent?.includes('Waist Circumference'))
+    Array.from(container.querySelectorAll('.bt-row')).find((r) => r.textContent?.includes('Waist'))
       ?.querySelectorAll('.bt-status-tick') ?? [],
   ).map((t) => t.className.replace('bt-status-tick ', ''));
 
   it('a waist of 88.6 cm at 178 cm is 0.50 to the plan, so the matrix flags it too', async () => {
     const view = await guestWith({ sex: 'male', weight: 82.4, waist: 88.6 }); // WHtR 0.4978, 0.50 rounded
-    expect(await matrixTarget(view.container, 'Waist Circumference')).toBe('Target: <89 cm');
+    expect(await matrixTarget(view.container, 'Waist')).toBe('Target: <89 cm');
     await waitFor(() => expect(planGlp1(view.container)).toContain('elevated waist-to-height ratio'));
     await waitFor(() => expect(waistTicks(view.container)).toContain('bt-status-warn'));
     expect(waistTicks(view.container)).not.toContain('bt-status-ok');
@@ -534,7 +534,7 @@ describe('US-06 AC5: the vitals matrix takes its weight and waist targets from t
 
   it('a waist of 87.9 cm at 178 cm is healthy to the plan and the matrix', async () => {
     const view = await guestWith({ sex: 'male', weight: 82.4, waist: 87.9 }); // WHtR 0.4938
-    expect(await matrixTarget(view.container, 'Waist Circumference')).toBe('Target: <89 cm');
+    expect(await matrixTarget(view.container, 'Waist')).toBe('Target: <89 cm');
     await waitFor(() => expect(waistTicks(view.container)).toContain('bt-status-ok'));
     expect(planGlp1(view.container)).toBeUndefined();
   });
@@ -542,7 +542,7 @@ describe('US-06 AC5: the vitals matrix takes its weight and waist targets from t
   it('a height the plan sets aside as invalid gives the matrix no weight or waist target', async () => {
     const view = await guestWith({ sex: 'male', height: 260, weight: 80, waist: 85, lipids: { ldl: 2 } }); // above the 250 cm bound; the blood test opens the whole form
     expect(await matrixTarget(view.container, 'Weight')).toBe('Set height to see target');
-    expect(await matrixTarget(view.container, 'Waist Circumference')).toBe('Set height to see target');
+    expect(await matrixTarget(view.container, 'Waist')).toBe('Set height to see target');
   });
 });
 
@@ -608,7 +608,7 @@ describe('US-07 AC6: the form withholds its medicine wording when the plan does'
       localStorage.setItem('health_roadmap_data', SAVED_WEIGHT_MIRROR); // opens the vitals matrix at mount
       const view = await guestWith(MINOR);
       await waitFor(() => expect(planCard(view.container, 'This plan is built for adults')).toBeDefined());
-      await waitFor(() => expect(vitalsRow(view.container, 'Waist Circumference')?.querySelector('.bt-ref-label')?.textContent).toMatch(/^Target: </));
+      await waitFor(() => expect(vitalsRow(view.container, 'Waist')?.querySelector('.bt-ref-label')?.textContent).toMatch(/^Target: </));
 
       const weight = vitalsRow(view.container, 'Weight')!;
       expect(weight.querySelector('.bt-ref-label')).toBeNull();

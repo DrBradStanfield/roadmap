@@ -118,7 +118,7 @@ describe('US-02 AC9: a vitals range error waits while more digits could fix it',
 
   it('a waist of "4" (on the way to 40-something) says nothing until the cell is left', () => {
     const view = renderVitals();
-    const waist = draftOf(view.container, 'Waist Circumference');
+    const waist = draftOf(view.container, 'Waist');
     act(() => waist.focus());
     fireEvent.change(waist, { target: { value: '4' } });
     expect(cellErrors(view.container)).toEqual([]);
@@ -129,7 +129,7 @@ describe('US-02 AC9: a vitals range error waits while more digits could fix it',
 
   it('a waist of "3" can never fit and says so at once', () => {
     const view = renderVitals();
-    const waist = draftOf(view.container, 'Waist Circumference');
+    const waist = draftOf(view.container, 'Waist');
     act(() => waist.focus());
     fireEvent.change(waist, { target: { value: '3' } });
     expect(cellErrors(view.container)).toEqual(['Min 40 cm']);

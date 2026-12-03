@@ -1106,7 +1106,7 @@ describe('PR 518 review: refused and erased records', () => {
   it('adversary R2 (US-02 AC5): a waist of 3 in the vitals grid, never saved, survives another device\'s change re-read', async () => {
     const view = await open();
     await completeWithGrids(view);
-    const waist = gridDraft(view, 'Waist Circumference');
+    const waist = gridDraft(view, 'Waist');
     type(waist, '3');
     leave(waist);
     await wait(700); // the grid's commit on leaving skips it
@@ -1114,7 +1114,7 @@ describe('PR 518 review: refused and erased records', () => {
     await flushRoadmapStore();
     await act(async () => { window.dispatchEvent(new Event(REMOTE_CHANGED_EVENT)); });
     await wait(300);
-    expect(gridDraft(view, 'Waist Circumference').value).toBe('3');
+    expect(gridDraft(view, 'Waist').value).toBe('3');
     expect(gridErrors(view)).toContain('Min 40 cm');
     expect((await recordOnDisk()).measurements.filter((m) => m.metricType === 'waist')).toEqual([]);
   });
@@ -1176,7 +1176,7 @@ describe('PR 518 Codex re-check', () => {
   it('R4: a waist of 3 left in the vitals grid goes when another device erases the record', async () => {
     const view = await open();
     await completeWithGrids(view);
-    const waist = gridDraft(view, 'Waist Circumference');
+    const waist = gridDraft(view, 'Waist');
     type(waist, '3');
     leave(waist);
     await wait(700);
@@ -1196,7 +1196,7 @@ describe('PR 518 Codex re-check', () => {
     await waitFor(() => expect(fullForm(view)).toBe(false), { timeout: 3000 });
     // The erased record's onboarding again: the old draft must not come back.
     await completeWithGrids(view);
-    expect(gridDraft(view, 'Waist Circumference').value).toBe('');
+    expect(gridDraft(view, 'Waist').value).toBe('');
     expect(gridErrors(view)).not.toContain('Min 40 cm');
   });
 });

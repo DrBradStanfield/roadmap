@@ -969,7 +969,7 @@ describe('US-16 AC1 (R1): a chat waist or pressure sent before the whole form mo
   const rowsOn = async (metric: string) => (await recordOnDisk()).measurements.filter((m) => m.metricType === metric);
 
   it.each([
-    ['a waist', [{ field: 'waistCm', displayValue: 91 }], 'Waist Circumference', ['91'], ['waist']],
+    ['a waist', [{ field: 'waistCm', displayValue: 91 }], 'Waist', ['91'], ['waist']],
     ['a blood pressure pair', [{ field: 'systolicBp', displayValue: 120 }, { field: 'diastolicBp', displayValue: 80 }], 'Blood pressure', ['120', '80'], ['systolic_bp', 'diastolic_bp']],
   ])('%s from the chat at stage 2: the open form shows it in the grid, unsaved, and a weight blur saves none of it', async (_what, edits, label, shownValues, metrics) => {
     const view = await open();
@@ -1005,7 +1005,7 @@ describe('US-16 AC1 (R1): a chat waist or pressure sent before the whole form mo
     await wait(50); // the sex answer's reveal focuses the month, as a person's next tap would follow it
     birth(view, '5', '1975'); // the last answer
     await waitFor(() => expect(fullForm(view)).toBe(true));
-    const cell = () => vitalsRow(view, 'Waist Circumference')!.querySelector<HTMLInputElement>('.bt-cell-draft input')!;
+    const cell = () => vitalsRow(view, 'Waist')!.querySelector<HTMLInputElement>('.bt-cell-draft input')!;
     await waitFor(() => expect(cell().value).toBe('91'));
     const focus = () => (document.activeElement === cell() ? 'the grid cell'
       : document.activeElement?.matches('.mh-ready-title') ? 'the landing' : document.activeElement?.tagName);

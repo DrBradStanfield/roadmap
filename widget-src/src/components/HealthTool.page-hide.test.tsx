@@ -210,7 +210,7 @@ describe.each(SEQUENCES.map(sequence => ({ label: name(sequence), sequence })))(
 
   it(`US-03 AC5: a hide while an upload's start is still saving the drafts loses nothing and writes the value once`, async () => {
     const view = await page();
-    typeInto(row(vitalsMatrix(view), 'Waist Circumference').querySelector('.bt-cell-draft input') as HTMLInputElement, '90');
+    typeInto(row(vitalsMatrix(view), 'Waist').querySelector('.bt-cell-draft input') as HTMLInputElement, '90');
     typeHeight(view, '182');
     let started!: Promise<void>;
     act(() => { started = upload.onStart!(); }); // the drafts' commits begin, not awaited

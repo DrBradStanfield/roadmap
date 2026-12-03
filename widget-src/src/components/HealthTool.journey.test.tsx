@@ -508,15 +508,15 @@ describe('US-03 AC3: two cells for one test on one day are an error, never a pic
   it('in the vitals matrix', async () => {
     const view = await returningGuest();
     const vitals = vitalsMatrix(view.container);
-    typeInto(backfillInput(vitals, 'Waist Circumference'), '91');
+    typeInto(backfillInput(vitals, 'Waist'), '91');
     pickDraftDate(vitals, '2026-09-01');
-    typeInto(draftInput(vitals, 'Waist Circumference'), '90');
+    typeInto(draftInput(vitals, 'Waist'), '90');
     press(view.container.querySelector('.bt-timeline-title') as HTMLElement); // on to the blood tests
     await wait(1000);
     expect(await rowsOf('waist')).toEqual([]);
-    expect(within(row(vitalsMatrix(view.container), 'Waist Circumference')).getAllByText(SAME_SLOT)).toHaveLength(2);
+    expect(within(row(vitalsMatrix(view.container), 'Waist')).getAllByText(SAME_SLOT)).toHaveLength(2);
 
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), ''); // the column's is right
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), ''); // the column's is right
     press(view.container.querySelector('.bt-timeline-title') as HTMLElement);
     await waitFor(async () => expect(await activeOn('waist')).toEqual([[91, '2026-09-01']]));
   });
@@ -809,14 +809,14 @@ describe('US-16 AC1: before the whole form, one chat reply\'s edits all wait', (
     const view = render(<HealthTool />);
     await shown(view.container, '#weightKg');
     propose({ weightKg: 84, waistCm: 90 });
-    await waitFor(() => expect(draftInput(vitalsMatrix(view.container), 'Waist Circumference').value).toBe('90'));
+    await waitFor(() => expect(draftInput(vitalsMatrix(view.container), 'Waist').value).toBe('90'));
     expect(chat.context?.weightKg).toBe(84);
 
     savePdf(view);
     await waitFor(async () => expect(await activeOn('weight')).toEqual([[84, localToday()]]));
     await wait(300);
     expect(await activeOn('waist')).toEqual([]);
-    expect(draftInput(vitalsMatrix(view.container), 'Waist Circumference').value).toBe('90');
+    expect(draftInput(vitalsMatrix(view.container), 'Waist').value).toBe('90');
   });
 });
 
@@ -893,14 +893,14 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
     expect(chat.context?.waistCm).toBeUndefined();
 
     await typeAndLeave(box, '84'); // the last answer: the whole form opens
-    await waitFor(() => expect(draftInput(vitalsMatrix(view.container), 'Waist Circumference').value).toBe('90'));
+    await waitFor(() => expect(draftInput(vitalsMatrix(view.container), 'Waist').value).toBe('90'));
     await waitFor(async () => expect(await activeOn('weight')).toEqual([[84, localToday()]]));
     await wait(200);
     expect(chat.context?.waistCm).toBeUndefined();
     expect(await rowsOf('waist')).toEqual([]);
 
     // Positive control (H409): confirmed, the same waist saves and reaches the chat, so both checks above can see it.
-    const cell = draftInput(vitalsMatrix(view.container), 'Waist Circumference');
+    const cell = draftInput(vitalsMatrix(view.container), 'Waist');
     press(cell);
     fireEvent.keyDown(cell, { key: 'Enter' });
     await waitFor(async () => expect(await activeOn('waist')).toEqual([[90, localToday()]]));
@@ -923,15 +923,15 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
 
     await typeAndLeave(box, '84'); // the last answer: the whole form opens
     const vitals = () => vitalsMatrix(view.container);
-    await waitFor(() => expect(draftInput(vitals(), 'Waist Circumference').value).toBe('90'));
+    await waitFor(() => expect(draftInput(vitals(), 'Waist').value).toBe('90'));
     expect([bpHalf(vitals(), 'Systolic').value, bpHalf(vitals(), 'Diastolic').value]).toEqual(['120', '80']);
     await wait(300);
     expect([...await rowsOf('waist'), ...await rowsOf('systolic_bp'), ...await rowsOf('diastolic_bp')]).toEqual([]);
     expect(chat.context?.waistCm).toBeUndefined();
 
     // Positive control (H409): confirmed, the same waist saves and reaches the chat, so the checks above can see it.
-    press(draftInput(vitals(), 'Waist Circumference'));
-    fireEvent.keyDown(draftInput(vitals(), 'Waist Circumference'), { key: 'Enter' });
+    press(draftInput(vitals(), 'Waist'));
+    fireEvent.keyDown(draftInput(vitals(), 'Waist'), { key: 'Enter' });
     await waitFor(async () => expect(await activeOn('waist')).toEqual([[90, localToday()]]));
     await waitFor(() => expect(chat.context?.waistCm).toBe(90));
   });
@@ -954,7 +954,7 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
     await addMeasurement('ldl', 3.0, '2026-09-01', getShownErase());
     remoteChange();
     const vitals = () => vitalsMatrix(view.container);
-    await waitFor(() => expect(draftInput(vitals(), 'Waist Circumference').value).toBe('90'));
+    await waitFor(() => expect(draftInput(vitals(), 'Waist').value).toBe('90'));
     expect([bpHalf(vitals(), 'Systolic').value, bpHalf(vitals(), 'Diastolic').value]).toEqual(['120', '80']);
   });
 });
@@ -963,7 +963,7 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
   it('the vitals matrix commits when you leave it, never while you move between its cells', async () => {
     const view = await returningGuest();
     const vitals = vitalsMatrix(view.container);
-    typeInto(draftInput(vitals, 'Waist Circumference'), '90');
+    typeInto(draftInput(vitals, 'Waist'), '90');
     typeInto(bpHalf(vitals, 'Systolic'), '120');
     typeInto(bpHalf(vitals, 'Diastolic'), '80');
     await wait(5000);
@@ -981,17 +981,17 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
   // from the device and from the cloud.
   it('the page hiding mid-entry writes nothing; the draft is there when it comes back, and after a reload', async () => {
     const view = await returningGuest();
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), '90');
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), '90');
     hidePage();
     await wait(5000);
     expect(await rowsOf('waist')).toEqual([]);
     showPage();
-    expect(draftInput(vitalsMatrix(view.container), 'Waist Circumference').value).toBe('90');
+    expect(draftInput(vitalsMatrix(view.container), 'Waist').value).toBe('90');
 
     view.unmount(); // the phone had put the page away for good: it loads again
     const again = render(<HealthTool />);
     await shown(again.container, '.bt-vitals-card');
-    expect(draftInput(vitalsMatrix(again.container), 'Waist Circumference').value).toBe('90');
+    expect(draftInput(vitalsMatrix(again.container), 'Waist').value).toBe('90');
 
     // The same for the blood tests, the waist still waiting in its draft.
     typeInto(draftInput(bloodMatrix(again.container), 'LDL Cholesterol'), '3.2');
@@ -1002,7 +1002,7 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
     const third = render(<HealthTool />);
     await shown(third.container, '.bt-vitals-card');
     expect(draftInput(bloodMatrix(third.container), 'LDL Cholesterol').value).toBe('3.2');
-    expect(draftInput(vitalsMatrix(third.container), 'Waist Circumference').value).toBe('90');
+    expect(draftInput(vitalsMatrix(third.container), 'Waist').value).toBe('90');
     expect([...await rowsOf('waist'), ...await rowsOf('ldl')]).toEqual([]);
   });
 
@@ -1048,13 +1048,13 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
   // screen: what was typed never commits, and never corrects the new value.
   it('a value typed into a cell another device filled since is never committed over it', async () => {
     const view = await returningGuest(); // 2026-09-01 holds a weight; its waist cell is empty
-    typeInto(backfillInput(vitalsMatrix(view.container), 'Waist Circumference'), '91');
+    typeInto(backfillInput(vitalsMatrix(view.container), 'Waist'), '91');
     hidePage();
     await wait(1000);
     showPage();
     await addMeasurement('waist', 88, '2026-09-01', getShownErase()); // a connector, meanwhile
     remoteChange();
-    await waitFor(() => expect(backfillInput(vitalsMatrix(view.container), 'Waist Circumference')).toBeNull());
+    await waitFor(() => expect(backfillInput(vitalsMatrix(view.container), 'Waist')).toBeNull());
 
     typeInto(draftInput(vitalsMatrix(view.container), 'Weight'), '84');
     press(view.container.querySelector('.bt-timeline-title') as HTMLElement); // leave
@@ -1084,9 +1084,9 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
   // display's precision, and saved the rounded number.
   it('the vitals draft keeps what was typed, and saves that number', async () => {
     const view = await returningGuest();
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), '90.4');
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), '90.4');
     await wait(50);
-    expect(draftInput(vitalsMatrix(view.container), 'Waist Circumference').value).toBe('90.4');
+    expect(draftInput(vitalsMatrix(view.container), 'Waist').value).toBe('90.4');
     press(view.container.querySelector('.bt-timeline-title') as HTMLElement);
     await waitFor(async () => expect(await activeOn('waist')).toEqual([[90.4, localToday()]]));
   });
@@ -1107,7 +1107,7 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
   });
 
   it.each([
-    ['Waist Circumference', 'waist', '90.4', 90.4],
+    ['Waist', 'waist', '90.4', 90.4],
     ['Weight', 'weight', '84', 84],
   ])('%s typed, switched to the other unit and back, reads as typed and saves exactly that', async (label, metric, typed, saved) => {
     const view = await returningGuest();
@@ -1187,7 +1187,7 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
   // vitals draft restored from the device waited through the extraction.
   it('starting a lab upload commits a vitals draft restored from the device, before any file is read', async () => {
     const view = await returningGuest();
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), '90');
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), '90');
     hidePage();
     await wait(500);
     showPage();
@@ -1208,11 +1208,11 @@ describe('leftover form state never writes a value', () => {
   it('correct today\'s waist to 92, then Save as PDF: 92 stays', async () => {
     const view = await returningGuest();
     typeInto(draftInput(vitalsMatrix(view.container), 'Weight'), '84');
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), '90');
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), '90');
     press(view.container.querySelector('.bt-timeline-title') as HTMLElement); // leave: saved under today
     await waitFor(async () => expect(await activeOn('waist')).toEqual([[90, localToday()]]));
 
-    const editor = openEditor(row(vitalsMatrix(view.container), 'Waist Circumference'), 'last');
+    const editor = openEditor(row(vitalsMatrix(view.container), 'Waist'), 'last');
     fireEvent.change(editor, { target: { value: '92' } });
     fireEvent.keyDown(editor, { key: 'Enter' });
     await waitFor(async () => expect(await activeOn('waist')).toEqual([[92, localToday()]]));
@@ -1228,7 +1228,7 @@ describe('leftover form state never writes a value', () => {
     await addMeasurement('waist', 90, localToday(), getShownErase());
     const view = await secondVisit();
     pickDraftDate(vitalsMatrix(view.container), '2026-08-20');
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), '95');
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), '95');
     typeInto(draftInput(vitalsMatrix(view.container), 'Weight'), '1'); // on its way to a number; not one yet
 
     savePdf(view); // the press leaves the matrix: its valid cells are saved
@@ -1503,7 +1503,7 @@ describe('US-03 AC1: the New column\'s day', () => {
     await guest({ weight: 82 });
     await addMeasurement('hdl', 1.4, RIGHT_DAY, getShownErase()); // a saved column with an empty LDL cell
     const first = await secondVisit(); // 1 Sep holds a weight; its waist cell is empty
-    typeInto(backfillInput(vitalsMatrix(first.container), 'Waist Circumference'), '91');
+    typeInto(backfillInput(vitalsMatrix(first.container), 'Waist'), '91');
     typeInto(backfillInput(bloodMatrix(first.container), 'LDL Cholesterol'), '3.1');
     hidePage(); // put away for the night: both drafts wait on the device
     await wait(500);
@@ -1769,7 +1769,7 @@ describe('US-11: an erase made here', () => {
     vi.spyOn(window, 'alert').mockImplementation(() => {});
     fireEvent.click(deleteButton());
     await adapter.reached;
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), '90');
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), '90');
     leaveVitals(view.container); // the matrix commits as you leave it
     await wait(1500);
     release();
@@ -1961,8 +1961,8 @@ describe('US-03 AC3, US-04 AC1, US-07 AC5: the number a matrix shows, typed agai
     ['LDL at its line, entered in mmol/L, viewed in mg/dL', 'ldl', 'LDL Cholesterol', 1.4, 'conventional'],
     ['ApoB just below its line, entered in g/L, viewed in mg/dL', 'apob', 'ApoB', 0.498, 'conventional'],
     ['ApoB just above its line, entered in g/L, viewed in mg/dL', 'apob', 'ApoB', 0.503, 'conventional'],
-    ['a waist just below its line at 178 cm tall, entered in cm, viewed in inches', 'waist', 'Waist Circumference', 88.1, 'conventional'],
-    ['a waist just above its line at 178 cm tall, entered in inches, viewed in cm', 'waist', 'Waist Circumference', toCanonicalValue('waist', 34.7, 'conventional'), 'si'],
+    ['a waist just below its line at 178 cm tall, entered in cm, viewed in inches', 'waist', 'Waist', 88.1, 'conventional'],
+    ['a waist just above its line at 178 cm tall, entered in inches, viewed in cm', 'waist', 'Waist', toCanonicalValue('waist', 34.7, 'conventional'), 'si'],
   ] as const;
 
   /** The guest's one saved value on RIGHT_DAY, its matrix in the unit to view. */

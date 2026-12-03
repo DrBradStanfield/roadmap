@@ -56,9 +56,9 @@ describe('US-04 AC1: a typed cell losing the focus clears only its own mark', ()
       .find((r) => r.querySelector('.bt-name-label')?.textContent === label)!.querySelector('.bt-cell-draft input') as HTMLInputElement;
     press(draft('Weight'));
     act(() => { prefillRef.current!('waist', 90, 'si', null); });
-    expect(draft('Waist Circumference').className).toContain('bt-input-active');
+    expect(draft('Waist').className).toContain('bt-input-active');
     act(() => draft('Weight').blur());
-    expect(draft('Waist Circumference').className).toContain('bt-input-active');
+    expect(draft('Waist').className).toContain('bt-input-active');
   });
 });
 
