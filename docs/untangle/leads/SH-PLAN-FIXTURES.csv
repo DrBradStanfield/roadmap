@@ -1,2 +1,2 @@
 id,section,title,status,evidence,pr,durability_check,needs_brad
-SH-PLAN-FIXTURES,S6 record edits and iPhone engine,Plan test records copied My data's builders,in progress,"2026-12-04: plan-records.fixture.ts imports NOW, at, apply, decade and sparseWoman from my-data-records.fixture.ts; every characterisation snapshot unchanged.",,the five characterisation tests that read the fixtures,
+SH-PLAN-FIXTURES,S6 record edits and iPhone engine,Plan test records copied My data's builders,in progress,"2026-12-04: plan-records.fixture.ts imports NOW, at, apply, decade and sparseWoman from my-data-records.fixture.ts; every characterisation snapshot unchanged.",2498,the five characterisation tests that read the fixtures,
