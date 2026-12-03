@@ -1,0 +1,372 @@
+/* US-05 AC2: Lp(a)'s three units, one segmented pill in the chip's place.
+   Doubled classes hold off the storefront theme's global button rules. */
+.bt-unit-segments {
+  align-self: flex-start;
+  display: inline-flex;
+  margin-top: 3px;
+  border: 1px solid var(--bt-ink-200);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bt-ink-50);
+  /* The review table is portaled outside .health-tool; without this the
+     pill takes the storefront theme's font there. */
+  font-family: var(--font-family-base);
+}
+.bt-unit-segment.bt-unit-segment {
+  margin: 0;
+  min-height: 24px; /* WCAG 2.2 2.5.8: each target at least 24×24 */
+  min-width: 24px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--bt-ink-500);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bt-unit-segment.bt-unit-segment + .bt-unit-segment {
+  border-left: 1px solid var(--bt-ink-200);
+}
+.bt-unit-segment.bt-unit-segment--active {
+  background: var(--color-brand);
+  color: var(--bt-ink-900); /* 5.82:1 on the brand; white was 3.18:1 (WCAG 1.4.3 asks 4.5:1) */
+  cursor: default;
+}
+.bt-unit-segment.bt-unit-segment:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -2px;
+}
+.bt-unit-segment.bt-unit-segment--active:focus-visible {
+  outline-color: #fff;
+}
+.bt-ref-label {
+  font-size: 9px;
+  color: var(--bt-ink-400);
+  margin-top: 3px;
+  line-height: 1.2;
+}
+
+.bt-cell-value {
+  /* flex shorthand sets an explicit basis so empty-content divs (matrix
+     .bt-cell-empty) hold their width — flex-shrink:0 alone isn't enough
+     since basis defaults to content size. */
+  flex: 0 0 var(--bt-value-w);
+  /* `min-width: 0` is critical: without it, iOS WebKit treats the
+     intrinsic min-content of an empty <input type="text"> (~20-char
+     default `size` ≈ 280px) as the cell's lower bound, ballooning empty
+     cells past their flex-basis. With one all-empty row (ApoB) sharing a
+     scroller with rows of buttons, the empty row stretches to ~3× the
+     others' width and forces the single scroll context to take on its
+     width — visible as huge empty space on the right of every row. */
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border-left: 1px solid var(--bt-ink-100);
+  background: transparent;
+}
+.bt-cell-pinned {
+  background: var(--bt-ink-50);
+  border-left-color: var(--bt-ink-200);
+}
+
+/* Clickable saved-value cell: click → in-place correction form. */
+.bt-cell-clickable {
+  /* Reset default <button> top/right/bottom borders. `border-left` is left
+     untouched so the 1px left divider inherited from .bt-cell-value stays —
+     otherwise clickable cells render 1px narrower than non-clickable ones
+     and rows with different mixes of clickable/backfill cells get different
+     scroll widths, which breaks column alignment after sync. */
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.bt-cell-clickable:hover {
+  background: var(--bt-ink-100);
+}
+.bt-cell-clickable:focus-visible {
+  outline: 2px solid var(--color-primary, #0066cc);
+  outline-offset: -2px;
+}
+.bt-cell-clickable.bt-cell-pinned:hover {
+  background: var(--bt-ink-200);
+}
+.bt-cell-correcting {
+  background: var(--bt-ink-100);
+}
+.bt-cell-date .bt-date-day,
+.bt-cell-draft-date .bt-date-day {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--bt-ink-500);
+  line-height: 1.2;
+}
+.bt-cell-draft-date .bt-date-day {
+  color: var(--color-brand-text);
+}
+.bt-cell-date .bt-date-year,
+.bt-cell-draft-date .bt-date-year {
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--bt-ink-400);
+  margin-top: 1px;
+  line-height: 1.2;
+}
+.bt-cell-draft-date .bt-date-year {
+  color: var(--color-brand-text);
+}
+.bt-cell-draft-date {
+  border-left: 2px solid var(--color-brand);
+  background: var(--bt-brand-tint);
+  cursor: pointer;
+  /* `font: inherit` is critical — without it browsers apply default <button>
+     font (often a system UI face) which doesn't match the surrounding date
+     cells rendered as <div>. */
+  font: inherit;
+  position: relative;
+  border-top: none;
+  border-right: none;
+  border-bottom: none;
+}
+.bt-cell-draft-date .bt-draft-date-year-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 1px;
+}
+.bt-cell-draft-date .bt-draft-date-icon { color: var(--color-brand-text); }
+.bt-cell-draft-date svg { color: var(--color-brand-text); flex-shrink: 0; }
+.bt-draft-date-icon { margin-top: 2px; }
+.bt-date-hidden-icon {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  border: none;
+}
+.bt-date-hidden-icon::-webkit-calendar-picker-indicator { display: none; }
+/* US-04 AC5: a saved blood test's date header is a button that picks the day
+   to move the test to. Reset like .bt-cell-clickable, so it keeps the 1px
+   left divider and the column widths stay aligned. */
+.bt-cell-movable {
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  position: relative;
+  cursor: pointer;
+}
+.bt-cell-movable.bt-cell-pinned { background: var(--bt-ink-50); }
+.bt-cell-movable:hover:not(:disabled) { background: var(--bt-ink-100); }
+.bt-cell-movable:disabled { cursor: default; opacity: 0.5; }
+.bt-cell-movable .bt-draft-date-year-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 1px;
+}
+.bt-cell-movable .bt-draft-date-icon { color: var(--bt-ink-400); }
+.bt-move-panel { margin: 12px 0 0; }
+.bt-move-panel p { margin: 0; }
+.bt-move-rows { margin: 6px 0 0; padding-left: 18px; }
+.bt-move-clash { border: 0; margin: 8px 0 0; padding: 0; min-width: 0; }
+.bt-move-clash legend { padding: 0; }
+.bt-move-clash label { display: block; }
+.bt-move-status { margin: 8px 0 0; font-size: 12.5px; }
+/* The draft column's first line (US-03): "New", so it never reads as a
+   second copy of a saved column's date. */
+.bt-cell-draft-date .bt-draft-label {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--color-brand-text);
+  line-height: 1.2;
+}
+
+.bt-value-num {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bt-ink-900);
+  line-height: 1.1;
+}
+
+.bt-status-tick {
+  width: 14px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: transparent;
+  opacity: 0.85;
+}
+/* Min-height slot so swapping a tick for an error message doesn't shift the
+   input above. Min (not fixed) so a wrapped error message can extend down. */
+.bt-cell-foot {
+  min-height: var(--bt-foot-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+/* Both blood pressure halves wrong: each error on its own line (US-13 AC10). */
+.bt-vitals-bp-inputs + .bt-cell-foot { flex-direction: column; }
+.bt-status-tick.bt-status-ok    { background: var(--bt-ok); }
+.bt-status-tick.bt-status-warn  { background: var(--bt-warn); }
+.bt-status-tick.bt-status-bad   { background: var(--bt-bad); }
+.bt-status-tick.bt-status-none  { background: transparent; }
+
+.bt-cell-input {
+  border-left: 2px solid var(--color-brand);
+  background: var(--bt-brand-tint);
+  gap: 4px;
+}
+.bt-cell-backfill {
+  /* Same look as a value cell with no entered value yet */
+}
+
+.bt-input {
+  width: 90%;
+  /* Pair with `.bt-cell-value { min-width: 0 }`; on iOS WebKit an
+     unconstrained <input>'s intrinsic min-content otherwise overrides
+     the cell's flex-basis. */
+  min-width: 0;
+  border: none;
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  padding: 2px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bt-ink-900);
+  text-align: center;
+  outline: none;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+/* Defensive reset against storefront-theme `input` styling leaking in.
+   The Horizon theme's base.css draws a box on every input — `border-radius:
+   var(--style-border-radius-inputs)` (4px), `background-color:
+   var(--color-input-background)` (white), and `border-color:
+   var(--color-input-border)` (which recolors our 1px transparent bottom
+   border to a visible line). That turns these flush matrix cells into white
+   rounded "bubbles". The doubled `.bt-input.bt-input` selector (specificity
+   0,2,0) out-weighs the theme's `input:not([type=checkbox],[type=radio])`
+   (0,1,1) so the box never draws. The `.bt-input-active`/`.bt-input-error`
+   rules below are also two-class and later in source order, so the focus +
+   error underlines still win over this reset. */
+.bt-input.bt-input {
+  border: none;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+/* Mobile font-size ≥ 16px stops iOS WebKit from auto-zooming the viewport
+   when a numeric input is focused. The auto-zoom otherwise visually
+   "breaks" the matrix layout the instant the user taps a cell. */
+@media (max-width: 768px) {
+  .bt-input { font-size: 16px; }
+}
+/* Explicitly clear focus styling (a global rule elsewhere in styles.css
+   adds a green halo box-shadow to inputs on focus). The active-cell brand
+   underline below is the only treatment we want. */
+.bt-input:focus,
+.bt-input:focus-visible,
+.bt-input:focus-within {
+  outline: none;
+  box-shadow: none;
+  border: none;
+  border-bottom: 1px solid transparent;
+}
+.bt-input::placeholder { color: var(--bt-ink-400); }
+.bt-input.bt-input-active,
+.bt-input:focus.bt-input-active {
+  border-bottom: 1.5px solid var(--color-brand);
+}
+.bt-input.bt-input-error,
+.bt-input.bt-input-error:focus {
+  color: var(--bt-bad);
+  border-bottom: 1.5px solid var(--bt-bad);
+}
+.bt-input-error-text {
+  /* 9px was unreadable — users mistook validation rejections for "save didn't
+     work". Bump to 11px and let it wrap so the unit-bearing message
+     (e.g. "Max 22.6 mmol/L") stays visible inside the 14px cell foot. */
+  font-size: 11px;
+  line-height: 1.1;
+  color: var(--bt-bad);
+  font-weight: 600;
+  text-align: center;
+  margin-top: 2px;
+}
+
+.bt-cell-trend {
+  width: var(--bt-trend-w);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border-left: 1px solid var(--bt-ink-100);
+}
+.bt-header-row .bt-cell-trend {
+  border-left: 1px solid var(--bt-ink-200);
+  /* Padding must match the body `.bt-cell-trend` so the trend column has the
+     same outer width in the header and rows — otherwise the flex `bt-cell-strip`
+     resolves to a different width per row and the matrix columns misalign by
+     a few px. */
+}
+
+.bt-cell-empty {
+  background: transparent;
+  pointer-events: none;
+}
+
+/* A core value's question (US-21 AC18) and printed value (US-13 AC11), under an upload list row's value. */
+.bt-cell-printed,
+.bt-cell-question {
+  display: block;
+  font-size: 0.7em;
+  text-align: center;
+  color: var(--bt-ink-700);
+  overflow-wrap: anywhere;
+}
+/* Low or medium confidence: a doubtful read or a guessed unit (US-21 AC18). */
+.bt-cell-low-confidence .bt-input {
+  border-color: var(--color-warning);
+}
+
+/* New-column header reuses .bt-cell-draft-date. When the LLM didn't extract
+   a day we show "— Mon 'YY" and flag it so the user knows to pick. */
+.bt-cell-draft-date-incomplete {
+  border-color: var(--color-warning, #f5b400);
+  background: #fff8e1;
+}
+.bt-cell-draft-date-incomplete .bt-date-day,
+.bt-cell-draft-date-incomplete .bt-date-year {
+  color: var(--color-warning, #b27300);
+}
+
+

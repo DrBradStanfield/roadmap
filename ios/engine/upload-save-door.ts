@@ -11,7 +11,7 @@ import * as z from '../../packages/health-core/src/zod';
 import { commit, ERASED, NOT_OPEN, open } from './cloud';
 import { oneDocumentSaveAtATime } from './cloud-documents';
 import { refuse } from './guarded-edit';
-import { isArrayBuffer } from './contract';
+import { isArrayBuffer } from './contract-wire';
 import { readState, readUploadRecord, Refused, REFUSAL_WORDS } from './upload-doors';
 
 const SAVE_WORDS = { ...REFUSAL_WORDS, 'invalid-originals': 'The upload\'s files could not be read.', 'not-open': NOT_OPEN, erased: ERASED };

@@ -7,8 +7,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { STYLES_TEXT } from './testing/styles-text';
 
-const css = readFileSync(resolve(__dirname, 'styles.css'), 'utf8');
+const css = STYLES_TEXT;
 const standaloneCss = readFileSync(resolve(__dirname, '../standalone/standalone.css'), 'utf8');
 /** The field controls styles.css imports first (and the widget bundle carries, scoped). */
 const fieldsCss = readFileSync(resolve(__dirname, 'components/fields.css'), 'utf8');

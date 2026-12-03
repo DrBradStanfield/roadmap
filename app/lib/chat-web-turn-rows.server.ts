@@ -6,7 +6,8 @@
  */
 import type { AuthResult } from './chat-web-conversations.server';
 import type { Retention } from './chat-retention';
-import { generateTitle, type ChatCompletionResult } from './chat.server';
+import { generateTitle } from './chat.server';
+import type { ChatCompletionResult } from './chat-completion-result.server';
 import { redactForWidget, type MatchEventRow } from './chat-router.server';
 import { answerRow } from './chat-persist.server';
 import { reportChatError } from './chat-turn-io.server';

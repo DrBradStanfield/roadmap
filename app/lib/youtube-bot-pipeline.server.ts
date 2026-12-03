@@ -20,8 +20,8 @@ import {
   getChatCompletion,
   reportChatFallback,
   surfacePosture,
-  type ChatCompletionResult,
 } from './chat.server';
+import type { ChatCompletionResult } from './chat-completion-result.server';
 import {
   CHANNEL_ID,
   COMMENT_MAX_AGE_DAYS,
