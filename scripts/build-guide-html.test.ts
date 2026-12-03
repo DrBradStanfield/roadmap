@@ -12,7 +12,7 @@ import { mkdtempSync, writeFileSync, rmSync, readdirSync, readFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MCP_TOOL_NAMES } from '../packages/health-core/src/product-events';
+import { MCP_TOOL_NAMES } from '../packages/health-core/src/mcp-vocab';
 import { REPO_PUBLIC } from '../packages/health-core/src/plan';
 import { escapeHtml } from '../tools/escape-html.mjs';
 
