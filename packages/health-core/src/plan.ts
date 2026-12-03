@@ -180,7 +180,7 @@ export interface EgfrPoint { id: string; day: string; value: number; source: 'la
  * holds its day, so no number is worked out under it. A row with no status is
  * active (US-65 AC1).
  */
-export function egfrSeries(file: Pick<RoadmapFile, 'measurements' | 'labValues' | 'profile'>, now = new Date()): EgfrPoint[] {
+export function egfrSeries(file: Pick<RoadmapFile, 'measurements' | 'labValues' | 'profile'>, now = new Date(), rows = currentValueRows(file)): EgfrPoint[] {
   const days = new Map<string, EgfrPoint | null>();
   for (const l of file.labValues) {
     const day = dayOf(l.recordedAt);
@@ -191,7 +191,7 @@ export function egfrSeries(file: Pick<RoadmapFile, 'measurements' | 'labValues' 
     sex: file.profile.sex ?? undefined, birthYear: file.profile.birthYear ?? undefined, birthMonth: file.profile.birthMonth ?? undefined,
   });
   const minorToday = knownMinorOf({ birthYear, birthMonth }, now);
-  for (const row of currentValueRows(file)) {
+  for (const row of rows) {
     const day = dayOf(row.recordedAt);
     if (row.metricType !== 'creatinine' || days.has(day)) continue;
     const { creatinine } = sanitizeInputs({ creatinine: row.value });
@@ -213,11 +213,11 @@ export interface WhtrPoint { id: string; day: string; ratio: number }
  * The day's newest active waist decides it; one printed as a limit holds its
  * day with no ratio, as a lab eGFR limit does (US-12 AC20). None without a height the plan takes (US-62 AC21a).
  */
-export function whtrSeries(file: Pick<RoadmapFile, 'measurements' | 'labValues' | 'profile'>): WhtrPoint[] {
+export function whtrSeries(file: Pick<RoadmapFile, 'measurements' | 'labValues' | 'profile'>, rows = currentValueRows(file)): WhtrPoint[] {
   const { heightCm: height } = sanitizeInputs({ heightCm: file.profile.heightCm });
   if (height === undefined) return [];
   const days = new Map<string, WhtrPoint | null>();
-  const waists = currentValueRows(file).filter((m) => m.metricType === 'waist').sort((a, b) => compareReadings(b, a));
+  const waists = rows.filter((m) => m.metricType === 'waist').sort((a, b) => compareReadings(b, a));
   for (const waist of waists) {
     const day = dayOf(waist.recordedAt);
     if (!days.has(day)) days.set(day, comparatorOf(waist).comparator ? null : { id: waist.id, day, ratio: waistToHeightRatio(waist.value, height) });
