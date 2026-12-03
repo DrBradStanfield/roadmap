@@ -24,7 +24,7 @@
  * check-to-upload gap of one PATCH round trip remains; verify-after-write
  * catches a writer who lands inside it.
  */
-import { answerOutcome, ConflictError, fetchOrFail, ROADMAP_FILE_NAME, StorageError, jsonBody, type ReadResult, type StorageAdapter, type WriteResult } from '@roadmap/health-core/adapter';
+import { answerOutcome, ConflictError, fetchOrFail, ROADMAP_FILE_NAME, StorageError, jsonBody, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { driveCreateFile, driveDownloadDocument, driveDownloadJson, driveFileIsLive, driveFileVersion, driveFindFileId, driveUpdateIfVersion, driveUploadDocument, readDriveRecord, writeDriveRecord } from '@roadmap/health-core/drive-rest';
 import { splitDocumentRef } from '@roadmap/health-core/document-path';
 import { codeGrantReply, postRefreshGrant } from './drive-token-reply';
@@ -39,7 +39,7 @@ import { claimRedirectCancel, claimRedirectCode, deriveCodeChallenge, generateCo
 import { AUTHORIZE_URL, CONFIG_KEY, decodeIdTokenEmail, DriveGrantRefusedError, expiry, grantsDrive, PKCE_KEY, TOKENS_KEY, type DriveTokens, type GoogleDriveConfig, type Stored } from './drive-config';
 import { ensureFolderId, ensureFolderName, ensureInFolderOnce, ensureSubfolderId, liveFolderId, type DriveFolderHost } from './drive-folder';
 
-export class GoogleDriveAdapter implements StorageAdapter {
+export class GoogleDriveAdapter implements SignInAdapter {
   readonly id = 'google-drive' as const;
   readonly label = 'Google Drive';
   private stored: Stored | null;

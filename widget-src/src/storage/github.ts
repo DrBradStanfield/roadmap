@@ -16,7 +16,7 @@
  * dev/privacy audience can live with that; the Git Data blob API would lift the
  * cap later if needed. See the implementation build log.
  */
-import { answerOutcome, ConflictError, StorageError, fetchOrFail, type ReadResult, type StorageAdapter, type WriteResult } from '@roadmap/health-core/adapter';
+import { answerOutcome, ConflictError, StorageError, fetchOrFail, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS, timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
 import { getSignIn, logOffId, setSignIn, safeRemoveItem, type LogOffId } from '../lib/storage';
 import { encodeStoragePath, legacyDocumentUrl } from './storage-path';
@@ -36,7 +36,7 @@ function loadConfig(): GitHubConfig | null {
   return getSignIn<GitHubConfig>(CONFIG_KEY);
 }
 
-export class GitHubAdapter implements StorageAdapter {
+export class GitHubAdapter implements SignInAdapter {
   readonly id = 'github' as const;
   readonly label = 'GitHub';
   private config: GitHubConfig | null;
