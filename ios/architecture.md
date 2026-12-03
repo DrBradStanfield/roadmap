@@ -1861,7 +1861,9 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   `engine/bridge-optional.json` holds the both-way additions that keep it (D3, D14).
   Both are generated from `engine/contract.ts`, the one source (I-2, 2026-11-13):
   edit it, then `npx tsx ios/scripts/gen-contract.ts`; `engine/contract.test.ts` fails
-  when either file differs from what it generates. The same script writes
+  when either file differs from what it generates. Its optional doors live in
+  `engine/contract-optional-doors.ts` and its wire types in `engine/contract-wire.ts`
+  (split 2026-12-03, a pure move; `DOORS` spreads the optional doors in at their old place). The same script writes
   `engine/contract.schema.json` (the bridge, neutral, for any platform's generator) and the
   app's Swift, checked in: `HealthRoadmap/Engine/Generated/EngineContract.swift` (the bridge
   id, the doors list, the wire types: EngineEdit, EditOutcome, UnitConversion and the shapes
@@ -2125,7 +2127,11 @@ A new user answers sex, birth month and year, height and weight, one per screen,
   the prompt, and Sync opens in its onDismiss, so two sheets never overlap. One
   `.task(id: offerAsks)` holds the 1 s wait, so a newer ask restarts it. `FirstRunTests` holds
   both tables. Open: a remote erase while the backup or Sync sheet is up (S9 fault 1) waits for
-  a simulator probe.
+  a simulator probe. Every sheet below the tabs is presented through the closing modifier
+  (`sheet(isPresented:closeAsksOffer:)`, App/SheetClosed.swift), or calls the same `sheetClosed`
+  action from its own onDismiss, so the cover's look happens at its close (S65, 2026-12-03). Not a
+  document's preview or the plan card's dialog: their only close signal is a binding that can
+  change mid-dismissal, so they wait for the next tab change or return to the app.
 
 ### D13 · "Do you drink alcohol?": one profile answer, the engine drops the card (Brad, 2026-10-31, US-60)
 

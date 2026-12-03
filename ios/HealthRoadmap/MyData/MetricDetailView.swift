@@ -362,7 +362,8 @@ private extension View {
     func editingSheet(_ editing: Binding<MetricDetailView.Editing?>, store: RecordStore,
                       saved: @escaping (RecordStore.ApplyResult) -> RecordStore.ApplyResult,
                       closed: @escaping (MetricDetailView.Editing) -> Void = { _ in }) -> some View {
-        sheet(item: editing) { item in
+        // A new value or a correction saves, so its close also asks for a due backup offer (S65).
+        sheet(item: editing, closeAsksOffer: true) { item in
             EditingSheet(store: store, editing: item, saved: saved) { editing.wrappedValue = $0 }
                 .onDisappear { closed(item) }
         }

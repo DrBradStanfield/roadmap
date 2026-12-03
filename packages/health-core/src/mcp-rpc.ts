@@ -12,7 +12,8 @@
  */
 import { toolContent, type ToolAnswer } from './mcp-tools';
 import { SERVER_VERSION } from './mcp-tool-contract';
-import { MCP_PROMPTS, MCP_TOOLS, type McpToolDefinition } from './mcp-tool-catalogue';
+import { MCP_PROMPTS, MCP_TOOLS } from './mcp-tool-catalogue';
+import type { McpToolDefinition } from './mcp-tool-definition';
 
 /** The revision both servers speak. The hosted one also accepts older ones. */
 export const PROTOCOL_VERSION = '2025-11-25';

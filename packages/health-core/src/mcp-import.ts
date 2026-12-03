@@ -33,16 +33,13 @@ import {
   describe,
   type FileResultsRequest,
   type FileResultsSource,
-  folderNudgeOutput,
-  IMPORT_FILE_STATUSES,
-  IMPORT_ROUTES,
-  importCandidateOutput,
   type ImportCommit,
   type ImportRequest,
   readableSlotRow,
   ToolContractError,
   type ToolOutcome,
 } from './mcp-tool-contract';
+import { folderNudgeOutput, IMPORT_FILE_STATUSES, IMPORT_ROUTES, importCandidateOutput } from './mcp-tool-outputs';
 import { ASK_NOT_RESEND, fileResultsBundle } from './mcp-import-file-results';
 
 // ---------------------------------------------------------------------------

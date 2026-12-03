@@ -16,8 +16,9 @@ import { type Grading, type RowTargetPlan, rowTarget } from '@roadmap/health-cor
 import { type MetricType, WHTR_TARGET } from '@roadmap/health-core/units';
 import { labSeriesRows } from '@roadmap/health-core/lab-series';
 import { recentTrend } from '@roadmap/health-core/recent-trend';
+import { pressureReadings, readingsOf, trendReadings, type DayReading } from '@roadmap/health-core/day-readings';
 import { savedCellText, trendGeometry } from '../lib/blood-test-cell';
-import { monthYear, pressureReadings, readingsOf, type DayReading } from '../lib/my-data-rows';
+import { monthYear } from '../lib/my-data-rows';
 import { SectionIcon, type SectionKey } from './icons';
 import type { ApiLabValue } from '../lib/api-types';
 
@@ -70,7 +71,7 @@ export interface RowModel {
 
 /** A row's trend points, and which were printed as a limit. */
 function trendOf(readings: DayReading[], isLimit = (r: DayReading) => !!r.comparator): Pick<RowModel, 'trend' | 'trendLimits'> {
-  const recent = recentTrend(readings);
+  const recent = trendReadings(readings, new Date(), false);
   return { trend: recent.map(r => r.value), trendLimits: recent.map(isLimit) };
 }
 
