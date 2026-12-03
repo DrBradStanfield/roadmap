@@ -18,7 +18,7 @@
  * Brad supplies the app key (client id) via DropboxConfig; there is no secret.
  */
 import { dropboxDownload, dropboxListFolder, dropboxRead, dropboxUploadDocument, dropboxWrite, DROPBOX_TOKEN_URL } from '@roadmap/health-core/dropbox-rest';
-import { answerOutcome, fetchOrFail, ROADMAP_FILE_NAME, sleepUntilAborted, catchUpAfterFailure, StorageError, type ReadResult, type StorageAdapter, type WriteResult } from '@roadmap/health-core/adapter';
+import { answerOutcome, fetchOrFail, ROADMAP_FILE_NAME, sleepUntilAborted, catchUpAfterFailure, StorageError, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS, timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
 import { getSignIn, logOffId, setSignIn, setSignIns, safeRemoveItem, type LogOffId } from '../lib/storage';
 import { claimRedirectCancel, claimRedirectCode, deriveCodeChallenge, generateCodeVerifier, generateState, pkceEntry, unsavedSignIn } from './pkce';
@@ -86,7 +86,7 @@ function tokenReply(json: unknown, needsRefresh: boolean): { access_token: strin
   return t as { access_token: string; refresh_token: string; expires_in: number };
 }
 
-export class DropboxAdapter implements StorageAdapter {
+export class DropboxAdapter implements SignInAdapter {
   readonly id = 'dropbox' as const;
   readonly label = 'Dropbox';
   private tokens: DropboxTokens | null;

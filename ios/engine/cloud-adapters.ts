@@ -158,12 +158,6 @@ export class PhoneCloudAdapter implements StorageAdapter {
     this.label = LABELS[provider];
   }
 
-  async connect(): Promise<void> {}
-  isConnected(): boolean {
-    return true;
-  }
-  async disconnect(): Promise<void> {}
-
   /** The record as the newest read found it, the session's open read included:
    *  what an open compares its moved record with (US-66 AC14). */
   lastRecord: unknown = null;
@@ -241,12 +235,6 @@ function fingerprint(text: string): string {
 export class PhoneFileAdapter implements StorageAdapter {
   readonly id = 'file' as const;
   readonly label = 'This iPhone';
-
-  async connect(): Promise<void> {}
-  isConnected(): boolean {
-    return true;
-  }
-  async disconnect(): Promise<void> {}
 
   /** The raw text, or null when there is no file. Throws when it cannot be read. */
   private text(): string | null {

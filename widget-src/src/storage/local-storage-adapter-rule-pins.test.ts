@@ -13,10 +13,6 @@ beforeEach(() => localStorage.clear());
 afterEach(() => localStorage.clear());
 
 describe('LocalStorageAdapter: keys, versions and events', () => {
-  it('is always connected', () => {
-    expect(new LocalStorageAdapter().isConnected()).toBe(true);
-  });
-
   it('a named file that sorts after the record name never lands on the record key', async () => {
     const adapter = new LocalStorageAdapter();
     await adapter.write('zz-notes.json', { a: 1 }, null);
