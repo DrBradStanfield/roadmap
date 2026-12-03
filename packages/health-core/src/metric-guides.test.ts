@@ -16,7 +16,7 @@ const FILES = {
   evidence: read('packages/health-core/src/evidence.ts') + read('packages/health-core/src/evidence-screening.ts'),
   html: read('roadmap_text.html'),
   // The app's own drug list, already shown to the user in the medication question.
-  types: read('packages/health-core/src/types.ts'),
+  types: read('packages/health-core/src/types.ts') + read('packages/health-core/src/medication-options.ts'),
 };
 
 /** Brad's decisions on the draft (2026-10-25 and 2026-10-26), the source of a `brad` entry below. */

@@ -7,15 +7,14 @@
  * the stylesheet's rules itself: every rule that matches the mounted bubble
  * and whose media query holds at the given width decides its `display`.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
+import { STYLES_TEXT } from './testing/styles-text';
 
 vi.mock('./lib/sentry', () => ({ initSentry: vi.fn() }));
 vi.mock('./components/ChatSection', () => ({ ChatSection: () => null }));
 
-const css = readFileSync(resolve(__dirname, 'styles.css'), 'utf8');
+const css = STYLES_TEXT;
 
 /** Whether a media query holds on a touch screen `width` px wide (phones are coarse, no hover). */
 function mediaHolds(query: string, width: number): boolean {
