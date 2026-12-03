@@ -3,6 +3,7 @@
  */
 import { recordedTime } from '@roadmap/health-core/medication-annotations';
 import { ISO_DATE } from '@roadmap/health-core/measurement-history';
+import { SHORT_MONTHS } from '@roadmap/health-core/record-time';
 
 // Month arrays for date pickers
 export const MONTHS_FULL = [
@@ -20,20 +21,7 @@ export const MONTHS_FULL = [
   { value: '12', label: 'December' },
 ] as const;
 
-export const MONTHS_SHORT = [
-  { value: '01', label: 'Jan' },
-  { value: '02', label: 'Feb' },
-  { value: '03', label: 'Mar' },
-  { value: '04', label: 'Apr' },
-  { value: '05', label: 'May' },
-  { value: '06', label: 'Jun' },
-  { value: '07', label: 'Jul' },
-  { value: '08', label: 'Aug' },
-  { value: '09', label: 'Sep' },
-  { value: '10', label: 'Oct' },
-  { value: '11', label: 'Nov' },
-  { value: '12', label: 'Dec' },
-] as const;
+export const MONTHS_SHORT = SHORT_MONTHS.map((label, i) => ({ value: String(i + 1).padStart(2, '0'), label }));
 
 /**
  * Format a date string, Date or epoch ms to a short locale string (e.g., "Jan 15, 2024").

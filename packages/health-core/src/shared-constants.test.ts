@@ -6,7 +6,8 @@
  * for a year at a moment (DayText.latestBirthMonth); `heightFeet` and `heightInches` are the
  * feet and inches `cmToFeetInches` gives across UNIT_DEFS' height range (FeetInchesSheet's
  * wheels); `advancePauseMs` is ADVANCE_PAUSE_MS (SystolicAdvance.pause); `metricTint` and
- * `labTint` are metric-tint.ts (MetricChart.palette's light values).
+ * `labTint` are metric-tint.ts (MetricChart.palette's light values); `lpaUnits` is LPA_UNITS, in
+ * its order (RecordStore.lpaUnits, US-25 AC43).
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift
  * copies against the changed values; (3) set `tableSHA256` in SharedConstantsTableTests.swift
@@ -18,7 +19,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
 import { LAB_TINT, METRIC_TINT } from './metric-tint';
-import { UNIT_DEFS } from './units';
+import { LPA_UNITS, UNIT_DEFS } from './units';
 import { cmToFeetInches } from './units-display';
 import { BIRTH_YEAR_MIN, birthInFuture } from './validation';
 
@@ -51,6 +52,7 @@ function generate() {
     advancePauseMs: ADVANCE_PAUSE_MS,
     metricTint: METRIC_TINT,
     labTint: LAB_TINT,
+    lpaUnits: LPA_UNITS,
   };
 }
 
@@ -81,6 +83,12 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     expect(one('FeetInchesSheet.swift', 'static let feetRange = (\\d+)\\.\\.\\.(\\d+)')).toEqual([table.heightFeet.min, table.heightFeet.max]);
     expect(one('FeetInchesSheet.swift', 'static let inchesRange = (\\d+)\\.\\.\\.(\\d+)')).toEqual([table.heightInches.min, table.heightInches.max]);
     expect(one('SystolicAdvance.swift', 'static let pause = Duration\\.milliseconds\\((\\d+)\\)')).toEqual([table.advancePauseMs]);
+  });
+
+  it('US-25 AC43: the Swift Lp(a) units equal LPA_UNITS, in order', () => {
+    const m = /^[ \t]*static let lpaUnits = \[(.*)\][ \t]*$/m.exec(swiftSource('RecordStore+Units.swift'));
+    expect(m, 'RecordStore+Units.swift: static let lpaUnits').not.toBeNull();
+    expect(JSON.parse(`[${m![1]}]`)).toEqual(generate().lpaUnits);
   });
 
   it('the Swift palette\'s light values equal metric-tint.ts', () => {

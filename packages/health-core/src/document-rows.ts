@@ -32,6 +32,10 @@ export interface DocumentFields {
   sourceFileName: string | null;
 }
 
+/** A document's dedup key, 'sha256-<hex>', from the lowercase hex SHA-256 of its bytes: every surface's
+ *  `contentHash` (US-35 AC6). The caller hashes; JavaScriptCore has no crypto.subtle. */
+export const documentKey = (sha256Hex: string): string => `sha256-${sha256Hex}`;
+
 /** A stored document row as the surfaces read it: the web and the iPhone app's one document type. */
 export interface DocumentView {
   id: string;

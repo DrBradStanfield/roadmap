@@ -8,6 +8,7 @@
 import { IMPORT_LIMITS } from './import-hints';
 import { IMPORT_REVIEW_TEXT, KIND_WORDS, plural } from './import-review';
 import { METRIC_LABELS } from './mappings';
+import { SHORT_MONTHS } from './record-time';
 import type { MeasurementRefusal } from './record-edits';
 import type { FailDetail } from './upload-failure';
 import type { FailReason, RunRefusal } from './upload-flow';
@@ -130,12 +131,11 @@ export const DAY_CONTROL_TEXT = {
 /** A held value no reader can read is never echoed (US-65 AC3): the agent tools' words for it (mcp-refusals.ts), shared. */
 export const UNREADABLE_VALUE_TEXT = 'a value this app cannot read';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "5 Jan 2019" for 2019-01-05, "Jun 2025" for 2025-06; null for anything else (moved from the web's
  *  review-dates.ts, byte for byte, so both clients write a day the same way). */
 export function longDate(day: string): string | null {
   const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(day);
-  const month = m ? MONTHS[Number(m[2]) - 1] ?? m[2] : '';
+  const month = m ? SHORT_MONTHS[Number(m[2]) - 1] ?? m[2] : '';
   return m && `${m[3] ? `${Number(m[3])} ` : ''}${month} ${m[1]}`;
 }
 
