@@ -14,6 +14,7 @@ import { labTestLabel } from './lab-catalog';
 import { DAY_NOT_HAPPENED, LAB_DAY_REFUSAL } from './lab-series';
 import { bulkAppendValues, slotIndex, slotKey, validDay, type BulkAppendResult, type BulkRow } from './record-edits';
 import { OTHER_HALF, PRESSURE_NEEDS_BOTH } from './pressure-halves';
+import { dayOf } from './record-time';
 import { bulkRowTarget } from './bulk-row-target';
 import { coreStored } from './blood-tests';
 import { isClinicalDay } from './measurement-history';
@@ -191,6 +192,10 @@ export function refusedAlone(row: BulkRow, now: string): boolean {
   return run.outcomes[0] === 'refused' && run.measurementRefusals[0]?.message !== PRESSURE_NEEDS_BOTH;
 }
 
+/** `b` is the other blood pressure half of `a`'s reading: the other half's metric, on the same day. */
+const isOtherHalf = (a: BulkRow, b: BulkRow | null): boolean =>
+  a.kind === 'measurement' && b?.kind === 'measurement' && b.metricType === OTHER_HALF.get(a.metricType) && dayOf(b.recordedAt) === dayOf(a.recordedAt);
+
 /** A day no value lands on: a value with no day is written there alone, on an
  *  empty record, only to read its refusal. */
 export const PROBE_DAY = '2000-01-01';
@@ -261,7 +266,8 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
   // 1) One reading per (test, day), by the review's precedence (US-12 AC12, AC14; US-13 AC3).
   //    A row the write refuses on its own (its unit, its range) takes no slot:
   //    it goes to the run as it is, and a valid reading of that day still lands.
-  const placed = sent.map((_, i) => i).filter((i) => !refusedAlone(sent[i].row, now));
+  const alone = sent.map((s) => refusedAlone(s.row, now));
+  const placed = sent.map((_, i) => i).filter((i) => !alone[i]);
   // The record's slots, indexed once for every placement and dry run below.
   const held = heldReadings(record);
   const heldEmpty = heldReadings(empty);
@@ -272,6 +278,24 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
 
   // 2) One dry run of what Save submits; each row's group is its own outcome.
   const groups = new Map<number, Group>(groupsOf(batch.map((i) => sent[i]), record, held, now).map((g, k) => [batch[k], g]));
+  //    A blood pressure is one reading (US-13 AC27): a half the run writes is left out when every reading of its other
+  //    half that its report sends for that day is refused on its own. The write refuses a new lone half itself (US-02
+  //    AC16) but takes a lone correction or a completion; here neither is written, in the write's approved words. The
+  //    rest is run again without them, so a half that leaned on one (another report's, that day) is judged alone.
+  const leftOut = new Set(batch.filter((i) => {
+    if (!groups.get(i)!.writes) return false;
+    const others = sent.map((_, j) => j).filter((j) => sent[j].file === sent[i].file && isOtherHalf(sent[i].row, sent[j].row));
+    return others.length > 0 && others.every((j) => alone[j]);
+  }));
+  if (leftOut.size) {
+    const rest = batch.filter((i) => !leftOut.has(i));
+    groupsOf(rest.map((i) => sent[i]), record, held, now).forEach((g, k) => groups.set(rest[k], g));
+    for (const i of leftOut) {
+      const g = groups.get(i)!;
+      const measurement = { index: -1, metricType: bulkRowTarget(sent[i].row).metric, reason: 'invalid-value' as const, message: PRESSURE_NEEDS_BOTH };
+      groups.set(i, { group: 'unsure', reasons: [...new Set([...(g.group === 'unsure' ? g.reasons : []), 'outOfRange' as const])], writes: false, refusal: { measurement } });
+    }
+  }
   const label = (s: Info, sentHere: boolean) => ({ file: s.file, ref: s.ref, label: s.label, sent: sentHere });
   const values: ClassifiedValue[] = batch.map((i) => ({ ...label(sent[i], true), ...groups.get(i)! }) as ClassifiedValue);
   sent.forEach((s, i) => {
@@ -291,9 +315,8 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
     return importRow(files[u.file].result, u.ref, u.day ?? PROBE_DAY, edited ? { edited } : {});
   };
   const otherHalf = (u: Info, row: BulkRow): BulkRow | undefined => {
-    const other = row.kind === 'measurement' ? OTHER_HALF.get(row.metricType) : undefined;
     const rows = [...sent.filter((s) => s.file === u.file).map((s) => s.row), ...unsent.filter((v) => v.file === u.file && v !== u).map(preview)];
-    return other ? rows.find((r) => r?.kind === 'measurement' && r.metricType === other && r.recordedAt.slice(0, 10) === row.recordedAt.slice(0, 10)) ?? undefined : undefined;
+    return rows.find((r) => isOtherHalf(row, r)) ?? undefined;
   };
   for (const u of unsent) {
     const row = preview(u)!;
