@@ -25,7 +25,8 @@ vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: !q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} }));
 
-beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-15T12:00:00Z')); });
+// Local noon: the PSA row's date is today's local day, so the same instant everywhere would draw another day east of UTC.
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 15, 12)); });
 afterAll(() => { vi.useRealTimers(); });
 afterEach(cleanup);
 
