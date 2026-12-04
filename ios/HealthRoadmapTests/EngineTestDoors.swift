@@ -5,9 +5,10 @@ import XCTest
 /// Test-only doors into the engine's context. A JSValue never leaves the engine's
 /// queue, so a script runs and is read there in one call.
 extension HealthEngine {
-    /// Runs a script and waits for its Promise (or plain value), as text.
+    /// Runs a script and waits for its Promise (or plain value), as text: any value, a number or
+    /// undefined ("") included, unlike a door's answer, which must be text (US-25 AC52).
     func settleScript(_ script: String) async throws -> String {
-        try await settle(evaluate(script))
+        try await settle(evaluate(script)) { $0.isUndefined ? "" : $0.toString() }
     }
 
     /// A typed number as the engine reads it (`numberJson`, the web's rule): the oracle
