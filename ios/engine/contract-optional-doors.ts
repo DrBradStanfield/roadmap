@@ -22,6 +22,7 @@ export const OPTIONAL_DOORS = {
     kind: 'promise',
     envelope: true,
     optionalDoor: true,
+    bytes: true,
     args: [['id', text]],
     returns: "US-73 AC12: a Promise of the listed document's original as an ArrayBuffer, read from the open cloud by the document's id (the record's fileRef, never a path from the app); answers the envelope (US-25 AC52), its value the bytes, or a cloud failure when no cloud is open (reason \"not-open\"), the record names no original for that id (\"no-original\"), or the cloud cannot give it (the cloud's failure as a save classes it: \"sign-in\", \"unreachable\", \"storage-full\", \"too-new\"); never rejects. Until AC52 it rejected with failure JSON, {kind, detail}, in the message (review R6 of PR 972). An engine before it has no such door: the app reads that as no original to open (optionalCall answers nil), never a crash.",
   },

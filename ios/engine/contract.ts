@@ -32,6 +32,9 @@ export interface Door {
   envelope?: true;
   /** A whole door outside the hashed file (bridge-optional.json optionalDoors). */
   optionalDoor?: true;
+  /** A Promise door whose value is bytes (an ArrayBuffer), never text: Swift gets only its `read:`
+   *  form, no text form (US-25 AC52). */
+  bytes?: true;
   /** The door's place among bridge-optional.json's doors, when it has additions there. */
   optionalAt?: number;
   optionalArgs?: readonly Arg[];

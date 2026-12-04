@@ -628,6 +628,7 @@
       "kind": "promise",
       "envelope": true,
       "optionalDoor": true,
+      "bytes": true,
       "args": [
         {
           "name": "id",

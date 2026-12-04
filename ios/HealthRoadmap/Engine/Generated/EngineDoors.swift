@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 267130649d98fb8d
+// contractHash: fcb4dfe9128d46b7
 
 import Foundation
 import JavaScriptCore
@@ -196,11 +196,6 @@ extension HealthEngine {
     /// `bpSysAdvance`: answers at once; nil from an engine without it.
     func doorBpSysAdvance(systolic: String, diastolic: String) throws -> String? {
         try optionalCall("bpSysAdvance", [systolic, diastolic])
-    }
-
-    /// `documentOriginal`: answers a Promise; nil from an engine without it.
-    func doorDocumentOriginal(id: String) async throws -> String? {
-        try await optionalCall("documentOriginal", [id], read: HealthEngine.text)
     }
 
     /// `documentOriginal`, its settled value read by `read` on the engine's queue.
