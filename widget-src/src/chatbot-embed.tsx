@@ -13,7 +13,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { computeFormStage, type FormStage } from '@roadmap/health-core/mappings';
 import { loadFromLocalStorage, loadGuestInputs, MIRROR_CHANGED_EVENT, MIRROR_KEY } from './lib/storage';
 import { setAssistantName } from './lib/assistant-config';
-import { HOST_ROOT, resolveAssistantName, resolveLoggedIn } from './lib/host-page';
+import { HOST_ROOT, claimRoot, resolveAssistantName, resolveLoggedIn } from './lib/host-page';
 import { initSentry } from './lib/sentry';
 import './styles.css';
 
@@ -50,7 +50,7 @@ function ChatEmbedRoot({ isLoggedIn }: { isLoggedIn: boolean }) {
 }
 
 function mount() {
-  const container = document.getElementById(HOST_ROOT.chatbotEmbed);
+  const container = claimRoot(HOST_ROOT.chatbotEmbed);
   if (!container) return;
 
   setAssistantName(resolveAssistantName(container));

@@ -1,4 +1,5 @@
-import { getAssistantName, getChatSurface } from '../lib/assistant-config';
+import { getAssistantName } from '../lib/assistant-config';
+import type { ChatSurface } from '../lib/host-page';
 
 // US-15 AC12: the brand store has no plan, so its chat names products. The
 // brand words read the metafield-set assistant name at render, not import.
@@ -22,8 +23,8 @@ const SURFACE_COPY = {
   },
 };
 
-/** The chat's words for this store, the pop-up's and the inline panel's alike (US-15 AC77): one rule, the store's
- *  chat surface (`getChatSurface`, from the `data-surface` its Liquid block emits). */
-export function chatCopy() {
-  return SURFACE_COPY[getChatSurface()];
+/** The chat's words for this store, the pop-up's and the inline panel's alike (US-15 AC77): one rule, the
+ *  chat surface its mount was given (the `data-surface` its Liquid block emits); none is `doctor`. */
+export function chatCopy(surface: ChatSurface = 'doctor') {
+  return SURFACE_COPY[surface];
 }
