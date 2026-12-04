@@ -3884,6 +3884,25 @@ describe('US-07 AC6: who the plan is for', () => {
       expect(unknown).toBe(desc({ ...adultBase, lpa: 200 }, meds, 'lpa-elevated'));
     });
 
+    // US-07 AC32 (Brad 2026-12-04, "Fix"): every medicine the checklist names already taken, so the doctor
+    // line goes; the rest of the card is unchanged. Any medicine not taken (not started or not tolerated) keeps it.
+    it('high Lp(a): no doctor line when every medicine named is taken (US-07 AC32)', () => {
+      const LINE = '\n\nConsider discussing these medicines with your doctor.';
+      const statin = { drug: 'atorvastatin', dose: 20 } as const;
+      const allTaken = desc({ ...adultBase, lpa: 200 }, { statin, ezetimibe: 'yes', pcsk9i: 'yes' }, 'lpa-elevated');
+      expect(allTaken.endsWith('✅ PCSK9 inhibitor: taking (also lowers Lp(a) ~25–30%)')).toBe(true);
+      expect(allTaken).not.toContain('Consider discussing');
+      // No birth year: the "not started" lines go, so a statin alone is every medicine the card names.
+      expect(desc({ ...base, lpa: 200 }, { statin, ezetimibe: 'not_yet', pcsk9i: 'not_yet' }, 'lpa-elevated').endsWith('✅ Statin: Atorvastatin 20mg')).toBe(true);
+      for (const meds of [
+        { statin, ezetimibe: 'not_yet', pcsk9i: 'not_yet' },
+        { statin, ezetimibe: 'yes', pcsk9i: 'not_yet' },
+        { statin, ezetimibe: 'not_tolerated', pcsk9i: 'yes' },
+      ] as MedicationInputs[]) {
+        expect(desc({ ...adultBase, lpa: 200 }, meds, 'lpa-elevated').endsWith(LINE)).toBe(true);
+      }
+    });
+
     // Adversary R1 (2026-10-14, orchestrator's decision): the BP cards' weight
     // paragraph named GLP-1 medicines for an unknown age. The weight-loss
     // sentences stay; the GLP-1 sentence needs a known adult age.
