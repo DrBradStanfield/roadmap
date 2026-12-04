@@ -5,8 +5,10 @@
  * JSON, so order, ids and every field count. The inputs are generated
  * (suggestion-cases.ts, suggestion-cases-extra.ts), not exhaustive. Each call
  * gets its own deep-frozen clone of the case, checked unchanged afterwards, and
- * the evidence table is frozen, so a builder that writes to what it is given
- * fails here instead of hiding. The date-dependent sections run in UTC, Los
+ * every exported object or array of the 13 shared modules (the evidence table,
+ * thresholds, card tables, screening rules) is deep-frozen at load, so a builder
+ * that writes to what it is given, or to shared module state, fails here
+ * instead of hiding. The date-dependent sections run in UTC, Los
  * Angeles and Auckland in one process (a forks child re-reads TZ). Each section
  * asserts its exact case count. The frozen copy and this test go in the split's
  * last PR.
@@ -17,7 +19,19 @@
  * hide what the real tests miss.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { SUGGESTION_EVIDENCE } from '../evidence';
+import * as types from '../types';
+import * as evidence from '../evidence';
+import * as bpTier from '../bp-tier';
+import * as bmiThresholds from '../bmi-thresholds';
+import * as screeningRules from '../screening-rules';
+import * as colonoscopySchedule from '../colonoscopy-schedule';
+import * as psaSchedule from '../psa-schedule';
+import * as medicationCascades from '../medication-cascades';
+import * as calculations from '../calculations';
+import * as cardWording from '../card-wording';
+import * as labLimits from '../lab-limits';
+import * as units from '../units';
+import * as unitsDisplay from '../units-display';
 import { generateSuggestions } from '../suggestions';
 import { EDGE_NOW } from '../screening-rules.fixtures';
 import { generateSuggestions as frozenSuggestions } from './suggestions-frozen';
@@ -34,14 +48,28 @@ const ZONES = ['UTC', 'America/Los_Angeles', 'Pacific/Auckland'];
 const UNDER_MUTATION_RUN = process.env.STRYKER_MUTATOR_WORKER !== undefined;
 
 /** Freeze an object graph in place (a Date is left as it is: its time is checked after the call instead). */
-function deepFreeze<T>(value: T): T {
-  if (value && typeof value === 'object' && !(value instanceof Date) && !Object.isFrozen(value)) {
+function deepFreeze<T>(value: T, seen = new Set<object>()): T {
+  if (value && typeof value === 'object' && !(value instanceof Date) && !seen.has(value)) {
+    seen.add(value);
     Object.freeze(value);
-    for (const v of Object.values(value)) deepFreeze(v);
+    for (const v of Object.values(value)) deepFreeze(v, seen);
   }
   return value;
 }
-deepFreeze(SUGGESTION_EVIDENCE);
+
+/** The live modules the frozen copy shares (freeze-suggestions.ts SHARED_MODULES), by name. */
+const SHARED = {
+  types, evidence, 'bp-tier': bpTier, 'bmi-thresholds': bmiThresholds, 'screening-rules': screeningRules,
+  'colonoscopy-schedule': colonoscopySchedule, 'psa-schedule': psaSchedule, 'medication-cascades': medicationCascades,
+  calculations, 'card-wording': cardWording, 'lab-limits': labLimits, units, 'units-display': unitsDisplay,
+};
+/** Every exported object or array constant of those modules, deep-frozen for this file's process (test setup only). */
+const FROZEN_TABLES = Object.entries(SHARED).flatMap(([name, ns]) => Object.entries(ns)
+  .filter(([, v]) => v !== null && typeof v === 'object')
+  .map(([key, v]) => {
+    deepFreeze(v);
+    return `${name}.${key}`;
+  }));
 
 /** One call on its own frozen clone of the case; the clone must come back as it went in. */
 function run(f: typeof generateSuggestions, c: Case): string {
@@ -78,6 +106,14 @@ afterEach(() => {
 });
 
 describe.skipIf(UNDER_MUTATION_RUN)('US-07 AC29: the live plan matches the frozen plan, card for card', () => {
+  it('the shared modules\' tables are frozen, the evidence table among them', () => {
+    expect(FROZEN_TABLES).toContain('evidence.SUGGESTION_EVIDENCE');
+    expect(FROZEN_TABLES.length).toBeGreaterThan(20);
+    for (const t of FROZEN_TABLES) {
+      const [name, key] = t.split('.');
+      expect(Object.isFrozen((SHARED as Record<string, Record<string, unknown>>)[name][key]), t).toBe(true);
+    }
+  });
   it('every threshold, just below, at and just above, over five records', () => expectSame(thresholdCases(), 735));
   it('every lab printed as a limit, either way, at and beside its cutoffs, and each lab left out', () => expectSame(limitCases(), 2148));
   it('sex, known and unknown age, a known minor, both unit systems, each per-metric override, half and swapped blood pressure', () => expectSame(demographicCases(), 2160));
