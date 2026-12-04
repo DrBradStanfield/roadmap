@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 20c32b25032bdc3b
+// contractHash: 267130649d98fb8d
 
 import Foundation
 import JavaScriptCore
@@ -48,7 +48,7 @@ extension HealthEngine {
     }
 
     /// `cloudClose`, its settled value read by `read` on the engine's queue.
-    func doorCloudClose<T: Sendable>(copyDown: Bool, read: @escaping (JSValue) -> T) async throws -> T {
+    func doorCloudClose<T: Sendable>(copyDown: Bool, read: @escaping (JSValue) throws -> T) async throws -> T {
         try await callAsync("cloudClose", [copyDown], read: read)
     }
 
@@ -63,7 +63,7 @@ extension HealthEngine {
     }
 
     /// `cloudErase`, its settled value read by `read` on the engine's queue.
-    func doorCloudErase<T: Sendable>(historyText: String?, nowIso: String, keepChat: AnyObject, read: @escaping (JSValue) -> T) async throws -> T {
+    func doorCloudErase<T: Sendable>(historyText: String?, nowIso: String, keepChat: AnyObject, read: @escaping (JSValue) throws -> T) async throws -> T {
         try await callAsync("cloudErase", [historyText.map { $0 as Any } ?? NSNull(), nowIso, keepChat], read: read)
     }
 
@@ -73,7 +73,7 @@ extension HealthEngine {
     }
 
     /// `cloudFlush`, its settled value read by `read` on the engine's queue.
-    func doorCloudFlush<T: Sendable>(read: @escaping (JSValue) -> T) async throws -> T {
+    func doorCloudFlush<T: Sendable>(read: @escaping (JSValue) throws -> T) async throws -> T {
         try await callAsync("cloudFlush", [], read: read)
     }
 
@@ -88,7 +88,7 @@ extension HealthEngine {
     }
 
     /// `cloudOpen`, its settled value read by `read` on the engine's queue.
-    func doorCloudOpen<T: Sendable>(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool, read: @escaping (JSValue) -> T) async throws -> T {
+    func doorCloudOpen<T: Sendable>(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool, read: @escaping (JSValue) throws -> T) async throws -> T {
         try await callAsync("cloudOpen", [provider, deviceId, firstConnect, mergePhone], read: read)
     }
 
@@ -98,7 +98,7 @@ extension HealthEngine {
     }
 
     /// `cloudRefresh`, its settled value read by `read` on the engine's queue.
-    func doorCloudRefresh<T: Sendable>(read: @escaping (JSValue) -> T) async throws -> T {
+    func doorCloudRefresh<T: Sendable>(read: @escaping (JSValue) throws -> T) async throws -> T {
         try await callAsync("cloudRefresh", [], read: read)
     }
 
@@ -113,7 +113,7 @@ extension HealthEngine {
     }
 
     /// `documentSave`, its settled value read by `read` on the engine's queue.
-    func doorDocumentSave<T: Sendable>(recordJson: String, extractionJson: String, choiceJson: String, original: Data?, erase: String, nowIso: String, deviceId: String, read: @escaping (JSValue) -> T) async throws -> T {
+    func doorDocumentSave<T: Sendable>(recordJson: String, extractionJson: String, choiceJson: String, original: Data?, erase: String, nowIso: String, deviceId: String, read: @escaping (JSValue) throws -> T) async throws -> T {
         try await callAsync("documentSave", [recordJson, extractionJson, choiceJson, original.map { arrayBuffer($0) as Any } ?? NSNull(), erase, nowIso, deviceId], read: read)
     }
 
@@ -200,11 +200,11 @@ extension HealthEngine {
 
     /// `documentOriginal`: answers a Promise; nil from an engine without it.
     func doorDocumentOriginal(id: String) async throws -> String? {
-        try await optionalCall("documentOriginal", [id], read: { $0.isUndefined ? "" : $0.toString() })
+        try await optionalCall("documentOriginal", [id], read: HealthEngine.text)
     }
 
     /// `documentOriginal`, its settled value read by `read` on the engine's queue.
-    func doorDocumentOriginal<T: Sendable>(id: String, read: @escaping (JSValue) -> T) async throws -> T? {
+    func doorDocumentOriginal<T: Sendable>(id: String, read: @escaping (JSValue) throws -> T) async throws -> T? {
         try await optionalCall("documentOriginal", [id], read: read)
     }
 
@@ -220,11 +220,11 @@ extension HealthEngine {
 
     /// `cloudEraseHeld`: answers a Promise; nil from an engine without it.
     func doorCloudEraseHeld() async throws -> String? {
-        try await optionalCall("cloudEraseHeld", [], read: { $0.isUndefined ? "" : $0.toString() })
+        try await optionalCall("cloudEraseHeld", [], read: HealthEngine.text)
     }
 
     /// `cloudEraseHeld`, its settled value read by `read` on the engine's queue.
-    func doorCloudEraseHeld<T: Sendable>(read: @escaping (JSValue) -> T) async throws -> T? {
+    func doorCloudEraseHeld<T: Sendable>(read: @escaping (JSValue) throws -> T) async throws -> T? {
         try await optionalCall("cloudEraseHeld", [], read: read)
     }
 
@@ -255,11 +255,11 @@ extension HealthEngine {
 
     /// `uploadSaveJson`: answers a Promise; nil from an engine without it.
     func doorUploadSaveJson(stateJson: String, recordJson: String, erase: String, nowIso: String, deviceId: String, originalsJson: String, readOriginal: AnyObject) async throws -> String? {
-        try await optionalCall("uploadSaveJson", [stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal], read: { $0.isUndefined ? "" : $0.toString() })
+        try await optionalCall("uploadSaveJson", [stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal], read: HealthEngine.text)
     }
 
     /// `uploadSaveJson`, its settled value read by `read` on the engine's queue.
-    func doorUploadSaveJson<T: Sendable>(stateJson: String, recordJson: String, erase: String, nowIso: String, deviceId: String, originalsJson: String, readOriginal: AnyObject, read: @escaping (JSValue) -> T) async throws -> T? {
+    func doorUploadSaveJson<T: Sendable>(stateJson: String, recordJson: String, erase: String, nowIso: String, deviceId: String, originalsJson: String, readOriginal: AnyObject, read: @escaping (JSValue) throws -> T) async throws -> T? {
         try await optionalCall("uploadSaveJson", [stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal], read: read)
     }
 

@@ -1,6 +1,6 @@
 {
   "about": "Generated from ios/engine/contract.ts (npx tsx ios/scripts/gen-contract.ts): the bridge, neutral, for each platform's generator.",
-  "bridge": "a0af84faa6a920eb",
+  "bridge": "a72f97e54019285a",
   "natives": [
     "http",
     "cancelHttp",
@@ -197,6 +197,7 @@
     },
     "cloudClose": {
       "kind": "promise",
+      "envelope": true,
       "args": [
         {
           "name": "copyDown",
@@ -261,6 +262,7 @@
     },
     "cloudFlush": {
       "kind": "promise",
+      "envelope": true,
       "args": []
     },
     "cloudHidden": {
@@ -270,6 +272,7 @@
     },
     "cloudOpen": {
       "kind": "promise",
+      "envelope": true,
       "args": [
         {
           "name": "provider",
@@ -295,6 +298,7 @@
     },
     "cloudRefresh": {
       "kind": "promise",
+      "envelope": true,
       "args": []
     },
     "cloudVisible": {
@@ -622,6 +626,7 @@
     },
     "documentOriginal": {
       "kind": "promise",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {
@@ -649,6 +654,7 @@
     },
     "cloudEraseHeld": {
       "kind": "promise",
+      "envelope": true,
       "optionalDoor": true,
       "args": []
     },

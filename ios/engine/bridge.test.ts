@@ -85,20 +85,20 @@ describe('bridge contract (US-25 AC18)', () => {
   // here; none is ever renamed, retyped or dropped, and a door's arguments never change. An optional door goes only with a bridge
   // move, which no earlier build crosses: labReviewGroupsJson did (US-52 AC20, ios/architecture.md D3).
   // `bytes`: a door answering a Promise of an ArrayBuffer, not JSON. With no cloud open here it
-  // rejects; its bytes answer is pinned in cloud.test.ts (US-73 AC12).
+  // answers the cloud failure not-open; its bytes answer is pinned in cloud.test.ts (US-73 AC12).
   // `words`: a door answering a Promise of one bare word, never JSON (S50b).
   // `envelope`: the answer comes in {ok: true, value} (I-10), the frozen shape the value's. Five moved
   // with US-25 AC49's bridge move; the shared upload's five sync doors with AC50, the id kept: an
   // optional door's flag is not hashed, and no build is cut on 240ba281cc07e5e8 before the last
   // envelope step (ios/architecture.md D3's hard condition), so no build reads the old shape.
-  // The Save, a Promise door, with AC51's bridge move.
+  // The Save, a Promise door, with AC51's bridge move; documentOriginal and cloudEraseHeld with AC52's.
   const FROZEN_OPTIONAL_DOORS: Record<string, { args: string[]; call: unknown[]; shape?: unknown; bytes?: true; words?: string[]; envelope?: true }> = {
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8
-    documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true },
+    documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true, envelope: true },
     cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read
-    cloudEraseHeld: { args: [], call: [], words: ['none', 'transient', 'definite', 'unknown', 'expired'] }, // S50b: 'none' with no cloud open
+    cloudEraseHeld: { args: [], call: [], words: ['none', 'transient', 'definite', 'unknown', 'expired'], envelope: true }, // S50b: 'none' with no cloud open
     uploadVerdictsJson: {
       args: ['request'],
       call: [JSON.stringify({ files: [{ name: 'a.pdf', bytes: 1 }], zipMembers: ['a.pdf'] })],
@@ -158,7 +158,7 @@ describe('bridge contract (US-25 AC18)', () => {
         const answered = await door(...frozen.call);
         return frozen.envelope ? (answered as { value: unknown }).value : answered;
       };
-      if (frozen.bytes) await expect(door(...frozen.call), name).rejects.toThrow('not open');
+      if (frozen.bytes) expect(await door(...frozen.call), name).toMatchObject({ ok: false, kind: 'cloud', reason: 'not-open' });
       else if (frozen.words) expect(frozen.words, name).toContain(await answer());
       else expect(shapeFaults(frozen.shape, JSON.parse(await answer() as string)), name).toEqual([]);
     }
@@ -320,9 +320,10 @@ describe('bridge contract (US-25 AC18)', () => {
   // Moved 2026-12-04 again (US-25 AC49, I-10 step 2): the reads and edits answer the failure
   // envelope, and each contract door's wire and its answers' types are hashed.
   // Moved 2026-12-05 (US-25 AC51, I-10 step 4): documentSave and the settle doors answer it.
-  it('the contract hashes to exactly the bridge id the app serves (a0af84faa6a920eb)', () => {
+  // Moved 2026-12-05 (US-25 AC52, I-10 step 5a): cloudOpen, cloudRefresh, cloudFlush and cloudClose answer it.
+  it('the contract hashes to exactly the bridge id the app serves (a72f97e54019285a)', () => {
     const bytes = readFileSync(join(__dirname, 'bridge-contract.json'));
-    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('a0af84faa6a920eb');
+    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('a72f97e54019285a');
     expect(contract.doors.screenJson.args).toEqual(['recordJson', 'nowIso', 'deviceId', 'unitsJson']);
     expect(optional.doors.screenJson.optionalArgs).toEqual(['isUS']);
   });

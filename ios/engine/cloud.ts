@@ -16,7 +16,7 @@ import type { RefreshReason } from '../../packages/health-core/src/refresh-pause
 import { ERASE_UNREACHABLE, RecordSession, saveRecordInto } from '../../packages/health-core/src/record-session';
 import { copyCloudDown, liftDeviceCopy } from '../../packages/health-core/src/record-transfer';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter, type CloudNatives, type Provider } from './cloud-adapters';
+import { cloudFailure, eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter, type CloudNatives, type Provider } from './cloud-adapters';
 import { eraseChatText } from './app-doors';
 import { movedBloodTests, parseEdit, refused } from './my-data';
 import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-edit';
@@ -136,7 +136,7 @@ function keepPhoneCopy(at: Open): void {
  * cloud refused marks the phone copy pending, and the session merges it in.
  * `mergePhone`: the phone took edits while an earlier open ran; the session
  * merges the phone's file in whatever the marker says (Swift's reopen).
- * Rejects when the cloud cannot be read; the app then stays on the phone.
+ * A cloud that cannot be read is its cloud failure (the envelope, US-25 AC52); the app then stays on the phone.
  */
 export async function cloudOpen(provider: Provider, deviceId: string, firstConnect: boolean, mergePhone: boolean): Promise<string> {
   checkArgs('cloudOpen', arguments);
@@ -166,8 +166,8 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   try {
     session = await RecordSession.open(host);
   } catch (error) {
-    // Swift reads the kind from the message (CloudSync.swift).
-    throw new Error(failed(provider, error));
+    // The envelope answers it as cloud, its reason the kind (SyncProblem.swift, US-25 AC52).
+    throw cloudFailure(provider, error);
   }
   const at: Open = { id, provider, host, phone, session, live: null!, visible: true, unflushed: waiting ? 1 : 0, held: null };
   at.live = new LiveRefresh(session, host, { reread: () => reread(at), isVisible: () => at.visible });
@@ -331,7 +331,7 @@ export function cloudHidden(): string {
 }
 
 /** Re-read now ("Sync now"): answers 'changed' or 'same'. A pressed read skips the five-second
- *  pause (lead H31). A failure rejects with its kind, as an open does. */
+ *  pause (lead H31). A failure throws its kind, as an open does: the envelope's cloud failure. */
 export async function cloudRefresh(): Promise<string> {
   checkArgs('cloudRefresh', arguments);
   if (!open) return 'same';
@@ -352,9 +352,8 @@ async function reread(at: Open, reason: RefreshReason = 'automatic'): Promise<bo
     if (!__native.pending('get')) __native.notify('synced', '', at.id);
     return changed;
   } catch (error) {
-    const why = failed(at.provider, error);
-    __native.notify('failed', why, at.id);
-    throw new Error(why);
+    __native.notify('failed', failed(at.provider, error), at.id);
+    throw cloudFailure(at.provider, error);
   }
 }
 

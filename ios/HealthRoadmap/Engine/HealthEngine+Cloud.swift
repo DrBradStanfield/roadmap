@@ -53,15 +53,16 @@ extension HealthEngine {
     func stamp() -> Int { natives.stamp() }
 
     /// A door's answer as text, stamped as it resolves on the engine's queue, not when
-    /// Swift's continuation runs: news sent after it is stamped later.
-    var stamped: (JSValue) -> (String, Int) {
-        { [natives] answer in (answer.isUndefined ? "" : answer.toString(), natives.stamp()) }
+    /// Swift's continuation runs: news sent after it is stamped later. An answer that is not
+    /// text throws, as `call`'s does (US-25 AC52).
+    var stamped: (JSValue) throws -> (String, Int) {
+        { [natives] answer in (try HealthEngine.text(answer), natives.stamp()) }
     }
 
     /// Open the cloud record. `firstConnect` merges the phone's record up first.
     /// `mergePhone`: the phone took edits while an earlier open ran, so the session
     /// merges the phone's file in whatever its marker says.
-    /// Throws `EngineError.callFailed` whose text is the failure's JSON (`SyncProblem`).
+    /// A cloud that cannot be read throws `EngineError.cloud` with its reason (`SyncProblem`, US-25 AC52).
     func cloudOpen(provider: CloudProvider, deviceId: String, firstConnect: Bool, mergePhone: Bool = false) async throws -> CloudView {
         let (json, order) = try await doorCloudOpen(provider: provider.rawValue, deviceId: deviceId, firstConnect: firstConnect, mergePhone: mergePhone, read: stamped)
         var view = try JSONDecoder().decode(CloudView.self, from: Data(json.utf8))

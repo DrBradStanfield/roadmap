@@ -315,28 +315,28 @@
       "message": "The cloud record is not open."
     },
     {
-      "producer": "cloud-adapters.ts failed",
+      "producer": "cloud-adapters.ts cloudFailure",
       "kind": "cloud",
       "ok": false,
       "reason": "sign-in",
       "message": "The record in Dropbox refused this connection\u2019s access. Nothing was read and nothing was written"
     },
     {
-      "producer": "cloud-adapters.ts failed",
+      "producer": "cloud-adapters.ts cloudFailure",
       "kind": "cloud",
       "ok": false,
       "reason": "storage-full",
       "message": "The record in Dropbox refused this connection\u2019s access. Nothing was read and nothing was written"
     },
     {
-      "producer": "cloud-adapters.ts failed",
+      "producer": "cloud-adapters.ts cloudFailure",
       "kind": "cloud",
       "ok": false,
       "reason": "too-new",
       "message": "This record was written by a newer version of the app: schema v9, and this tool understands v3"
     },
     {
-      "producer": "cloud-adapters.ts failed",
+      "producer": "cloud-adapters.ts cloudFailure",
       "kind": "cloud",
       "ok": false,
       "reason": "unreachable",

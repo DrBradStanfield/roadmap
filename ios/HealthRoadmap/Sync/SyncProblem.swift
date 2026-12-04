@@ -18,17 +18,17 @@ struct SyncProblem: Equatable {
 
     let kind: Kind
 
-    /// The engine's failure JSON: `{"kind": "...", "detail": "..."}`.
+    /// The 'failed' news's JSON: `{"kind": "...", "detail": "..."}`.
     init(json: String) {
         let object = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
         kind = (object?["kind"] as? String).flatMap(Kind.init(rawValue:)) ?? .unreachable
     }
 
-    /// An engine call that failed: its message is the failure JSON when the
-    /// engine classed it, anything else counts as unreachable.
+    /// An engine call that failed: a cloud door's cloud failure by its reason (US-25 AC52);
+    /// a reason this build does not know, and anything else, counts as unreachable.
     init(_ error: Error) {
-        if case HealthEngine.EngineError.callFailed(let message, _) = error {
-            self.init(json: message)
+        if case HealthEngine.EngineError.cloud(let reason) = error {
+            self.init(kind: Kind(rawValue: reason.rawValue) ?? .unreachable)
         } else {
             self.init(kind: .unreachable)
         }

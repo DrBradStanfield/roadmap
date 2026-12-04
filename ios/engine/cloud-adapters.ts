@@ -366,7 +366,20 @@ function dropboxFull(error: unknown): boolean {
   return full(error) || (error instanceof StorageError && full(error.cause));
 }
 
-/** A cloud failure as the JSON Swift reads: its kind, and health-core's words for it. */
+/** A cloud door's failure, which the envelope answers as `cloud` with this reason (failure.ts, US-25 AC52). */
+export class CloudFailure extends Error {
+  constructor(readonly reason: FailureKind | 'not-open' | 'no-original', message: string) {
+    super(message);
+  }
+}
+
+/** A cloud failure as a door throws it: its kind, and health-core's words for it. */
+export function cloudFailure(provider: Provider, error: unknown): CloudFailure {
+  return new CloudFailure(failureKind(error), describeStorageFailure(error, `The record in ${LABELS[provider]}`).message);
+}
+
+/** A cloud failure as the JSON the 'failed' news carries (SyncProblem.init(json:)). */
 export function failed(provider: Provider, error: unknown): string {
-  return JSON.stringify({ kind: failureKind(error), detail: describeStorageFailure(error, `The record in ${LABELS[provider]}`).message });
+  const failure = cloudFailure(provider, error);
+  return JSON.stringify({ kind: failure.reason, detail: failure.message });
 }

@@ -20,9 +20,10 @@ export const OPTIONAL_DOORS = {
   },
   documentOriginal: {
     kind: 'promise',
+    envelope: true,
     optionalDoor: true,
     args: [['id', text]],
-    returns: "US-73 AC12: a Promise of the listed document's original as an ArrayBuffer, read from the open cloud by the document's id (the record's fileRef, never a path from the app); rejects when no cloud is open, the record names no original for that id, or the cloud cannot give it. Since review R6 of PR 972 the rejection's message is failure JSON, {kind, detail}: kind \"not-open\", \"no-original\", or the cloud's failure as a save classes it (\"sign-in\", \"unreachable\", \"storage-full\", \"too-new\"); an app before it reads any rejection as the original not loading. An engine before it has no such door: the app reads that as no original to open (optionalCall answers nil), never a crash.",
+    returns: "US-73 AC12: a Promise of the listed document's original as an ArrayBuffer, read from the open cloud by the document's id (the record's fileRef, never a path from the app); answers the envelope (US-25 AC52), its value the bytes, or a cloud failure when no cloud is open (reason \"not-open\"), the record names no original for that id (\"no-original\"), or the cloud cannot give it (the cloud's failure as a save classes it: \"sign-in\", \"unreachable\", \"storage-full\", \"too-new\"); never rejects. Until AC52 it rejected with failure JSON, {kind, detail}, in the message (review R6 of PR 972). An engine before it has no such door: the app reads that as no original to open (optionalCall answers nil), never a crash.",
   },
   uploadVerdictsJson: {
     kind: 'sync',
@@ -40,6 +41,7 @@ export const OPTIONAL_DOORS = {
   },
   cloudEraseHeld: {
     kind: 'promise',
+    envelope: true,
     optionalDoor: true,
     args: [],
     returns: "S50b (US-25 AC16i): a Promise of one word, asked before Disconnect or a switch closes anything. It flushes the open session first, as a close does, then says whether an erase made on this phone is still unsent: 'none' (no session, no such erase, or a save has carried it), 'transient' (its last save failed in a way known to pass: a network call with no answer, a timeout, an abort, 408, 429, a 5xx, or Google's rate or daily limit), 'definite' (the provider refused it: storage full, a refused sign-in, another 4xx) 'unknown' (anything else, a failure no report explained included) or 'expired' (a transient failure 24 hours or more after the erase's first failed send, owner 2026-11-14). Only 'transient' holds the Disconnect; the app runs today's path on every other word and on one it does not know. cloudClose's answers are unchanged. An engine before it has no such door: optionalCall answers nil and Disconnect runs as before, never a crash.",
