@@ -4,7 +4,7 @@
  * plan, the iPhone's (US-73). Rendered whole over a real RoadmapStore on
  * jsdom's localStorage, with synthetic records only.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, waitFor, fireEvent, within, type RenderResult } from '@testing-library/react';
 import type { Suggestion } from '@roadmap/health-core/types';
 import {
@@ -44,6 +44,7 @@ vi.mock('./ResultsPanel', async (importOriginal) => {
 
 import { HealthTool } from './HealthTool';
 import { seedOpenDocuments, seedOpenLabValues } from '../testing/seed-record';
+import { loadUploadWindow } from '../testing/upload-window';
 
 useHealthToolLifecycle();
 
@@ -119,6 +120,9 @@ function drawn(view: RenderResult) {
 const count = (list: string[], id: string) => list.filter(x => x === id).length;
 const rowNamed = (view: RenderResult, scope: string, label: string) =>
   [...view.container.querySelectorAll(`${scope} .md-row`)].find(r => r.querySelector('.md-row-label')?.textContent === label) as HTMLElement | undefined;
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
   it('Weight & diabetes, Sleep, Fitness, Blood pressure, Cholesterol, Cancer screening, Skin, Blood tests, Supplements, Other; an empty one hidden, Blood tests never', async () => {

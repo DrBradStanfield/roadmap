@@ -55,6 +55,7 @@ vi.mock('../hooks/useListSaves', async importOriginal => {
 });
 
 import { HealthTool } from './HealthTool';
+import { loadUploadWindow } from '../testing/upload-window';
 
 type Hide = 'hidden' | 'pagehide';
 /** Every order the browser sends them in. */
@@ -159,6 +160,9 @@ function hide<T>(sequence: Hide[], look: () => T): T[] {
   return seen;
 }
 const hiddenEvents = (sequence: Hide[]) => sequence.filter(e => e === 'hidden').length;
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe.each(SEQUENCES.map(sequence => ({ label: name(sequence), sequence })))('H92 pins: the page hides ($label)', ({ sequence }) => {
   it(`US-01 AC4: a height typed and not left is on disk after the first event; the next writes nothing`, async () => {
