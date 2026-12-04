@@ -96,6 +96,23 @@ describe('US-25 AC6b: a settled door marks words meant for the person (review R8
       .toEqual({ kind: 'refused', ok: false, reason: 'invalid-record', message: 'This file is not a health record.' });
     expect(await door(() => erasePhoneJson('{"hello":1}', null, NOW, DEVICE))).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record' });
   });
+
+  // US-25 AC51 review: settledJson reads its answer once, as Swift does right after each settle call,
+  // so a door that fails before it reaches settle never hands back the earlier door's answer.
+  it('a door that throws before its work starts leaves no earlier door\'s answer in settledJson', async () => {
+    const pending = { kind: 'failed', ok: false, reason: 'engine-error', message: 'pending' };
+    const failsAtOnce: Array<() => unknown> = [
+      () => chatRecordExchangeJson(null, 'not json', NOW, DEVICE),
+      () => chatListJson('not json', NOW, DEVICE),
+      () => (chatListJson as (...a: unknown[]) => string)(42, NOW, DEVICE),
+      () => (erasePhoneJson as (...a: unknown[]) => string)(42, null, NOW, DEVICE),
+    ];
+    for (const fail of failsAtOnce) {
+      expect(await door(() => chatListJson(null, NOW, DEVICE))).toEqual({ ok: true, value: [] });
+      expect(fail).toThrow();
+      expect(JSON.parse(settledJson())).toEqual(pending);
+    }
+  });
 });
 
 describe('US-52 AC20: the first lab import is gone from the engine', () => {

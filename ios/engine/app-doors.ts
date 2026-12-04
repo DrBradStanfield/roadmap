@@ -72,11 +72,15 @@ export function settle(work: Promise<unknown>): string {
  * The last async door's answer as the envelope (US-25 AC51, I-10): `{ ok: true, value }`, or
  * its failure (a Refusal refused, in its words for the person; anything else failed).
  * JavaScriptCore runs pending promise work before an API call returns, so it
- * is ready by the time Swift asks; failed `pending` means it was not.
+ * is ready by the time Swift asks; failed `pending` means it was not. Read once: the slot empties,
+ * so a later door that throws before it reaches `settle` never hands back this answer (Swift reads
+ * each settle door's answer right after its call).
  */
 export function settledJson(): string {
   checkArgs('settledJson', arguments);
-  return settled ?? JSON.stringify({ kind: 'failed', ok: false, reason: 'engine-error', message: 'pending' });
+  const answer = settled ?? JSON.stringify({ kind: 'failed', ok: false, reason: 'engine-error', message: 'pending' });
+  settled = null;
+  return answer;
 }
 
 /** The live conversations, newest first. Settles to the summaries. */
