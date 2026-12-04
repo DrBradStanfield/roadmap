@@ -1,35 +1,47 @@
-// US-15 AC98: the bubble's chat code loads on the first press, once, and opens once.
+// US-15 AC98: the bubble's chat code loads on intent or the first press, once, and opens once.
 import { describe, expect, it } from 'vitest';
 import { retryUrl, transition, type ChatLoad, type ChatLoadEvent, type ChatLoadEffect } from './chat-load';
 
-const chat = { name: 'chat' };
-const idle: ChatLoad<typeof chat> = { kind: 'idle' };
-const loading: ChatLoad<typeof chat> = { kind: 'loading' };
-const ready: ChatLoad<typeof chat> = { kind: 'ready', chat };
-const press: ChatLoadEvent<typeof chat> = { type: 'press' };
-const loaded: ChatLoadEvent<typeof chat> = { type: 'loaded', chat };
-const failed: ChatLoadEvent<typeof chat> = { type: 'failed' };
+type S = ChatLoad<string, string>;
+type E = ChatLoadEvent<string, string>;
+const idle: S = { kind: 'idle' };
+const warming: S = { kind: 'warming' };
+const loading: S = { kind: 'loading', focus: 'bubble' };
+const failed: S = { kind: 'failed' };
+const ready: S = { kind: 'ready', chat: 'chat' };
+const intent: E = { type: 'intent' };
+const press: E = { type: 'press', focus: 'bubble' };
+const pressElsewhere: E = { type: 'press', focus: 'field' };
+const loadedSameFocus: E = { type: 'loaded', chat: 'chat', focus: 'bubble' };
+const loadedFocusMoved: E = { type: 'loaded', chat: 'chat', focus: 'field' };
+const fail: E = { type: 'failed' };
+const LOAD: ChatLoadEffect = { type: 'load' };
+const OPEN: ChatLoadEffect = { type: 'open', takeFocus: true };
+const OPEN_NO_FOCUS: ChatLoadEffect = { type: 'open', takeFocus: false };
 
-const TABLE: Array<[string, ChatLoad<typeof chat>, ChatLoadEvent<typeof chat>, ChatLoad<typeof chat>, ChatLoadEffect]> = [
-  ['the first press loads', idle, press, loading, 'load'],
-  ['a press while loading waits: one load, no lost press', loading, press, loading, null],
-  ['the load landing opens the chat the first press asked for', loading, loaded, ready, 'open'],
-  ['a failed load leaves a bubble the next press tries again', loading, failed, idle, null],
-  ['a press once loaded opens at once', ready, press, ready, 'open'],
-  ['a stray landing while idle does nothing', idle, loaded, idle, null],
-  ['a stray failure while idle does nothing', idle, failed, idle, null],
-  ['a second landing once ready does nothing', ready, loaded, ready, null],
-  ['a stray failure once ready does nothing', ready, failed, ready, null],
+const TABLE: Array<[string, S, E, S, ChatLoadEffect]> = [
+  ['a pointer or focus on the bubble starts the load', idle, intent, warming, LOAD],
+  ['a first press starts the load and shows busy', idle, press, loading, LOAD],
+  ['more intent while warming loads nothing more', warming, intent, warming, null],
+  ['a press while warming waits for that load: busy, nothing loaded twice', warming, press, loading, null],
+  ['a warm load landing with no press opens nothing', warming, loadedSameFocus, ready, null],
+  ['a warm load failing waits for a press', warming, fail, failed, null],
+  ['presses while loading wait: one load, no lost press, the first press\'s focus kept', loading, pressElsewhere, loading, null],
+  ['intent while loading does nothing', loading, intent, loading, null],
+  ['the load landing opens the chat the press asked for, taking the focus', loading, loadedSameFocus, ready, OPEN],
+  ['the load landing after the focus moved on opens without taking it', loading, loadedFocusMoved, ready, OPEN_NO_FOCUS],
+  ['a failed load clears busy and leaves the bubble usable', loading, fail, failed, null],
+  ['after a failure, hovering does not retry', failed, intent, failed, null],
+  ['after a failure, a press loads again', failed, press, loading, LOAD],
+  ['once loaded, a press opens at once', ready, press, ready, OPEN],
+  ['once loaded, intent does nothing', ready, intent, ready, null],
+  ['a stray landing while idle does nothing', idle, loadedSameFocus, idle, null],
+  ['a stray failure once ready does nothing', ready, fail, ready, null],
 ];
 
 describe('US-15 AC98: the bubble\'s chat load as one state', () => {
   it.each(TABLE)('%s', (_name, from, event, to, effect) => {
     expect(transition(from, event)).toEqual({ state: to, effect });
-  });
-
-  it('a failed load, then a press, loads again', () => {
-    const afterFail = transition(transition(idle, press).state, failed).state;
-    expect(transition(afterFail, press)).toEqual({ state: loading, effect: 'load' });
   });
 });
 

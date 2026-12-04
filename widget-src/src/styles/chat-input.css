@@ -323,6 +323,21 @@
   to { opacity: 1; transform: scale(1); }
 }
 
+/* A press waiting for the chat's code (US-15 AC98): the bubble's icon takes the chat's
+   own pulse; with reduced motion it dims instead. */
+.chat-fab[aria-busy="true"] {
+  cursor: progress;
+}
+.chat-fab[aria-busy="true"] .chat-fab-icon {
+  animation: chat-dots-pulse 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-fab[aria-busy="true"] .chat-fab-icon {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
 /* ── Chat thinking dots (remote instances — no animated text, just pulsing dots) ── */
 
 @keyframes chat-dots-pulse {

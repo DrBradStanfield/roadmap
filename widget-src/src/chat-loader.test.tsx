@@ -12,7 +12,7 @@ import { fireEvent, waitFor } from '@testing-library/react';
 import { HOST_ROOT } from './lib/host-page';
 
 // Each load of the chat's chunk, and a load made to fail; registered afresh for each test (beforeEach).
-const chunk = { loads: 0, fail: 0 };
+const chunk: { loads: number; fail: number; hold: Promise<void> | null } = { loads: 0, fail: 0, hold: null };
 vi.mock('./lib/sentry', () => ({ initSentry: vi.fn(), Sentry: { captureException: vi.fn(), captureMessage: vi.fn() } }));
 vi.mock('./lib/chat-api', () => ({ getChatGate: () => null, listConversations: vi.fn(async () => ({ conversations: [] })), loadConversation: vi.fn(async () => []),
   sendMessage: vi.fn(() => new Promise(() => {})), deleteConversation: vi.fn() }));
@@ -29,6 +29,13 @@ const dialogs = () => document.querySelectorAll('[role="dialog"]');
 const opened = async () => vi.mocked((await import('./lib/server-api')).trackProductEvent).mock.calls.filter(([name]) => name === 'chat_opened').length;
 // The chat's chunk is large; its first transform in a run can take seconds.
 const LOAD = { timeout: 20_000 };
+const busy = () => fabs()[0]?.getAttribute('aria-busy') ?? null;
+/** Holds the chunk's load until the returned function is called. */
+function holdLoad(): () => void {
+  let release!: () => void;
+  chunk.hold = new Promise((r) => { release = r; });
+  return release;
+}
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
 async function loadPage(html: string) {
@@ -43,9 +50,11 @@ beforeEach(() => {
   lift.binds = 0;
   chunk.loads = 0;
   chunk.fail = 0;
+  chunk.hold = null;
   vi.resetModules();
   vi.doMock('./chat-bundle', async (real) => {
     chunk.loads++;
+    if (chunk.hold) await chunk.hold; // a slow network: the load lands when the test says
     if (chunk.fail > 0) { chunk.fail--; throw new Error('synthetic chunk load failure'); }
     return real();
   });
@@ -136,4 +145,67 @@ describe('US-15 AC98: the bubble draws at once and loads the chat on its first p
     await waitFor(() => expect(dialogs()).toHaveLength(1), LOAD);
     expect(chunk.loads).toBe(1);
   });
+
+  it('a press shows busy until the chat opens; the name stays "Open chat"; the bubble back from a close is not busy', async () => {
+    const release = holdLoad();
+    await loadPage(BUBBLE);
+    expect(busy()).toBeNull();
+    await act(async () => { fireEvent.click(fabs()[0]); });
+    expect(busy()).toBe('true');
+    expect(fabs()[0].getAttribute('aria-label')).toBe('Open chat');
+    await act(async () => { release(); });
+    await waitFor(() => expect(dialogs()).toHaveLength(1), LOAD);
+    await act(async () => { fireEvent.click(document.querySelector('[aria-label="Close chat"]')!); });
+    expect(fabs()).toHaveLength(1);
+    expect(busy()).toBeNull();
+  });
+
+  it('a failed load clears busy, and the bubble still opens on the next press', async () => {
+    chunk.fail = 1;
+    await loadPage(BUBBLE);
+    await act(async () => { fireEvent.click(fabs()[0]); });
+    await settle();
+    expect(busy()).toBeNull();
+    expect(dialogs()).toHaveLength(0);
+    await act(async () => { fireEvent.click(fabs()[0]); });
+    await waitFor(() => expect(dialogs()).toHaveLength(1), LOAD);
+  });
+
+  it.each(['pointerenter', 'focusin', 'touchstart'])('%s on the bubble starts the load without opening; the press then opens with no second load', async (type) => {
+    await loadPage(BUBBLE);
+    await act(async () => { fireEvent(fabs()[0], new Event(type, { bubbles: true })); });
+    await waitFor(() => expect(chunk.loads).toBe(1), LOAD);
+    await settle();
+    expect(dialogs()).toHaveLength(0);
+    expect(busy()).toBeNull();
+    await act(async () => { fireEvent.click(fabs()[0]); });
+    await waitFor(() => expect(dialogs()).toHaveLength(1), LOAD);
+    expect(chunk.loads).toBe(1);
+  });
+
+  it('a press while the intent load is still on its way shows busy and opens when it lands, loading once', async () => {
+    const release = holdLoad();
+    await loadPage(BUBBLE);
+    await act(async () => { fireEvent(fabs()[0], new Event('pointerenter')); });
+    await act(async () => { fireEvent.click(fabs()[0]); });
+    expect(busy()).toBe('true');
+    await act(async () => { release(); });
+    await waitFor(() => expect(dialogs()).toHaveLength(1), LOAD);
+    expect(chunk.loads).toBe(1);
+    expect(await opened()).toBe(1);
+  });
+
+  it('a person who moves the focus elsewhere during the load is not pulled back: the chat opens, the focus stays', async () => {
+    const release = holdLoad();
+    await loadPage(`${BUBBLE}<input id="elsewhere">`);
+    fabs()[0].focus();
+    await act(async () => { fireEvent.click(fabs()[0]); });
+    const elsewhere = document.getElementById('elsewhere') as HTMLInputElement;
+    elsewhere.focus();
+    await act(async () => { release(); });
+    await waitFor(() => expect(dialogs()).toHaveLength(1), LOAD);
+    await settle();
+    expect(document.activeElement).toBe(elsewhere);
+  });
 });
+

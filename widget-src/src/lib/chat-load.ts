@@ -1,36 +1,57 @@
 /**
- * The store-wide bubble's chat code, loaded on the bubble's first press (US-15 AC98),
- * as one state changed only by `transition`. Web only: the iPhone app has no bubble
- * and loads no code on demand.
+ * The store-wide bubble's chat code, loaded on intent or on the bubble's first press
+ * (US-15 AC98), as one state changed only by `transition`. Web only: the iPhone app
+ * has no bubble and loads no code on demand.
  *
- * - idle: drawn, nothing loaded (or the last load failed: the next press tries again).
- * - loading: a press started the load; more presses wait for it, so it loads once and
- *   the chat opens once, on the first press.
+ * - idle: drawn, nothing loaded.
+ * - warming: a pointer or focus came to the bubble, so the load started; no press yet.
+ * - loading: pressed, waiting for the code; the bubble shows it is busy. It keeps what had
+ *   the focus at the press, so the chat takes the focus on opening only if that has not
+ *   moved since (a person who moved on is not pulled back).
+ * - failed: the last load failed; only a press tries again, so hovering does not retry.
  * - ready: loaded; each press opens the chat at once.
  */
-export type ChatLoad<Chat> =
+export type ChatLoad<Chat, Focus> =
   | { kind: 'idle' }
-  | { kind: 'loading' }
+  | { kind: 'warming' }
+  | { kind: 'loading'; focus: Focus }
+  | { kind: 'failed' }
   | { kind: 'ready'; chat: Chat };
 
-export type ChatLoadEvent<Chat> =
-  | { type: 'press' }
-  | { type: 'loaded'; chat: Chat }
+export type ChatLoadEvent<Chat, Focus> =
+  | { type: 'intent' }
+  | { type: 'press'; focus: Focus }
+  | { type: 'loaded'; chat: Chat; focus: Focus }
   | { type: 'failed' };
 
-/** What the loader does after a step: start the load, open the chat, or nothing. */
-export type ChatLoadEffect = 'load' | 'open' | null;
+/** What the loader does after a step: start the load, open the chat (taking the focus or not), or nothing. */
+export type ChatLoadEffect = { type: 'load' } | { type: 'open'; takeFocus: boolean } | null;
 
-export function transition<Chat>(state: ChatLoad<Chat>, event: ChatLoadEvent<Chat>): { state: ChatLoad<Chat>; effect: ChatLoadEffect } {
+type Step<Chat, Focus> = { state: ChatLoad<Chat, Focus>; effect: ChatLoadEffect };
+
+export function transition<Chat, Focus>(state: ChatLoad<Chat, Focus>, event: ChatLoadEvent<Chat, Focus>): Step<Chat, Focus> {
+  const same = { state, effect: null };
   switch (state.kind) {
     case 'idle':
-      return event.type === 'press' ? { state: { kind: 'loading' }, effect: 'load' } : { state, effect: null };
+      if (event.type === 'intent') return { state: { kind: 'warming' }, effect: { type: 'load' } };
+      if (event.type === 'press') return { state: { kind: 'loading', focus: event.focus }, effect: { type: 'load' } };
+      return same;
+    case 'warming':
+      if (event.type === 'press') return { state: { kind: 'loading', focus: event.focus }, effect: null };
+      if (event.type === 'loaded') return { state: { kind: 'ready', chat: event.chat }, effect: null };
+      if (event.type === 'failed') return { state: { kind: 'failed' }, effect: null };
+      return same;
     case 'loading':
-      if (event.type === 'loaded') return { state: { kind: 'ready', chat: event.chat }, effect: 'open' };
-      if (event.type === 'failed') return { state: { kind: 'idle' }, effect: null };
-      return { state, effect: null };
+      if (event.type === 'loaded') {
+        return { state: { kind: 'ready', chat: event.chat }, effect: { type: 'open', takeFocus: event.focus === state.focus } };
+      }
+      if (event.type === 'failed') return { state: { kind: 'failed' }, effect: null };
+      return same;
+    case 'failed':
+      if (event.type === 'press') return { state: { kind: 'loading', focus: event.focus }, effect: { type: 'load' } };
+      return same;
     case 'ready':
-      return { state, effect: event.type === 'press' ? 'open' : null };
+      return event.type === 'press' ? { state, effect: { type: 'open', takeFocus: true } } : same;
   }
 }
 

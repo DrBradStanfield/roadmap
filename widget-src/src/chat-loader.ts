@@ -68,22 +68,33 @@ function mountBubble(container: HTMLElement): (() => void) | undefined {
   };
   showBubble();
 
-  let load: ChatLoad<Chat> = { kind: 'idle' };
-  const step = (event: ChatLoadEvent<Chat>) => {
+  let load: ChatLoad<Chat, Element | null> = { kind: 'idle' };
+  const step = (event: ChatLoadEvent<Chat, Element | null>) => {
     const next = transition(load, event);
     load = next.state;
-    if (next.effect === 'load') {
+    // A press waiting for the code shows at once: busy, with the chat's own pulse (chat-input.css).
+    if (load.kind === 'loading') fab.setAttribute('aria-busy', 'true');
+    else fab.removeAttribute('aria-busy');
+    if (next.effect?.type === 'load') {
       loadChat().then(
-        (code) => step({ type: 'loaded', chat: code.siteChat(container, showBubble) }),
+        (code) => step({ type: 'loaded', chat: code.siteChat(container, showBubble), focus: document.activeElement }),
         () => step({ type: 'failed' }),
       );
-    } else if (next.effect === 'open' && load.kind === 'ready') {
-      load.chat.open(); // drawn while the bubble is still on the page, as before
+    } else if (next.effect?.type === 'open' && load.kind === 'ready') {
       stopLift();
-      fab.remove();
+      // The chat takes the focus when its button is still on the page as it opens (useChatDialog), as
+      // before. If the focus moved on during the load, the bubble goes first, so the focus stays put.
+      const { takeFocus } = next.effect;
+      if (!takeFocus) fab.remove();
+      load.chat.open();
+      if (takeFocus) fab.remove();
     }
   };
-  fab.addEventListener('click', () => step({ type: 'press' }));
+  fab.addEventListener('click', () => step({ type: 'press', focus: document.activeElement }));
+  // A pointer or focus coming to the bubble starts the load, so a press waits less (one load either way).
+  for (const type of ['pointerenter', 'focusin', 'touchstart'] as const) {
+    fab.addEventListener(type, () => step({ type: 'intent' }), { passive: true });
+  }
   // While the chat is open the bubble is off the page; it binds again when it comes back.
   return () => { if (fab.isConnected) bindLift(); };
 }
