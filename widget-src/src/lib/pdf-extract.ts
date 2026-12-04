@@ -1,6 +1,6 @@
 /**
  * Client-side PDF text/image extraction using pdfjs-dist.
- * Bundled in health-upload.js (separate IIFE), NOT in main widget.
+ * A lazy chunk of health-upload.js (upload-entry.ts), loaded only to read a PDF (US-12 AC33).
  */
 import { WITH_RESOLVERS_PREFIX } from './promise-with-resolvers'; // must precede pdfjs-dist
 import * as pdfjsLib from 'pdfjs-dist';
@@ -88,9 +88,4 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy): Promise<{ pages: PageCon
   }
 
   return { pages, truncated: pdf.numPages > pageCount || cut };
-}
-
-/** Returns true if the file looks like a PDF */
-export function isPdf(file: File): boolean {
-  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
 }

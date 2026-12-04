@@ -1,15 +1,19 @@
 /**
- * Entry point for health-upload.js IIFE bundle.
+ * Entry point for the health-upload.js bundle (an ES module; its PDF reader is a lazy chunk).
  * Exposes window.HealthUpload with file processing functions.
  * No React, no UI — pure processing logic only.
  */
-import { extractFromPdf, isPdf } from './lib/pdf-extract';
 import { getZipEntries } from './lib/zip-extract';
 import { resizeImage, isImage } from './lib/image-resize';
 import { docxToText } from './lib/docx-extract';
+import { isPdf } from './lib/file-kinds';
 // The shared upload Save and its review (health-core), here so only a page that uploads loads them (mount 3a).
 import { uploadSave } from '@roadmap/health-core/upload-save';
 import { uploadReview } from '@roadmap/health-core/upload-review';
+
+/** The PDF reader, pdf.js and its inlined worker (most of this bundle's bytes), is a lazy chunk:
+ *  a photo, ZIP or .docx upload never fetches it (US-12 AC33). */
+const extractFromPdf = async (file: File, signal?: AbortSignal) => (await import('./lib/pdf-extract')).extractFromPdf(file, signal);
 
 export { extractFromPdf, isPdf, getZipEntries, resizeImage, isImage, docxToText, uploadSave, uploadReview };
 

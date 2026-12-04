@@ -53,6 +53,7 @@ describe('UploadModal loads the upload bundle', () => {
     fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['synthetic'], 'test.pdf', { type: 'application/pdf' })] } });
     await waitFor(() => expect(scripts).toHaveLength(1));
     expect(scripts[0].src).toBe(BUNDLE);
+    expect(scripts[0].type).toBe('module'); // US-12 AC33: an ES module, so its PDF chunk loads only for a PDF
     expect(extractFromPdf).not.toHaveBeenCalled();
     window.HealthUpload = { ...UPLOAD_ENGINE, extractFromPdf, isPdf: () => true, isZip: () => false, isImage: () => false } as unknown as HealthUploadAPI;
     scripts[0].onload!(new Event('load'));

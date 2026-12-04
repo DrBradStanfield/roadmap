@@ -1,15 +1,30 @@
 import { defineConfig } from 'vite';
-import { iifeBuild, release, sharedResolve } from './vite.shared';
+import { resolve } from 'path';
+import { ASSETS_DIR, release, sharedResolve } from './vite.shared';
 
-// Upload processing bundle — separate IIFE, loaded on demand.
-// Contains pdfjs-dist + JSZip + extraction logic. No React.
+// Upload processing bundle, loaded on demand. Contains JSZip + extraction logic. No React.
+// An ES module with FIXED file names, as health-plan-v2.js: the PDF reader (pdf.js and its
+// inlined worker) is the lazy chunk health-upload-pdf-extract.js, which resolves beside the
+// bundle's own URL and loads only when a PDF is read (US-12 AC33).
 export default defineConfig({
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
     '__SENTRY_RELEASE__': JSON.stringify(release),
   },
-  // Shopify build keeps hidden maps (Sentry); the Pages build must not
-  // publish a 2.9 MB public map alongside the bundle.
-  build: iifeBuild('src/upload-entry.ts', 'HealthUpload', 'health-upload', process.env.PAGES_BUILD ? false : 'hidden'),
+  build: {
+    outDir: ASSETS_DIR,
+    emptyOutDir: false,
+    // Shopify build keeps hidden maps (Sentry); the Pages build must not
+    // publish a 2.9 MB public map alongside the bundle.
+    sourcemap: process.env.PAGES_BUILD ? false : 'hidden',
+    rollupOptions: {
+      input: resolve(__dirname, 'src/upload-entry.ts'),
+      output: {
+        format: 'es',
+        entryFileNames: 'health-upload.js',
+        chunkFileNames: 'health-upload-[name].js',
+      },
+    },
+  },
   resolve: sharedResolve,
 });

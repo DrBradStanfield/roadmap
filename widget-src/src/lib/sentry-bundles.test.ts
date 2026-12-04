@@ -59,6 +59,7 @@ describe('production Sentry bundle filters', () => {
     pages + 'assets/main-test123.js',
     pages + 'assets/HistoryPanel-test123.js',
     pages + 'health-upload.js',
+    pages + 'health-upload-pdf-extract.js', // US-12 AC33: the upload bundle's lazy PDF chunk
   ])('accepts our Pages asset shape %s', url => expect(accepted(url)).toBe(true));
 
   it.each([

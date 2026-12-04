@@ -14,6 +14,7 @@ export function createUploadBundleLoader(): () => Promise<HealthUploadAPI> {
 
     loadPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
+      script.type = 'module'; // an ES module: its PDF chunk loads beside it, only for a PDF (US-12 AC33)
       script.src = src;
       script.onload = () => {
         const upload = window.HealthUpload;
