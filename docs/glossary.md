@@ -352,8 +352,8 @@ it is scanned; it does not read comments, identifiers or tests.
     mean any automated client, not the person's assistant; read each use before changing it.
 - **Code word:** "chatbot" and "assistant" stay (`chatbot-embed.tsx`, `assistantText`, CSS `chat-message--assistant`,
   the role name the model APIs use).
-- **Stored names:** the Shopify theme block `chatbot-embed.liquid`, the asset `health-chatbot-embed.css` and the DOM
-  id `health-chatbot-embed-root` (merchant themes reference them); MCP tool names and text.
+- **Stored names:** the Shopify theme block `chatbot-embed.liquid`, the DOM id `health-chatbot-embed-root`
+  (merchant themes reference them); MCP tool names and text.
 
 ## G20. The browser version (Agreed)
 - **Use:** the website, when set against the iPhone app; otherwise the product's name (G1). **Means:** the browser

@@ -2,7 +2,7 @@
 // iPhone engine draws too): its title, intro, and its questions in the order, words and options the descriptor
 // holds, which also decides which steps show (US-30 AC15). This file adds only how each question is drawn.
 import { Fragment } from 'react';
-import { fieldChoice, type ChoiceField } from './form-kit';
+import { fieldChoice, selectId, type ChoiceField } from './form-kit';
 import type { Placement } from './MyHealth';
 import type { FormGroup, FormSection } from '@roadmap/health-core/input-form';
 import type { MedicationInputs } from '@roadmap/health-core/types';
@@ -23,8 +23,6 @@ interface MedicationSectionProps {
 const DOSED = new Set(['statin', 'glp1', 'sglt2i']);
 /** Cholesterol steps whose hint sits above their question. */
 const HINT_ABOVE = new Set(['ezetimibe', 'pcsk9i', 'bempedoic_acid']);
-/** A one-select question's id (a dosed drug's selects are `<drug>-name` and `<drug>-dose`). */
-const selectId = (key: string) => key.replace(/_/g, '-');
 const hintOf = (field: ChoiceField) => field.hint && <p className="med-step-hint">{field.hint}</p>;
 
 // Drawn by My health only when the forms hold the section, so it draws no empty topic (US-62 AC17).

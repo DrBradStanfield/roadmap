@@ -34,6 +34,15 @@ export const HOST_ATTR = {
   nextLabel: 'data-next-label',
 } as const;
 
+/** A chat root the first time any run of the chat bundle asks for it, else null
+ *  (US-15 AC97: a page with both chat blocks runs the one bundle twice). */
+export function claimRoot(id: string): HTMLElement | null {
+  const root = document.getElementById(id);
+  if (!root || root.dataset.chatMounted) return null;
+  root.dataset.chatMounted = 'true';
+  return root;
+}
+
 /** The single-topic blocks (US-74 AC8): one per topic, many per page. */
 export const WIDGET_BLOCK_SELECTOR = `.hr-widget[${HOST_ATTR.widget}]`;
 

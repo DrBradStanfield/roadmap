@@ -336,8 +336,7 @@
    "endometrialDiscussion": "Discussed endometrial cancer risk at menopause?",
    "endometrialBleeding": "Any abnormal uterine bleeding?",
    "result": "Result",
-   "dexaScreening": "DEXA scan status",
-   "dexaFollowupStatus": "Treatment review status"
+   "dexaScreening": "DEXA scan status"
   }
  },
  "eligibility": {

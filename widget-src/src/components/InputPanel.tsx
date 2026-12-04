@@ -390,9 +390,10 @@ export function InputPanel({
                             age={age} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>
       : null;
   };
-  const renderBoneDensity = (place: Placement) => screeningHeld('bone-density')
-    ? <BoneDensity place={place} screenings={screenings} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>
-    : null;
+  const renderBoneDensity = (place: Placement) => {
+    const section = forms.screenings.find((s) => s.id === 'bone-density');
+    return section ? <BoneDensity place={place} screenings={screenings} section={section} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/> : null;
+  };
 
   const aboutCard = (
     <div key="about" ref={aboutRef} className={`section-card about-card${aboutYouLow ? ' md-about-you' : ''}`}
