@@ -16,6 +16,8 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { screeningsToInputs, type ApiMeasurement, type ApiScreening } from '@roadmap/health-core/mappings';
 import { planForms } from '@roadmap/health-core/plan-forms';
 import { SCREENING_RULES } from '@roadmap/health-core/screening-rules';
+import type { FormSection } from '@roadmap/health-core/input-form';
+import { useState } from 'react';
 import { InputPanel } from './InputPanel';
 import type { FormSlots, Placement } from './MyHealth';
 
@@ -35,14 +37,16 @@ const rows = (answers: Answers): ApiScreening[] =>
 /** Suggestions placed in every group, so their place is pinned; `covered`: a suggestion's text covers each note. */
 const placeOf = (covered: boolean): Placement => ({ on: () => null, in: (id: string) => <i data-in={id}/>, noteShown: () => !covered });
 
-interface Extra { covered?: boolean; psa?: number; history?: ApiMeasurement[] }
+/** `section`: forms holding this Cancer screening section in place of the one planForms builds. */
+interface Extra { covered?: boolean; psa?: number; history?: ApiMeasurement[]; section?: FormSection }
 
 /** Cancer screening drawn through InputPanel's slot, as My health draws it, with HealthTool's forms. */
 function CancerCard({ age, sex, screenings, onScreeningChange, extra = {} }: {
   age: number | undefined; sex: Sex; screenings: ApiScreening[]; onScreeningChange: (key: string, value: string) => void; extra?: Extra;
 }) {
   const planBasis = age === undefined ? null : { screeningAge: age };
-  const forms = planForms({ hasLipidInput: false, hasWeightInput: false, medications: {}, screenings: screeningsToInputs(screenings), planBasis, sex, unitFor: () => 'si' });
+  const built = planForms({ hasLipidInput: false, hasWeightInput: false, medications: {}, screenings: screeningsToInputs(screenings), planBasis, sex, unitFor: () => 'si' });
+  const forms = extra.section ? { ...built, screenings: [extra.section] } : built;
   const place = placeOf(extra.covered ?? false);
   const props = {
     children: (form: FormSlots) => <div data-card="cancer-screening">{form.screening(place)}</div>,
@@ -176,7 +180,7 @@ it('US-30 AC17: every Cancer screening field drawn, and every write it sends, is
   }
   // The PSA row: a typed value, one over a saved PSA that day, and a saved PSA from before.
   for (const [label, extra] of [['typed', { psa: 2.1 }], ['typed over today\'s', { psa: 2.1, history: [psaRow(PSA_DAY, 1.4)] }],
-    ['saved before', { history: [psaRow(PSA_OLD, 3.2)] }], ['saved today, none typed', { history: [psaRow(PSA_DAY, 1.4)] }]] as const) {
+    ['saved before', { history: [psaRow(PSA_OLD, 3.2)] }], ['saved today, none typed', { history: [psaRow(PSA_DAY, 1.4)] }]] as Array<[string, Extra]>) {
     table[`psa ${label}`] = drawn(55, 'male', { prostate_discussion: 'will_screen' }, extra);
   }
   table['no age'] = drawn(undefined, 'male', EVERY);
@@ -190,4 +194,57 @@ it('US-30 AC17: every chain drawn in full, as on main', async () => {
   const card = container.querySelector('[data-card="cancer-screening"]')!;
   const html = [card.innerHTML, ...[...card.querySelectorAll('select')].map(s => `<!-- ${s.id}=${s.value} -->`)].join('\n');
   await expect(html.replace(/></g, '>\n<')).toMatchFileSnapshot('./__snapshots__/screening-fields-full.html');
+});
+
+/** The card over a record that takes each pick's writes, as HealthTool's store does. */
+function RecordedCard({ start }: { start: Answers }) {
+  const [answers, setAnswers] = useState(start);
+  return <CancerCard age={50} sex="male" screenings={rows(answers)} onScreeningChange={(k, v) => setAnswers(prev => ({ ...prev, [k]: v }))}/>;
+}
+
+it('US-30 AC17: a pick keeps the focus on its select while the questions after it change', () => {
+  const { container } = render(<RecordedCard start={{ colorectal_method: 'fit_annual', colorectal_last_date: '2024-06', colorectal_result: 'normal' }}/>);
+  const ids = () => [...container.querySelector('.screening-group')!.querySelectorAll('select')].map(s => s.id);
+  const result = container.querySelector<HTMLSelectElement>('#colorectal-result')!;
+  result.focus();
+  const before = ids();
+  fireEvent.change(result, { target: { value: 'abnormal' } });
+  expect(ids()).toEqual([...before, 'colorectal-followup-status']);
+  expect(document.activeElement).toBe(result);
+  expect(container.querySelector('#colorectal-result')).toBe(result);
+  // The method closes the chain after it, and stays the one focused.
+  const method = container.querySelector<HTMLSelectElement>('#colorectal-method')!;
+  method.focus();
+  fireEvent.change(method, { target: { value: 'not_yet_started' } });
+  expect(ids()).toEqual(['colorectal-method']);
+  expect(document.activeElement).toBe(method);
+  expect(container.querySelector('#colorectal-method')).toBe(method);
+});
+
+// The read: a section unlike any the plan builds draws exactly as it is described, so the groups, their titles and
+// notes, the words, options, order and which questions show come from the descriptor, not from the component.
+it('US-30 AC17: draws the groups, notes, questions, words, options and order the section holds', () => {
+  const section: FormSection = { id: 'cancer-screening', title: 'Section title', intro: 'Section intro', groups: [
+    { id: 'lung', title: 'Group one', notes: ['Note shown'], fields: [
+      { kind: 'number', key: 'lung_pack_years', label: 'Number label', hint: 'Number hint', value: '7', min: 1, max: 9 },
+      { kind: 'month', key: 'lung_followup_date', label: 'Month label', value: '', when: 'future', min: '2027-01' },
+      { kind: 'choice', key: 'lung_result', label: 'Choice label', options: [{ value: 'b', label: 'B' }, { value: 'a', label: 'A', disabled: true }], value: 'a' },
+    ] },
+    { id: 'colorectal', title: 'Group two', notes: ['Instead of questions'], fields: [] },
+  ] };
+  const writes: string[] = [];
+  const { container } = render(<CancerCard age={50} sex="male" screenings={[]} extra={{ section }} onScreeningChange={(k, v) => writes.push(`${k}=${v}`)}/>);
+  const card = container.querySelector('[data-card="cancer-screening"]')!;
+  expect(card.querySelector('.health-section-desc')!.textContent).toBe('Section intro');
+  expect([...card.querySelectorAll('.screening-group')].map(g => [...g.children].map(e => e.querySelector('label')?.textContent ?? e.textContent)))
+    .toEqual([['Group one', '', 'Note shown', 'Number label', 'Month label', 'Choice label'], ['Group two', '', 'Instead of questions']]);
+  const box = card.querySelector<HTMLInputElement>('#lung-pack-years')!;
+  expect([box.value, box.min, box.max, box.closest('.health-field')!.querySelector('.field-hint')!.textContent]).toEqual(['7', '1', '9', 'Number hint']);
+  // The month picker lists from the descriptor's min, in the future.
+  const month = card.querySelector<HTMLSelectElement>('#lung_followup_date')!;
+  expect([...month.options].slice(1, 2).map(o => o.value)).toEqual(['2027-01']);
+  const select = card.querySelector<HTMLSelectElement>('#lung-result')!;
+  expect([select.value, [...select.options].map(o => [o.textContent, o.disabled])]).toEqual(['a', [['B', false], ['A', true]]]);
+  fireEvent.change(select, { target: { value: 'b' } });
+  expect(writes).toEqual(['lung_result=b']);
 });

@@ -380,18 +380,18 @@ export function InputPanel({
   };
 
   // The screening sections draw where the forms hold them (health-core planForms, US-30 AC14). Null, not an empty
-  // element, otherwise: My health draws a topic for any element (US-62 AC17).
-  const screeningHeld = (id: string) => forms.screenings.some((s) => s.id === id);
+  // element, otherwise: My health draws a topic for any element (US-62 AC17). Each draws its section's questions.
+  const screeningSection = (id: string) => forms.screenings.find((s) => s.id === id);
   const renderScreening = (place: Placement) => {
-    const age = planBasis?.screeningAge; // always set where the forms hold a screening section; read for the questions
-    return age !== undefined && screeningHeld('cancer-screening')
+    const section = screeningSection('cancer-screening');
+    return section
       ? <ScreeningQuestions place={place} form={form} screenings={screenings} onScreeningChange={onScreeningChange}
                             psaDate={psaDate} onPsaDateChange={onPsaDateChange} onPsaCommit={onPsaCommit} bloodTestHistory={bloodTestHistory}
-                            age={age} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>
+                            section={section} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>
       : null;
   };
   const renderBoneDensity = (place: Placement) => {
-    const section = forms.screenings.find((s) => s.id === 'bone-density');
+    const section = screeningSection('bone-density');
     return section ? <BoneDensity place={place} screenings={screenings} section={section} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/> : null;
   };
 
