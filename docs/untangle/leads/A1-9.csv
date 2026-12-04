@@ -1,2 +1,2 @@
 id,section,title,status,evidence,pr,durability_check,needs_brad
-A1-9,S6 record edits and iPhone engine,Split record-edits.ts by workflow over one rules module,not started,"packages/health-core/src/record-edits.ts is one 1,029-line module",,,yes
+A1-9,S6 record edits and iPhone engine,Split record-edits.ts by workflow over one rules module,not started,"packages/health-core/src/record-edits.ts is one 987-line module (checked on main 2026-12-04). Only the blood pressure pair door left it (record-edits-pressure.ts appendPressurePair, US-02 AC16, PR 2516), which is a new door, not a split by workflow. Was: packages/health-core/src/record-edits.ts is one 1,029-line module",,,yes
