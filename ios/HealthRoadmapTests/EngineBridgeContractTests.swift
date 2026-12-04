@@ -103,7 +103,9 @@ final class EngineBridgeContractTests: XCTestCase {
             });
             """
         let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + stand, sourceURL: nil, session: StubHTTP.session())
-        for (door, words) in [("number", "the ok getter throws"), ("sections", "toJSON throws")] {
+        // JavaScriptCore reads a throwing getter as no value (the answer then has no text); a toJSON that
+        // throws raises the exception, whose words come back.
+        for (door, words) in [("number", "the engine returned no text"), ("sections", "toJSON throws")] {
             XCTAssertThrowsError(try engine.blocking { try (door == "number" ? $0.doorNumberJson(text: "1") : $0.doorSectionsJson(planJson: "{}")) }) {
                 guard case HealthEngine.EngineError.callFailed(let message, .engineError) = $0 else { return XCTFail("\($0)") }
                 XCTAssertTrue(message.contains(words), message)
