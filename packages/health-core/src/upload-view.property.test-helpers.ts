@@ -223,7 +223,9 @@ export const PARTS = 6;
  * Reach counters some ranges never reach, each with the parts that must reach it (asserted there alone). None today: with
  * the ids seeded, every range reaches every counter it keeps (measured 2026-11-22).
  */
-export const REACHED_ONLY_IN: Record<string, number[]> = {};
+// tickOnHeld: no seed in 2001-2500 reaches it once US-02 AC16's pair rule changed what the review sends and shows for
+// a blood pressure half (2026-12-04); the other parts still do.
+export const REACHED_ONLY_IN: Record<string, number[]> = { tickOnHeld: [1, 2, 3, 4, 6] };
 
 /**
  * Part `part` (1 to PARTS) of the seeds as one test. The single test over all 3000 took 116 s on a loaded CI runner
