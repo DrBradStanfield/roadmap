@@ -7,6 +7,7 @@ import { slotKey, slotOfRow, type BulkRow } from './record-edits';
 import { mergeFiles } from './merge';
 import type { RoadmapFile } from './roadmap-file';
 import { initialUpload, transition, type UploadState } from './upload-flow';
+import { candidates } from './upload-candidates';
 import { uploadSavePlan } from './upload-plan';
 import { lostReplaces, uploadReview, type UploadReview } from './upload-review';
 import { uploadSave, type UploadSaveIO } from './upload-save';
@@ -170,7 +171,11 @@ export class Run {
       // Nothing a person reviewed vanishes: each reviewed value not written is counted in the outcome.
       const missing = want.filter((w) => !got.includes(w)).length;
       // Every reviewed value is written, counted as skipped, or named as refused at the commit (a pressure pair turned).
-      const refused = outcome.refused?.length ?? 0;
+      // The commit's own refusals, one code each, and the reviewed rows the review left out at Save, the record having
+      // changed (US-13 AC27): `refused` names each once, and none is counted as skipped too.
+      const reviewed = new Set((this.s.phase === 'saving' ? this.s.reviewed ?? [] : []).map((v) => `${v.file}:${v.ref}`));
+      const leftOut = candidates(uploadReview(this.s, atSave, NOW), this.s).filter((c) => c.refused && reviewed.has(`${c.fileId}:${c.ref}`)).length;
+      const refused = (outcome.refusedCodes?.length ?? 0) + leftOut;
       if (refused) this.note('refusedAtCommit');
       if (changed && missing !== skipped + refused) fail('P2', `record changed: ${missing} reviewed values not written, ${skipped} counted\nwant ${JSON.stringify(want)}\ngot ${JSON.stringify(got)}`);
       // Never more: nothing is written that the page did not show as to be written.
