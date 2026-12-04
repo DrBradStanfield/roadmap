@@ -1,6 +1,6 @@
 /**
  * Client-side PDF text/image extraction using pdfjs-dist.
- * A lazy chunk of health-upload.js (upload-entry.ts), loaded only to read a PDF (US-12 AC33).
+ * A lazy chunk of the upload chunk (upload-entry.ts), loaded only to read a PDF (US-12 AC33).
  */
 import { WITH_RESOLVERS_PREFIX } from './promise-with-resolvers'; // must precede pdfjs-dist
 import * as pdfjsLib from 'pdfjs-dist';

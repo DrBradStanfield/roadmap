@@ -92,6 +92,7 @@ import { HealthTool } from './HealthTool';
 import { eraseDone } from '../lib/erase-copy';
 import { deleteButton, openSettings } from '../testing/settings';
 import { seedOpenLabValues } from '../testing/seed-record';
+import { loadUploadWindow } from '../testing/upload-window';
 
 // Read at assertion time, not module load: a run that crosses local midnight stamps rows with the new day.
 const localToday = () => localDay(new Date());
@@ -317,6 +318,9 @@ afterEach(async () => {
 });
 
 // US-02 AC4 / US-03 AC5: prove refusal at the real local record boundary.
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
+
 describe('malformed numeric drafts over the real record', () => {
   it.each([
     ['HbA1c', 'hba1c', '-5', '5,2 %', 5.2],

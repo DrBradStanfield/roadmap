@@ -20,7 +20,7 @@
  *
  * Whole widget over a REAL RoadmapStore on jsdom's localStorage. Synthetic data only.
  */
-import { describe, it, expect, vi, type MockInstance } from 'vitest';
+import { describe, it, expect, vi, type MockInstance, beforeEach } from 'vitest';
 import { act, fireEvent, render, waitFor, within, type RenderResult } from '@testing-library/react';
 import { localDay } from '@roadmap/health-core/merge';
 import { toOldShape } from '@roadmap/health-core/blood-tests';
@@ -44,6 +44,7 @@ vi.mock('./UploadModal', () => ({
 }));
 
 import { HealthTool } from './HealthTool';
+import { loadUploadWindow } from '../testing/upload-window';
 
 useHealthToolLifecycle();
 
@@ -98,6 +99,9 @@ async function catchingRejections(body: (caught: unknown[]) => Promise<void>) {
 const writeFails = () => { throw new Error('test write failed'); };
 /** The store's inserts of one metric, as the save made them. */
 const insertsOf = (inserts: Inserts, metric: string) => inserts.mock.calls.filter((c) => c[0] === metric).length;
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-03 AC2, AC2a (double commit): a vitals New cell committed twice in one render saves once', () => {
   it('Enter and a tap outside in one render: one weight insert, one row today', async () => {

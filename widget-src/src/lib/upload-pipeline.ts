@@ -10,7 +10,7 @@ import { fileVerdict, UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 import type { UploadOutcomeKey } from '@roadmap/health-core/product-events';
 import type { ExtractedValue, AdditionalLabValue, DocumentResult, LabImportResult, PageContent, UploadErrorCode } from './api-types';
 import { isDocx, isLegacyDoc } from './file-kinds';
-// Type only: a value import would pull the lazy upload bundle into the main one.
+// Type only: the engine is read through lib/upload-bundle.ts.
 import type { HealthUploadAPI } from '../upload-entry';
 
 export interface FileResult {

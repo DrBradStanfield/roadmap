@@ -18,10 +18,9 @@ vi.mock('./lib/image-resize', async (original) => ({
   resizeImage: vi.fn(async () => 'c3ludGhldGlj'),
 }));
 
-describe('the upload bundle loads the PDF reader only for a PDF (US-12 AC33)', () => {
+describe('the upload code loads the PDF reader only for a PDF (US-12 AC33)', () => {
   it('a photo read never imports the PDF module; a PDF read does, once', async () => {
-    await import('./upload-entry');
-    const upload = window.HealthUpload!;
+    const upload = await import('./upload-entry');
     expect(loads.pdf).toBe(0);
 
     const photo = new File(['synthetic'], 'scan.jpg', { type: 'image/jpeg' });

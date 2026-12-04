@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { composePage, renderAppBlock, themeShell, type BlockSettings } from './storefront';
 
 const liquid = readFileSync(resolve(__dirname, '../../extensions/health-tool-widget/blocks/app-block.liquid'), 'utf8');
-const settings: BlockSettings = { skipEmailGate: false, country: 'US', uploadUrl: '/health-upload.js', entry: '/standalone/app.tsx' };
+const settings: BlockSettings = { skipEmailGate: false, country: 'US', entry: '/standalone/app.tsx' };
 
 describe('renderAppBlock: the real app-block.liquid, filled as the storefront fills it', () => {
   it('leaves no Liquid, and keeps the hero, the root and its skeleton', () => {
@@ -26,7 +26,7 @@ describe('renderAppBlock: the real app-block.liquid, filled as the storefront fi
     expect(root.dataset.skipEmailGate).toBe('true');
     expect(root.dataset.country).toBe('NZ');
     expect(root.dataset.assistantName).toBe('Brad AI');
-    expect(root.dataset.uploadUrl).toBe('/health-upload.js');
+    expect(root.dataset.uploadUrl).toBeUndefined(); // US-12 AC34: the upload is a chunk of the entry
     expect(root.dataset.clarityMask).toBe('true');
   });
 

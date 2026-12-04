@@ -61,14 +61,11 @@
     <!-- data-logged-in=true: standalone has no Shopify login; the local-first store
          IS the data layer, so we take the has-data path. The real sync status is
          injected into the plan panel via the syncControl prop (see app.tsx). -->
-    <!-- data-upload-url: the lazy extraction bundle (JSZip; its pdf.js chunk loads
-         only for a PDF or a ZIP, US-12 AC33), built into dist-pages alongside the app — relative so /roadmap/ and /roadmap/dev/
-         both resolve their own copy. -->
     <!-- Loading skeleton: paints before app.tsx loads so the widget box is
          reserved at ~its real above-the-fold size (near-zero layout shift).
          React replaces these children on mount. Shimmer styles ship in the
          bundled styles.css (.hr-skeleton*). -->
-    <div id="health-tool-root" data-logged-in="true" data-upload-url="./health-upload.js">
+    <div id="health-tool-root" data-logged-in="true">
       <div class="hr-skeleton" aria-hidden="true">
         <div class="hr-skeleton-content">
           <div class="hr-skeleton-col">

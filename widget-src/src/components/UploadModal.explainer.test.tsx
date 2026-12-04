@@ -11,8 +11,10 @@ import { UploadModal } from './UploadModal';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { getDocumentArchiveMode } from '../lib/roadmap-data';
 import { openBackendPicker } from '../lib/storage-notice';
+import { uploadStub } from '../testing/upload-stub';
 
 const flags = vi.hoisted(() => ({ shopify: true }));
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/build-flags', async importOriginal => ({
   ...await importOriginal<typeof import('../lib/build-flags')>(),
   get SHOPIFY_SURFACE() { return flags.shopify; },
@@ -40,7 +42,7 @@ beforeEach(() => {
   vi.mocked(checkLabImportQuota).mockResolvedValue({ allowed: true, remaining: 60 });
   vi.mocked(labImport).mockResolvedValue(extraction as Awaited<ReturnType<typeof labImport>>);
   const extractFromPdf = vi.fn().mockResolvedValue({ pages: [{ type: 'text', content: 'synthetic' }], truncated: false });
-  Object.assign(window, { HealthUpload: { ...UPLOAD_ENGINE, extractFromPdf, isPdf: () => true, isZip: () => false, isImage: () => false } });
+  Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE, extractFromPdf, isPdf: () => true, isZip: () => false, isImage: () => false } });
 });
 afterEach(cleanup);
 
@@ -99,7 +101,7 @@ describe('US-12 AC32: a cloud connected, the drop zone', () => {
     ['one over-limit file', ['huge.pdf']],
     ['one over-limit file and one unsupported file', ['huge.pdf', 'notes.txt']],
   ])('stays gone after a pick of %s, so the notices sit under the drop zone', async (_, names) => {
-    Object.assign((window as unknown as { HealthUpload: object }).HealthUpload, { isPdf: (f: File) => f.name.endsWith('.pdf') });
+    Object.assign(uploadStub.api!, { isPdf: (f: File) => f.name.endsWith('.pdf') });
     show();
     const files = names.map(name => {
       const f = new File(['x'], name, { type: name.endsWith('.pdf') ? 'application/pdf' : 'text/plain' });

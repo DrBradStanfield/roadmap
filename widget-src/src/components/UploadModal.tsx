@@ -1,7 +1,7 @@
 import { useRef, useEffect, useId, useMemo, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { UnitSystem, MetricType } from '@roadmap/health-core/units';
-import { UPLOAD_EXPLAINER_TEXT, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
+import { UPLOAD_EXPLAINER_TEXT } from '@roadmap/health-core/upload-text';
 import { FileNotices } from './UploadNotices';
 import { UploadExplainer } from './UploadExplainer';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -49,9 +49,8 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
   const flow = useUploadFlow({ unitSystem, onComplete, onStart, onClose, person });
   const { phase, files, notices, progress, readError, skipArchive, engine } = flow;
   const picking = phase === 'picking' || phase === 'readFailed';
-  // The list shows the files as each is read, the review, the Save and its done screen (US-12 AC26), once the upload
-  // bundle has loaded the engine it draws with; before that, the reading screen's progress.
-  const listed = !!engine && (phase === 'reading' || phase === 'reviewing' || phase === 'saving' || phase === 'saveFailed' || phase === 'done');
+  // The list shows the files as each is read, the review, the Save and its done screen (US-12 AC26), drawn with the engine.
+  const listed = phase === 'reading' || phase === 'reviewing' || phase === 'saving' || phase === 'saveFailed' || phase === 'done';
   const handleClose = flow.close;
   // A review that Cancel discards sends its counts; × and Escape only hide it, to
   // resume (US-12 AC4). The flow sends one per review, none while a Save runs (US-13 AC13).
@@ -156,23 +155,8 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
             </div>
           )}
 
-          {phase === 'reading' && !listed && (
-            <div className="upload-processing">
-              <div className="upload-progress-bar">
-                <div
-                  className="upload-progress-fill upload-progress-fill--smooth"
-                  style={{ width: `${progress.current}%` }}
-                >&nbsp;</div>
-              </div>
-              <p className="upload-progress-file">{progress.fileName}</p>
-              <button className="btn-primary upload-cancel-btn" onClick={flow.cancel}>
-                {UPLOAD_TEXT.cancel}
-              </button>
-            </div>
-          )}
-
           {listed && <FileNotices notices={flow.heldNotices} />}
-          {listed && engine && (
+          {listed && (
             // A review that throws while rendering is never a dead widget (US-13 AC9).
             <ErrorBoundary feature="upload_review" fallback={
               <div className="upload-review-error" role="alert">

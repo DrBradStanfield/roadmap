@@ -15,7 +15,9 @@ import { SettingsSheet } from './SettingsSheet';
 import { getDocumentArchiveMode, saveUpload } from '../lib/roadmap-data';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { findReviewValue } from '../testing/import-review';
+import { uploadStub } from '../testing/upload-stub';
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));
 vi.mock('../lib/roadmap-data', () => ({ recordFileSync: vi.fn(() => null), saveUpload: vi.fn(), uploadKnownIndex: vi.fn(() => new Map()), isLegacyUpload: vi.fn(() => false), getDocumentArchiveMode: vi.fn(() => 'cloud'), bulkSaveMeasurements: vi.fn(), getLpaUnit: vi.fn(), setLpaUnit: vi.fn(), getEraseIdentity: vi.fn(() => ''), getShownErase: vi.fn(() => '') }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
@@ -44,7 +46,7 @@ function openFromButton() {
 const title = () => screen.getByRole('heading', { name: 'Upload Health Records' });
 
 beforeEach(() => { vi.mocked(getDocumentArchiveMode).mockReturnValue('cloud'); });
-afterEach(() => { cleanup(); vi.clearAllMocks(); delete (window as { HealthUpload?: unknown }).HealthUpload; });
+afterEach(() => { cleanup(); vi.clearAllMocks(); delete uploadStub.api; });
 
 describe('US-12 AC4a: the upload window is a dialog', () => {
   it('is a modal dialog named by its title', () => {
@@ -210,7 +212,7 @@ describe('US-12 AC4a: a window reopened from the floating indicator that then en
     vi.mocked(checkLabImportQuota).mockResolvedValue({ allowed: true, remaining: 60 } as never); vi.mocked(labImport).mockResolvedValue(extraction as never);
     vi.mocked(saveUpload).mockResolvedValue({ ok: true, outcome: { values: 1, documents: 0, archived: 0, unstored: 0 }, added: [] });
     const extractFromPdf = shown === 'review' ? async () => ({ pages: [{ type: 'text', content: 'synthetic' }], truncated: false }) : () => new Promise((_, no) => { fail = no; });
-    Object.assign(window, { HealthUpload: { ...UPLOAD_ENGINE, extractFromPdf, isPdf: () => true, isZip: () => false, isImage: () => false } });
+    Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE, extractFromPdf, isPdf: () => true, isZip: () => false, isImage: () => false } });
     render(<Page />);
     openFromButton();
     await act(async () => { fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['synthetic'], 'synthetic.pdf', { type: 'application/pdf' })] } }); });

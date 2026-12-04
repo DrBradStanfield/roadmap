@@ -13,7 +13,9 @@ import { UploadModal } from './UploadModal';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { recordFileSync, saveUpload, setLpaUnit } from '../lib/roadmap-data';
 import { showAllValues } from '../testing/import-review';
+import { uploadStub } from '../testing/upload-stub';
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));
 vi.mock('../lib/roadmap-data', () => ({ recordFileSync: vi.fn(() => null), saveUpload: vi.fn(), uploadKnownIndex: vi.fn(() => new Map()), isLegacyUpload: vi.fn(() => false), getDocumentArchiveMode: vi.fn(() => 'cloud'), getLpaUnit: vi.fn(() => null), setLpaUnit: vi.fn(() => true), getEraseIdentity: vi.fn(() => ''), getShownErase: vi.fn(() => 'erase-shown') }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
@@ -45,7 +47,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(checkLabImportQuota).mockResolvedValue({ allowed: true, remaining: 60 });
   vi.mocked(saveUpload).mockResolvedValue({ ok: true, outcome: { values: 1, documents: 0, archived: 0, unstored: 0 }, added: [] });
-  Object.assign(window, { HealthUpload: { ...UPLOAD_ENGINE, extractFromPdf: vi.fn(async () => ({ pages: [{ type: 'text', content: 'x' }], truncated: false })), isPdf: () => true, isZip: () => false, isImage: () => false } });
+  Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE, extractFromPdf: vi.fn(async () => ({ pages: [{ type: 'text', content: 'x' }], truncated: false })), isPdf: () => true, isZip: () => false, isImage: () => false } });
 });
 afterEach(cleanup);
 

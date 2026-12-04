@@ -32,8 +32,10 @@ export default defineConfig({
   resolve: sharedResolve,
   build: {
     outDir: ASSETS_DIR,
-    emptyOutDir: false, // assets dir also holds the upload bundle
+    emptyOutDir: false, // the assets dir also holds the chat and widgets bundles
     sourcemap: 'hidden',
+    // One stylesheet: the upload window's rules (a lazy chunk, US-12 AC34) stay in it, so no chunk loads its own.
+    cssCodeSplit: false,
     rollupOptions: {
       input: resolve(__dirname, 'standalone/app.tsx'),
       output: {

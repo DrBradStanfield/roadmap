@@ -19,6 +19,7 @@ import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { deleteButton } from '../testing/settings';
 import { seedGuest, useHealthToolLifecycle, recordOnDisk } from '../testing/health-tool-harness';
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/server-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/server-api')>()),
@@ -31,6 +32,8 @@ vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: v
 
 import { HealthTool } from './HealthTool';
 import { findReviewValue } from '../testing/import-review';
+import { uploadStub } from '../testing/upload-stub';
+import { loadUploadWindow } from '../testing/upload-window';
 
 /** A synthetic report: one LDL, a value the record does not hold. */
 const extraction = { result: { classification: 'lab_report', document: null, reportDate: '2024-06-01', values: [{ metric: 'ldl', valueSI: 3.9, displayValue: 3.9, displayUnit: 'mmol/L', confidence: 'high' }], additionalValues: [] } };
@@ -47,7 +50,7 @@ async function reviewReadThenHidden() {
   await wait(600);
   fireEvent.click((await screen.findAllByRole('button', { name: 'Upload labs' }))[0]);
   // A guest on this device is first offered a place to keep originals.
-  fireEvent.click(screen.getByRole('button', { name: /Continue without keeping the files/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Continue without keeping the files/ })); // the upload window is a lazy chunk (US-12 AC34)
   fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['synthetic'], 'synthetic.pdf', { type: 'application/pdf' })] } });
   await findReviewValue('3.9');
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
@@ -60,13 +63,16 @@ beforeEach(() => {
   vi.spyOn(RoadmapStore.prototype, 'startLiveRefresh').mockImplementation(() => () => {});
   vi.mocked(checkLabImportQuota).mockResolvedValue({ allowed: true, remaining: 60 });
   vi.mocked(labImport).mockResolvedValue(extraction as Awaited<ReturnType<typeof labImport>>);
-  vi.stubGlobal('HealthUpload', { ...UPLOAD_ENGINE,
+  Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE,
     extractFromPdf: vi.fn(async () => ({ pages: [{ type: 'text', content: 'synthetic' }], truncated: false })),
     isPdf: () => true, isZip: () => false, isImage: () => false,
-  });
+  } });
 });
 // Registered after the lifecycle, so it runs first: real timers before its flush.
 afterEach(() => { vi.useRealTimers(); });
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-16 AC2c: an upload review read before an erase ends with it', () => {
   it("this tab's erase: the hidden review is gone, and nothing from it can reach the erased record", async () => {

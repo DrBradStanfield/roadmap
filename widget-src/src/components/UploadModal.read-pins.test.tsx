@@ -13,7 +13,9 @@ import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { saveUpload } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import { findAllReviewValues, findReviewValue, reasonFor } from '../testing/import-review';
+import { uploadStub } from '../testing/upload-stub';
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));
 vi.mock('../lib/roadmap-data', () => ({ recordFileSync: vi.fn(() => null), saveUpload: vi.fn(), getDocumentArchiveMode: vi.fn(() => 'cloud'), getLpaUnit: vi.fn(), setLpaUnit: vi.fn(), getEraseIdentity: vi.fn(() => ''), getShownErase: vi.fn(() => ''), uploadKnownIndex: vi.fn(() => new Map()), isLegacyUpload: vi.fn(() => false) }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn(), PROXY_PATH: '/apps/synthetic', parseJsonResponse: vi.fn() }));
@@ -38,7 +40,7 @@ const pdf = (name: string, bytes = 1) => {
 const zip = (name: string) => new File(['x'], name, { type: 'application/zip' });
 /** A ZIP bundle whose members are `paths`, each member's bytes its own path. */
 function zipOf(paths: string[] | Error) {
-  Object.assign((window as unknown as { HealthUpload: object }).HealthUpload, {
+  Object.assign(uploadStub.api!, {
     isZip: (f: File) => f.name.endsWith('.zip'),
     getZipEntries: async () => {
       if (paths instanceof Error) throw paths;
@@ -63,7 +65,7 @@ beforeEach(() => {
   answers({});
   vi.mocked(saveUpload).mockResolvedValue(LANDED);
   extractFromPdf.mockImplementation(async (f: File) => ({ pages: [{ type: 'text', content: await f.text() }], truncated: false }));
-  Object.assign(window, { HealthUpload: { ...UPLOAD_ENGINE, extractFromPdf, isPdf: (f: File) => f.name.endsWith('.pdf'), isZip: () => false, isImage: () => false, resizeImage: vi.fn(), docxToText: vi.fn() } });
+  Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE, extractFromPdf, isPdf: (f: File) => f.name.endsWith('.pdf'), isZip: () => false, isImage: () => false, resizeImage: vi.fn(), docxToText: vi.fn() } });
 });
 afterEach(cleanup);
 

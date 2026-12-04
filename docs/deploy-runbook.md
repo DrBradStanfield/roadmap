@@ -53,14 +53,14 @@ inrel() { [ -f .git ] && [ -n "${D:-}" ] && [ "$(pwd -P)" = "$D" ] || { echo "ST
 #    When done: cd back, `git worktree remove --force "$D"` (--force: the build output).
 
 # 1. Build the live v2 widget bundle (from project root). build:shopify-prod
-#    emits health-plan-v2.js + the upload bundle into the extension assets.
-#    (build:widget only builds the side bundles: upload, chat, widgets.)
+#    emits health-plan-v2.js and its lazy chunks (history, upload, PDF reader)
+#    into the extension assets. (build:widget only builds the side bundles: chat, widgets.)
 inrel && npm run build:shopify-prod
 
 # 2. Upload WIDGET sourcemaps to Sentry (requires SENTRY_AUTH_TOKEN in .env — local only).
 #    sentry:sourcemaps uploads from extensions/health-tool-widget/assets, which holds the
 #    main v2 bundle (step 1) PLUS the side bundles (chat, widgets). build:shopify-prod
-#    only emits the main v2 + upload bundles, so run build:widget first to refresh the
+#    only emits the main v2 bundle and its chunks, so run build:widget first to refresh the
 #    side bundles' maps too, or their Sentry maps go stale.
 inrel && npm run build:widget
 inrel && cd widget-src && npm run sentry:sourcemaps && cd ..
