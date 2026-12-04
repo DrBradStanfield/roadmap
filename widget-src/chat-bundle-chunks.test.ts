@@ -10,7 +10,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { build, type Rollup } from 'vite';
 import { gzipSync } from 'node:zlib';
-import postcss from 'postcss';
 import siteChat from './vite.config.site-chat';
 
 // About 16 KB today; it was 93 KB (17.5 KB gzip) when it was the whole widget sheet.
@@ -87,22 +86,19 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the chat bundle as buil
     });
 
     it('every animation it names has its @keyframes in the same sheet', () => {
-      const root = postcss.parse(css);
-      const keyframes = new Set<string>();
-      root.walkAtRules(/keyframes$/, (r) => { keyframes.add(r.params); });
+      const keyframes = new Set([...css.matchAll(/@(?:-webkit-)?keyframes\s+([\w-]+)/g)].map((m) => m[1]));
       const used = new Set<string>();
-      root.walkDecls(/^(-webkit-)?animation(-name)?$/, (d) => {
-        for (const part of d.value.replace(/\([^)]*\)/g, '').split(',')) {
+      for (const [, value] of css.matchAll(/[;{]\s*(?:-webkit-)?animation(?:-name)?\s*:\s*([^;}]+)/g)) {
+        for (const part of value.replace(/\([^)]*\)/g, '').split(',')) {
           for (const word of part.trim().split(/\s+/)) if (/^-?[a-z_][\w-]*$/i.test(word) && !ANIMATION_WORDS.has(word)) used.add(word);
         }
-      });
+      }
       expect(used.size).toBeGreaterThan(0);
       expect([...used].filter((name) => !keyframes.has(name))).toEqual([]);
     });
 
     it('every token it reads with no fallback is set in the same sheet, but for the known unset ones', () => {
-      const set = new Set<string>();
-      postcss.parse(css).walkDecls(/^--/, (d) => { set.add(d.prop); });
+      const set = new Set([...css.matchAll(/[;{]\s*(--[\w-]+)\s*:/g)].map((m) => m[1]));
       const bare = new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]));
       expect([...bare].filter((t) => !set.has(t)).sort()).toEqual(UNSET_TOKENS);
     });

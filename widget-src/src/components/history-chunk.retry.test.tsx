@@ -6,6 +6,7 @@
 // every later opening reuses it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
+import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 
 vi.mock('../lib/roadmap-data', () => ({ getShownErase: () => '' }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
@@ -33,7 +34,7 @@ vi.mock('./history-import', async () => {
 
 const CHART_TEXT = 'The chart could not load. Check your connection, then reload the page to see it.';
 const ldl = (id: string, value: number, day: string) =>
-  ({ id, metricType: 'ldl', value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'manual' }) as any;
+  ({ id, metricType: 'ldl', value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'manual' }) as ApiMeasurement;
 
 // Each test is a fresh page load: new modules, so nothing has been asked for yet.
 let ValuePage: typeof import('./ValuePage').ValuePage;
