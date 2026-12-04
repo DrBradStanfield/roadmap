@@ -176,11 +176,25 @@ struct MyData: Decodable {
     struct InputRange: Decodable, Sendable {
         let min: Double
         let max: Double
+        /// The bottom itself is refused ("Must be above 0 mmol/L").
+        var minExclusive: Bool? = nil
+        /// The engine's words for a typed number past the top or the bottom (US-02 AC19); nil
+        /// where it refuses none there, or from an older engine.
+        var above: String? = nil
+        var below: String? = nil
+
+        var bounds: ClosedRange<Double> { min...max }
+
+        /// health-core's `rangeFault`, in the engine's words: nil inside the range, or without words.
+        func refusal(_ number: Double) -> String? {
+            if minExclusive == true ? number <= min : number < min { return below }
+            return number > max ? above : nil
+        }
     }
 
     /// The range a value typed for `metric` in `unit` is read against; nil when unknown.
-    func inputRange(_ metric: String, _ unit: String) -> ClosedRange<Double>? {
-        inputRanges?.value?[metric]?[unit].flatMap { $0.min <= $0.max ? $0.min...$0.max : nil }
+    func inputRange(_ metric: String, _ unit: String) -> InputRange? {
+        inputRanges?.value?[metric]?[unit].flatMap { $0.min <= $0.max ? $0 : nil }
     }
 }
 

@@ -28,6 +28,19 @@ struct BloodPressureSheet: View {
     @State private var advance: SystolicAdvance = .idle
     @FocusState private var focus: Field?
 
+    /// A correction opens on the saved pair, so one number changed is a reading to save; a new
+    /// reading opens empty (US-03 AC14, the web's AC13). The day is fixed while correcting, so a
+    /// typed number never sits beside another day's.
+    init(store: RecordStore, correcting: MetricHistory.Row? = nil, seen: RecordStore.Screen, saved: @escaping (RecordStore.ApplyResult) -> RecordStore.ApplyResult) {
+        self.store = store
+        self.correcting = correcting
+        self.seen = seen
+        self.saved = saved
+        let start = Self.start(correcting)
+        _systolic = State(initialValue: start.systolic)
+        _diastolic = State(initialValue: start.diastolic)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -86,8 +99,15 @@ struct BloodPressureSheet: View {
         }
     }
 
-    /// Both typed numbers, read by the web's rule, or nil until both are.
-    private var pair: (systolic: Double, diastolic: Double)? {
+    private var pair: (systolic: Double, diastolic: Double)? { Self.pair(systolic: systolic, diastolic: diastolic) }
+
+    /// The boxes as the sheet opens: the saved pair when correcting, else empty.
+    static func start(_ correcting: MetricHistory.Row?) -> (systolic: String, diastolic: String) {
+        (correcting?.systolic ?? "", correcting?.diastolic ?? "")
+    }
+
+    /// Both typed numbers, read by the web's rule, or nil until both are: Save waits for it.
+    static func pair(systolic: String, diastolic: String) -> (systolic: Double, diastolic: Double)? {
         guard let s = TypedNumber.read(systolic), let d = TypedNumber.read(diastolic) else { return nil }
         return (s, d)
     }

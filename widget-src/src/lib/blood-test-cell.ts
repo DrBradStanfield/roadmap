@@ -22,6 +22,8 @@ import type { Grading } from '@roadmap/health-core/row-target';
 // (cell-unit.ts), which the iPhone app reads too.
 export { type CellUnit, cellToSI, cellFromSI, cellDecimalPlaces, cellText, cellLabel, cellNumber } from '@roadmap/health-core/cell-unit';
 export { comparatorSymbol } from '@roadmap/health-core/lab-limits';
+// The range wait's rule (US-02 AC9) lives in health-core, where the iPhone's copy is pinned to it.
+export { mayStillFit } from '@roadmap/health-core/typed-number';
 
 // Keystroke filters (US-02 AC4). Most of our numeric cells are type="text"
 // (for inputMode/pattern control), and even type="number" doesn't reject
@@ -111,19 +113,6 @@ export function numericCellText(text: string): string {
   if (CHANGES_THE_NUMBER.some((pattern) => pattern.test(text))) return text;
   const token = text.match(/^[^0-9.,]*([0-9.,]+)[^0-9.,]*$/);
   return token ? token[1] : /[0-9.,]/.test(text) ? text : '';
-}
-
-/** Whether a whole number still being typed could reach the range with more
- *  digits ("19" on the way to 190), so its range error waits for the field to
- *  be left (US-02 AC9). A number too big, or one no further digit can bring in
- *  ("3" for a waist of 40 to 200 cm), is wrong already and says so at once. */
-export function mayStillFit(typed: string, min: number, max: number): boolean {
-  const n = Number(typed);
-  if (!/^\d+$/.test(typed) || n === 0) return false;
-  for (let lo = n * 10, span = 10; lo <= max; lo *= 10, span *= 10) {
-    if (lo + span - 1 >= min) return true;
-  }
-  return false;
 }
 
 /** Validate a typed display-unit value against the metric's range. */
