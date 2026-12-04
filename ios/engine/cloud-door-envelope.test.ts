@@ -5,9 +5,11 @@
 // answers `refused`. cloudErase alone stays outside for step 5b: its text as before.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import type * as z from '../../packages/health-core/src/zod';
+import type { FAILURE } from './contract';
 import { FakeDropbox, NOW, phone, recordWith } from './cloud.test-helpers';
 
-type Envelope = { ok: true; value: unknown } | { ok: false; kind: string; reason: string; message: string };
+type Envelope = { ok: true; value: unknown } | z.infer<typeof FAILURE>;
 type Doors = Record<string, (...args: unknown[]) => unknown>;
 
 /** What a door's Promise settles to, as the app's reader sees it: a rejection is a test failure. */

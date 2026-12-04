@@ -77,7 +77,7 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
       if (at.op !== 'persist') return;
       // session.flush throws a bare SAVE_FAILED: the kind is read here, from the real error.
       if (open?.id === id && open.held) open.held.failure = eraseFailure(error);
-      __native.notify('failed', failed(provider, error), id);
+      __native.notify('failed', failed(cloudFailure(provider, error)), id);
     },
   };
 }
@@ -352,8 +352,9 @@ async function reread(at: Open, reason: RefreshReason = 'automatic'): Promise<bo
     if (!__native.pending('get')) __native.notify('synced', '', at.id);
     return changed;
   } catch (error) {
-    __native.notify('failed', failed(at.provider, error), at.id);
-    throw cloudFailure(at.provider, error);
+    const failure = cloudFailure(at.provider, error);
+    __native.notify('failed', failed(failure), at.id);
+    throw failure;
   }
 }
 

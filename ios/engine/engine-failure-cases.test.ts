@@ -78,8 +78,6 @@ function row(producer: string, answer: Envelope): Row {
   return { producer, ...answer };
 }
 
-/** A cloud door's thrown failure as the envelope answers it (AC52). */
-const cloud = (producer: string, error: unknown): Row => ({ producer, ...failureOf(error) });
 
 async function generate() {
   const file = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
@@ -133,10 +131,10 @@ async function generate() {
     await wireLater('upload-save-door.ts uploadSaveRun', 'uploadSaveJson', upload, record, 'e1', NOW, 'phone', '{}', () => null),
     await wireLater('upload-save.ts uploadSave', 'uploadSaveJson', upload, record, '', NOW, 'phone', '{}', () => null),
     await wireLater('entry.ts documentOriginal', 'documentOriginal', 'd1'),
-    cloud('cloud-adapters.ts cloudFailure', cloudFailure('dropbox', new StorageError('refused', undefined, undefined, 401, undefined, 'refused'))),
-    cloud('cloud-adapters.ts cloudFailure', cloudFailure('dropbox', new StorageError('storageQuotaExceeded', undefined, undefined, 403, undefined, 'refused'))),
-    cloud('cloud-adapters.ts cloudFailure', cloudFailure('dropbox', new SchemaTooNewError(9, 3))),
-    cloud('cloud-adapters.ts cloudFailure', cloudFailure('dropbox', new Error('no answer'))),
+    row('cloud-adapters.ts cloudFailure', failureOf(cloudFailure('dropbox', new StorageError('refused', undefined, undefined, 401, undefined, 'refused')))),
+    row('cloud-adapters.ts cloudFailure', failureOf(cloudFailure('dropbox', new StorageError('storageQuotaExceeded', undefined, undefined, 403, undefined, 'refused')))),
+    row('cloud-adapters.ts cloudFailure', failureOf(cloudFailure('dropbox', new SchemaTooNewError(9, 3)))),
+    row('cloud-adapters.ts cloudFailure', failureOf(cloudFailure('dropbox', new Error('no answer')))),
   ];
   const reasons = { refused: REFUSAL_REASON.options, cloud: CLOUD_REASON.options, failed: FAILED_REASON.options };
   // Decoder only, no producer: a reason a later engine may add, one per kind. A build reads it as

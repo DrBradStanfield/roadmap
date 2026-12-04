@@ -27,11 +27,8 @@ struct SyncProblem: Equatable {
     /// An engine call that failed: a cloud door's cloud failure by its reason (US-25 AC52);
     /// a reason this build does not know, and anything else, counts as unreachable.
     init(_ error: Error) {
-        if case HealthEngine.EngineError.cloud(let reason) = error {
-            self.init(kind: Kind(rawValue: reason.rawValue) ?? .unreachable)
-        } else {
-            self.init(kind: .unreachable)
-        }
+        guard case HealthEngine.EngineError.cloud(let reason) = error else { self.init(kind: .unreachable); return }
+        self.init(kind: Kind(reason))
     }
 
     init(kind: Kind) {
@@ -47,6 +44,18 @@ struct SyncProblem: Equatable {
         case .unreachable: "\(provider.label) could not be reached. Your changes are on this iPhone, and go up when it answers."
         case .storageFull: "Your \(provider.label) is full, so changes cannot go up. Free some space there. Your changes are on this iPhone."
         case .busy: "Changes kept arriving while the app opened your \(provider.label) record. They are on this iPhone, and go up when you come back to the app."
+        }
+    }
+}
+
+private extension SyncProblem.Kind {
+    /// A cloud reason's kind, decided for each reason the contract lists (a new one fails to compile).
+    init(_ reason: CloudReason) {
+        switch reason {
+        case .signIn: self = .signIn
+        case .tooNew: self = .tooNew
+        case .storageFull: self = .storageFull
+        case .unreachable, .notOpen, .noOriginal, .unknown: self = .unreachable
         }
     }
 }

@@ -35,12 +35,13 @@ extension RecordStore {
         }
     }
 
-    /// The engine's failure, read as `SyncProblem` reads a save's: the door's own reasons first.
+    /// The engine's failure by its cloud reason; anything else reads as unreachable.
     nonisolated static func failure(_ error: Error) -> Failure {
         switch error {
         case HealthEngine.EngineError.cloud(.notOpen): .opening
         case HealthEngine.EngineError.cloud(.noOriginal): .missing
-        default: SyncProblem(error).kind == .signIn ? .signIn : .unreachable
+        case HealthEngine.EngineError.cloud(.signIn): .signIn
+        default: .unreachable
         }
     }
 }
