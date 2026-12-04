@@ -60,8 +60,10 @@ export async function bundleEngine(outfile, version) {
     mainFields: ['module', 'main'],
     outfile,
     define: { __ENGINE_VERSION__: String(version) },
-    // Names the app reads (error.name 'Refusal') are strings in code, so renaming is safe (US-25 AC48).
-    minify: true,
+    // Whitespace and syntax only: identifiers keep their names, so a JavaScriptCore error
+    // still quotes the source (US-25 AC48).
+    minifyWhitespace: true,
+    minifySyntax: true,
     legalComments: 'none',
     logLevel: 'warning',
   });

@@ -406,7 +406,7 @@ A signature means "the key holder approved this bundle", nothing more.
 - **The check** (`EngineUpdater`): on coming on screen, launch included, at most once in 6
   hours. Two GETs (manifest, signature) on an ephemeral session: no cookies, no cache, a
   plain User-Agent, no redirects, 15 s timeouts, no health data, no device id. Only a
-  verified manifest leads to the third GET, the bundle, read up to its declared size (8 MB
+  verified manifest leads to the third GET, the bundle, read up to its declared size (8 MiB
   cap) and refused unless its SHA-256 matches. It is staged in `Application
   Support/Engine` (left out of backups, as the record is) with its manifest and signature.
   Failures are silent and keep the current engine. The GETs, the signature and hash checks
@@ -1862,18 +1862,18 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   JavaScriptCore) into `HealthRoadmap/Engine/health-engine.js`, and writes the parity
   goldens. Run it before any Xcode build: `node ios/scripts/build-engine.mjs`. Its outputs
   are generated and ignored by git.
-  **Minified since 2026-12-04 (Brad's permission; US-25 AC48).** esbuild `minify` (whitespace,
-  syntax and identifiers), no source map. Measured that day, bytes raw / gzip: plain
-  1,153,300 / 295,421; whitespace and syntax only 853,188 / 247,961; full with `keepNames`
-  686,466 / 227,678; full 652,348 / 213,495, the one chosen. Every option built twice was
-  byte-identical. `keepNames` is not needed: the names the app and engine read are strings
-  set in code (`Refusal` in HealthEngine.swift; `BusyError`, `AbortError`, `TimeoutError`
-  in the engine), and nothing reads `Function.name`, `constructor.name` or a stack. If a
-  future change reads a class or function name, set it as a string, or turn on `keepNames`.
-  Load time on macOS `jsc` (cold, median of 15): 55 to 70 ms for every option, within the
-  run-to-run noise; first plan 9 to 13 ms. The gain is bytes (download, disk, memory), not
-  load time. The parity check runs the minified bundle on every fixture, so a changed
-  error message fails the build.
+  **Minified since 2026-12-04 (Brad's permission; US-25 AC48).** esbuild `minifyWhitespace`
+  and `minifySyntax`; identifiers keep their names; no source map. Measured that day, bytes
+  raw / gzip: plain 1,153,339 / 295,444; whitespace and syntax 853,218 / 247,979, the one
+  chosen; full with `keepNames` 686,472 / 227,688; full 652,354 / 213,489. Every option
+  built twice was byte-identical. Why names stay: JavaScriptCore's TypeError text quotes
+  the source ("evaluating 'UNIT_DEFS[metric].label'" would read "evaluating 'U[e].label'"),
+  and that text is what a Swift test failure or a simulator session shows. Full minify
+  would save only about 35 KB more gzip, and load time does not change: on macOS `jsc`
+  (cold, median of 15) every option loads in 52 to 71 ms, within the run-to-run noise, and
+  the first plan takes 9 to 13 ms. The gain is bytes to download and store. The parity
+  check runs the built bundle against the source on `planJson` and `sectionsJson` for every
+  fixture; the wider proof is the XCTest suites, which run the built bundle.
 - `scripts/release-engine.mjs` (`npm run engine:build`, loading `release-build.mjs`), `scripts/sign-engine.mjs` (run directly), `scripts/engine-keygen.mjs`,
   `scripts/engine-signing.mjs`: signed over-the-air releases into `engine-release/` (D3).
   `engine/bridge-contract.json` is the native bridge's contract; its hash is the bridge id.
