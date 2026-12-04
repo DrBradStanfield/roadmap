@@ -4,7 +4,6 @@
     "packages/health-core/src/evidence.ts": "data table: reasons, guideline tags and DOIs per suggestion id (3 functions, the rest literal)"
   },
   "files": {
-    "packages/health-core/src/suggestions.ts": 1114,
     "packages/health-core/src/record-edits.ts": 1029,
     "ios/scripts/app-store-video-compose.swift": 882,
     "packages/health-core/src/units.ts": 463,
