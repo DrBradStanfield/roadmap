@@ -3,6 +3,7 @@
  *  hedges and product mentions. */
 import { createHash } from "node:crypto";
 import { parseFrontmatter } from "../app/lib/frontmatter";
+import { ISO_DATE } from "../packages/health-core/src/validation";
 import { MONTH, classifyLines, normChars, unescapeMd } from "./knowledge-tokenise";
 
 // ---------- text helpers ----------
@@ -19,7 +20,7 @@ export const fmValue = (front: string, key: string) => new RegExp(`^${key}:[ \t]
 
 export function validDate(s: string): boolean {
   const d = new Date(`${s}T00:00:00Z`);
-  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+  return ISO_DATE.test(s) && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 const SOURCE_KEYS = ["name", "url", "checked", "fingerprint"];
 export const SOURCE_NAMES = ["nih-ods", "brad-video", "pubmed"];

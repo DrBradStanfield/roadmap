@@ -49,6 +49,7 @@ import {
   importableFileName,
   isAlreadyImported,
 } from '../../packages/health-core/src/mcp-import';
+import { documentKey } from '../../packages/health-core/src/document-rows';
 import { oneLine } from '../../packages/health-core/src/plan';
 import { importFilesBucket, type McpImportRoute } from '../../packages/health-core/src/product-events';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -94,11 +95,6 @@ function cleanName(name: string): string {
 
 function sha256Hex(bytes: Uint8Array | string): string {
   return crypto.createHash('sha256').update(bytes).digest('hex');
-}
-
-/** The record's own document key for these bytes — `FileDocument.contentHash`'s shape. */
-function contentHashOf(bytes: Uint8Array): string {
-  return `sha256-${sha256Hex(bytes)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -257,7 +253,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
       const extractOne = async (name: string, bytes: Uint8Array, mimeType: SniffedType): Promise<ExtractedFile> => {
         const left = ioDeadline - Date.now();
         if (left <= 0) return fail(name, 'skipped', 'time');
-        const contentHash = contentHashOf(bytes);
+        const contentHash = documentKey(sha256Hex(bytes));
         const base = { name, contentHash, mimeType };
         if (isAlreadyImported(file, name, contentHash)) return { ...base, status: 'already_imported' };
         // Three counters, charged in turn; a refusal by a later one hands the earlier charge back, so a file the

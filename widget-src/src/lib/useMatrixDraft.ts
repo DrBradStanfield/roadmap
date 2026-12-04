@@ -50,10 +50,9 @@ export type CellRef<K extends string> = [column: string | null, key: K];
 const EMPTY = { draft: { values: {} }, backfills: {}, meta: {} };
 const holdsAny = (cells: object) => Object.values(cells).some(Boolean);
 const holdsText = (state: MatrixDraft<string>) => holdsAny(state.draft.values) || holdsAny(state.backfills);
-const isDay = (day: unknown): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day);
 const isObject = (v: unknown): v is object => !!v && typeof v === 'object';
 /** A kept draft's day, or none when the calendar does not have it (2024-02-31): the column is then today's (US-03 AC5a). */
-const keptDay = (day: unknown) => (isDay(day) && isCalendarDay(day) ? day : undefined);
+const keptDay = (day: unknown) => (typeof day === 'string' && isCalendarDay(day) ? day : undefined);
 const dayOf = (state: MatrixDraft<string>) => state.draft.date ?? localDay(new Date());
 /** A day after the device's own: the New column saves nothing under it (US-03 AC1a). */
 const notYet = (day: string) => day > localDay(new Date());
