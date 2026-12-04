@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 
 const text = readFileSync(join(__dirname, "..", ".github", "workflows", "deploy.yml"), "utf8");
 type Step = { name?: string; id?: string; if?: string; run?: string; env?: Record<string, string> };
-type Job = { needs?: string | string[]; permissions?: Record<string, string>; outputs?: Record<string, string>; steps: Step[] };
+type Job = { "timeout-minutes"?: number; needs?: string | string[]; permissions?: Record<string, string>; outputs?: Record<string, string>; steps: Step[] };
 const wf = yaml.load(text) as {
   on: { workflow_dispatch: { inputs: Record<string, { type: string; default: unknown }> } };
   jobs: Record<string, Job>;
@@ -27,14 +27,16 @@ const SUITE_JOBS = ["checks", "test",
 const green = (names = SUITE_JOBS) => [...names.map((name) => ({ name, status: "completed", conclusion: "success" })),
   { name: "flake-watch", status: "completed", conclusion: "skipped" }];
 
-type Run = { id: number; head_sha?: string; event?: string; head_branch?: string; path?: string; repo?: string;
+type Run = { id: number | string; head_sha?: string; event?: string; head_branch?: string; path?: string; repo?: string;
   conclusion: string | null; completesOn?: number; appearsOn?: number };
 
 // Each list call counts; a run lists from its appearsOn-th call and reads completed from its completesOn-th.
 const FAKE_GH = `#!/usr/bin/env bash
 echo "$*" >> "$LOG"
 [ "$1" = api ] || exit 9
-[ "$(jq -r .fail "$SCEN")" = true ] && { echo "HTTP 502" >&2; exit 1; }
+case "$2" in */jobs\\?*) kind=jobs;; *) kind=list;; esac
+[ "$FAIL" = "$kind" ] && { echo "HTTP 502" >&2; exit 1; }
+[ "$BAD" = "$kind" ] && { echo "<html>not json</html>"; exit 0; }
 case "$2" in
   */actions/workflows/ci.yml/runs\\?*) n=$(( $(cat "$LOG.n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$LOG.n"
     jq -c --argjson n "$n" '{workflow_runs: [.runs[] | select((.appearsOn // 1) <= $n)
@@ -46,7 +48,15 @@ case "$2" in
 esac
 `;
 
-function prove(opts: { runs?: Run[]; jobs?: object[]; fail?: boolean; runTests?: string; sha?: string }) {
+// coreutils `timeout`: logs its limit; a call the scenario hangs ends as a real timeout does (exit 124,
+// the command never answering); any other call runs.
+const FAKE_TIMEOUT = `#!/usr/bin/env bash
+echo "timeout $1" >> "$LOG.timeouts"
+case "$HANG:$*" in list:*/runs\\?*|jobs:*/jobs\\?*) exit 124;; esac
+shift; exec "$@"
+`;
+
+function prove(opts: { runs?: Run[]; jobs?: object[]; fail?: "list" | "jobs"; bad?: "list" | "jobs"; hang?: "list" | "jobs"; runTests?: string; sha?: string }) {
   const dir = mkdtempSync(join(tmpdir(), "ci-proof-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
@@ -54,21 +64,24 @@ function prove(opts: { runs?: Run[]; jobs?: object[]; fail?: boolean; runTests?:
   const out = join(dir, "out");
   writeFileSync(join(bin, "gh"), FAKE_GH);
   writeFileSync(join(bin, "sleep"), "#!/bin/sh\necho \"$1\" >> \"$LOG.sleeps\"\n");
-  for (const f of ["gh", "sleep"]) chmodSync(join(bin, f), 0o755);
+  writeFileSync(join(bin, "timeout"), FAKE_TIMEOUT);
+  for (const f of ["gh", "sleep", "timeout"]) chmodSync(join(bin, f), 0o755);
   writeFileSync(log, "");
   writeFileSync(out, "");
   const runs = (opts.runs ?? []).map((r) => ({ head_sha: SHA, event: "push", head_branch: "main",
     path: ".github/workflows/ci.yml", repo: REPO, ...r }));
-  writeFileSync(join(dir, "scen.json"), JSON.stringify({ runs, jobs: opts.jobs ?? green(), fail: opts.fail ?? false }));
+  writeFileSync(join(dir, "scen.json"), JSON.stringify({ runs, jobs: opts.jobs ?? green() }));
   writeFileSync(join(dir, "step.sh"), proofStep.run!);
   const r = spawnSync("bash", [join(dir, "step.sh")], {
     env: { PATH: `${bin}:${process.env.PATH}`, GH_TOKEN: "x", GITHUB_REPOSITORY: REPO, GITHUB_SHA: opts.sha ?? SHA,
-      GITHUB_OUTPUT: out, LOG: log, SCEN: join(dir, "scen.json"), RUN_TESTS: opts.runTests ?? "false" },
+      GITHUB_OUTPUT: out, LOG: log, SCEN: join(dir, "scen.json"), RUN_TESTS: opts.runTests ?? "false",
+      FAIL: opts.fail ?? "", BAD: opts.bad ?? "", HANG: opts.hang ?? "" },
     encoding: "utf8",
   });
   const calls = readFileSync(log, "utf8").split("\n").filter(Boolean);
   const sleeps = existsSync(`${log}.sleeps`) ? readFileSync(`${log}.sleeps`, "utf8").split("\n").filter(Boolean) : [];
-  return { code: r.status, out: r.stdout + r.stderr, output: readFileSync(out, "utf8"), calls, sleeps };
+  const timeouts = existsSync(`${log}.timeouts`) ? readFileSync(`${log}.timeouts`, "utf8").split("\n").filter(Boolean) : [];
+  return { code: r.status, out: r.stdout + r.stderr, output: readFileSync(out, "utf8"), calls, sleeps, timeouts };
 }
 
 const PROVEN = `proven_sha=${SHA}\n`;
@@ -103,6 +116,8 @@ describe("deploy.yml ci-proof (US-64 AC45)", { timeout: 60_000 }, () => {
 
   it.each([
     ["a pull_request run on the same sha", { event: "pull_request" }],
+    ["a manual (workflow_dispatch) run on the same sha", { event: "workflow_dispatch" }],
+    ["a nightly (schedule) run on the same sha", { event: "schedule" }],
     ["a forked repository's run on the same sha", { repo: "fork/r" }],
     ["a run on another branch", { head_branch: "feature" }],
     ["a run for another commit", { head_sha: "b".repeat(40) }],
@@ -159,9 +174,48 @@ describe("deploy.yml ci-proof (US-64 AC45)", { timeout: 60_000 }, () => {
     expect(prove({ runs: [{ id: 7, conclusion: "success" }], jobs }).output).toBe("");
   });
 
-  it("an API error proves nothing and does not fail the job", () => {
-    const r = prove({ runs: [{ id: 7, conclusion: "success" }], fail: true });
+  it.each(["list", "jobs"] as const)("an API error on the %s call proves nothing and does not fail the job", (fail) => {
+    const r = prove({ runs: [{ id: 7, conclusion: "success" }], fail });
     expect([r.code, r.output]).toEqual([0, ""]);
+    expect(r.out).toContain("could not be read");
+  });
+
+  it.each(["list", "jobs"] as const)("malformed JSON on the %s call proves nothing and does not fail the job", (bad) => {
+    const r = prove({ runs: [{ id: 7, conclusion: "success" }], bad });
+    expect([r.code, r.output]).toEqual([0, ""]);
+    expect(r.out).toContain("could not be parsed");
+  });
+
+  it("a lookalike job name does not stand in for a required job", () => {
+    const jobs = green().map((j) => (j.name === "checks" ? { ...j, name: "checks (lite)" } : j));
+    const r = prove({ runs: [{ id: 7, conclusion: "success" }], jobs });
+    expect(r.output).toBe("");
+    expect(r.out).toContain("missing or not green: checks");
+  });
+
+  it("a run id that is not a number proves nothing and is never put in a URL", () => {
+    const r = prove({ runs: [{ id: "7/../../x", conclusion: "success" }] });
+    expect([r.code, r.output]).toEqual([0, ""]);
+    expect(r.out).toContain("is not a number");
+    expect(r.calls.some((c) => c.includes("/jobs"))).toBe(false);
+  });
+
+  it.each(["list", "jobs"] as const)("a %s call that never answers times out at 30 s and proves nothing", (hang) => {
+    const r = prove({ runs: [{ id: 7, conclusion: "success" }], hang });
+    expect([r.code, r.output]).toEqual([0, ""]);
+    expect(r.out).toContain("no answer in 30 s");
+    expect(r.calls.some((c) => c.includes(hang === "list" ? "/runs?" : "/jobs?"))).toBe(false);
+  });
+
+  it("every gh call in the step runs under a 30 s timeout", () => {
+    const r = prove({ runs: [{ id: 7, conclusion: "success" }] });
+    expect(r.output).toBe(PROVEN);
+    expect(r.timeouts).toEqual(["timeout 30", "timeout 30"]);
+    expect(proofStep.run!.match(/\bgh api\b/g)).toHaveLength(proofStep.run!.match(/\btimeout 30 gh api\b/g)!.length);
+  });
+
+  it("the job's limit leaves room past the 20-minute wait", () => {
+    expect(wf.jobs["ci-proof"]["timeout-minutes"]).toBeGreaterThan(20);
   });
 
   it("a sha that is not 40 hex proves nothing and reads nothing", () => {
@@ -179,7 +233,8 @@ function decide(proven: string, head: string) {
   const out = join(dir, "out");
   writeFileSync(out, "");
   writeFileSync(join(dir, "step.sh"), decideStep.run!);
-  spawnSync("bash", [join(dir, "step.sh")], { env: { PATH: `${bin}:${process.env.PATH}`, PROVEN_SHA: proven, GITHUB_OUTPUT: out } });
+  const r = spawnSync("bash", [join(dir, "step.sh")], { env: { PATH: `${bin}:${process.env.PATH}`, PROVEN_SHA: proven, GITHUB_OUTPUT: out } });
+  expect(r.status).toBe(0);
   return readFileSync(out, "utf8");
 }
 

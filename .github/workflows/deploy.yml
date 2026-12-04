@@ -262,8 +262,8 @@ jobs:
           node ./pages-smoke.tmp.mjs
 
   # US-64 AC45 (Brad 2026-12-04): the deploy's own full suite took 920 of the
-  # run's 1,221 s (run 47284227691), on a commit whose push to main CI had
-  # already tested in UTC and Los Angeles. This job proves that CI run: ci.yml's
+  # deploy job's 1,221 s (run 47284227691), on a commit whose push to main
+  # CI had already tested in UTC and Los Angeles. This job proves that CI run: ci.yml's
   # push run on main for exactly github.sha, finished, conclusion success, with
   # checks, test and all 12 unit shards green in its latest attempt. It never
   # fails for "not proven": it leaves proven_sha empty and the deploy runs the
@@ -272,7 +272,7 @@ jobs:
   ci-proof:
     needs: gate
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30 # the 20-minute wait below, with room
     permissions:
       actions: read # ci.yml's runs and their jobs
     outputs:
@@ -288,6 +288,8 @@ jobs:
           SHA="${GITHUB_SHA}"
           # not_proven WHY: says why, leaves proven_sha empty, and the deploy runs the suite.
           not_proven() { echo "The deploy runs the full suite: $1."; exit 0; }
+          # gh_api PATH: one API read, given 30 s, so a call that hangs fails rather than holding the job.
+          gh_api() { timeout 30 gh api "$1"; }
           [ "${RUN_TESTS}" = false ] || not_proven "run_tests was set"
           [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]] || not_proven "'${SHA}' is not a full commit sha"
           # The newest ci.yml run a push to main started for this commit in this repository. A run
@@ -295,25 +297,26 @@ jobs:
           # None after 6 looks is none: a push's run lists at once, and auto-ship merges with
           # GITHUB_TOKEN, which starts no CI run.
           for i in $(seq 1 120); do
-            runs=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${SHA}&event=push&branch=main&per_page=100") \
-              || not_proven "the CI run list could not be read"
-            run=$(jq -c --arg sha "${SHA}" --arg repo "${GITHUB_REPOSITORY}" '[.workflow_runs[]
+            runs=$(gh_api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${SHA}&event=push&branch=main&per_page=100") \
+              || not_proven "the CI run list could not be read (an error, or no answer in 30 s)"
+            run=$(jq -r --arg sha "${SHA}" --arg repo "${GITHUB_REPOSITORY}" '[.workflow_runs[]
               | select(.head_sha == $sha and .event == "push" and .head_branch == "main"
                 and .path == ".github/workflows/ci.yml" and .head_repository.full_name == $repo)]
-              | max_by(.id) // empty' <<<"${runs}") || not_proven "the CI run list could not be parsed"
+              | (max_by(.id) // empty) | "\(.id)|\(.status)|\(.conclusion // "")"' <<<"${runs}") \
+              || not_proven "the CI run list could not be parsed"
+            IFS='|' read -r id status conclusion <<<"${run}"
             if [ -z "${run}" ]; then
               [ "${i}" -lt 6 ] || not_proven "no CI push run on main for ${SHA}"
-            elif [ "$(jq -r .status <<<"${run}")" = completed ]; then
+            elif [ "${status}" = completed ]; then
               break
             fi
             [ "${i}" -lt 120 ] || not_proven "CI's push run for ${SHA} did not finish within 20 minutes"
             sleep 10
           done
-          id=$(jq -r .id <<<"${run}")
-          conclusion=$(jq -r '.conclusion // ""' <<<"${run}")
+          [[ "${id}" =~ ^[0-9]+$ ]] || not_proven "the CI run's id '${id}' is not a number"
           [ "${conclusion}" = success ] || not_proven "CI's push run ${id} ended '${conclusion}'"
-          jobs=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?filter=latest&per_page=100") \
-            || not_proven "the jobs of CI run ${id} could not be read"
+          jobs=$(gh_api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?filter=latest&per_page=100") \
+            || not_proven "the jobs of CI run ${id} could not be read (an error, or no answer in 30 s)"
           # Every job the suite lives in, named as ci.yml's push matrix names them (6 shards x 2 zones).
           # A job a path filter or a matrix change skipped is not green, so the run proves nothing.
           missing=$(jq -r '[.jobs[] | select(.status == "completed" and .conclusion == "success") | .name] as $ok
