@@ -10,3 +10,9 @@ export function retryingImport<T>(first: () => Promise<T>, again: (attempt: numb
     throw err;
   });
 }
+
+/** The chunk `file` beside the entry at `entryUrl` (any query or hash dropped), under `?retry=n`.
+ *  String-built, since Vite would bundle a `new URL(…, import.meta.url)`. */
+export function retryUrl(entryUrl: string, file: string, n: number): string {
+  return `${entryUrl.replace(/[^/?#]*([?#].*)?$/, '')}${file}?retry=${n}`;
+}

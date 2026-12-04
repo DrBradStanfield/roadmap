@@ -1,6 +1,7 @@
 /* The field controls' geometry and styles, shared with the single-topic widgets (fields.css). */
 @import './components/fields.css';
 
+@import './styles/tokens.css';
 @import './styles/base.css';
 @import './styles/results.css';
 @import './styles/report-history.css';
@@ -8,7 +9,9 @@
 @import './styles/review-documents.css';
 @import './styles/chat-panel.css';
 @import './styles/chat-input.css';
+@import './styles/supplements.css';
 @import './styles/chat-fab-theme-menu.css';
+@import './styles/chat-layout.css';
 @import './styles/columns-timeline.css';
 @import './styles/timeline-cells.css';
 @import './styles/lab-rows-vitals.css';
