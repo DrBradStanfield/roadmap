@@ -263,7 +263,8 @@ const rowOf = (review: UploadReview, v: ClassifiedValue, refused = refusedRow(re
   ticked: review.labFiles[v.file].ticked.includes(v.ref),
   replaces: review.held.get(`${v.file}:${v.ref}`) ?? null,
   replacing: replacingOf(review, v),
-  error: refused && v.refusal && 'measurement' in v.refusal ? v.refusal.measurement.message : null,
+  // A copy shows its copy caption alone on the phone, never error words (owner's pin, 2026-11-21).
+  error: refused && !v.copy && v.refusal && 'measurement' in v.refusal ? v.refusal.measurement.message : null,
 });
 
 /** A copy is never written, so its Replace, if one was chosen, does nothing (`copy`). */

@@ -190,6 +190,11 @@ export function checkOneQuantity(s: UploadState, review: UploadReview, view: Upl
   const classified = new Map(review.classification.values.map((v) => [`${v.file}:${v.ref}`, v]));
   const byKey = new Map(list.rows.map((r) => [r.key, r]));
   const open = s.phase === 'open' || s.phase === 'saveFailed';
+  // US-13 AC27 (PR 2536 re-check): every sent value the write refuses, a copy included, carries the write's refusal, so a
+  // row's words never fall back to a guess (upload-candidates.ts `faultOf` has none since).
+  for (const v of review.classification.values) {
+    if (v.sent && !v.writes && v.group === 'unsure' && v.reasons.includes('outOfRange') && !(v.refusal && 'measurement' in v.refusal)) fail('L4', `${v.file}:${v.ref} is refused with no refusal of its own${v.copy ? ' (a copy)' : ''}`);
+  }
   const blocked = new Set(view.save.blockers.map((b) => b.at));
   for (const { lf, i, st } of labReads(s, review)) {
     for (const at of offeredValues(st.extraction)) {

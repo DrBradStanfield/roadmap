@@ -180,6 +180,53 @@ describe('US-13 AC27: a blood pressure is one reading; no half is saved without 
   });
 });
 
+// PR 2536 re-check: a copy carries its winner's refusal, however the winner was refused (left out with its pair, the
+// write's own lone-half refusal, a pair the wrong way up). The web reads the winner's words; the phone's copy row keeps
+// its copy caption alone (owner's pin, 2026-11-21).
+const copyCases: Array<[string, Open['files']]> = [
+  ['a refused top beside a repeated bottom', [labRead('f0', { values: [...bp(400, 80), half('diastolic_bp', 80)] })]],
+  ['a bottom number twice, no top', [labRead('f0', { values: [half('diastolic_bp', 80), half('diastolic_bp', 80)] })]],
+  ['a broken pair in one report, a top twice in another, one day', [labRead('f0', { values: [...bp(400, 80), core({})] }), labRead('f1', { values: [half('systolic_bp', 120), half('systolic_bp', 120)] })]],
+];
+const isPressure = (label: string) => label === METRIC_LABELS.systolic_bp || label === METRIC_LABELS.diastolic_bp;
+const copies = (s: UploadState) => new Set(uploadReview(s, EMPTY, NOW).classification.values.filter((v) => v.copy).map((v) => `f${v.file}:${v.ref}`));
+
+describe('US-13 AC27: a copy of a refused reading', () => {
+  it.each(copyCases)('%s: every blood pressure row is refused; each copy reads "A blood pressure needs both numbers." on the web', (_, files) => {
+    const s = open(files);
+    const { list } = see(s);
+    const rows = list.rows.filter((r) => isPressure(r.label));
+    expect(rows.map((r) => r.status.kind).every((k) => k === 'refused')).toBe(true);
+    expect(rows.map((r) => r.error)).not.toContain(PRESSURE_ORDER);
+    const copied = rows.filter((r) => copies(s).has(r.key));
+    expect(copied.length).toBeGreaterThan(0);
+    for (const r of copied) expect(r.error, r.key).toBe(PRESSURE_NEEDS_BOTH);
+  });
+
+  it.each([...copyCases, ['a repeated bottom beside a refused Replace of a held lone top (R1)', []] as [string, Open['files']]])('%s: on the phone each copy shows its copy caption and no error', (name, files) => {
+    const record = files.length ? EMPTY : recordWith([{ kind: 'measurement', metricType: 'systolic_bp', value: 130 }]);
+    const s = files.length ? open(files)
+      : chose(open([labRead('f0', { values: [...bp(400, 80), half('diastolic_bp', 80)] })]), { replace: 'v0', correctsId: record.measurements[0].id });
+    const rows = phoneRows(see(s, record).view).filter((r) => r.copy !== null);
+    expect(rows.length, name).toBeGreaterThan(0);
+    for (const r of rows) expect([r.ref, r.copy, r.error]).toEqual([r.ref, NOT_SAVED_TEXT.sameDay, null]);
+  });
+
+  it.each<[string, Open['files']]>([
+    ['a refused top beside a repeated bottom', [labRead('f0', { values: [...bp(400, 80), half('diastolic_bp', 80), core({})] })]],
+    copyCases[2],
+    ['a pair the wrong way up beside a repeated top', [labRead('f0', { values: [...bp(70, 90), half('systolic_bp', 70), core({})] })]],
+  ])('%s: the done screen counts each row the list refused, once each', async (_, files) => {
+    const s = open(files);
+    const listed = see(s).list.rows.filter((r) => r.status.kind === 'refused').length;
+    const { outcome } = await outcomeOf(s);
+    expect(outcome!.refused).toHaveLength(listed);
+    const lines = await doneLines(s);
+    const needsBoth = outcome!.refused!.some((r) => 'line' in r && r.line === PRESSURE_NEEDS_BOTH);
+    expect(lines.filter((l) => l === PRESSURE_NEEDS_BOTH)).toHaveLength(needsBoth ? 1 : 0);
+  });
+});
+
 describe('US-13 AC27: the done screen names each row the list refused, as it names the commit\'s refusals', () => {
   it('an out-of-range value, a half it took with it, and a pair the wrong way up', async () => {
     expect(await doneLines(report(500))).toEqual([`${METRIC_LABELS.ldl}: ${NOT_SAVED_TEXT.misread}`]);

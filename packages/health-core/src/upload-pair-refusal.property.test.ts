@@ -6,7 +6,8 @@
  * - O1 (independent oracle, PR 2536 review R3): on a day only one report reads, nothing is written when a half the person
  *   selected there is outside the bounds written below, or the selected halves are the wrong way up.
  * - O2: a day that held no half holds both or neither after the Save (US-02 AC16).
- * - O3 (review R7): every row the list said saves is written, and no row the list showed refused is.
+ * - O3 (review R7): every row the list said saves is written, as many as are written, and no row it showed refused is.
+ * - O4: a row the list shows refused for a reason its number does not show, not a copy, has the same words on the phone.
  * Mutation: the pair rule in classifyImportValues skipped (import-review.ts, `return false` at the top of `leftOut`)
  * fails O1 on seed 54. Synthetic values only.
  */
@@ -16,6 +17,7 @@ import type { RoadmapFile } from './roadmap-file';
 import type { ExtractedValue } from './lab-extraction';
 import { NO_CHOICES, type FileChoices } from './upload-choices';
 import { transition, type UploadState } from './upload-flow';
+import { candidates } from './upload-candidates';
 import { uploadList } from './upload-list';
 import { reviewedWrites, uploadReview } from './upload-review';
 import { uploadSave } from './upload-save';
@@ -124,9 +126,18 @@ describe('US-13 AC27: no Save writes half a blood pressure whose other half was 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { s, record, files } = genCase(seed);
       const review = uploadReview(s, record, NOW);
-      if (review.classification.values.some((v) => v.refusal && 'measurement' in v.refusal && v.refusal.measurement.index === -1)) reached.leftOut++;
-      if (!uploadView(s, record, NOW, review, false).save.enabled) continue;
+      const view = uploadView(s, record, NOW, review, false);
       const list = uploadList(s, record, NOW, review, () => 'si');
+      // O4: a row the list shows refused for a reason its number does not show, not a copy, says the same on the phone.
+      const phone = new Map(view.sections.flatMap((x) => (x.kind === 'unsure' ? x.rows : [])).map((r) => [`${r.fileId}:${r.ref}`, r.error]));
+      const copied = new Set(review.classification.values.filter((v) => v.copy).map((v) => `${review.labFiles[v.file].fileId}:${v.ref}`));
+      for (const c of candidates(review, s)) {
+        const key = `${c.fileId}:${c.ref}`;
+        if (!c.refused || c.fault?.kind !== 'refused' || copied.has(key)) continue;
+        expect(phone.get(key), `O4 seed ${seed}: ${key}`).toBe(list.rows.find((r) => r.key === key)!.error);
+      }
+      if (!view.save.enabled) continue;
+      if (review.classification.values.some((v) => v.refusal && 'measurement' in v.refusal && v.refusal.measurement.index === -1)) reached.leftOut++;
       const broken = brokenDays(files, record);
       const saving = transition(s, { type: 'saveStarted', reviewed: reviewedWrites(review) }).state;
       const out = await uploadSave(saving, record, NOW, false, off);
@@ -146,6 +157,7 @@ describe('US-13 AC27: no Save writes half a blood pressure whose other half was 
         const v = f.status.extraction.values[j];
         return written.some((m) => m.metricType === v.metric && m.recordedAt.slice(0, 10) === dayOfValue(f, j) && m.value === valueOf(f, j));
       };
+      expect(written.length, `O3 seed ${seed}: written against rows that say they save`).toBe(list.rows.filter((row) => row.saves).length);
       for (const row of list.rows) {
         if (row.saves) expect(isWritten(row.key), `O3 seed ${seed}: ${row.key} said it saves`).toBe(true);
         if (row.status.kind === 'refused') expect(isWritten(row.key), `O3 seed ${seed}: ${row.key} showed refused`).toBe(false);

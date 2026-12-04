@@ -306,8 +306,8 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
     const { place, winner } = places.get(i)!;
     const won = groups.get(winner!)!;
     const inherited: Group = place === 'hidden' ? { group: 'notSaved', reason: 'sameDay', writes: false }
-      // The winner's refusal is its own, but for a half left out with its pair: a copy reads its words (no batch index).
-      : won.writes || won.group === 'saved' ? { group: 'saved', writes: false, duplicate: true } : { ...won, writes: false, refusal: leftOut.has(winner!) ? won.refusal : undefined, copy: true };
+      // A copy carries its winner's refusal, however the winner was refused, so every reader names it in the same words.
+      : won.writes || won.group === 'saved' ? { group: 'saved', writes: false, duplicate: true } : { ...won, writes: false, copy: true };
     values.push({ ...label(s, true), ...inherited } as ClassifiedValue);
   });
 

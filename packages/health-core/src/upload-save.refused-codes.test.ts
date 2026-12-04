@@ -174,6 +174,8 @@ describe('US-12 AC6, generated: the codes are the commit write\'s refusals, one 
       const values: ExtractedValue[] = [];
       if (r() < 0.8) values.push(bpValue('systolic_bp', 80 + Math.floor(r() * 100)));
       if (r() < 0.5) values.push(bpValue('diastolic_bp', 50 + Math.floor(r() * 80)));
+      // Sometimes a half read twice, so the count below covers copies too (US-13 AC27).
+      if (values.length && r() < 0.3) values.push({ ...pick(values) });
       const additional = Array.from({ length: Math.floor(r() * 3) }, () => extra({ unit: pick(['µg/L', 'ng/mL', 'mmol/L', 'zzz']) }));
       const s = saving(report(values, additional.slice(0, 1)));
       const record = r() < 0.3 ? another([{ metricType: pick(['systolic_bp', 'diastolic_bp']), value: 60 + Math.floor(r() * 100) }]) : EMPTY;

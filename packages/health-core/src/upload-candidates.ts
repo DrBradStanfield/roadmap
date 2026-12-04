@@ -14,7 +14,6 @@
 import { isCoreRef, offeredValues, type ClassifiedValue, type OfferedValue } from './import-review';
 import { cellRange, isCellMetric } from './cell-unit';
 import { rangeFault, type MetricType } from './units';
-import { PRESSURE_ORDER } from './validation';
 import type { TypedText } from './upload-choices';
 import type { UploadState } from './upload-flow';
 import { readFiles, type UploadReview } from './upload-review';
@@ -49,8 +48,9 @@ function faultOf(at: OfferedValue, v: ClassifiedValue, typed: TypedText | null, 
   if (metric && range) return { kind: 'range', metric, fault: range };
   // A sent value the write refuses for a reason its own number in the units table does not show: a blood pressure half
   // of a pair the wrong way up (US-02 AC8), or a lab the write files as a core value, out of that value's range.
-  if (v.sent && !v.writes && v.group === 'unsure' && v.reasons.includes('outOfRange')) {
-    return { kind: 'refused', message: v.refusal && 'measurement' in v.refusal ? v.refusal.measurement.message : PRESSURE_ORDER };
+  // Every such value carries the write's refusal, a copy its winner's (import-review.ts).
+  if (v.sent && !v.writes && v.group === 'unsure' && v.reasons.includes('outOfRange') && v.refusal && 'measurement' in v.refusal) {
+    return { kind: 'refused', message: v.refusal.measurement.message };
   }
   return null;
 }
