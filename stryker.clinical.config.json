@@ -10,6 +10,8 @@
     "packages/health-core/src/calculations.ts",
     "packages/health-core/src/suggestions.ts",
     "packages/health-core/src/suggestions-screening.ts",
+    "packages/health-core/src/suggestions-lipids.ts",
+    "packages/health-core/src/suggestions-context.ts",
     "packages/health-core/src/units.ts",
     "packages/health-core/src/units-display.ts",
     "packages/health-core/src/units-reported.ts",
