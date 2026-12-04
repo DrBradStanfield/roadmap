@@ -22,7 +22,8 @@ import { readFiles, type UploadReview } from './upload-review';
 import { DAY_CONTROL_TEXT, longDate, REVIEW_CELL_TEXT, UPLOAD_TEXT } from './upload-text';
 import { dayKey, heldText, savesOn } from './upload-view';
 
-/** What Save does with a row, one at a time. `error`: it blocks Save (held text, or selected with a fault). */
+/** What Save does with a row, one at a time. `error`: it blocks Save (held text). `refused`: selected with a fault, Save
+ *  leaves it out and writes the rest (US-13 AC27). */
 export type ListStatus =
   | { kind: 'saves' }
   | { kind: 'check'; reasons: UnsureReason[] }
@@ -33,6 +34,7 @@ export type ListStatus =
   | { kind: 'notSaved'; reason: NotSavedReason }
   | { kind: 'waits' }
   | { kind: 'cleared' }
+  | { kind: 'refused' }
   | { kind: 'error' };
 
 /**
@@ -123,6 +125,7 @@ const errorWords = (fault: RowFault | null, unitOf: (metric: MetricType) => Cell
 function statusOf(c: Candidate, replacing: boolean): ListStatus {
   const { v } = c;
   if (c.blocks) return { kind: 'error' };
+  if (c.refused) return { kind: 'refused' };
   if (!c.ticked) return { kind: 'cleared' };
   if (v.group === 'notSaved') return v.reason === 'sameDay' ? { kind: 'sameDay' } : { kind: 'notSaved', reason: v.reason };
   if (v.copy || ('duplicate' in v && v.duplicate)) return { kind: 'copy' };

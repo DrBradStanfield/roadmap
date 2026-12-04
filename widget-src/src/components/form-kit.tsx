@@ -31,6 +31,9 @@ export const optionElements = (options: FormOption[]) =>
 /** The key of a recorded answer the list has no option for: never the answer's own text (US-09 AC7l). */
 const OFF_LIST = 'recorded-off-list';
 
+/** A one-select question's id: its key with hyphens (a dosed drug's selects are `<drug>-name` and `<drug>-dose`). */
+export const selectId = (key: string) => key.replace(/_/g, '-');
+
 /** A choice question of a health-core form descriptor. */
 export type ChoiceField = Extract<FormField, { kind: 'choice' }>;
 
