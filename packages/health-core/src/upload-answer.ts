@@ -29,7 +29,7 @@ export function labAnswer(status: number | null, body: unknown): LabAnswer {
   return message ? { failure, detail: { message } } : { failure };
 }
 
-const lastLine = z.object({ status: z.number().int(), body: z.unknown() });
+const lastLine = z.object({ status: z.number().check(z.int()), body: z.unknown() });
 
 /** The streaming route's last line as received, or null when the stream ended without one. No line, or
  *  one that is not `{status, body}`, is the connection's failure: network, which Try again mends. */

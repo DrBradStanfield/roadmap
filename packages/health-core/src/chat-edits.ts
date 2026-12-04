@@ -368,24 +368,24 @@ export type ProposedEdit = ProposedFieldEdit | ProposedMedicationEdit | Proposed
 const rawFieldEditSchema = z.object({
   field: z.enum(EDITABLE_FIELDS as unknown as [EditableField, ...EditableField[]]),
   value: z.number(),
-  unit: z.string().min(1),
-  date: z.string().refine(isCalendarDay).optional().nullable(),
+  unit: z.string().check(z.minLength(1)),
+  date: z.nullable(z.optional(z.string().check(z.refine(isCalendarDay)))),
 });
 
 // An empty drugName is a misfit to ask about (US-16 AC3), not a shape to drop.
 const rawMedicationEditSchema = z.object({
   medicationKey: z.enum(MEDICATION_KEYS),
-  drugName: z.string().max(64),
-  doseValue: z.number().positive().optional().nullable(),
-  doseUnit: z.string().max(16).optional().nullable(),
+  drugName: z.string().check(z.maxLength(64)),
+  doseValue: z.nullable(z.optional(z.number().check(z.positive()))),
+  doseUnit: z.nullable(z.optional(z.string().check(z.maxLength(16)))),
 });
 
 // A null field is absent (the model may send `sex: null`); an unknown key, at
 // either level, refuses the whole edit.
-const rawProfileEditSchema = z.object({
-  sex: z.enum(['male', 'female']).nullish(),
-  height: z.object({ value: z.number(), unit: z.enum(['cm', 'in']) }).strict().nullish(),
-}).strict();
+const rawProfileEditSchema = z.strictObject({
+  sex: z.nullish(z.enum(['male', 'female'])),
+  height: z.nullish(z.strictObject({ value: z.number(), unit: z.enum(['cm', 'in']) })),
+});
 
 /**
  * Validate + normalise a single tool_use block into a ProposedEdit.

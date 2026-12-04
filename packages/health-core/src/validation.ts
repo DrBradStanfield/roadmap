@@ -36,10 +36,10 @@ export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const measure = (metric: MetricType, name: string) => {
   const { validationRange: { si: { min, max, minExclusive } }, label: { si: unit } } = UNIT_DEFS[metric];
   const shown = (n: number) => (n >= 10_000 ? String(n).replace(/\B(?=(\d{3})+$)/g, ',') : String(n));
-  const floored = minExclusive
-    ? z.number().gt(min, `${name} must be above ${min}`)
-    : z.number().min(min, min === 0 ? `${name} must be positive` : `${name} must be at least ${shown(min)} ${unit}`);
-  return floored.max(max, `${name} must be at most ${shown(max)} ${unit}`);
+  const floor = minExclusive
+    ? z.gt(min, `${name} must be above ${min}`)
+    : z.gte(min, min === 0 ? `${name} must be positive` : `${name} must be at least ${shown(min)} ${unit}`);
+  return z.number().check(floor, z.lte(max, `${name} must be at most ${shown(max)} ${unit}`));
 };
 
 /**
@@ -53,46 +53,37 @@ export const healthInputSchema = z.object({
   // Required fields
   heightCm: measure('height', 'Height'),
   // Optional (US-07 AC8): the plan works without it, minus what needs sex.
-  sex: z.enum(SEXES, { error: 'Please select male or female' }).optional(),
+  sex: z.optional(z.enum(SEXES, { error: 'Please select male or female' })),
 
   // Optional body measurements
-  weightKg: measure('weight', 'Weight').optional(),
-  waistCm: measure('waist', 'Waist').optional(),
+  weightKg: z.optional(measure('weight', 'Weight')),
+  waistCm: z.optional(measure('waist', 'Waist')),
 
   // Optional birth info
-  birthYear: z
-    .number()
-    .min(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`)
-    .refine(notFutureYear, 'Birth year cannot be in the future')
-    .optional(),
-  birthMonth: z
-    .number()
-    .min(1, 'Month must be between 1 and 12')
-    .max(12, 'Month must be between 1 and 12')
-    .optional(),
+  birthYear: z.optional(z.number().check(
+    z.gte(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`),
+    z.refine(notFutureYear, 'Birth year cannot be in the future'),
+  )),
+  birthMonth: z.optional(z.number().check(z.gte(1, 'Month must be between 1 and 12'), z.lte(12, 'Month must be between 1 and 12'))),
 
   // Blood test values — SI canonical units
-  hba1c: measure('hba1c', 'HbA1c').optional(),
-  ldlC: measure('ldl', 'LDL-c').optional(),
-  totalCholesterol: measure('total_cholesterol', 'Total cholesterol').optional(),
-  hdlC: measure('hdl', 'HDL').optional(),
-  triglycerides: measure('triglycerides', 'Triglycerides').optional(),
-  apoB: measure('apob', 'ApoB').optional(),
-  creatinine: measure('creatinine', 'Creatinine').optional(),
-  psa: measure('psa', 'PSA').optional(),
-  lpa: measure('lpa', 'Lp(a)').optional(),
-  systolicBp: measure('systolic_bp', 'Systolic BP').optional(),
-  diastolicBp: measure('diastolic_bp', 'Diastolic BP').optional(),
+  hba1c: z.optional(measure('hba1c', 'HbA1c')),
+  ldlC: z.optional(measure('ldl', 'LDL-c')),
+  totalCholesterol: z.optional(measure('total_cholesterol', 'Total cholesterol')),
+  hdlC: z.optional(measure('hdl', 'HDL')),
+  triglycerides: z.optional(measure('triglycerides', 'Triglycerides')),
+  apoB: z.optional(measure('apob', 'ApoB')),
+  creatinine: z.optional(measure('creatinine', 'Creatinine')),
+  psa: z.optional(measure('psa', 'PSA')),
+  lpa: z.optional(measure('lpa', 'Lp(a)')),
+  systolicBp: z.optional(measure('systolic_bp', 'Systolic BP')),
+  diastolicBp: z.optional(measure('diastolic_bp', 'Diastolic BP')),
   // US-07 AC7: the lab's printed eGFR, mL/min/1.73m², and its day.
-  labEgfr: z
-    .number()
-    .min(1, 'eGFR must be at least 1 mL/min/1.73m²')
-    .max(200, 'eGFR must be at most 200 mL/min/1.73m²')
-    .optional(),
-  labEgfrDate: z.string().regex(ISO_DATE, 'eGFR date must be YYYY-MM-DD').optional(),
-  labEgfrOutdated: z.literal(true).optional(),
+  labEgfr: z.optional(z.number().check(z.gte(1, 'eGFR must be at least 1 mL/min/1.73m²'), z.lte(200, 'eGFR must be at most 200 mL/min/1.73m²'))),
+  labEgfrDate: z.optional(z.string().check(z.regex(ISO_DATE, 'eGFR date must be YYYY-MM-DD'))),
+  labEgfrOutdated: z.optional(z.literal(true)),
   // US-60: the profile's alcohol answer. Absent: not answered.
-  alcohol: z.enum(ALCOHOL_ANSWERS).optional(),
+  alcohol: z.optional(z.enum(ALCOHOL_ANSWERS)),
 });
 
 /**
@@ -117,11 +108,21 @@ function isInputFieldValid(key: string, value: unknown): boolean {
 /** A value the input schema accepts for `field` (an unknown field passes), as `sanitizeInputs` keeps it. */
 export const inRange = (field: string, value: unknown): boolean => isInputFieldValid(field, value);
 
-/** Each numeric input's schema bounds (`minValue`, `maxValue`), read once from the schema. */
+/** Each numeric input's schema bounds, read once from the schema's checks. */
 const FIELD_BOUNDS: Readonly<Record<string, { min: number; max: number }>> = Object.fromEntries(
   Object.entries(healthInputSchema.shape).flatMap(([field, schema]) => {
-    const inner = (schema instanceof z.ZodOptional ? schema.unwrap() : schema) as unknown;
-    return inner instanceof z.ZodNumber ? [[field, { min: inner.minValue ?? -Infinity, max: inner.maxValue ?? Infinity }]] : [];
+    const inner: z.core.$ZodType = schema instanceof z.ZodMiniOptional ? schema.def.innerType : schema;
+    if (inner._zod.def.type !== 'number') return [];
+    // Its floor and ceiling checks (z.gte / z.gt, z.lte / z.lt), inclusive or not, as zod reads a number's bounds.
+    // Unlike classic's minValue/maxValue, an int format's safe-integer range is not folded in: no health input
+    // has one today, and one added unbounded would read ±Infinity here, not ±2^53-1.
+    let min = -Infinity, max = Infinity;
+    for (const { _zod: { def } } of inner._zod.def.checks ?? []) {
+      const { check, value } = def as { check: string; value: number };
+      if (check === 'greater_than') min = Math.max(min, value);
+      else if (check === 'less_than') max = Math.min(max, value);
+    }
+    return [[field, { min, max }]];
   }),
 );
 
@@ -221,7 +222,7 @@ export function birthKept(inputs: Pick<Partial<HealthInputs>, 'birthYear' | 'bir
 export function validateHealthInputs(data: unknown, now: string | Date = new Date()): {
   success: boolean;
   data?: ValidatedHealthInputs;
-  errors?: z.ZodError;
+  errors?: z.$ZodError;
 } {
   const result = healthInputSchema.safeParse(data, { error: zod3Message });
   const inputs = (data ?? {}) as Partial<HealthInputs>;
@@ -240,13 +241,13 @@ export function validateHealthInputs(data: unknown, now: string | Date = new Dat
     return { success: true, data: result.data };
   }
 
-  return { success: false, errors: new z.ZodError([...(result.error?.issues ?? []), ...pair, ...birth]) };
+  return { success: false, errors: new z.$ZodError([...(result.error?.issues ?? []), ...pair, ...birth]) };
 }
 
 /**
  * Get human-readable error messages from validation result
  */
-export function getValidationErrors(errors: z.ZodError): Record<string, string> {
+export function getValidationErrors(errors: z.$ZodError): Record<string, string> {
   const errorMap: Record<string, string> = {};
 
   for (const issue of errors.issues) {
@@ -285,9 +286,9 @@ export type MeasurementStatus = typeof MEASUREMENT_STATUS[number];
 export const measurementSchema = z.object({
   metricType: z.enum(METRIC_TYPES),
   value: z.number(),
-  recordedAt: z.iso.datetime().optional(), // defaults to now on server
-  source: z.enum(MEASUREMENT_SOURCES).optional(), // defaults to 'manual' in DB
-  externalId: z.string().max(200).optional(), // external system ID (e.g. HealthKit sample UUID)
+  recordedAt: z.optional(z.iso.datetime()), // defaults to now on server
+  source: z.optional(z.enum(MEASUREMENT_SOURCES)), // defaults to 'manual' in DB
+  externalId: z.optional(z.string().check(z.maxLength(200))), // external system ID (e.g. HealthKit sample UUID)
 });
 
 /**
@@ -295,23 +296,17 @@ export const measurementSchema = z.object({
  * All fields are optional integers with the same encoding as the DB.
  */
 export const profileUpdateSchema = z.object({
-  sex: z.number().int().min(1).max(2).optional(),
-  birthYear: z
-    .number()
-    .int()
-    .min(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`)
-    .refine(notFutureYear, 'Birth year cannot be in the future')
-    .optional(),
-  birthMonth: z
-    .number()
-    .int()
-    .min(1, 'Month must be between 1 and 12')
-    .max(12, 'Month must be between 1 and 12')
-    .optional(),
-  unitSystem: z.number().int().min(1).max(2).optional(),
-  firstName: z.string().max(100).optional(),
-  lastName: z.string().max(100).optional(),
-  height: z.number().min(UNIT_DEFS.height.validationRange.si.min).max(UNIT_DEFS.height.validationRange.si.max).optional(),
+  sex: z.optional(z.number().check(z.int(), z.gte(1), z.lte(2))),
+  birthYear: z.optional(z.number().check(
+    z.int(),
+    z.gte(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`),
+    z.refine(notFutureYear, 'Birth year cannot be in the future'),
+  )),
+  birthMonth: z.optional(z.number().check(z.int(), z.gte(1, 'Month must be between 1 and 12'), z.lte(12, 'Month must be between 1 and 12'))),
+  unitSystem: z.optional(z.number().check(z.int(), z.gte(1), z.lte(2))),
+  firstName: z.optional(z.string().check(z.maxLength(100))),
+  lastName: z.optional(z.string().check(z.maxLength(100))),
+  height: z.optional(z.number().check(z.gte(UNIT_DEFS.height.validationRange.si.min), z.lte(UNIT_DEFS.height.validationRange.si.max))),
 });
 
 // ---------------------------------------------------------------------------
@@ -323,20 +318,20 @@ export const profileUpdateSchema = z.object({
  *  PDF page there and a .docx sooner. An image's base64 runs longer: no cap. */
 export const labImportPageSchema = z.object({
   type: z.enum(['text', 'image']),
-  content: z.string().min(1),
-  mimeType: z.string().optional(),
-}).refine(page => page.type !== 'text' || page.content.length <= IMPORT_LIMITS.websiteTextPageChars, { message: 'Text page too long', path: ['content'] });
+  content: z.string().check(z.minLength(1)),
+  mimeType: z.optional(z.string()),
+}).check(z.refine(page => page.type !== 'text' || page.content.length <= IMPORT_LIMITS.websiteTextPageChars, { message: 'Text page too long', path: ['content'] }));
 
 /** Request body for POST /api/lab-import */
 export const labImportRequestSchema = z.object({
-  pages: z.array(labImportPageSchema).min(1).max(100),
-  unitSystem: z.enum(['si', 'conventional']).optional(),
+  pages: z.array(labImportPageSchema).check(z.minLength(1), z.maxLength(100)),
+  unitSystem: z.optional(z.enum(['si', 'conventional'])),
   /** Sent only by a widget that files a value on its own `recordedAt` (US-12 AC12). */
-  ownDates: z.literal(true).optional(),
+  ownDates: z.optional(z.literal(true)),
   /** Sent only by a widget that asks the user an undated previous column's day (US-12 AC14). */
-  undatedPrev: z.literal(true).optional(),
+  undatedPrev: z.optional(z.literal(true)),
   /** Sent only by a widget that lists `refusedValues` under "Not saved" (US-12 AC15). */
-  refusedRows: z.literal(true).optional(),
+  refusedRows: z.optional(z.literal(true)),
 });
 
 export type LabImportRequest = z.infer<typeof labImportRequestSchema>;

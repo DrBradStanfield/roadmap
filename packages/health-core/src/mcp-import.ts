@@ -29,7 +29,7 @@ import { dedupFileName, labRowsByFile, writtenLabRows } from './document-rows';
 import { importDocumentRows, isAlreadyImported } from './import-documents';
 export { isAlreadyImported, type ImportedMatch } from './import-documents';
 import { type DocumentType, PRESSURE_ORDER } from './validation';
-import * as z from './zod';
+import * as z from './zod-classic';
 import {
   describe,
   type FileResultsRequest,

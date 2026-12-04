@@ -383,7 +383,7 @@ describe('US-41 AC9 — the user\'s AI pays: no network, no model, no record', (
     expect(specifiers.sort()).toEqual([
       '../../packages/health-core/src/mcp-tool-definition', // type-only
       '../../packages/health-core/src/mcp-tools', // type-only
-      '../../packages/health-core/src/zod', // zod, jitless
+      '../../packages/health-core/src/zod-classic', // zod, jitless
       './blog-index.server',
       './frontmatter',
       './master-safety',

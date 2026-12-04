@@ -14,7 +14,7 @@ const SIZE_NOUN: Record<string, [string, string]> = { array: ['Array must contai
 /** Zod 4 refuses ±Infinity as a type; zod 3 ran the number's checks on it, and
  *  the first to fail spoke. With none failing, `.finite()` refused it (a plain
  *  `z.number()` let it through, which zod 4 cannot do). */
-function infinityMessage(schema: z.ZodNumber, n: number): string | undefined {
+function infinityMessage(schema: z.core.$ZodNumber, n: number): string | undefined {
   for (const check of schema._zod.def.checks ?? []) {
     const def = check._zod.def as { check: string; value: number; inclusive: boolean; error?: (issue: unknown) => string | undefined };
     if (def.check === 'number_format') return 'Expected integer, received float';
@@ -39,7 +39,7 @@ export function zod3Message(issue: z.core.$ZodRawIssue): string | undefined {
     case 'invalid_type':
       if (input === undefined) return 'Required';
       if (typeof input === 'number' && !Number.isNaN(input) && issue.expected === 'number') {
-        return infinityMessage(issue.schema as z.ZodNumber, input);
+        return infinityMessage(issue.schema as z.core.$ZodNumber, input);
       }
       if (issue.expected === 'int') return 'Expected integer, received float';
       return `Expected ${issue.expected === 'record' ? 'object' : issue.expected}, received ${parsedType(input)}`;

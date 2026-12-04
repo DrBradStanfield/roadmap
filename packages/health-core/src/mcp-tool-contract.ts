@@ -14,7 +14,7 @@ import { CANONICAL_UNITS, type MetricType } from './units';
 import { COMPARATORS } from './lab-limits';
 import { type McpRefusalReason } from './product-events';
 import { DOCUMENT_TYPES, METRIC_TYPES } from './validation';
-import * as z from './zod';
+import * as z from './zod-classic';
 import { asText, isReadableRow } from './readable-rows';
 
 /**

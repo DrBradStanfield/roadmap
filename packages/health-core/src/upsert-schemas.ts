@@ -32,21 +32,21 @@ export function isEscalationKey(key: string): boolean {
  */
 export const medicationSchema = z.object({
   medicationKey: z.enum(MEDICATION_KEYS),
-  drugName: z.string().min(1, 'Drug name is required').max(100),
-  doseValue: z.number().positive().nullable().optional(),
-  doseUnit: z.string().max(20).nullable().optional(),
+  drugName: z.string().check(z.minLength(1, 'Drug name is required'), z.maxLength(100)),
+  doseValue: z.optional(z.nullable(z.number().check(z.positive()))),
+  doseUnit: z.optional(z.nullable(z.string().check(z.maxLength(20)))),
 });
 
 /**
  * Schema for validating a supplement upsert request.
  */
 export const supplementSchema = z.object({
-  supplementKey: z.string().min(1).max(100).regex(/^[a-z0-9_]+$/, 'Supplement key must be lowercase alphanumeric with underscores'),
-  supplementName: z.string().min(1).max(200).regex(/^[a-zA-Z0-9\s\-+().,'\/]+$/, 'Supplement name contains invalid characters'),
-  doseValue: z.number().positive().nullable().optional(),
-  doseUnit: z.string().max(20).nullable().optional(),
-  status: z.enum(['active', 'stopped']).optional(),
-  startedAt: z.string().optional(),
+  supplementKey: z.string().check(z.minLength(1), z.maxLength(100), z.regex(/^[a-z0-9_]+$/, 'Supplement key must be lowercase alphanumeric with underscores')),
+  supplementName: z.string().check(z.minLength(1), z.maxLength(200), z.regex(/^[a-zA-Z0-9\s\-+().,'\/]+$/, 'Supplement name contains invalid characters')),
+  doseValue: z.optional(z.nullable(z.number().check(z.positive()))),
+  doseUnit: z.optional(z.nullable(z.string().check(z.maxLength(20)))),
+  status: z.optional(z.enum(['active', 'stopped'])),
+  startedAt: z.optional(z.string()),
 });
 
 /**
@@ -72,5 +72,5 @@ export const SCREENING_KEYS = [
  */
 export const screeningSchema = z.object({
   screeningKey: z.enum(SCREENING_KEYS),
-  value: z.string().min(1, 'Screening value is required').max(500),
+  value: z.string().check(z.minLength(1, 'Screening value is required'), z.maxLength(500)),
 });

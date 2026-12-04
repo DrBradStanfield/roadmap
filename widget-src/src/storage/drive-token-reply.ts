@@ -11,10 +11,10 @@ import { answerOutcome, StorageError } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS, timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
 
 const codeGrantSchema = z.object({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1).optional(),
-  expiresIn: z.number().finite(),
-  idToken: z.string().optional(),
+  accessToken: z.string().check(z.minLength(1)),
+  refreshToken: z.optional(z.string().check(z.minLength(1))),
+  expiresIn: z.number(),
+  idToken: z.optional(z.string()),
 });
 
 export async function codeGrantReply(res: Response): Promise<z.infer<typeof codeGrantSchema>> {
