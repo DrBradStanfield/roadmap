@@ -76,7 +76,7 @@ describe('checkParity, one process per zone (TA-C02)', () => {
   function plantWrong(fixture: string, offset: number) {
     const text = JSON.stringify(parityFixtures(sample)[fixture], null, 2); // as checkParity writes it
     const file = join(work, `planted-${fixture}-${offset}.js`);
-    const engine = readFileSync(real, 'utf8').replace(/^var HealthEngine =/m, 'var RealEngine =');
+    const engine = readFileSync(real, 'utf8').replace(/\bvar HealthEngine ?=/, 'var RealEngine ='); // minified: no space (US-25 AC48)
     writeFileSync(file, `${engine}
 var HealthEngine = {
   ...RealEngine,

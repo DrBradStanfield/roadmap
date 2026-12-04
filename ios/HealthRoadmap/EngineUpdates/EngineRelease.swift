@@ -18,8 +18,9 @@ enum EngineRelease {
     ]
 
     static let channel = "production"
-    /// Largest bundle the app downloads. The engine is about 0.6 MB.
-    static let maxBundleBytes = 8 * 1024 * 1024
+    /// Largest bundle the app downloads. The engine is 652 KB minified (1.15 MB before,
+    /// 2026-12-04, US-25 AC48); the limit leaves room for either to grow.
+    static let maxBundleBytes = 4 * 1024 * 1024
     /// Largest manifest or signature it reads.
     static let maxSmallBytes = 16 * 1024
     /// At most one check per this many seconds.

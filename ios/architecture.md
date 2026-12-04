@@ -1862,6 +1862,18 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   JavaScriptCore) into `HealthRoadmap/Engine/health-engine.js`, and writes the parity
   goldens. Run it before any Xcode build: `node ios/scripts/build-engine.mjs`. Its outputs
   are generated and ignored by git.
+  **Minified since 2026-12-04 (Brad's permission; US-25 AC48).** esbuild `minify` (whitespace,
+  syntax and identifiers), no source map. Measured that day, bytes raw / gzip: plain
+  1,153,300 / 295,421; whitespace and syntax only 853,188 / 247,961; full with `keepNames`
+  686,466 / 227,678; full 652,348 / 213,495, the one chosen. Every option built twice was
+  byte-identical. `keepNames` is not needed: the names the app and engine read are strings
+  set in code (`Refusal` in HealthEngine.swift; `BusyError`, `AbortError`, `TimeoutError`
+  in the engine), and nothing reads `Function.name`, `constructor.name` or a stack. If a
+  future change reads a class or function name, set it as a string, or turn on `keepNames`.
+  Load time on macOS `jsc` (cold, median of 15): 55 to 70 ms for every option, within the
+  run-to-run noise; first plan 9 to 13 ms. The gain is bytes (download, disk, memory), not
+  load time. The parity check runs the minified bundle on every fixture, so a changed
+  error message fails the build.
 - `scripts/release-engine.mjs` (`npm run engine:build`, loading `release-build.mjs`), `scripts/sign-engine.mjs` (run directly), `scripts/engine-keygen.mjs`,
   `scripts/engine-signing.mjs`: signed over-the-air releases into `engine-release/` (D3).
   `engine/bridge-contract.json` is the native bridge's contract; its hash is the bridge id.
