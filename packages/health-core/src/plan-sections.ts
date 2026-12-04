@@ -133,7 +133,7 @@ export interface TopicLayout<S extends Suggestion = Suggestion> {
   screenings: Array<{ group: string; suggestions: S[] }>;
 }
 
-/** The lipid cards' ids (suggestions.ts): ApoB, LDL, non-HDL, Lp(a), total cholesterol, HDL, triglycerides. */
+/** The lipid cards' ids (suggestions-lipids.ts): ApoB, LDL, non-HDL, Lp(a), total cholesterol, HDL, triglycerides. */
 const LIPID_PREFIXES = ['apob-', 'ldl-', 'non-hdl-', 'lpa-', 'total-chol-', 'hdl-', 'trig-'];
 
 /** A suggestion's topic: by category, nutrition and bloodwork by id; a medicine's is its cascade's. */
