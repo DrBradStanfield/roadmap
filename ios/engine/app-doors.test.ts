@@ -90,10 +90,28 @@ describe('US-52 AC13d: every stored file name is health-core\'s', () => {
 });
 
 describe('US-25 AC6b: a settled door marks words meant for the person (review R8)', () => {
+  // US-25 AC51: the settled answer is the envelope, a Refusal refused with its reason, any other failure failed.
   it('a Refusal settles as refused; any other failure does not', async () => {
     expect(await door(() => erasePhoneJson('[]', null, NOW, DEVICE)))
-      .toEqual({ ok: false, message: 'This file is not a health record.', refused: true });
-    expect(await door(() => erasePhoneJson('{"hello":1}', null, NOW, DEVICE))).toMatchObject({ ok: false, refused: false });
+      .toEqual({ kind: 'refused', ok: false, reason: 'invalid-record', message: 'This file is not a health record.' });
+    expect(await door(() => erasePhoneJson('{"hello":1}', null, NOW, DEVICE))).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record' });
+  });
+
+  // US-25 AC51 review: settledJson reads its answer once, as Swift does right after each settle call,
+  // so a door that fails before it reaches settle never hands back the earlier door's answer.
+  it('a door that throws before its work starts leaves no earlier door\'s answer in settledJson', async () => {
+    const pending = { kind: 'failed', ok: false, reason: 'engine-error', message: 'pending' };
+    const failsAtOnce: Array<() => unknown> = [
+      () => chatRecordExchangeJson(null, 'not json', NOW, DEVICE),
+      () => chatListJson('not json', NOW, DEVICE),
+      () => (chatListJson as (...a: unknown[]) => string)(42, NOW, DEVICE),
+      () => (erasePhoneJson as (...a: unknown[]) => string)(42, null, NOW, DEVICE),
+    ];
+    for (const fail of failsAtOnce) {
+      expect(await door(() => chatListJson(null, NOW, DEVICE))).toEqual({ ok: true, value: [] });
+      expect(fail).toThrow();
+      expect(JSON.parse(settledJson())).toEqual(pending);
+    }
   });
 });
 

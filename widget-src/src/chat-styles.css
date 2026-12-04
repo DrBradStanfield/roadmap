@@ -1,0 +1,9 @@
+/* The chat bundle's stylesheet, health-site-chat.css (US-15 AC99): only what the chat draws, the
+   bubble, its panel, the embedded panel and their messages, with the tokens they read. Every store
+   page loads it at once, so the bubble is styled before the chat's code arrives. styles.css imports
+   the same files in the same order, so each rule has one copy and the tool page's cascade is unchanged. */
+@import './styles/tokens.css';
+@import './styles/chat-panel.css';
+@import './styles/chat-input.css';
+@import './styles/chat-fab-theme-menu.css';
+@import './styles/chat-layout.css';

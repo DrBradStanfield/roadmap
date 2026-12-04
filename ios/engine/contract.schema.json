@@ -1,6 +1,6 @@
 {
   "about": "Generated from ios/engine/contract.ts (npx tsx ios/scripts/gen-contract.ts): the bridge, neutral, for each platform's generator.",
-  "bridge": "240ba281cc07e5e8",
+  "bridge": "a0af84faa6a920eb",
   "natives": [
     "http",
     "cancelHttp",
@@ -109,6 +109,7 @@
     },
     "chatDeleteJson": {
       "kind": "settle",
+      "envelope": true,
       "args": [
         {
           "name": "historyText",
@@ -131,6 +132,7 @@
     },
     "chatListJson": {
       "kind": "settle",
+      "envelope": true,
       "args": [
         {
           "name": "historyText",
@@ -149,6 +151,7 @@
     },
     "chatMessagesJson": {
       "kind": "settle",
+      "envelope": true,
       "args": [
         {
           "name": "historyText",
@@ -171,6 +174,7 @@
     },
     "chatRecordExchangeJson": {
       "kind": "settle",
+      "envelope": true,
       "args": [
         {
           "name": "historyText",
@@ -300,6 +304,7 @@
     },
     "documentSave": {
       "kind": "promise",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -334,6 +339,7 @@
     },
     "erasePhoneJson": {
       "kind": "settle",
+      "envelope": true,
       "args": [
         {
           "name": "recordText",
@@ -747,6 +753,7 @@
     },
     "uploadSaveJson": {
       "kind": "promise",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {

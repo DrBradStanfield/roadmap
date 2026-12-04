@@ -32,7 +32,7 @@ import { guardedEdit } from './guarded-edit';
 import type { UploadRefusalReason } from './upload-doors';
 import { engine } from './bundle';
 import { failed } from './cloud-adapters';
-import { documentOriginal, uploadSaveJson, uploadStartJson } from './entry';
+import { documentOriginal, uploadStartJson } from './entry';
 
 // --- Compile time: each producer's reason inside the enum ------------------------------------
 type Within<A, B> = [A] extends [B] ? true : false;
@@ -63,7 +63,16 @@ function refused(producer: string, answer: unknown): Row {
 
 /** A door's failure as the app reads it (bundle.ts, AC49): the envelope as it comes. */
 function wire(producer: string, door: string, ...args: unknown[]): Row {
-  const answer = (engine[door] as (...a: unknown[]) => { ok: true } | z.infer<typeof FAILURE>)(...args);
+  return row(producer, (engine[door] as (...a: unknown[]) => Envelope)(...args));
+}
+
+/** `wire` for a Promise door: the envelope its Promise resolves (AC51). */
+async function wireLater(producer: string, door: string, ...args: unknown[]): Promise<Row> {
+  return row(producer, await (engine[door] as (...a: unknown[]) => Promise<Envelope>)(...args));
+}
+
+type Envelope = { ok: true } | z.infer<typeof FAILURE>;
+function row(producer: string, answer: Envelope): Row {
   if (answer.ok) throw new Error(`${producer}: answered ok`);
   return { producer, ...answer };
 }
@@ -127,9 +136,9 @@ async function generate() {
     wire('upload-doors.ts uploadStep', 'uploadStepJson', upload, '{}', '', 'phone'),
     wire('upload-doors.ts uploadView', 'uploadViewJson', upload, 'not json', NOW, false, 'phone'),
     wire('upload-doors.ts uploadView', 'uploadViewJson', upload, JSON.stringify({ ...file, schemaVersion: 999 }), NOW, false, 'phone'),
-    refused('upload-save-door.ts uploadSaveRun', JSON.parse(await uploadSaveJson(upload, record, '', NOW, 'phone', 'not json', () => null))),
-    refused('upload-save-door.ts uploadSaveRun', JSON.parse(await uploadSaveJson(upload, record, 'e1', NOW, 'phone', '{}', () => null))),
-    refused('upload-save.ts uploadSave', JSON.parse(await uploadSaveJson(upload, record, '', NOW, 'phone', '{}', () => null))),
+    await wireLater('upload-save-door.ts uploadSaveRun', 'uploadSaveJson', upload, record, '', NOW, 'phone', 'not json', () => null),
+    await wireLater('upload-save-door.ts uploadSaveRun', 'uploadSaveJson', upload, record, 'e1', NOW, 'phone', '{}', () => null),
+    await wireLater('upload-save.ts uploadSave', 'uploadSaveJson', upload, record, '', NOW, 'phone', '{}', () => null),
     cloud('entry.ts documentOriginal', await rejection(documentOriginal('d1'))),
     cloud('cloud-adapters.ts failed', failed('dropbox', new StorageError('refused', undefined, undefined, 401, undefined, 'refused'))),
     cloud('cloud-adapters.ts failed', failed('dropbox', new StorageError('storageQuotaExceeded', undefined, undefined, 403, undefined, 'refused'))),

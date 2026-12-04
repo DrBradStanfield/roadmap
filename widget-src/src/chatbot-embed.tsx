@@ -16,7 +16,7 @@ import { loadFromLocalStorage, loadGuestInputs, MIRROR_CHANGED_EVENT, MIRROR_KEY
 import { setAssistantName } from './lib/assistant-config';
 import { resolveAssistantName, resolveLoggedIn } from './lib/host-page';
 import { initSentry } from './lib/sentry';
-import './styles.css';
+import './chat-styles.css';
 
 initSentry();
 

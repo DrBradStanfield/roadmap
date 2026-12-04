@@ -40,6 +40,7 @@ actor HealthEngine {
         }
 
         /// A rejected Promise's JavaScript `Refusal`, whose words stay visible; nil for any other (review R8).
+        /// Only a Promise door outside the envelope rejects (the cloud's, until I-10 step 5).
         static func refusal(_ error: JSValue) -> EngineError? {
             guard error.isObject, error.objectForKeyedSubscript("name")?.toString() == "Refusal",
                   let words = error.objectForKeyedSubscript("message")?.toString() else { return nil }
@@ -297,12 +298,16 @@ actor HealthEngine {
     }
 
     /// Calls an engine function that returns text, turning a JavaScript exception into a Swift error.
-    /// A door marked `envelope` (contract.ts, US-25 AC49) answers `{ok: true, value}`, its text, or
-    /// its failure, thrown as `EngineError(failure)`.
     func call(_ name: String, _ arguments: [Any]) throws -> String {
-        let result = try callValue(name, arguments)
-        guard result.isObject, let ok = try reading({ result.objectForKeyedSubscript("ok") }), ok.isBoolean else { return try text(result) }
-        guard !ok.toBool() else { return try text(reading { result.objectForKeyedSubscript("value") }) }
+        try text(answered(callValue(name, arguments)))
+    }
+
+    /// A door's answer read through the envelope: a door marked `envelope` (contract.ts, US-25 AC49,
+    /// AC51) answers `{ok: true, value}`, here its value, or its failure, thrown as `EngineError(failure)`;
+    /// a Promise door resolves it. Any other answer is itself.
+    private func answered(_ result: JSValue) throws -> JSValue {
+        guard result.isObject, let ok = try reading({ result.objectForKeyedSubscript("ok") }), ok.isBoolean else { return result }
+        guard !ok.toBool() else { return try reading { result.objectForKeyedSubscript("value") } ?? JSValue(undefinedIn: context) }
         let json = try reading { context.objectForKeyedSubscript("JSON").invokeMethod("stringify", withArguments: [result]) }
         throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: Data(try text(json).utf8)))
     }
@@ -326,22 +331,20 @@ actor HealthEngine {
 
     /// Calls an async door whose Promise settles in the same call, then reads its answer
     /// (`settledJson`) without awaiting. JavaScriptCore runs pending promise work before a
-    /// call returns, so the answer is there; "pending" would mean it was not.
+    /// call returns, so the answer is there; "pending" would mean it was not. The answer is the
+    /// envelope (US-25 AC51): its value, or its failure, thrown as `EngineError(failure)`.
     func settled<T: Decodable>(_ type: T.Type, _ name: String, _ arguments: [Any]) throws -> T {
         _ = try call(name, arguments)
-        let answer = try JSONDecoder().decode(Settled<T>.self, from: Data(doorSettledJson().utf8))
-        guard answer.ok, let value = answer.value else {
-            if answer.refused == true, let words = answer.message { throw EngineError.refused(words) }
-            throw EngineError.callFailed(answer.message ?? "no answer")
-        }
+        let json = Data(try doorSettledJson().utf8)
+        let answer = try JSONDecoder().decode(Settled<T>.self, from: json)
+        guard answer.ok else { throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: json)) }
+        guard let value = answer.value else { throw EngineError.callFailed("no answer") }
         return value
     }
 
     private struct Settled<T: Decodable>: Decodable {
         let ok: Bool
         let value: T?
-        let message: String?
-        let refused: Bool?
     }
 
     /// Calls an engine function that returns a Promise of text, and waits for it.
@@ -379,11 +382,13 @@ actor HealthEngine {
         try await settle(value) { $0.isUndefined ? "" : $0.toString() }
     }
 
-    /// Waits for a Promise (or takes a plain value) and answers what `read` makes of it.
+    /// Waits for a Promise (or takes a plain value) and answers what `read` makes of it. A Promise
+    /// door marked `envelope` resolves `{ok: true, value}`, read here, or its failure, thrown as
+    /// `EngineError(failure)`, and never rejects (US-25 AC51).
     func settle<T: Sendable>(_ value: JSValue, read: @escaping (JSValue) -> T) async throws -> T {
         checkJSThread()
         return try await withCheckedThrowingContinuation { (done: CheckedContinuation<T, Error>) in
-            let fulfilled: @convention(block) (JSValue) -> Void = { done.resume(returning: read($0)) }
+            let fulfilled: @convention(block) (JSValue) -> Void = { answer in done.resume(with: Result { read(try self.answered(answer)) }) }
             let rejected: @convention(block) (JSValue) -> Void = { error in
                 let message = error.isObject ? error.objectForKeyedSubscript("message")?.toString() : nil
                 done.resume(throwing: EngineError.refusal(error) ?? EngineError.callFailed(message ?? error.toString()))

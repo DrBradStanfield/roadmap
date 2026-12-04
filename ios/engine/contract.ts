@@ -24,7 +24,9 @@ export interface Door {
   returns: string;
   /** The answer's wire type, for the generated Swift; left out (opaque text) until it is typed. */
   result?: z.ZodMiniType;
-  /** Answers `answerOf` (I-10): `{ok: true, value}`, value the door's text, or FAILURE; never a throw. */
+  /** Answers `answerOf` (I-10): `{ok: true, value}`, value the door's text, or FAILURE; never a throw.
+   *  A promise door resolves it and never rejects; a settle door answers `{ok: true, value: ''}` or
+   *  its failure, and `settledJson`'s text is the work's envelope, its value JSON (US-25 AC51). */
   envelope?: true;
   /** A whole door outside the hashed file (bridge-optional.json optionalDoors). */
   optionalDoor?: true;
@@ -226,21 +228,25 @@ export const DOORS = {
   },
   chatDeleteJson: {
     kind: 'settle',
+    envelope: true,
     args: [['historyText', nullableText], ['conversationId', text], ['nowIso', text], ['deviceId', text]],
     returns: "settle handle; read with settledJson",
   },
   chatListJson: {
     kind: 'settle',
+    envelope: true,
     args: [['historyText', nullableText], ['nowIso', text], ['deviceId', text]],
     returns: "conversation list JSON",
   },
   chatMessagesJson: {
     kind: 'settle',
+    envelope: true,
     args: [['historyText', nullableText], ['conversationId', text], ['nowIso', text], ['deviceId', text]],
     returns: "messages JSON",
   },
   chatRecordExchangeJson: {
     kind: 'settle',
+    envelope: true,
     args: [['historyText', nullableText], ['exchangeJson', text], ['nowIso', text], ['deviceId', text]],
     returns: "settle handle; read with settledJson",
   },
@@ -292,11 +298,13 @@ export const DOORS = {
   },
   documentSave: {
     kind: 'promise',
+    envelope: true,
     args: [['recordJson', text], ['extractionJson', text], ['choiceJson', text], ['original', nullableBytes], ['erase', text], ['nowIso', text], ['deviceId', text]],
-    returns: "Promise of JSON: {ok, record, erase?, saved, unstored, stored} or {ok:false, reason, message}; files one document or a lab report's original through health-core's saveDocuments (US-52 AC13d)",
+    returns: "Promise of the envelope, its value JSON {ok, record, erase?, saved, unstored, stored}, a refusal its failure (refused); files one document or a lab report's original through health-core's saveDocuments (US-52 AC13d)",
   },
   erasePhoneJson: {
     kind: 'settle',
+    envelope: true,
     args: [['recordText', text], ['historyText', nullableText], ['nowIso', text], ['deviceId', text]],
     returns: "settle handle; read with settledJson",
   },
@@ -379,7 +387,7 @@ export const DOORS = {
   settledJson: {
     kind: 'sync',
     args: [],
-    returns: "the last settled async door's answer",
+    returns: "the last settled async door's answer as the envelope: {ok: true, value} or its failure",
   },
   ...OPTIONAL_DOORS,
 } satisfies Record<string, Door>;

@@ -208,12 +208,17 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
   // The engine's clock, moved on by `advance` (S50b's 24-hour bound); real time otherwise.
   vm.runInContext('Date.now = ((real) => () => real() + (globalThis.__clockOffset || 0))(Date.now);', ctx);
   const advance = (ms: number) => { (ctx as { __clockOffset?: number }).__clockOffset = ((ctx as { __clockOffset?: number }).__clockOffset ?? 0) + ms; };
-  // A door marked `envelope` answers {ok: true, value} or the failure (I-10): the tests read the
-  // value, or the failure as its JSON ({ok: false, kind, reason, message}).
+  // A door marked `envelope` answers {ok: true, value} or the failure (I-10), a Promise door as what
+  // it resolves (US-25 AC51): the tests read the value, or the failure as its JSON ({ok: false, kind, reason, message}).
   const doors = (ctx as unknown as { HealthEngine: Record<string, unknown> }).HealthEngine;
-  const engine = Object.fromEntries(Object.entries(doors).map(([name, door]) => [name, (DOORS as Record<string, Door>)[name]?.envelope
-    ? (...args: unknown[]) => text((door as (...a: unknown[]) => Answer)(...args))
-    : door])) as unknown as Engine;
+  const engine = Object.fromEntries(Object.entries(doors).map(([name, door]) => {
+    const wire = (DOORS as Record<string, Door>)[name];
+    if (!wire?.envelope) return [name, door];
+    const call = door as (...a: unknown[]) => Answer | Promise<Answer>;
+    return [name, wire.kind === 'promise'
+      ? (...args: unknown[]) => (call(...args) as Promise<Answer>).then(text)
+      : (...args: unknown[]) => text(call(...args) as Answer)];
+  })) as unknown as Engine;
   opened.push(engine);
   return { engine, state, advance };
 }

@@ -5,10 +5,10 @@ import { StorageError } from '../../packages/health-core/src/adapter';
 import { committedFile, labArchivePayload, saveDocuments, type DocumentPayload, type DocumentSaveIO, type DocumentSavePlan } from '../../packages/health-core/src/document-save';
 import { validDay } from '../../packages/health-core/src/record-edits';
 import { commit, ERASED, NOT_OPEN, open } from './cloud';
-import { refuse } from './guarded-edit';
+import { refuse, type Refusal } from './guarded-edit';
 import { checkArgs } from './contract';
 import type { ImportFile } from '../../packages/health-core/src/import-review';
-import { readRecord } from './my-data';
+import { readRecord, refused } from './my-data';
 
 /** What the review chose for one file (US-52 AC13d). `mimeType` and
  *  `contentHash` ('sha256-<hex>', the web's sha256Blob format) are the original's
@@ -48,7 +48,8 @@ export function oneDocumentSaveAtATime(work: () => Promise<string>): Promise<str
  * the phone's file. A lab archive row lists no value rows here: this door
  * does not write them (US-14 AC10).
  *
- * Answers `{ ok, record, erase?, saved, unstored, stored, stale }` or `{ ok: false, reason, message }`.
+ * Answers `{ ok, record, erase?, saved, unstored, stored, stale }`; a refusal rejects as a Refusal
+ * in its words, which the envelope answers as refused (bundle.ts, US-25 AC51).
  * `stored`: the original reached the cloud; null when none was offered to one.
  */
 export function documentSave(
@@ -57,12 +58,13 @@ export function documentSave(
   checkArgs('documentSave', arguments);
   // The session it is asked of, taken now: the save keeps to it, however long it waits in the queue.
   const asked = erase ? open : null;
-  return oneDocumentSaveAtATime(() => saveOneDocument(asked, recordJson, extractionJson, choiceJson, original, erase, nowIso, deviceId).then((answer) => JSON.stringify(answer)));
+  return oneDocumentSaveAtATime(() => saveOneDocument(asked, recordJson, extractionJson, choiceJson, original, erase, nowIso, deviceId)
+    .then((answer) => (answer.ok ? JSON.stringify(answer) : refused(answer))));
 }
 
 async function saveOneDocument(
   asked: typeof open, recordJson: string, extractionJson: string, choiceJson: string, original: ArrayBuffer | null, erase: string, nowIso: string, deviceId: string,
-): Promise<object> {
+): Promise<{ ok: true; record: string } | Refusal> {
   const choice = JSON.parse(choiceJson) as DocumentChoice;
   const extraction = JSON.parse(extractionJson) as ImportFile['result'];
   const at = asked;
@@ -76,7 +78,7 @@ async function saveOneDocument(
   const file = hash ? bytes ?? new Uint8Array(0) : undefined;
   let plan: DocumentSavePlan | null = null;
   const answer = (record: string) => ({
-    ok: true, record, ...(at ? { erase: at.session.eraseIdentity } : null),
+    ok: true as const, record, ...(at ? { erase: at.session.eraseIdentity } : null),
     saved: plan?.saved.length ?? 0, unstored: plan?.unstored ?? 0,
     stored: hash ? !!plan?.saved.some((d) => !!d.fileRef) : null,
     stale: !!hash && !bytes,

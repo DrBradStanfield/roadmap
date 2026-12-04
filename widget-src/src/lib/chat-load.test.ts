@@ -2,7 +2,7 @@
 // for the panel; a press opens once, only if the focus stayed; failures retry under a new attempt.
 import { describe, expect, it } from 'vitest';
 import { transition, type ChatLoad, type ChatLoadEvent, type ChatLoadEffect } from './chat-load';
-import { retryUrl } from '../chat-import';
+import { retryUrl } from './retrying-import';
 
 type S = ChatLoad<string, string>;
 type E = ChatLoadEvent<string, string>;
