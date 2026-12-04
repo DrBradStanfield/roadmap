@@ -5,7 +5,7 @@
 // grids' save (`SaveTask` → HealthTool → matrix-save), and a lab test's Add
 // is the grid's own AddLabTest. No save path of its own.
 
-import { lazy, Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject } from 'react';
+import { Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject } from 'react';
 import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { type CellUnit, cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
 import type { MetricType } from '@roadmap/health-core/units';
@@ -35,11 +35,12 @@ import { ValueCell, useLiveRegion } from './MatrixSavedCells';
 import { AddLabTest } from './AddLabTest';
 import { isLabEgfr, pressureText, subjectKey, tintOf, type RowContext } from './MyDataRows';
 import { PlanTile } from './PlanCards';
+import { historyLazy } from './history-chunk';
 import type { ApiLabValue } from '../lib/api-types';
 
 // The chart library loads with the chart, never with the form (as the history lightbox loads it).
-const TimeSeriesChart = lazy(() => import('./HistoryPanel').then(m => ({ default: m.TimeSeriesChart })));
-const MixedUnitsNote = lazy(() => import('./HistoryPanel').then(m => ({ default: m.MixedUnitsNote })));
+const timeSeriesChart = historyLazy('TimeSeriesChart');
+const mixedUnitsNote = historyLazy('MixedUnitsNote');
 
 interface ValuePageProps {
   subject: ValueSubject;
@@ -109,6 +110,9 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
     if (metric) return [{ title: label, data: series(readings, r => cellFromSI(metric, r.value, unit), r => savedCellText(metric, r.value, unit, r.comparator)), unit: cellLabel(metric, unit), color: tintOf(metric) }];
     return lab && !lab.mixedUnits ? [{ title: label, data: series(readings, r => r.value, r => savedLabText(r.value, r.comparator)), unit: lab.unit, color: tintOf(null) }] : [];
   }, [history, labValues, subject, unit]);
+  // Taken once per opening: a chart that failed to load asks again on the next (US-62 AC53).
+  const [TimeSeriesChart] = useState(timeSeriesChart);
+  const [MixedUnitsNote] = useState(mixedUnitsNote);
 
   // Correct on a pressure fills the Add form with its day: a pressure is one reading, corrected whole.
   const [correcting, setCorrecting] = useState<DayReading | null>(null);

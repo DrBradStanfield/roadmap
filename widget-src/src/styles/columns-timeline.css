@@ -1,32 +1,3 @@
-/* ─── Column headers (Input / Plan) ───────────────────────────── */
-.hr-col-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 4px;
-  /* The chat column's header is My health's title line, 44px, its card the column's 8px gap below,
-     so the chat card's top lines up with the banner's or the first card's (design review 2026-11-06). */
-  margin-bottom: 0;
-  min-height: 44px;
-}
-.hr-col-title {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  color: var(--color-gray-medium);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  /* One line: a wrapped title would make its header taller than the others. */
-  white-space: nowrap;
-}
-/* 1200 to 1439px: tighter tracking keeps the chat column's title on one line. */
-@media (min-width: 1200px) and (max-width: 1439px) {
-  .hr-col-title { letter-spacing: 0.4px; }
-}
-
 /* US-18 AC6: the refused-window note must be read; the meta grey is below AA. */
 .hr-pdf-blocked {
   display: block;
@@ -35,14 +6,6 @@
 /* Empty, it stays mounted (so the next refusal is announced) but takes no room. */
 .hr-pdf-blocked:empty {
   position: absolute;
-}
-
-.hr-col-header--muted .hr-col-title {
-  color: #b8bfc5;
-}
-
-@media (max-width: 768px) {
-  .hr-col-header { display: none; }
 }
 
 /* ─── Inline unit toggle in Basic Information card header ─────── */
@@ -82,60 +45,12 @@
   flex-direction: column;
 }
 
-/* Chat embed fills the column; match the 8px flex gap + 12px card margin-bottom
-   used by the other two panels so tops and bottoms line up. */
-.health-tool-chat > .chat-embed-root {
-  flex: 1;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-}
-.health-tool-chat .chat-embed {
-  flex: 1;
-  margin: 0 0 12px;
-  min-height: 0;
-}
-
-/* Inline chat fills the column instead of floating at bottom-right */
-.chat-expanded.chat-expanded--inline {
-  position: static;
-  width: auto;
-  height: auto;
-  right: auto;
-  bottom: auto;
-  z-index: auto;
-  max-height: none;
-}
-
-/* Mobile: the chat tab is a screen tall, less the top and tab bars, so its
-   tab bar sits at the foot of the screen as on the iPhone. */
+/* Mobile: the chat column flows with the page; its card's height is in chat-layout.css. */
 @media (max-width: 768px) {
   .health-tool-chat {
     position: static;
     max-height: none;
     overflow-y: visible;
-  }
-  .chat-embed,
-  .health-tool-chat .chat-embed {
-    margin: 0; /* its panel's padding is the inset */
-    min-height: 300px;
-  }
-  /* The chatbot embed block has no tab panel: the card keeps its own inset. */
-  #health-chatbot-embed-root .chat-embed {
-    margin: 0 10px;
-  }
-  /* A fixed height: the messages scroll inside, so the chat's auto-scroll
-     works and the composer stays on screen. */
-  /* The screen below the card's own top (the theme's sticky header and the card's inset in its
-     panel, measured on the switch in HealthTool) less the tab bar and a 12px gap above it, the
-     cards' rhythm: no void, and the card never runs under the bar (live test 2026-11-06). */
-  .hr-tabpanel .health-tool-chat .chat-embed {
-    flex: none;
-    height: calc(100vh - var(--hr-chat-top, 0px) - var(--hr-tabbar-h, 51px) - 12px);
-    height: calc(100svh - var(--hr-chat-top, 0px) - var(--hr-tabbar-h, 51px) - 12px);
-    min-height: 300px;
   }
 
   /* US-62 AC34: the Account panel fills the same screen, so a short Settings never leaves
@@ -143,10 +58,6 @@
   .hr-tabpanel .mh-account {
     min-height: calc(100vh - var(--hr-chat-top, 0px) - var(--hr-tabbar-h, 51px) - 32px);
     min-height: calc(100svh - var(--hr-chat-top, 0px) - var(--hr-tabbar-h, 51px) - 32px);
-  }
-
-  .chat-embed .chat-header-sub {
-    display: none;
   }
 }
 

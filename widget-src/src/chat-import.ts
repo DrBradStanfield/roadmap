@@ -6,16 +6,12 @@
  * entry. Its own module so tests can stand in for the network (no build-mode branch here: a
  * build's NODE_ENV must not change what ships).
  */
+import { retryUrl } from './lib/retrying-import';
+
 /** The built chunk's file (chunkFileNames in vite.config.site-chat.ts). */
 const CHAT_CHUNK = 'health-site-chat-chat-bundle.js';
 
 export type ChatCode = typeof import('./chat-bundle');
-
-/** The chunk `file` beside the entry at `entryUrl` (any query or hash dropped), under `?retry=n`.
- *  String-built, since Vite would bundle a `new URL(…, import.meta.url)`. */
-export function retryUrl(entryUrl: string, file: string, n: number): string {
-  return `${entryUrl.replace(/[^/?#]*([?#].*)?$/, '')}${file}?retry=${n}`;
-}
 
 export function importChat(attempt: number): Promise<ChatCode> {
   return attempt === 0 ? import('./chat-bundle') : import(/* @vite-ignore */ retryUrl(import.meta.url, CHAT_CHUNK, attempt));
