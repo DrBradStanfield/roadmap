@@ -18,6 +18,7 @@ import { MUTED_CHAT } from './chat-muted';
 import { ColumnHeader } from './ColumnHeader';
 import { ChatHeaderTitle } from './ChatHeaderTitle';
 import { chatCopy } from './chat-copy';
+import type { ChatSurface } from '../lib/host-page';
 
 interface ChatEmbedProps {
   isLoggedIn: boolean;
@@ -26,13 +27,15 @@ interface ChatEmbedProps {
   onProposeEdit?: ChatEditTarget;
   /** The chat's card: a phone's tab switch sizes it from its measured top (hooks/useTabs). */
   cardRef?: React.RefObject<HTMLDivElement>;
+  /** The store this chat speaks for (US-15 AC77); none is `doctor`. Neither the tool page nor the embed block gives one. */
+  surface?: ChatSurface;
 }
 
-export function ChatEmbed({ isLoggedIn, guestInputs, muted, onProposeEdit, cardRef }: ChatEmbedProps) {
+export function ChatEmbed({ isLoggedIn, guestInputs, muted, onProposeEdit, cardRef, surface }: ChatEmbedProps) {
   // BYOK gate (standalone build only — null on the Shopify widget).
   const [, refreshGate] = useReducer((x: number) => x + 1, 0);
   const gate = getChatGate();
-  const copy = chatCopy();
+  const copy = chatCopy(surface);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const chat = useChatState({
