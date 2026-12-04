@@ -149,9 +149,10 @@ describe('US-07 AC17: doctor-discussion wording guard', () => {
   // US-07 AC32: the line goes when every medicine the checklist names is taken.
   it('the Lp(a) card carries one doctor line whenever its checklist names a medicine not taken', () => {
     const untaken = /^⚠️ (Statin|Ezetimibe|PCSK9 inhibitor):/m;
+    expect(shown.lpaCards.filter((d) => untaken.test(d)).length).toBeGreaterThan(0);
     const missing = shown.lpaCards.filter((d) => untaken.test(d) && !d.endsWith(LPA_MEDICINE_LINE));
     expect(missing).toEqual([]);
-    const allTaken = shown.lpaCards.filter((d) => /Statin:/.test(d) && !untaken.test(d));
+    const allTaken = shown.lpaCards.filter((d) => /^✅ (Statin|Ezetimibe|PCSK9 inhibitor):/m.test(d) && !untaken.test(d));
     expect(allTaken.length).toBeGreaterThan(0);
     expect(allTaken.filter((d) => d.includes(LPA_MEDICINE_LINE))).toEqual([]);
     expect(shown.lpaCards.filter((d) => d.split(/discuss/i).length > 2)).toEqual([]);
