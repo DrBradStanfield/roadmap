@@ -211,6 +211,8 @@ function pair(sys: FileMeasurement | undefined, dia: FileMeasurement | undefined
   const diastolicLimit = limit(dia, 'diastolic_bp');
   return {
     value: `${shown(sys, 'systolic_bp')}/${shown(dia, 'diastolic_bp')}`, systolic, diastolic, status, current: isCurrent,
+    // As stored, for a correction that leaves a half as printed (US-03 AC14): 128.4 is printed "128".
+    ...(sys ? { systolicValue: sys.value } : null), ...(dia ? { diastolicValue: dia.value } : null),
     ...(systolicLimit ? { systolicLimit } : null), ...(diastolicLimit ? { diastolicLimit } : null),
   };
 }

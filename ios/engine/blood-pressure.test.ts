@@ -46,6 +46,17 @@ describe('blood pressure, one reading (US-25 AC17)', () => {
     expect(exact).not.toHaveProperty('diastolicLimit');
   });
 
+  // US-03 AC14: the phone's correction sends a half left as shown at its stored value, so a
+  // 128.4 printed "128" is never rewritten as 128.
+  it('each row carries its halves\' stored values beside their printed ones (US-03 AC14)', () => {
+    const file = webPair(128.4, 82);
+    const [row] = metricHistory(file, 'blood_pressure', LATER).rows;
+    expect(row).toMatchObject({ systolic: '128', diastolic: '82', systolicValue: 128.4, diastolicValue: 82 });
+    const half = metricHistory(halfAlone(nz(), 'systolic_bp', 130), 'blood_pressure', LATER).rows[0];
+    expect(half).toMatchObject({ systolicValue: 130 });
+    expect(half).not.toHaveProperty('diastolicValue');
+  });
+
   it('My data shows one row, the newest day\'s pair', () => {
     const file = edited(nz(), NOW,
       { kind: 'bloodPressure', systolic: 130, diastolic: 85, day: '2026-09-01' },

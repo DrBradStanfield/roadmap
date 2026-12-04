@@ -65,6 +65,37 @@ final class InputFeedbackTests: XCTestCase {
         XCTAssertEqual(systolic.filter { $0["status"] as? String == "entered-in-error" }.compactMap { $0["value"] as? Double }, [128])
     }
 
+    /// A half stored with decimals prints rounded; left as shown, it is sent at its stored value, so
+    /// the engine leaves its row alone (the web's `sameAsSaved`). A number typed over it is sent as typed.
+    func testAHalfLeftAsShownKeepsItsStoredValue_US03_AC14() async throws {
+        let store = try store()
+        await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 128.4, diastolic: 82, day: "2026-10-20", replace: false)))
+        let chart = await store.chart(for: MyData.bloodPressure)
+        let row = try XCTUnwrap(chart?.history.rows.first { $0.isActive && $0.day == "2026-10-20" })
+        let opened = BloodPressureSheet.start(row)
+        XCTAssertEqual(opened.systolic, "128", "printed as the row prints it")
+        let pair = try XCTUnwrap(BloodPressureSheet.pair(systolic: opened.systolic, diastolic: "85", opened: row))
+        XCTAssertEqual(pair.systolic, 128.4, "the systolic as stored, not as printed")
+        await XCTAssertSaved(await store.apply(.bloodPressure(systolic: pair.systolic, diastolic: pair.diastolic, day: row.day, replace: true, seenIds: row.pairIds ?? [])))
+
+        let systolic = try pressureRows(store).filter { $0["metricType"] as? String == "systolic_bp" }
+        XCTAssertEqual(systolic.count, 1, "no correction row for the systolic")
+        XCTAssertEqual(systolic.first?["value"] as? Double, 128.4)
+        XCTAssertEqual(systolic.first?["status"] as? String, "active")
+        let diastolic = try pressureRows(store).filter { $0["metricType"] as? String == "diastolic_bp" && $0["status"] as? String == "active" }
+        XCTAssertEqual(diastolic.compactMap { $0["value"] as? Double }, [85])
+
+        // A number typed over it is sent as typed, and corrects it.
+        let again = await store.chart(for: MyData.bloodPressure)
+        let next = try XCTUnwrap(again?.history.rows.first { $0.isActive && $0.day == "2026-10-20" })
+        let typed = try XCTUnwrap(BloodPressureSheet.pair(systolic: "129", diastolic: BloodPressureSheet.start(next).diastolic, opened: next))
+        XCTAssertEqual(typed.systolic, 129)
+        await XCTAssertSaved(await store.apply(.bloodPressure(systolic: typed.systolic, diastolic: typed.diastolic, day: next.day, replace: true, seenIds: next.pairIds ?? [])))
+        let corrected = try pressureRows(store).filter { $0["metricType"] as? String == "systolic_bp" }
+        XCTAssertEqual(corrected.filter { $0["status"] as? String == "active" }.compactMap { $0["value"] as? Double }, [129])
+        XCTAssertEqual(corrected.filter { $0["status"] as? String == "entered-in-error" }.compactMap { $0["value"] as? Double }, [128.4])
+    }
+
     // MARK: US-02 AC19
 
     func testTheRangeWordsShowWhileTyping_US02_AC19() throws {

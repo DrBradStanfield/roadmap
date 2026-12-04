@@ -99,16 +99,23 @@ struct BloodPressureSheet: View {
         }
     }
 
-    private var pair: (systolic: Double, diastolic: Double)? { Self.pair(systolic: systolic, diastolic: diastolic) }
+    private var pair: (systolic: Double, diastolic: Double)? { Self.pair(systolic: systolic, diastolic: diastolic, opened: correcting) }
 
     /// The boxes as the sheet opens: the saved pair when correcting, else empty.
     static func start(_ correcting: MetricHistory.Row?) -> (systolic: String, diastolic: String) {
         (correcting?.systolic ?? "", correcting?.diastolic ?? "")
     }
 
-    /// Both typed numbers, read by the web's rule, or nil until both are: Save waits for it.
-    static func pair(systolic: String, diastolic: String) -> (systolic: Double, diastolic: Double)? {
-        guard let s = TypedNumber.read(systolic), let d = TypedNumber.read(diastolic) else { return nil }
+    /// Both numbers, or nil until both read: Save waits for it. A box still showing the reading
+    /// `opened` printed sends that half as stored, so 128.4 shown as "128" is never rewritten as 128
+    /// (the web's `sameAsSaved`, US-03 AC14); any other text is read by the web's rule.
+    static func pair(systolic: String, diastolic: String, opened: MetricHistory.Row? = nil) -> (systolic: Double, diastolic: Double)? {
+        func half(_ text: String, shown: String?, stored: Double?) -> Double? {
+            if let stored, text == shown { return stored }
+            return TypedNumber.read(text)
+        }
+        guard let s = half(systolic, shown: opened?.systolic, stored: opened?.systolicValue),
+              let d = half(diastolic, shown: opened?.diastolic, stored: opened?.diastolicValue) else { return nil }
         return (s, d)
     }
 
