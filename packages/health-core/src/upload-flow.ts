@@ -73,11 +73,11 @@ export const uploadFileName = (f: { name: string; zip?: string }): string =>
   (f.zip !== undefined ? zipMemberName(f.zip, f.name) : fileNameLine(f.name).slice(0, MAX_FILE_NAME_LENGTH));
 /** `unstored`: originals the save meant to keep in the cloud that did not land (upload-save.ts); absent is none.
  *  `skippedValues`, `skippedLabValues`: reviewed rows whose slot another writer took while the review was open
- *  (US-12 AC6a), a core value or another lab; absent is none. `refused`: values the final commit refused,
- *  the record having changed while the originals uploaded, by the test's label and the review's reason, or for a core
- *  value the web's own refusal line (upload-text `measurementRefusalText`) (US-13 AC17). `screenings`: screening dates a
- *  letter's box wrote (web only, US-13 AC6); absent is none. `refusedCodes`: the same refusals, one code each, in the
- *  closed words the web's usage events take (US-12 AC6); absent is none. */
+ *  (US-12 AC6a), a core value or another lab; absent is none. `refused`: the rows the review left out (US-13 AC27),
+ *  then values the final commit refused, the record having changed while the originals uploaded, by the test's label and
+ *  the review's reason, or for a core value the web's own refusal line (upload-text `measurementRefusalText`) (US-13
+ *  AC17). `screenings`: screening dates a letter's box wrote (web only, US-13 AC6); absent is none. `refusedCodes`: the
+ *  commit's own refusals alone, one code each, in the closed words the web's usage events take (US-12 AC6); absent is none. */
 export interface SaveOutcome {
   values: number; documents: number; archived: number; unstored?: number; skippedValues?: number; skippedLabValues?: number; screenings?: number;
   refused?: Array<{ label: string; reason: NotSavedReason } | { line: string }>;

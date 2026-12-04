@@ -99,7 +99,6 @@ export const SCREENING_LABELS = {
   endometrialBleeding: 'Any abnormal uterine bleeding?',
   result: 'Result',
   dexaScreening: 'DEXA scan status',
-  dexaFollowupStatus: 'Treatment review status',
 } as const;
 
 const FOLLOWUP_INFO = screeningFollowupInfo();
@@ -115,7 +114,7 @@ const LUNG = ruleOf('lung'), DEXA = ruleOf('dexa');
 const CANCER = SCREENING_RULES.filter((r) => r.section === 'cancer-screening');
 
 /** The follow-up date's question: when it was done, or when it is booked. */
-export function followupDateLabel(name: string | undefined, status: string): string {
+function followupDateLabel(name: string | undefined, status: string): string {
   return status === 'completed' ? `When was the ${name ?? 'follow-up'} completed?` : `When is the ${name ?? 'follow-up'} scheduled?`;
 }
 
