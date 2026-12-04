@@ -112,6 +112,8 @@ one contract, which hashes to `40fc97db4ca12547` with the story numbered US-72 i
 
 **Hard condition (orchestrator, 2026-12-04): no app build is cut between this step and the last envelope step (I-10 steps 3 to 5).** Each later step moves the bridge id again, so a build cut in between would sit on an id no later engine release serves. Until a build ships on the final id, the folder of the id before it under `ios/engine-release/` has no reader; it stays for now. The upload, settle and cloud Promise doors follow in steps 3 to 5; this section's full rewrite waits for the last of them.
 
+**Step 3, 2026-12-05 (US-25 AC50): the shared upload's sync doors.** `uploadStartJson`, `uploadStepJson`, `uploadViewJson`, `uploadSavePlanJson` and `uploadUsageJson` answer the envelope: each refusal they gave as `{ok: false, reason, message}` text is `refused` with the same reason and words (`upload-doors.ts` throws a `Refusal`, an unexpected throw inside a door still `engine-error`). Swift's one reader, `UploadDoors.answer`, takes the refusal from `EngineError.refused`; the check that read any answer starting `{"ok":false` as a refusal is deleted. The bridge id stays `240ba281cc07e5e8`: the five are optional doors, whose envelope flag is outside the hash, and the hard condition above means no build reads their old shape. Picked as step 3 because they are one Swift reader's worth; the upload's Promise doors (`uploadSaveJson`, `documentSave`) need a Promise envelope and follow in a later step.
+
 Speed, measured 2026-10-21 (Node 22, esbuild bundle, an Intel iMac, the sample record
 padded to 526 rows; `--jitless` stands in for an app's JavaScriptCore, which runs without a
 JIT): build the plan 1.3 ms with JIT, 1.6 ms without; merge two copies 3.2 ms vs 4.6 ms.

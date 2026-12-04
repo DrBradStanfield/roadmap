@@ -3,7 +3,7 @@
 // answers 'invalid-event'; and every door that reads a state refuses a phone state that holds one
 // ('invalid-state'), so none can run. The phone's own changes still run.
 import { describe, expect, it } from 'vitest';
-import { uploadSavePlanJson, uploadStepJson, uploadViewJson } from './entry';
+import { uploadSavePlanJson, uploadStepJson, uploadViewJson } from './upload-doors.test-helpers';
 import { uploadSaveRun } from './upload-save-door';
 
 const NOW = '2026-11-02T00:00:00.000Z';

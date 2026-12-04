@@ -257,7 +257,7 @@ export function uploadVerdictsJson(request: string): string {
 }
 
 // The shared upload (upload-doors.ts, design PR 12, US-52 AC8c): optional doors, each answering
-// its JSON or {ok: false, reason, message}, never a throw on malformed JSON. The state is opaque.
+// its JSON or refusing in its own words (the envelope's refused, I-10 step 3). The state is opaque.
 
 /** A new upload's state for `platform` ("web" or "phone"). */
 export function uploadStartJson(platform: string): string {

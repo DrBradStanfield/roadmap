@@ -2,7 +2,7 @@
 // (health-core PHONE_CHANGE), so a typed change answers 'invalid-event'; and every door that reads a state refuses one
 // holding held text ('invalid-state'), whatever platform it claims. Synthetic values only.
 import { describe, expect, it } from 'vitest';
-import { uploadSavePlanJson, uploadStepJson, uploadViewJson } from './entry';
+import { uploadSavePlanJson, uploadStepJson, uploadViewJson } from './upload-doors.test-helpers';
 import { uploadSaveRun } from './upload-save-door';
 
 const NOW = '2026-11-02T00:00:00.000Z';

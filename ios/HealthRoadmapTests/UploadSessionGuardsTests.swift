@@ -304,7 +304,7 @@ final class UploadSessionGuardsTests: XCTestCase, CloudFixtures {
     /// (the sheet says the app's existing words), and nothing is sent.
     func testAnEngineWhoseViewHasNoPhaseTakesTodaysFlow() async throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
-        let without = "HealthEngine = (function (e) { var o = Object.assign({}, e); var v = e.uploadViewJson; o.uploadViewJson = function () { var t = v.apply(null, arguments); var x = JSON.parse(t); delete x.phase; return JSON.stringify(x); }; return o; })(HealthEngine);"
+        let without = "HealthEngine = (function (e) { var o = Object.assign({}, e); var v = e.uploadViewJson; o.uploadViewJson = function () { var a = v.apply(null, arguments); var x = JSON.parse(a.value); delete x.phase; return { ok: true, value: JSON.stringify(x) }; }; return o; })(HealthEngine);"
         let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + without, sourceURL: nil, session: StubHTTP.session())
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
         let upload = session(store, engine: engine)
