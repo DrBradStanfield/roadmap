@@ -47,19 +47,16 @@ export interface FormSection { id: string; title: string; intro: string; groups:
 
 const SELECT: FormOption = { value: '', label: 'Select...' };
 /** A table list as a select's options, Select... first (it clears the answer). */
-const selectOf = (options: ReadonlyArray<{ value: string; label: string }>): FormOption[] => [SELECT, ...options.map(({ value, label }) => ({ value, label }))];
+export const selectOf = (options: ReadonlyArray<{ value: string; label: string }>): FormOption[] => [SELECT, ...options.map(({ value, label }) => ({ value, label }))];
 /** A row's fixed note: the one shown below, or above, an age. */
 const noteText = (id: ScreeningId, side: 'below' | 'above') => ruleOf(id).notes.flatMap((n) => ('text' in n && n[side] !== undefined ? [n.text] : []))[0] ?? '';
 
-/** The notes are the table's (SCREENING_RULES, SCREENING_REFS): the web JSX still reads them here. */
+/** The form's own words. Its notes are the table's (SCREENING_RULES, SCREENING_REFS): the web draws the colorectal
+ *  early-start note as a notice, so it reads it here. */
 export const SCREENING_TEXT = {
   title: 'Cancer Screening',
   intro: 'Screening recommendations based on your age and sex. Discuss all screening decisions with your doctor.',
   colorectalEarly: noteText('colorectal', 'below'),
-  colorectalIndividual: noteText('colorectal', 'above'),
-  breastByAge: SCREENING_REFS.breastByAge,
-  cervicalStop: noteText('cervical', 'above'),
-  prostateByAge: SCREENING_REFS.prostateByAge,
   packYearsLabel: 'Pack-years (packs/day × years smoked)',
   packYearsHint: `Screening recommended if ≥${LUNG_PACK_YEARS} pack-years`,
   psaLabel: 'PSA (ng/mL)',
@@ -68,21 +65,11 @@ export const SCREENING_TEXT = {
   boneIntro: 'DEXA scans measure bone mineral density to detect osteoporosis. Discuss screening with your doctor.',
 } as const;
 
-/** Every screening select's options: the table's choices and results, and the form's own lists. */
+/** The form's own option lists; the table's choices and results are built from the table where asked. */
 export const SCREENING_OPTIONS = {
-  colorectal_method: selectOf(ruleOf('colorectal').choice.options),
-  breast_frequency: selectOf(ruleOf('breast').choice.options),
-  cervical_method: selectOf(ruleOf('cervical').choice.options),
   lung_smoking_history: [SELECT, { value: 'never_smoked', label: 'Never smoked' }, { value: 'former_smoker', label: 'Former smoker' }, { value: 'current_smoker', label: 'Current smoker' }],
-  lung_screening: selectOf(ruleOf('lung').choice.options),
-  prostate_discussion: selectOf(ruleOf('prostate').choice.options),
-  endometrial_discussion: selectOf(ruleOf('endometrial').choice.options),
   endometrial_abnormal_bleeding: [SELECT, { value: 'no', label: 'No' }, { value: 'yes_reported', label: 'Yes, reported to doctor' }, { value: 'yes_need_to_report', label: 'Yes, need to report to doctor' }],
-  /** The cancer rows' shared result list (screening-rules.test.ts checks each row's). */
-  result: selectOf(ruleOf('colorectal').result!.options),
   followup_status: [SELECT, { value: 'not_organized', label: 'Not yet organized' }, { value: 'scheduled', label: 'Scheduled' }, { value: 'completed', label: 'Completed' }],
-  dexa_screening: selectOf(ruleOf('dexa').choice.options),
-  dexa_result: selectOf(ruleOf('dexa').result!.options),
 } satisfies Record<string, FormOption[]>;
 
 export const SCREENING_LABELS = {

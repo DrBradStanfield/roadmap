@@ -51,10 +51,10 @@ export async function bundleEngine(outfile, version) {
   if (!Number.isSafeInteger(version) || version <= 0) throw new Error(`Not an engine version: ${version}`);
   mkdirSync(dirname(outfile), { recursive: true });
   await build({
-    entryPoints: [join(ios, 'engine/entry.ts')],
+    // bundle.ts sets the global HealthEngine the app reads: the doors answering the failure envelope (I-10).
+    entryPoints: [join(ios, 'engine/bundle.ts')],
     bundle: true,
     format: 'iife',
-    globalName: 'HealthEngine',
     target: 'safari17', // iOS 17's JavaScriptCore (minimum iOS, architecture.md)
     platform: 'neutral',
     mainFields: ['module', 'main'],
@@ -86,12 +86,10 @@ const bundleGolden = `
   const [, , now, device, ...pairs] = process.argv;
   const results = {};
   for (let i = 0; i < pairs.length; i += 2) {
-    try {
-      const plan = ctx.HealthEngine.planJson(fs.readFileSync(pairs[i + 1], 'utf8'), now, device);
-      results[pairs[i]] = { plan, error: null, sections: ctx.HealthEngine.sectionsJson(plan) };
-    } catch (error) {
-      results[pairs[i]] = { plan: null, error: String(error), sections: null };
-    }
+    // Each door answers {ok: true, value} or the failure, whose message is the source's String(error) (I-10).
+    const planned = ctx.HealthEngine.planJson(fs.readFileSync(pairs[i + 1], 'utf8'), now, device);
+    const sections = planned.ok ? ctx.HealthEngine.sectionsJson(planned.value) : planned;
+    results[pairs[i]] = sections.ok ? { plan: planned.value, error: null, sections: sections.value } : { plan: null, error: sections.message, sections: null };
   }
   process.stdout.write(JSON.stringify(results));
 `;

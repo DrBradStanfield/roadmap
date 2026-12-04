@@ -18,7 +18,7 @@ final class FormEditTests: XCTestCase {
 
     private func saved(_ engine: HealthEngine, _ edit: RecordEdit, _ record: String) throws -> String {
         let outcome = try engine.blocking { [now] in try $0.apply(edit, to: record, now: now, deviceId: "test") }
-        XCTAssertTrue(outcome.ok, outcome.message ?? "")
+        XCTAssertTrue(outcome.ok)
         return try XCTUnwrap(outcome.record)
     }
 
@@ -53,9 +53,9 @@ final class FormEditTests: XCTestCase {
     func testAnAnswerTheFormDoesNotOfferIsRefused() throws {
         let engine = try HealthEngine()
         let start = try man60(engine)
-        let outcome = try engine.blocking { [now] in try $0.apply(.form(.medicationField(field: "statin", value: "aspirin")), to: start, now: now, deviceId: "test") }
-        XCTAssertFalse(outcome.ok)
-        XCTAssertNil(outcome.record)
+        XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.form(.medicationField(field: "statin", value: "aspirin")), to: start, now: now, deviceId: "test") }) {
+            guard case HealthEngine.EngineError.refused = $0 else { return XCTFail("\($0)") }
+        }
     }
 
     func testAScreeningAnswerAndItsClearingChain() throws {

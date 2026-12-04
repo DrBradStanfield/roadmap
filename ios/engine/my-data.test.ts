@@ -10,6 +10,7 @@ const readNumber = (text: string): number | undefined => JSON.parse(numberJson(t
 import { metricHistory, planOf } from './my-data-forms';
 import { readUnitChoices } from './unit-choices';
 import { applyEditJson, healthWritesJson, planJson, schemaVersion as engineSchemaVersion, screenJson } from './entry';
+import { answered } from './bundle.test-helpers';
 import { createLabValue, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { supplementSchema } from '../../packages/health-core/src/upsert-schemas';
 import { stampProfile, upsertSupplement } from '../../packages/health-core/src/state-edits';
@@ -681,8 +682,8 @@ describe('Apple Health (AC13, AC14)', () => {
   // I-2 step 2: the edit is read where it enters, so a batch that is not a list never reaches a write.
   it('refuses a batch that is not a list', () => {
     const recordJson = JSON.stringify(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
-    expect(JSON.parse(applyEditJson(recordJson, JSON.stringify({ kind: 'appleHealth', samples: 'nope' }), NOW, 'phone')))
-      .toEqual({ ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
+    expect(answered('applyEditJson', recordJson, JSON.stringify({ kind: 'appleHealth', samples: 'nope' }), NOW, 'phone'))
+      .toEqual({ kind: 'refused', ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
   });
 
   it('lists a typed weight as a write to Apple Health, and an imported one not', () => {
@@ -730,8 +731,8 @@ describe('Health Records (US-72)', () => {
   // I-2 step 2: the edit is read where it enters, so a batch that is not a list never reaches a write.
   it('refuses a batch that is not a list', () => {
     const recordJson = JSON.stringify(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
-    expect(JSON.parse(applyEditJson(recordJson, JSON.stringify({ kind: 'healthRecords', records: 'nope' }), NOW, 'phone')))
-      .toEqual({ ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
+    expect(answered('applyEditJson', recordJson, JSON.stringify({ kind: 'healthRecords', records: 'nope' }), NOW, 'phone'))
+      .toEqual({ kind: 'refused', ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
   });
 
   it('applyEditJson passes the counts to the app; other edits answer as before', () => {

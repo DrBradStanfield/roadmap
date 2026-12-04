@@ -7,6 +7,7 @@ import {
 } from './app-doors';
 import { applyEdit, newRecord } from './my-data';
 import { erasePhoneJson } from './erase';
+import { answered } from './bundle.test-helpers';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { chatContextOf } from '../../packages/health-core/src/chat-context';
 import { currentValueRows } from '../../packages/health-core/src/blood-tests';
@@ -105,7 +106,7 @@ describe('US-52 AC20: the first lab import is gone from the engine', () => {
       expect([name, name in entry, name in DOORS, name in OPTIONAL_DOORS]).toEqual([name, false, false, false]);
     }
     const edit = JSON.stringify({ kind: 'labImport', extractionJson: '{}', refs: ['v0'], reportDay: '2026-10-01' });
-    expect(JSON.parse(entry.applyEditJson(JSON.stringify(record()), edit, NOW, DEVICE)))
-      .toMatchObject({ ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
+    expect(answered('applyEditJson', JSON.stringify(record()), edit, NOW, DEVICE))
+      .toMatchObject({ kind: 'refused', ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
   });
 });

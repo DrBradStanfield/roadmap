@@ -37,7 +37,7 @@ extension RecordStore {
 
     /// The engine's rejection, read as `SyncProblem` reads a save's: the door's own kinds first.
     nonisolated static func failure(_ error: Error) -> Failure {
-        if case HealthEngine.EngineError.callFailed(let message) = error,
+        if case HealthEngine.EngineError.callFailed(let message, _) = error,
            let object = (try? JSONSerialization.jsonObject(with: Data(message.utf8))) as? [String: Any] {
             switch object["kind"] as? String {
             case "not-open": return .opening

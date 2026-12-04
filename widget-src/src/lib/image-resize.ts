@@ -1,6 +1,6 @@
 /**
  * Client-side image resize via canvas.
- * Bundled in health-upload.js (separate IIFE).
+ * Bundled in health-upload.js (an ES module, loaded on demand).
  */
 
 /**

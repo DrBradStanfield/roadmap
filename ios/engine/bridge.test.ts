@@ -6,8 +6,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EDIT_OUTCOME } from './contract';
+import { DOORS, EDIT_OUTCOME, type Door } from './contract';
 import * as entry from './entry';
+import { engine } from './bundle';
 import { UPLOAD_REFUSAL_REASONS } from './upload-doors';
 
 const contract = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json'), 'utf8')) as {
@@ -20,6 +21,7 @@ const contract = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json')
 const optional = JSON.parse(readFileSync(join(__dirname, 'bridge-optional.json'), 'utf8')) as {
   doors: Record<string, { optionalArgs?: string[]; optionalReturns?: string }>;
   optionalDoors: Record<string, { args: string[]; returns: string }>;
+  optionalFields: Record<string, ({ name: string } & Record<string, unknown>)[]>;
 };
 const optionalArgs = (name: string) => optional.doors[name]?.optionalArgs ?? [];
 const arity = (name: string) => (optional.optionalDoors[name]?.args.length ?? contract.doors[name].args.length + optionalArgs(name).length);
@@ -61,7 +63,7 @@ function members(file: string, name: string): string[] {
 
 describe('bridge contract (US-25 AC18)', () => {
   it('every door the engine exports is in the contract or is an optional door, never both, with its arity', () => {
-    const doors = Object.entries(entry).filter(([, v]) => typeof v === 'function');
+    const doors = Object.entries(engine).filter(([, v]) => typeof v === 'function');
     const listed = [...Object.keys(contract.doors), ...Object.keys(optional.optionalDoors)];
     expect(doors.map(([k]) => k).sort()).toEqual(listed.sort());
     expect(new Set(listed).size, 'a door in both').toBe(listed.length);
@@ -84,17 +86,20 @@ describe('bridge contract (US-25 AC18)', () => {
   // `bytes`: a door answering a Promise of an ArrayBuffer, not JSON. With no cloud open here it
   // rejects; its bytes answer is pinned in cloud.test.ts (US-73 AC12).
   // `words`: a door answering a Promise of one bare word, never JSON (S50b).
-  const FROZEN_OPTIONAL_DOORS: Record<string, { args: string[]; call: unknown[]; shape?: unknown; bytes?: true; words?: string[] }> = {
-    labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }] },
-    bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'] }, // US-02 AC12
-    phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'] }, // US-05 AC8
+  // `envelope`: the answer comes in {ok: true, value} (I-10). It changed only with a bridge move, which
+  // no earlier build crosses: these five moved with US-25 AC49, the frozen shape now the value's.
+  const FROZEN_OPTIONAL_DOORS: Record<string, { args: string[]; call: unknown[]; shape?: unknown; bytes?: true; words?: string[]; envelope?: true }> = {
+    labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
+    bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
+    phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true },
-    cloudOnline: { args: [], call: [], shape: {} }, // US-09 AC30: '{}', nothing to read
+    cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read
     cloudEraseHeld: { args: [], call: [], words: ['none', 'transient', 'definite', 'unknown', 'expired'] }, // S50b: 'none' with no cloud open
     uploadVerdictsJson: {
       args: ['request'],
       call: [JSON.stringify({ files: [{ name: 'a.pdf', bytes: 1 }], zipMembers: ['a.pdf'] })],
       shape: { limits: { fileBytes: 'number', zipBytes: 'number', zipMembers: 'number', folderBytes: 'number', pdfPages: 'number', textPageChars: 'number', photoPx: 'number', filesPerPick: 'number' }, files: ['string'], zipMembers: ['string'], fileTypes: { pdf: 'string', heic: 'string' } },
+      envelope: true,
     },
     // Shared upload PR 12 (US-52 AC8c): one phone pick of one file, on an empty record.
     uploadStartJson: { args: ['platform'], call: ['phone'], shape: { phase: 'string', platform: 'string', run: 'number' } },
@@ -139,10 +144,15 @@ describe('bridge contract (US-25 AC18)', () => {
     expect(Object.keys(optional.optionalDoors).sort()).toEqual(Object.keys(FROZEN_OPTIONAL_DOORS).sort());
     for (const [name, frozen] of Object.entries(FROZEN_OPTIONAL_DOORS)) {
       expect(optional.optionalDoors[name].args, name).toEqual(frozen.args);
-      const door = (entry as unknown as Record<string, (...a: unknown[]) => unknown>)[name];
+      expect((DOORS as Record<string, Door>)[name].envelope, name).toBe(frozen.envelope);
+      const door = engine[name] as (...a: unknown[]) => unknown;
+      const answer = async () => {
+        const answered = await door(...frozen.call);
+        return frozen.envelope ? (answered as { value: unknown }).value : answered;
+      };
       if (frozen.bytes) await expect(door(...frozen.call), name).rejects.toThrow('not open');
-      else if (frozen.words) expect(frozen.words, name).toContain(await door(...frozen.call));
-      else expect(shapeFaults(frozen.shape, JSON.parse(await door(...frozen.call) as string)), name).toEqual([]);
+      else if (frozen.words) expect(frozen.words, name).toContain(await answer());
+      else expect(shapeFaults(frozen.shape, JSON.parse(await answer() as string)), name).toEqual([]);
     }
   });
 
@@ -229,6 +239,23 @@ describe('bridge contract (US-25 AC18)', () => {
     expect(UPLOAD_REFUSAL_REASONS).toEqual(['invalid-platform', 'invalid-state', 'invalid-event', 'invalid-record', 'record-too-new', 'engine-error']);
   });
 
+  // US-25 AC49 (I-10): a typed answer's optional fields stay out of the hash, so each is frozen here
+  // instead, by type, union case, name and its whole wire (an array's element, an inline list's
+  // values): append-only, a field added here and in contract.ts, never renamed, retyped, moved or dropped.
+  const FROZEN_OPTIONAL_FIELDS: Record<string, string[]> = {
+    EditOutcome: [
+      '{"name":"record","type":"string","optional":true}',
+      '{"name":"erase","type":"string","optional":true}',
+      '{"name":"healthRecords","type":"ref","ref":"HealthRecordCounts","optional":true}',
+    ],
+    EngineFailure: ['{"case":"refused","name":"existingId","type":"string","optional":true}'],
+    HealthRecordCounts: ['{"name":"undated","type":"int","optional":true}'],
+  };
+  it('every optional field of a typed answer is in bridge-optional.json and frozen, as it shipped', () => {
+    const listed = Object.fromEntries(Object.entries(optional.optionalFields).map(([type, fields]) => [type, fields.map((f) => JSON.stringify(f))]));
+    expect(listed).toEqual(FROZEN_OPTIONAL_FIELDS);
+  });
+
   it('the frozen-shape check catches a dropped or retyped field', () => {
     const shape = [{ name: 'string', units: ['string'] }];
     expect(shapeFaults(shape, [{ name: 'Ferritin', units: ['µg/L'], extra: 1 }])).toEqual([]);
@@ -239,7 +266,7 @@ describe('bridge contract (US-25 AC18)', () => {
   // US-61 / D14: an optional trailing argument or return field keeps the bridge id, so
   // over-the-air engines keep reaching the builds that serve it.
   it('optional additions name only contract doors, add only arguments and returns, and never repeat a contract arg', () => {
-    expect(Object.keys(optional).sort()).toEqual(['about', 'doors', 'optionalDoors']);
+    expect(Object.keys(optional).sort()).toEqual(['about', 'doors', 'optionalDoors', 'optionalFields']);
     for (const [name, door] of Object.entries(optional.doors)) {
       expect(contract.doors[name], name).toBeDefined();
       expect(Object.keys(door).every((k) => k === 'optionalArgs' || k === 'optionalReturns'), name).toBe(true);
@@ -282,9 +309,11 @@ describe('bridge contract (US-25 AC18)', () => {
   // contract, so an app that sends it never runs an older engine without the case.
   // Moved 2026-11-03: the two merged (US-67's door and the healthRecords edit).
   // Moved 2026-12-04: the first lab import's three doors left the contract (US-52 AC20).
-  it('the contract hashes to exactly the bridge id the app serves (0c254b5629ad7d96)', () => {
+  // Moved 2026-12-04 again (US-25 AC49, I-10 step 2): the reads and edits answer the failure
+  // envelope, and each contract door's wire and its answers' types are hashed.
+  it('the contract hashes to exactly the bridge id the app serves (240ba281cc07e5e8)', () => {
     const bytes = readFileSync(join(__dirname, 'bridge-contract.json'));
-    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('0c254b5629ad7d96');
+    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('240ba281cc07e5e8');
     expect(contract.doors.screenJson.args).toEqual(['recordJson', 'nowIso', 'deviceId', 'unitsJson']);
     expect(optional.doors.screenJson.optionalArgs).toEqual(['isUS']);
   });
@@ -298,8 +327,8 @@ describe('bridge contract (US-25 AC18)', () => {
   });
 
   // US-72 AC18: the door's answer counts a result with a bad date as undated, inside notRead.
-  // The count is optional (contract.schema.json, not bridge-contract.json), so the bridge id
-  // above did not move and an answer from an engine before it still parses.
+  // The count is optional, so an answer from an engine before it still parses, and it stays out of
+  // the hash (US-25 AC49: bridge-optional.json optionalFields, frozen below).
   it('a healthRecords answer counts a bad date as undated, and one without the count still parses', () => {
     const record = entry.newRecordJson(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
     const ldl = (id: string, date: Record<string, unknown>) => ({ sourceId: 'src', resourceType: 'Observation', fhirVersion: '4.0.1', json: JSON.stringify({

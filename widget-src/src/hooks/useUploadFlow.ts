@@ -145,6 +145,15 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
     };
     /** Ends a run before any read; the state names its files and says why (US-12 AC9, AC10). */
     const refuse = (run: number, reason: RunRefusal) => send({ type: 'runRefused', run, reason });
+    /** The upload bundle, or its PDF reader, would not load (US-12 AC5, AC33): reported, and the run refused, while
+     *  it still has files to read; a run the person stopped or left meanwhile stays as they left it (AC28). */
+    const bundleFailed = (run: number, err: unknown) => {
+      if (live.current.run !== run || inFlight(live.current) === 0) return;
+      console.error('Upload processing failed:', 'unknown');
+      Sentry.captureException(recordFailure(err, 'Upload processing failed'), { tags: { feature: 'upload', uploadErrorCode: 'unknown' } });
+      trackProductEvent('upload_extract_failed');
+      refuse(run, 'server');
+    };
     /** Before a run reads anything: the daily quota, the page's draft flush, the upload bundle (US-12 AC5). */
     const begin = async (run: number): Promise<HealthUploadAPI | null> => {
       const current = () => live.current.run === run && live.current.phase === 'open';
@@ -162,14 +171,13 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
         trackProductEvent('upload_started', { count: s.phase === 'open' ? s.files.filter(f => f.status.s !== 'refused').length : 0 });
         const bundle = await loadUploadBundle();
         setEngine(bundle);
+        // A pick with a PDF, or a ZIP (not listed yet; a .docx a browser calls a ZIP is not one), fetches the PDF
+        // reader now: before any file's time limit starts, and before any send, so one that will not load refuses
+        // the run as the bundle would (US-12 AC33).
+        if ([...held.current.files.values()].some((h) => h.file && (bundle.isPdf(h.file) || (isZip(h.file) && !isDocx(h.file))))) await bundle.loadPdfReader();
         return current() ? bundle : null;
       } catch (err) {
-        if (current()) {
-          console.error('Upload processing failed:', 'unknown');
-          Sentry.captureException(recordFailure(err, 'Upload processing failed'), { tags: { feature: 'upload', uploadErrorCode: 'unknown' } });
-          trackProductEvent('upload_extract_failed');
-          refuse(run, 'server');
-        }
+        bundleFailed(run, err);
         return null;
       }
     };

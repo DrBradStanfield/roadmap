@@ -11,7 +11,7 @@ import XCTest
 /// one fails, so a changed table never passes unread; the engine test checks the same hash in CI.
 final class EngineFailureTableTests: XCTestCase {
     /// SHA-256 of the table file's bytes this decoder was checked against.
-    static let tableSHA256 = "4795a3196edb93765058bb2d06aea9f7eb4668985aff9be133486d48332ebdae"
+    static let tableSHA256 = "f24732ef6ce7fd4378df55ce7dd0eb498590899b6745d8c00a3a6bc9f7da21ed"
 
     private struct Table: Decodable {
         struct Reasons: Decodable {
@@ -63,6 +63,31 @@ final class EngineFailureTableTests: XCTestCase {
             let failure = try JSONDecoder().decode(EngineFailure.self, from: JSONSerialization.data(withJSONObject: row))
             let written = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(failure)) as? [String: Any])
             XCTAssertEqual(written as NSDictionary, row.filter { $0.key != "producer" } as NSDictionary, producer)
+        }
+    }
+
+    /// US-25 AC49: each failure, as the app reads it from a door, shows a refusal's words as they
+    /// are, with the row holding the day, and keeps any other's for code; a record that is not one
+    /// says it could not be opened.
+    @MainActor
+    func testEachFailureReadsAsTheAppsError_US25_AC49() throws {
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: table()) as? [String: Any])
+        for row in try XCTUnwrap(object["cases"] as? [[String: Any]]) {
+            let producer = try XCTUnwrap(row["producer"] as? String)
+            let failure = try JSONDecoder().decode(EngineFailure.self, from: JSONSerialization.data(withJSONObject: row))
+            let error = HealthEngine.EngineError(failure)
+            switch failure {
+            case .refused(_, let message, let existingId):
+                XCTAssertEqual(error.localizedDescription, message, producer)
+                XCTAssertEqual(RecordStore.ApplyResult(refusal: error), .refused(message: message, existingId: existingId), producer)
+                XCTAssertTrue(RecordProblem.refuses(error), producer)
+            case .failed(.invalidRecord, _):
+                XCTAssertEqual(error.localizedDescription, "Something went wrong inside the app.", producer)
+                XCTAssertTrue(RecordProblem.refuses(error), producer)
+            case .cloud, .failed:
+                XCTAssertEqual(error.localizedDescription, "Something went wrong inside the app.", producer)
+                XCTAssertFalse(RecordProblem.refuses(error), producer)
+            }
         }
     }
 

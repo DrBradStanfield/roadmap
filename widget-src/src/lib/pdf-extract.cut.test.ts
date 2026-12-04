@@ -14,7 +14,10 @@ vi.mock('pdfjs-dist', () => ({
     getPage: async () => ({ getTextContent: async () => pageText, cleanup: () => {} }),
   }), destroy: async () => {} }),
 }));
-const { extractFromPdf } = await import('./pdf-extract');
+const { extractFromPdf: read } = await import('./pdf-extract');
+const { PDF_READ_RULES } = await import('./pdf-read-rules');
+/** The read as the upload bundle calls it, with the website's limits (US-12 AC33). */
+const extractFromPdf = (file: File, signal?: AbortSignal) => read(file, PDF_READ_RULES, signal);
 
 describe('US-12 AC13: extractFromPdf cuts a page past the text-page cap', () => {
   it('keeps a normal page whole', async () => {

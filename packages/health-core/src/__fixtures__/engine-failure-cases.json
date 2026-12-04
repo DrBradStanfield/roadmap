@@ -216,6 +216,42 @@
       "message": "The cloud record is not open."
     },
     {
+      "producer": "bundle.ts applyEditJson",
+      "kind": "refused",
+      "ok": false,
+      "reason": "slot-occupied",
+      "message": "weight already has a value on 2026-11-01",
+      "existingId": "row-1"
+    },
+    {
+      "producer": "bundle.ts screenJson, a thrown Refusal",
+      "kind": "refused",
+      "ok": false,
+      "reason": "invalid-record",
+      "message": "This file is not a health record."
+    },
+    {
+      "producer": "bundle.ts screenJson, a thrown Refusal",
+      "kind": "refused",
+      "ok": false,
+      "reason": "record-too-new",
+      "message": "A newer version of this app wrote this record. Update the app to open it."
+    },
+    {
+      "producer": "bundle.ts screenJson, a RecordShapeError",
+      "kind": "failed",
+      "ok": false,
+      "reason": "invalid-record",
+      "message": "RecordShapeError: Not a health-roadmap.json \u2014 its measurements is not a list"
+    },
+    {
+      "producer": "bundle.ts convertJson, any other throw",
+      "kind": "failed",
+      "ok": false,
+      "reason": "engine-error",
+      "message": "Error: convertJson: unknown metric, units or value"
+    },
+    {
       "producer": "upload-doors.ts uploadStart",
       "kind": "refused",
       "ok": false,

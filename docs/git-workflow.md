@@ -129,7 +129,7 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    without conflict. To merge main in: `git merge --no-edit origin/main` (its own command), re-review that
    part (PR 150), push, and let CI run again; otherwise merge as is. What that skips (main changed a file the
    PR reaches only further down its imports) is first tested by CI on main, and nothing ships before
-   it passes: Pages waits for that run on the exact commit, and Deploy runs the full suite itself. A red main
+   it passes: Pages waits for that run on the exact commit, and Deploy runs the full suite itself unless that run passed its exact commit (US-64 AC45). A red main
    is then the next session's first fix. Once a re-run or a fix turns it green, a Pages run that already
    refused it does not come back on its own: `gh workflow run pages.yml`, or the next Deploy's Pages smoke
    fails on the refused run. Or let auto-ship merge it. Use merge commits, not squash: the cleanup

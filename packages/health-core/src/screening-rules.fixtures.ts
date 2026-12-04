@@ -25,8 +25,8 @@ import {
   isScreeningEligible, LUNG_PACK_YEARS, POST_FOLLOWUP_INTERVALS, SCREENING_FOLLOWUP_INFO, SCREENING_INTERVALS,
   SCREENING_MIN_AGE, type ScreeningInputs,
 } from './types';
-import { SCREENING_LABELS, SCREENING_OPTIONS, screeningForm, screeningWrites, type FormField, type FormSection } from './input-form';
-import { screeningAge } from './screening-rules';
+import { SCREENING_LABELS, SCREENING_OPTIONS, screeningForm, selectOf, screeningWrites, type FormField, type FormOption, type FormSection } from './input-form';
+import { ruleOf, screeningAge, type ScreeningId } from './screening-rules';
 
 /** The clock every golden run uses (the blood table's). In Pacific/Auckland it is 2 Oct 2026, 01:00. */
 export const GOLDEN_NOW = new Date('2026-10-01T12:00:00Z');
@@ -318,11 +318,16 @@ function recordOf(p: Profile, f: Fixture): unknown {
   return JSON.parse(JSON.stringify(file));
 }
 
-/** One field as JSON, its options named when they are one of SCREENING_OPTIONS' lists. */
+/** The table's lists as the form asks them (selectOf), by their answer's key; `result`: the cancer rows' shared list. */
+const choiceList = (id: ScreeningId) => [ruleOf(id).choice.key, selectOf(ruleOf(id).choice.options)];
+const FORM_OPTIONS: Record<string, FormOption[]> = Object.fromEntries([...(['colorectal', 'breast', 'cervical', 'lung', 'prostate', 'endometrial'] as const).map(choiceList),
+  ['result', selectOf(ruleOf('colorectal').result!.options)], choiceList('dexa'), ['dexa_result', selectOf(ruleOf('dexa').result!.options)]]);
+
+/** One field as JSON, its options named when they are one of SCREENING_OPTIONS' or FORM_OPTIONS' lists. */
 function fieldLine(field: FormField): string {
-  if (field.kind !== 'choice') return JSON.stringify(field);
-  const name = Object.entries(SCREENING_OPTIONS).find(([, opts]) => JSON.stringify(opts) === JSON.stringify(field.options))?.[0];
-  return JSON.stringify({ ...field, options: name ? `SCREENING_OPTIONS.${name}` : field.options });
+  const named = field.kind === 'choice' && ([['SCREENING_OPTIONS', SCREENING_OPTIONS], ['FORM_OPTIONS', FORM_OPTIONS]] as const).flatMap(([prefix, lists]) =>
+    Object.entries(lists).filter(([, opts]) => JSON.stringify(opts) === JSON.stringify(field.options)).map(([name]) => `${prefix}.${name}`))[0];
+  return JSON.stringify(named ? { ...field, options: named } : field);
 }
 
 /** A form as lines: each section's header, then its groups by reference (a group is its header, notes and fields). */
@@ -426,7 +431,7 @@ export function screeningGolden(setNow: (d: Date) => void) {
     meta: { now: GOLDEN_NOW.toISOString(), edgeNow: EDGE_NOW.toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, cases: Object.keys(cases).length },
     constants: {
       SCREENING_MIN_AGE, SCREENING_INTERVALS, POST_FOLLOWUP_INTERVALS, SCREENING_FOLLOWUP_INFO, LUNG_PACK_YEARS,
-      GROUP_COOLDOWNS, SCREENING_OPTIONS, SCREENING_LABELS,
+      GROUP_COOLDOWNS, SCREENING_OPTIONS, FORM_OPTIONS, SCREENING_LABELS,
     },
     eligibility: eligibilityGrid(),
     writes: writesTable(),
@@ -452,8 +457,7 @@ function eligibilityGrid(): Record<string, Record<string, string>> {
 
 /** The answers each type's form asks, with every value they can take. */
 const WRITE_KEYS: Record<string, Array<[string, string[]]>> = (() => {
-  const vals = (opts: Array<{ value: string }>) => opts.map((o) => o.value);
-  const O = SCREENING_OPTIONS;
+  const vals = (opts: Array<{ value: string }>) => opts.map((o) => o.value), O: Record<string, FormOption[]> = { ...SCREENING_OPTIONS, ...FORM_OPTIONS };
   const chain = (type: string, methodKey: string, methods: string[], result = vals(O.result)): Array<[string, string[]]> => [
     [methodKey, methods], [`${type}_last_date`, ['', RECENT]], [`${type}_result`, result],
     [`${type}_followup_status`, vals(O.followup_status)], [`${type}_followup_date`, ['', FU_DONE]],

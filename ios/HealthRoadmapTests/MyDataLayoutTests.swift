@@ -126,9 +126,10 @@ final class MyDataLayoutTests: XCTestCase {
     func testABloodPressureSavesBothHalvesOrNeither() throws {
         let engine = try HealthEngine()
         let empty = try record(engine)
-        let refused = try engine.blocking { [now] in try $0.apply(.bloodPressure(systolic: 120, diastolic: 300, day: "2026-10-20", replace: false), to: empty, now: now, deviceId: "test") }
-        XCTAssertFalse(refused.ok)
-        XCTAssertNil(refused.record)
+        // A refusal is thrown in the engine's words (US-25 AC49), nothing written.
+        XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.bloodPressure(systolic: 120, diastolic: 300, day: "2026-10-20", replace: false), to: empty, now: now, deviceId: "test") }) {
+            guard case HealthEngine.EngineError.refused = $0 else { return XCTFail("\($0)") }
+        }
 
         let saved = try XCTUnwrap(engine.blocking { [now] in try $0.apply(.bloodPressure(systolic: 120, diastolic: 80, day: "2026-10-20", replace: false), to: empty, now: now, deviceId: "test") }.record)
         XCTAssertEqual(try rows(saved).map { $0["metricType"] as? String }, ["systolic_bp", "diastolic_bp"])
@@ -141,15 +142,16 @@ final class MyDataLayoutTests: XCTestCase {
         let engine = try HealthEngine()
         let start = try record(engine)
         let first = try XCTUnwrap(engine.blocking { [now] in try $0.apply(.bloodPressure(systolic: 120, diastolic: 80, day: "2026-10-20", replace: false), to: start, now: now, deviceId: "test") }.record)
-        let held = try engine.blocking { [now] in try $0.apply(.bloodPressure(systolic: 125, diastolic: 80, day: "2026-10-20", replace: false), to: first, now: now, deviceId: "test") }
-        XCTAssertEqual(held.reason, "slot-occupied")
-        XCTAssertNotNil(held.existingId)
+        XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.bloodPressure(systolic: 125, diastolic: 80, day: "2026-10-20", replace: false), to: first, now: now, deviceId: "test") }) {
+            guard case HealthEngine.EngineError.refused(_, .slotOccupied?, .some) = $0 else { return XCTFail("\($0)") }
+        }
 
         let shown = try XCTUnwrap(engine.blocking { [now] in try $0.history(recordJSON: first, metric: MyData.bloodPressure, now: now, deviceId: "test") }.rows.first?.pairIds)
         XCTAssertEqual(shown.count, 2)
         // A replace that names other rows than the day holds is refused (Codex R1).
-        let stale = try engine.blocking { [now] in try $0.apply(.bloodPressure(systolic: 125, diastolic: 80, day: "2026-10-20", replace: true, seenIds: [shown[0]]), to: first, now: now, deviceId: "test") }
-        XCTAssertEqual(stale.reason, "record-changed")
+        XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.bloodPressure(systolic: 125, diastolic: 80, day: "2026-10-20", replace: true, seenIds: [shown[0]]), to: first, now: now, deviceId: "test") }) {
+            guard case HealthEngine.EngineError.refused(_, .recordChanged?, _) = $0 else { return XCTFail("\($0)") }
+        }
 
         let fixed = try XCTUnwrap(engine.blocking { [now] in try $0.apply(.bloodPressure(systolic: 125, diastolic: 80, day: "2026-10-20", replace: true, seenIds: shown), to: first, now: now, deviceId: "test") }.record)
         let after = try rows(fixed)
@@ -172,8 +174,9 @@ final class MyDataLayoutTests: XCTestCase {
         XCTAssertEqual(profile.feetInches, MyData.FeetInches(feet: 5, inches: 10))
         XCTAssertEqual(profile.feetInches?.text, "5 ft 10 in")
 
-        let refused = try engine.blocking { [now] in try $0.apply(.feetInches(feet: 5, inches: 12), to: empty, now: now, deviceId: "test") }
-        XCTAssertFalse(refused.ok)
+        XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.feetInches(feet: 5, inches: 12), to: empty, now: now, deviceId: "test") }) {
+            guard case HealthEngine.EngineError.refused = $0 else { return XCTFail("\($0)") }
+        }
     }
 
     // MARK: The range picker
@@ -243,7 +246,7 @@ final class MyDataLayoutTests: XCTestCase {
         let now = self.now
         let apply = { (edit: RecordEdit, record: String) throws -> String in
             let outcome = try engine.blocking { [now] in try $0.apply(edit, to: record, now: now, deviceId: "test") }
-            XCTAssertTrue(outcome.ok, outcome.message ?? "")
+            XCTAssertTrue(outcome.ok)
             return try XCTUnwrap(outcome.record)
         }
         var shown = try record(engine)
@@ -297,7 +300,7 @@ final class MyDataLayoutTests: XCTestCase {
         let now = self.now
         let apply = { (edit: RecordEdit, record: String) throws -> String in
             let outcome = try engine.blocking { [now] in try $0.apply(edit, to: record, now: now, deviceId: "test") }
-            XCTAssertTrue(outcome.ok, outcome.message ?? "")
+            XCTAssertTrue(outcome.ok)
             return try XCTUnwrap(outcome.record)
         }
         var shown = try record(engine)

@@ -14,7 +14,8 @@ import vm from 'node:vm';
 import { resolveObjectURL } from 'node:buffer';
 import * as pdfjsLib from 'pdfjs-dist';
 import workerCode from 'pdfjs-dist/build/pdf.worker.min.mjs?raw';
-import { isPdf } from './pdf-extract';
+import { isPdf } from './file-kinds';
+import './pdf-extract'; // its import wires the worker blob AC7 reads
 
 function file(name: string, type: string): File {
   return new File([], name, { type });

@@ -33,7 +33,7 @@ struct EngineReleaseFixture {
         if broken { source += "HealthEngine.planJson = function () { throw new Error('broken on purpose'); };\n" }
         if throwsOnRealRecords {
             source += "const selfTestPlan = HealthEngine.planJson; HealthEngine.planJson = function (r, n, d) { if (d !== 'self-test') throw new Error('broken on real records'); return selfTestPlan(r, n, d); };\n"
-            source += "const selfTestScreen = HealthEngine.screenJson; HealthEngine.screenJson = function (r, n, d, u) { const s = JSON.parse(selfTestScreen(r, n, d, u)); if (d !== 'self-test') s.plan = { error: 'Error: broken on real records', planError: false }; return JSON.stringify(s); };\n"
+            source += "const selfTestScreen = HealthEngine.screenJson; HealthEngine.screenJson = function (r, n, d, u) { const s = JSON.parse(selfTestScreen(r, n, d, u).value); if (d !== 'self-test') s.plan = { error: 'Error: broken on real records', planError: false }; return { ok: true, value: JSON.stringify(s) }; };\n"
         }
         return Data(source.utf8)
     }

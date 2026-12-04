@@ -158,7 +158,7 @@ final class PlanLayoutTests: XCTestCase {
 
         const realScreen = HealthEngine.screenJson;
         HealthEngine = Object.assign({}, HealthEngine, { screenJson: function (r, n, d, u) {
-          const screen = JSON.parse(realScreen(r, n, d, u)); screen.plan.tiles = [{ key: 7 }]; return JSON.stringify(screen);
+          const screen = JSON.parse(realScreen(r, n, d, u).value); screen.plan.tiles = [{ key: 7 }]; return { ok: true, value: JSON.stringify(screen) };
         } });
 
         """
