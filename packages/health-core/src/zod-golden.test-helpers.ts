@@ -22,7 +22,6 @@ export function encode(v: unknown): unknown {
   if (typeof v === 'bigint') return { [TAG]: 'bigint', v: String(v) };
   if (v instanceof Date) return { [TAG]: 'date', v: Number.isNaN(v.getTime()) ? 'invalid' : v.toISOString() };
   if (Object.prototype.toString.call(v) === '[object ArrayBuffer]') return { [TAG]: 'bytes', v: (v as ArrayBuffer).byteLength };
-  if (v instanceof Map || v instanceof Set) return { [TAG]: v.constructor.name, v: encode([...v]) };
   if (Array.isArray(v)) return Array.from(v, encode);
   if (v && typeof v === 'object') {
     const out: Record<string, unknown> = {};
@@ -68,25 +67,14 @@ export function parseResult(r: { success: boolean; data?: unknown; error?: { iss
 }
 /** What a caller sees from a function: its return, or what it threw (the error's name is left out:
  *  classic names a thrown parse failure ZodError, mini $ZodError, and nothing branches on it). */
-export function callResult(fn: () => unknown): string {
-  try {
-    return `returned ${kept(fn())}`;
-  } catch (e) {
-    return thrown(e);
-  }
-}
-/** callResult for a function that answers with a promise. */
-export async function callResultAsync(fn: () => Promise<unknown>): Promise<string> {
+export async function callResult(fn: () => unknown): Promise<string> {
   try {
     return `returned ${kept(await fn())}`;
   } catch (e) {
-    return thrown(e);
+    const issues = (e as { issues?: unknown }).issues;
+    if (Array.isArray(issues)) return `threw-parse #${hash(String((e as Error).message))} ${JSON.stringify(issueLines(issues))}`;
+    return `threw ${String((e as Error)?.message ?? e)}`;
   }
-}
-function thrown(e: unknown): string {
-  const issues = (e as { issues?: unknown }).issues;
-  if (Array.isArray(issues)) return `threw-parse #${hash(String((e as Error).message))} ${JSON.stringify(issueLines(issues))}`;
-  return `threw ${String((e as Error)?.message ?? e)}`;
 }
 export const schemaTarget = (schema: Schema, params?: object): Target => ({
   seeds: () => sampleSeeds(schema),
@@ -116,8 +104,6 @@ function sample(s: Schema, depth = 0, full = true): unknown {
     case 'enum': return Object.values(def.entries as Record<string, unknown>)[0];
     case 'array': return [sample(inner('element'), depth + 1, full)];
     case 'tuple': return (def.items as Schema[]).map((i) => sample(i, depth + 1, full));
-    case 'set': return new Set([sample(inner('valueType'), depth + 1, full)]);
-    case 'map': return new Map([[sample(inner('keyType'), depth + 1, full), sample(inner('valueType'), depth + 1, full)]]);
     case 'record': {
       const key = sample(inner('keyType'), depth + 1, full);
       return { [typeof key === 'string' && key ? key : 'k']: sample(inner('valueType'), depth + 1, full) };

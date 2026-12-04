@@ -3,6 +3,8 @@
  * classic one (zod-classic.ts, server-only): one stray import of the classic door from a module a
  * bundle reaches adds the whole classic build back, about 27 KB gzip, and no other test notices.
  * Bundles each entry in memory (esbuild, as the engine build does) and lists the zod files it pulls in.
+ * The web bundles are built by Vite (widget-src/vite.config.*.ts); a Vite alias or define that sends an
+ * import elsewhere is not seen here, and a new shipped entry must be added to ENTRIES.
  */
 import { describe, expect, it } from 'vitest';
 import { dirname, join, resolve } from 'node:path';
