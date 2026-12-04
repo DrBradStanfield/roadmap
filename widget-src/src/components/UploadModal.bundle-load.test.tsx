@@ -12,6 +12,9 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { UploadModal } from './UploadModal';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import type { HealthUploadAPI } from '../upload-entry';
+import { REFUSED_TEXT } from '@roadmap/health-core/upload-text';
+import { trackProductEvent } from '../lib/server-api';
+import { Sentry } from '../lib/sentry';
 
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));
 vi.mock('../lib/roadmap-data', () => ({ recordFileSync: vi.fn(() => null), saveUpload: vi.fn(), uploadKnownIndex: vi.fn(() => new Map()), isLegacyUpload: vi.fn(() => false), getDocumentArchiveMode: vi.fn(() => 'cloud'), bulkSaveMeasurements: vi.fn(), getLpaUnit: vi.fn(), setLpaUnit: vi.fn(), getEraseIdentity: vi.fn(() => ''), getShownErase: vi.fn(() => '') }));
@@ -55,8 +58,40 @@ describe('UploadModal loads the upload bundle', () => {
     expect(scripts[0].src).toBe(BUNDLE);
     expect(scripts[0].type).toBe('module'); // US-12 AC33: an ES module, so its PDF chunk loads only for a PDF
     expect(extractFromPdf).not.toHaveBeenCalled();
-    window.HealthUpload = { ...UPLOAD_ENGINE, extractFromPdf, isPdf: () => true, isZip: () => false, isImage: () => false } as unknown as HealthUploadAPI;
+    window.HealthUpload = { ...UPLOAD_ENGINE, extractFromPdf, loadPdfReader: async () => {}, isPdf: () => true, isZip: () => false, isImage: () => false } as unknown as HealthUploadAPI;
     scripts[0].onload!(new Event('load'));
     await waitFor(() => expect(extractFromPdf).toHaveBeenCalledOnce());
+  });
+
+  // US-12 AC33: the PDF reader is its own chunk, fetched when a pick holds a PDF.
+  const pick = (name = 'test.pdf') => {
+    render(<UploadModal open onOpen={() => {}} onClose={() => {}} onComplete={() => {}} unitSystem="si" />);
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['synthetic'], name, { type: 'application/pdf' })] } });
+  };
+  const engine = (loadPdfReader: () => Promise<void>) => {
+    window.HealthUpload = { ...UPLOAD_ENGINE, extractFromPdf, loadPdfReader, isPdf: () => true, isZip: () => false, isImage: () => false } as unknown as HealthUploadAPI;
+  };
+
+  it('fetches the PDF reader before the file is read, so its time limit never counts the fetch (US-12 AC33)', async () => {
+    let fetched!: () => void;
+    const reader = new Promise<void>((resolve) => { fetched = resolve; }); // one module, as the browser keeps it
+    const loadPdfReader = vi.fn(() => reader);
+    engine(loadPdfReader);
+    pick();
+    await waitFor(() => expect(loadPdfReader).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(extractFromPdf).not.toHaveBeenCalled();
+    fetched();
+    await waitFor(() => expect(extractFromPdf).toHaveBeenCalledOnce());
+  });
+
+  it('a PDF reader that will not load refuses the run as a bundle that will not load does: its words, Sentry, the event (US-12 AC33)', async () => {
+    engine(vi.fn(() => Promise.reject(new Error('Failed to fetch dynamically imported module'))));
+    pick();
+    await waitFor(() => expect(document.body.textContent).toContain(REFUSED_TEXT.server));
+    expect(extractFromPdf).not.toHaveBeenCalled();
+    expect(Sentry.captureException).toHaveBeenCalledOnce();
+    expect(vi.mocked(Sentry.captureException).mock.calls[0][1]).toEqual({ tags: { feature: 'upload', uploadErrorCode: 'unknown' } });
+    expect(vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'upload_extract_failed')).toHaveLength(1);
   });
 });

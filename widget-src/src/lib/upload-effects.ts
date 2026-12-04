@@ -25,6 +25,8 @@ export interface UploadPort {
   send: (event: UploadEvent) => void;
   /** The run's quota check, draft flush and upload bundle, once per run; null when the run may not read. */
   prepare: (run: number) => Promise<HealthUploadAPI | null>;
+  /** The upload bundle or its PDF reader would not load: the run is refused, as the server's fault (US-12 AC5, AC33). */
+  bundleFailed: (run: number, err: unknown) => void;
   /** Reads in flight, by file id: `abort` stops them (US-12 AC28). */
   reads: Map<string, AbortController>;
   unitSystem: UnitSystem;
@@ -95,6 +97,16 @@ async function convert(port: UploadPort, run: number, id: string): Promise<void>
   } catch {
     if (still(port, run, id, 'converting')) port.send({ type: 'convertFailed', run, id, reason: 'unreadable' });
     return;
+  }
+  // A PDF's reader (found in a ZIP, or picked: fetched by `prepare`) loads before its read's time limit starts (US-12 AC33).
+  if (upload.isPdf(file)) {
+    try {
+      await upload.loadPdfReader();
+    } catch (err) {
+      if (still(port, run, id, 'converting')) port.bundleFailed(run, err);
+      return;
+    }
+    if (!still(port, run, id, 'converting')) return;
   }
   const read = await readPages(upload, fileNameOf(f), file);
   if (!still(port, run, id, 'converting')) return;

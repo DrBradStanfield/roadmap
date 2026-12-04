@@ -30,22 +30,26 @@ The upload feature is split across two bundles to avoid bloating the initial pag
 health-tool.js   — Main widget. Contains upload UI (modal, review table).
                    Shares React instance, design tokens, existing components.
 
-health-upload.js — Processing bundle. Contains pdfjs-dist + JSZip + image resize.
-                   Loaded on-demand when the user clicks "Upload your lab results".
-                   No React, no UI — pure processing functions only.
-                   Exposes window.HealthUpload API.
+health-upload.js — Processing bundle, an ES module. Contains JSZip, image resize,
+                   .docx text and the shared Save. Loaded on demand when the
+                   user picks files. No React, no UI — pure processing functions
+                   only. Exposes window.HealthUpload API.
+
+health-upload-pdf-extract.js — Its lazy chunk: pdfjs-dist and the inlined pdf.js
+                   worker (about 1.7 MB). Fetched from beside health-upload.js
+                   only when a pick holds a PDF (US-12 AC33).
 ```
 
-**Why two bundles?** One bundle would make every visitor pay ~400KB on initial load for a feature most won't use; putting the UI in the upload bundle would need a second copy of React, since Vite IIFE bundles can't share modules across entry points. Dynamic import isn't an option either — IIFE format has no code splitting, and Shopify theme extensions give us no control over import maps. A separate IIFE exposing `window.HealthUpload` is the simplest thing that works.
+**Why two bundles?** One bundle would make every visitor pay ~400KB on initial load for a feature most won't use; putting the UI in the upload bundle would need a second copy of React, since Vite IIFE bundles can't share modules across entry points. Dynamic import isn't an option either — IIFE format has no code splitting, and Shopify theme extensions give us no control over import maps. A separate bundle exposing `window.HealthUpload` is the simplest thing that works. Since US-12 AC33 that bundle is an ES module, so its PDF reader is a chunk of its own; the main widget still reads only `window.HealthUpload`.
 
-**Script loading**: The Shopify CDN URL for `health-upload.js` is passed via `data-upload-url` attribute on `#health-tool-root` in `app-block.liquid`. The widget reads this attribute and injects a `<script>` tag on demand. A promise cache (`loadPromiseRef`) prevents duplicate script injection if the user opens the modal multiple times.
+**Script loading**: The Shopify CDN URL for `health-upload.js` is passed via `data-upload-url` attribute on `#health-tool-root` in `app-block.liquid`. The widget reads this attribute and adds one `<script type="module">` on demand (`lib/upload-bundle.ts`). A cached promise prevents a second script if the user opens the modal again. A pick that holds a PDF then fetches the PDF chunk (`loadPdfReader`) before any file's 30 s read limit starts; a bundle or chunk that will not load refuses the run as the server's fault (US-12 AC33).
 
 ### Data Flow
 
 ```
 User drops file(s) or ZIP
   ↓
-health-upload.js extracts text/images from PDF (client-side, pdfjs-dist)
+health-upload.js extracts text/images from PDF (client-side, pdfjs-dist, in its lazy PDF chunk)
   ↓
 POST extracted content through the Shopify app proxy to api.lab-import-v2
   (BYOK build: browser → api.anthropic.com direct)

@@ -11,13 +11,16 @@ import { isPdf } from './lib/file-kinds';
 import { uploadSave } from '@roadmap/health-core/upload-save';
 import { uploadReview } from '@roadmap/health-core/upload-review';
 
-/** The PDF reader, pdf.js and its inlined worker (most of this bundle's bytes), is a lazy chunk:
- *  a photo, ZIP or .docx upload never fetches it (US-12 AC33). */
-const extractFromPdf = async (file: File, signal?: AbortSignal) => (await import('./lib/pdf-extract')).extractFromPdf(file, signal);
+/** The PDF reader, pdf.js and its inlined worker (most of this bundle's bytes), is a lazy chunk: a photo,
+ *  ZIP or .docx upload never fetches it. The upload fetches it before a PDF's read starts its time limit,
+ *  and the browser keeps the module once fetched (US-12 AC33). */
+const pdfReader = () => import('./lib/pdf-extract');
+const loadPdfReader = async () => { await pdfReader(); };
+const extractFromPdf = async (file: File, signal?: AbortSignal) => (await pdfReader()).extractFromPdf(file, signal);
 
-export { extractFromPdf, isPdf, getZipEntries, resizeImage, isImage, docxToText, uploadSave, uploadReview };
+export { extractFromPdf, loadPdfReader, isPdf, getZipEntries, resizeImage, isImage, docxToText, uploadSave, uploadReview };
 
-const api = { extractFromPdf, isPdf, getZipEntries, resizeImage, isImage, docxToText, uploadSave, uploadReview };
+const api = { extractFromPdf, loadPdfReader, isPdf, getZipEntries, resizeImage, isImage, docxToText, uploadSave, uploadReview };
 
 /** What the main widget bundle reads from `window.HealthUpload` (UploadModal), typed from this bundle's own functions. */
 export type HealthUploadAPI = typeof api;

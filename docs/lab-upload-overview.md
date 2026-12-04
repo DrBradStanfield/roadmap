@@ -61,7 +61,7 @@ flowchart LR
   subgraph BR["BROWSER (widget)"]
     direction TB
     B1["User drops file(s)<br/>PDF · JPG · PNG · ZIP"]
-    B2["pdf.js / JSZip extract<br/>health-upload.js (lazy, 543KB)"]
+    B2["pdf.js / JSZip extract<br/>health-upload.js (lazy, 304KB)<br/>+ PDF chunk (only for a PDF, 1.7MB)"]
     B3["text blocks + rendered images<br/>scanned page → JPEG base64"]
     B4["Review table<br/>editable cell · conflict = Replace box"]
     B1 --> B2 --> B3

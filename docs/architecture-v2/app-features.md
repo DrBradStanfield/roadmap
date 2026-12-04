@@ -15,7 +15,7 @@ How the chatbot works (transports, display name, tool-use edits, server pipeline
 <a id="lab-upload"></a>
 ## Lab upload
 
-PDF text/image extraction is client-side (the `health-upload.js` pdf.js + JSZip bundle, loaded on demand). Only the extracted *text* goes to an LLM. The extraction prompt lives in [health-core/lab-extraction.ts](../../packages/health-core/src/lab-extraction.ts) and is imported by *both* the server route and the BYOK path so the two transports can't drift.
+PDF text/image extraction is client-side (the `health-upload.js` JSZip bundle, loaded on demand, and its pdf.js chunk, fetched only for a PDF: US-12 AC33). Only the extracted *text* goes to an LLM. The extraction prompt lives in [health-core/lab-extraction.ts](../../packages/health-core/src/lab-extraction.ts) and is imported by *both* the server route and the BYOK path so the two transports can't drift.
 
 - **Storefront** — [/api/lab-import-v2](../../app/routes/api.lab-import-v2.ts), behind the app-proxy HMAC, per-IP + hard per-machine daily caps, nothing stored. The path: `UploadModal.tsx` runs pdf.js in the browser → the text goes to lab-import-v2 → `ReviewTable.tsx` shows every value against the record (conflicts held, not overwritten) → one bulk save into the file.
 - **Pages** — [byok-upload.ts](../../widget-src/src/lib/byok-upload.ts), browser → Anthropic with the user's key, a client-side queue (concurrency 2) in place of the Batch API.

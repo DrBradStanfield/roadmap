@@ -96,3 +96,9 @@ describe('every vite bundle defines __SENTRY_RELEASE__ (US-49 AC4)', () => {
     });
   }
 });
+
+// US-12 AC33: the upload bundle is an ES module whose chunks sit beside it on the theme extension's CDN.
+// Vite's preload helper resolves a chunk's deps by `base`: "/" would ask the store's root for them.
+describe('the upload bundle resolves its chunks beside itself (US-12 AC33)', () => {
+  it('vite.config.upload.ts builds with a relative base', () => expect(upload.base).toBe('./'));
+});

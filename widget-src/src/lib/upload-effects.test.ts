@@ -35,6 +35,7 @@ const upload = {
   isImage: () => false,
   extractFromPdf: vi.fn(async (file: File) => ({ pages: [{ type: 'text' as const, content: await file.text() }], truncated: false })),
   getZipEntries: vi.fn(),
+  loadPdfReader: vi.fn(async () => {}),
 } as unknown as HealthUploadAPI;
 const pdf = (name: string) => new File([name], name, { type: 'application/pdf' });
 const settle = async (n: number) => { for (let i = 0; i < 50 && pending.size < n; i++) await new Promise((r) => setTimeout(r, 0)); };
@@ -128,6 +129,20 @@ describe('US-12 AC1: progress counts a ZIP\'s members as each is read, never by 
     pending.get('m3.pdf')!(true);
     await vi.waitFor(() => expect(progressOf(run.state()).fileName).toBe('Processed 3 of 3'));
     expect(run.outcome().results.map((r) => r.fileName)).toEqual(['scans.zip/m1.pdf', 'scans.zip/m2.pdf', 'scans.zip/m3.pdf']);
+  });
+});
+
+describe('US-12 AC33: a PDF inside a ZIP fetches the PDF reader before its read', () => {
+  it('a reader that will not load refuses the run as the bundle would; the member is never read', async () => {
+    vi.mocked(upload.getZipEntries).mockResolvedValueOnce([{ name: 'm1.pdf', entry: { async: async () => new Blob(['m1.pdf']) }, bytes: 6 }] as never);
+    vi.mocked(upload.loadPdfReader).mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module'));
+    vi.mocked(upload.extractFromPdf).mockClear();
+    vi.mocked(upload.loadPdfReader).mockClear();
+    const run = drive(upload, [new File(['zip'], 'scans.zip', { type: 'application/zip' })]);
+    await vi.waitFor(() => expect(run.state()).toMatchObject({ phase: 'failed', refused: 'server' }));
+    expect(upload.loadPdfReader).toHaveBeenCalledOnce();
+    expect(upload.extractFromPdf).not.toHaveBeenCalled();
+    expect(run.bundleFailures).toHaveLength(1);
   });
 });
 

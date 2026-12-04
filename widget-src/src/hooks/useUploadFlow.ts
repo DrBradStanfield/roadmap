@@ -145,6 +145,14 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
     };
     /** Ends a run before any read; the state names its files and says why (US-12 AC9, AC10). */
     const refuse = (run: number, reason: RunRefusal) => send({ type: 'runRefused', run, reason });
+    /** The upload bundle, or its PDF reader, would not load (US-12 AC5, AC33): reported, and the open run refused. */
+    const bundleFailed = (run: number, err: unknown) => {
+      if (live.current.run !== run || live.current.phase !== 'open') return;
+      console.error('Upload processing failed:', 'unknown');
+      Sentry.captureException(recordFailure(err, 'Upload processing failed'), { tags: { feature: 'upload', uploadErrorCode: 'unknown' } });
+      trackProductEvent('upload_extract_failed');
+      refuse(run, 'server');
+    };
     /** Before a run reads anything: the daily quota, the page's draft flush, the upload bundle (US-12 AC5). */
     const begin = async (run: number): Promise<HealthUploadAPI | null> => {
       const current = () => live.current.run === run && live.current.phase === 'open';
@@ -162,14 +170,11 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
         trackProductEvent('upload_started', { count: s.phase === 'open' ? s.files.filter(f => f.status.s !== 'refused').length : 0 });
         const bundle = await loadUploadBundle();
         setEngine(bundle);
+        // A pick with a PDF fetches the PDF reader now, before any file's time limit starts (US-12 AC33).
+        if ([...held.current.files.values()].some((h) => h.file && bundle.isPdf(h.file))) await bundle.loadPdfReader();
         return current() ? bundle : null;
       } catch (err) {
-        if (current()) {
-          console.error('Upload processing failed:', 'unknown');
-          Sentry.captureException(recordFailure(err, 'Upload processing failed'), { tags: { feature: 'upload', uploadErrorCode: 'unknown' } });
-          trackProductEvent('upload_extract_failed');
-          refuse(run, 'server');
-        }
+        bundleFailed(run, err);
         return null;
       }
     };
@@ -177,6 +182,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
       live: () => live.current,
       held: () => held.current,
       send,
+      bundleFailed,
       prepare: (run) => {
         if (prepared.current?.run !== run) prepared.current = { run, ready: begin(run) };
         return prepared.current.ready;

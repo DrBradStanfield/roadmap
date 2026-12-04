@@ -7,6 +7,8 @@ import { ASSETS_DIR, release, sharedResolve } from './vite.shared';
 // inlined worker) is the lazy chunk health-upload-pdf-extract.js, which resolves beside the
 // bundle's own URL and loads only when a PDF is read (US-12 AC33).
 export default defineConfig({
+  // Relative: a chunk Vite preloads resolves beside this bundle, never from the store's root (US-12 AC33).
+  base: './',
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
     '__SENTRY_RELEASE__': JSON.stringify(release),
