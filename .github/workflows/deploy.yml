@@ -38,6 +38,12 @@ on:
         description: "Commit whose Pages run the Pages smoke waits for (empty = main's tip)"
         type: string
         default: ""
+      run_tests:
+        # US-64 AC45: the deploy repeats the suite only when CI's push run has
+        # not already passed the exact commit it ships. This forces it anyway.
+        description: "Run the full test suite even if CI already passed this commit"
+        type: boolean
+        default: false
 # No pull_request trigger (GHSA-v69g-jc5m-3993, 2026-11-02): auto-ship and
 # people deploy by dispatching on main. The labelled-merge path it replaced was
 # unused. This file alone cannot keep the secrets on main (a branch runs its own
@@ -255,8 +261,74 @@ jobs:
           EOF
           node ./pages-smoke.tmp.mjs
 
+  # US-64 AC45 (Brad 2026-12-04): the deploy's own full suite took 920 of the
+  # deploy job's 1,221 s (run 47284227691), on a commit whose push to main
+  # CI had already tested in UTC and Los Angeles. This job proves that CI run: ci.yml's
+  # push run on main for exactly github.sha, finished, conclusion success, with
+  # checks, test and all 12 unit shards green in its latest attempt. It never
+  # fails for "not proven": it leaves proven_sha empty and the deploy runs the
+  # suite as before. The deploy job skips its suite only when the commit it
+  # checked out equals proven_sha, since main may move on meanwhile.
+  ci-proof:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # the 20-minute wait below, with room
+    permissions:
+      actions: read # ci.yml's runs and their jobs
+    outputs:
+      proven_sha: ${{ steps.prove.outputs.proven_sha }}
+    steps:
+      - name: Did CI's push run pass this exact commit
+        id: prove
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_TESTS: ${{ inputs.run_tests }}
+        run: |
+          set -uo pipefail
+          SHA="${GITHUB_SHA}"
+          # not_proven WHY: says why, leaves proven_sha empty, and the deploy runs the suite.
+          not_proven() { echo "The deploy runs the full suite: $1."; exit 0; }
+          # gh_api PATH: one API read, given 30 s, so a call that hangs fails rather than holding the job.
+          gh_api() { timeout 30 gh api "$1"; }
+          [ "${RUN_TESTS}" = false ] || not_proven "run_tests was set"
+          [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]] || not_proven "'${SHA}' is not a full commit sha"
+          # The newest ci.yml run a push to main started for this commit in this repository. A run
+          # that lists but has not finished (or is being re-run) is waited for, 120 looks 10 s apart.
+          # None after 6 looks is none: a push's run lists at once, and auto-ship merges with
+          # GITHUB_TOKEN, which starts no CI run.
+          for i in $(seq 1 120); do
+            runs=$(gh_api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${SHA}&event=push&branch=main&per_page=100") \
+              || not_proven "the CI run list could not be read (an error, or no answer in 30 s)"
+            run=$(jq -r --arg sha "${SHA}" --arg repo "${GITHUB_REPOSITORY}" '[.workflow_runs[]
+              | select(.head_sha == $sha and .event == "push" and .head_branch == "main"
+                and .path == ".github/workflows/ci.yml" and .head_repository.full_name == $repo)]
+              | (max_by(.id) // empty) | "\(.id)|\(.status)|\(.conclusion // "")"' <<<"${runs}") \
+              || not_proven "the CI run list could not be parsed"
+            IFS='|' read -r id status conclusion <<<"${run}"
+            if [ -z "${run}" ]; then
+              [ "${i}" -lt 6 ] || not_proven "no CI push run on main for ${SHA}"
+            elif [ "${status}" = completed ]; then
+              break
+            fi
+            [ "${i}" -lt 120 ] || not_proven "CI's push run for ${SHA} did not finish within 20 minutes"
+            sleep 10
+          done
+          [[ "${id}" =~ ^[0-9]+$ ]] || not_proven "the CI run's id '${id}' is not a number"
+          [ "${conclusion}" = success ] || not_proven "CI's push run ${id} ended '${conclusion}'"
+          jobs=$(gh_api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?filter=latest&per_page=100") \
+            || not_proven "the jobs of CI run ${id} could not be read (an error, or no answer in 30 s)"
+          # Every job the suite lives in, named as ci.yml's push matrix names them (6 shards x 2 zones).
+          # A job a path filter or a matrix change skipped is not green, so the run proves nothing.
+          missing=$(jq -r '[.jobs[] | select(.status == "completed" and .conclusion == "success") | .name] as $ok
+            | ["checks", "test", (range(1; 7) as $s | ("UTC", "America/Los_Angeles") | "unit (\($s), \(.))")]
+            | map(select(. as $n | any($ok[]; . == $n) | not)) | join(", ")' <<<"${jobs}") \
+            || not_proven "the jobs of CI run ${id} could not be parsed"
+          [ -z "${missing}" ] || not_proven "CI run ${id} has these jobs missing or not green: ${missing}"
+          echo "CI push run ${id} passed every suite job on ${SHA}."
+          echo "proven_sha=${SHA}" >> "$GITHUB_OUTPUT"
+
   deploy:
-    needs: [gate, pages-smoke]
+    needs: [gate, pages-smoke, ci-proof]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Deploy credentials live in the 'production' environment. It has had no
@@ -287,9 +359,27 @@ jobs:
 
       - run: npm ci
 
+      - name: Skip the suite only if CI passed this exact commit
+        # US-64 AC45: ci-proof names the commit whose push CI run passed; this
+        # run deploys main's tip as checked out above. Anything else, an empty
+        # proof included, leaves skip unset and the suite runs.
+        id: suite
+        env:
+          PROVEN_SHA: ${{ needs.ci-proof.outputs.proven_sha }}
+        run: |
+          head=$(git rev-parse HEAD)
+          if [ -n "${PROVEN_SHA}" ] && [ "${PROVEN_SHA}" = "${head}" ]; then
+            echo "CI's push run passed every suite job on ${head}, the commit this run deploys: not repeated here."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "The full suite runs here: CI proved '${PROVEN_SHA:-no commit}', and this run deploys ${head}."
+          fi
+
       - name: Full test suite (final gate on the exact deployed commit)
         # The PR ran the suite in UTC only (US-64 AC22); this is the
-        # zone-behind-UTC run before production.
+        # zone-behind-UTC run before production, unless main's push CI run
+        # already ran Los Angeles on this commit (US-64 AC45).
+        if: steps.suite.outputs.skip != 'true'
         env:
           TZ: America/Los_Angeles
         run: npm run test:all
