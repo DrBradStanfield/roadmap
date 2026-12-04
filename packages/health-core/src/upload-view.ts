@@ -253,16 +253,17 @@ const valueRow = (review: UploadReview, reads: Map<string, ReturnType<typeof rea
     };
   };
 
-const rowOf = (review: UploadReview, v: ClassifiedValue) => ({
+const rowOf = (review: UploadReview, v: ClassifiedValue, refused = refusedRow(review)(v)) => ({
   fileId: review.labFiles[v.file].fileId, ref: v.ref, label: v.label,
   reasons: v.group === 'unsure' ? v.reasons : [],
-  // A copy of another reading has nothing to resolve: it shows only its own caption (`copy`), never a conflict line.
-  conflict: !v.copy && v.group === 'unsure' && v.reasons.includes('conflict')
+  // A copy of another reading has nothing to resolve: it shows only its own caption (`copy`), never a conflict line. A row
+  // Save leaves out says why (`error`), never that it replaces, as the web's list says it (US-13 AC27).
+  conflict: !v.copy && v.group === 'unsure' && v.reasons.includes('conflict') && !refused
     ? (replacingOf(review, v) ? UPLOAD_TEXT.replaces : IMPORT_REVIEW_TEXT.conflictKept) : null,
   ticked: review.labFiles[v.file].ticked.includes(v.ref),
   replaces: review.held.get(`${v.file}:${v.ref}`) ?? null,
   replacing: replacingOf(review, v),
-  error: refusedRow(review)(v) && v.refusal && 'measurement' in v.refusal ? v.refusal.measurement.message : null,
+  error: refused && v.refusal && 'measurement' in v.refusal ? v.refusal.measurement.message : null,
 });
 
 /** A copy is never written, so its Replace, if one was chosen, does nothing (`copy`). */

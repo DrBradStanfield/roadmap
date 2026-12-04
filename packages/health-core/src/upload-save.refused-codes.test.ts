@@ -12,6 +12,7 @@ import { createMeasurement, type RoadmapFile } from './roadmap-file';
 import { NO_CHOICES } from './upload-choices';
 import type { RefusedCode, UploadState } from './upload-flow';
 import { uploadSavePlan } from './upload-plan';
+import { uploadList } from './upload-list';
 import { uploadReview } from './upload-review';
 import { REFUSED_CODE_KEYS, UPLOAD_STATE } from './upload-schema';
 import { refusalCodes, uploadSave } from './upload-save';
@@ -182,12 +183,14 @@ describe('US-12 AC6, generated: the codes are the commit write\'s refusals, one 
       if (!out.ok) continue;
       const { outcome } = out.commit(at);
       // The oracle: the plan's rows written on the commit record on their own.
-      const rows = uploadSavePlan(s, record, NOW, uploadReview(s, record, NOW), false).labRows.flatMap((f) => f.rows);
+      const review = uploadReview(s, record, NOW);
+      const rows = uploadSavePlan(s, record, NOW, review, false).labRows.flatMap((f) => f.rows);
       const expected = byHand(bulkAppendValues(at, rows, NOW));
       expect(multiset(outcome.refusedCodes), `seed ${seed}`).toEqual(multiset(expected));
       expect('refusedCodes' in outcome, `seed ${seed}`).toBe(expected.length > 0);
-      // `refused` also names the rows the list refused and never sent (US-13 AC27): one code for each commit refusal only.
-      expect(outcome.refused?.length ?? 0, `seed ${seed}`).toBeGreaterThanOrEqual(outcome.refusedCodes?.length ?? 0);
+      // `refused` names each commit refusal, one code each, and each row the list showed refused, never sent (US-13 AC27).
+      const listed = uploadList(s, record, NOW, review, () => 'si').rows.filter((x) => x.status.kind === 'refused').length;
+      expect(outcome.refused?.length ?? 0, `seed ${seed}`).toBe((outcome.refusedCodes?.length ?? 0) + listed);
       if (outcome.refusedCodes) { assertClosed(outcome.refusedCodes); refusedSeen++; }
     }
     expect(refusedSeen).toBeGreaterThan(10); // the generator reaches the refusal, not only clean commits

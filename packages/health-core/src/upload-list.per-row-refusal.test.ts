@@ -56,10 +56,11 @@ const pressures = async (s: UploadState, record: RoadmapFile = EMPTY) => {
   const { file } = await outcomeOf(s, record);
   return (file ?? record).measurements.filter((m) => m.status === 'active').map((m) => `${m.metricType} ${m.recordedAt.slice(0, 10)} ${m.value}`).sort();
 };
-const phoneError = (view: ReturnType<typeof see>['view'], ref: string) => {
+const phoneRows = (view: ReturnType<typeof see>['view']) => {
   const unsure = view.sections.find((x) => x.kind === 'unsure');
-  return unsure && 'rows' in unsure ? unsure.rows.find((r) => r.ref === ref)?.error ?? null : null;
+  return unsure && 'rows' in unsure ? unsure.rows : [];
 };
+const phoneError = (view: ReturnType<typeof see>['view'], ref: string) => phoneRows(view).find((r) => r.ref === ref)?.error ?? null;
 const half = (metric: 'systolic_bp' | 'diastolic_bp', value: number, recordedAt?: string) =>
   core({ metric, valueSI: value, displayValue: value, displayUnit: 'mmHg', ...(recordedAt ? { recordedAt } : {}) });
 const bp = (systolic: number, diastolic: number, recordedAt?: string) => [half('systolic_bp', systolic, recordedAt), half('diastolic_bp', diastolic, recordedAt)];
@@ -149,8 +150,33 @@ describe('US-13 AC27: a blood pressure is one reading; no half is saved without 
     const { list, view } = see(s, record);
     expect(list.rows.map((r) => r.status.kind)).toEqual(['refused', 'refused']);
     expect(list.rows[1]).toMatchObject({ error: PRESSURE_NEEDS_BOTH });
+    // PR 2536 review R5: the phone's rows say why they are left out, never that they replace (no conflict caption).
+    expect(phoneRows(view).map((r) => [r.ref, r.conflict, r.error])).toEqual([['v0', null, expect.any(String)], ['v1', null, PRESSURE_NEEDS_BOTH]]);
     expect(view.save).toMatchObject({ enabled: false, why: UPLOAD_TEXT.saveNothing });
     expect(await pressures(s, record)).toEqual([`diastolic_bp ${DAY} 80`, `systolic_bp ${DAY} 120`]);
+  });
+
+  // PR 2536 review R2: a half the person keeps (a conflict with no Replace) is not refused, so it leaves out nothing.
+  it('a Replace of the bottom number alone, the kept top out of range: the bottom corrects the held pair, as on main', async () => {
+    const record = recordWith([{ kind: 'measurement', metricType: 'systolic_bp', value: 120 }, { kind: 'measurement', metricType: 'diastolic_bp', value: 80 }]);
+    const id = (metric: string) => record.measurements.find((m) => m.metricType === metric)!.id;
+    const s = chose(open([labRead('f0', { values: bp(400, 85) })]), { replace: 'v1', correctsId: id('diastolic_bp') });
+    const { list, view } = see(s, record);
+    expect(list.rows.map((r) => r.status.kind)).toEqual(['conflict', 'conflict']);
+    expect(list.rows[1]).toMatchObject({ saves: true, error: null });
+    expect(view.save).toMatchObject({ enabled: true, label: IMPORT_REVIEW_TEXT.save(1) });
+    expect(await pressures(s, record)).toEqual([`diastolic_bp ${DAY} 85`, `systolic_bp ${DAY} 120`]);
+  });
+
+  // PR 2536 review R1: a copy of a half left out with its pair reads its winner's words, never the wrong-way-up words.
+  it('a repeated bottom number beside a refused Replace of a held lone top: both copies say a blood pressure needs both numbers', async () => {
+    const record = recordWith([{ kind: 'measurement', metricType: 'systolic_bp', value: 130 }]);
+    const sys = record.measurements.find((m) => m.metricType === 'systolic_bp')!.id;
+    const s = chose(open([labRead('f0', { values: [...bp(400, 80), half('diastolic_bp', 80)] })]), { replace: 'v0', correctsId: sys });
+    const { list, view } = see(s, record);
+    expect(list.rows.map((r) => [r.status.kind, r.error])).toEqual([['refused', 'Max 250 mmHg'], ['refused', PRESSURE_NEEDS_BOTH], ['refused', PRESSURE_NEEDS_BOTH]]);
+    expect(view.save).toMatchObject({ enabled: false, why: UPLOAD_TEXT.saveNothing });
+    expect(await pressures(s, record)).toEqual([`systolic_bp ${DAY} 130`]);
   });
 });
 
@@ -166,6 +192,21 @@ describe('US-13 AC27: the done screen names each row the list refused, as it nam
     const { outcome } = await outcomeOf(report(500));
     expect(outcome).toMatchObject({ values: 1, refused: [{ label: METRIC_LABELS.ldl, reason: 'misread' }] });
     expect(outcome).not.toHaveProperty('refusedCodes');
+  });
+});
+
+// PR 2536 review R6: a reviewed row the record change makes refused is counted once, as left out, never also as skipped.
+describe('US-13 AC27: a row refused because the record changed between review and Save is counted once', () => {
+  it('a lone bottom number lands between review and Save: the top is named refused, the bottom counted skipped', async () => {
+    const s = open([labRead('f0', { values: bp(120, 80) })]);
+    const reviewed = reviewedWrites(uploadReview(s, EMPTY, NOW));
+    expect(reviewed).toHaveLength(2);
+    const changed = recordWith([{ kind: 'measurement', metricType: 'diastolic_bp', value: 125 }]);
+    const out = await uploadSave(transition(s, { type: 'saveStarted', reviewed }).state, changed, NOW, false, off);
+    if (!out.ok) throw new Error(out.message);
+    const { outcome } = out.commit(changed);
+    expect(outcome).toMatchObject({ values: 0, skippedValues: 1 });
+    expect(outcome.refused).toHaveLength(1);
   });
 });
 

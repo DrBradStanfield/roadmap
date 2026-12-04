@@ -100,7 +100,8 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
   if (blocked) return { ok: false, reason: 'not-ready', message: blocked };
   const plan = uploadSavePlan(s, record, now, review, cloudConnected, person);
   // The rows the list showed refused (US-13 AC27), never sent: named on the done screen as the commit's refusals are.
-  const listRefused = candidates(review, s).flatMap((c) => (c.refused && c.v.refusal && 'measurement' in c.v.refusal ? [c.v.refusal.measurement] : []));
+  const refusedRows = candidates(review, s).filter((c) => c.refused);
+  const listRefused = refusedRows.flatMap((c) => (c.v.refusal && 'measurement' in c.v.refusal ? [c.v.refusal.measurement] : []));
 
   // Each row's value as `file:ref`, in plan order: by file, each file's in the order `rowsByFile` took them.
   const writes = reviewedWrites(review);
@@ -175,7 +176,8 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
       // A reviewed row whose slot another writer took meanwhile is skipped, never a second active row, and counted
       // (US-12 AC6a): each value the reviewed page would write that this commit did not write nor refuse, the slot
       // having gone before Save planned or before it committed; with no reviewed page given, the commit's own skips.
-      const settled = new Set(written.outcomes.flatMap((o, i) => (o === 'skipped' ? [] : [rowKeys[i]])));
+      // A row the review now leaves out is named as refused below, so it is not counted here too (US-13 AC27).
+      const settled = new Set([...written.outcomes.flatMap((o, i) => (o === 'skipped' ? [] : [rowKeys[i]])), ...refusedRows.map((c) => `${c.fileId}:${c.ref}`)]);
       const notWritten = s.reviewed?.filter((v) => !settled.has(`${v.file}:${v.ref}`))
         ?? written.outcomes.flatMap((o, i) => (o === 'skipped' ? [{ lab: rows[i].kind === 'lab' }] : []));
       const [sv, sl] = [notWritten.filter((v) => !v.lab).length, notWritten.filter((v) => v.lab).length];

@@ -271,6 +271,8 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
   // The record's slots, indexed once for every placement and dry run below.
   const held = heldReadings(record);
   const heldEmpty = heldReadings(empty);
+  // A row the person keeps (a conflict with no Replace): it writes nothing and refuses nothing (US-13 AC27, below).
+  const kept = sent.map((x) => !x.row.correctsId && held(rowSlot(x.row)) !== undefined);
   const placements = placeReadings(placed.map((i) => ({ ...slotOf(sent[i].row), rank: sent[i].rank, edited: sent[i].row.source === 'lab_import_edited', sent: true })), held);
   const places = new Map(placed.map((i, k) => [i, { place: placements[k].place, winner: placements[k].winner === undefined ? undefined : placed[placements[k].winner!] }]));
   const loses = (i: number) => places.get(i)?.place === 'duplicate' || places.get(i)?.place === 'hidden';
@@ -279,12 +281,13 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
   // 2) One dry run of what Save submits; each row's group is its own outcome.
   const groups = new Map<number, Group>(groupsOf(batch.map((i) => sent[i]), record, held, now).map((g, k) => [batch[k], g]));
   //    A blood pressure is one reading (US-13 AC27): a half the run writes is left out when every reading of its other
-  //    half that its report sends for that day is refused on its own. The write refuses a new lone half itself (US-02
+  //    half that its report sends for that day, and the person did not keep (a conflict with no Replace), is refused on
+  //    its own. The write refuses a new lone half itself (US-02
   //    AC16) but takes a lone correction or a completion; here neither is written, in the write's approved words. The
   //    rest is run again without them, so a half that leaned on one (another report's, that day) is judged alone.
   const leftOut = new Set(batch.filter((i) => {
     if (!groups.get(i)!.writes) return false;
-    const others = sent.map((_, j) => j).filter((j) => sent[j].file === sent[i].file && isOtherHalf(sent[i].row, sent[j].row));
+    const others = sent.map((_, j) => j).filter((j) => sent[j].file === sent[i].file && isOtherHalf(sent[i].row, sent[j].row) && !kept[j]);
     return others.length > 0 && others.every((j) => alone[j]);
   }));
   if (leftOut.size) {
@@ -303,7 +306,8 @@ export function classifyImportValues(files: readonly ImportFile[], record: Roadm
     const { place, winner } = places.get(i)!;
     const won = groups.get(winner!)!;
     const inherited: Group = place === 'hidden' ? { group: 'notSaved', reason: 'sameDay', writes: false }
-      : won.writes || won.group === 'saved' ? { group: 'saved', writes: false, duplicate: true } : { ...won, writes: false, refusal: undefined, copy: true }; // the winner's refusal is its own
+      // The winner's refusal is its own, but for a half left out with its pair: a copy reads its words (no batch index).
+      : won.writes || won.group === 'saved' ? { group: 'saved', writes: false, duplicate: true } : { ...won, writes: false, refusal: leftOut.has(winner!) ? won.refusal : undefined, copy: true };
     values.push({ ...label(s, true), ...inherited } as ClassifiedValue);
   });
 
