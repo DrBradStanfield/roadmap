@@ -24,6 +24,7 @@ import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { bpStatus, limitUngraded, pressureStatus, valueStatus, type GradeContext, type PressureReading } from '@roadmap/health-core/row-grade';
 import { limitText, LIMIT_NOT_GRADED, type Comparator } from '@roadmap/health-core/lab-limits';
 import { rowTarget } from '@roadmap/health-core/row-target';
+import { PRESSURE_NEEDS_BOTH } from '@roadmap/health-core/pressure-halves';
 import { slotOf } from '../lib/matrix-save';
 import {
   blockBadNumericKeys,
@@ -251,6 +252,9 @@ export function StartingInfoVitals({
   const [saving, setSaving] = useState(false);
   const claim = useRef(false); // seen by a second commit in the same render, as `saving` is not
   const commit = () => withClaim(claim, async () => {
+    // Half a pair, on a day holding neither half, is refused at its cell, and stays (US-02 AC16, AC17).
+    const lone = cells.filter(c => c.lone && !Object.values(rowsUnder(c.date, 'sys')).some(Boolean));
+    if (lone.length > 0) settle(lone.map((c): [CellRef<VitalsKey>, string] => [[c.column, 'sys'], PRESSURE_NEEDS_BOTH]));
     if (ready.length === 0) return;
     setSaving(true);
     try {
