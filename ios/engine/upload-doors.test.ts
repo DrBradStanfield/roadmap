@@ -4,7 +4,7 @@
 // rules; after each step the view, save plan and usage doors answer exactly as health-core does.
 // Malformed input answers the refusal and never throws. Synthetic rows, names and hashes only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { uploadSavePlanJson, uploadStartJson, uploadStepJson, uploadUsageJson, uploadViewJson } from './entry';
+import { uploadSavePlanJson, uploadStartJson, uploadStepJson, uploadUsageJson, uploadViewJson } from './upload-doors.test-helpers';
 import { createEmptyFile, type FileDocument, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { bulkAppendValues, type BulkRow } from '../../packages/health-core/src/record-edits';
 import { initialUpload, transition, uploadFileName, type UploadEvent, type UploadState } from '../../packages/health-core/src/upload-flow';
@@ -221,11 +221,12 @@ describe('upload doors agree with health-core (shared upload PR 12, US-52 AC8c)'
   });
 });
 
-describe('upload doors refuse malformed input and never throw (shared upload PR 12)', () => {
+describe('upload doors refuse malformed input, through the envelope, and never throw (shared upload PR 12, US-25 AC50)', () => {
   const OPEN = transition(initialUpload('phone'), { type: 'picked', needsConsent: false, now: NOW, files: [{ id: 'f', name: 'a.pdf', bytes: 1, kind: 'file' }] }).state;
   const refusal = (text: string) => {
     const answer = JSON.parse(text);
     expect(answer.ok).toBe(false);
+    expect(answer.kind).toBe('refused');
     return answer.reason;
   };
   let logged: ReturnType<typeof vi.spyOn>[] = [];
@@ -296,7 +297,7 @@ describe('upload doors refuse malformed input and never throw (shared upload PR 
   it('a record a newer app wrote is refused in readRecord\'s words, apart from an unreadable one (review R4)', () => {
     const tooNew = JSON.stringify({ ...RECORD, schemaVersion: 999 });
     const answer = JSON.parse(uploadViewJson(JSON.stringify(OPEN), tooNew, NOW, true, DEV));
-    expect(answer).toEqual({ ok: false, reason: 'record-too-new', message: TOO_NEW_RECORD });
+    expect(answer).toEqual({ kind: 'refused', ok: false, reason: 'record-too-new', message: TOO_NEW_RECORD });
     expect(UPLOAD_REFUSAL_REASONS).toContain('record-too-new');
   });
 

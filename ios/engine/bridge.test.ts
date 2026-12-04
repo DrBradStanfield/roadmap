@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { DOORS, EDIT_OUTCOME, type Door } from './contract';
 import * as entry from './entry';
 import { engine } from './bundle';
+import { answered } from './bundle.test-helpers';
 import { UPLOAD_REFUSAL_REASONS } from './upload-doors';
 
 const contract = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json'), 'utf8')) as {
@@ -86,8 +87,10 @@ describe('bridge contract (US-25 AC18)', () => {
   // `bytes`: a door answering a Promise of an ArrayBuffer, not JSON. With no cloud open here it
   // rejects; its bytes answer is pinned in cloud.test.ts (US-73 AC12).
   // `words`: a door answering a Promise of one bare word, never JSON (S50b).
-  // `envelope`: the answer comes in {ok: true, value} (I-10). It changed only with a bridge move, which
-  // no earlier build crosses: these five moved with US-25 AC49, the frozen shape now the value's.
+  // `envelope`: the answer comes in {ok: true, value} (I-10), the frozen shape the value's. Five moved
+  // with US-25 AC49's bridge move; the shared upload's five sync doors with AC50, the id kept: an
+  // optional door's flag is not hashed, and no build is cut on 240ba281cc07e5e8 before the last
+  // envelope step (ios/architecture.md D3's hard condition), so no build reads the old shape.
   const FROZEN_OPTIONAL_DOORS: Record<string, { args: string[]; call: unknown[]; shape?: unknown; bytes?: true; words?: string[]; envelope?: true }> = {
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
@@ -102,23 +105,26 @@ describe('bridge contract (US-25 AC18)', () => {
       envelope: true,
     },
     // Shared upload PR 12 (US-52 AC8c): one phone pick of one file, on an empty record.
-    uploadStartJson: { args: ['platform'], call: ['phone'], shape: { phase: 'string', platform: 'string', run: 'number' } },
+    uploadStartJson: { args: ['platform'], call: ['phone'], shape: { phase: 'string', platform: 'string', run: 'number' }, envelope: true },
     uploadStepJson: {
       args: ['stateJson', 'eventJson', 'recordJson', 'deviceId'],
       call: [JSON.stringify({ phase: 'choosing', platform: 'phone', run: 0 }), JSON.stringify({ type: 'picked', files: [{ id: 'f1', name: 'a.pdf', bytes: 1, kind: 'file' }], needsConsent: false, now: NOW }), '', 'phone'],
       shape: { state: { phase: 'string', run: 'number', files: [{ id: 'string', name: 'string', status: { s: 'string' } }] }, effects: [{ type: 'string', run: 'number' }] },
+      envelope: true,
     },
     uploadViewJson: {
       args: ['stateJson', 'recordJson', 'nowIso', 'cloudConnected', 'deviceId'],
       call: [UPLOAD_OPEN, '', NOW, true, 'phone'],
       shape: { summary: 'string', files: { row: 'string', rows: [{ fileId: 'string', name: 'string', status: 'string' }] }, save: { label: 'string', enabled: 'boolean' } },
+      envelope: true,
     },
     uploadSavePlanJson: {
       args: ['stateJson', 'recordJson', 'nowIso', 'cloudConnected', 'deviceId'],
       call: [UPLOAD_OPEN, '', NOW, true, 'phone'],
       shape: { counts: { values: 'number', documents: 'number', archived: 'number', originals: 'number' } },
+      envelope: true,
     },
-    uploadUsageJson: { args: ['stateJson'], call: [UPLOAD_OPEN], shape: { known: 'number', failedFinal: 'number' } },
+    uploadUsageJson: { args: ['stateJson'], call: [UPLOAD_OPEN], shape: { known: 'number', failedFinal: 'number' }, envelope: true },
     // The one Save (US-52 AC8c): a saving pick of one read lab report, off-cloud, onto an empty record.
     uploadSaveJson: {
       args: ['stateJson', 'recordJson', 'erase', 'nowIso', 'deviceId', 'originalsJson', 'readOriginal'],
@@ -158,9 +164,8 @@ describe('bridge contract (US-25 AC18)', () => {
 
   // Review R3 of PR 1844: the shared upload doors' COMPLETE answers, every field Swift decodes, frozen
   // (append-only like the rest): the view in each of its states, the save plan, every effect, the
-  // usage counts, and the refusal with its reasons.
+  // usage counts, and the refusal with its reasons: as the app calls them, through the envelope (US-25 AC50).
   it('shared upload doors: every field of the view, plan, effects, usage and refusal is frozen', () => {
-    const door = entry as unknown as Record<string, (...a: unknown[]) => string>;
     const v = (metric: string, x: number, confidence = 'high', more = {}) => ({ metric, valueSI: x, displayValue: x, displayUnit: 'mmol/L', displaySystem: 'si', confidence, ...more });
     const lab = (reportDate: string | null, values: unknown[], more = {}) => ({ classification: 'lab_report', reportDate, values, additionalValues: [], unrecognized: [], document: null, ...more });
     const letter = { classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: { classification: 'clinic_letter', title: 'Letter', documentDate: '2026-01-01', contentMarkdown: 'x', metadata: {} } };
@@ -178,7 +183,7 @@ describe('bridge contract (US-25 AC18)', () => {
     const open = { phase: 'open', platform: 'phone', run: 1, started: NOW, firstRead: NOW, files };
     const record = JSON.stringify({ ...JSON.parse(readFileSync(join(__dirname, '../../docs/examples/health-roadmap.sample.json'), 'utf8')),
       documents: [{ id: 'd2', title: 'Held', type: 'clinic_letter', date: '2026-01-01', fileRef: '', contentHash: 'h-meta', mimeType: '', extractedText: '', addedAt: NOW, metadata: {}, sourceFileName: 'kn.pdf' }] });
-    const call = (name: string, ...args: unknown[]) => JSON.parse(door[name](...args));
+    const call = answered;
     const row = { fileId: 'string', ref: 'string', label: 'string', reasons: 'object', conflict: 'string?', ticked: 'boolean', replaces: 'string?', replacing: 'boolean', error: 'string?',
       value: 'string', unit: 'string', question: 'string?', unitNote: 'string?', day: 'string?', dayLine: 'string?', replace: 'string?', replaceLabel: 'string?', held: 'string?' };
     const SECTIONS: Record<string, unknown> = {
@@ -235,7 +240,8 @@ describe('bridge contract (US-25 AC18)', () => {
 
     expect(shapeFaults({ known: 'number', failedFinal: 'number', firstReadSeconds: 'number' }, call('uploadUsageJson', JSON.stringify(open)))).toEqual([]);
     const refusal = call('uploadStepJson', '{', '{}', '', 'phone');
-    expect(shapeFaults({ ok: 'boolean', reason: 'string', message: 'string' }, refusal)).toEqual([]);
+    expect(shapeFaults({ kind: 'string', ok: 'boolean', reason: 'string', message: 'string' }, refusal)).toEqual([]);
+    expect(refusal).toMatchObject({ kind: 'refused', ok: false, reason: 'invalid-state' });
     expect(UPLOAD_REFUSAL_REASONS).toEqual(['invalid-platform', 'invalid-state', 'invalid-event', 'invalid-record', 'record-too-new', 'engine-error']);
   });
 

@@ -67,7 +67,7 @@ extension HealthEngine {
     }
 
     func uploadUsage(state: String) throws -> UploadUsage? {
-        guard let text = try doorUploadUsageJson(stateJson: state), case .answered(let json) = UploadDoors.answer(text) else { return nil }
+        guard case .answered(let json)? = try UploadDoors.answer({ try doorUploadUsageJson(stateJson: state) }) else { return nil }
         return try JSONDecoder().decode(UploadUsage.self, from: Data(json.utf8))
     }
 }
