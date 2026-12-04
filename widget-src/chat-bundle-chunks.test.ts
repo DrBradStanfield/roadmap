@@ -10,11 +10,18 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { build, type Rollup } from 'vite';
 import { gzipSync } from 'node:zlib';
+import postcss from 'postcss';
 import siteChat from './vite.config.site-chat';
 
 // About 16 KB today; it was 93 KB (17.5 KB gzip) when it was the whole widget sheet.
 const CEILING_BYTES = 20_000;
 // The tool's own selector families: none of them is drawn by the chat.
+// Read with no fallback, and defined in neither the chat's sheet nor the tool's (so unset before this
+// sheet was cut down too): listed so a new one fails here. Behaviour left as it was.
+const UNSET_TOKENS = ['--color-bg-light', '--color-border'];
+// Words an `animation` shorthand may hold that are not a keyframes name.
+const ANIMATION_WORDS = new Set(['none', 'infinite', 'ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear', 'step-start', 'step-end',
+  'forwards', 'backwards', 'both', 'normal', 'reverse', 'alternate', 'alternate-reverse', 'running', 'paused', 'initial', 'inherit', 'unset']);
 const TOOL_ONLY = ['bt-', 'mh-', 'alr-', 'suggestion', 'supplement', 'history-', 'review-', 'upload-', 'section-card', 'screening-', 'about-', 'hr-sync', 'hr-hero', 'stat-'];
 
 // The build cannot depend on the time zone, so CI runs it on the UTC leg only (ci.yml ZONE_FREE_TESTS, TA-W13).
@@ -77,6 +84,27 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the chat bundle as buil
       }
       // The tokens the chat reads.
       expect(css).toMatch(/:root\{[^}]*--color-brand-text:\s*#007c6a/);
+    });
+
+    it('every animation it names has its @keyframes in the same sheet', () => {
+      const root = postcss.parse(css);
+      const keyframes = new Set<string>();
+      root.walkAtRules(/keyframes$/, (r) => { keyframes.add(r.params); });
+      const used = new Set<string>();
+      root.walkDecls(/^(-webkit-)?animation(-name)?$/, (d) => {
+        for (const part of d.value.replace(/\([^)]*\)/g, '').split(',')) {
+          for (const word of part.trim().split(/\s+/)) if (/^-?[a-z_][\w-]*$/i.test(word) && !ANIMATION_WORDS.has(word)) used.add(word);
+        }
+      });
+      expect(used.size).toBeGreaterThan(0);
+      expect([...used].filter((name) => !keyframes.has(name))).toEqual([]);
+    });
+
+    it('every token it reads with no fallback is set in the same sheet, but for the known unset ones', () => {
+      const set = new Set<string>();
+      postcss.parse(css).walkDecls(/^--/, (d) => { set.add(d.prop); });
+      const bare = new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]));
+      expect([...bare].filter((t) => !set.has(t)).sort()).toEqual(UNSET_TOKENS);
     });
   });
 });

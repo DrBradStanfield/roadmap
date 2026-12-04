@@ -99,6 +99,13 @@
   to { opacity: 1; transform: translateY(-50%) scale(1); }
 }
 
+/* A message's entrance, shared with the form's medication steps (skeleton-upload.css): here, so
+   the chat's own sheet (chat-styles.css) carries it to store pages (US-15 AC99). */
+@keyframes step-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* Header */
 
 .chat-header {
