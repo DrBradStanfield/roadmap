@@ -1,12 +1,51 @@
 // What every card builder reads (untangle lead A2-2): generateSuggestions
 // (suggestions.ts) builds it once per plan, and each suggestions-<domain>.ts
 // builder takes it and returns its own cards. Builders never write to it.
-import type { HealthResults, ScreeningInputs, SuggestionInputs } from './types';
+// The small helpers more than one builder reads live here too.
+import type { HealthResults, MedicationInputs, ScreeningInputs, SuggestionInputs } from './types';
+import { formatValue, type Comparator, type LimitField } from './lab-limits';
+import type { UnitSystem, MetricType } from './units';
+import { getDisplayLabel } from './units-display';
+import type { LipidMarker } from './suggestions-lipids';
+
+/** Read-only all the way down, so a builder that writes to a record it was given does not compile. */
+type DeepReadonly<T> = T extends (...args: never[]) => unknown ? T : T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 
 export interface SuggestionContext {
-  readonly inputs: SuggestionInputs;
-  readonly results: HealthResults;
-  readonly screenings?: ScreeningInputs;
+  readonly inputs: DeepReadonly<SuggestionInputs>;
+  readonly results: DeepReadonly<HealthResults>;
+  readonly medications?: DeepReadonly<MedicationInputs>;
+  readonly screenings?: DeepReadonly<ScreeningInputs>;
   /** The moment screening due dates are measured against (US-31 AC11). */
   readonly now: Date;
+  /** Resolve effective unit system for a given metric (per-field override or global default) */
+  readonly us: (metric: MetricType) => UnitSystem;
+  /** An input as the plan prints it: a result printed as a limit shows its bound (US-12 AC20). */
+  readonly shown: (field: LimitField, metric: MetricType, value: number) => string;
+  /** A checklist line for a test saved as a limit with no graded value: held, not missing (US-12 AC20). */
+  readonly limitLine: (label: string, field: LimitField, metric: MetricType) => string[];
+  /** An input in SI with no unit, or its limit's text. */
+  readonly bare: (field: LimitField, value: number) => string;
+  /** The plan's one lipid marker (ApoB > non-HDL > LDL-c), or null with no lipid on record. */
+  readonly lipidMarker: LipidMarker | null;
+}
+
+/** Format a metric value with its display unit, e.g. "5.7%", "39 mmol/mol" or a limit's "< 39 mmol/mol" (US-12 AC20). */
+export function fmtMetric(metricType: MetricType, value: number, us: UnitSystem, comparator?: Comparator): string {
+  return `${formatValue(metricType, value, us, comparator)} ${getDisplayLabel(metricType, us)}`;
+}
+
+/** Weight is a concern: Overweight or Obese. getBMICategory counts BMI 25–29.9 with a waist-to-height
+ *  ratio under 0.5 as Normal, and with no waist as Overweight. The weight-medicine trigger, the alcohol card
+ *  and the Lp(a) checklist read it (US-07 AC28). */
+export function isBmiElevated(category: string | undefined): boolean {
+  return category !== undefined && category !== 'Normal' && category !== 'Underweight';
+}
+
+/**
+ * Whether the plan shows medicine cards (US-07 AC6): only for a known age of
+ * 18 or over. The plan and the form's medication sections both read this.
+ */
+export function medicinesShown(results: Pick<HealthResults, 'age' | 'knownMinor'>): boolean {
+  return results.age !== undefined && !results.knownMinor;
 }
