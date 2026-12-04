@@ -1,20 +1,20 @@
 // @vitest-environment jsdom
 /**
- * US-15 AC53: the store-wide chat bubble shows on a phone. `site-chat.tsx`
- * imports the widget's `styles.css`, so a phone rule written for the widget's
- * own floating button also lands on every storefront page through
- * `health-site-chat.css`. jsdom ignores media queries, so this test applies
+ * US-15 AC53: the store-wide chat bubble shows on a phone. The chat's own sheet,
+ * `chat-styles.css` (US-15 AC99), shares the widget's chat files, so a phone rule
+ * written for the widget's own floating button also lands on every storefront
+ * page through `health-site-chat.css`. jsdom ignores media queries, so this test applies
  * the stylesheet's rules itself: every rule that matches the mounted bubble
  * and whose media query holds at the given width decides its `display`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
-import { STYLES_TEXT } from './testing/styles-text';
+import { CHAT_STYLES_TEXT } from './testing/styles-text';
 
 vi.mock('./lib/sentry', () => ({ initSentry: vi.fn() }));
 vi.mock('./components/ChatSection', () => ({ ChatSection: () => null }));
 
-const css = STYLES_TEXT;
+const css = CHAT_STYLES_TEXT;
 
 /** Whether a media query holds on a touch screen `width` px wide (phones are coarse, no hover). */
 function mediaHolds(query: string, width: number): boolean {

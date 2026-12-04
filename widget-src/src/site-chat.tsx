@@ -17,7 +17,7 @@ import { loadGuestInputs } from './lib/storage';
 import { setAssistantName, resolveChatArticle } from './lib/assistant-config';
 import { resolveAssistantName, resolveChatSurface, resolveLoggedIn } from './lib/host-page';
 import { initSentry } from './lib/sentry';
-import './styles.css';
+import './chat-styles.css';
 
 initSentry();
 

@@ -139,12 +139,8 @@
   }
 }
 
-/* Step/element entrance animation (medication steps, inline save button) */
-@keyframes step-enter {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
+/* Step/element entrance animation (medication steps, inline save button); its
+   @keyframes step-enter lives in chat-panel.css, which the chat's own sheet also carries. */
 .med-step-enter {
   animation: step-enter 0.25s ease-out;
 }
