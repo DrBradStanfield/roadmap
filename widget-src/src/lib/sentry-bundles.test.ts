@@ -62,6 +62,12 @@ describe('production Sentry bundle filters', () => {
     pages + 'health-upload-pdf-extract.js', // US-12 AC33: the upload bundle's lazy PDF chunk
   ])('accepts our Pages asset shape %s', url => expect(accepted(url)).toBe(true));
 
+  // US-12 AC33: after a failed fetch the bundle and its PDF chunk load again under a ?retry= URL.
+  it.each([
+    extension + 'health-upload.js?retry=1', extension + 'health-upload-pdf-extract.js?retry=2',
+    pages + 'health-upload.js?retry=1', pages + 'health-upload-pdf-extract.js?retry=3',
+  ])('accepts the retry URL %s', url => expect(accepted(url)).toBe(true));
+
   it.each([
     extension + 'upcart-bundle.js', extension + 'health-tool.js',
     extension + 'health-plan-v2.js.attacker.js',

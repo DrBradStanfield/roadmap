@@ -5,8 +5,6 @@
 import { WITH_RESOLVERS_PREFIX } from './promise-with-resolvers'; // must precede pdfjs-dist
 import * as pdfjsLib from 'pdfjs-dist';
 import workerCode from 'pdfjs-dist/build/pdf.worker.min.mjs?raw';
-import { IMPORT_LIMITS } from '@roadmap/health-core/import-hints';
-import { cutText } from './cut-text';
 
 // Inline the pdf.js worker as a blob URL so it works from any CDN origin.
 // The ?raw import inlines the worker source at build time.
@@ -21,6 +19,15 @@ const MAX_RENDER_SIDE = 2000;
 /** 1.5x, or less when 1.5x would put a side past MAX_RENDER_SIDE: a photo saved as a PDF has a page as large as its pixels. */
 const renderScale = ({ width, height }: { width: number; height: number }) => Math.min(1.5, MAX_RENDER_SIDE / Math.max(width, height));
 
+/** The read's limits, from the caller (pdf-read-rules.ts): this chunk imports nothing the upload bundle holds (US-12 AC33). */
+export interface PdfReadRules {
+  /** Pages read; more are counted as truncated (AC9). */
+  maxPages: number;
+  /** A text page's characters, its label included (AC13). */
+  maxPageChars: number;
+  cutText: (text: string, max: number) => string;
+}
+
 export interface PageContent {
   type: 'text' | 'image';
   content: string;
@@ -34,21 +41,21 @@ export interface PageContent {
  * `truncated`: the PDF had more pages than the website reads (US-12 AC9), or
  * a page's text ran past the server's text-page cap and was cut (AC13).
  */
-export async function extractFromPdf(file: File, signal?: AbortSignal): Promise<{ pages: PageContent[]; truncated: boolean }> {
+export async function extractFromPdf(file: File, rules: PdfReadRules, signal?: AbortSignal): Promise<{ pages: PageContent[]; truncated: boolean }> {
   const arrayBuffer = await file.arrayBuffer();
   if (signal?.aborted) throw new Error('stopped'); // not throwIfAborted: Safari before 15.4 lacks it
   // pdf.js starts a worker for each document: release it once read or failed (AC7a), or when the read is stopped (AC7b).
   const task = pdfjsLib.getDocument({ data: arrayBuffer });
   signal?.addEventListener('abort', () => void task.destroy(), { once: true });
   try {
-    return await readPdf(await task.promise);
+    return await readPdf(await task.promise, rules);
   } finally {
     await task.destroy();
   }
 }
 
-async function readPdf(pdf: pdfjsLib.PDFDocumentProxy): Promise<{ pages: PageContent[]; truncated: boolean }> {
-  const pageCount = Math.min(pdf.numPages, IMPORT_LIMITS.websitePdfPages);
+async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars, cutText }: PdfReadRules): Promise<{ pages: PageContent[]; truncated: boolean }> {
+  const pageCount = Math.min(pdf.numPages, maxPages);
   const pages: PageContent[] = [];
   let cut = false;
 
@@ -64,7 +71,7 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy): Promise<{ pages: PageCon
 
     if (text.length > TEXT_THRESHOLD) {
       const label = `[Page ${i}/${pdf.numPages}]\n`;
-      const kept = cutText(text, IMPORT_LIMITS.websiteTextPageChars - label.length);
+      const kept = cutText(text, maxPageChars - label.length);
       cut ||= kept.length < text.length;
       pages.push({ type: 'text', content: label + kept });
     } else {
