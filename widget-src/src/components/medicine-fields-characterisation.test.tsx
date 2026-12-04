@@ -11,12 +11,11 @@
 import { createHash } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { medicationForm } from '@roadmap/health-core/medication-form';
+import { lipidCascadeOn, medicationForm, weightCascadeOn } from '@roadmap/health-core/medication-form';
 import { medicationsToInputs, type ApiMedication } from '@roadmap/health-core/mappings';
 import type { FormSection } from '@roadmap/health-core/input-form';
 import type { LipidMarker, WeightMedicationTrigger } from '@roadmap/health-core/suggestions';
-import { LipidMedications } from './LipidMedications';
-import { WeightMedications } from './WeightMedications';
+import { MedicationSection } from './MedicationSection';
 import type { Placement } from './MyHealth';
 
 afterEach(cleanup);
@@ -80,16 +79,40 @@ it('US-30 AC15: every medicine field drawn, and every write it sends, is as on m
       const medications = rows([...s, ...e, ...x, ...p, ...b]);
       const [section] = medicationForm(medicationsToInputs(medications), { lipidMarker: marker, weightMedTrigger: off, bmi: undefined, hasLipidInput: true, hasWeightInput: false, unitFor: () => 'si' });
       table[`lipid ${marker ? 'cascade' : 'flat'}: ${name([...s, ...e, ...x, ...p, ...b])}`] = drawn(write => render(
-        <LipidMedications place={placement(section)} writeMedication={write} medications={medications} lipidMarker={marker} intro={section.intro}/>).container);
+        <MedicationSection place={placement(section)} writeMedication={write} medications={medications} cascade={lipidCascadeOn(marker)} section={section}/>).container);
     }
   for (const trigger of WEIGHT.trigger) for (const g of WEIGHT.glp1) for (const x of WEIGHT.escalation) for (const s of WEIGHT.sglt2i) for (const m of WEIGHT.metformin) {
     const medications = rows([...g, ...x, ...s, ...m]);
     const [section] = medicationForm(medicationsToInputs(medications), { lipidMarker: null, weightMedTrigger: trigger, bmi: 31.6, hasLipidInput: false, hasWeightInput: true, unitFor: () => 'si' });
     table[`weight ${trigger.on ? 'cascade' : 'flat'}: ${name([...g, ...x, ...s, ...m])}`] = drawn(write => render(
-      <WeightMedications place={placement(section)} writeMedication={write} medications={medications} weightMedTrigger={trigger} intro={section.intro}/>).container);
+      <MedicationSection place={placement(section)} writeMedication={write} medications={medications} cascade={weightCascadeOn(trigger)} section={section}/>).container);
   }
   expect(Object.keys(table)).toHaveLength(2 * 7 * 4 * 3 * 2 * 2 + 2 * 6 * 3 * 4 * 3);
   await expect(JSON.stringify(table, null, 1)).toMatchFileSnapshot('./__snapshots__/medicine-fields.json');
+});
+
+// The read: a section unlike any the plan builds draws exactly as it is described, so the words, options and
+// order come from the descriptor, not from the component.
+it('US-30 AC15: draws the questions, words, options and order the section holds', () => {
+  const choice = (key: string, label: string, hint?: string) => ({ kind: 'choice' as const, key, label, ...(hint ? { hint } : null),
+    options: [{ value: 'b', label: `${label} B` }, { value: 'a', label: `${label} A` }], value: 'a' });
+  const section: FormSection = { id: 'weight-medications', title: 'Section title', intro: 'Section intro', groups: [
+    { id: 'metformin', title: '', notes: [], fields: [choice('metformin', 'Third label', 'Third hint')] },
+    { id: 'glp1', title: '', notes: [], fields: [choice('glp1', 'First label'), choice('glp1_dose', 'Dose label')] },
+  ] };
+  const write = vi.fn();
+  const { container } = render(<MedicationSection place={placement(section)} writeMedication={write} medications={[]} cascade={true} section={section}/>);
+  expect(container.querySelector('h4')!.textContent).toBe('Section title');
+  expect(container.querySelector('.health-section-desc')!.textContent).toBe('Section intro');
+  expect([...container.querySelectorAll('label')].map(l => l.textContent)).toEqual(['Third label', 'First label']);
+  expect([...container.querySelectorAll('.med-step-hint')].map(p => p.textContent)).toEqual(['Third hint']);
+  expect([...container.querySelectorAll('select')].map(s => [s.id, s.value, [...s.options].map(o => o.textContent)])).toEqual([
+    ['metformin', 'a', ['Third label B', 'Third label A']],
+    ['glp1-name', 'a', ['First label B', 'First label A']],
+    ['glp1-dose', 'a', ['Dose label B', 'Dose label A']],
+  ]);
+  fireEvent.change(container.querySelector('#glp1-dose')!, { target: { value: 'b' } });
+  expect(write.mock.calls.map(c => c.slice(1))).toEqual([[true, 'glp1_dose', 'b']]);
 });
 
 /** A few states in full, readable, so a reviewer sees what the hashes stand for. */
@@ -101,9 +124,9 @@ it('US-30 AC15: three states drawn in full, as on main', async () => {
   const [flat] = medicationForm(medicationsToInputs(weightRows), { lipidMarker: null, weightMedTrigger: off, bmi: 31.6, hasLipidInput: false, hasWeightInput: true, unitFor: () => 'si' });
   const full = (container: HTMLElement) => [container.innerHTML, ...[...container.querySelectorAll('select')].map(s => `<!-- ${s.id}=${s.value} -->`)].join('\n');
   const html = [
-    full(render(<LipidMedications place={placement(lipid)} writeMedication={vi.fn()} medications={lipidRows} lipidMarker={ldl} intro={lipid.intro}/>).container),
-    full(render(<WeightMedications place={placement(cascade)} writeMedication={vi.fn()} medications={weightRows} weightMedTrigger={on} intro={cascade.intro}/>).container),
-    full(render(<WeightMedications place={placement(flat)} writeMedication={vi.fn()} medications={weightRows} weightMedTrigger={off} intro={flat.intro}/>).container),
+    full(render(<MedicationSection place={placement(lipid)} writeMedication={vi.fn()} medications={lipidRows} cascade={lipidCascadeOn(ldl)} section={lipid}/>).container),
+    full(render(<MedicationSection place={placement(cascade)} writeMedication={vi.fn()} medications={weightRows} cascade={weightCascadeOn(on)} section={cascade}/>).container),
+    full(render(<MedicationSection place={placement(flat)} writeMedication={vi.fn()} medications={weightRows} cascade={weightCascadeOn(off)} section={flat}/>).container),
   ];
   await expect(html.join('\n\n').replace(/></g, '>\n<')).toMatchFileSnapshot('./__snapshots__/medicine-fields-full.html');
 });
