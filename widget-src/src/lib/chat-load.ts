@@ -1,63 +1,81 @@
 /**
- * The store-wide bubble's chat code, loaded on intent or on the bubble's first press
- * (US-15 AC98), as one state changed only by `transition`. Web only: the iPhone app
- * has no bubble and loads no code on demand.
+ * The storefront chat's code, loaded once per page on the bubble's intent or press or for
+ * the panel (US-15 AC98), as one state changed only by `transition`. Web only: the iPhone
+ * app has no bubble and loads no code on demand.
  *
- * - idle: drawn, nothing loaded.
- * - warming: a pointer or focus came to the bubble, so the load started; no press yet.
- * - loading: pressed, waiting for the code; the bubble shows it is busy. It keeps what had
- *   the focus at the press, so the chat takes the focus on opening only if that has not
- *   moved since (a person who moved on is not pulled back).
- * - failed: the last load failed; only a press tries again, so hovering does not retry.
+ * - idle: nothing asked for yet.
+ * - loading: a load is on its way. `want` says what waits for it: the panel, and a press
+ *   (with what had the focus then). A waiting press shows the bubble busy. `failures` counts
+ *   the loads that failed before; it is this load's attempt number.
+ * - failed: the last load failed (or the chat could not be made). What waited is kept for the panel, not
+ *   for a press: busy clears and the bubble is usable; hovering does not retry, a press does.
  * - ready: loaded; each press opens the chat at once.
+ *
+ * Whether the chat is open is not here: while it is open the bubble is off the page, so it
+ * cannot be pressed (the loader reads that from the DOM to re-measure the bubble's lift).
  */
-export type ChatLoad<Chat, Focus> =
-  | { kind: 'idle' }
-  | { kind: 'warming' }
-  | { kind: 'loading'; focus: Focus }
-  | { kind: 'failed' }
-  | { kind: 'ready'; chat: Chat };
-
-export type ChatLoadEvent<Chat, Focus> =
-  | { type: 'intent' }
-  | { type: 'press'; focus: Focus }
-  | { type: 'loaded'; chat: Chat; focus: Focus }
-  | { type: 'failed' };
-
-/** What the loader does after a step: start the load, open the chat (taking the focus or not), or nothing. */
-export type ChatLoadEffect = { type: 'load' } | { type: 'open'; takeFocus: boolean } | null;
-
-type Step<Chat, Focus> = { state: ChatLoad<Chat, Focus>; effect: ChatLoadEffect };
-
-export function transition<Chat, Focus>(state: ChatLoad<Chat, Focus>, event: ChatLoadEvent<Chat, Focus>): Step<Chat, Focus> {
-  const same = { state, effect: null };
-  switch (state.kind) {
-    case 'idle':
-      if (event.type === 'intent') return { state: { kind: 'warming' }, effect: { type: 'load' } };
-      if (event.type === 'press') return { state: { kind: 'loading', focus: event.focus }, effect: { type: 'load' } };
-      return same;
-    case 'warming':
-      if (event.type === 'press') return { state: { kind: 'loading', focus: event.focus }, effect: null };
-      if (event.type === 'loaded') return { state: { kind: 'ready', chat: event.chat }, effect: null };
-      if (event.type === 'failed') return { state: { kind: 'failed' }, effect: null };
-      return same;
-    case 'loading':
-      if (event.type === 'loaded') {
-        return { state: { kind: 'ready', chat: event.chat }, effect: { type: 'open', takeFocus: event.focus === state.focus } };
-      }
-      if (event.type === 'failed') return { state: { kind: 'failed' }, effect: null };
-      return same;
-    case 'failed':
-      if (event.type === 'press') return { state: { kind: 'loading', focus: event.focus }, effect: { type: 'load' } };
-      return same;
-    case 'ready':
-      return event.type === 'press' ? { state, effect: { type: 'open', takeFocus: true } } : same;
-  }
+export interface Want<Focus> {
+  panel: boolean;
+  press: { focus: Focus } | null;
 }
 
-/** The chunk `file` beside the entry at `entryUrl` (any query or hash dropped), under `?retry=n`: a
- *  browser keeps a failed module URL failed, so a retry needs a new one. String-built, since Vite
- *  would bundle a `new URL(…, import.meta.url)`. */
-export function retryUrl(entryUrl: string, file: string, n: number): string {
-  return `${entryUrl.replace(/[^/?#]*([?#].*)?$/, '')}${file}?retry=${n}`;
+export type ChatLoad<Code, Focus> =
+  | { kind: 'idle' }
+  | { kind: 'loading'; failures: number; want: Want<Focus> }
+  | { kind: 'failed'; failures: number; panel: boolean }
+  | { kind: 'ready'; code: Code };
+
+export type ChatLoadEvent<Code, Focus> =
+  | { type: 'intent' }
+  | { type: 'press'; focus: Focus }
+  | { type: 'panel' }
+  | { type: 'cancel' } // Escape on the bubble while a press waits
+  | { type: 'loaded'; code: Code; focus: Focus }
+  | { type: 'failed' };
+
+/** What the loader does after a step, in order. `report`: the load landed after `failures` failed ones. */
+export type ChatLoadEffect =
+  | { type: 'load'; attempt: number }
+  | { type: 'mount-panel' }
+  | { type: 'open' }
+  | { type: 'report'; failures: number; by: 'bubble' | 'panel' };
+
+type Step<Code, Focus> = { state: ChatLoad<Code, Focus>; effects: ChatLoadEffect[] };
+
+const NOTHING: Want<never> = { panel: false, press: null };
+
+export function transition<Code, Focus>(state: ChatLoad<Code, Focus>, event: ChatLoadEvent<Code, Focus>): Step<Code, Focus> {
+  const same = { state, effects: [] };
+  const load = (failures: number, want: Want<Focus>): Step<Code, Focus> =>
+    ({ state: { kind: 'loading', failures, want }, effects: [{ type: 'load', attempt: failures }] });
+  switch (state.kind) {
+    case 'idle':
+      if (event.type === 'intent') return load(0, NOTHING);
+      if (event.type === 'press') return load(0, { panel: false, press: { focus: event.focus } });
+      if (event.type === 'panel') return load(0, { panel: true, press: null });
+      return same;
+    case 'loading': {
+      const { want, failures } = state;
+      // The first press's focus is kept; more presses wait for the same load.
+      if (event.type === 'press' && !want.press) return { state: { ...state, want: { ...want, press: { focus: event.focus } } }, effects: [] };
+      if (event.type === 'panel') return { state: { ...state, want: { ...want, panel: true } }, effects: [] };
+      if (event.type === 'cancel') return { state: { ...state, want: { ...want, press: null } }, effects: [] };
+      if (event.type === 'failed') return { state: { kind: 'failed', failures: failures + 1, panel: want.panel }, effects: [] };
+      if (event.type === 'loaded') {
+        const effects: ChatLoadEffect[] = [];
+        if (want.panel) effects.push({ type: 'mount-panel' });
+        // A press opens only if the focus is still where it was: a person who moved on would get a
+        // chat they cannot find (it has no focus trap, and Escape works only inside it).
+        if (want.press && want.press.focus === event.focus) effects.push({ type: 'open' });
+        if (failures > 0) effects.push({ type: 'report', failures, by: want.press || !want.panel ? 'bubble' : 'panel' });
+        return { state: { kind: 'ready', code: event.code }, effects };
+      }
+      return same;
+    }
+    case 'failed':
+      if (event.type === 'press') return load(state.failures, { panel: state.panel, press: { focus: event.focus } });
+      return same;
+    case 'ready':
+      return event.type === 'press' ? { state, effects: [{ type: 'open' }] } : same;
+  }
 }

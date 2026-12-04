@@ -309,7 +309,7 @@
   .chat-fab-label {
     display: none;
   }
-  /* (The sticky add-to-cart lift is handled at every width by useFabLift in
+  /* (The sticky add-to-cart lift is handled at every width by liftFab in
      lib/fab-lift.ts via --chat-fab-bottom — a CSS bottom here would override
      the animated variable and freeze the FAB.) */
   /* Hide FAB on the roadmap page — inline embed already provides chat */

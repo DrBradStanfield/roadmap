@@ -67,7 +67,7 @@ describe('US-15 AC97: one chat bundle for both chat blocks', () => {
     expect(config).toContain("entryFileNames: 'health-site-chat.js'");
     // AC98: the loader's retry asks for the chunk by name; the name is chat-bundle.ts's under chunkFileNames.
     expect(config).toContain("chunkFileNames: 'health-site-chat-[name].js'");
-    expect(readFileSync(resolve(__dirname, 'chat-loader.ts'), 'utf8')).toContain("const CHAT_CHUNK = 'health-site-chat-chat-bundle.js';");
+    expect(readFileSync(resolve(__dirname, 'chat-import.ts'), 'utf8')).toContain("const CHAT_CHUNK = 'health-site-chat-chat-bundle.js';");
     expect(config).toContain("base: './'");
     const blocks = resolve(__dirname, '../../extensions/health-tool-widget/blocks');
     for (const block of ['chat-embed.liquid', 'chatbot-embed.liquid']) {
