@@ -923,7 +923,7 @@ Stage 1 and 2 include conditional extra paragraphs:
 
 ## 4b. Dietary Interventions for Elevated Lipids (`lipid-diet`)
 
-Source: `suggestions.ts` (nutrition section) + `evidence.ts`
+Source: `suggestions-lifestyle.ts` (nutrition section) + `evidence.ts`
 
 ### Trigger
 
@@ -967,7 +967,7 @@ Beans, lentils, chickpeas, and mixed vegetables — high in soluble fibre but al
 
 ## 5. Cholesterol Medication Cascade
 
-Source: `suggestions.ts` (lipids section) + `medication-cascades.ts` (`lipidCascade`, the step decisions) + `types.ts` (statin helpers)
+Source: `suggestions-lipids.ts` (lipids section) + `medication-cascades.ts` (`lipidCascade`, the step decisions) + `types.ts` (statin helpers)
 
 ### Trigger
 
@@ -1061,7 +1061,7 @@ Atorvastatin and simvastatin are fat-soluble; higher doses carry more myopathy r
 
 ## 6. Weight & Diabetes Medication Cascade
 
-Source: `suggestions.ts` (`weightMedicationTrigger`, weight section) + `medication-cascades.ts` (`weightCascade`, the step decisions) + `types.ts` (GLP-1 helpers)
+Source: `suggestions-metabolic.ts` (`weightMedicationTrigger`, weight section) + `medication-cascades.ts` (`weightCascade`, the step decisions) + `types.ts` (GLP-1 helpers)
 
 ### Trigger (`weightMedicationTrigger`)
 
@@ -1180,7 +1180,7 @@ Options: `'none'`, `'ir_500'` through `'ir_2000'`, `'xr_500'` through `'xr_2000'
 
 ## 8. Cancer Screening
 
-Source: `suggestions.ts` (screening section) + `types.ts` (intervals/follow-up)
+Source: `suggestions-screening.ts` (screening section) + `types.ts` (intervals/follow-up)
 
 ### Eligibility by Age & Sex
 
@@ -1280,7 +1280,7 @@ Result-based intervals:
 
 ## 9. Skin Health; Supplements (separate groups)
 
-Source: `suggestions.ts`
+Source: `suggestions-supplements.ts`
 
 ### Skin Health (adults, like the whole plan)
 
@@ -1305,7 +1305,7 @@ adds a product block (`us-products.ts`) for a known adult in the US: MicroVitami
 the micronutrient base, creatine, collagen, lutein and zeaxanthin and TMG cards; Sleep
 on the sleep card; none on omega-3 or fiber; one ownership line under the section. On
 three cards the overlay also swaps in a US text, kept beside the generic one in maps
-keyed by card id (`US_SUPPLEMENT_DESCRIPTIONS` in suggestions.ts,
+keyed by card id (`US_SUPPLEMENT_DESCRIPTIONS` in suggestions-supplements.ts,
 `US_SUPPLEMENT_REFERENCES` in evidence.ts; the keys lost their `-us` suffix on
 2026-11-01, a rename only, with no text changed), so no disease outcome sits beside a named
 product: `supplement-micronutrient-base` drops the WHO 2026 dementia sentences and

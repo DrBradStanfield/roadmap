@@ -7,6 +7,7 @@ import { formatValue, type Comparator, type LimitField } from './lab-limits';
 import type { UnitSystem, MetricType } from './units';
 import { getDisplayLabel } from './units-display';
 import type { LipidMarker } from './suggestions-lipids';
+import type { WeightMedicationTrigger } from './suggestions-metabolic';
 
 /** Read-only all the way down, so a builder that writes to a record it was given does not compile. */
 type DeepReadonly<T> = T extends (...args: never[]) => unknown ? T : T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
@@ -14,6 +15,8 @@ type DeepReadonly<T> = T extends (...args: never[]) => unknown ? T : T extends o
 export interface SuggestionContext {
   readonly inputs: DeepReadonly<SuggestionInputs>;
   readonly results: DeepReadonly<HealthResults>;
+  /** The plan's unit system (the sunscreen card picks its product by it). */
+  readonly unitSystem: UnitSystem;
   readonly medications?: DeepReadonly<MedicationInputs>;
   readonly screenings?: DeepReadonly<ScreeningInputs>;
   /** The moment screening due dates are measured against (US-31 AC11). */
@@ -26,8 +29,17 @@ export interface SuggestionContext {
   readonly limitLine: (label: string, field: LimitField, metric: MetricType) => string[];
   /** An input in SI with no unit, or its limit's text. */
   readonly bare: (field: LimitField, value: number) => string;
+  /** A current eGFR of 45 or more: the potassium card, the salt substitute line and the blood pressure cards read it (US-07 AC8, AC13). */
+  readonly potassiumSafe: boolean;
   /** The plan's one lipid marker (ApoB > non-HDL > LDL-c), or null with no lipid on record. */
   readonly lipidMarker: DeepReadonly<LipidMarker> | null;
+  /** The weight and diabetes medicine trigger (US-06 AC6). Shallow read-only: card-wording.ts takes its reasons as string[]. */
+  readonly weightMeds: WeightMedicationTrigger;
+}
+
+/** Join a list the way the plan writes it: "a, b and c". */
+export function joinWithAnd(items: string[]): string {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
 /** Format a metric value with its display unit, e.g. "5.7%", "39 mmol/mol" or a limit's "< 39 mmol/mol" (US-12 AC20). */
