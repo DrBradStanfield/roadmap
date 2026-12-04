@@ -53,6 +53,7 @@ vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: v
 import { HealthTool } from './HealthTool';
 import { findReviewValue } from '../testing/import-review';
 import { uploadStub } from '../testing/upload-stub';
+import { loadUploadWindow } from '../testing/upload-window';
 
 /** A synthetic report: one LDL, a value the record does not hold. */
 const extraction = { result: { classification: 'lab_report', document: null, reportDate: '2024-06-01', values: [{ metric: 'ldl', valueSI: 3.9, displayValue: 3.9, displayUnit: 'mmol/L', confidence: 'high' }], additionalValues: [] } };
@@ -296,6 +297,9 @@ const writers: Record<string, Writer> = {
     written: file => [...file.measurements, ...file.labValues].filter(v => JSON.stringify(v).includes('2025-12-01')),
   },
 };
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-16 AC2d: a save asked from the old tree, after the erase is read but before the new tree is on screen, is refused', () => {
   it.each(Object.keys(writers))('%s', async name => {

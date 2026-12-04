@@ -104,6 +104,7 @@ import { addPressure, trackLiveRefresh, stopLiveRefresh, showTables } from '../t
 import { openSettings } from '../testing/settings';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { uploadStub } from '../testing/upload-stub';
+import { loadUploadWindow } from '../testing/upload-window';
 
 configure({ asyncUtilTimeout: 5000 });
 
@@ -160,6 +161,9 @@ const DOCUMENT_LINKS = ['.doc-lightbox-content a[href]'];
 const leaks = () => recordTextInAttributes(document.body, LOOKED_FOR, DOCUMENT_LINKS);
 const shown = (word: string) => expect(document.body.textContent).toContain(word);
 const settle = (ms = 20) => act(async () => { await new Promise(r => setTimeout(r, ms)); });
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-09 AC7l: the record\'s own text sits in no attribute on any main screen', () => {
   it('desktop: My data rows and grids, every value page, My health, a document, Settings and the chat', async () => {
