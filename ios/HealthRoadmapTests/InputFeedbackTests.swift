@@ -96,7 +96,55 @@ final class InputFeedbackTests: XCTestCase {
         XCTAssertEqual(corrected.filter { $0["status"] as? String == "entered-in-error" }.compactMap { $0["value"] as? Double }, [128.4])
     }
 
+    /// A correction saved as it opened writes nothing: both halves go back at their stored values.
+    func testAnUntouchedCorrectionWritesNoRow_US03_AC14() async throws {
+        let store = try store()
+        await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 128.4, diastolic: 82, day: "2026-10-20", replace: false)))
+        let before = try pressureRows(store)
+        let chart = await store.chart(for: MyData.bloodPressure)
+        let row = try XCTUnwrap(chart?.history.rows.first { $0.isActive && $0.day == "2026-10-20" })
+        let opened = BloodPressureSheet.start(row)
+        let pair = try XCTUnwrap(BloodPressureSheet.pair(systolic: opened.systolic, diastolic: opened.diastolic, opened: row))
+        await XCTAssertSaved(await store.apply(.bloodPressure(systolic: pair.systolic, diastolic: pair.diastolic, day: row.day, replace: true, seenIds: row.pairIds ?? [])))
+        XCTAssertEqual(try pressureRows(store).count, before.count, "no row written")
+    }
+
+    /// A day holding one half: the sheet opens with it and an empty other box, and Save waits for it.
+    func testAOneHalfRowOpensWithAnEmptyBox_US03_AC14() {
+        let row = MetricHistory.Row(id: "r", value: "130/–", day: "2026-10-20", status: "active", current: false, correction: false, systolic: "130", diastolic: nil, systolicValue: 130.4, diastolicValue: nil)
+        let opened = BloodPressureSheet.start(row)
+        XCTAssertEqual(opened.systolic, "130")
+        XCTAssertEqual(opened.diastolic, "")
+        XCTAssertNil(BloodPressureSheet.pair(systolic: opened.systolic, diastolic: opened.diastolic, opened: row), "Save waits for the other half")
+        let pair = BloodPressureSheet.pair(systolic: opened.systolic, diastolic: "80", opened: row)
+        XCTAssertEqual(pair?.systolic, 130.4, "the stored half as stored")
+        XCTAssertEqual(pair?.diastolic, 80)
+    }
+
+    /// An older engine's payload, with none of the new fields, still reads; the fields are nil.
+    func testAnOlderEnginesPayloadReads_US03_AC14_US02_AC19() throws {
+        let range = try JSONDecoder().decode(MyData.InputRange.self, from: Data(#"{"min": 40, "max": 200}"#.utf8))
+        XCTAssertNil(range.above)
+        XCTAssertNil(range.below)
+        XCTAssertNil(range.minExclusive)
+        XCTAssertNil(range.refusal(250), "no words, no line while typing")
+        let row = try JSONDecoder().decode(MetricHistory.Row.self, from: Data(#"{"id": "r", "value": "128/82", "day": "2026-10-20", "status": "active", "current": true, "correction": false, "systolic": "128", "diastolic": "82"}"#.utf8))
+        XCTAssertNil(row.systolicValue)
+        XCTAssertNil(row.diastolicValue)
+        XCTAssertEqual(BloodPressureSheet.pair(systolic: "128", diastolic: "82", opened: row)?.systolic, 128, "sent as printed")
+    }
+
     // MARK: US-02 AC19
+
+    /// A range whose bottom is refused itself: 0 mmol/L LDL gets the engine's "Must be above" words.
+    func testAnExclusiveBottomRefusesTheBottomItself_US02_AC19() throws {
+        let store = try store()
+        let ldl = try XCTUnwrap(store.inputRange(for: "ldl", in: "si"))
+        XCTAssertEqual(ldl.minExclusive, true)
+        XCTAssertEqual(ldl.refusal(0), "Must be above 0 mmol/L")
+        XCTAssertNil(ldl.refusal(0.1))
+        XCTAssertEqual(ValueEntrySheet.footer(nil, text: "0", range: ldl, editing: true), "Must be above 0 mmol/L")
+    }
 
     func testTheRangeWordsShowWhileTyping_US02_AC19() throws {
         let store = try store()
