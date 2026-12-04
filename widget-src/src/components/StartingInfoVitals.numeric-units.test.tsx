@@ -14,8 +14,8 @@ afterEach(() => { cleanup(); localStorage.clear(); });
 const cases = [
   ['Weight', 'weight', 'draft', '80,4', 80.4],
   ['Weight', 'weight', 'backfill', '80,4', 80.4],
-  ['Waist Circumference', 'waist', 'draft', '90,4', 90.4],
-  ['Waist Circumference', 'waist', 'backfill', '90,4', 90.4],
+  ['Waist', 'waist', 'draft', '90,4', 90.4],
+  ['Waist', 'waist', 'backfill', '90,4', 90.4],
 ] as const;
 
 function vitalsCell(label: string, slot: 'draft' | 'backfill') {

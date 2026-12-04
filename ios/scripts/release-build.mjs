@@ -95,11 +95,13 @@ async function release(work) {
   const minVersion = Number(opts['min-version'] ?? last?.minVersion ?? 0);
   if (!Number.isSafeInteger(minVersion) || minVersion > version) throw new Error(`--min-version must be a version at or below ${version}.`);
   if (last && minVersion < last.minVersion) throw new Error(`The floor only rises: the last release set minVersion ${last.minVersion}.`);
-  const minAppBuild = Number(opts['min-app-build'] ?? last?.minAppBuild ?? 1);
-  if (!Number.isSafeInteger(minAppBuild) || minAppBuild < 1) throw new Error('--min-app-build must be a whole number of at least 1.');
   // The committed floor (ios/engine-floor.json): an app build below it must never run this engine.
   const floor = JSON.parse(readFileSync(opts.floor, 'utf8')).minAppBuild;
   if (!Number.isSafeInteger(floor) || floor < 1) throw new Error(`${opts.floor} must hold minAppBuild as a whole number of at least 1.`);
+  // A bridge's first release, with no manifest to carry over, starts at the floor (US-52 AC20):
+  // the bridge id already shuts out every build before it, so CI can cut it unattended.
+  const minAppBuild = Number(opts['min-app-build'] ?? last?.minAppBuild ?? floor);
+  if (!Number.isSafeInteger(minAppBuild) || minAppBuild < 1) throw new Error('--min-app-build must be a whole number of at least 1.');
   if (minAppBuild < floor) throw new Error(`--min-app-build ${minAppBuild} is below the floor ${floor} in ${opts.floor}: pass --min-app-build ${floor} or higher.`);
 
   const bundlePath = join(work, 'health-engine.js');

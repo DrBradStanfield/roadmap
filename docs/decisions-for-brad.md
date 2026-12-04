@@ -45,6 +45,11 @@ issue, and nothing private.
   unchanged) reads "Prostate screening usually starts at 50. The American Cancer Society recommends starting at 45
   for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor." From
   50 the card is unchanged; the ages, gates, raised-PSA rule, intervals and follow-up do not change (US-06 AC28).
+- The iPhone engine's first lab-import path, since no one really uses the current iPhone app: "delete", then "do it.
+  delete the stale code. I don't care about cutting the current build off from the over-the-air updates", and asked
+  again, "B. Move the bridge now, as built." Its code and its three bridge doors are removed, so the bridge id moves
+  from `40fc97db4ca12547` to `0c254b5629ad7d96`. App builds up to 16 keep their bundled engine, or the last release
+  they took, and take no later engine release; the next app build carries the new bridge (PR 2505, US-52 AC20).
 - Three plan rules (PR 2510, US-07 AC28; the exact before and after put to him by the orchestrator, his answer
   "yes to all"):
   - Alcohol card without a waist: "With no waist entered and BMI 27 ... we should have the alcohol card". It now

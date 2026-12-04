@@ -52,11 +52,11 @@ describe('myData (AC5)', () => {
     expect(myData({ ...file, meta: { ...file.meta, eraseEpoch: 3 } }).eraseEpoch).toBe(3);
   });
 
-  it('lists the web\'s vitals and blood tests, PSA left to screening', () => {
+  it('lists the web\'s vitals and blood tests, PSA left to screening (labels in sentence case, US-62 AC52)', () => {
     const data = myData(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
     expect(data.vitals.map((row) => row.metric)).toEqual(['weight', 'waist', 'blood_pressure']);
     expect(data.bloodTests.map((row) => row.metric)).toEqual(['hba1c', 'creatinine', 'apob', 'ldl', 'total_cholesterol', 'hdl', 'triglycerides', 'lpa']);
-    expect(data.bloodTests.find((row) => row.metric === 'ldl')).toMatchObject({ label: 'LDL Cholesterol', unit: 'mmol/L', latest: null });
+    expect(data.bloodTests.find((row) => row.metric === 'ldl')).toMatchObject({ label: 'LDL cholesterol', unit: 'mmol/L', latest: null });
   });
 
   it('shows the plan\'s current value, in the user\'s units', () => {
@@ -151,7 +151,7 @@ describe('myData (AC5)', () => {
 
   it('shows the profile, height in the user\'s units', () => {
     const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'female', birthYear: 1970, birthMonth: 4, height: 165 });
-    expect(myData(file).profile).toEqual({ sex: 'female', birthYear: 1970, birthMonth: 4, height: '165', heightUnit: 'cm', feetInches: null, alcohol: null });
+    expect(myData(file).profile).toEqual({ sex: 'female', birthYear: 1970, birthMonth: 4, height: '165', heightUnit: 'cm', feetInches: null, heightText: '165 cm', alcohol: null });
   });
 });
 
@@ -1090,13 +1090,13 @@ describe('Lp(a) unit (US-05 AC2, US-25 AC20)', () => {
     // 50 mg/dL over a shown 49.6 corrects it to 125 (US-05 AC2).
     const corrected = edited(file, { kind: 'correct', id: row.id, value: 50 });
     expect(corrected.labValues.find((r) => r.correctsId === row.id)!.value).toBeCloseTo(125, 9);
-    // Over the range, said in the unit typed in, as the web's cellRange says it (review R2).
+    // Over the range, said in the unit typed in, in the web's cell words (review R2, US-25 AC44).
     expect(applyEdit(file, { kind: 'add', metric: 'lpa', value: 301, day: '2026-09-02' }, NOW))
-      .toMatchObject({ ok: false, reason: 'out-of-range', message: 'Lp(a) must be at most 300 mg/dL (got 301)' });
+      .toMatchObject({ ok: false, reason: 'out-of-range', message: 'Max 300 mg/dL' });
     expect(applyEdit(inUnit(file, 'mg/L'), { kind: 'correct', id: row.id, value: 3001 }, NOW))
-      .toMatchObject({ ok: false, reason: 'out-of-range', message: 'Lp(a) must be at most 3000 mg/L (got 3001)' });
+      .toMatchObject({ ok: false, reason: 'out-of-range', message: 'Max 3000 mg/L' });
     expect(applyEdit(inUnit(file, 'nmol/L'), { kind: 'add', metric: 'lpa', value: 751, day: '2026-09-02' }, NOW))
-      .toMatchObject({ message: 'Lp(a) must be at most 750 nmol/L (got 751)' });
+      .toMatchObject({ message: 'Max 750 nmol/L' });
     // 3000 mg/L is the bound itself: saved, as 750 nmol/L.
     expect(applyEdit(inUnit(file, 'mg/L'), { kind: 'add', metric: 'lpa', value: 3000, day: '2026-09-02' }, NOW).ok).toBe(true);
   });

@@ -37,7 +37,7 @@ describe('US-62 AC37: a value page whose chart throws while drawing keeps the pa
     expect(screen.queryByText('Something went wrong')).toBeNull();
     expect(screen.queryByText(/The health tool encountered an error/)).toBeNull();
     expect(screen.queryByText('Loading chart…')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'LDL Cholesterol' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'LDL cholesterol' })).toBeDefined();
     expect(screen.getByText('Add a value')).toBeDefined();
     expect(view.container.querySelector('.md-page input')).not.toBeNull();
     const shown = [...view.container.querySelectorAll('.md-history .bt-value-num')].map(n => n.textContent);

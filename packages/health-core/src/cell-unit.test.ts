@@ -1,7 +1,8 @@
 // US-05 AC2: the unit a core value is shown and typed in, shared by the
 // website's matrices and the iPhone app (US-25 AC20).
 import { describe, expect, it } from 'vitest';
-import { cellDecimalPlaces, cellFromSI, cellLabel, cellRange, cellText, cellToSI, isLpaUnit, labRangeMessage, recordLpaUnit } from './cell-unit';
+import { cellDecimalPlaces, cellFromSI, cellLabel, cellRange, cellText, cellToSI, isLpaUnit, labRangeMessage, recordLpaUnit, typedRangeError, type CellUnit } from './cell-unit';
+import { LPA_UNITS, UNIT_DEFS, type MetricType } from './units';
 
 describe('cell units (US-05 AC2)', () => {
   it('reads Lp(a)\'s saved unit, else the units\' default', () => {
@@ -37,5 +38,34 @@ describe('labRangeMessage (US-66 AC6)', () => {
     expect(labRangeMessage('ldl', 'mg/dL', 'above')).toMatch(/^Max \d+ mg\/dL$/);
     expect(labRangeMessage('ldl', 'mmol/L', 'below')).toMatch(/ mmol\/L$/);
     expect(labRangeMessage('ldl', 'furlongs', 'above')).toBeNull();
+  });
+});
+
+// US-25 AC44: a number typed past an end of its range, in the words the web's cells show, in the
+// unit it was typed in. The iPhone's adds answer with the same function.
+describe('typedRangeError (US-25 AC44)', () => {
+  const units = (metric: MetricType): CellUnit[] => (metric === 'lpa' ? [...LPA_UNITS] : ['si', 'conventional']);
+  const metrics = Object.keys(UNIT_DEFS) as MetricType[];
+
+  it('says each metric\'s ends in every unit it is typed in, and nothing inside them', () => {
+    for (const metric of metrics) {
+      for (const unit of units(metric)) {
+        const { min, max, minExclusive } = cellRange(metric, unit);
+        const label = cellLabel(metric, unit);
+        expect(typedRangeError(metric, max * 2 + 1, unit), `${metric} ${unit}`).toBe(`Max ${max} ${label}`);
+        expect(typedRangeError(metric, max, unit), `${metric} ${unit} at max`).toBeNull();
+        expect(typedRangeError(metric, minExclusive ? min : min - 1, unit), `${metric} ${unit} below`)
+          .toBe(minExclusive ? `Must be above ${min} ${label}` : `Min ${min} ${label}`);
+      }
+    }
+  });
+
+  it('pins the sentences a person reads', () => {
+    expect(typedRangeError('weight', 900, 'conventional')).toBe('Max 661 lbs');
+    expect(typedRangeError('weight', 900, 'si')).toBe('Max 300 kg');
+    expect(typedRangeError('waist', 8, 'conventional')).toBe('Min 16 in');
+    expect(typedRangeError('ldl', 0, 'si')).toBe('Must be above 0 mmol/L');
+    expect(typedRangeError('systolic_bp', 501, 'si')).toBe('Max 250 mmHg');
+    expect(['nmol/L', 'mg/dL', 'mg/L'].map((u) => typedRangeError('lpa', 6001, u as CellUnit))).toEqual(['Max 750 nmol/L', 'Max 300 mg/dL', 'Max 3000 mg/L']);
   });
 });

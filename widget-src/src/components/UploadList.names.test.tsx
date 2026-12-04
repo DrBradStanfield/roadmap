@@ -35,8 +35,8 @@ describe('US-13 AC28: each value and day control is named from text on screen', 
   it('a value: "<test> value from <file>, <day>", and ", another reading" for a second reading there; input and tick alike', () => {
     const host = mount(open([labRead('f0', 'report.pdf', { values: [core({}), core({ valueSI: 3.4, displayValue: 3.4 })] })]));
     const [first, second] = host.see().list.rows;
-    expect(first.name).toBe('LDL Cholesterol value from report.pdf, 1 Nov 2026');
-    expect(second.name).toBe('LDL Cholesterol value from report.pdf, 1 Nov 2026, another reading');
+    expect(first.name).toBe('LDL cholesterol value from report.pdf, 1 Nov 2026');
+    expect(second.name).toBe('LDL cholesterol value from report.pdf, 1 Nov 2026, another reading');
     for (const r of [first, second]) {
       expect(within(row(r.key)).getByRole('textbox', { name: spoken(r.name) })).toBeTruthy();
       expect(within(row(r.key)).getByRole('checkbox', { name: spoken(r.name) })).toBeTruthy();
@@ -46,7 +46,7 @@ describe('US-13 AC28: each value and day control is named from text on screen', 
   it('a value with no day yet: test and file alone', () => {
     const host = mount(open([labRead('f0', 'undated.pdf', { reportDate: null, values: [core({})] })]));
     const [r] = host.see().list.rows;
-    expect(r.name).toBe('LDL Cholesterol value from undated.pdf');
+    expect(r.name).toBe('LDL cholesterol value from undated.pdf');
     expect(within(row(r.key)).getByRole('textbox', { name: spoken(r.name) })).toBeTruthy();
   });
 

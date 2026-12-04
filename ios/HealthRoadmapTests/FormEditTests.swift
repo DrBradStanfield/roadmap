@@ -180,8 +180,13 @@ final class FormEditTests: XCTestCase {
         let engine = try HealthEngine()
         var record = try saved(engine, .add(metric: "ldl", value: 3.1, day: "2026-09-01"), try man60(engine))
         record = try saved(engine, .add(metric: "ldl", value: 2.9, day: "2026-09-15"), record)
-        let extraction = #"{"classification":"lab_report","reportDate":"2026-10-01","values":[{"metric":"ldl","valueSI":2,"displayValue":2,"displayUnit":"mmol/L","displaySystem":"si","confidence":"high","comparator":"<"}]}"#
-        record = try saved(engine, .labImport(extractionJSON: extraction, refs: ["v0"], reportDay: "2026-10-01"), record)
+        // The report's "< 2" as a saved upload holds it: a core lab row with its comparator.
+        var file = try object(record)
+        let limit: [String: Any] = ["id": "limit", "metricName": "ldl", "value": 2, "unit": "mmol/L", "referenceLow": NSNull(), "referenceHigh": NSNull(),
+                                    "recordedAt": "2026-10-01", "createdAt": "2026-10-01T08:00:00Z", "source": "lab_import", "status": "active",
+                                    "correctsId": NSNull(), "core": true, "comparator": "<"]
+        file["labValues"] = (file["labValues"] as? [[String: Any]] ?? []) + [limit]
+        record = String(decoding: try JSONSerialization.data(withJSONObject: file), as: UTF8.self)
 
         let ldl = try XCTUnwrap(engine.blocking { [now] in try $0.myData(recordJSON: record, now: now, deviceId: "test") }.bloodTests.first { $0.metric == "ldl" })
         XCTAssertEqual(ldl.latest?.value, "< 2.0")

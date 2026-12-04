@@ -68,7 +68,7 @@ describe('US-11 AC6: a matrix mounted before the record opens', () => {
 
     await open();
     const waist = Array.from(m.view.container.querySelectorAll<HTMLElement>('.bt-row'))
-      .find(r => r.querySelector('.bt-name-label')?.textContent === 'Waist Circumference')!
+      .find(r => r.querySelector('.bt-name-label')?.textContent === 'Waist')!
       .querySelector<HTMLElement>('.bt-cell-draft')!.querySelector('input')!;
     fireEvent.change(waist, { target: { value: '90' } });
     expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).draft.values).toEqual({ weight: '80', waist: '90' });

@@ -13,6 +13,9 @@ struct MyData: Decodable {
         let heightUnit: String
         /// A US height in feet and inches, by health-core's `cmToFeetInches`; nil in metric (AC17).
         let feetInches: FeetInches?
+        /// The height as the web prints it, 5'10" or 178 cm (health-core formatHeightDisplay, US-25 AC45);
+        /// nil with no height or from an engine before it.
+        var heightText: String? = nil
         /// "Do you drink alcohol?" (US-60); nil when not answered, from an older engine, or
         /// unreadable. Read leniently, so a value this app does not know never hides My health.
         var alcohol: Lenient<Alcohol>? = nil
@@ -264,9 +267,6 @@ enum RecordEdit: Encodable, Equatable {
     case healthRecords([HealthRecord])
     /// A medication, screening or supplement answer (FormModels.swift).
     case form(FormEdit)
-    /// The ticked values of an uploaded lab report (US-52 AC8): the server's extraction
-    /// as JSON text, the refs ticked, and the report's day.
-    case labImport(extractionJSON: String, refs: [String], reportDay: String)
     /// A chat reply's edits (US-67): the server's proposals as received, never read here, and
     /// the phone's local day. The engine parses, converts and writes `part` of them. `seen`:
     /// the review preview's own token, passed back on Save as it came (nil: none).
@@ -312,8 +312,6 @@ enum RecordEdit: Encodable, Equatable {
         case .appleHealth(let samples): try EngineEdit.appleHealth(samples: samples).encode(to: encoder)
         case .healthRecords(let records): try EngineEdit.healthRecords(records: records).encode(to: encoder)
         case .form(let edit): try edit.wire.encode(to: encoder)
-        case .labImport(let extractionJSON, let refs, let reportDay):
-            try EngineEdit.labImport(extractionJson: extractionJSON, refs: refs, reportDay: reportDay).encode(to: encoder)
         case .chatEdits(let part, let edits, let today, let seen):
             try EngineEdit.chatEdits(part: part.rawValue, edits: edits, today: today, seen: seen).encode(to: encoder)
         }
@@ -321,6 +319,7 @@ enum RecordEdit: Encodable, Equatable {
 }
 
 extension HeightFeetInches {
+    /// "5 ft 10 in": what VoiceOver says for a US height the screen prints as 5'10" (US-25 AC45).
     var text: String { "\(feet) ft \(inches) in" }
 }
 

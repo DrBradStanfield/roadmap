@@ -33,12 +33,6 @@ function edited(recordText: string, edit: Edit, now: string): string {
   return outcome.record;
 }
 
-const extraction = {
-  classification: 'lab_report', reportDate: NEW_DAY,
-  values: [{ metric: 'hba1c', valueSI: 40, displayValue: 40, displayUnit: 'mmol/mol', displaySystem: 'si', confidence: 'high' }],
-  additionalValues: [{ name: 'Ferritin', value: 85, unit: 'µg/L' }],
-};
-
 /**
  * Every Edit kind, each as the app sends it; typed by kind, so a new kind fails
  * the engine typecheck until it is listed. `before`: an edit run first, to give
@@ -60,7 +54,6 @@ const EDITS: Record<Edit['kind'], Array<{ edit: Edit; before?: Edit }>> = {
     code: { coding: [{ system: 'http://loinc.org', code: '2085-9' }] },
     valueQuantity: { value: 1.3, unit: 'mmol/L', system: 'http://unitsofmeasure.org', code: 'mmol/L' },
   }) }] } }],
-  labImport: [{ edit: { kind: 'labImport', extractionJson: JSON.stringify(extraction), refs: ['v0', 'a0'], reportDay: NEW_DAY } }],
   labAdd: [{
     before: { kind: 'labAddName', name: 'Ferritin', value: 85, unit: 'ug/L', day: '2026-08-01' },
     edit: { kind: 'labAdd', series: labSlotKey('Ferritin'), value: 90, day: NEW_DAY },

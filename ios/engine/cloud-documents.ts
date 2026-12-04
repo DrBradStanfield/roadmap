@@ -7,7 +7,7 @@ import { validDay } from '../../packages/health-core/src/record-edits';
 import { commit, ERASED, NOT_OPEN, open } from './cloud';
 import { refuse } from './guarded-edit';
 import { checkArgs } from './contract';
-import type { Extraction } from './lab-review';
+import type { ImportFile } from '../../packages/health-core/src/import-review';
 import { readRecord } from './my-data';
 
 /** What the review chose for one file (US-52 AC13d). `mimeType` and
@@ -64,7 +64,7 @@ async function saveOneDocument(
   asked: typeof open, recordJson: string, extractionJson: string, choiceJson: string, original: ArrayBuffer | null, erase: string, nowIso: string, deviceId: string,
 ): Promise<object> {
   const choice = JSON.parse(choiceJson) as DocumentChoice;
-  const extraction = JSON.parse(extractionJson) as Extraction;
+  const extraction = JSON.parse(extractionJson) as ImportFile['result'];
   const at = asked;
   if (erase && (!at || open !== at)) return refuse('not-open', NOT_OPEN);
   if (at?.session.refuses(erase)) return refuse('erased', ERASED);

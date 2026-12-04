@@ -354,7 +354,7 @@ describe('US-62 AC21: the rows', () => {
   it('Cholesterol leads with ApoB, LDL, total, HDL, then non-HDL when the plan works it out, triglycerides and Lp(a)', async () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const labels = [...view.container.querySelectorAll('[data-topic="cholesterol"] .md-row-label')].map(l => l.textContent);
-    expect(labels).toEqual(['ApoB', 'LDL Cholesterol', 'Total Cholesterol', 'HDL Cholesterol', 'Triglycerides', 'Lp(a)'].flatMap(l => (l === 'Triglycerides' ? labels.includes('Non-HDL Cholesterol') ? ['Non-HDL Cholesterol', l] : [l] : [l])));
+    expect(labels).toEqual(['ApoB', 'LDL cholesterol', 'Total cholesterol', 'HDL cholesterol', 'Triglycerides', 'Lp(a)'].flatMap(l => (l === 'Triglycerides' ? labels.includes('Non-HDL cholesterol') ? ['Non-HDL cholesterol', l] : [l] : [l])));
   });
 });
 
@@ -781,7 +781,7 @@ describe('US-62 AC10 (design review 2026-11-06): the value page leads with its l
     expect(page.querySelector('.md-page-latest-value')!.textContent).toBe('92.0');
     expect(page.querySelector('.md-page-latest-unit')!.textContent).toBe('kg');
     // The ideal weight tile says the target: no "Target:" line beside it.
-    expect(within(page).getByText('Ideal Body Weight', { selector: '.stat-label' })).toBeTruthy();
+    expect(within(page).getByText('Ideal body weight', { selector: '.stat-label' })).toBeTruthy();
     expect(page.querySelector('.md-page-target')).toBeNull();
     // A graded BMI tile shows a range, so the page says once that a range is not a diagnosis (US-07 AC17).
     expect(page.querySelector('.md-page-range')?.textContent).toBe('A range is not a diagnosis. Your doctor confirms one.');
@@ -805,10 +805,10 @@ describe('US-05 AC4: a value page reads in its field\'s own unit', () => {
   it('LDL switched to mg/dL on an SI page: its page\'s latest value and its tile both read mg/dL', async () => {
     localStorage.setItem('health_roadmap_unit_overrides', JSON.stringify({ ldlC: 'conventional' }));
     const view = await show(RECORDS['a woman of 52 with her screenings answered']); // LDL 2.8 mmol/L
-    fireEvent.click(rowNamed(view, '[data-topic="cholesterol"]', 'LDL Cholesterol')!);
+    fireEvent.click(rowNamed(view, '[data-topic="cholesterol"]', 'LDL cholesterol')!);
     const page = view.container.querySelector<HTMLElement>('.md-page')!;
     expect(page.querySelector('.md-page-latest-unit')!.textContent).toBe('mg/dL');
-    const tile = within(page).getByText('LDL Cholesterol', { selector: '.stat-label' }).closest('.stat-card')!;
+    const tile = within(page).getByText('LDL cholesterol', { selector: '.stat-label' }).closest('.stat-card')!;
     expect(tile.querySelector('.stat-value')!.textContent).toMatch(/mg\/dL$/);
   });
 });

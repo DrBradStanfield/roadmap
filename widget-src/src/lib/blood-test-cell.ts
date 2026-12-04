@@ -3,8 +3,8 @@
 // components; everything here is data → data.
 
 import { commaQuestion } from '@roadmap/health-core/parseNumber';
-import { rangeFault, type MetricType, type ValidationRange } from '@roadmap/health-core/units';
-import { rangeMessage, cellRange, cellToSI, limitCellText, type CellUnit } from '@roadmap/health-core/cell-unit';
+import type { MetricType, ValidationRange } from '@roadmap/health-core/units';
+import { typedRangeError, cellRange, cellToSI, limitCellText, type CellUnit } from '@roadmap/health-core/cell-unit';
 import { ENTER_A_NUMBER, hasNumericSyntax, NUMERIC_SYNTAX_GUIDANCE, readTypedValue } from '@roadmap/health-core/cell-input';
 import { statusOf, type GradeStatus } from '@roadmap/health-core/row-grade';
 import { trendRange } from '@roadmap/health-core/recent-trend';
@@ -140,8 +140,7 @@ export function validateTypedValue(
   // Include the display unit in min/max errors so a user who typed (e.g.)
   // a mg/dL number into an mmol/L field can see the unit mismatch instead
   // of a bare "Max 22.6".
-  const fault = rangeFault(range, n);
-  return { error: fault ? rangeMessage(metric, display, fault) : null, range };
+  return { error: typedRangeError(metric, n, display), range };
 }
 
 /** Live status from a typed display value (parsed + canonicalised). */
