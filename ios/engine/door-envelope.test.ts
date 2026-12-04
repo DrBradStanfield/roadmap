@@ -67,6 +67,7 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
       const answer = call(engine[name], args) as { ok: boolean; value: string };
       expect(answer.ok, name).toBe(true);
       expect(Object.keys(answer).sort(), name).toEqual(['ok', 'value']);
+      expect(typeof answer.value, name).toBe('string');
       const plain = call((entry as Record<string, unknown>)[name], args) as string;
       const same = name === 'screenJson' ? untimed : (text: string) => text;
       expect(same(answer.value), name).toBe(same(plain));

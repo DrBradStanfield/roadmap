@@ -301,16 +301,19 @@ final class UploadSessionGuardsTests: XCTestCase, CloudFixtures {
     // MARK: 11. An older engine
 
     /// An engine whose view carries no phase cannot draw the page: the pick is refused as not read
-    /// (the sheet says the app's existing words), and nothing is sent.
+    /// (the sheet says the app's existing words), and nothing is sent. The stand-in counts the views it
+    /// drew without a phase, so the test fails if the view call failed instead (US-25 AC50); a refusal passes through.
     func testAnEngineWhoseViewHasNoPhaseTakesTodaysFlow() async throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
-        let without = "HealthEngine = (function (e) { var o = Object.assign({}, e); var v = e.uploadViewJson; o.uploadViewJson = function () { var a = v.apply(null, arguments); var x = JSON.parse(a.value); delete x.phase; return { ok: true, value: JSON.stringify(x) }; }; return o; })(HealthEngine);"
+        let without = "var __phaseless = 0; HealthEngine = (function (e) { var o = Object.assign({}, e); var v = e.uploadViewJson; o.uploadViewJson = function () { var a = v.apply(null, arguments); if (!a.ok) return a; var x = JSON.parse(a.value); delete x.phase; __phaseless += 1; return { ok: true, value: JSON.stringify(x) }; }; return o; })(HealthEngine);"
         let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + without, sourceURL: nil, session: StubHTTP.session())
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
         let upload = session(store, engine: engine)
         let started = await upload.start({ Kit.pictures(1) }, needsConsent: false)
         XCTAssertEqual(started, .fallback)
         XCTAssertEqual(server.count, 0)
+        let phaseless = try await engine.perform { try $0.evaluate("__phaseless").toInt32() }
+        XCTAssertGreaterThan(phaseless, 0, "the view was drawn without a phase, not failed")
         upload.end()
     }
 

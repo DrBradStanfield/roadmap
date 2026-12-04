@@ -226,6 +226,7 @@ describe('upload doors refuse malformed input, through the envelope, and never t
   const refusal = (text: string) => {
     const answer = JSON.parse(text);
     expect(answer.ok).toBe(false);
+    expect(answer.kind).toBe('refused');
     return answer.reason;
   };
   let logged: ReturnType<typeof vi.spyOn>[] = [];
