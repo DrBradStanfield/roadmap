@@ -1,7 +1,7 @@
 // US-25 AC48: the engine bundle is minified for whitespace and syntax only. Identifiers keep
 // their names, so a JavaScriptCore error still quotes the source in a Swift test failure or a
-// simulator session. It stays byte-reproducible and ships no source map. The app reads the
-// error name `Refusal` (HealthEngine.swift).
+// simulator session. It stays byte-reproducible and ships no source map. A door's failure
+// carries the exception's text (bundle.ts), so that text must still name the source.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,18 +19,13 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-type Engine = Record<string, (...args: string[]) => string>;
+type Engine = Record<string, (...args: string[]) => unknown>;
 
-function thrown(call: (engine: Engine) => void): { name: string; message: string } {
+/** A door's answer, run in the bundle as the app runs it (global HealthEngine, bundle.ts). */
+function answer(call: (engine: Engine) => unknown): unknown {
   const ctx = vm.createContext({});
   vm.runInContext(first.toString('utf8'), ctx);
-  try {
-    call(ctx.HealthEngine);
-  } catch (error) {
-    const e = error as Error;
-    return { name: e.name, message: e.message };
-  }
-  throw new Error('expected the door to throw');
+  return JSON.parse(JSON.stringify(call(ctx.HealthEngine)));
 }
 
 describe('engine bundle, minified (US-25 AC48)', () => {
@@ -43,8 +38,9 @@ describe('engine bundle, minified (US-25 AC48)', () => {
   });
 
   it("a door's TypeError still names the source's identifiers", () => {
-    // fileNamesJson maps the files it is given; an object has no map. Renamed, this reads "t.map".
-    expect(thrown((e) => e.fileNamesJson('{}'))).toEqual({ name: 'TypeError', message: 'files.map is not a function' });
+    // fileNamesJson maps the files it is given; an object has no map. Renamed, this read "t.map".
+    expect(answer((e) => e.fileNamesJson('{}')))
+      .toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: 'TypeError: files.map is not a function' });
   });
 
   it('is byte-identical when built twice from the same source', async () => {
@@ -57,11 +53,11 @@ describe('engine bundle, minified (US-25 AC48)', () => {
     expect(readdirSync(dir).filter((file) => file.endsWith('.map'))).toEqual([]);
   });
 
-  it('keeps the Refusal name and its words, which the app shows', () => {
-    expect(thrown((e) => e.historyJson('[]', 'weight', '2026-12-04T00:00:00.000Z', 'test')))
-      .toEqual({ name: 'Refusal', message: 'This file is not a health record.' });
+  it('keeps the refusal words, which the app shows', () => {
+    expect(answer((e) => e.historyJson('[]', 'weight', '2026-12-04T00:00:00.000Z', 'test')))
+      .toEqual({ kind: 'refused', ok: false, reason: 'invalid-record', message: 'This file is not a health record.' });
     const tooNew = JSON.stringify({ schemaVersion: 999 });
-    expect(thrown((e) => e.historyJson(tooNew, 'weight', '2026-12-04T00:00:00.000Z', 'test')))
-      .toEqual({ name: 'Refusal', message: TOO_NEW_RECORD });
+    expect(answer((e) => e.historyJson(tooNew, 'weight', '2026-12-04T00:00:00.000Z', 'test')))
+      .toEqual({ kind: 'refused', ok: false, reason: 'record-too-new', message: TOO_NEW_RECORD });
   });
 });

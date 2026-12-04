@@ -18,7 +18,7 @@ enum EngineRelease {
     ]
 
     static let channel = "production"
-    /// Largest bundle the app downloads. The engine is about 853 KB (2026-12-04, US-25 AC48).
+    /// Largest bundle the app downloads. The engine is about 854 KB (2026-12-04, US-25 AC48).
     static let maxBundleBytes = 8 * 1024 * 1024
     /// Largest manifest or signature it reads.
     static let maxSmallBytes = 16 * 1024

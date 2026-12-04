@@ -1868,8 +1868,8 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   are generated and ignored by git.
   **Minified since 2026-12-04 (Brad's permission; US-25 AC48).** esbuild `minifyWhitespace`
   and `minifySyntax`; identifiers keep their names; no source map. Measured that day, bytes
-  raw / gzip: plain 1,153,339 / 295,444; whitespace and syntax 853,218 / 247,979, the one
-  chosen; full with `keepNames` 686,472 / 227,688; full 652,354 / 213,489. Every option
+  raw / gzip: plain 1,173,781 / 295,964; whitespace and syntax 854,263 / 247,933, the one
+  chosen; full with `keepNames` 687,338 / 227,574; full 653,131 / 213,260. Every option
   built twice was byte-identical. Why names stay: JavaScriptCore's TypeError text quotes
   the source ("evaluating 'UNIT_DEFS[metric].label'" would read "evaluating 'U[e].label'"),
   and that text is what a Swift test failure or a simulator session shows. Full minify
