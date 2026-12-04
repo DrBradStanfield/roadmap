@@ -19,6 +19,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { postMessages } from './anthropic-messages';
 import { CLASSIFIER_MAX_TOKENS, CLASSIFIER_MODEL as PRODUCTION_CLASSIFIER_MODEL, PROMPT_CACHE, getArg as getArgOf, modelParams, parseClassification, summaryLine, toStat, type CallStat, type Classification } from '../packages/health-core/src/models';
 const getArg = (flag: string, defaultValue: string) => getArgOf(args, flag, defaultValue);
 
@@ -76,16 +77,7 @@ async function callClassifier(query: string): Promise<{ classification: Classifi
     ],
   };
 
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey!,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10_000),
-  });
+  const res = await postMessages(apiKey!, body, { timeoutMs: 10_000 });
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
