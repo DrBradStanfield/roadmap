@@ -8,6 +8,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { DOORS, type Door } from './contract';
+
+type Answer = { ok: true; value: string } | { ok: false };
+/** An envelope door's answer as text: its value, or its failure's JSON. */
+const text = (answer: Answer) => (answer.ok ? answer.value : JSON.stringify(answer));
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const NOW = '2026-10-21T08:00:00.000Z';
@@ -15,7 +20,7 @@ export const NOW = '2026-10-21T08:00:00.000Z';
 let bundle: string | null = null;
 async function engineSource(): Promise<string> {
   bundle ??= (await build({
-    entryPoints: [join(here, 'entry.ts')], bundle: true, format: 'iife', globalName: 'HealthEngine',
+    entryPoints: [join(here, 'bundle.ts')], bundle: true, format: 'iife',
     target: 'safari17', platform: 'neutral', mainFields: ['module', 'main'], write: false, logLevel: 'silent',
   })).outputFiles[0].text;
   return bundle;
@@ -203,7 +208,12 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
   // The engine's clock, moved on by `advance` (S50b's 24-hour bound); real time otherwise.
   vm.runInContext('Date.now = ((real) => () => real() + (globalThis.__clockOffset || 0))(Date.now);', ctx);
   const advance = (ms: number) => { (ctx as { __clockOffset?: number }).__clockOffset = ((ctx as { __clockOffset?: number }).__clockOffset ?? 0) + ms; };
-  const engine = (ctx as unknown as { HealthEngine: Engine }).HealthEngine;
+  // A door marked `envelope` answers {ok: true, value} or the failure (I-10): the tests read the
+  // value, or the failure as its JSON ({ok: false, kind, reason, message}).
+  const doors = (ctx as unknown as { HealthEngine: Record<string, unknown> }).HealthEngine;
+  const engine = Object.fromEntries(Object.entries(doors).map(([name, door]) => [name, (DOORS as Record<string, Door>)[name]?.envelope
+    ? (...args: unknown[]) => text((door as (...a: unknown[]) => Answer)(...args))
+    : door])) as unknown as Engine;
   opened.push(engine);
   return { engine, state, advance };
 }

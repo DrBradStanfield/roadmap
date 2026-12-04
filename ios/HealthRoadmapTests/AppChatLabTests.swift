@@ -14,7 +14,7 @@ final class AppChatLabTests: XCTestCase {
         var record = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
         for edit in edits {
             let outcome = try engine.blocking { [now] in try $0.apply(edit, to: record, now: now, deviceId: "test") }
-            XCTAssertTrue(outcome.ok, outcome.message ?? "")
+            XCTAssertTrue(outcome.ok)
             record = try XCTUnwrap(outcome.record)
         }
         return record

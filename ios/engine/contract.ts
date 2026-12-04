@@ -24,6 +24,8 @@ export interface Door {
   returns: string;
   /** The answer's wire type, for the generated Swift; left out (opaque text) until it is typed. */
   result?: z.ZodType;
+  /** Answers `answerOf` (I-10): `{ok: true, value}`, value the door's text, or FAILURE; never a throw. */
+  envelope?: true;
   /** A whole door outside the hashed file (bridge-optional.json optionalDoors). */
   optionalDoor?: true;
   /** The door's place among bridge-optional.json's doors, when it has additions there. */
@@ -127,12 +129,10 @@ export const EDIT = z.discriminatedUnion('kind', [
 const healthRecordCounts = z.object({ added: z.int(), corrected: z.int(), withdrawn: z.int(), alreadyInRecord: z.int(), notRead: z.int(), undated: z.int().optional() })
   .meta({ id: 'HealthRecordCounts' });
 
-/** applyEditJson's and cloudEdit's answer: the new record, or why it refused. `reason`: the engine's
- *  code ("out-of-range", "slot-occupied", "invalid-edit"); `message`: its words for the person;
- *  `existingId`: the row holding the day; `erase`: in the cloud, the erase the new record is at. */
+/** applyEditJson's and cloudEdit's value: the new record; a refusal is their FAILURE (I-10).
+ *  `erase`: in the cloud, the erase the new record is at. */
 export const EDIT_OUTCOME = z.object({
-  ok: z.boolean(), record: z.string().optional(), reason: z.string().optional(), message: z.string().optional(),
-  existingId: z.string().optional(), erase: z.string().optional(), healthRecords: healthRecordCounts.optional(),
+  ok: z.boolean(), record: z.string().optional(), erase: z.string().optional(), healthRecords: healthRecordCounts.optional(),
 }).meta({ id: 'EditOutcome' });
 
 /** convertJson's answer: `value` unrounded, for an edit; `text` as the record shows it; `feetInches` for a height. */
@@ -141,8 +141,9 @@ export const CONVERSION = z.object({
   feetInches: z.object({ feet: z.int(), inches: z.int() }).meta({ id: 'HeightFeetInches' }).nullable(),
 }).meta({ id: 'UnitConversion' });
 
-// --- Failure: one shape for every door's refusal or fault (I-10), declared ahead of use ----------
-// No door answers it yet; each reason is one given today. `open`: a build reads a later reason as `unknown`.
+// --- Failure: one shape for every door's refusal or fault (I-10) -------------------------------
+// A door marked `envelope` answers it (bundle.ts). Each reason is one given today. `open`: a build
+// reads a later reason as `unknown`, so the reason lists stay out of the hashed file.
 /** Why the engine refused; `message` holds its words for the person. */
 export const REFUSAL_REASON = z.enum([
   'invalid-edit', 'invalid-value', 'out-of-range', 'slot-occupied', 'record-changed', 'chat-refused', 'units-changed', 'not-open', 'erased',
@@ -168,7 +169,7 @@ export type PressureEdit = z.infer<typeof PRESSURE_EDIT>;
 export type FormEdit = z.infer<typeof FORM_EDIT>;
 export type ChatEdit = z.infer<typeof CHAT_EDIT>;
 
-export const CONTRACT_ABOUT = "The contract between the native app and its JavaScript engine (ios/architecture.md D3, US-25 AC18). The app's bridge id is the first 16 hex digits of this file's SHA-256 (EngineRelease.bridge in Swift); a downloaded engine is accepted only for the same id. Any change here is a new bridge, so an engine that needs it waits for an app update. bridge.test.ts and EngineBridgeContractTests.swift fail if either side drifts from this file.";
+export const CONTRACT_ABOUT = "The contract between the native app and its JavaScript engine (ios/architecture.md D3, US-25 AC18). The app's bridge id is the first 16 hex digits of this file's SHA-256 (EngineRelease.bridge in Swift); a downloaded engine is accepted only for the same id. Each contract door's wire is hashed too: its kind, whether it answers the failure envelope, its arguments' types and its typed answer, with the types its answers name (an open list's values left out, since a build reads a value it does not know). Any change here is a new bridge, so an engine that needs it waits for an app update. bridge.test.ts and EngineBridgeContractTests.swift fail if either side drifts from this file.";
 
 export const OPTIONAL_ABOUT = "Additions to bridge-contract.json that work both ways, so they do not feed its hash and keep the bridge id (ios/architecture.md D3, D14). Three kinds only. An optional trailing argument: an app built before it sends one fewer, and the engine must answer as it did before when the argument is undefined. An optional return field: an engine built before it leaves it out, and the app must read its absence as none; an app built before it ignores a field it does not know. An optional door (optionalDoors, 2026-11-05, orchestrator decision): a whole new door entry.ts exports but bridge-contract.json leaves out, so adding it keeps the bridge id. An old app never calls a door it does not know. A new app normally runs an engine at least as new as its bundled one (the version must beat the bundled engine, anti-rollback), so the door is normally there, but safety does not rest on that: Swift calls an optional door only through HealthEngine.optionalCall, which reads a missing door as the feature being unavailable, never a crash. That nil is the insurance, not the expected path. A door's arguments and answer are frozen once added (bridge.test.ts snapshots them): append-only, a field may be added, never renamed, retyped or dropped. Anything else, or anything an older app cannot do without, belongs in bridge-contract.json and is a new bridge. bridge.test.ts and EngineBridgeContractTests.swift count each door's arity as its contract args plus these; bridge.test.ts also checks each optional argument trails the contract ones by name and that a call with only the contract args answers as one with them undefined. An optional return field's absence is tested per feature (US-61: USProductsTests). A real bridge change never goes here.";
 
@@ -201,20 +202,23 @@ export const VALUES: Record<string, string> = {
 export const DOORS = {
   applyEditJson: {
     kind: 'sync',
+    envelope: true,
     result: EDIT_OUTCOME,
     args: [['recordJson', text], ['editJson', text], ['nowIso', text], ['deviceId', text], ['unitsJson', maybeText]],
     // The counts also carry an optional `undated` (US-72 AC18; `healthRecordCounts` above). This text
     // is left as it is on purpose: it is hashed into the bridge id, and an optional count that an
     // older app ignores and an older engine leaves out needs no bridge move (cloudEdit's too).
-    returns: "{ok:true, record} or {ok:false, reason, message}; the edit kinds include healthRecords {kind:'healthRecords', records:[{sourceId, resourceType, fhirVersion, json}]} (US-72), whose answer adds healthRecords {added, corrected, withdrawn, alreadyInRecord, notRead}; an engine without that kind must not reach an app that sends it",
+    returns: "{ok:true, record}, a refusal its failure (refused, with existingId for the row holding the day); the edit kinds include healthRecords {kind:'healthRecords', records:[{sourceId, resourceType, fhirVersion, json}]} (US-72), whose answer adds healthRecords {added, corrected, withdrawn, alreadyInRecord, notRead}; an engine without that kind must not reach an app that sends it",
   },
   chatContextJson: {
     kind: 'sync',
+    envelope: true,
     args: [['recordJson', text], ['nowIso', text], ['deviceId', text]],
     returns: "chat context JSON; the app forwards every top-level key it holds, labEgfrOutdated included (US-07 AC8: true when a newer creatinine outdates the lab eGFR, so the server's chat plan withholds potassium advice as the engine does); and limits (US-12 AC20: a lab result printed as a limit, by input field, {comparator, bound, graded}; the field itself never holds the plan's representative, and the server grades the limit again); an app whose allow-list lacks a key the engine produces must not run this engine",
   },
   chatEditsJson: {
     kind: 'sync',
+    envelope: true,
     args: [['recordJson', text], ['editsJson', text], ['nowIso', text], ['deviceId', text], ['today', text], ['unitsJson', maybeText]],
     returns: "{medications: {lines: [{text}], undo: Edit} | null, review: {lines: [{text, replaces}], refusal} | null} JSON: what the chat's proposedEdits would do, in the phone's units (US-67 AC3); apply with the chatEdits and chatUndo edits through applyEditJson or cloudEdit",
     optionalAt: 2,
@@ -247,6 +251,7 @@ export const DOORS = {
   },
   cloudEdit: {
     kind: 'sync',
+    envelope: true,
     result: EDIT_OUTCOME,
     args: [['editJson', text], ['erase', text], ['shownUnits', text], ['nowIso', text], ['unitsJson', maybeText], ['shownLpaUnit', maybeText]],
     returns: "JSON outcome; for a healthRecords edit it adds healthRecords, as applyEditJson's",
@@ -263,6 +268,7 @@ export const DOORS = {
   },
   cloudHidden: {
     kind: 'sync',
+    envelope: true,
     args: [],
     returns: "JSON",
   },
@@ -280,6 +286,7 @@ export const DOORS = {
   },
   cloudVisible: {
     kind: 'sync',
+    envelope: true,
     args: [],
     returns: "JSON",
   },
@@ -295,11 +302,13 @@ export const DOORS = {
   },
   healthWritesJson: {
     kind: 'sync',
+    envelope: true,
     args: [['recordJson', text], ['nowIso', text], ['deviceId', text]],
     returns: "[HealthWrite] JSON",
   },
   historyJson: {
     kind: 'sync',
+    envelope: true,
     args: [['recordJson', text], ['metric', text], ['nowIso', text], ['deviceId', text], ['unitsJson', maybeText]],
     returns: "MetricHistory JSON",
     optionalAt: 0,
@@ -308,32 +317,38 @@ export const DOORS = {
   },
   mergeJson: {
     kind: 'sync',
+    envelope: true,
     args: [['localJson', text], ['remoteJson', text], ['nowIso', text], ['deviceId', text]],
     returns: "merged record JSON",
   },
   newRecordJson: {
     kind: 'sync',
+    envelope: true,
     args: [['nowIso', text], ['deviceId', text], ['locale', text], ['timeZone', text]],
     returns: "record JSON",
   },
   numberJson: {
     kind: 'sync',
+    envelope: true,
     args: [['text', text]],
     returns: "number or null JSON",
   },
   convertJson: {
     kind: 'sync',
+    envelope: true,
     result: CONVERSION,
     args: [['metric', text], ['value', number], ['from', text], ['to', text]],
     returns: "{value, text, feetInches|null} JSON: a typed value in the other units by health-core's factors, for onboarding's entry-only unit switches (US-54 AC6)",
   },
   planJson: {
     kind: 'sync',
+    envelope: true,
     args: [['recordJson', text], ['nowIso', text], ['deviceId', text], ['unitsJson', maybeText]],
     returns: "Plan JSON",
   },
   remindersJson: {
     kind: 'sync',
+    envelope: true,
     args: [['recordJson', text], ['nowIso', text], ['deviceId', text]],
     returns: "PhoneReminders JSON",
     optionalAt: 3,
@@ -342,6 +357,7 @@ export const DOORS = {
   },
   screenJson: {
     kind: 'sync',
+    envelope: true,
     args: [['recordJson', text], ['nowIso', text], ['deviceId', text], ['unitsJson', maybeText]],
     returns: "{myData: MyData, plan: {sections: [PlanSection], tiles: [StatTile], ms} or {error, planError}} JSON from one read and one computePlan: My data and the Plan tab's layout and summary tiles, the web's Quick Stats (US-25 AC2, AC22), each tile with its required `about` line (US-57 AC5); tiles [] when they cannot be drawn; myData.vo2Bands is the VO2 max bands row {sex, fromAge, toAge, p20, p50, p80} or null (US-56 AC8), where p20 is the Low line: FRIEND's P20, or from age 60 Apple's Low Cardio Fitness alert line, which can exceed p50 (men 80 to 89), so an app that assumes p20 < p50 must not receive it; ms the whole milliseconds from computePlan through the tiles and the layout; planError true for health-core's PlanError; throws when My data cannot be drawn",
     optionalAt: 1,
@@ -350,11 +366,13 @@ export const DOORS = {
   },
   sectionsJson: {
     kind: 'sync',
+    envelope: true,
     args: [['planJson', text]],
     returns: "[PlanSection] JSON",
   },
   fileNamesJson: {
     kind: 'sync',
+    envelope: true,
     args: [['filesJson', text]],
     returns: "JSON array: each file's sourceFileName by health-core's rules (zipMemberName for {zip, path}, fileNameLine and the 255 cap for {name}), one call per read (US-52 AC13d)",
   },

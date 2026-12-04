@@ -5,7 +5,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as entry from './entry';
-import { CONVERSION, DOORS, EDIT_OUTCOME } from './contract';
+import { CONVERSION, DOORS, EDIT_OUTCOME, FAILURE } from './contract';
+import { answered } from './bundle.test-helpers';
 import { contractHash, generatedFiles } from './contract-swift';
 
 const ios = join(__dirname, '..');
@@ -61,13 +62,14 @@ describe('US-25 AC18c: the generated files match the contract (I-2 step 3)', () 
 
 describe('US-25 AC18c: a typed answer holds its contract shape (I-2 step 3)', () => {
   const NOW = '2026-10-21T08:00:00.000Z';
-  it('applyEditJson and cloudEdit answer an EditOutcome; convertJson a UnitConversion', () => {
+  it('applyEditJson and cloudEdit answer an EditOutcome or the failure; convertJson a UnitConversion', () => {
     const record = entry.newRecordJson(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
     const saved = JSON.parse(entry.applyEditJson(record, JSON.stringify({ kind: 'add', metric: 'weight', value: 80, day: '2026-10-20' }), NOW, 'phone'));
     expect(EDIT_OUTCOME.parse(saved)).toMatchObject({ ok: true });
-    const refused = JSON.parse(entry.applyEditJson(record, JSON.stringify({ kind: 'add', metric: 'systolic_bp', value: 400, day: '2026-10-20' }), NOW, 'phone'));
-    expect(EDIT_OUTCOME.parse(refused)).toMatchObject({ ok: false, reason: 'out-of-range' });
-    expect(EDIT_OUTCOME.parse(JSON.parse(entry.cloudEdit('{"kind":"units","unitSystem":"si"}', 'e', 'si', NOW)))).toMatchObject({ ok: false, reason: 'not-open' });
+    // A refusal is the failure (I-10), never an EditOutcome.
+    const refused = answered('applyEditJson', record, JSON.stringify({ kind: 'add', metric: 'systolic_bp', value: 400, day: '2026-10-20' }), NOW, 'phone');
+    expect(FAILURE.parse(refused)).toMatchObject({ kind: 'refused', reason: 'out-of-range' });
+    expect(FAILURE.parse(answered('cloudEdit', '{"kind":"units","unitSystem":"si"}', 'e', 'si', NOW))).toMatchObject({ kind: 'refused', reason: 'not-open' });
     expect(CONVERSION.parse(JSON.parse(entry.convertJson('height', 178, 'si', 'conventional')))).toMatchObject({ feetInches: { feet: 5, inches: 10 } });
     expect(CONVERSION.parse(JSON.parse(entry.convertJson('weight', 80, 'si', 'conventional')))).toMatchObject({ feetInches: null });
   });

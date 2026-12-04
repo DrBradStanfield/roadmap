@@ -6,12 +6,14 @@ import { callback, flag, text } from './contract-wire';
 export const OPTIONAL_DOORS = {
   labSearchJson: {
     kind: 'sync',
+    envelope: true,
     optionalDoor: true,
     args: [['text', text]],
     returns: "US-73 AC8: the core and catalogue blood tests a typed name finds, best first, as JSON [{name, key, kind (\"core\" or \"catalogue\"), units (the stored unit first)}] (health-core labSearch); [] for blank text. An engine before it has no such door: the app reads that as no search (optionalCall answers nil), never a crash.",
   },
   bpSysAdvance: {
     kind: 'sync',
+    envelope: true,
     optionalDoor: true,
     args: [['systolic', text], ['diastolic', text]],
     returns: "US-02 AC6, AC12: one bare word, never JSON (health-core bpSysAdvance): \"advance\" (move the focus to the diastolic at once), \"defer\" (move it after the pause, if the systolic still has it) or \"stay\", for the systolic and diastolic as typed; \"stay\" whenever the diastolic holds text. An engine before it has no such door: the app reads that as no move (optionalCall answers nil), as before, never a crash.",
@@ -24,12 +26,14 @@ export const OPTIONAL_DOORS = {
   },
   uploadVerdictsJson: {
     kind: 'sync',
+    envelope: true,
     optionalDoor: true,
     args: [['request', text]],
     returns: "Shared upload PR 3 (US-52 AC7): the upload's verdicts for one pick, by health-core upload-rules (fileVerdict, zipMemberVerdict, UPLOAD_LIMITS.phone), as JSON {limits: {fileBytes, zipBytes, filesPerPick, zipMembers, pdfPages, textPageChars, folderBytes, photoPx, sendsInFlight, convertsInFlight}, files: [verdict], zipMembers: [verdict]} for request {files: [{name, bytes}], zipMembers: [path]}, in order; each verdict \"keep\", \"tooLarge\", \"unsupported\" or \"hidden\". An engine before it has no such door: the app reads that as unavailable (optionalCall answers nil) and keeps nothing: the shared upload runs only on an engine that has the door, and the app holds no Swift copy of these rules (lead U14). Also fileTypes (US-52 AC19, health-core PHONE_FILE_TYPES): {extension: MIME type} for each kind a picked file is read as; a folder's walk keeps these, so it keeps what a direct pick keeps. The app also reads limits' pdfPages, textPageChars, photoPx and filesPerPick. An engine before fileTypes sends none, and the app walks today's kinds (pdf, jpg, jpeg, png, heic); a limit missing reads as today's value; an app before them ignores both.",
   },
   cloudOnline: {
     kind: 'sync',
+    envelope: true,
     optionalDoor: true,
     args: [],
     returns: "US-09 AC30: '{}'. The app calls it when NWPathMonitor reports the network satisfied again: the open cloud session retries a failed save (at most once a minute; this trigger never after a refused sign-in) and catches up as a return does, and that catch-up's re-read still retries a failed save first, a refused sign-in's included (lead A25); nothing when no cloud is open. An engine before it has no such door: optionalCall answers nil and nothing is retried on that trigger, never a crash.",
@@ -84,6 +88,7 @@ export const OPTIONAL_DOORS = {
   },
   phoneUnitSystem: {
     kind: 'sync',
+    envelope: true,
     optionalDoor: true,
     args: [['locale', text], ['timeZone', text], ['measurement', text], ['regionMeasurement', text]],
     returns: "US-05 AC8: one bare word, never JSON (health-core phoneUnitSystem): \"conventional\" or \"si\", the units a new record starts in, for the phone's BCP 47 tag, IANA time zone, measurement system and its region's own one (CLDR's ms values: \"metric\", \"ussystem\", \"uksystem\"). The US system gives \"conventional\"; another system chosen over the region's gives \"si\"; else health-core detectUnitSystem, the web's first-visit rule. An app runs only an engine at least as new as its bundled one, so the door is there; without it (a broken engine) optionalCall answers nil, and the app takes newRecordJson's region answer.",

@@ -1,6 +1,6 @@
 {
   "about": "Generated from ios/engine/contract.ts (npx tsx ios/scripts/gen-contract.ts): the bridge, neutral, for each platform's generator.",
-  "bridge": "0c254b5629ad7d96",
+  "bridge": "ee8a7330a78d6270",
   "natives": [
     "http",
     "cancelHttp",
@@ -29,6 +29,7 @@
   "doors": {
     "applyEditJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -59,6 +60,7 @@
     },
     "chatContextJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -76,6 +78,7 @@
     },
     "chatEditsJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -199,6 +202,7 @@
     },
     "cloudEdit": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "editJson",
@@ -257,6 +261,7 @@
     },
     "cloudHidden": {
       "kind": "sync",
+      "envelope": true,
       "args": []
     },
     "cloudOpen": {
@@ -290,6 +295,7 @@
     },
     "cloudVisible": {
       "kind": "sync",
+      "envelope": true,
       "args": []
     },
     "documentSave": {
@@ -350,6 +356,7 @@
     },
     "healthWritesJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -367,6 +374,7 @@
     },
     "historyJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -400,6 +408,7 @@
     },
     "mergeJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "localJson",
@@ -421,6 +430,7 @@
     },
     "newRecordJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "nowIso",
@@ -442,6 +452,7 @@
     },
     "numberJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "text",
@@ -451,6 +462,7 @@
     },
     "convertJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "metric",
@@ -476,6 +488,7 @@
     },
     "planJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -498,6 +511,7 @@
     },
     "remindersJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -522,6 +536,7 @@
     },
     "screenJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -551,6 +566,7 @@
     },
     "sectionsJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "planJson",
@@ -560,6 +576,7 @@
     },
     "fileNamesJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "filesJson",
@@ -573,6 +590,7 @@
     },
     "labSearchJson": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {
@@ -583,6 +601,7 @@
     },
     "bpSysAdvance": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {
@@ -607,6 +626,7 @@
     },
     "uploadVerdictsJson": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {
@@ -617,6 +637,7 @@
     },
     "cloudOnline": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": []
     },
@@ -755,6 +776,7 @@
     },
     "phoneUnitSystem": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {
@@ -823,21 +845,6 @@
         },
         {
           "name": "record",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "reason",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "message",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "existingId",
           "type": "string",
           "optional": true
         },

@@ -9,7 +9,7 @@ final class AlcoholQuestionTests: XCTestCase {
 
     private func apply(_ engine: HealthEngine, _ edit: RecordEdit, to record: String) throws -> String {
         let outcome = try engine.blocking { [now] in try $0.apply(edit, to: record, now: now, deviceId: "test") }
-        XCTAssertTrue(outcome.ok, outcome.message ?? "")
+        XCTAssertTrue(outcome.ok)
         return try XCTUnwrap(outcome.record)
     }
 

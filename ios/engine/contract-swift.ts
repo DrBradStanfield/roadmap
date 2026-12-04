@@ -3,9 +3,8 @@
 // built: a clean clone builds with no generation step, and a review sees the Swift diff.
 // contract-drift.test.ts fails when a checked-in file differs from what this writes.
 import { createHash } from 'node:crypto';
-import * as z from '../../packages/health-core/src/zod';
-import { DOORS, EDIT, EVENTS, FAILURE, NATIVES, VALUES, type Arg, type Door } from './contract';
-import { bridgeContractJson, bridgeOptionalJson } from './contract-json';
+import { DOORS, EDIT, EVENTS, FAILURE, NATIVES, VALUES, type Door } from './contract';
+import { bridgeContractJson, bridgeOptionalJson, doorWire, metaOf, wireType, type Named, type WireField, type WireType } from './contract-json';
 
 /** Every file generated from contract.ts, by its path under ios/. */
 export function generatedFiles(): Record<string, string> {
@@ -18,92 +17,12 @@ export function generatedFiles(): Record<string, string> {
   };
 }
 
-/** A wire type, neutral: what any platform's generator reads. */
-interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'ref'; items?: WireType; ref?: string; enum?: string[] }
-/** `const`: a literal field's one value (a failure's `ok: false`), written and checked, never a case's parameter. */
-type WireField = WireType & { name: string; optional?: true; nullable?: true; const?: string | boolean };
-/** An `open` enum reads a value it does not list as unknown, so an engine may add one later. */
-type Named = { type: 'object'; fields: WireField[] } | { type: 'enum'; values: string[]; open?: true }
-  | { type: 'union'; discriminator: string; cases: Array<{ tag: string; fields: WireField[] }> };
-
-const defOf = (schema: z.ZodType) => (schema as unknown as { _zod: { def: Record<string, unknown> & { type: string } } })._zod.def;
-const metaOf = (schema: z.ZodType) => z.globalRegistry.get(schema) as { id?: string; wire?: string; open?: boolean } | undefined;
-
-/** Optional, nullable and default peeled off a schema, and what they said. */
-function peel(schema: z.ZodType): { inner: z.ZodType; optional: boolean; nullable: boolean } {
-  let inner = schema, optional = false, nullable = false;
-  for (;;) {
-    const def = defOf(inner);
-    if (def.type === 'optional' || def.type === 'default') optional = true;
-    else if (def.type === 'nullable') nullable = true;
-    else return { inner, optional, nullable };
-    inner = def.innerType as z.ZodType;
-  }
-}
-
-function wireType(schema: z.ZodType, named: Map<string, Named>): WireType {
-  const def = defOf(schema);
-  const meta = metaOf(schema);
-  switch (def.type) {
-    case 'string': return { type: 'string' };
-    case 'number': return { type: (schema as unknown as { format?: string }).format === 'safeint' ? 'int' : 'number' };
-    case 'boolean': return { type: 'bool' };
-    case 'enum': {
-      const values = Object.values(def.entries as Record<string, string>);
-      if (!meta?.id) return { type: 'string', enum: values };
-      named.set(meta.id, { type: 'enum', values, ...(meta.open && { open: true as const }) });
-      return { type: 'ref', ref: meta.id };
-    }
-    case 'unknown': return { type: 'unknown' };
-    case 'custom':
-      if (meta?.wire === 'bytes' || meta?.wire === 'callback') return { type: meta.wire };
-      break;
-    case 'array': return { type: 'array', items: wireType(def.element as z.ZodType, named) };
-    case 'object':
-    case 'union':
-      if (!meta?.id) break;
-      if (!named.has(meta.id)) {
-        named.set(meta.id, { type: 'object', fields: [] }); // reserved before its fields, for a cycle
-        named.set(meta.id, def.type === 'object' ? { type: 'object', fields: fields(schema, named) } : {
-          type: 'union', discriminator: def.discriminator as string,
-          cases: (def.options as z.ZodType[]).map((option) => {
-            const [tagField, ...rest] = fields(option, named);
-            if (tagField?.name !== def.discriminator) throw new Error(`${meta.id}: each case starts with its ${String(def.discriminator)}`);
-            return { tag: String((defOf((option as z.ZodObject).shape[tagField.name]).values as unknown[])[0]), fields: rest };
-          }),
-        });
-      }
-      return { type: 'ref', ref: meta.id };
-  }
-  throw new Error(`contract.ts: no wire type for a ${def.type}${meta?.id ? '' : ' (an object or union needs .meta({ id }))'}`);
-}
-
-function fields(object: z.ZodType, named: Map<string, Named>): WireField[] {
-  return Object.entries((object as z.ZodObject).shape).map(([name, schema]) => {
-    const { inner, optional, nullable } = peel(schema as z.ZodType);
-    const def = defOf(inner);
-    const value = def.type === 'literal' ? (def.values as Array<string | boolean>)[0] : undefined;
-    const literal = value === undefined ? wireType(inner, named) : { type: typeof value === 'boolean' ? 'bool' as const : 'string' as const, const: value };
-    return { name, ...literal, ...(optional && { optional: true as const }), ...(nullable && { nullable: true as const }) };
-  });
-}
-
-const argFields = (args: readonly Arg[] | undefined, named: Map<string, Named>): WireField[] =>
-  (args ?? []).map(([name, schema]) => {
-    const { inner, optional, nullable } = peel(schema);
-    return { name, ...wireType(inner, named), ...(optional && { optional: true as const }), ...(nullable && { nullable: true as const }) };
-  });
-
 /** contract.schema.json: every door, its arguments and typed answer, and the named shapes. */
 export function contractSchema() {
   const named = new Map<string, Named>();
   wireType(EDIT, named);
   wireType(FAILURE, named);
-  const doors = Object.fromEntries((Object.entries(DOORS) as [string, Door][]).map(([name, door]) => [name, {
-    kind: door.kind, ...(door.optionalDoor && { optionalDoor: true }),
-    args: argFields(door.args, named), ...(door.optionalArgs && { optionalArgs: argFields(door.optionalArgs, named) }),
-    ...(door.result && { result: wireType(door.result, named) }),
-  }]));
+  const doors = Object.fromEntries((Object.entries(DOORS) as [string, Door][]).map(([name, door]) => [name, doorWire(door, named, true)]));
   return {
     about: 'Generated from ios/engine/contract.ts (npx tsx ios/scripts/gen-contract.ts): the bridge, neutral, for each platform\'s generator.',
     bridge: bridgeId(), natives: Object.keys(NATIVES), events: EVENTS, values: Object.keys(VALUES), doors,
@@ -234,7 +153,7 @@ export function engineDoorsSwift(): string {
   return lines.join('\n') + '\n';
 }
 
-type DoorSchema = { kind: Door['kind']; optionalDoor?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType };
+type DoorSchema = { kind: Door['kind']; envelope?: true; optionalDoor?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType };
 
 function swiftDoor(name: string, door: DoorSchema): string[] {
   const method = `door${name[0].toUpperCase()}${name.slice(1)}`;

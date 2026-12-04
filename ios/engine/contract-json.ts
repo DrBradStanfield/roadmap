@@ -1,6 +1,8 @@
-// Generates the bridge's JSON pair from contract.ts (I-2). bridge-contract.json keeps its
-// hand-set layout, since its bytes are the bridge id; bridge-optional.json is plain 2-space JSON.
-import { CONTRACT_ABOUT, DOORS, EVENTS, NATIVES, OPTIONAL_ABOUT, VALUES, type Arg, type Door } from './contract';
+// Generates the bridge's JSON pair from contract.ts (I-2), and the neutral wire types both it and
+// contract.schema.json read (contract-swift.ts). bridge-contract.json keeps its hand-set layout,
+// since its bytes are the bridge id; bridge-optional.json is plain 2-space JSON.
+import * as z from '../../packages/health-core/src/zod';
+import { CONTRACT_ABOUT, DOORS, EVENTS, FAILURE, NATIVES, OPTIONAL_ABOUT, VALUES, type Arg, type Door } from './contract';
 
 const doors = Object.entries(DOORS) as [string, Door][];
 const names = (args: readonly Arg[]) => args.map(([name]) => name);
@@ -8,11 +10,27 @@ const q = (value: string) => JSON.stringify(value);
 const list = (items: readonly string[]) => `[${items.map(q).join(', ')}]`;
 const entries = (rows: string[]) => rows.join(',\n');
 
-/** bridge-contract.json, byte for byte: the hashed file. */
+/** A door's wire, neutral: its kind, whether it answers the failure envelope, its typed arguments
+ *  and answer. `optional`: with bridge-optional.json's additions, which the hashed file leaves out. */
+export function doorWire(door: Door, named: Map<string, Named>, optional: boolean) {
+  return {
+    kind: door.kind, ...(door.envelope && { envelope: true }), ...(optional && door.optionalDoor && { optionalDoor: true }),
+    args: argFields(door.args, named), ...(optional && door.optionalArgs && { optionalArgs: argFields(door.optionalArgs, named) }),
+    ...(door.result && { result: wireType(door.result, named) }),
+  };
+}
+
+/** bridge-contract.json, byte for byte: the hashed file. Each contract door's wire and the types its
+ *  answers and the failure name are in it (I-10), an open list's values left out: a build reads a
+ *  value it does not know, so a new reason keeps the bridge id. */
 export function bridgeContractJson(): string {
   const prose = (record: Record<string, string>) => entries(Object.entries(record).map(([k, v]) => `    ${q(k)}: ${q(v)}`));
+  const named = new Map<string, Named>();
+  wireType(FAILURE, named);
   const contractDoors = doors.filter(([, door]) => !door.optionalDoor)
-    .map(([name, door]) => `    ${q(name)}: { "args": ${list(names(door.args))}, "returns": ${q(door.returns)} }`);
+    .map(([name, door]) => `    ${q(name)}: { "args": ${list(names(door.args))}, "returns": ${q(door.returns)}, "wire": ${JSON.stringify(doorWire(door, named, false))} }`);
+  const types = [...named].sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, shape]) => `    ${q(name)}: ${JSON.stringify(shape.type === 'enum' && shape.open ? { type: 'enum', open: true } : shape)}`);
   return `{
   "about": ${q(CONTRACT_ABOUT)},
   "natives": {
@@ -24,6 +42,9 @@ ${prose(VALUES)}
   },
   "doors": {
 ${entries(contractDoors)}
+  },
+  "types": {
+${entries(types)}
   }
 }
 `;
@@ -42,3 +63,79 @@ export function bridgeOptionalJson(): string {
   const file = { about: OPTIONAL_ABOUT, doors: Object.fromEntries(additions), optionalDoors: Object.fromEntries(optionalDoors) };
   return JSON.stringify(file, null, 2) + '\n';
 }
+
+/** A wire type, neutral: what any platform's generator reads. */
+export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'ref'; items?: WireType; ref?: string; enum?: string[] }
+/** `const`: a literal field's one value (a failure's `ok: false`), written and checked, never a case's parameter. */
+export type WireField = WireType & { name: string; optional?: true; nullable?: true; const?: string | boolean };
+/** An `open` enum reads a value it does not list as unknown, so an engine may add one later. */
+export type Named = { type: 'object'; fields: WireField[] } | { type: 'enum'; values: string[]; open?: true }
+  | { type: 'union'; discriminator: string; cases: Array<{ tag: string; fields: WireField[] }> };
+
+const defOf = (schema: z.ZodType) => (schema as unknown as { _zod: { def: Record<string, unknown> & { type: string } } })._zod.def;
+export const metaOf = (schema: z.ZodType) => z.globalRegistry.get(schema) as { id?: string; wire?: string; open?: boolean } | undefined;
+
+/** Optional, nullable and default peeled off a schema, and what they said. */
+function peel(schema: z.ZodType): { inner: z.ZodType; optional: boolean; nullable: boolean } {
+  let inner = schema, optional = false, nullable = false;
+  for (;;) {
+    const def = defOf(inner);
+    if (def.type === 'optional' || def.type === 'default') optional = true;
+    else if (def.type === 'nullable') nullable = true;
+    else return { inner, optional, nullable };
+    inner = def.innerType as z.ZodType;
+  }
+}
+
+export function wireType(schema: z.ZodType, named: Map<string, Named>): WireType {
+  const def = defOf(schema);
+  const meta = metaOf(schema);
+  switch (def.type) {
+    case 'string': return { type: 'string' };
+    case 'number': return { type: (schema as unknown as { format?: string }).format === 'safeint' ? 'int' : 'number' };
+    case 'boolean': return { type: 'bool' };
+    case 'enum': {
+      const values = Object.values(def.entries as Record<string, string>);
+      if (!meta?.id) return { type: 'string', enum: values };
+      named.set(meta.id, { type: 'enum', values, ...(meta.open && { open: true as const }) });
+      return { type: 'ref', ref: meta.id };
+    }
+    case 'unknown': return { type: 'unknown' };
+    case 'custom':
+      if (meta?.wire === 'bytes' || meta?.wire === 'callback') return { type: meta.wire };
+      break;
+    case 'array': return { type: 'array', items: wireType(def.element as z.ZodType, named) };
+    case 'object':
+    case 'union':
+      if (!meta?.id) break;
+      if (!named.has(meta.id)) {
+        named.set(meta.id, { type: 'object', fields: [] }); // reserved before its fields, for a cycle
+        named.set(meta.id, def.type === 'object' ? { type: 'object', fields: fields(schema, named) } : {
+          type: 'union', discriminator: def.discriminator as string,
+          cases: (def.options as z.ZodType[]).map((option) => {
+            const [tagField, ...rest] = fields(option, named);
+            if (tagField?.name !== def.discriminator) throw new Error(`${meta.id}: each case starts with its ${String(def.discriminator)}`);
+            return { tag: String((defOf((option as z.ZodObject).shape[tagField.name]).values as unknown[])[0]), fields: rest };
+          }),
+        });
+      }
+      return { type: 'ref', ref: meta.id };
+  }
+  throw new Error(`contract.ts: no wire type for a ${def.type}${meta?.id ? '' : ' (an object or union needs .meta({ id }))'}`);
+}
+
+function fields(object: z.ZodType, named: Map<string, Named>): WireField[] {
+  return Object.entries((object as z.ZodObject).shape).map(([name, schema]) => {
+    const { inner, optional, nullable } = peel(schema as z.ZodType);
+    const def = defOf(inner);
+    const value = def.type === 'literal' ? (def.values as Array<string | boolean>)[0] : undefined;
+    const literal = value === undefined ? wireType(inner, named) : { type: typeof value === 'boolean' ? 'bool' as const : 'string' as const, const: value };
+    return { name, ...literal, ...(optional && { optional: true as const }), ...(nullable && { nullable: true as const }) };
+  });
+}
+
+const argFields = (args: readonly Arg[] | undefined, named: Map<string, Named>): WireField[] =>
+  (args ?? []).map(([name, schema]) => {
+    const { inner, optional, nullable } = peel(schema);
+    return { name, ...wireType(inner, named), ...(optional && { optional: true as const }), ...(nullable && { nullable: true as const }) };
+  });
