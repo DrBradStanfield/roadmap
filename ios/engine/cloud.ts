@@ -18,7 +18,7 @@ import { copyCloudDown, liftDeviceCopy } from '../../packages/health-core/src/re
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter, type CloudNatives, type Provider } from './cloud-adapters';
 import { eraseChatText } from './app-doors';
-import { movedBloodTests, parseEdit } from './my-data';
+import { movedBloodTests, parseEdit, refused } from './my-data';
 import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-edit';
 import { checkArgs } from './contract';
 
@@ -212,15 +212,17 @@ export function commit(at: Open, next: RoadmapFile, erase: string, nowIso: strin
  * it is saved by the save loop, merged on a conflict, and refused if an erase
  * from another device has arrived since. The phone's copy and its pending
  * marker are written first, so an edit that has not reached the cloud yet
- * survives the app being closed (US-09 AC4).
+ * survives the app being closed (US-09 AC4). A refusal is thrown.
  */
 export function cloudEdit(editJson: string, erase: string, shownUnits: string, nowIso: string, unitsJson?: string, shownLpaUnit?: string): string {
   checkArgs('cloudEdit', arguments);
   const read = parseEdit(editJson);
-  if (!read.ok) return JSON.stringify(read);
+  if (!read.ok) refused(read);
   const at = open;
-  if (!at) return JSON.stringify(refuse('not-open', NOT_OPEN));
-  return JSON.stringify(guardedEdit(cloudTarget(at, erase, nowIso), read.edit, { units: shownUnits, lpaUnit: shownLpaUnit, choicesJson: unitsJson }, nowIso));
+  if (!at) refused(refuse('not-open', NOT_OPEN));
+  const outcome = guardedEdit(cloudTarget(at, erase, nowIso), read.edit, { units: shownUnits, lpaUnit: shownLpaUnit, choicesJson: unitsJson }, nowIso);
+  if (!outcome.ok) refused(outcome);
+  return JSON.stringify(outcome);
 }
 
 /** The open session as an edit's target (guarded-edit.ts), at the erase the screen showed. */

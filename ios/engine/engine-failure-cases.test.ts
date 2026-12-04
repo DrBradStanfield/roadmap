@@ -1,6 +1,7 @@
 /**
- * US-25 AC37 (I-10): one failure shape for engine doors, declared ahead of use (contract.ts
- * FAILURE). No door answers it yet; this file holds today's producers to it.
+ * US-25 AC37 (I-10): one failure shape for engine doors (contract.ts FAILURE), and today's
+ * producers held to it. Since AC49 the doors marked `envelope` answer it (bundle.ts): their rows
+ * here are the failure as the app reads it.
  *
  * Compile time: each producer's `reason` type sits inside REFUSAL_REASON (`npm run
  * typecheck:engine` reads this file, so a producer that widens back to `string` fails there).
@@ -29,7 +30,7 @@ import { applyPressure } from './blood-pressure';
 import { applyChatEdit } from './chat-edits';
 import { guardedEdit } from './guarded-edit';
 import type { UploadRefusalReason } from './upload-doors';
-import { cloudEdit } from './cloud';
+import { engine } from './bundle';
 import { failed } from './cloud-adapters';
 import { documentOriginal, uploadSaveJson, uploadStartJson, uploadStepJson, uploadViewJson } from './entry';
 
@@ -58,6 +59,13 @@ function refused(producer: string, answer: unknown): Row {
   const { ok, reason, message, existingId } = answer as { ok: boolean; reason: RefusalReason; message: string; existingId?: string };
   if (ok !== false) throw new Error(`${producer}: answered ok`);
   return { producer, kind: 'refused', ok, reason, message, ...(existingId !== undefined && { existingId }) };
+}
+
+/** A door's failure as the app reads it (bundle.ts, AC49): the envelope as it comes. */
+function wire(producer: string, door: string, ...args: unknown[]): Row {
+  const answer = (engine[door] as (...a: unknown[]) => { ok: true } | z.infer<typeof FAILURE>)(...args);
+  if (answer.ok) throw new Error(`${producer}: answered ok`);
+  return { producer, ...answer };
 }
 
 /** Today's cloud rejection, `{kind, detail}` as text, as a cloud failure. */
@@ -108,7 +116,12 @@ async function generate() {
     refused('chat-edits.ts applyChatEdit', applyChatEdit(file, { kind: 'chatEdits', part: 'x', edits: [], today: '2026-11-02' }, NOW)),
     refused('chat-edits.ts applyChatEdit', applyChatEdit(file, { kind: 'chatEdits', part: 'review', edits: [field], today: '2026-11-02', seen: ['gone'] }, NOW)),
     refused('chat-edits.ts applyChatEdit', applyChatEdit(file, { kind: 'chatEdits', part: 'review', edits: [field], today: 'xx' }, NOW)),
-    refused('cloud.ts cloudEdit', JSON.parse(cloudEdit(JSON.stringify({ kind: 'units', unitSystem: 'si' }), 'e1', 'si', NOW))),
+    wire('cloud.ts cloudEdit', 'cloudEdit', JSON.stringify({ kind: 'units', unitSystem: 'si' }), 'e1', 'si', NOW),
+    wire('bundle.ts applyEditJson', 'applyEditJson', JSON.stringify(weight), JSON.stringify({ kind: 'add', metric: 'weight', value: 81, day: DAY }), NOW, 'phone'),
+    wire('bundle.ts screenJson, a thrown Refusal', 'screenJson', '[]', NOW, 'phone'),
+    wire('bundle.ts screenJson, a thrown Refusal', 'screenJson', JSON.stringify({ ...file, schemaVersion: 999 }), NOW, 'phone'),
+    wire('bundle.ts screenJson, a RecordShapeError', 'screenJson', JSON.stringify({ ...file, measurements: 'x' }), NOW, 'phone'),
+    wire('bundle.ts convertJson, any other throw', 'convertJson', 'nope', 1, 'si', 'si'),
     refused('upload-doors.ts uploadStart', JSON.parse(uploadStartJson('nope'))),
     refused('upload-doors.ts uploadStep', JSON.parse(uploadStepJson('{', '{}', '', 'phone'))),
     refused('upload-doors.ts uploadStep', JSON.parse(uploadStepJson(upload, '{}', '', 'phone'))),
@@ -162,6 +175,8 @@ describe('US-25 AC37: one failure shape for engine doors, declared ahead of use'
     expect(reasons.refused.filter((r) => !reached.has(r))).toEqual(['erased', 'phone-write', 'core-name', 'engine-error', 'not-ready']);
     const cloudReached = new Set(cases.filter((c) => c.kind === 'cloud').map((c) => c.reason));
     expect(reasons.cloud.filter((r) => !cloudReached.has(r))).toEqual(['no-original']);
+    const failedReached = new Set(cases.filter((c) => c.kind === 'failed').map((c) => c.reason));
+    expect(reasons.failed.filter((r) => !failedReached.has(r))).toEqual([]);
   });
 
   it('answerOf reads a value or a failure, nothing else', () => {

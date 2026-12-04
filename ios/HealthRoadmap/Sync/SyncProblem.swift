@@ -27,7 +27,7 @@ struct SyncProblem: Equatable {
     /// An engine call that failed: its message is the failure JSON when the
     /// engine classed it, anything else counts as unreachable.
     init(_ error: Error) {
-        if case HealthEngine.EngineError.callFailed(let message) = error {
+        if case HealthEngine.EngineError.callFailed(let message, _) = error {
             self.init(json: message)
         } else {
             self.init(kind: .unreachable)

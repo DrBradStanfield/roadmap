@@ -73,11 +73,12 @@ final class LabPageTests: XCTestCase {
         let text = try record(engine, labs: [lab("f1", "ferritin", 80, "µg/L", "2026-09-01")])
         let now = self.now
         let added = try engine.blocking { [now] in try $0.apply(.labAdd(series: "ferritin", value: 110, day: "2026-10-10", unit: "µg/L"), to: text, now: now, deviceId: "test") }
-        XCTAssertTrue(added.ok, added.message ?? "")
-        let taken = try engine.blocking { [now] in try $0.apply(.labAdd(series: "ferritin", value: 85, day: "2026-09-01", unit: "µg/L"), to: text, now: now, deviceId: "test") }
-        XCTAssertFalse(taken.ok)
-        XCTAssertEqual(taken.reason, "slot-occupied")
-        XCTAssertEqual(taken.existingId, "f1", "the row a replace corrects")
+        XCTAssertTrue(added.ok)
+        XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.labAdd(series: "ferritin", value: 85, day: "2026-09-01", unit: "µg/L"), to: text, now: now, deviceId: "test") }) {
+            guard case HealthEngine.EngineError.refused(_, let reason, let existingId) = $0 else { return XCTFail("\($0)") }
+            XCTAssertEqual(reason, .slotOccupied)
+            XCTAssertEqual(existingId, "f1", "the row a replace corrects")
+        }
         let corrected = try engine.blocking { [now] in try $0.apply(.labCorrect(id: "f1", value: 85), to: text, now: now, deviceId: "test") }
         let record = try XCTUnwrap(corrected.record)
         let history = try engine.blocking { [now] in try $0.history(recordJSON: record, metric: "ferritin", now: now, deviceId: "test", series: "lab") }
@@ -180,9 +181,9 @@ final class LabPageTests: XCTestCase {
         XCTAssertNil(RecordStore.lpaUnit(for: labLpa, recordUnit: decoded.lpaUnit))
         XCTAssertEqual(RecordStore.lpaUnit(for: coreLpa, recordUnit: decoded.lpaUnit), "nmol/L")
         // US-66 AC5: a new value goes on the core Lp(a) row, so the lab row's add is refused.
-        let added = try engine.blocking { [now] in try $0.apply(.labAdd(series: labLpa.metric, value: 42, day: "2026-10-01", unit: labLpa.unit), to: saved, now: now, deviceId: "test") }
-        XCTAssertFalse(added.ok)
-        XCTAssertNil(added.record)
+        XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.labAdd(series: labLpa.metric, value: 42, day: "2026-10-01", unit: labLpa.unit), to: saved, now: now, deviceId: "test") }) {
+            guard case HealthEngine.EngineError.refused = $0 else { return XCTFail("\($0)") }
+        }
         // The correction shows mg whatever Lp(a)'s unit, and saves in it.
         let history = try engine.blocking { [now] in try $0.history(recordJSON: saved, metric: "lpa", now: now, deviceId: "test", series: "lab") }
         let older = try XCTUnwrap(history.rows.first { $0.id == "a1" })

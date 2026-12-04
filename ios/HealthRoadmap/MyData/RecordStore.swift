@@ -418,8 +418,6 @@ final class RecordStore {
             // One engine call: the edit, My health and the atomic write, off the main thread.
             let answer = try await engine.applyOnPhone(edit, to: recordJSON, units: seen.choices, shownIn: choices.json, file: file, marking: source.link?.pending, deviceId: deviceId)
             switch answer {
-            case .refused(let outcome):
-                return .refused(message: outcome.message ?? "That could not be saved.", existingId: outcome.existingId)
             // An edit that changed nothing (an Apple Health batch with nothing new) writes nothing.
             case .unchanged(let counts):
                 return .saved(healthRecords: counts)
@@ -430,7 +428,7 @@ final class RecordStore {
                 return .saved(healthRecords: counts)
             }
         } catch {
-            return .refused(message: error.localizedDescription, existingId: nil)
+            return ApplyResult(refusal: error)
         }
     }
 
@@ -440,7 +438,7 @@ final class RecordStore {
             let (outcome, order) = try await engine.cloudEdit(edit, erase: erase, units: seen.units, now: .now, choices: seen.choices, lpaUnit: seen.lpaUnit)
             return await shown(outcome, order: order, of: edit)
         } catch {
-            return .refused(message: error.localizedDescription, existingId: nil)
+            return ApplyResult(refusal: error)
         }
     }
 

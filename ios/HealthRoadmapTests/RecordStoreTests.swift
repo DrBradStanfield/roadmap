@@ -568,7 +568,9 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertFalse(fault.refused)
         XCTAssertEqual(fault.heading, "Your record did not load")
         XCTAssertTrue(fault.words.hasSuffix("Close the app and open it again; if this keeps happening, contact us."), fault.words)
-        XCTAssertTrue(RecordProblem.refuses(HealthEngine.EngineError.callFailed("RecordShapeError: Not a health-roadmap.json")))
+        // By the failure's reason, never its text (US-25 AC49).
+        XCTAssertTrue(RecordProblem.refuses(HealthEngine.EngineError.callFailed("RecordShapeError: Not a health-roadmap.json", reason: .invalidRecord)))
+        XCTAssertFalse(RecordProblem.refuses(HealthEngine.EngineError.callFailed("SyntaxError: JSON Parse error")))
     }
 
     /// US-54 AC5b, AC5c (break-it pass 2026-10-30): a future birth month and an

@@ -144,9 +144,18 @@ export type EditOutcome =
 export const TOO_NEW_RECORD = 'A newer version of this app wrote this record. Update the app to open it.';
 /**
  * Words meant for the person. HealthEngine shows them as they are; any other
- * exception's text stays hidden (US-25 AC6b, review R8).
+ * exception's text stays hidden (US-25 AC6b, review R8). A door answers it as its
+ * refused failure (bundle.ts, I-10); `existingId` names the row holding the day.
  */
-export class Refusal extends Error { override name = 'Refusal'; }
+export class Refusal extends Error {
+  override name = 'Refusal';
+  constructor(readonly reason: RefusalReason, message: string, readonly existingId?: string) { super(message); }
+}
+
+/** An edit door's refusal, thrown as a Refusal with its words. */
+export function refused(outcome: Extract<EditOutcome, { ok: false }>): never {
+  throw new Refusal(outcome.reason, outcome.message, outcome.existingId);
+}
 
 /**
  * The record on disk, read as every other writer reads it (ROADMAP_DOC: the
@@ -164,13 +173,13 @@ export function readRecord(text: string, now: string, deviceId: string): Roadmap
   if (kept && kept.text === text && kept.deviceId === deviceId) return kept.file;
   const raw: unknown = JSON.parse(text);
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    throw new Refusal('This file is not a health record.');
+    throw new Refusal('invalid-record', 'This file is not a health record.');
   }
   let file: RoadmapFile;
   try {
     file = ROADMAP_DOC.migrate(raw, { deviceId, now });
   } catch (error) {
-    if (error instanceof SchemaTooNewError) throw new Refusal(TOO_NEW_RECORD);
+    if (error instanceof SchemaTooNewError) throw new Refusal('record-too-new', TOO_NEW_RECORD);
     throw error;
   }
   kept = { text, deviceId, file: FREEZE_KEPT ? deepFreeze(file) : file, moved: movedBloodTests(raw, file) };

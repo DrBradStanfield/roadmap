@@ -10,21 +10,36 @@ actor HealthEngine {
     enum EngineError: LocalizedError {
         case missingBundle
         case loadFailed(String)
-        case callFailed(String)
+        /// `reason`: the failure's (I-10); invalid-record when the record is not JSON or not a record's shape.
+        case callFailed(String, reason: FailedReason = .engineError)
         /// The engine's words for the person (its `Refusal`, ios/engine/my-data.ts), shown as they are.
-        case refused(String)
+        /// `existingId`: the row holding the day, for the slot-occupied Replace.
+        case refused(String, reason: RefusalReason? = nil, existingId: String? = nil)
+        /// The cloud's failure (I-10): the app says it in its own words, by reason. Unreachable until the
+        /// cloud doors answer the envelope (I-10 step 5); there SyncProblem.init and
+        /// RecordStore+Documents' failure reading must learn to read it.
+        case cloud(CloudReason)
+
+        /// A door's failure (contract.ts FAILURE, US-25 AC49) as the error the app reads.
+        init(_ failure: EngineFailure) {
+            switch failure {
+            case .refused(let reason, let message, let existingId): self = .refused(message, reason: reason, existingId: existingId)
+            case .cloud(let reason, _): self = .cloud(reason)
+            case .failed(let reason, let message): self = .callFailed(message, reason: reason)
+            }
+        }
 
         var errorDescription: String? {
             switch self {
             case .missingBundle: "The engine is missing. Run `node ios/scripts/build-engine.mjs`, then build again."
             // Plain words only: the reason is the engine's exception text, for code (SyncProblem, tests), never the person (US-25 AC6b).
             case .loadFailed: "Something went wrong as the app started. Close it and open it again."
-            case .callFailed: "Something went wrong inside the app."
-            case .refused(let words): words
+            case .callFailed, .cloud: "Something went wrong inside the app."
+            case .refused(let words, _, _): words
             }
         }
 
-        /// A thrown JavaScript `Refusal`, whose words stay visible; nil for any other (review R8).
+        /// A rejected Promise's JavaScript `Refusal`, whose words stay visible; nil for any other (review R8).
         static func refusal(_ error: JSValue) -> EngineError? {
             guard error.isObject, error.objectForKeyedSubscript("name")?.toString() == "Refusal",
                   let words = error.objectForKeyedSubscript("message")?.toString() else { return nil }
@@ -37,7 +52,8 @@ actor HealthEngine {
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     private let context: JSContext
-    /// The bundle's exports (ios/engine/entry.ts): the plan, My health and the cloud doors.
+    /// The global `HealthEngine` the bundle sets (ios/engine/bundle.ts): entry.ts's doors, the
+    /// envelope doors answering `{ok, value}` or the failure (US-25 AC49).
     private let exports: JSValue
     /// HTTP, timers and the cloud calls the engine reaches Swift through.
     let natives: EngineNatives
@@ -281,11 +297,30 @@ actor HealthEngine {
     }
 
     /// Calls an engine function that returns text, turning a JavaScript exception into a Swift error.
+    /// A door marked `envelope` (contract.ts, US-25 AC49) answers `{ok: true, value}`, its text, or
+    /// its failure, thrown as `EngineError(failure)`.
     func call(_ name: String, _ arguments: [Any]) throws -> String {
         let result = try callValue(name, arguments)
-        guard result.isString, let text = result.toString() else {
-            throw EngineError.callFailed("the engine returned no text")
+        guard result.isObject, let ok = try reading({ result.objectForKeyedSubscript("ok") }), ok.isBoolean else { return try text(result) }
+        guard !ok.toBool() else { return try text(reading { result.objectForKeyedSubscript("value") }) }
+        let json = try reading { context.objectForKeyedSubscript("JSON").invokeMethod("stringify", withArguments: [result]) }
+        throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: Data(try text(json).utf8)))
+    }
+
+    /// `body`'s answer, or `callFailed` when reading the answer raised a JavaScript exception (a toJSON
+    /// that throws); the exception is cleared, so the next call never reads it. A getter that throws
+    /// raises none: JavaScriptCore reads it as no value, so the answer has no text.
+    private func reading<T>(_ body: () -> T) throws -> T {
+        let value = body()
+        if let exception = context.exception {
+            context.exception = nil
+            throw EngineError.callFailed(exception.toString())
         }
+        return value
+    }
+
+    private func text(_ value: JSValue?) throws -> String {
+        guard let value, value.isString, let text = value.toString() else { throw EngineError.callFailed("the engine returned no text") }
         return text
     }
 
@@ -366,7 +401,7 @@ actor HealthEngine {
         let result = function.call(withArguments: arguments)
         if let exception = context.exception {
             context.exception = nil
-            throw EngineError.refusal(exception) ?? EngineError.callFailed(exception.toString())
+            throw EngineError.callFailed(exception.toString())
         }
         return result ?? JSValue(undefinedIn: context)
     }
