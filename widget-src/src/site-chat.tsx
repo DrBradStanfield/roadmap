@@ -17,7 +17,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { loadGuestInputs } from './lib/storage';
 import { observeVisibility } from './lib/observe-visibility';
 import { setAssistantName, setChatSurface, resolveChatArticle, setChatArticle } from './lib/assistant-config';
-import { HOST_ROOT, resolveAssistantName, resolveChatSurface, resolveFabLabel, resolveLoggedIn } from './lib/host-page';
+import { HOST_ROOT, claimRoot, resolveAssistantName, resolveChatSurface, resolveFabLabel, resolveLoggedIn } from './lib/host-page';
 import { initSentry } from './lib/sentry';
 import './styles.css';
 
@@ -207,7 +207,7 @@ function ChatBubble({ isLoggedIn, fabLabel }: ChatBubbleProps) {
 }
 
 function mount() {
-  const container = document.getElementById(HOST_ROOT.siteChat);
+  const container = claimRoot(HOST_ROOT.siteChat);
   if (!container) return;
 
   // The Health Roadmap tool renders its own chat FAB, so suppress the
