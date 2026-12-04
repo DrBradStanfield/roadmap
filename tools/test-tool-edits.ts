@@ -58,7 +58,7 @@ const getArg = (flag: string, defaultValue: string) => getArgOf(args, flag, defa
 const MODEL = getArg('--model', CHAT_MODEL);
 
 const runs = Math.max(1, parseInt(getArg('--runs', '3'), 10));
-// Concurrency 2 keeps us under the Tier-1 ITPM limit (see CLAUDE.md/memory).
+// Concurrency 2 keeps us under the Tier-1 ITPM limit.
 const concurrency = Math.max(1, parseInt(getArg('--concurrency', '2'), 10));
 const verbose = args.includes('--verbose');
 const nameFilter = args.includes('--name') ? getArg('--name', '') : null;

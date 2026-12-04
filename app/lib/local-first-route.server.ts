@@ -145,7 +145,7 @@ export function refuseAppProxyRequest(request: Request): void {
  * the caller, and the hop read as the shopper (one left of the caller's own
  * address if Fly appended it, else the last) is one the caller typed, so a
  * direct hit can steer its bucket. `Fly-Client-IP` cannot be the key instead: behind the proxy it is
- * Shopify's egress, every shopper's (docs/reference.md, the Fly-Client-IP
+ * Shopify's egress, every shopper's (docs/gotchas.md, the Fly-Client-IP
  * gotcha). The mitigation is closing the leaks that hand out signed queries
  * (the index and admin routes refuse `signature`, `refuseAppProxyRequest`).
  */

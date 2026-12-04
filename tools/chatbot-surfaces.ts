@@ -4,7 +4,7 @@
  *
  * 'doctor' and 'brand' add app/lib/chat-posture-<surface>.md after the
  * products block, where production's buildSystemBlocks puts it. A fixture with
- * no surface is 'doctor', as /api/chat sends DOCTOR_POSTURE by default (T-5b). 'youtube'
+ * no surface is 'doctor', as /api/chat sends the doctor posture by default (T-5b). 'youtube'
  * (US-15 AC56) is the YouTube bot's prompt, built as runPipeline builds it
  * (app/lib/youtube-bot-pipeline.server.ts): production's
  * buildYouTubePlatformContext for the video's post, with its follow-up block
