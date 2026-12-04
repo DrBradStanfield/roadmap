@@ -18,6 +18,12 @@ const frozen = readFileSync(join(ROOT, FROZEN_PATH), 'utf8');
 const source = gunzipSync(readFileSync(join(ROOT, SOURCE_FIXTURE_PATH))).toString('utf8');
 const [, sha, blob] = frozen.match(/ at ([0-9a-f]{40}) \(blob ([0-9a-f]{40})\)\.\n/) ?? [];
 const HEADER_LINES = 4;
+/**
+ * The one source the copy may be frozen from: suggestions.ts after PR 2510 (main 375f6f19d). A re-freeze from any
+ * other source fails here until this constant is changed on purpose, in a reviewed PR, for an owner-approved
+ * clinical change that lands before split PR 1. A split PR never touches it or any suggestions-frozen.* file.
+ */
+const ALLOWED_SOURCE_BLOB = '44ab95739061b9f3ff289e2fc3a680d1f24e567e';
 const UNDER_MUTATION_RUN = process.env.STRYKER_MUTATOR_WORKER !== undefined;
 
 /** The blob of suggestions.ts at `sha`, or null in a clone that lacks the commit (CI's shallow checkout). */
@@ -33,6 +39,7 @@ const committed = UNDER_MUTATION_RUN ? null : blobAtCommit();
 describe.skipIf(UNDER_MUTATION_RUN)('US-07 AC29: the frozen generateSuggestions is the script\'s output', () => {
   it('the source fixture is the blob the header names, and the copy is exactly the script\'s output from it', () => {
     expect(sha, 'the header names the commit').toMatch(/^[0-9a-f]{40}$/);
+    expect(blob, 'the copy was frozen from a source other than the pinned one').toBe(ALLOWED_SOURCE_BLOB);
     expect(gitBlobId(source)).toBe(blob);
     expect(frozen).toBe(freeze(source, sha));
     const body = frozen.split('\n').slice(HEADER_LINES).join('\n');

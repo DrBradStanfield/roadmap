@@ -117,7 +117,7 @@ export function unitTierCases(): Case[] {
 }
 
 const dosesOf = (table: Record<string, { doses: number[] }>) =>
-  Object.entries(table).flatMap(([drug, { doses }]) => [{ drug }, { drug, dose: null }, ...doses.map((dose) => ({ drug, dose }))]);
+  Object.entries(table).flatMap(([drug, { doses }]) => [{ drug }, { drug, dose: null }, { drug, dose: 0 }, ...doses.map((dose) => ({ drug, dose }))]);
 
 /** Every listed GLP-1 and statin with no dose and each listed dose, against the next answers, on each trigger, and with no age. */
 export function extraMedicationCases(): Case[] {
@@ -148,7 +148,7 @@ export function extraMedicationCases(): Case[] {
   return out;
 }
 
-/** Undated DEXA results, an unknown screening method, an outdated lab eGFR, half a protein target, part pack-years,
+/** Undated DEXA results, cancer results answered with no last date, an unknown screening method, an outdated lab eGFR, half a protein target, part pack-years,
  *  half a blood pressure as a limit beside a part-mmHg other half, and BMI 27. */
 export function extraShapeCases(): Case[] {
   const out: Case[] = [];
@@ -167,6 +167,16 @@ export function extraShapeCases(): Case[] {
   const base: SuggestionInputs = { heightCm: 175, sex: 'male', systolicBp: 135, diastolicBp: 85 };
   for (const eGFR of [44, 45, 50, 60, 80]) for (const labEgfrOutdated of [undefined, true] as const) {
     out.push({ name: `eGFR ${eGFR} outdated=${labEgfrOutdated}`, inputs: { ...base, ...(labEgfrOutdated ? { labEgfrOutdated } : {}) }, results: resultsOf({ age: 50, eGFR }), now });
+  }
+  // A result answered with no last date, on each cancer row, with each follow-up state: no follow-up or due card yet.
+  const undated: Array<[string, 'male' | 'female', number, (result: string, status?: string) => ScreeningInputs]> = [
+    ['colorectal', 'male', 50, (r, f) => ({ colorectalMethod: 'fit_annual', colorectalResult: r, ...(f ? { colorectalFollowupStatus: f } : {}) }) as ScreeningInputs],
+    ['breast', 'female', 50, (r, f) => ({ breastFrequency: 'annual', breastResult: r, ...(f ? { breastFollowupStatus: f } : {}) }) as ScreeningInputs],
+    ['cervical', 'female', 30, (r, f) => ({ cervicalMethod: 'hpv_every_5yr', cervicalResult: r, ...(f ? { cervicalFollowupStatus: f } : {}) }) as ScreeningInputs],
+    ['lung', 'male', 60, (r, f) => ({ lungSmokingHistory: 'former_smoker', lungPackYears: 25, lungScreening: 'annual_ldct', lungResult: r, ...(f ? { lungFollowupStatus: f } : {}) }) as ScreeningInputs],
+  ];
+  for (const [row, sex, age, make] of undated) for (const result of ['abnormal', 'normal', 'awaiting']) for (const status of [undefined, 'not_organized', 'scheduled', 'completed']) {
+    out.push({ name: `undated ${row} ${result} fu=${status}`, inputs: { heightCm: 170, sex }, results: resultsOf({ age }), screenings: make(result, status), now });
   }
   out.push({ name: 'ideal weight with no protein target', inputs: base, results: resultsOf({ age: 50, proteinTarget: undefined }), now });
   out.push({ name: 'protein target with no ideal weight', inputs: base, results: resultsOf({ age: 50, idealBodyWeight: undefined }), now });

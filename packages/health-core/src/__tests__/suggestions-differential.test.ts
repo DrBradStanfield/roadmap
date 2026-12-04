@@ -108,7 +108,7 @@ afterEach(() => {
 describe.skipIf(UNDER_MUTATION_RUN)('US-07 AC29: the live plan matches the frozen plan, card for card', () => {
   it('the shared modules\' tables are frozen, the evidence table among them', () => {
     expect(FROZEN_TABLES).toContain('evidence.SUGGESTION_EVIDENCE');
-    expect(FROZEN_TABLES.length).toBeGreaterThan(20);
+    expect(FROZEN_TABLES.length, 'exported tables of the 13 shared modules (US-07 AC29 states this number)').toBe(50);
     for (const t of FROZEN_TABLES) {
       const [name, key] = t.split('.');
       expect(Object.isFrozen((SHARED as Record<string, Record<string, unknown>>)[name][key]), t).toBe(true);
@@ -119,9 +119,9 @@ describe.skipIf(UNDER_MUTATION_RUN)('US-07 AC29: the live plan matches the froze
   it('sex, known and unknown age, a known minor, both unit systems, each per-metric override, half and swapped blood pressure', () => expectSame(demographicCases(), 2160));
   it('each tier of each marker, in each unit system, with its own unit overridden the other way', () => expectSame(unitTierCases(), 594));
   it('the weight and lipid medicine answer sets, alone, together and with no age', () => expectSame(medicationCases(), 6417));
-  it('every listed GLP-1 and statin at no dose and each listed dose, and the statin-intolerant answers', () => expectSame(extraMedicationCases(), 1246));
+  it('every listed GLP-1 and statin at no dose and each listed dose, and the statin-intolerant answers', () => expectSame(extraMedicationCases(), 1444));
   it('saved PSA rows, raised-before, printed limits, and a month either side of the repeat', () => expectSame(psaCases(), 856));
-  it('undated DEXA results, an unknown method, an outdated lab eGFR, half a protein target, BMI 27', () => expectSame(extraShapeCases(), 97));
+  it('undated DEXA results, an unknown method, an outdated lab eGFR, half a protein target, BMI 27', () => expectSame(extraShapeCases(), 145));
   it('every screening answer fixture at every age edge', () => expectSame(screeningCases(), 10594));
 
   for (const zone of ZONES) {
