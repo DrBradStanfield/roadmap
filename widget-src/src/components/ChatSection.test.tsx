@@ -54,11 +54,10 @@ vi.mock('../hooks/useChatState', () => ({
 }));
 
 import { ChatSection } from './ChatSection';
-import { setAssistantName, setChatSurface } from '../lib/assistant-config';
+import { setAssistantName } from '../lib/assistant-config';
 import { DEFAULT_ASSISTANT_NAME } from '../lib/host-page';
 
 beforeEach(() => {
-  setChatSurface('doctor');
   setAssistantName(DEFAULT_ASSISTANT_NAME);
   trackProductEvent.mockClear();
   loadConversationsIfNeeded.mockClear();
@@ -99,9 +98,8 @@ describe('US-15 AC12 — chat copy follows the store surface', () => {
   });
 
   it('brand surface names products, not a plan', () => {
-    setChatSurface('brand');
     setAssistantName('MicroVitamin');
-    const { container } = render(<ChatSection isLoggedIn startExpanded />);
+    const { container } = render(<ChatSection isLoggedIn startExpanded surface="brand" />);
     const expanded = container.textContent;
     expect(container.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('MicroVitamin chat');
     expect(expanded).toContain('Ask MicroVitamin');
@@ -110,7 +108,7 @@ describe('US-15 AC12 — chat copy follows the store surface', () => {
     expect(expanded).not.toMatch(/\bplan\b|Discuss your health/);
     // Design review 2026-11-06: nothing to follow up yet.
     expect(container.querySelector('textarea')?.getAttribute('placeholder')).toBe('Ask a question');
-    expect(render(<ChatSection isLoggedIn />).container.textContent).toContain('Ask about our products');
+    expect(render(<ChatSection isLoggedIn surface="brand" />).container.textContent).toContain('Ask about our products');
   });
 
   it('the composer asks a question first, a follow-up once there is a reply', () => {
