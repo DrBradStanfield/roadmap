@@ -4,9 +4,9 @@ import Foundation
 /// the state stays the engine's text, split from its effects inside JavaScript, so no number in
 /// it is ever re-written by Swift. A door's refusal is one typed value, never a throw.
 enum UploadDoors {
-    /// `{ok: false, reason, message}`: why a door would not answer, in its own words.
-    struct Refusal: Decodable, Sendable, Equatable, Error {
-        let reason: String
+    /// Why a door would not answer, in its own words: the envelope's refused failure (US-25 AC50).
+    struct Refusal: Sendable, Equatable, Error {
+        let reason: RefusalReason?
         let message: String
     }
 
@@ -46,10 +46,14 @@ enum UploadDoors {
         case refused(Refusal)
     }
 
-    /// A door's text as it answered, or its refusal (`JSON.stringify` puts `ok` first).
-    static func answer(_ text: String) -> Answer<String> {
-        guard text.hasPrefix(#"{"ok":false"#), let refusal = try? JSONDecoder().decode(Refusal.self, from: Data(text.utf8)) else { return .answered(text) }
-        return .refused(refusal)
+    /// A door's answer, or its refusal, read from the envelope's kind (US-25 AC50, I-10); nil from an
+    /// engine without the door. A failed door still throws: it is ours, never the person's to act on.
+    static func answer<T>(_ door: () throws -> T?) throws -> Answer<T>? {
+        do {
+            return try door().map(Answer.answered)
+        } catch HealthEngine.EngineError.refused(let message, let reason, _) {
+            return .refused(Refusal(reason: reason, message: message))
+        }
     }
 
     /// Splits `{state, effects}` in the engine, where the state's text is made: `[state, effects]`.
@@ -59,13 +63,17 @@ enum UploadDoors {
 extension HealthEngine {
     /// A new upload's state; nil from an engine without the shared upload's doors.
     func uploadStart(platform: String) throws -> UploadDoors.Answer<String>? {
-        try doorUploadStartJson(platform: platform).map(UploadDoors.answer)
+        try UploadDoors.answer { try doorUploadStartJson(platform: platform) }
     }
 
     /// One step: the next state's text and its effects; nil from an engine without the door.
     func uploadStep(state: String, event: String, record: String, deviceId: String) throws -> UploadDoors.Answer<UploadStep>? {
-        guard let text = try doorUploadStepJson(stateJson: state, eventJson: event, recordJson: record, deviceId: deviceId) else { return nil }
-        if case .refused(let refusal) = UploadDoors.answer(text) { return .refused(refusal) }
+        let text: String
+        switch try UploadDoors.answer({ try doorUploadStepJson(stateJson: state, eventJson: event, recordJson: record, deviceId: deviceId) }) {
+        case .answered(let answered)?: text = answered
+        case .refused(let refusal)?: return .refused(refusal)
+        case nil: return nil
+        }
         let parts = try evaluate(UploadDoors.splitScript).call(withArguments: [text])?.toString() ?? ""
         guard let array = try? JSONSerialization.jsonObject(with: Data(parts.utf8)) as? [Any], array.count == 2, let next = array[0] as? String else {
             throw EngineError.callFailed("the upload step")
@@ -75,8 +83,8 @@ extension HealthEngine {
 
     /// The drawable view's text, or its refusal; nil from an engine without the door.
     func uploadView(state: String, record: String, now: Date, cloudConnected: Bool, deviceId: String) throws -> UploadDoors.Answer<String>? {
-        try doorUploadViewJson(stateJson: state, recordJson: record, nowIso: now.formatted(HealthEngine.iso),
-                               cloudConnected: cloudConnected, deviceId: deviceId).map(UploadDoors.answer)
+        try UploadDoors.answer { try doorUploadViewJson(stateJson: state, recordJson: record, nowIso: now.formatted(HealthEngine.iso),
+                                                        cloudConnected: cloudConnected, deviceId: deviceId) }
     }
 }
 

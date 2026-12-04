@@ -1,6 +1,7 @@
 // US-25 AC49 (I-10 step 2): the reads and edits answer one failure envelope, as the app loads them
 // (bundle.ts): {ok: true, value} with value the door's text, byte for byte, or the failure; never a
 // throw. And the hashed bridge file holds each contract door's wire, so a wire change moves the id.
+// US-25 AC50 (I-10 step 3): the shared upload's five sync doors answer it too, a refusal in its words.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +18,7 @@ import { Refusal } from './my-data';
 const NOW = '2026-10-21T08:00:00.000Z';
 const SAMPLE = readFileSync(join(__dirname, '../../docs/examples/health-roadmap.sample.json'), 'utf8');
 const plan = entry.planJson(SAMPLE, NOW, 'phone');
+const UPLOAD_CHOOSING = JSON.stringify({ phase: 'choosing', platform: 'phone', run: 0 });
 /** One call of every envelope door, on the sample record where it takes one. */
 const CALLS: Record<string, unknown[]> = {
   applyEditJson: [SAMPLE, JSON.stringify({ kind: 'units', unitSystem: 'conventional' }), NOW, 'phone', '{}'],
@@ -40,6 +42,11 @@ const CALLS: Record<string, unknown[]> = {
   uploadVerdictsJson: [JSON.stringify({ files: [{ name: 'a.pdf', bytes: 1 }] })],
   cloudOnline: [],
   phoneUnitSystem: ['en-US', 'America/New_York', 'ussystem', 'ussystem'],
+  uploadStartJson: ['phone'],
+  uploadStepJson: [UPLOAD_CHOOSING, JSON.stringify({ type: 'picked', files: [{ id: 'f1', name: 'a.pdf', bytes: 1, kind: 'file' }], needsConsent: false, now: NOW }), '', 'phone'],
+  uploadViewJson: [UPLOAD_CHOOSING, '', NOW, false, 'phone'],
+  uploadSavePlanJson: [UPLOAD_CHOOSING, '', NOW, false, 'phone'],
+  uploadUsageJson: [UPLOAD_CHOOSING],
 };
 /** screenJson's text with its timing left out, which differs call to call. */
 const untimed = (text: string) => JSON.stringify(JSON.parse(text, (key, value) => (key === 'ms' ? undefined : value)));
@@ -48,10 +55,9 @@ const call = (door: unknown, args: unknown[]) => (door as (...a: unknown[]) => u
 describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () => {
   const enveloped = (Object.entries(DOORS) as [string, Door][]).filter(([, door]) => door.envelope).map(([name]) => name);
 
-  it('every sync door but settledJson and the upload\'s answers the envelope', () => {
+  it('every sync door but settledJson answers the envelope', () => {
     const sync = (Object.entries(DOORS) as [string, Door][]).filter(([, door]) => door.kind === 'sync').map(([name]) => name);
-    expect(sync.filter((name) => !enveloped.includes(name)).sort())
-      .toEqual(['settledJson', 'uploadSavePlanJson', 'uploadStartJson', 'uploadStepJson', 'uploadUsageJson', 'uploadViewJson']);
+    expect(sync.filter((name) => !enveloped.includes(name))).toEqual(['settledJson']);
     // cloudEdit refuses with no cloud open: the refusal test below.
     expect([...Object.keys(CALLS), 'cloudEdit'].sort()).toEqual([...enveloped].sort());
   });
@@ -61,6 +67,7 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
       const answer = call(engine[name], args) as { ok: boolean; value: string };
       expect(answer.ok, name).toBe(true);
       expect(Object.keys(answer).sort(), name).toEqual(['ok', 'value']);
+      expect(typeof answer.value, name).toBe('string');
       const plain = call((entry as Record<string, unknown>)[name], args) as string;
       const same = name === 'screenJson' ? untimed : (text: string) => text;
       expect(same(answer.value), name).toBe(same(plain));
@@ -85,6 +92,18 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
       .toEqual({ kind: 'failed', ok: false, reason: 'invalid-record', message: 'RecordShapeError: Not a health-roadmap.json — its measurements is not a list' });
     // A call of the wrong type (checkArgs) never echoes the value.
     expect(call(engine.planJson, [42, NOW, 'phone'])).toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: "TypeError: planJson: recordJson is not the contract's type" });
+  });
+
+  it('US-25 AC50: an upload door\'s refusal is refused, in the door\'s own words; a call of the wrong type is failed', () => {
+    const refusal = (reason: string, message: string) => ({ kind: 'refused', ok: false, reason, message });
+    expect(call(engine.uploadStartJson, ['android'])).toEqual(refusal('invalid-platform', 'The upload was started for an unknown device.'));
+    expect(call(engine.uploadStepJson, ['{', '{"type":"stop"}', '', 'phone'])).toEqual(refusal('invalid-state', 'The upload could not be read.'));
+    expect(call(engine.uploadStepJson, [UPLOAD_CHOOSING, '{"type":"teleport"}', '', 'phone'])).toEqual(refusal('invalid-event', 'The upload step could not be read.'));
+    expect(call(engine.uploadViewJson, [UPLOAD_CHOOSING, '[1]', NOW, false, 'phone'])).toEqual(refusal('invalid-record', 'Your record could not be read.'));
+    expect(call(engine.uploadSavePlanJson, [UPLOAD_CHOOSING, JSON.stringify({ ...JSON.parse(SAMPLE), schemaVersion: 999 }), NOW, false, 'phone']))
+      .toEqual(refusal('record-too-new', 'A newer version of this app wrote this record. Update the app to open it.'));
+    expect(call(engine.uploadUsageJson, ['null'])).toEqual(refusal('invalid-state', 'The upload could not be read.'));
+    expect(call(engine.uploadUsageJson, [42])).toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: "TypeError: uploadUsageJson: stateJson is not the contract's type" });
   });
 
   it('only a sync door answers the envelope (a Promise or settle door has its own shape until its step)', () => {
@@ -172,5 +191,10 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(app.screenJson('not json', NOW, 'phone')).toMatchObject({ kind: 'failed', reason: 'invalid-record' });
     expect(app.screenJson(JSON.stringify({ ...JSON.parse(record), measurements: 'x' }), NOW, 'phone')).toMatchObject({ kind: 'failed', reason: 'invalid-record' });
     expect(app.convertJson('nope', 1, 'si', 'si')).toMatchObject({ kind: 'failed', reason: 'engine-error' });
+    // US-25 AC50: the upload's doors, bundled: a state as the value, and a refusal in its words.
+    expect(JSON.parse(app.uploadStartJson('phone').value!)).toEqual({ phase: 'choosing', platform: 'phone', run: 0 });
+    expect(app.uploadStartJson('android')).toEqual({ kind: 'refused', ok: false, reason: 'invalid-platform', message: 'The upload was started for an unknown device.' });
+    expect(app.uploadStepJson('{', '{"type":"stop"}', '', 'phone')).toMatchObject({ kind: 'refused', reason: 'invalid-state' });
+    expect(app.uploadViewJson(UPLOAD_CHOOSING, 'not json', NOW, false, 'phone')).toMatchObject({ kind: 'refused', reason: 'invalid-record' });
   }, 60_000);
 });

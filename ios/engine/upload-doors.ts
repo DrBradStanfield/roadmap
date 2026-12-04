@@ -2,8 +2,9 @@
 // engine (upload-flow, upload-known, upload-review, upload-view, upload-plan, upload-usage,
 // upload-answer) as JSON in and out, so Swift holds the state as opaque text and computes no
 // rule. Every input is checked once, where it enters, by health-core's strict schemas
-// (upload-schema.ts), and the PARSED value is what runs. A malformed input answers a refusal,
-// never a throw. Nothing is logged: the state holds file names, hashes and read values.
+// (upload-schema.ts), and the PARSED value is what runs. A malformed input is refused in the door's
+// words, which the app's envelope answers (bundle.ts, I-10). Nothing is logged: the state holds file
+// names, hashes and read values.
 import { initialUpload, transition, uploadFileName, type UploadEvent, type UploadState } from '../../packages/health-core/src/upload-flow';
 import { ATTEST_PART, maybeText, NETWORK_FAILURE, PHONE_CHANGE, platform, UPLOAD_EVENTS, UPLOAD_STATE } from '../../packages/health-core/src/upload-schema';
 import { knownAs, knownIndex, readIsLegacy, type KnownIndex } from '../../packages/health-core/src/upload-known';
@@ -29,7 +30,6 @@ export const REFUSAL_WORDS = {
 } as const;
 export type UploadRefusalReason = keyof typeof REFUSAL_WORDS;
 export const UPLOAD_REFUSAL_REASONS = Object.keys(REFUSAL_WORDS) as UploadRefusalReason[];
-export type UploadRefusal = { ok: false; reason: UploadRefusalReason; message: string };
 export class Refused extends Error {
   constructor(readonly reason: UploadRefusalReason) { super(reason); }
 }
@@ -146,14 +146,14 @@ function engineEvent(state: UploadState, wire: Wire, record: () => RoadmapFile):
   }
 }
 
-/** Runs one door: its answer as JSON, or its refusal. Never throws, never logs. */
+/** Runs one door: its answer as JSON, or a Refusal in the door's words, which the envelope answers
+ *  as refused (bundle.ts, I-10 step 3). Never logs. */
 function answer(work: () => unknown): string {
   try {
     return JSON.stringify(work());
   } catch (error) {
     const reason = error instanceof Refused ? error.reason : 'engine-error';
-    const refusal: UploadRefusal = { ok: false, reason, message: REFUSAL_WORDS[reason] };
-    return JSON.stringify(refusal);
+    throw new Refusal(reason, REFUSAL_WORDS[reason]);
   }
 }
 

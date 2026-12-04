@@ -648,6 +648,7 @@
     },
     "uploadStartJson": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {
@@ -658,6 +659,7 @@
     },
     "uploadStepJson": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {
@@ -680,6 +682,7 @@
     },
     "uploadViewJson": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {
@@ -706,6 +709,7 @@
     },
     "uploadSavePlanJson": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {
@@ -732,6 +736,7 @@
     },
     "uploadUsageJson": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {

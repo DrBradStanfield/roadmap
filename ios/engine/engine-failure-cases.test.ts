@@ -32,7 +32,7 @@ import { guardedEdit } from './guarded-edit';
 import type { UploadRefusalReason } from './upload-doors';
 import { engine } from './bundle';
 import { failed } from './cloud-adapters';
-import { documentOriginal, uploadSaveJson, uploadStartJson, uploadStepJson, uploadViewJson } from './entry';
+import { documentOriginal, uploadSaveJson, uploadStartJson } from './entry';
 
 // --- Compile time: each producer's reason inside the enum ------------------------------------
 type Within<A, B> = [A] extends [B] ? true : false;
@@ -122,11 +122,11 @@ async function generate() {
     wire('bundle.ts screenJson, a thrown Refusal', 'screenJson', JSON.stringify({ ...file, schemaVersion: 999 }), NOW, 'phone'),
     wire('bundle.ts screenJson, a RecordShapeError', 'screenJson', JSON.stringify({ ...file, measurements: 'x' }), NOW, 'phone'),
     wire('bundle.ts convertJson, any other throw', 'convertJson', 'nope', 1, 'si', 'si'),
-    refused('upload-doors.ts uploadStart', JSON.parse(uploadStartJson('nope'))),
-    refused('upload-doors.ts uploadStep', JSON.parse(uploadStepJson('{', '{}', '', 'phone'))),
-    refused('upload-doors.ts uploadStep', JSON.parse(uploadStepJson(upload, '{}', '', 'phone'))),
-    refused('upload-doors.ts uploadView', JSON.parse(uploadViewJson(upload, 'not json', NOW, false, 'phone'))),
-    refused('upload-doors.ts uploadView', JSON.parse(uploadViewJson(upload, JSON.stringify({ ...file, schemaVersion: 999 }), NOW, false, 'phone'))),
+    wire('upload-doors.ts uploadStart', 'uploadStartJson', 'nope'),
+    wire('upload-doors.ts uploadStep', 'uploadStepJson', '{', '{}', '', 'phone'),
+    wire('upload-doors.ts uploadStep', 'uploadStepJson', upload, '{}', '', 'phone'),
+    wire('upload-doors.ts uploadView', 'uploadViewJson', upload, 'not json', NOW, false, 'phone'),
+    wire('upload-doors.ts uploadView', 'uploadViewJson', upload, JSON.stringify({ ...file, schemaVersion: 999 }), NOW, false, 'phone'),
     refused('upload-save-door.ts uploadSaveRun', JSON.parse(await uploadSaveJson(upload, record, '', NOW, 'phone', 'not json', () => null))),
     refused('upload-save-door.ts uploadSaveRun', JSON.parse(await uploadSaveJson(upload, record, 'e1', NOW, 'phone', '{}', () => null))),
     refused('upload-save.ts uploadSave', JSON.parse(await uploadSaveJson(upload, record, '', NOW, 'phone', '{}', () => null))),
