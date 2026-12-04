@@ -347,21 +347,25 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
     }
     case 'add': {
       const unit = cellUnitFor(file, edit.metric, choices);
+      const shownRange = typedRangeRefusal(edit.metric, edit.value, unit);
+      if (shownRange) return shownRange;
       const result = appendMeasurement(file, {
         // Typed in the unit the row shows (AC17e; Lp(a)'s own, US-05 AC2), which the record converts to SI.
         metricType: edit.metric, value: edit.value, unit: cellLabel(edit.metric as MetricType, unit), recordedAt: edit.day, now,
       });
       if (result.ok) return { ok: true, file: result.file };
-      return { ok: false, reason: result.reason, message: typedRangeMessage(edit.metric, edit.value, unit, result), ...(result.existing ? { existingId: result.existing.id } : null) };
+      return { ok: false, reason: result.reason, message: result.message, ...(result.existing ? { existingId: result.existing.id } : null) };
     }
     case 'correct': {
       // A blood test is a core lab row (US-66 AC6); a vital is a measurement.
       const core = file.labValues.find((row) => row.id === edit.id && isCoreRow(row));
       const metric = core?.metricName ?? file.measurements.find((row) => row.id === edit.id)?.metricType;
       const shown = metric && cellUnitFor(file, metric, choices);
+      const shownRange = shown && typedRangeRefusal(metric!, edit.value, shown);
+      if (shownRange) return shownRange;
       const result = correctValue(file, { id: edit.id, newValue: edit.value, unit: shown && cellLabel(metric as MetricType, shown), now });
       if (result.ok) return { ok: true, file: result.file };
-      return { ok: false, reason: result.reason, message: shown ? typedRangeMessage(metric!, edit.value, shown, result) : result.message };
+      return { ok: false, reason: result.reason, message: result.message };
     }
     // The web's own writes (state-edits.ts), behind the API's own schemas:
     // the app's input is checked the way a request to the server was.
@@ -417,12 +421,13 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
   }
 }
 
-/** A value out of range in the web's cell words, in the unit it was typed in ("Max 661 lbs",
- *  US-25 AC44); the record's words, in SI, are for an agent. Any other refusal keeps the record's
- *  words, and so does PSA, whose range the web words two ways (its screening form and the upload). */
-function typedRangeMessage(metric: string, typed: number, unit: CellUnit, refusal: { reason: string; message: string }): string {
-  const words = refusal.reason === 'out-of-range' && metric !== 'psa' && isCellMetric(metric) && typedRangeError(metric, typed, unit);
-  return words || refusal.message;
+/** A value typed past an end of the range its row shows, refused there in the web's cell words
+ *  and the unit typed ("Max 661 lbs"), as the web's cell refuses it (US-25 AC44, AC46): the shown
+ *  bound decides, not the record's SI one past it. PSA keeps the record's range and words, which
+ *  the web says two ways (its screening form and the upload). */
+function typedRangeRefusal(metric: string, typed: number, unit: CellUnit): EditOutcome | null {
+  const words = metric !== 'psa' && isCellMetric(metric) && typedRangeError(metric, typed, unit);
+  return words ? { ok: false, reason: 'out-of-range', message: words } : null;
 }
 
 /** The Vitals row for blood pressure: the newest complete reading and the one before it, the plan's and
