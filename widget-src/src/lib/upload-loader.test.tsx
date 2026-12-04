@@ -48,6 +48,7 @@ const land = async (i: number) => { await act(async () => { imports.settle[i].re
 const fail = async (i: number) => { await act(async () => { imports.settle[i].reject(new Error('Synthetic: failed to fetch')); }); };
 
 beforeEach(() => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; }; // jsdom has none; the notice is a <dialog>
   vi.resetModules();
   imports.attempts = [];
   imports.settle = [];

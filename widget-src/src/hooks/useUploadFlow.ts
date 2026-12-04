@@ -146,7 +146,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
     const refuse = (run: number, reason: RunRefusal) => send({ type: 'runRefused', run, reason });
     /** The run could not start, or its PDF reader would not load (US-12 AC5, AC33): reported, and the run refused, while
      *  it still has files to read; a run the person stopped or left meanwhile stays as they left it (AC28). */
-    const bundleFailed = (run: number, err: unknown) => {
+    const startFailed = (run: number, err: unknown) => {
       if (live.current.run !== run || inFlight(live.current) === 0) return;
       reportUploadLoadFailure(err);
       refuse(run, 'server');
@@ -173,7 +173,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
         if ([...held.current.files.values()].some((h) => h.file && (bundle.isPdf(h.file) || (isZip(h.file) && !isDocx(h.file))))) await bundle.loadPdfReader();
         return current() ? bundle : null;
       } catch (err) {
-        bundleFailed(run, err);
+        startFailed(run, err);
         return null;
       }
     };

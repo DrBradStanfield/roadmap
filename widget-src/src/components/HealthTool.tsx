@@ -98,7 +98,8 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const [showUploadModal, setShowUploadModal] = useState<UploadOpen>(false);
   // The upload window's code, a lazy chunk loaded on an upload control's intent or press (US-12 AC34).
   const uploadLoad = useUploadLoad(useCallback((opener: HTMLElement | null) => setShowUploadModal({ opener }), []));
-  const openUpload = useCallback((open: UploadOpen) => (open ? pressUpload(open.opener) : setShowUploadModal(false)), []);
+  // The controls only open the window; HealthTool's own onClose hides it.
+  const openUpload = useCallback((open: UploadOpen) => { if (open) pressUpload(open.opener); }, []);
   const [floatingChatOpen, setFloatingChatOpen] = useState(false);
   const [chatPrefetch, setChatPrefetch] = useState<ChatPrefetch | null>(null);
 

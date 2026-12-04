@@ -54,6 +54,7 @@ export function lazyChunkNames(): Plugin {
   return {
     name: 'lazy-chunk-names',
     renderChunk(code, _chunk, _options, meta) {
+      if (!code.includes('health-plan-v2-')) return null;
       let out = code;
       for (const c of Object.values(meta.chunks)) {
         if (!c.isDynamicEntry) continue;
