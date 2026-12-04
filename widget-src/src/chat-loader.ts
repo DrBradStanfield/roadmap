@@ -13,11 +13,6 @@ import { transition, type ChatLoad, type ChatLoadEvent } from './lib/chat-load';
 import { importChat, type ChatCode } from './chat-import';
 
 type Chat = ReturnType<ChatCode['siteChat']>;
-/** What a landed load hands the state: the chunk, and the bubble's chat, made once. */
-interface Loaded {
-  mod: ChatCode;
-  chat: Chat | null;
-}
 
 /** The bubble the chat drew before its code loads: the same button the chat's code drew. */
 function drawBubble(container: HTMLElement) {
@@ -43,6 +38,8 @@ function drawBubble(container: HTMLElement) {
     bindLift();
   };
   show();
+  // The bubble's chat, made on its first open (again on the next press if making it threw).
+  let chat: Chat | null = null;
   return {
     fab,
     container,
@@ -50,8 +47,8 @@ function drawBubble(container: HTMLElement) {
     // A press waiting for the code shows at once: busy, with the chat's own pulse (chat-input.css).
     busy: (on: boolean) => (on ? fab.setAttribute('aria-busy', 'true') : fab.removeAttribute('aria-busy')),
     // The chat is drawn while the bubble is still on the page, so it takes the focus as before (useChatDialog).
-    open: (chat: Chat) => {
-      chat.open();
+    open: (mod: ChatCode) => {
+      (chat ??= mod.siteChat(container, show)).open();
       stopLift();
       fab.remove();
     },
@@ -70,38 +67,35 @@ function mount() {
   const bubble = bubbleRoot && !document.getElementById(HOST_ROOT.tool) ? drawBubble(bubbleRoot) : null;
   if (!panel && !bubble) return;
 
-  let load: ChatLoad<Loaded, Element | null> = { kind: 'idle' };
-  const landed = (mod: ChatCode) => {
-    let chat: Chat | null;
-    try {
-      chat = bubble ? mod.siteChat(bubble.container, bubble.show) : null;
-    } catch {
-      step({ type: 'failed' }); // the chat could not be made: busy clears, the bubble stays usable
-      return;
-    }
-    step({ type: 'loaded', code: { mod, chat }, focus: document.activeElement });
-  };
-  function step(event: ChatLoadEvent<Loaded, Element | null>) {
+  let load: ChatLoad<ChatCode, Element | null> = { kind: 'idle' };
+  function step(event: ChatLoadEvent<ChatCode, Element | null>) {
     const next = transition(load, event);
     load = next.state;
     bubble?.busy(load.kind === 'loading' && load.want.press !== null);
     for (const effect of next.effects) {
       if (effect.type === 'load') {
-        importChat(effect.attempt).then(landed, () => step({ type: 'failed' }));
+        // Only a failed import is a failed load; anything after it keeps the loaded code.
+        importChat(effect.attempt).then(
+          (mod) => step({ type: 'loaded', code: mod, focus: document.activeElement }),
+          () => step({ type: 'failed' }),
+        );
       } else if (load.kind === 'ready') { // every other effect comes with the step into ready
-        const { mod, chat } = load.code;
+        const mod = load.code;
         // A throw here leaves the state ready, not busy, the bubble on the page (it goes only after
-        // the chat opened): the next press tries again without loading the code twice.
+        // the chat opened): the next press tries again without loading the code twice. The chunk's
+        // Sentry is told, tags only.
         try {
           if (effect.type === 'mount-panel' && panel) {
             mod.mountChatbotEmbed(panel);
             bubble?.relift();
-          } else if (effect.type === 'open' && bubble && chat) {
-            bubble.open(chat);
+          } else if (effect.type === 'open' && bubble) {
+            bubble.open(mod);
           } else if (effect.type === 'report') {
             mod.reportLoadRetries(effect.failures, effect.by);
           }
-        } catch { /* nothing more to do: the page keeps a usable bubble */ }
+        } catch {
+          if (effect.type !== 'report') mod.reportStartFailure(effect.type === 'mount-panel' ? 'panel' : 'bubble');
+        }
       }
     }
   }

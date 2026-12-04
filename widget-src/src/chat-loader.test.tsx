@@ -12,7 +12,7 @@ import { fireEvent, waitFor } from '@testing-library/react';
 import { HOST_ROOT } from './lib/host-page';
 
 // Each load of the chat's chunk, and a load made to fail; registered afresh for each test (beforeEach).
-const chunk: { loads: number; attempts: number[]; fail: number; hold: Promise<void> | null; openThrows: number } = { loads: 0, attempts: [], fail: 0, hold: null, openThrows: 0 };
+const chunk: { loads: number; attempts: number[]; fail: number; hold: Promise<void> | null; makeThrows: number; openThrows: number } = { loads: 0, attempts: [], fail: 0, hold: null, makeThrows: 0, openThrows: 0 };
 vi.mock('./lib/sentry', () => ({ initSentry: vi.fn(), Sentry: { captureException: vi.fn(), captureMessage: vi.fn() } }));
 vi.mock('./lib/chat-api', () => ({ getChatGate: () => null, listConversations: vi.fn(async () => ({ conversations: [] })), loadConversation: vi.fn(async () => []),
   sendMessage: vi.fn(() => new Promise(() => {})), deleteConversation: vi.fn() }));
@@ -51,6 +51,7 @@ beforeEach(() => {
   chunk.loads = 0;
   chunk.fail = 0;
   chunk.hold = null;
+  chunk.makeThrows = 0;
   chunk.openThrows = 0;
   chunk.attempts = [];
   vi.resetModules();
@@ -61,10 +62,14 @@ beforeEach(() => {
     if (chunk.hold) await chunk.hold; // a slow network: the load lands when the test says
     if (chunk.fail > 0) { chunk.fail--; throw new Error('synthetic chunk load failure'); }
     const code = await import('./chat-bundle');
-    // Opening made to throw (the chat's code fails as it starts) while chunk.openThrows lasts.
+    // Making the chat (chunk.makeThrows) or opening it (chunk.openThrows) made to throw, as a start that fails.
     return { ...code, siteChat: (...args: Parameters<typeof code.siteChat>) => {
-      if (chunk.openThrows > 0) { chunk.openThrows--; throw new Error('synthetic open failure'); }
-      return code.siteChat(...args);
+      if (chunk.makeThrows > 0) { chunk.makeThrows--; throw new Error('synthetic make failure'); }
+      const made = code.siteChat(...args);
+      return { open: () => {
+        if (chunk.openThrows > 0) { chunk.openThrows--; throw new Error('synthetic open failure'); }
+        made.open();
+      } };
     } };
   } }));
 });
@@ -238,18 +243,32 @@ describe('US-15 AC98: the bubble draws at once and loads the chat on its first p
     expect(fabs()).toHaveLength(1);
   });
 
-  it('opening that throws leaves the bubble usable, not busy; the next press loads again and opens', async () => {
-    chunk.openThrows = 1;
-    await loadPage(BUBBLE);
-    await act(async () => { fireEvent.click(fabs()[0]); });
-    await waitFor(() => expect(chunk.loads).toBe(1), LOAD);
-    await settle();
-    expect(dialogs()).toHaveLength(0);
-    expect(busy()).toBeNull();
-    expect(fabs()).toHaveLength(1);
-    await act(async () => { fireEvent.click(fabs()[0]); });
-    await waitFor(() => expect(dialogs()).toHaveLength(1), LOAD);
-  });
+  it.each([['making the chat', 'makeThrows'], ['opening the chat', 'openThrows']] as const)(
+    '%s throwing after the code loaded: reported (tags only), the bubble usable and not busy, nothing loaded again; the next press opens', async (_name, key) => {
+      chunk[key] = 1;
+      const uncaught: unknown[] = [];
+      const onError = (e: ErrorEvent) => { uncaught.push(e.error); };
+      window.addEventListener('error', onError);
+      try {
+        await loadPage(BUBBLE);
+        await act(async () => { fireEvent.click(fabs()[0]); });
+        await waitFor(() => expect(chunk.loads).toBe(1), LOAD);
+        await settle();
+        expect(dialogs()).toHaveLength(0);
+        expect(busy()).toBeNull();
+        expect(fabs()).toHaveLength(1);
+        const { Sentry } = await import('./lib/sentry');
+        expect(vi.mocked(Sentry.captureMessage).mock.calls).toEqual([
+          ['Chat could not start', { level: 'error', tags: { feature: 'chat-load', by: 'bubble' } }],
+        ]);
+        await act(async () => { fireEvent.click(fabs()[0]); });
+        await waitFor(() => expect(dialogs()).toHaveLength(1), LOAD);
+        expect(chunk.attempts).toEqual([0]); // the loaded code kept: no ?retry import, no second instance
+        expect(uncaught).toEqual([]); // the throw is caught, not left to the page
+      } finally {
+        window.removeEventListener('error', onError);
+      }
+    });
 
   it('a panel whose load failed is drawn by the next load that lands, and that load is reported once, tags only', async () => {
     chunk.fail = 1;

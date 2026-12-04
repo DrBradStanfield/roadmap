@@ -7,7 +7,7 @@
  * - loading: a load is on its way. `want` says what waits for it: the panel, and a press
  *   (with what had the focus then). A waiting press shows the bubble busy. `failures` counts
  *   the loads that failed before; it is this load's attempt number.
- * - failed: the last load failed (or the chat could not be made). What waited is kept for the panel, not
+ * - failed: the last import failed. What waited is kept for the panel, not
  *   for a press: busy clears and the bubble is usable; hovering does not retry, a press does.
  * - ready: loaded; each press opens the chat at once.
  *
@@ -56,8 +56,8 @@ export function transition<Code, Focus>(state: ChatLoad<Code, Focus>, event: Cha
       return same;
     case 'loading': {
       const { want, failures } = state;
-      // The first press's focus is kept; more presses wait for the same load.
-      if (event.type === 'press' && !want.press) return { state: { ...state, want: { ...want, press: { focus: event.focus } } }, effects: [] };
+      // More presses wait for the same load; the latest press's focus is the one compared at landing.
+      if (event.type === 'press') return { state: { ...state, want: { ...want, press: { focus: event.focus } } }, effects: [] };
       if (event.type === 'panel') return { state: { ...state, want: { ...want, panel: true } }, effects: [] };
       if (event.type === 'cancel') return { state: { ...state, want: { ...want, press: null } }, effects: [] };
       if (event.type === 'failed') return { state: { kind: 'failed', failures: failures + 1, panel: want.panel }, effects: [] };
