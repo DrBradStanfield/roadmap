@@ -3,6 +3,7 @@
  * itself (what is due, and when) is `reminder-schedule.ts`.
  */
 import { isTakingDrug } from './history-change';
+import { SHORT_MONTHS } from './record-time';
 import { ISO_DATE } from './validation';
 import { isEscalationKey } from './upsert-schemas';
 
@@ -91,6 +92,5 @@ export function formatReminderDate(dateStr: string): string {
   const dateOnly = ISO_DATE.test(dateStr);
   const month = dateOnly ? date.getUTCMonth() : date.getMonth();
   const year = dateOnly ? date.getUTCFullYear() : date.getFullYear();
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${months[month]} ${year}`;
+  return `${SHORT_MONTHS[month]} ${year}`;
 }

@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { ISO_DATE } from '../packages/health-core/src/validation';
 
 export const SLICE_WEEKS = 13;
 const LOOP_DIR = 'docs/loops/chat-health';
@@ -295,7 +296,7 @@ export function validateAllowList(json: { entries?: unknown[] }): AllowEntry[] {
     if (!a.rule && !a.handle) bad('missing rule (only a handle entry may omit it, to cover every rule)');
     if (!a.handle === !(Array.isArray(a.pair) && a.pair.length === 2)) bad('needs a handle or pair, not both');
     if (!a.reason?.trim()) bad('missing reason');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date ?? '')) bad('date must be YYYY-MM-DD');
+    if (!ISO_DATE.test(a.date ?? '')) bad('date must be YYYY-MM-DD');
     if (!a.who?.trim()) bad('missing who');
     if (a.rule === 'master-places' && !a.view?.trim()) bad('a master-places waiver needs the view hash it applies to (view)');
   });

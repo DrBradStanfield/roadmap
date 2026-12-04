@@ -1,5 +1,5 @@
 import * as z from './zod';
-import { rangeFault, UNIT_DEFS } from './units';
+import { type MetricType, rangeFault, UNIT_DEFS } from './units';
 import { ALCOHOL_ANSWERS, SEXES, type HealthInputs } from './types';
 import { IMPORT_LIMITS } from './import-hints';
 import { latestDayOnEarth } from './merge';
@@ -31,10 +31,15 @@ export const BIRTH_YEAR_MIN = 1900;
  *  here, not in measurement-history.ts, which imports this module through mappings.ts. */
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** A body measurement's schema: UNIT_DEFS' SI range and label, the one copy of those limits (A2-4). */
-const bodyMeasure = (metric: 'height' | 'weight' | 'waist', name: string) => {
-  const { validationRange: { si: { min, max } }, label: { si: unit } } = UNIT_DEFS[metric];
-  return z.number().min(min, `${name} must be at least ${min} ${unit}`).max(max, `${name} must be at most ${max} ${unit}`);
+/** A measurement's schema: UNIT_DEFS' SI range and label, the one copy of those limits (A2-4). The
+ *  refusal words: an excluded floor reads "above", a floor of 0 "positive", and five-digit limits take a comma. */
+const measure = (metric: MetricType, name: string) => {
+  const { validationRange: { si: { min, max, minExclusive } }, label: { si: unit } } = UNIT_DEFS[metric];
+  const shown = (n: number) => (n >= 10_000 ? String(n).replace(/\B(?=(\d{3})+$)/g, ',') : String(n));
+  const floored = minExclusive
+    ? z.number().gt(min, `${name} must be above ${min}`)
+    : z.number().min(min, min === 0 ? `${name} must be positive` : `${name} must be at least ${shown(min)} ${unit}`);
+  return floored.max(max, `${name} must be at most ${shown(max)} ${unit}`);
 };
 
 /**
@@ -46,13 +51,13 @@ const bodyMeasure = (metric: 'height' | 'weight' | 'waist', name: string) => {
  */
 export const healthInputSchema = z.object({
   // Required fields
-  heightCm: bodyMeasure('height', 'Height'),
+  heightCm: measure('height', 'Height'),
   // Optional (US-07 AC8): the plan works without it, minus what needs sex.
   sex: z.enum(SEXES, { error: 'Please select male or female' }).optional(),
 
   // Optional body measurements
-  weightKg: bodyMeasure('weight', 'Weight').optional(),
-  waistCm: bodyMeasure('waist', 'Waist').optional(),
+  weightKg: measure('weight', 'Weight').optional(),
+  waistCm: measure('waist', 'Waist').optional(),
 
   // Optional birth info
   birthYear: z
@@ -67,61 +72,17 @@ export const healthInputSchema = z.object({
     .optional(),
 
   // Blood test values — SI canonical units
-  hba1c: z
-    .number()
-    .min(9, 'HbA1c must be at least 9 mmol/mol')
-    .max(195, 'HbA1c must be at most 195 mmol/mol')
-    .optional(),
-  ldlC: z
-    .number()
-    .gt(0, 'LDL-c must be above 0')
-    .max(12.9, 'LDL-c must be at most 12.9 mmol/L')
-    .optional(),
-  totalCholesterol: z
-    .number()
-    .gt(0, 'Total cholesterol must be above 0')
-    .max(15, 'Total cholesterol must be at most 15 mmol/L')
-    .optional(),
-  hdlC: z
-    .number()
-    .gt(0, 'HDL must be above 0')
-    .max(5.2, 'HDL must be at most 5.2 mmol/L')
-    .optional(),
-  triglycerides: z
-    .number()
-    .gt(0, 'Triglycerides must be above 0')
-    .max(22.6, 'Triglycerides must be at most 22.6 mmol/L')
-    .optional(),
-  apoB: z
-    .number()
-    .gt(0, 'ApoB must be above 0')
-    .max(3, 'ApoB must be at most 3 g/L')
-    .optional(),
-  creatinine: z
-    .number()
-    .min(10, 'Creatinine must be at least 10 µmol/L')
-    .max(2650, 'Creatinine must be at most 2650 µmol/L')
-    .optional(),
-  psa: z
-    .number()
-    .min(0, 'PSA must be positive')
-    .max(10000, 'PSA must be at most 10,000 ng/mL')
-    .optional(),
-  lpa: z
-    .number()
-    .min(0, 'Lp(a) must be positive')
-    .max(750, 'Lp(a) must be at most 750 nmol/L')
-    .optional(),
-  systolicBp: z
-    .number()
-    .min(60, 'Systolic BP must be at least 60 mmHg')
-    .max(250, 'Systolic BP must be at most 250 mmHg')
-    .optional(),
-  diastolicBp: z
-    .number()
-    .min(40, 'Diastolic BP must be at least 40 mmHg')
-    .max(150, 'Diastolic BP must be at most 150 mmHg')
-    .optional(),
+  hba1c: measure('hba1c', 'HbA1c').optional(),
+  ldlC: measure('ldl', 'LDL-c').optional(),
+  totalCholesterol: measure('total_cholesterol', 'Total cholesterol').optional(),
+  hdlC: measure('hdl', 'HDL').optional(),
+  triglycerides: measure('triglycerides', 'Triglycerides').optional(),
+  apoB: measure('apob', 'ApoB').optional(),
+  creatinine: measure('creatinine', 'Creatinine').optional(),
+  psa: measure('psa', 'PSA').optional(),
+  lpa: measure('lpa', 'Lp(a)').optional(),
+  systolicBp: measure('systolic_bp', 'Systolic BP').optional(),
+  diastolicBp: measure('diastolic_bp', 'Diastolic BP').optional(),
   // US-07 AC7: the lab's printed eGFR, mL/min/1.73m², and its day.
   labEgfr: z
     .number()

@@ -39,6 +39,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { postMessages } from './anthropic-messages';
 import { parseProposedEdits, type ProposedEdit } from '../packages/health-core/src/chat-edits';
 import { chatToolsFor } from '../packages/health-core/src/chat-tools';
 import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, getArg as getArgOf, modelParams } from '../packages/health-core/src/models';
@@ -146,16 +147,7 @@ async function runChat(query: string, retryOnRateLimit = true): Promise<ChatRunR
     messages,
   };
 
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey!,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(60_000), // as production: adaptive thinking takes 10-20 s
-  });
+  const res = await postMessages(apiKey!, body, { timeoutMs: 60_000 }); // as production: adaptive thinking takes 10-20 s
 
   if (res.status === 429 && retryOnRateLimit) {
     const retryAfter = parseInt(res.headers.get('retry-after') ?? '30', 10);
