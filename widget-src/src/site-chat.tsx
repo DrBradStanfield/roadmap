@@ -16,8 +16,8 @@ import { ChatSection } from './components/ChatSection';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { loadGuestInputs } from './lib/storage';
 import { observeVisibility } from './lib/observe-visibility';
-import { setAssistantName, setChatSurface, resolveChatArticle, setChatArticle } from './lib/assistant-config';
-import { HOST_ROOT, resolveAssistantName, resolveChatSurface, resolveFabLabel, resolveLoggedIn } from './lib/host-page';
+import { setAssistantName, resolveChatArticle } from './lib/assistant-config';
+import { HOST_ROOT, claimRoot, resolveAssistantName, resolveChatSurface, resolveFabLabel, resolveLoggedIn, type ChatSurface } from './lib/host-page';
 import { initSentry } from './lib/sentry';
 import './styles.css';
 
@@ -151,9 +151,11 @@ function useFabLift(fab: HTMLButtonElement | null) {
 interface ChatBubbleProps {
   isLoggedIn: boolean;
   fabLabel: string;
+  surface: ChatSurface;
+  articleHandle: string | null;
 }
 
-function ChatBubble({ isLoggedIn, fabLabel }: ChatBubbleProps) {
+function ChatBubble({ isLoggedIn, fabLabel, surface, articleHandle }: ChatBubbleProps) {
   const [open, setOpen] = useState(false);
   const [widgetChatOpen, setWidgetChatOpen] = useState(false);
   // Callback-ref state (not useRef): the button remounts after every chat
@@ -187,6 +189,8 @@ function ChatBubble({ isLoggedIn, fabLabel }: ChatBubbleProps) {
         startExpanded
         onClose={() => setOpen(false)}
         guestInputs={loadGuestInputs}
+        surface={surface}
+        articleHandle={articleHandle}
       />
     );
   }
@@ -207,7 +211,7 @@ function ChatBubble({ isLoggedIn, fabLabel }: ChatBubbleProps) {
 }
 
 function mount() {
-  const container = document.getElementById(HOST_ROOT.siteChat);
+  const container = claimRoot(HOST_ROOT.siteChat);
   if (!container) return;
 
   // The Health Roadmap tool renders its own chat FAB, so suppress the
@@ -217,8 +221,6 @@ function mount() {
   if (document.getElementById(HOST_ROOT.tool)) return;
 
   setAssistantName(resolveAssistantName(container));
-  setChatSurface(resolveChatSurface(container));
-  setChatArticle(resolveChatArticle(location.pathname));
 
   const isLoggedIn = resolveLoggedIn(container);
   const fabLabel = resolveFabLabel(container);
@@ -230,6 +232,8 @@ function mount() {
       <ChatBubble
         isLoggedIn={isLoggedIn}
         fabLabel={fabLabel}
+        surface={resolveChatSurface(container)}
+        articleHandle={resolveChatArticle(location.pathname)}
       />
     </ErrorBoundary>,
   );

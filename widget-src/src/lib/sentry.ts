@@ -259,7 +259,7 @@ export function initSentry() {
     allowUrls: [
       // Current extension entry points and lazy chunks. Match the CDN origin
       // and complete filename so unrelated scripts and lookalike URLs stay out.
-      /^https:\/\/cdn\.shopify\.com\/extensions\/[^?#]+\/assets\/(?:health-plan-v2(?:-[\w-]+)?|health-site-chat|health-chatbot-embed|health-upload|health-widgets)\.js(?:[?#].*)?$/,
+      /^https:\/\/cdn\.shopify\.com\/extensions\/[^?#]+\/assets\/(?:health-plan-v2(?:-[\w-]+)?|health-site-chat|health-upload|health-widgets)\.js(?:[?#].*)?$/,
       // Pages emits hashed chunks under assets/, but its lazy upload IIFE
       // lives beside index.html. Rehosted copies do not report to our project.
       /^https:\/\/drbradstanfield\.github\.io\/roadmap\/(?:assets\/[^/?#]+\.js|health-upload\.js)(?:[?#].*)?$/,

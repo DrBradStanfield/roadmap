@@ -13,7 +13,7 @@
  * Defaults to "Brad AI" when no attribute/metafield is set (the education store).
  */
 
-import { DEFAULT_ASSISTANT_NAME, type ChatSurface } from './host-page';
+import { DEFAULT_ASSISTANT_NAME } from './host-page';
 
 let assistantName = DEFAULT_ASSISTANT_NAME;
 
@@ -28,38 +28,14 @@ export function getAssistantName(): string {
 }
 
 /**
- * Which store the chat speaks for (US-15 AC12): `doctor` (drstanfield.com, the
- * roadmap's plan wording) or `brand` (microvitamin.com, product wording). Read
- * from `data-surface`, set by shop metafield `health_roadmap.chat_surface`;
- * anything else is `doctor` (`resolveChatSurface`, host-page.ts).
- */
-let chatSurface: ChatSurface = 'doctor';
-
-export function setChatSurface(surface: ChatSurface): void {
-  chatSurface = surface;
-}
-
-export function getChatSurface(): ChatSurface {
-  return chatSurface;
-}
-
-/**
  * US-50 AC14: the blog post the site chat is open on, the last segment of a
- * /blogs/<blog>/<handle> path, else null. Sent as `articleHandle`, so the
- * server keeps that post beside its topic master. Same pattern as above.
+ * /blogs/<blog>/<handle> path, else null. The site chat passes it to its chat,
+ * which sends it as `articleHandle`, so the server keeps that post beside its
+ * topic master. The store's chat surface (US-15 AC12) is passed the same way,
+ * per mount: the bubble and the embedded panel share one bundle (US-15 AC97).
  */
-let chatArticle: string | null = null;
-
 export function resolveChatArticle(pathname: string): string | null {
   return pathname.match(/\/blogs\/[^/]+\/([a-z0-9-]+)\/?$/)?.[1] ?? null;
-}
-
-export function setChatArticle(handle: string | null): void {
-  chatArticle = handle;
-}
-
-export function getChatArticle(): string | null {
-  return chatArticle;
 }
 
 /**

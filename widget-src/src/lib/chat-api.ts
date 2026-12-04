@@ -21,7 +21,6 @@ import { ChatStreamError, readChatStream } from './chat-stream';
 // On local-first builds sendMessage tells the server to trust the
 // client-supplied context instead of looking for a DB record.
 import { LOCAL_FIRST } from './build-flags';
-import { getChatArticle } from './assistant-config';
 import { logOffId } from './storage';
 
 // ---------------------------------------------------------------------------
@@ -267,6 +266,8 @@ export async function sendMessage(
   // The reply's name when the server gives none: the screen's, so the history file names it alike (US-15 AC89).
   replyId = `a-${Date.now()}`,
   markReply: ReplyMark = () => undefined,
+  // US-50 AC14: the blog post the site chat is open on; only the site chat passes one.
+  articleHandle: string | null = null,
   // The log-off id the question is sent under, read before the token (US-09 AC68).
   gen = logOffId(),
   sessionToken = getGuestSessionToken(),
@@ -294,7 +295,7 @@ export async function sendMessage(
           ...(guestInputs ? { guestInputs } : {}),
           ...(LOCAL_FIRST ? { history: history.slice(-MAX_HISTORY_MESSAGES).map(({ role, content }) => ({ role, content })) } : {}),
           ...chatBodyParts(sessionToken),
-          ...(getChatArticle() ? { articleHandle: getChatArticle() } : {}),
+          ...(articleHandle ? { articleHandle } : {}),
           stream: true,
           // US-16 AC2: this build applies a profile edit, so the server may propose one.
           ...(canApplyEdits ? { canApplyEdits: true, canApplyProfileEdits: true } : {}),
@@ -322,7 +323,7 @@ export async function sendMessage(
     // once into a new conversation on it, passed directly in case storage
     // refused the save above. A customer's 404 is shown.
     if (conversationId && guestThreadGone(response.status, data, gen)) {
-      return sendMessage(message, null, guestInputs, [], onDelta, canApplyEdits, replyId, markReply, gen, newToken ?? sessionToken, asked, opened);
+      return sendMessage(message, null, guestInputs, [], onDelta, canApplyEdits, replyId, markReply, articleHandle, gen, newToken ?? sessionToken, asked, opened);
     }
 
     if (response.status === 429) return { result: null, error: { error: CHAT_LIMIT_MESSAGE } };
