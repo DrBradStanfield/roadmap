@@ -25,7 +25,7 @@ import { rowGradeContext } from '@roadmap/health-core/row-grade';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { localDay } from '@roadmap/health-core/merge';
 import { screeningWrites, readScreening } from '@roadmap/health-core/input-form';
-import { medicationWrites } from '@roadmap/health-core/medication-form';
+import { lipidCascadeOn, medicationWrites, weightCascadeOn } from '@roadmap/health-core/medication-form';
 import { monthOptions } from '../lib/month-options';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import { useMoveTest, type MoveTestApi } from './MoveTestPanel';
@@ -40,8 +40,7 @@ import { SupplementsSection } from './SupplementsSection';
 import type { FormSlots, Placement } from './MyHealth';
 import type { FormKit } from './form-kit';
 import { ScreeningQuestions } from './ScreeningQuestions';
-import { LipidMedications } from './LipidMedications';
-import { WeightMedications } from './WeightMedications';
+import { MedicationSection } from './MedicationSection';
 import { BoneDensity } from './BoneDensity';
 import { AboutRows, AlcoholField, BirthFields, SexField } from './AboutYou';
 import { HeightField, useHeightPair } from './HeightField';
@@ -373,15 +372,11 @@ export function InputPanel({
   };
 
   // The medicine sections draw where HealthTool's forms hold them (health-core planForms: a cascade while the plan's
-  // marker or trigger is on, US-06 AC5, flat once a relevant value is entered), with the forms' intro (US-30 AC13).
-  const medicineSection = (id: string) => forms.medications.find((s) => s.id === id);
-  const renderLipidMedications = (place: Placement) => {
-    const section = medicineSection('lipid-medications');
-    return section ? <LipidMedications place={place} writeMedication={writeMedication} medications={medications} lipidMarker={planBasis?.lipidMarker} intro={section.intro}/> : null;
-  };
-  const renderWeightMedications = (place: Placement) => {
-    const section = medicineSection('weight-medications');
-    return section ? <WeightMedications place={place} writeMedication={writeMedication} medications={medications} weightMedTrigger={planBasis?.weightMedTrigger} intro={section.intro}/> : null;
+  // marker or trigger is on, US-06 AC5, flat once a relevant value is entered), with the forms' intro (US-30 AC13)
+  // and questions (US-30 AC15).
+  const renderMedicines = (id: string, cascade: boolean) => (place: Placement) => {
+    const section = forms.medications.find((s) => s.id === id);
+    return section ? <MedicationSection place={place} writeMedication={writeMedication} medications={medications} cascade={cascade} section={section}/> : null;
   };
 
   // The screening sections draw where the forms hold them (health-core planForms, US-30 AC14). Null, not an empty
@@ -432,8 +427,8 @@ export function InputPanel({
         bloodTestFlushRef={bloodTestFlushRef} bloodTestPrefillRef={bloodTestPrefillRef} labValues={labValues} onLabValueAdded={onLabValueAdded}/>
     ),
     addTest: onLabValueAdded && <AddLabTest onAdded={onLabValueAdded} labValues={labValues} coreValues={bloodTestHistory} onCorrect={onCorrectValue}/>,
-    weightMedications: renderWeightMedications,
-    lipidMedications: renderLipidMedications,
+    weightMedications: renderMedicines('weight-medications', weightCascadeOn(planBasis?.weightMedTrigger)),
+    lipidMedications: renderMedicines('lipid-medications', lipidCascadeOn(planBasis?.lipidMarker)),
     screening: renderScreening,
     boneDensity: renderBoneDensity,
     supplements: () => <SupplementsSection supplements={supplements} onSupplementChange={onSupplementChange} onSupplementDelete={onSupplementDelete}/>,
