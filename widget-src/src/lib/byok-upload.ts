@@ -16,14 +16,10 @@
  * Each file is one direct call; the upload sends 5 at a time (health-core
  * UPLOAD_LIMITS), and Cancel aborts the calls in flight (US-12 AC28).
  */
-import {
-  EXTRACTION_MAX_TOKENS,
-  UNIFIED_SYSTEM_PROMPT,
-  pagesToContentBlocks,
-  parseExtractionJson,
-  parseUnifiedResult,
-  toUnifiedResult,
-} from '@roadmap/health-core/lab-extraction';
+// From the defining modules, not lab-extraction's re-exports: the two re-export each other, and through the re-export
+// this lazy upload chunk would import a module of the entry's that imports back into the chunk (US-12 AC34).
+import { EXTRACTION_MAX_TOKENS, UNIFIED_SYSTEM_PROMPT } from '@roadmap/health-core/lab-extraction-contract';
+import { pagesToContentBlocks, parseExtractionJson, parseUnifiedResult, toUnifiedResult } from '@roadmap/health-core/lab-extraction-parse';
 import { EXTRACTION_MODEL, extractionStopCode, modelParams } from '@roadmap/health-core/models';
 import { getAnthropicKey } from './byok-chat';
 import { ByokAnthropicError, callAnthropicDirectRaw, type ByokErrorCode } from './byok-anthropic';

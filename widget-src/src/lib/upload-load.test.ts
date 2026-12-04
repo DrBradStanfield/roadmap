@@ -1,49 +1,49 @@
-// US-12 AC34: the upload window's code loads once per page, on an upload control's intent or press; a press
-// opens once, only if the focus stayed; a failure a press waited for is reported once and retried on the next press.
+// US-12 AC34: the upload window's code loads once per page, on an upload control's intent or press. A press opens
+// the window's frame at once; the window takes its place when the code lands; a failure the open frame waited for is
+// reported once and shown there; the next press retries. Closing the frame leaves the load running.
 import { describe, expect, it } from 'vitest';
 import { transition, type UploadLoad, type UploadLoadEvent, type UploadLoadEffect } from './upload-load';
 
 type S = UploadLoad<string, string>;
 type E = UploadLoadEvent<string, string>;
+const shell = (opener = 'button') => ({ opener });
 const idle: S = { kind: 'idle' };
-const warming = (failures = 0): S => ({ kind: 'loading', failures, press: null });
-const pressed = (failures = 0, opener = 'button'): S => ({ kind: 'loading', failures, press: { opener, focus: opener } });
-const failed = (failures: number, notice: boolean): S => ({ kind: 'failed', failures, notice: notice ? { opener: 'button' } : null });
+const warming = (failures = 0): S => ({ kind: 'loading', failures, shell: null });
+const shown = (failures = 0, opener = 'button'): S => ({ kind: 'loading', failures, shell: shell(opener) });
+const failed = (failures: number, open: boolean): S => ({ kind: 'failed', failures, shell: open ? shell() : null });
 const ready: S = { kind: 'ready', code: 'code' };
 const intent: E = { type: 'intent' };
-const press = (opener = 'button'): E => ({ type: 'press', opener, focus: opener });
-const cancel: E = { type: 'cancel' };
-const landed = (focus = 'button'): E => ({ type: 'loaded', code: 'code', focus });
+const press = (opener = 'button'): E => ({ type: 'press', opener });
+const close: E = { type: 'close' };
+const landed: E = { type: 'loaded', code: 'code' };
 const fail: E = { type: 'failed', error: 'synthetic' };
-const dismiss: E = { type: 'dismiss' };
 const load = (attempt: number): UploadLoadEffect<string> => ({ type: 'load', attempt });
 const open = (opener = 'button'): UploadLoadEffect<string> => ({ type: 'open', opener });
 const REPORT: UploadLoadEffect<string> = { type: 'report', error: 'synthetic' };
 
 const TABLE: Array<[string, S, E, S, UploadLoadEffect<string>[]]> = [
   ['a pointer or focus on an upload control starts the first load', idle, intent, warming(), [load(0)]],
-  ['a first press starts the first load and waits busy', idle, press(), pressed(), [load(0)]],
+  ['a first press starts the first load and opens the frame at once', idle, press(), shown(), [load(0)]],
   ['more intent while loading loads nothing more', warming(), intent, warming(), []],
-  ['a press while warming waits for that load: nothing loaded twice', warming(), press(), pressed(), []],
-  ['a second press while loading replaces the first: the latest control waits', pressed(), press('other'), pressed(0, 'other'), []],
-  ['Escape cancels the waiting press; the load goes on', pressed(), cancel, warming(), []],
-  ['Escape with no press waiting changes nothing', warming(), cancel, warming(), []],
-  ['the load landing opens the window from the control pressed', pressed(), landed(), ready, [open()]],
-  ['the load landing after the focus moved opens nothing', pressed(), landed('field'), ready, []],
-  ['the load landing after Escape opens nothing', warming(), landed(), ready, []],
-  ['a failed load a press waited for is reported once and shows the failure', pressed(), fail, failed(1, true), [REPORT]],
-  ['a failed load nobody pressed for is counted, not reported', warming(), fail, failed(1, false), []],
-  ['closing the failure notice keeps the count', failed(1, true), dismiss, failed(1, false), []],
+  ['a press while warming opens the frame for that load: nothing loaded twice', warming(), press(), shown(), []],
+  ['a second press while loading moves the frame to the latest control', shown(), press('other'), shown(0, 'other'), []],
+  ['closing the frame leaves the load running', shown(), close, warming(), []],
+  ['closing with no frame open changes nothing', warming(), close, warming(), []],
+  ['the load landing replaces the frame with the window, from the control pressed', shown(), landed, ready, [open()]],
+  ['the load landing after the frame was closed opens nothing', warming(), landed, ready, []],
+  ['a failed load the open frame waited for is reported once and shown there', shown(), fail, failed(1, true), [REPORT]],
+  ['a failed load with no frame open (closed, or the page left) is counted, not reported', warming(), fail, failed(1, false), []],
+  ['closing the failed frame keeps the count', failed(1, true), close, failed(1, false), []],
   ['after a failure, hovering does not retry', failed(1, false), intent, failed(1, false), []],
-  ['after a failure, a press loads again as attempt 1', failed(1, true), press(), pressed(1), [load(1)]],
-  ['a second failure counts two', pressed(1), fail, failed(2, true), [REPORT]],
-  ['after two failures, a press loads as attempt 2', failed(2, false), press(), pressed(2), [load(2)]],
-  ['a retry that lands opens', pressed(2), landed(), ready, [open()]],
-  ['once loaded, a press opens at once', ready, press(), ready, [open()]],
-  ['once loaded, intent and cancel do nothing', ready, intent, ready, []],
+  ['after a failure, a press opens the frame and loads again as attempt 1', failed(1, true), press(), shown(1), [load(1)]],
+  ['a second failure counts two', shown(1), fail, failed(2, true), [REPORT]],
+  ['after two failures, a press loads as attempt 2', failed(2, false), press(), shown(2), [load(2)]],
+  ['a retry that lands opens the window', shown(2), landed, ready, [open()]],
+  ['once loaded, a press opens the window at once', ready, press(), ready, [open()]],
+  ['once loaded, intent and close do nothing', ready, intent, ready, []],
   ['a stray failure once ready does nothing (the code is loaded)', ready, fail, ready, []],
-  ['a stray landing while idle does nothing', idle, landed(), idle, []],
-  ['a stray dismiss with no notice does nothing', failed(1, false), dismiss, failed(1, false), []],
+  ['a stray landing while idle does nothing', idle, landed, idle, []],
+  ['a stray close with no frame does nothing', failed(1, false), close, failed(1, false), []],
 ];
 
 describe('US-12 AC34: the upload code load as one state', () => {

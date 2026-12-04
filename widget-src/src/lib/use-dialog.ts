@@ -17,7 +17,8 @@ export function useModalDialog(opener: HTMLElement | null): React.RefObject<HTML
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [returnTo] = useState(opener);
   useEffect(() => {
-    dialogRef.current?.showModal();
+    const dialog = dialogRef.current;
+    dialog?.showModal();
     // A dialog's own first focus, where it names one: its title, so a tap draws no ring on a button.
     dialogRef.current?.querySelector<HTMLElement>('[data-initial-focus]')?.focus();
     // The host page's own values, each kept: `overflow` reads '' when only one of them is set (US-14 AC7a).
@@ -26,8 +27,11 @@ export function useModalDialog(opener: HTMLElement | null): React.RefObject<HTML
     html.overflowX = html.overflowY = 'hidden';
     return () => {
       [html.overflowX, html.overflowY] = prior;
-      // Gone (a delete took its row) or never known: the focus is left alone (US-14 AC15).
-      if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+      // Gone (a delete took its row) or never known: the focus is left alone (US-14 AC15). So is a focus the person
+      // has since moved outside the dialog (US-12 AC34): only one left on the dialog, or on nothing, goes back.
+      const now = document.activeElement;
+      const left = !now || now === document.body || !!dialog?.contains(now);
+      if (left && returnTo?.isConnected) returnTo.focus({ preventScroll: true });
     };
   }, [returnTo]);
   return dialogRef;

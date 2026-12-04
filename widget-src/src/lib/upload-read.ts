@@ -11,7 +11,7 @@ import { inFlight, type FailReason, type UploadFile, type UploadState } from '@r
 import { zipMemberName } from '@roadmap/health-core/lab-extraction';
 import { UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 import type { KnownIndex } from '@roadmap/health-core/upload-known';
-import { BUSY_NOTICE_TEXT, EMPTY_ZIP_TEXT, FAIL_TEXT, OVER_LIMIT_TEXT, REFUSED_TEXT } from '@roadmap/health-core/upload-text';
+import { BUSY_NOTICE_TEXT, EMPTY_ZIP_TEXT, FAIL_TEXT, OVER_LIMIT_TEXT, REFUSED_TEXT, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
 import type { LabImportResult, PageContent } from './api-types';
 import { readResult, shortName, type FileNotice, type FileNoticeReason, type FileResult } from './upload-pipeline';
 
@@ -92,7 +92,7 @@ export function progressOf(s: UploadState): Progress {
   const sending = files.find((f) => f.status.s === 'sending');
   const fileName = opening ? `Opening ${opening.name}...`
     : done > 0 ? `Processed ${done} of ${total}`
-      : sending ? shortName(fileNameOf(sending)) : 'Preparing upload...';
+      : sending ? shortName(fileNameOf(sending)) : UPLOAD_TEXT.preparing;
   return { current: total ? Math.round((done / total) * 100) : 0, total: 100, fileName };
 }
 

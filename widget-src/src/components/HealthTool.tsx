@@ -19,8 +19,8 @@ import { medicineInputs, planForms } from '@roadmap/health-core/plan-forms';
 import { ChatEmbed } from './ChatEmbed';
 import { FloatingChat } from './FloatingChat';
 import type { UploadOpen } from './UploadModal';
-import { UploadLoadFailed } from './UploadLoadFailed';
-import { dismissUploadFailure, pressUpload, useUploadLoad } from '../lib/upload-loader';
+import { UploadShell } from './UploadShell';
+import { closeUploadShell, pressUpload, useUploadLoad } from '../lib/upload-loader';
 import { useIsMobile, useIsWideDesktop } from '../lib/useIsMobile';
 import { BottomTabBar, panelDomId, tabDomId, type TabId } from './BottomTabBar';
 import {
@@ -453,7 +453,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
       {/* A new erase mounts a new modal: a review read before it, hidden or
           open, would save pre-erase values into the erased record (US-16 AC2c). */}
-      {uploadLoad.kind === 'failed' && uploadLoad.notice && <UploadLoadFailed opener={uploadLoad.notice.opener} onClose={dismissUploadFailure}/>}
+      {(uploadLoad.kind === 'loading' || uploadLoad.kind === 'failed') && uploadLoad.shell && <UploadShell mode={uploadLoad.kind} opener={uploadLoad.shell.opener} onClose={closeUploadShell}/>}
       {uploadLoad.kind === 'ready' && <uploadLoad.code.UploadModal
         key={shownErase}
         open={!!showUploadModal} opener={showUploadModal ? showUploadModal.opener : null}

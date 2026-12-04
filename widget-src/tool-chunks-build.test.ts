@@ -9,16 +9,40 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { build, type Rollup } from 'vite';
 import shopifyProd from './vite.config.shopify-prod';
 import standaloneFactory from './vite.config.standalone';
+import { lazyChunkNames } from './vite.shared';
 
 type Output = Rollup.OutputChunk | Rollup.OutputAsset;
-async function emitted(config: typeof shopifyProd): Promise<Output[]> {
-  const result = await build({ ...config, configFile: false, logLevel: 'silent', build: { ...config.build, write: false, sourcemap: false } });
+async function emitted(config: typeof shopifyProd, sourcemap = false): Promise<Output[]> {
+  const result = await build({ ...config, configFile: false, logLevel: 'silent', build: { ...config.build, write: false, sourcemap } });
   return (Array.isArray(result) ? result : [result as Rollup.RollupOutput]).flatMap((r) => r.output);
 }
 const chunks = (out: Output[]) => out.filter((o): o is Rollup.OutputChunk => o.type === 'chunk');
 const base = (file: string) => file.slice(file.lastIndexOf('/') + 1);
 const has = (chunk: Rollup.OutputChunk, path: string) => Object.keys(chunk.modules).some((id) => id.includes(path));
 const literal = (code: string, file: string) => code.split(`import("./${file}")`).length - 1;
+
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+/** The source a map gives for a (0-based) line and column of the built code: a plain base64-VLQ reading. */
+function sourceAt(map: { sources: string[]; mappings: string }, line: number, column: number): string | null {
+  let src = 0, found: string | null = null;
+  map.mappings.split(';').forEach((row, l) => {
+    let col = 0;
+    for (const seg of row ? row.split(',') : []) {
+      const nums: number[] = [];
+      for (let i = 0, shift = 0, value = 0; i < seg.length; i++) {
+        const digit = B64.indexOf(seg[i]);
+        value += (digit & 31) << shift;
+        if (digit & 32) { shift += 5; continue; }
+        nums.push(value & 1 ? -(value >> 1) : value >> 1);
+        value = 0; shift = 0;
+      }
+      col += nums[0];
+      if (nums.length > 1) src += nums[1];
+      if (l === line && col <= column && nums.length > 1) found = map.sources[src];
+    }
+  });
+  return found;
+}
 
 // The builds cannot depend on the time zone, so CI runs them on the UTC leg only (ci.yml ZONE_FREE_TESTS, TA-W13).
 describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks', () => {
@@ -77,7 +101,8 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
 
   describe('Pages build (hashed names)', () => {
     let out: Output[];
-    beforeAll(async () => { out = await emitted(standaloneFactory({ command: 'build', mode: 'production' })); }, 180_000);
+    // With source maps on, as the Pages build ships them.
+    beforeAll(async () => { out = await emitted(standaloneFactory({ command: 'build', mode: 'production' }), true); }, 180_000);
 
     it('each retry asks for the chunk\'s real hashed name: the history chunk, the upload chunk and its PDF chunk (US-62 AC53, US-12 AC34)', () => {
       const all = chunks(out);
@@ -92,5 +117,23 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
       expect(upload.imports).toEqual([entry.fileName]);
       expect(pdf.imports).toEqual([]);
     });
+
+    it('the rewritten names leave the source maps in step: code after a rewritten name still maps to its own source', () => {
+      const all = chunks(out);
+      const entry = all.find((c) => c.isEntry)!;
+      const upload = all.find((c) => c.isDynamicEntry && c.name === 'UploadModal')!;
+      const at = entry.code.indexOf(`import("./${base(upload.fileName)}")`);
+      const before = entry.code.slice(0, at).split('\n');
+      expect(sourceAt(entry.map as unknown as { sources: string[]; mappings: string }, before.length - 1, before[before.length - 1].length)).toMatch(/src\/upload-import\.ts$/);
+    });
   });
+
+  it('a lazy chunk no retry names fails the build (lazyChunkNames)', async () => {
+    // A synthetic entry that imports a lazy chunk by name, with no retry literal for it anywhere.
+    const files: Record<string, string> = { 'virtual:entry': 'import("virtual:lazy").then((m) => console.log(m.x));', 'virtual:lazy': 'export const x = 1;' };
+    const fixture = { name: 'fixture', enforce: 'pre' as const, resolveId: (id: string) => (id in files ? `\0${id}` : null), load: (id: string) => files[id.slice(1)] ?? null };
+    const failure = await build({ configFile: false, logLevel: 'silent', plugins: [fixture, lazyChunkNames()], build: { write: false, rollupOptions: { input: 'virtual:entry' } } })
+      .then(() => 'built', (err: unknown) => String(err));
+    expect(failure).toMatch(/no retry names the lazy chunk/);
+  }, 60_000);
 });

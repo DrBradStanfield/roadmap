@@ -49,10 +49,14 @@ export function iifeBuild(entry: string, name: string, file: string): BuildOptio
 /** The storefront names each lazy chunk `health-plan-v2-<name>.js` (chunkFileNames in vite.config.shopify-prod.ts),
  *  and a retry after a failed fetch asks for that name beside the entry (retryUrl; history-import.ts,
  *  upload-import.ts, upload-entry.ts). A build that hashes its chunk names (Pages) writes each lazy chunk's real
- *  file name over that literal, padded with spaces to the same length so the source maps still line up. */
+ *  file name over that literal, padded with spaces to the same length: no code moves, so the edit returns
+ *  `map: null` and the source maps chain unchanged. A lazy chunk whose literal is found nowhere fails the build,
+ *  since its retry would ask for a file that does not exist. */
 export function lazyChunkNames(): Plugin {
+  const written = new Set<string>();
   return {
     name: 'lazy-chunk-names',
+    renderStart() { written.clear(); },
     renderChunk(code, _chunk, _options, meta) {
       if (!code.includes('health-plan-v2-')) return null;
       let out = code;
@@ -62,9 +66,18 @@ export function lazyChunkNames(): Plugin {
         const file = c.fileName.slice(c.fileName.lastIndexOf('/') + 1);
         if (file.length > named.length) this.error(`${file} is longer than ${named}`);
         const pad = ' '.repeat(named.length - file.length);
-        for (const q of ['"', "'"]) out = out.split(`${q}${named}${q}`).join(`${q}${file}${q}${pad}`);
+        for (const q of ['"', "'"]) {
+          const parts = out.split(`${q}${named}${q}`);
+          if (parts.length > 1) written.add(c.name);
+          out = parts.join(`${q}${file}${q}${pad}`);
+        }
       }
       return out === code ? null : { code: out, map: null };
+    },
+    generateBundle(_options, bundle) {
+      for (const c of Object.values(bundle)) {
+        if (c.type === 'chunk' && c.isDynamicEntry && !written.has(c.name)) this.error(`no retry names the lazy chunk ${c.fileName} (health-plan-v2-${c.name}.js)`);
+      }
     },
   };
 }

@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 /**
  * US-12 AC34: the upload window's code is a lazy chunk of the tool, loaded once per page on an upload control's
- * pointer, focus or touch, or on its press. A press that waits shows that control busy and opens the window when
- * the code lands, unless the focus moved or Escape was pressed; once loaded a press opens at once. A failed load a
- * press waited for says and reports what a failed upload always has, once; the next press asks again under the
- * next attempt (?retry=n). Synthetic: the import is a promise each test settles.
+ * pointer, focus or touch, or on its press. A press opens the window's frame at once ("Preparing upload..." and
+ * Cancel); the window takes its place when the code lands. Closing the frame leaves the load running and gives the
+ * focus back. A failed load the open frame waited for says and reports what a failed upload always has, once; the
+ * next press asks again under the next attempt (?retry=n). Leaving the page closes the frame. Synthetic: the import
+ * is a promise each test settles; the page mirrors HealthTool's wiring.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useCallback, useState } from 'react';
-import { REFUSED_TEXT } from '@roadmap/health-core/upload-text';
+import { useCallback } from 'react';
+import { REFUSED_TEXT, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
 import { Sentry } from './sentry';
 import { trackProductEvent } from './server-api';
 
@@ -25,30 +26,32 @@ vi.mock('../upload-import', () => ({
 
 const CODE = { UploadModal: () => null };
 
-/** A fresh page each test: the load state is the page's, at module level. */
+/** A fresh page module each test: the load state is the page's, at module level. */
 async function page() {
-  const { UPLOAD_INTENT, pressUpload, useUploadLoad, dismissUploadFailure } = await import('./upload-loader');
-  const { UploadLoadFailed } = await import('../components/UploadLoadFailed');
+  const { UPLOAD_INTENT, pressUpload, useUploadLoad, closeUploadShell } = await import('./upload-loader');
+  const { UploadShell } = await import('../components/UploadShell');
   const opened: Array<HTMLElement | null> = [];
   function Page() {
-    const [, setOpen] = useState<HTMLElement | null>(null);
-    const load = useUploadLoad(useCallback((opener: HTMLElement | null) => { opened.push(opener); setOpen(opener); }, []));
+    const load = useUploadLoad(useCallback((opener: HTMLElement | null) => { opened.push(opener); }, []));
     return (
       <>
         <button type="button" {...UPLOAD_INTENT} onClick={(e) => pressUpload(e.currentTarget)}>Upload labs</button>
-        <button type="button">Elsewhere</button>
-        {load.kind === 'failed' && load.notice && <UploadLoadFailed opener={load.notice.opener} onClose={dismissUploadFailure}/>}
+        <button type="button" onClick={(e) => pressUpload(e.currentTarget)}>Upload your lab results</button>
+        {(load.kind === 'loading' || load.kind === 'failed') && load.shell && <UploadShell mode={load.kind} opener={load.shell.opener} onClose={closeUploadShell}/>}
       </>
     );
   }
-  render(<Page/>);
-  return { opened, button: screen.getByRole('button', { name: 'Upload labs' }) };
+  const view = render(<Page/>);
+  return { opened, view, Page, button: screen.getByRole('button', { name: 'Upload labs' }), other: screen.getByRole('button', { name: 'Upload your lab results' }) };
 }
+const press = (b: HTMLElement) => { b.focus(); fireEvent.click(b); };
 const land = async (i: number) => { await act(async () => { imports.settle[i].resolve(CODE); }); };
 const fail = async (i: number) => { await act(async () => { imports.settle[i].reject(new Error('Synthetic: failed to fetch')); }); };
+const frame = () => document.querySelector('dialog.upload-modal-backdrop');
+const reports = () => vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'upload_extract_failed').length;
 
 beforeEach(() => {
-  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; }; // jsdom has none; the notice is a <dialog>
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; }; // jsdom has none
   vi.resetModules();
   imports.attempts = [];
   imports.settle = [];
@@ -56,79 +59,105 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('US-12 AC34: the upload window loads on intent or press', () => {
-  it('a pointer on the control starts the one load; a press then waits busy and opens from that control', async () => {
+  it('a pointer starts the one load; a press opens the frame at once with "Preparing upload..." and Cancel; the window takes its place', async () => {
     const { opened, button } = await page();
     fireEvent.pointerEnter(button);
     fireEvent.focus(button);
     expect(imports.attempts).toEqual([0]);
-    button.focus();
-    fireEvent.click(button);
-    expect(button.getAttribute('aria-busy')).toBe('true');
-    expect(opened).toEqual([]);
+    press(button);
+    expect(frame()).not.toBeNull();
+    expect(screen.getByText(UPLOAD_TEXT.preparing)).toBeTruthy();
+    expect(screen.getByRole('button', { name: UPLOAD_TEXT.cancel })).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe('Upload Health Records');
+    expect(button.hasAttribute('aria-busy')).toBe(false);
     await land(0);
     expect(opened).toEqual([button]);
-    expect(button.hasAttribute('aria-busy')).toBe(false);
+    expect(frame()).toBeNull();
     expect(imports.attempts).toEqual([0]);
   });
 
-  it('once loaded, a press opens at once', async () => {
+  it('once loaded, a press opens the window at once, with no frame', async () => {
     const { opened, button } = await page();
     fireEvent.touchStart(button);
     await land(0);
-    expect(opened).toEqual([]);
-    fireEvent.click(button);
+    press(button);
     expect(opened).toEqual([button]);
-    expect(button.hasAttribute('aria-busy')).toBe(false);
+    expect(frame()).toBeNull();
   });
 
-  it('Escape while the press waits: the window does not open when the code lands; the next press opens at once', async () => {
+  it('Cancel closes the frame and gives the focus back; the load carries on and the next press opens at once', async () => {
     const { opened, button } = await page();
-    fireEvent.click(button);
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(button.hasAttribute('aria-busy')).toBe(false);
+    press(button);
+    fireEvent.click(screen.getByRole('button', { name: UPLOAD_TEXT.cancel }));
+    expect(frame()).toBeNull();
+    expect(document.activeElement).toBe(button);
     await land(0);
     expect(opened).toEqual([]);
-    fireEvent.click(button);
+    press(button);
     expect(opened).toEqual([button]);
   });
 
-  it('the focus moved while the press waited: the window does not open', async () => {
+  it('Escape on the frame closes it the same way', async () => {
     const { opened, button } = await page();
-    button.focus();
-    fireEvent.click(button);
-    screen.getByRole('button', { name: 'Elsewhere' }).focus();
+    press(button);
+    fireEvent(frame()!, new Event('cancel', { cancelable: true }));
+    expect(frame()).toBeNull();
+    expect(document.activeElement).toBe(button);
     await land(0);
     expect(opened).toEqual([]);
   });
 
-  it('a failed load a press waited for: the failure words, one Sentry report, one upload_extract_failed; the next press retries as attempt 1 and opens', async () => {
+  it('a failed load the open frame waited for: the failure words in the frame, one Sentry report, one upload_extract_failed; the next press retries as attempt 1 and opens', async () => {
     const { opened, button } = await page();
-    fireEvent.click(button);
+    press(button);
     await fail(0);
     expect(screen.getByRole('alert').textContent).toBe(REFUSED_TEXT.server);
-    expect(button.hasAttribute('aria-busy')).toBe(false);
     expect(Sentry.captureException).toHaveBeenCalledOnce();
     expect(vi.mocked(Sentry.captureException).mock.calls[0][1]).toEqual({ tags: { feature: 'upload', uploadErrorCode: 'unknown' } });
-    expect(vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'upload_extract_failed')).toHaveLength(1);
+    expect(reports()).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(document.activeElement).toBe(button); // the focus goes back to the control pressed
+    expect(frame()).toBeNull();
+    expect(document.activeElement).toBe(button);
     fireEvent.pointerEnter(button);
     expect(imports.attempts).toEqual([0]); // hovering does not retry
-    fireEvent.click(button);
+    press(button);
+    expect(screen.getByText(UPLOAD_TEXT.preparing)).toBeTruthy();
     expect(imports.attempts).toEqual([0, 1]);
     await land(1);
     expect(opened).toEqual([button]);
-    expect(Sentry.captureException).toHaveBeenCalledOnce();
+    expect(reports()).toBe(1);
   });
 
-  it('a failed load nobody pressed for says and reports nothing; the press asks again', async () => {
+  it('a press on another upload control while the failure shows retries and opens from that control; the focus is not pulled back', async () => {
+    const { opened, button, other } = await page();
+    press(button);
+    await fail(0);
+    press(other);
+    expect(imports.attempts).toEqual([0, 1]);
+    await land(1);
+    expect(opened).toEqual([other]);
+    expect(frame()).toBeNull();
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('a failed load with no frame open says and reports nothing; the press asks again', async () => {
     const { button } = await page();
     fireEvent.pointerEnter(button);
     await fail(0);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(Sentry.captureException).not.toHaveBeenCalled();
-    fireEvent.click(button);
+    press(button);
     expect(imports.attempts).toEqual([0, 1]);
+  });
+
+  it('leaving the page closes the frame: a late failure reports nothing, and the next page draws no frame', async () => {
+    const { view, Page } = await page();
+    press(screen.getByRole('button', { name: 'Upload labs' }));
+    view.unmount();
+    await fail(0);
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    expect(reports()).toBe(0);
+    render(<Page/>);
+    expect(frame()).toBeNull();
   });
 });

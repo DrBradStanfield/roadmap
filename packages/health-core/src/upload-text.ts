@@ -70,6 +70,9 @@ export const UPLOAD_TEXT = {
   saving: 'Saving...',
   cancel: 'Cancel',
   close: 'Close',
+  /** The web's reading line before any file is sent, and its window's frame while the window's code loads (US-12
+   *  AC34); moved byte for byte from lib/upload-read.ts. */
+  preparing: 'Preparing upload...',
 } as const;
 
 /**
