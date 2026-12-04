@@ -3,7 +3,7 @@
  *  HealthTool over the real store on jsdom, the clock frozen, the zone set per test (own `forks` child). Synthetic records only. */
 process.env.TZ = 'UTC';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import type { HealthInputs, Suggestion } from '@roadmap/health-core/types';
 import { isScreeningEligible } from '@roadmap/health-core/types';
@@ -26,6 +26,7 @@ vi.mock('./ResultsPanel', async (importOriginal) => {
 });
 
 import { HealthTool } from './HealthTool';
+import { loadUploadWindow } from '../testing/upload-window';
 useHealthToolLifecycle();
 afterEach(() => { vi.useRealTimers(); process.env.TZ = 'UTC'; seen.suggestions = []; seen.uploadAge = undefined; });
 
@@ -61,6 +62,9 @@ const COLORECTAL: [Partial<HealthInputs>, string[][], Probe] = [{ sex: 'male', b
   { card: 'screening-colorectal', upload: 'colorectal', asked: (root) => root.querySelector('select#colorectal-method') }];
 const on = (card: string, reminder: boolean | null) => ({ cards: [card], questions: true, cardBeside: true, upload: true, reminder });
 const off = (reminder: boolean | null) => ({ cards: [], questions: false, cardBeside: false, upload: false, reminder });
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('the web\'s screening cards, questions, upload gate and reminders read one age (US-23 AC6c)', () => {
   it.each([

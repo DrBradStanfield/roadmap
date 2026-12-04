@@ -82,6 +82,7 @@ vi.mock('./UploadModal', () => ({
 }));
 import { HealthTool } from './HealthTool';
 import { deleteButton } from '../testing/settings';
+import { loadUploadWindow } from '../testing/upload-window';
 
 // Read at assertion time, not module load: a run that crosses local midnight stamps rows with the new day.
 const localToday = () => localDay(new Date());
@@ -179,6 +180,9 @@ async function eraseHere(view: RenderResult) {
 }
 /** The focus is on the plan-ready heading or My health's title: AC25's landing. */
 const landed = () => !!document.activeElement?.matches('.mh-ready-title, .mh-title');
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-62 AC13: a step answered in this tab by an upload or the chat counts', () => {
   it('US-62 AC13: an upload whose save completes a step sends onboarding_step for that step (N5)', async () => {

@@ -27,29 +27,31 @@ Drag-and-drop lab report upload with automatic extraction. The LLM reads the rep
 The upload feature is split across two bundles to avoid bloating the initial page load:
 
 ```
-health-tool.js   — Main widget. Contains upload UI (modal, review table).
-                   Shares React instance, design tokens, existing components.
+health-plan-v2.js — The tool's entry. Holds the upload controls and the page's
+                   one load state for the upload code (lib/upload-loader.ts).
 
-health-upload.js — Processing bundle, an ES module. Contains JSZip, image resize,
-                   .docx text and the shared Save. Loaded on demand when the
-                   user picks files. No React, no UI — pure processing functions
-                   only. Exposes window.HealthUpload API.
+health-plan-v2-UploadModal.js — The upload window's lazy chunk: the modal, the
+                   review list, the flow (useUploadFlow) and the engine
+                   (upload-entry.ts: JSZip, image resize, .docx text, the shared
+                   Save and review). Shares the entry's React and modules.
 
-health-upload-pdf-extract.js — Its lazy chunk: pdfjs-dist and the inlined pdf.js
-                   worker (about 1.7 MB). Fetched from beside health-upload.js
-                   only when a pick holds a PDF or a ZIP (US-12 AC33).
+health-plan-v2-pdf-extract.js — The upload chunk's own lazy chunk: pdfjs-dist and
+                   the inlined pdf.js worker (about 1.7 MB). Fetched only when a
+                   pick holds a PDF or a ZIP (US-12 AC33).
 ```
 
-**Why two bundles?** One bundle would make every visitor pay ~400KB on initial load for a feature most won't use; putting the UI in the upload bundle would need a second copy of React, since Vite IIFE bundles can't share modules across entry points. Dynamic import isn't an option either — IIFE format has no code splitting, and Shopify theme extensions give us no control over import maps. A separate bundle exposing `window.HealthUpload` is the simplest thing that works. Since US-12 AC33 that bundle is an ES module, so its PDF reader is a chunk of its own; the main widget still reads only `window.HealthUpload`.
+On Pages the same chunks carry hashed names (`assets/UploadModal-<hash>.js`, `assets/pdf-extract-<hash>.js`).
 
-**Script loading**: The Shopify CDN URL for `health-upload.js` is passed via `data-upload-url` attribute on `#health-tool-root` in `app-block.liquid`. The widget reads this attribute and adds one `<script type="module">` on demand (`lib/upload-bundle.ts`). A cached promise prevents a second script if the user opens the modal again. A pick that holds a PDF or a ZIP then fetches the PDF chunk (`loadPdfReader`) before anything is read or sent; a bundle or chunk that will not load refuses the run then, as the server's fault. The browser keeps a module's failed fetch, so the next attempt asks under `?retry=<n>`; the chunk imports nothing from the bundle, so either can load again on its own (US-12 AC33).
+**Why a lazy chunk?** Most visitors never upload, so the window and its engine stay out of the entry. Until US-12 AC34 they were a separate build (`health-upload.js`, read through `window.HealthUpload`) that downloaded again about 180 KB the entry already had (zod, the lab catalogue, shared health-core). As a chunk of the tool's own ES build it shares the entry's modules: the tool page loads less and a first upload fetches less.
+
+**Loading** (US-12 AC34): a pointer, focus or touch on an upload control ("Upload labs", "Upload your lab results") starts the one load (`UPLOAD_INTENT`). A press opens the window at once once loaded; before that it opens the window's frame at once (`UploadShell`: the title, "Preparing upload..." and Cancel, as the window drew while its old bundle loaded), and the window takes its place when the code lands. Cancel, Escape or × closes the frame and gives the focus back; the load carries on, and the next press opens the window once the code has landed (the frame again while it loads). One state for the page (`lib/upload-load.ts`, a pure `transition`). A failed load a press asked for is reported once (one Sentry report, one `upload_extract_failed`), and shown in the frame (`REFUSED_TEXT.server`) if it is still open; a hover's prefetch fails silently. The next press asks again under `?retry=<n>` (`upload-import.ts`, `retryUrl`). Leaving the page closes the frame and forgets the press, so a late failure reports nothing. A pick that holds a PDF or a ZIP then fetches the PDF chunk (`loadPdfReader`) before anything is read or sent; one that will not load refuses the run then, as the server's fault (US-12 AC33). Each chunk imports only the entry, by its plain name, and the PDF chunk imports nothing, so each can load again on its own. The window's rules stay in the one stylesheet (`cssCodeSplit: false`).
 
 ### Data Flow
 
 ```
 User drops file(s) or ZIP
   ↓
-health-upload.js extracts text/images from PDF (client-side, pdfjs-dist, in its lazy PDF chunk)
+the upload chunk extracts text/images from PDF (client-side, pdfjs-dist, in its lazy PDF chunk)
   ↓
 POST extracted content through the Shopify app proxy to api.lab-import-v2
   (BYOK build: browser → api.anthropic.com direct)
@@ -419,7 +421,7 @@ Key mechanics:
 - `widget-src/src/lib/byok-upload.ts` — **BYOK transport** for the GitHub Pages / self-host build (`vite.config.standalone.ts` redirects upload-api → byok-upload): the browser calls api.anthropic.com directly with the user's own key (`hr_anthropic_key`, shared with the BYOK chat). No key → the shared upload state refuses the run (`runRefused`, reason `noKey`) and the modal shows the "connect your key" message (health-core `KEY_TEXT.missing`). Each file is one direct call, 5 at a time, as on the Shopify build; a 429 from the person's key fails that file only (`keyRateLimit`), never the run.
 - Prompt + response schema + unit resolution live in **`packages/health-core/src/lab-extraction.ts`**, imported by BOTH transports — single source, they can never drift. This ships the prompt in the public Pages bundle: Brad accepted that 2026-06-10 (mechanical value extraction, not clinical IP — the algorithm doc never leaves the server).
 
-The `health-upload.js` extraction bundle (pdf.js/JSZip — transport-independent) builds into the Pages site too (`PAGES_BUILD=1`, no public sourcemap).
+The upload chunk and its PDF chunk (pdf.js/JSZip — transport-independent) build into the Pages site too, as chunks of its entry.
 
 ### 3. Anthropic integration notes
 

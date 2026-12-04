@@ -16,6 +16,7 @@ import { useSaveOnLeave } from '../lib/useSaveOnLeave';
 import { useScrollToRightOnMount } from '../lib/useScrollToRightOnMount';
 import { usePrefillRef } from '../lib/usePrefillRef';
 import { withClaim } from '../lib/sync-claim';
+import { UPLOAD_INTENT } from '../lib/upload-loader';
 import { slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import {
   type Grading,
@@ -320,7 +321,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
         <h3 className="bt-timeline-title" tabIndex={-1}>Blood Test Results</h3>
         <div className="bt-timeline-actions">
           {onUploadClick && (
-            <button type="button" className="btn-primary upload-lab-btn"
+            <button type="button" className="btn-primary upload-lab-btn" {...UPLOAD_INTENT}
                     onClick={onUploadClick}>Upload your lab results</button>
           )}
           {isSaving && (

@@ -10,6 +10,8 @@ import { initRoadmapStore, addMeasurement, correctValue, flushRoadmapStore, getS
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { trackLiveRefresh, stopLiveRefresh } from '../testing/health-tool-harness';
 import { seedOpenLabValues } from '../testing/seed-record';
+import { uploadStub } from '../testing/upload-stub';
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 // Extraction and original-file archival are outside this value-save witness.
@@ -17,7 +19,7 @@ vi.mock('../lib/archive-payloads', async original => ({ ...await original<typeof
 vi.mock('../lib/useIsMobile', () => ({ useIsMobile: () => false }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/build-flags', () => ({ SHOPIFY_SURFACE: true, LOCAL_FIRST: true }));
-afterEach(() => { cleanup(); stopLiveRefresh(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); delete (window as Window & { HealthUpload?: unknown }).HealthUpload; });
+afterEach(() => { cleanup(); stopLiveRefresh(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); delete uploadStub.api; });
 
 // US-12 AC6a, US-13 AC3, US-35 AC8: the real list → the shared Save → the store → a fresh read (mount 3b).
 it.each([
@@ -55,7 +57,7 @@ it.each([
     ],
     additionalValues: lab ? [{ name: 'Synthetic test', value: 3, unit: 'units' }] : [],
   } });
-  Object.assign(window, { HealthUpload: { ...UPLOAD_ENGINE,
+  Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE,
     extractFromPdf: vi.fn(async () => ({ pages: [{ type: 'text', content: 'synthetic' }], truncated: false })),
     isPdf: () => true, isZip: () => false, isImage: () => false,
   } });

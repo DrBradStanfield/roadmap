@@ -14,7 +14,9 @@ import { trackProductEvent } from '../lib/server-api';
 import { Sentry } from '../lib/sentry';
 import { REFUSED_TEXT } from '@roadmap/health-core/upload-text';
 import type { HealthUploadAPI } from '../upload-entry';
+import { uploadStub } from '../testing/upload-stub';
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));
 vi.mock('../lib/roadmap-data', () => ({ recordFileSync: vi.fn(() => null), saveUpload: vi.fn(), uploadKnownIndex: vi.fn(() => new Map()), isLegacyUpload: vi.fn(() => false), getDocumentArchiveMode: vi.fn(() => 'cloud'), getLpaUnit: vi.fn(), setLpaUnit: vi.fn(), getEraseIdentity: vi.fn(() => ''), getShownErase: vi.fn(() => '') }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
@@ -33,12 +35,12 @@ beforeEach(() => {
   vi.mocked(checkLabImportQuota).mockResolvedValue({ allowed: true, remaining: 60 });
   vi.mocked(labImport).mockReturnValue(new Promise(() => {}));
   loadPdfReader = vi.fn(async () => {});
-  window.HealthUpload = {
+  uploadStub.api = {
     ...UPLOAD_ENGINE, extractFromPdf, resizeImage, getZipEntries, loadPdfReader: () => loadPdfReader(),
     isPdf: (f: File) => f.name.endsWith('.pdf'), isImage: (f: File) => f.name.endsWith('.jpg'),
   } as unknown as HealthUploadAPI;
 });
-afterEach(() => { cleanup(); delete window.HealthUpload; });
+afterEach(() => { cleanup(); delete uploadStub.api; });
 
 const file = (name: string) => new File([name], name, { type: name.endsWith('.zip') ? 'application/zip' : '' });
 function pick(...names: string[]) {
@@ -72,7 +74,7 @@ describe('a run needs the PDF reader decided before any read or send (US-12 AC33
 
   it('a .docx the browser labels a ZIP never asks for the PDF reader', async () => {
     const docxToText = vi.fn(async () => ({ text: 'synthetic letter', truncated: false, picturesOnly: false }));
-    Object.assign(window.HealthUpload!, { docxToText });
+    Object.assign(uploadStub.api!, { docxToText });
     render(<UploadModal open onOpen={() => {}} onClose={() => {}} onComplete={() => {}} unitSystem="si" />);
     fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['synthetic'], 'letter.docx', { type: 'application/zip' })] } });
     await waitFor(() => expect(labImport).toHaveBeenCalledOnce());

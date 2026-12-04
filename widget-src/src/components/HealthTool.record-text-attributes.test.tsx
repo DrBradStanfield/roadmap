@@ -70,6 +70,7 @@ const VALUES = [
 // document's own text (the link is the person's own; DOCUMENT_LINKS below).
 const LOOKED_FOR = [...WORDS, ...VALUES];
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('chart.js', () => {
   class Chart { static register() {} destroy() {} update() {} }
   return { Chart, LineController: {}, LineElement: {}, PointElement: {}, LinearScale: {}, TimeScale: {}, Tooltip: {}, Filler: {} };
@@ -102,6 +103,8 @@ import './HistoryPanel';
 import { addPressure, trackLiveRefresh, stopLiveRefresh, showTables } from '../testing/health-tool-harness';
 import { openSettings } from '../testing/settings';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
+import { uploadStub } from '../testing/upload-stub';
+import { loadUploadWindow } from '../testing/upload-window';
 
 configure({ asyncUtilTimeout: 5000 });
 
@@ -158,6 +161,9 @@ const DOCUMENT_LINKS = ['.doc-lightbox-content a[href]'];
 const leaks = () => recordTextInAttributes(document.body, LOOKED_FOR, DOCUMENT_LINKS);
 const shown = (word: string) => expect(document.body.textContent).toContain(word);
 const settle = (ms = 20) => act(async () => { await new Promise(r => setTimeout(r, ms)); });
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-09 AC7l: the record\'s own text sits in no attribute on any main screen', () => {
   it('desktop: My data rows and grids, every value page, My health, a document, Settings and the chat', async () => {
@@ -255,13 +261,14 @@ describe('US-09 AC7l: the record\'s own text sits in no attribute on any main sc
       values: [{ metric: 'lpa', valueSI: 613.4, displayValue: 613.4, displayUnit: 'nmol/L', confidence: 'high' }],
       additionalValues: [{ name: SENTINEL.uploadLab, value: 4.4, unit: SENTINEL.uploadUnit }],
     } } as Awaited<ReturnType<typeof labImport>>);
-    vi.stubGlobal('HealthUpload', { ...UPLOAD_ENGINE,
+    Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE,
       extractFromPdf: vi.fn(async () => ({ pages: [{ type: 'text', content: 'synthetic' }], truncated: false })),
       isPdf: () => true, isZip: () => false, isImage: () => false,
-    });
+    } });
     render(<HealthTool />);
     await waitFor(() => expect(document.querySelector('.md-row')).not.toBeNull());
     fireEvent.click((await screen.findAllByRole('button', { name: 'Upload labs' }))[0]);
+    await waitFor(() => expect(document.querySelector('.upload-modal')).not.toBeNull()); // a lazy chunk (US-12 AC34)
     const keepless = screen.queryByRole('button', { name: /Continue without keeping the files/ });
     if (keepless) fireEvent.click(keepless);
     fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['synthetic'], `${SENTINEL.fileName}.pdf`, { type: 'application/pdf' })] } });

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   HOST_ATTR, HOST_ROOT, DEFAULT_ASSISTANT_NAME, DEFAULT_FAB_LABEL, WIDGET_BLOCK_SELECTOR,
-  resolveAssistantName, resolveChatSurface, resolveFabLabel, resolveLoggedIn, resolveUploadUrl,
+  resolveAssistantName, resolveChatSurface, resolveFabLabel, resolveLoggedIn,
   resolveNextLabel, resolveNextUrl, resolveWidgetTopic,
 } from './host-page';
 import { widgetFor } from '../widgets/router';
@@ -44,7 +44,7 @@ const WIDGET_BLOCKS = [
 ];
 
 const ID_ROOTS = [
-  { file: 'app-block.liquid', id: HOST_ROOT.tool, reads: [HOST_ATTR.loggedIn, HOST_ATTR.uploadUrl, HOST_ATTR.assistantName, HOST_ATTR.skipEmailGate, HOST_ATTR.country] },
+  { file: 'app-block.liquid', id: HOST_ROOT.tool, reads: [HOST_ATTR.loggedIn, HOST_ATTR.assistantName, HOST_ATTR.skipEmailGate, HOST_ATTR.country] },
   { file: 'chat-embed.liquid', id: HOST_ROOT.siteChat, reads: [HOST_ATTR.loggedIn, HOST_ATTR.assistantName, HOST_ATTR.surface, HOST_ATTR.fabLabel, HOST_ATTR.productTitle] },
   { file: 'chatbot-embed.liquid', id: HOST_ROOT.chatbotEmbed, reads: [HOST_ATTR.loggedIn, HOST_ATTR.assistantName] },
 ];
@@ -100,12 +100,6 @@ describe('US-15 AC93: the reader parses each attribute as before', () => {
     expect(resolveLoggedIn(el({ [HOST_ATTR.loggedIn]: 'true' }))).toBe(true);
     for (const v of ['false', 'TRUE', '']) expect(resolveLoggedIn(el({ [HOST_ATTR.loggedIn]: v }))).toBe(false);
     expect(resolveLoggedIn(el({}))).toBe(false);
-  });
-
-  it('the upload URL as written, or none', () => {
-    expect(resolveUploadUrl(el({ [HOST_ATTR.uploadUrl]: '/cdn/health-upload.js' }))).toBe('/cdn/health-upload.js');
-    expect(resolveUploadUrl(el({}))).toBeUndefined();
-    expect(resolveUploadUrl(null)).toBeUndefined();
   });
 
   it('the bubble label: product question, then block setting, then default', () => {

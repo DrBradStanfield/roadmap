@@ -34,6 +34,7 @@ import { WRITE_REFUSED } from '../lib/erase-copy';
 import { openAboutYou, seedGuest, showTables, useHealthToolLifecycle, trackLiveRefresh, stopLiveRefresh, drain } from '../testing/health-tool-harness';
 import { deleteButton } from '../testing/settings';
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/build-flags', () => ({ LOCAL_FIRST: true, SHOPIFY_SURFACE: true }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn(), captureMessage: vi.fn() } }));
 vi.mock('../lib/server-api', async (importOriginal) => ({
@@ -51,6 +52,8 @@ vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: v
 
 import { HealthTool } from './HealthTool';
 import { findReviewValue } from '../testing/import-review';
+import { uploadStub } from '../testing/upload-stub';
+import { loadUploadWindow } from '../testing/upload-window';
 
 /** A synthetic report: one LDL, a value the record does not hold. */
 const extraction = { result: { classification: 'lab_report', document: null, reportDate: '2024-06-01', values: [{ metric: 'ldl', valueSI: 3.9, displayValue: 3.9, displayUnit: 'mmol/L', confidence: 'high' }], additionalValues: [] } };
@@ -119,10 +122,10 @@ beforeEach(() => {
   vi.mocked(labImport).mockResolvedValue(extraction as Awaited<ReturnType<typeof labImport>>);
   vi.mocked(sendGuestReport).mockResolvedValue({ success: true });
   vi.spyOn(window, 'open').mockReturnValue(null);
-  vi.stubGlobal('HealthUpload', { ...UPLOAD_ENGINE,
+  Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE,
     extractFromPdf: vi.fn(async () => ({ pages: [{ type: 'text', content: 'synthetic' }], truncated: false })),
     isPdf: () => true, isZip: () => false, isImage: () => false,
-  });
+  } });
 });
 afterEach(() => {
   Reflect.deleteProperty(document, 'visibilityState');
@@ -172,7 +175,7 @@ const writers: Record<string, Writer> = {
     seed: seedProfile,
     open: async () => {
       fireEvent.click((await screen.findAllByRole('button', { name: 'Upload labs' }))[0]);
-      fireEvent.click(screen.getByRole('button', { name: /Continue without keeping the files/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /Continue without keeping the files/ })); // a lazy chunk (US-12 AC34)
       fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['synthetic'], 'synthetic.pdf', { type: 'application/pdf' })] } });
       await findReviewValue('3.9'); // opens "Show all": the sure value sits behind it (US-13 AC13)
       // findBy waits with act() off, so React may leave a render in the Scheduler. Run it out
@@ -294,6 +297,9 @@ const writers: Record<string, Writer> = {
     written: file => [...file.measurements, ...file.labValues].filter(v => JSON.stringify(v).includes('2025-12-01')),
   },
 };
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-16 AC2d: a save asked from the old tree, after the erase is read but before the new tree is on screen, is refused', () => {
   it.each(Object.keys(writers))('%s', async name => {

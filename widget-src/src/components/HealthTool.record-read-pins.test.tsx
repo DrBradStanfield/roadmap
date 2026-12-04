@@ -141,6 +141,7 @@ vi.mock('./UploadModal', async () => {
   };
 });
 import { HealthTool } from './HealthTool';
+import { loadUploadWindow } from '../testing/upload-window';
 
 // Read at assertion time, not module load: a run that crosses local midnight stamps rows with the new day.
 const localToday = () => localDay(new Date());
@@ -243,6 +244,9 @@ async function eraseFromAnotherDevice(profile: Partial<RoadmapFile['profile']> =
   await adapter.write(ROADMAP_FILE_NAME, erased, version);
   await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: null })); });
 }
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-34 AC4: a change announced before the page has shown its first read', () => {
   // Survey R2 (2026-11-10, PR 1155 review R1): the page reads the record as it first renders

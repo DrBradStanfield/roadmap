@@ -11,16 +11,16 @@ import { UPLOAD_OUTCOME_KEYS, UPLOAD_OUTCOME_MAX, type UploadOutcomeKey } from '
 import { SHOPIFY_SURFACE } from '../lib/build-flags';
 import { trackProductEvent, type ProductEventMetadata } from '../lib/server-api';
 import { UploadError, hasValues, type FileNotice, type FileResult } from '../lib/upload-pipeline';
-import { createUploadBundleLoader } from '../lib/upload-bundle';
+import { uploadBundle } from '../lib/upload-bundle';
 import { Sentry } from '../lib/sentry';
 import { recordFailure } from '../lib/error-diagnostics';
+import { reportUploadLoadFailure } from '../lib/upload-loader';
 import { isDocx, isZip } from '../lib/file-kinds';
 import { runEffect, type UploadPort } from '../lib/upload-effects';
 import { emptyHeld, hasResults, heldNotices, MAX_FILES, NO_FILES_TEXT, phaseOf, pickedFiles, pickNotices, progressOf, readErrorOf, readOutcome, refusedForKey, type Held } from '../lib/upload-read';
 import { sharedSave } from '../lib/upload-shared-save';
 import { getShownErase } from '../lib/roadmap-data';
 import { SAVE_FAILED, type UploadEngine } from '../storage/upload-save-store';
-// Type only: a value import would pull the lazy upload bundle into the main one.
 import type { HealthUploadAPI } from '../upload-entry';
 
 /**
@@ -88,7 +88,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
   const live = useRef(upload);
   // What the web holds beside the state: bytes, pages and the server's words, by file id; one per pick.
   const held = useRef<Held>(emptyHeld());
-  // The run's quota check, draft flush and upload bundle: one promise per run, shared by its effects.
+  // The run's quota check, draft flush and PDF reader: one promise per run, shared by its effects.
   const prepared = useRef<{ run: number; ready: Promise<HealthUploadAPI | null> } | null>(null);
   // The `upload_review` counts the pending Save sends once its commit lands (US-13 AC13).
   const reviewCounts = useRef<ProductEventMetadata | undefined>(undefined);
@@ -110,9 +110,8 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
   });
   // The connect-first gate was skipped (US-12 AC4): view state, kept by a cancel.
   const [skipArchive, setSkipArchive] = useState(false);
-  const [loadUploadBundle] = useState(createUploadBundleLoader);
-  // The shared engine once the upload bundle loaded: the list's review and the Save run the same code (owner ruling 4).
-  const [engine, setEngine] = useState<UploadEngine | null>(() => window.HealthUpload ?? null);
+  // The shared engine, in this flow's own chunk: the list's review and the Save run the same code (owner ruling 4).
+  const engine: UploadEngine = uploadBundle();
   const props = useRef({ unitSystem, onComplete, onStart, person });
   props.current = { unitSystem, onComplete, onStart, person };
 
@@ -145,16 +144,14 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
     };
     /** Ends a run before any read; the state names its files and says why (US-12 AC9, AC10). */
     const refuse = (run: number, reason: RunRefusal) => send({ type: 'runRefused', run, reason });
-    /** The upload bundle, or its PDF reader, would not load (US-12 AC5, AC33): reported, and the run refused, while
+    /** The run could not start, or its PDF reader would not load (US-12 AC5, AC33): reported, and the run refused, while
      *  it still has files to read; a run the person stopped or left meanwhile stays as they left it (AC28). */
-    const bundleFailed = (run: number, err: unknown) => {
+    const startFailed = (run: number, err: unknown) => {
       if (live.current.run !== run || inFlight(live.current) === 0) return;
-      console.error('Upload processing failed:', 'unknown');
-      Sentry.captureException(recordFailure(err, 'Upload processing failed'), { tags: { feature: 'upload', uploadErrorCode: 'unknown' } });
-      trackProductEvent('upload_extract_failed');
+      reportUploadLoadFailure(err);
       refuse(run, 'server');
     };
-    /** Before a run reads anything: the daily quota, the page's draft flush, the upload bundle (US-12 AC5). */
+    /** Before a run reads anything: the daily quota, the page's draft flush, the PDF reader (US-12 AC5, AC33). */
     const begin = async (run: number): Promise<HealthUploadAPI | null> => {
       const current = () => live.current.run === run && live.current.phase === 'open';
       try {
@@ -169,15 +166,14 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
         if (!current()) return null;
         const s = live.current;
         trackProductEvent('upload_started', { count: s.phase === 'open' ? s.files.filter(f => f.status.s !== 'refused').length : 0 });
-        const bundle = await loadUploadBundle();
-        setEngine(bundle);
+        const bundle = uploadBundle();
         // A pick with a PDF, or a ZIP (not listed yet; a .docx a browser calls a ZIP is not one), fetches the PDF
         // reader now: before any file's time limit starts, and before any send, so one that will not load refuses
-        // the run as the bundle would (US-12 AC33).
+        // the run as a failed start does (US-12 AC33).
         if ([...held.current.files.values()].some((h) => h.file && (bundle.isPdf(h.file) || (isZip(h.file) && !isDocx(h.file))))) await bundle.loadPdfReader();
         return current() ? bundle : null;
       } catch (err) {
-        bundleFailed(run, err);
+        startFailed(run, err);
         return null;
       }
     };
@@ -199,8 +195,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
         const failed = { type: 'saveFailed' as const, run, attempt, message: SAVE_FAILED };
         // The web's Save always carries the erase read at its press (`save` below): one without is refused, never
         // written under another erase (US-16 AC2a).
-        void loadUploadBundle()
-          .then((upload) => (s.erase === undefined ? failed : sharedSave(upload, { ...s, erase: s.erase }, held.current, shown, complete)), () => failed)
+        void (s.erase === undefined ? Promise.resolve(failed) : sharedSave(uploadBundle(), { ...s, erase: s.erase }, held.current, shown, complete))
           .then((event) => {
             // One per review: a finished Save, never a failed one (US-13 AC13).
             if (event.type === 'saved') endReview.current(counts);

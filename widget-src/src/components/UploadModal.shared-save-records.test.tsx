@@ -17,7 +17,9 @@ import { Sentry } from '../lib/sentry';
 import { RoadmapStore } from '../storage/roadmap-store';
 import { adapterSave, eraseHere, parityBundle, readFor, type Probes, type Seed, type Side } from '../testing/upload-save-parity-kit';
 import { seedDocuments } from '../testing/seed-record';
+import { uploadStub } from '../testing/upload-stub';
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));
 const probes = vi.hoisted(() => ({ tracked: [], failNext: { shared: false } }) as unknown as Omit<Probes, 'sentryCalls'>);
 vi.mock('../lib/server-api', async (original) => ({
@@ -44,7 +46,7 @@ const P: Probes =Object.assign(probes, { sentryCalls: () => vi.mocked(Sentry.cap
 beforeEach(() => {
   vi.mocked(checkLabImportQuota).mockResolvedValue({ allowed: true, remaining: 60 });
   vi.mocked(labImport).mockClear().mockImplementation(async (pages) => LIMIT_READS[(pages[0] as { content: string }).content.slice('read:'.length)] ?? readFor(pages));
-  Object.assign(window, { HealthUpload: parityBundle() });
+  Object.assign(uploadStub, { api: parityBundle() });
   // A failed first Save (`failFirst`): the shared Save rejects once.
   const shared = RoadmapStore.prototype.saveUpload;
   vi.spyOn(RoadmapStore.prototype, 'saveUpload').mockImplementation(function (this: RoadmapStore, ...a) {

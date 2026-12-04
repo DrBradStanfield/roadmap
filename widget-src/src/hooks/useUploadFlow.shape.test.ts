@@ -18,9 +18,9 @@ const fieldsOf = (name: string) => {
 const all = (re: RegExp) => [...source.matchAll(re)].map((m) => m[1]);
 
 describe('US-12 AC26: the upload adapter holds no mode beside the shared state', () => {
-  it('its React state is the shared state, the connect-first skip and the bundle loader, nothing else', () => {
-    // `engine`: the loaded upload bundle, data the list and the Save read (mount 3b, owner ruling 4), never a mode.
-    expect(all(/const \[(\w+)(?:, \w+)?\] = useState/g)).toEqual(['upload', 'skipArchive', 'loadUploadBundle', 'engine']);
+  it('its React state is the shared state, and the connect-first skip, nothing else', () => {
+    // The engine is in the flow's own chunk (lib/upload-bundle.ts, US-12 AC34): data the list and the Save read, never state.
+    expect(all(/const \[(\w+)(?:, \w+)?\] = useState/g)).toEqual(['upload', 'skipArchive']);
   });
 
   it('its refs are the state read synchronously, held data and claims: none starts as a boolean', () => {
