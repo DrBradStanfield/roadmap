@@ -15,6 +15,6 @@ describe('zod build change: the Drive code reply is read as before (golden from 
         seeds: () => [{ accessToken: 'test-access', refreshToken: 'test-refresh', expiresIn: 3599, idToken: 'test-id' }, { accessToken: 'test-access', expiresIn: 3599 }],
         run: (body) => callResultAsync(() => codeGrantReply(reply(body))),
       },
-    });
+    }, process.env.ZOD_GOLDEN_WRITE === '1');
   });
 });

@@ -26,7 +26,7 @@
 import { chmodSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { escapeHtml as esc } from './escape-html.mjs';
-import * as z from '../packages/health-core/src/zod';
+import * as z from '../packages/health-core/src/zod-classic';
 import { FileAdapter } from '../packages/health-core/src/file-adapter';
 import { FIELD_METRIC_MAP } from '../packages/health-core/src/mappings';
 import { updateProfile } from '../packages/health-core/src/profile-edits';

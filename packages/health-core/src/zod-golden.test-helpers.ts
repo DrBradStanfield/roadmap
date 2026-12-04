@@ -207,9 +207,8 @@ export function cases(seeds: unknown[]): Array<[string, unknown]> {
 // --- the golden file --------------------------------------------------------------------------
 // Seeds are kept as one line of JSON each, so the file reads as one result per line.
 type Golden = Record<string, { seeds: string[]; results: string[] }>;
-/** Writes the golden (ZOD_GOLDEN_WRITE=1) or checks every target against it. */
-export async function checkGolden(file: string, targets: Record<string, Target>): Promise<void> {
-  const writing = process.env.ZOD_GOLDEN_WRITE === '1';
+/** Writes the golden (`writing`: the caller's ZOD_GOLDEN_WRITE=1) or checks every target against it. */
+export async function checkGolden(file: string, targets: Record<string, Target>, writing: boolean): Promise<void> {
   const golden: Golden = !writing && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   if (!writing) expect(Object.keys(golden).sort()).toEqual(Object.keys(targets).sort());
   const next: Golden = {};

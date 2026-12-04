@@ -140,22 +140,22 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
   });
 
   it('an optional answer field keeps the bridge id; a required field added or retyped moves it', () => {
-    const hashed = (fields: z.ZodRawShape, id: string) => {
+    const hashed = (fields: z.core.$ZodShape, id: string) => {
       const named = new Map<string, Named>();
-      wireType(z.object(fields).meta({ id }), named);
+      wireType(z.object(fields).check(z.meta({ id })), named);
       return JSON.stringify(hashedShape(named.get(id)!));
     };
-    const base = hashed({ ok: z.boolean(), record: z.string().optional() }, 'ProbeBase');
-    expect(hashed({ ok: z.boolean(), record: z.string().optional(), more: z.int().optional() }, 'ProbeOptional')).toBe(base);
-    expect(hashed({ ok: z.boolean(), record: z.string().optional(), more: z.int() }, 'ProbeRequired')).not.toBe(base);
-    expect(hashed({ ok: z.string(), record: z.string().optional() }, 'ProbeRetyped')).not.toBe(base);
+    const base = hashed({ ok: z.boolean(), record: z.optional(z.string()) }, 'ProbeBase');
+    expect(hashed({ ok: z.boolean(), record: z.optional(z.string()), more: z.optional(z.int()) }, 'ProbeOptional')).toBe(base);
+    expect(hashed({ ok: z.boolean(), record: z.optional(z.string()), more: z.int() }, 'ProbeRequired')).not.toBe(base);
+    expect(hashed({ ok: z.string(), record: z.optional(z.string()) }, 'ProbeRetyped')).not.toBe(base);
     // A union's case too (the failure): an optional field added to a case keeps it.
-    const failure = (more: z.ZodRawShape, id: string) => {
+    const failure = (more: z.core.$ZodShape, id: string) => {
       const named = new Map<string, Named>();
-      wireType(z.discriminatedUnion('kind', [z.object({ kind: z.literal('a'), message: z.string(), ...more })]).meta({ id }), named);
+      wireType(z.discriminatedUnion('kind', [z.object({ kind: z.literal('a'), message: z.string(), ...more })]).check(z.meta({ id })), named);
       return JSON.stringify(hashedShape(named.get(id)!));
     };
-    expect(failure({ hint: z.string().optional() }, 'ProbeCaseOptional')).toBe(failure({}, 'ProbeCase'));
+    expect(failure({ hint: z.optional(z.string()) }, 'ProbeCaseOptional')).toBe(failure({}, 'ProbeCase'));
     expect(failure({ hint: z.string() }, 'ProbeCaseRequired')).not.toBe(failure({}, 'ProbeCaseBase'));
   });
 
@@ -163,16 +163,16 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
   // optional field keeps the id only when its type is a primitive or a type already hashed; one whose
   // type is a new named type moves it.
   it('an optional field of a new named type moves the bridge id; of a primitive or a hashed type, it does not', () => {
-    const counts = z.object({ added: z.int() }).meta({ id: 'ProbeCounts' });
-    const types = (fields: z.ZodRawShape, id: string) => {
+    const counts = z.object({ added: z.int() }).check(z.meta({ id: 'ProbeCounts' }));
+    const types = (fields: z.core.$ZodShape, id: string) => {
       const named = new Map<string, Named>();
-      wireType(z.object({ ok: z.boolean(), counts: counts.optional(), ...fields }).meta({ id: 'ProbeAnswer' + id }), named);
+      wireType(z.object({ ok: z.boolean(), counts: z.optional(counts), ...fields }).check(z.meta({ id: 'ProbeAnswer' + id })), named);
       return hashedTypes(named).filter((line) => !line.includes('ProbeAnswer')).join('\n');
     };
     const base = types({}, 'Base');
-    expect(types({ note: z.string().optional() }, 'Primitive')).toBe(base);
-    expect(types({ again: counts.optional() }, 'Hashed')).toBe(base);
-    expect(types({ fresh: z.object({ n: z.int() }).meta({ id: 'ProbeFresh' }).optional() }, 'NewType')).not.toBe(base);
+    expect(types({ note: z.optional(z.string()) }, 'Primitive')).toBe(base);
+    expect(types({ again: z.optional(counts) }, 'Hashed')).toBe(base);
+    expect(types({ fresh: z.optional(z.object({ n: z.int() }).check(z.meta({ id: 'ProbeFresh' }))) }, 'NewType')).not.toBe(base);
   });
 
   // Review N1: the esbuild output, run as the app runs it, so instanceof holds after bundling.

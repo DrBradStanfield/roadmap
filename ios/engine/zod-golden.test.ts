@@ -80,6 +80,6 @@ describe('zod build change: the engine parse boundary behaves as before (golden 
   beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(NOW)); });
   afterAll(() => { vi.useRealTimers(); });
   it('every target accepts, refuses and returns exactly what the golden holds', async () => {
-    await checkGolden(new URL('./__fixtures__/zod-golden.json', import.meta.url).pathname, targets);
+    await checkGolden(new URL('./__fixtures__/zod-golden.json', import.meta.url).pathname, targets, process.env.ZOD_GOLDEN_WRITE === '1');
   }, 120_000);
 });

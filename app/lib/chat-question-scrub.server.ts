@@ -12,7 +12,7 @@
  * longer answer, or one whose words are not the question's. The question is
  * data: it goes in inside tags, and it never goes into an Error or a log.
  */
-import * as z from '../../packages/health-core/src/zod';
+import * as z from '../../packages/health-core/src/zod-classic';
 import { CLASSIFIER_MODEL, modelParams } from '../../packages/health-core/src/models';
 import { callAnthropicWithUsage } from './anthropic.server';
 import { SCRUB_UNIT_PATTERN } from '../../packages/health-core/src/sentry-scrub';

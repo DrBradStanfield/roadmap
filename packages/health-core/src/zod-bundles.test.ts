@@ -1,0 +1,44 @@
+/**
+ * What ships to a browser or the iPhone builds its schemas with zod's mini build (zod.ts), never the
+ * classic one (zod-classic.ts, server-only): one stray import of the classic door from a module a
+ * bundle reaches adds the whole classic build back, about 27 KB gzip, and no other test notices.
+ * Bundles each entry in memory (esbuild, as the engine build does) and lists the zod files it pulls in.
+ */
+import { describe, expect, it } from 'vitest';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build, type Plugin } from 'esbuild';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+
+/** Each shipped entry: the tool page, the widgets, the chat (its loader and its chunk), the upload, the engine. */
+const ENTRIES = ['widget-src/standalone/app.tsx', 'widget-src/standalone/widgets.tsx', 'widget-src/src/chat-loader.ts',
+  'widget-src/src/chat-bundle.ts', 'widget-src/src/upload-entry.ts', 'ios/engine/bundle.ts'];
+
+/** Styles, assets and `?raw` text are no code: left out, so only the module graph is walked. */
+const codeOnly: Plugin = {
+  name: 'code-only',
+  setup(b) {
+    b.onResolve({ filter: /\?|\.(css|svg|png|woff2?)$/ }, (args) => ({ path: args.path, external: true }));
+  },
+};
+
+async function zodInputs(entry: string): Promise<string[]> {
+  const result = await build({
+    entryPoints: [join(ROOT, entry)], bundle: true, write: false, metafile: true, format: 'esm', logLevel: 'silent', absWorkingDir: ROOT,
+    // The engine's JavaScriptCore is neither a browser nor Node (ios/scripts/build-engine.mjs); the rest run in a browser.
+    ...(entry.startsWith('ios/') ? { platform: 'neutral' as const, mainFields: ['module', 'main'] } : { platform: 'browser' as const }),
+    alias: { '@roadmap/health-core': join(ROOT, 'packages/health-core/src') }, plugins: [codeOnly],
+    define: { __ENGINE_VERSION__: '1' },
+  });
+  return Object.keys(result.metafile.inputs).filter((path) => path.includes('node_modules/zod/'));
+}
+
+describe('bundles carry zod mini only (the classic build stays on the server)', () => {
+  it.each(ENTRIES)('%s pulls in no classic zod', async (entry) => {
+    const zod = await zodInputs(entry);
+    expect(zod.length, `${entry} reaches zod at all`).toBeGreaterThan(0);
+    expect(zod.filter((path) => path.includes('/v4/classic/') || /node_modules\/zod\/index\.js$/.test(path))).toEqual([]);
+    expect(zod.some((path) => path.includes('/v4/mini/'))).toBe(true);
+  }, 60_000);
+});

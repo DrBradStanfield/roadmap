@@ -5,7 +5,7 @@
 import { COMPARATORS } from './lab-limits';
 import type { McpImportRoute } from './product-events';
 import { PROFILE_FIELDS } from './profile-fields';
-import * as z from './zod';
+import * as z from './zod-classic';
 
 // ---------------------------------------------------------------------------
 // What each tool answers with, typed (MCP `outputSchema`)

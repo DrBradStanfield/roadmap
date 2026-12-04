@@ -75,7 +75,7 @@ const askUnit = (metric: MetricType, r: { valueSI: number; system: UnitSystem })
   r.valueSI < (UNIT_SWAP_FLOORS[metric] ?? -Infinity) || (r.system === 'si' && r.valueSI < (SI_ASK_UNIT_BELOW[metric] ?? -Infinity));
 /** The day of a value whose date could not be read: later than any real day, so it outdates every stated value. */
 const UNKNOWN_DAY = '9999-12-31';
-const measured = z.object({ value: z.number(), unit: z.string().min(1).max(32) });
+const measured = z.object({ value: z.number(), unit: z.string().check(z.minLength(1), z.maxLength(32)) });
 /** A number, or a numeric string read as one (a model may send "16" for an integer field); NaN otherwise. */
 const numeric = (v: unknown) =>
   typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(v) ? Number(v) : NaN;

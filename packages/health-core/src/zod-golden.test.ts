@@ -124,6 +124,6 @@ const targets: Record<string, Target> = {
 
 describe('zod build change: the parse boundary behaves as before (golden from the classic build)', () => {
   it('every target accepts, refuses and returns exactly what the golden holds', async () => {
-    await checkGolden(new URL('./__fixtures__/zod-golden.json', import.meta.url).pathname, targets);
+    await checkGolden(new URL('./__fixtures__/zod-golden.json', import.meta.url).pathname, targets, process.env.ZOD_GOLDEN_WRITE === '1');
   }, 120_000);
 });

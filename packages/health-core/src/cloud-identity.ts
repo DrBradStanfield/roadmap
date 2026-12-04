@@ -43,15 +43,15 @@ export interface CopiesCount {
   notOwned?: CopyBucket;
 }
 
-const id = z.string().min(1);
+const id = z.string().check(z.minLength(1));
 /** Where each provider puts the account id in its answer. Only presence is judged. */
-const IDENTITY_BODIES: Record<IdentityProvider, z.ZodType> = {
+const IDENTITY_BODIES: Record<IdentityProvider, z.ZodMiniType> = {
   // GET drive/v3/about?fields=user(permissionId)
   'google-drive': z.object({ user: z.object({ permissionId: id }) }),
   // POST 2/users/get_current_account
   dropbox: z.object({ account_id: id }),
   // GET /user
-  github: z.object({ id: z.number().int().positive() }),
+  github: z.object({ id: z.number().check(z.int(), z.positive()) }),
 };
 
 /** A status the provider answered with but that did not give the body: a refused token, or anything else. */
@@ -80,8 +80,8 @@ export function classifyTokenReply(reply: unknown): TokenReplyWord {
 
 const copiesBody = z.object({
   files: z.array(z.object({ ownedByMe: z.boolean() })),
-  nextPageToken: z.string().optional(),
-  incompleteSearch: z.boolean().optional(),
+  nextPageToken: z.optional(z.string()),
+  incompleteSearch: z.optional(z.boolean()),
 });
 
 export function copyBucket(n: number): CopyBucket {

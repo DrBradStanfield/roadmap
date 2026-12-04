@@ -3,7 +3,7 @@
  * inputSchema from zod. Split out of `mcp-tool-catalogue.ts`, which lists the tools.
  */
 import type { ImportTool } from './mcp-import';
-import * as z from './zod';
+import * as z from './zod-classic';
 
 // ---------------------------------------------------------------------------
 // The tool surface an MCP client sees

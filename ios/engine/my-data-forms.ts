@@ -15,6 +15,7 @@ import {
 import { answerCascadeOn, medicationWrites } from '../../packages/health-core/src/medication-form';
 import { medicineInputs, planForms, type PlanFormsInput } from '../../packages/health-core/src/plan-forms';
 import { SUPPLEMENT_OPTIONS } from '../../packages/health-core/src/types';
+import * as z from '../../packages/health-core/src/zod';
 import { SCREENING_KEYS, screeningSchema, supplementSchema } from '../../packages/health-core/src/upsert-schemas';
 import { setScreening } from '../../packages/health-core/src/state-edits';
 import { localDay } from '../../packages/health-core/src/merge';
@@ -267,8 +268,8 @@ type Save = (file: RoadmapFile, edit: { kind: 'medication'; medicationKey: strin
  */
 export function supplementCheck(held: { supplementName: string } | undefined, name: string) {
   if (!held) return supplementSchema;
-  const keyed = supplementSchema.omit({ supplementKey: true });
-  return held.supplementName === name ? keyed.omit({ supplementName: true }) : keyed;
+  const keyed = z.omit(supplementSchema, { supplementKey: true });
+  return held.supplementName === name ? z.omit(keyed, { supplementName: true }) : keyed;
 }
 
 /**
