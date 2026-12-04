@@ -1,2 +1,2 @@
 id,section,title,status,evidence,pr,durability_check,needs_brad
-SH-TREND-RANGE,S6 record edits and iPhone engine,Sparkline range cases hand-copied into the Swift test,in progress,"2026-12-04, US-25 AC43, US-62 AC8a: trend-range-cases.json generated from trendRange; MyDataLayoutTests reads it.",2498,trend-range-cases.test.ts (hash pinned in MyDataLayoutTests.swift),
+SH-TREND-RANGE,S6 record edits and iPhone engine,Sparkline range cases hand-copied into the Swift test,done,"Merged 2026-12-03 (PR 2498) (checked on main 2026-12-04). Was: 2026-12-04, US-25 AC43, US-62 AC8a: trend-range-cases.json generated from trendRange; MyDataLayoutTests reads it.",2498,trend-range-cases.test.ts (hash pinned in MyDataLayoutTests.swift),
