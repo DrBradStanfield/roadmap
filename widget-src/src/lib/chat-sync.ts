@@ -58,9 +58,13 @@ export function postSync(msg: SyncMessage): void {
   // A channel never delivers to its own sender, and the store-wide bubble and the
   // embedded panel share this module (one chat bundle, US-15 AC97). So this page's
   // other chats get a copy too, a task later as the channel delivers; each ignores
-  // its own instanceId.
+  // its own instanceId. They get the sender's own object, so a receiver never
+  // mutates a message. Nothing is handed on once the page has gone (pagehide).
   const event = new MessageEvent('message', { data: msg });
-  setTimeout(() => { for (const listener of [...listeners]) listener(event); }, 0);
+  setTimeout(() => {
+    if (channel !== ch) return;
+    for (const listener of [...listeners]) listener(event);
+  }, 0);
 }
 
 export function subscribeSync(handler: (msg: SyncMessage) => void): () => void {

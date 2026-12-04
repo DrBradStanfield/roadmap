@@ -61,7 +61,7 @@ async function mountBubble(): Promise<Element> {
   root.dataset.fabLabel = 'Need help? Ask here';
   root.style.display = 'none';
   document.body.appendChild(root);
-  await act(async () => { await import('./site-chat'); });
+  await act(async () => { await import('./chat-loader'); });
   const fab = document.querySelector('.chat-fab');
   expect(fab).not.toBeNull();
   return fab!;

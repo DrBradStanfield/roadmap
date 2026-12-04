@@ -19,9 +19,10 @@ const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 
 async function openBubble() {
   document.body.innerHTML = '<div id="health-chat-root" style="display: none"></div>';
-  await act(async () => { await import('./site-chat'); });
+  await act(async () => { await import('./chat-loader'); });
   fab()!.focus();
   await act(async () => { fireEvent.click(fab()!); });
+  await waitFor(() => expect(dialog()).not.toBeNull(), { timeout: 20_000 }); // the chat's code loads on the press (US-15 AC98)
 }
 
 beforeEach(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; vi.resetModules(); });

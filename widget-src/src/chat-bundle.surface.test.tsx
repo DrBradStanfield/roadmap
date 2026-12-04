@@ -27,10 +27,18 @@ const chatBodies = () => fetchMock.mock.calls
 const bubbleRoot = () => document.getElementById(HOST_ROOT.siteChat)!;
 const panelRoot = () => document.getElementById(HOST_ROOT.chatbotEmbed)!;
 
+/** Types into one chat and sends, as a person does: the box focused, so the other chat's mirrored
+ *  text, which yields to a focused box (useChatState), cannot overwrite it. Before, the text went into
+ *  an unfocused box, and the panel's own text, or its cleared box after its send, mirrored a task later,
+ *  could replace it before the press: the bubble then sent nothing (seen under load in CI). */
 async function send(root: HTMLElement, text: string) {
-  fireEvent.change(root.querySelector('textarea')!, { target: { value: text } });
+  // Both chats idle: no turn still running anywhere on the page (a running one locks every box).
+  await waitFor(() => expect([...document.querySelectorAll('textarea')].some((t) => t.disabled)).toBe(false));
+  const box = root.querySelector('textarea')!;
+  box.focus();
+  fireEvent.change(box, { target: { value: text } });
   const button = root.querySelector<HTMLButtonElement>('[aria-label="Send"]')!;
-  await waitFor(() => expect(button.disabled).toBe(false));
+  expect(button.disabled).toBe(false);
   await act(async () => { fireEvent.click(button); });
 }
 
@@ -42,8 +50,10 @@ beforeEach(async () => {
   document.body.innerHTML = `<div id="${HOST_ROOT.chatbotEmbed}" data-assistant-name="Synthetic Shop"></div>`
     + `<div id="${HOST_ROOT.siteChat}" data-surface="brand" data-assistant-name="Synthetic Shop" style="display:none"></div>`;
   vi.resetModules();
-  await act(async () => { await import('./chat-bundle'); });
+  await act(async () => { await import('./chat-loader'); });
+  await waitFor(() => expect(panelRoot().querySelector('textarea')).not.toBeNull(), { timeout: 20_000 });
   await act(async () => { fireEvent.click(bubbleRoot().querySelector('button.chat-fab')!); });
+  await waitFor(() => expect(bubbleRoot().querySelector('[role="dialog"]')).not.toBeNull());
 });
 afterEach(() => {
   document.body.replaceChildren();
