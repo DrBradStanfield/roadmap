@@ -37,6 +37,7 @@ import { bulkRowTarget, outcomeLog, type BulkRowOutcome } from './bulk-row-targe
 import { METRIC_TO_FIELD } from './mappings';
 import { resolveCoreMetricName } from './lab-extraction';
 import { dayOf, latestStamp, localDay, rootIdOf } from './merge';
+import { slotKeeps } from './merge-rows';
 import { isCalendarDay, isClinicalDay } from './measurement-history';
 import { CORE_BLOOD_UNITS, createLabValue, createMeasurement, recordSchemaVersion, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import { UNIT_DEFS, type MetricType } from './units';
@@ -325,10 +326,11 @@ export function slotOfRow(row: FileMeasurement | FileLabValue, day = dayOf(row.r
   return `${slotBase(row)}@${day}`;
 }
 
-/** Every active row (a legacy row with no status is active) by its slot — one pass, for a writer with many rows to place. */
+/** Every active row (a legacy row with no status is active) by its slot — one pass, for a writer with many rows to place.
+ *  A slot holding two is the row merge keeps (`slotKeeps`, US-07 AC30). */
 export function slotIndex(file: RoadmapFile): Map<string, FileMeasurement | FileLabValue> {
   const index = new Map<string, FileMeasurement | FileLabValue>();
-  for (const row of [...file.measurements, ...file.labValues]) if (isActive(row)) index.set(slotOfRow(row), row);
+  for (const row of [...file.measurements, ...file.labValues]) if (isActive(row)) index.set(slotOfRow(row), slotKeeps(index.get(slotOfRow(row)), row));
   return index;
 }
 
@@ -339,7 +341,7 @@ export function slotIndex(file: RoadmapFile): Map<string, FileMeasurement | File
  */
 export function findActiveInSlot(file: RoadmapFile, kind: SlotKind, metric: string, day: string): FileMeasurement | FileLabValue | undefined {
   const key = slotKey(kind, metric, day);
-  return [...file.measurements, ...file.labValues].find((row) => isActive(row) && slotOfRow(row) === key);
+  return [...file.measurements, ...file.labValues].filter((row) => isActive(row) && slotOfRow(row) === key).reduce<FileMeasurement | FileLabValue | undefined>(slotKeeps, undefined);
 }
 
 /**

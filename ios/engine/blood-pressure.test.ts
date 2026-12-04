@@ -373,6 +373,32 @@ describe('blood pressure the right way up (US-02 AC8)', () => {
 });
 
 // US-02 AC16: the add door takes no blood pressure half alone; it completes a day holding the other.
+// US-07 AC30, the writers' half: a day holding two active pairs (a file not yet merged) is the pair merge
+// keeps (later createdAt, then the larger id), on the page and in the sheet's replace, never by file order
+// or time of day.
+describe('US-07 AC30: a duplicate day, page and replace agree with the plan', () => {
+  const at = (id: string, metricType: string, value: number, time: string, createdAt: string) =>
+    createMeasurement({ id, metricType, value, recordedAt: `2026-10-02T${time}`, createdAt });
+  const withRows = (...rows: ReturnType<typeof at>[]): RoadmapFile => ({ ...nz(), measurements: rows });
+  const replaced = (file: RoadmapFile) => {
+    const [now] = metricHistory(file, 'blood_pressure', LATER).rows;
+    const out = edited(file, LATER, { kind: 'bloodPressure', systolic: 140, diastolic: 90, day: '2026-10-02', replace: true, seenIds: now.pairIds });
+    return { pairIds: [...now.pairIds!].sort(), corrected: out.measurements.filter((m) => m.correctsId).map((m) => m.correctsId).sort() };
+  };
+
+  it('118/76 first in the file, 150/95 written later: the replace corrects 150/95', () => {
+    const file = withRows(at('a-sys', 'systolic_bp', 118, '07:00:00Z', '2026-10-02T07:00:00Z'), at('a-dia', 'diastolic_bp', 76, '07:00:00Z', '2026-10-02T07:00:00Z'),
+      at('b-sys', 'systolic_bp', 150, '19:00:00Z', '2026-10-21T08:00:00Z'), at('b-dia', 'diastolic_bp', 95, '19:00:00Z', '2026-10-21T08:00:00Z'));
+    expect(replaced(file)).toEqual({ pairIds: ['b-dia', 'b-sys'], corrected: ['b-dia', 'b-sys'] });
+  });
+
+  it('a later write beats a later time of day, in either file order', () => {
+    const p = [at('p-sys', 'systolic_bp', 150, '20:00:00Z', '2026-10-02T20:00:00Z'), at('p-dia', 'diastolic_bp', 95, '20:00:00Z', '2026-10-02T20:00:00Z')];
+    const q = [at('q-sys', 'systolic_bp', 130, '07:00:00Z', '2026-10-05T08:00:00Z'), at('q-dia', 'diastolic_bp', 85, '07:00:00Z', '2026-10-05T08:00:00Z')];
+    for (const rows of [[...p, ...q], [...q, ...p]]) expect(replaced(withRows(...rows))).toEqual({ pairIds: ['q-dia', 'q-sys'], corrected: ['q-dia', 'q-sys'] });
+  });
+});
+
 describe('US-02 AC16: the add door and half a blood pressure', () => {
   it('refuses a half on a day holding neither, and writes nothing', () => {
     expect(applyEdit(nz(), { kind: 'add', metric: 'systolic_bp', value: 120, day: '2026-10-20' }, NOW)).toMatchObject({ ok: false, reason: 'invalid-value', message: PRESSURE_NEEDS_BOTH });

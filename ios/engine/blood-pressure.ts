@@ -5,6 +5,7 @@
 import type { FileMeasurement, RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { appendMeasurement, correctValue, findActiveInSlot, resolveRecordedAt, slotKey } from '../../packages/health-core/src/record-edits';
 import { appendPressurePair } from '../../packages/health-core/src/record-edits-pressure';
+import { slotKeeps } from '../../packages/health-core/src/merge-rows';
 import { PRESSURE_ORDER, pressureInverted } from '../../packages/health-core/src/validation';
 import { currentPressure } from '../../packages/health-core/src/day-readings';
 import { BLOOD_PRESSURE_LABEL } from '../../packages/health-core/src/mappings';
@@ -110,14 +111,14 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
   // One pass each, not one per day: a filter per day was quadratic, 17 s for ten years
   // of daily readings on an iPhone 15 Pro Max.
   const byDay = new Map<string, FileMeasurement[]>();
-  const firstActive = new Map<string, FileMeasurement>();
+  const kept = new Map<string, FileMeasurement>();
   for (const row of rows) {
     const day = row.recordedAt.slice(0, 10);
     const onDay = byDay.get(day);
     if (onDay) onDay.push(row);
     else byDay.set(day, [row]);
     const slot = slotKey('measurement', row.metricType, row.recordedAt);
-    if (isActive(row) && !firstActive.has(slot)) firstActive.set(slot, row);
+    if (isActive(row)) kept.set(slot, slotKeeps(kept.get(slot), row));
   }
   const pairs: HistoryRow[] = [];
   for (const day of [...byDay.keys()].sort().reverse()) {
@@ -140,8 +141,8 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
       }
     }
     // The pair now: the engine's own slot lookup, the ids a replace must send back (re-check R4).
-    // findActiveInSlot's answer (its first active row in the slot), from the index above.
-    const held = HALVES.flatMap((metric) => firstActive.get(slotKey('measurement', metric, day)) ?? []);
+    // findActiveInSlot's answer (the row merge keeps, US-07 AC30), from the index above.
+    const held = HALVES.flatMap((metric) => kept.get(slotKey('measurement', metric, day)) ?? []);
     const shownRow = (index: number): HistoryRow => {
       const now = held.length > 0 && index === stateAt;
       const snapshot = snapshots[index];

@@ -9,6 +9,7 @@
  */
 import { isActive } from './blood-tests';
 import { dayOf } from './merge';
+import { slotKeeps } from './merge-rows';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
 import { PRESSURE_ORDER, pressureInverted } from './validation';
 
@@ -29,10 +30,11 @@ export function isPairRefusal(message: string): boolean {
   return message === PRESSURE_ORDER_HALF || message === PRESSURE_NEEDS_BOTH;
 }
 
-/** The day's active half: `findActiveInSlot`'s answer for a blood pressure slot. */
+/** The day's active half: `findActiveInSlot`'s answer for a blood pressure slot, two active rows read as merge keeps them. */
 function activeHalf(file: RoadmapFile, metric: string, day: string): number | undefined {
   const on = dayOf(day);
-  return file.measurements.find((row) => row.metricType === metric && isActive(row) && dayOf(row.recordedAt ?? '') === on)?.value;
+  return file.measurements.filter((row) => row.metricType === metric && isActive(row) && dayOf(row.recordedAt ?? '') === on)
+    .reduce<FileMeasurement | undefined>(slotKeeps, undefined)?.value;
 }
 
 /** US-02 AC8 for one half written on `day`: refused when it would leave the day's active pair inverted. */

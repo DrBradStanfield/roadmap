@@ -27,6 +27,7 @@
  * wall-clock time labelled Z would show on the wrong day (review R1, 2026-10-21).
  */
 import { isActive } from './blood-tests';
+import { slotKeeps } from './merge-rows';
 import { isBloodTestKey } from './core-rows';
 import { isCalendarDay } from './measurement-history';
 import { measurementValueFault, newId, slotKey, stampUpdatedAt } from './record-edits';
@@ -134,7 +135,8 @@ export function importDeviceSamples(
   // a first import can carry years of readings.
   const measurements = [...file.measurements];
   const activeAt = new Map<string, number>();
-  measurements.forEach((row, i) => { if (isActive(row)) activeAt.set(slotKey('measurement', row.metricType, row.recordedAt), i); });
+  // A slot holding two active rows is the one merge keeps (US-07 AC30).
+  measurements.forEach((row, i) => { const key = slotKey('measurement', row.metricType, row.recordedAt); if (isActive(row) && slotKeeps(measurements[activeAt.get(key) ?? -1], row) === row) activeAt.set(key, i); });
   let height: DeviceSample | null = null;
 
   for (const reading of readingsOf(samples)) {
