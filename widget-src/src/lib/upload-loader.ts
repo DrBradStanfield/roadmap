@@ -60,14 +60,15 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 
-/** The page's load, for HealthTool; `open` shows the window from a press that landed. Unmounting the page closes
- *  the frame, so a later mount never draws one for a control gone with it, and a late failure reports nothing. */
+/** The page's load, for HealthTool; `open` shows the window from a press that landed. Leaving the page closes the
+ *  frame and forgets the press, so a later mount never draws one for a control gone with it, and a late failure
+ *  reports nothing. */
 export function useUploadLoad(open: (opener: Opener) => void): Load {
   useEffect(() => {
     openWindow = open;
     return () => {
       openWindow = () => {};
-      closeUploadShell();
+      sendUploadLoad({ type: 'leave' });
     };
   }, [open]);
   return useSyncExternalStore(subscribe, () => load);

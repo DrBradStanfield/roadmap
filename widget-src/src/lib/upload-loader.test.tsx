@@ -3,9 +3,10 @@
  * US-12 AC34: the upload window's code is a lazy chunk of the tool, loaded once per page on an upload control's
  * pointer, focus or touch, or on its press. A press opens the window's frame at once ("Preparing upload..." and
  * Cancel); the window takes its place when the code lands. Closing the frame leaves the load running and gives the
- * focus back. A failed load the open frame waited for says and reports what a failed upload always has, once; the
- * next press asks again under the next attempt (?retry=n). Leaving the page closes the frame. Synthetic: the import
- * is a promise each test settles; the page mirrors HealthTool's wiring.
+ * focus back. A failed load a press asked for is reported once, as a failed upload always was, and said in the frame
+ * if it is still open; a hover's prefetch fails silently; the next press asks again under the next attempt
+ * (?retry=n). Leaving the page closes the frame and forgets the press. Synthetic: the import is a promise each test
+ * settles; the page mirrors HealthTool's wiring.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -99,6 +100,31 @@ describe('US-12 AC34: the upload window loads on intent or press', () => {
     expect(opened).toEqual([button]);
   });
 
+  it('a load still on its way when the frame was closed: the next press opens the frame again', async () => {
+    const { opened, button } = await page();
+    press(button);
+    fireEvent.click(screen.getByRole('button', { name: UPLOAD_TEXT.cancel }));
+    press(button);
+    expect(screen.getByText(UPLOAD_TEXT.preparing)).toBeTruthy();
+    await land(0);
+    expect(opened).toEqual([button]);
+  });
+
+  it('a press, then Cancel, then a failed load: reported once, nothing shown; the next press retries and opens', async () => {
+    const { opened, button } = await page();
+    press(button);
+    fireEvent.click(screen.getByRole('button', { name: UPLOAD_TEXT.cancel }));
+    await fail(0);
+    expect(frame()).toBeNull();
+    expect(Sentry.captureException).toHaveBeenCalledOnce();
+    expect(vi.mocked(Sentry.captureException).mock.calls[0][1]).toEqual({ tags: { feature: 'upload', uploadErrorCode: 'unknown' } });
+    expect(reports()).toBe(1);
+    press(button);
+    expect(imports.attempts).toEqual([0, 1]);
+    await land(1);
+    expect(opened).toEqual([button]);
+  });
+
   it('Escape on the frame closes it the same way', async () => {
     const { opened, button } = await page();
     press(button);
@@ -112,8 +138,11 @@ describe('US-12 AC34: the upload window loads on intent or press', () => {
   it('a failed load the open frame waited for: the failure words in the frame, one Sentry report, one upload_extract_failed; the next press retries as attempt 1 and opens', async () => {
     const { opened, button } = await page();
     press(button);
+    screen.getByRole('button', { name: UPLOAD_TEXT.cancel }).focus();
     await fail(0);
     expect(screen.getByRole('alert').textContent).toBe(REFUSED_TEXT.server);
+    // Cancel went with the failure; the focus on it goes to the frame's title, not to the page.
+    expect(document.activeElement?.textContent).toBe('Upload Health Records');
     expect(Sentry.captureException).toHaveBeenCalledOnce();
     expect(vi.mocked(Sentry.captureException).mock.calls[0][1]).toEqual({ tags: { feature: 'upload', uploadErrorCode: 'unknown' } });
     expect(reports()).toBe(1);
@@ -130,7 +159,7 @@ describe('US-12 AC34: the upload window loads on intent or press', () => {
     expect(reports()).toBe(1);
   });
 
-  it('a press on another upload control while the failure shows retries and opens from that control; the focus is not pulled back', async () => {
+  it('the latest press becomes the frame\'s control: after a failure, a press from a second control retries, the window opens from it, and closing the first frame does not pull the focus back to the first control', async () => {
     const { opened, button, other } = await page();
     press(button);
     await fail(0);
@@ -142,7 +171,7 @@ describe('US-12 AC34: the upload window loads on intent or press', () => {
     expect(document.activeElement).toBe(other);
   });
 
-  it('a failed load with no frame open says and reports nothing; the press asks again', async () => {
+  it('a failed hover prefetch says and reports nothing; the press asks again', async () => {
     const { button } = await page();
     fireEvent.pointerEnter(button);
     await fail(0);
@@ -152,7 +181,7 @@ describe('US-12 AC34: the upload window loads on intent or press', () => {
     expect(imports.attempts).toEqual([0, 1]);
   });
 
-  it('leaving the page closes the frame: a late failure reports nothing, and the next page draws no frame', async () => {
+  it('leaving the page closes the frame and forgets the press: a late failure reports nothing, and the next page draws no frame', async () => {
     const { view, Page } = await page();
     press(screen.getByRole('button', { name: 'Upload labs' }));
     view.unmount();

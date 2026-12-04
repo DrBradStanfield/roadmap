@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { REFUSED_TEXT, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
 import { useIsMobile } from '../lib/useIsMobile';
@@ -15,6 +15,11 @@ export function UploadShell({ mode, opener, onClose }: { mode: 'loading' | 'fail
   const dialogRef = useModalDialog(opener, { lockScroll: false });
   const titleId = useId();
   const isMobile = useIsMobile(768);
+  // The failure takes Cancel away: a focus on it, or anywhere in the frame, goes to the title, not to the page.
+  useEffect(() => {
+    const dialog = dialogRef.current, now = document.activeElement;
+    if (mode === 'failed' && dialog && (!now || now === document.body || dialog.contains(now))) dialog.querySelector<HTMLElement>('[data-initial-focus]')?.focus();
+  }, [mode, dialogRef]);
   return createPortal((
     <dialog ref={dialogRef} className="upload-modal-backdrop doc-lightbox-dialog" aria-labelledby={titleId} data-clarity-mask="true"
       onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
