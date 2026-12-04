@@ -5,7 +5,8 @@
 import { UNDATED_PREVIOUS, type UnifiedExtractionResult } from './lab-extraction';
 import { bulkRowTarget } from './bulk-row-target';
 import { bulkAppendValues, slotKey, slotOfRow, validDay, type BulkRow } from './record-edits';
-import { createEmptyFile, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
+import { createEmptyFile, createMeasurement, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
+import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import type { ChoiceChange, FileChoices } from './upload-choices';
 import type { UploadEvent, UploadState } from './upload-flow';
 import type { UploadReview } from './upload-review';
@@ -120,6 +121,20 @@ export type Note = (gap: string) => void;
 export function sourceKey(fileId: string, x: UnifiedExtractionResult, ref: string): string {
   const printed = valueAt(x, ref)?.value.recordedAt;
   return `${fileId}|${printed === undefined ? 'test' : printed === UNDATED_PREVIOUS ? 'previous' : `printed:${printed}`}`;
+}
+
+/**
+ * Rows written as another writer would, through the real batch, except a blood pressure half the batch refuses
+ * alone (US-02 AC16): that one is placed as its row, as a record from before the rule, or an older app on
+ * another device, holds it. So the sweep still meets a record holding half a reading.
+ */
+export function writeRows(file: RoadmapFile, rows: BulkRow[]): RoadmapFile {
+  const run = bulkAppendValues(file, rows, NOW);
+  const alone = run.measurementRefusals.filter((r) => r.message === PRESSURE_NEEDS_BOTH).map(({ index }) => {
+    const row = rows[index] as Extract<BulkRow, { kind: 'measurement' }>;
+    return createMeasurement({ id: crypto.randomUUID(), metricType: row.metricType, value: row.value, recordedAt: row.recordedAt, createdAt: NOW, source: row.source });
+  });
+  return alone.length ? { ...run.file, measurements: [...run.file.measurements, ...alone] } : run.file;
 }
 
 /** The write refuses this value whatever its day (a lab's unit or number), as Save would send it: it asks no day. */

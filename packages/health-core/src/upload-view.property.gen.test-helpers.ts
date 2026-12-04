@@ -13,7 +13,7 @@ import { requestFlags, type UploadPlatform } from './upload-rules';
 import type { TypedText } from './upload-choices';
 import { offeredValues, valueAt } from './import-review';
 import type { UnitSystem } from './units';
-import { NOW, DAY, PAST, PICKED_DAY, FUTURE, EARLY, COLUMN, REPORT_FUTURE, type Setup, type Step, rowsOf, isActive, allRows, columnFixes } from './upload-view.property.base.test-helpers';
+import { NOW, DAY, PAST, PICKED_DAY, FUTURE, EARLY, COLUMN, REPORT_FUTURE, type Setup, type Step, rowsOf, isActive, allRows, columnFixes, writeRows } from './upload-view.property.base.test-helpers';
 import { Run } from './upload-view.property.run.test-helpers';
 
 // --- setup: what the reads answer and what the record holds ---------------------------------
@@ -88,7 +88,7 @@ function genRecord(r: () => number): RoadmapFile {
   add(0.25, { kind: 'lab', metricName: 'Ferritin', value: 80, unit: 'µg/L', referenceLow: null, referenceHigh: null, recordedAt: PAST, source: 'manual' });
   add(0.2, { kind: 'measurement', metricType: 'systolic_bp', value: 130, recordedAt: DAY, source: 'manual' });
   add(0.15, { kind: 'measurement', metricType: 'diastolic_bp', value: 140, recordedAt: DAY, source: 'manual' });
-  let file = bulkAppendValues(EMPTY, rows, NOW).file;
+  let file = writeRows(EMPTY, rows);
   // A letter held as a metadata-only row (no original): picking its bytes again is an archive-only known file (US-14 AC4).
   if (r() < 0.25) file = { ...file, documents: [{ id: 'held-doc', title: 'Held letter', type: 'clinic_letter', date: '2026-01-01', fileRef: '', contentHash: `h-f${Math.floor(r() * 3)}`, mimeType: '', extractedText: '', addedAt: NOW, metadata: {}, sourceFileName: 'held.pdf' }] };
   // One row entered in error, its slot left free (a deletion), or corrected (its slot moved to a new row).

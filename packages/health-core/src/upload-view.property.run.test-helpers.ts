@@ -3,7 +3,7 @@
  * P5). The harness and the properties' list: upload-view.property.test-helpers.ts.
  */
 import { bulkRowTarget } from './bulk-row-target';
-import { bulkAppendValues, slotKey, slotOfRow, type BulkRow } from './record-edits';
+import { slotKey, slotOfRow, type BulkRow } from './record-edits';
 import { mergeFiles } from './merge';
 import type { RoadmapFile } from './roadmap-file';
 import { initialUpload, transition, type UploadState } from './upload-flow';
@@ -17,7 +17,7 @@ import { checkSaveBar } from './upload-list-page.test-helpers';
 import { uploadListPage, type ListPage } from './upload-list-page';
 import type { TypedText } from './upload-choices';
 import { UPLOAD_TEXT } from './upload-text';
-import { NOW, type Setup, type Step, rowsOf, isActive, key, allRows, written, fail, type Note, fullDayChange, checkDayChange, checkFhir, unitsOf } from './upload-view.property.base.test-helpers';
+import { NOW, type Setup, type Step, rowsOf, isActive, key, allRows, written, fail, type Note, fullDayChange, checkDayChange, checkFhir, unitsOf, writeRows } from './upload-view.property.base.test-helpers';
 import { checkText, checkView } from './upload-view.property.view.test-helpers';
 
 /** A cloud that keeps what is written; ids fixed so runs compare. */
@@ -132,8 +132,8 @@ export class Run {
   /** Another writer's rows: on this record, or on another device's copy of the record as it was at the start, merged in. */
   private write(record: RoadmapFile, rows: BulkRow[], merge: boolean, free: string | null = null): RoadmapFile {
     if (free) record = { ...record, labValues: record.labValues.map((l) => (l.id === free ? { ...l, status: 'entered-in-error' as const } : l)), measurements: record.measurements.map((m) => (m.id === free ? { ...m, status: 'entered-in-error' as const } : m)) };
-    if (!merge) return bulkAppendValues(record, rows, NOW).file;
-    const remote = bulkAppendValues({ ...this.setup.record, meta: { ...this.setup.record.meta, lastDeviceId: 'other' } }, rows, NOW).file;
+    if (!merge) return writeRows(record, rows);
+    const remote = writeRows({ ...this.setup.record, meta: { ...this.setup.record.meta, lastDeviceId: 'other' } }, rows);
     return mergeFiles(record, remote, { deviceId: 'test', now: NOW });
   }
 
