@@ -263,7 +263,8 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
 
       // Medication status (only when medications are tracked). With no birth
       // year (US-07 AC6) the "not started" lines go: they suggest a medicine.
-      // What the user takes or did not tolerate stays.
+      // What the user takes or did not tolerate stays. The doctor line shows only when
+      // a medicine named is not taken (its line is not ✅), US-07 AC32.
       const notStarted = (line: string) => { if (medicinesShown(results)) checklist.push(line); };
       const medsFrom = checklist.length; if (medications) {
         const statinDrug = medications.statin?.drug;
@@ -299,7 +300,7 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
         category: 'bloodwork',
         priority: 'attention',
         title: `Elevated Lp(a): ${bare('lpa', inputs.lpa)} nmol/L`,
-        description: `Lp(a) is genetically determined and cannot be changed by diet or lifestyle. With an elevated Lp(a), reducing all other modifiable cardiovascular risk factors is especially important.\n\nYour modifiable risk factors:\n${checklist.join('\n')}${lipidMarker ? `\n\n${lpaLipidTargetNote(lipidMarker.kind, lipidMarker.label)}` : ''}${checklist.length > medsFrom ? '\n\nConsider discussing these medicines with your doctor.' : ''}`,
+        description: `Lp(a) is genetically determined and cannot be changed by diet or lifestyle. With an elevated Lp(a), reducing all other modifiable cardiovascular risk factors is especially important.\n\nYour modifiable risk factors:\n${checklist.join('\n')}${lipidMarker ? `\n\n${lpaLipidTargetNote(lipidMarker.kind, lipidMarker.label)}` : ''}${checklist.slice(medsFrom).some((line) => !line.startsWith('✅')) ? '\n\nConsider discussing these medicines with your doctor.' : ''}`,
       });
     } else if (inputs.lpa >= LPA_THRESHOLDS.normal) {
       suggestions.push({
