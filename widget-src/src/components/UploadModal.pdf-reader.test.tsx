@@ -70,6 +70,16 @@ describe('a run needs the PDF reader decided before any read or send (US-12 AC33
     expect(failed()).toEqual([]);
   });
 
+  it('a .docx the browser labels a ZIP never asks for the PDF reader', async () => {
+    const docxToText = vi.fn(async () => ({ text: 'synthetic letter', truncated: false, picturesOnly: false }));
+    Object.assign(window.HealthUpload!, { docxToText });
+    render(<UploadModal open onOpen={() => {}} onClose={() => {}} onComplete={() => {}} unitSystem="si" />);
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['synthetic'], 'letter.docx', { type: 'application/zip' })] } });
+    await waitFor(() => expect(labImport).toHaveBeenCalledOnce());
+    expect(docxToText).toHaveBeenCalledOnce();
+    expect(loadPdfReader).not.toHaveBeenCalled();
+  });
+
   it('a photo-only pick never asks for the PDF reader', async () => {
     pick('photo.jpg');
     await waitFor(() => expect(labImport).toHaveBeenCalledOnce());

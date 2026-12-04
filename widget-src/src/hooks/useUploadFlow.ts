@@ -171,9 +171,10 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
         trackProductEvent('upload_started', { count: s.phase === 'open' ? s.files.filter(f => f.status.s !== 'refused').length : 0 });
         const bundle = await loadUploadBundle();
         setEngine(bundle);
-        // A pick with a PDF, or a ZIP (not listed yet), fetches the PDF reader now: before any file's time limit
-        // starts, and before any send, so one that will not load refuses the run as the bundle would (US-12 AC33).
-        if ([...held.current.files.values()].some((h) => h.file && (bundle.isPdf(h.file) || isZip(h.file)))) await bundle.loadPdfReader();
+        // A pick with a PDF, or a ZIP (not listed yet; a .docx a browser calls a ZIP is not one), fetches the PDF
+        // reader now: before any file's time limit starts, and before any send, so one that will not load refuses
+        // the run as the bundle would (US-12 AC33).
+        if ([...held.current.files.values()].some((h) => h.file && (bundle.isPdf(h.file) || (isZip(h.file) && !isDocx(h.file))))) await bundle.loadPdfReader();
         return current() ? bundle : null;
       } catch (err) {
         bundleFailed(run, err);
