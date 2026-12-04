@@ -7,7 +7,7 @@ import { describe, it } from 'vitest';
 import { callResult, checkGolden, schemaTarget, type Target } from './zod-golden.test-helpers';
 import {
   healthInputSchema, labImportPageSchema, labImportRequestSchema, measurementSchema, profileUpdateSchema,
-  inputRangeFault, METRIC_TYPES, validateHealthInputs, getValidationErrors, zod3Message,
+  inputRangeFault, METRIC_TYPES, validateHealthInputs, getValidationErrors, zod3Message, fieldBounds,
 } from './validation';
 import { medicationSchema, screeningSchema, supplementSchema } from './upsert-schemas';
 import { parseUnifiedResult } from './lab-extraction-parse';
@@ -84,6 +84,9 @@ const targets: Record<string, Target> = {
     const r = validateHealthInputs(data, NOW);
     return { success: r.success, data: r.data, issues: r.errors?.issues, fields: r.errors && getValidationErrors(r.errors) };
   }),
+  // Each input's bounds as read from its schema's checks (the form's limits and the plan's grading read them).
+  fieldBounds: call([[Object.keys(healthInputSchema.shape)]], (fields: unknown) =>
+    (Array.isArray(fields) ? fields.map((f) => [f, fieldBounds(String(f)) ?? null]) : null)),
   inputRangeFault: call([inputs], (o: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).map(([k, v]) => [k, inputRangeFault(k, v)]))),
   measurementValueFault: call([Object.fromEntries(METRIC_TYPES.map((m) => [m, 50]))], (o: Record<string, number>) =>
