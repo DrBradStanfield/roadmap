@@ -311,7 +311,7 @@ export const profileUpdateSchema = z.object({
   unitSystem: z.number().int().min(1).max(2).optional(),
   firstName: z.string().max(100).optional(),
   lastName: z.string().max(100).optional(),
-  height: z.number().min(50).max(250).optional(),
+  height: z.number().min(UNIT_DEFS.height.validationRange.si.min).max(UNIT_DEFS.height.validationRange.si.max).optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -364,12 +364,18 @@ export type DocumentType = typeof DOCUMENT_TYPES[number];
  * because float precision from toCanonical/fromCanonical round-trips can push
  * boundary values slightly outside SI ranges, causing false rejections.
  */
+/** A metric's SI bounds from UNIT_DEFS (A2-4), as a fresh plain range. */
+const siRange = (metric: MetricType) => {
+  const { min, max } = UNIT_DEFS[metric].validationRange.si;
+  return { min, max };
+};
+
 const IDENTITY_FIELD_RANGES: Record<string, { min: number; max: number }> = {
   birthYear: { min: BIRTH_YEAR_MIN, get max() { return latestYear(); } },
   birthMonth: { min: 1, max: 12 },
-  systolicBp: { min: 60, max: 250 },
-  diastolicBp: { min: 40, max: 150 },
-  psa: { min: 0, max: 10000 },
+  systolicBp: siRange('systolic_bp'),
+  diastolicBp: siRange('diastolic_bp'),
+  psa: siRange('psa'),
 };
 
 /**

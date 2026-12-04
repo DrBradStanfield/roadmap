@@ -2,7 +2,7 @@
 // limits are UNIT_DEFS' SI ranges, and their refusal messages are the words
 // they always were.
 import { describe, expect, it } from 'vitest';
-import { fieldBounds, healthInputSchema } from './validation';
+import { fieldBounds, healthInputSchema, identityFieldRange, profileUpdateSchema } from './validation';
 import { UNIT_DEFS } from './units';
 
 const message = (field: 'heightCm' | 'weightKg' | 'waistCm', value: number) => {
@@ -69,5 +69,22 @@ describe('A2-4: the lab and blood pressure limits are the ones they always were'
   it('the table names every numeric field but the body measures and birth date', () => {
     const numeric = Object.keys(healthInputSchema.shape).filter((f) => fieldBounds(f));
     expect(numeric.sort()).toEqual([...TODAY.map(([f]) => f), 'heightCm', 'weightKg', 'waistCm', 'birthYear', 'birthMonth'].sort());
+  });
+});
+
+// Untangle A2-4: the profile height and the identity-field ranges were literal copies too.
+describe('A2-4: the profile height and identity ranges are the ones they always were', () => {
+  it('the identity ranges for blood pressure and PSA', () => {
+    expect(['systolicBp', 'diastolicBp', 'psa'].map(identityFieldRange)).toEqual([
+      { min: 60, max: 250 }, { min: 40, max: 150 }, { min: 0, max: 10000 },
+    ]);
+  });
+
+  it('the profile height takes 50 to 250 with Zod\'s own words', () => {
+    const height = profileUpdateSchema.shape.height;
+    expect([50, 250].map((v) => height.safeParse(v).success)).toEqual([true, true]);
+    expect([49.999, 250.001].map((v) => height.safeParse(v).error?.issues[0].message)).toEqual([
+      'Too small: expected number to be >=50', 'Too big: expected number to be <=250',
+    ]);
   });
 });
