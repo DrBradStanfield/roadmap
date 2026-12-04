@@ -27,10 +27,18 @@ const chatBodies = () => fetchMock.mock.calls
 const bubbleRoot = () => document.getElementById(HOST_ROOT.siteChat)!;
 const panelRoot = () => document.getElementById(HOST_ROOT.chatbotEmbed)!;
 
+/** Types into one chat and sends, as a person does: the box focused, so the other chat's mirrored
+ *  text, which yields to a focused box (useChatState), cannot overwrite it. Before, the text went into
+ *  an unfocused box, and the panel's own text, or its cleared box after its send, mirrored a task later,
+ *  could replace it before the press: the bubble then sent nothing (seen under load in CI). */
 async function send(root: HTMLElement, text: string) {
-  fireEvent.change(root.querySelector('textarea')!, { target: { value: text } });
+  // Both chats idle: no turn still running anywhere on the page (a running one locks every box).
+  await waitFor(() => expect([...document.querySelectorAll('textarea')].some((t) => t.disabled)).toBe(false));
+  const box = root.querySelector('textarea')!;
+  box.focus();
+  fireEvent.change(box, { target: { value: text } });
   const button = root.querySelector<HTMLButtonElement>('[aria-label="Send"]')!;
-  await waitFor(() => expect(button.disabled).toBe(false));
+  expect(button.disabled).toBe(false);
   await act(async () => { fireEvent.click(button); });
 }
 
