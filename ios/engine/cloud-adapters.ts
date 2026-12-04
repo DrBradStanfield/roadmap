@@ -13,6 +13,7 @@ import { mayHaveLanded } from '../../packages/health-core/src/write-refusal';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { NativeError, readTokenCause } from './shim';
+import { CloudFailure } from './failure';
 
 export type Provider = 'dropbox' | 'google-drive';
 
@@ -366,7 +367,12 @@ function dropboxFull(error: unknown): boolean {
   return full(error) || (error instanceof StorageError && full(error.cause));
 }
 
-/** A cloud failure as the JSON Swift reads: its kind, and health-core's words for it. */
-export function failed(provider: Provider, error: unknown): string {
-  return JSON.stringify({ kind: failureKind(error), detail: describeStorageFailure(error, `The record in ${LABELS[provider]}`).message });
+/** A cloud failure as a door throws it: its kind, and health-core's words for it. */
+export function cloudFailure(provider: Provider, error: unknown): CloudFailure {
+  return new CloudFailure(failureKind(error), describeStorageFailure(error, `The record in ${LABELS[provider]}`).message);
+}
+
+/** A cloud failure as the JSON the 'failed' news carries (SyncProblem.init(json:)). */
+export function failed(failure: CloudFailure): string {
+  return JSON.stringify({ kind: failure.reason, detail: failure.message });
 }

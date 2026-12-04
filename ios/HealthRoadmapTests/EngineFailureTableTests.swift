@@ -11,7 +11,7 @@ import XCTest
 /// one fails, so a changed table never passes unread; the engine test checks the same hash in CI.
 final class EngineFailureTableTests: XCTestCase {
     /// SHA-256 of the table file's bytes this decoder was checked against.
-    static let tableSHA256 = "f24732ef6ce7fd4378df55ce7dd0eb498590899b6745d8c00a3a6bc9f7da21ed"
+    static let tableSHA256 = "3b8b260f29e4f4be87c6e166278c6f426cb4391421fda5a1511eeb0ff61c826f"
 
     private struct Table: Decodable {
         struct Reasons: Decodable {

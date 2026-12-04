@@ -26,10 +26,15 @@ export interface Door {
   result?: z.ZodMiniType;
   /** Answers `answerOf` (I-10): `{ok: true, value}`, value the door's text, or FAILURE; never a throw.
    *  A promise door resolves it and never rejects; a settle door answers `{ok: true, value: ''}` or
-   *  its failure, and `settledJson`'s text is the work's envelope, its value JSON (US-25 AC51). */
+   *  its failure, and `settledJson`'s text is the work's envelope, its value JSON (US-25 AC51).
+   *  One exception to "the door's text": documentOriginal's value is the original's bytes, an
+   *  ArrayBuffer, read as bytes, never as text (US-25 AC52). */
   envelope?: true;
   /** A whole door outside the hashed file (bridge-optional.json optionalDoors). */
   optionalDoor?: true;
+  /** A Promise door whose value is bytes (an ArrayBuffer), never text: Swift gets only its `read:`
+   *  form, no text form (US-25 AC52). */
+  bytes?: true;
   /** The door's place among bridge-optional.json's doors, when it has additions there. */
   optionalAt?: number;
   optionalArgs?: readonly Arg[];
@@ -252,6 +257,7 @@ export const DOORS = {
   },
   cloudClose: {
     kind: 'promise',
+    envelope: true,
     args: [['copyDown', flag]],
     returns: "Promise of JSON",
   },
@@ -269,6 +275,7 @@ export const DOORS = {
   },
   cloudFlush: {
     kind: 'promise',
+    envelope: true,
     args: [],
     returns: "Promise of JSON",
   },
@@ -280,6 +287,7 @@ export const DOORS = {
   },
   cloudOpen: {
     kind: 'promise',
+    envelope: true,
     args: [['provider', provider], ['deviceId', text], ['firstConnect', flag], ['mergePhone', flag]],
     returns: "Promise of JSON",
     optionalAt: 4,
@@ -287,6 +295,7 @@ export const DOORS = {
   },
   cloudRefresh: {
     kind: 'promise',
+    envelope: true,
     args: [],
     returns: "Promise of JSON",
   },

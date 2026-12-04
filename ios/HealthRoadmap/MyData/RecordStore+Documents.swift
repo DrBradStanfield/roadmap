@@ -11,7 +11,7 @@ extension RecordStore {
         case failed(Failure)
     }
 
-    /// Why an original did not load (PR 972 review R6), from the engine's failure JSON.
+    /// Why an original did not load (PR 972 review R6), from the engine's cloud failure (US-25 AC52).
     enum Failure: Equatable {
         /// The cloud refused the sign-in.
         case signIn
@@ -35,16 +35,13 @@ extension RecordStore {
         }
     }
 
-    /// The engine's rejection, read as `SyncProblem` reads a save's: the door's own kinds first.
+    /// The engine's failure by its cloud reason; anything else reads as unreachable.
     nonisolated static func failure(_ error: Error) -> Failure {
-        if case HealthEngine.EngineError.callFailed(let message, _) = error,
-           let object = (try? JSONSerialization.jsonObject(with: Data(message.utf8))) as? [String: Any] {
-            switch object["kind"] as? String {
-            case "not-open": return .opening
-            case "no-original": return .missing
-            default: break
-            }
+        switch error {
+        case HealthEngine.EngineError.cloud(.notOpen): .opening
+        case HealthEngine.EngineError.cloud(.noOriginal): .missing
+        case HealthEngine.EngineError.cloud(.signIn): .signIn
+        default: .unreachable
         }
-        return SyncProblem(error).kind == .signIn ? .signIn : .unreachable
     }
 }

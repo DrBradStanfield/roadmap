@@ -197,14 +197,17 @@ final class DocumentsTests: XCTestCase {
     }
 
     /// PR 972 review R6: each way an original fails to load says what happened and what to do,
-    /// read from the engine's failure JSON; anything unclassed reads as unreachable.
+    /// read from the engine's cloud failure (US-25 AC52); anything unclassed reads as unreachable,
+    /// and a fault's text is never parsed for a reason.
     func testEachFailureSaysWhy_US73_AC12() async throws {
-        let failed = { (json: String) in RecordStore.failure(HealthEngine.EngineError.callFailed(json)) }
-        XCTAssertEqual(failed(#"{"kind":"not-open","detail":"x"}"#), .opening)
-        XCTAssertEqual(failed(#"{"kind":"no-original","detail":"x"}"#), .missing)
-        XCTAssertEqual(failed(#"{"kind":"sign-in","detail":"x"}"#), .signIn)
-        XCTAssertEqual(failed(#"{"kind":"unreachable","detail":"x"}"#), .unreachable)
-        XCTAssertEqual(failed("The cloud record is not open."), .unreachable, "an older engine's plain words")
+        let failed = { (reason: CloudReason) in RecordStore.failure(HealthEngine.EngineError.cloud(reason)) }
+        XCTAssertEqual(failed(.notOpen), .opening)
+        XCTAssertEqual(failed(.noOriginal), .missing)
+        XCTAssertEqual(failed(.signIn), .signIn)
+        XCTAssertEqual(failed(.unreachable), .unreachable)
+        XCTAssertEqual(failed(.storageFull), .unreachable)
+        XCTAssertEqual(failed(.unknown("added-later")), .unreachable, "a reason a later engine adds")
+        XCTAssertEqual(RecordStore.failure(HealthEngine.EngineError.callFailed(#"{"kind":"not-open","detail":"x"}"#)), .unreachable, "a fault, never read as a reason")
         XCTAssertEqual(RecordStore.failure(CancellationError()), .unreachable)
 
         let original = MyData.Document.Original(name: "Letter.pdf", mimeType: "application/pdf", previewName: "Letter.pdf")
