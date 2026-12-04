@@ -30,7 +30,6 @@ export const UPLOAD_TEXT = {
   progressZip: (zip: string, m: number, total: number) => `${zip}: ${m} of ${total} inside`,
   stop: 'Stop',
   undatedTitle: 'This report has no date',
-  /** Reused from the iPhone (LabReviewView.swift's date picker); Swift keeps its copy until its review page moves here, then it goes. */
   dayOfTest: 'Day of the test',
   failedTitle: (k: number) => `${plural(k, 'file')} not read`,
   retryAll: 'Try again',
@@ -106,7 +105,7 @@ export const REVIEW_CELL_TEXT = {
   replace: 'Replace',
   /** The Replace box's spoken name: the test and the day it would correct (the old ReviewMatrix.tsx aria-label). */
   replaceLabel: (test: string, day: string) => `Replace the saved ${test} value from ${day}`,
-  /** A value whose unit the read guessed, in the iPhone review's words (LabReviewView.swift), byte for byte. */
+  /** A value whose unit the read guessed, in the iPhone's old review's words (LabReviewView.swift, gone), byte for byte. */
   checkUnit: 'Check this value and its unit against the report',
   /** A row whose value the record already holds, equal, on its day: the web list's caption (Brad 2026-11-21, US-13 AC26). */
   alreadyInRecord: 'Already in your record',

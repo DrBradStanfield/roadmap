@@ -4,7 +4,7 @@
  * each plan card leads with its category's symbol on a tinted rounded square
  * (ios/HealthRoadmap/Plan/PlanCardView.swift, CategoryIcon). Same meanings and
  * Apple's system colours; the shapes are our own simple drawings, never traced
- * from SF Symbols (Apple's licence; docs/reference.md, 2026-10-25). Decorative:
+ * from SF Symbols (Apple's licence; docs/gotchas.md, 2026-10-25). Decorative:
  * hidden from screen readers, as on the iPhone; the title beside says it.
  */
 import type { CSSProperties, ReactNode } from 'react';

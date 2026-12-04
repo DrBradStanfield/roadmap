@@ -141,7 +141,7 @@ export interface RoadmapProfile extends FieldStamped {
   alcohol?: AlcoholAnswer | null;
 }
 
-/** One immutable measurement row (mirrors a `health_measurements` row, camelCase). */
+/** One immutable measurement row. */
 export interface FileMeasurement {
   id: string;
   metricType: string;       // MetricTypeValue
@@ -283,8 +283,8 @@ export interface FileDocument {
   mimeType: string;         // '' if text-only
   extractedText: string;    // kept so history/chatbot search survives without Supabase
   addedAt: string;          // ISO
-  metadata?: Record<string, unknown>; // LLM extraction metadata (was DB `metadata`)
-  sourceFileName?: string | null;     // original upload filename (was DB `source_file_name`)
+  metadata?: Record<string, unknown>; // LLM extraction metadata
+  sourceFileName?: string | null;     // original upload filename
   /**
    * Tombstone — a hard-removed row would RESURRECT from any other copy via the
    * union merge, so deletion flips this instead (kept forever; reads filter it;

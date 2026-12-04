@@ -99,7 +99,7 @@ export interface MedicationBasis {
   unitFor: (metric: MetricType) => UnitSystem;
 }
 
-/** The medication cards, as the web form shows them (InputPanel renderMedications). */
+/** The medication cards, as the web form shows them (MedicationSection.tsx). */
 export function medicationForm(meds: MedicationInputs, basis: MedicationBasis): FormSection[] {
   const sections: FormSection[] = [];
   const lipid = lipidSection(meds, basis);

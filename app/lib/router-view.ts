@@ -166,7 +166,7 @@ export function preferMasters(picks: string[], index: BlogIndexEntry[], message:
  * than a proven gain — but the direction was consistent across all three.
  *
  * Only the ROUTER sees the truncated text. index.json is untouched, and
- * buildKnowledgeOverview() in chat.server.ts keeps its own 50-word cap.
+ * knowledgeOverview() in chat-system-prompt.server.ts keeps its own 50-word cap.
  * The harness's --summary-cap overrides it for A/B runs.
  */
 export const ROUTER_SUMMARY_MAX_CHARS = 150;

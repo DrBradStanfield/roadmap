@@ -1,7 +1,7 @@
 /**
  * BYOK lab extraction — the standalone (GitHub Pages / self-host) replacement
  * for upload-api.ts, swapped in by the vite resolveId redirect (same mechanism
- * as api.ts → roadmap-data.ts and chat-api.ts → byok-chat.ts). Identical
+ * as chat-api.ts → byok-chat.ts). Identical
  * export surface, different transport:
  *
  *   Shopify v2 page:  browser → Brad's Fly endpoint → Claude (Brad pays, capped)
