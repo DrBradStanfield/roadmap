@@ -29,11 +29,17 @@ export default defineConfig({
     // defines it, so those features stay off there.
     'import.meta.env.VITE_SHOPIFY_SURFACE': JSON.stringify('true'),
   },
+  // Relative, so Vite's preload helper fetches a lazy chunk's shared chunks beside the entry on
+  // the CDN (new URL(name, import.meta.url)); with the default '/' it asked the store's root,
+  // which 404s and fails the import (US-20 AC9).
+  base: './',
   resolve: sharedResolve,
   build: {
     outDir: ASSETS_DIR,
     emptyOutDir: false, // assets dir also holds the upload bundle
     sourcemap: 'hidden',
+    // One stylesheet: app-block.liquid links only health-plan-v2.css, the fixed name below.
+    cssCodeSplit: false,
     rollupOptions: {
       input: resolve(__dirname, 'standalone/app.tsx'),
       output: {

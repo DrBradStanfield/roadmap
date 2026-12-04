@@ -43,6 +43,8 @@ async function openFloatingChat() {
   await waitFor(() => expect(fab()).not.toBeNull());
   fab()!.focus();
   await act(async () => { fireEvent.click(fab()!); });
+  // The panel's code loads on the first open (US-20 AC9): its title shows once it is here.
+  await screen.findByRole('heading', { name: 'Discuss your health' });
   expect(dialog()).not.toBeNull();
 }
 

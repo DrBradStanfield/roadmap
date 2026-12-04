@@ -13,6 +13,7 @@ import { useIsMobile } from '../lib/useIsMobile';
 import { openBackendPicker } from '../lib/storage-notice';
 import type { ProductEventMetadata } from '../lib/server-api';
 import { opensRow } from '../lib/opens-row';
+import { UPLOAD_TITLE } from './lazy-parts';
 
 interface UploadModalProps {
   unitSystem: UnitSystem;
@@ -91,7 +92,7 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
     <div className="upload-modal-backdrop" data-clarity-mask="true" style={!open ? { display: 'none' } : undefined} onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}>
       <div ref={dialogRef} className={`upload-modal${isMobile ? ' upload-modal--mobile' : ''}`} role="dialog" aria-modal={open} aria-labelledby={titleId}>
         <div className="upload-modal-header">
-          <h3 id={titleId} ref={titleRef} tabIndex={-1}>Upload Health Records</h3>
+          <h3 id={titleId} ref={titleRef} tabIndex={-1}>{UPLOAD_TITLE}</h3>
           <button className="upload-modal-close" onClick={handleClose} aria-label="Close">&times;</button>
         </div>
 
