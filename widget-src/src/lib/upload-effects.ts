@@ -96,6 +96,13 @@ async function convert(port: UploadPort, run: number, id: string): Promise<void>
     if (still(port, run, id, 'converting')) port.send({ type: 'convertFailed', run, id, reason: 'unreadable' });
     return;
   }
+  // A PDF's reader, fetched by `prepare` for a pick with a PDF or a ZIP, is in hand before its read's time limit
+  // starts. Should it fail here after all, only this file fails, as one that will not open (US-12 AC33).
+  if (upload.isPdf(file)) {
+    const loaded = await upload.loadPdfReader().then(() => true, () => false);
+    if (!still(port, run, id, 'converting')) return;
+    if (!loaded) return port.send({ type: 'convertFailed', run, id, reason: 'unreadable' });
+  }
   const read = await readPages(upload, fileNameOf(f), file);
   if (!still(port, run, id, 'converting')) return;
   if (read.pages.length) {

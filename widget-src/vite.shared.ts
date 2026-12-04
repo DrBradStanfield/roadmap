@@ -26,7 +26,7 @@ export const sharedResolve = {
 };
 
 /** One storefront IIFE bundle in the assets dir, `<file>.js` and `<file>.css`. */
-export function iifeBuild(entry: string, name: string, file: string, sourcemap: BuildOptions['sourcemap'] = 'hidden'): BuildOptions {
+export function iifeBuild(entry: string, name: string, file: string): BuildOptions {
   return {
     lib: {
       entry: resolve(__dirname, entry),
@@ -42,6 +42,6 @@ export function iifeBuild(entry: string, name: string, file: string, sourcemap: 
       },
     },
     cssCodeSplit: false,
-    sourcemap,
+    sourcemap: 'hidden',
   };
 }

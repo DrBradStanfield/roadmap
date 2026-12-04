@@ -3,4 +3,5 @@
 import { uploadReview } from '@roadmap/health-core/upload-review';
 import { uploadSave } from '@roadmap/health-core/upload-save';
 
-export const UPLOAD_ENGINE = { uploadReview, uploadSave };
+/** loadPdfReader: the PDF reader chunk, here already fetched (US-12 AC33). */
+export const UPLOAD_ENGINE = { uploadReview, uploadSave, loadPdfReader: async () => {} };
