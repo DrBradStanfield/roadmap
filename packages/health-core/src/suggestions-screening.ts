@@ -69,6 +69,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
     ): Suggestion | null {
       if (!opensFollowup(r, result)) return null;
       const type = r.id;
+      const name = r === DEXA ? 'DEXA' : type.charAt(0).toUpperCase() + type.slice(1); // an acronym (US-07 AC31)
       const info: FollowupInfo = FOLLOWUP_INFO[`${type}_${method}`] ?? { followupName: 'follow-up', abnormalMeans: 'abnormal result' };
 
       if (!followupStatus || followupStatus === 'not_organized') {
@@ -86,7 +87,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
           id: `screening-${type}-followup`,
           category: 'screening',
           priority: 'info',
-          title: `${type.charAt(0).toUpperCase() + type.slice(1)} follow-up scheduled`,
+          title: `${name} follow-up scheduled`,
           description: `Your ${info.followupName} is scheduled. Keep your appointment.`,
         };
       }
@@ -100,7 +101,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
             id: `screening-${type}-followup`,
             category: 'screening',
             priority: 'attention',
-            title: `${type.charAt(0).toUpperCase() + type.slice(1)} screening overdue`,
+            title: `${name} screening overdue`,
             description: `Following your ${info.abnormalMeans}, your next screening was due ${nextDueLabel}. Please schedule your screening.`,
           };
         }
@@ -108,7 +109,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
           id: `screening-${type}-followup`,
           category: 'screening',
           priority: 'info',
-          title: `${type.charAt(0).toUpperCase() + type.slice(1)} screening up to date`,
+          title: `${name} screening up to date`,
           description: `Following your ${info.abnormalMeans}, next screening due ${nextDueLabel}.`,
         };
       }
