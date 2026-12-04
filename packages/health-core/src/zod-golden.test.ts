@@ -3,7 +3,10 @@
 // engine carry, and every function that parses with a schema of its own, gives the same accepts,
 // refusals (message text included) and outputs as the golden written from the classic build.
 // Rewrite the golden only for a deliberate change: ZOD_GOLDEN_WRITE=1 npx vitest run <this file>.
-import { describe, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { callResult, checkGolden, schemaTarget, type Target } from './zod-golden.test-helpers';
 import {
   healthInputSchema, labImportPageSchema, labImportRequestSchema, measurementSchema, profileUpdateSchema,
@@ -80,20 +83,20 @@ const targets: Record<string, Target> = {
   PHONE_CHANGE: schemaTarget(PHONE_CHANGE),
   UPLOAD_EVENT: schemaTarget(UPLOAD_EVENT),
   UPLOAD_EFFECT: schemaTarget(UPLOAD_EFFECT),
-  validateHealthInputs: call([inputs, { ...inputs, systolicBp: 70, diastolicBp: 90, birthYear: 2026, birthMonth: 12 }], (data: unknown) => {
+  validateHealthInputs: { schema: healthInputSchema, ...call([inputs, { ...inputs, systolicBp: 70, diastolicBp: 90, birthYear: 2026, birthMonth: 12 }], (data: unknown) => {
     const r = validateHealthInputs(data, NOW);
     return { success: r.success, data: r.data, issues: r.errors?.issues, fields: r.errors && getValidationErrors(r.errors) };
-  }),
+  }) },
   // Each input's bounds as read from its schema's checks (the form's limits and the plan's grading read them).
   fieldBounds: call([[Object.keys(healthInputSchema.shape)]], (fields: unknown) =>
     (Array.isArray(fields) ? fields.map((f) => [f, fieldBounds(String(f)) ?? null]) : null)),
-  inputRangeFault: call([inputs], (o: Record<string, unknown>) =>
-    Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).map(([k, v]) => [k, inputRangeFault(k, v)]))),
+  inputRangeFault: { schema: healthInputSchema, ...call([inputs], (o: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).map(([k, v]) => [k, inputRangeFault(k, v)]))) },
   measurementValueFault: call([Object.fromEntries(METRIC_TYPES.map((m) => [m, 50]))], (o: Record<string, number>) =>
     Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).map(([k, v]) => [k, measurementValueFault(k, v)]))),
   updateProfile: call([{ sex: 'female', birthYear: 1971, birthMonth: 3, heightCm: 175 }], (request: Parameters<typeof updateProfile>[1]) =>
     updateProfile(createEmptyFile({ deviceId: 'd1', now: NOW }), request, NOW)),
-  buildChatContextJson: call([inputs], (payload: unknown) => buildChatContextJson(payload)),
+  buildChatContextJson: { schema: healthInputSchema, ...call([inputs], (payload: unknown) => buildChatContextJson(payload)) },
   parseUnifiedResult: call([MODEL_READ, { classification: 'other', reportDate: null }], (raw: unknown) => parseUnifiedResult(raw)),
   recordResults: call([fhir('Observation', OBSERVATION), fhir('DiagnosticReport', REPORT)], (r: { obs: unknown } & Record<string, unknown>) => {
     const { obs, ...record } = r && typeof r === 'object' ? r : ({} as { obs: unknown });
@@ -122,8 +125,19 @@ const targets: Record<string, Target> = {
     (guest: unknown, raw: unknown) => runRoadmap(guest, raw, new Date(NOW))),
 };
 
+describe('the golden write switch', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+  it('refuses to rewrite the golden under CI, and writes nothing', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'zod-golden-')), 'golden.json');
+    vi.stubEnv('ZOD_GOLDEN_WRITE', '1');
+    vi.stubEnv('CI', 'true');
+    await expect(checkGolden(file, { platform: schemaTarget(platform) })).rejects.toThrow('never under CI');
+    expect(existsSync(file)).toBe(false);
+  });
+});
+
 describe('zod build change: the parse boundary behaves as before (golden from the classic build)', () => {
   it('every target accepts, refuses and returns exactly what the golden holds', async () => {
-    await checkGolden(new URL('./__fixtures__/zod-golden.json', import.meta.url).pathname, targets, process.env.ZOD_GOLDEN_WRITE === '1');
+    await checkGolden(new URL('./__fixtures__/zod-golden.json', import.meta.url).pathname, targets);
   }, 120_000);
 });

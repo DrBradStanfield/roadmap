@@ -114,6 +114,8 @@ const FIELD_BOUNDS: Readonly<Record<string, { min: number; max: number }>> = Obj
     const inner: z.core.$ZodType = schema instanceof z.ZodMiniOptional ? schema.def.innerType : schema;
     if (inner._zod.def.type !== 'number') return [];
     // Its floor and ceiling checks (z.gte / z.gt, z.lte / z.lt), inclusive or not, as zod reads a number's bounds.
+    // Unlike classic's minValue/maxValue, an int format's safe-integer range is not folded in: no health input
+    // has one today, and one added unbounded would read ±Infinity here, not ±2^53-1.
     let min = -Infinity, max = Infinity;
     for (const { _zod: { def } } of inner._zod.def.checks ?? []) {
       const { check, value } = def as { check: string; value: number };

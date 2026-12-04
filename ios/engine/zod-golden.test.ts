@@ -72,14 +72,15 @@ const targets: Record<string, Target> = {
   'supplementCheck(held, renamed)': schemaTarget(supplementCheck({ supplementName: 'Fish oil' }, 'Krill oil'), { error: zod3Message }),
   'supplementCheck(held, same)': schemaTarget(supplementCheck({ supplementName: 'Fish oil' }, 'Fish oil'), { error: zod3Message }),
   uploadStart: run((name: string) => uploadStart(name), ['phone', 'web']),
-  readState: { seeds: phoneStates, run: (x) => callResult(() => readState(JSON.stringify(x))) },
-  uploadStep: { seeds: wireEvents, run: (x) => callResult(() => uploadStep(PHONE_START, JSON.stringify(x), '', 'device-1')) },
+  readState: { schema: UPLOAD_STATE, seeds: phoneStates, run: (x) => callResult(() => readState(JSON.stringify(x))) },
+  // The wire's events are health-core's with a few changes (wireEvents): its schema still bounds each field.
+  uploadStep: { schema: UPLOAD_EVENT, seeds: wireEvents, run: (x) => callResult(() => uploadStep(PHONE_START, JSON.stringify(x), '', 'device-1')) },
 };
 
 describe('zod build change: the engine parse boundary behaves as before (golden from the classic build)', () => {
   beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(NOW)); });
   afterAll(() => { vi.useRealTimers(); });
   it('every target accepts, refuses and returns exactly what the golden holds', async () => {
-    await checkGolden(new URL('./__fixtures__/zod-golden.json', import.meta.url).pathname, targets, process.env.ZOD_GOLDEN_WRITE === '1');
+    await checkGolden(new URL('./__fixtures__/zod-golden.json', import.meta.url).pathname, targets);
   }, 120_000);
 });

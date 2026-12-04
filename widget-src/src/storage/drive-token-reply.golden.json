@@ -1,5 +1,29 @@
 {
  "codeGrantReply": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"accessToken\":\"test-access\",\"refreshToken\":\"test-refresh\",\"expiresIn\":3599,\"idToken\":\"test-id\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"accessToken\":\"test-access\",\"refreshToken\":\"test-refresh\",\"expiresIn\":3599,\"idToken\":\"test-id\",\"constructor\":\"abc\"}]",
+   "[\"0/expiresIn:-inf\",{\"accessToken\":\"test-access\",\"refreshToken\":\"test-refresh\",\"expiresIn\":{\"$golden\":\"-Infinity\"},\"idToken\":\"test-id\"}]",
+   "[\"0/expiresIn:-0\",{\"accessToken\":\"test-access\",\"refreshToken\":\"test-refresh\",\"expiresIn\":{\"$golden\":\"-0\"},\"idToken\":\"test-id\"}]",
+   "[\"0/expiresIn:1e21\",{\"accessToken\":\"test-access\",\"refreshToken\":\"test-refresh\",\"expiresIn\":1e+21,\"idToken\":\"test-id\"}]",
+   "[\"1/:own-__proto__\",{\"accessToken\":\"test-access\",\"expiresIn\":3599,\"__proto__\":\"abc\"}]",
+   "[\"1/:own-constructor\",{\"accessToken\":\"test-access\",\"expiresIn\":3599,\"constructor\":\"abc\"}]",
+   "[\"1/expiresIn:-inf\",{\"accessToken\":\"test-access\",\"expiresIn\":{\"$golden\":\"-Infinity\"}}]",
+   "[\"1/expiresIn:-0\",{\"accessToken\":\"test-access\",\"expiresIn\":{\"$golden\":\"-0\"}}]",
+   "[\"1/expiresIn:1e21\",{\"accessToken\":\"test-access\",\"expiresIn\":1e+21}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned {\"accessToken\":\"test-access\",\"refreshToken\":\"test-refresh\",\"expiresIn\":3599,\"idToken\":\"test-id\"}",
+   "0/:own-constructor returned {\"accessToken\":\"test-access\",\"refreshToken\":\"test-refresh\",\"expiresIn\":3599,\"idToken\":\"test-id\"}",
+   "0/expiresIn:-inf threw Google Drive sent an incomplete sign-in reply. Please reconnect.",
+   "0/expiresIn:-0 returned {\"accessToken\":\"test-access\",\"refreshToken\":\"test-refresh\",\"expiresIn\":0,\"idToken\":\"test-id\"}",
+   "0/expiresIn:1e21 returned {\"accessToken\":\"test-access\",\"refreshToken\":\"test-refresh\",\"expiresIn\":1e+21,\"idToken\":\"test-id\"}",
+   "1/:own-__proto__ returned {\"accessToken\":\"test-access\",\"expiresIn\":3599}",
+   "1/:own-constructor returned {\"accessToken\":\"test-access\",\"expiresIn\":3599}",
+   "1/expiresIn:-inf threw Google Drive sent an incomplete sign-in reply. Please reconnect.",
+   "1/expiresIn:-0 returned {\"accessToken\":\"test-access\",\"expiresIn\":0}",
+   "1/expiresIn:1e21 returned {\"accessToken\":\"test-access\",\"expiresIn\":1e+21}"
+  ],
   "seeds": [
    "{\"accessToken\":\"test-access\",\"refreshToken\":\"test-refresh\",\"expiresIn\":3599,\"idToken\":\"test-id\"}",
    "{\"accessToken\":\"test-access\",\"expiresIn\":3599}"

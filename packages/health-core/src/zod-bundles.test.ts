@@ -25,7 +25,8 @@ const codeOnly: Plugin = {
   },
 };
 
-async function zodInputs(entry: string): Promise<string[]> {
+/** Each zod file the entry's output holds, with the bytes it puts there. */
+async function zodInputs(entry: string): Promise<Map<string, number>> {
   const result = await build({
     entryPoints: [join(ROOT, entry)], bundle: true, write: false, metafile: true, format: 'esm', logLevel: 'silent', absWorkingDir: ROOT,
     // The engine's JavaScriptCore is neither a browser nor Node (ios/scripts/build-engine.mjs); the rest run in a browser.
@@ -33,14 +34,23 @@ async function zodInputs(entry: string): Promise<string[]> {
     alias: { '@roadmap/health-core': join(ROOT, 'packages/health-core/src') }, plugins: [codeOnly],
     define: { __ENGINE_VERSION__: '1' },
   });
-  return Object.keys(result.metafile.inputs).filter((path) => path.includes('node_modules/zod/'));
+  // What the output holds, not every module the graph touched: a file tree-shaken to nothing ships nothing.
+  return new Map(Object.values(result.metafile.outputs).flatMap((o) => Object.entries(o.inputs))
+    .filter(([path, i]) => path.includes('node_modules/zod/') && i.bytesInOutput > 0).map(([path, i]) => [path, i.bytesInOutput]));
 }
 
 describe('bundles carry zod mini only (the classic build stays on the server)', () => {
-  it.each(ENTRIES)('%s pulls in no classic zod', async (entry) => {
-    const zod = await zodInputs(entry);
+  it.each(ENTRIES)('%s ships zod mini, English only: no classic build, no other locale, no compiler', async (entry) => {
+    const shipped = await zodInputs(entry);
+    const zod = [...shipped.keys()];
     expect(zod.length, `${entry} reaches zod at all`).toBeGreaterThan(0);
     expect(zod.filter((path) => path.includes('/v4/classic/') || /node_modules\/zod\/index\.js$/.test(path))).toEqual([]);
     expect(zod.some((path) => path.includes('/v4/mini/'))).toBe(true);
+    // English only, and no schema compiler: reaching zod's `core` namespace as a value (`z.core.X`) once kept
+    // all 64 locales and core/compile.js (47 KB) in the engine (docs/gotchas.md, 2026-12-05). A bundle may keep
+    // a few hundred bytes of re-export glue from locales/index.js and compile.js; a locale's words live in its
+    // own file, and the compiler is thousands of bytes.
+    expect(zod.filter((path) => /\/v4\/locales\/(?!en\.js$|index\.js$)[^/]+$/.test(path))).toEqual([]);
+    expect([...shipped].filter(([path, bytes]) => path.endsWith('/v4/core/compile.js') && bytes > 1_000)).toEqual([]);
   }, 60_000);
 });

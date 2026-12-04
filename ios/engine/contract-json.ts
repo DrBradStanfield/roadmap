@@ -120,7 +120,8 @@ export function wireType(schema: z.ZodMiniType, named: Map<string, Named>): Wire
   switch (def.type) {
     case 'string': return { type: 'string' };
     case 'number': {
-      // z.int() carries its format on its own def; a number checked with z.int() on that check's.
+      // z.int() carries its format on its own def; a number checked with z.int() on that check's. Classic read the
+      // first format only; this reads any, which differs only for a number with two formats (none exists).
       const checks = (def.checks ?? []) as Array<{ _zod: { def: { format?: string } } }>;
       return { type: [def, ...checks.map((c) => c._zod.def)].some((d) => d.format === 'safeint') ? 'int' : 'number' };
     }
