@@ -77,6 +77,49 @@ describe('out-of-range words on the iPhone (US-25 AC44)', () => {
   });
 });
 
+// US-25 AC46: the iPhone refuses a typed value at the bound the field shows, as the web's cell does.
+describe('the shown bound decides on the iPhone (US-25 AC46)', () => {
+  const typed = (Object.keys(UNIT_DEFS) as MetricType[]).filter((m) => m !== 'height' && m !== 'psa' && !m.endsWith('_bp'));
+  const fileIn = (metric: MetricType, unit: CellUnit) => {
+    const base = unit === 'conventional' ? usRecord() : metricRecord();
+    return metric === 'lpa' ? stampProfile(base, { lpaUnit: unit as 'mg/L' }, NOW) : base;
+  };
+  const each = (check: (metric: MetricType, unit: CellUnit, file: RoadmapFile) => void) => {
+    for (const metric of typed) {
+      for (const unit of (metric === 'lpa' ? [...LPA_UNITS] : ['si', 'conventional']) as CellUnit[]) check(metric, unit, fileIn(metric, unit));
+    }
+  };
+
+  it('refuses an add or a correction just past the shown bound, in the web\'s words, where the SI bound lies further out', () => {
+    each((metric, unit, file) => {
+      const { min, max, minExclusive } = cellRange(metric, unit);
+      const nudge = (n: number) => Math.max(Math.abs(n), 1) * 1e-6;
+      const past = [max + nudge(max), ...(minExclusive ? [min] : min > 0 ? [min - nudge(min)] : [])];
+      const inside = (applyEdit(file, { kind: 'add', metric, value: max, day: DAY }, NOW) as { ok: true; file: RoadmapFile }).file;
+      const id = inside.measurements[0]?.id ?? inside.labValues[0]?.id;
+      for (const value of past) {
+        expect(refusal(applyEdit(file, { kind: 'add', metric, value, day: DAY }, NOW)), `add ${metric} ${unit} ${value}`).toBe(typedRangeError(metric, value, unit));
+        expect(refusal(applyEdit(inside, { kind: 'correct', id, value }, NOW)), `correct ${metric} ${unit} ${value}`).toBe(typedRangeError(metric, value, unit));
+      }
+    });
+  });
+
+  it('saves a value at each shown bound, which the field says is allowed', () => {
+    each((metric, unit, file) => {
+      const { min, max, minExclusive } = cellRange(metric, unit);
+      for (const value of [max, ...(minExclusive ? [] : [min])]) {
+        expect(refusal(applyEdit(file, { kind: 'add', metric, value, day: DAY }, NOW)), `${metric} ${unit} ${value}`).toBe('saved');
+      }
+    });
+  });
+
+  it('pins the US values that saved before, between the shown and the SI bound', () => {
+    const add = (metric: string, value: number) => refusal(applyEdit(usRecord(), { kind: 'add', metric, value, day: DAY }, NOW));
+    expect([add('weight', 661.1), add('weight', 44.9), add('triglycerides', 2001), add('hdl', 201), add('creatinine', 0.119)])
+      .toEqual(['Max 661 lbs', 'Min 45 lbs', 'Max 2000 mg/dL', 'Max 200 mg/dL', 'Min 0.12 mg/dL']);
+  });
+});
+
 // US-06 AC29: the screen names the supplements already taken, so the add sheet hides Add for them.
 describe('the supplements already taken (US-06 AC29)', () => {
   const withSupplements = () => [
