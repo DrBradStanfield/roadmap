@@ -16,9 +16,8 @@ import { uploadFileName } from '@roadmap/health-core/upload-flow';
 import { UploadModal } from './UploadModal';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { getDocumentArchiveMode, recordFileSync, saveUpload } from '../lib/roadmap-data';
-import { isPdf } from '../lib/pdf-extract';
 import { isImage } from '../lib/image-resize';
-import { isZip } from '../lib/file-kinds';
+import { isPdf, isZip } from '../lib/file-kinds';
 import { findReviewValue } from '../testing/import-review';
 
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));

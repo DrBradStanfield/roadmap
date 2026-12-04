@@ -29,7 +29,10 @@ vi.mock('pdfjs-dist', () => ({
     destroy: async () => {},
   }),
 }));
-const { extractFromPdf } = await import('./pdf-extract');
+const { extractFromPdf: read } = await import('./pdf-extract');
+const { PDF_READ_RULES } = await import('./pdf-read-rules');
+/** The read as the upload bundle calls it, with the website's limits (US-12 AC33). */
+const extractFromPdf = (file: File, signal?: AbortSignal) => read(file, PDF_READ_RULES, signal);
 
 const encoded: Array<[number, number]> = [];
 const proto = HTMLCanvasElement.prototype;
