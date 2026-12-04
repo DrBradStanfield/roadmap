@@ -15,7 +15,7 @@ import { sha256Blob } from './archive-payloads';
 import { isLegacyUpload, uploadKnownIndex } from './roadmap-data';
 import { readPages, shortName } from './upload-pipeline';
 import { fileNameOf, type Held } from './upload-read';
-// Type only: a value import would pull the lazy upload bundle into the main one.
+// Type only: the engine is read through lib/upload-bundle.ts.
 import type { HealthUploadAPI } from '../upload-entry';
 
 export interface UploadPort {

@@ -25,7 +25,6 @@ export const HOST_ATTR = {
   surface: 'data-surface',
   skipEmailGate: 'data-skip-email-gate',
   country: 'data-country',
-  uploadUrl: 'data-upload-url',
   loggedIn: 'data-logged-in',
   fabLabel: 'data-fab-label',
   productTitle: 'data-product-title',
@@ -77,11 +76,6 @@ export function resolveSkipEmailGate(root: HTMLElement | null): boolean {
 export function resolveMarketCountry(root: HTMLElement | null): string | null {
   const value = read(root, 'country')?.trim().toUpperCase();
   return value && /^[A-Z]{2}$/.test(value) ? value : null;
-}
-
-/** The upload bundle's URL (health-upload.js), absent off the Shopify build. */
-export function resolveUploadUrl(root: HTMLElement | null): string | undefined {
-  return read(root, 'uploadUrl');
 }
 
 export function resolveLoggedIn(root: HTMLElement | null): boolean {

@@ -190,6 +190,21 @@
   flex-shrink: 0;
 }
 
+/* A press waiting for the upload window's code (US-12 AC34): the control takes the chat bubble's busy
+   pulse (chat-input.css); with reduced motion it dims instead. */
+.upload-lab-btn[aria-busy="true"],
+.mh-head-text-btn[aria-busy="true"] {
+  cursor: progress;
+  animation: chat-dots-pulse 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .upload-lab-btn[aria-busy="true"],
+  .mh-head-text-btn[aria-busy="true"] {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
 /* ---------------------------------------------------------------------------
    Upload Modal
    --------------------------------------------------------------------------- */
@@ -354,43 +369,9 @@
   margin-top: 8px;
 }
 
-/* Processing */
-.upload-processing {
-  text-align: center;
-  padding: 40px 0;
-}
-
-.upload-progress-bar {
-  height: 6px;
-  background: #e8e8e8;
-  border-radius: 3px;
-  overflow: hidden;
-  margin-bottom: 16px;
-}
-
-.upload-progress-fill {
-  height: 100%;
-  background: var(--color-brand);
-  border-radius: 3px;
-  transition: width 0.3s ease;
-  font-size: 0;
-  line-height: 0;
-  overflow: hidden;
-}
-
+/* The floating indicator's progress fill */
 .upload-progress-fill--smooth {
   transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.upload-progress-file {
-  font-size: 13px;
-  color: var(--color-gray-light);
-  margin: 0 0 20px;
-}
-
-.upload-cancel-btn {
-  padding: 8px 20px;
-  font-size: 14px;
 }
 
 /* Done */

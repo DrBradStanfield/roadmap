@@ -11,7 +11,9 @@ import { Sentry } from '../lib/sentry';
 import { WRITES_STOPPED_CASES } from '../testing/writes-stopped-cases';
 import { trackProductEvent } from '../lib/server-api';
 import { findReviewValue, notSaved } from '../testing/import-review';
+import { uploadStub } from '../testing/upload-stub';
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));
 vi.mock('../lib/roadmap-data', () => ({ recordFileSync: vi.fn(() => null), saveUpload: vi.fn(), uploadKnownIndex: vi.fn(() => new Map()), isLegacyUpload: vi.fn(() => false), getDocumentArchiveMode: vi.fn(() => 'cloud'), getLpaUnit: vi.fn(), setLpaUnit: vi.fn(), getEraseIdentity: vi.fn(() => ''), getShownErase: vi.fn(() => '') }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
@@ -61,7 +63,7 @@ beforeEach(() => {
   vi.mocked(saveUpload).mockReset().mockResolvedValue(LANDED);
   vi.mocked(sha256Blob).mockReset().mockResolvedValue('');
   extractFromPdf.mockResolvedValue({ pages: [{ type: 'text', content: 'synthetic' }], truncated: false });
-  Object.assign(window, { HealthUpload: { ...UPLOAD_ENGINE, extractFromPdf, isPdf: () => true, isZip: () => false, isImage: () => false } });
+  Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE, extractFromPdf, isPdf: () => true, isZip: () => false, isImage: () => false } });
 });
 afterEach(cleanup);
 

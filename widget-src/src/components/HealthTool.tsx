@@ -18,7 +18,9 @@ import { revealAndFocus } from '../lib/reveal';
 import { medicineInputs, planForms } from '@roadmap/health-core/plan-forms';
 import { ChatEmbed } from './ChatEmbed';
 import { FloatingChat } from './FloatingChat';
-import { UploadModal, type UploadOpen } from './UploadModal';
+import type { UploadOpen } from './UploadModal';
+import { UploadLoadFailed } from './UploadLoadFailed';
+import { dismissUploadFailure, pressUpload, useUploadLoad } from '../lib/upload-loader';
 import { useIsMobile, useIsWideDesktop } from '../lib/useIsMobile';
 import { BottomTabBar, panelDomId, tabDomId, type TabId } from './BottomTabBar';
 import {
@@ -94,6 +96,9 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // these fields on the matrices' draft model.
   const typedIn = useRef<Partial<Record<keyof HealthInputs, { value: unknown; unit: UnitSystem }>>>({});
   const [showUploadModal, setShowUploadModal] = useState<UploadOpen>(false);
+  // The upload window's code, a lazy chunk loaded on an upload control's intent or press (US-12 AC34).
+  const uploadLoad = useUploadLoad(useCallback((opener: HTMLElement | null) => setShowUploadModal({ opener }), []));
+  const openUpload = useCallback((open: UploadOpen) => (open ? pressUpload(open.opener) : setShowUploadModal(false)), []);
   const [floatingChatOpen, setFloatingChatOpen] = useState(false);
   const [chatPrefetch, setChatPrefetch] = useState<ChatPrefetch | null>(null);
 
@@ -342,7 +347,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const storageCard = syncControl?.({ hasData: plan.planned || (isMobile && settingsShown), attention: plan.attention });
 
   const myHealthProps = {
-    plan, tiles, series, egfrCurrent, sectionsRef, setShowUploadModal, titleRef, readyTitleRef,
+    plan, tiles, series, egfrCurrent, sectionsRef, setShowUploadModal: openUpload, titleRef, readyTitleRef,
     // On My health's title line on desktop; on a phone, on the Account tab's (US-62 AC34).
     storageBar,
     personButton,
@@ -401,7 +406,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     bloodTestPrefillRef,
     vitalsPrefillRef,
     onboarding: { stage: formStage, reached, fullForm, aboutYouLow, profileLeft, answered: answeredIn, rested, left },
-    setShowUploadModal,
+    setShowUploadModal: openUpload,
     planBasis,
     forms,
     grading,
@@ -447,7 +452,8 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
       {/* A new erase mounts a new modal: a review read before it, hidden or
           open, would save pre-erase values into the erased record (US-16 AC2c). */}
-      <UploadModal
+      {uploadLoad.kind === 'failed' && uploadLoad.notice && <UploadLoadFailed opener={uploadLoad.notice.opener} onClose={dismissUploadFailure}/>}
+      {uploadLoad.kind === 'ready' && <uploadLoad.code.UploadModal
         key={shownErase}
         open={!!showUploadModal} opener={showUploadModal ? showUploadModal.opener : null}
         onOpen={() => setShowUploadModal({ opener: null })}
@@ -459,7 +465,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
         onClose={() => setShowUploadModal(false)}
         age={planBasis?.screeningAge}
         sex={sex}
-      />
+      />}
 
       {chatEditBanners}
 

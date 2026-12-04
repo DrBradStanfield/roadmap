@@ -15,7 +15,6 @@ import { describe, expect, it } from 'vitest';
 import shopifyProd from './vite.config.shopify-prod';
 import siteChat from './vite.config.site-chat';
 import shopifyDev from './vite.config.shopify-dev';
-import upload from './vite.config.upload';
 import standaloneFactory from './vite.config.standalone';
 import widgets from './vite.config.widgets';
 
@@ -41,8 +40,6 @@ const NON_SURFACE_BUNDLES = {
     command: 'build',
     mode: 'production',
   }),
-  // Extraction worker bundle — no React, no event emit sites.
-  'vite.config.upload.ts': upload,
 };
 
 describe('vite bundle surface-flag triage (US-15 AC2)', () => {
@@ -86,16 +83,10 @@ describe('every vite bundle defines __SENTRY_RELEASE__ (US-49 AC4)', () => {
   const DEV_ONLY = new Set(['vite.config.shopify-dev.ts']);
   const ALL = Object.entries({ ...SHOPIFY_SURFACE_BUNDLES, ...NON_SURFACE_BUNDLES })
     .filter(([name]) => !DEV_ONLY.has(name));
-  it('checks the five built configs', () => expect(ALL).toHaveLength(5));
+  it('checks the four built configs', () => expect(ALL).toHaveLength(4));
   for (const [name, config] of ALL) {
     it(`${name} sets the release health-tool-widget@<git hash>`, () => {
       expect(config.define?.__SENTRY_RELEASE__).toBe(JSON.stringify(`health-tool-widget@${gitHash}`));
     });
   }
-});
-
-// US-12 AC33: the upload bundle is an ES module whose chunks sit beside it on the theme extension's CDN.
-// Vite's preload helper resolves a chunk's deps by `base`: "/" would ask the store's root for them.
-describe('the upload bundle resolves its chunks beside itself (US-12 AC33)', () => {
-  it('vite.config.upload.ts builds with a relative base', () => expect(upload.base).toBe('./'));
 });

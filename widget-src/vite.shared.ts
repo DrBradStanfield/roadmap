@@ -1,4 +1,4 @@
-import type { BuildOptions } from 'vite';
+import type { BuildOptions, Plugin } from 'vite';
 import { resolve } from 'path';
 import { execSync } from 'child_process';
 
@@ -43,5 +43,27 @@ export function iifeBuild(entry: string, name: string, file: string): BuildOptio
     },
     cssCodeSplit: false,
     sourcemap: 'hidden',
+  };
+}
+
+/** The storefront names each lazy chunk `health-plan-v2-<name>.js` (chunkFileNames in vite.config.shopify-prod.ts),
+ *  and a retry after a failed fetch asks for that name beside the entry (retryUrl; history-import.ts,
+ *  upload-import.ts, upload-entry.ts). A build that hashes its chunk names (Pages) writes each lazy chunk's real
+ *  file name over that literal, padded with spaces to the same length so the source maps still line up. */
+export function lazyChunkNames(): Plugin {
+  return {
+    name: 'lazy-chunk-names',
+    renderChunk(code, _chunk, _options, meta) {
+      let out = code;
+      for (const c of Object.values(meta.chunks)) {
+        if (!c.isDynamicEntry) continue;
+        const named = `health-plan-v2-${c.name}.js`;
+        const file = c.fileName.slice(c.fileName.lastIndexOf('/') + 1);
+        if (file.length > named.length) this.error(`${file} is longer than ${named}`);
+        const pad = ' '.repeat(named.length - file.length);
+        for (const q of ['"', "'"]) out = out.split(`${q}${named}${q}`).join(`${q}${file}${q}${pad}`);
+      }
+      return out === code ? null : { code: out, map: null };
+    },
   };
 }

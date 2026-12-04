@@ -13,6 +13,7 @@ import { planTopics, type PlanTopic, type TopicQuestions } from '@roadmap/health
 import type { UsSuggestion } from '@roadmap/health-core/us-products';
 import { UPLOAD_LABS_PLACEMENTS } from '@roadmap/health-core/product-events';
 import type { UploadOpen } from './UploadModal';
+import { UPLOAD_INTENT } from '../lib/upload-loader';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { StatTile } from '@roadmap/health-core/stat-tiles';
 import { DocumentLightbox } from './DocumentLightbox';
@@ -180,7 +181,7 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
     // "Upload labs" on the right of three headings (US-73 AC14, Brad's words 2026-11-23), naming its heading.
     const placement = UPLOAD_LABS_PLACEMENTS.find(word => word === id);
     const upload = placement && setShowUploadModal && (
-      <button type="button" className="mh-head-text-btn" onClick={e => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal({ opener: e.currentTarget }); }}>Upload labs</button>
+      <button type="button" className="mh-head-text-btn" {...UPLOAD_INTENT} onClick={e => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal({ opener: e.currentTarget }); }}>Upload labs</button>
     );
     return (
       <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`} ref={id === 'supplements' ? plan.supplementsRef : undefined}>

@@ -17,7 +17,9 @@ import { sha256Blob } from '../lib/archive-payloads';
 import { saveUpload } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import { findAllReviewValues, findReviewValue, notSaved, reasonFor } from '../testing/import-review';
+import { uploadStub } from '../testing/upload-stub';
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));
 vi.mock('../lib/roadmap-data', () => ({ recordFileSync: vi.fn(() => null), saveUpload: vi.fn(), uploadKnownIndex: vi.fn(() => new Map()), isLegacyUpload: vi.fn(() => false), getDocumentArchiveMode: vi.fn(() => 'cloud'), getLpaUnit: vi.fn(), setLpaUnit: vi.fn(), getEraseIdentity: vi.fn(() => ''), getShownErase: vi.fn(() => '') }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn(), PROXY_PATH: '/apps/synthetic', parseJsonResponse: vi.fn() }));
@@ -66,7 +68,7 @@ beforeEach(() => {
   // The shared Save's own counts are its tests' (storage/roadmap-store-upload-save.test.ts): here it lands.
   vi.mocked(saveUpload).mockResolvedValue({ ok: true, outcome: { values: 1, documents: 0, archived: 0, unstored: 0 }, added: [] });
   extractFromPdf.mockImplementation(async (f: File) => pages(f.name));
-  Object.assign(window, { HealthUpload: { ...UPLOAD_ENGINE,
+  Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE,
     extractFromPdf,
     isPdf: (f: File) => f.name.endsWith('.pdf'),
     isZip: () => false,
@@ -298,7 +300,7 @@ describe('US-12 AC10: one count-only upload_outcome per run', () => {
 
 const zip = (name: string) => new File(['x'], name, { type: 'application/zip' });
 function zipBundle(getZipEntries: (f: File) => Promise<unknown[]>) {
-  Object.assign((window as unknown as { HealthUpload: object }).HealthUpload, { isZip: (f: File) => f.name.endsWith('.zip'), getZipEntries });
+  Object.assign(uploadStub.api!, { isZip: (f: File) => f.name.endsWith('.zip'), getZipEntries });
 }
 
 describe('US-12 AC9: a ZIP that gives no files is named too', () => {
@@ -579,7 +581,7 @@ describe('US-12 AC13: a .docx is read in the browser and sent as text', () => {
   it('reads a .docx the browser calls a ZIP as a .docx, never unzips it', async () => {
     docxToText.mockResolvedValue(docxText('Ferritin | 85'));
     const getZipEntries = vi.fn(async () => []);
-    Object.assign((window as unknown as { HealthUpload: object }).HealthUpload, { isZip: (f: File) => f.type === 'application/zip', getZipEntries });
+    Object.assign(uploadStub.api!, { isZip: (f: File) => f.type === 'application/zip', getZipEntries });
     render_(); pick(new File(['x'], 'baseline.docx', { type: 'application/zip' }));
     await findReviewValue('3.9');
     expect(getZipEntries).not.toHaveBeenCalled();

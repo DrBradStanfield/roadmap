@@ -20,7 +20,7 @@ const using = (pattern: RegExp) => prod.filter(({ text }) => pattern.test(text))
 
 const ALLOWED: Array<[string, RegExp, string[]]> = [
   ['dangerouslySetInnerHTML', /dangerouslySetInnerHTML/, ['widget-src/src/components/ChatMessageBubble.tsx', 'widget-src/src/components/DocumentLightbox.tsx']],
-  ["createElement('script')", /createElement\(\s*['"`]script['"`]/i, ['widget-src/src/lib/upload-bundle.ts', 'widget-src/src/storage/drive-gis.ts']],
+  ["createElement('script')", /createElement\(\s*['"`]script['"`]/i, ['widget-src/src/storage/drive-gis.ts']],
   ['document.write', /document\.write/, ['widget-src/src/components/PlanPdf.tsx']],
   ['.innerHTML = / .outerHTML =', /\.(?:inner|outer)HTML\s*\+?=(?!=)/, []],
   ['insertAdjacentHTML', /insertAdjacentHTML/, []],

@@ -13,7 +13,9 @@ import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { trackProductEvent } from '../lib/server-api';
 import { findReviewValue, reasonFor } from '../testing/import-review';
 import { UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
+import { uploadStub } from '../testing/upload-stub';
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));
 vi.mock('../lib/roadmap-data', () => ({ recordFileSync: vi.fn(() => null), saveUpload: vi.fn(), uploadKnownIndex: vi.fn(() => new Map()), isLegacyUpload: vi.fn(() => false), getDocumentArchiveMode: vi.fn(() => 'cloud'), getLpaUnit: vi.fn(), setLpaUnit: vi.fn(), getEraseIdentity: vi.fn(() => ''), getShownErase: vi.fn(() => '') }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
@@ -38,7 +40,7 @@ beforeEach(() => {
     const next = badAnswers.shift() ?? serverError;
     return next === 'pending' ? new Promise<Import>(() => {}) : Promise.resolve(next);
   });
-  Object.assign(window, { HealthUpload: { ...UPLOAD_ENGINE, extractFromPdf: vi.fn(async (f: File) => ({ pages: [{ type: 'text', content: await f.text() }], truncated: false })), isPdf: () => true, isZip: () => false, isImage: () => false } });
+  Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE, extractFromPdf: vi.fn(async (f: File) => ({ pages: [{ type: 'text', content: await f.text() }], truncated: false })), isPdf: () => true, isZip: () => false, isImage: () => false } });
 });
 afterEach(cleanup);
 

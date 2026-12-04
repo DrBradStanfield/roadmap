@@ -1,8 +1,8 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { existsSync, readFileSync } from 'fs';
+import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { ASSETS_DIR, sharedResolve } from './vite.shared';
+import { sharedResolve } from './vite.shared';
 import { composePage, EMPTY_SHELL, localiseBradServer, renderAppBlock, stubResponse, themeShell, type ThemeShell } from './shopify-dev/storefront';
 
 // The Shopify-like localhost (`npm run dev:shopify`, port 5174). It runs the
@@ -20,8 +20,6 @@ import { composePage, EMPTY_SHELL, localiseBradServer, renderAppBlock, stubRespo
 
 const LIVE_PAGE = 'https://drstanfield.com/pages/roadmap';
 const BLOCK = resolve(__dirname, '../extensions/health-tool-widget/blocks/app-block.liquid');
-/** The upload bundle and its lazy PDF chunk (US-12 AC33), by fixed name. */
-const UPLOAD_FILES = new Set(['/health-upload.js', '/health-upload-pdf-extract.js']);
 
 let shell: Promise<ThemeShell> | null = null;
 /** Fetched once per server: the live theme changes rarely, and offline still works. */
@@ -59,18 +57,11 @@ export function shopifyDev(): Plugin {
           res.end(JSON.stringify(body));
           return;
         }
-        const uploadFile = UPLOAD_FILES.has(url.pathname) ? resolve(ASSETS_DIR, url.pathname.slice(1)) : null;
-        if (uploadFile && existsSync(uploadFile)) {
-          res.setHeader('Content-Type', 'text/javascript');
-          res.end(readFileSync(uploadFile));
-          return;
-        }
         if (url.pathname !== '/' && !url.pathname.startsWith('/pages/')) return next();
         try {
           const block = renderAppBlock(readFileSync(BLOCK, 'utf8'), {
             skipEmailGate: url.searchParams.get('skip_email_gate') === 'true',
             country: url.searchParams.get('country') ?? 'US',
-            uploadUrl: '/health-upload.js',
             entry: '/standalone/app.tsx',
           });
           const theme = url.searchParams.get('theme') === 'off' ? EMPTY_SHELL : await liveShell();
