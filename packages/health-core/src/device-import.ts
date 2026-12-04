@@ -27,6 +27,7 @@
  * wall-clock time labelled Z would show on the wrong day (review R1, 2026-10-21).
  */
 import { isActive } from './blood-tests';
+import { slotKeeps } from './merge-rows';
 import { isBloodTestKey } from './core-rows';
 import { isCalendarDay } from './measurement-history';
 import { measurementValueFault, newId, slotKey, stampUpdatedAt } from './record-edits';
@@ -134,7 +135,8 @@ export function importDeviceSamples(
   // a first import can carry years of readings.
   const measurements = [...file.measurements];
   const activeAt = new Map<string, number>();
-  measurements.forEach((row, i) => { if (isActive(row)) activeAt.set(slotKey('measurement', row.metricType, row.recordedAt), i); });
+  // A slot holding two active rows is the one merge keeps (US-07 AC30).
+  measurements.forEach((row, i) => { const key = slotKey('measurement', row.metricType, row.recordedAt); if (isActive(row) && slotKeeps(measurements[activeAt.get(key) ?? -1], row) === row) activeAt.set(key, i); });
   let height: DeviceSample | null = null;
 
   for (const reading of readingsOf(samples)) {
@@ -152,9 +154,11 @@ export function importDeviceSamples(
       continue;
     }
     // A pair is one systolic and one diastolic. Health shows only the half the
-    // person allowed, and half a reading is not a blood pressure.
+    // person allowed, and half a reading is not a blood pressure: a half with no pairId neither (US-02 AC16).
     const halves = reading.map((sample) => sample.metricType).sort().join();
-    if (typeof reading[0].pairId === 'string' && halves !== 'diastolic_bp,systolic_bp') { skip('invalid'); continue; }
+    if ((typeof reading[0].pairId === 'string' || reading[0].metricType.endsWith('_bp')) && halves !== 'diastolic_bp,systolic_bp') { skip('invalid'); continue; }
+    // Its halves on two calendar days would land as two lone halves: one reading is one day (US-02 AC16).
+    if (new Set(times.map((time) => (time as string).slice(0, 10))).size > 1) { skip('invalid'); continue; }
     // A blood test is no vital: it lives in `labValues` (US-66, one blood-test table), never here.
     if (reading.some((sample) => !(METRIC_TYPES as readonly string[]).includes(sample.metricType) || isBloodTestKey(sample.metricType)
       || measurementValueFault(sample.metricType, sample.value))) {

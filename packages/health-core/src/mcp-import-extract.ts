@@ -17,7 +17,6 @@ import {
   appendLabValue,
   appendMeasurement,
   type EditContext,
-  PRESSURE_ORDER_HALF,
   resolveRecordedAt,
   sameLabQuantity,
   slotIndex,
@@ -27,6 +26,7 @@ import {
   type EditRejection,
   validDay,
 } from './record-edits';
+import { isPairRefusal, PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
 import { CANONICAL_UNITS, unitSystemOf, type MetricType, type UnitSystem } from './units';
 import { getDisplayLabel } from './units-display';
@@ -301,7 +301,7 @@ export function prepareImport(
         value: { confidence: ImportCandidate['confidence']; question?: string; printedName?: string; comparator?: Comparator },
       ) => {
         const check = bundle.checked ? null : appendMeasurement(file, { metricType: metric, ...reported, recordedAt: own, now: ctx.now, latestDay });
-        if (check && !check.ok && check.reason !== 'slot-occupied' && check.message !== PRESSURE_ORDER_HALF) {
+        if (check && !check.ok && check.reason !== 'slot-occupied' && !isPairRefusal(check.message)) {
           unrecognized.push(`${label}: ${oneLine(check.message)}`);
           return;
         }
@@ -391,7 +391,8 @@ export function prepareImport(
   // own, else the halves held) can only form inverted pairs offers neither half
   // for that day, and says why. A report with any right-way-up pairing, and
   // another report's pair that day, stay offered; the commit judges the halves
-  // the user picks (`bulkAppendValues`).
+  // the user picks (`bulkAppendValues`). US-02 AC16: so is a report that read
+  // one half for a day holding neither, as half a reading.
   const isBp = (c: ImportCandidate) => c.kind === 'measurement' && c.metric.endsWith('_bp');
   const reportDay = (c: ImportCandidate) => `${c.sourceFileName}\u0000${dayOf(c.recordedAt)}`;
   const pairs = new Map<string, { file: string; day: string; systolic_bp: number[]; diastolic_bp: number[] }>();
@@ -403,11 +404,15 @@ export function prepareImport(
   const halves = (own: number[], metric: string, day: string) => (own.length ? own : [held.get(slotKey('measurement', metric, day))?.value]);
   const inverted = new Set([...pairs].filter(([, { day, systolic_bp, diastolic_bp }]) =>
     halves(systolic_bp, 'systolic_bp', day).every((s) => halves(diastolic_bp, 'diastolic_bp', day).every((d) => pressureInverted(s, d)))).map(([key]) => key));
+  const isHeld = (metric: string, day: string) => held.has(slotKey('measurement', metric, day));
+  const lone = new Set([...pairs].filter(([key, { day, systolic_bp, diastolic_bp }]) => !inverted.has(key)
+    && !systolic_bp.length !== !diastolic_bp.length && !isHeld('systolic_bp', day) && !isHeld('diastolic_bp', day)).map(([key]) => key));
   for (const key of inverted) unrecognized.push(`Blood pressure on ${pairs.get(key)!.day} in ${pairs.get(key)!.file}: ${PRESSURE_ORDER}`);
+  for (const key of lone) unrecognized.push(`Blood pressure on ${pairs.get(key)!.day} in ${pairs.get(key)!.file}: ${PRESSURE_NEEDS_BOTH}`);
   // A withheld candidate may be the one others name in sameDayAs: each slot's
   // first survivor takes its place, so every link resolves in the payload.
   const firstOf = new Map<string, string>();
-  const offered = candidates.filter((c) => !(isBp(c) && inverted.has(reportDay(c)))).map((c) => {
+  const offered = candidates.filter((c) => !(isBp(c) && (inverted.has(reportDay(c)) || lone.has(reportDay(c))))).map((c) => {
     const group = c.sameDayAs ?? c.id;
     const first = firstOf.get(group);
     if (!first) firstOf.set(group, c.id);

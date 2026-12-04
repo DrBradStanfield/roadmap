@@ -9,6 +9,7 @@ import { IMPORT_LIMITS } from './import-hints';
 import { IMPORT_REVIEW_TEXT, KIND_WORDS, plural } from './import-review';
 import { METRIC_LABELS } from './mappings';
 import { SHORT_MONTHS } from './record-time';
+import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import type { MeasurementRefusal } from './record-edits';
 import type { FailDetail } from './upload-failure';
 import type { FailReason, RunRefusal } from './upload-flow';
@@ -182,6 +183,8 @@ export const REFUSED_TEXT: Record<RunRefusal, string> = {
 export function measurementRefusalText({ metricType, reason, message }: Pick<MeasurementRefusal, 'metricType' | 'reason' | 'message'>): string | null {
   const label = Object.prototype.hasOwnProperty.call(METRIC_LABELS, metricType) ? METRIC_LABELS[metricType] : metricType;
   if (reason === 'unknown-metric') return `${label}: not a test the record knows, so it was not saved.`;
+  // Half a blood pressure (US-02 AC16): the approved words, alone.
+  if (message === PRESSURE_NEEDS_BOTH) return PRESSURE_NEEDS_BOTH;
   if (reason === 'invalid-value') return `${label}: the value was not a number the record can store, so it was not saved.`;
   // A blood pressure the wrong way up (US-02 AC8): no end of a range was missed.
   if (message === PRESSURE_ORDER) return `Blood pressure not saved: ${PRESSURE_ORDER[0].toLowerCase()}${PRESSURE_ORDER.slice(1)} Check the report, then enter it again.`;

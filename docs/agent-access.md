@@ -203,6 +203,13 @@ someone's medical history, or lose their data at the next device sync.
    the newest complete reading, both halves from one day: halves from different days are never
    combined, and a day holding one half is no reading, so it is not in `currentValues` and
    `read_record` does not mark it `current`.
+   **A blood pressure is both numbers (US-02 AC16, 2026-12-04).** No write may leave a day holding
+   one active half where it held none: a half alone, on a day holding no other half, is refused
+   (`invalid-value`, "A blood pressure needs both numbers."). Send both in one `add_measurement` call:
+   `metricType: "systolic_bp"`, the top number as `value`, the bottom as `diastolic` (`--diastolic`
+   in `edit-record add`). Adding the missing half of a day that holds one, correcting either half of
+   a pair, and correcting the only half of an older day are accepted. Writing the file yourself,
+   append both rows together.
 9. **Timestamps are ISO 8601, and never in the future.** Measurement/lab `createdAt`
    and document `addedAt` are immutable content identity, so load keeps them as
    written. A future measurement/lab `createdAt` can take its day slot; agents must

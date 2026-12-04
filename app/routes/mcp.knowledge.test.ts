@@ -43,9 +43,10 @@ const NOW = '2026-10-21T10:00:00.000Z';
  * Re-taken on purpose for US-32 AC50 and AC51 (annotations.title on every tool; only spec fields published; 2026-10-21), and for AC52 (sibling tools named in four descriptions; 2026-10-21), and for US-12 AC20
  * (read_record, get_plan and file_results say a `comparator` marks a lab limit; file_results takes one; 2026-11-02), and for US-66 AC11 (blood tests named as labValues rows; 2026-11-02), and for US-32 AC57 (read_record's documents and both reads'
  * folder.unimported labelled as data, not instructions, in their output schemas; 2026-11-03), and for US-35 AC20 (the import
- * answer's receiptFrom; 2026-12-03).
+ * answer's receiptFrom; 2026-12-03), and for US-02 AC16 (add_measurement's blood pressure sentence, `diastolic` in and
+ * `diastolicId` out; 2026-12-04).
  */
-const TOOLS_LIST_SHA256_BEFORE = '8cd59cf9544d09b433c5a81e3d55ec625be949af10832f3c521e33ba8dbf3725';
+const TOOLS_LIST_SHA256_BEFORE = 'e2b377b46d83d57fba40f803c3988e566b06d98e84c5c1b9cbe6f45800663f79';
 
 const NINE_TOOLS = [
   'read_record', 'get_plan', 'add_measurement', 'add_lab_values',

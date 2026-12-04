@@ -21,6 +21,13 @@ export function rowIsNewer(a: Pick<SlottableRow, 'id' | 'createdAt'>, b: Pick<Sl
   return a.id > b.id;
 }
 
+/** Of a slot's active row so far and the next, the one merge keeps (`rowIsNewer`, a missing createdAt
+ *  read as ''): every writer's slot pick. For blood pressure it is the row the plan and the rows read too
+ *  (`activeBySlot`, US-07 AC30); other metrics' plan reads `latestActivePerMetric`. */
+export function slotKeeps<R extends { id: string; createdAt?: string | null }>(held: R | undefined, row: R): R {
+  return !held || rowIsNewer({ id: row.id, createdAt: row.createdAt ?? '' }, { id: held.id, createdAt: held.createdAt ?? '' }) ? row : held;
+}
+
 /**
  * Content signature of an append-only row, EXCLUDING `id` (the field a second
  * writer may have reused) and any MONOTONIC field merged separately (`status`

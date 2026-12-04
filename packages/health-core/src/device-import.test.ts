@@ -52,10 +52,11 @@ describe('importDeviceSamples: filling empty days', () => {
     expect(again.skipped.known).toBe(1);
   });
 
+  // One reading, one pairId, as the app sends it: a half with none is invalid (US-02 AC16).
   it('imports both halves of a blood pressure reading', () => {
     const { file } = run(empty(), [
-      sample({ externalId: 'hk-sys', metricType: 'systolic_bp', value: 128 }),
-      sample({ externalId: 'hk-dia', metricType: 'diastolic_bp', value: 82 }),
+      sample({ externalId: 'hk-sys', metricType: 'systolic_bp', value: 128, pairId: 'p' }),
+      sample({ externalId: 'hk-dia', metricType: 'diastolic_bp', value: 82, pairId: 'p' }),
     ]);
     expect(file.measurements.map((row) => [row.metricType, row.value])).toEqual([['systolic_bp', 128], ['diastolic_bp', 82]]);
   });

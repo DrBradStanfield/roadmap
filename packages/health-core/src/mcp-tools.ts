@@ -14,6 +14,8 @@
 import { deadlineSignal } from './adapter';
 import { localDay } from './merge';
 import { appendLabValue, appendMeasurement, type EditContext, correctValue } from './record-edits';
+import { appendPressurePair } from './record-edits-pressure';
+import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import { type FileLabValue, type RoadmapFile } from './roadmap-file';
 import type { SyncManager } from './sync-manager';
 import { IMPORT_REFUSALS } from './import-hints';
@@ -73,20 +75,32 @@ function refusalAnswer(outcome: Exclude<ToolOutcome, { status: 'ok' }>): ToolAns
   return { text: outcome.text, isError: true, reason };
 }
 
-/** One core metric, SI canonical, validated by health-core. */
+/** The agent's next move when one blood pressure half comes alone (US-02 AC16). */
+const SEND_BOTH = ' Send both in one call: metricType systolic_bp, the top number as value and the bottom number as diastolic.';
+
+/** One core metric, SI canonical, validated by health-core; a blood pressure, both numbers at once (US-02 AC16). */
 export function addMeasurement(
   file: RoadmapFile,
   request: z.infer<typeof addMeasurementInput>,
   ctx: EditContext,
 ): ToolOutcome {
-  const result = appendMeasurement(file, { ...request, ...ctx });
-  if (!result.ok) return rejection(result);
-  const row = result.row;
+  const { diastolic, ...one } = request;
+  if (diastolic !== undefined && one.metricType !== 'systolic_bp') {
+    return { status: 'rejected', reason: 'invalid-value', text: 'diastolic goes with metricType systolic_bp, the top number as value. Nothing was written.' };
+  }
+  const result = diastolic === undefined
+    ? appendMeasurement(file, { ...one, ...ctx })
+    : appendPressurePair(file, { systolic: one.value, diastolic, unit: one.unit, recordedAt: one.recordedAt, ...ctx });
+  if (!result.ok) {
+    const refused = rejection(result);
+    return result.message === PRESSURE_NEEDS_BOTH ? { ...refused, text: refused.text + SEND_BOTH } : refused;
+  }
+  const [row, paired] = 'rows' in result ? result.rows : [result.row];
   return {
     status: 'ok',
     file: result.file,
-    text: describe('Added', [row]),
-    data: { id: row.id, metricType: 'metricType' in row ? row.metricType : row.metricName, ...rowValue(row) },
+    text: describe('Added', paired ? [row, paired] : [row]),
+    data: { id: row.id, metricType: 'metricType' in row ? row.metricType : row.metricName, ...rowValue(row), ...(paired ? { diastolicId: paired.id } : null) },
   };
 }
 
