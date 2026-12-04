@@ -102,7 +102,7 @@ describe('US-25 AC18c: the Edit the app sends (I-2 step 2)', () => {
 
   it('names every kind of the contract\'s Edit', () => {
     const kinds = new Set(SWIFT_EDITS.map((edit) => (edit as { kind: string }).kind));
-    expect([...kinds].sort()).toEqual(EDIT.options.map((option) => option.shape.kind.value).sort());
+    expect([...kinds].sort()).toEqual(EDIT.def.options.map((option) => option.shape.kind.def.values[0]).sort());
   });
 
   it('refuses an edit that is not JSON, names no kind, or has a field of the wrong type', () => {

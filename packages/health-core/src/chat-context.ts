@@ -69,6 +69,7 @@
  *     the plan's gating field names it lacks.
  * Every other key is dropped.
  */
+import * as z from './zod';
 import type { CreatinineDay, HealthInputs, SuggestionInputs } from './types';
 import { MEDICATION_ANSWERS } from './chat-edits';
 import type { UnitSystem } from './units';
@@ -235,7 +236,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
 
   const regraded = sanitized.limits;
   const inputs: Partial<HealthInputs> = {
-    ...(parsed.success ? parsed.data : healthInputSchema.partial().parse(sanitized)),
+    ...(parsed.success ? parsed.data : z.partial(healthInputSchema).parse(sanitized)),
     ...(regraded ? { limits: regraded } : {}),
   };
   const excludedFields = [...new Set([

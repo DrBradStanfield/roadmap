@@ -6,7 +6,7 @@
  * from here, their one import path (S-14), not from reminder-v2.server.
  */
 import * as Sentry from '@sentry/react-router';
-import * as z from '../../packages/health-core/src/zod';
+import * as z from '../../packages/health-core/src/zod-classic';
 import { REMINDER_CATEGORIES } from '../../packages/health-core/src/reminders';
 import { SCHEDULE_LABELS } from '../../packages/health-core/src/reminder-schedule';
 import { ISO_DATE } from '../../packages/health-core/src/measurement-history';

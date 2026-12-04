@@ -10,7 +10,7 @@ import { UNIT_DEFS } from './units';
 import { type McpRefusalReason } from './product-events';
 import { EXTRA_METRIC_NAMES } from './scrub-vocabulary';
 import { EMAIL_SOURCE, firstScrubbedValue } from './sentry-scrub';
-import * as z from './zod';
+import * as z from './zod-classic';
 import {
   FEEDBACK_REPO,
   MAX_FEEDBACK_URL_LENGTH,

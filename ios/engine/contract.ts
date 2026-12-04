@@ -15,7 +15,7 @@ import { flag, maybeCallback, maybeFlag, maybeText, nullableBytes, nullableText,
 /** How a door answers: JSON text now, a Promise, or a settle handle read with settledJson. */
 export type DoorKind = 'sync' | 'promise' | 'settle';
 /** One positional argument: its name in entry.ts and its wire type. */
-export type Arg = readonly [name: string, type: z.ZodType];
+export type Arg = readonly [name: string, type: z.ZodMiniType];
 
 export interface Door {
   kind: DoorKind;
@@ -23,7 +23,7 @@ export interface Door {
   /** What the door answers, in words: hashed for a contract door. */
   returns: string;
   /** The answer's wire type, for the generated Swift; left out (opaque text) until it is typed. */
-  result?: z.ZodType;
+  result?: z.ZodMiniType;
   /** Answers `answerOf` (I-10): `{ok: true, value}`, value the door's text, or FAILURE; never a throw.
    *  A promise door resolves it and never rejects; a settle door answers `{ok: true, value: ''}` or
    *  its failure, and `settledJson`'s text is the work's envelope, its value JSON (US-25 AC51). */
@@ -37,7 +37,7 @@ export interface Door {
 }
 
 // --- Edit: every change My health, Settings, the chat and Apple Health ask for -------------
-// Wire shapes only; `.meta({ id })` names one for the generated Swift (contract-swift.ts). A field
+// Wire shapes only; `z.meta({ id })` names one for the generated Swift (contract-swift.ts). A field
 // the engine checks with words of its own (units, alcohol, Lp(a)'s unit, a supplement's status,
 // the chat part) is plain text here, so those words stay the answer.
 
@@ -49,9 +49,9 @@ export const PRESSURE_EDIT = z.object({
   /** YYYY-MM-DD */
   day: z.string(),
   /** The user agreed to replace what the day holds: each changed half becomes a correction. */
-  replace: z.boolean().optional(),
+  replace: z.optional(z.boolean()),
   /** With `replace`: the ids of the day's active halves the user saw. Any other set refuses. */
-  seenIds: z.array(z.string()).optional(),
+  seenIds: z.optional(z.array(z.string())),
 });
 
 /** Medication and screening answers and a typed supplement (my-data-forms.ts, US-25 AC8). */
@@ -65,47 +65,47 @@ export const FORM_EDIT = z.discriminatedUnion('kind', [
 ]);
 
 /** A medication row as the chat's change and its Undo read it (health-core ChatMedicationRow). */
-const chatMedicationRow = z.object({ medicationKey: z.string(), drugName: z.string(), doseValue: z.number().nullable().default(null), doseUnit: z.string().nullable().default(null) })
-  .meta({ id: 'ChatMedicationRow' });
+const chatMedicationRow = z.object({ medicationKey: z.string(), drugName: z.string(), doseValue: z._default(z.nullable(z.number()), null), doseUnit: z._default(z.nullable(z.string()), null) })
+  .check(z.meta({ id: 'ChatMedicationRow' }));
 
 /** The chat's edits, as Swift passes them back to cloudEdit or applyEditJson (chat-edits.ts). */
 export const CHAT_EDIT = z.discriminatedUnion('kind', [
   /** One part ('medications' or 'review') of a reply's `proposedEdits`, exactly as the server sent
    *  them. `today`: the phone's day, YYYY-MM-DD. `seen`: the review preview's `seen`, passed back as it
    *  came; when the record no longer holds what the banner named, the review part is refused (US-67 AC3). */
-  z.object({ kind: z.literal('chatEdits'), part: z.string(), edits: z.unknown(), today: z.string(), seen: z.unknown().optional() }),
+  z.object({ kind: z.literal('chatEdits'), part: z.string(), edits: z.unknown(), today: z.string(), seen: z.optional(z.unknown()) }),
   /** The medications part's Undo: each row as it was, written in order (chatEditsPreview's `undo`). */
   z.object({ kind: z.literal('chatUndo'), medications: z.array(chatMedicationRow) }),
 ]);
 
 /** One reading from Apple Health (health-core DeviceSample): in SI, at an instant with its zone's offset.
  *  `pairId`: shared by the two halves of one blood pressure, which land together or not at all. */
-const healthSample = z.object({ externalId: z.string(), metricType: z.string(), value: z.number(), measuredAt: z.string(), pairId: z.string().optional() })
-  .meta({ id: 'HealthSample' });
+const healthSample = z.object({ externalId: z.string(), metricType: z.string(), value: z.number(), measuredAt: z.string(), pairId: z.optional(z.string()) })
+  .check(z.meta({ id: 'HealthSample' }));
 /** One Health Records resource as HealthKit gave it (health-core ClinicalRecordInput). */
-const healthRecord = z.object({ sourceId: z.string(), resourceType: z.string(), fhirVersion: z.string(), json: z.string() }).meta({ id: 'HealthRecord' });
+const healthRecord = z.object({ sourceId: z.string(), resourceType: z.string(), fhirVersion: z.string(), json: z.string() }).check(z.meta({ id: 'HealthRecord' }));
 
-const dose = { doseValue: z.number().nullable().optional(), doseUnit: z.string().nullable().optional() };
+const dose = { doseValue: z.optional(z.nullable(z.number())), doseUnit: z.optional(z.nullable(z.string())) };
 
 /** Every change the tab can ask for. Numbers are in the user's units. */
 export const EDIT = z.discriminatedUnion('kind', [
   z.object({
-    kind: z.literal('profile'), sex: z.enum(['male', 'female']).optional(), birthYear: z.number().optional(), birthMonth: z.number().optional(),
-    height: z.number().optional(), heightFeet: z.number().optional(), heightInches: z.number().optional(),
+    kind: z.literal('profile'), sex: z.optional(z.enum(['male', 'female'])), birthYear: z.optional(z.number()), birthMonth: z.optional(z.number()),
+    height: z.optional(z.number()), heightFeet: z.optional(z.number()), heightInches: z.optional(z.number()),
   }),
   PRESSURE_EDIT,
   /** 'si' or 'conventional'. */
   z.object({ kind: z.literal('units'), unitSystem: z.string() }),
   /** "Do you drink alcohol?" (US-60): set from the plan card or About you; null clears it. */
-  z.object({ kind: z.literal('alcohol'), alcohol: z.string().nullable() }),
+  z.object({ kind: z.literal('alcohol'), alcohol: z.nullable(z.string()) }),
   /** Lp(a)'s unit, written to the record as the web writes it (US-05 AC2). */
   z.object({ kind: z.literal('lpaUnit'), unit: z.string() }),
-  z.object({ kind: z.literal('add'), metric: z.string(), value: z.number(), day: z.string().optional() }),
+  z.object({ kind: z.literal('add'), metric: z.string(), value: z.number(), day: z.optional(z.string()) }),
   z.object({ kind: z.literal('correct'), id: z.string(), value: z.number() }),
   /** A medication's current state (US-06): the web's write, history row included. */
   z.object({ kind: z.literal('medication'), medicationKey: z.string(), drugName: z.string(), ...dose }),
   /** A supplement's current state; `status: 'stopped'` is the soft stop (US-06). */
-  z.object({ kind: z.literal('supplement'), supplementKey: z.string(), supplementName: z.string(), ...dose, status: z.string(), startedAt: z.string().optional() }),
+  z.object({ kind: z.literal('supplement'), supplementKey: z.string(), supplementName: z.string(), ...dose, status: z.string(), startedAt: z.optional(z.string()) }),
   /** Readings from Apple Health (US-25 AC13), in SI, each at an instant with its zone's offset:
    *  health-core's device-import decides what lands. */
   z.object({
@@ -114,34 +114,34 @@ export const EDIT = z.discriminatedUnion('kind', [
   }),
   /** Lab results from Health Records (US-72): health-core's health-records-import decides what lands. */
   z.object({ kind: z.literal('healthRecords'), records: z.array(healthRecord) }),
-  ...FORM_EDIT.options,
+  ...FORM_EDIT.def.options,
   /** A new value for a lab test the record holds, on a day, in the unit the sheet showed (US-25 AC25):
    *  health-core's `addLabValue`, the web's lab add too, named by its series key (`labSlotKey`). */
-  z.object({ kind: z.literal('labAdd'), series: z.string(), value: z.number(), day: z.string().optional(), unit: z.string().optional() }),
+  z.object({ kind: z.literal('labAdd'), series: z.string(), value: z.number(), day: z.optional(z.string()), unit: z.optional(z.string()) }),
   /** The add sheet's add (US-73 AC8): any test by name, in the unit typed, as the web's general add
    *  (AddLabTest.tsx). An engine before it knows no such kind, and the edit fails. */
-  z.object({ kind: z.literal('labAddName'), name: z.string(), value: z.number(), unit: z.string(), day: z.string().optional() }),
-  ...CHAT_EDIT.options,
-]).meta({ id: 'EngineEdit' });
+  z.object({ kind: z.literal('labAddName'), name: z.string(), value: z.number(), unit: z.string(), day: z.optional(z.string()) }),
+  ...CHAT_EDIT.def.options,
+]).check(z.meta({ id: 'EngineEdit' }));
 
 // --- Answers the app decodes (typed; every other door's answer is still opaque) -------------
 
 /** What a Health Records batch did (US-72), counts only. `undated` (AC18): of `notRead`, those
  *  with a bad date; optional, so an engine before it still decodes. */
-const healthRecordCounts = z.object({ added: z.int(), corrected: z.int(), withdrawn: z.int(), alreadyInRecord: z.int(), notRead: z.int(), undated: z.int().optional() })
-  .meta({ id: 'HealthRecordCounts' });
+const healthRecordCounts = z.object({ added: z.int(), corrected: z.int(), withdrawn: z.int(), alreadyInRecord: z.int(), notRead: z.int(), undated: z.optional(z.int()) })
+  .check(z.meta({ id: 'HealthRecordCounts' }));
 
 /** applyEditJson's and cloudEdit's value: the new record; a refusal is their FAILURE (I-10).
  *  `erase`: in the cloud, the erase the new record is at. */
 export const EDIT_OUTCOME = z.object({
-  ok: z.boolean(), record: z.string().optional(), erase: z.string().optional(), healthRecords: healthRecordCounts.optional(),
-}).meta({ id: 'EditOutcome' });
+  ok: z.boolean(), record: z.optional(z.string()), erase: z.optional(z.string()), healthRecords: z.optional(healthRecordCounts),
+}).check(z.meta({ id: 'EditOutcome' }));
 
 /** convertJson's answer: `value` unrounded, for an edit; `text` as the record shows it; `feetInches` for a height. */
 export const CONVERSION = z.object({
   value: z.number(), text: z.string(),
-  feetInches: z.object({ feet: z.int(), inches: z.int() }).meta({ id: 'HeightFeetInches' }).nullable(),
-}).meta({ id: 'UnitConversion' });
+  feetInches: z.nullable(z.object({ feet: z.int(), inches: z.int() }).check(z.meta({ id: 'HeightFeetInches' }))),
+}).check(z.meta({ id: 'UnitConversion' }));
 
 // --- Failure: one shape for every door's refusal or fault (I-10) -------------------------------
 // A door marked `envelope` answers it (bundle.ts). Each reason is one given today. `open`: a build
@@ -152,18 +152,18 @@ export const REFUSAL_REASON = z.enum([
   'phone-write', 'not-found', 'invalid-date', 'core-name', 'unknown-metric', 'core-metric', 'unknown-unit', 'future-date', 'not-active',
   'value-changed', 'invalid-platform', 'invalid-state', 'invalid-event', 'invalid-record', 'record-too-new', 'engine-error', 'invalid-originals',
   'not-saving', 'not-ready',
-]).meta({ id: 'RefusalReason', open: true });
+]).check(z.meta({ id: 'RefusalReason', open: true }));
 /** What went wrong with the cloud: the app says it in its own words (SyncProblem.swift). */
-export const CLOUD_REASON = z.enum(['sign-in', 'too-new', 'storage-full', 'unreachable', 'not-open', 'no-original']).meta({ id: 'CloudReason', open: true });
+export const CLOUD_REASON = z.enum(['sign-in', 'too-new', 'storage-full', 'unreachable', 'not-open', 'no-original']).check(z.meta({ id: 'CloudReason', open: true }));
 /** A fault; its `message` is for code, never shown. */
-export const FAILED_REASON = z.enum(['engine-error', 'invalid-record']).meta({ id: 'FailedReason', open: true });
+export const FAILED_REASON = z.enum(['engine-error', 'invalid-record']).check(z.meta({ id: 'FailedReason', open: true }));
 export const FAILURE = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('refused'), ok: z.literal(false), reason: REFUSAL_REASON, message: z.string(), existingId: z.string().optional() }),
+  z.object({ kind: z.literal('refused'), ok: z.literal(false), reason: REFUSAL_REASON, message: z.string(), existingId: z.optional(z.string()) }),
   z.object({ kind: z.literal('cloud'), ok: z.literal(false), reason: CLOUD_REASON, message: z.string() }),
   z.object({ kind: z.literal('failed'), ok: z.literal(false), reason: FAILED_REASON, message: z.string() }),
-]).meta({ id: 'EngineFailure' });
+]).check(z.meta({ id: 'EngineFailure' }));
 /** A door's answer once it carries the failure: its value, or why not. */
-export const answerOf = <T extends z.ZodType>(value: T) => z.union([z.object({ ok: z.literal(true), value }), FAILURE]);
+export const answerOf = <T extends z.ZodMiniType>(value: T) => z.union([z.object({ ok: z.literal(true), value }), FAILURE]);
 export type RefusalReason = z.infer<typeof REFUSAL_REASON>;
 
 export type Edit = z.infer<typeof EDIT>;

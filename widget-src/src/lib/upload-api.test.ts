@@ -3,7 +3,7 @@
  * failed answer is read (health-core upload-failure.ts). Synthetic fixtures only.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import * as z from '../../../packages/health-core/src/zod';
+import * as z from '../../../packages/health-core/src/zod-classic';
 import { checkLabImportQuota, labImport } from './upload-api';
 import { labImportPageSchema, labImportRequestSchema } from '../../../packages/health-core/src/validation';
 

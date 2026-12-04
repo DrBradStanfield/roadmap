@@ -74,22 +74,22 @@ const receivedEdit = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('field'),
     field: z.enum(EDITABLE_FIELDS as unknown as [EditableField, ...EditableField[]]),
-    displayValue: z.number().finite(),
+    displayValue: z.number(),
     unitSystem: z.enum(['si', 'conventional']),
-    date: z.string().refine(isCalendarDay).nullable(),
+    date: z.nullable(z.string().check(z.refine(isCalendarDay))),
   }),
   z.object({
     kind: z.literal('medication'),
     medicationKey: z.enum(MEDICATION_KEYS),
-    drugName: z.string().min(1).max(64),
-    doseValue: z.number().positive().finite().nullable(),
-    doseUnit: z.string().max(16).nullable(),
+    drugName: z.string().check(z.minLength(1), z.maxLength(64)),
+    doseValue: z.nullable(z.number().check(z.positive())),
+    doseUnit: z.nullable(z.string().check(z.maxLength(16))),
   }),
   z.object({
     kind: z.literal('profile'),
-    sex: z.enum(['male', 'female']).nullable(),
-    heightCm: z.number().finite().nullable(),
-  }).refine(p => p.sex !== null || p.heightCm !== null),
+    sex: z.nullable(z.enum(['male', 'female'])),
+    heightCm: z.nullable(z.number()),
+  }).check(z.refine(p => p.sex !== null || p.heightCm !== null)),
 ]);
 const KINDS: readonly string[] = ['field', 'medication', 'profile'];
 

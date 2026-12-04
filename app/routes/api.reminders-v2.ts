@@ -1,5 +1,5 @@
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
-import * as z from '../../packages/health-core/src/zod';
+import * as z from '../../packages/health-core/src/zod-classic';
 import { createRateLimiter, DAY_MS } from '../lib/rate-limiter';
 import { ALLOWED_ORIGINS, BODY_TOO_LARGE, corsHeaders, parseSimpleRequestJson } from '../lib/local-first-route.server';
 import { clientKey, hashedKey, type IpKey, type PlainKey } from '../lib/ip-key.server';

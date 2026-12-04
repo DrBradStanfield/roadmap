@@ -36,7 +36,7 @@ import { importHint, refusedNote } from './import-hints';
 import { LAB_ARCHIVE_TITLE } from './document-path';
 import { isAlreadyImported, type ImportedMatch } from './import-documents';
 import { DOCUMENT_TYPES, type DocumentType, PRESSURE_ORDER, pressureInverted } from './validation';
-import * as z from './zod';
+import * as z from './zod-classic';
 import { isReadableRow } from './readable-rows';
 import { importFileOutput } from './mcp-tool-outputs';
 import {

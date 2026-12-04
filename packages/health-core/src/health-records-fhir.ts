@@ -23,21 +23,21 @@ const FROM_PANEL = /^DiagnosticReport\/([A-Za-z0-9\-.]{1,64})#([A-Za-z0-9\-.]{1,
 const MAX_JSON = 1_000_000;
 
 const input = z.object({
-  sourceId: z.string().min(1).max(512).refine((s) => !s.includes('#')),
+  sourceId: z.string().check(z.minLength(1), z.maxLength(512), z.refine((s) => !s.includes('#'))),
   // A US lab can file a panel as one DiagnosticReport whose results are contained Observations.
   resourceType: z.enum(['Observation', 'DiagnosticReport']),
-  fhirVersion: z.string().regex(FHIR_VERSIONS),
-  json: z.string().max(MAX_JSON),
+  fhirVersion: z.string().check(z.regex(FHIR_VERSIONS)),
+  json: z.string().check(z.maxLength(MAX_JSON)),
 });
 
 /** The parts of a Quantity this reads; DSTU2 and R4 spell it the same way. */
 export const quantity = z.object({
-  value: z.number().finite().optional(),
-  unit: z.string().max(100).optional(),
-  code: z.string().max(100).optional(),
-  system: z.string().max(500).optional(),
+  value: z.optional(z.number()),
+  unit: z.optional(z.string().check(z.maxLength(100))),
+  code: z.optional(z.string().check(z.maxLength(100))),
+  system: z.optional(z.string().check(z.maxLength(500))),
   // DSTU2: < <= >= >. R4 adds 'ad' (sufficient to achieve), which is no bound.
-  comparator: z.string().max(4).optional(),
+  comparator: z.optional(z.string().check(z.maxLength(4))),
 });
 
 /**
@@ -47,27 +47,28 @@ export const quantity = z.object({
  * not listed is dropped; a reference range in a shape this cannot read is
  * dropped too, never the result.
  */
-const meta = z.object({ versionId: z.string().max(64).optional(), lastUpdated: z.string().max(64).optional() });
+const meta = z.object({ versionId: z.optional(z.string().check(z.maxLength(64))), lastUpdated: z.optional(z.string().check(z.maxLength(64))) });
 /** A date that is there but cannot be read is kept as '' (AC18): present, so the date chosen
  *  before it is still the one judged, and unreadable, so the result is undated, never re-dated.
  *  JSON null is absent, not malformed: the next date is used. */
-const absentIfNull = <T extends z.ZodType>(schema: T) => z.preprocess((v) => v ?? undefined, schema.optional());
-const date = absentIfNull(z.string().max(64).catch(''));
+const absentIfNull = <T extends z.ZodMiniType>(schema: T) =>
+  z.pipe(z.transform<unknown, unknown>((v) => v ?? undefined), z.optional(schema));
+const date = absentIfNull(z.catch(z.string().check(z.maxLength(64)), ''));
 // effective[x] as a period: its start is the draw (the collection began then).
-const period = absentIfNull(z.object({ start: date }).catch({ start: '' }));
+const period = absentIfNull(z.catch(z.object({ start: date }), { start: '' }));
 
 const observation = z.object({
   resourceType: z.literal('Observation'),
-  id: z.string().regex(FHIR_ID),
-  meta: meta.optional().catch(undefined),
-  status: z.string().max(32),
-  code: z.object({ coding: z.array(z.object({ system: z.string().optional(), code: z.string().optional() })).optional() }),
-  valueQuantity: quantity.optional(),
+  id: z.string().check(z.regex(FHIR_ID)),
+  meta: z.catch(z.optional(meta), undefined),
+  status: z.string().check(z.maxLength(32)),
+  code: z.object({ coding: z.optional(z.array(z.object({ system: z.optional(z.string()), code: z.optional(z.string()) }))) }),
+  valueQuantity: z.optional(quantity),
   effectiveDateTime: date,
   effectivePeriod: period,
   // The release, close to the draw: Apple's sample DSTU2 results carry only this (AC3).
   issued: date,
-  referenceRange: z.array(z.object({ low: quantity.optional(), high: quantity.optional() })).optional().catch(undefined),
+  referenceRange: z.catch(z.optional(z.array(z.object({ low: z.optional(quantity), high: z.optional(quantity) }))), undefined),
 });
 export type Observation = z.infer<typeof observation>;
 
@@ -79,16 +80,16 @@ export type Observation = z.infer<typeof observation>;
  */
 const report = z.object({
   resourceType: z.literal('DiagnosticReport'),
-  id: z.string().regex(FHIR_ID),
+  id: z.string().check(z.regex(FHIR_ID)),
   // Strict, no `.catch`: a result takes its version from its report, so a malformed one dropped
   // would lose it. The whole report is not read. A bad date is kept as '' (`date`, AC18).
-  meta: meta.optional(),
-  status: z.string().max(32),
+  meta: z.optional(meta),
+  status: z.string().check(z.maxLength(32)),
   effectiveDateTime: date,
   effectivePeriod: period,
   issued: date,
-  contained: z.array(z.unknown()).max(10_000).optional().catch(undefined),
-  result: z.array(z.object({ reference: z.string().max(200).optional() }).catch({})).max(10_000).optional().catch(undefined),
+  contained: z.catch(z.optional(z.array(z.unknown()).check(z.maxLength(10_000))), undefined),
+  result: z.catch(z.optional(z.array(z.catch(z.object({ reference: z.optional(z.string().check(z.maxLength(200))) }), {})).check(z.maxLength(10_000))), undefined),
 });
 type Report = z.infer<typeof report>;
 

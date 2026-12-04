@@ -24,63 +24,64 @@ import { UPLOAD_READERS } from './upload-rules';
 import type { UploadEffect, UploadEvent, UploadState } from './upload-flow';
 
 const text = z.string();
-export const maybeText = z.string().nullable();
-const count = z.number().int().nonnegative();
+export const maybeText = z.nullable(z.string());
+const count = z.number().check(z.int(), z.nonnegative());
 export const platform = z.enum(['web', 'phone']);
-const reader = z.enum(UPLOAD_READERS).optional();
-const comparator = z.enum(COMPARATORS).optional();
-const day = { recordedAt: text.optional(), printedMonth: text.optional() };
+const reader = z.optional(z.enum(UPLOAD_READERS));
+const comparator = z.optional(z.enum(COMPARATORS));
+const day = { recordedAt: z.optional(text), printedMonth: z.optional(text) };
 const confidence = z.enum(['high', 'medium', 'low']);
 
 // --- The server's read (lab-extraction.ts UnifiedExtractionResult, as forWidget answers it) ---------
 // Each row's shape is pinned strict to its type, then read loose, so a field a newer server adds passes.
 const VALUE = z.object({
   metric: text, valueSI: z.number(), displayValue: z.number(), displayUnit: text, displaySystem: z.enum(UNIT_SYSTEMS),
-  confidence, question: text.optional(), printedName: text.optional(), ...day, unitGuessed: z.literal(true).optional(), comparator,
+  confidence, question: z.optional(text), printedName: z.optional(text), ...day, unitGuessed: z.optional(z.literal(true)), comparator,
 });
 const ADDITIONAL = z.object({
-  name: text, value: z.number(), unit: text, referenceLow: z.number().nullable().optional(), referenceHigh: z.number().nullable().optional(),
-  printedName: text.optional(), ...day, comparator, confidence: confidence.optional(), question: text.optional(),
+  name: text, value: z.number(), unit: text, referenceLow: z.optional(z.nullable(z.number())), referenceHigh: z.optional(z.nullable(z.number())),
+  printedName: z.optional(text), ...day, comparator, confidence: z.optional(confidence), question: z.optional(text),
 });
 const REFUSED = z.object({ metric: text, value: z.number(), unit: text, reason: text, ...day });
 const DOCUMENT = z.object({
-  classification: text, title: text, documentDate: maybeText, contentMarkdown: text, summary: text.optional(), metadata: z.record(z.string(), z.unknown()),
+  classification: text, title: text, documentDate: maybeText, contentMarkdown: text, summary: z.optional(text), metadata: z.record(z.string(), z.unknown()),
 });
-const loose = <S extends z.ZodRawShape>(o: z.ZodObject<S>) => z.looseObject(o.shape);
+const loose = <S extends z.core.$ZodShape>(o: z.ZodMiniObject<S>) => z.looseObject(o.shape);
 /** The server's read, checked where it enters (an `answered` event, a stream's last line, a stored state). */
-export const UPLOAD_EXTRACTION = z.looseObject({
+export const UPLOAD_EXTRACTION = z.pipe(z.looseObject({
   classification: text,
   reportDate: maybeText,
   values: z.array(loose(VALUE)),
   additionalValues: z.array(loose(ADDITIONAL)),
   // A read with nothing unrecognised may leave it out (lab-extraction.ts unifiedResultSchema).
-  unrecognized: z.array(text).optional(),
-  document: loose(DOCUMENT).nullable(),
-  droppedValueCount: count.optional(),
+  unrecognized: z.optional(z.array(text)),
+  document: z.nullable(loose(DOCUMENT)),
+  droppedValueCount: z.optional(count),
   // `reason` stays text: an older server may send a word this build does not know (unreadLines).
-  unreadValues: z.array(z.looseObject({ name: text, reason: text, recordedAt: text.optional() })).optional(),
-  refusedValues: z.array(loose(REFUSED)).optional(),
-}).transform((x) => x as unknown as UnifiedExtractionResult);
+  unreadValues: z.optional(z.array(z.looseObject({ name: text, reason: text, recordedAt: z.optional(text) }))),
+  refusedValues: z.optional(z.array(loose(REFUSED))),
+}), z.transform((x) => x as unknown as UnifiedExtractionResult));
 
 // --- The machine (upload-flow.ts) --------------------------------------------------------------
 const strict = z.strictObject;
 /** A core value's unit as typed (cell-unit.ts `CellUnit`), null for a lab. */
-const cellUnit = z.enum([...UNIT_SYSTEMS, ...LPA_UNITS]).nullable();
-const documentFix = strict({ title: text.optional(), kind: text.optional(), date: maybeText.optional() });
+const cellUnitWord = z.enum([...UNIT_SYSTEMS, ...LPA_UNITS]);
+const cellUnit = z.nullable(cellUnitWord);
+const documentFix = strict({ title: z.optional(text), kind: z.optional(text), date: z.optional(maybeText) });
 /** The web's letter also takes the screening box's tick (upload-screening.ts); the phone's never does. */
-const webDocumentFix = documentFix.extend({ screening: z.boolean().optional() });
+const webDocumentFix = z.extend(documentFix, { screening: z.optional(z.boolean()) });
 const choices = strict({
   ticks: z.record(z.string(), z.boolean()), testDay: maybeText, previousDay: maybeText,
   replace: z.record(z.string(), z.string()), edits: z.record(z.string(), z.number()), document: webDocumentFix,
-  columnDays: z.record(z.string(), z.string()).optional(), typed: z.record(z.string(), strict({ text: z.string(), unit: cellUnit })).optional(),
-  editUnits: z.record(z.string(), cellUnit.unwrap()).optional(),
+  columnDays: z.optional(z.record(z.string(), z.string())), typed: z.optional(z.record(z.string(), strict({ text: z.string(), unit: cellUnit }))),
+  editUnits: z.optional(z.record(z.string(), cellUnitWord)),
 });
 const failReason = z.enum(['unreadable', 'bytesUnreadable', 'zipUnreadable', 'zipEmpty', 'timeout', 'busy', 'dailyLimit', 'declined', 'tooLong', 'server', 'network', 'keyRefused', 'noCredit', 'keyRateLimit', 'noKey', 'appRefused', 'tooLarge', 'cannotAttest', 'attestFailed']);
 /** An App Attest step or code: a short word, nothing else from the error (US-52 AC7e). */
-export const ATTEST_PART = z.string().regex(/^[A-Za-z0-9_-]{1,24}$/);
+export const ATTEST_PART = z.string().check(z.regex(/^[A-Za-z0-9_-]{1,24}$/));
 /** upload-failure.ts FailDetail: the server's own words, as text; the App Attest step and code; or how the request failed. */
 export const NETWORK_FAILURE = z.enum(NETWORK_FAILURES);
-const failDetail = z.union([strict({ message: z.string().min(1).max(GATE_WORDS_MAX) }), strict({ stage: ATTEST_PART, code: ATTEST_PART }),
+const failDetail = z.union([strict({ message: z.string().check(z.minLength(1), z.maxLength(GATE_WORDS_MAX)) }), strict({ stage: ATTEST_PART, code: ATTEST_PART }),
   strict({ network: NETWORK_FAILURE })]);
 const runRefusal = z.enum(['dailyLimit', 'noKey', 'server']);
 const status = z.discriminatedUnion('s', [
@@ -95,36 +96,36 @@ const status = z.discriminatedUnion('s', [
   strict({ s: z.literal('ready'), attempt: count }),
   strict({ s: z.literal('sending'), attempt: count }),
   strict({ s: z.literal('read'), extraction: UPLOAD_EXTRACTION, choices }),
-  strict({ s: z.literal('failed'), reason: failReason, attempt: count, detail: failDetail.optional() }),
+  strict({ s: z.literal('failed'), reason: failReason, attempt: count, detail: z.optional(failDetail) }),
   strict({ s: z.literal('stopped') }),
 ]);
 const file = strict({
-  id: text, name: text, zip: text.optional(), bytes: z.number(), hash: maybeText, original: z.literal(false).optional(),
-  pages: strict({ count, truncated: z.boolean() }).nullable(), status,
+  id: text, name: text, zip: z.optional(text), bytes: z.number(), hash: maybeText, original: z.optional(z.literal(false)),
+  pages: z.nullable(strict({ count, truncated: z.boolean() })), status,
 });
 const pick = { platform, reader, run: count, files: z.array(file), started: text, firstRead: maybeText };
 const notSavedReason = z.enum(NOT_SAVED_REASONS);
-const reviewed = z.array(strict({ file: text, ref: text, lab: z.boolean() })).optional();
+const reviewed = z.optional(z.array(strict({ file: text, ref: text, lab: z.boolean() })));
 /** Every key a lab refusal can name (record-edits.ts bulkAppendValues): a catalogue entry's, or a core blood test's. */
 export const REFUSED_CODE_KEYS: ReadonlySet<string> = new Set<string>([...LAB_CATALOG.map((e) => e.key), ...METRIC_TYPES]);
 const outcome = strict({
-  values: count, documents: count, archived: count, unstored: count.optional(), skippedValues: count.optional(), skippedLabValues: count.optional(), screenings: count.optional(),
-  refused: z.array(z.union([strict({ label: text, reason: notSavedReason }), strict({ line: text })])).optional(),
+  values: count, documents: count, archived: count, unstored: z.optional(count), skippedValues: z.optional(count), skippedLabValues: z.optional(count), screenings: z.optional(count),
+  refused: z.optional(z.array(z.union([strict({ label: text, reason: notSavedReason }), strict({ line: text })]))),
   // Closed words only (US-12 AC6): a key the writer cannot emit or a unit that is no unit word is refused, so no value rides in one.
-  refusedCodes: z.array(z.union([
-    strict({ kind: z.literal('measurement'), reason: z.enum(MEASUREMENT_REFUSAL_REASONS), metricType: z.enum(METRIC_TYPES).optional() }),
-    strict({ kind: z.literal('lab'), key: text.refine((k) => REFUSED_CODE_KEYS.has(k)), reason: z.enum(['unit', 'value']), unit: text.refine((u) => u === LAB_UNIT_BLANK || isLabUnitWord(u)).optional() }),
-  ])).optional(),
+  refusedCodes: z.optional(z.array(z.union([
+    strict({ kind: z.literal('measurement'), reason: z.enum(MEASUREMENT_REFUSAL_REASONS), metricType: z.optional(z.enum(METRIC_TYPES)) }),
+    strict({ kind: z.literal('lab'), key: text.check(z.refine((k) => REFUSED_CODE_KEYS.has(k))), reason: z.enum(['unit', 'value']), unit: z.optional(text.check(z.refine((u) => u === LAB_UNIT_BLANK || isLabUnitWord(u)))) }),
+  ]))),
 });
 
 export const UPLOAD_STATE = z.discriminatedUnion('phase', [
   strict({ phase: z.literal('choosing'), platform, reader, run: count }),
   strict({ phase: z.literal('consent'), ...pick }),
   strict({ phase: z.literal('open'), ...pick }),
-  strict({ phase: z.literal('saving'), ...pick, attempt: count, reviewed, erase: text.optional() }),
+  strict({ phase: z.literal('saving'), ...pick, attempt: count, reviewed, erase: z.optional(text) }),
   strict({ phase: z.literal('saveFailed'), ...pick, attempt: count, message: text }),
   strict({ phase: z.literal('done'), ...pick, outcome }),
-  strict({ phase: z.literal('failed'), ...pick, refused: runRefusal.nullable() }),
+  strict({ phase: z.literal('failed'), ...pick, refused: z.nullable(runRefusal) }),
 ]);
 
 /** Strict branches: a change naming two kinds (a tick and a day) matches none and is refused. */
@@ -133,7 +134,7 @@ const phoneChanges = [
   strict({ testDay: maybeText }),
   strict({ previousDay: maybeText }),
   strict({ replace: text, correctsId: maybeText }),
-  strict({ edit: text, value: z.number().nullable() }),
+  strict({ edit: text, value: z.nullable(z.number()) }),
   strict({ document: documentFix }),
 ] as const;
 /** The changes the iPhone's page makes: its door takes no other (ios/engine/upload-doors.ts, US-13 AC24). */
@@ -144,22 +145,22 @@ const failure = z.enum(UPLOAD_FAILURES);
 
 /** Each event by its type, for a caller that sends some of them in a shape of its own (the doors' wire). */
 export const UPLOAD_EVENTS = {
-  picked: strict({ type: z.literal('picked'), files: z.array(strict({ id: text, name: text, bytes: z.number(), kind: z.enum(['file', 'zip']), original: z.literal(false).optional() })), needsConsent: z.boolean(), now: text }),
+  picked: strict({ type: z.literal('picked'), files: z.array(strict({ id: text, name: text, bytes: z.number(), kind: z.enum(['file', 'zip']), original: z.optional(z.literal(false)) })), needsConsent: z.boolean(), now: text }),
   consented: strict({ type: z.literal('consented') }),
   listed: strict({ type: z.literal('listed'), run: count, zip: text, members: z.array(strict({ id: text, name: text, bytes: z.number() })) }),
   zipFailed: strict({ type: z.literal('zipFailed'), run: count, zip: text }),
-  hashed: strict({ type: z.literal('hashed'), run: count, id: text, hash: text, known: strict({ as: z.enum(['document', 'labReport']), archiveOnly: z.boolean() }).nullable() }),
+  hashed: strict({ type: z.literal('hashed'), run: count, id: text, hash: text, known: z.nullable(strict({ as: z.enum(['document', 'labReport']), archiveOnly: z.boolean() })) }),
   hashFailed: strict({ type: z.literal('hashFailed'), run: count, id: text }),
   converted: strict({ type: z.literal('converted'), run: count, id: text, pages: count, truncated: z.boolean() }),
   convertFailed: strict({ type: z.literal('convertFailed'), run: count, id: text, reason: z.enum(['unreadable', 'timeout']) }),
   answered: strict({ type: z.literal('answered'), run: count, id: text, extraction: UPLOAD_EXTRACTION, legacy: z.boolean(), now: text }),
-  sendFailed: strict({ type: z.literal('sendFailed'), run: count, id: text, failure, detail: failDetail.optional() }),
+  sendFailed: strict({ type: z.literal('sendFailed'), run: count, id: text, failure, detail: z.optional(failDetail) }),
   runRefused: strict({ type: z.literal('runRefused'), run: count, reason: runRefusal }),
   retry: strict({ type: z.literal('retry'), id: text }),
   stop: strict({ type: z.literal('stop') }),
   chose: strict({ type: z.literal('chose'), id: text, change, now: text }),
   replacesLost: strict({ type: z.literal('replacesLost'), lost: z.array(strict({ id: text, ref: text })) }),
-  saveStarted: strict({ type: z.literal('saveStarted'), reviewed, erase: text.optional() }),
+  saveStarted: strict({ type: z.literal('saveStarted'), reviewed, erase: z.optional(text) }),
   saved: strict({ type: z.literal('saved'), run: count, attempt: count, outcome }),
   saveFailed: strict({ type: z.literal('saveFailed'), run: count, attempt: count, message: text }),
   close: strict({ type: z.literal('close') }),

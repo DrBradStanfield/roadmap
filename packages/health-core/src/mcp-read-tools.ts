@@ -11,7 +11,7 @@ import { resolveCoreMetricName } from './lab-extraction';
 import { computePlan, PlanError, planPayload } from './plan';
 import { CORE_BLOOD_UNITS, type RoadmapFile } from './roadmap-file';
 import { CANONICAL_UNITS } from './units';
-import type * as z from './zod';
+import type * as z from './zod-classic';
 import type { readRecordInput, ToolOutcome } from './mcp-tool-contract';
 
 /** Per-row sync bookkeeping and device identifiers: the merge's, never what the record says. */
