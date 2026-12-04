@@ -27,7 +27,7 @@ export interface SuggestionContext {
   /** An input in SI with no unit, or its limit's text. */
   readonly bare: (field: LimitField, value: number) => string;
   /** The plan's one lipid marker (ApoB > non-HDL > LDL-c), or null with no lipid on record. */
-  readonly lipidMarker: LipidMarker | null;
+  readonly lipidMarker: DeepReadonly<LipidMarker> | null;
 }
 
 /** Format a metric value with its display unit, e.g. "5.7%", "39 mmol/mol" or a limit's "< 39 mmol/mol" (US-12 AC20). */
