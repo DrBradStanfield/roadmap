@@ -1,6 +1,6 @@
 /**
  * Client-side .docx text extraction (US-12 AC13) using JSZip.
- * Bundled in health-upload.js (separate IIFE), NOT in main widget.
+ * Bundled in health-upload.js (an ES module, loaded on demand), NOT in main widget.
  *
  * A .docx is a ZIP of XML parts. The text a lab sheet holds is in
  * word/document.xml, with a report date often in a header. Each table row

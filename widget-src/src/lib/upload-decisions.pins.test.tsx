@@ -15,8 +15,7 @@ import { zipMemberName } from '@roadmap/health-core/lab-extraction';
 import { inFlight } from '@roadmap/health-core/upload-flow';
 import { MAX_FILE_SIZE, type FileNotice } from './upload-pipeline';
 import { getZipEntries } from './zip-extract';
-import { isZip } from './file-kinds';
-import { isPdf } from './pdf-extract';
+import { isPdf, isZip } from './file-kinds';
 import { isImage } from './image-resize';
 import { MAX_FILES } from '../hooks/useUploadFlow';
 import { FileNotices } from '../components/UploadNotices';
@@ -37,7 +36,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 /** The upload bundle with its real type checks and readers that only say they ran. */
 function fakeUpload(): HealthUploadAPI {
   return {
-    isPdf, isImage, isZip, getZipEntries,
+    isPdf, isImage, isZip, getZipEntries, loadPdfReader: async () => {},
     extractFromPdf: vi.fn(async () => ({ pages: [{ type: 'text' as const, content: 'x' }], truncated: false })),
     resizeImage: vi.fn(async () => 'b64'),
     docxToText: vi.fn(async () => ({ text: 'x', truncated: false, picturesOnly: false })),

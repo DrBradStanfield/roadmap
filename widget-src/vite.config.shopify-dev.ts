@@ -20,7 +20,8 @@ import { composePage, EMPTY_SHELL, localiseBradServer, renderAppBlock, stubRespo
 
 const LIVE_PAGE = 'https://drstanfield.com/pages/roadmap';
 const BLOCK = resolve(__dirname, '../extensions/health-tool-widget/blocks/app-block.liquid');
-const UPLOAD_BUNDLE = resolve(ASSETS_DIR, 'health-upload.js');
+/** The upload bundle and its lazy PDF chunk (US-12 AC33), by fixed name. */
+const UPLOAD_FILES = new Set(['/health-upload.js', '/health-upload-pdf-extract.js']);
 
 let shell: Promise<ThemeShell> | null = null;
 /** Fetched once per server: the live theme changes rarely, and offline still works. */
@@ -58,9 +59,10 @@ export function shopifyDev(): Plugin {
           res.end(JSON.stringify(body));
           return;
         }
-        if (url.pathname === '/health-upload.js' && existsSync(UPLOAD_BUNDLE)) {
+        const uploadFile = UPLOAD_FILES.has(url.pathname) ? resolve(ASSETS_DIR, url.pathname.slice(1)) : null;
+        if (uploadFile && existsSync(uploadFile)) {
           res.setHeader('Content-Type', 'text/javascript');
-          res.end(readFileSync(UPLOAD_BUNDLE));
+          res.end(readFileSync(uploadFile));
           return;
         }
         if (url.pathname !== '/' && !url.pathname.startsWith('/pages/')) return next();

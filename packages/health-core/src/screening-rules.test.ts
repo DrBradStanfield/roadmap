@@ -225,7 +225,7 @@ describe('US-06: A2-1 step 2, the screening-rules table', () => {
     expect(JSON.parse(JSON.stringify(SCREENING_RULES))).toEqual(SCREENING_RULES);
   });
 
-  // The option labels and the fixed notes have no second copy since step 3: SCREENING_OPTIONS and
+  // The option labels and the fixed notes have no second copy since step 3: screeningForm and
   // SCREENING_TEXT read them from the table. The golden pin (screening-rules.golden.json: constants
   // and forms, every option and note) is their guard.
 

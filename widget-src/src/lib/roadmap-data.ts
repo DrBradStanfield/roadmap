@@ -439,7 +439,7 @@ export async function getReportHtml(): Promise<{ success: boolean; html?: string
   const clone = clonePlanPanel();
   if (!clone) return { success: false, error: 'Your plan is still loading — try again in a moment.' };
   // link.href is already absolutized by the DOM, so styles resolve from the
-  // print window (document.write into about:blank breaks relative URLs).
+  // print window (HTML written into about:blank breaks relative URLs).
   const styles = [
     ...[...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map(
       (l) => `<link rel="stylesheet" href="${l.href}">`,
