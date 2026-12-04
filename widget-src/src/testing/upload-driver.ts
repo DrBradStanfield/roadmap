@@ -14,8 +14,6 @@ export interface Driven {
   /** Every state the run passed through, in order. */
   states: UploadState[];
   send: (event: UploadEvent) => void;
-  /** Each time the upload bundle or its PDF reader would not load, the error. */
-  bundleFailures: unknown[];
   /** The review's results and the notices, as the modal is handed them. */
   outcome: (cloud?: boolean) => ReturnType<typeof readOutcome>;
 }
@@ -25,7 +23,6 @@ export function drive(upload: HealthUploadAPI, files: File[]): Driven {
   let s: UploadState = initialUpload('web');
   const held = emptyHeld(1);
   const states: UploadState[] = [];
-  const bundleFailures: unknown[] = [];
   const port: UploadPort = {
     live: () => s,
     held: () => held,
@@ -37,8 +34,6 @@ export function drive(upload: HealthUploadAPI, files: File[]): Driven {
       for (const effect of step.effects) runEffect(port, effect);
     },
     prepare: async () => upload,
-    // As useUploadFlow.ts does, less the reporting.
-    bundleFailed: (run, err) => { bundleFailures.push(err); port.send({ type: 'runRefused', run, reason: 'server' }); },
     reads: new Map(),
     unitSystem: 'si',
     save: () => {},
@@ -48,5 +43,5 @@ export function drive(upload: HealthUploadAPI, files: File[]): Driven {
     return { id: `f${i}`, name: f.name, bytes: f.size, kind: isZip(f) ? 'zip' : 'file' };
   });
   port.send({ type: 'picked', files: picked, needsConsent: false, now: new Date().toISOString() });
-  return { state: () => s, held, states, bundleFailures, send: port.send, outcome: () => readOutcome(s, held) };
+  return { state: () => s, held, states, send: port.send, outcome: () => readOutcome(s, held) };
 }

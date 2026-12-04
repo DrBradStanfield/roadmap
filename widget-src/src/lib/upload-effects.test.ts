@@ -132,17 +132,17 @@ describe('US-12 AC1: progress counts a ZIP\'s members as each is read, never by 
   });
 });
 
-describe('US-12 AC33: a PDF inside a ZIP fetches the PDF reader before its read', () => {
-  it('a reader that will not load refuses the run as the bundle would; the member is never read', async () => {
-    vi.mocked(upload.getZipEntries).mockResolvedValueOnce([{ name: 'm1.pdf', entry: { async: async () => new Blob(['m1.pdf']) }, bytes: 6 }] as never);
+describe('US-12 AC33: the PDF reader, fetched before the run reads, fails at a member only as that file', () => {
+  it('a reader that fails at a ZIP member fails that member as unreadable; the run goes on and the other member is sent', async () => {
+    vi.mocked(upload.getZipEntries).mockResolvedValueOnce(['m1.pdf', 'm2.pdf'].map((name) => ({ name, entry: { async: async () => new Blob([name]) }, bytes: 6 })) as never);
     vi.mocked(upload.loadPdfReader).mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module'));
-    vi.mocked(upload.extractFromPdf).mockClear();
-    vi.mocked(upload.loadPdfReader).mockClear();
     const run = drive(upload, [new File(['zip'], 'scans.zip', { type: 'application/zip' })]);
-    await vi.waitFor(() => expect(run.state()).toMatchObject({ phase: 'failed', refused: 'server' }));
-    expect(upload.loadPdfReader).toHaveBeenCalledOnce();
-    expect(upload.extractFromPdf).not.toHaveBeenCalled();
-    expect(run.bundleFailures).toHaveLength(1);
+    await settle(1);
+    await vi.waitFor(() => expect(labImport).toHaveBeenCalledOnce());
+    const s = run.state();
+    expect(s.phase).toBe('open');
+    const statuses = s.phase === 'open' ? s.files.map((f) => f.status) : [];
+    expect(statuses).toEqual(expect.arrayContaining([expect.objectContaining({ s: 'failed', reason: 'unreadable' }), expect.objectContaining({ s: 'sending' })]));
   });
 });
 
