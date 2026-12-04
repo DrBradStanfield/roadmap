@@ -90,10 +90,11 @@ describe('US-52 AC13d: every stored file name is health-core\'s', () => {
 });
 
 describe('US-25 AC6b: a settled door marks words meant for the person (review R8)', () => {
+  // US-25 AC51: the settled answer is the envelope, a Refusal refused with its reason, any other failure failed.
   it('a Refusal settles as refused; any other failure does not', async () => {
     expect(await door(() => erasePhoneJson('[]', null, NOW, DEVICE)))
-      .toEqual({ ok: false, message: 'This file is not a health record.', refused: true });
-    expect(await door(() => erasePhoneJson('{"hello":1}', null, NOW, DEVICE))).toMatchObject({ ok: false, refused: false });
+      .toEqual({ kind: 'refused', ok: false, reason: 'invalid-record', message: 'This file is not a health record.' });
+    expect(await door(() => erasePhoneJson('{"hello":1}', null, NOW, DEVICE))).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record' });
   });
 });
 

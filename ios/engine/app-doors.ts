@@ -9,8 +9,9 @@ import type { ApiMedication } from '../../packages/health-core/src/mappings';
 import { derivePlanInputs } from '../../packages/health-core/src/plan';
 import { currentValueRows } from '../../packages/health-core/src/blood-tests';
 import type { RecordHost } from '../../packages/health-core/src/record-host';
-import { readView, Refusal } from './my-data';
+import { readView } from './my-data';
 import { checkArgs } from './contract';
+import { failureOf } from './failure';
 
 /** What the chat sends with a question (US-52 AC5): the widget's payload, built from the record. */
 export function chatContextJson(recordJson: string, nowIso: string, deviceId: string): string {
@@ -62,20 +63,20 @@ export function settle(work: Promise<unknown>): string {
   settled = null;
   work.then(
     (value) => { settled = JSON.stringify({ ok: true, value }); },
-    (error: unknown) => { settled = JSON.stringify({ ok: false, message: error instanceof Error ? error.message : 'failed', refused: error instanceof Refusal }); },
+    (error: unknown) => { settled = JSON.stringify(failureOf(error)); },
   );
   return '';
 }
 
 /**
- * The last async door's answer: `{ ok, value }` or `{ ok: false, message, refused }`,
- * `refused` when the message is a Refusal's words for the person.
+ * The last async door's answer as the envelope (US-25 AC51, I-10): `{ ok: true, value }`, or
+ * its failure (a Refusal refused, in its words for the person; anything else failed).
  * JavaScriptCore runs pending promise work before an API call returns, so it
- * is ready by the time Swift asks; `pending` means it was not.
+ * is ready by the time Swift asks; failed `pending` means it was not.
  */
 export function settledJson(): string {
   checkArgs('settledJson', arguments);
-  return settled ?? JSON.stringify({ ok: false, message: 'pending' });
+  return settled ?? JSON.stringify({ kind: 'failed', ok: false, reason: 'engine-error', message: 'pending' });
 }
 
 /** The live conversations, newest first. Settles to the summaries. */

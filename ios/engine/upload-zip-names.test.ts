@@ -2,7 +2,8 @@
 // old iPhone path and the web file it under, `zip/member` (health-core zipMemberName), for the legacy
 // match, the save's sourceFileName, the Files list and the failure lines. Synthetic names and text only.
 import { describe, expect, it } from 'vitest';
-import { fileNamesJson, uploadSaveJson, uploadStepJson, uploadViewJson } from './entry';
+import { fileNamesJson, uploadStepJson, uploadViewJson } from './entry';
+import { uploadSaveJson } from './upload-doors.test-helpers';
 import { NO_CHOICES } from '../../packages/health-core/src/upload-choices';
 import { createEmptyFile, type FileDocument, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 

@@ -91,6 +91,7 @@ describe('bridge contract (US-25 AC18)', () => {
   // with US-25 AC49's bridge move; the shared upload's five sync doors with AC50, the id kept: an
   // optional door's flag is not hashed, and no build is cut on 240ba281cc07e5e8 before the last
   // envelope step (ios/architecture.md D3's hard condition), so no build reads the old shape.
+  // The Save, a Promise door, with AC51's bridge move.
   const FROZEN_OPTIONAL_DOORS: Record<string, { args: string[]; call: unknown[]; shape?: unknown; bytes?: true; words?: string[]; envelope?: true }> = {
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
@@ -130,6 +131,7 @@ describe('bridge contract (US-25 AC18)', () => {
       args: ['stateJson', 'recordJson', 'erase', 'nowIso', 'deviceId', 'originalsJson', 'readOriginal'],
       call: [UPLOAD_SAVING, '', '', NOW, 'phone', '{}', () => null],
       shape: { ok: 'boolean', record: 'string', outcome: { values: 'number', documents: 'number', archived: 'number', unstored: 'number' } },
+      envelope: true, // US-25 AC51: the Promise resolves the envelope
     },
   };
   /** Where `answer` drops or retypes what `frozen` holds: [] when it holds at least the frozen shape. */
@@ -317,9 +319,10 @@ describe('bridge contract (US-25 AC18)', () => {
   // Moved 2026-12-04: the first lab import's three doors left the contract (US-52 AC20).
   // Moved 2026-12-04 again (US-25 AC49, I-10 step 2): the reads and edits answer the failure
   // envelope, and each contract door's wire and its answers' types are hashed.
-  it('the contract hashes to exactly the bridge id the app serves (240ba281cc07e5e8)', () => {
+  // Moved 2026-12-05 (US-25 AC51, I-10 step 4): documentSave and the settle doors answer it.
+  it('the contract hashes to exactly the bridge id the app serves (a0af84faa6a920eb)', () => {
     const bytes = readFileSync(join(__dirname, 'bridge-contract.json'));
-    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('240ba281cc07e5e8');
+    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('a0af84faa6a920eb');
     expect(contract.doors.screenJson.args).toEqual(['recordJson', 'nowIso', 'deviceId', 'unitsJson']);
     expect(optional.doors.screenJson.optionalArgs).toEqual(['isUS']);
   });

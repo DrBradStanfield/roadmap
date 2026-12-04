@@ -16,7 +16,10 @@ vi.mock('./cloud', () => ({
   commit: (at: unknown, file: unknown) => { cloud.commits.push([at, file]); return null; },
 }));
 const { oneDocumentSaveAtATime } = await import('./cloud-documents');
-const { uploadSaveRun } = await import('./upload-save-door');
+const { uploadSaveRun: door } = await import('./upload-save-door');
+const { failureOf } = await import('./failure');
+/** The Save as the envelope reads it (bundle.ts, US-25 AC51): its text, or its refusal's failure as JSON. */
+const uploadSaveRun = (...args: Parameters<typeof door>) => door(...args).catch((error: unknown) => JSON.stringify(failureOf(error)));
 
 /** A session as the door reads it: its record, its erase and a store that counts puts. */
 function session(name: string) {
