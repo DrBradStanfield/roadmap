@@ -23,8 +23,9 @@ struct ValueEntrySheet: View {
     /// A new test's unit, typed (US-73 AC8): Save waits for one.
     var typedUnit: Binding<String>?
     /// The value's input range in `unit` (`RecordStore.inputRange`): a typed "1,234" is the
-    /// one reading inside it; nil (a form's question) asks which was meant (US-02 AC7).
-    var range: ClosedRange<Double>?
+    /// one reading inside it; nil (a form's question) asks which was meant (US-02 AC7). Its
+    /// words show while a number past it is typed (US-02 AC19).
+    var range: MyData.InputRange?
 
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
@@ -65,7 +66,7 @@ struct ValueEntrySheet: View {
                             .onChange(of: typedUnit.wrappedValue) { SheetSave.send(&state, .wordsStale) }
                     }
                 } footer: {
-                    if let message = state.message ?? TypedNumber.question(text, range: range) {
+                    if let message = Self.footer(state.message, text: text, range: range, editing: focused) {
                         Text(message).foregroundStyle(.red)
                     } else if let current {
                         Text("Now \(current) \(unit)")
@@ -99,7 +100,16 @@ struct ValueEntrySheet: View {
 
     /// The typed number: either decimal mark, and nothing that is not read in full,
     /// so "3.4" on a German phone is 3.4, never 3.
-    private var number: Double? { TypedNumber.read(text, range: range) }
+    private var number: Double? { TypedNumber.read(text, range: range?.bounds) }
+
+    /// The red line under the box: a save's refusal, a comma to ask about, else the engine's range
+    /// words as the number is typed, as the web's Add box says them (US-02 AC19). They wait while
+    /// the box is being typed in and more digits could still bring the number in (AC9).
+    static func footer(_ refusal: String?, text: String, range: MyData.InputRange?, editing: Bool) -> String? {
+        if let words = refusal ?? TypedNumber.question(text, range: range?.bounds) { return words }
+        guard let range, let number = TypedNumber.read(text, range: range.bounds), let words = range.refusal(number) else { return nil }
+        return editing && TypedNumber.mayStillFit(text, min: range.min, max: range.max) ? nil : words
+    }
 
     private func submit() {
         guard let number else { return }
@@ -135,8 +145,9 @@ struct ValueEntrySheet: View {
 }
 
 extension ValueEntrySheet {
-    /// Reads a typed "1,234" against `range`, the value's input range in the sheet's unit (US-02 AC7).
-    func reads(in range: ClosedRange<Double>?) -> ValueEntrySheet {
+    /// Reads a typed "1,234" against `range`, the value's input range in the sheet's unit (US-02 AC7),
+    /// and says its words while a number past it is typed (US-02 AC19).
+    func reads(in range: MyData.InputRange?) -> ValueEntrySheet {
         var sheet = self
         sheet.range = range
         return sheet

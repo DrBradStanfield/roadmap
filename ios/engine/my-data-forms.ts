@@ -86,6 +86,9 @@ export interface HistoryRow {
    *  (US-12 AC20a, #922). The chart draws that half hollow, out of its line. */
   systolicLimit?: string;
   diastolicLimit?: string;
+  /** A blood pressure's halves as stored, unrounded; absent for a missing half (US-03 AC14). */
+  systolicValue?: number;
+  diastolicValue?: number;
   /** A blood pressure's active row ids, which a replace sends back as `seenIds`. */
   pairIds?: string[];
   /** A lab result printed as a limit (US-12 AC20): its bound in the row's unit, where the

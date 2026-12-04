@@ -38,3 +38,17 @@ export function acceptsTyped(text: string, field: TypedNumberField): boolean {
 export function refusesTypedChange(field: TypedNumberField, old: string, next: string): boolean {
   return !acceptsTyped(next, field) && acceptsTyped(old, field);
 }
+
+/** Whether a whole number still being typed could reach the range with more
+ *  digits ("19" on the way to 190), so its range error waits for the field to
+ *  be left (US-02 AC9). A number too big, or one no further digit can bring in
+ *  ("3" for a waist of 40 to 200 cm), is wrong already and says so at once.
+ *  The iPhone's copy (TypedNumber.mayStillFit) replays each case's `stillFits` (US-02 AC19). */
+export function mayStillFit(typed: string, min: number, max: number): boolean {
+  const n = Number(typed);
+  if (!/^\d+$/.test(typed) || n === 0) return false;
+  for (let lo = n * 10, span = 10; lo <= max; lo *= 10, span *= 10) {
+    if (lo + span - 1 >= min) return true;
+  }
+  return false;
+}

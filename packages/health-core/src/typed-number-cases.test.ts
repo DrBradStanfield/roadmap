@@ -9,7 +9,8 @@
  * table's hash, so a table regenerated without checking the phone fails here, in CI, which
  * runs no Swift. `accepts` is acceptsTyped per field, the keystroke rule
  * (TypedNumber.accepts on the phone replays it). Arabic-Indic texts read as their ASCII twins
- * in the shared reader (US-25 AC39).
+ * in the shared reader (US-25 AC39). `stillFits` is mayStillFit under each range (null: no
+ * range), whether a range error waits while more digits could fix it (US-02 AC9, AC19).
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift
  * port against each changed case (`git diff` the table), fix it or report the disagreement;
@@ -22,7 +23,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commaQuestion, parseLocalisedNumber } from './parseNumber';
 import { SUPPLEMENT_DOSE_REFUSED, isTypedSupplementDoseAllowed } from './supplement-dose';
-import { acceptsTyped, TYPED_NUMBER_FIELDS, type TypedNumberField } from './typed-number';
+import { acceptsTyped, mayStillFit, TYPED_NUMBER_FIELDS, type TypedNumberField } from './typed-number';
 
 const TEXTS = [
   // Plain decimals, either mark, and signs.
@@ -44,10 +45,12 @@ const TEXTS = [
   // US-25 AC39: Arabic-Indic and extended digits and the Arabic decimal mark read as ASCII; other scripts' digits do not.
   '\u0661\u0662\u066B\u0665', '\u06F1\u06F2\u066B\u06F5', '\u0661,\u0665', '\u0663.\u0664', ' \u0667 ', '-\u0661\u0662',
   '\u0661,\u0662\u0663\u0664', '\u0661,\u0662\u0663\u0664,\u0665\u0666\u0667', '\u06F8\u06F0', '\uFF15', '\u0967\u0968',
+  // US-02 AC9, AC19: a whole number on its way into a range waits; one no digit can bring in does not.
+  '1', '3', '4', '19', '300', '19.',
 ];
 
 const FIELDS = Object.keys(TYPED_NUMBER_FIELDS) as TypedNumberField[];
-const RANGES = [null, { min: 0, max: 22.6 }, { min: 0, max: 2000 }, { min: 10, max: 2650 }, { min: 20, max: 300 }, { min: 0.1, max: 30 }, { min: 0, max: 3000 }];
+const RANGES = [null, { min: 0, max: 22.6 }, { min: 0, max: 2000 }, { min: 10, max: 2650 }, { min: 20, max: 300 }, { min: 0.1, max: 30 }, { min: 0, max: 3000 }, { min: 40, max: 200 }];
 
 function generate() {
   const cases = TEXTS.map((text) => ({
@@ -56,6 +59,7 @@ function generate() {
     questions: RANGES.map((range) => (parseLocalisedNumber(text, range ?? undefined) === undefined ? commaQuestion(text) : null)),
     dose: isTypedSupplementDoseAllowed(text),
     accepts: Object.fromEntries(FIELDS.map((field) => [field, acceptsTyped(text, field)])),
+    stillFits: RANGES.map((range) => (range ? mayStillFit(text, range.min, range.max) : null)),
   }));
   return {
     reference: 'packages/health-core/src/typed-number.ts, parseNumber.ts, supplement-dose.ts',

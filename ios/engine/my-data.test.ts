@@ -530,11 +530,27 @@ describe('the number door (AC5, adversary R2)', () => {
   it('My data carries each metric\'s input range by unit, Lp(a) in its own three (US-02 AC7)', () => {
     const { inputRanges } = myData(newRecord(NOW, 'd', 'en-NZ', 'Pacific/Auckland'), NOW);
     // 45, not 44: 44 lbs is 19.96 kg, under the record's 20 kg floor (US-05 AC2b).
-    expect(inputRanges.weight).toEqual({ si: { min: 20, max: 300 }, conventional: { min: 45, max: 661 } });
+    expect(inputRanges.weight).toMatchObject({ si: { min: 20, max: 300 }, conventional: { min: 45, max: 661 } });
     expect(inputRanges.height.si).toEqual({ min: 50, max: 250 });
-    expect(inputRanges.triglycerides.conventional).toEqual({ min: 0, max: 2000, minExclusive: true }); // US-03 AC7: above 0, the record refuses 0
+    expect(inputRanges.triglycerides.conventional).toMatchObject({ min: 0, max: 2000, minExclusive: true }); // US-03 AC7: above 0, the record refuses 0
     expect(Object.keys(inputRanges.lpa).sort()).toEqual(['conventional', 'mg/L', 'mg/dL', 'nmol/L', 'si']);
-    expect(inputRanges.lpa['mg/L']).toEqual({ min: 0, max: 3000 });
+    expect(inputRanges.lpa['mg/L']).toEqual({ min: 0, max: 3000, above: 'Max 3000 mg/L', below: 'Min 0 mg/L' });
+  });
+
+  // US-02 AC19: the phone shows a typed number's range words while it is typed, so the view
+  // carries the words `add` and `correct` refuse it with, in each unit; none where they refuse nothing.
+  it('each range carries the words a typed number past it is refused with (US-02 AC19)', () => {
+    const file = newRecord(NOW, 'd', 'en-NZ', 'Pacific/Auckland');
+    const { inputRanges } = myData(file, NOW);
+    expect(inputRanges.weight.si).toEqual({ min: 20, max: 300, above: 'Max 300 kg', below: 'Min 20 kg' });
+    expect(inputRanges.weight.conventional).toMatchObject({ above: 'Max 661 lbs', below: 'Min 45 lbs' });
+    expect(inputRanges.ldl.si).toMatchObject({ minExclusive: true, below: 'Must be above 0 mmol/L' });
+    const refused = (edit: Parameters<typeof applyEdit>[1]) => { const o = applyEdit(file, edit, NOW); return o.ok ? null : o.message; };
+    expect(refused({ kind: 'add', metric: 'waist', value: 250, day: '2026-10-20' })).toBe(inputRanges.waist.si.above);
+    expect(refused({ kind: 'add', metric: 'weight', value: 3, day: '2026-10-20' })).toBe(inputRanges.weight.si.below);
+    // Height is a profile answer with its own words; PSA keeps the record's range and words.
+    expect(inputRanges.height.si).toEqual({ min: 50, max: 250 });
+    expect(inputRanges.psa.si).not.toHaveProperty('above');
   });
 
   it('reads "1,234" as neither 1234 nor 1.234, and "1,234,567" as nothing without a range (US-02 AC7)', () => {

@@ -38,7 +38,7 @@ import { applyPressure, BLOOD_PRESSURE, pressureHistory } from './blood-pressure
 import { applyChatEdit } from './chat-edits';
 import { EDIT, type Edit, type RefusalReason } from './contract';
 import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from './unit-choices';
-import { cellFromSI, cellLabel, cellRange, isCellMetric, isLpaUnit, typedRangeError, type CellUnit } from '../../packages/health-core/src/cell-unit';
+import { cellFromSI, cellLabel, cellRange, isCellMetric, isLpaUnit, rangeMessage, typedRangeError, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { LIMIT_NOT_GRADED, comparatorOf, formatValue } from '../../packages/health-core/src/lab-limits';
 
 /** One row of Vitals or Blood tests: the plan's current value, if any, in the user's units. */
@@ -114,8 +114,9 @@ export interface MyData {
   /** Whether the lab eGFR's page links to creatinine (US-73 AC15): health-core `creatinineLinkShows`. */
   creatinineLink: boolean;
   /** Each metric's input range (`cellRange`) by unit: "si", "conventional", and Lp(a)'s own
-   *  three. What a typed "1,234" is read against (US-02 AC7); input bounds, not targets. */
-  inputRanges: Record<string, Record<string, { min: number; max: number }>>;
+   *  three. What a typed "1,234" is read against (US-02 AC7); input bounds, not targets. With the
+   *  words a number past each end is refused with, where `add` and `correct` refuse it (US-02 AC19). */
+  inputRanges: Record<string, Record<string, { min: number; max: number; minExclusive?: boolean; above?: string; below?: string }>>;
 }
 
 /** Every change the tab can ask for: contract.ts's EDIT, the one source (I-2). */
@@ -291,7 +292,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
     vo2Bands: sex && birthYear !== undefined ? vo2MaxBandsFor(sex, calculateAge(birthYear, birthMonth ?? 1, new Date(now))) : null,
     creatinineLink: creatinineLinkShows([...current.values()]),
     inputRanges: Object.fromEntries((Object.keys(UNIT_DEFS) as MetricType[]).map((metric) => [metric, Object.fromEntries(
-      [...(['si', 'conventional'] as const), ...(metric === 'lpa' ? LPA_UNITS : [])].map((unit) => [unit, cellRange(metric, unit)]),
+      [...(['si', 'conventional'] as const), ...(metric === 'lpa' ? LPA_UNITS : [])].map((unit) => [unit, { ...cellRange(metric, unit), ...typedRangeWords(metric, unit) }]),
     )])),
     ...formsOf(file, now, choices, planned),
   };
@@ -426,8 +427,16 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
  *  bound decides, not the record's SI one past it. PSA keeps the record's range and words, which
  *  the web says two ways (its screening form and the upload). */
 function typedRangeRefusal(metric: string, typed: number, unit: CellUnit): EditOutcome | null {
-  const words = metric !== 'psa' && isCellMetric(metric) && typedRangeError(metric, typed, unit);
+  const words = refusesTypedRange(metric) && typedRangeError(metric, typed, unit);
   return words ? { ok: false, reason: 'out-of-range', message: words } : null;
+}
+
+const refusesTypedRange = (metric: string): metric is MetricType => metric !== 'psa' && isCellMetric(metric);
+
+/** The words `typedRangeRefusal` refuses a number past each end with, which the phone shows while it
+ *  is typed (US-02 AC19); none where it refuses nothing. Height is a profile answer, refused in its own words. */
+function typedRangeWords(metric: MetricType, unit: CellUnit): { above: string; below: string } | null {
+  return metric !== 'height' && refusesTypedRange(metric) ? { above: rangeMessage(metric, unit, 'above'), below: rangeMessage(metric, unit, 'below') } : null;
 }
 
 /** The Vitals row for blood pressure: the newest complete reading and the one before it, the plan's and

@@ -125,6 +125,21 @@ extension TypedNumber {
         return number > 0 && number <= doseMax && decimals <= dose.decimals
     }
 
+    /// health-core's `mayStillFit` (US-02 AC9): plain ASCII digits, not 0, that more digits could
+    /// still bring into `min...max` ("19" on the way to 190), so the range words wait. Each case's
+    /// `stillFits` in the shared table pins it (TypedNumberTableTests, US-02 AC19).
+    static func mayStillFit(_ text: String, min: Double, max: Double) -> Bool {
+        guard !text.isEmpty, text.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) }),
+              let n = Double(text), n != 0 else { return false }
+        var low = n * 10, span = 10.0
+        while low <= max {
+            if low + span - 1 >= min { return true }
+            low *= 10
+            span *= 10
+        }
+        return false
+    }
+
     /// 1-3 digits (no leading 0), a comma and exactly 3 digits; and two or more such groups.
     private static var ambiguousComma: Regex<Substring> { /[+-]?[1-9][0-9]{0,2},[0-9]{3}/ }
     private static var groupedThousands: Regex<Substring> { /[+-]?[1-9][0-9]{0,2}(?:,[0-9]{3}){2,}/ }

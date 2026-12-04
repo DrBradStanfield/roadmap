@@ -12,10 +12,10 @@ import XCTest
 final class TypedNumberTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// Typed texts this port was checked against; a table with more or fewer fails.
-    private let portedCases = 104
+    private let portedCases = 110
     /// SHA-256 of the table file's bytes this port was checked against. After a regenerated table,
     /// check the port against each changed case, then update this pin.
-    static let tableSHA256 = "d104e72afc22ca36aeb7f2af0d9c91fd8931e3e8309b294b467923c61e541ad8"
+    static let tableSHA256 = "91e9b91fa8f772bdb07fbde0fa592dc9c2e2d63cce63192a95b9d9db9b46b732"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "typed-number-cases", withExtension: "json"),
@@ -61,6 +61,21 @@ final class TypedNumberTableTests: XCTestCase {
         for row in try XCTUnwrap(table["cases"] as? [Row]) {
             let text = try XCTUnwrap(row["text"] as? String)
             XCTAssertEqual(TypedNumber.doseAllowed(text), try XCTUnwrap(row["dose"] as? Bool), text.debugDescription)
+        }
+    }
+
+    /// US-02 AC19: a range's words wait while more digits could still fix the number, by
+    /// health-core's `mayStillFit` (each case's `stillFits`, null where there is no range).
+    func testTheRangeWaitIsHealthCores_US02_AC19() throws {
+        let table = try table(), ranges = try ranges(table)
+        for row in try XCTUnwrap(table["cases"] as? [Row]) {
+            let read = try XCTUnwrap(row["text"] as? String), text = read == "7" ? "\u{FEFF}7" : read
+            let fits = try XCTUnwrap(row["stillFits"] as? [Any])
+            XCTAssertEqual(fits.count, ranges.count)
+            for (i, range) in ranges.enumerated() {
+                guard let range else { XCTAssertTrue(fits[i] is NSNull); continue }
+                XCTAssertEqual(TypedNumber.mayStillFit(text, min: range.lowerBound, max: range.upperBound), fits[i] as? Bool, "\(text.debugDescription) in \(range)")
+            }
         }
     }
 

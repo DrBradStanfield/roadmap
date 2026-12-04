@@ -149,6 +149,10 @@ struct MetricHistory: Decodable, Equatable {
         /// line (US-12 AC20a, #922); nil for an exact half, or from an older engine.
         var systolicLimit: String? = nil
         var diastolicLimit: String? = nil
+        /// A blood pressure's halves as stored, unrounded ("128" may be 128.4), which a correction
+        /// sends for a half left as shown (US-03 AC14); nil for a missing half, or from an older engine.
+        var systolicValue: Double? = nil
+        var diastolicValue: Double? = nil
         /// A blood pressure's active row ids, sent back with a replace (AC17).
         var pairIds: [String]? = nil
         /// A lab result printed as a limit (US-12 AC20): its bound in the page's unit, where the
