@@ -8,10 +8,11 @@ import { useModalDialog } from '../lib/use-dialog';
  *  with the reading screen's "Preparing upload..." and its Cancel, as the window drew while its old bundle loaded;
  *  when the code lands the window takes its place. `failed`: the code would not load, so the frame says what a failed
  *  upload has always said (REFUSED_TEXT.server); the next press loads it again. A modal <dialog>, as the document
- *  viewer is (useModalDialog): the focus goes to the title, Escape closes it, and closing gives the focus back to the
- *  control pressed (US-12 AC4a). Closing leaves the load running. */
+ *  viewer is (useModalDialog), without its scroll lock: the focus goes to the title, Escape closes it, and closing
+ *  gives the focus back to the control pressed (US-12 AC4a). Closing leaves the load running. */
 export function UploadShell({ mode, opener, onClose }: { mode: 'loading' | 'failed'; opener: HTMLElement | null; onClose: () => void }) {
-  const dialogRef = useModalDialog(opener);
+  // No scroll lock: the window it stands in for has none, so the page never moves at the swap.
+  const dialogRef = useModalDialog(opener, { lockScroll: false });
   const titleId = useId();
   const isMobile = useIsMobile(768);
   return createPortal((

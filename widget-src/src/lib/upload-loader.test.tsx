@@ -70,6 +70,8 @@ describe('US-12 AC34: the upload window loads on intent or press', () => {
     expect(screen.getByRole('button', { name: UPLOAD_TEXT.cancel })).toBeTruthy();
     expect(document.activeElement?.textContent).toBe('Upload Health Records');
     expect(button.hasAttribute('aria-busy')).toBe(false);
+    // The page's scroll is left alone, as the window leaves it: no shift where scrollbars take space.
+    expect([document.documentElement.style.overflowX, document.documentElement.style.overflowY]).toEqual(['', '']);
     await land(0);
     expect(opened).toEqual([button]);
     expect(frame()).toBeNull();

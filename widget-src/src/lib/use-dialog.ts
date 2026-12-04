@@ -12,8 +12,10 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-/** `opener`: the control that opened the dialog, or null when none did; read once, on the first render. */
-export function useModalDialog(opener: HTMLElement | null): React.RefObject<HTMLDialogElement> {
+/** `opener`: the control that opened the dialog, or null when none did; read once, on the first render.
+ *  `lockScroll: false` leaves the page's scroll alone, for a dialog that stands in for one that never locks it (the
+ *  upload window's frame, US-12 AC34): a lock there moves the page by a scrollbar's width where scrollbars take space. */
+export function useModalDialog(opener: HTMLElement | null, { lockScroll = true } = {}): React.RefObject<HTMLDialogElement> {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [returnTo] = useState(opener);
   useEffect(() => {
@@ -24,15 +26,15 @@ export function useModalDialog(opener: HTMLElement | null): React.RefObject<HTML
     // The host page's own values, each kept: `overflow` reads '' when only one of them is set (US-14 AC7a).
     const html = document.documentElement.style;
     const prior = [html.overflowX, html.overflowY];
-    html.overflowX = html.overflowY = 'hidden';
+    if (lockScroll) html.overflowX = html.overflowY = 'hidden';
     return () => {
-      [html.overflowX, html.overflowY] = prior;
+      if (lockScroll) [html.overflowX, html.overflowY] = prior;
       // Gone (a delete took its row) or never known: the focus is left alone (US-14 AC15). So is a focus the person
       // has since moved outside the dialog (US-12 AC34): only one left on the dialog, or on nothing, goes back.
       const now = document.activeElement;
       const left = !now || now === document.body || !!dialog?.contains(now);
       if (left && returnTo?.isConnected) returnTo.focus({ preventScroll: true });
     };
-  }, [returnTo]);
+  }, [returnTo, lockScroll]);
   return dialogRef;
 }
