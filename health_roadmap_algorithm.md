@@ -877,7 +877,7 @@ Below 75 nmol/L (in any unit it was typed in) there is no card: the Lp(a) result
 - Blood pressure (the age-dependent target: < 120/80 under 65, < 130/80 at 65 or older)
 - BMI (target < 25; shows ✅ when BMI 25–29.9 with WHtR < 0.5)
 - HbA1c (target < 38.8 mmol/mol)
-- Medication status (statin, ezetimibe, PCSK9i — when tracked; with no birth year the "not started" lines are left out, and what the user takes or did not tolerate stays). Whenever the checklist names a medicine, in any state, the card ends "Consider discussing these medicines with your doctor." (one doctor line; the "not started" lines no longer carry their own, US-07 AC17)
+- Medication status (statin, ezetimibe, PCSK9i — when tracked; with no birth year the "not started" lines are left out, and what the user takes or did not tolerate stays). Whenever the checklist names a medicine not taken (not started or not tolerated), the card ends "Consider discussing these medicines with your doctor." (one doctor line; the "not started" lines no longer carry their own, US-07 AC17). When every medicine it names is taken, the line is left out (US-07 AC32, Brad 2026-12-04).
 - PCSK9i note: also lowers Lp(a) ~25-30%
 - After the checklist, with a lipid marker on record, one line says the lipid target is Dr Brad's (US-07 AC23; Card Words, section 4).
 
