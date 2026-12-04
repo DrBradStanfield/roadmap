@@ -99,7 +99,7 @@ import { HistoryLightboxHost } from '../../standalone/history-lightbox';
 import { RemindersControl } from '../../standalone/reminders-control';
 // Loaded up front, so the lightbox's lazy import resolves without a bundler.
 import './HistoryPanel';
-import { trackLiveRefresh, stopLiveRefresh, showTables } from '../testing/health-tool-harness';
+import { addPressure, trackLiveRefresh, stopLiveRefresh, showTables } from '../testing/health-tool-harness';
 import { openSettings } from '../testing/settings';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 
@@ -136,8 +136,7 @@ async function seed() {
     await addMeasurement(metric, latest, '2026-10-12T00:00:00.000Z', getShownErase());
     await addMeasurement(metric, earlier, '2026-04-02T00:00:00.000Z', getShownErase());
   }
-  await addMeasurement('systolic_bp', 187, BP_DAY, getShownErase());
-  await addMeasurement('diastolic_bp', 117, BP_DAY, getShownErase());
+  await addPressure(187, 117, BP_DAY);
   seedOpenLabValues([
     { metricName: SENTINEL.lab, value: 4.2, unit: SENTINEL.labUnit, recordedAt: '2026-10-12T00:00:00.000Z', source: 'manual' },
     { metricName: SENTINEL.lab, value: 3.9, unit: SENTINEL.labUnit, recordedAt: '2026-04-02T00:00:00.000Z', source: 'manual' },

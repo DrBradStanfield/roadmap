@@ -42,12 +42,17 @@ describe('activeRowIndex', () => {
   });
 });
 
+/** The router with a pair insert that answers ok unless a test passes its own (US-02 AC16). */
+type Route = Parameters<typeof routeTasksToSaves>;
+const route = (tasks: Route[0], history: Route[1], onInsert: Route[2], onCorrect: Route[3], onInsertPair: Route[4] = vi.fn().mockResolvedValue('ok')) =>
+  routeTasksToSaves(tasks, history, onInsert, onCorrect, onInsertPair);
+
 describe('routeTasksToSaves', () => {
   // Empty slot → INSERT.
   it('inserts a fresh value when the slot is empty', async () => {
     const onInsert = vi.fn().mockResolvedValue('ok');
     const onCorrect = vi.fn();
-    const refused = await routeTasksToSaves([task('2024-03-01', { weight: 82 })], [], onInsert, onCorrect);
+    const refused = await route([task('2024-03-01', { weight: 82 })], [], onInsert, onCorrect);
     expect(refused.size).toBe(0);
     expect(onInsert).toHaveBeenCalledWith('2024-03-01', 'weight', 82);
     expect(onCorrect).not.toHaveBeenCalled();
@@ -58,7 +63,7 @@ describe('routeTasksToSaves', () => {
     const onInsert = vi.fn().mockResolvedValue('ok');
     const onCorrect = vi.fn().mockResolvedValue('ok');
     const history = [m('weight', 80, '2024-03-01', 'w1')];
-    const refused = await routeTasksToSaves([task('2024-03-01', { weight: 82 }, { weight: 'w1' })], history, onInsert, onCorrect);
+    const refused = await route([task('2024-03-01', { weight: 82 }, { weight: 'w1' })], history, onInsert, onCorrect);
     expect(refused.size).toBe(0);
     expect(onCorrect).toHaveBeenCalledWith('w1', 82);
     expect(onInsert).not.toHaveBeenCalled();
@@ -73,11 +78,27 @@ describe('routeTasksToSaves', () => {
       m('diastolic_bp', 85, '2024-03-01', 'dia1'),
     ];
     const pair = task('2024-03-01', { systolic_bp: 128, diastolic_bp: 82 }, { systolic_bp: 'sys1', diastolic_bp: 'dia1' });
-    const refused = await routeTasksToSaves([pair], history, onInsert, onCorrect);
+    const refused = await route([pair], history, onInsert, onCorrect);
     expect(refused.size).toBe(0);
     expect(onCorrect).toHaveBeenCalledWith('sys1', 128);
     expect(onCorrect).toHaveBeenCalledWith('dia1', 82);
     expect(onInsert).not.toHaveBeenCalled();
+  });
+
+  // US-02 AC16: a half alone is refused, so a new reading is one write of both halves.
+  it('a blood pressure on a day holding neither half is one pair insert, never two half inserts', async () => {
+    const onInsert = vi.fn().mockResolvedValue('ok');
+    const onInsertPair = vi.fn().mockResolvedValue('ok');
+    const refused = await route([task('2024-03-01', { systolic_bp: 128, diastolic_bp: 82 })], [], onInsert, vi.fn(), onInsertPair);
+    expect(refused.size).toBe(0);
+    expect(onInsertPair.mock.calls).toEqual([['2024-03-01', 128, 82]]);
+    expect(onInsert).not.toHaveBeenCalled();
+  });
+
+  it('a refused pair insert keeps both halves, with its answer', async () => {
+    const onInsertPair = vi.fn().mockResolvedValue('invalid');
+    const refused = await route([task('2024-03-01', { systolic_bp: 128, diastolic_bp: 82 })], [], vi.fn(), vi.fn(), onInsertPair);
+    expect(refused).toEqual(new Map([[slotOf('2024-03-01', 'systolic_bp'), 'invalid'], [slotOf('2024-03-01', 'diastolic_bp'), 'invalid']]));
   });
 
   // One half held, the other empty: a correction and an insert.
@@ -86,7 +107,7 @@ describe('routeTasksToSaves', () => {
     const onCorrect = vi.fn().mockResolvedValue('ok');
     const history = [m('systolic_bp', 130, '2024-03-01', 'sys1')];
     const pair = task('2024-03-01', { systolic_bp: 128, diastolic_bp: 82 }, { systolic_bp: 'sys1', diastolic_bp: null });
-    await routeTasksToSaves([pair], history, onInsert, onCorrect);
+    await route([pair], history, onInsert, onCorrect);
     expect(onCorrect).toHaveBeenCalledWith('sys1', 128);
     expect(onInsert).toHaveBeenCalledWith('2024-03-01', 'diastolic_bp', 82);
   });
@@ -99,7 +120,7 @@ describe('routeTasksToSaves', () => {
     const onInsert = vi.fn().mockResolvedValue('ok');
     const onCorrect = vi.fn().mockResolvedValue('ok');
     const history = [m('ldl', 3.0, '2024-03-01', 'theirs')];
-    const refused = await routeTasksToSaves(
+    const refused = await route(
       [task('2024-03-01', { ldl: 3.2 }, { ldl: null }), task('2024-03-01', { hdl: 1.4 }, { hdl: null })],
       history, onInsert, onCorrect,
     );
@@ -113,7 +134,7 @@ describe('routeTasksToSaves', () => {
     const onInsert = vi.fn().mockResolvedValue('ok');
     const onCorrect = vi.fn().mockResolvedValue('ok');
     const history = [m('ldl', 2.8, '2024-03-01', 'their-correction')];
-    const refused = await routeTasksToSaves([task('2024-03-01', { ldl: 3.4 }, { ldl: 'mine' })], history, onInsert, onCorrect);
+    const refused = await route([task('2024-03-01', { ldl: 3.4 }, { ldl: 'mine' })], history, onInsert, onCorrect);
     expect(refused).toEqual(new Map([[slotOf('2024-03-01', 'ldl'), 'changed']]));
     expect(onCorrect).not.toHaveBeenCalled();
     expect(onInsert).not.toHaveBeenCalled();
@@ -124,7 +145,7 @@ describe('routeTasksToSaves', () => {
     const onCorrect = vi.fn().mockResolvedValue('ok');
     const history = [m('systolic_bp', 130, '2024-03-01', 'theirs')];
     const pair = task('2024-03-01', { systolic_bp: 120, diastolic_bp: 80 }, { systolic_bp: null, diastolic_bp: null });
-    const refused = await routeTasksToSaves([pair], history, onInsert, onCorrect);
+    const refused = await route([pair], history, onInsert, onCorrect);
     expect(refused).toEqual(new Map([
       [slotOf('2024-03-01', 'systolic_bp'), 'changed'],
       [slotOf('2024-03-01', 'diastolic_bp'), 'changed'],
@@ -144,7 +165,7 @@ describe('routeTasksToSaves', () => {
       task('2024-03-01', { hdl: 1.4 }),
       task('2024-02-01', { weight: 82 }),
     ];
-    const refused = await routeTasksToSaves(tasks, history, onInsert, onCorrect);
+    const refused = await route(tasks, history, onInsert, onCorrect);
     expect(refused).toEqual(new Map([[slotOf('2024-03-01', 'ldl'), 'invalid']]));
     expect(onInsert).toHaveBeenCalledWith('2024-03-01', 'hdl', 1.4);
     expect(onInsert).toHaveBeenCalledWith('2024-02-01', 'weight', 82);
@@ -165,7 +186,7 @@ describe('routeTasksToSaves', () => {
       task('2024-03-01', { weight: typed185lbs }, { weight: 'w1' }, 'conventional'),
       task('2024-03-01', { ldl: 3.2 }, { ldl: 'l1' }),
     ];
-    const refused = await routeTasksToSaves(tasks, history, onInsert, onCorrect);
+    const refused = await route(tasks, history, onInsert, onCorrect);
     expect(refused.size).toBe(0);
     expect(onCorrect).not.toHaveBeenCalled();
     expect(onInsert).not.toHaveBeenCalled();
@@ -176,7 +197,7 @@ describe('routeTasksToSaves', () => {
     const onCorrect = vi.fn().mockResolvedValue('ok');
     const history = [m('ldl', 3.4, '2024-03-01', 'l1')]; // 3.4 mmol/L reads as 131 mg/dL
     const typed130 = toCanonicalValue('ldl', 130, 'conventional'); // also 3.4 mmol/L to one decimal
-    await routeTasksToSaves([task('2024-03-01', { ldl: typed130 }, { ldl: 'l1' }, 'conventional')], history, onInsert, onCorrect);
+    await route([task('2024-03-01', { ldl: typed130 }, { ldl: 'l1' }, 'conventional')], history, onInsert, onCorrect);
     expect(onCorrect).toHaveBeenCalledWith('l1', typed130);
   });
 
@@ -186,7 +207,7 @@ describe('routeTasksToSaves', () => {
     const onInsert = vi.fn().mockResolvedValue('ok');
     const onCorrect = vi.fn().mockResolvedValue('ok');
     const history = [m('ldl', 3.2, '2024-03-01', 'l1')];
-    await routeTasksToSaves([task('2024-03-01', { ldl: 3.24 }, { ldl: 'l1' })], history, onInsert, onCorrect);
+    await route([task('2024-03-01', { ldl: 3.24 }, { ldl: 'l1' })], history, onInsert, onCorrect);
     expect(onCorrect).toHaveBeenCalledWith('l1', 3.24);
   });
 
@@ -200,7 +221,7 @@ describe('routeTasksToSaves', () => {
       task('2024-03-01', { ldl: 3.1 }),
       task('2024-03-01', { ldl: 3.4, hba1c: 5.4 }),
     ];
-    const refused = await routeTasksToSaves(tasks, [], onInsert, onCorrect);
+    const refused = await route(tasks, [], onInsert, onCorrect);
     expect(refused.size).toBe(0);
     expect(onInsert).toHaveBeenCalledTimes(2); // the writes run together, in no set order
     expect(onInsert).toHaveBeenCalledWith('2024-03-01', 'ldl', 3.4);
@@ -216,7 +237,7 @@ describe('routeTasksToSaves', () => {
       task('2024-03-01', { ldl: 3.1 }, { ldl: 'l1' }),
       task('2024-03-01', { ldl: 3.4 }, { ldl: 'l1' }),
     ];
-    await routeTasksToSaves(tasks, history, onInsert, onCorrect);
+    await route(tasks, history, onInsert, onCorrect);
     expect(onCorrect).toHaveBeenCalledTimes(1);
     expect(onCorrect).toHaveBeenCalledWith('l1', 3.4);
     expect(onInsert).not.toHaveBeenCalled();
@@ -224,7 +245,7 @@ describe('routeTasksToSaves', () => {
 
   it('reports a refused insert, so the caller keeps what was typed (US-03 AC4)', async () => {
     const onInsert = vi.fn().mockResolvedValue('error');
-    const refused = await routeTasksToSaves([task('2024-03-01', { ldl: 3.2 })], [], onInsert, vi.fn());
+    const refused = await route([task('2024-03-01', { ldl: 3.2 })], [], onInsert, vi.fn());
     expect(refused).toEqual(new Map([[slotOf('2024-03-01', 'ldl'), 'error']]));
   });
 });
@@ -236,21 +257,21 @@ describe('routeTasksToSaves — an Lp(a) cell typed in its own unit (US-05 AC2)'
 
   it('310 mg/L over a saved 77 nmol/L (shown 308) is a correction', async () => {
     const onCorrect = vi.fn().mockResolvedValue('ok');
-    await routeTasksToSaves([lpaTask(77.5, 'mg/L')], [m('lpa', 77, '2024-03-01', 'l1')], vi.fn(), onCorrect);
+    await route([lpaTask(77.5, 'mg/L')], [m('lpa', 77, '2024-03-01', 'l1')], vi.fn(), onCorrect);
     expect(onCorrect).toHaveBeenCalledWith('l1', 77.5);
   });
 
   // mg/dL shows one decimal place: a saved 77 nmol/L reads 30.8, not 31.
   it('the shown number typed again writes nothing: 30.8 mg/dL over a saved 77 nmol/L', async () => {
     const onCorrect = vi.fn();
-    const refused = await routeTasksToSaves([lpaTask(77, 'mg/dL')], [m('lpa', 77, '2024-03-01', 'l1')], vi.fn(), onCorrect);
+    const refused = await route([lpaTask(77, 'mg/dL')], [m('lpa', 77, '2024-03-01', 'l1')], vi.fn(), onCorrect);
     expect(onCorrect).not.toHaveBeenCalled();
     expect(refused.size).toBe(0);
   });
 
   it('31 mg/dL over a saved 77 nmol/L (shown 30.8) is a correction to 77.5', async () => {
     const onCorrect = vi.fn().mockResolvedValue('ok');
-    await routeTasksToSaves([lpaTask(77.5, 'mg/dL')], [m('lpa', 77, '2024-03-01', 'l1')], vi.fn(), onCorrect);
+    await route([lpaTask(77.5, 'mg/dL')], [m('lpa', 77, '2024-03-01', 'l1')], vi.fn(), onCorrect);
     expect(onCorrect).toHaveBeenCalledWith('l1', 77.5);
   });
 });
@@ -260,7 +281,7 @@ describe('routeTasksToSaves — an Lp(a) cell typed in its own unit (US-05 AC2)'
 describe('routeTasksToSaves: blood pressure the right way up (US-02 AC8)', () => {
   it('refuses an inverted pair as invalid and writes neither half', async () => {
     const onInsert = vi.fn().mockResolvedValue('ok');
-    const refused = await routeTasksToSaves([task('2024-03-01', { systolic_bp: 80, diastolic_bp: 120 })], [], onInsert, vi.fn());
+    const refused = await route([task('2024-03-01', { systolic_bp: 80, diastolic_bp: 120 })], [], onInsert, vi.fn());
     expect(onInsert).not.toHaveBeenCalled();
     expect([...refused]).toEqual([[slotOf('2024-03-01', 'systolic_bp'), 'invalid'], [slotOf('2024-03-01', 'diastolic_bp'), 'invalid']]);
   });
@@ -268,7 +289,7 @@ describe('routeTasksToSaves: blood pressure the right way up (US-02 AC8)', () =>
   it('refuses one half against the other half saved that day', async () => {
     const onInsert = vi.fn().mockResolvedValue('ok');
     const history = [m('systolic_bp', 80, '2024-03-01', 'sys1')];
-    const refused = await routeTasksToSaves([task('2024-03-01', { diastolic_bp: 120 })], history, onInsert, vi.fn());
+    const refused = await route([task('2024-03-01', { diastolic_bp: 120 })], history, onInsert, vi.fn());
     expect(onInsert).not.toHaveBeenCalled();
     expect(refused.get(slotOf('2024-03-01', 'diastolic_bp'))).toBe('invalid');
   });
@@ -276,7 +297,7 @@ describe('routeTasksToSaves: blood pressure the right way up (US-02 AC8)', () =>
   it('a weight on a day whose saved pair is inverted still saves', async () => {
     const onInsert = vi.fn().mockResolvedValue('ok');
     const history = [m('systolic_bp', 80, '2024-03-01', 'sys1'), m('diastolic_bp', 120, '2024-03-01', 'dia1')];
-    const refused = await routeTasksToSaves([task('2024-03-01', { weight: 82 })], history, onInsert, vi.fn());
+    const refused = await route([task('2024-03-01', { weight: 82 })], history, onInsert, vi.fn());
     expect(refused.size).toBe(0);
     expect(onInsert).toHaveBeenCalledWith('2024-03-01', 'weight', 82);
   });
@@ -284,12 +305,12 @@ describe('routeTasksToSaves: blood pressure the right way up (US-02 AC8)', () =>
   it('one half on a day already inverted is let through, as the record lets it through (review R8)', async () => {
     const onCorrect = vi.fn().mockResolvedValue('ok');
     const history = [m('systolic_bp', 80, '2024-03-01', 'sys1'), m('diastolic_bp', 120, '2024-03-01', 'dia1')];
-    const refused = await routeTasksToSaves([task('2024-03-01', { systolic_bp: 125 }, { systolic_bp: 'sys1' })], history, vi.fn(), onCorrect);
+    const refused = await route([task('2024-03-01', { systolic_bp: 125 }, { systolic_bp: 'sys1' })], history, vi.fn(), onCorrect);
     expect(refused.size).toBe(0);
     expect(onCorrect).toHaveBeenCalledWith('sys1', 125);
     // A typed pair is held to the rule whatever the day holds.
     const pair = task('2024-03-01', { systolic_bp: 90, diastolic_bp: 100 }, { systolic_bp: 'sys1', diastolic_bp: 'dia1' });
-    expect([...(await routeTasksToSaves([pair], history, vi.fn(), onCorrect)).values()]).toEqual(['invalid', 'invalid']);
+    expect([...(await route([pair], history, vi.fn(), onCorrect)).values()]).toEqual(['invalid', 'invalid']);
   });
 
   it('lowering both numbers corrects the bottom one first, so neither write alone inverts the pair', async () => {
@@ -297,7 +318,7 @@ describe('routeTasksToSaves: blood pressure the right way up (US-02 AC8)', () =>
     const onCorrect = vi.fn(async (id: string) => { calls.push(id); return 'ok' as const; });
     const history = [m('systolic_bp', 120, '2024-03-01', 'sys1'), m('diastolic_bp', 80, '2024-03-01', 'dia1')];
     const pair = task('2024-03-01', { systolic_bp: 70, diastolic_bp: 60 }, { systolic_bp: 'sys1', diastolic_bp: 'dia1' });
-    expect((await routeTasksToSaves([pair], history, vi.fn(), onCorrect)).size).toBe(0);
+    expect((await route([pair], history, vi.fn(), onCorrect)).size).toBe(0);
     expect(calls).toEqual(['dia1', 'sys1']);
   });
 });

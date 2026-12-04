@@ -8,7 +8,7 @@ import type { ExtractedValue, UnifiedExtractionResult } from './lab-extraction';
 import { LAB_CATALOG, labUnitTaken, resolveLabCatalogEntry } from './lab-catalog';
 import { isLabKeyWord, labUnitForEvent, MEASUREMENT_REFUSAL_REASONS } from './product-events';
 import { bulkAppendValues, type BulkAppendResult, type BulkRow } from './record-edits';
-import type { RoadmapFile } from './roadmap-file';
+import { createMeasurement, type RoadmapFile } from './roadmap-file';
 import { NO_CHOICES } from './upload-choices';
 import type { RefusedCode, UploadState } from './upload-flow';
 import { uploadSavePlan } from './upload-plan';
@@ -24,8 +24,10 @@ const report = (values: ExtractedValue[], additionalValues = [extra()]): Unified
   ({ classification: 'lab_report', reportDate: DAY, values, additionalValues, unrecognized: [], document: null });
 const saving = (x: UnifiedExtractionResult): UploadState => ({ phase: 'saving', platform: 'web', run: 1, started: NOW, firstRead: NOW, attempt: 1,
   files: [{ id: 'f', name: 'a.pdf', bytes: 1, hash: 'h-a', pages: null, status: { s: 'read', extraction: x, choices: NO_CHOICES } }] });
-const another = (rows: Array<Omit<Extract<BulkRow, { kind: 'measurement' }>, 'kind' | 'recordedAt' | 'source'>>) =>
-  bulkAppendValues(EMPTY, rows.map((r) => ({ kind: 'measurement' as const, recordedAt: DAY, source: 'manual' as const, ...r })), NOW).file;
+/** Another writer's half for DAY, placed as its row: an app from before US-02 AC16 still saves one alone. */
+const withHalf = (record: RoadmapFile, metricType: string, value: number): RoadmapFile =>
+  ({ ...record, measurements: [...record.measurements, createMeasurement({ id: crypto.randomUUID(), metricType, value, recordedAt: DAY, createdAt: NOW })] });
+const another = (rows: Array<{ metricType: string; value: number }>) => rows.reduce((record, r) => withHalf(record, r.metricType, r.value), EMPTY);
 
 async function commitOn(s: UploadState, record: RoadmapFile, at: RoadmapFile) {
   const out = await uploadSave(s, record, NOW, false, IO);
@@ -55,11 +57,14 @@ function assertClosed(codes: RefusedCode[]): void {
 
 describe('US-12 AC6: the commit carries a closed code for each value it refused', () => {
   it('a core value another writer made the commit refuse (a blood pressure the wrong way up) yields its code', async () => {
-    const s = saving(report([bpValue('systolic_bp', 90)], []));
-    // While the originals uploaded, another device saved a diastolic of 120 for that day: 90/120 is the wrong way up.
+    const s = saving(report([bpValue('systolic_bp', 90), bpValue('diastolic_bp', 60)], []));
+    // While the originals uploaded, another device saved a diastolic of 120 for that day: the report's 60 finds its slot
+    // taken, and 90/120 is the wrong way up: every half the commit has for that day is refused (US-02 AC8).
     const outcome = await commitOn(s, EMPTY, another([{ metricType: 'diastolic_bp', value: 120 }]));
-    expect(outcome.refusedCodes).toEqual([{ kind: 'measurement', metricType: 'systolic_bp', reason: 'out-of-range' }]);
-    expect(outcome.refused).toHaveLength(1); // the display line is unchanged beside it
+    expect(outcome.refusedCodes).toEqual([
+      { kind: 'measurement', metricType: 'systolic_bp', reason: 'out-of-range' }, { kind: 'measurement', metricType: 'diastolic_bp', reason: 'out-of-range' },
+    ]);
+    expect(outcome.refused).toHaveLength(2); // a display line beside each
     assertClosed(outcome.refusedCodes!);
   });
 
@@ -172,7 +177,7 @@ describe('US-12 AC6, generated: the codes are the commit write\'s refusals, one 
       const s = saving(report(values, additional.slice(0, 1)));
       const record = r() < 0.3 ? another([{ metricType: pick(['systolic_bp', 'diastolic_bp']), value: 60 + Math.floor(r() * 100) }]) : EMPTY;
       // Another writer meanwhile: a half for the same day, or nothing.
-      const at = r() < 0.85 ? bulkAppendValues(record, [{ kind: 'measurement', metricType: pick(['systolic_bp', 'diastolic_bp']), value: 50 + Math.floor(r() * 130), recordedAt: DAY, source: 'manual' }], NOW).file : record;
+      const at = r() < 0.85 ? withHalf(record, pick(['systolic_bp', 'diastolic_bp']), 50 + Math.floor(r() * 130)) : record;
       const out = await uploadSave(s, record, NOW, false, IO);
       if (!out.ok) continue;
       const { outcome } = out.commit(at);

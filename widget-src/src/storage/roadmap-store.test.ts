@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { createEmptyFile, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
+import { createEmptyFile, createMeasurement, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { localDay } from '@roadmap/health-core/merge';
 import { measurementsToInputs } from '@roadmap/health-core/mappings';
 import { RoadmapStore } from './roadmap-store';
@@ -205,12 +205,27 @@ describe('RoadmapStore — supplement history (append-only change log)', () => {
 
 describe('RoadmapStore — US-02 AC8: a blood pressure the wrong way up (review R7)', () => {
   it('answers invalid, not duplicate, and writes nothing; a taken slot is still a duplicate', async () => {
-    const store = await RoadmapStore.create(new MemoryAdapter(new MemoryCloud()));
+    // A systolic alone, as a record from before US-02 AC16 holds one: the store's own add refuses one now.
+    const cloud = new MemoryCloud();
     const day = '2024-03-01T09:00:00.000Z';
-    expect(store.addMeasurement('systolic_bp', 80, day, store.shownErase).status).toBe('inserted');
+    const seeded = createEmptyFile({ deviceId: 'seed', now: day });
+    seeded.measurements.push(createMeasurement({ id: 'sys-alone', metricType: 'systolic_bp', value: 80, recordedAt: day, createdAt: day }));
+    await new MemoryAdapter(cloud).write(ROADMAP_FILE_NAME, seeded, null);
+    const store = await RoadmapStore.create(new MemoryAdapter(cloud));
     expect(store.addMeasurement('diastolic_bp', 120, day, store.shownErase)).toEqual({ status: 'invalid' });
     expect(store.addMeasurement('systolic_bp', 130, day, store.shownErase)).toEqual({ status: 'duplicate' });
     expect(store.loadAllHistory().filter((m) => m.metricType === 'diastolic_bp')).toEqual([]);
+  });
+
+  it('US-02 AC16: half a blood pressure on a day holding neither is invalid, and writes nothing; a pair saves', async () => {
+    const store = await RoadmapStore.create(new MemoryAdapter(new MemoryCloud()));
+    const day = '2024-03-01T09:00:00.000Z';
+    expect(store.addMeasurement('systolic_bp', 120, day, store.shownErase)).toEqual({ status: 'invalid' });
+    expect(store.loadAllHistory()).toEqual([]);
+    const pair = store.bulkSaveMeasurements([
+      { metricType: 'systolic_bp', value: 120, recordedAt: day, source: 'manual' }, { metricType: 'diastolic_bp', value: 80, recordedAt: day, source: 'manual' },
+    ], store.shownErase);
+    expect(pair.saved.map((m) => [m.metricType, m.value])).toEqual([['systolic_bp', 120], ['diastolic_bp', 80]]);
   });
 });
 
@@ -242,13 +257,14 @@ describe('RoadmapStore — deleted measurements stay deleted (no resurrection)',
     const store = await RoadmapStore.create(new MemoryAdapter(cloud));
 
     const past = '2024-03-01T09:00:00.000Z';
-    const sys = store.addMeasurement('systolic_bp', 128, past, store.shownErase);
-    const dia = store.addMeasurement('diastolic_bp', 82, past, store.shownErase);
-    expect(sys.status).toBe('inserted');
-    expect(dia.status).toBe('inserted');
+    // Both halves in one write (US-02 AC16).
+    const [sys, dia] = store.bulkSaveMeasurements([
+      { metricType: 'systolic_bp', value: 128, recordedAt: past, source: 'manual' }, { metricType: 'diastolic_bp', value: 82, recordedAt: past, source: 'manual' },
+    ], store.shownErase).saved;
+    expect([sys.metricType, dia.metricType]).toEqual(['systolic_bp', 'diastolic_bp']);
 
     // User corrects the systolic reading → the original flips to entered-in-error.
-    if (sys.status === 'inserted') store.correctValue(sys.row.id, 130, store.shownErase);
+    store.correctValue(sys.id, 130, store.shownErase);
     await store.flush();
 
     const file = readCloudFile(cloud);
@@ -266,17 +282,17 @@ describe('RoadmapStore — deleted measurements stay deleted (no resurrection)',
     // The stale legacy cache still holds the mirrored latest inputs.
     const staleCache = { systolicBp: 199, diastolicBp: 111 };
 
-    // This is the path the fix REMOVES for local-first. Running it re-adds BP.
-    legacyResync(store, staleCache);
+    // This is the path the fix REMOVES for local-first. Running it re-adds a weight at today. A blood pressure no
+    // longer lands this way at all: it adds one half at a time, and a half alone is refused (US-02 AC16).
+    legacyResync(store, { ...staleCache, weightKg: 99 });
     await store.flush();
 
-    const resurrected = readCloudFile(cloud).measurements.filter(
-      (m) => m.metricType === 'systolic_bp' && m.status === 'active',
-    );
+    const active = (metric: string) => readCloudFile(cloud).measurements.filter((m) => m.metricType === metric && m.status === 'active');
     const today = localDay(new Date());
-    expect(resurrected).toHaveLength(1);
-    expect(resurrected[0].value).toBe(199);
-    expect(resurrected[0].recordedAt.slice(0, 10)).toBe(today); // landed at today — the bug
+    expect(active('weight')).toHaveLength(1);
+    expect(active('weight')[0].value).toBe(99);
+    expect(active('weight')[0].recordedAt.slice(0, 10)).toBe(today); // landed at today — the bug
+    expect(active('systolic_bp')).toEqual([]);
   });
 
   it('a deletion (entered-in-error) survives a merge against a stale copy that still has it active', async () => {
@@ -287,7 +303,10 @@ describe('RoadmapStore — deleted measurements stay deleted (no resurrection)',
     const deviceA = await RoadmapStore.create(new MemoryAdapter(cloud));
 
     const past = '2024-03-01T09:00:00.000Z';
-    const bp = deviceA.addMeasurement('systolic_bp', 140, past, deviceA.shownErase);
+    const [bpRow] = deviceA.bulkSaveMeasurements([
+      { metricType: 'systolic_bp', value: 140, recordedAt: past, source: 'manual' }, { metricType: 'diastolic_bp', value: 90, recordedAt: past, source: 'manual' },
+    ], deviceA.shownErase).saved; // both halves in one write (US-02 AC16)
+    const bp = { status: 'inserted' as const, row: bpRow };
     const wt = deviceA.addMeasurement('weight', 90, past, deviceA.shownErase);
     await deviceA.flush();
 

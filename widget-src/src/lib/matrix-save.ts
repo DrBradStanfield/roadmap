@@ -7,7 +7,9 @@
 //     other row by now (another device, a connector; the page can show an
 //     older record than the store holds) writes nothing of the cell, a blood
 //     pressure's halves alike, and answers `changed`;
-//   - an empty slot is an insert (`onInsert`);
+//   - an empty slot is an insert (`onInsert`); a blood pressure on a day
+//     holding neither half is one insert of both (`onInsertPair`), since a
+//     half alone is refused (US-02 AC16);
 //   - the row expected is corrected (`onCorrect`: a new active row with
 //     `correctsId`, the old one flipped to `entered-in-error`);
 //   - a value that changes nothing (`sameAsSaved`, in the unit it was typed
@@ -56,6 +58,7 @@ export async function routeTasksToSaves(
   history: ApiMeasurement[],
   onInsert: (date: string, metric: string, value: number) => Promise<CorrectStatus>,
   onCorrect: (id: string, newValue: number) => Promise<CorrectStatus>,
+  onInsertPair: (date: string, systolic: number, diastolic: number) => Promise<CorrectStatus>,
 ): Promise<Refused> {
   const index = activeRowIndex(history);
   const slots = new Map<string, { task: SaveTask; metric: MetricType } | 'changed' | 'invalid'>();
@@ -84,10 +87,16 @@ export async function routeTasksToSaves(
     const { task: { date, values, unit }, metric } = slot;
     const value = values[metric];
     const held = index.get(key);
-    const status = !held ? await onInsert(date, metric, value)
+    // A new reading: the systolic's slot writes both halves, the diastolic's waits on it.
+    const diaKey = slotOf(date, 'diastolic_bp');
+    const pair = metric.endsWith('_bp') && 'systolic_bp' in values && 'diastolic_bp' in values && !index.get(slotOf(date, 'systolic_bp')) && !index.get(diaKey);
+    if (pair && metric === 'diastolic_bp') return;
+    const status = pair ? await onInsertPair(date, values.systolic_bp, values.diastolic_bp)
+      : !held ? await onInsert(date, metric, value)
       : sameAsSaved(cellFromSI(metric, value, unit), cellText(metric, held.value, unit), value, held.value) ? 'ok'
       : await onCorrect(held.id, value);
     if (status !== 'ok') refused.set(key, status);
+    if (status !== 'ok' && pair) refused.set(diaKey, status);
   }));
   return refused;
 }

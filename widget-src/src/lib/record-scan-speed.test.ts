@@ -9,7 +9,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { createEmptyFile, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
-import { placeMeasurement } from '@roadmap/health-core/record-edits';
+import { bulkAppendValues, placeMeasurement } from '@roadmap/health-core/record-edits';
 import { egfrSeries, whtrSeries } from '@roadmap/health-core/plan-series';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
@@ -47,8 +47,9 @@ function tenYears(): RoadmapFile {
   for (let month = 0; month < 120; month++) {
     const day = `${2016 + Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}-15`;
     add('weight', 80 + (month % 7), day);
-    add('systolic_bp', 125 + (month % 9), day);
-    add('diastolic_bp', 80 + (month % 5), day);
+    // A blood pressure is both numbers in one write (US-02 AC16).
+    const half = (metricType: string, value: number) => ({ kind: 'measurement' as const, metricType, value, recordedAt: `${day}T00:00:00.000Z`, source: 'manual' as const });
+    file = bulkAppendValues(file, [half('systolic_bp', 125 + (month % 9)), half('diastolic_bp', 80 + (month % 5))], NOW).file;
     if (month % 3 === 0) {
       add('waist', 92 + (month % 4), day);
       add('creatinine', 85 + (month % 6), day);
