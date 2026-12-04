@@ -1,5 +1,5 @@
 // When a matrix commits its draft (US-03 AC5; the draft is useMatrixDraft's):
-// when the user LEAVES it, a tap or a focus outside `root`. Enter, the tick and
+// when the user LEAVES it, a tap, a focus or a Tab landing outside `root`. Enter, the tick and
 // the start of a lab upload commit through the matrix's own handler. Nothing
 // else commits: not moving between cells, not the date picker (Safari never
 // focuses its button, but the press lands inside), not a pause, and not the
@@ -42,8 +42,13 @@ export function useSaveOnLeave(root: RefObject<HTMLElement>, save: () => unknown
     const onFocusIn = (e: FocusEvent) => { if (!within(e)) leave(); };
     const onUse = (e: Event) => { if (within(e)) inside = true; };
     // Only Tab lands a keyboard user here; an Escape or Cmd released on the
-    // chat's focused cell is not entering it.
-    const onKeyUp = (e: KeyboardEvent) => { if (e.key === 'Tab') onUse(e); };
+    // chat's focused cell is not entering it. A Tab landing outside is leaving:
+    // WebKit sends no focusin when Tab lands on a date input (US-03 AC12).
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      if (within(e)) inside = true;
+      else leave();
+    };
 
     const listeners = [
       ['pointerdown', onPointerDown],
