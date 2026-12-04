@@ -59,6 +59,8 @@ export default defineConfig(({ command }) => ({
     outDir: resolve(__dirname, 'dist-pages'),
     emptyOutDir: true,
     sourcemap: true,
+    // One stylesheet, as the Shopify build: a lazy chunk's styles keep their place in the cascade (US-20 AC9).
+    cssCodeSplit: false,
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'standalone/index.html'),

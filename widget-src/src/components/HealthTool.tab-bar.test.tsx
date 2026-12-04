@@ -211,7 +211,7 @@ describe('US-20 AC6: the bottom tab bar', () => {
     const view = await renderPhone();
     const tabs = within(view.getByRole('tablist'));
     fireEvent.click(tabs.getByRole('tab', { name: 'Chat' }));
-    const box = view.getByPlaceholderText('Ask a question') as HTMLTextAreaElement;
+    const box = await view.findByPlaceholderText('Ask a question') as HTMLTextAreaElement; // the chat's code loads beside the page (US-20 AC9)
     fireEvent.change(box, { target: { value: 'What about my LDL?' } });
     fireEvent.click(tabs.getByRole('tab', { name: 'My health' }));
     fireEvent.click(tabs.getByRole('tab', { name: 'Chat' }));

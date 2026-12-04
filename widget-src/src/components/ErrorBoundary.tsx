@@ -31,17 +31,20 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   render() {
     if (this.state.hasError && this.props.fallback) return this.props.fallback;
-    if (this.state.hasError) {
-      return (
-        <div className="health-tool-error">
-          <h3>Something went wrong</h3>
-          <p>The health tool encountered an error. Please refresh the page to try again.</p>
-          <p style={{ marginTop: '8px', fontSize: '14px' }}>
-            <a href="mailto:brad@drstanfield.com?subject=Health%20Roadmap%20Bug%20Report">Report this issue</a>
-          </p>
-        </div>
-      );
-    }
+    if (this.state.hasError) return <ToolError />;
     return this.props.children;
   }
+}
+
+/** The whole-tool failure words; a part that could not load says them too (lazy-parts.tsx). */
+export function ToolError() {
+  return (
+    <div className="health-tool-error">
+      <h3>Something went wrong</h3>
+      <p>The health tool encountered an error. Please refresh the page to try again.</p>
+      <p style={{ marginTop: '8px', fontSize: '14px' }}>
+        <a href="mailto:brad@drstanfield.com?subject=Health%20Roadmap%20Bug%20Report">Report this issue</a>
+      </p>
+    </div>
+  );
 }

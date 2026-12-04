@@ -16,9 +16,9 @@ import { OpenEvidenceContext } from './PlanCards';
 import { MyHealth, type FormSlots } from './MyHealth';
 import { revealAndFocus } from '../lib/reveal';
 import { medicineInputs, planForms } from '@roadmap/health-core/plan-forms';
-import { ChatEmbed } from './ChatEmbed';
 import { FloatingChat } from './FloatingChat';
-import { UploadModal, type UploadOpen } from './UploadModal';
+import type { UploadOpen } from './UploadModal';
+import { LazyChatEmbed, LazyUploadModal } from './lazy-parts';
 import { useIsMobile, useIsWideDesktop } from '../lib/useIsMobile';
 import { BottomTabBar, panelDomId, tabDomId, type TabId } from './BottomTabBar';
 import {
@@ -423,7 +423,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const healthForm = <fieldset className="health-form-lock" disabled={isDeleting}><InputPanel {...inputPanelProps}>{myHealth}</InputPanel></fieldset>;
   const chat = (
     <div className="health-tool-chat">
-      <ChatEmbed isLoggedIn={chatSectionProps.isLoggedIn} guestInputs={chatSectionProps.guestInputs} muted={formStage < 4} onProposeEdit={chatEditTarget} cardRef={chatCardRef}/>
+      <LazyChatEmbed isLoggedIn={chatSectionProps.isLoggedIn} guestInputs={chatSectionProps.guestInputs} muted={formStage < 4} onProposeEdit={chatEditTarget} cardRef={chatCardRef}/>
     </div>
   );
   return (
@@ -447,7 +447,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
       {/* A new erase mounts a new modal: a review read before it, hidden or
           open, would save pre-erase values into the erased record (US-16 AC2c). */}
-      <UploadModal
+      <LazyUploadModal
         key={shownErase}
         open={!!showUploadModal} opener={showUploadModal ? showUploadModal.opener : null}
         onOpen={() => setShowUploadModal({ opener: null })}

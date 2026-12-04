@@ -47,7 +47,7 @@ async function reviewReadThenHidden() {
   await wait(600);
   fireEvent.click((await screen.findAllByRole('button', { name: 'Upload labs' }))[0]);
   // A guest on this device is first offered a place to keep originals.
-  fireEvent.click(screen.getByRole('button', { name: /Continue without keeping the files/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Continue without keeping the files/ })); // the window's code loads first (US-20 AC9)
   fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['synthetic'], 'synthetic.pdf', { type: 'application/pdf' })] } });
   await findReviewValue('3.9');
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));

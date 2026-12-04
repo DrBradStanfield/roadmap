@@ -118,16 +118,13 @@ vi.mock('./ChatSection', () => ({ ChatSection: () => null }));
 // longer than the scheduler's 5 ms slice (a real page's is) makes it yield, so the microtask
 // lands between the page's mount read and its effects, as a store re-read resolving there
 // would (survey R2). `inGap` records that it did, so a test cannot pass without the gap.
+// The floating chat's button is drawn in that first commit; the upload window and the chat
+// load a moment later, beside the page's bundle (US-20 AC9).
 const atMount = vi.hoisted(() => ({ run: null as null | (() => void), effectsRan: false, inGap: false }));
-// The modal's hand-back to the page, captured so a test can finish an upload (US-62 AC13).
-const upload = vi.hoisted(() => ({
-  complete: null as null | (() => void | Promise<void>),
-}));
-vi.mock('./UploadModal', async () => {
+vi.mock('./FloatingChat', async () => {
   const { useEffect, useLayoutEffect } = await import('react');
   return {
-    UploadModal: ({ onComplete }: { onComplete: () => void | Promise<void> }) => {
-      upload.complete = onComplete;
+    FloatingChat: () => {
       if (atMount.run) for (const end = performance.now() + 20; performance.now() < end;) { /* a long first render */ }
       useLayoutEffect(() => {
         const run = atMount.run;
@@ -140,6 +137,16 @@ vi.mock('./UploadModal', async () => {
     },
   };
 });
+// The modal's hand-back to the page, captured so a test can finish an upload (US-62 AC13).
+const upload = vi.hoisted(() => ({
+  complete: null as null | (() => void | Promise<void>),
+}));
+vi.mock('./UploadModal', () => ({
+  UploadModal: ({ onComplete }: { onComplete: () => void | Promise<void> }) => {
+    upload.complete = onComplete;
+    return null;
+  },
+}));
 import { HealthTool } from './HealthTool';
 
 // Read at assertion time, not module load: a run that crosses local midnight stamps rows with the new day.

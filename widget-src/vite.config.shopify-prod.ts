@@ -34,6 +34,12 @@ export default defineConfig({
     outDir: ASSETS_DIR,
     emptyOutDir: false, // assets dir also holds the upload bundle
     sourcemap: 'hidden',
+    // The lazy chunks (US-20 AC9) load by their relative import alone. Vite's preload helper
+    // would fetch a shared chunk or its CSS from the store's root ("/" + name), which 404s
+    // off the CDN and fails the import, so there is nothing for it to preload: no preload
+    // links, and every style stays in the one health-plan-v2.css.
+    modulePreload: false,
+    cssCodeSplit: false,
     rollupOptions: {
       input: resolve(__dirname, 'standalone/app.tsx'),
       output: {
