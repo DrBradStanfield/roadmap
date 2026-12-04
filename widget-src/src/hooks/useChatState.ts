@@ -59,6 +59,8 @@ interface UseChatStateOptions {
   onRemoteConversationSelected?: () => void;
   /** Where the form edits the model proposes via tool_use go (pre-fill / med update). */
   onProposeEdit?: ChatEditTarget;
+  /** US-50 AC14: the blog post the site chat is open on, sent with each question; no other chat has one. */
+  articleHandle?: string | null;
 }
 
 /** A reply's form edits (US-16): `ask` is told a question is sent; `take`
@@ -83,7 +85,7 @@ export function sendsOnEnter(e: React.KeyboardEvent): boolean {
   return e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229;
 }
 
-export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemoteConversationSelected, onProposeEdit }: UseChatStateOptions) {
+export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemoteConversationSelected, onProposeEdit, articleHandle }: UseChatStateOptions) {
   const [instanceId] = useState(generateInstanceId);
   const [inputText, setInputText] = useState('');
   // A paste cut at MAX_CHARS (US-15 AC26): said in the error line until the box is next edited.
@@ -106,8 +108,8 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
   // Other tabs' sends in flight (US-15 AC17c); this tab's own is the store's turn.
   const { othersBusy, othersReplyIn, othersBusyNow, ownEnded, onRemote } = useChatBusy();
   // The latest props and callbacks, read as each effect runs, never a render's that did not finish.
-  const latest = useRef({ guestInputs, onProposeEdit, onRemoteConversationSelected, ownEnded });
-  useLayoutEffect(() => { latest.current = { guestInputs, onProposeEdit, onRemoteConversationSelected, ownEnded }; });
+  const latest = useRef({ guestInputs, onProposeEdit, onRemoteConversationSelected, ownEnded, articleHandle });
+  useLayoutEffect(() => { latest.current = { guestInputs, onProposeEdit, onRemoteConversationSelected, ownEnded, articleHandle }; });
 
   // Deltas collect here and reach the store at most once per animation frame (a render throttle only).
   const streamRef = useRef({ deltas: [] as ChatEvent[], frame: 0 });
@@ -167,7 +169,7 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
     };
     const p = latest.current;
     const { result, error, saved } = await (async () => sendMessage(question, convId, p.guestInputs?.() ?? null, history, onDelta, Boolean(p.onProposeEdit), replyId,
-      (r) => repliesLeft(store.getSnapshot(), turn, r)))() // a left reply with edits is saved marked (US-15 AC92)
+      (r) => repliesLeft(store.getSnapshot(), turn, r), p.articleHandle ?? null))() // a left reply with edits is saved marked (US-15 AC92)
       .catch(() => {
         // A fixed message: the thrown error can quote the saved plan, which holds health values.
         Sentry.captureMessage('Chat context read failed', { tags: { feature: 'chat' } });

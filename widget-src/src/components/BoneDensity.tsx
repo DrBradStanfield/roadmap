@@ -1,92 +1,51 @@
-// Bone density's DEXA questions, one section of the form (moved out of InputPanel).
-import { optionElements } from './form-kit';
+// Bone density's DEXA questions, one section of the form, drawn from its health-core descriptor (planForms'
+// screeningForm, which the iPhone engine draws too): its title, intro, and its questions in the order, words and
+// options the descriptor holds, which also decides which show (US-30 AC16). This file adds only how each is drawn.
+import { fieldChoice, selectId } from './form-kit';
 import type { Placement } from './MyHealth';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { ScreeningInputs } from '@roadmap/health-core/types';
 import { screeningsToInputs, type ApiScreening } from '@roadmap/health-core/mappings';
-import { SCREENING_TEXT, SCREENING_OPTIONS, SCREENING_LABELS, readScreening, followupDateLabel } from '@roadmap/health-core/input-form';
+import type { FormField, FormGroup, FormSection } from '@roadmap/health-core/input-form';
 
 interface BoneDensityProps {
   place: Placement;
   screenings: ApiScreening[];
+  /** The section from HealthTool's forms (health-core planForms). */
+  section: FormSection;
   /** Sends one screening answer and the clears it implies. */
   writeScreening: (scr: ScreeningInputs, key: string, value: string) => void;
   /** A screening's month and year pickers. */
-  renderScreeningDateInput: (scr: ScreeningInputs, key: string, label: string, options?: { futureOnly?: boolean }) => ReactNode;
+  renderScreeningDateInput: (scr: ScreeningInputs, key: string, label: string, options?: { futureOnly?: boolean; min?: string }) => ReactNode;
 }
 
-// Bone density (US-06), for a known age that DEXA screening covers. The caller
-// checks both, so My health draws no empty Screening topic (US-62 AC17).
-export function BoneDensity(props: BoneDensityProps) {
-  const { place, screenings, writeScreening, renderScreeningDateInput } = props;
-
+// Drawn by My health only when the forms hold the section, so it draws no empty Screening topic (US-62 AC17).
+export function BoneDensity({ place, screenings, section, writeScreening, renderScreeningDateInput }: BoneDensityProps) {
   const scr = screeningsToInputs(screenings);
 
-  const dexaScreening = readScreening(scr, 'dexa_screening');
-  const dexaResult = readScreening(scr, 'dexa_result');
-  const followupStatus = readScreening(scr, 'dexa_followup_status');
+  /** One question; a suggestion sits in the group's first, under its select. */
+  const question = (group: FormGroup, field: FormField, i: number) => {
+    if (field.kind === 'month') return renderScreeningDateInput(scr, field.key, field.label, { futureOnly: field.when === 'future', min: field.min });
+    if (field.kind !== 'choice') return null;
+    return (
+      <div className="health-field">
+        <label htmlFor={selectId(field.key)}>{field.label}</label>
+        <select id={selectId(field.key)} {...fieldChoice(field, (value) => writeScreening(scr, field.key, value))}/>
+        {i === 0 && place.in(group.id)}
+      </div>
+    );
+  };
 
   return (
     <div className="section-card">
     <section className="health-section screening-cascade">
-      <h4 className="mh-group-label">{SCREENING_TEXT.boneTitle}</h4>
-      <p className="health-section-desc">
-        {SCREENING_TEXT.boneIntro}
-      </p>
-
-      <div className="screening-group">
-        <div className="health-field">
-          <label htmlFor="dexa-screening">{SCREENING_LABELS.dexaScreening}</label>
-          <select
-            id="dexa-screening"
-            value={dexaScreening}
-            onChange={(e) => writeScreening(scr, 'dexa_screening', e.target.value)}
-          >
-            {optionElements(SCREENING_OPTIONS.dexa_screening)}
-          </select>
-          {place.in('dexa')}
+      <h4 className="mh-group-label">{section.title}</h4>
+      <p className="health-section-desc">{section.intro}</p>
+      {section.groups.map((group) => (
+        <div key={group.id} className="screening-group">
+          {group.fields.map((field, i) => <Fragment key={'key' in field ? field.key : field.metric}>{question(group, field, i)}</Fragment>)}
         </div>
-
-        {dexaScreening === 'dexa_scan' && (
-          <>
-            {renderScreeningDateInput(scr, 'dexa_last_date', SCREENING_LABELS.lastDexa)}
-
-            {readScreening(scr, 'dexa_last_date') && (
-              <div className="health-field">
-                <label htmlFor="dexa-result">{SCREENING_LABELS.result}</label>
-                <select
-                  id="dexa-result"
-                  value={dexaResult}
-                  onChange={(e) => writeScreening(scr, 'dexa_result', e.target.value)}
-                >
-                  {optionElements(SCREENING_OPTIONS.dexa_result)}
-                </select>
-              </div>
-            )}
-
-            {dexaResult === 'osteoporosis' && (
-              <div className="health-field">
-                <label htmlFor="dexa-followup-status">{SCREENING_LABELS.dexaFollowupStatus}</label>
-                <select
-                  id="dexa-followup-status"
-                  value={followupStatus}
-                  onChange={(e) => writeScreening(scr, 'dexa_followup_status', e.target.value)}
-                >
-                  {optionElements(SCREENING_OPTIONS.followup_status)}
-                </select>
-              </div>
-            )}
-
-            {dexaResult === 'osteoporosis' && (followupStatus === 'scheduled' || followupStatus === 'completed') && (
-              renderScreeningDateInput(scr,
-                'dexa_followup_date',
-                followupDateLabel('treatment review', followupStatus),
-                { futureOnly: followupStatus === 'scheduled' }
-              )
-            )}
-          </>
-        )}
-      </div>
+      ))}
     </section>
     </div>
   );

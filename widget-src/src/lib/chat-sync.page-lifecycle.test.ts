@@ -48,7 +48,9 @@ describe('US-15 AC17f: cross-tab chat sync after a leave that does not happen', 
     other.post();
     postSync(fromHere);
     await settle();
-    expect(heard).toEqual([fromOther]);
+    // This page's own post reaches its chats too since US-15 AC97 (each chat ignores its own instanceId).
+    expect(heard).toHaveLength(2);
+    expect(heard).toEqual(expect.arrayContaining([fromOther, fromHere]));
     expect(other.heard).toEqual([fromHere]);
   });
 

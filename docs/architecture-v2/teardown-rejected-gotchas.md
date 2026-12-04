@@ -61,7 +61,7 @@ Part of [Health by Dr Brad — Architecture (v2, local-first)](../architecture-v
 
 > **Danger —** **Risky Fly deploys: use `--strategy canary`.** The default rolling deploy + health checks does NOT protect against a boot crash — during the RR7 cutover it updated both machines to an image that crashed before binding `:3000` and took production down. Canary (or bluegreen) health-checks a throwaway machine first, so a failed boot never touches the serving machines. The class of failure (a transitive dep throwing on the container's Node version, invisible to a newer local Node) is exactly what a boot rehearsal — or canary — catches.
 
-> **CSS scoping across co-loaded bundles.** The site-chat / chatbot bundles still ship their own CSS on the same pages, so any changed shared selector must be scoped under `.health-tool`, or `health-site-chat.css` can win by document order.
+> **CSS scoping across co-loaded bundles.** The chat bundle (site chat and chatbot embed, one file since US-15 AC97) still ships its own CSS on the same pages, so any changed shared selector must be scoped under `.health-tool`, or `health-site-chat.css` can win by document order.
 
 > **`docs/products.md` must stay a REAL file (git mode 100644), never a symlink.** Inverted 2026-08-10: this repo holds the master and claude_business holds the symlink. Fly's Docker context cannot follow a symlink, so a symlinked commit ships a chatbot with no product knowledge; `scripts/check-symlinks.mjs` and the deploy gate both refuse it.
 

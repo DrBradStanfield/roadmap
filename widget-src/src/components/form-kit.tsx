@@ -6,8 +6,8 @@ import { describedBy } from '../lib/aria';
 import type { useRangeWait } from '../lib/useRangeWait';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
-import type { FormOption } from '@roadmap/health-core/input-form';
-import { optionsShowing } from '@roadmap/health-core/medication-form';
+import type { FormField, FormOption } from '@roadmap/health-core/input-form';
+import { OFF_LIST_LABEL } from '@roadmap/health-core/medication-form';
 
 /** Every surface opens metric history in the local lightbox. */
 export const interceptHistory = (metric: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -31,18 +31,25 @@ export const optionElements = (options: FormOption[]) =>
 /** The key of a recorded answer the list has no option for: never the answer's own text (US-09 AC7l). */
 const OFF_LIST = 'recorded-off-list';
 
+/** A one-select question's id: its key with hyphens (a dosed drug's selects are `<drug>-name` and `<drug>-dose`). */
+export const selectId = (key: string) => key.replace(/_/g, '-');
+
+/** A choice question of a health-core form descriptor. */
+export type ChoiceField = Extract<FormField, { kind: 'choice' }>;
+
 /**
- * A select showing what the record holds (health-core's optionsShowing): its value, its change
- * and its options. An answer off the list shows as its "Other (recorded)" option under a fixed
- * key, and picking that key writes nothing, since it is what the record already holds.
+ * A select drawing a choice question, whose options show what the record holds (health-core's
+ * optionsShowing): its value, its change and its options. An answer off the list shows as its
+ * "Other (recorded)" option under a fixed key, and picking that key writes nothing, since it is
+ * what the record already holds.
  */
-export function recordedChoice(listed: ReadonlyArray<{ value: string; label: string }>, recorded: string, pick: (value: string) => void, unrecorded?: string) {
-  const offList = recorded !== '' && !listed.some(opt => opt.value === recorded);
-  const key = (value: string) => (offList && value === recorded ? OFF_LIST : value);
+export function fieldChoice(field: ChoiceField, pick: (value: string) => void) {
+  const offList = field.options[0]?.label === OFF_LIST_LABEL;
+  const key = (value: string) => (offList && value === field.value ? OFF_LIST : value);
   return {
-    value: key(recorded),
+    value: key(field.value),
     onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { if (e.target.value !== OFF_LIST) pick(e.target.value); },
-    children: optionsShowing(listed, recorded, unrecorded).map(opt => <option key={opt.value} value={key(opt.value)} disabled={opt.disabled}>{opt.label}</option>),
+    children: field.options.map(opt => <option key={opt.value} value={key(opt.value)} disabled={opt.disabled}>{opt.label}</option>),
   };
 }
 

@@ -6,6 +6,7 @@
  * plain UUID whose pending file carries a MAC bound to one connection, failing
  * closed on any tamper (AC7). The whole flow over a folder is `mcp.hosted.test.ts`.
  */
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import JSZip from 'jszip';
 vi.mock('./product-events.server', async (importOriginal) => {
@@ -966,6 +967,8 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     expect(bundle.files.slice(0, 3).map((f) => [f.mimeType, f.contentHash?.slice(0, 7)])).toEqual([
       ['application/pdf', 'sha256-'], ['application/pdf', 'sha256-'], ['image/jpeg', 'sha256-'],
     ]);
+    // US-35 AC6: the key is 'sha256-' and the lowercase hex SHA-256 of the file's bytes, as every surface builds it.
+    expect(bundle.files[0].contentHash).toBe(`sha256-${createHash('sha256').update(PDF).digest('hex')}`);
     expect(kinds.sort()).toEqual(['image', 'pdf', 'pdf']);
     expect(importFiles.remaining(key)).toBe(IMPORT_FILES_PER_DAY - 3);
     expect(bundle.remaining).toEqual([]);
