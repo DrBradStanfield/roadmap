@@ -18,7 +18,7 @@ import { limitUngraded, pressureStatus, valueStatus } from '@roadmap/health-core
 import { rowTarget } from '@roadmap/health-core/row-target';
 import { creatinineLinkShows } from '@roadmap/health-core/egfr-links';
 import { LAB_EGFR, TILE_PAGES, type ValueSubject } from '@roadmap/health-core/plan-rows';
-import { blockBadNumericKeys, blockNonIntegerKeys, bpSysAdvance, readTypedValue, refuseTypedPast, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
+import { blockBadNumericKeys, blockNonIntegerKeys, bpSysAdvance, mayStillFit, readTypedValue, refuseTypedPast, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import { pressureReadings, readingsOf, type DayReading } from '@roadmap/health-core/day-readings';
 import { chartTimestamp, formatShortDate } from '../lib/constants';
@@ -30,6 +30,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { scrollToTop } from '../lib/reveal';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
+import { useRangeWait } from '../lib/useRangeWait';
 import { ValueCell, useLiveRegion } from './MatrixSavedCells';
 import { AddLabTest } from './AddLabTest';
 import { isLabEgfr, pressureText, subjectKey, tintOf, type RowContext } from './MyDataRows';
@@ -233,6 +234,10 @@ function PressureValue({ reading, ctx }: { reading: DayReading; ctx: RowContext 
   );
 }
 
+/** The Add form's boxes; a pressure's two by their metric. */
+type Box = 'value' | 'sys' | 'dia';
+const BOX_METRIC = { sys: 'systolic_bp', dia: 'diastolic_bp' } as const;
+
 /** Add a core value or a blood pressure. One active value per (metric, day):
  *  a day that holds one already is corrected, never given a second (US-03
  *  AC2), through the `expected` row as the grids' cells name theirs; a day
@@ -249,8 +254,9 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
   const formRef = useRef<HTMLFormElement>(null);
   const today = localDay(new Date());
   const [date, setDate] = useState(start?.day ?? today);
-  const [text, setText] = useState(start ? String(Math.round(start.value)) : '');
-  const [dia, setDia] = useState(start?.dia ? String(Math.round(start.dia.value)) : '');
+  // What the person typed in each box; null: untouched, which shows the day's saved pair (US-03 AC13).
+  const [typedSys, setText] = useState<string | null>(null);
+  const [typedDia, setDia] = useState<string | null>(null);
   // Ready (with its alert line) or saving: one named state (lib/value-add-machine).
   const [form, send] = useReducer(transition, ADD_READY);
   const claim = useRef(false); // seen by a second Add in the same render, as `form` is not
@@ -278,15 +284,29 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
   // unit choice (Lp(a)'s is in the record) would read it in the new one, so
   // the form clears and says so, as the grid's editor does (US-05 AC2).
   const [typedIn, setTypedIn] = useState<CellUnit | null>(null);
-  const typed = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Each box's range error as it is typed, the table cell's words and wait (US-02 AC9, AC18).
+  const rangeWait = useRangeWait();
+  const errorId = useId();
+  const check = (box: Box, typedText: string) => validateTypedValue(box === 'value' ? metric! : BOX_METRIC[box], typedText, box === 'value' ? unit : 'si');
+  const boxError = (box: Box, typedText: string) => {
+    const { error } = check(box, typedText);
+    return error && !rangeWait.waits(box, typedText) ? error : null;
+  };
+  const typed = (set: (v: string) => void, box: Box) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { range } = check(box, e.target.value);
+    rangeWait.typed(box, e.target.value, mayStillFit(e.target.value, range.min, range.max));
     freeze(date); setTypedIn(prev => prev ?? unit); set(e.target.value); send({ type: 'edited' });
   };
   useEffect(() => {
     if (!typedIn || typedIn === unit) return;
-    setText(''); setDia(''); setTypedIn(null);
+    setText(null); setDia(null); setTypedIn(null);
     send({ type: 'unitChanged' });
   }, [unit]);
-  dirtyRef.current = (text !== '' || dia !== '') && (!start || text !== String(Math.round(start.value)) || dia !== String(Math.round(start.dia?.value ?? NaN)));
+  // The day's saved pair as the boxes show it, or empty: an untouched box shows its half, so a
+  // correction changes one number and keeps the other (US-03 AC13). A core value starts empty.
+  const saved = !metric && held[0] && held[1] ? held.map(r => String(Math.round(r!.value))) : ['', ''];
+  const [text, dia] = [typedSys ?? saved[0], typedDia ?? saved[1]];
+  dirtyRef.current = metric ? text !== '' : (text !== '' || dia !== '') && (text !== saved[0] || dia !== saved[1]);
   useEffect(() => () => { dirtyRef.current = false; }, []);
   const taken = held.some(Boolean);
   const takenText = !taken ? '' : metric ? `${savedCellText(metric, held[0]!.value, unit, held[0]!.comparator)} ${cellLabel(metric, unit)}`
@@ -306,6 +326,7 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
   };
 
   const add = () => withClaim(claim, async () => {
+    rangeWait.settle();
     const values = parse();
     if (typeof values === 'string') { send({ type: 'faulted', message: values }); return; }
     send({ type: 'sent' });
@@ -339,24 +360,33 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
     say(unchanged ? 'No change.' : taken ? 'Corrected.' : 'Added.');
     const focused = document.activeElement;
     const focusInForm = !!formRef.current && (formRef.current.contains(focused) || focusDropped(formRef.current));
-    setText(''); setDia(''); setDate(today); setSeen(null); setTypedIn(null);
+    setText(null); setDia(null); setDate(today); setSeen(null); setTypedIn(null);
     onDone(date, focusInForm);
   });
 
   // Read-only, not disabled, while the save runs: the focus and the keyboard stay, and the
   // clear on ok wipes nothing typed after the press (H301, US-03 AC2b).
   const saving = form.kind === 'saving';
+  // The refusal Add answered, then each box's own error, each said once; a box is described by its line.
+  const [valueError, sysError, diaError] = metric ? [boxError('value', text), null, null] : [null, boxError('sys', text), boxError('dia', dia)];
+  const alert = form.kind === 'ready' ? form.message : null;
+  const lines = [...new Set([alert, valueError, sysError, diaError].filter((m): m is string => !!m))];
+  const box = (error: string | null) => ({ 'aria-invalid': !!error, 'aria-describedby': error ? `${errorId}${lines.indexOf(error)}` : undefined, onBlur: rangeWait.settle });
   return (
     <form ref={formRef} className="md-add" noValidate onSubmit={e => { e.preventDefault(); void add(); }}>
       <label className="md-add-field">
         <span>Date</span>
-        <input type="date" value={date} max={today} readOnly={saving} onChange={e => { setDate(e.target.value); freeze(e.target.value); send({ type: 'edited' }); }}/>
+        <input type="date" value={date} max={today} readOnly={saving} onChange={e => {
+          // A typed number is never shown beside another day's: its untouched partner empties (US-03 AC13).
+          if ((typedSys === null) !== (typedDia === null)) { setText(typedSys ?? ''); setDia(typedDia ?? ''); }
+          setDate(e.target.value); freeze(e.target.value); send({ type: 'edited' });
+        }}/>
       </label>
       {metric ? (
         <label className="md-add-field">
           <span>Value</span>
           <span className="md-add-input">
-            <input type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={typed(setText)}/>
+            <input type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={typed(setText, 'value')} {...box(valueError)}/>
             <span className="md-add-unit">{cellLabel(metric, unit)}</span>
           </span>
         </label>
@@ -365,20 +395,21 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
           <span>Reading</span>
           <span className="md-add-input">
             <input ref={firstRef} type="text" inputMode="numeric" aria-label="Systolic (top number)" value={text} readOnly={saving} onKeyDown={blockNonIntegerKeys} onBeforeInput={refuseTypedPast('pressure')}
-                   onChange={e => {
-                     typed(setText)(e);
+                   {...box(sysError)} onChange={e => {
+                     typed(setText, 'sys')(e);
                      const adv = bpSysAdvance(e.target.value, dia);
                      advanceToDia(adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
                    }}/>
             <span aria-hidden="true">/</span>
             <input ref={diaRef} type="text" inputMode="numeric" aria-label="Diastolic (bottom number)" value={dia} readOnly={saving} onKeyDown={blockNonIntegerKeys} onBeforeInput={refuseTypedPast('pressure')}
-                   onChange={typed(setDia)}/>
+                   onChange={typed(setDia, 'dia')} {...box(diaError)}/>
             <span className="md-add-unit">mmHg</span>
           </span>
         </div>
       )}
       {taken && <p className="md-add-note">This day has {takenText} already. Saving corrects it.</p>}
-      {form.kind === 'ready' && form.message && <p className="error-message" role="alert">{form.message}</p>}
+      {/* Keyed by its role, so a box's line that Add then answers is announced as a new alert. */}
+      {lines.map((m, i) => <p key={`${m === alert}${m}`} id={`${errorId}${i}`} className="error-message" role={m === alert ? 'alert' : undefined}>{m}</p>)}
       {/* Busy, not disabled, while the save runs: a disabled button drops the focus (US-03 AC11); the claim refuses a second press. */}
       <button type="submit" className="md-add-save" aria-disabled={saving}>{taken ? 'Save correction' : 'Add'}</button>
     </form>
