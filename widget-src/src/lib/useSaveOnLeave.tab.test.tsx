@@ -47,4 +47,14 @@ describe('US-03 AC12: a Tab that lands outside the matrix is leaving it', () => 
     fireEvent.keyUp(view.getByLabelText('Choose draft batch date'), { key: 'Tab' });
     expect(save).not.toHaveBeenCalled();
   });
+
+  it('a focusin outside, then that Tab\'s keyup outside (Chromium), commits once', () => {
+    const save = vi.fn();
+    const view = render(<Matrix save={save}/>);
+    fireEvent.input(view.getByLabelText('Cell'), { target: { value: '1' } });
+    const outside = view.getByLabelText('Choose draft batch date');
+    fireEvent.focusIn(outside);
+    fireEvent.keyUp(outside, { key: 'Tab' });
+    expect(save).toHaveBeenCalledTimes(1);
+  });
 });

@@ -9,18 +9,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { PRESSURE_NEEDS_BOTH } from '@roadmap/health-core/pressure-halves';
+import { localDay } from '@roadmap/health-core/merge';
+import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { Refused, SaveTask } from '../lib/matrix-save';
-import { noteDevicePage } from '../lib/storage';
+import { noteDevicePage, VITALS_DRAFT_KEY } from '../lib/storage';
 import { StartingInfoVitals } from './StartingInfoVitals';
 
 noteDevicePage();
 afterEach(() => { cleanup(); localStorage.clear(); });
 
-function renderVitals() {
+function renderVitals(vitalsHistory: ApiMeasurement[] = []) {
   const onSave = vi.fn(async (_tasks: SaveTask[]): Promise<Refused> => new Map());
   const view = render(
     <div>
-      <StartingInfoVitals vitalsHistory={[]} unitSystem="si" onSave={onSave} onCorrectValue={vi.fn()} formStage={4}
+      <StartingInfoVitals vitalsHistory={vitalsHistory} unitSystem="si" onSave={onSave} onCorrectValue={vi.fn()} formStage={4}
         plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>
       <button type="button">Outside</button>
     </div>,
@@ -47,6 +49,9 @@ describe('US-02 AC17: half a blood pressure in the vitals table', () => {
     expect(dia.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(dia.getAttribute('aria-describedby')!)?.textContent).toBe(PRESSURE_NEEDS_BOTH);
     expect(onSave).not.toHaveBeenCalled();
+    // The typed half stays, on screen and in the draft kept on the device.
+    expect(sys.value).toBe('128');
+    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).draft.values).toEqual({ sys: '128' });
   });
 
   it('leaving the table with only the bottom number typed shows the sentence and saves nothing', async () => {
@@ -69,5 +74,18 @@ describe('US-02 AC17: half a blood pressure in the vitals table', () => {
     fireEvent.keyDown(dia, { key: 'Enter' });
     await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0]).toMatchObject([{ values: { systolic_bp: 128, diastolic_bp: 82 } }]);
+  });
+
+  it('a lone half on a day already holding the other half is not flagged (AC16 lets it complete the day)', async () => {
+    const today = localDay(new Date());
+    const held: ApiMeasurement = { id: 's', metricType: 'systolic_bp', value: 128, recordedAt: `${today}T00:00:00.000Z`, createdAt: `${today}T00:00:00.000Z`, status: 'active' };
+    const { onSave, dia, shown } = renderVitals([held]);
+    fireEvent.pointerDown(dia);
+    fireEvent.change(dia, { target: { value: '82' } });
+    fireEvent.keyDown(dia, { key: 'Enter' });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(shown()).not.toContain(PRESSURE_NEEDS_BOTH);
+    expect(dia.getAttribute('aria-invalid')).toBe('false');
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

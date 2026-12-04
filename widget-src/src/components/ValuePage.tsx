@@ -376,7 +376,11 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
     <form ref={formRef} className="md-add" noValidate onSubmit={e => { e.preventDefault(); void add(); }}>
       <label className="md-add-field">
         <span>Date</span>
-        <input type="date" value={date} max={today} readOnly={saving} onChange={e => { setDate(e.target.value); freeze(e.target.value); send({ type: 'edited' }); }}/>
+        <input type="date" value={date} max={today} readOnly={saving} onChange={e => {
+          // A typed number is never shown beside another day's: its untouched partner empties (US-03 AC13).
+          if ((typedSys === null) !== (typedDia === null)) { setText(typedSys ?? ''); setDia(typedDia ?? ''); }
+          setDate(e.target.value); freeze(e.target.value); send({ type: 'edited' });
+        }}/>
       </label>
       {metric ? (
         <label className="md-add-field">
