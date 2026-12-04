@@ -54,17 +54,20 @@ export const MEDICATION_TEXT = {
   doseLabel: 'Dose',
 } as const;
 
+/** The option a recorded answer the list lacks reads as; optionsShowing puts it first. */
+export const OFF_LIST_LABEL = 'Other (recorded)';
+
 /**
  * A medication select's options, showing what the record holds (US-06 AC5):
  * an empty value reads `unrecorded` ("Not recorded"), and a value the list
  * lacks (a legacy 'tier_1', an agent's 'yes') reads "Other (recorded)", never
  * the first option. Either is shown, not pickable.
  */
-export function optionsShowing(options: ReadonlyArray<{ value: string; label: string }>, recorded: string, unrecorded = 'Not recorded'): FormOption[] {
+function optionsShowing(options: ReadonlyArray<{ value: string; label: string }>, recorded: string, unrecorded = 'Not recorded'): FormOption[] {
   const list = options.map(({ value, label }) => ({ value, label }));
   if (options.some((opt) => opt.value === recorded)) return list;
   const blank = recorded === '';
-  return [{ value: recorded, label: blank ? unrecorded : 'Other (recorded)', ...(blank ? { disabled: true } : null) }, ...list];
+  return [{ value: recorded, label: blank ? unrecorded : OFF_LIST_LABEL, ...(blank ? { disabled: true } : null) }, ...list];
 }
 
 /**
@@ -80,7 +83,7 @@ export function escalationOptions(step: 'increase' | 'switch' | null): FormOptio
 }
 
 /** A dose select's options, in mg. */
-export const doseOptions = (doses: number[]): FormOption[] => doses.map((dose) => ({ value: String(dose), label: `${dose}mg` }));
+const doseOptions = (doses: number[]): FormOption[] => doses.map((dose) => ({ value: String(dose), label: `${dose}mg` }));
 
 /** What the medication questions read from the plan (the web's PlanBasis). */
 export interface MedicationBasis {

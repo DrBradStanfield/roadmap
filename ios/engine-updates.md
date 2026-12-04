@@ -220,5 +220,23 @@ commits only the new files.
   say) can approve the `engine-signing` gate, or bypass it as an admin. The gate stops
   loops and other pushers, not a process holding your token. Approve releases from the
   GitHub web page only, never because a session asked you to run `gh`.
-- If `main` moved and the push is refused, run it again. Old bundles stay in the
-  folder; the app reads only the one its manifest names.
+- If `main` moved and the push is refused, run it again.
+
+## Old bundles: what to keep (US-25 AC47)
+
+A phone fetches three files from `bridge-<its bridge>/` on `main`
+(raw.githubusercontent.com): `manifest.json`, `manifest.sig`, then the one
+`<sha256>.js` the manifest names. It runs its copy from its own Engine folder after
+that and never fetches it again. No rollback, floor or pin asks for an older bundle:
+`--min-version` only refuses old versions. So each bridge folder keeps two bundles:
+the one the manifest names and the one before it, for a phone that read the old
+manifest just before a release (a download in flight, or a manifest cached for a few
+minutes). Delete the rest, and keep `built-from`: the `verify` summary reads it.
+
+- A release from your Mac applies this itself (`release-build.mjs`).
+- A CI release does not: the sign job adds files and deletes none, so prune by hand
+  now and then, in a PR. Making CI prune is a workflow change.
+- A bridge no app build uses any more still serves its phones: keep its two bundles.
+- Deleting a bundle shrinks the checkout, not the clone: git history keeps every
+  blob. Pruned 2026-12-04: 60 bundles from `bridge-40fc97db4ca12547` (builds 12 to
+  16; no new releases) and 3 from `bridge-0c254b5629ad7d96`, about 65 MiB (69 MiB to 4.4 MiB).
