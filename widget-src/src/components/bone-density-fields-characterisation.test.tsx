@@ -4,8 +4,8 @@
  * draws them, through InputPanel with the forms HealthTool builds (health-core planForms), so the real month
  * pickers are in. The clock is frozen: the month lists depend on today. For a woman of 66 and a man of 72, every
  * state of a matrix (DEXA scan status blank, not yet started, had a scan, or an answer off the list; the scan's
- * date blank or set; each result; each treatment review status; its date blank or set), then the ages where the
- * section opens and closes, no sex and no age, it pins the section's whole HTML (labels, options, values, order,
+ * date blank or set; each result, awaiting included; each treatment review status; its date blank or set), then
+ * the ages where the section opens and closes, no sex and no age, it pins the section's whole HTML (labels, options, values, order,
  * ids, wrappers and where a suggestion sits), every select's value, and the writes each select sends: each option
  * of a choice, and a month picker's blank, first and last month. One file snapshot, by hash per state.
  */
@@ -76,7 +76,7 @@ function drawn(age: number | undefined, sex: 'male' | 'female' | undefined, answ
 const MATRIX = {
   dexa_screening: ['', 'not_yet_started', 'dexa_scan', 'tier_1'],
   dexa_last_date: ['', '2024-06'],
-  dexa_result: ['', 'normal', 'osteopenia', 'osteoporosis'],
+  dexa_result: ['', 'normal', 'osteopenia', 'osteoporosis', 'awaiting'],
   dexa_followup_status: ['', 'not_organized', 'scheduled', 'completed'],
   dexa_followup_date: ['', '2027-03'],
 };
@@ -104,7 +104,7 @@ it('US-30 AC16: every Bone density field drawn, and every write it sends, is as 
     const answers = { ...FULL, ...extra };
     table[`woman 66 extra: ${name(answers)}`] = drawn(66, 'female', answers);
   }
-  expect(Object.keys(table)).toHaveLength(2 * 4 * 2 * 4 * 4 * 2 + EDGES.length * 3 + 4);
+  expect(Object.keys(table)).toHaveLength(2 * 4 * 2 * 5 * 4 * 2 + EDGES.length * 3 + 4);
   await expect(JSON.stringify(table, null, 1)).toMatchFileSnapshot('./__snapshots__/bone-density-fields.json');
 });
 
