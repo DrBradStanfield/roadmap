@@ -15,6 +15,8 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { screeningsToInputs, type ApiScreening } from '@roadmap/health-core/mappings';
 import { planForms } from '@roadmap/health-core/plan-forms';
+import type { FormSection } from '@roadmap/health-core/input-form';
+import { BoneDensity } from './BoneDensity';
 import { InputPanel } from './InputPanel';
 import type { FormSlots, Placement } from './MyHealth';
 
@@ -98,7 +100,7 @@ it('US-30 AC16: every Bone density field drawn, and every write it sends, is as 
     for (const answers of [{}, { dexa_screening: 'dexa_scan' }, FULL]) table[`${who}: ${name(answers)}`] = drawn(age, sex, answers);
   }
   // Off-list answers further down the chain, and a past follow-up date while scheduled.
-  for (const extra of [{ dexa_result: 'abnormal' }, { dexa_followup_status: 'tier_2' }, { dexa_followup_status: 'scheduled' }, { dexa_last_date: '2027-01' }]) {
+  for (const extra of [{ dexa_result: 'abnormal' }, { dexa_followup_status: 'tier_2' }, { dexa_followup_status: 'scheduled' }, { dexa_last_date: '2027-01' }] as Answers[]) {
     const answers = { ...FULL, ...extra };
     table[`woman 66 extra: ${name(answers)}`] = drawn(66, 'female', answers);
   }
@@ -138,4 +140,26 @@ it('US-30 AC16: a pick keeps the focus on its select while the questions after i
   expect([...container.querySelectorAll('select')].map(s => s.id)).toEqual([...after, 'dexa_followup_date']);
   expect(document.activeElement).toBe(status);
   expect(container.querySelector('#dexa-followup-status')).toBe(status);
+});
+
+// The read: a section unlike any the plan builds draws exactly as it is described, so the words, options, order
+// and which questions show come from the descriptor, not from the component.
+it('US-30 AC16: draws the questions, words, options and order the section holds', () => {
+  const section: FormSection = { id: 'bone-density', title: 'Section title', intro: 'Section intro', groups: [{ id: 'dexa', title: '', notes: [], fields: [
+    { kind: 'month', key: 'dexa_followup_date', label: 'Month label', value: '', when: 'future', min: '2027-01' },
+    { kind: 'choice', key: 'dexa_result', label: 'Choice label', options: [{ value: 'b', label: 'B' }, { value: 'a', label: 'A', disabled: true }], value: 'a' },
+  ] }] };
+  const write = vi.fn(), dates = vi.fn((_scr: unknown, key: string, label: string) => <p data-month={key}>{label}</p>);
+  const { container } = render(<BoneDensity place={place} screenings={[]} section={section} writeScreening={write} renderScreeningDateInput={dates}/>);
+  expect(container.querySelector('h4')!.textContent).toBe('Section title');
+  expect(container.querySelector('.health-section-desc')!.textContent).toBe('Section intro');
+  expect(dates.mock.calls.map(c => c.slice(1))).toEqual([['dexa_followup_date', 'Month label', { futureOnly: true, min: '2027-01' }]]);
+  expect([...container.querySelectorAll('.screening-group > *')].map(e => e.getAttribute('data-month') ?? e.querySelector('label')!.textContent))
+    .toEqual(['dexa_followup_date', 'Choice label']);
+  const select = container.querySelector<HTMLSelectElement>('#dexa-result')!;
+  expect([select.value, [...select.options].map(o => [o.textContent, o.disabled])]).toEqual(['a', [['B', false], ['A', true]]]);
+  fireEvent.change(select, { target: { value: 'b' } });
+  expect(write.mock.calls.map(c => c.slice(1))).toEqual([['dexa_result', 'b']]);
+  // A suggestion sits in the group's first question only; here that is the month picker, which places none.
+  expect(container.querySelector('[data-in]')).toBeNull();
 });
