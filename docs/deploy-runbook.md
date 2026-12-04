@@ -267,8 +267,8 @@ to both — deploy twice, see "Shopify app configs".**)
   **defaulting to `"Brad AI"`**. Flow: metafield → Liquid blocks emit
   `data-assistant-name="{{ shop.metafields.health_roadmap.chat_assistant_name | default: 'Brad AI' }}"`
   on the chat/widget roots (`app-block.liquid`, `chat-embed.liquid`, `chatbot-embed.liquid`) → read
-  at boot by `widget-src/src/lib/assistant-config.ts` (`resolveAssistantName`/`setAssistantName`/
-  `getAssistantName`) → rendered by `ChatMessageBubble.tsx` (the single name render site for ALL chat
+  at boot through `resolveAssistantName` (`widget-src/src/lib/host-page.ts`) into
+  `widget-src/src/lib/assistant-config.ts` (`setAssistantName`/`getAssistantName`) → rendered by `ChatMessageBubble.tsx` (the single name render site for ALL chat
   surfaces: roadmap-tool chat, site-chat FAB, embedded chatbot). Because both stores ship the SAME
   bundle, the name MUST come from this per-store metafield (a build flag can't differ them).
   **Live state: `drstanfield.com` has no metafield → `"Brad AI"`; `microvitamin.com` metafield set
@@ -276,7 +276,7 @@ to both — deploy twice, see "Shopify app configs".**)
   owner = the Shop GID, type `single_line_text_field`) — no redeploy needed.
   **Chat surface (2026-09-29):** the site-chat FAB's title, subtitle and empty state come from a
   second shop metafield, `health_roadmap.chat_surface` (`doctor` default | `brand`), emitted as
-  `data-surface` by `chat-embed.liquid` and read by `resolveChatSurface` in `assistant-config.ts`.
+  `data-surface` by `chat-embed.liquid` and read by `resolveChatSurface` in `host-page.ts`, which the site chat passes to its chat as a prop (US-15 AC97).
   The inline chat panel (`ChatEmbed`) takes the same words from the same table (`chat-copy.ts`,
   US-15 AC77); the tool page and the chatbot embed block emit no `data-surface`, so they read as `doctor`.
   `microvitamin.com` is set to `brand` ("Ask MicroVitamin", products copy); `drstanfield.com` is

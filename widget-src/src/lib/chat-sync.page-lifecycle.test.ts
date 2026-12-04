@@ -73,6 +73,16 @@ describe('US-15 AC17f: cross-tab chat sync after a leave that does not happen', 
     expect(second).toEqual([fromOther]);
   });
 
+  it('US-15 AC97: a post this page makes just before it goes reaches none of its own chats', async () => {
+    const { subscribeSync, postSync } = await freshSync();
+    const heard: unknown[] = [];
+    subscribeSync((m) => heard.push(m));
+    postSync(fromHere);
+    pageTransition('pagehide', true);
+    await settle();
+    expect(heard).toEqual([]);
+  });
+
   it('after the page is shown again, this tab still reaches other tabs', async () => {
     const { subscribeSync, postSync } = await freshSync();
     subscribeSync(() => {});

@@ -18,7 +18,7 @@
 </div>
 
 {{ 'health-site-chat.css' | asset_url | stylesheet_tag }}
-{{ 'health-site-chat.js' | asset_url | script_tag }}
+<script type="module" src="{{ 'health-site-chat.js' | asset_url }}"></script>
 
 {% schema %}
 {
