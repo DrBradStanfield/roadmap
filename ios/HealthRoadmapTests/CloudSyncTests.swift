@@ -1044,11 +1044,27 @@ final class CloudSyncTests: XCTestCase, CloudFixtures {
         let (store, sync, _) = try app()
         let editing = Editing()
         var day = 0
-        dropbox.onDownload = {
-            guard editing.on else { return }
+        // Each try's download is held until the edit it sends has landed, so every try sees an
+        // edit and the third ends busy. Unheld, a busy main queue at a cold launch could let the
+        // open hand over before the edit was asked for, and the open stood with no busy try.
+        let sendEdit: @MainActor (StubHTTP.Gate) -> Void = { gate in
+            guard editing.on else { return gate.open() }
             day += 1
             let day = day
-            Task { _ = await store.apply(.add(metric: "weight", value: 80, day: "2026-10-0\(day)")) }
+            Task {
+                _ = await store.apply(.add(metric: "weight", value: 80, day: "2026-10-0\(day)"))
+                gate.open()
+            }
+        }
+        let fake = dropbox!
+        StubHTTP.handler = { request in
+            var answer = fake.answer(request)
+            guard request.url.path.hasSuffix("/files/download"),
+                  request.headers["dropbox-api-arg"]?.contains("/health-roadmap.json") == true else { return answer }
+            let gate = StubHTTP.Gate()
+            answer.gate = gate
+            DispatchQueue.main.async { MainActor.assumeIsolated { sendEdit(gate) } }
+            return answer
         }
         let reopened = XCTestExpectation(description: "a foreground in the window opened again")
         Self.reopenOnBusy(sync, editing, reopened)
