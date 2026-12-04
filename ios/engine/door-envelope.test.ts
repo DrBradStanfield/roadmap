@@ -2,6 +2,7 @@
 // (bundle.ts): {ok: true, value} with value the door's text, byte for byte, or the failure; never a
 // throw. And the hashed bridge file holds each contract door's wire, so a wire change moves the id.
 // US-25 AC50 (I-10 step 3): the shared upload's five sync doors answer it too, a refusal in its words.
+// US-25 AC51 (I-10 step 4): the upload's Promise doors and the settle doors, at the end of the file.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +11,8 @@ import { bundleEngine } from '../scripts/build-engine.mjs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { DOORS, FAILURE, type Door } from './contract';
 import * as entry from './entry';
-import { answering, engine, failureOf, UNREADABLE_ERROR } from './bundle';
+import { answering, answeringPromise, engine } from './bundle';
+import { failureOf, UNREADABLE_ERROR } from './failure';
 import { hashedShape, hashedTypes, wireType, type Named } from './contract-json';
 import * as z from '../../packages/health-core/src/zod';
 import { Refusal } from './my-data';
@@ -19,6 +21,12 @@ const NOW = '2026-10-21T08:00:00.000Z';
 const SAMPLE = readFileSync(join(__dirname, '../../docs/examples/health-roadmap.sample.json'), 'utf8');
 const plan = entry.planJson(SAMPLE, NOW, 'phone');
 const UPLOAD_CHOOSING = JSON.stringify({ phase: 'choosing', platform: 'phone', run: 0 });
+/** A saving phone upload holding one read lab report with one value (AC51's Save). */
+const UPLOAD_SAVING = JSON.stringify({ phase: 'saving', platform: 'phone', run: 1, started: NOW, firstRead: NOW, attempt: 1,
+  files: [{ id: 'f1', name: 'a.pdf', bytes: 1, hash: 'h-a', pages: { count: 1, truncated: false }, status: { s: 'read', choices: { ticks: {}, testDay: null, previousDay: null, replace: {}, edits: {}, document: {} },
+    extraction: { classification: 'lab_report', reportDate: '2026-10-01', values: [{ metric: 'ldl', valueSI: 3.1, displayValue: 3.1, displayUnit: 'mmol/L', displaySystem: 'si', confidence: 'high' }], additionalValues: [], unrecognized: [], document: null } } }] });
+const LETTER = JSON.stringify({ classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], document: { classification: 'clinic_letter', title: 'Synthetic letter', documentDate: '2026-09-14', contentMarkdown: '# Letter', metadata: {} } });
+const LETTER_CHOICE = JSON.stringify({ kind: 'document', sourceFileName: 'Letter.pdf', title: 'Synthetic letter', documentDate: null, mimeType: 'application/pdf', contentHash: 'sha256-letter' });
 /** One call of every envelope door, on the sample record where it takes one. */
 const CALLS: Record<string, unknown[]> = {
   applyEditJson: [SAMPLE, JSON.stringify({ kind: 'units', unitSystem: 'conventional' }), NOW, 'phone', '{}'],
@@ -59,7 +67,7 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     const sync = (Object.entries(DOORS) as [string, Door][]).filter(([, door]) => door.kind === 'sync').map(([name]) => name);
     expect(sync.filter((name) => !enveloped.includes(name))).toEqual(['settledJson']);
     // cloudEdit refuses with no cloud open: the refusal test below.
-    expect([...Object.keys(CALLS), 'cloudEdit'].sort()).toEqual([...enveloped].sort());
+    expect([...Object.keys(CALLS), 'cloudEdit'].sort()).toEqual(sync.filter((name) => name !== 'settledJson').sort());
   });
 
   it('answers {ok: true, value}, the value the plain door\'s text byte for byte', () => {
@@ -106,8 +114,11 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(call(engine.uploadUsageJson, [42])).toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: "TypeError: uploadUsageJson: stateJson is not the contract's type" });
   });
 
-  it('only a sync door answers the envelope (a Promise or settle door has its own shape until its step)', () => {
-    for (const [name, door] of Object.entries(DOORS) as [string, Door][]) if (door.envelope) expect(door.kind, name).toBe('sync');
+  // US-25 AC51 (I-10 step 4): only the cloud's Promise doors are left outside, for step 5; settledJson
+  // carries the settle doors' envelope as its text.
+  it('every door answers the envelope but settledJson and the cloud\'s Promise doors', () => {
+    const outside = (Object.entries(DOORS) as [string, Door][]).filter(([, door]) => !door.envelope).map(([name]) => name);
+    expect(outside.sort()).toEqual(['cloudClose', 'cloudErase', 'cloudEraseHeld', 'cloudFlush', 'cloudOpen', 'cloudRefresh', 'documentOriginal', 'settledJson']);
   });
 
   it('failureOf: a Refusal keeps its reason, words and row; a thrown non-Error is still a failure; it never throws', () => {
@@ -196,5 +207,68 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(app.uploadStartJson('android')).toEqual({ kind: 'refused', ok: false, reason: 'invalid-platform', message: 'The upload was started for an unknown device.' });
     expect(app.uploadStepJson('{', '{"type":"stop"}', '', 'phone')).toMatchObject({ kind: 'refused', reason: 'invalid-state' });
     expect(app.uploadViewJson(UPLOAD_CHOOSING, 'not json', NOW, false, 'phone')).toMatchObject({ kind: 'refused', reason: 'invalid-record' });
+    // US-25 AC51: the Promise doors resolve the envelope, the settle doors answer it in two halves.
+    const saveAnswer = await (app.uploadSaveJson(UPLOAD_SAVING, '', '', NOW, 'phone', '{}', () => null) as unknown as Promise<{ ok: boolean; value?: string }>);
+    expect(JSON.parse(saveAnswer.value!)).toMatchObject({ ok: true, outcome: { values: 1 } });
+    await expect(app.uploadSaveJson(UPLOAD_CHOOSING, '', '', NOW, 'phone', '{}', () => null))
+      .resolves.toEqual({ kind: 'refused', ok: false, reason: 'not-saving', message: 'The upload is not saving.' });
+    await expect(app.documentSave('', LETTER, LETTER_CHOICE, null, '{}', NOW, 'phone')).resolves.toMatchObject({ kind: 'refused', reason: 'not-open' });
+    expect(app.erasePhoneJson('[]', null, NOW, 'phone')).toEqual({ ok: true, value: '' });
+    await new Promise((r) => setTimeout(r, 0)); // JavaScriptCore runs the settle's work before the call returns; Node, a tick later
+    expect(JSON.parse(app.settledJson() as unknown as string)).toEqual({ kind: 'refused', ok: false, reason: 'invalid-record', message: 'This file is not a health record.' });
   }, 60_000);
+});
+
+// US-25 AC51 (I-10 step 4): the upload's Promise doors and the settle doors answer the envelope. A
+// Promise door resolves {ok: true, value} or the failure and never rejects; a settle door answers
+// {ok: true, value: ''} or its failure at once, and settledJson's text is the work's envelope.
+const later = (name: string, ...args: unknown[]) => (engine[name] as (...a: unknown[]) => Promise<{ ok: boolean; value?: string } & Record<string, unknown>>)(...args);
+const settledNow = () => JSON.parse((engine.settledJson as () => string)()) as Record<string, unknown>;
+
+describe('US-25 AC51: the upload\'s Promise doors and the settle doors answer the envelope (I-10)', () => {
+  it('a Promise door resolves {ok: true, value}, the value the saved answer\'s text', async () => {
+    for (const answer of [await later('uploadSaveJson', UPLOAD_SAVING, '', '', NOW, 'phone', '{}', () => null), await later('documentSave', SAMPLE, LETTER, LETTER_CHOICE, null, '', NOW, 'phone')]) {
+      expect(Object.keys(answer).sort()).toEqual(['ok', 'value']);
+      expect(JSON.parse(answer.value!)).toMatchObject({ ok: true, record: expect.any(String) });
+    }
+  });
+
+  it('a Save\'s refusal resolves as refused in its words, never as a value, and never rejects', async () => {
+    expect(await later('uploadSaveJson', UPLOAD_CHOOSING, '', '', NOW, 'phone', '{}', () => null))
+      .toEqual({ kind: 'refused', ok: false, reason: 'not-saving', message: 'The upload is not saving.' });
+    expect(await later('uploadSaveJson', UPLOAD_SAVING, '', '', NOW, 'phone', 'not json', () => null))
+      .toEqual({ kind: 'refused', ok: false, reason: 'invalid-originals', message: 'The upload\'s files could not be read.' });
+    expect(await later('uploadSaveJson', UPLOAD_SAVING, '', 'e1', NOW, 'phone', '{}', () => null))
+      .toEqual({ kind: 'refused', ok: false, reason: 'not-open', message: 'The cloud record is not open.' });
+    expect(await later('documentSave', SAMPLE, LETTER, LETTER_CHOICE, null, '{}', NOW, 'phone'))
+      .toEqual({ kind: 'refused', ok: false, reason: 'not-open', message: 'The cloud record is not open.' });
+    expect(await later('documentSave', JSON.stringify({ ...JSON.parse(SAMPLE), schemaVersion: 999 }), LETTER, LETTER_CHOICE, null, '', NOW, 'phone'))
+      .toEqual({ kind: 'refused', ok: false, reason: 'record-too-new', message: 'A newer version of this app wrote this record. Update the app to open it.' });
+  });
+
+  it('a fault resolves as failed: a wrong-typed call, a door that throws or rejects; the Promise never rejects', async () => {
+    expect(await later('uploadSaveJson', 42, '', '', NOW, 'phone', '{}', () => null))
+      .toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: "TypeError: uploadSaveJson: stateJson is not the contract's type" });
+    expect(await later('documentSave', SAMPLE, LETTER, 'not json', null, '', NOW, 'phone')).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record' });
+    const throws = answeringPromise((() => { throw new Error('thrown'); }) as (...args: never[]) => Promise<string>);
+    expect(await throws()).toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: 'Error: thrown' });
+    const rejects = answeringPromise((() => Promise.reject(new Refusal('erased', 'Erased.'))) as (...args: never[]) => Promise<string>);
+    expect(await rejects()).toEqual({ kind: 'refused', ok: false, reason: 'erased', message: 'Erased.' });
+    expect(answeringPromise(async (a: string, b: string) => a + b).length).toBe(2);
+  });
+
+  it('a settle door answers {ok: true, value: \'\'} at once, and settledJson the work\'s envelope', async () => {
+    const settle = async (name: string, ...args: unknown[]) => {
+      const now = (engine[name] as (...a: unknown[]) => unknown)(...args);
+      await new Promise((r) => setTimeout(r, 0));
+      return { now, settled: settledNow() };
+    };
+    expect(await settle('chatListJson', null, NOW, 'phone')).toEqual({ now: { ok: true, value: '' }, settled: { ok: true, value: [] } });
+    expect(await settle('erasePhoneJson', '[]', null, NOW, 'phone'))
+      .toEqual({ now: { ok: true, value: '' }, settled: { kind: 'refused', ok: false, reason: 'invalid-record', message: 'This file is not a health record.' } });
+    expect((await settle('erasePhoneJson', JSON.stringify({ ...JSON.parse(SAMPLE), measurements: 'x' }), null, NOW, 'phone')).settled).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record' });
+    // A throw before the work starts is the call's own failure.
+    expect((engine.chatRecordExchangeJson as (...a: unknown[]) => unknown)(null, 'not json', NOW, 'phone')).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record' });
+    expect((engine.chatListJson as (...a: unknown[]) => unknown)(42, NOW, 'phone')).toMatchObject({ kind: 'failed', ok: false, reason: 'engine-error' });
+  });
 });

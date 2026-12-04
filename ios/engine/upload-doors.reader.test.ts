@@ -3,8 +3,7 @@
 // a reader ('invalid-state'), whatever platform it claims, as it refuses the web's other fields
 // (upload-doors.screening.test.ts). Synthetic values only.
 import { describe, expect, it } from 'vitest';
-import { uploadSavePlanJson, uploadStepJson, uploadViewJson } from './upload-doors.test-helpers';
-import { uploadSaveRun } from './upload-save-door';
+import { uploadSaveJson, uploadSavePlanJson, uploadStepJson, uploadViewJson } from './upload-doors.test-helpers';
 
 const NOW = '2026-11-02T00:00:00.000Z';
 const extraction = { classification: 'lab_report', reportDate: '2026-10-20', unrecognized: [], values: [], additionalValues: [], document: null };
@@ -24,7 +23,7 @@ describe('US-12 AC9: the phone\'s doors never hold a reader', () => {
         expect(reason(uploadStepJson(JSON.stringify({ phase: 'choosing', platform, reader, run: 0 }), JSON.stringify({ type: 'stop' }), '', 'phone'))).toBe('invalid-state');
         expect(reason(uploadViewJson(s, '', NOW, false, 'phone'))).toBe('invalid-state');
         expect(reason(uploadSavePlanJson(s, '', NOW, false, 'phone'))).toBe('invalid-state');
-        const out = await uploadSaveRun(JSON.stringify({ ...open(platform, reader), phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null);
+        const out = await uploadSaveJson(JSON.stringify({ ...open(platform, reader), phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null);
         expect(reason(out)).toBe('invalid-state');
       }
     }

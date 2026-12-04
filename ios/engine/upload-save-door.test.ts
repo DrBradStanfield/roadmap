@@ -3,7 +3,8 @@
 // session, and answers what the app's `saved` event carries. Synthetic values, names and bytes only.
 import { describe, expect, it } from 'vitest';
 import { NO_CHOICES as NO } from '../../packages/health-core/src/upload-choices';
-import { newRecordJson, uploadSaveJson, uploadStepJson, uploadViewJson } from './entry';
+import { newRecordJson, uploadStepJson, uploadViewJson } from './entry';
+import { uploadSaveJson } from './upload-doors.test-helpers';
 import { FakeDropbox, NOW, phone, recordWith, type Engine } from './cloud.test-helpers';
 import { TOO_NEW_RECORD } from './my-data';
 import { UPLOAD_LIMITS } from '../../packages/health-core/src/upload-rules';

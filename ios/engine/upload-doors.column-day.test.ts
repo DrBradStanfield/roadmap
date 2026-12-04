@@ -3,8 +3,7 @@
 // answers 'invalid-event'; and every door that reads a state refuses a phone state that holds one
 // ('invalid-state'), so none can run. The phone's own changes still run.
 import { describe, expect, it } from 'vitest';
-import { uploadSavePlanJson, uploadStepJson, uploadViewJson } from './upload-doors.test-helpers';
-import { uploadSaveRun } from './upload-save-door';
+import { uploadSaveJson, uploadSavePlanJson, uploadStepJson, uploadViewJson } from './upload-doors.test-helpers';
 
 const NOW = '2026-11-02T00:00:00.000Z';
 const extraction = {
@@ -43,7 +42,7 @@ describe('US-13 AC24: no phone state holding a column day runs (PR 1926 R1)', ()
 
   it('the save door refuses it too', async () => {
     const saving = JSON.parse(holding('phone'));
-    const out = await uploadSaveRun(JSON.stringify({ ...saving, phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null);
+    const out = await uploadSaveJson(JSON.stringify({ ...saving, phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null);
     expect(JSON.parse(out).reason).toBe('invalid-state');
   });
 
@@ -51,7 +50,7 @@ describe('US-13 AC24: no phone state holding a column day runs (PR 1926 R1)', ()
     expect(refusal(uploadStepJson(holding('web'), JSON.stringify({ type: 'stop' }), '', 'phone'))).toBe('invalid-state');
     expect(refusal(uploadViewJson(holding('web'), '', NOW, false, 'phone'))).toBe('invalid-state');
     expect(refusal(uploadSavePlanJson(holding('web'), '', NOW, false, 'phone'))).toBe('invalid-state');
-    const out = await uploadSaveRun(JSON.stringify({ ...JSON.parse(holding('web')), phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null);
+    const out = await uploadSaveJson(JSON.stringify({ ...JSON.parse(holding('web')), phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null);
     expect(JSON.parse(out).reason).toBe('invalid-state');
   });
 

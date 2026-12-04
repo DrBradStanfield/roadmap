@@ -13,6 +13,12 @@ export function answered(name: string, ...args: unknown[]) {
 
 /** The value's text as the door gave it, or the failure as JSON text (US-25 AC50). */
 export function answeredText(name: string, ...args: unknown[]): string {
-  const answer = call(name, args);
-  return answer.ok ? answer.value : JSON.stringify(answer);
+  return textOf(call(name, args));
 }
+
+/** answeredText for a Promise door, from what its Promise resolves (US-25 AC51). */
+export async function answeredTextLater(name: string, ...args: unknown[]): Promise<string> {
+  return textOf(await (engine[name] as (...a: unknown[]) => Promise<Answer>)(...args));
+}
+
+const textOf = (answer: Answer) => (answer.ok ? answer.value : JSON.stringify(answer));
