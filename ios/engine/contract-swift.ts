@@ -153,7 +153,7 @@ export function engineDoorsSwift(): string {
   return lines.join('\n') + '\n';
 }
 
-type DoorSchema = { kind: Door['kind']; envelope?: true; optionalDoor?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType };
+type DoorSchema = { kind: Door['kind']; envelope?: true; optionalDoor?: true; bytes?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType };
 
 function swiftDoor(name: string, door: DoorSchema): string[] {
   const method = `door${name[0].toUpperCase()}${name.slice(1)}`;
@@ -180,9 +180,11 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
     return ['', doc, signature('<T: Decodable>', '_ type: T.Type', 'T', 'throws'), ...body, `        ${ret}try settled(type, ${quote(name)}, ${args})`, '    }'];
   }
   if (door.kind === 'promise') {
-    return ['', doc, signature('', '', `String${answer}`, 'async throws'), ...body, `        ${ret}try await ${call}(${quote(name)}, ${args}${door.optionalDoor ? ', read: { $0.isUndefined ? "" : $0.toString() }' : ''})`, '    }',
+    // A bytes door has no text form: its value is an ArrayBuffer, which the text reader refuses.
+    const text = door.bytes ? [] : ['', doc, signature('', '', `String${answer}`, 'async throws'), ...body, `        ${ret}try await ${call}(${quote(name)}, ${args}${door.optionalDoor ? ', read: HealthEngine.text' : ''})`, '    }'];
+    return [...text,
       '', `    /// \`${name}\`, its settled value read by \`read\` on the engine's queue.`,
-      signature('<T: Sendable>', 'read: @escaping (JSValue) -> T', `T${answer}`, 'async throws'), ...body, `        ${ret}try await ${call}(${quote(name)}, ${args}, read: read)`, '    }'];
+      signature('<T: Sendable>', 'read: @escaping (JSValue) throws -> T', `T${answer}`, 'async throws'), ...body, `        ${ret}try await ${call}(${quote(name)}, ${args}, read: read)`, '    }'];
   }
   // A typed answer is decoded here, so the app never reads that door's JSON by hand.
   if (door.result && !door.optionalDoor) {

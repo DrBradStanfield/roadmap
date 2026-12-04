@@ -33,14 +33,15 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         try tokens.save(OAuthTokens(accessToken: "token-1", refreshToken: "r", expiresAt: .distantFuture), for: .dropbox)
     }
 
-    /// Dropbox on file and open, on an engine whose door answers `answers` in turn ('none' after).
+    /// Dropbox on file and open, on an engine whose door answers `answers` in turn ('none' after), each
+    /// as the real door does, in the envelope (US-25 AC52).
     /// `scripted: false`: the engine as it ships.
     private func open(_ answers: [String], scripted: Bool = true) async throws -> CloudSync {
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
-        let list = answers.map { "'\($0)'" }.joined(separator: ", ")
+        let list = answers.map { "{ ok: true, value: '\($0)' }" }.joined(separator: ", ")
         let script = scripted
-            ? "HealthEngine = (function (e) { var o = Object.assign({}, e), a = [\(list)]; o.cloudEraseHeld = function () { return Promise.resolve(a.length ? a.shift() : 'none'); }; return o; })(HealthEngine);"
+            ? "HealthEngine = (function (e) { var o = Object.assign({}, e), a = [\(list)]; o.cloudEraseHeld = function () { return Promise.resolve(a.length ? a.shift() : { ok: true, value: 'none' }); }; return o; })(HealthEngine);"
             : ""
         let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + script, sourceURL: nil, session: StubHTTP.session())
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")

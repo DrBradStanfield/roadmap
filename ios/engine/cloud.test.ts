@@ -13,6 +13,15 @@ import { guardedEdit, refuse, type EditTarget } from './guarded-edit';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { add, days, FakeDrive, FakeDropbox, lpaRows, NOW, phone, recordWith } from './cloud.test-helpers';
 
+/** A cloud door's failure as the envelope answers it (US-25 AC52): a cloud failure's reason, else
+ *  its kind and message. A door that answered ok throws: no value ever reads as a failure. */
+async function failureIn(answer: Promise<unknown>): Promise<string> {
+  const value = await answer;
+  if (typeof value !== 'string' || !value.startsWith('{"kind":')) throw new Error('the door answered ok');
+  const { kind, reason, message } = JSON.parse(value) as { kind: string; reason: string; message: string };
+  return kind === 'cloud' ? reason : `${kind}: ${message}`;
+}
+
 describe('cloud sync in the engine (US-25 AC11)', () => {
   it('AC11a: first connect merges the phone record and the cloud record, dropping neither', async () => {
     const dropbox = new FakeDropbox();
@@ -282,15 +291,15 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     expect(state.tokenRefreshes).toBe(1);
   });
 
-  it('an open that cannot read the cloud rejects with the kind of failure, for Swift to word', async () => {
+  it('an open that cannot read the cloud answers its cloud failure, for Swift to word (US-25 AC52)', async () => {
     const dropbox = new FakeDropbox();
     dropbox.online = false;
     const offline = await phone(dropbox);
-    await expect(offline.engine.cloudOpen('dropbox', 'ios-1', false, false)).rejects.toThrow('"kind":"unreachable"');
+    expect(await failureIn(offline.engine.cloudOpen('dropbox', 'ios-1', false, false))).toBe('unreachable');
     dropbox.online = true;
     const signedOut = await phone(dropbox);
     signedOut.state.signedOut = true;
-    await expect(signedOut.engine.cloudOpen('dropbox', 'ios-1', false, false)).rejects.toThrow('"kind":"sign-in"');
+    expect(await failureIn(signedOut.engine.cloudOpen('dropbox', 'ios-1', false, false))).toBe('sign-in');
   });
 
   it('R2: an edit typed in the units the screen showed is refused after another device changed the units', async () => {
@@ -486,7 +495,7 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     await engine.cloudOpen('dropbox', 'ios-1', false, false);
     state.signedOut = true;
     dropbox.answer = () => ({ status: 401, headers: {}, body: 'invalid_access_token' });
-    await expect(engine.cloudRefresh()).rejects.toThrow('"kind":"sign-in"');
+    expect(await failureIn(engine.cloudRefresh())).toBe('sign-in');
   });
 
   it('R6: an idle re-read on return with a revoked grant says sign-in', async () => {
@@ -524,7 +533,7 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const { engine } = await phone(dropbox);
     await engine.cloudOpen('dropbox', 'ios-1', false, false);
     dropbox.answer = () => ({ status: 403, headers: {}, body: `{"error":{"errors":[{"reason":"${reason}"}]}}` });
-    await expect(engine.cloudRefresh()).rejects.toThrow(`"kind":"${kind}"`);
+    expect(await failureIn(engine.cloudRefresh())).toBe(kind);
   });
 
   it('A10: Google Drive through the shim: the first save makes the folder and file, a moved version re-merges, a web change is taken in', async () => {
@@ -618,7 +627,7 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const older = engine.cloudOpen('dropbox', 'ios-1', false, false); // waits on that flush
     await new Promise((resolve) => setTimeout(resolve, 5));
     const newer = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string; session: number };
-    await expect(older).rejects.toThrow('superseded');
+    expect(await failureIn(older)).toBe('failed: Error: superseded');
     await new Promise((resolve) => setTimeout(resolve, 200));
     dropbox.delay = 0;
     state.sessions.length = 0;
@@ -637,7 +646,7 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     dropbox.delay = 0;
     const newer = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string; session: number };
-    await expect(older).rejects.toThrow('superseded');
+    expect(await failureIn(older)).toBe('failed: Error: superseded');
     // The newer session is the open one: an edit goes through it and reaches the cloud.
     state.sessions.length = 0;
     expect((JSON.parse(engine.cloudEdit(add('2026-10-11'), newer.erase, 'si', NOW)) as { ok: boolean }).ok).toBe(true);
@@ -654,7 +663,7 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const opening = engine.cloudOpen('dropbox', 'ios-1', false, false);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(await engine.cloudClose(true)).toBe('none');
-    await expect(opening).rejects.toThrow('superseded');
+    expect(await failureIn(opening)).toBe('failed: Error: superseded');
     expect(JSON.parse(engine.cloudEdit(add('2026-10-12'), 'x', 'si', NOW))).toMatchObject({ reason: 'not-open' });
   });
 
@@ -699,7 +708,7 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const { engine } = await phone(dropbox);
     await engine.cloudOpen('dropbox', 'ios-1', false, false);
     dropbox.answer = () => ({ status: 403, headers: {}, body: `{"error":{"errors":[{"reason":"${reason}"}]}}` });
-    await expect(engine.cloudRefresh()).rejects.toThrow(`"kind":"${kind}"`);
+    expect(await failureIn(engine.cloudRefresh())).toBe(kind);
   });
 
   // US-09 AC38: health-core reads a 409 path/insufficient_space upload as
@@ -1274,13 +1283,13 @@ describe('documents from "Add medical records" (US-52 AC13d)', () => {
     const [row] = (JSON.parse(answer.record) as RoadmapFile).documents;
     const original = await engine.documentOriginal(row.id);
     expect(Buffer.from(new Uint8Array(original)).toString('utf8')).toBe('%PDF letter');
-    await expect(engine.documentOriginal('no-such-id')).rejects.toThrow('no original');
+    expect(await failureIn(engine.documentOriginal('no-such-id'))).toBe('no-original');
     const textOnly = JSON.parse(await engine.documentSave('', letter, choice({ sourceFileName: 'Typed.pdf' }, 'typed'), null, erase, NOW, 'ios-1')) as Answer;
     const typed = (JSON.parse(textOnly.record) as RoadmapFile).documents.find((d) => d.sourceFileName === 'Typed.pdf')!;
     expect(typed.fileRef).toBe('');
-    await expect(engine.documentOriginal(typed.id)).rejects.toThrow('no original');
+    expect(await failureIn(engine.documentOriginal(typed.id))).toBe('no-original');
     await engine.cloudClose(false);
-    await expect(engine.documentOriginal(row.id)).rejects.toThrow('not open');
+    expect(await failureIn(engine.documentOriginal(row.id))).toBe('not-open');
   });
 
   it('US-73 AC12: a Google Drive original reads back through the shim\'s Response, which has no blob()', async () => {
@@ -1301,40 +1310,32 @@ describe('documents from "Add medical records" (US-52 AC13d)', () => {
     expect(Buffer.from(new Uint8Array(original)).toString('utf8')).toBe('%PDF letter');
   });
 
-  it('US-73 AC12 (PR 972 review R6): a refused original says why, as failure JSON Swift reads', async () => {
+  it('US-73 AC12 (PR 972 review R6): a refused original says why, as the cloud failure Swift reads (US-25 AC52)', async () => {
     const { dropbox, engine, state, erase } = await opened();
     const answer = JSON.parse(await engine.documentSave('', letter, choice(), bytes('%PDF letter'), erase, NOW, 'ios-1')) as Answer;
     const [row] = (JSON.parse(answer.record) as RoadmapFile).documents;
-    const kindOf = async (read: Promise<ArrayBuffer>) => {
-      const error = await read.then(() => null, (e: Error) => e);
-      return (JSON.parse(error!.message) as { kind: string }).kind;
-    };
-    expect(await kindOf(engine.documentOriginal('no-such-id'))).toBe('no-original');
+    expect(await failureIn(engine.documentOriginal('no-such-id'))).toBe('no-original');
     const answerOf = dropbox.answer.bind(dropbox);
     dropbox.answer = () => ({ status: 500, headers: {}, body: 'internal_error' });
-    expect(await kindOf(engine.documentOriginal(row.id))).toBe('unreachable');
+    expect(await failureIn(engine.documentOriginal(row.id))).toBe('unreachable');
     state.signedOut = true;
     dropbox.answer = () => ({ status: 401, headers: {}, body: 'invalid_access_token' });
-    expect(await kindOf(engine.documentOriginal(row.id))).toBe('sign-in');
+    expect(await failureIn(engine.documentOriginal(row.id))).toBe('sign-in');
     state.signedOut = false;
     dropbox.answer = answerOf;
     await engine.cloudClose(false);
-    expect(await kindOf(engine.documentOriginal(row.id))).toBe('not-open');
+    expect(await failureIn(engine.documentOriginal(row.id))).toBe('not-open');
   });
 
   it('US-73 AC12 (PR 1051 review R1): an original deleted from the cloud is no-original, not unreachable', async () => {
     const { dropbox, engine, erase } = await opened();
     const answer = JSON.parse(await engine.documentSave('', letter, choice(), bytes('%PDF letter'), erase, NOW, 'ios-1')) as Answer;
     const [row] = (JSON.parse(answer.record) as RoadmapFile).documents;
-    const kindOf = async (read: Promise<ArrayBuffer>) => {
-      const error = await read.then(() => null, (e: Error) => e);
-      return (JSON.parse(error!.message) as { kind: string }).kind;
-    };
     // Deleted in Dropbox: its download answers 409 path/not_found, as Dropbox does.
     const answerOf = dropbox.answer.bind(dropbox);
     dropbox.answer = (url, headers, body) => url.endsWith('/files/download') && headers['dropbox-api-arg'].includes(row.fileRef.split('/').pop()!)
       ? { status: 409, headers: {}, body: '{"error_summary":"path/not_found/"}' } : answerOf(url, headers, body);
-    expect(await kindOf(engine.documentOriginal(row.id))).toBe('no-original');
+    expect(await failureIn(engine.documentOriginal(row.id))).toBe('no-original');
     await engine.cloudClose(false);
 
     const drive = new FakeDrive();
@@ -1345,7 +1346,7 @@ describe('documents from "Add medical records" (US-52 AC13d)', () => {
     drive.missing = row.fileRef.split('/').pop()!;
     const onDrive = await phone(drive);
     await onDrive.engine.cloudOpen('google-drive', 'ios-1', false, false);
-    expect(await kindOf(onDrive.engine.documentOriginal(row.id))).toBe('no-original');
+    expect(await failureIn(onDrive.engine.documentOriginal(row.id))).toBe('no-original');
   });
 
   it('US-73 AC12 (review R5): a document deleted on another device no longer reads its original', async () => {
@@ -1357,7 +1358,7 @@ describe('documents from "Add medical records" (US-52 AC13d)', () => {
     elsewhere.documents[0].deleted = true;
     dropbox.put(elsewhere);
     expect(await engine.cloudRefresh()).toBe('changed');
-    await expect(engine.documentOriginal(row.id)).rejects.toThrow('no original');
+    expect(await failureIn(engine.documentOriginal(row.id))).toBe('no-original');
   });
 
   it('refuses a document save for a lab report, and a cloud save with no session open', async () => {

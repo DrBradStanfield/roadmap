@@ -31,8 +31,9 @@ import { applyChatEdit } from './chat-edits';
 import { guardedEdit } from './guarded-edit';
 import type { UploadRefusalReason } from './upload-doors';
 import { engine } from './bundle';
-import { failed } from './cloud-adapters';
-import { documentOriginal, uploadStartJson } from './entry';
+import { cloudFailure } from './cloud-adapters';
+import { failureOf } from './failure';
+import { uploadStartJson } from './entry';
 
 // --- Compile time: each producer's reason inside the enum ------------------------------------
 type Within<A, B> = [A] extends [B] ? true : false;
@@ -77,16 +78,6 @@ function row(producer: string, answer: Envelope): Row {
   return { producer, ...answer };
 }
 
-/** Today's cloud rejection, `{kind, detail}` as text, as a cloud failure. */
-function cloud(producer: string, text: string): Row {
-  const { kind, detail } = JSON.parse(text) as { kind: z.infer<typeof CLOUD_REASON>; detail: string };
-  return { producer, kind: 'cloud', ok: false, reason: kind, message: detail };
-}
-
-async function rejection(work: Promise<unknown>): Promise<string> {
-  try { await work; } catch (error) { return (error as Error).message; }
-  throw new Error('it did not reject');
-}
 
 async function generate() {
   const file = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
@@ -139,11 +130,11 @@ async function generate() {
     await wireLater('upload-save-door.ts uploadSaveRun', 'uploadSaveJson', upload, record, '', NOW, 'phone', 'not json', () => null),
     await wireLater('upload-save-door.ts uploadSaveRun', 'uploadSaveJson', upload, record, 'e1', NOW, 'phone', '{}', () => null),
     await wireLater('upload-save.ts uploadSave', 'uploadSaveJson', upload, record, '', NOW, 'phone', '{}', () => null),
-    cloud('entry.ts documentOriginal', await rejection(documentOriginal('d1'))),
-    cloud('cloud-adapters.ts failed', failed('dropbox', new StorageError('refused', undefined, undefined, 401, undefined, 'refused'))),
-    cloud('cloud-adapters.ts failed', failed('dropbox', new StorageError('storageQuotaExceeded', undefined, undefined, 403, undefined, 'refused'))),
-    cloud('cloud-adapters.ts failed', failed('dropbox', new SchemaTooNewError(9, 3))),
-    cloud('cloud-adapters.ts failed', failed('dropbox', new Error('no answer'))),
+    await wireLater('entry.ts documentOriginal', 'documentOriginal', 'd1'),
+    row('cloud-adapters.ts cloudFailure', failureOf(cloudFailure('dropbox', new StorageError('refused', undefined, undefined, 401, undefined, 'refused')))),
+    row('cloud-adapters.ts cloudFailure', failureOf(cloudFailure('dropbox', new StorageError('storageQuotaExceeded', undefined, undefined, 403, undefined, 'refused')))),
+    row('cloud-adapters.ts cloudFailure', failureOf(cloudFailure('dropbox', new SchemaTooNewError(9, 3)))),
+    row('cloud-adapters.ts cloudFailure', failureOf(cloudFailure('dropbox', new Error('no answer')))),
   ];
   const reasons = { refused: REFUSAL_REASON.options, cloud: CLOUD_REASON.options, failed: FAILED_REASON.options };
   // Decoder only, no producer: a reason a later engine may add, one per kind. A build reads it as

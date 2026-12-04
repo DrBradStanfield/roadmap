@@ -15,6 +15,7 @@ const entries = (rows: string[]) => rows.join(',\n');
 export function doorWire(door: Door, named: Map<string, Named>, optional: boolean) {
   return {
     kind: door.kind, ...(door.envelope && { envelope: true }), ...(optional && door.optionalDoor && { optionalDoor: true }),
+    ...(optional && door.bytes && { bytes: true }),
     args: argFields(door.args, named), ...(optional && door.optionalArgs && { optionalArgs: argFields(door.optionalArgs, named) }),
     ...(door.result && { result: wireType(door.result, named) }),
   };

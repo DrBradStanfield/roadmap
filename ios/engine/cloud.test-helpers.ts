@@ -220,7 +220,7 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
       : (...args: unknown[]) => text(call(...args) as Answer)];
   })) as unknown as Engine;
   opened.push(engine);
-  return { engine, state, advance };
+  return { engine, state, advance, doors };
 }
 
 /** A record with one weight row per day given, written by `device`. */

@@ -114,11 +114,13 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(call(engine.uploadUsageJson, [42])).toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: "TypeError: uploadUsageJson: stateJson is not the contract's type" });
   });
 
-  // US-25 AC51 (I-10 step 4): only the cloud's Promise doors are left outside, for step 5; settledJson
-  // carries the settle doors' envelope as its text.
-  it('every door answers the envelope but settledJson and the cloud\'s Promise doors', () => {
+  // US-25 AC52 (I-10 step 5a): every door, sync or Promise, contract or optional, answers the
+  // envelope but two. settledJson: its text already is the settle doors' envelope (AC51), so it
+  // reads one, never wraps one. cloudErase: a test fixture outside this change reads its resolved
+  // text as JSON (lead I-10 step 5b moves it, and the bridge id with it).
+  it('every door answers the envelope but settledJson and cloudErase', () => {
     const outside = (Object.entries(DOORS) as [string, Door][]).filter(([, door]) => !door.envelope).map(([name]) => name);
-    expect(outside.sort()).toEqual(['cloudClose', 'cloudErase', 'cloudEraseHeld', 'cloudFlush', 'cloudOpen', 'cloudRefresh', 'documentOriginal', 'settledJson']);
+    expect(outside.sort()).toEqual(['cloudErase', 'settledJson']);
   });
 
   it('failureOf: a Refusal keeps its reason, words and row; a thrown non-Error is still a failure; it never throws', () => {
