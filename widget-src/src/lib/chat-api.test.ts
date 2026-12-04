@@ -17,7 +17,6 @@ vi.mock('./build-flags', () => ({ LOCAL_FIRST: false }));
 
 import * as Sentry from '@sentry/react';
 import { deleteConversation, listConversations, loadConversation, sendMessage } from './chat-api';
-import { setChatArticle } from './assistant-config';
 
 // US-15 AC3: a transient upstream failure — a 5xx whose body is not our
 // handler's JSON (the Shopify proxy / Fly edge answered, not our route) — is
@@ -345,15 +344,13 @@ describe('chat-api: the open blog post (US-50 AC14)', () => {
   });
 
   afterEach(() => {
-    setChatArticle(null);
     vi.unstubAllGlobals();
   });
 
   it('sends articleHandle only when set', async () => {
     await sendMessage('my message', 'c1', null);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty('articleHandle');
-    setChatArticle('some-post');
-    await sendMessage('my message', 'c1', null);
+    await sendMessage('my message', 'c1', null, [], undefined, false, undefined, undefined, 'some-post');
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).articleHandle).toBe('some-post');
   });
 });

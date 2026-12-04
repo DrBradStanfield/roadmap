@@ -24,7 +24,7 @@ vi.mock('./ChatKeyGate', () => ({ ChatKeyGate: () => null }));
 vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 
 import { trackProductEvent } from '../lib/server-api';
-import { setAssistantName, setChatSurface } from '../lib/assistant-config';
+import { setAssistantName } from '../lib/assistant-config';
 import { ChatEmbed } from './ChatEmbed';
 import { ChatSection } from './ChatSection';
 
@@ -38,12 +38,11 @@ const shared = (frame: HTMLElement) => ({
 const panelWords = () => ({ heading: document.querySelector('.hr-col-title')?.textContent, ...shared(screen.getByRole('region')) });
 
 beforeEach(() => { seen.visible = true; setAssistantName('Synthetic Shop'); vi.mocked(trackProductEvent).mockClear(); });
-afterEach(() => { cleanup(); setChatSurface('doctor'); setAssistantName('Brad AI'); });
+afterEach(() => { cleanup(); setAssistantName('Brad AI'); });
 
 describe('US-15 AC77: the panel picks its words by the store, as the pop-up does', () => {
   it('a brand store: the brand words, with the store\'s assistant name', () => {
-    setChatSurface('brand');
-    render(<ChatEmbed isLoggedIn />);
+    render(<ChatEmbed isLoggedIn surface="brand" />);
     expect(panelWords()).toEqual({
       heading: 'Ask about our products',
       label: 'Synthetic Shop chat',
@@ -65,11 +64,10 @@ describe('US-15 AC77: the panel picks its words by the store, as the pop-up does
   });
 
   it.each(['doctor', 'brand'] as const)('%s: the panel and the pop-up carry the same label, title, subtitle and empty line', (surface) => {
-    setChatSurface(surface);
-    render(<ChatEmbed isLoggedIn />);
+    render(<ChatEmbed isLoggedIn surface={surface} />);
     const panel = shared(screen.getByRole('region'));
     cleanup();
-    render(<ChatSection isLoggedIn startExpanded />);
+    render(<ChatSection isLoggedIn startExpanded surface={surface} />);
     expect(shared(screen.getByRole('dialog'))).toEqual(panel);
   });
 });
