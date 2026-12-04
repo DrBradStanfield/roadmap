@@ -60,6 +60,10 @@ export async function bundleEngine(outfile, version) {
     mainFields: ['module', 'main'],
     outfile,
     define: { __ENGINE_VERSION__: String(version) },
+    // Whitespace and syntax only: identifiers keep their names, so a JavaScriptCore error
+    // still quotes the source (US-25 AC48).
+    minifyWhitespace: true,
+    minifySyntax: true,
     legalComments: 'none',
     logLevel: 'warning',
   });

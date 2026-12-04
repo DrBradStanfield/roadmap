@@ -239,4 +239,4 @@ minutes). Delete the rest, and keep `built-from`: the `verify` summary reads it.
 - A bridge no app build uses any more still serves its phones: keep its two bundles.
 - Deleting a bundle shrinks the checkout, not the clone: git history keeps every
   blob. Pruned 2026-12-04: 60 bundles from `bridge-40fc97db4ca12547` (builds 12 to
-  16; no new releases) and 3 from `bridge-0c254b5629ad7d96`, about 66 MB (69 MB to 4.4 MB).
+  16; no new releases) and 3 from `bridge-0c254b5629ad7d96`, about 65 MiB (69 MiB to 4.4 MiB).
