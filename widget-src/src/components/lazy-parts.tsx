@@ -22,13 +22,15 @@ import type { ChatSection as ChatSectionPart } from './ChatSection';
 
 export const UPLOAD_TITLE = 'Upload Health Records';
 
-/** A lazy part whose failed load renders `Failed` with the same props, reported once. */
-function part<P extends object>(load: () => Promise<ComponentType<P>>, Failed: ComponentType<P>) {
-  return lazy(() => load().then(
+type Frame<P> = ComponentType<P & { children: ReactNode }>;
+
+/** A lazy part; a failed load is reported under the part's own tag and draws its frame round the tool's failure words. */
+function part<P extends object>(feature: string, load: () => Promise<ComponentType<P>>, Frame: Frame<P>) {
+  return lazy((): Promise<{ default: ComponentType<P> }> => load().then(
     (component) => ({ default: component }),
     (err: unknown) => {
-      Sentry.captureException(err, { tags: { feature: 'lazy_part' } });
-      return { default: Failed };
+      Sentry.captureException(err, { tags: { feature } });
+      return { default: (p: P) => <Frame {...p}><ToolError /></Frame> };
     },
   ));
 }
@@ -80,9 +82,9 @@ function SectionFrame({ onClose, children }: Pick<SectionProps, 'onClose'> & { c
   );
 }
 
-const UploadModal = part<UploadProps>(() => import('./UploadModal').then((m) => m.UploadModal), (p) => <UploadFrame {...p}><ToolError /></UploadFrame>);
-const ChatEmbed = part<EmbedProps>(() => import('./ChatEmbed').then((m) => m.ChatEmbed), (p) => <EmbedFrame {...p}><ToolError /></EmbedFrame>);
-const ChatSection = part<SectionProps>(() => import('./ChatSection').then((m) => m.ChatSection), (p) => <SectionFrame {...p}><ToolError /></SectionFrame>);
+const UploadModal = part<UploadProps>('upload_load', () => import('./UploadModal').then((m) => m.UploadModal), UploadFrame);
+const ChatEmbed = part<EmbedProps>('chat_embed_load', () => import('./ChatEmbed').then((m) => m.ChatEmbed), EmbedFrame);
+const ChatSection = part<SectionProps>('chat_section_load', () => import('./ChatSection').then((m) => m.ChatSection), SectionFrame);
 
 export function LazyUploadModal(props: UploadProps) {
   return <Suspense fallback={<UploadFrame {...props}>{LOADING}</UploadFrame>}><UploadModal {...props} /></Suspense>;

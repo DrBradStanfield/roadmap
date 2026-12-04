@@ -32,17 +32,15 @@ export function FloatingChat({ floatingChat, floatingChatOpen, setFloatingChatOp
           open panel stays through an answer retyped, its wording muted. Only
           where no chat is on screen already: the phone has its Chat tab, and
           from 1200px the chat column shows (US-62 AC14). */}
-      {floatingChat && !floatingChatOpen && createPortal(button, document.body)}
-      {floatingChat && floatingChatOpen && createPortal(
+      {floatingChat && createPortal(floatingChatOpen ? (
         <LazyChatSection
           loading={button}
           startExpanded
           muted={formStage < 4}
           onClose={() => setFloatingChatOpen(false)}
           {...chatSectionProps}
-        />,
-        document.body,
-      )}
+        />
+      ) : button, document.body)}
     </>
   );
 }

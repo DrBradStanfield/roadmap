@@ -60,7 +60,7 @@ describe('US-20 AC9: the plan\'s on-demand parts', () => {
     expect(await screen.findByText('Something went wrong')).toBeTruthy();
     expect(screen.getByText('The health tool encountered an error. Please refresh the page to try again.')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Health by Dr Brad Chat' }).contains(screen.getByText('Something went wrong'))).toBe(true);
-    expect(sentry.captureException).toHaveBeenCalledWith(expect.any(Error), { tags: { feature: 'lazy_part' } });
+    expect(sentry.captureException).toHaveBeenCalledWith(expect.any(Error), { tags: { feature: 'chat_embed_load' } });
   });
 
   it('the pop-up chat: its button stays until the panel is here', async () => {
