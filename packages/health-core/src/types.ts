@@ -246,7 +246,7 @@ export function isScreeningEligible(
 
 /**
  * Calculate the next-due date for a screening based on last date and method interval (or months: PSA's, psa-schedule.ts).
- * Shared by suggestions.ts (screeningStatus) and reminders.ts (isScreeningOverdue).
+ * Shared by suggestions-screening.ts (screeningStatus) and reminder-schedule.ts.
  * Returns null if inputs are invalid or missing.
  */
 export function getScreeningNextDueDate(lastDate: string | undefined, method: string | number | undefined): Date | null {

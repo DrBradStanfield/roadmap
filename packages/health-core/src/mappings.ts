@@ -16,9 +16,9 @@ import { CORE_BLOOD_UNITS } from './roadmap-file';
 
 /**
  * Maps HealthInputs field names to metric_type values for storage in the
- * health_measurements table. Used when saving longitudinal measurements.
+ * record. Used when saving longitudinal measurements.
  *
- * NOTE: Excludes heightCm because height is stored on the profiles table,
+ * NOTE: Excludes heightCm because height is stored on the profile,
  * not as a time-series measurement. For unit conversions (which include
  * height), use FIELD_METRIC_MAP instead.
  */

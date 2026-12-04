@@ -136,8 +136,8 @@ function dexaEligible(age: number, sex: string | undefined): boolean {
 }
 
 /**
- * The screening cards, as the web form shows them: ScreeningQuestions renders its groups and
- * questions from here, BoneDensity mirrors it. `age` is the plan's; without one, no card shows.
+ * The screening cards, as the web form shows them: ScreeningQuestions and BoneDensity render their
+ * groups and questions from here. `age` is the plan's; without one, no card shows.
  */
 export function screeningForm(age: number | undefined, sex: string | undefined, scr: ScreeningInputs): FormSection[] {
   if (age === undefined) return [];

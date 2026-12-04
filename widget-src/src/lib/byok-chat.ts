@@ -1,7 +1,7 @@
 /**
  * BYOK chat — the standalone (GitHub Pages / self-host) replacement for
  * chat-api.ts, swapped in by the vite resolveId redirect (same mechanism as
- * api.ts → roadmap-data.ts). Identical export surface, different transport:
+ * upload-api.ts → byok-upload.ts). Identical export surface, different transport:
  *
  *   Shopify widget:  browser → app proxy → Fly → Claude (Brad pays, capped)
  *   Standalone:      browser → api.anthropic.com DIRECT with the USER's key

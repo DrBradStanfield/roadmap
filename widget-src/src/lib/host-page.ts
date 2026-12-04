@@ -34,8 +34,8 @@ export const HOST_ATTR = {
   nextLabel: 'data-next-label',
 } as const;
 
-/** A chat root the first time any run of the chat bundle asks for it, else null
- *  (US-15 AC97: a page with both chat blocks runs the one bundle twice). */
+/** A chat root the first time it is asked for, else null, so a root is never
+ *  mounted twice (US-15 AC97). */
 export function claimRoot(id: string): HTMLElement | null {
   const root = document.getElementById(id);
   if (!root || root.dataset.chatMounted) return null;

@@ -1,11 +1,10 @@
 // The record written here goes to the user's own cloud or localStorage, never to
 // our server. README.md, "Verifying this yourself", says how to check that live.
 /**
- * RoadmapStore — the local-first data layer that replaces `widget-src/src/lib/api.ts`.
+ * RoadmapStore — the local-first data layer.
  *
- * It exposes the SAME function surface the app already calls (loadLatestMeasurements,
- * addMeasurement, saveMedication, …) so wiring HealthTool is a near-mechanical
- * swap, but instead of POSTing to Shopify/Supabase it operates on an in-memory
+ * It exposes the function surface the app calls (loadLatestMeasurements,
+ * addMeasurement, saveMedication, …) and operates on an in-memory
  * working copy of the user's RoadmapFile and persists it to their own cloud (or
  * localStorage) through health-core's RecordSession.
  *

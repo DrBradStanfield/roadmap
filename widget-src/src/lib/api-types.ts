@@ -3,10 +3,8 @@
  *
  * These are the load-bearing `Api*` (and supporting) TYPE exports consumed by
  * 10+ v2 components AND by the local-first data layer (`roadmap-data.ts`,
- * `roadmap-store.ts`). They live here — decoupled from any fetch
- * implementation — so the runtime data module (`api.ts`) can be trimmed without
- * disturbing the type graph. `api.ts` re-exports everything here for back-compat
- * import paths; new code may import directly from `./api-types`.
+ * `roadmap-store.ts`). They live here, decoupled from any fetch
+ * implementation.
  */
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import type { HealthInputs } from '@roadmap/health-core/types';
