@@ -307,8 +307,9 @@ actor HealthEngine {
         throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: Data(try text(json).utf8)))
     }
 
-    /// `body`'s answer, or `callFailed` when reading the answer raised a JavaScript exception (a
-    /// getter, a toJSON); the exception is cleared, so the next call never reads it.
+    /// `body`'s answer, or `callFailed` when reading the answer raised a JavaScript exception (a toJSON
+    /// that throws); the exception is cleared, so the next call never reads it. A getter that throws
+    /// raises none: JavaScriptCore reads it as no value, so the answer has no text.
     private func reading<T>(_ body: () -> T) throws -> T {
         let value = body()
         if let exception = context.exception {

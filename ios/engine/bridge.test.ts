@@ -21,7 +21,7 @@ const contract = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json')
 const optional = JSON.parse(readFileSync(join(__dirname, 'bridge-optional.json'), 'utf8')) as {
   doors: Record<string, { optionalArgs?: string[]; optionalReturns?: string }>;
   optionalDoors: Record<string, { args: string[]; returns: string }>;
-  optionalFields: Record<string, { name: string; type: string; ref?: string }[]>;
+  optionalFields: Record<string, ({ name: string } & Record<string, unknown>)[]>;
 };
 const optionalArgs = (name: string) => optional.doors[name]?.optionalArgs ?? [];
 const arity = (name: string) => (optional.optionalDoors[name]?.args.length ?? contract.doors[name].args.length + optionalArgs(name).length);
@@ -240,14 +240,19 @@ describe('bridge contract (US-25 AC18)', () => {
   });
 
   // US-25 AC49 (I-10): a typed answer's optional fields stay out of the hash, so each is frozen here
-  // instead: append-only, a field added here and in contract.ts, never renamed, retyped or dropped.
+  // instead, by type, union case, name and its whole wire (an array's element, an inline list's
+  // values): append-only, a field added here and in contract.ts, never renamed, retyped, moved or dropped.
   const FROZEN_OPTIONAL_FIELDS: Record<string, string[]> = {
-    EditOutcome: ['record:string', 'erase:string', 'healthRecords:HealthRecordCounts'],
-    EngineFailure: ['existingId:string'],
-    HealthRecordCounts: ['undated:int'],
+    EditOutcome: [
+      '{"name":"record","type":"string","optional":true}',
+      '{"name":"erase","type":"string","optional":true}',
+      '{"name":"healthRecords","type":"ref","ref":"HealthRecordCounts","optional":true}',
+    ],
+    EngineFailure: ['{"case":"refused","name":"existingId","type":"string","optional":true}'],
+    HealthRecordCounts: ['{"name":"undated","type":"int","optional":true}'],
   };
   it('every optional field of a typed answer is in bridge-optional.json and frozen, as it shipped', () => {
-    const listed = Object.fromEntries(Object.entries(optional.optionalFields).map(([type, fields]) => [type, fields.map((f) => `${f.name}:${f.ref ?? f.type}`)]));
+    const listed = Object.fromEntries(Object.entries(optional.optionalFields).map(([type, fields]) => [type, fields.map((f) => JSON.stringify(f))]));
     expect(listed).toEqual(FROZEN_OPTIONAL_FIELDS);
   });
 

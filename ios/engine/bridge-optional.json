@@ -144,6 +144,7 @@
     ],
     "EngineFailure": [
       {
+        "case": "refused",
         "name": "existingId",
         "type": "string",
         "optional": true

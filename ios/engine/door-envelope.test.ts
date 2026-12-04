@@ -1,16 +1,16 @@
 // US-25 AC49 (I-10 step 2): the reads and edits answer one failure envelope, as the app loads them
 // (bundle.ts): {ok: true, value} with value the door's text, byte for byte, or the failure; never a
 // throw. And the hashed bridge file holds each contract door's wire, so a wire change moves the id.
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { bundleEngine } from '../scripts/build-engine.mjs';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { DOORS, FAILURE, type Door } from './contract';
 import * as entry from './entry';
 import { answering, engine, failureOf, UNREADABLE_ERROR } from './bundle';
-import { hashedShape, wireType, type Named } from './contract-json';
+import { hashedShape, hashedTypes, wireType, type Named } from './contract-json';
 import * as z from '../../packages/health-core/src/zod';
 import { Refusal } from './my-data';
 
@@ -140,9 +140,27 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(failure({ hint: z.string() }, 'ProbeCaseRequired')).not.toBe(failure({}, 'ProbeCaseBase'));
   });
 
+  // Review F1: the types block holds every type an answer reaches, through optional fields too. So an
+  // optional field keeps the id only when its type is a primitive or a type already hashed; one whose
+  // type is a new named type moves it.
+  it('an optional field of a new named type moves the bridge id; of a primitive or a hashed type, it does not', () => {
+    const counts = z.object({ added: z.int() }).meta({ id: 'ProbeCounts' });
+    const types = (fields: z.ZodRawShape, id: string) => {
+      const named = new Map<string, Named>();
+      wireType(z.object({ ok: z.boolean(), counts: counts.optional(), ...fields }).meta({ id: 'ProbeAnswer' + id }), named);
+      return hashedTypes(named).filter((line) => !line.includes('ProbeAnswer')).join('\n');
+    };
+    const base = types({}, 'Base');
+    expect(types({ note: z.string().optional() }, 'Primitive')).toBe(base);
+    expect(types({ again: counts.optional() }, 'Hashed')).toBe(base);
+    expect(types({ fresh: z.object({ n: z.int() }).meta({ id: 'ProbeFresh' }).optional() }, 'NewType')).not.toBe(base);
+  });
+
   // Review N1: the esbuild output, run as the app runs it, so instanceof holds after bundling.
+  const built = mkdtempSync(join(tmpdir(), 'engine-'));
+  afterAll(() => rmSync(built, { recursive: true, force: true }));
   it('the built bundle sets HealthEngine, and its envelope doors answer refused and failed', async () => {
-    const out = join(mkdtempSync(join(tmpdir(), 'engine-')), 'health-engine.js');
+    const out = join(built, 'health-engine.js');
     await bundleEngine(out, 1);
     const ctx = vm.createContext({ crypto: { randomUUID: () => '00000000-0000-4000-8000-000000000000' } });
     vm.runInContext(readFileSync(out, 'utf8'), ctx);

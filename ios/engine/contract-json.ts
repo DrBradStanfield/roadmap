@@ -20,7 +20,8 @@ export function doorWire(door: Door, named: Map<string, Named>, optional: boolea
   };
 }
 
-/** The types the contract doors' answers and the failure name (I-10), each in full. */
+/** The types the contract doors' answers and the failure name (I-10), each in full: a type reached
+ *  only through an optional field is among them, so a new named type moves the bridge id. */
 function answerTypes(): Map<string, Named> {
   const named = new Map<string, Named>();
   wireType(FAILURE, named);
@@ -38,9 +39,14 @@ export function hashedShape(shape: Named): object {
   return { ...shape, cases: shape.cases.map((c) => ({ ...c, fields: required(c.fields) })) };
 }
 
-/** Each answer type's optional fields, for bridge-optional.json: append-only (bridge.test.ts). */
-function optionalFields(): Record<string, WireField[]> {
-  const fieldsOf = (shape: Named) => (shape.type === 'object' ? shape.fields : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields) : []);
+/** The hashed file's `types` lines: each named type as `hashedShape` keeps it. */
+export const hashedTypes = (named: Map<string, Named>) => [...named].map(([name, shape]) => `    ${q(name)}: ${JSON.stringify(hashedShape(shape))}`);
+
+/** Each answer type's optional fields, a union's with its case, for bridge-optional.json:
+ *  append-only (bridge.test.ts). */
+function optionalFields(): Record<string, Array<WireField & { case?: string }>> {
+  const fieldsOf = (shape: Named) => (shape.type === 'object' ? shape.fields
+    : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields.map((field) => ({ case: c.tag, ...field }))) : []);
   return Object.fromEntries([...answerTypes()].map(([name, shape]) => [name, fieldsOf(shape).filter((field) => field.optional)])
     .filter(([, fields]) => fields.length));
 }
@@ -49,10 +55,9 @@ function optionalFields(): Record<string, WireField[]> {
  *  each type its answers and the failure name, as `hashedShape` keeps it (I-10). */
 export function bridgeContractJson(): string {
   const prose = (record: Record<string, string>) => entries(Object.entries(record).map(([k, v]) => `    ${q(k)}: ${q(v)}`));
-  const named = new Map<string, Named>();
   const contractDoors = doors.filter(([, door]) => !door.optionalDoor)
-    .map(([name, door]) => `    ${q(name)}: { "args": ${list(names(door.args))}, "returns": ${q(door.returns)}, "wire": ${JSON.stringify(doorWire(door, named, false))} }`);
-  const types = [...answerTypes()].map(([name, shape]) => `    ${q(name)}: ${JSON.stringify(hashedShape(shape))}`);
+    .map(([name, door]) => `    ${q(name)}: { "args": ${list(names(door.args))}, "returns": ${q(door.returns)}, "wire": ${JSON.stringify(doorWire(door, new Map(), false))} }`);
+  const types = hashedTypes(answerTypes());
   return `{
   "about": ${q(CONTRACT_ABOUT)},
   "natives": {
