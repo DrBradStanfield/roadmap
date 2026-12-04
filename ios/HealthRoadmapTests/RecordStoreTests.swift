@@ -393,8 +393,8 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertThrowsError(try engine.blocking { try $0.plan(recordJSON: shown, now: .now, deviceId: "test") }, "an empty record has no height or sex")
 
         await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: 1975, birthMonth: 6, height: 178)))
-        await XCTAssertSaved(await store.apply(.add(metric: "systolic_bp", value: 150, day: "2026-10-20")))
-        await XCTAssertSaved(await store.apply(.add(metric: "diastolic_bp", value: 95, day: "2026-10-20")))
+        // One reading, both halves in one edit, as BloodPressureSheet saves it: a lone half is refused (US-02 AC16).
+        await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 150, diastolic: 95, day: "2026-10-20", replace: false)))
         guard case .planned(_, let sections, _) = store.plan else { return XCTFail("the store keeps the plan for the record it shows") }
         let ids = sections.flatMap(\.cards).flatMap(\.suggestions).map(\.id)
         XCTAssertTrue(ids.contains { $0.hasPrefix("bp-") }, "a 150/95 reading must reach the plan: \(ids)")
