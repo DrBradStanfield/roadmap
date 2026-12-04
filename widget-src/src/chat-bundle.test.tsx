@@ -2,12 +2,14 @@
 /**
  * US-15 AC97: one storefront chat bundle serves both chat blocks. The store-wide bubble
  * (chat-embed.liquid) and the embedded panel (chatbot-embed.liquid) load the same file, so a
- * page with both runs it twice; each run mounts only the roots no run has mounted yet.
+ * page with both runs it twice; each run mounts only the roots no run has mounted yet. Since
+ * AC98 the blocks load it as a module, which a page runs once; the per-root claim stays.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
+import { waitFor } from '@testing-library/react';
 import { HOST_ROOT } from './lib/host-page';
 
 vi.mock('./lib/sentry', () => ({ initSentry: vi.fn() }));
@@ -22,10 +24,11 @@ vi.mock('./components/ChatSection', () => ({ ChatSection: () => <div className="
 
 const ROOTS = { bubble: `<div id="${HOST_ROOT.siteChat}" style="display:none"></div>`, embed: `<div id="${HOST_ROOT.chatbotEmbed}"></div>` };
 
-/** One run of the bundle, as one script tag runs it: fresh module instances each time. */
+/** One run of the bundle's entry: fresh module instances each time. A panel root loads the chat's chunk at once. */
 async function runBundle() {
   vi.resetModules();
-  await act(async () => { await import('./chat-bundle'); });
+  await act(async () => { await import('./chat-loader'); });
+  if (document.getElementById(HOST_ROOT.chatbotEmbed)) await waitFor(() => expect(count('.test-embed')).toBe(1));
 }
 
 const count = (selector: string) => document.querySelectorAll(selector).length;
@@ -60,12 +63,18 @@ describe('US-15 AC97: one chat bundle for both chat blocks', () => {
   it('both blocks load the one file the chat build emits', () => {
     // Read as text: importing a vite config here would load esbuild into jsdom.
     const config = readFileSync(resolve(__dirname, '../vite.config.site-chat.ts'), 'utf8');
-    expect(config).toContain("iifeBuild('src/chat-bundle.ts', 'HealthSiteChat', 'health-site-chat')");
+    expect(config).toContain("input: resolve(__dirname, 'src/chat-loader.ts')");
+    expect(config).toContain("entryFileNames: 'health-site-chat.js'");
+    // AC98: the loader's retry asks for the chunk by name; the name is chat-bundle.ts's under chunkFileNames.
+    expect(config).toContain("chunkFileNames: 'health-site-chat-[name].js'");
+    expect(readFileSync(resolve(__dirname, 'chat-import.ts'), 'utf8')).toContain("const CHAT_CHUNK = 'health-site-chat-chat-bundle.js';");
+    expect(config).toContain("base: './'");
     const blocks = resolve(__dirname, '../../extensions/health-tool-widget/blocks');
     for (const block of ['chat-embed.liquid', 'chatbot-embed.liquid']) {
       const liquid = readFileSync(resolve(blocks, block), 'utf8');
       const assets = [...liquid.matchAll(/'([\w.-]+\.(?:js|css))' \| asset_url/g)].map((m) => m[1]).sort();
       expect(assets, block).toEqual(['health-site-chat.css', 'health-site-chat.js']);
+      expect(liquid, block).toContain(`<script type="module" src="{{ 'health-site-chat.js' | asset_url }}"></script>`); // AC98
     }
   });
 });

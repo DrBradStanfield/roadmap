@@ -58,8 +58,10 @@ beforeEach(async () => {
   document.body.innerHTML = `<div id="${HOST_ROOT.chatbotEmbed}" data-assistant-name="Synthetic Shop"></div>`
     + `<div id="${HOST_ROOT.siteChat}" data-surface="brand" data-assistant-name="Synthetic Shop" style="display:none"></div>`;
   vi.resetModules();
-  await act(async () => { await import('./chat-bundle'); });
+  await act(async () => { await import('./chat-loader'); });
+  await waitFor(() => expect(panelRoot().querySelector('textarea')).not.toBeNull(), { timeout: 20_000 });
   await act(async () => { fireEvent.click(bubbleRoot().querySelector('button.chat-fab')!); });
+  await waitFor(() => expect(bubbleRoot().querySelector('[role="dialog"]')).not.toBeNull());
 });
 afterEach(() => {
   act(() => { for (const root of roots.splice(0)) root.unmount(); });
