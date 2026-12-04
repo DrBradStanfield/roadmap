@@ -16,7 +16,7 @@ const file = (name: string) => readFileSync(join(__dirname, name), 'utf8');
 describe('bridge contract source (I-2, US-25 AC18, AC18c)', () => {
   it('generates bridge-contract.json byte for byte, so the bridge id is unchanged', () => {
     expect(bridgeContractJson()).toBe(file('bridge-contract.json'));
-    expect(createHash('sha256').update(bridgeContractJson()).digest('hex').slice(0, 16)).toBe('ee8a7330a78d6270');
+    expect(createHash('sha256').update(bridgeContractJson()).digest('hex').slice(0, 16)).toBe('240ba281cc07e5e8');
   });
 
   it('generates bridge-optional.json byte for byte', () => {

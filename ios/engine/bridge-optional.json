@@ -1,5 +1,5 @@
 {
-  "about": "Additions to bridge-contract.json that work both ways, so they do not feed its hash and keep the bridge id (ios/architecture.md D3, D14). Three kinds only. An optional trailing argument: an app built before it sends one fewer, and the engine must answer as it did before when the argument is undefined. An optional return field: an engine built before it leaves it out, and the app must read its absence as none; an app built before it ignores a field it does not know. An optional door (optionalDoors, 2026-11-05, orchestrator decision): a whole new door entry.ts exports but bridge-contract.json leaves out, so adding it keeps the bridge id. An old app never calls a door it does not know. A new app normally runs an engine at least as new as its bundled one (the version must beat the bundled engine, anti-rollback), so the door is normally there, but safety does not rest on that: Swift calls an optional door only through HealthEngine.optionalCall, which reads a missing door as the feature being unavailable, never a crash. That nil is the insurance, not the expected path. A door's arguments and answer are frozen once added (bridge.test.ts snapshots them): append-only, a field may be added, never renamed, retyped or dropped. Anything else, or anything an older app cannot do without, belongs in bridge-contract.json and is a new bridge. bridge.test.ts and EngineBridgeContractTests.swift count each door's arity as its contract args plus these; bridge.test.ts also checks each optional argument trails the contract ones by name and that a call with only the contract args answers as one with them undefined. An optional return field's absence is tested per feature (US-61: USProductsTests). A real bridge change never goes here.",
+  "about": "Additions to bridge-contract.json that work both ways, so they do not feed its hash and keep the bridge id (ios/architecture.md D3, D14). Three kinds only. An optional trailing argument: an app built before it sends one fewer, and the engine must answer as it did before when the argument is undefined. An optional return field: an engine built before it leaves it out, and the app must read its absence as none; an app built before it ignores a field it does not know. A typed answer's optional fields are listed by type under optionalFields (I-10), frozen like the rest. An optional door (optionalDoors, 2026-11-05, orchestrator decision): a whole new door entry.ts exports but bridge-contract.json leaves out, so adding it keeps the bridge id. An old app never calls a door it does not know. A new app normally runs an engine at least as new as its bundled one (the version must beat the bundled engine, anti-rollback), so the door is normally there, but safety does not rest on that: Swift calls an optional door only through HealthEngine.optionalCall, which reads a missing door as the feature being unavailable, never a crash. That nil is the insurance, not the expected path. A door's arguments and answer are frozen once added (bridge.test.ts snapshots them): append-only, a field may be added, never renamed, retyped or dropped. Anything else, or anything an older app cannot do without, belongs in bridge-contract.json and is a new bridge. bridge.test.ts and EngineBridgeContractTests.swift count each door's arity as its contract args plus these; bridge.test.ts also checks each optional argument trails the contract ones by name and that a call with only the contract args answers as one with them undefined. An optional return field's absence is tested per feature (US-61: USProductsTests). A real bridge change never goes here.",
   "doors": {
     "historyJson": {
       "optionalArgs": [
@@ -122,5 +122,39 @@
       ],
       "returns": "US-05 AC8: one bare word, never JSON (health-core phoneUnitSystem): \"conventional\" or \"si\", the units a new record starts in, for the phone's BCP 47 tag, IANA time zone, measurement system and its region's own one (CLDR's ms values: \"metric\", \"ussystem\", \"uksystem\"). The US system gives \"conventional\"; another system chosen over the region's gives \"si\"; else health-core detectUnitSystem, the web's first-visit rule. An app runs only an engine at least as new as its bundled one, so the door is there; without it (a broken engine) optionalCall answers nil, and the app takes newRecordJson's region answer."
     }
+  },
+  "optionalFields": {
+    "EditOutcome": [
+      {
+        "name": "record",
+        "type": "string",
+        "optional": true
+      },
+      {
+        "name": "erase",
+        "type": "string",
+        "optional": true
+      },
+      {
+        "name": "healthRecords",
+        "type": "ref",
+        "ref": "HealthRecordCounts",
+        "optional": true
+      }
+    ],
+    "EngineFailure": [
+      {
+        "name": "existingId",
+        "type": "string",
+        "optional": true
+      }
+    ],
+    "HealthRecordCounts": [
+      {
+        "name": "undated",
+        "type": "int",
+        "optional": true
+      }
+    ]
   }
 }

@@ -10,15 +10,23 @@ import type * as z from '../../packages/health-core/src/zod';
 type Failure = z.infer<typeof FAILURE>;
 
 /** A door's failure. A Refusal is refused, its words for the person; JSON that does not parse or a
- *  record that is not a record's shape is failed invalid-record; anything else is failed
- *  engine-error. A fault's message is its exception text, for code only. */
+ *  record that is not a record's shape is failed invalid-record (any SyntaxError, a non-record
+ *  argument's too); anything else is failed engine-error. A fault's message is its exception text,
+ *  for code only. It never throws: an error it cannot read is failed engine-error, fixed words. */
 export function failureOf(error: unknown): Failure {
-  if (error instanceof Refusal) {
-    return { kind: 'refused', ok: false, reason: error.reason, message: error.message, ...(error.existingId !== undefined && { existingId: error.existingId }) };
+  try {
+    if (error instanceof Refusal) {
+      return { kind: 'refused', ok: false, reason: error.reason, message: error.message, ...(error.existingId !== undefined && { existingId: error.existingId }) };
+    }
+    const reason = error instanceof SyntaxError || error instanceof RecordShapeError ? 'invalid-record' : 'engine-error';
+    return { kind: 'failed', ok: false, reason, message: String(error) };
+  } catch {
+    return { kind: 'failed', ok: false, reason: 'engine-error', message: UNREADABLE_ERROR };
   }
-  const reason = error instanceof SyntaxError || error instanceof RecordShapeError ? 'invalid-record' : 'engine-error';
-  return { kind: 'failed', ok: false, reason, message: String(error) };
 }
+
+/** failureOf's message for an error it cannot read (no prototype, a toString that throws). */
+export const UNREADABLE_ERROR = 'The engine threw something it could not read.';
 
 /** `door`, answering the envelope, with the door's arity (bridge.test.ts, EngineBridgeContractTests). */
 export function answering(door: (...args: never[]) => string) {

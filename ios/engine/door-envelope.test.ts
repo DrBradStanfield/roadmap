@@ -1,12 +1,17 @@
 // US-25 AC49 (I-10 step 2): the reads and edits answer one failure envelope, as the app loads them
 // (bundle.ts): {ok: true, value} with value the door's text, byte for byte, or the failure; never a
 // throw. And the hashed bridge file holds each contract door's wire, so a wire change moves the id.
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import vm from 'node:vm';
+import { bundleEngine } from '../scripts/build-engine.mjs';
 import { describe, expect, it } from 'vitest';
 import { DOORS, FAILURE, type Door } from './contract';
 import * as entry from './entry';
-import { answering, engine, failureOf } from './bundle';
+import { answering, engine, failureOf, UNREADABLE_ERROR } from './bundle';
+import { hashedShape, wireType, type Named } from './contract-json';
+import * as z from '../../packages/health-core/src/zod';
 import { Refusal } from './my-data';
 
 const NOW = '2026-10-21T08:00:00.000Z';
@@ -82,9 +87,18 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(call(engine.planJson, [42, NOW, 'phone'])).toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: "TypeError: planJson: recordJson is not the contract's type" });
   });
 
-  it('failureOf: a Refusal keeps its reason, words and row; a thrown non-Error is still a failure', () => {
+  it('only a sync door answers the envelope (a Promise or settle door has its own shape until its step)', () => {
+    for (const [name, door] of Object.entries(DOORS) as [string, Door][]) if (door.envelope) expect(door.kind, name).toBe('sync');
+  });
+
+  it('failureOf: a Refusal keeps its reason, words and row; a thrown non-Error is still a failure; it never throws', () => {
     expect(failureOf(new Refusal('slot-occupied', 'Taken.', 'r1'))).toEqual({ kind: 'refused', ok: false, reason: 'slot-occupied', message: 'Taken.', existingId: 'r1' });
     expect(failureOf('superseded')).toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: 'superseded' });
+    const unreadable = { kind: 'failed', ok: false, reason: 'engine-error', message: UNREADABLE_ERROR };
+    expect(failureOf(Object.create(null))).toEqual(unreadable);
+    expect(failureOf({ toString() { throw new Error('no words'); } })).toEqual(unreadable);
+    const thrower = answering((() => { throw Object.create(null); }) as (...args: never[]) => string);
+    expect(thrower()).toEqual(unreadable);
     const door = answering(function (a: string, b?: string) { return `${a}${b ?? ''}`; } as (...args: never[]) => string);
     expect(door.length).toBe(2);
   });
@@ -100,8 +114,45 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
       expect(contract.doors[name].wire.args.map((a) => a.name), name).toEqual(door.args.map(([arg]) => arg));
     }
     expect(contract.doors.applyEditJson.wire.result).toEqual({ type: 'ref', ref: 'EditOutcome' });
-    expect(contract.types.EditOutcome.fields?.map((f) => f.name)).toEqual(['ok', 'record', 'erase', 'healthRecords']);
+    // Required fields only: the optional ones are frozen in bridge-optional.json (bridge.test.ts).
+    expect(contract.types.EditOutcome.fields?.map((f) => f.name)).toEqual(['ok']);
     for (const list of ['RefusalReason', 'CloudReason', 'FailedReason']) expect(contract.types[list], list).toEqual({ type: 'enum', open: true });
     expect(Object.keys(contract.types)).not.toContain('EngineEdit');
   });
+
+  it('an optional answer field keeps the bridge id; a required field added or retyped moves it', () => {
+    const hashed = (fields: z.ZodRawShape, id: string) => {
+      const named = new Map<string, Named>();
+      wireType(z.object(fields).meta({ id }), named);
+      return JSON.stringify(hashedShape(named.get(id)!));
+    };
+    const base = hashed({ ok: z.boolean(), record: z.string().optional() }, 'ProbeBase');
+    expect(hashed({ ok: z.boolean(), record: z.string().optional(), more: z.int().optional() }, 'ProbeOptional')).toBe(base);
+    expect(hashed({ ok: z.boolean(), record: z.string().optional(), more: z.int() }, 'ProbeRequired')).not.toBe(base);
+    expect(hashed({ ok: z.string(), record: z.string().optional() }, 'ProbeRetyped')).not.toBe(base);
+    // A union's case too (the failure): an optional field added to a case keeps it.
+    const failure = (more: z.ZodRawShape, id: string) => {
+      const named = new Map<string, Named>();
+      wireType(z.discriminatedUnion('kind', [z.object({ kind: z.literal('a'), message: z.string(), ...more })]).meta({ id }), named);
+      return JSON.stringify(hashedShape(named.get(id)!));
+    };
+    expect(failure({ hint: z.string().optional() }, 'ProbeCaseOptional')).toBe(failure({}, 'ProbeCase'));
+    expect(failure({ hint: z.string() }, 'ProbeCaseRequired')).not.toBe(failure({}, 'ProbeCaseBase'));
+  });
+
+  // Review N1: the esbuild output, run as the app runs it, so instanceof holds after bundling.
+  it('the built bundle sets HealthEngine, and its envelope doors answer refused and failed', async () => {
+    const out = join(mkdtempSync(join(tmpdir(), 'engine-')), 'health-engine.js');
+    await bundleEngine(out, 1);
+    const ctx = vm.createContext({ crypto: { randomUUID: () => '00000000-0000-4000-8000-000000000000' } });
+    vm.runInContext(readFileSync(out, 'utf8'), ctx);
+    const app = (ctx as unknown as { HealthEngine: Record<string, (...a: unknown[]) => { ok: boolean; value?: string } & Record<string, unknown>> }).HealthEngine;
+    expect(typeof app.screenJson).toBe('function');
+    const record = app.newRecordJson(NOW, 'phone', 'en-NZ', 'Pacific/Auckland').value!;
+    expect(app.applyEditJson(record, '{"kind":"nope"}', NOW, 'phone')).toMatchObject({ kind: 'refused', ok: false, reason: 'invalid-edit' });
+    expect(app.screenJson('[]', NOW, 'phone')).toMatchObject({ kind: 'refused', reason: 'invalid-record', message: 'This file is not a health record.' });
+    expect(app.screenJson('not json', NOW, 'phone')).toMatchObject({ kind: 'failed', reason: 'invalid-record' });
+    expect(app.screenJson(JSON.stringify({ ...JSON.parse(record), measurements: 'x' }), NOW, 'phone')).toMatchObject({ kind: 'failed', reason: 'invalid-record' });
+    expect(app.convertJson('nope', 1, 'si', 'si')).toMatchObject({ kind: 'failed', reason: 'engine-error' });
+  }, 60_000);
 });

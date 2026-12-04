@@ -1,15 +1,15 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 3d8f5daefd826537
+// contractHash: f159a488b65506d5
 
 import Foundation
 
 extension EngineRelease {
     /// The native bridge this binary serves: the first 16 hex digits of the SHA-256 of
     /// ios/engine/bridge-contract.json (generated from contract.ts).
-    static let bridge = "ee8a7330a78d6270"
+    static let bridge = "240ba281cc07e5e8"
     /// The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json.
-    static let contractHash = "3d8f5daefd826537"
+    static let contractHash = "f159a488b65506d5"
     /// Every door the engine must have (the contract's doors), checked by the self-test.
     static let doors = [
         "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson", "chatMessagesJson",

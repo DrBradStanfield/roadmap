@@ -21,6 +21,7 @@ const contract = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json')
 const optional = JSON.parse(readFileSync(join(__dirname, 'bridge-optional.json'), 'utf8')) as {
   doors: Record<string, { optionalArgs?: string[]; optionalReturns?: string }>;
   optionalDoors: Record<string, { args: string[]; returns: string }>;
+  optionalFields: Record<string, { name: string; type: string; ref?: string }[]>;
 };
 const optionalArgs = (name: string) => optional.doors[name]?.optionalArgs ?? [];
 const arity = (name: string) => (optional.optionalDoors[name]?.args.length ?? contract.doors[name].args.length + optionalArgs(name).length);
@@ -238,6 +239,18 @@ describe('bridge contract (US-25 AC18)', () => {
     expect(UPLOAD_REFUSAL_REASONS).toEqual(['invalid-platform', 'invalid-state', 'invalid-event', 'invalid-record', 'record-too-new', 'engine-error']);
   });
 
+  // US-25 AC49 (I-10): a typed answer's optional fields stay out of the hash, so each is frozen here
+  // instead: append-only, a field added here and in contract.ts, never renamed, retyped or dropped.
+  const FROZEN_OPTIONAL_FIELDS: Record<string, string[]> = {
+    EditOutcome: ['record:string', 'erase:string', 'healthRecords:HealthRecordCounts'],
+    EngineFailure: ['existingId:string'],
+    HealthRecordCounts: ['undated:int'],
+  };
+  it('every optional field of a typed answer is in bridge-optional.json and frozen, as it shipped', () => {
+    const listed = Object.fromEntries(Object.entries(optional.optionalFields).map(([type, fields]) => [type, fields.map((f) => `${f.name}:${f.ref ?? f.type}`)]));
+    expect(listed).toEqual(FROZEN_OPTIONAL_FIELDS);
+  });
+
   it('the frozen-shape check catches a dropped or retyped field', () => {
     const shape = [{ name: 'string', units: ['string'] }];
     expect(shapeFaults(shape, [{ name: 'Ferritin', units: ['µg/L'], extra: 1 }])).toEqual([]);
@@ -248,7 +261,7 @@ describe('bridge contract (US-25 AC18)', () => {
   // US-61 / D14: an optional trailing argument or return field keeps the bridge id, so
   // over-the-air engines keep reaching the builds that serve it.
   it('optional additions name only contract doors, add only arguments and returns, and never repeat a contract arg', () => {
-    expect(Object.keys(optional).sort()).toEqual(['about', 'doors', 'optionalDoors']);
+    expect(Object.keys(optional).sort()).toEqual(['about', 'doors', 'optionalDoors', 'optionalFields']);
     for (const [name, door] of Object.entries(optional.doors)) {
       expect(contract.doors[name], name).toBeDefined();
       expect(Object.keys(door).every((k) => k === 'optionalArgs' || k === 'optionalReturns'), name).toBe(true);
@@ -293,9 +306,9 @@ describe('bridge contract (US-25 AC18)', () => {
   // Moved 2026-12-04: the first lab import's three doors left the contract (US-52 AC20).
   // Moved 2026-12-04 again (US-25 AC49, I-10 step 2): the reads and edits answer the failure
   // envelope, and each contract door's wire and its answers' types are hashed.
-  it('the contract hashes to exactly the bridge id the app serves (ee8a7330a78d6270)', () => {
+  it('the contract hashes to exactly the bridge id the app serves (240ba281cc07e5e8)', () => {
     const bytes = readFileSync(join(__dirname, 'bridge-contract.json'));
-    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('ee8a7330a78d6270');
+    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('240ba281cc07e5e8');
     expect(contract.doors.screenJson.args).toEqual(['recordJson', 'nowIso', 'deviceId', 'unitsJson']);
     expect(optional.doors.screenJson.optionalArgs).toEqual(['isUS']);
   });
@@ -309,8 +322,8 @@ describe('bridge contract (US-25 AC18)', () => {
   });
 
   // US-72 AC18: the door's answer counts a result with a bad date as undated, inside notRead.
-  // The count is optional, so an answer from an engine before it still parses. Added when only
-  // contract.schema.json held it, it kept the bridge id; since US-25 AC49 the hashed file holds it too.
+  // The count is optional, so an answer from an engine before it still parses, and it stays out of
+  // the hash (US-25 AC49: bridge-optional.json optionalFields, frozen below).
   it('a healthRecords answer counts a bad date as undated, and one without the count still parses', () => {
     const record = entry.newRecordJson(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
     const ldl = (id: string, date: Record<string, unknown>) => ({ sourceId: 'src', resourceType: 'Observation', fhirVersion: '4.0.1', json: JSON.stringify({

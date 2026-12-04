@@ -92,6 +92,26 @@ final class EngineBridgeContractTests: XCTestCase {
         XCTAssertTrue(matches.first?.units.contains("ng/mL") ?? false)
     }
 
+    /// US-25 AC49: an answer that throws as it is read (a getter on `ok`, a toJSON on a failure) is
+    /// callFailed, and the exception is cleared, so the next call answers as usual.
+    func testAnAnswerThatThrowsAsItIsReadIsCallFailedAndCleared_US25_AC49() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let stand = """
+            HealthEngine = Object.assign({}, HealthEngine, {
+              numberJson: function (t) { return { get ok() { throw new Error('test: the ok getter throws'); } }; },
+              sectionsJson: function (p) { return { ok: false, toJSON: function () { throw new Error('test: toJSON throws'); } }; },
+            });
+            """
+        let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + stand, sourceURL: nil, session: StubHTTP.session())
+        for (door, words) in [("number", "the ok getter throws"), ("sections", "toJSON throws")] {
+            XCTAssertThrowsError(try engine.blocking { try (door == "number" ? $0.doorNumberJson(text: "1") : $0.doorSectionsJson(planJson: "{}")) }) {
+                guard case HealthEngine.EngineError.callFailed(let message, .engineError) = $0 else { return XCTFail("\($0)") }
+                XCTAssertTrue(message.contains(words), message)
+            }
+            XCTAssertNoThrow(try engine.blocking { try $0.convert(80, metric: "weight", from: "si", to: "si") }, "the next call reads no stale exception")
+        }
+    }
+
     func testCloudSyncHandlesEveryContractEvent() throws {
         let contract = try JSONDecoder().decode(Contract.self, from: contractBytes())
         // Decoded on the engine's queue (`CloudNews`); CloudSync's switch over it is exhaustive.

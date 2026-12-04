@@ -20,17 +20,39 @@ export function doorWire(door: Door, named: Map<string, Named>, optional: boolea
   };
 }
 
-/** bridge-contract.json, byte for byte: the hashed file. Each contract door's wire and the types its
- *  answers and the failure name are in it (I-10), an open list's values left out: a build reads a
- *  value it does not know, so a new reason keeps the bridge id. */
+/** The types the contract doors' answers and the failure name (I-10), each in full. */
+function answerTypes(): Map<string, Named> {
+  const named = new Map<string, Named>();
+  wireType(FAILURE, named);
+  for (const [, door] of doors) if (!door.optionalDoor && door.result) wireType(door.result, named);
+  return new Map([...named].sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/** A type as the hashed file holds it: its required fields only, and an open list without its
+ *  values. A build reads a missing optional field as none and ignores one it does not know, and
+ *  reads a value it does not know as unknown, so adding either keeps the bridge id. */
+export function hashedShape(shape: Named): object {
+  const required = (fields: WireField[]) => fields.filter((field) => !field.optional);
+  if (shape.type === 'enum') return shape.open ? { type: 'enum', open: true } : shape;
+  if (shape.type === 'object') return { ...shape, fields: required(shape.fields) };
+  return { ...shape, cases: shape.cases.map((c) => ({ ...c, fields: required(c.fields) })) };
+}
+
+/** Each answer type's optional fields, for bridge-optional.json: append-only (bridge.test.ts). */
+function optionalFields(): Record<string, WireField[]> {
+  const fieldsOf = (shape: Named) => (shape.type === 'object' ? shape.fields : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields) : []);
+  return Object.fromEntries([...answerTypes()].map(([name, shape]) => [name, fieldsOf(shape).filter((field) => field.optional)])
+    .filter(([, fields]) => fields.length));
+}
+
+/** bridge-contract.json, byte for byte: the hashed file. Each contract door's wire is in it, and
+ *  each type its answers and the failure name, as `hashedShape` keeps it (I-10). */
 export function bridgeContractJson(): string {
   const prose = (record: Record<string, string>) => entries(Object.entries(record).map(([k, v]) => `    ${q(k)}: ${q(v)}`));
   const named = new Map<string, Named>();
-  wireType(FAILURE, named);
   const contractDoors = doors.filter(([, door]) => !door.optionalDoor)
     .map(([name, door]) => `    ${q(name)}: { "args": ${list(names(door.args))}, "returns": ${q(door.returns)}, "wire": ${JSON.stringify(doorWire(door, named, false))} }`);
-  const types = [...named].sort(([a], [b]) => a.localeCompare(b))
-    .map(([name, shape]) => `    ${q(name)}: ${JSON.stringify(shape.type === 'enum' && shape.open ? { type: 'enum', open: true } : shape)}`);
+  const types = [...answerTypes()].map(([name, shape]) => `    ${q(name)}: ${JSON.stringify(hashedShape(shape))}`);
   return `{
   "about": ${q(CONTRACT_ABOUT)},
   "natives": {
@@ -60,7 +82,7 @@ export function bridgeOptionalJson(): string {
     }]);
   const optionalDoors = doors.filter(([, door]) => door.optionalDoor)
     .map(([name, door]) => [name, { args: names(door.args), returns: door.returns }]);
-  const file = { about: OPTIONAL_ABOUT, doors: Object.fromEntries(additions), optionalDoors: Object.fromEntries(optionalDoors) };
+  const file = { about: OPTIONAL_ABOUT, doors: Object.fromEntries(additions), optionalDoors: Object.fromEntries(optionalDoors), optionalFields: optionalFields() };
   return JSON.stringify(file, null, 2) + '\n';
 }
 

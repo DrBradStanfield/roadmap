@@ -15,7 +15,9 @@ actor HealthEngine {
         /// The engine's words for the person (its `Refusal`, ios/engine/my-data.ts), shown as they are.
         /// `existingId`: the row holding the day, for the slot-occupied Replace.
         case refused(String, reason: RefusalReason? = nil, existingId: String? = nil)
-        /// The cloud's failure (I-10): the app says it in its own words, by reason.
+        /// The cloud's failure (I-10): the app says it in its own words, by reason. Unreachable until the
+        /// cloud doors answer the envelope (I-10 step 5); there SyncProblem.init and
+        /// RecordStore+Documents' failure reading must learn to read it.
         case cloud(CloudReason)
 
         /// A door's failure (contract.ts FAILURE, US-25 AC49) as the error the app reads.
@@ -50,7 +52,8 @@ actor HealthEngine {
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     private let context: JSContext
-    /// The bundle's exports (ios/engine/entry.ts): the plan, My health and the cloud doors.
+    /// The global `HealthEngine` the bundle sets (ios/engine/bundle.ts): entry.ts's doors, the
+    /// envelope doors answering `{ok, value}` or the failure (US-25 AC49).
     private let exports: JSValue
     /// HTTP, timers and the cloud calls the engine reaches Swift through.
     let natives: EngineNatives
@@ -298,12 +301,21 @@ actor HealthEngine {
     /// its failure, thrown as `EngineError(failure)`.
     func call(_ name: String, _ arguments: [Any]) throws -> String {
         let result = try callValue(name, arguments)
-        if result.isObject, let ok = result.objectForKeyedSubscript("ok"), ok.isBoolean {
-            guard !ok.toBool() else { return try text(result.objectForKeyedSubscript("value")) }
-            let json = context.objectForKeyedSubscript("JSON").invokeMethod("stringify", withArguments: [result])
-            throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: Data(try text(json).utf8)))
+        guard result.isObject, let ok = try reading({ result.objectForKeyedSubscript("ok") }), ok.isBoolean else { return try text(result) }
+        guard !ok.toBool() else { return try text(reading { result.objectForKeyedSubscript("value") }) }
+        let json = try reading { context.objectForKeyedSubscript("JSON").invokeMethod("stringify", withArguments: [result]) }
+        throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: Data(try text(json).utf8)))
+    }
+
+    /// `body`'s answer, or `callFailed` when reading the answer raised a JavaScript exception (a
+    /// getter, a toJSON); the exception is cleared, so the next call never reads it.
+    private func reading<T>(_ body: () -> T) throws -> T {
+        let value = body()
+        if let exception = context.exception {
+            context.exception = nil
+            throw EngineError.callFailed(exception.toString())
         }
-        return try text(result)
+        return value
     }
 
     private func text(_ value: JSValue?) throws -> String {
