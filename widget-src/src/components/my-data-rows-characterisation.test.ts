@@ -11,6 +11,7 @@ import type { MetricType } from '@roadmap/health-core/units';
 import type { RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
 import { currentValueRows, isCoreRow } from '../../../packages/health-core/src/blood-tests';
 import { myData } from '../../../ios/engine/my-data';
+import { derivePlanInputs } from '../../../packages/health-core/src/plan';
 import { gradeContextOf, planOf } from '../../../ios/engine/my-data-forms';
 import { cellUnitFor } from '../../../ios/engine/unit-choices';
 import { valueView } from '../storage/store-value-saves';
@@ -59,5 +60,21 @@ describe('My data rows, web and iPhone engine, as they print on main (US-62 AC45
     const file = RECORDS[name]();
     await expect(JSON.stringify({ web: webRows(file), engine: engineRows(file) }, null, 1))
       .toMatchFileSnapshot(`./__snapshots__/my-data-rows-characterisation.${name}.json`);
+  });
+});
+
+// US-07 AC30: both clients' Blood pressure rows show the plan's reading, the newest complete one.
+describe('the Blood pressure row is the plan\'s reading, on both clients (US-07 AC30)', () => {
+  it.each(Object.keys(RECORDS))('%s', (name) => {
+    const file = RECORDS[name]();
+    const web = webRows(file).blood_pressure, engine = engineRows(file).blood_pressure;
+    expect(engine).toMatchObject({ day: web.day, previous: web.previous, status: web.status });
+    const plan = derivePlanInputs(file, new Date(NOW)).currentRows.filter((r) => r.metricType.endsWith('_bp'));
+    const sys = plan.find((r) => r.metricType === 'systolic_bp'), dia = plan.find((r) => r.metricType === 'diastolic_bp');
+    expect(web.day).toBe(sys ? sys.recordedAt.slice(0, 10) : null);
+    expect(dia?.recordedAt.slice(0, 10)).toBe(sys?.recordedAt.slice(0, 10));
+    const numbers = (text: string | null) => text?.match(/\d+(\.\d+)?/g)?.map(Number) ?? null;
+    expect(numbers(web.latest)).toEqual(sys && dia ? [Math.round(sys.value), Math.round(dia.value)] : null);
+    expect(numbers(engine.latest)).toEqual(numbers(web.latest));
   });
 });

@@ -55,7 +55,7 @@ describe('gaps the list-view property found, fixed (owner rulings 2026-11-20)', 
     s = chose(s, 'f0', { testDay: PICKED_DAY });
     const { view } = see(s, EMPTY);
     expect(rows(view).map((row) => row.ref)).toEqual(['v1']);
-    expect(notSaved(view)).toEqual([`LDL Cholesterol: ${DAY_NOT_HAPPENED}`]); // a core value: the blood test words (adversary R5)
+    expect(notSaved(view)).toEqual([`LDL cholesterol: ${DAY_NOT_HAPPENED}`]); // a core value: the blood test words (adversary R5)
     expect(view.save).toMatchObject({ enabled: true, label: IMPORT_REVIEW_TEXT.save(1) });
   });
 

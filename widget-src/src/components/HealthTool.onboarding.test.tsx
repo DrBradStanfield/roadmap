@@ -162,7 +162,7 @@ describe('US-62 AC13: each step reveals the next', () => {
     const view = await open();
     await measurements(view);
     fireEvent.click(view.getByRole('radio', { name: 'Female' }));
-    await waitFor(() => expect(tiles(view)).toEqual(expect.arrayContaining(['BMI', 'Ideal Body Weight', 'Protein Target'])));
+    await waitFor(() => expect(tiles(view)).toEqual(expect.arrayContaining(['BMI', 'Ideal body weight', 'Protein target'])));
     expect(q(view, '#birthMonth')).toBeTruthy();
     expect(view.getByText(WHY_BIRTH)).toBeTruthy();
     expect(fullForm(view)).toBe(false);
@@ -1106,7 +1106,7 @@ describe('PR 518 review: refused and erased records', () => {
   it('adversary R2 (US-02 AC5): a waist of 3 in the vitals grid, never saved, survives another device\'s change re-read', async () => {
     const view = await open();
     await completeWithGrids(view);
-    const waist = gridDraft(view, 'Waist Circumference');
+    const waist = gridDraft(view, 'Waist');
     type(waist, '3');
     leave(waist);
     await wait(700); // the grid's commit on leaving skips it
@@ -1114,7 +1114,7 @@ describe('PR 518 review: refused and erased records', () => {
     await flushRoadmapStore();
     await act(async () => { window.dispatchEvent(new Event(REMOTE_CHANGED_EVENT)); });
     await wait(300);
-    expect(gridDraft(view, 'Waist Circumference').value).toBe('3');
+    expect(gridDraft(view, 'Waist').value).toBe('3');
     expect(gridErrors(view)).toContain('Min 40 cm');
     expect((await recordOnDisk()).measurements.filter((m) => m.metricType === 'waist')).toEqual([]);
   });
@@ -1176,7 +1176,7 @@ describe('PR 518 Codex re-check', () => {
   it('R4: a waist of 3 left in the vitals grid goes when another device erases the record', async () => {
     const view = await open();
     await completeWithGrids(view);
-    const waist = gridDraft(view, 'Waist Circumference');
+    const waist = gridDraft(view, 'Waist');
     type(waist, '3');
     leave(waist);
     await wait(700);
@@ -1196,7 +1196,7 @@ describe('PR 518 Codex re-check', () => {
     await waitFor(() => expect(fullForm(view)).toBe(false), { timeout: 3000 });
     // The erased record's onboarding again: the old draft must not come back.
     await completeWithGrids(view);
-    expect(gridDraft(view, 'Waist Circumference').value).toBe('');
+    expect(gridDraft(view, 'Waist').value).toBe('');
     expect(gridErrors(view)).not.toContain('Min 40 cm');
   });
 });
@@ -1331,14 +1331,14 @@ describe('US-62 AC8 (H71): waist and blood pressure are rows from the start; no 
     expect(q(view, '#waistCm, #systolicBp, #diastolicBp')).toBeNull();
     expect(rowsOf(view, 'weight')).toEqual([['Waist', 'Add'], ['HbA1c', 'Add']]); // the weight is beside the height, not a row
     expect(rowsOf(view, 'bloodPressure')[0]).toEqual(['Blood pressure', 'Add']);
-    expect(tiles(view)).not.toContain('Waist-to-Height');
+    expect(tiles(view)).not.toContain('Waist-to-height');
 
     openRow(view, 'weight', 'Waist');
     await waitFor(() => expect(within(page(view)).getByRole('heading', { name: 'Waist' })).toBeTruthy(), slow);
     fireEvent.change(within(page(view)).getByLabelText(/^Value/), { target: { value: '90' } });
     fireEvent.click(within(page(view)).getByRole('button', { name: 'Add' }));
     await waitFor(async () => expect(await activeOn('waist')).toEqual([[90, localToday()]]), slow);
-    await waitFor(() => expect(tiles(view)).toContain('Waist-to-Height'), slow);
+    await waitFor(() => expect(tiles(view)).toContain('Waist-to-height'), slow);
     await added(view);
     fireEvent.click(within(page(view)).getByRole('button', { name: '‹ Back' }));
     await waitFor(() => expect(page(view)).toBeNull(), slow); // Back goes through history: wait for it

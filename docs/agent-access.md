@@ -199,8 +199,10 @@ someone's medical history, or lose their data at the next device sync.
    first when lowering them and the top number first when raising them. A day already
    inverted can be fixed one half at a time. The plan reads an inverted day as no blood
    pressure: `get_plan` leaves both halves out of `inputs`, and each blood pressure row in
-   `currentValues` has `excluded: true` and an `excludedReason`. Only a pair from one day is
-   judged: halves from different days are used.
+   `currentValues` has `excluded: true` and an `excludedReason`. The plan's blood pressure is
+   the newest complete reading, both halves from one day: halves from different days are never
+   combined, and a day holding one half is no reading, so it is not in `currentValues` and
+   `read_record` does not mark it `current`.
    **A blood pressure is both numbers (US-02 AC16, 2026-12-04).** No write may leave a day holding
    one active half where it held none: a half alone, on a day holding no other half, is refused
    (`invalid-value`, "A blood pressure needs both numbers."). Send both in one `add_measurement` call:

@@ -161,7 +161,7 @@ describe('US-03 AC2, AC2a (double commit): a vitals New cell committed twice in 
 
 describe('US-03 AC2a (double commit): a blood-test New cell committed twice in one render saves once', () => {
   const blood = (view: RenderResult) => view.container.querySelector('.bt-timeline-title')!.closest('.bt-timeline') as HTMLElement;
-  const draftLdl = (view: RenderResult) => row(blood(view), 'LDL Cholesterol').querySelector('.bt-cell-draft input') as HTMLInputElement;
+  const draftLdl = (view: RenderResult) => row(blood(view), 'LDL cholesterol').querySelector('.bt-cell-draft input') as HTMLInputElement;
 
   it.each([
     ['a tap outside and an upload starting', async (_view: RenderResult) => {

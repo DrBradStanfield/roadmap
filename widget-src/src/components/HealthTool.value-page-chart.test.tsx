@@ -37,7 +37,7 @@ describe('US-62 AC10c: a widget render that changes nothing keeps the value page
     await seedGuest({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1, unitSystem: 'si' }, [['ldl', 3]]);
     const view = render(<HealthTool/>);
     const ldlRow = await waitFor(() => {
-      const r = [...view.container.querySelectorAll<HTMLButtonElement>('.md-row')].find(b => b.querySelector('.md-row-label')?.textContent === 'LDL Cholesterol');
+      const r = [...view.container.querySelectorAll<HTMLButtonElement>('.md-row')].find(b => b.querySelector('.md-row-label')?.textContent === 'LDL cholesterol');
       expect(r).toBeDefined();
       return r!;
     });

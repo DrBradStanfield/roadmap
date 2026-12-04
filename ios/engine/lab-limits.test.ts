@@ -1,13 +1,15 @@
 // US-12 AC20 on the phone: a lab result printed as a limit ("< 2", "> 90") is
 // saved with its symbol, and every string Swift receives says it as printed.
 // The chart gets the bound as a number to plot hollow, and the card's trend
-// leaves it out. Synthetic values.
+// leaves it out. Synthetic values. The report's rows are the shared upload's
+// (health-core import-review), as its Save writes them.
 import { describe, expect, it } from 'vitest';
 import { applyEdit, myData, newRecord } from './my-data';
 import { metricHistory } from './my-data-forms';
-import { labReview, labRows } from './lab-review';
 import { historyJson, screenJson } from './entry';
 import { LIMIT_NOT_GRADED } from '../../packages/health-core/src/lab-limits';
+import { classifyImportValues, reportImportFile, type ImportFile } from '../../packages/health-core/src/import-review';
+import { bulkAppendValues } from '../../packages/health-core/src/record-edits';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 
 const NOW = '2026-10-21T08:00:00.000Z';
@@ -32,30 +34,26 @@ function edited(file: RoadmapFile, ...edits: Parameters<typeof applyEdit>[1][]):
   }, file);
 }
 
+/** The ticked rows of report `x` on its day, as the shared upload builds them. */
+const reportRows = (x: object, refs: string[], file: RoadmapFile) =>
+  classifyImportValues([reportImportFile(x as ImportFile['result'], refs, '2026-10-01', NOW)], file, NOW).rows;
+
+/** Report `x`'s ticked values saved as the shared upload's Save writes them. */
+const imported = (file: RoadmapFile, x: object, refs: string[]) => bulkAppendValues(file, reportRows(x, refs, file), NOW).file;
+
 /** A record the plan can be made for, with LDL typed on 1 Sept and the report's ticked values saved. */
 function withReport(refs = ['v0', 'v1', 'a0', 'a1']): RoadmapFile {
-  return edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
+  return imported(edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
     { kind: 'profile', sex: 'male', birthYear: 1966, birthMonth: 1, height: 180 },
     { kind: 'add', metric: 'ldl', value: 3.1, day: '2026-09-01' },
-    { kind: 'add', metric: 'ldl', value: 2.9, day: '2026-09-15' },
-    { kind: 'labImport', extractionJson: JSON.stringify(extraction), refs, reportDay: '2026-10-01' });
+    { kind: 'add', metric: 'ldl', value: 2.9, day: '2026-09-15' }), extraction, refs);
 }
 
 describe('US-12 AC20 — lab limits on the phone', () => {
-  it('the review shows each limit with its symbol, and an exact value as before', () => {
-    const items = labReview(extraction as never, NOW).items;
-    expect(items.map((item) => `${item.label}: ${item.value} ${item.unit}`)).toEqual([
-      'LDL Cholesterol: < 2 mmol/L',
-      'HbA1c: 40 mmol/mol',
-      'eGFR: > 90 mL/min/1.73m²',
-      'CRP: 1.2 mg/L',
-    ]);
-  });
-
   it('the ticked rows carry the code, and only on a limit', () => {
-    const rows = labRows(extraction as never, ['v0', 'v1', 'a0', 'a1'], '2026-10-01', NOW, newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
-    expect(rows.ok && rows.rows.map((row) => row.comparator)).toEqual(['<', undefined, '>', undefined]);
-    expect(rows.ok && rows.rows.map((row) => 'comparator' in row)).toEqual([true, false, true, false]);
+    const rows = reportRows(extraction, ['v0', 'v1', 'a0', 'a1'], newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
+    expect(rows.map((row) => row.comparator)).toEqual(['<', undefined, '>', undefined]);
+    expect(rows.map((row) => 'comparator' in row)).toEqual([true, false, true, false]);
   });
 
   it('saving writes the limit to the record: the bound in value, the code beside it', () => {
@@ -95,9 +93,8 @@ describe('US-12 AC20 — lab limits on the phone', () => {
 
   it('a limit the bound decides is used in the plan, so it carries no note', () => {
     const decided = { ...extraction, values: [{ ...extraction.values[0], valueSI: 1, displayValue: 1 }] };
-    const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
-      { kind: 'profile', sex: 'male', birthYear: 1966, birthMonth: 1, height: 180 },
-      { kind: 'labImport', extractionJson: JSON.stringify(decided), refs: ['v0'], reportDay: '2026-10-01' });
+    const file = imported(edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
+      { kind: 'profile', sex: 'male', birthYear: 1966, birthMonth: 1, height: 180 }), decided, ['v0']);
     const [row] = metricHistory(file, 'ldl', NOW).rows;
     expect(row).toMatchObject({ value: '< 1.0', bound: 1, current: true });
     expect(row).not.toHaveProperty('note');

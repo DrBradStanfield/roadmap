@@ -130,7 +130,7 @@
     "kind": "core",
     "metric": "ldl"
    },
-   "label": "LDL Cholesterol",
+   "label": "LDL cholesterol",
    "target": "Optimal <1.4",
    "day": "2026-11-05",
    "latest": "4.6",
@@ -154,7 +154,7 @@
     "kind": "core",
     "metric": "total_cholesterol"
    },
-   "label": "Total Cholesterol",
+   "label": "Total cholesterol",
    "target": "Optimal <3.5 mmol/L",
    "day": null,
    "latest": null,
@@ -172,7 +172,7 @@
     "kind": "core",
     "metric": "hdl"
    },
-   "label": "HDL Cholesterol",
+   "label": "HDL cholesterol",
    "target": "Optimal >1.0",
    "day": "2026-11-05",
    "latest": "1.1",
@@ -292,7 +292,7 @@
     "kind": "core",
     "metric": "ldl"
    },
-   "label": "LDL Cholesterol",
+   "label": "LDL cholesterol",
    "target": "Optimal <1.4",
    "day": "2026-11-05",
    "latest": "4.6",
@@ -316,7 +316,7 @@
     "kind": "core",
     "metric": "total_cholesterol"
    },
-   "label": "Total Cholesterol",
+   "label": "Total cholesterol",
    "target": "Optimal <3.5 mmol/L",
    "day": null,
    "latest": null,
@@ -334,7 +334,7 @@
     "kind": "core",
     "metric": "hdl"
    },
-   "label": "HDL Cholesterol",
+   "label": "HDL cholesterol",
    "target": "Optimal >1.0",
    "day": "2026-11-05",
    "latest": "1.1",

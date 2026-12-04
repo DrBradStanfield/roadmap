@@ -251,7 +251,7 @@ describe('US-62 AC10: the unsaved mark after a save (P6, and an ok Add on the sa
     expect(confirm).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(openPage()).toBeNull());
 
-    fireEvent.click(await rowNamed(view, 'LDL Cholesterol'));
+    fireEvent.click(await rowNamed(view, 'LDL cholesterol'));
     fireEvent.change(within(openPage()!).getByLabelText(/Value/), { target: { value: '2.5' } });
     await act(async () => { write.open(); });
     await settled();

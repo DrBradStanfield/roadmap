@@ -43,7 +43,7 @@ async function expectChartLineOnly(container: HTMLElement, values: string[]) {
   expect(screen.queryByText(/The health tool encountered an error/)).toBeNull();
   expect(screen.queryByText('Loading chart…')).toBeNull();
   // The rest of the page stands: its title, the Add form and the saved values in the history.
-  expect(screen.getByRole('heading', { name: 'LDL Cholesterol' })).toBeDefined();
+  expect(screen.getByRole('heading', { name: 'LDL cholesterol' })).toBeDefined();
   expect(screen.getByText('Add a value')).toBeDefined();
   expect(container.querySelector('.md-page input')).not.toBeNull();
   const shown = [...container.querySelectorAll('.md-history .bt-value-num')].map(n => n.textContent);

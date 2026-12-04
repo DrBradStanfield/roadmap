@@ -109,7 +109,7 @@ final class UploadPageTests: XCTestCase {
         guard case .unsure(let title, _, let rows) = page.sections.first(where: { if case .unsure = $0 { true } else { false } }) else { return XCTFail("no unsure section: \(page.sections)") }
         XCTAssertEqual(title, "Check this value")
         XCTAssertEqual(rows.map(\.ref), ["v1"])
-        XCTAssertEqual(rows.first.map { [$0.label, $0.value, $0.unit] }, ["HDL Cholesterol", "1.2", "mmol/L"], "a value is checked against its printed number")
+        XCTAssertEqual(rows.first.map { [$0.label, $0.value, $0.unit] }, ["HDL cholesterol", "1.2", "mmol/L"], "a value is checked against its printed number; the engine's label in sentence case (US-62 AC52)")
         // The tick is the engine's default for the phone (upload-rules defaultTicked), drawn as given: not pinned here.
         XCTAssertEqual(page.save.label, rows.first?.ticked == true ? "Save 2 values and 1 document" : "Save 1 value and 1 document")
         guard case .failed(let failedTitle, let failed, let retry) = page.sections.first(where: { if case .failed = $0 { true } else { false } }) else { return XCTFail("no failed section") }

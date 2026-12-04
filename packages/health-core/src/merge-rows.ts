@@ -16,7 +16,7 @@ interface SlottableRow {
  * createdAt, tie-broken by larger id (deterministic + symmetric).
  * Returns true if `a` is newer than `b`.
  */
-export function rowIsNewer(a: SlottableRow, b: SlottableRow): boolean {
+export function rowIsNewer(a: Pick<SlottableRow, 'id' | 'createdAt'>, b: Pick<SlottableRow, 'id' | 'createdAt'>): boolean {
   if (a.createdAt !== b.createdAt) return a.createdAt > b.createdAt;
   return a.id > b.id;
 }

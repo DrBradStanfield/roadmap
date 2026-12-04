@@ -260,49 +260,6 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     expect(days(dropbox.record)).toEqual(['2026-10-01', '2026-10-05']);
   });
 
-  it('US-52 AC8: a lab import takes its summary against the session it lands on, after a re-read brought a value in', async () => {
-    const dropbox = new FakeDropbox();
-    dropbox.put(await recordWith([], 'web'));
-    const { engine } = await phone(dropbox);
-    const opened = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { record: string; erase: string };
-    // Another device fills the report's LDL slot; the session's re-read takes it in.
-    const web = JSON.parse(engine.applyEditJson(JSON.stringify(dropbox.record), JSON.stringify({ kind: 'add', metric: 'ldl', value: 2.5, day: '2026-10-01' }), NOW, 'web')) as { record: string };
-    dropbox.put(JSON.parse(web.record) as RoadmapFile);
-    expect(await engine.cloudRefresh()).toBe('changed');
-    const extraction = JSON.stringify({ classification: 'lab_report', reportDate: '2026-10-01',
-      values: [{ metric: 'ldl', valueSI: 3.1, displayValue: 3.1, displayUnit: 'mmol/L', displaySystem: 'si', confidence: 'high' },
-        { metric: 'hba1c', valueSI: 40, displayValue: 40, displayUnit: 'mmol/mol', displaySystem: 'si', confidence: 'medium', recordedAt: '2025-04-02' }],
-      additionalValues: [{ name: 'Ferritin', value: 85, unit: 'µg/L' }], refusedValues: [] });
-    const refs = JSON.stringify(['v0', 'v1', 'a0']);
-    // The old way: a summary of the record the screen showed before the re-read counts the LDL as saved.
-    const stale = JSON.parse(engine.labSaveSummaryJson(opened.record, extraction, refs, '2026-10-01', NOW, 'ios-1')) as { summary: { saved: number } };
-    expect(stale.summary.saved).toBe(3);
-    const answer = JSON.parse(engine.cloudLabImport(extraction, refs, '2026-10-01', opened.erase, 'si', NOW, '{}')) as { ok: boolean; record: string; summary: { saved: number; skipped: number } };
-    expect(answer.ok).toBe(true);
-    expect(answer.summary).toMatchObject({ saved: 2, skipped: 1 });
-    const record = JSON.parse(answer.record) as RoadmapFile;
-    // Every blood test is a lab row now (US-66 AC1): the web's typed LDL is one too, so count the import's own.
-    const imported = [...record.measurements, ...record.labValues].filter((row) => row.source === 'lab_import').length;
-    expect(imported).toBe(answer.summary.saved);
-  });
-
-  it('US-13 AC13: a cloud lab import\'s summary is the write\'s own: an inverted pair the ranked write refuses is not counted saved', async () => {
-    const dropbox = new FakeDropbox();
-    dropbox.put(await recordWith([], 'web'));
-    const { engine } = await phone(dropbox);
-    const opened = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string };
-    const bp = (metric: string, v: number, own?: string) => ({ metric, valueSI: v, displayValue: v, displayUnit: 'mmHg', displaySystem: 'si', confidence: 'high', ...(own ? { recordedAt: own } : null) });
-    const extraction = JSON.stringify({ classification: 'lab_report', reportDate: '2026-10-01', additionalValues: [], refusedValues: [],
-      values: [bp('systolic_bp', 140, '2026-09-01'), bp('systolic_bp', 100), bp('diastolic_bp', 110),
-        { metric: 'ldl', valueSI: 3.1, displayValue: 3.1, displayUnit: 'mmol/L', displaySystem: 'si', confidence: 'high' }] });
-    const answer = JSON.parse(engine.cloudLabImport(extraction, JSON.stringify(['v0', 'v1', 'v2', 'v3']), '2026-09-01', opened.erase, 'si', NOW, '{}')) as { ok: boolean; record: string; summary: { saved: number } };
-    expect(answer.ok).toBe(true);
-    const record = JSON.parse(answer.record) as RoadmapFile;
-    const imported = [...record.measurements, ...record.labValues].filter((row) => row.source === 'lab_import').length;
-    expect(imported).toBe(1);
-    expect(answer.summary.saved).toBe(imported);
-  });
-
   it('AC11e: Disconnect copies the cloud record down onto the phone, and never writes the cloud', async () => {
     const dropbox = new FakeDropbox();
     dropbox.put(await recordWith(['2026-10-01', '2026-10-02'], 'web'));

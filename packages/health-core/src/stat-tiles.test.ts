@@ -53,14 +53,14 @@ describe('BMI tile', () => {
 describe('waist-to-height tile', () => {
   it.each([[0.49, 'Healthy', 'normal'], [0.5, 'Elevated', 'attention'], [0.62, 'Elevated', 'attention']])('%s is %s', (ratio, label, tone) => {
     const t = tile({ waistToHeightRatio: ratio }, 'whtr');
-    expect(t).toMatchObject({ label: 'Waist-to-Height', value: String(ratio), unit: '', status: { label, tone } });
+    expect(t).toMatchObject({ label: 'Waist-to-height', value: String(ratio), unit: '', status: { label, tone } });
     expect(t.evidence).toEqual(STAT_CARD_EVIDENCE['whtr']);
   });
 });
 
 describe('IBW and protein tiles', () => {
   it('reads IBW in the weight unit and height in the plan units', () => {
-    expect(tile({}, 'ibw')).toMatchObject({ label: 'Ideal Body Weight', value: '70.5', unit: 'kg', status: { label: 'for 175 cm height' } });
+    expect(tile({}, 'ibw')).toMatchObject({ label: 'Ideal body weight', value: '70.5', unit: 'kg', status: { label: 'for 175 cm height' } });
     expect(tile({}, 'ibw')?.status?.tone).toBeUndefined(); // neutral gray (Brad 2026-10-31)
     expect(tile({}, 'ibw').evidence).toEqual(getIbwEvidence('male'));
     const us = tile({}, 'ibw', { unitSystem: 'conventional', sex: 'male' });
@@ -73,7 +73,7 @@ describe('IBW and protein tiles', () => {
   });
 
   it('lowers the protein rate below eGFR 45', () => {
-    expect(tile({}, 'protein')).toMatchObject({ label: 'Protein Target', value: '85', unit: 'g/day', status: { label: '1.2 g/kg ideal weight' } });
+    expect(tile({}, 'protein')).toMatchObject({ label: 'Protein target', value: '85', unit: 'g/day', status: { label: '1.2 g/kg ideal weight' } });
     expect(tile({}, 'protein')?.status?.tone).toBeUndefined();
     expect(tile({}, 'protein').evidence).toEqual(getProteinEvidence(70.5, 1.2, undefined));
     expect(tile({ eGFR: 40 }, 'protein').status?.label).toBe('1.0 g/kg ideal weight');
@@ -85,11 +85,11 @@ describe('lipid tile', () => {
     const all = { apoB: 0.8, nonHdlCholesterol: 4, ldlC: 3 };
     expect(byKey(statTiles(results(all), SI)).apoB).toMatchObject({ label: 'ApoB', unit: 'g/L', status: { label: 'High', tone: 'attention' } });
     const noApoB = byKey(statTiles(results({ nonHdlCholesterol: 4, ldlC: 3 }), SI));
-    expect(noApoB.nonHdl).toMatchObject({ label: 'Non-HDL Cholesterol', unit: 'mmol/L' });
+    expect(noApoB.nonHdl).toMatchObject({ label: 'Non-HDL cholesterol', unit: 'mmol/L' });
     expect(noApoB.nonHdl.evidence).toEqual(STAT_CARD_EVIDENCE['non-hdl']);
     expect(noApoB.ldl).toBeUndefined();
     const ldl = tile({ ldlC: 3.6 }, 'ldl');
-    expect(ldl).toMatchObject({ label: 'LDL Cholesterol', value: '3.6', unit: 'mmol/L', status: { label: 'Borderline', tone: 'info' } });
+    expect(ldl).toMatchObject({ label: 'LDL cholesterol', value: '3.6', unit: 'mmol/L', status: { label: 'Borderline', tone: 'info' } });
     expect(ldl.evidence).toEqual(STAT_CARD_EVIDENCE['ldl']);
   });
 

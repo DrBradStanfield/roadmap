@@ -194,7 +194,7 @@ function progress(s: UploadState, files: readonly UploadFile[]): UploadView['pro
 }
 
 /**
- * A read value as the report printed it (the phone's lab review rule, ios/engine/lab-review.ts): the
+ * A read value as the report printed it: the
  * number with its limit sign, its unit, the extractor's question, a note when the read guessed the
  * unit, and the day it saves on: the one the review files it on (`days`, upload-review.ts `importFile`: its own, its
  * report's, or the day picked for its column, US-13 AC24, AC25), none while it has none. A printed own day that is no

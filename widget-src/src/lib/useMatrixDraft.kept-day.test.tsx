@@ -40,7 +40,7 @@ describe('US-03 AC5a: a kept draft whose day the calendar does not have comes ba
   ])('blood tests, %s: the column, its header and the save use the right day, the HDL typed is kept', async (_, kept, day, shown, stored) => {
     keep(BT_TIMELINE_DRAFT_KEY, kept, { hdl: '1.4' });
     const { view, onSaveBatch, date } = bloodGrid();
-    const hdl = draftCell(view.container, 'HDL Cholesterol');
+    const hdl = draftCell(view.container, 'HDL cholesterol');
     expect([date.value, header(view.container), hdl.value]).toEqual([day, shown, '1.4']);
     // A day the calendar does not have is dropped, never kept as a picked today.
     expect(keptDate(BT_TIMELINE_DRAFT_KEY)).toBe(stored);
@@ -55,7 +55,7 @@ describe('US-03 AC5a: a kept draft whose day the calendar does not have comes ba
     cleanup();
     vi.setSystemTime(new Date(2026, 10, 27, 12));
     const { view, onSaveBatch, date } = bloodGrid();
-    const hdl = draftCell(view.container, 'HDL Cholesterol');
+    const hdl = draftCell(view.container, 'HDL cholesterol');
     expect([date.value, header(view.container), hdl.value]).toEqual(['2026-11-27', '27 Nov', '1.4']);
     fireEvent.keyDown(hdl, { key: 'Enter' });
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });

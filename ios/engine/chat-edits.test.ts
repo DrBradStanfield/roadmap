@@ -46,10 +46,10 @@ describe('US-67 AC4: values from their stated unit to SI', () => {
     expect(row.value).toBeCloseTo(130 / 38.67, 3);
     expect(row.recordedAt.slice(0, 10)).toBe(DAY);
     expect(preview(metric(), edits).review).toEqual({
-      lines: [{ text: 'LDL Cholesterol 3.4 mmol/L on 1 Oct', replaces: null }], refusal: null, seen: [['ldl:2026-10-01', null]],
+      lines: [{ text: 'LDL cholesterol 3.4 mmol/L on 1 Oct', replaces: null }], refusal: null, seen: [['ldl:2026-10-01', null]],
     });
     // The phone's own LDL choice (My data's units) is what the banner shows.
-    expect(preview(metric(), edits, '{"ldl":"conventional"}').review!.lines[0].text).toBe('LDL Cholesterol 130 mg/dL on 1 Oct');
+    expect(preview(metric(), edits, '{"ldl":"conventional"}').review!.lines[0].text).toBe('LDL cholesterol 130 mg/dL on 1 Oct');
   });
 
   it('US-67 AC4: Lp(a) in nmol/L, mg/dL and mg/L (US-05 AC2) store the same nmol/L', () => {
@@ -112,7 +112,7 @@ describe('US-67 AC4: one Save, all or none', () => {
   it('US-67 AC4: a held day becomes a correction: the old row entered-in-error, the new one names it', () => {
     const held = saved(metric(), 'review', [field('ldlC', 3.1, 'mmol/L')]);
     const old = active(held, 'ldl')[0];
-    expect(preview(held, [field('ldlC', 3.4, 'mmol/L')]).review!.lines).toEqual([{ text: 'LDL Cholesterol 3.4 mmol/L on 1 Oct', replaces: '3.1 mmol/L' }]);
+    expect(preview(held, [field('ldlC', 3.4, 'mmol/L')]).review!.lines).toEqual([{ text: 'LDL cholesterol 3.4 mmol/L on 1 Oct', replaces: '3.1 mmol/L' }]);
     const file = saved(held, 'review', [field('ldlC', 3.4, 'mmol/L')]);
     expect(file.labValues.find((r) => r.id === old.id)!.status).toBe('entered-in-error');
     const [now] = active(file, 'ldl');
@@ -132,7 +132,7 @@ describe('US-67 AC4: one Save, all or none', () => {
 
   it('US-67 AC4: a future date is refused', () => {
     const outcome = apply(metric(), 'review', [field('ldlC', 3.4, 'mmol/L', '2099-01-01')]);
-    expect(outcome).toMatchObject({ ok: false, message: 'LDL Cholesterol: on 1 Jan 2099 has not happened yet. Nothing was saved.' });
+    expect(outcome).toMatchObject({ ok: false, message: 'LDL cholesterol: on 1 Jan 2099 has not happened yet. Nothing was saved.' });
   });
 
   it('US-67 AC4: a day after the phone\'s own today is refused', () => {
@@ -148,8 +148,8 @@ describe('US-67 AC4: height and sex', () => {
     expect(file.profile.heightCm).toBeCloseTo(177.8, 6);
     expect(file.profile.sex).toBe('male');
     expect(preview(us(), edits).review!.lines).toEqual([
-      { text: 'Sex: male', replaces: null },
-      { text: 'Height 5 ft 10 in', replaces: null },
+      { text: 'Sex: Male', replaces: null },
+      { text: 'Height 5\'10"', replaces: null },
     ]);
     expect(preview(metric(), [profile({ height: { value: 178, unit: 'cm' } })]).review!.lines).toEqual([{ text: 'Height 178 cm', replaces: null }]);
   });
@@ -158,7 +158,7 @@ describe('US-67 AC4: height and sex', () => {
     const file = saved(metric(), 'review', [profile({ sex: 'female', height: { value: 165, unit: 'cm' } })]);
     expect(preview(file, [profile({ sex: 'female', height: { value: 165.2, unit: 'cm' } })]).review).toBeNull();
     expect(saved(file, 'review', [profile({ sex: 'female' })])).toBe(file);
-    expect(preview(file, [profile({ sex: 'male' })]).review!.lines).toEqual([{ text: 'Sex: male', replaces: 'female' }]);
+    expect(preview(file, [profile({ sex: 'male' })]).review!.lines).toEqual([{ text: 'Sex: Male', replaces: 'Female' }]);
   });
 });
 
@@ -330,7 +330,7 @@ describe('US-67 AC3: rows this app cannot read (US-65)', () => {
     const file = hidden(metric(), 'ldl');
     const shown = preview(file, [field('ldlC', 3.4, 'mmol/L')]);
     expect(shown.review).toEqual({
-      lines: [{ text: 'LDL Cholesterol 3.4 mmol/L on 1 Oct', replaces: 'a value this app cannot read' }],
+      lines: [{ text: 'LDL cholesterol 3.4 mmol/L on 1 Oct', replaces: 'a value this app cannot read' }],
       refusal: null, seen: [['ldl:2026-10-01', 'hid-ldl']],
     });
     const after = applyEdit(file, { kind: 'chatEdits', part: 'review', edits: [field('ldlC', 3.4, 'mmol/L')], today: TODAY, seen: shown.review!.seen }, NOW);
@@ -347,7 +347,7 @@ describe('US-67 AC3: rows this app cannot read (US-65)', () => {
 
   it('US-67 AC3: a hidden row on another test is not shown', () => {
     const shown = preview(hidden(metric(), 'weight'), [field('ldlC', 3.4, 'mmol/L')]);
-    expect(shown.review!.lines).toEqual([{ text: 'LDL Cholesterol 3.4 mmol/L on 1 Oct', replaces: null }]);
+    expect(shown.review!.lines).toEqual([{ text: 'LDL cholesterol 3.4 mmol/L on 1 Oct', replaces: null }]);
     expect(JSON.stringify(shown)).not.toContain('synthetic');
   });
 

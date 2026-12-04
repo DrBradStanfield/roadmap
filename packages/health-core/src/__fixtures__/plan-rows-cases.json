@@ -190,7 +190,7 @@
      "kind": "core",
      "metric": "total_cholesterol"
     },
-    "label": "Non-HDL Cholesterol",
+    "label": "Non-HDL cholesterol",
     "target": "High",
     "day": "2026-11-10",
     "latest": "5.1",

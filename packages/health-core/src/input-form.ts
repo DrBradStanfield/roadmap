@@ -280,6 +280,9 @@ export function screeningMonths(when: 'past' | 'future', today: string): string[
   return months;
 }
 
+/** A sex answer as both clients print it: About you's row and buttons, and a chat edit's line (US-25 AC45). */
+export const sexLabel = (sex: 'male' | 'female'): string => (sex === 'male' ? 'Male' : 'Female');
+
 // ---------------------------------------------------------------------------
 // Supplements
 // ---------------------------------------------------------------------------
@@ -309,6 +312,18 @@ export function customSupplementMatch<T extends RecordedSupplement>(name: string
   // By instant: a stamp may carry an offset, so its text order is not its time order.
   const at = (s: T) => { const t = stampInstant(s.updatedAt); return Number.isNaN(t) ? -Infinity : t; };
   return (active.length ? active : named).reduce<T | undefined>((best, s) => !best || at(s) > at(best) ? s : best, undefined);
+}
+
+/** A typed name whose add would change nothing: it names an active supplement, whose dose an add
+ *  keeps (AC1a). The web hides Add for it, and the iPhone's engine leaves the record as it is (US-06 AC29). */
+export function supplementTaken(name: string, supplements: readonly RecordedSupplement[]): boolean {
+  return customSupplementMatch(name, supplements)?.status === 'active';
+}
+
+/** The names `supplementTaken` is true for, trimmed as the match reads them: the iPhone's add sheet
+ *  hides Add for a typed name equal to one, ignoring case (US-06 AC29). */
+export function takenSupplementNames(supplements: readonly RecordedSupplement[]): string[] {
+  return supplements.filter(s => s.status === 'active' && typeof s.supplementName === 'string').map(s => s.supplementName.trim());
 }
 
 /** A typed supplement's key and name: a recorded name's own row (active or stopped,

@@ -121,7 +121,7 @@ async function widgetInputs(file: RoadmapFile, draft?: { value: number; day: str
 
 /** The web form's plan and its chat (chatContextOf, as HealthTool sends it, then the server's builder) over `web`. */
 function webPlanAndChat(file: RoadmapFile, web: Partial<HealthInputs>) {
-  const plan = calculateHealthResults(planInputsFrom(web, validateHealthInputs(web, undefined, NOW))!, 'si', undefined, undefined, undefined, NOW);
+  const plan = calculateHealthResults(planInputsFrom(web, validateHealthInputs(web, NOW))!, 'si', undefined, undefined, undefined, NOW);
   const chat = JSON.parse(buildChatContextJson(chatContextOf(web, 'si', [], [], currentValueRows(file)))!);
   return {
     plan: { eGFR: plan.eGFR, ids: plan.suggestions.map((s) => s.id) },
@@ -202,7 +202,7 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
   it('AC1: text carries the profile, current values with dates, what is due, and cited suggestions', () => {
     const text = renderText(plan());
     expect(text).toContain('55y · male · 178cm');
-    expect(text).toMatch(/LDL Cholesterol\s+2\.1 mmol\/L\s+2026-07-14/);
+    expect(text).toMatch(/LDL cholesterol\s+2\.1 mmol\/L\s+2026-07-14/);
     expect(text).toContain('Ferritin');
     expect(text).toContain('DUE NOW   Colorectal screening');
     expect(text).toContain('Consider discussing Ezetimibe with your doctor');
@@ -218,7 +218,7 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
     expect(text).toContain('10y · male · 178cm · BMI 29.2');
     expect(text).not.toMatch(/BMI 29\.2 \(/);
     expect(text).not.toContain('eGFR');
-    expect(text).toMatch(/LDL Cholesterol\s+2\.1 mmol\/L\s+2026-07-14/);
+    expect(text).toMatch(/LDL cholesterol\s+2\.1 mmol\/L\s+2026-07-14/);
     expect(text).toContain('WHAT’S DUE\n  (nothing scheduled)');
     expect(text).toContain('This plan is built for adults');
     expect(text).not.toContain('Ezetimibe');
@@ -234,7 +234,7 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
     expect(json.profile).toMatchObject({ sex: 'male', age: 55, heightCm: 178 });
     // `id` is the row id `edit-record.ts correct --id` takes: the hint that
     // sends a reader here for ids is only honest if they are printed.
-    expect(json.currentValues).toContainEqual({ id: 'm004', metric: 'ldl', label: 'LDL Cholesterol', value: '2.1', unit: 'mmol/L', date: '2026-07-14' });
+    expect(json.currentValues).toContainEqual({ id: 'm004', metric: 'ldl', label: 'LDL cholesterol', value: '2.1', unit: 'mmol/L', date: '2026-07-14' });
     expect(json.labValues).toEqual([
       { id: 'l1', key: 'ferritin', label: 'Ferritin', value: 210, unit: 'µg/L', date: '2026-07-14' },
       { id: 'l2', key: 'tsh', label: 'TSH', value: 2.3, unit: 'mIU/L', date: '2026-07-14' },
@@ -524,7 +524,7 @@ describe('US-30 follow-up — an ignored value is never shown as a plan input', 
     expect(plan.inputs.ldlC).toBeUndefined();
     expect(plan.excluded).toContain('ldlC');
 
-    expect(renderText(plan)).toMatch(/LDL Cholesterol.*9999.*excluded — out of range/);
+    expect(renderText(plan)).toMatch(/LDL cholesterol.*9999.*excluded — out of range/);
     expect(renderHtml(plan)).toContain('excluded — out of range');
 
     const json = JSON.parse(renderJson(plan));
@@ -563,7 +563,7 @@ describe('US-30 follow-up — an ignored value is never shown as a plan input', 
     expect(result.code).toBe(0);
     // The migration boundary drops malformed rows, rather than presenting an
     // undated stored observation as a current plan value (US-29 AC4).
-    expect(result.stdout).not.toContain('LDL Cholesterol');
+    expect(result.stdout).not.toContain('LDL cholesterol');
     const json = await captureRun([path, '--json']);
     expect(json.code).toBe(0);
     expect(JSON.parse(json.stdout).currentValues).toEqual([]);
@@ -580,7 +580,7 @@ describe('US-30 follow-up — an ignored value is never shown as a plan input', 
       ...plan,
       currentRows: plan.currentRows.map((r) => ({ ...r, recordedAt: undefined as unknown as string })),
     };
-    expect(renderText(undated)).toContain('LDL Cholesterol');
+    expect(renderText(undated)).toContain('LDL cholesterol');
     expect(() => renderHtml(undated)).not.toThrow();
     expect(JSON.parse(renderJson(undated)).currentValues[0].date).toBe('');
   });
@@ -675,7 +675,7 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
   it('shows mg/dL when unitSystem is conventional', async () => {
     const result = await captureRun(['--from-values', spec([{ metric: 'ldl', value: 3.2, unit: 'mmol/L' }], { unitSystem: 'conventional' })]);
     expect(result.code).toBe(0);
-    expect(result.stdout).toMatch(/LDL Cholesterol\s+124 mg\/dL/);
+    expect(result.stdout).toMatch(/LDL cholesterol\s+124 mg\/dL/);
   });
 
   it('never lets --html overwrite an input, whatever the argument order (Codex R1)', async () => {

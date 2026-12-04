@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyEdit, newRecord, readRecord, type Edit } from './my-data';
 import {
-  applyEditJson, chatContextJson, documentSave, healthWritesJson, historyJson, labReviewJson, labSaveSummaryJson,
+  applyEditJson, chatContextJson, documentSave, healthWritesJson, historyJson,
   mergeJson, planJson, remindersJson, screenJson,
 } from './entry';
 import { eraseOnPhone } from './erase';
@@ -48,16 +48,6 @@ function cold(text: string, now = NOW, deviceId = DEVICE): RoadmapFile {
   return ROADMAP_DOC.migrate(JSON.parse(text), { deviceId, now });
 }
 
-const extraction = {
-  classification: 'lab_report', reportDate: '2026-10-01',
-  values: [
-    { metric: 'ldl', valueSI: 3.1, displayValue: 3.1, displayUnit: 'mmol/L', displaySystem: 'si', confidence: 'high' },
-    { metric: 'hba1c', valueSI: 40, displayValue: 40, displayUnit: 'mmol/mol', displaySystem: 'si', confidence: 'medium', recordedAt: '2025-04-02' },
-  ],
-  additionalValues: [{ name: 'Ferritin', value: 85, unit: 'µg/L' }],
-  refusedValues: [],
-  droppedValueCount: 0,
-};
 const letter = {
   classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [],
   document: { classification: 'clinic_letter', title: 'Cardiology follow-up', documentDate: '2026-09-14', contentMarkdown: '# Letter', metadata: { specialty: 'cardiology' } },
@@ -74,7 +64,8 @@ function richText(): string {
     { kind: 'bloodPressure', systolic: 128, diastolic: 82, day: '2026-10-02', replace: false },
     { kind: 'medication', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg' },
     { kind: 'supplement', supplementKey: 'omega3', supplementName: 'Omega-3', doseValue: 1, doseUnit: 'g', status: 'active' },
-    { kind: 'labImport', extractionJson: JSON.stringify(extraction), refs: ['v1', 'a0'], reportDay: '2026-10-01' },
+    { kind: 'add', metric: 'hba1c', value: 40, day: '2025-04-02' },
+    { kind: 'labAddName', name: 'Ferritin', value: 85, unit: 'µg/L', day: '2026-10-01' },
   ];
   for (const edit of edits) {
     const out = applyEdit(file, edit, NOW);
@@ -118,8 +109,6 @@ function readingDoors(text: string): Array<[string, () => string | Promise<strin
     ['healthWrites', () => healthWritesJson(text, NOW, DEVICE)],
     ['reminders', () => remindersJson(text, NOW, DEVICE)],
     ['chat context', () => chatContextJson(text, NOW, DEVICE)],
-    ['labReview (a document reads the record)', () => labReviewJson(JSON.stringify(letter), NOW, text, 'Old.pdf', '', DEVICE)],
-    ['labSaveSummary', () => labSaveSummaryJson(text, JSON.stringify(extraction), '["v0","v1","a0"]', '2026-10-01', NOW, DEVICE)],
     ['merge with another record', () => mergeJson(text, newRecordText(), NOW, DEVICE)],
     ['erasePhone', async () => JSON.stringify(await eraseOnPhone(text, null, LATER, DEVICE))],
     ['documentSave, phone path', () => documentSave(text, JSON.stringify(letter), JSON.stringify(letterChoice), null, '', LATER, DEVICE)],
@@ -147,7 +136,6 @@ function edits(text: string): Array<[string, Edit]> {
     ['customSupplement', { kind: 'customSupplement', name: 'Creatine' }],
     ['medicationField', { kind: 'medicationField', field: 'statin', value: 'rosuvastatin' }],
     ['screening', { kind: 'screening', key: 'colorectal_method', value: 'fit_annual' }],
-    ['labImport', { kind: 'labImport', extractionJson: JSON.stringify(extraction), refs: ['v0', 'v1', 'a0'], reportDay: '2026-10-01' }],
   ];
 }
 

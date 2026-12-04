@@ -102,7 +102,7 @@ describe('US-62 AC8: one row per value on a phone', () => {
   it('name over "target · date"; the latest value with the previous in brackets over its unit; heard as "3.4, previous 2.9"', async () => {
     await seed();
     const view = await renderTool();
-    const ldl = row(view, 'LDL Cholesterol');
+    const ldl = row(view, 'LDL cholesterol');
     expect(ldl.querySelector('.md-row-meta')!.textContent).toBe('Optimal <1.4 · Oct 2026');
     expect(ldl.querySelector('.md-row-value')!.textContent).toBe('3.4 (2.9)');
     expect(ldl.querySelector('.md-row-value')!.getAttribute('aria-hidden')).toBe('true');
@@ -138,9 +138,9 @@ describe('US-62 AC8: one row per value on a phone', () => {
     await seed();
     // The first render, before any effect or promise settles: what a slow phone paints first.
     const view = render(<HealthTool />);
-    const values = () => Object.fromEntries(['HbA1c', 'LDL Cholesterol', 'Weight', 'Blood pressure', 'Sodium']
+    const values = () => Object.fromEntries(['HbA1c', 'LDL cholesterol', 'Weight', 'Blood pressure', 'Sodium']
       .map(name => [name, row(view, name)?.querySelector('.md-row-value')?.textContent ?? null]));
-    const expected = { 'HbA1c': '36', 'LDL Cholesterol': '3.4 (2.9)', 'Weight': '81.0 (84.0)', 'Blood pressure': '126/80 (132/84)', 'Sodium': '139' };
+    const expected = { 'HbA1c': '36', 'LDL cholesterol': '3.4 (2.9)', 'Weight': '81.0 (84.0)', 'Blood pressure': '126/80 (132/84)', 'Sodium': '139' };
     expect(values()).toEqual(expected);
     await act(async () => { await new Promise(r => setTimeout(r, 20)); });
     expect(values()).toEqual(expected);
@@ -152,7 +152,7 @@ describe('US-62 AC8: one row per value on a phone', () => {
     await addMeasurement('waist', 70, '2026-10-20T00:00:00.000Z', getShownErase());
     await flushRoadmapStore();
     const view = await renderTool();
-    expect(row(view, 'LDL Cholesterol').querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
+    expect(row(view, 'LDL cholesterol').querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
     // The BMI's value, as a minor's tile keeps it; no adult target (US-07 AC6).
     expect(row(view, 'Weight').querySelector('.md-row-meta')!.textContent).toMatch(/^BMI \d+(\.\d)? · Oct 2026$/);
     expect(row(view, 'Blood pressure').querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
@@ -195,9 +195,9 @@ describe('US-62 AC10: the value page', () => {
   it('a tap opens it: the target, the chart, the history newest first; Back returns to the rows', async () => {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     const page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
-    expect(within(page).getByRole('heading', { name: 'LDL Cholesterol' })).toBeTruthy();
+    expect(within(page).getByRole('heading', { name: 'LDL cholesterol' })).toBeTruthy();
     expect(page.querySelector('.md-page-target')!.textContent).toBe('Optimal: <1.4 mmol/L');
     expect(view.container.querySelector('.health-input-panel')!.className).toContain('md-page-open');
     expect([...page.querySelectorAll('.md-history-row')].map(r => r.textContent)).toEqual([
@@ -222,12 +222,12 @@ describe('US-62 AC10: the value page', () => {
   it('US-62 AC14: the title is a card title, and the chart does not repeat it (a pressure keeps its two names)', async () => {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     let page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
-    expect(within(page).getByRole('heading', { name: 'LDL Cholesterol' }).className).toContain('health-section-title');
+    expect(within(page).getByRole('heading', { name: 'LDL cholesterol' }).className).toContain('health-section-title');
     await waitFor(() => expect(page.querySelector('canvas')).not.toBeNull());
-    expect(within(page).getAllByRole('heading', { name: 'LDL Cholesterol' })).toHaveLength(1);
-    expect(within(page).getByRole('img', { name: 'LDL Cholesterol chart' })).toBeTruthy();
+    expect(within(page).getAllByRole('heading', { name: 'LDL cholesterol' })).toHaveLength(1);
+    expect(within(page).getByRole('img', { name: 'LDL cholesterol chart' })).toBeTruthy();
     fireEvent.click(within(page).getByRole('button', { name: '‹ Back' }));
     fireEvent.click(await waitFor(() => row(view, 'Blood pressure')));
     page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
@@ -238,7 +238,7 @@ describe('US-62 AC10: the value page', () => {
   it('Add on a new day appends one active row, in the unit typed', async () => {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     const page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
     fireEvent.change(page.querySelector('input[type="date"]')!, { target: { value: '2026-10-30' } });
     fireEvent.change(within(page).getByLabelText(/Value/), { target: { value: '2.2' } });
@@ -248,7 +248,7 @@ describe('US-62 AC10: the value page', () => {
     const added = fileRows('ldl').find(r => r.recordedAt.startsWith('2026-10-30'))!;
     expect(added).toMatchObject({ value: 2.2, status: 'active', correctsId: null });
     expect(fileRows('ldl').filter(r => r.status === 'active')).toHaveLength(3);
-    await waitFor(() => expect(row(view, 'LDL Cholesterol').querySelector('.md-row-value')!.textContent).toBe('2.2 (3.4)'));
+    await waitFor(() => expect(row(view, 'LDL cholesterol').querySelector('.md-row-value')!.textContent).toBe('2.2 (3.4)'));
     // No health value in any event.
     for (const [, meta] of vi.mocked(trackProductEvent).mock.calls) expect(JSON.stringify(meta ?? {})).not.toMatch(/2\.2|3\.4/);
   });
@@ -256,7 +256,7 @@ describe('US-62 AC10: the value page', () => {
   it('Add on a day that holds a value corrects it: the old row is flipped, a new row names it, one active row that day', async () => {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     const page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
     fireEvent.change(page.querySelector('input[type="date"]')!, { target: { value: '2026-10-12' } });
     expect(page.querySelector('.md-add-note')!.textContent).toBe('This day has 3.4 mmol/L already. Saving corrects it.');
@@ -300,6 +300,17 @@ describe('US-62 AC10: the value page', () => {
     fireEvent.click(row(view, 'Blood pressure'));
     const page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
     expect(page.querySelector('.md-page-title')!.textContent).toBe('Blood pressure');
+  });
+
+  it('US-62 AC52: the cholesterol rows and their page say their names in sentence case, as the lab catalogue does', async () => {
+    await seed();
+    const view = await renderTool();
+    const labels = [...view.container.querySelectorAll('.md-row-label')].map(l => l.textContent);
+    expect(labels).toEqual(expect.arrayContaining(['LDL cholesterol', 'HDL cholesterol', 'Total cholesterol']));
+    expect(labels.filter(l => / Cholesterol/.test(l ?? ''))).toEqual([]);
+    fireEvent.click(row(view, 'LDL cholesterol'));
+    const page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
+    expect(page.querySelector('.md-page-title')!.textContent).toBe('LDL cholesterol');
   });
 
   it('a reading the wrong way up is refused before it is sent (US-02 AC8)', async () => {
@@ -366,7 +377,7 @@ describe('US-62 AC11: All results as a table', () => {
     expect(within(tables()[0]).getByText('+ Add a blood test')).toBeTruthy();
     fireEvent.click(within(tables()[0]).getByRole('button', { name: '‹ Show as rows' }));
     expect(tables()[0].hidden).toBe(true);
-    expect(row(view, 'LDL Cholesterol')).toBeTruthy();
+    expect(row(view, 'LDL cholesterol')).toBeTruthy();
   });
 
   // H79: at 390 px each grid is 397 inner against 334 visible, its date columns 91.
@@ -485,7 +496,7 @@ describe('US-62 AC9, AC11 (Brad 2026-11-02): desktop shows the rows too, the gri
     await renderTool();
     cleanup();
     const view = await renderTool();
-    expect(row(view, 'LDL Cholesterol').querySelector('.md-row-value')!.textContent).toBe('3.4 (2.9)');
+    expect(row(view, 'LDL cholesterol').querySelector('.md-row-value')!.textContent).toBe('3.4 (2.9)');
     expect(row(view, 'Weight')).toBeTruthy();
     const tables = () => [...view.container.querySelectorAll<HTMLElement>('.md-table')];
     expect(tables().length).toBe(1); // one table at Blood tests (US-62 AC22)
@@ -517,7 +528,7 @@ describe('US-62 AC10 review fixes: what Add expects is frozen when entry begins 
   it('an empty day another device fills while a value is typed: refused, nothing written, its value untouched', async () => {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     fireEvent.change(page(view).querySelector('input[type="date"]')!, { target: { value: '2026-10-30' } });
     fireEvent.change(within(page(view)).getByLabelText(/Value/), { target: { value: '2.2' } });
     await remoteWrite(() => addMeasurement('ldl', 5.0, '2026-10-30T00:00:00.000Z', getShownErase()));
@@ -538,7 +549,7 @@ describe('US-62 AC10 review fixes: what Add expects is frozen when entry begins 
   it('a held day corrected on another device while a correction is typed: refused, only the other device\'s correction stands', async () => {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     fireEvent.change(page(view).querySelector('input[type="date"]')!, { target: { value: '2026-10-12' } });
     fireEvent.change(within(page(view)).getByLabelText(/Value/), { target: { value: '3.1' } });
     const old = fileRows('ldl').find(r => r.recordedAt.startsWith('2026-10-12'))!;
@@ -572,7 +583,7 @@ describe('US-62 AC10 review fixes: what Add expects is frozen when entry begins 
   it('the same number again on a held day writes nothing and says "No change."', async () => {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     fireEvent.change(page(view).querySelector('input[type="date"]')!, { target: { value: '2026-10-12' } });
     fireEvent.change(within(page(view)).getByLabelText(/Value/), { target: { value: '3.40' } });
     const before = JSON.stringify(fileRows('ldl'));
@@ -600,7 +611,7 @@ describe('US-62 AC10 review fixes: unit and erase', () => {
   it('an erase while a value page holds typed text closes the page and drops it', async () => {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     fireEvent.change(within(page(view)).getByLabelText(/Value/), { target: { value: '2.2' } });
     act(() => { window.dispatchEvent(new Event('hr:drafts-cleared')); });
     await waitFor(() => expect(view.container.querySelector('.mh-page-host .md-page')).toBeNull());
@@ -613,7 +624,7 @@ describe('US-62 AC10 review fixes: the back gesture', () => {
     await seed();
     const view = await renderTool();
     const push = vi.spyOn(history, 'pushState');
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     expect(history.state?.hrValuePage).toBe(true);
     expect(push).toHaveBeenCalledTimes(1);
     expect(push.mock.calls[0][2]).toBeUndefined(); // no URL change for analytics to see
@@ -630,7 +641,7 @@ describe('US-62 AC10 review fixes: the back gesture', () => {
     const view = await renderTool();
     const confirm = vi.fn(() => false);
     vi.stubGlobal('confirm', confirm);
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     fireEvent.change(within(page(view)).getByLabelText(/Value/), { target: { value: '2.2' } });
     act(() => { history.back(); });
     await waitFor(() => expect(confirm).toHaveBeenCalledWith('Leave without saving the value you typed?'));
@@ -696,7 +707,7 @@ describe('US-62 AC10 review re-check: Back on another tab', () => {
   it('a page left open on My health does not answer Back while Chat shows', async () => {
     await seed();
     const view = await renderTool();
-    fireEvent.click(row(view, 'LDL Cholesterol'));
+    fireEvent.click(row(view, 'LDL cholesterol'));
     fireEvent.click(view.getByRole('tab', { name: 'Chat' }));
     act(() => { history.back(); });
     await new Promise(r => setTimeout(r, 30));

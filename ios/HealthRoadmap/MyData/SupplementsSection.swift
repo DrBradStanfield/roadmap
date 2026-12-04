@@ -33,7 +33,7 @@ struct SupplementsSection: View {
             .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $adding, closeAsksOffer: true) {
-            AddSupplementSheet(choices: supplements.choices) { edit in saved(await store.apply(.form(edit))) }
+            AddSupplementSheet(choices: supplements.choices, taken: supplements.takenNames ?? []) { edit in saved(await store.apply(.form(edit))) }
         }
         .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
 

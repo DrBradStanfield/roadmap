@@ -32,7 +32,8 @@ import { medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { computeReminderSchedule, type ReminderScheduleItem } from '@roadmap/health-core/reminder-schedule';
 import { diffInputsToMeasurements, measurementsToInputs, PREFILL_FIELDS, type ApiMeasurement, type ApiMedication } from '@roadmap/health-core/mappings';
 import { fileProfileToApi, fileScreeningRows } from '@roadmap/health-core/file-inputs';
-import { isClinicalDay, latestActivePerMetric } from '@roadmap/health-core/measurement-history';
+import { isClinicalDay } from '@roadmap/health-core/measurement-history';
+import { planCurrentRows } from '@roadmap/health-core/day-readings';
 import { localDay } from '@roadmap/health-core/merge';
 import type { FileDocument, FileReminderOptIn, FileSupplement, RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { type HealthInputs, isAlcoholAnswer } from '@roadmap/health-core/types';
@@ -172,7 +173,7 @@ export class RoadmapStore {
 
     return {
       inputs,
-      previousMeasurements: latestActivePerMetric(measurements),
+      previousMeasurements: planCurrentRows(measurements),
       medications: this.view.medications as ApiMedication[],
       screenings: fileScreeningRows(this.view.screenings),
       supplements: this.view.supplements as ApiSupplement[],

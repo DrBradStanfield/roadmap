@@ -25,7 +25,6 @@
     "supplement": { "kind": "supplement", "supplementKey": "creatine", "supplementName": "Creatine", "doseValue": null, "doseUnit": null, "status": "active" },
     "supplementStopped": { "kind": "supplement", "supplementKey": "creatine", "supplementName": "Creatine", "doseValue": 5, "doseUnit": "g", "status": "stopped" },
     "customSupplement": { "kind": "customSupplement", "name": "Magnesium" },
-    "labImport": { "kind": "labImport", "extractionJson": "{}", "refs": ["v0"], "reportDay": "2026-10-20" },
     "chatEdits": { "kind": "chatEdits", "part": "review", "edits": [{ "kind": "field", "field": "ldlC" }], "today": "2026-10-21" },
     "chatEditsSeen": { "kind": "chatEdits", "part": "review", "edits": [], "today": "2026-10-21", "seen": [["ldlC", null]] },
     "chatUndo": { "kind": "chatUndo", "medications": [{ "medicationKey": "statin", "drugName": "none", "doseValue": null, "doseUnit": null }] },
