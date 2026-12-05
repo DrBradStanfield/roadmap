@@ -740,3 +740,78 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W48,mutation_score_suggestions,90.3,90.1,0,stryker,"1323 killed, 142 open; 43 new vs baseline; 8 on this week's lines: 202 weightMedIntro reasons text, 477/486/494/508/525 apoB/ldlC card keys, 753 BP keys (c060e177, ebd92bee, acd979f5, e2abc525); carried 710 very-high TG text, 819 FIT, 936 PSA"
 2026-W48,mutation_score_units,94.0,93.0,1,stryker,"423 killed, 27 open; 2 new, carried: 441 getDisplayRange, 753 formatGradedReading psa; 21 timeouts"
 2026-W48,mutation_score_merge,93.0,91.8,1,stryker,"450 killed, 34 open; 8 new, carried (rootIdOf 159, mergeSlotted 242, rootBeforeMoveOf 490, mergeFiles 617); W47's eraseTimeLater 753 no longer survives; set shrank 686->484 mutants: 7053a3ac (11-25) moved clock helpers to record-time.ts, not in the mutate list"
+2026-W49,product_events_total,3542,5662,-37,supabase,"9,225 rows over both weeks paged = count=exact; W48 reproduced exactly; nothing excluded"
+2026-W49,results_viewed,256,533,-52,supabase,201 visitors (418)
+2026-W49,tool_opened,1273,1883,-32,supabase,1073 visitors (1602): phone 375 / desktop 701; sitewide Clarity sessions also ~halved
+2026-W49,tool_to_plan_phone_pct,24.5,32.6,-25,supabase,92/375
+2026-W49,tool_to_plan_desktop_pct,15.7,20.0,-22,supabase,110/701
+2026-W49,onboarding_step,512,1192,-57,supabase,"new visitors starting onboarding: phone 35%->21% (11-28..12-01)->28% (12-02+), desktop 20%->16%->12%; step at 11-28T00-09Z"
+2026-W49,onboarding_done,162,382,-58,supabase,162 visitors
+2026-W49,plan_ready_shown,162,383,-58,supabase,
+2026-W49,plan_ready_dismissed,18,41,-56,supabase,
+2026-W49,signin_opened,17,36,-53,supabase,
+2026-W49,measurement_added,61,128,-52,supabase,44 visitors; waist 33 / blood_pressure 28
+2026-W49,waist_widget_viewed,1,35,-97,supabase,views ~0 from 11-28
+2026-W49,waist_widget_saved,0,10,-100,supabase,true zero (useWidgetSave.ts:90); 1 view
+2026-W49,bp_widget_viewed,1,19,-95,supabase,
+2026-W49,bp_widget_saved,0,2,-100,supabase,true zero (BloodPressure.tsx:160); 1 view
+2026-W49,blood_tests_unified,3,6,-50,supabase,
+2026-W49,blood_test_moved,0,1,-100,supabase,true zero (usePageRecord.ts:88)
+2026-W49,us_product_shown,110,142,-23,supabase,49 visitors
+2026-W49,us_product_link_clicked,7,0,,supabase,5 visitors
+2026-W49,alcohol_question_answered,9,6,50,supabase,
+2026-W49,chat_question_archived,7,7,0,supabase,1 visitor
+2026-W49,upload_started,1,10,-90,supabase,"1 visitor, 11-30"
+2026-W49,upload_saved,1,10,-90,supabase,1 visitor
+2026-W49,upload_extract_failed,0,0,,supabase,"true zero (useUploadFlow.ts:142, upload-loader.ts:25)"
+2026-W49,upload_outcome_runs,1,34,-97,supabase,1 visitor; picked 1 / withValues 1 / truncated 1
+2026-W49,upload_labs_opened,5,18,-72,supabase,4 visitors; weight 3 / cholesterol 1 / bloodTests 1
+2026-W49,cloud_connect_started,10,23,-57,supabase,10 visitors; drive 9 / dropbox 1
+2026-W49,cloud_connect_success,3,12,-75,supabase,drive 3
+2026-W49,cloud_connect_refused,5,13,-62,supabase,all drive; 5 of 9 drive visitors (56%; W48 59%); still no reason key
+2026-W49,cloud_connect_cancelled,1,3,-67,supabase,dropbox 1
+2026-W49,chat_opened,26,30,-13,supabase,26 visitors
+2026-W49,chat_panel_shown,641,281,128,supabase,"580 visitors; exceeds results_viewed (256), so it fires beyond plan views"
+2026-W49,correction_made,13,17,-24,supabase,
+2026-W49,lab_rows_viewed,8,20,-60,supabase,5 visitors
+2026-W49,lab_row_added,2,1,100,supabase,
+2026-W49,lab_unit_refused,5,29,-83,supabase,"1 visitor, 11-30"
+2026-W49,measurement_refused,0,0,,supabase,true zero (roadmap-data.ts:297); 0 ever
+2026-W49,medication_history_viewed,0,0,,supabase,true zero (HistoryPanel.tsx:307)
+2026-W49,reminder_optin_events,37,61,-39,supabase,
+2026-W49,reminder_optout_events,2,0,,supabase,"typed 12-03, drive 12-04"
+2026-W49,reminder_optin_total,684,650,5,supabase,674 live; typed 577 / drive 94 / dropbox 13; 35 created in window
+2026-W49,reminder_sent,3,3,0,supabase,"3 events carry count 5 = 5 last_sent stamps in window; 0 due 12-05..12-19, next 2027-01-01"
+2026-W49,report_email_sent,37,61,-39,supabase,
+2026-W49,report_email_clicked,19,14,36,supabase,51% event ratio (23%)
+2026-W49,report_email_bounced,1,0,,supabase,
+2026-W49,reminder_email_clicked,1,0,,supabase,
+2026-W49,email_landing_empty,14,3,367,supabase,13 visitors; recovered 0 of 13
+2026-W49,pdf_window_blocked,2,3,-33,supabase,
+2026-W49,chat_thinking_opened,0,1,-100,supabase,true zero (ChatMessageBubble.tsx:26)
+2026-W49,lpa_unit_selected,0,3,-100,supabase,true zero (lpa-unit.ts:47)
+2026-W49,lpa_check_answered,0,0,,supabase,true zero (LpaChecks.tsx:99); never fired
+2026-W49,chat_run_roadmap,0,0,,supabase,true zero (api.chat.ts:297)
+2026-W49,chat_profile_edit,0,0,,supabase,"true zero (ChatEdits.tsx:172, :225); 0 ever"
+2026-W49,subscription_action_confirmed,0,1,-100,supabase,true zero (api.subscription-action.ts:62)
+2026-W49,mcp_authorize_shown,1,13,-92,supabase,claude 1; no burst
+2026-W49,mcp_authorize_refused,24,19,26,supabase,"register-redirect 12 / unknown-client 12; max 2 rows/s, no consent following: probe-shaped, traffic"
+2026-W49,mcp_consent_posted,1,8,-88,supabase,claude 1
+2026-W49,mcp_connect,1,7,-86,supabase,"claude 1, google-drive; via=reviewer 0"
+2026-W49,mcp_connect_failed,1,6,-83,supabase,token-dead-refresh 1 (claude; first of that reason)
+2026-W49,mcp_tool_call,22,95,-77,supabase,"chatgpt 17 / claude 5 / gemini 0; ok 21, refused 1; add_measurement 8 / file_results 5 / read_record 4 / get_plan 3 / get_article 1 / add_lab_values 1"
+2026-W49,mcp_import,4,12,-67,supabase,4 events = 2 imports
+2026-W49,remote_change_applied,1,2,-50,supabase,local 1
+2026-W49,guide_opened,3,9,-67,supabase,plan_footer only
+2026-W49,chat_messages,258,469,-45,supabase,144 user / 114 assistant; haiku-5-5 104 (all YouTube) / sonnet-5-5 10; 0 fallbacks
+2026-W49,chat_match_events,147,280,-48,supabase,"youtube 134 / shopify 8 / widget 3 / discord 2; router_error 1 (12-05T13:12Z youtube, prose not JSON); ROUTE 108; true misses 34 (31%): youtube 31/102, shopify 2/4, widget 1/2; ROUTE median 783 ms p90 1743"
+2026-W49,sentry_new_issues,4,5,-20,sentry,"7T/7V/7W/7X, all wontfix in sentry-fix ledger (bot quota, route-miss probes); 0 regressed; 25 unresolved"
+2026-W49,clarity_roadmap_visits_3d,95,146,-35,clarity,"drstanfield 1,171 sessions/3d (2,162), bot 32.2%, script errors 0.85%, dead clicks 4.27%; no flood fingerprint"
+2026-W49,feedback_organic,0,1,-100,supabase,0 feedback_submissions; 0 from-connector issues
+2026-W49,upload_review,1,32,-97,supabase,1 visitor
+2026-W49,save_retry,0,0,,supabase,true zero (web-record-host.ts:148); 0 ever
+2026-W49,record_unreadable_kept,0,0,,supabase,true zero (usePageEvents.ts:18); 0 ever
+2026-W49,report_email_complained,0,0,,supabase,true zero (api.resend-webhook.ts:89); 0 ever
+2026-W49,email_landing_link_copied,1,0,,supabase,first ever 12-05T16:21Z
+2026-W49,cloud_identity_read,24,1,2300,supabase,14 visitors; first 11-28T16:13Z (US-09 AC67)
+2026-W49,drive_record_copies,21,1,2000,supabase,12 visitors; first 11-28T16:13Z
