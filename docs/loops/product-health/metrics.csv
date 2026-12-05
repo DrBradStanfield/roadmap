@@ -815,3 +815,7 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W49,email_landing_link_copied,1,0,,supabase,first ever 12-05T16:21Z
 2026-W49,cloud_identity_read,24,1,2300,supabase,14 visitors; first 11-28T16:13Z (US-09 AC67)
 2026-W49,drive_record_copies,21,1,2000,supabase,12 visitors; first 11-28T16:13Z
+2026-W49,ci_main_red,5,2,150,github,"audit-ci advisories 3 (react-router GHSA-qhgm-jj2j-75wj, ws GHSA-37g9-w4hg-h9qr; 12-01); tests 2: reminders-optin-rows erase (e8283806), youtube-bot-post-claim revert (e8029809)"
+2026-W49,prs_merged,215,241,-11,github,"opened->merged, PRs merged in the 7d window; 178 Brad / 37 contributor; 0 bot/engine-release PRs left out"
+2026-W49,pr_cycle_time_median_h,0.4,0.5,-20,github,"2 merged PRs open >7d, longest 244.5h; 3 open PRs >7d now"
+2026-W49,pr_cycle_time_p90_h,61.8,127.7,-52,github,"nearest-rank p90"
