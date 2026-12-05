@@ -74,9 +74,10 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   but NOT sufficient: before any summary edit, check what the router picked
   INSTEAD. On the Haiku router, steals (a theme neighbour beating the named
   entry) were immune to summary edits from both sides, and one summary line
-  could flip distant fixtures. W49, Haiku 5.5 (YouTube): two one-line edits fixed their targets and
-  cost 2–3 distant fixtures 4/4 vs 0/4 (interleaved arms; 2026-W49.md): gate on ≥4 such arms. A known-fail that passes after an index change is not fixed until a
-  pinned-index arm agrees. **W40, Sonnet 5.5 router (v2, 09-29): PCSK9,
+  could flip distant fixtures: attribute those only with paired full-suite arms. W49, Haiku 5.5:
+  two one-line edits each cost 2–3 distant fixtures 4/4 vs 0/4 over interleaved category arms, while
+  Sonnet rose (2026-W49.md); one Haiku arm cannot tell that from noise. A known-fail that passes
+  after an index change is not fixed until a pinned-index arm agrees. **W40, Sonnet 5.5 router (v2, 09-29): PCSK9,
   ApoB derivation, liver hypodensities, statin-cognition, tirzepatide
   company, natto and K2 disagreement pass on both full arms.** Still failing:
   Lp(a)-diet on one arm (never stolen), D3-in-product ∅ on both, a
@@ -170,7 +171,6 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   nausea → ginger): 8 of 18 fails on the first v4 arm (250/268). Rule 1 was
   rewritten in the same change, so the cause is unattributed. Pre-v4 arms are not comparable: 42 fixtures were deleted and 146
   re-pointed to ∅ on 10-22. Baseline any v4 change against a v4 arm.
-  **Brad 11-01: no interim router fix.** A pathway replacement is due in about
-  two weeks; re-point these fixtures to its entries when it lands. Until then,
-  report the count and propose nothing for it.
+  **Brad 11-01: no interim router fix.** The replacement landed as US-70's 14 condition guides;
+  re-pointing these fixtures to them is still undone (W49). Report the count, propose nothing.
 - **2026-11-03 [loop]** YouTube assistant rows are not all replies: from US-15 AC52 a fallback or refusal stores its unposted line, and SKIP_NO_REPLY was always stored; filter them out of reply metrics (Gather step).
