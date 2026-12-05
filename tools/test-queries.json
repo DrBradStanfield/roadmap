@@ -9532,5 +9532,14 @@
     "category": "cardiovascular",
     "source": "chat-health-2026-W48",
     "notes": "chat-health W48: storefront first turn, router ∅ in production and on replay 3/3; blood-thinners body covers AF stroke risk and DOACs but its summary does not name AF. KNOWN-FAIL until a measured summary fix."
+  },
+  {
+    "query": "That genital gangrene risk with SGLT2 drugs worries me",
+    "expected": [
+      "type-2-diabetes-and-prediabetes"
+    ],
+    "category": "condition-guides",
+    "source": "chat-health-2026-W49",
+    "notes": "chat-health W49: YouTube comment 2026-12-01, paraphrased. A terse first-person reaction to the genital gangrene risk of SGLT2 drugs. Router ∅ in production and on replay 3/3 (Haiku). The guideline body (docs/guideline/type-2-diabetes-and-prediabetes.md:33) carries the Fournier-type warning, but its summary never names SGLT2 or side effects. KNOWN-FAIL until a measured summary fix."
   }
 ]
