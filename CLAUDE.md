@@ -213,7 +213,8 @@ test. Miss a step = the value silently fails to round-trip.
   `model`; never set `CLAUDE_CODE_SUBAGENT_MODEL`. The newest Haiku is allowed (2026-10-12; first use: customer-service
   email triage). Loops: docs/loops/LOOP.md.
 - **Every adversarial Claude check gets a Neon one beside it** (Brad, 2026-11-30; Codex from 2026-09-21): a fresh
-  Opus 5.5 `adversary` plus Neon: `agy -p "<prompt>" --project claude_business --model gemini-4-neon-medium`.
+  Opus 5.5 `adversary` plus Neon: `agy -p "<prompt>" --project roadmap.nosync --model gemini-4-neon-medium`;
+  no `--mode`, never `--dangerously-skip-permissions`; prompts say read-only (print mode refuses writes, then prints nothing); the answer is advisory.
   A further review, when needed, goes to Astra (`codex exec -m gpt-6.2-astra`, medium effort). Plain commands,
   no wrapper (retired 2026-11-30): skill `codex-review`, contract docs/review-format.md, spec US-40.
   REQUIRED before committing clinical, merge/FHIR, security or agent-contract changes WHATEVER their
