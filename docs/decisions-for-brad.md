@@ -114,7 +114,7 @@ issue, and nothing private.
 - Prostate (same words): PR 1610 (merged), the words for no rectal exam and the Society's position on 45 to 49,
   option (a); the 45 to 49 card is a later change that waits for Brad's look. PR 1604 (merged), old PSA answers by the
   rules decided on 13 Nov, with six sentences in the algorithm document. PR 1607 (merged), the design note for the
-  stop age and the flag line, complete: routine cards to 79, everything ends at 80, the line 3.0 under 70 and 6.5
+  stop age and the flag line ([drafts/prostate-stop-age-and-flag-line-design.md](drafts/prostate-stop-age-and-flag-line-design.md)), complete: routine cards to 79, everything ends at 80, the line 3.0 under 70 and 6.5
   from 70, graded by age on the test day. PR 1601 closed as superseded. Not built yet: the stop age, the flag line,
   the 45 to 49 card, and the blog section rewrite (kept in another repository).
 - Screen-reader names on the web upload list: option 1, on (PR 2161, US-13 AC28). "LDL Cholesterol value from

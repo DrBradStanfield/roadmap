@@ -1,0 +1,2 @@
+id,section,title,status,evidence,pr,durability_check,needs_brad
+I-10d,S6 record edits and iPhone engine,failureOf labels any SyntaxError invalid-record,not started,"Split from I-10 at its last step (US-25 AC53, 2026-12-07). ios/engine/failure.ts failureOf answers failed invalid-record for any SyntaxError, a non-record argument's too (fileNamesJson, sectionsJson, chatEditsJson, uploadVerdictsJson), where the argument was not a record. A later step may name a separate reason; Swift reads both as callFailed today, so nothing a person sees depends on it",,none,no
