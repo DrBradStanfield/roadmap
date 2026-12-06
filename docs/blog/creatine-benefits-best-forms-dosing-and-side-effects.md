@@ -225,7 +225,7 @@ Glutamine and taurine have their own pages: see [glutamine](https://drstanfield.
 
 ### Creatine in MicroVitamin+ Powder
 
-Dr Brad Stanfield's [MicroVitamin+ Powder](https://drstanfield.com/products/microvitamin-powder) contains 5 g of creatine monohydrate per serving, the standard clinical maintenance dose supported by the ISSN position stand. This is combined with 27 other evidence-based ingredients in a single daily scoop, eliminating the need to purchase creatine separately.
+Dr Brad Stanfield's [MicroVitamin+ Powder](https://drstanfield.com/products/microvitamin-powder) contains 5 g of creatine monohydrate per serving, the standard clinical maintenance dose supported by the ISSN position stand. This is combined with 29 other evidence-based ingredients in a single daily scoop, eliminating the need to purchase creatine separately.
 
 ### Specific Clinical Dosing
 

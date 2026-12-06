@@ -226,7 +226,7 @@ In an open-label pilot study of 20 people with major depression, glucosamine (1 
 - In a pilot trial in 20 people, 80 mg a day of a chicken-comb extract containing 60% hyaluronic acid (Hyal-Joint) for 8 weeks did not reduce WOMAC pain more than placebo [39].
 - In 40 overweight people with knee osteoarthritis, an oral hyaluronic acid preparation (Oralvisc) for 3 months improved pain and function, and most inflammatory markers and leptin fell in the treatment group [40].
 
-Dr Brad Stanfield's [MicroVitamin Capsules](https://drstanfield.com/products/microvitamin) include 200 mg of hyaluronic acid — a dose within the clinically studied range for skin support. The [MicroVitamin+ Powder](https://drstanfield.com/products/microvitamin-powder) includes 200 mg of hyaluronic acid plus 10 g of collagen peptides in a single daily scoop.
+Dr Brad Stanfield's [MicroVitamin Capsules](https://drstanfield.com/products/microvitamin) include 200 mg of hyaluronic acid — a dose within the clinically studied range for skin support. The [MicroVitamin+ Powder](https://drstanfield.com/products/microvitamin-powder) includes 200 mg of hyaluronic acid plus 12.5 g of collagen peptides in a single daily scoop.
 
 ### Cardiovascular Associations
 
