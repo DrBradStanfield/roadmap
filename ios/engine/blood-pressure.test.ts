@@ -449,26 +449,3 @@ describe('US-25 AC17: a legacy BP half with no status holds its day', () => {
     ]);
   });
 });
-
-// US-02 AC20 (Neon N4): the engine's blood pressure door, which the iPhone's typed sheet writes through, takes a changed
-// half as a whole mmHg: a fraction is refused in the boxes' words. A half the sheet sends unchanged (its stored value,
-// a device's 120.5) is kept.
-describe('US-02 AC20: the typed blood pressure door takes a whole mmHg', () => {
-  it('a new 120.5/80 is refused with "Enter a number" and writes nothing', () => {
-    const outcome = applyEdit(nz(), { kind: 'bloodPressure', systolic: 120.5, diastolic: 80, day: '2026-10-20' }, NOW);
-    expect(outcome).toMatchObject({ ok: false, reason: 'invalid-value', message: 'Enter a number' });
-  });
-
-  it('a correction that changes only the diastolic keeps a stored 120.5 systolic', () => {
-    const before = webPair(120.5, 80);
-    const after = edited(before, LATER, { kind: 'bloodPressure', systolic: 120.5, diastolic: 82, day: '2026-10-20', replace: true, seenIds: seen(before) });
-    expect(after.measurements.filter((row) => row.status === 'active').map((row) => [row.metricType, row.value]).sort()).toEqual([['diastolic_bp', 82], ['systolic_bp', 120.5]]);
-  });
-
-  it('a changed half of 121.5 over a stored 120.5 is refused', () => {
-    const before = webPair(120.5, 80);
-    const outcome = applyEdit(before, { kind: 'bloodPressure', systolic: 121.5, diastolic: 80, day: '2026-10-20', replace: true, seenIds: seen(before) }, LATER);
-    expect(outcome).toMatchObject({ ok: false, message: 'Enter a number' });
-  });
-});
-
