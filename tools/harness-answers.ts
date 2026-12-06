@@ -4,6 +4,7 @@
  * anything (--estimate; Brad 2026-11-10: no paid run without a cost estimate first).
  */
 import { PRICES } from '../packages/health-core/src/models';
+import { replyWords } from '../app/lib/youtube-reply-length';
 import { toolOnlyAck, type ProposedEdit, type ProposedProfileEdit } from '../packages/health-core/src/chat-edits';
 import type { ChatContentBlock, RoadmapRoundCounts } from '../packages/health-core/src/run-roadmap';
 
@@ -94,7 +95,7 @@ export function scoreAnswer(q: AnswerChecks, turn: AnswerTurn): { passed: boolea
   }
   if (typeof q.max_words === 'number') {
     // Words as the YouTube prompt counts them: URLs left out (US-27 AC7).
-    const words = response.split(/\s+/).filter(w => w && !/^\(?https?:\/\//.test(w)).length;
+    const words = replyWords(response);
     if (words > q.max_words) failures.push(`${words} words > cap ${q.max_words}`);
   }
   if (q.expect_roadmap_run !== undefined && q.expect_roadmap_run !== (turn.counts !== null)) {

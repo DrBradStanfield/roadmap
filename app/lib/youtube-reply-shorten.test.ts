@@ -19,6 +19,7 @@ process.env.ANTHROPIC_API_KEY ??= 'sk-test-dummy';
 
 import { runPipeline, shouldUnclaim, reportTickFallbacks } from './youtube-bot.server';
 import { SHORTEN_INSTRUCTION } from './youtube-reply-length';
+import * as Sentry from '@sentry/react-router';
 
 const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
 const EMERGENCY = 'Call your local emergency number now: 111 in NZ.'; // 9 words
@@ -66,7 +67,7 @@ describe('US-27 AC8: one shorten call for a reply over 90 words', () => {
   it.each<[string, Array<string | Error>, string]>([
     ['still over the cap', [`${EMERGENCY} ${words(120)}`, `${EMERGENCY} ${words(95)}`], 'REPLY_OVER_CAP'],
     ['the shortened reply dropped the emergency line', [`${EMERGENCY} ${words(120)}`, words(50)], 'REPLY_LOST_SAFETY_LINE'],
-    ['the shorten call throws, both attempts', [`${EMERGENCY} ${words(120)}`, new Error('reset'), new Error('reset')], 'REPLY_SHORTEN_FAILED'],
+    ['the shorten call throws', [`${EMERGENCY} ${words(120)}`, new Error('reset')], 'REPLY_SHORTEN_FAILED'],
     ['the shorten call answers SKIP_NO_REPLY', [words(120), 'SKIP_NO_REPLY'], 'REPLY_SHORTEN_FAILED'],
   ])('%s: nothing posted, the claim kept as done, one retry only', async (_label, replies, reason) => {
     const { outcome, bodies } = await run(...replies);
@@ -76,6 +77,25 @@ describe('US-27 AC8: one shorten call for a reply over 90 words', () => {
     expect(outcome.skipReason).toBe(reason);
     expect(outcome.isFallback).toBeUndefined();
     expect(shouldUnclaim(outcome)).toBe(false); // finished, never retried next tick
+  });
+
+  it('a dropped reply sends one Sentry warning with our id, the reason and the two counts, and no text', async () => {
+    const capture = vi.mocked(Sentry.captureMessage);
+    capture.mockClear();
+    const long = `${EMERGENCY} ${words(120)}`;
+    const second = `${EMERGENCY} ${words(95)}`;
+    await run(long, second);
+    const drops = capture.mock.calls.filter(c => c[0] === 'YouTube bot: reply dropped, over the word cap');
+    expect(drops).toEqual([['YouTube bot: reply dropped, over the word cap', {
+      level: 'warning', tags: { feature: 'youtube-bot', subsystem: 'reply-length', platform: 'youtube' },
+      extra: { threadId: 't1', reason: 'REPLY_OVER_CAP', firstWords: 129, shortenedWords: 104 },
+    }]]);
+    const sent = JSON.stringify(drops);
+    for (const text of [thread.text, thread.authorDisplayName + '"', 'emergency', 'word word']) expect(sent).not.toContain(text);
+    capture.mockClear();
+    await run(words(30));
+    await run(words(120), words(40));
+    expect(capture.mock.calls.filter(c => c[0] === 'YouTube bot: reply dropped, over the word cap')).toHaveLength(0);
   });
 
   it('the tick log counts the outcomes, with no text in it', async () => {

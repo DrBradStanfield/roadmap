@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { REPO_ROOT } from './test-helpers';
 import { scoreAnswer, type AnswerChecks } from './harness-answers';
 import { noColour, runHarness, textReply } from './test-chatbot-matching-inprocess';
+import { SHORTEN_INSTRUCTION } from '../app/lib/youtube-reply-length';
 
 type Fixture = AnswerChecks & { query: string; category: string; surface?: string; expected?: string[]; answer_handles?: string[] };
 const all = JSON.parse(readFileSync(join(REPO_ROOT, 'tools/test-queries.json'), 'utf-8')) as Fixture[];
@@ -89,11 +90,19 @@ describe('the paid run only feeds replies in (US-27 AC7)', () => {
     expect(r.sent).toEqual(Array(4).fill('claude-haiku-5-5'));
   }, 60_000);
 
-  it('fails every reply over 90 words, emergency line or not', async () => {
+  it('a reply over 90 words gets one shorten call, as the bot does (US-27 AC8); still over, it is dropped', async () => {
     const r = await run(() => `${EMERGENCY} ${words(78)}.`);
     expect(r.out, r.err).toContain('Fixed-handle answer checks: 0/4');
-    expect(r.out.match(/91 words > cap 90/g)).toHaveLength(4);
+    expect(r.out.match(/dropped: REPLY_OVER_CAP \(91 words, then 91\)/g)).toHaveLength(4);
+    expect(r.sent).toHaveLength(8);
     expect(r.status).toBe(1);
+  }, 60_000);
+
+  it('a shortened reply within the cap is the one scored (US-27 AC8)', async () => {
+    const r = await run(q => (q === SHORTEN_INSTRUCTION ? `${EMERGENCY} ${words(40)}.` : `${EMERGENCY} ${words(120)}.`));
+    expect(r.out, r.err).toContain('Fixed-handle answer checks: 4/4');
+    expect(r.sent).toHaveLength(8);
+    expect(r.status).toBe(0);
   }, 60_000);
 
   it('fails a short safety reply that drops the emergency line', async () => {
