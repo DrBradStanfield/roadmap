@@ -103,7 +103,7 @@ describe('T30 · the hosted importer with no extractor passed calls the real mod
           "maxTokens": 3072,
           "method": "POST",
           "model": "claude-haiku-5-5",
-          "system": "01cac004fcd2a650",
+          "system": "3aae25e9f248533c",
           "url": "https://api.anthropic.com/v1/messages",
         },
         {
@@ -114,7 +114,7 @@ describe('T30 · the hosted importer with no extractor passed calls the real mod
           "maxTokens": 3072,
           "method": "POST",
           "model": "claude-haiku-5-5",
-          "system": "01cac004fcd2a650",
+          "system": "3aae25e9f248533c",
           "url": "https://api.anthropic.com/v1/messages",
         },
         {
@@ -125,7 +125,7 @@ describe('T30 · the hosted importer with no extractor passed calls the real mod
           "maxTokens": 3072,
           "method": "POST",
           "model": "claude-haiku-5-5",
-          "system": "01cac004fcd2a650",
+          "system": "3aae25e9f248533c",
           "url": "https://api.anthropic.com/v1/messages",
         },
         {
@@ -136,7 +136,7 @@ describe('T30 · the hosted importer with no extractor passed calls the real mod
           "maxTokens": 3072,
           "method": "POST",
           "model": "claude-haiku-5-5",
-          "system": "01cac004fcd2a650",
+          "system": "3aae25e9f248533c",
           "url": "https://api.anthropic.com/v1/messages",
         },
       ]

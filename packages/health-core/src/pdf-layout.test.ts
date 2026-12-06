@@ -183,12 +183,15 @@ describe('US-12 AC35: the text is today\'s text with breaks, TABs and lines reor
   });
 });
 
-describe('US-12 AC35: the lab prompt says how text pages are laid out (the owner\'s words, 2026-12-07)', () => {
-  const sentence = "Text pages keep the report's layout: each line is one printed line, and a TAB separates columns; a column's header is the line above its first row.";
-  it.each(['full', 'metadata'] as const)('%s: once, in rule 9, after its column-header rule', (mode) => {
+describe('US-12 AC35: the lab prompt says how TAB lines read (the owner\'s words, 2026-12-07)', () => {
+  const sentence = "Where a text page holds TABs, each line is one printed row and a TAB separates columns; a column's header may be printed above the first row or on an earlier page.";
+  it.each(['full', 'metadata'] as const)('%s: once, its own unnumbered line right after the last rule, the earlier sentence gone', (mode) => {
     const prompt = unifiedSystemPrompt(mode);
     expect(prompt.split(sentence)).toHaveLength(2);
-    const rule9 = prompt.split('\n').find((l) => l.startsWith('  9. UNITS'));
-    expect(rule9?.endsWith(`Never guess one. ${sentence}`)).toBe(true);
+    expect(prompt).not.toContain("Text pages keep the report's layout");
+    const lines = prompt.split('\n');
+    const at = lines.indexOf(`  ${sentence}`);
+    expect(lines[at - 1]).toMatch(mode === 'full' ? /^  12\. / : /^  11\. /);
+    expect(lines.slice(at + 1, at + 3)).toEqual(['', expect.stringMatching(/^  ADDITIONAL VALUES/)]);
   });
 });
