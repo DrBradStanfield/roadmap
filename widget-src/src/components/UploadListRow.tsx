@@ -99,7 +99,7 @@ export function UploadListRow({ row, value, draftLabel, hidden, editable, on, na
       <span className={`upload-list-value${row.reasons.length ? ' bt-cell-low-confidence' : ''}`}>
         {row.input === 'number' ? (
           <input
-            type="text" inputMode="decimal" size={1} className="bt-input upload-list-input" value={value} disabled={!editable}
+            type="text" inputMode={pressure ? 'numeric' : 'decimal'} size={1} className="bt-input upload-list-input" value={value} disabled={!editable}
             aria-labelledby={namedBy} aria-invalid={row.error !== null}
             aria-describedby={describedBy(unitId, row.printed && printedId, caption && captionId, row.reasons.length > 0 && reasonsId, row.error && errorId)}
             data-at={row.key}

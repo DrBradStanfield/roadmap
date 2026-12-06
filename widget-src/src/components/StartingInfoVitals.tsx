@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { type MetricType, type UnitSystem, toCanonicalValue, fromCanonicalValue, bpTargetFor } from '@roadmap/health-core/units';
 import { formatDisplayValue, getDisplayLabel } from '@roadmap/health-core/units-display';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { sameAsTyped } from '@roadmap/health-core/typed-number';
 import { bpStatus, limitUngraded, pressureStatus, valueStatus, type GradeContext, type PressureReading } from '@roadmap/health-core/row-grade';
 import { limitText, LIMIT_NOT_GRADED, type Comparator } from '@roadmap/health-core/lab-limits';
 import { rowTarget } from '@roadmap/health-core/row-target';
@@ -205,6 +206,9 @@ export function StartingInfoVitals({
 
     if (metric === 'systolic_bp' || metric === 'diastolic_bp') {
       const which = metric === 'systolic_bp' ? 'sys' : 'dia';
+      // A half the day already holds as its box shows it changes nothing: the cell is shown, not typed (US-02 AC21).
+      const held = dateColumns.find(c => c.date === (date ?? draft.date))?.[which];
+      if (held != null && sameAsTyped(metric, held, value)) return flash(`${date ?? draft.date}.bp`);
       // Backfill only when an existing date column has NO BP recorded yet
       // (both sys+dia absent). A partial/complete BP there is a correction,
       // which goes through the dedicated path, not chat pre-fill.

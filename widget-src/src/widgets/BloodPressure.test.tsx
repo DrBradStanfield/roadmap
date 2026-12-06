@@ -290,6 +290,22 @@ describe('US-75 blood pressure widget', () => {
     expect(active('systolic_bp')).toEqual([165]);
   });
 
+  // US-02 AC20: a stored fraction (a device's, an agent's, or one saved before the rule) opens as its boxes hold it, the
+  // whole mmHg, with its result and card; untouched, it is still never saved. Before, it opened as "140.5", which the
+  // boxes now refuse: "Enter a number" and no result.
+  it('US-02 AC20: a stored 140.5/90 prefills as "141"/"90", with no error, its result and its card, and is never saved', async () => {
+    await addPressure(140.5, 90, OLD);
+    await data.flushRoadmapStore();
+    render(<BloodPressureWidget />);
+    expect([box(1, 'top').value, box(1, 'bottom').value]).toEqual(['141', '90']);
+    expect([box(1, 'top').getAttribute('aria-invalid'), box(1, 'bottom').getAttribute('aria-invalid')]).not.toContain('true');
+    expect(screen.queryByText('Enter a number')).toBeNull();
+    expect(shown('.hr-widget-v')).toBe('141/90 mmHg');
+    expect(screen.getAllByText(/Stage 2/).length).toBeGreaterThan(0);
+    await leave();
+    expect(rows('systolic_bp').map((m) => m.value)).toEqual([140.5]);
+  });
+
   it('AC3 (adversary R7): today\'s saved reading prefills with no note and is not averaged in again', async () => {
     await addPressure(130, 80);
     render(<BloodPressureWidget />);
@@ -335,6 +351,9 @@ describe('US-75 blood pressure widget', () => {
   it('AC5 (Codex R11): an exact stored value is compared exactly, never by its display', async () => {
     await addPressure(179.6, 85);
     render(<BloodPressureWidget />);
+    // The stored 179.6 opens as "180" (US-02 AC20), so the person clears it before typing 180 over it.
+    expect(box(1, 'top').value).toBe('180');
+    type(1, 'top', '');
     enterPair(1, '180', '90');
     expect(shown('.hr-widget-sr, .hr-widget-status')).toBe('Crisis range');
     await leave();

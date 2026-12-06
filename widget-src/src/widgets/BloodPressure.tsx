@@ -8,6 +8,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BP_TIER_SHORT, type BpTier } from '@roadmap/health-core/bp-tier';
 import { localDay } from '@roadmap/health-core/merge';
+import { typedText } from '@roadmap/health-core/typed-number';
 import { formatShortDate } from '../lib/constants';
 import { trackProductEvent } from '../lib/server-api';
 import { useBpPair } from '../lib/useBpPair';
@@ -114,12 +115,13 @@ export function BloodPressureWidget(props: WidgetProps) {
 function BloodPressureForm({ nextUrl, nextLabel, navigate = (href) => window.location.assign(href) }: WidgetProps) {
   // The erase this tree was mounted under: every save of its typing writes under it or not at all (AC8).
   const erase = useTreeErase();
-  // The record's latest pair, shown until the person types (AC3): never averaged in, never saved.
+  // The record's latest pair, shown until the person types (AC3): never averaged in, never saved. Shown as its
+  // boxes hold it, a whole mmHg, so a stored 120.5 opens as "121" (US-02 AC20).
   const [start] = useState(recordPair);
   const [prefilled, setPrefilled] = useState(!!start);
   // The day each reading was last typed on (null: not typed).
   const [typedOn, setTypedOn] = useState<[string | null, string | null]>([null, null]);
-  const [readings, setReadings] = useState<[Typed, Typed]>(() => [start ? { sys: String(start.pair.sys), dia: String(start.pair.dia) } : EMPTY, EMPTY]);
+  const [readings, setReadings] = useState<[Typed, Typed]>(() => [start ? { sys: typedText('systolic_bp', start.pair.sys), dia: typedText('diastolic_bp', start.pair.dia) } : EMPTY, EMPTY]);
   const sysRefs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)] as const;
   const form = useRef<HTMLFormElement>(null);
   // Saves (AC5), bound to what was asked: a save carries its edit's number, day and pair (Saves). `shown`: the day's rows this page may replace, the rows it showed or wrote itself,

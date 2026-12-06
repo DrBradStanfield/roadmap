@@ -11,7 +11,7 @@ import { type CellUnit, cellFromSI, cellLabel, cellText, cellToSI } from '@roadm
 import type { MetricType } from '@roadmap/health-core/units';
 import { RANGE_NOT_DIAGNOSIS, rangeShown, type StatTile } from '@roadmap/health-core/stat-tiles';
 import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
-import { pressureBoxText } from '@roadmap/health-core/typed-number';
+import { pressureBoxText, sameAsTyped, typedText } from '@roadmap/health-core/typed-number';
 import { localDay } from '@roadmap/health-core/merge';
 import { groupLabValues, savedLabText } from '@roadmap/health-core/lab-series';
 import { limitText, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
@@ -316,7 +316,7 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
   }, [unit]);
   // The day's saved pair as the boxes show it, or empty: an untouched box shows its half, so a
   // correction changes one number and keeps the other (US-03 AC13). A core value starts empty.
-  const saved = !metric && held[0] && held[1] ? held.map(r => String(Math.round(r!.value))) : ['', ''];
+  const saved = !metric && held[0] && held[1] ? held.map((r, i) => typedText(metrics[i], r!.value)) : ['', ''];
   const [text, dia] = [typedSys ?? saved[0], typedDia ?? saved[1]];
   dirtyRef.current = metric ? text !== '' : (text !== '' || dia !== '') && (text !== saved[0] || dia !== saved[1]);
   useEffect(() => () => { dirtyRef.current = false; }, []);
@@ -351,7 +351,7 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
         if (!row) return false;
         const m = metrics[i];
         return metric ? sameAsSaved(readTypedValue(m, text, unit)!, cellText(m, row.value, unit), values[m], row.value)
-          : Math.round(row.value) === values[m];
+          : sameAsTyped(m, row.value, values[m]);
       });
       // Before the save, as the weight box answers as it is typed: the step is counted when the save's
       // re-read raises the stage, and a refused save's re-read clears the answer (Codex R1, H71).

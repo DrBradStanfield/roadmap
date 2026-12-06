@@ -28,6 +28,14 @@ export const typedFieldOf = (metric: string): TypedNumberField =>
 export const asTyped = (metric: string, n: number): number =>
   (TYPED_NUMBER_FIELDS[typedFieldOf(metric)].decimals === 0 ? Math.round(n) : n);
 
+/** A stored number as its box starts out (a prefill): a stored 120.5 blood pressure half is "121", as every screen shows
+ *  it, so the box never opens on a number it refuses (US-02 AC20). */
+export const typedText = (metric: string, n: number): string => String(asTyped(metric, n));
+
+/** Whether two numbers are one as their box holds them: a stated 120.5 over a stored 120.5, or a stored 120.5 under a
+ *  stated 121, is no change to a blood pressure half (US-02 AC21). */
+export const sameAsTyped = (metric: string, a: number, b: number): boolean => asTyped(metric, a) === asTyped(metric, b);
+
 /** Whether `text` fits `field` as typed: digits, at most one decimal mark of either kind
  *  (none where the field has no decimals), and no more digits or value than it holds. An
  *  Arabic or Persian keypad's digits and decimal mark count as the reader maps them
@@ -52,7 +60,11 @@ export function refusesTypedChange(field: TypedNumberField, old: string, next: s
  *  with everything but its digits and decimal marks removed ("120 mmHg" is "120"), or `old` when that breaks the
  *  pressure rule ("120.5", "120,5", "1205"): the change is refused as a typed key is, and no words are shown. */
 export function pressureBoxText(old: string, next: string): string {
-  const cleaned = asciiDigits(next).replace(/[^0-9.,]/g, '');
+  // A decimal mark followed only by zeros changes no number ("120.0", "120,00", "120."), so it goes; ",000" may group
+  // thousands ("1,000"), so it stays and is refused.
+  const cleaned = asciiDigits(next).replace(/[^0-9.,]/g, '').replace(/(?:\.0*|,(?!000$)0*)$/, '');
+  // Text with no number in it ("abc" pasted over "120") changes nothing; emptying the box is still a change.
+  if (cleaned === '' && next.trim() !== '') return old;
   return refusesTypedChange('pressure', old, cleaned) ? old : cleaned;
 }
 

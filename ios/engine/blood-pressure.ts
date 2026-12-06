@@ -14,6 +14,8 @@ import { formatDisplayValue } from '../../packages/health-core/src/units-display
 import { formatValue } from '../../packages/health-core/src/lab-limits';
 import { comparatorOf } from '../../packages/health-core/src/lab-limits';
 import { typedRangeError } from '../../packages/health-core/src/cell-unit';
+import { ENTER_A_NUMBER } from '../../packages/health-core/src/cell-input';
+import { asTyped } from '../../packages/health-core/src/typed-number';
 import type { PressureReading } from '../../packages/health-core/src/row-grade';
 import type { HistoryRow, MetricHistory } from './my-data-forms';
 import type { PressureEdit, RefusalReason } from './contract';
@@ -49,6 +51,11 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
   const held = HALVES.map((metric) => (typeof day === 'string' ? findActiveInSlot(file, 'measurement', metric, day) : undefined));
   // The web's order (ValuePage.tsx): each changed half's range in its cell words, the top first, then the
   // pair's order (US-25 AC44). A half the edit leaves as it is is not judged again, as before.
+  // A changed half is a whole mmHg, as its box takes it (US-02 AC20): a fraction is refused in the boxes' words. A half
+  // left as it was keeps its stored value, a device's 120.5 included.
+  if (HALVES.some((metric, index) => !unchanged(held[index], values[index]) && asTyped(metric, values[index]) !== values[index])) {
+    return { ok: false, reason: 'invalid-value', message: ENTER_A_NUMBER };
+  }
   const range = HALVES.map((metric, index) => (unchanged(held[index], values[index]) ? null : typedRangeError(metric, values[index], 'si'))).find(Boolean);
   if (range) return { ok: false, reason: 'out-of-range', message: range };
   if (pressureInverted(edit.systolic, edit.diastolic)) return { ok: false, reason: 'out-of-range', message: PRESSURE_ORDER };

@@ -11,8 +11,10 @@ import { parseProposedEdit } from './chat-edits';
 import { readProposedEdits } from './chat-edits-apply';
 import { importDeviceSamples } from './device-import';
 import { valueAt } from './import-review';
+import { mergeFiles } from './merge';
 import { appendPressurePair } from './record-edits-pressure';
-import { pressureBoxText } from './typed-number';
+import { pressureBoxText, sameAsTyped, typedText } from './typed-number';
+import { formatDisplayValue } from './units-display';
 
 const said = (field: string, displayValue: number) =>
   readProposedEdits([{ kind: 'field', field, displayValue, unitSystem: 'si', date: null }]).edits.map((e) => e.kind === 'field' && e.displayValue);
@@ -26,7 +28,7 @@ const device = importDeviceSamples(EMPTY, [
 ], { now: NOW, source: 'apple_health' });
 
 describe('US-02 AC20, AC21: a blood pressure fraction, door by door', () => {
-  it.each<[door: string, rule: 'refuse' | 'take' | 'round' | 'as given', got: () => unknown, want: unknown]>([
+  it.each<[door: string, rule: 'refuse' | 'take' | 'round' | 'as given' | 'no change', got: () => unknown, want: unknown]>([
     // A paste or change into a pressure box (value page, vitals grid, widget, upload review row): the shared rule.
     ['a paste of "120.5" into an empty pressure box', 'refuse', () => pressureBoxText('', '120.5'), ''],
     ['a paste of "120,5"', 'refuse', () => pressureBoxText('', '120,5'), ''],
@@ -34,6 +36,21 @@ describe('US-02 AC20, AC21: a blood pressure fraction, door by door', () => {
     ['a paste of "abc"', 'take', () => pressureBoxText('', 'abc'), ''],
     ['a paste of "120 mmHg" is cleaned', 'take', () => pressureBoxText('', '120 mmHg'), '120'],
     ['a change from "120" to "120.5" keeps "120"', 'refuse', () => pressureBoxText('120', '120.5'), '120'],
+    ['a paste of "120.0" is 120 (a mark and zeros change no number)', 'take', () => pressureBoxText('', '120.0'), '120'],
+    ['a paste of "120,00"', 'take', () => pressureBoxText('', '120,00'), '120'],
+    ['a paste of "120."', 'take', () => pressureBoxText('', '120.'), '120'],
+    ['a paste of "1,000" (thousands) is refused, never read as 1', 'refuse', () => pressureBoxText('', '1,000'), ''],
+    ['a paste of "abc" over "120" keeps "120"', 'refuse', () => pressureBoxText('120', 'abc'), '120'],
+    ['emptying a box by key is still a change', 'take', () => pressureBoxText('120', ''), ''],
+    // A box prefilled from a stored fraction opens on the whole mmHg, never on a number it refuses.
+    ['the widget\'s and the value page\'s prefill of a stored 120.5', 'round', () => typedText('systolic_bp', 120.5), '121'],
+    ['a prefill of a waist keeps its decimals', 'as given', () => typedText('waist', 80.5), '80.5'],
+    ['the iPhone sheet\'s prefill (the engine\'s row text) of a stored 120.5', 'round', () => formatDisplayValue('systolic_bp', 120.5, 'si'), '121'],
+    // The chat restating a stored fraction (web grid prefill and iPhone banner): no change.
+    ['the chat restating a stored 120.5 as 120.5', 'no change', () => sameAsTyped('systolic_bp', 120.5, 120.5), true],
+    ['the chat restating a stored 120.5 as 121', 'no change', () => sameAsTyped('systolic_bp', 120.5, 121), true],
+    ['the chat stating 122 over a stored 120.5', 'take', () => sameAsTyped('systolic_bp', 120.5, 122), false],
+    ['the chat: a stated 39.5 rounds to 40 and is in range', 'round', () => said('diastolicBp', 39.5), [40]],
     // Text that reaches a box some other way is refused by the reader, the backstop.
     ['a typed box (value page, vitals grid, widget): "120.5"', 'refuse', () => readTypedValue('systolic_bp', '120.5', 'si'), undefined],
     ['a typed box: "120,5"', 'refuse', () => readTypedValue('systolic_bp', '120,5', 'si'), undefined],
@@ -51,6 +68,7 @@ describe('US-02 AC20, AC21: a blood pressure fraction, door by door', () => {
     ['the chat: a weight 80.25 keeps its decimals', 'as given', () => said('weightKg', 80.25), [80.25]],
     ['a record edit (MCP, CLI): 120.5/80.5', 'as given', () => stored(pair.ok ? pair.file : null), [120.5, 80.5]],
     ['a device import (Apple Health, Fitbit): 120.5/80.5', 'as given', () => stored(device.file), [120.5, 80.5]],
+    ['a cross-device merge of a record holding 120.5/80.5', 'as given', () => stored(pair.ok ? mergeFiles(pair.file, EMPTY, { deviceId: 'other', now: NOW }) : null)?.sort(), [120.5, 80.5].sort()],
     ['an upload\'s read value left as read: 128.5', 'as given', () => (lab(read).rows.v0 as { value: number }).value, 128.5],
   ])('%s: %s', (_door, _rule, got, want) => {
     expect(got()).toEqual(want);

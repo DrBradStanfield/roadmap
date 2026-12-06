@@ -26,6 +26,7 @@ import { toCanonicalValue, type MetricType } from '../../packages/health-core/sr
 import { formatHeightDisplay, getDisplayLabel } from '../../packages/health-core/src/units-display';
 import { sexLabel } from '../../packages/health-core/src/input-form';
 import { cellLabel, cellText } from '../../packages/health-core/src/cell-unit';
+import { sameAsTyped } from '../../packages/health-core/src/typed-number';
 import { applyPressure } from './blood-pressure';
 import { cellUnitFor, unitsOf, type UnitChoices } from './unit-choices';
 import { isReadableRow, readableView } from '../../packages/health-core/src/readable-rows';
@@ -230,7 +231,8 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], invalid: string[],
       const held = (['systolic_bp', 'diastolic_bp'] as const).map((metric) => findActiveInSlot(file, 'measurement', metric, day));
       const [sys, dia] = held.map(shownRow);
       const hidden = held.some((row) => row && !shownRow(row));
-      if (!hidden && sys?.value === pair.systolic && dia?.value === pair.diastolic) continue;
+      // A pair the day holds as its boxes show it is no change: a stored 120.5 restated as 120.5 or 121 (US-02 AC21).
+      if (!hidden && sys && dia && sameAsTyped('systolic_bp', sys.value, pair.systolic) && sameAsTyped('diastolic_bp', dia.value, pair.diastolic)) continue;
       const result = applyPressure(next, {
         kind: 'bloodPressure', systolic: pair.systolic, diastolic: pair.diastolic, day,
         replace: true, seenIds: held.flatMap((row) => (row ? [row.id] : [])),
