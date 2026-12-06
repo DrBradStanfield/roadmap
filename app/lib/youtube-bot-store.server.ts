@@ -4,6 +4,7 @@
  * each turn, and the recent threads scanned for follow-ups. Split out of
  * youtube-bot.server.ts (issue #429), which re-exports its public names.
  */
+import { randomInt } from 'node:crypto';
 import * as Sentry from '@sentry/react-router';
 import { supabaseAdmin } from './supabase-client.server';
 import { matchEventRow, answerRow } from './chat-persist.server';
@@ -11,6 +12,7 @@ import { generateTitle } from './chat.server';
 import { COMMENT_MAX_AGE_DAYS, PLATFORM_YOUTUBE, BOT_PROFILE_ID } from './youtube-bot-config.server';
 import type { YouTubeThread } from './youtube-bot-api.server';
 import type { PipelineOutcome } from './youtube-bot-pipeline.server';
+import { claimOf, releaseOf, type Claim } from './youtube-bot-claim';
 
 // ---------------------------------------------------------------------------
 // Dedup table operations
@@ -61,22 +63,20 @@ export async function unclaimComment(commentId: string, claimRowId: number): Pro
   }
 }
 
-/** A follow-up's claim as the scan sees it (US-15 AC68): `running` = claimed with no decision recorded yet
- *  (a machine may be running it now); `done` = ended without a post, its decision recorded by finishClaim;
- *  `posted` = marked posting or posted. */
-export type FollowUpClaim = 'running' | 'done' | 'posted';
+/** A follow-up's claim as the scan sees it (US-15 AC68; the states: youtube-bot-claim.ts). */
+export type FollowUpClaim = Exclude<Claim['kind'], 'free'>;
+
+export const CLAIM_COLUMNS = 'youtube_comment_id, posted, classification, reply_text';
 
 /** The bot's claims on these reply ids. Throws when unreadable, so the scan skips the thread this tick. */
 export async function readFollowUpClaims(ids: string[]): Promise<Map<string, FollowUpClaim>> {
   const out = new Map<string, FollowUpClaim>();
   if (!supabaseAdmin || ids.length === 0) return out;
-  const { data, error } = await supabaseAdmin
-    .from('youtube_bot_log')
-    .select('youtube_comment_id, posted, classification')
-    .in('youtube_comment_id', ids);
+  const { data, error } = await supabaseAdmin.from('youtube_bot_log').select(CLAIM_COLUMNS).in('youtube_comment_id', ids);
   if (error) throw error;
   for (const r of data ?? []) {
-    out.set(r.youtube_comment_id, r.posted ? 'posted' : typeof r.classification === 'string' ? 'done' : 'running');
+    const kind = claimOf(r).kind;
+    if (kind !== 'free') out.set(r.youtube_comment_id, kind);
   }
   return out;
 }
@@ -113,18 +113,29 @@ function reportMark(step: string, commentId: string, error: { code?: unknown }):
   });
 }
 
+/** Spread of a mark's token past now, in microseconds: two machines marking one kept answer in the same
+ *  millisecond draw the same token about once in 10^9 (US-27 AC6). Forward, never back, so an unknown post's
+ *  row still counts toward today's cap; at worst it also counts toward tomorrow's (17 minutes past midnight). */
+const TOKEN_SPREAD_US = 1e9;
+
+/** The posting mark's token, a posted_at to the microsecond: `now` plus `us`, a whole draw in [0, 10^9). */
+export function markToken(now: number, us: number): string {
+  return new Date(now + Math.floor(us / 1000)).toISOString().replace('Z', `${String(us % 1000).padStart(3, '0')}Z`);
+}
+
 /** Marks a claimed comment as posting before the post: posted=true, its video and a token, no viewer text.
  *  Once marked, the row counts toward both caps and neither cleanup nor unclaim removes it. */
-export async function markPosting(commentId: string, claimRowId: number, videoId: string): Promise<PostingMark> {
-  // Microseconds from a random draw: two machines marking in the same millisecond still differ.
-  const token = new Date().toISOString().replace('Z', `${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}Z`);
+export async function markPosting(commentId: string, claimRowId: number, videoId: string, from: Claim['kind']): Promise<PostingMark> {
+  const token = markToken(Date.now(), randomInt(TOKEN_SPREAD_US));
   if (!supabaseAdmin) return { state: 'failed', token };
-  const { error } = await supabaseAdmin
+  const mark = supabaseAdmin
     .from('youtube_bot_log')
     .update({ posted: true, video_id: videoId, posted_at: token })
     .eq('id', claimRowId)
     .eq('youtube_comment_id', commentId)
     .eq('posted', false);
+  // A kept answer is marked only while still kept: one another machine just withdrew is lost (US-27 AC6).
+  const { error } = await (from === 'owed' ? mark.not('reply_text', 'is', null) : mark);
   if (error) {
     reportMark('mark', commentId, error);
     return { state: 'failed', token };
@@ -144,15 +155,16 @@ export async function markPosting(commentId: string, claimRowId: number, videoId
   return { state: data.length === 1 ? 'verified' : 'lost', token };
 }
 
-/** Undoes this machine's mark, matched by its token so it never touches a row another machine marked:
- *  `revert` leaves a plain claim (not retried), `delete` frees the comment for a later tick. */
-export async function releasePostingMark(commentId: string, claimRowId: number, token: string, how: 'revert' | 'delete'): Promise<void> {
-  if (!supabaseAdmin) return;
+/** Undoes this machine's mark, matched by its token so it never touches a row another machine marked, and
+ *  leaves the row in state `to` (releaseOf): free deletes it, done and owed update it, others write nothing. */
+export async function releasePostingMark(commentId: string, claimRowId: number, token: string, to: Claim, thread: YouTubeThread): Promise<void> {
+  const write = releaseOf(to, thread);
+  if (!supabaseAdmin || !write) return;
   const rows = supabaseAdmin.from('youtube_bot_log');
-  const { error } = how === 'delete'
+  const { error } = write === 'delete'
     ? await rows.delete().eq('id', claimRowId).eq('youtube_comment_id', commentId).eq('posted_at', token)
-    : await rows.update({ posted: false, posted_at: null, video_id: null }).eq('id', claimRowId).eq('youtube_comment_id', commentId).eq('posted_at', token);
-  if (error) reportMark(how, commentId, error);
+    : await rows.update(write).eq('id', claimRowId).eq('youtube_comment_id', commentId).eq('posted_at', token);
+  if (error) reportMark(to.kind, commentId, error);
 }
 
 interface MarkPostedParams {
@@ -408,14 +420,16 @@ export async function persistYouTubeTurn(p: {
   }
 }
 
+/** Unposted claims older than this are deleted by cleanupSkippedRows. */
+export const skippedCutoff = () => new Date(Date.now() - (COMMENT_MAX_AGE_DAYS + 1) * 24 * 60 * 60_000).toISOString();
+
 /** Forgets a claim that ended without a post once no scan can bring its comment back (US-15 AC68): neither
  *  scan runs a comment older than COMMENT_MAX_AGE_DAYS, and a claim is never older than its comment; the extra
  *  day absorbs clock skew. The youtube_bot_cleanup_skipped RPC kept only the newest 200 such rows, so on a busy
  *  day a skipped follow-up's claim fell out while its thread was still scanned, and it ran again (chat-health W46). */
 export async function cleanupSkippedRows(): Promise<void> {
   if (!supabaseAdmin) return;
-  const cutoff = new Date(Date.now() - (COMMENT_MAX_AGE_DAYS + 1) * 24 * 60 * 60_000).toISOString();
-  const { error } = await supabaseAdmin.from('youtube_bot_log').delete().eq('posted', false).lt('processed_at', cutoff);
+  const { error } = await supabaseAdmin.from('youtube_bot_log').delete().eq('posted', false).lt('processed_at', skippedCutoff());
   if (error) {
     Sentry.captureException(error, { tags: { feature: 'youtube-bot', subsystem: 'cleanup' } });
   }

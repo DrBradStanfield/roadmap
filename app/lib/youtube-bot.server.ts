@@ -79,6 +79,7 @@ import {
 } from './youtube-bot-pipeline.server';
 import { safeErrorFields } from './safe-error-fields.server';
 import { postClaimed, countSent } from './youtube-bot-post.server';
+import { postOwed, reportExpiredOwed } from './youtube-bot-owed.server';
 import { nextPosting, OPEN_POSTING, type Posting } from './youtube-bot-post-result';
 import { chatDocs } from './chat-system-prompt.server';
 import { transition, type Effect, type Lifecycle, type LifecycleEvent } from './youtube-bot-lifecycle';
@@ -336,7 +337,16 @@ async function tick(): Promise<void> {
     return;
   }
 
-  for (const thread of threads) {
+  // Answers kept after an account-wide refusal go first, with no model run; a refusal again ends the tick here.
+  try {
+    posting = await postOwed(token, DAILY_REPLY_CAP - startingDailyCount, videoPostCounts, tally, posting);
+  } catch (err) {
+    // Kept answers unknown ⇒ none may be passed over by a new model run: skip the tick, as a caps-read failure does.
+    logTickError(err);
+    return;
+  }
+
+  for (const thread of posting.kind === 'open' ? threads : []) {
     if (startingDailyCount + tally.posted + tally.unknown >= DAILY_REPLY_CAP) {
       console.log(`YouTube bot: daily cap (${DAILY_REPLY_CAP}) reached, stopping tick`);
       break;
@@ -414,6 +424,7 @@ async function tick(): Promise<void> {
     logTickError(err);
   }
 
+  await reportExpiredOwed();
   await cleanupSkippedRows();
 
   console.log(JSON.stringify({

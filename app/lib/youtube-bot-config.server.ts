@@ -21,7 +21,10 @@ export const FOLLOWUP_MIN_WORDS = 3;             // follow-ups are naturally sho
 export const MAX_CHANNEL_REPLIES_PER_THREAD = 2; // hard cap: initial reply + at most ONE follow-up (screenshot-risk control)
 export const MAX_FOLLOWUP_EVALUATIONS_PER_THREAD = 3; // model runs on a thread's follow-ups, any outcome (cost bound, US-15 AC68)
 export const FOLLOWUP_THREADS_PER_TICK = 25;    // bound the per-tick comments.list calls
-export const YOUTUBE_TIMEOUT_MS = 15_000;        // per Google call; a stalled socket must not hold the tick (US-09 AC31)
+// A kept answer (US-27 AC6) posts only this long after its claim: a reply days late, to a comment that may
+// have been edited since, is worse than none.
+export const KEPT_ANSWER_MAX_AGE_MS = 24 * 60 * 60_000;
+export const YOUTUBE_TIMEOUT_MS = 15_000;       // per Google call; a stalled socket must not hold the tick (US-09 AC31)
 
 export const PLATFORM_YOUTUBE = 'youtube';
 
