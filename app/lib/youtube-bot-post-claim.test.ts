@@ -20,6 +20,7 @@ type Row = {
   id: number; youtube_comment_id: string; posted: boolean; video_id: string | null;
   posted_at: string | null; posted_youtube_id: string | null; user_channel: string | null;
   user_comment: string | null; reply_text: string | null; processed_at?: string; classification?: string | null;
+  router_handles?: string[] | null;
 };
 type Req = { method: string; path: string; params: URLSearchParams; body: string; prefer: string };
 
@@ -92,6 +93,8 @@ vi.mock('./supabase-client.server', async () => {
     if (op === 'gt') return (r) => Number(r[column]) > Number(value);
     if (op === 'gte') return (r) => r[column] !== null && String(r[column]) >= value;
     if (op === 'lt') return (r) => r[column] != null && String(r[column]) < value;
+    if (raw === 'is.null') return (r) => r[column] == null;
+    if (raw === 'not.is.null') return (r) => r[column] != null;
     if (op === 'in') {
       const list = new Set(value.slice(1, -1).split(',').map((v) => v.replace(/^"(.*)"$/, '$1')));
       return (r) => list.has(String(r[column]));
@@ -520,7 +523,7 @@ describe('US-27 AC5: a definite refusal releases the mark (Q3)', () => {
     ['403 quotaExceeded', { status: 403, reason: 'quotaExceeded' }],
     ['403 rateLimitExceeded (R1)', { status: 403, reason: 'rateLimitExceeded' }],
   ] as const) {
-    it(`a ${name} deletes the row by its token and ends this tick's posting; a later tick retries`, async () => {
+    it(`a ${name} keeps the answer owed on the row, by its token, and ends this tick's posting; a later tick posts it`, async () => {
       seedPosted('T1', { posted_youtube_id: 'bot-1' });
       g.replies.set('T1', [
         { id: 'bot-1', author: 'Dr Brad', channel: 'UC_brad', text: 'first answer', publishedAt: '2026-11-12T09:10:00.000Z' },
@@ -533,13 +536,16 @@ describe('US-27 AC5: a definite refusal releases the mark (Q3)', () => {
 
       expect(g.posts).toHaveLength(1);
       expect(ctl.pipelineCalls).toEqual(['c1']); // no model call for c2, c3 or the follow-up
-      expect(row('c1')).toBeUndefined();
-      const del = tableReqs('DELETE').find((r) => r.params.get('youtube_comment_id') === 'eq.c1');
-      expect(del?.params.get('posted_at')).toBe(`eq.${markToken(markReqs()[0])}`);
+      expect(row('c1')).toMatchObject({ posted: false, posted_at: null, posted_youtube_id: null, reply_text: g.posts[0].text });
+      expect(tableReqs('DELETE')).toHaveLength(0);
+      const keep = tableReqs('PATCH').find((r) => (JSON.parse(r.body) as { reply_text?: string }).reply_text === g.posts[0].text);
+      expect(keep?.params.get('posted_at')).toBe(`eq.${markToken(markReqs()[0])}`);
       expect(g.calls.filter((c) => c === 'GET /youtube/v3/comments')).toHaveLength(0); // no follow-up scan
 
       await tickTo(TICK_MS, 2);
       expect(row('c1')).toMatchObject({ posted: true, posted_youtube_id: expect.any(String) });
+      expect(g.posts[1]).toEqual(g.posts[0]); // the kept answer, posted as generated
+      expect(ctl.pipelineCalls.filter((c) => c === 'c1')).toHaveLength(1);
     });
   }
 });
@@ -564,7 +570,7 @@ describe('Codex review: a status whose body cannot be read keeps its status', ()
   ].map(dump).join('\n');
 
   for (const status of [401, 429]) {
-    it(`a ${status} with a broken body still deletes the claim by its token and halts the tick`, async () => {
+    it(`a ${status} with a broken body still keeps the answer owed by its token and halts the tick`, async () => {
       g.threads = ['c1', 'c2'];
       g.plan = [brokenBody(status)];
       const tokenCalls = () => g.calls.filter((c) => c === 'POST /token').length;
@@ -572,10 +578,10 @@ describe('Codex review: a status whose body cannot be read keeps its status', ()
       await tickTo(FIRST_TICK_MS, 1);
 
       expect(ctl.pipelineCalls).toEqual(['c1']); // no model call for c2
-      expect(row('c1')).toBeUndefined();
+      expect(row('c1')).toMatchObject({ posted: false, reply_text: expect.any(String) });
       expect(tickLogs()[0]).toMatchObject({ halted: 'accountWide' }); // N2
-      const del = tableReqs('DELETE').find((r) => r.params.get('youtube_comment_id') === 'eq.c1');
-      expect(del?.params.get('posted_at')).toBe(`eq.${markToken(markReqs()[0])}`);
+      const keep = tableReqs('PATCH').find((r) => (JSON.parse(r.body) as { reply_text?: unknown }).reply_text);
+      expect(keep?.params.get('posted_at')).toBe(`eq.${markToken(markReqs()[0])}`);
 
       await tickTo(TICK_MS, 2);
       if (status === 401) expect(tokenCalls()).toBe(2); // the bad token was dropped
@@ -996,6 +1002,134 @@ describe('US-15 AC68: a YouTube comment or follow-up is handled once, whatever t
     expect(ctl.pipelineTexts).toEqual([R2, R3]);
     expect(row('T1.r3')).toMatchObject({ posted: true });
   });
+
+  it('issue 2328: a follow-up refused account-wide keeps its answer; the next tick posts it under its thread with no model run, and it is the thread\'s one follow-up', async () => {
+    seedPosted('T1', { posted_youtube_id: 'bot-1' });
+    const thread = [BOT_1, viewerReply(2, R2, '2026-11-12T09:50:00.000Z')];
+    g.replies.set('T1', thread);
+    g.plan = [{ status: 403, reason: 'quotaExceeded' }];
+    await bootMachine();
+    await tickTo(FIRST_TICK_MS, 1);
+    expect(row('T1.r2')).toMatchObject({ posted: false, reply_text: g.posts[0].text });
+
+    thread.push(viewerReply(3, R3, '2026-11-12T10:20:00.000Z'));
+    await tickTo(TICK_MS, 2);
+    expect(g.posts).toEqual([g.posts[0], g.posts[0]]);
+    expect(g.posts[1].parentId).toBe('T1');
+    expect(row('T1.r2')).toMatchObject({ posted: true, posted_youtube_id: 'posted-2' });
+    expect(ctl.pipelineTexts).toEqual([R2]); // no second run on r2, and no third reply in the thread
+    expect(tickLogs()[1].followUpGates).toMatchObject({ 'thread-cap': 1 });
+  });
+});
+
+describe('issue 2328 (US-27 AC5, US-15 AC68): an account-wide refusal keeps the answer, so a comment gets one model run', () => {
+  const QUOTA = { status: 403, reason: 'quotaExceeded' } as const;
+  const rowsFor = (id: string) => db.table.filter((r) => r.youtube_comment_id === id);
+
+  function seedOwed(id: string, text: string): void {
+    db.table.push({
+      id: db.nextId++, youtube_comment_id: id, posted: false, video_id: 'v1', posted_at: null, posted_youtube_id: null,
+      user_channel: 'Viewer', user_comment: 'the comment', reply_text: text, classification: 'QUESTION',
+      router_handles: [], processed_at: NOW.toISOString(),
+    });
+  }
+
+  it('refused on tick 1, accepted on tick 2: one reply, one model run, one claim row, the turn stored once', async () => {
+    g.threads = ['c1'];
+    g.plan = [QUOTA];
+    await bootMachine();
+    await tickTo(FIRST_TICK_MS, 1);
+    await tickTo(TICK_MS, 2);
+
+    expect(ctl.pipelineCalls).toEqual(['c1']);
+    expect(rowsFor('c1')).toEqual([expect.objectContaining({ posted: true, posted_youtube_id: 'posted-2', reply_text: g.posts[0].text })]);
+    expect(g.posts[1]).toEqual(g.posts[0]);
+    expect(persisted).toHaveLength(1);
+    expect(persisted[0]).toMatchObject({ postedYoutubeId: null });
+    expect(tickLogs()[1]).toMatchObject({ posted: 1, dailyTotal: 1 });
+  });
+
+  it('refused on three ticks in a row: no second model run, and no new comment is run while Google refuses; the kept answer posts on recovery', async () => {
+    g.threads = ['c1', 'c2'];
+    g.plan = [QUOTA, QUOTA, QUOTA];
+    await bootMachine();
+    await tickTo(FIRST_TICK_MS, 1);
+    await tickTo(TICK_MS, 2);
+    await tickTo(TICK_MS, 3);
+
+    expect(ctl.pipelineCalls).toEqual(['c1']);
+    expect(g.posts).toHaveLength(3);
+    expect(new Set(g.posts.map((p) => p.text)).size).toBe(1);
+    expect(row('c1')).toMatchObject({ posted: false, reply_text: g.posts[0].text });
+    expect(row('c2')).toBeUndefined(); // never claimed: the retry halted each tick first
+    expect(tickLogs().map((l) => l.halted)).toEqual(['accountWide', 'accountWide', 'accountWide']);
+
+    await tickTo(TICK_MS, 4);
+    expect(row('c1')).toMatchObject({ posted: true, posted_youtube_id: 'posted-4' });
+    expect(g.posts[3]).toEqual(g.posts[0]);
+    expect(ctl.pipelineCalls).toEqual(['c1', 'c2']);
+    expect(row('c2')).toMatchObject({ posted: true });
+  });
+
+  it('a kept answer that Google then refuses for the comment itself is done: not retried, no model run', async () => {
+    g.threads = ['c1'];
+    g.plan = [QUOTA, { status: 400, reason: 'badRequest', message: "Not all comments can be replied to. Check the comment thread's canReply field." }];
+    await bootMachine();
+    await tickTo(FIRST_TICK_MS, 1);
+    await tickTo(TICK_MS, 2);
+    expect(row('c1')).toMatchObject({ posted: false, reply_text: null, user_comment: null, classification: 'POST_REFUSED' });
+
+    await tickTo(TICK_MS, 3);
+    expect(g.posts).toHaveLength(2);
+    expect(ctl.pipelineCalls).toEqual(['c1']);
+  });
+
+  it('a failed mark on a kept answer keeps it: the next tick posts it, with no model run', async () => {
+    seedOwed('c1', 'kept answer');
+    let failed = false;
+    db.fail = (r) => {
+      if (failed || !(r.method === 'PATCH' && r.params.get('posted') === 'eq.false')) return null;
+      failed = true;
+      return new Response(JSON.stringify({ message: 'synthetic' }), { status: 503 });
+    };
+    await bootMachine();
+    await tickTo(FIRST_TICK_MS, 1);
+    expect(g.posts).toHaveLength(0);
+    expect(row('c1')).toMatchObject({ posted: false, reply_text: 'kept answer' });
+
+    await tickTo(TICK_MS, 2);
+    expect(g.posts).toEqual([{ parentId: 'c1', text: 'kept answer' }]);
+    expect(ctl.pipelineCalls).toEqual([]);
+  });
+
+  it('two machines retry one kept answer at once: the claim is the lock, one reply', async () => {
+    seedOwed('c1', 'kept answer');
+    // Whichever machine reads second still sees the row as owed, as if both read before either marked.
+    const owedAtStart = { ...row('c1')! };
+    let owedReads = 0;
+    db.fail = (r) => {
+      if (r.method !== 'GET' || r.params.get('reply_text') !== 'not.is.null' || ++owedReads < 2) return null;
+      const cols = r.params.get('select')!.split(',');
+      return new Response(JSON.stringify([Object.fromEntries(cols.map((c) => [c, (owedAtStart as Record<string, unknown>)[c]]))]), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    await bootMachine();
+    await bootMachine();
+    await tickTo(FIRST_TICK_MS, 2);
+
+    expect(markReqs()).toHaveLength(2); // both tried
+    expect(g.posts).toEqual([{ parentId: 'c1', text: 'kept answer' }]);
+    expect(rowsFor('c1')).toEqual([expect.objectContaining({ posted: true, posted_youtube_id: 'posted-1' })]);
+    expect(ctl.pipelineCalls).toEqual([]);
+  });
+
+  it('the daily cap holds for kept answers: none is posted with no budget left', async () => {
+    for (let i = 0; i < 50; i++) seedPosted(`p${i}`, { video_id: `v${i + 10}`, posted_at: NOW.toISOString() });
+    seedOwed('c1', 'kept answer');
+    await bootMachine();
+    await tickTo(FIRST_TICK_MS, 1);
+    expect(g.posts).toHaveLength(0);
+    expect(row('c1')).toMatchObject({ posted: false, reply_text: 'kept answer' });
+  });
 });
 
 describe('condition 3: a crash between the mark and the post', () => {
@@ -1051,8 +1185,12 @@ describe('condition 5: no viewer or answer text, and no Google body, in the mark
     ].map(dump).join('\n');
     expect(out).not.toContain(MARKER);
     expect(out).not.toContain(GOOGLE_BODY);
-    // The mark and every release carry no viewer or answer text; only the success write stores it.
-    for (const r of db.requests.filter((q) => q.path === '/rest/v1/youtube_bot_log' && q.method !== 'GET' && !q.body.includes('posted_youtube_id'))) {
+    // The mark and every other release carry no viewer or answer text; only the success write and the owed
+    // release (the answer kept for a later tick, as the success write would keep it, issue 2328) store it.
+    const successWrite = (q: Req) => q.body.includes('posted_youtube_id');
+    const owedWrite = (q: Req) => !successWrite(q) && q.body.includes('"reply_text":"');
+    expect(db.requests.filter(owedWrite)).toHaveLength(1); // the 429 above kept its answer
+    for (const r of db.requests.filter((q) => q.path === '/rest/v1/youtube_bot_log' && q.method !== 'GET' && !successWrite(q) && !owedWrite(q))) {
       expect(r.body).not.toContain(MARKER);
     }
     expect(g.posts.length).toBeGreaterThan(3); // the paths above really ran

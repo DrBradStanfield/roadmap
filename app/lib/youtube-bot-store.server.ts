@@ -11,6 +11,7 @@ import { generateTitle } from './chat.server';
 import { COMMENT_MAX_AGE_DAYS, PLATFORM_YOUTUBE, BOT_PROFILE_ID } from './youtube-bot-config.server';
 import type { YouTubeThread } from './youtube-bot-api.server';
 import type { PipelineOutcome } from './youtube-bot-pipeline.server';
+import { claimOf, releaseOf, type Claim, type ClaimRow } from './youtube-bot-claim';
 
 // ---------------------------------------------------------------------------
 // Dedup table operations
@@ -61,25 +62,41 @@ export async function unclaimComment(commentId: string, claimRowId: number): Pro
   }
 }
 
-/** A follow-up's claim as the scan sees it (US-15 AC68): `running` = claimed with no decision recorded yet
- *  (a machine may be running it now); `done` = ended without a post, its decision recorded by finishClaim;
- *  `posted` = marked posting or posted. */
-export type FollowUpClaim = 'running' | 'done' | 'posted';
+/** A follow-up's claim as the scan sees it (US-15 AC68; the states: youtube-bot-claim.ts). */
+export type FollowUpClaim = Exclude<Claim['kind'], 'free'>;
+
+const CLAIM_COLUMNS = 'youtube_comment_id, posted, classification, reply_text';
 
 /** The bot's claims on these reply ids. Throws when unreadable, so the scan skips the thread this tick. */
 export async function readFollowUpClaims(ids: string[]): Promise<Map<string, FollowUpClaim>> {
   const out = new Map<string, FollowUpClaim>();
   if (!supabaseAdmin || ids.length === 0) return out;
-  const { data, error } = await supabaseAdmin
-    .from('youtube_bot_log')
-    .select('youtube_comment_id, posted, classification')
-    .in('youtube_comment_id', ids);
+  const { data, error } = await supabaseAdmin.from('youtube_bot_log').select(CLAIM_COLUMNS).in('youtube_comment_id', ids);
   if (error) throw error;
   for (const r of data ?? []) {
-    out.set(r.youtube_comment_id, r.posted ? 'posted' : typeof r.classification === 'string' ? 'done' : 'running');
+    const kind = claimOf(r).kind;
+    if (kind !== 'free') out.set(r.youtube_comment_id, kind);
   }
   return out;
 }
+
+/** The answers an account-wide refusal left owed (issue 2328), oldest first. Throws when unreadable. */
+export async function readOwedClaims(limit: number): Promise<OwedRow[]> {
+  if (!supabaseAdmin) return [];
+  const { data, error } = await supabaseAdmin
+    .from('youtube_bot_log')
+    .select(`id, video_id, user_channel, user_comment, router_handles, ${CLAIM_COLUMNS}`)
+    .eq('posted', false)
+    .not('reply_text', 'is', null)
+    .order('id', { ascending: true })
+    .limit(limit);
+  if (error) throw error;
+  return data ?? [];
+}
+
+export type OwedRow = ClaimRow & {
+  id: number; youtube_comment_id: string; video_id: string | null; user_channel: string | null; user_comment: string | null;
+};
 
 /** Records the decision on a kept claim that ended without a post, so the follow-up scan passes over it
  *  (US-15 AC68). Only this claim's row, and only while unposted. A failed write leaves it `running`, which
@@ -144,15 +161,16 @@ export async function markPosting(commentId: string, claimRowId: number, videoId
   return { state: data.length === 1 ? 'verified' : 'lost', token };
 }
 
-/** Undoes this machine's mark, matched by its token so it never touches a row another machine marked:
- *  `revert` leaves a plain claim (not retried), `delete` frees the comment for a later tick. */
-export async function releasePostingMark(commentId: string, claimRowId: number, token: string, how: 'revert' | 'delete'): Promise<void> {
-  if (!supabaseAdmin) return;
+/** Undoes this machine's mark, matched by its token so it never touches a row another machine marked, and
+ *  leaves the row in state `to` (releaseOf): free deletes it, done and owed update it, others write nothing. */
+export async function releasePostingMark(commentId: string, claimRowId: number, token: string, to: Claim, thread: YouTubeThread): Promise<void> {
+  const write = releaseOf(to, thread);
+  if (!supabaseAdmin || !write) return;
   const rows = supabaseAdmin.from('youtube_bot_log');
-  const { error } = how === 'delete'
+  const { error } = write === 'delete'
     ? await rows.delete().eq('id', claimRowId).eq('youtube_comment_id', commentId).eq('posted_at', token)
-    : await rows.update({ posted: false, posted_at: null, video_id: null }).eq('id', claimRowId).eq('youtube_comment_id', commentId).eq('posted_at', token);
-  if (error) reportMark(how, commentId, error);
+    : await rows.update(write).eq('id', claimRowId).eq('youtube_comment_id', commentId).eq('posted_at', token);
+  if (error) reportMark(to.kind, commentId, error);
 }
 
 interface MarkPostedParams {
