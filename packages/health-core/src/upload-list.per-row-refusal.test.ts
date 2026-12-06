@@ -181,8 +181,9 @@ describe('US-13 AC27: a blood pressure is one reading; no half is saved without 
 });
 
 // PR 2536 re-check: a copy carries its winner's refusal, however the winner was refused (left out with its pair, the
-// write's own lone-half refusal, a pair the wrong way up). The web reads the winner's words; the phone's copy row keeps
-// its copy caption alone (owner's pin, 2026-11-21).
+// write's own lone-half refusal, a pair the wrong way up). The web reads the winner's words; the phone's copy row shows
+// the same words alone, as the web's refused row (owner, 2026-12-07, reversing the caption-alone pin of 2026-11-21).
+// A copy beside a kept other half or under a Replace keeps its caption, as the web's `copy` row (upload-copy-refusal.test.ts).
 const copyCases: Array<[string, Open['files']]> = [
   ['a refused top beside a repeated bottom', [labRead('f0', { values: [...bp(400, 80), half('diastolic_bp', 80)] })]],
   ['a bottom number twice, no top', [labRead('f0', { values: [half('diastolic_bp', 80), half('diastolic_bp', 80)] })]],
@@ -203,13 +204,19 @@ describe('US-13 AC27: a copy of a refused reading', () => {
     for (const r of copied) expect(r.error, r.key).toBe(PRESSURE_NEEDS_BOTH);
   });
 
-  it.each([...copyCases, ['a repeated bottom beside a refused Replace of a held lone top (R1)', []] as [string, Open['files']]])('%s: on the phone each copy shows its copy caption and no error', (name, files) => {
+  it.each([...copyCases, ['a repeated bottom beside a refused Replace of a held lone top (R1)', []] as [string, Open['files']]])('%s: on the phone each copy shows the web\'s error words alone (owner, 2026-12-07)', (name, files) => {
     const record = files.length ? EMPTY : recordWith([{ kind: 'measurement', metricType: 'systolic_bp', value: 130 }]);
     const s = files.length ? open(files)
       : chose(open([labRead('f0', { values: [...bp(400, 80), half('diastolic_bp', 80)] })]), { replace: 'v0', correctsId: record.measurements[0].id });
-    const rows = phoneRows(see(s, record).view).filter((r) => r.copy !== null);
+    const { view, list } = see(s, record);
+    const copied = copies(s);
+    const rows = phoneRows(view).filter((r) => copied.has(`${r.fileId}:${r.ref}`));
     expect(rows.length, name).toBeGreaterThan(0);
-    for (const r of rows) expect([r.ref, r.copy, r.error]).toEqual([r.ref, NOT_SAVED_TEXT.sameDay, null]);
+    for (const r of rows) {
+      const web = list.rows.find((x) => x.fileId === r.fileId && x.ref === r.ref)!;
+      expect([r.ref, r.copy, r.error]).toEqual([r.ref, null, PRESSURE_NEEDS_BOTH]);
+      expect(r.error, `${r.ref}: the web's words`).toBe(web.error);
+    }
   });
 
   it.each<[string, Open['files']]>([
