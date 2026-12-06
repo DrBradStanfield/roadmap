@@ -121,9 +121,22 @@ describe('runGate: one command, both routers, four interleaved arms each (US-15 
       expect(await run(61, 55)).toBe(0);
       expect(await run(61, 54)).toBe(1);
       expect(await run(61, 56, 'supplement')).toBe(1);
+      // Another category is refused before any paid arm runs.
+      const other = fake(() => 61);
+      expect(await runGate(['--category', 'supplement', '--baseline', file], other.runArm, () => {})).toBe(1);
+      expect(other.calls).toHaveLength(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('stops at the first arm with an API error, saving nothing', async () => {
+    const calls: string[][] = [];
+    const lines: string[] = [];
+    const runArm = async (args: string[]) => { calls.push(args); return SUMMARY(55).replace('apiErrors=0', calls.length === 2 ? 'apiErrors=1' : 'apiErrors=0'); };
+    expect(await runGate(['--category', 'pin', '--save', join(tmpdir(), 'router-gate-never.json')], runArm, l => lines.push(l))).toBe(1);
+    expect(calls).toHaveLength(2);
+    expect(lines.join('\n')).toMatch(/REVERT: 1 API errors in arm 1 youtube/);
   });
 
   it('refuses a command with no --category, or with neither --save nor --baseline, before any arm runs', async () => {

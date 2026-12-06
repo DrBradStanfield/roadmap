@@ -141,8 +141,7 @@ describe('US-15 AC100: ACCOUNT names discount codes', () => {
     const account = read('app/lib/chat-classifier-prompt.md').split('\n').find(l => l.trim().startsWith('ACCOUNT'));
     expect(account).toMatch(/billing, discount codes, account access$/);
     const fixtures = JSON.parse(read('tools/test-queries.json')) as { query: string; expected_classification?: string; source?: string }[];
-    const discount = fixtures.filter(f => f.source === 'chat-health-2026-W49' && f.expected_classification);
+    const discount = fixtures.filter(f => /introductory 10% off/.test(f.query));
     expect(discount.map(f => f.expected_classification)).toEqual(['ACCOUNT']);
-    expect(discount[0].query).toMatch(/10%/);
   });
 });
