@@ -3,6 +3,7 @@
 // throw. And the hashed bridge file holds each contract door's wire, so a wire change moves the id.
 // US-25 AC50 (I-10 step 3): the shared upload's five sync doors answer it too, a refusal in its words.
 // US-25 AC51 (I-10 step 4): the upload's Promise doors and the settle doors, at the end of the file.
+// US-25 AC53 (I-10 step 5b): cloudErase too; settledJson is the one door outside.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -114,13 +115,17 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(call(engine.uploadUsageJson, [42])).toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: "TypeError: uploadUsageJson: stateJson is not the contract's type" });
   });
 
-  // US-25 AC52 (I-10 step 5a): every door, sync or Promise, contract or optional, answers the
-  // envelope but two. settledJson: its text already is the settle doors' envelope (AC51), so it
-  // reads one, never wraps one. cloudErase: a test fixture outside this change reads its resolved
-  // text as JSON (lead I-10 step 5b moves it, and the bridge id with it).
-  it('every door answers the envelope but settledJson and cloudErase', () => {
-    const outside = (Object.entries(DOORS) as [string, Door][]).filter(([, door]) => !door.envelope).map(([name]) => name);
-    expect(outside.sort()).toEqual(['cloudErase', 'settledJson']);
+  // US-25 AC53 (I-10 step 5b, the last): every door, sync, Promise or settle, contract or optional,
+  // answers the envelope but one. settledJson: its text already is the settle doors' envelope
+  // (AC51), so it reads one, never wraps one. And no door escapes the list: every function the
+  // app's HealthEngine holds is a contract door, so none answers outside the envelope unlisted.
+  it('every door answers the envelope but settledJson, and the app reaches no door outside the list', () => {
+    const doors = Object.entries(DOORS) as [string, Door][];
+    expect(doors.filter(([, door]) => !door.envelope).map(([name]) => name)).toEqual(['settledJson']);
+    // Each envelope door the app holds is the wrapped one, never entry.ts's plain door.
+    expect(doors.filter(([name, door]) => door.envelope && engine[name] === (entry as Record<string, unknown>)[name]).map(([name]) => name)).toEqual([]);
+    const held = Object.entries(engine).filter(([, value]) => typeof value === 'function').map(([name]) => name);
+    expect(held.filter((name) => !(name in DOORS))).toEqual([]);
   });
 
   it('failureOf: a Refusal keeps its reason, words and row; a thrown non-Error is still a failure; it never throws', () => {
@@ -218,7 +223,11 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(app.erasePhoneJson('[]', null, NOW, 'phone')).toEqual({ ok: true, value: '' });
     await new Promise((r) => setTimeout(r, 0)); // JavaScriptCore runs the settle's work before the call returns; Node, a tick later
     expect(JSON.parse(app.settledJson() as unknown as string)).toEqual({ kind: 'refused', ok: false, reason: 'invalid-record', message: 'This file is not a health record.' });
-  }, 60_000);
+    // US-25 AC53: cloudErase resolves the envelope, its value the erase's answer (no cloud open: not
+    // erased, nothing changed); it never rejects. A wrong-typed call: cloud-door-envelope.test.ts.
+    const erase = await (app.cloudErase(null, NOW) as unknown as Promise<{ ok: boolean; value?: string }>);
+    expect(erase).toEqual({ ok: true, value: expect.any(String) });
+    expect(JSON.parse(erase.value!)).toEqual({ success: false, error: expect.any(String), chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null, erased: false, view: null });  }, 60_000);
 });
 
 // US-25 AC51 (I-10 step 4): the upload's Promise doors and the settle doors answer the envelope. A

@@ -270,6 +270,7 @@ export const DOORS = {
   },
   cloudErase: {
     kind: 'promise',
+    envelope: true,
     args: [['historyText', nullableText], ['nowIso', text], ['keepChat', maybeCallback]],
     returns: "Promise of JSON",
   },

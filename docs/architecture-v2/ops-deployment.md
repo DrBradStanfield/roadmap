@@ -1,6 +1,6 @@
 ---
 title: Roadmap Ops and Deployment
-artifact: https://claude.ai/artifact/LBQvg6SDSgbd9n1LGmGFUU
+artifact: https://claude.ai/artifact/NiD4fchZxyjLUHY272TYBq
 ---
 
 # Ops

@@ -376,8 +376,8 @@ actor HealthEngine {
 
     /// Waits for a Promise (or takes a plain value) and answers what `read` makes of it. A Promise
     /// door marked `envelope` resolves `{ok: true, value}`, read here, or its failure, thrown as
-    /// `EngineError(failure)`, and never rejects (US-25 AC51). Only `cloudErase`, outside the envelope
-    /// until I-10 step 5b, still rejects, with a plain Error: `callFailed` with its message.
+    /// `EngineError(failure)`, and never rejects (US-25 AC51); since AC53 every Promise door does. A
+    /// rejection is kept as a fault, `callFailed` with its message, so a door that breaks that never hangs Swift.
     func settle<T: Sendable>(_ value: JSValue, read: @escaping (JSValue) throws -> T) async throws -> T {
         checkJSThread()
         return try await withCheckedThrowingContinuation { (done: CheckedContinuation<T, Error>) in

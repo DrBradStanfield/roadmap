@@ -1,6 +1,6 @@
 {
   "about": "Generated from ios/engine/contract.ts (npx tsx ios/scripts/gen-contract.ts): the bridge, neutral, for each platform's generator.",
-  "bridge": "a72f97e54019285a",
+  "bridge": "3b90ccc3e0a1b1ec",
   "natives": [
     "http",
     "cancelHttp",
@@ -243,6 +243,7 @@
     },
     "cloudErase": {
       "kind": "promise",
+      "envelope": true,
       "args": [
         {
           "name": "historyText",

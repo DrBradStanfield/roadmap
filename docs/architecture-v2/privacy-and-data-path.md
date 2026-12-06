@@ -1,6 +1,6 @@
 ---
 title: Roadmap Privacy and Data Path
-artifact: https://claude.ai/artifact/PAYdAiwrtZoGeYyLemfcAs
+artifact: https://claude.ai/artifact/HwAaG9EB4gkGpoxSpz2bzx
 ---
 
 # Privacy & data path
