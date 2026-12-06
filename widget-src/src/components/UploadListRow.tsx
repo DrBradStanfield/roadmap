@@ -7,8 +7,10 @@ import type { CellUnit } from '@roadmap/health-core/cell-unit';
 import type { ChoiceChange } from '@roadmap/health-core/upload-choices';
 import type { ListRow } from '@roadmap/health-core/upload-list';
 import type { LpaUnit, MetricType } from '@roadmap/health-core/units';
+import { typedFieldOf } from '@roadmap/health-core/typed-number';
 import { REVIEW_CELL_TEXT } from '@roadmap/health-core/upload-text';
 import { describedBy } from '../lib/aria';
+import { refuseTypedPast } from '../lib/blood-test-cell';
 import { rowLabelledBy, type ListNameIds } from '../lib/upload-list-names';
 import { LpaUnitControl } from './LpaUnitControl';
 import { insertedText } from './NumericInputCell';
@@ -97,6 +99,8 @@ export function UploadListRow({ row, value, draftLabel, hidden, editable, on, na
             aria-describedby={describedBy(unitId, row.printed && printedId, caption && captionId, row.reasons.length > 0 && reasonsId, row.error && errorId)}
             data-at={row.key}
             onChange={(e) => type(e.target.value)}
+            // A blood pressure row takes a whole mmHg, as the other pressure boxes do: a decimal mark typed is refused (US-02 AC20).
+            onBeforeInput={metric && typedFieldOf(metric) === 'pressure' ? refuseTypedPast('pressure') : undefined}
             {...insertedText(value, type)}
             onBlur={on.commit}
             onKeyDown={draftKeys(on)}

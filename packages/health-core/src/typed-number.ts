@@ -19,6 +19,15 @@ export const TYPED_NUMBER_FIELDS = {
 
 export type TypedNumberField = keyof typeof TYPED_NUMBER_FIELDS;
 
+/** The box a measurement's number is typed in: a blood pressure half in the pressure box, any other in the value box. */
+export const typedFieldOf = (metric: string): TypedNumberField =>
+  (metric === 'systolic_bp' || metric === 'diastolic_bp' ? 'pressure' : 'value');
+
+/** A stated number as its box would hold it (US-02 AC21): a whole-number box's rounded, halves up (`Math.round`, as every
+ *  screen shows a blood pressure, US-75 AC4), so 120.5 is 121; any other as stated. */
+export const asTyped = (metric: string, n: number): number =>
+  (TYPED_NUMBER_FIELDS[typedFieldOf(metric)].decimals === 0 ? Math.round(n) : n);
+
 /** Whether `text` fits `field` as typed: digits, at most one decimal mark of either kind
  *  (none where the field has no decimals), and no more digits or value than it holds. An
  *  Arabic or Persian keypad's digits and decimal mark count as the reader maps them

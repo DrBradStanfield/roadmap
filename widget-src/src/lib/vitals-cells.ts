@@ -3,26 +3,26 @@
 // saves together or not at all.
 
 import { type UnitSystem, toCanonicalValue } from '@roadmap/health-core/units';
-import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { pressureInverted } from '@roadmap/health-core/validation';
 import { readTypedValue, validateTypedValue } from './blood-test-cell';
 
 // ── Blood-pressure helpers (atomic sys+dia pair) ─────────────────────────
 // BP is a two-field value: a save must commit systolic AND diastolic together
-// or neither. These ranges gate the commit, so a half-entered pair never lands.
-const BP_SYS_MIN = 60, BP_SYS_MAX = 250;
-const BP_DIA_MIN = 40, BP_DIA_MAX = 150;
+// or neither.
 
-/** True only when both fields hold a valid, in-physiological-range number,
- *  the right way up (US-02 AC8) — the gate that stops a commit from saving a
- *  half-entered or swapped BP pair. */
-export function bpPairReady(sys: string, dia: string): boolean {
-  const s = parseLocalisedNumber(sys);
-  const d = parseLocalisedNumber(dia);
-  return (
-    s != null && s >= BP_SYS_MIN && s <= BP_SYS_MAX &&
-    d != null && d >= BP_DIA_MIN && d <= BP_DIA_MAX && s > d
-  );
+/** Both halves as a commit saves them, or null: each a number its cell shows
+ *  no error for (`validateTypedValue`: in range, a whole mmHg, US-02 AC20), the
+ *  right way up (US-02 AC8) — the gate that stops a commit from saving a
+ *  half-entered, swapped or refused BP pair. */
+function bpPairOf(sys: string, dia: string): { systolic_bp: number; diastolic_bp: number } | null {
+  const read = (metric: 'systolic_bp' | 'diastolic_bp', text: string) =>
+    (validateTypedValue(metric, text, 'si').error ? undefined : readTypedValue(metric, text, 'si'));
+  const s = read('systolic_bp', sys), d = read('diastolic_bp', dia);
+  return s !== undefined && d !== undefined && !pressureInverted(s, d) ? { systolic_bp: s, diastolic_bp: d } : null;
 }
+
+/** Whether the pair can be saved as it stands (`bpPairOf`). */
+export const bpPairReady = (sys: string, dia: string): boolean => bpPairOf(sys, dia) !== null;
 
 /** What is typed in a vitals cell: a weight, a waist, or one half of a
  *  blood pressure (sys and dia share one cell). */
@@ -49,10 +49,9 @@ export function vitalsCellsOf(
   }
   const { sys = '', dia = '' } = typed;
   if (sys || dia) {
-    const ok = bpPairReady(sys, dia);
     // One half typed, and in range: its own error, if any, is said first.
     const lone = (!sys || !dia) && !validateTypedValue(sys ? 'systolic_bp' : 'diastolic_bp', sys || dia, 'si').error;
-    cells.push({ keys: ['sys', 'dia'], values: ok ? { systolic_bp: parseLocalisedNumber(sys)!, diastolic_bp: parseLocalisedNumber(dia)! } : null, ...(lone ? { lone } : {}) });
+    cells.push({ keys: ['sys', 'dia'], values: bpPairOf(sys, dia), ...(lone ? { lone } : {}) });
   }
   return cells;
 }

@@ -90,6 +90,17 @@ describe('US-67 AC4: blood pressure is a pair, both or neither', () => {
     expect(apply(metric(), 'review', [field('systolicBp', 80, 'mmHg'), field('diastolicBp', 120, 'mmHg')]).ok).toBe(false);
   });
 
+  // US-02 AC21: a stated fraction is rounded to the whole mmHg, halves up, so the banner's number is the saved one.
+  // Before, the banner said 121/80 and the record held 120.5. A pair that rounds out of range is refused as before.
+  it('US-02 AC21: a stated 120.5/80.4 is saved and named as 121/80', () => {
+    const edits = [field('systolicBp', 120.5, 'mmHg'), field('diastolicBp', 80.4, 'mmHg')];
+    expect(preview(metric(), edits).review!.lines.map((l) => l.text)).toEqual(['Blood pressure 121/80 mmHg on 1 Oct']);
+    const file = saved(metric(), 'review', edits);
+    expect([...active(file, 'systolic_bp'), ...active(file, 'diastolic_bp')].map((r) => r.value)).toEqual([121, 80]);
+    expect(apply(metric(), 'review', [field('systolicBp', 250.5, 'mmHg'), field('diastolicBp', 80, 'mmHg')]).ok).toBe(false);
+    expect(saved(metric(), 'review', [field('systolicBp', 250.4, 'mmHg'), field('diastolicBp', 80, 'mmHg')]).measurements.map((r) => r.value)).toContain(250);
+  });
+
   it('US-67 AC4: a held pair becomes a correction, named in the banner', () => {
     const held = saved(metric(), 'review', [field('systolicBp', 120, 'mmHg'), field('diastolicBp', 80, 'mmHg')]);
     const edits = [field('systolicBp', 128, 'mmHg'), field('diastolicBp', 82, 'mmHg')];
