@@ -33,6 +33,12 @@ function typeKey(key: string, char: string): boolean {
 }
 
 describe('US-02 AC20: the upload review\'s blood pressure row takes a whole mmHg', () => {
+  it('a blood pressure row opens the number keypad, as the other pressure boxes do; a waist row the decimal one', () => {
+    read();
+    openAll();
+    expect([input('f0:v0').inputMode, input('f0:v1').inputMode, input('f0:v2').inputMode]).toEqual(['numeric', 'numeric', 'decimal']);
+  });
+
   it('a decimal mark typed into a blood pressure row is refused; a waist row still takes one', () => {
     read();
     openAll();

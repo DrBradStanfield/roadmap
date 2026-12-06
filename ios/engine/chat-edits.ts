@@ -232,9 +232,12 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], invalid: string[],
       const [sys, dia] = held.map(shownRow);
       const hidden = held.some((row) => row && !shownRow(row));
       // A pair the day holds as its boxes show it is no change: a stored 120.5 restated as 120.5 or 121 (US-02 AC21).
-      if (!hidden && sys && dia && sameAsTyped('systolic_bp', sys.value, pair.systolic) && sameAsTyped('diastolic_bp', dia.value, pair.diastolic)) continue;
+      // A half that is the same as its box shows it goes as stored, so the write leaves that row alone.
+      const [systolic, diastolic] = [sys && sameAsTyped('systolic_bp', sys.value, pair.systolic) ? sys.value : pair.systolic,
+        dia && sameAsTyped('diastolic_bp', dia.value, pair.diastolic) ? dia.value : pair.diastolic];
+      if (!hidden && systolic === sys?.value && diastolic === dia?.value) continue;
       const result = applyPressure(next, {
-        kind: 'bloodPressure', systolic: pair.systolic, diastolic: pair.diastolic, day,
+        kind: 'bloodPressure', systolic, diastolic, day,
         replace: true, seenIds: held.flatMap((row) => (row ? [row.id] : [])),
       }, now);
       if (!result.ok) return refuse(result.message === PRESSURE_ORDER ? PRESSURE_ORDER : `Blood pressure on ${dayText(day, today)} could not be saved.`);

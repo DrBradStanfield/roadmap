@@ -41,6 +41,11 @@ describe('US-02 AC20, AC21: a blood pressure fraction, door by door', () => {
     ['a paste of "120."', 'take', () => pressureBoxText('', '120.'), '120'],
     ['a paste of "1,000" (thousands) is refused, never read as 1', 'refuse', () => pressureBoxText('', '1,000'), ''],
     ['a paste of "abc" over "120" keeps "120"', 'refuse', () => pressureBoxText('120', 'abc'), '120'],
+    ['a paste of spaces over "120" keeps "120"', 'refuse', () => pressureBoxText('120', '   '), '120'],
+    ['a paste of "1.000" (thousands) is refused, never read as 1', 'refuse', () => pressureBoxText('', '1.000'), ''],
+    ['a paste of "12.000"', 'refuse', () => pressureBoxText('', '12.000'), ''],
+    ['a paste of "100.000"', 'refuse', () => pressureBoxText('', '100.000'), ''],
+    ['a paste of "120.00" is 120', 'take', () => pressureBoxText('', '120.00'), '120'],
     ['emptying a box by key is still a change', 'take', () => pressureBoxText('120', ''), ''],
     // A box prefilled from a stored fraction opens on the whole mmHg, never on a number it refuses.
     ['the widget\'s and the value page\'s prefill of a stored 120.5', 'round', () => typedText('systolic_bp', 120.5), '121'],

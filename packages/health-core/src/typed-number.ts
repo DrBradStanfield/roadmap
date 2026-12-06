@@ -60,11 +60,11 @@ export function refusesTypedChange(field: TypedNumberField, old: string, next: s
  *  with everything but its digits and decimal marks removed ("120 mmHg" is "120"), or `old` when that breaks the
  *  pressure rule ("120.5", "120,5", "1205"): the change is refused as a typed key is, and no words are shown. */
 export function pressureBoxText(old: string, next: string): string {
-  // A decimal mark followed only by zeros changes no number ("120.0", "120,00", "120."), so it goes; ",000" may group
-  // thousands ("1,000"), so it stays and is refused.
-  const cleaned = asciiDigits(next).replace(/[^0-9.,]/g, '').replace(/(?:\.0*|,(?!000$)0*)$/, '');
-  // Text with no number in it ("abc" pasted over "120") changes nothing; emptying the box is still a change.
-  if (cleaned === '' && next.trim() !== '') return old;
+  // A decimal mark followed only by zeros changes no number ("120.0", "120,00", "120."), so it goes; either mark before
+  // exactly three zeros may group thousands ("1,000", "1.000"), so it stays and is refused.
+  const cleaned = asciiDigits(next).replace(/[^0-9.,]/g, '').replace(/[.,](?!000$)0*$/, '');
+  // Text with no number in it ("abc" or spaces pasted over "120") changes nothing; emptying the box is still a change.
+  if (cleaned === '' && next !== '') return old;
   return refusesTypedChange('pressure', old, cleaned) ? old : cleaned;
 }
 
