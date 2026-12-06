@@ -5,6 +5,7 @@
 import { WITH_RESOLVERS_PREFIX } from './promise-with-resolvers'; // must precede pdfjs-dist
 import * as pdfjsLib from 'pdfjs-dist';
 import workerCode from 'pdfjs-dist/build/pdf.worker.min.mjs?raw';
+import type { PdfFragment } from '@roadmap/health-core/pdf-layout';
 
 // Inline the pdf.js worker as a blob URL so it works from any CDN origin.
 // The ?raw import inlines the worker source at build time.
@@ -26,6 +27,22 @@ export interface PdfReadRules {
   /** A text page's characters, its label included (AC13). */
   maxPageChars: number;
   cutText: (text: string, max: number) => string;
+  /** A text page as today's text with some spaces made TABs or line breaks (rows and columns kept); null when it cannot keep today's order (AC35). */
+  layoutPage: (fragments: PdfFragment[]) => string | null;
+}
+
+/** A pdf.js text run: transform [a, b, c, d, x, y] in PDF user space. */
+interface TextRun { str?: string; transform?: number[]; width?: number; height?: number }
+
+/** pdf.js's runs as positioned fragments; null when a run with text has no position to place it by. */
+function fragmentsOf(runs: TextRun[]): PdfFragment[] | null {
+  const fragments: PdfFragment[] = [];
+  for (const { str, transform: t, width, height } of runs) {
+    if (!str) continue;
+    if (!t) return null;
+    fragments.push({ text: str, x: t[4], y: t[5], width: width ?? 0, height: height || Math.hypot(t[2], t[3]), angle: (Math.atan2(t[1], t[0]) * 180) / Math.PI });
+  }
+  return fragments;
 }
 
 export interface PageContent {
@@ -54,7 +71,7 @@ export async function extractFromPdf(file: File, rules: PdfReadRules, signal?: A
   }
 }
 
-async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars, cutText }: PdfReadRules): Promise<{ pages: PageContent[]; truncated: boolean }> {
+async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars, cutText, layoutPage }: PdfReadRules): Promise<{ pages: PageContent[]; truncated: boolean }> {
   const pageCount = Math.min(pdf.numPages, maxPages);
   const pages: PageContent[] = [];
   let cut = false;
@@ -62,14 +79,13 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars,
   for (let i = 1; i <= pageCount; i++) {
     const page = await pdf.getPage(i);
 
-    // Try text extraction first
-    const textContent = await page.getTextContent();
-    const text = (textContent.items as Array<{ str?: string }>)
-      .map(item => item.str || '')
-      .join(' ')
-      .trim();
-
-    if (text.length > TEXT_THRESHOLD) {
+    // Try text extraction first. Text or scan is decided on the runs joined by spaces, as before AC35,
+    // and it is sent as that joined text whenever the layout gives none (AC35).
+    const runs = (await page.getTextContent()).items as TextRun[];
+    const joined = runs.map(run => run.str || '').join(' ').trim();
+    if (joined.length > TEXT_THRESHOLD) {
+      const fragments = fragmentsOf(runs);
+      const text = (fragments && layoutPage(fragments)) || joined;
       const label = `[Page ${i}/${pdf.numPages}]\n`;
       const kept = cutText(text, maxPageChars - label.length);
       cut ||= kept.length < text.length;
