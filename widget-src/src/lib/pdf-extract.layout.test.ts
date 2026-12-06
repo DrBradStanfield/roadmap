@@ -37,7 +37,8 @@ describe('US-12 AC35: the sample lab report keeps its rows and columns', () => {
       expect(lines, r.name).toContain([r.name, r.value, ...(r.flag ? [r.flag] : []), r.unit, r.range].join('\t'));
     }
     for (const [label, value] of [['Patient', REPORT.patient], ['Collected', REPORT.collected], ['Reported', REPORT.reported], ['Lab number', REPORT.labNumber]]) {
-      expect(lines, label).toContain(`${label}\t${value}`);
+      // Two label columns share each line: each label's next cell is its value.
+      expect(lines.some(l => `${l}\t`.includes(`${label}\t${value}\t`)), label).toBe(true);
     }
   });
 });

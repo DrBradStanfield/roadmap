@@ -4,7 +4,7 @@
  * (US-12 AC9, AC13, AC33, AC35).
  */
 import { IMPORT_LIMITS } from '@roadmap/health-core/import-hints';
-import { dropRepeatedLines, layoutPdfPage } from '@roadmap/health-core/pdf-layout';
+import { layoutPdfPage } from '@roadmap/health-core/pdf-layout';
 import { cutText } from './cut-text';
 import type { PdfReadRules } from './pdf-extract';
 
@@ -13,5 +13,4 @@ export const PDF_READ_RULES: PdfReadRules = {
   maxPageChars: IMPORT_LIMITS.websiteTextPageChars,
   cutText,
   layoutPage: layoutPdfPage,
-  dropRepeated: dropRepeatedLines,
 };

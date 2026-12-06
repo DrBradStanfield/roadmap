@@ -1,7 +1,8 @@
 /**
  * US-12 AC13: a PDF page's text past the server's text-page cap is cut at a
  * space and marked truncated, so one dense page never fails a whole batch.
- * US-12 AC35: the text sent keeps the page's rows and columns.
+ * US-12 AC35: the text sent keeps the page's rows and columns, and loses nothing: a page the
+ * layout cannot keep lossless goes as the old joined text.
  * pdf.js is faked: only getTextContent matters for a text page.
  */
 import { describe, it, expect, vi } from 'vitest';
@@ -35,13 +36,17 @@ describe('US-12 AC13: extractFromPdf cuts a page past the text-page cap', () => 
       truncated: false,
     });
   });
-  it('drops a header repeated on each page after the first, and labels each page (AC35)', async () => {
-    const page = (row: Run[]) => [at('Example Pathology: cumulative report', 72, 780), ...row];
-    doc.pages = [page([at('Sodium', 72, 700), at('139 mmol/L', 200, 700)]), page([at('Potassium', 72, 700), at('4.1 mmol/L', 200, 700)])];
-    expect((await extractFromPdf(new File([], 'b.pdf'))).pages).toEqual([
-      { type: 'text', content: '[Page 1/2]\nExample Pathology: cumulative report\nSodium\t139 mmol/L' },
-      { type: 'text', content: '[Page 2/2]\nPotassium\t4.1 mmol/L' },
-    ]);
+  it('keeps every line on every page: a header and a result repeated across visits are never dropped (AC35)', async () => {
+    const visit = (date: string) => ['Northside Lab', `Collected: ${date}`, 'Creatinine: 81 umol/L (60-110)'].map((t, k) => at(t, 40, 760 - 14 * k));
+    doc.pages = [visit('01/02/2025'), visit('03/08/2025'), visit('05/01/2026')];
+    expect((await extractFromPdf(new File([], 'b.pdf'))).pages.map(p => p.content)).toEqual(['01/02/2025', '03/08/2025', '05/01/2026'].map((d, k) =>
+      `[Page ${k + 1}/3]\nNorthside Lab\nCollected: ${d}\nCreatinine: 81 umol/L (60-110)`));
+  });
+  it('keeps qualitative rows after a cover page, on each page they print (AC35)', async () => {
+    const results = [['HIV Ab', 'Not detected'], ['Hep B sAg', 'Negative'], ['Culture', 'No growth']].flatMap(([n, v], k) => [at(n, 40, 700 - 14 * k), at(v, 200, 700 - 14 * k)]);
+    doc.pages = [[at('Cover letter: your results follow on the next pages', 40, 700)], results, results];
+    const sent = (await extractFromPdf(new File([], 'q.pdf'))).pages.map(p => p.content);
+    expect(sent.slice(1)).toEqual(['[Page 2/3]', '[Page 3/3]'].map(label => `${label}\nHIV Ab\tNot detected\nHep B sAg\tNegative\nCulture\tNo growth`));
   });
   it('decides text or scan on the runs joined by spaces, as before AC35', async () => {
     // pdf.js sends the spaces between cells as runs of their own: joined, 54 characters, a text page; laid out, 38.
@@ -51,9 +56,21 @@ describe('US-12 AC13: extractFromPdf cuts a page past the text-page cap', () => 
       { type: 'text', content: '[Page 1/1]\nHaemoglobin (Hb)\t128\tg/L\t115 - 165\t131' },
     ]);
   });
-  it('places only runs with a position: marked content (no transform) adds nothing (AC35)', async () => {
-    doc.pages = [[at('Ferritin', 72, 700), { str: 'unplaced text with no transform at all' }, at('85 ug/L (30 - 400)', 200, 700)]];
-    expect((await extractFromPdf(new File([], 'd.pdf'))).pages).toEqual([{ type: 'text', content: '[Page 1/1]\nFerritin\t85 ug/L (30 - 400)' }]);
+  /** pdf.js runs the layout must not regroup: each page goes as the old join, byte for byte. */
+  const lean = (str: string, x: number, y: number, deg: number): Run => {
+    const r = (deg * Math.PI) / 180;
+    return { str, transform: [10 * Math.cos(r), 10 * Math.sin(r), -10 * Math.sin(r), 10 * Math.cos(r), x, y], width: str.length * 5, height: 10 };
+  };
+  const SKEWED = [['Sodium', '140', 'mmol/L'], ['Potassium', '4.1', 'mmol/L'], ['Chloride', '104', 'mmol/L']]
+    .flatMap((row, i) => row.map((c, k) => { const x = [40, 340, 400][k]; return lean(c, x, 700 - 12 * i - (x - 40) * Math.tan(1.5 * Math.PI / 180), -1.5); }));
+  it.each([
+    { name: 'a text layer leaning 1.5° (an OCR\'d scan)', runs: SKEWED },
+    { name: 'a portrait header above a table turned 90°', runs: [at('Patient: Jane Example DOB 01/01/1960', 40, 780), ...Array.from({ length: 4 }, (_, i) => [lean('Haemoglobin', 100 + 14 * i, 100, 90), lean(String(130 + i), 100 + 14 * i, 300, 90)]).flat()] },
+    { name: 'a run with no width', runs: [at('Sodium', 40, 700), { ...at('140', 200, 700), width: 0 }, at('mmol/L', 260, 700), at('135 - 145', 330, 700), at('reference interval for adults', 420, 700)] },
+    { name: 'a run with text and no transform', runs: [at('Ferritin', 72, 700), { str: 'unplaced text with no transform at all' }, at('85 ug/L (30 - 400)', 200, 700)] },
+  ])('sends the old joined text when the page is not clean: $name (AC35)', async ({ runs }) => {
+    doc.pages = [runs];
+    expect((await extractFromPdf(new File([], 'u.pdf'))).pages).toEqual([{ type: 'text', content: `[Page 1/1]\n${runs.map(r => r.str).join(' ').trim()}` }]);
   });
   it('cuts a page past the cap at a line end, within the cap, and marks it truncated', async () => {
     doc.pages = [Array.from({ length: 8000 }, (_, k) => at('Ferritin 85 ug/L', 72, 100_000 - 12 * k))];
