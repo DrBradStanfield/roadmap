@@ -55,7 +55,7 @@ if (host === "localhost") {
 //    final RR7 upload pass too.
 //
 // .env is .dockerignore'd, so on Fly these all arrive via build args / a build
-// secret, never from a copied .env. See CLAUDE.md Sentry + Deploy Workflow.
+// secret, never from a copied .env. See docs/deploy-runbook.md § Deploy Workflow (step 6, the Fly flags).
 const hasSentryUpload = !!process.env.SENTRY_AUTH_TOKEN;
 const sentryConfig: SentryReactRouterBuildOptions = {
   org: process.env.SENTRY_ORG,

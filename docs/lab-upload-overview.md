@@ -160,7 +160,7 @@ Anything outside this list goes to `additionalValues` (unified) or `unrecognized
 3. Use the **collection date**, not the print/report date
 4. Ambiguous dates: `DD/MM/YYYY` for non-US labs, else low confidence
 5. Uncertain values → `confidence: "low"` + a `question` string
-6. Units **as printed**: beside the result, else the row's own reference range, else the column header; never converted or relabelled; empty when none is printed (US-21 AC7)
+6. Units **as printed**: beside the result, else the row's own reference range, else the column header; never converted or relabelled; empty when none is printed (US-21 AC7); a text page that holds TABs is read as one printed row per line, a TAB between columns, a column's header above the first row or on an earlier page (US-12 AC35, its own line after the numbered rules)
 
 ### Output schema (after server-side unit resolution)
 

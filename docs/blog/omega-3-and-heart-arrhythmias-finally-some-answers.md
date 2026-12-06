@@ -60,7 +60,7 @@ So, is there a benefit? Yes, probably. That 2024 meta-analysis found about 11 pe
 
 But then we need to balance it on the risks of atrial fibrillation. Like I mentioned at the start of this article, the risk depends on who you are. Let me explain. And then at the end, I'll explain how my advice to my patients in the clinic has changed based on this new review.
 
-This table from the review sums it up. High-school me would be appalled at how excited I get about a well-organised table. It splits people into three groups: the general population, people at high risk of heart disease, and people at high risk who already have atrial fibrillation. And for each group, it looks at doses under and over 1,500 milligrams a day. Let's start with people at high risk. [1]
+This table from the review sums it up. It splits people into three groups: the general population, people at high risk of heart disease, and people at high risk who already have atrial fibrillation. And for each group, it looks at doses under and over 1,500 milligrams a day. Let's start with people at high risk. [1]
 
 The meta-analysis behind this review pooled 35 trials and over 114,000 people. In people at high risk of heart disease taking more than 1,500 milligrams a day, atrial fibrillation was 43 percent higher. In real numbers, that's about 1 extra case for every 125 people over roughly two years. But in high-risk people taking only about 800 milligrams, there was no significant increase. In the table, that's "unlikely" under 1,500, and "possibly yes" over it. [4] [1]
 
