@@ -387,7 +387,7 @@ jobs:
       - name: Typecheck (widget-src + health-core + server + iPhone engine)
         run: npm run typecheck:all
 
-      - name: Build widget bundles (main v2 + upload + side bundles)
+      - name: Build widget bundles (main v2 and its lazy chunks + chat and widgets side bundles)
         run: |
           npm run build:shopify-prod
           npm run build:widget
