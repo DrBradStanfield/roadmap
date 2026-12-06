@@ -819,3 +819,7 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W49,prs_merged,215,241,-11,github,"opened->merged, PRs merged in the 7d window; 178 Brad / 37 contributor; 0 bot/engine-release PRs left out"
 2026-W49,pr_cycle_time_median_h,0.4,0.5,-20,github,"2 merged PRs open >7d, longest 244.5h; 3 open PRs >7d now"
 2026-W49,pr_cycle_time_p90_h,61.8,127.7,-52,github,"nearest-rank p90"
+2026-W49,mutation_score_calculations,92.8,92.5,0,stryker,"337 killed, 26 open; 9 genuinely new vs baseline 02ae5f5, none on lines changed this week (210, 223, 250, 281, 294). Run needed suggestions-order.test.ts excluded (reads mutated source; dry run aborts)"
+2026-W49,mutation_score_suggestions,91.3,90.3,1,stryker,"family of 7 files (split 12-04); 1308 of 1433; 121 survived, 4 nocov; lipids 86.2% (74 survivors); 172 'new' across all files = 110 moved by splits + 62 genuinely new (40 in suggestions*)"
+2026-W49,mutation_score_units,96.1,94.0,2,stryker,"family of 4 files; 446 of 464 incl. 32 timeouts; 18 survived; 6 genuinely new (units-locale :44 detectUnitSystem 4, touched 11-30 by 5242cfd)"
+2026-W49,mutation_score_merge,94.6,93.0,2,stryker,"merge.ts + merge-rows.ts + merge-fields.ts (added by PR 2478); 468 of 495; 7 genuinely new: merge-rows :28 slotKeeps 2 nocov (changed 12-04), merge.ts :99/:133 regexes 5 (older); record-time.ts still not mutated"
