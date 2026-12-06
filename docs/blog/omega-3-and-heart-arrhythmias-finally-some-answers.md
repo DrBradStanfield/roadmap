@@ -1,6 +1,6 @@
 ---
-title: "Omega-3 and Heart Arrythmias: Finally Some Answers!"
-url: "https://drstanfield.com/blogs/articles/omega-3-and-heart-arrythmias-finally-some-answers"
+title: "Omega-3 and Heart Arrhythmias: Finally Some Answers!"
+url: "https://drstanfield.com/blogs/articles/omega-3-and-heart-arrhythmias-finally-some-answers"
 commerceUrl: "https://microvitamin.com/blogs/articles/omega-3-atrial-fibrillation-dose"
 youtube: "https://www.youtube.com/watch?v=sGvtNlQ6sFs"
 publishedAt: "2026-12-06T19:21:13Z"
