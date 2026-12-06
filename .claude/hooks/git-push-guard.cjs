@@ -202,7 +202,7 @@ for (const seg of segs) {
   const bad = g.args.find(badArg) || g.cfg.find(badConfig);
   const del = bad && plainDelete(g);
   if (bad && !del) {
-    deny(`Repo policy (CLAUDE.md Git workflow): "${bad}" force-pushes or deletes, which can overwrite work the cloud loops `
+    deny(`Repo policy (docs/git-workflow.md): "${bad}" force-pushes or deletes, which can overwrite work the cloud loops `
       + 'or other sessions pushed. Pull, merge deliberately, push normally. A merged claude/ branch: `git push origin --delete '
       + 'claude/<name>` alone. Any other branch delete Brad has approved: he runs it himself.');
   }
