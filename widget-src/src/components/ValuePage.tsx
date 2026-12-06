@@ -11,6 +11,7 @@ import { type CellUnit, cellFromSI, cellLabel, cellText, cellToSI } from '@roadm
 import type { MetricType } from '@roadmap/health-core/units';
 import { RANGE_NOT_DIAGNOSIS, rangeShown, type StatTile } from '@roadmap/health-core/stat-tiles';
 import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
+import { pressureBoxText, sameAsTyped, typedText } from '@roadmap/health-core/typed-number';
 import { localDay } from '@roadmap/health-core/merge';
 import { groupLabValues, savedLabText } from '@roadmap/health-core/lab-series';
 import { limitText, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
@@ -296,10 +297,17 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
     const { error } = check(box, typedText);
     return error && !rangeWait.waits(box, typedText) ? error : null;
   };
-  const typed = (set: (v: string) => void, box: Box) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { range } = check(box, e.target.value);
-    rangeWait.typed(box, e.target.value, mayStillFit(e.target.value, range.min, range.max));
-    freeze(date); setTypedIn(prev => prev ?? unit); set(e.target.value); send({ type: 'edited' });
+  const typed = (set: (v: string) => void, box: Box) => (value: string) => {
+    const { range } = check(box, value);
+    rangeWait.typed(box, value, mayStillFit(value, range.min, range.max));
+    freeze(date); setTypedIn(prev => prev ?? unit); set(value); send({ type: 'edited' });
+  };
+  // A blood pressure half takes the pressure rule's text, or refuses the change, as the grid's halves do (US-02 AC20).
+  const typedHalf = (set: (v: string) => void, box: 'sys' | 'dia', old: string, next: string): string | null => {
+    const value = pressureBoxText(old, next);
+    if (value === old) return null;
+    typed(set, box)(value);
+    return value;
   };
   useEffect(() => {
     if (!typedIn || typedIn === unit) return;
@@ -308,7 +316,7 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
   }, [unit]);
   // The day's saved pair as the boxes show it, or empty: an untouched box shows its half, so a
   // correction changes one number and keeps the other (US-03 AC13). A core value starts empty.
-  const saved = !metric && held[0] && held[1] ? held.map(r => String(Math.round(r!.value))) : ['', ''];
+  const saved = !metric && held[0] && held[1] ? held.map((r, i) => typedText(metrics[i], r!.value)) : ['', ''];
   const [text, dia] = [typedSys ?? saved[0], typedDia ?? saved[1]];
   dirtyRef.current = metric ? text !== '' : (text !== '' || dia !== '') && (text !== saved[0] || dia !== saved[1]);
   useEffect(() => () => { dirtyRef.current = false; }, []);
@@ -343,7 +351,7 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
         if (!row) return false;
         const m = metrics[i];
         return metric ? sameAsSaved(readTypedValue(m, text, unit)!, cellText(m, row.value, unit), values[m], row.value)
-          : Math.round(row.value) === values[m];
+          : sameAsTyped(m, row.value, values[m]);
       });
       // Before the save, as the weight box answers as it is typed: the step is counted when the save's
       // re-read raises the stage, and a refused save's re-read clears the answer (Codex R1, H71).
@@ -390,7 +398,7 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
         <label className="md-add-field">
           <span>Value</span>
           <span className="md-add-input">
-            <input type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={typed(setText, 'value')} {...box(valueError)}/>
+            <input type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={e => typed(setText, 'value')(e.target.value)} {...box(valueError)}/>
             <span className="md-add-unit">{cellLabel(metric, unit)}</span>
           </span>
         </label>
@@ -400,13 +408,14 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
           <span className="md-add-input">
             <input ref={firstRef} type="text" inputMode="numeric" aria-label="Systolic (top number)" value={text} readOnly={saving} onKeyDown={blockNonIntegerKeys} onBeforeInput={refuseTypedPast('pressure')}
                    {...box(sysError)} onChange={e => {
-                     typed(setText, 'sys')(e);
-                     const adv = bpSysAdvance(e.target.value, dia);
+                     const v = typedHalf(setText, 'sys', text, e.target.value);
+                     if (v === null) return;
+                     const adv = bpSysAdvance(v, dia);
                      advanceToDia(adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
                    }}/>
             <span aria-hidden="true">/</span>
             <input ref={diaRef} type="text" inputMode="numeric" aria-label="Diastolic (bottom number)" value={dia} readOnly={saving} onKeyDown={blockNonIntegerKeys} onBeforeInput={refuseTypedPast('pressure')}
-                   onChange={typed(setDia, 'dia')} {...box(diaError)}/>
+                   onChange={e => typedHalf(setDia, 'dia', dia, e.target.value)} {...box(diaError)}/>
             <span className="md-add-unit">mmHg</span>
           </span>
         </div>

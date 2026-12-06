@@ -133,6 +133,14 @@ describe('chat-api streaming (US-15 AC16/AC17)', () => {
     expect((await sendMessage('r', null, null, [], () => {}, true)).result).not.toHaveProperty('proposedEdits');
   });
 
+  // US-02 AC21: a blood pressure stated in the chat reaches the vitals cell rounded to the whole mmHg, halves up, so the
+  // number the cell shows is the number its Save stores. Other values keep their decimals.
+  it('US-02 AC21: a stated blood pressure arrives as a whole mmHg; an LDL keeps its decimals', async () => {
+    const said = (field: string, displayValue: number) => ({ kind: 'field', field, displayValue, unitSystem: 'si', date: null });
+    fetchMock.mockResolvedValueOnce(ndjson([{ ...done, proposedEdits: [said('systolicBp', 120.5), said('diastolicBp', 80.4), said('ldlC', 4.15)] }]));
+    expect((await sendMessage('q', null, null, [], () => {}, true)).result?.proposedEdits).toEqual([said('systolicBp', 121), said('diastolicBp', 80), said('ldlC', 4.15)]);
+  });
+
   // US-67 AC2: the web reads a reply's edits once, through health-core's readProposedEdits,
   // as the phone does. An unknown kind is left out; an entry of a known kind that is not its
   // shape refuses every edit of its part (medications, or values and profile), with the phone's words.

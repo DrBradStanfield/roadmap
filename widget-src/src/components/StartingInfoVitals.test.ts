@@ -137,6 +137,13 @@ describe('bpPairReady', () => {
     expect(bpPairReady('120', '200')).toBe(false); // dia too high
     expect(bpPairReady('40', '80')).toBe(false); // sys too low
   });
+
+  // US-02 AC20: the gate reads the pair as the cell does (`validateTypedValue`), so a cell showing an error never saves.
+  it('US-02 AC20: is false for a fraction, which the cell shows as "Enter a number"', () => {
+    expect(bpPairReady('120.5', '80')).toBe(false);
+    expect(bpPairReady('120', '80,5')).toBe(false);
+    expect(vitalsCellsOf({ sys: '120.5', dia: '80' }, () => 'si')).toEqual([{ keys: ['sys', 'dia'], values: null }]);
+  });
 });
 
 // Each typed column (the draft's, or a saved column's empty cells) becomes

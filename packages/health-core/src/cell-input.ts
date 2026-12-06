@@ -8,6 +8,7 @@ import type { ExtractedValue } from './lab-extraction';
 import { withComparator } from './lab-limits';
 import { rangeFault, type MetricType } from './units';
 import { REVIEW_CELL_TEXT } from './upload-text';
+import { asTyped } from './typed-number';
 
 /**
  * A typed value that changes nothing, so saving it writes nothing (US-03
@@ -48,9 +49,12 @@ export function readNumericCell(text: string): number | undefined {
 }
 
 /** A typed number in the unit it was typed in: "1,234" is the one reading
- *  inside the metric's input range there, else undefined (US-02 AC7). */
+ *  inside the metric's input range there, else undefined (US-02 AC7). A number
+ *  whose box is whole (a blood pressure half) that reads as a fraction ("120.5"
+ *  pasted) is no number either, so no box saves a value it shows rounded (US-02 AC20). */
 export function readTypedValue(metric: MetricType, typed: string, display: CellUnit): number | undefined {
-  return hasNumericSyntax(typed) ? parseLocalisedNumber(typed, cellRange(metric, display)) : undefined;
+  const n = hasNumericSyntax(typed) ? parseLocalisedNumber(typed, cellRange(metric, display)) : undefined;
+  return n !== undefined && asTyped(metric, n) !== n ? undefined : n;
 }
 
 /** A row's number as the person reads and types it: `text` with any limit sign, `number` for the input, `unit` its label;

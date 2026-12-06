@@ -6,6 +6,7 @@ import { applyEdit, newRecord } from './my-data';
 import { chatEditsJson, applyEditJson } from './entry';
 import { CORE_BLOOD_UNITS, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
+import { appendPressurePair } from '../../packages/health-core/src/record-edits-pressure';
 import { localDay } from '../../packages/health-core/src/merge';
 import type { ChatEditsPreview } from './chat-edits';
 import { chatContextJson } from './app-doors';
@@ -88,6 +89,44 @@ describe('US-67 AC4: blood pressure is a pair, both or neither', () => {
 
   it('US-67 AC4: a pair the wrong way up refuses (US-02 AC8)', () => {
     expect(apply(metric(), 'review', [field('systolicBp', 80, 'mmHg'), field('diastolicBp', 120, 'mmHg')]).ok).toBe(false);
+  });
+
+  // US-02 AC21: a stated fraction is rounded to the whole mmHg, halves up, so the banner's number is the saved one.
+  // Before, the banner said 121/80 and the record held 120.5. A pair that rounds out of range is refused as before.
+  it('US-02 AC21: a stated 120.5/80.4 is saved and named as 121/80', () => {
+    const edits = [field('systolicBp', 120.5, 'mmHg'), field('diastolicBp', 80.4, 'mmHg')];
+    expect(preview(metric(), edits).review!.lines.map((l) => l.text)).toEqual(['Blood pressure 121/80 mmHg on 1 Oct']);
+    const file = saved(metric(), 'review', edits);
+    expect([...active(file, 'systolic_bp'), ...active(file, 'diastolic_bp')].map((r) => r.value)).toEqual([121, 80]);
+    expect(apply(metric(), 'review', [field('systolicBp', 250.5, 'mmHg'), field('diastolicBp', 80, 'mmHg')]).ok).toBe(false);
+    expect(saved(metric(), 'review', [field('systolicBp', 250.4, 'mmHg'), field('diastolicBp', 80, 'mmHg')]).measurements.map((r) => r.value)).toContain(250);
+  });
+
+  // US-02 AC21 (adversary F2): a stored fraction restated is no change. A device's 120.5/80 on the day, and the chat says
+  // 120.5/80 or 121/80: the boxes would show 121/80 either way, so no banner, and nothing is written. Before this rule,
+  // the banner offered "121/80 replacing 121/80" and Save corrected the device's row.
+  it('US-02 AC21: a stored 120.5/80 restated as 120.5/80 or 121/80 is no change', () => {
+    const pair = appendPressurePair(metric(), { systolic: 120.5, diastolic: 80, recordedAt: DAY, now: NOW, source: 'apple_health' });
+    if (!pair.ok) throw new Error(pair.message);
+    for (const said of [120.5, 121]) {
+      const edits = [field('systolicBp', said, 'mmHg'), field('diastolicBp', 80, 'mmHg')];
+      expect(preview(pair.file, edits).review).toBeNull();
+      expect(saved(pair.file, 'review', edits).measurements).toEqual(pair.file.measurements);
+    }
+    expect(preview(pair.file, [field('systolicBp', 122, 'mmHg'), field('diastolicBp', 80, 'mmHg')]).review!.lines).toEqual([{ text: 'Blood pressure 122/80 mmHg on 1 Oct', replaces: '121/80 mmHg' }]);
+  });
+
+  // US-02 AC21 (adversary N1): a half restated as its box shows it is left as stored. A device's 120.5/80, and the chat
+  // says 120.5/85: only the diastolic is corrected; the systolic row stays active at 120.5. Before, the systolic was
+  // rewritten to 121 (a correction row) though the person changed only the bottom number.
+  it('US-02 AC21: a stored 120.5/80 with 120.5/85 said corrects only the diastolic', () => {
+    const pair = appendPressurePair(metric(), { systolic: 120.5, diastolic: 80, recordedAt: DAY, now: NOW, source: 'apple_health' });
+    if (!pair.ok) throw new Error(pair.message);
+    const edits = [field('systolicBp', 120.5, 'mmHg'), field('diastolicBp', 85, 'mmHg')];
+    expect(preview(pair.file, edits).review!.lines).toEqual([{ text: 'Blood pressure 121/85 mmHg on 1 Oct', replaces: '121/80 mmHg' }]);
+    const file = saved(pair.file, 'review', edits);
+    expect(file.measurements.filter((r) => r.metricType === 'systolic_bp').map((r) => [r.value, r.status])).toEqual([[120.5, 'active']]);
+    expect(file.measurements.filter((r) => r.metricType === 'diastolic_bp').map((r) => [r.value, r.status]).sort()).toEqual([[80, 'entered-in-error'], [85, 'active']]);
   });
 
   it('US-67 AC4: a held pair becomes a correction, named in the banner', () => {

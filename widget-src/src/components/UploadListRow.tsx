@@ -7,8 +7,10 @@ import type { CellUnit } from '@roadmap/health-core/cell-unit';
 import type { ChoiceChange } from '@roadmap/health-core/upload-choices';
 import type { ListRow } from '@roadmap/health-core/upload-list';
 import type { LpaUnit, MetricType } from '@roadmap/health-core/units';
+import { pressureBoxText, typedFieldOf } from '@roadmap/health-core/typed-number';
 import { REVIEW_CELL_TEXT } from '@roadmap/health-core/upload-text';
 import { describedBy } from '../lib/aria';
+import { refuseTypedPast } from '../lib/blood-test-cell';
 import { rowLabelledBy, type ListNameIds } from '../lib/upload-list-names';
 import { LpaUnitControl } from './LpaUnitControl';
 import { insertedText } from './NumericInputCell';
@@ -69,8 +71,13 @@ export function UploadListRow({ row, value, draftLabel, hidden, editable, on, na
   const held = row.replaces !== null ? row.held : null;
   // A test's name can be the person's own: each control is named from text on the page, never an attribute (US-09 AC7l).
   const namedBy = rowLabelledBy(row, labelId, names);
-  const type = (text: string) => on.type(row.key, text, row.unit.typeIn, row.unit.label);
   const metric = row.shown.cell?.metric;
+  // A blood pressure row takes the pressure rule's text, or refuses the change, as the other pressure boxes do (US-02 AC20).
+  const pressure = !!metric && typedFieldOf(metric) === 'pressure';
+  const type = (text: string) => {
+    const next = pressure ? pressureBoxText(value, text) : text;
+    if (!pressure || next !== value) on.type(row.key, next, row.unit.typeIn, row.unit.label);
+  };
   // An open draft draws the unit it was typed under, and no control: a press could not change what it writes (Codex R1).
   const typing = draftLabel !== null;
   const proposing = !typing && row.typed === null;
@@ -92,11 +99,12 @@ export function UploadListRow({ row, value, draftLabel, hidden, editable, on, na
       <span className={`upload-list-value${row.reasons.length ? ' bt-cell-low-confidence' : ''}`}>
         {row.input === 'number' ? (
           <input
-            type="text" inputMode="decimal" size={1} className="bt-input upload-list-input" value={value} disabled={!editable}
+            type="text" inputMode={pressure ? 'numeric' : 'decimal'} size={1} className="bt-input upload-list-input" value={value} disabled={!editable}
             aria-labelledby={namedBy} aria-invalid={row.error !== null}
             aria-describedby={describedBy(unitId, row.printed && printedId, caption && captionId, row.reasons.length > 0 && reasonsId, row.error && errorId)}
             data-at={row.key}
             onChange={(e) => type(e.target.value)}
+            onBeforeInput={pressure ? refuseTypedPast('pressure') : undefined}
             {...insertedText(value, type)}
             onBlur={on.commit}
             onKeyDown={draftKeys(on)}

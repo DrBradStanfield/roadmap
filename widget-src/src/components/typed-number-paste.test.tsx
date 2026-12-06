@@ -104,12 +104,19 @@ describe('US-25 AC39: a paste is not judged by the keystroke rule', () => {
     });
   });
 
-  // Each half cleans its own text: the grid and the widget keep digits only; the value page keeps it as pasted.
-  describe.each(halves)('%s', (name, box) => {
-    const cleans = !name.startsWith('the value page');
+  // US-02 AC20: every blood pressure half takes a paste by one shared rule (health-core's pressureBoxText): everything
+  // but digits and decimal marks is removed, and text that then breaks the pressure rule is refused, the box keeping
+  // what it had, with no words. Before, the grid and the widget kept digits only ("120.5" went in as "1205", "Max 250
+  // mmHg"), and the value page kept a paste as pasted ("120.5" saved as 120.5).
+  describe.each(halves)('%s', (_name, box) => {
     it('typing still refuses a fourth digit', () => expect(type(box(), '1234')).toBe('123'));
-    it.each([['1234', '1234'], ['120 ', cleans ? '120' : '120 '], ['120 mmHg', cleans ? '120' : '120 mmHg']])('a paste of %j goes in as %j', (text, kept) => {
+    it.each([['120.5', ''], ['120,5', ''], ['120 mmHg', '120'], ['120 ', '120'], ['abc', ''], ['1205', ''], ['1234', '']])('a paste of %j goes in as %j', (text, kept) => {
       expect(paste(box(), text)).toBe(kept);
+    });
+    it('a refused paste leaves what the box had', () => {
+      const input = box();
+      paste(input, '12');
+      expect(paste(input, '0.5')).toBe('12');
     });
   });
 });

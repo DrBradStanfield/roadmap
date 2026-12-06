@@ -29,6 +29,7 @@ import { FIELD_TO_METRIC, LONGITUDINAL_FIELDS } from './mappings';
 import { MEDICATION_KEYS, sanitizeInputs } from './validation';
 import { escalationOptions } from './medication-form';
 import { isCalendarDay } from './measurement-history';
+import { asTyped } from './typed-number';
 import {
   BEMPEDOIC_ACID_OPTIONS, EZETIMIBE_OPTIONS, GLP1_NAMES, METFORMIN_OPTIONS, PCSK9I_OPTIONS, SGLT2I_NAMES, STATIN_NAMES,
   type HealthInputs,
@@ -416,7 +417,8 @@ export function parseProposedEdit(toolName: string, rawInput: unknown): Proposed
     if (!metric) return null;
     const alias = lookupUnit(metric, unit);
     if (!alias) return null; // ambiguous / wrong unit — drop rather than guess
-    return { kind: 'field', field, displayValue: value * (alias.scale ?? 1), unitSystem: alias.system, date: date ?? null };
+    // A blood pressure half as its box holds it, the whole mmHg, on the server and in the BYOK chat alike (US-02 AC21).
+    return { kind: 'field', field, displayValue: asTyped(metric, value * (alias.scale ?? 1)), unitSystem: alias.system, date: date ?? null };
   }
 
   if (toolName === PROPOSE_MEDICATION_EDIT_TOOL.name) {
