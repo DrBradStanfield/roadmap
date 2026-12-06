@@ -27,7 +27,7 @@ export interface PdfReadRules {
   /** A text page's characters, its label included (AC13). */
   maxPageChars: number;
   cutText: (text: string, max: number) => string;
-  /** A text page as today's text with some spaces made TABs or line breaks (rows and columns kept); null when it cannot keep today's order (AC35). */
+  /** A text page as today's text with some spaces made TABs or line breaks (rows and columns kept); null when the page is not clean (AC35). */
   layoutPage: (fragments: PdfFragment[]) => string | null;
 }
 

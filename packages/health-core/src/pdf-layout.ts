@@ -6,12 +6,12 @@
  *
  * The rule, which makes the result provable: the text is today's text (the fragments joined by
  * spaces, in stream order) with some of those spaces turned into line breaks or TABs, and nothing
- * else. Every output line must be a run of fragments that sit next to each other in the stream, in
- * stream order, and the lines come out in stream order; if any line is not such a run, or the page is
- * not clean (`isCleanPage`), the page gets null and the caller sends today's text. Fragments on one
- * baseline (within half the page's median font height) form a line, ordered by x; a gap wider than
- * one median font height is a TAB, any other gap a space. Whitespace inside a fragment collapses to
- * one space, and blank fragments carry no text.
+ * else. Fragments on one baseline (within half the page's median font height) form a printed line,
+ * ordered by x. A printed line that is not one run of fragments next to each other in the stream, in
+ * stream order, splits into its maximal such runs, each its own output line; the lines come out in
+ * stream order. A gap wider than one median font height is a TAB, any other gap a space. Whitespace
+ * inside a fragment collapses to one space, and blank fragments carry no text. A page that is not
+ * clean (`isCleanPage`) gets null, and the caller sends today's text.
  */
 
 /** A text fragment in PDF user space (y up): `x`, `y` its baseline's start, `height` its font size, `angle` its direction in degrees. */
@@ -48,17 +48,23 @@ export function isCleanPage(fragments: PdfFragment[]): boolean {
     && new Set(texts.map((f) => snap(f.angle))).size <= 1;
 }
 
-/** One page's text, its lines joined in stream order; null when the page is not clean or a line is not a stream-order run of fragments. */
+/** One page's text, its lines joined in stream order; null when the page is not clean. */
 export function layoutPdfPage(fragments: PdfFragment[]): string | null {
   if (!isCleanPage(fragments)) return null;
   const texts = fragments.filter(hasText).map((f) => ({ ...f, text: f.text.replace(/\s+/g, ' ').trim() }));
   if (!texts.length) return '';
   const heights = texts.map((f) => f.height).sort((a, b) => a - b);
   const em = heights[Math.floor(heights.length / 2)]; // the page's one-em measure: its median font height
-  const lines = toLines(upright(texts), em);
-  const inStreamOrder = (l: Line) => l.items.every((f, k) => k === 0 || f.at === l.items[k - 1].at + 1);
-  if (!lines.every(inStreamOrder)) return null; // toLines places every fragment once, so the lines hold the whole stream
-  return lines.sort((a, b) => a.items[0].at - b.items[0].at).map((l) => renderLine(l, em)).join('\n');
+  // The stream in order, today's text: a fragment that follows the one before it on its printed line
+  // gets a TAB across a column gap or a space; any other gets a line break, so a line splits where the stream skips.
+  const gap: string[] = [];
+  for (const { items } of toLines(upright(texts), em)) {
+    items.forEach((f, k) => {
+      const p = items[k - 1];
+      if (p && f.at === p.at + 1) gap[f.at] = f.x - (p.x + p.width) > COLUMN_GAP_EM * em ? '\t' : ' ';
+    });
+  }
+  return texts.map((f, i) => (i ? gap[i] ?? '\n' : '') + f.text).join('');
 }
 
 /** Turn the page so its one text direction reads left to right. */
@@ -85,7 +91,3 @@ function toLines(placed: Placed[], em: number): Line[] {
   return lines;
 }
 
-/** The line's fragments, a TAB across a column gap and a space between any others, as today's text has. */
-function renderLine(line: Line, em: number): string {
-  return line.items.map((f, k) => (k === 0 ? '' : f.x - (line.items[k - 1].x + line.items[k - 1].width) > COLUMN_GAP_EM * em ? '\t' : ' ') + f.text).join('');
-}

@@ -1,9 +1,9 @@
 /**
  * US-12 AC35: a text PDF page goes to the model as its printed lines, a TAB between columns. The rule:
  * the text is today's text (fragments joined by spaces, in stream order) with some spaces turned into
- * line breaks or TABs and whole lines possibly reordered; every line is a stream-order run of fragments,
- * or the page gets null and the caller sends today's text. Fragments are in PDF user space (y up),
- * listed in stream order; each case checks the text a caller gets.
+ * line breaks or TABs. A printed line that is not one stream-order run of fragments is split into its
+ * runs, each its own line; only a page that is not clean gets null, and the caller sends today's text.
+ * Fragments are in PDF user space (y up), listed in stream order; each case checks the text a caller gets.
  */
 import { describe, expect, it } from 'vitest';
 import { isCleanPage, layoutPdfPage, type PdfFragment } from './pdf-layout';
@@ -91,22 +91,66 @@ const laidOut: Array<{ name: string; fragments: PdfFragment[]; text: string }> =
 /** A table set on a text layer leaning `deg` degrees, as an OCR'd scan's can. */
 const skewed = (deg: number) => [['Sodium', '140', 'mmol/L'], ['Potassium', '4.1', 'mmol/L']].flatMap((row, i) =>
   row.map((c, k) => { const x = [40, 340, 400][k]; return { ...run(c, x, 700 - 12 * i - (x - 40) * Math.tan((deg * Math.PI) / 180)), angle: -deg }; }));
-/** Pages whose lines would not be stream-order runs: today's text instead. */
-const outOfOrder: Array<{ name: string; fragments: PdfFragment[] }> = [
-  { name: 'a table stored column by column', fragments: TABLE[0].flatMap((_, k) => TABLE.map((row, i) => run(row[k], COLUMNS[k], 700 - 14 * i))) },
-  { name: 'two panels stored one after the other', fragments: [...grid(LEFT, [72, 172]), ...grid(RIGHT, [320, 420])] },
+/** A three-column grid of "name : value unit" cells, drawn column by column. */
+const CELLS = [['Sodium : 139 mmol/L', 'Potassium : 4.1 mmol/L'], ['Urea : 5.6 mmol/L', 'Creatinine : 81 umol/L'], ['Haemoglobin : 141 g/L', 'Ferritin : 96 ug/L']];
+/**
+ * Clean pages where a printed line is not one stream-order run: the line splits into its runs, each its
+ * own line, and the lines come out in stream order, so the text is the old join with breaks.
+ */
+const split: Array<{ name: string; fragments: PdfFragment[]; text: string }> = [
   {
-    name: 'a value set 0.7 em below its name (it would sit beside the next row\'s name)',
-    fragments: [['Sodium', '140'], ['Potassium', '4.1'], ['Chloride', '104']].flatMap(([n, v], i) => [run(n, 40, 700 - 12 * i), run(v, 160, 700 - 12 * i - 7)]),
+    name: 'a footer drawn number first ("3", then "Page") below clean rows: the rows keep their TABs, the footer is two lines',
+    fragments: [...grid(TABLE, COLUMNS), run('3', 300, 40), run('Page', 260, 40)],
+    text: `${tabbed(TABLE)}\n3\nPage`,
   },
   {
-    name: 'a page of small footnotes, where a raised 9 would leave its line',
+    name: 'a details block drawn value first beside clean rows: the rows keep their TABs, each detail its own line',
+    fragments: [...grid(LEFT, [72, 172]), run('2026-09-28', 420, 700), run('Collected', 320, 700), run('SAMPLE, Alex', 420, 686), run('Patient', 320, 686)],
+    text: 'Sodium\t139\nPotassium\t4.1\nUrea\t5.6\n2026-09-28\nCollected\nSAMPLE, Alex\nPatient',
+  },
+  {
+    name: 'a grid of "name : value unit" cells drawn column by column: one cell per line',
+    fragments: CELLS.flatMap((column, k) => column.map((c, i) => run(c, [40, 220, 400][k], 700 - 14 * i))),
+    text: 'Sodium : 139 mmol/L\nPotassium : 4.1 mmol/L\nUrea : 5.6 mmol/L\nCreatinine : 81 umol/L\nHaemoglobin : 141 g/L\nFerritin : 96 ug/L',
+  },
+  {
+    name: 'overprinted text, each run drawn twice at once at the same spot: both copies kept, in stream order',
+    fragments: [['Sodium', '139'], ['Potassium', '4.1']].flatMap(([n, v], i) => [n, n, v, v].map((t, k) => run(t, k < 2 ? 72 : 172, 700 - 14 * i))),
+    text: 'Sodium Sodium\t139 139\nPotassium Potassium\t4.1 4.1',
+  },
+  {
+    name: 'overprinted text, the whole page drawn twice: every copy its own line, in stream order',
+    fragments: [...grid(LEFT.slice(0, 2), [72, 172]), ...grid(LEFT.slice(0, 2), [72, 172])],
+    text: 'Sodium\n139\nPotassium\n4.1\nSodium\n139\nPotassium\n4.1',
+  },
+  {
+    name: 'a table stored column by column: one cell per line, column by column',
+    fragments: TABLE[0].flatMap((_, k) => TABLE.map((row, i) => run(row[k], COLUMNS[k], 700 - 14 * i))),
+    text: 'Test\nHaemoglobin\nPlatelets\nSodium\nResult\n128\n412 H\n139\nUnits\ng/L\n10^9/L\nmmol/L\nReference\n115 - 165\n150 - 400\n135 - 145',
+  },
+  {
+    name: 'two panels stored one after the other: the left panel\'s rows, then the right panel\'s',
+    fragments: [...grid(LEFT, [72, 172]), ...grid(RIGHT, [320, 420])],
+    text: 'Sodium\t139\nPotassium\t4.1\nUrea\t5.6\nHaemoglobin\t141\nPlatelets\t265\nFerritin\t96',
+  },
+  {
+    name: 'a value set 0.7 em below its name: each value on its own line after its own name, never beside the next row\'s',
+    fragments: [['Sodium', '140'], ['Potassium', '4.1'], ['Chloride', '104']].flatMap(([n, v], i) => [run(n, 40, 700 - 12 * i), run(v, 160, 700 - 12 * i - 7)]),
+    text: 'Sodium\n140\nPotassium\n4.1\nChloride\n104',
+  },
+  {
+    name: 'a page of small footnotes, where a raised 9 leaves its line: "x10", "9" and "/L" stay in stream order',
     fragments: [
       run('WBC', 40, 700), run('6.0', 160, 700), { ...run('x10', 230, 700), width: 15 }, { ...run('9', 245, 703.5, 6), width: 3 }, { ...run('/L', 248, 700), width: 8 },
       ...Array.from({ length: 20 }, (_, i) => run(`fn${i}`, 40, 200 - 7 * i, 6)),
     ],
+    text: ['WBC\t6.0\tx10', '9', '/L', ...Array.from({ length: 20 }, (_, i) => `fn${i}`)].join('\n'),
   },
-  { name: 'rows closer than half an em', fragments: [['Sodium', '140'], ['Potassium', '4.1']].flatMap(([n, v], i) => [run(n, 40, 600 - 6 * i, 5), run(v, 160, 600 - 6 * i, 5)]).concat(Array.from({ length: 9 }, (_, i) => run(`Header ${i}`, 40, 700 - 20 * i, 14))) },
+  {
+    name: 'rows closer than half an em: every run its own line, in stream order',
+    fragments: [['Sodium', '140'], ['Potassium', '4.1']].flatMap(([n, v], i) => [run(n, 40, 600 - 6 * i, 5), run(v, 160, 600 - 6 * i, 5)]).concat(Array.from({ length: 9 }, (_, i) => run(`Header ${i}`, 40, 700 - 20 * i, 14))),
+    text: ['Sodium', '140', 'Potassium', '4.1', ...Array.from({ length: 9 }, (_, i) => `Header ${i}`)].join('\n'),
+  },
 ];
 const unclean: Array<{ name: string; fragments: PdfFragment[] }> = [
   { name: 'a text layer leaning 1.5°', fragments: skewed(1.5) },
@@ -123,9 +167,10 @@ describe('US-12 AC35: layoutPdfPage keeps rows and columns', () => {
   it.each(laidOut)('$name', ({ fragments, text }) => {
     expect(layoutPdfPage(fragments)).toBe(text);
   });
-  it.each(outOfOrder)('a line would not be a stream-order run, so null (today\'s text): $name', ({ fragments }) => {
+  it.each(split)('a line that is not one stream-order run splits into its runs: $name', ({ fragments, text }) => {
     expect(isCleanPage(fragments)).toBe(true);
-    expect(layoutPdfPage(fragments)).toBeNull();
+    expect(layoutPdfPage(fragments)).toBe(text);
+    expect(text.replace(/[\t\n]/g, ' ')).toBe(fragments.map((f) => f.text).join(' '));
   });
   it.each(unclean)('not clean, so null (today\'s text): $name', ({ fragments }) => {
     expect(isCleanPage(fragments)).toBe(false);
@@ -146,8 +191,11 @@ function seeded(seed: number) {
   };
 }
 
-describe('US-12 AC35: the text is today\'s text with breaks, TABs and lines reordered, or null', () => {
-  /** Random pages of uniquely named fragments ("t0", "t1", … in stream order): half laid out as rows with jitter, half scattered. */
+describe('US-12 AC35: every clean page is today\'s text with breaks and TABs; an unclean page is null', () => {
+  /**
+   * Random pages of uniquely named fragments ("t0", "t1", … in stream order): half laid out as rows with
+   * jitter, half scattered; on every tenth page one fragment leans 2°, so that page is not clean.
+   */
   const pages = (seed: number) => {
     const rand = seeded(seed);
     return Array.from({ length: 600 }, (_, page) => {
@@ -159,27 +207,23 @@ describe('US-12 AC35: the text is today\'s text with breaks, TABs and lines reor
         const [x, y] = page % 2
           ? [rand() * 500, rand() * 800]
           : [40 + (i % perRow) * 70 + rand() * 4, 700 - Math.floor(i / perRow) * 14 - rand() * 2];
-        return { text, x, y, width: text.length * height * 0.5, height, angle: [0, 90, 180, 270][page % 4] };
+        const lean = page % 10 === 5 && i === n - 1 ? 2 : 0;
+        return { text, x, y, width: text.length * height * 0.5, height, angle: [0, 90, 180, 270][page % 4] + lean };
       });
     });
   };
 
-  it('back in stream order, with TABs and breaks as spaces, every laid-out page is exactly today\'s text', () => {
-    let accepted = 0;
+  it('with TABs and breaks read as spaces, every clean page is exactly today\'s text; unclean pages are null', () => {
+    let clean = 0;
     for (const fragments of pages(35)) {
       const text = layoutPdfPage(fragments);
-      if (text === null) continue;
-      accepted++;
-      const first = (line: string) => Number(line.split(/[ \t]/)[0].slice(1));
-      const restored = text.split('\n').sort((a, b) => first(a) - first(b)).join(' ').replace(/\t/g, ' ');
-      expect(restored).toBe(fragments.map((f) => f.text).join(' '));
+      if (!isCleanPage(fragments)) { expect(text).toBeNull(); continue; }
+      clean++;
+      expect(text).not.toBeNull();
+      expect(text?.replace(/[\t\n]/g, ' ')).toBe(fragments.map((f) => f.text).join(' '));
     }
-    expect(accepted).toBeGreaterThan(200);
-  });
-
-  it('the guard is load-bearing: clean pages whose lines would mix the stream order are refused', () => {
-    const refused = pages(36).filter((f) => isCleanPage(f) && layoutPdfPage(f) === null);
-    expect(refused.length).toBeGreaterThan(100);
+    expect(clean).toBeGreaterThanOrEqual(500);
+    expect(clean).toBeLessThan(600);
   });
 });
 
@@ -202,9 +246,8 @@ describe('US-12 AC35: lines come out in stream order, so the text is today\'s wi
     const fragments = [run('Vitamin D', 40, 700), run('(25-OH)', 40, 688), run('72', 160, 694), run('Ferritin', 40, 670), run('140', 160, 670)];
     expect(layoutPdfPage(fragments)).toBe('Vitamin D\n(25-OH)\n72\nFerritin\t140');
   });
-  it('D: every laid-out page, TABs and breaks read as spaces, is exactly today\'s text, with no re-sort', () => {
+  it('D: every page (all clean), TABs and breaks read as spaces, is exactly today\'s text, whitespace collapsed', () => {
     const rand = seeded(37);
-    let accepted = 0;
     for (let page = 0; page < 600; page++) {
       const perRow = 1 + Math.floor(rand() * 6);
       const fragments = Array.from({ length: 1 + Math.floor(rand() * 30) }, (_, i): PdfFragment => {
@@ -216,11 +259,9 @@ describe('US-12 AC35: lines come out in stream order, so the text is today\'s wi
         return { text, x, y, width: text.length * height * 0.5, height, angle: [0, 90, 180, 270][page % 4] };
       });
       const text = layoutPdfPage(fragments);
-      if (text === null) continue;
-      accepted++;
-      expect(text.replace(/[\t\n]/g, ' '), `page ${page}`).toBe(fragments.map((f) => f.text.replace(/\s+/g, ' ').trim()).join(' '));
+      expect(text, `page ${page}`).not.toBeNull();
+      expect(text?.replace(/[\t\n]/g, ' '), `page ${page}`).toBe(fragments.map((f) => f.text.replace(/\s+/g, ' ').trim()).join(' '));
     }
-    expect(accepted).toBeGreaterThan(100);
   });
 });
 
