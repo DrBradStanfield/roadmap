@@ -6,13 +6,13 @@
  * ends as done with the reason. Never cut in code. Only the YouTube pipeline imports this.
  */
 import * as Sentry from '@sentry/react-router';
-import { addUsage, getChatCompletion } from './chat.server';
+import { addUsage } from './chat.server';
 import type { ChatCompletionResult } from './chat-completion-result.server';
-import { YOUTUBE_MODEL } from '../../packages/health-core/src/models';
 import { SHORTEN_INSTRUCTION, shortenEvent, startReplyLength, transition, type ReplyLength } from './youtube-reply-length';
 
-type SystemBlocks = Parameters<typeof getChatCompletion>[0];
-type Messages = Parameters<typeof getChatCompletion>[1];
+/** The pipeline's own answer call (same model, same system blocks), so the chat model is still called only there (US-15 AC65). */
+type Turn = { role: 'user' | 'assistant'; content: string };
+type Ask = (messages: Turn[]) => Promise<ChatCompletionResult>;
 export type CappedReply = { posted: true; replyText: string; completion: ChatCompletionResult } | { posted: false; replyText: undefined; skipReason: string };
 
 /** This tick's length outcomes, by kind or drop reason: counts only, never text. */
@@ -35,14 +35,13 @@ function count(state: ReplyLength): void {
  * usage, so the stored row is what posted and what it cost.
  */
 export async function capYouTubeReply(
-  threadId: string, replyText: string, completion: ChatCompletionResult, systemBlocks: SystemBlocks, messages: Messages,
+  threadId: string, replyText: string, completion: ChatCompletionResult, messages: Turn[], ask: Ask,
 ): Promise<CappedReply> {
   let state = startReplyLength(replyText);
   if (state.kind === 'shortening') {
     let second: ChatCompletionResult | null = null;
     try {
-      second = await getChatCompletion(systemBlocks, [...messages, { role: 'assistant', content: replyText }, { role: 'user', content: SHORTEN_INSTRUCTION }],
-        false, undefined, { purpose: 'YOUTUBE', model: YOUTUBE_MODEL });
+      second = await ask([...messages, { role: 'assistant', content: replyText }, { role: 'user', content: SHORTEN_INSTRUCTION }]);
     } catch { /* a thrown call is a failed shorten */ }
     state = transition(state, shortenEvent(second && !second.isFallback && !second.isRefusal ? second.content : null));
     if (state.kind === 'shortened') {

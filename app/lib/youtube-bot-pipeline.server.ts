@@ -332,10 +332,11 @@ export async function runPipeline(
   const conversationMessages = buildConversationMessages(history, thread.text);
   const tBeforeLlm = Date.now();
   // No form here to apply an edit to, so no tools (US-15 AC19). Haiku answers, as it routes (AC78).
-  const completion = await getChatCompletion(systemBlocks, conversationMessages, false, undefined, { purpose: 'YOUTUBE', model: YOUTUBE_MODEL });
+  const ask = (messages: typeof conversationMessages) => getChatCompletion(systemBlocks, messages, false, undefined, { purpose: 'YOUTUBE', model: YOUTUBE_MODEL });
+  const completion = await ask(conversationMessages);
   const answered = completionOutcome(completion, Date.now() - tBeforeLlm);
-  // Over 90 words: one shorten call, before the reply can be posted or kept (US-27 AC8).
-  const capped = answered.posted ? await capYouTubeReply(thread.topLevelCommentId, answered.replyText!, completion, systemBlocks, conversationMessages) : {};
+  // Over 90 words: one shorten call on the same ask, before the reply can be posted or kept (US-27 AC8).
+  const capped = answered.posted ? await capYouTubeReply(thread.topLevelCommentId, answered.replyText!, completion, conversationMessages, ask) : {};
 
   return {
     classification: classifierResult.classification,
