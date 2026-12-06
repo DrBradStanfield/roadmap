@@ -118,7 +118,7 @@ function importFile(f: ReadFile, now: string, holderOf: (row: BulkRow) => string
     return !!row && bulkAppendValues(createEmptyFile({ deviceId: 'review', now }), [row], now).refused.length > 0;
   };
   // A ticked value with no day of its own waits for the test's day, one in an undated previous
-  // column for that column's, and so does the whole report (iPhone `valuesWait`, web `allDatesSet`).
+  // column for that column's, and so does the whole report.
   const needsTestDay = day === null && ticked.some((v) => v.own === undefined && !refusedAnyDay(v.ref));
   const needsPreviousDay = undatedDay === null && ticked.some((v) => v.own === UNDATED_PREVIOUS);
   // A waiting column holds up the report only for a value the write could take, as the test's day does (PR 1926 R2).

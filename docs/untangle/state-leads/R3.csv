@@ -1,2 +1,2 @@
 id,area,title,kind,status,evidence,pr,needs_brad
-R3,record read,A comment claimed the waiting save lands first; it only starts,note,cannot tell,Not rechecked after 1155,,no
+R3,record read,A comment claimed the waiting save lands first; it only starts,note,done,"Checked 2026-12-02: the comment now says the waiting save starts, not that it lands first (widget-src/src/hooks/useRecordApply.ts apply, ""it starts now; its own re-read follows""), written in PR 1135.",1135,no

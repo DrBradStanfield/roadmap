@@ -55,7 +55,7 @@ function ReadingBoxes({ index, typed, note, onChange, onEnter, next, sysRef }: {
         <label htmlFor={`${id}-${h}`}>{LABEL[h]}</label>
         <input id={`${id}-${h}`} ref={h === 'sys' ? sysRef : pair.diaRef} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
           value={typed[h]} onChange={(e) => (h === 'sys' ? pair.handleSysChange : pair.handleDiaChange)(e.target.value)}
-          onKeyDown={pair.onKey} onBlur={pair.settle} aria-invalid={invalid} aria-describedby={described} />
+          onBeforeInput={pair.onBeforeInput} onKeyDown={pair.onKey} onBlur={pair.settle} aria-invalid={invalid} aria-describedby={described} />
         {error && <span id={errorId(h)} className="error-message">{error}</span>}
       </div>
     );
@@ -145,7 +145,7 @@ function BloodPressureForm({ nextUrl, nextLabel, navigate = (href) => window.loc
     // A complete reading held back by another reading's error: blocked, so the next step stays (Codex 1876b R7).
     // Settled with an edit not kept: its typing was dropped, and nothing has been typed since.
     if (read.some((r) => r.kind === 'error') || s.kind === 'settled') return Promise.resolve(false);
-    // The queued write lands under the tree's erase or not at all (US-16 AC2a, AC8).
+    // The queued write lands under the tree's erase or not at all (US-16 AC2a, US-75 AC8).
     const seq = s.edits, pair = averageOf(pairs), day = localDay(new Date());
     const run = async (): Promise<boolean> => {
       const dropped = saves.current.dropped;

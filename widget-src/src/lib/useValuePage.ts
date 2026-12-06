@@ -19,7 +19,7 @@
 import { useEffect, useReducer, useRef, type RefObject } from 'react';
 import { DRAFTS_CLEARED_EVENT } from './storage';
 import { useLiveRegion } from '../components/MatrixSavedCells';
-import type { ValueSubject } from '../components/MyDataRows';
+import type { ValueSubject } from '@roadmap/health-core/plan-rows';
 import { ROWS, shown, transition, type CameFrom, type RevealCell } from './value-view-machine';
 
 export type { RevealCell };

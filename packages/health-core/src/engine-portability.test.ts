@@ -16,7 +16,7 @@ import { build } from 'esbuild';
 const SRC = dirname(fileURLToPath(import.meta.url));
 
 /** The modules the web store and the app share. Add each one as it moves. */
-const ENGINE_ENTRIES = ['chat-session.ts', 'chat-turn.ts', 'device-export.ts', 'document-save.ts', 'device-import.ts', 'input-form.ts', 'state-edits.ts', 'erase.ts', 'erase-outcome.ts', 'live-refresh.ts', 'record-host.ts', 'record-session.ts', 'record-transfer.ts', 'storage-self-test.ts'];
+const ENGINE_ENTRIES = ['chat-session.ts', 'chat-turn.ts', 'device-export.ts', 'document-save.ts', 'device-import.ts', 'input-form.ts', 'medication-form.ts', 'chat-edits-apply.ts', 'state-edits.ts', 'erase.ts', 'erase-outcome.ts', 'live-refresh.ts', 'record-host.ts', 'record-session.ts', 'record-transfer.ts', 'storage-self-test.ts'];
 
 const FORBIDDEN: Array<[string, RegExp]> = [
   ['a node: import', /from\s+['"]node:|require\(\s*['"]node:/],
@@ -37,7 +37,7 @@ const FORBIDDEN: Array<[string, RegExp]> = [
 
 /** Globals a module feature-detects (`typeof x !== 'undefined'`), so it runs
  *  where they are missing. */
-const GUARDED: Record<string, string[]> = { 'units.ts': ['navigator'] };
+const GUARDED: Record<string, string[]> = { 'units-locale.ts': ['navigator'] };
 
 function stripComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');

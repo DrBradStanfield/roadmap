@@ -10,8 +10,9 @@ import { UPLOAD_LIMITS } from '../../packages/health-core/src/upload-rules';
 import * as z from '../../packages/health-core/src/zod';
 import { commit, ERASED, NOT_OPEN, open } from './cloud';
 import { oneDocumentSaveAtATime } from './cloud-documents';
-import { refuse } from './guarded-edit';
-import { isArrayBuffer } from './contract';
+import { refuse, type Refusal } from './guarded-edit';
+import { refused } from './my-data';
+import { isArrayBuffer } from './contract-wire';
 import { readState, readUploadRecord, Refused, REFUSAL_WORDS } from './upload-doors';
 
 const SAVE_WORDS = { ...REFUSAL_WORDS, 'invalid-originals': 'The upload\'s files could not be read.', 'not-open': NOT_OPEN, erased: ERASED };
@@ -22,7 +23,9 @@ const ORIGINALS = z.record(z.string(), z.string());
 /** Swift's reader of an original's bytes by file id: an ArrayBuffer, or null when it holds none. */
 export type OriginalReader = (fileId: string) => unknown;
 
-/** One Save at a time, in the same queue as documentSave: each plans its refs against the record as the last committed it. */
+/** One Save at a time, in the same queue as documentSave: each plans its refs against the record as the last committed it.
+ *  Resolves the saved answer's text; a refusal rejects as a Refusal in its words, which the envelope answers as refused
+ *  (bundle.ts, US-25 AC51). Any other throw inside the Save is refused engine-error, as before (lead I-10b). */
 export function uploadSaveRun(
   stateJson: string, recordJson: string, erase: string, nowIso: string, deviceId: string,
   originalsJson: string, readOriginal: OriginalReader,
@@ -32,13 +35,13 @@ export function uploadSaveRun(
   const asked = erase ? open : null;
   return oneDocumentSaveAtATime(() => save(asked, stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal)
     .catch((error) => refusal(error instanceof Refused ? error.reason : 'engine-error'))
-    .then((answer) => JSON.stringify(answer)));
+    .then((answer) => (answer.ok ? JSON.stringify(answer) : refused(answer))));
 }
 
 async function save(
   at: typeof open, stateJson: string, recordJson: string, erase: string, nowIso: string, deviceId: string,
   originalsJson: string, readOriginal: OriginalReader,
-): Promise<object> {
+): Promise<{ ok: true; record: string; erase?: string; outcome: object } | Refusal> {
   const state = readState(stateJson);
   let mimeTypes: Record<string, string>;
   try { mimeTypes = ORIGINALS.parse(JSON.parse(originalsJson)); } catch { return refusal('invalid-originals'); }
@@ -77,8 +80,8 @@ async function save(
   const current = at.session.file;
   const { file, outcome } = out.commit(current);
   if (file !== current) {
-    const refused = commit(at, file, erase, nowIso);
-    if (refused) return refused;
+    const notCommitted = commit(at, file, erase, nowIso);
+    if (notCommitted) return notCommitted;
   }
   return { ok: true, record: JSON.stringify(at.session.file), erase: at.session.eraseIdentity, outcome };
 }

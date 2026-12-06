@@ -15,8 +15,14 @@ protocol CloudPort: AnyObject, Sendable {
 
 enum TokenAnswer: Sendable {
     case token(String)
-    /// `signIn`: only signing in again fixes it. Otherwise a retry may.
-    case failed(String, signIn: Bool)
+    /// The words shown, and why, which the engine reads (ios/engine/shim.ts TokenCause).
+    case failed(String, cause: TokenCause)
+}
+
+/// Why no token came: only signing in again fixes it, the token endpoint never answered
+/// (a retry may), or anything else (a Keychain that will not save, another status).
+enum TokenCause: String, Sendable {
+    case signIn = "sign-in", noAnswer = "no-answer", other
 }
 
 /// The primitives JavaScriptCore lacks, which ios/engine/shim.ts builds the
@@ -82,7 +88,7 @@ final class EngineNatives {
         nextId += 1
         let answer = EngineQueueOnly(done)
         let refuse = { (why: String) in
-            self.queue.async { answer.value.call(withArguments: [0, "", "{}", NSNull(), why]) }
+            self.queue.async { answer.value.call(withArguments: [0, "", "{}", NSNull(), why, Self.json(["kind": "refused"])]) }
         }
         let fields = (try? JSONDecoder().decode([String: String].self, from: Data(headers.utf8))) ?? [:]
         guard !quarantined, let address = URL(string: url),
@@ -103,8 +109,11 @@ final class EngineNatives {
         token(from: port, provider: provider, force: false) { token in
             let natives = owner.value
             if natives.cancelled.remove(id) != nil { return }
-            guard case .token(let value) = token else {
-                answer.value.call(withArguments: [0, "", "{}", NSNull(), "Not signed in."])
+            let value: String
+            switch token {
+            case .token(let token): value = token
+            case .failed(_, let cause):
+                answer.value.call(withArguments: [0, "", "{}", NSNull(), "Not signed in.", Self.json(["kind": "no-token", "cause": cause.rawValue])])
                 return
             }
             var request = wanted.value
@@ -119,7 +128,7 @@ final class EngineNatives {
     private func token(from port: CloudPort?, provider: String, force: Bool, then answer: @escaping @Sendable (TokenAnswer) -> Void) {
         let queue = queue
         Task { @MainActor in
-            let token = await port?.accessToken(provider: provider, force: force) ?? .failed("Not connected.", signIn: true)
+            let token = await port?.accessToken(provider: provider, force: force) ?? .failed("Not connected.", cause: .signIn)
             queue.async { answer(token) }
         }
     }
@@ -135,7 +144,9 @@ final class EngineNatives {
                 if let error {
                     // A cancel came from JavaScript, which has already settled.
                     if (error as? URLError)?.code == .cancelled { return }
-                    done.call(withArguments: [0, "", "{}", NSNull(), error.localizedDescription])
+                    // The engine reads the code (ios/engine/shim.ts NativeFailure); 0: not a URLError.
+                    let code = (error as? URLError)?.code.rawValue ?? 0
+                    done.call(withArguments: [0, "", "{}", NSNull(), error.localizedDescription, Self.json(["kind": "network", "code": code])])
                     return
                 }
                 let http = response as? HTTPURLResponse
@@ -190,7 +201,7 @@ final class EngineNatives {
                 switch result {
                 // The sentinel, never the token: EngineHTTP swaps it on an allowed call.
                 case .token: answer.value.call(withArguments: [EngineHTTP.sentinelPrefix + provider, NSNull(), false])
-                case .failed(let why, let signIn): answer.value.call(withArguments: [NSNull(), why, signIn])
+                case .failed(let why, let cause): answer.value.call(withArguments: [NSNull(), why, cause == .signIn, cause.rawValue])
                 }
             }
         }

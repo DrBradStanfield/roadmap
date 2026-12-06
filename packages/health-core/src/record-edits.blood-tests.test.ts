@@ -5,13 +5,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import { bloodTestRows } from './blood-tests';
-import { addLabValues, addMeasurement, readRecord } from './mcp-tools';
+import { addLabValues, addMeasurement } from './mcp-tools';
+import { readRecord } from './mcp-read-tools';
 import {
   appendLabValue, appendMeasurement, bulkAppendValues, correctValue, findActiveInSlot, moveBloodTest, placeMeasurement,
   planBloodTestMove, slotIndex, slotKey,
 } from './record-edits';
 import { createEmptyFile, createLabValue, createMeasurement, type FileLabValue, type RoadmapFile } from './roadmap-file';
-import { reportedToCanonical } from './units';
+import { reportedToCanonical } from './units-reported';
 
 const NOW = '2026-09-01T09:00:00Z';
 const EDIT = { now: NOW, latestDay: '2026-09-01' };

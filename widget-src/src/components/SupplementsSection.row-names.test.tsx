@@ -52,7 +52,7 @@ it('US-06 AC1c: an unsaved dose keeps its error as the box\'s description under 
   renderRows([row('vitamin_d', 'Vitamin D', 2000, 'IU')]);
   const dose = screen.getByRole('spinbutton', { name: 'Vitamin D dose' });
   fireEvent.change(dose, { target: { value: '0' } });
-  expect(document.getElementById(dose.getAttribute('aria-describedby')!)?.textContent).toBe('Enter a dose greater than 0 and no more than 99999. This dose was not saved.');
+  expect(document.getElementById(dose.getAttribute('aria-describedby')!)?.textContent).toBe('Enter a dose greater than 0 and no more than 99999, with up to two decimal places. This dose was not saved.');
   expect(dose.getAttribute('aria-invalid')).toBe('true');
 });
 

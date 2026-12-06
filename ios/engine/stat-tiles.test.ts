@@ -29,20 +29,20 @@ const byKey = (tiles: StatTile[]) => Object.fromEntries(tiles.map((t) => [t.key,
 const statTiles = (record: string, unitsJson = '{}'): StatTile[] => JSON.parse(screenJson(record, NOW, 'phone', unitsJson)).plan.tiles;
 
 describe('statTiles (US-25 AC22)', () => {
-  it('gives the sample the web\'s tiles, in its order, with its words', () => {
+  it('gives the sample the web\'s tiles, in its order, with its words (labels in sentence case, US-62 AC52)', () => {
     const tiles = statTiles(recordOf());
     expect(tiles.map((t) => t.key)).toEqual(['bmi', 'ibw', 'protein', 'ldl', 'hba1c']);
     const t = byKey(tiles);
     // BMI 25-29.9 with no waist: no label, the plan asks for the waist instead.
     expect(t.bmi).toMatchObject({ label: 'BMI', value: '25.2', unit: '' });
     expect(t.bmi.status).toBeUndefined();
-    expect(t.ibw).toMatchObject({ label: 'Ideal Body Weight', value: '60.0', unit: 'kg', status: { label: 'for 165 cm height' } });
+    expect(t.ibw).toMatchObject({ label: 'Ideal body weight', value: '60.0', unit: 'kg', status: { label: 'for 165 cm height' } });
     // A fact, not a grade: no tone, so the app draws it gray (Brad 2026-10-31).
     expect(t.ibw.status?.tone).toBeUndefined();
     expect(t.ibw.evidence).toEqual(getIbwEvidence('female'));
-    expect(t.protein).toMatchObject({ label: 'Protein Target', value: '72', unit: 'g/day', status: { label: '1.2 g/kg ideal weight' } });
+    expect(t.protein).toMatchObject({ label: 'Protein target', value: '72', unit: 'g/day', status: { label: '1.2 g/kg ideal weight' } });
     expect(t.protein.status?.tone).toBeUndefined();
-    expect(t.ldl).toMatchObject({ label: 'LDL Cholesterol', value: '3.6', unit: 'mmol/L', status: { label: 'Borderline', tone: 'info' } });
+    expect(t.ldl).toMatchObject({ label: 'LDL cholesterol', value: '3.6', unit: 'mmol/L', status: { label: 'Borderline', tone: 'info' } });
     expect(t.ldl.evidence).toEqual(STAT_CARD_EVIDENCE['ldl']);
     expect(t.hba1c).toMatchObject({ label: 'HbA1c', value: '38', unit: 'mmol/mol', status: { label: 'Normal', tone: 'normal' } });
   });
@@ -50,7 +50,7 @@ describe('statTiles (US-25 AC22)', () => {
   it('puts waist-to-height first, and with it BMI gets its label', () => {
     const t = byKey(statTiles(recordOf((r) => add(r, 'waist', 90))));
     expect(Object.keys(t)[0]).toBe('whtr');
-    expect(t.whtr).toMatchObject({ label: 'Waist-to-Height', status: { label: 'Elevated', tone: 'attention' } });
+    expect(t.whtr).toMatchObject({ label: 'Waist-to-height', status: { label: 'Elevated', tone: 'attention' } });
     expect(t.whtr.evidence).toEqual(STAT_CARD_EVIDENCE['whtr']);
     expect(t.bmi.status).toBeDefined();
   });
@@ -58,7 +58,7 @@ describe('statTiles (US-25 AC22)', () => {
   it('shows eGFR from creatinine, the non-HDL tile from total cholesterol, and Lp(a)', () => {
     const t = byKey(statTiles(recordOf((r) => { add(r, 'creatinine', 70); add(r, 'total_cholesterol', 6); add(r, 'lpa', 130); })));
     expect(t.egfr).toMatchObject({ label: 'eGFR', unit: 'mL/min/1.73m²', status: { tone: 'normal' } });
-    expect(t.nonHdl).toMatchObject({ label: 'Non-HDL Cholesterol', unit: 'mmol/L' });
+    expect(t.nonHdl).toMatchObject({ label: 'Non-HDL cholesterol', unit: 'mmol/L' });
     expect(t.ldl).toBeUndefined();
     expect(t.lpa).toMatchObject({ label: 'Lp(a)', value: '130', unit: 'nmol/L', status: { label: 'Elevated', tone: 'attention' } });
   });

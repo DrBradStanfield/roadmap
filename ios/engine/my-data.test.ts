@@ -2,12 +2,17 @@
 // health-core's own write functions. The app runs this same code in
 // JavaScriptCore; these tests run it in Node.
 import { describe, expect, it } from 'vitest';
-import { applyEdit, myData, newRecord, readNumber, readRecord, readView, Refusal } from './my-data';
-import { metricHistory } from './my-data-forms';
+import { applyEdit, myData, newRecord, readRecord, readView, Refusal } from './my-data';
+import { numberJson } from './entry';
+
+/** The engine's number door, as the phone reads it. */
+const readNumber = (text: string): number | undefined => JSON.parse(numberJson(text)) ?? undefined;
+import { metricHistory, planOf } from './my-data-forms';
 import { readUnitChoices } from './unit-choices';
 import { applyEditJson, healthWritesJson, planJson, schemaVersion as engineSchemaVersion, screenJson } from './entry';
+import { answered } from './bundle.test-helpers';
 import { createLabValue, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { supplementSchema } from '../../packages/health-core/src/validation';
+import { supplementSchema } from '../../packages/health-core/src/upsert-schemas';
 import { stampProfile, upsertSupplement } from '../../packages/health-core/src/state-edits';
 import { mergeFiles } from '../../packages/health-core/src/merge';
 import { gradeWords, savedStatus } from '../../packages/health-core/src/row-grade';
@@ -35,6 +40,10 @@ describe('newRecord (AC4)', () => {
     expect(us.profile.unitSystem).toBe('conventional');
     expect(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland').profile.unitSystem).toBe('si');
   });
+
+  it.each(['America/Indianapolis', 'America/Louisville'])('US-05 AC5a: en-US in %s, the name Intl reports, is conventional as on the web', (zone) => {
+    expect(newRecord(NOW, 'phone', 'en-US', zone).profile.unitSystem).toBe('conventional');
+  });
 });
 
 describe('myData (AC5)', () => {
@@ -44,11 +53,11 @@ describe('myData (AC5)', () => {
     expect(myData({ ...file, meta: { ...file.meta, eraseEpoch: 3 } }).eraseEpoch).toBe(3);
   });
 
-  it('lists the web\'s vitals and blood tests, PSA left to screening', () => {
+  it('lists the web\'s vitals and blood tests, PSA left to screening (labels in sentence case, US-62 AC52)', () => {
     const data = myData(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
     expect(data.vitals.map((row) => row.metric)).toEqual(['weight', 'waist', 'blood_pressure']);
     expect(data.bloodTests.map((row) => row.metric)).toEqual(['hba1c', 'creatinine', 'apob', 'ldl', 'total_cholesterol', 'hdl', 'triglycerides', 'lpa']);
-    expect(data.bloodTests.find((row) => row.metric === 'ldl')).toMatchObject({ label: 'LDL Cholesterol', unit: 'mmol/L', latest: null });
+    expect(data.bloodTests.find((row) => row.metric === 'ldl')).toMatchObject({ label: 'LDL cholesterol', unit: 'mmol/L', latest: null });
   });
 
   it('shows the plan\'s current value, in the user\'s units', () => {
@@ -143,7 +152,7 @@ describe('myData (AC5)', () => {
 
   it('shows the profile, height in the user\'s units', () => {
     const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'female', birthYear: 1970, birthMonth: 4, height: 165 });
-    expect(myData(file).profile).toEqual({ sex: 'female', birthYear: 1970, birthMonth: 4, height: '165', heightUnit: 'cm', feetInches: null, alcohol: null });
+    expect(myData(file).profile).toEqual({ sex: 'female', birthYear: 1970, birthMonth: 4, height: '165', heightUnit: 'cm', feetInches: null, heightText: '165 cm', alcohol: null });
   });
 });
 
@@ -225,11 +234,12 @@ describe('myData rows: target and previous value (US-62 AC8, AC9)', () => {
     expect(minor).toMatchObject({ latest: { value: '121/79' }, previous: '128/82', target: null });
   });
 
-  it('gives a lone-half latest pressure no previous, so no bracket sits beside the dash (US-25 AC17)', () => {
+  it('shows the newest complete reading over a newer lone half, graded, with the complete one before it (US-07 AC30)', () => {
     const file = adult();
     const sys = file.measurements.find((row) => row.id === idOf(file, 'systolic_bp', '2026-10-02'))!;
     const lone = { ...file, measurements: [...file.measurements, { ...sys, id: 'lone-sys', value: 135, recordedAt: '2026-10-20', createdAt: NOW }] };
-    expect(rows(myData(lone, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '135/–', day: '2026-10-20' }, previous: null });
+    expect(rows(myData(lone, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '121/79', day: '2026-10-02' }, previous: '128/82', status: 'warn' });
+    expect(rows(myData(lone, NOW)).get('blood_pressure')?.trend).toEqual([128, 121]);
     // A full pair after it takes the last complete pair before it, skipping the half-pair day.
     const fixed = edited(lone, { kind: 'bloodPressure', systolic: 118, diastolic: 76, day: '2026-10-21', replace: false });
     expect(rows(myData(fixed, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '118/76' }, previous: '121/79' });
@@ -316,7 +326,7 @@ describe('myData rows: grade and spoken grade (US-62 AC8, US-25 AC17)', () => {
     expect(minor.get('waist')?.status).not.toBeNull();
   });
 
-  it('grades the blood pressure it shows when a merge left two active rows per half on one day (adversary R1)', () => {
+  it('grades the blood pressure it shows when a merge left two active rows per half on one day (adversary R1): the one merge keeps, the plan\'s and the web\'s pick too (US-07 AC30)', () => {
     const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
       { kind: 'profile', sex: 'male', birthYear: 1970, height: 180 },
       { kind: 'bloodPressure', systolic: 118, diastolic: 76, day: '2026-10-02', replace: false });
@@ -326,6 +336,7 @@ describe('myData rows: grade and spoken grade (US-62 AC8, US-25 AC17)', () => {
     }
     const pressure = myData(file, NOW).vitals.find((row) => row.metric === 'blood_pressure')!;
     expect(pressure).toMatchObject({ latest: { value: '150/95' }, status: 'bad', gradeWords: 'high' });
+    expect(planOf(file, NOW, {})?.plan.inputs).toMatchObject({ systolicBp: 150, diastolicBp: 95 });
   });
 
   it('grades a blood pressure with a half saved as a limit only when certain, and an exact pair as before (US-25 AC17, US-12 AC21)', () => {
@@ -351,9 +362,10 @@ describe('myData rows: grade and spoken grade (US-62 AC8, US-25 AC17)', () => {
   it('grades no HDL without sex, and no half-entered blood pressure (US-62 AC13, US-25 AC17)', () => {
     const noSex = rows(myData(edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'add', metric: 'hdl', value: 0.8, day: '2026-10-01' }), NOW));
     expect(noSex.get('hdl')).toMatchObject({ status: null, gradeWords: null });
+    // A newer half day is no reading (US-07 AC30): the row grades the complete one before it.
     const half = adult();
     half.measurements.push({ ...half.measurements.find((row) => row.metricType === 'systolic_bp')!, id: 'half', recordedAt: '2026-10-10', value: 150 });
-    expect(rows(myData(half, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '150/–' }, status: null, gradeWords: null });
+    expect(rows(myData(half, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '125/82' }, status: 'warn', gradeWords: 'above target' });
   });
 });
 
@@ -496,7 +508,7 @@ describe('applyEdit (AC4/AC5)', () => {
   });
 });
 
-describe('readNumber (AC5, adversary R2)', () => {
+describe('the number door (AC5, adversary R2)', () => {
   it('reads either decimal mark, as the web does, and refuses what it cannot read whole', () => {
     expect(readNumber('3.4')).toBe(3.4);
     expect(readNumber('3,4')).toBe(3.4);
@@ -519,11 +531,27 @@ describe('readNumber (AC5, adversary R2)', () => {
   it('My data carries each metric\'s input range by unit, Lp(a) in its own three (US-02 AC7)', () => {
     const { inputRanges } = myData(newRecord(NOW, 'd', 'en-NZ', 'Pacific/Auckland'), NOW);
     // 45, not 44: 44 lbs is 19.96 kg, under the record's 20 kg floor (US-05 AC2b).
-    expect(inputRanges.weight).toEqual({ si: { min: 20, max: 300 }, conventional: { min: 45, max: 661 } });
+    expect(inputRanges.weight).toMatchObject({ si: { min: 20, max: 300 }, conventional: { min: 45, max: 661 } });
     expect(inputRanges.height.si).toEqual({ min: 50, max: 250 });
-    expect(inputRanges.triglycerides.conventional).toEqual({ min: 0, max: 2000, minExclusive: true }); // US-03 AC7: above 0, the record refuses 0
+    expect(inputRanges.triglycerides.conventional).toMatchObject({ min: 0, max: 2000, minExclusive: true }); // US-03 AC7: above 0, the record refuses 0
     expect(Object.keys(inputRanges.lpa).sort()).toEqual(['conventional', 'mg/L', 'mg/dL', 'nmol/L', 'si']);
-    expect(inputRanges.lpa['mg/L']).toEqual({ min: 0, max: 3000 });
+    expect(inputRanges.lpa['mg/L']).toEqual({ min: 0, max: 3000, above: 'Max 3000 mg/L', below: 'Min 0 mg/L' });
+  });
+
+  // US-02 AC19: the phone shows a typed number's range words while it is typed, so the view
+  // carries the words `add` and `correct` refuse it with, in each unit; none where they refuse nothing.
+  it('each range carries the words a typed number past it is refused with (US-02 AC19)', () => {
+    const file = newRecord(NOW, 'd', 'en-NZ', 'Pacific/Auckland');
+    const { inputRanges } = myData(file, NOW);
+    expect(inputRanges.weight.si).toEqual({ min: 20, max: 300, above: 'Max 300 kg', below: 'Min 20 kg' });
+    expect(inputRanges.weight.conventional).toMatchObject({ above: 'Max 661 lbs', below: 'Min 45 lbs' });
+    expect(inputRanges.ldl.si).toMatchObject({ minExclusive: true, below: 'Must be above 0 mmol/L' });
+    const refused = (edit: Parameters<typeof applyEdit>[1]) => { const o = applyEdit(file, edit, NOW); return o.ok ? null : o.message; };
+    expect(refused({ kind: 'add', metric: 'waist', value: 250, day: '2026-10-20' })).toBe(inputRanges.waist.si.above);
+    expect(refused({ kind: 'add', metric: 'weight', value: 3, day: '2026-10-20' })).toBe(inputRanges.weight.si.below);
+    // Height is a profile answer with its own words; PSA keeps the record's range and words.
+    expect(inputRanges.height.si).toEqual({ min: 50, max: 250 });
+    expect(inputRanges.psa.si).not.toHaveProperty('above');
   });
 
   it('reads "1,234" as neither 1234 nor 1.234, and "1,234,567" as nothing without a range (US-02 AC7)', () => {
@@ -654,8 +682,8 @@ describe('Apple Health (AC13, AC14)', () => {
   // I-2 step 2: the edit is read where it enters, so a batch that is not a list never reaches a write.
   it('refuses a batch that is not a list', () => {
     const recordJson = JSON.stringify(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
-    expect(JSON.parse(applyEditJson(recordJson, JSON.stringify({ kind: 'appleHealth', samples: 'nope' }), NOW, 'phone')))
-      .toEqual({ ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
+    expect(answered('applyEditJson', recordJson, JSON.stringify({ kind: 'appleHealth', samples: 'nope' }), NOW, 'phone'))
+      .toEqual({ kind: 'refused', ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
   });
 
   it('lists a typed weight as a write to Apple Health, and an imported one not', () => {
@@ -703,8 +731,8 @@ describe('Health Records (US-72)', () => {
   // I-2 step 2: the edit is read where it enters, so a batch that is not a list never reaches a write.
   it('refuses a batch that is not a list', () => {
     const recordJson = JSON.stringify(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
-    expect(JSON.parse(applyEditJson(recordJson, JSON.stringify({ kind: 'healthRecords', records: 'nope' }), NOW, 'phone')))
-      .toEqual({ ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
+    expect(answered('applyEditJson', recordJson, JSON.stringify({ kind: 'healthRecords', records: 'nope' }), NOW, 'phone'))
+      .toEqual({ kind: 'refused', ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
   });
 
   it('applyEditJson passes the counts to the app; other edits answer as before', () => {
@@ -742,6 +770,17 @@ describe('forms (AC8)', () => {
     const data = myData(file, NOW);
     expect(data.screenings).toEqual([]);
     expect(data.screeningNote).toBe('Some screening questions depend on your sex. Add it in About you.');
+  });
+
+  // US-62 AC42: the engine's note is health-core's screeningNote, the web's own words.
+  it('with an age and sex and no question that applies, says none applies yet; with a question, no note', () => {
+    const young = myData(edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
+      { kind: 'profile', sex: 'male', birthYear: 2006, birthMonth: 1, height: 175 }), NOW);
+    expect(young.screenings).toEqual([]);
+    expect(young.screeningNote).toBe('No screening questions apply at your age and sex yet.');
+    const asked = myData(man60(), NOW);
+    expect(asked.screenings.length).toBeGreaterThan(0);
+    expect(asked.screeningNote).toBeNull();
   });
 
   // US-07 AC1k: from 86 with no sex no cancer group applies, so the app draws no empty cancer section and says why.
@@ -1016,10 +1055,10 @@ describe('odd rows the migration keeps (adversary R2, R3)', () => {
 // is never labelled as the one the plan uses.
 describe('metricHistory and the plan\'s exclusions (Codex R2)', () => {
   it('says the plan does not use an excluded current value', () => {
-    let file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1966, height: 180 }, { kind: 'add', metric: 'systolic_bp', value: 120, day: '2026-09-01' });
+    let file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1966, height: 180 }, { kind: 'bloodPressure', systolic: 120, diastolic: 80, day: '2026-09-01', replace: false });
     expect(metricHistory(file, 'systolic_bp', NOW).excluded).toBe(false);
-    const row = file.measurements[0];
-    file = { ...file, measurements: [{ ...row, value: 400 }] };
+    const row = file.measurements.find((m) => m.metricType === 'systolic_bp')!;
+    file = { ...file, measurements: file.measurements.map((m) => (m === row ? { ...row, value: 400 } : m)) };
     const history = metricHistory(file, 'systolic_bp', NOW);
     expect(history.excluded).toBe(true);
     expect(history.rows[0].current).toBe(true);
@@ -1068,13 +1107,13 @@ describe('Lp(a) unit (US-05 AC2, US-25 AC20)', () => {
     // 50 mg/dL over a shown 49.6 corrects it to 125 (US-05 AC2).
     const corrected = edited(file, { kind: 'correct', id: row.id, value: 50 });
     expect(corrected.labValues.find((r) => r.correctsId === row.id)!.value).toBeCloseTo(125, 9);
-    // Over the range, said in the unit typed in, as the web's cellRange says it (review R2).
+    // Over the range, said in the unit typed in, in the web's cell words (review R2, US-25 AC44).
     expect(applyEdit(file, { kind: 'add', metric: 'lpa', value: 301, day: '2026-09-02' }, NOW))
-      .toMatchObject({ ok: false, reason: 'out-of-range', message: 'Lp(a) must be at most 300 mg/dL (got 301)' });
+      .toMatchObject({ ok: false, reason: 'out-of-range', message: 'Max 300 mg/dL' });
     expect(applyEdit(inUnit(file, 'mg/L'), { kind: 'correct', id: row.id, value: 3001 }, NOW))
-      .toMatchObject({ ok: false, reason: 'out-of-range', message: 'Lp(a) must be at most 3000 mg/L (got 3001)' });
+      .toMatchObject({ ok: false, reason: 'out-of-range', message: 'Max 3000 mg/L' });
     expect(applyEdit(inUnit(file, 'nmol/L'), { kind: 'add', metric: 'lpa', value: 751, day: '2026-09-02' }, NOW))
-      .toMatchObject({ message: 'Lp(a) must be at most 750 nmol/L (got 751)' });
+      .toMatchObject({ message: 'Max 750 nmol/L' });
     // 3000 mg/L is the bound itself: saved, as 750 nmol/L.
     expect(applyEdit(inUnit(file, 'mg/L'), { kind: 'add', metric: 'lpa', value: 3000, day: '2026-09-02' }, NOW).ok).toBe(true);
   });

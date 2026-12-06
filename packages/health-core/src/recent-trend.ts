@@ -1,6 +1,8 @@
 // The recent days a row's small trend line draws, as Apple Health's cards do
-// (US-25 AC17f, US-62 AC8): the web's phone rows, the iPhone's rows and the
-// lab test rows all take this one window.
+// (US-25 AC17f, US-62 AC8): the value rows and lab test rows on both clients, and
+// the waist-to-height row (US-62 AC43; the iPhone's through the engine's whtr
+// history). The eGFR row does not: it takes the plan's point and up to six
+// before it on both clients (MyDataRows.tsx, TopicPlan.swift HealthPage.egfr).
 
 import { localDay } from './merge';
 

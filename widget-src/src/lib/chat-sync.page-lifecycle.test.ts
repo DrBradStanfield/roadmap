@@ -48,7 +48,9 @@ describe('US-15 AC17f: cross-tab chat sync after a leave that does not happen', 
     other.post();
     postSync(fromHere);
     await settle();
-    expect(heard).toEqual([fromOther]);
+    // This page's own post reaches its chats too since US-15 AC97 (each chat ignores its own instanceId).
+    expect(heard).toHaveLength(2);
+    expect(heard).toEqual(expect.arrayContaining([fromOther, fromHere]));
     expect(other.heard).toEqual([fromHere]);
   });
 
@@ -69,6 +71,16 @@ describe('US-15 AC17f: cross-tab chat sync after a leave that does not happen', 
     await settle();
     expect(first).toEqual([fromOther]);
     expect(second).toEqual([fromOther]);
+  });
+
+  it('US-15 AC97: a post this page makes just before it goes reaches none of its own chats', async () => {
+    const { subscribeSync, postSync } = await freshSync();
+    const heard: unknown[] = [];
+    subscribeSync((m) => heard.push(m));
+    postSync(fromHere);
+    pageTransition('pagehide', true);
+    await settle();
+    expect(heard).toEqual([]);
   });
 
   it('after the page is shown again, this tab still reaches other tabs', async () => {

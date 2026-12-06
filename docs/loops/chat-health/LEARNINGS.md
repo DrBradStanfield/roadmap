@@ -28,11 +28,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   scoped narrowly to read-back and correction; interpretation ("is my Lp(a) a
   concern?") deliberately still routes, because that is exactly the question
   the reference content exists to answer.
-- **2026-08-07 [latency]** Docs claimed a 250–400 ms router; 200 rows measured median
-  1,615 ms, p90 3,063 ms. Measure; never trust a pre-launch estimate.
-- **2026-08-07 [loop]** Corroboration count is not evidence: a stale estimate
-  in four places outvoted the measured figure in two. One number repeated four
-  times can be one mistake propagated; prefer one measurement to citations.
+- **2026-08-07 [loop]** Corroboration count is not evidence: a stale estimate in four places outvoted
+  the measured figure in two (a "250–400 ms" router measured 1,615 ms). Prefer one measurement.
 - **2026-08-07 [loop]** Four separate production/harness divergences were found
   in one day: the harness didn't truncate summaries, didn't substitute
   `{{ENTRY_COUNT}}`, kept its own copy of the valid classifier labels, and kept
@@ -77,9 +74,10 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   but NOT sufficient: before any summary edit, check what the router picked
   INSTEAD. On the Haiku router, steals (a theme neighbour beating the named
   entry) were immune to summary edits from both sides, and one summary line
-  could flip distant fixtures — attribute those only with paired full-suite
-  arms. A known-fail that passes after an index change is not fixed until a
-  pinned-index arm agrees. **W40, Sonnet 5.5 router (v2, 09-29): PCSK9,
+  could flip distant fixtures: attribute those only with paired full-suite arms. W49, Haiku 5.5:
+  two one-line edits each cost 2–3 distant fixtures 4/4 vs 0/4 over interleaved category arms, while
+  Sonnet rose (2026-W49.md); one Haiku arm cannot tell that from noise. A known-fail that passes
+  after an index change is not fixed until a pinned-index arm agrees. **W40, Sonnet 5.5 router (v2, 09-29): PCSK9,
   ApoB derivation, liver hypodensities, statin-cognition, tirzepatide
   company, natto and K2 disagreement pass on both full arms.** Still failing:
   Lp(a)-diet on one arm (never stolen), D3-in-product ∅ on both, a
@@ -113,7 +111,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   can't fail writes, so health-core's US-31 AC8 (`file-adapter.test.ts`)
   fails in this env on a CLEAN tree — verify on clean tree before blaming
   your changes. Same class: `npm install` here strips `"dev": true` flags in
-  package-lock.json (npm-version artifact) — revert it, don't commit it.
+  package-lock.json (npm-version artifact) — revert it, don't commit it. No node_modules (W49):
+  ONE worker installs before any other starts; two parallel `npm ci` runs broke each other.
 - **2026-09-05 [content]** The YouTube bot persists its skip decision as a
   literal `SKIP_NO_REPLY` 1-word assistant row (W36 3, W37 20/45, W39 8/41) —
   exclude them from reply-length stats or the median reads low (W37: 66 words
@@ -172,7 +171,6 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   nausea → ginger): 8 of 18 fails on the first v4 arm (250/268). Rule 1 was
   rewritten in the same change, so the cause is unattributed. Pre-v4 arms are not comparable: 42 fixtures were deleted and 146
   re-pointed to ∅ on 10-22. Baseline any v4 change against a v4 arm.
-  **Brad 11-01: no interim router fix.** A pathway replacement is due in about
-  two weeks; re-point these fixtures to its entries when it lands. Until then,
-  report the count and propose nothing for it.
+  **Brad 11-01: no interim router fix.** The replacement landed as US-70's 14 condition guides;
+  re-pointing these fixtures to them is still undone (W49). Report the count, propose nothing.
 - **2026-11-03 [loop]** YouTube assistant rows are not all replies: from US-15 AC52 a fallback or refusal stores its unposted line, and SKIP_NO_REPLY was always stored; filter them out of reply metrics (Gather step).

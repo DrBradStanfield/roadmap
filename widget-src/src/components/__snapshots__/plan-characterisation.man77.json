@@ -1,0 +1,453 @@
+{
+ "differ": {},
+ "same": {
+  "basis": {
+   "screeningAge": 77,
+   "weightMedTrigger": {
+    "on": false,
+    "reasons": []
+   },
+   "lipidMarker": null
+  },
+  "dropped": [],
+  "forms.medications": [
+   {
+    "id": "weight-medications",
+    "title": "Your weight & diabetes medications",
+    "intro": "Are you currently taking any weight or diabetes medications? Recording these helps track your health over time. Discuss any you take with your doctor.",
+    "groups": [
+     {
+      "id": "glp1",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "glp1",
+        "label": "GLP-1 Medication",
+        "options": [
+         {
+          "value": "none",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "tirzepatide",
+          "label": "Tirzepatide (Mounjaro/Zepbound)"
+         },
+         {
+          "value": "semaglutide_injection",
+          "label": "Semaglutide injection (Ozempic/Wegovy)"
+         },
+         {
+          "value": "semaglutide_oral",
+          "label": "Semaglutide oral (Rybelsus)"
+         },
+         {
+          "value": "dulaglutide",
+          "label": "Dulaglutide (Trulicity)"
+         },
+         {
+          "value": "other",
+          "label": "Other GLP-1"
+         },
+         {
+          "value": "no",
+          "label": "No"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "none"
+       }
+      ]
+     },
+     {
+      "id": "sglt2i",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "sglt2i",
+        "label": "SGLT2 Inhibitor",
+        "options": [
+         {
+          "value": "none",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "empagliflozin",
+          "label": "Empagliflozin (Jardiance)"
+         },
+         {
+          "value": "dapagliflozin",
+          "label": "Dapagliflozin (Farxiga)"
+         },
+         {
+          "value": "canagliflozin",
+          "label": "Canagliflozin (Invokana)"
+         },
+         {
+          "value": "no",
+          "label": "No"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "none"
+       }
+      ]
+     },
+     {
+      "id": "metformin",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "metformin",
+        "label": "Metformin",
+        "options": [
+         {
+          "value": "none",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "ir_500",
+          "label": "IR 500mg/day"
+         },
+         {
+          "value": "ir_1000",
+          "label": "IR 1000mg/day"
+         },
+         {
+          "value": "ir_1500",
+          "label": "IR 1500mg/day"
+         },
+         {
+          "value": "ir_2000",
+          "label": "IR 2000mg/day"
+         },
+         {
+          "value": "xr_500",
+          "label": "XR 500mg/day"
+         },
+         {
+          "value": "xr_1000",
+          "label": "XR 1000mg/day"
+         },
+         {
+          "value": "xr_1500",
+          "label": "XR 1500mg/day"
+         },
+         {
+          "value": "xr_2000",
+          "label": "XR 2000mg/day"
+         },
+         {
+          "value": "no",
+          "label": "No"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "none"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "forms.screeningNote": null,
+  "forms.screenings": [
+   {
+    "id": "cancer-screening",
+    "title": "Cancer Screening",
+    "intro": "Screening recommendations based on your age and sex. Discuss all screening decisions with your doctor.",
+    "groups": [
+     {
+      "id": "colorectal",
+      "title": "Colorectal",
+      "notes": [
+       "Screening is individualized at your age. Discuss with your doctor whether continued screening is appropriate."
+      ],
+      "fields": []
+     },
+     {
+      "id": "lung",
+      "title": "Lung",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "lung_smoking_history",
+        "label": "Smoking history",
+        "options": [
+         {
+          "value": "",
+          "label": "Select..."
+         },
+         {
+          "value": "never_smoked",
+          "label": "Never smoked"
+         },
+         {
+          "value": "former_smoker",
+          "label": "Former smoker"
+         },
+         {
+          "value": "current_smoker",
+          "label": "Current smoker"
+         }
+        ],
+        "value": ""
+       }
+      ]
+     },
+     {
+      "id": "prostate",
+      "title": "Prostate",
+      "notes": [
+       "PSA testing is an option after an informed discussion with your doctor."
+      ],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "prostate_discussion",
+        "label": "Discussed prostate screening with your doctor?",
+        "options": [
+         {
+          "value": "",
+          "label": "Select..."
+         },
+         {
+          "value": "not_yet",
+          "label": "Not yet"
+         },
+         {
+          "value": "elected_not_to",
+          "label": "Yes, and I've elected not to screen"
+         },
+         {
+          "value": "will_screen",
+          "label": "Yes, and I will screen"
+         }
+        ],
+        "value": ""
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "bone-density",
+    "title": "Bone Density",
+    "intro": "DEXA scans measure bone mineral density to detect osteoporosis. Discuss screening with your doctor.",
+    "groups": [
+     {
+      "id": "dexa",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "dexa_screening",
+        "label": "DEXA scan status",
+        "options": [
+         {
+          "value": "",
+          "label": "Select..."
+         },
+         {
+          "value": "dexa_scan",
+          "label": "Had a DEXA scan"
+         },
+         {
+          "value": "not_yet_started",
+          "label": "Not yet started"
+         }
+        ],
+        "value": ""
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "inputs.birthYear": 1949,
+  "inputs.heightCm": 178,
+  "inputs.sex": "male",
+  "inputs.unitSystem": "si",
+  "inputs.weightKg": 76,
+  "plan": "made",
+  "pressureOrder": false,
+  "results.age": 77,
+  "results.bmi": 24,
+  "results.bmiCategory": "Normal",
+  "results.heightCm": 178,
+  "results.idealBodyWeight": 76.3,
+  "results.proteinTarget": 92,
+  "suggestions": [
+   {
+    "order": 0,
+    "id": "measure-waist",
+    "priority": "attention",
+    "category": "general",
+    "title": "Measure your waist circumference",
+    "description": "Fat around the middle raises heart and metabolic risk, even at a healthy weight. Aim for a waist under half your height. Add your waist measurement."
+   },
+   {
+    "order": 1,
+    "id": "measure-bp",
+    "priority": "attention",
+    "category": "blood_pressure",
+    "title": "Measure your blood pressure",
+    "description": "High blood pressure usually causes no symptoms, yet it raises the risk of stroke, heart attack and kidney disease. A simple automated upper-arm cuff at home is all you need. Sit quietly for a few minutes, then add your reading. Dr Brad aims for below 120/80 (130/80 if you're frail)."
+   },
+   {
+    "order": 2,
+    "id": "protein-target",
+    "priority": "info",
+    "category": "nutrition",
+    "title": "Daily protein target: 92g",
+    "description": "Dr Brad suggests 92g of protein a day, based on your ideal body weight of 76.3 kg, to support muscle."
+   },
+   {
+    "order": 3,
+    "id": "fiber",
+    "priority": "info",
+    "category": "nutrition",
+    "title": "Maximize fiber intake",
+    "description": "Aim for 25-35g of fiber daily from whole grains, fruits, and vegetables. Increase gradually to avoid discomfort. If you have IBS or IBD, discuss appropriate fiber levels with your doctor."
+   },
+   {
+    "order": 4,
+    "id": "exercise",
+    "priority": "info",
+    "category": "exercise",
+    "title": "Regular cardio and resistance training",
+    "description": "Aim for at least 150 minutes of moderate cardio, or 75 vigorous, or a mix (vigorous minutes count double), plus 2-3 resistance training sessions per week. This combination supports cardiovascular health, muscle mass, and metabolic function."
+   },
+   {
+    "order": 5,
+    "id": "sleep",
+    "priority": "info",
+    "category": "sleep",
+    "title": "Prioritize quality sleep",
+    "description": "Aim for 7-9 hours of sleep per night. Maintain a consistent sleep schedule, limit screens before bed, and keep your bedroom cool and dark."
+   },
+   {
+    "order": 6,
+    "id": "screening-prostate",
+    "priority": "info",
+    "category": "screening",
+    "title": "Discuss prostate cancer screening",
+    "description": "PSA testing is an option after an informed discussion with your doctor. Benefits and risks vary by individual."
+   },
+   {
+    "order": 7,
+    "id": "screening-dexa",
+    "priority": "attention",
+    "category": "screening",
+    "title": "Consider a DEXA bone density scan",
+    "description": "A DEXA scan measures bone density and can find osteoporosis before a fracture occurs. The Bone Health and Osteoporosis Foundation recommends it at your age. Discuss with your doctor."
+   },
+   {
+    "order": 8,
+    "id": "supplement-micronutrient-base",
+    "priority": "info",
+    "category": "supplements",
+    "title": "Micronutrient base",
+    "description": "A meta-analysis of three COSMOS trial sub-studies (2024) found that a daily multivitamin improved global cognition and episodic memory in older adults. This suggests broad micronutrient support may benefit brain health alongside filling common dietary gaps. The WHO's 2026 dementia guideline recommends against vitamin B, vitamin E, omega-3 and multivitamin-mineral supplements to reduce the risk of cognitive decline and dementia in people without a diagnosed deficiency, a strong recommendation based on moderate-certainty evidence. It kept its earlier recommendation without reassessing supplements, and did not cite the COSMOS trials. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR. Guidelines do not recommend a daily multivitamin for everyone. Taking one is Dr Brad's view. Whether it suits you is worth discussing with your doctor or pharmacist."
+   },
+   {
+    "order": 9,
+    "id": "supplement-creatine",
+    "priority": "info",
+    "category": "supplements",
+    "title": "Creatine",
+    "description": "One of the most-studied supplements: a meta-analysis found creatine (3–5 g/day) significantly increases muscle strength and lean mass with resistance training. There is also an interesting signal that it may help memory, another possible benefit; formal reviews are mixed, with the clearest benefit in older adults. Whether it suits you is worth discussing with your doctor or pharmacist."
+   },
+   {
+    "order": 10,
+    "id": "supplement-collagen",
+    "priority": "info",
+    "category": "supplements",
+    "title": "Collagen peptides",
+    "description": "Collagen peptides may improve skin hydration and elasticity (Batool 2026). Whether it suits you is worth discussing with your doctor or pharmacist."
+   },
+   {
+    "order": 11,
+    "id": "supplement-lutein-zeaxanthin",
+    "priority": "info",
+    "category": "supplements",
+    "title": "Lutein and zeaxanthin",
+    "description": "Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density. In the AREDS trial, a formula containing beta-carotene slowed the progression of macular degeneration. In AREDS2, lutein and zeaxanthin worked as well as beta-carotene, without beta-carotene's lung cancer signal in former smokers. Whether it suits you is worth discussing with your doctor or pharmacist."
+   },
+   {
+    "order": 12,
+    "id": "supplement-tmg",
+    "priority": "info",
+    "category": "supplements",
+    "title": "TMG (trimethylglycine)",
+    "description": "TMG lowers blood homocysteine, according to a meta-analysis of randomized trials. Small trials suggest it may improve strength and power. Whether it suits you is worth discussing with your doctor or pharmacist."
+   },
+   {
+    "order": 13,
+    "id": "supplement-omega3",
+    "priority": "info",
+    "category": "supplements",
+    "title": "Omega-3",
+    "description": "A meta-analysis found omega-3 (EPA/DHA) reduces cardiovascular events and cardiac death. Dr Brad thinks it is reasonable for adults to consider up to 1 g a day of EPA and DHA combined; atrial fibrillation risk rises slightly at that dose and more above it. If you have atrial fibrillation or take a blood thinner, check with your doctor first. In one trial (VITACOG), B vitamins slowed brain atrophy only with good omega-3 levels; another (FACIT) found the reverse. WHO's 2026 guideline recommends against omega-3 supplements to reduce the risk of cognitive decline and dementia in people without a diagnosed deficiency, a strong recommendation based on moderate-certainty evidence. It did not consider the omega-3 analyses of VITACOG or FACIT. It does not address omega-3 for heart health. Whether it suits you is worth discussing with your doctor or pharmacist."
+   },
+   {
+    "order": 14,
+    "id": "supplement-sleep",
+    "priority": "info",
+    "category": "supplements",
+    "title": "Sleep support",
+    "description": "An umbrella review of meta-analyses found melatonin may reduce the time taken to fall asleep and may improve sleep quality, with a good safety profile — useful as part of a good sleep-hygiene routine. Whether it suits you is worth discussing with your doctor or pharmacist."
+   },
+   {
+    "order": 15,
+    "id": "skin-moisturizer",
+    "priority": "info",
+    "category": "skin",
+    "title": "Daily moisturizer with ceramides",
+    "description": "Use a moisturizer containing ceramides and nicotinamide (vitamin B3) daily. Ceramides restore the skin barrier and reduce wrinkles, while nicotinamide improves hydration and reduces pigmentation."
+   },
+   {
+    "order": 16,
+    "id": "skin-sunscreen",
+    "priority": "info",
+    "category": "skin",
+    "title": "Daily broad-spectrum sunscreen",
+    "description": "Apply broad-spectrum SPF 50+ sunscreen daily to exposed skin. Beauty of Joseon Relief Sun SPF50+ PA++++ uses newer-generation chemical filters (Tinosorb S, Uvinul A Plus) that are photostable and do not absorb into the bloodstream."
+   },
+   {
+    "order": 17,
+    "id": "skin-retinoid",
+    "priority": "info",
+    "category": "skin",
+    "title": "Topical retinoid",
+    "description": "Consider discussing a topical retinoid, such as Adapalene or Tretinoin, with your doctor or pharmacist. Retinoids are well studied for skin texture and collagen, and are used at night with daily sunscreen. They must not be used during pregnancy. Tretinoin needs a prescription."
+   },
+   {
+    "order": 18,
+    "id": "skin-advanced",
+    "priority": "info",
+    "category": "skin",
+    "title": "Advanced skin treatments",
+    "description": "Options for further skin rejuvenation include red light therapy (LED, 630–850nm), fractional laser resurfacing, intense pulsed light (IPL) for pigmentation, and microneedling for collagen induction. Discuss them with your doctor."
+   }
+  ]
+ },
+ "webFieldErrors": null,
+ "engineError": null
+}

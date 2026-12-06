@@ -14,7 +14,7 @@ final class AppChatLabTests: XCTestCase {
         var record = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
         for edit in edits {
             let outcome = try engine.blocking { [now] in try $0.apply(edit, to: record, now: now, deviceId: "test") }
-            XCTAssertTrue(outcome.ok, outcome.message ?? "")
+            XCTAssertTrue(outcome.ok)
             record = try XCTUnwrap(outcome.record)
         }
         return record
@@ -148,31 +148,7 @@ final class AppChatLabTests: XCTestCase {
         XCTAssertEqual(String(decoding: AppAttestClient.clientData(path: "/api/app/v1/chat", body: body), as: UTF8.self), "POST\n/api/app/v1/chat\n\(hash)")
     }
 
-    // MARK: AC8: the lab import, and originals
-
-    private let extraction = #"""
-    {"classification":"lab_report","reportDate":"2026-10-01",
-     "values":[{"metric":"ldl","valueSI":3.1,"displayValue":3.1,"displayUnit":"mmol/L","displaySystem":"si","confidence":"high"},
-               {"metric":"hba1c","valueSI":40,"displayValue":40,"displayUnit":"mmol/mol","displaySystem":"si","confidence":"medium","recordedAt":"2025-04-02"}],
-     "additionalValues":[{"name":"Ferritin","value":85,"unit":"µg/L"}],
-     "refusedValues":[{"metric":"creatinine","value":80,"unit":"","reason":"unit unknown"}]}
-    """#
-
-    func testTheLabImportRunsTheWebsBulkRule() throws {
-        let engine = try HealthEngine()
-        let held = try record(engine, .add(metric: "ldl", value: 2.5, day: "2026-10-01"))
-        let outcome = try engine.blocking { [now, extraction] in try $0.apply(.labImport(extractionJSON: extraction, refs: ["v0", "v1", "a0"], reportDay: "2026-10-01"), to: held, now: now, deviceId: "test") }
-        XCTAssertTrue(outcome.ok, outcome.message ?? "")
-        let file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try XCTUnwrap(outcome.record).utf8)) as? [String: Any])
-        // US-66: blood tests are lab rows. The typed LDL keeps its slot; HbA1c is saved as a
-        // core value and Ferritin as a lab test.
-        let rows = try XCTUnwrap(file["labValues"] as? [[String: Any]])
-        let imported = rows.filter { $0["source"] as? String == "lab_import" }
-        XCTAssertEqual(imported.compactMap { $0["metricName"] as? String }.sorted(), ["Ferritin", "hba1c"])
-        XCTAssertEqual(imported.filter { $0["core"] as? Bool == true }.count, 1)
-        XCTAssertEqual(rows.count, 3)
-        XCTAssertFalse((file["measurements"] as? [[String: Any]] ?? []).contains { $0["source"] as? String == "lab_import" })
-    }
+    // MARK: AC8: originals
 
     /// A photo, though it goes as a file ("Photo.jpg"), is never offered as an original (US-52
     /// AC13e: the consent screen says only a report from Files is kept). A file's original: the

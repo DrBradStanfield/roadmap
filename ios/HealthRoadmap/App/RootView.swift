@@ -47,8 +47,7 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planShown: { if !planShowing { planShowing = true } },
-                                         settingsClosed: settingsClosed).firmTopEdge() }
+            NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planShown: { if !planShowing { planShowing = true } }).firmTopEdge() }
                 .tabItem { Label("My health", systemImage: "heart.text.square") }
                 .tag(Tab.health)
             // ChatView keeps its own navigation stack and title.
@@ -57,7 +56,9 @@ struct RootView: View {
                 .tag(Tab.chat)
         }
         .sensoryFeedback(.selection, trigger: tab)
-        .onChange(of: tab) { offerCloud() }
+        // A tab change is a look at the record too: an erase from elsewhere that waited for a sheet
+        // that does not report its close rises here (S65).
+        .onChange(of: tab) { recordChanged(); offerCloud() }
         // Clarity starts only once the whole window is masked (Analytics.swift, D9).
         .background(WindowReader {
             window = $0
@@ -70,6 +71,8 @@ struct RootView: View {
         .environment(store)
         .environment(tour)
         .environment(\.analytics, analytics)
+        // Every sheet below reports its close here (SheetClosed.swift, S65).
+        .environment(\.sheetClosed, SheetClosed(run: closed))
         .onAppear {
             tour.analytics = analytics
             tour.ended = { offerAsks += 1 }
@@ -132,6 +135,7 @@ struct RootView: View {
         .task(id: store.readable?.json) { await reminders.refresh() }
         .onChange(of: scenePhase) {
             guard scenePhase == .active else { return }
+            recordChanged() // so does a return to the app (S65)
             Task { await reminders.refresh() }
             store.redraw() // the plan reads the time (Codex R1)
         }
@@ -207,16 +211,19 @@ struct RootView: View {
     /// switched; the questions' own state) is taken, not compared. Only an open record sets it
     /// (ShownRecord.open): never the phone's copy of a connected cloud, only the cloud record once
     /// drawn (S72); never the cloud's record a Disconnect still draws, only the phone's once it lands (S73).
-    /// An erase from elsewhere closes the backup prompt or Sync sheet first (S48): their onDismiss
-    /// calls this again, and the questions rise once the sheet has gone.
+    /// An erase from elsewhere closes the backup prompt or Sync sheet first (S48), and waits while
+    /// any other sheet or alert is up (S65): every sheet below calls this again on close
+    /// (SheetClosed.swift); dialogs, the document preview, alerts and the tour popover rely on a
+    /// tab change or a return to the app. The questions rise once the sheet has gone.
     private func recordChanged() {
         let uncounted = source != onboardedSource && countable
-        switch Cover.onRecordChange(cover: cover, offer: offer, holding: eraser.holdsRemoteErases, erasedElsewhere: erasedElsewhere, uncounted: uncounted) {
+        switch Cover.onRecordChange(cover: cover, offer: offer, holding: eraser.holdsRemoteErases,
+                                    sheetUp: TourGuide.presenting(over: window), erasedElsewhere: erasedElsewhere, uncounted: uncounted) {
         case .erase?: send(.erased)
         // From any offer, these two land idle: the prompt closes (to Sync after Back up), then Sync.
         case .closeOffer?: send(.promptClosed); send(.syncClosed)
         case .takeCount?: takeCount()
-        case nil: break
+        case .waitForSheets?, nil: break
         }
     }
 
@@ -265,10 +272,12 @@ struct RootView: View {
     /// No sheet, popover or alert is up in the window.
     private var quiet: Bool { window?.rootViewController?.presentedViewController == nil }
 
-    /// Settings closed: any erase words left unseen show here, then a due backup offer (US-57 AC8).
-    private func settingsClosed() {
-        eraser.settingsClosed()
-        offerAsks += 1
+    /// A sheet below closed (SheetClosed.swift): an erase from elsewhere that waited for it
+    /// raises the questions (S65); then a due backup offer if the sheet asks (US-57 AC8). Settings'
+    /// close has already handed any unseen erase words to the eraser (MyDataView), which show here.
+    private func closed(asksOffer: Bool) {
+        recordChanged()
+        if asksOffer { offerAsks += 1 }
     }
 
     /// Offers the backup when it is due, at a quiet moment: no cover, no sheet up.

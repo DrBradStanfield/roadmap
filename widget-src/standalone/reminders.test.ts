@@ -24,6 +24,10 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { FileReminderOptIn } from '@roadmap/health-core/roadmap-file';
+import * as reminders from './reminders';
+
+const flags = vi.hoisted(() => ({ shopifySurface: true }));
+vi.mock('../src/lib/build-flags', () => ({ LOCAL_FIRST: true, get SHOPIFY_SURFACE() { return flags.shopifySurface; } }));
 
 type FetchMock = ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>>;
 
@@ -116,11 +120,12 @@ function postedBody(f: FetchMock, n = 0): Record<string, unknown> {
   return JSON.parse((f.mock.calls[n][1] as RequestInit).body as string);
 }
 
-/** Import under a chosen build surface — the Shopify gate is module-level. */
+/** A fresh page under a chosen build surface: the module is imported once, the Shopify gate read
+ *  through a getter, and its one page-lifetime state (the switch hold) cleared on each call. */
 async function loadReminders(shopifySurface = true) {
-  vi.resetModules();
-  vi.doMock('../src/lib/build-flags', () => ({ SHOPIFY_SURFACE: shopifySurface, LOCAL_FIRST: true }));
-  return import('./reminders');
+  flags.shopifySurface = shopifySurface;
+  reminders.resetSwitchHoldForTests();
+  return reminders;
 }
 
 beforeEach(() => {
@@ -347,6 +352,8 @@ describe('US-17 AC1 — auto-enrolment is silent: no error, no retry storm; the 
 
     await expect(optInToReminders('github')).rejects.toBeInstanceOf(ReminderEmailNeeded);
     expect(f).not.toHaveBeenCalled();
+    // The real class (the control's pin test mocks ./reminders with its own copy): the ruled sentence, 2026-11-27.
+    expect(new ReminderEmailNeeded().message).toBe('We could not read the email address on your cloud storage account. Type the address reminders should go to.');
   });
 
   it('manual path with a typed address posts that address', async () => {
@@ -1085,6 +1092,7 @@ describe('US-11 AC4c, AC15 — the EraseCancel transition and what the commit se
     ['a cancelled row observed is not cancelled again', set(on('test-token-a'), on('test-token-c', 'cancelled')), [undefined], ['test-token-a']],
     ['not a token the standing record holds active', set(on('test-token-a'), on('test-token-b')), [on('test-token-b')], ['test-token-a']],
     ['not a token active only in a nested standing row', set(on('test-token-a'), on('test-token-b')), [{ ...on('', 'cancelled'), tokens: [on('test-token-b')] }], ['test-token-a']],
+    ['a token a standing row holds cancelled is still cancelled', set(on('test-token-a'), on('test-token-b')), [on('test-token-b', 'cancelled')], ['test-token-a', 'test-token-b']],
     ['not a token active in the copy that took the write', set(on('test-token-a'), on('test-token-b')), [on('test-token-a'), undefined], ['test-token-b']],
     ['a standing token never observed changes nothing', on('test-token-a'), [on('test-token-c')], ['test-token-a']],
     ['nothing observed, nothing sent', undefined, [undefined], []],

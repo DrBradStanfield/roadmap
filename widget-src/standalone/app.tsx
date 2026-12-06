@@ -15,8 +15,9 @@ import { HealthTool } from '../src/components/HealthTool';
 import { GuestContext } from '../src/lib/storage-notice';
 import { CrashBoundary } from './crash-screen';
 import { initRoadmapStore, setPreEraseHook } from '../src/lib/roadmap-data';
-import { resolveAssistantName, setAssistantName, resolveSkipEmailGate, setSkipEmailGate } from '../src/lib/assistant-config';
-import { resolveMarketCountry, setMarketCountry } from '../src/lib/market-country';
+import { setAssistantName, setSkipEmailGate } from '../src/lib/assistant-config';
+import { setMarketCountry } from '../src/lib/market-country';
+import { HOST_ROOT, resolveAssistantName, resolveMarketCountry, resolveSkipEmailGate } from '../src/lib/host-page';
 import { autoEnrolReminders, cancelRemindersForErase, pushReminderSchedule } from './reminders';
 import { RemindersEnrolledNotice } from './reminders-control';
 import { LocalSaveAlert, StorageBar, SyncControl, RemindersSection } from './sync-control';
@@ -39,7 +40,7 @@ async function main() {
   // follows only an erase that stands (US-11 AC4c).
   setPreEraseHook(cancelRemindersForErase);
 
-  const container = document.getElementById('health-tool-root');
+  const container = document.getElementById(HOST_ROOT.tool);
   if (!container) {
     console.warn('Health tool mount point not found');
     return;

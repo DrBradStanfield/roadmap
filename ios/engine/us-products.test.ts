@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { US_SUPPLEMENT_DESCRIPTIONS } from '../../packages/health-core/src/suggestions';
 import { US_SUPPLEMENT_REFERENCES } from '../../packages/health-core/src/evidence';
 import { planSections } from '../../packages/health-core/src/plan-sections';
+import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
 import { computePlan } from '../../packages/health-core/src/plan';
 import { US_OWNERSHIP_LINE, usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -59,7 +60,10 @@ describe('screenJson usProducts (US-61)', () => {
   it('ships usProductSections\' own answer, ready to draw', () => {
     const plan = planOf(sample, true);
     const computed = computePlan(readRecord(sample, NOW, 'phone'), new Date(NOW));
-    expect(plan.usProducts).toEqual(JSON.parse(JSON.stringify(usProductSections(planSections(computed.results.suggestions), computed.results, true, 'ios'))));
+    // The engine places the products in the sections it draws, the alcohol question on its card (US-60 AC7;
+    // the sample has that card since US-07 AC28).
+    const sections = planSections(withAppAlcoholQuestion(computed.results.suggestions, computed.inputs.alcohol, false));
+    expect(plan.usProducts).toEqual(JSON.parse(JSON.stringify(usProductSections(sections, computed.results, true, 'ios'))));
   });
 
   it('gives no overlay outside the US, or for anything but a true isUS (an older app sends none)', () => {

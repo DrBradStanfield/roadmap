@@ -33,22 +33,20 @@
  * skipped rows older than 8 days). The shape of the conversation survives: id, role, timestamps,
  * model, token counts, `is_fallback`, `failure_mode`. Only the words go.
  *
- * Same shape as the other crons (trending, reminder v2): hourly setInterval, a
- * `< target hour` catch-up check so a deploy can't skip the day, and the
- * shared `cron_lock` row so only one machine runs it. It starts only on
- * health-tool-app (`RUN_SHARED_CRONS`, US-28 AC8), since both Fly apps share
- * this Supabase project and the winner would run with its own app's env.
+ * It runs on the shared daily runner (`dailyCron`, US-28 AC10), as trending and
+ * reminders do: an hourly tick, a `< target hour` catch-up check so a deploy
+ * can't skip the day, and the shared `cron_lock` row so only one machine runs
+ * it. It starts only on health-tool-app (`RUN_SHARED_CRONS`, US-28 AC8), since
+ * both Fly apps share this Supabase project and the winner would run with its
+ * own app's env.
  */
 import * as Sentry from '@sentry/react-router';
 import { supabaseAdmin } from './supabase-client.server';
-import { endCronLock, tryAcquireCronLock } from './supabase-cron-lock.server';
 import { archiveQuestions, type ArchiveCounts, type Held } from './chat-question-archive.server';
-import { MACHINE_ID, MACHINE_LABEL, reportStuckRun, sharedCronsOn } from './daily-cron.server';
-import { lockClock, stuckLimitMs, transition, type CronDay } from './cron-day';
+import { dailyCron, MACHINE_LABEL } from './daily-cron.server';
+import { utcNowParts } from './cron-helpers.server';
 import { recordServerEvent } from './product-events.server';
-import { safeErrorFields } from './safe-error-fields.server';
 
-const CRON_INTERVAL_MS = 60 * 60 * 1000;
 const TARGET_HOUR_UTC = 4;
 
 /** How long the question and the router's answer stay readable for the audit. */
@@ -84,9 +82,6 @@ export interface PurgeCounts {
   /** Rows selected again after their blank was sent (US-15 AC60): text past its window. */
   didNotBlank: number;
 }
-
-let day: CronDay = { phase: 'open' };
-let cronIntervalId: ReturnType<typeof setInterval> | null = null;
 
 /** The question keys. Everything else in `router_context` (the surface name,
  *  YouTube's video and comment ids) is not a question and stays. */
@@ -366,77 +361,34 @@ function mondayOf(iso: string): string {
   return day.toISOString().slice(0, 10);
 }
 
-/** The day's work, behind the shared lock. Returns the lock's answer,
- *  'closed' or 'busy', if the day is not this machine's now. Its end, finished
- *  or failed, is written to the lock row (US-28 AC9). Exported for the test suite. */
-export async function purgeWithLock(todayStr: string, now: Date = new Date()): Promise<PurgeCounts | 'closed' | 'busy'> {
-  const lock = await tryAcquireCronLock(MACHINE_ID, todayStr, 'chat_text_purge', lockClock('chat_text_purge', now));
-  if (lock !== 'won') return lock;
-  // The acquire wrote `now` as locked_at; the end writes match it.
-  const cleared = await purgeOldChatText(now).catch(async (runError: unknown) => {
-    await endCronLock(MACHINE_ID, todayStr, 'chat_text_purge', now, 'failed', new Date());
-    throw runError;
-  });
-  await endCronLock(MACHINE_ID, todayStr, 'chat_text_purge', now, 'finished', new Date());
+/** The day's work on the shared daily runner, which holds the lock and writes its end (US-28 AC9,
+ *  AC10). Returns the summary line, logged once the day is marked: counts only, never text.
+ *  Exported for the test suite. */
+export async function purgeDay(lockedAt: Date): Promise<string> {
+  const cleared = await purgeOldChatText(lockedAt);
   const { archive } = cleared;
-  console.log(
-    `Chat text purge (older than ${PURGE_AFTER_DAYS} days): ${cleared.matchEvents} match events, ` +
-      `${cleared.messages} messages, ${cleared.conversations} conversation titles; ` +
-      (archive
-        ? `questions archived: ${archive.eligible} eligible, ${archive.kept} kept, ${archive.skipped} skipped`
-        : 'question archive off') +
-      `; ${cleared.didNotBlank} rows did not blank`,
-  );
   if (archive) await recordServerEvent('chat_question_archived', { ...archive });
-  return cleared;
+  return (
+    `Chat text purge (older than ${PURGE_AFTER_DAYS} days): ${cleared.matchEvents} match events, ` +
+    `${cleared.messages} messages, ${cleared.conversations} conversation titles; ` +
+    (archive
+      ? `questions archived: ${archive.eligible} eligible, ${archive.kept} kept, ${archive.skipped} skipped`
+      : 'question archive off') +
+    `; ${cleared.didNotBlank} rows did not blank`
+  );
 }
 
-export function startChatPurgeCron(): void {
-  if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
-    console.log(`Chat text purge cron disabled in ${process.env.NODE_ENV}`);
-    return;
-  }
-  if (!sharedCronsOn()) return;
-
-  console.log(`Chat text purge cron started (first tick ≥ ${TARGET_HOUR_UTC}:00 UTC daily, machine: ${MACHINE_LABEL})`);
-
-  cronIntervalId = setInterval(async () => {
-    try {
-      const now = new Date();
-      const todayStr = now.toISOString().slice(0, 10);
-      const step = transition(day, { type: 'tick', today: todayStr, now: now.getTime(), limitMs: stuckLimitMs('chat_text_purge') });
-      day = step.day;
-      if (step.decision === 'skip-and-report-stuck' && day.phase === 'running') {
-        reportStuckRun('Chat text purge cron', 'chat_text_purge_cron', day.startedAt, now.getTime());
-      }
-      if (step.decision !== 'try' || now.getUTCHours() < TARGET_HOUR_UTC) return;
-
-      // Running while the purge goes, so one that outlasts the hour, or
-      // midnight, is not started twice on this machine; a throw (a lock error
-      // included, US-28 AC2) opens the day, so the next tick retries. A closed
-      // lock marks the day done (US-28 AC7); a busy one reopens it (AC9).
-      day = transition(day, { type: 'started', date: todayStr, now: now.getTime() }).day;
-      const outcome = await purgeWithLock(todayStr, now).catch((runError: unknown) => {
-        day = transition(day, { type: 'failed' }).day;
-        throw runError;
-      });
-      day = transition(
-        day,
-        outcome === 'busy' ? { type: 'busy' } : outcome === 'closed' ? { type: 'held', date: todayStr } : { type: 'finished' },
-      ).day;
-    } catch (error) {
-      console.error('Chat text purge cron error:', safeErrorFields(error));
-      Sentry.captureException(error, { tags: { feature: 'chat_text_purge_cron' } });
-    }
-  }, CRON_INTERVAL_MS);
-}
-
-export function stopChatPurgeCron(): void {
-  if (cronIntervalId) {
-    clearInterval(cronIntervalId);
-    cronIntervalId = null;
-    console.log('Chat text purge cron stopped');
-  }
-}
+const cron = dailyCron({
+  label: 'Chat text purge cron',
+  feature: 'chat_text_purge_cron',
+  lockName: 'chat_text_purge',
+  shared: true,
+  targetHour: TARGET_HOUR_UTC,
+  clock: utcNowParts,
+  startLog: `Chat text purge cron started (first tick ≥ ${TARGET_HOUR_UTC}:00 UTC daily, machine: ${MACHINE_LABEL})`,
+  run: (_todayStr, lockedAt) => purgeDay(lockedAt),
+});
+export const startChatPurgeCron = cron.start;
+export const stopChatPurgeCron = cron.stop;
 
 startChatPurgeCron();

@@ -5,10 +5,12 @@
 // full app's rules: weight and waist as its vitals grid reads a typed cell
 // (blood-test-cell.ts validateTypedValue), height as About you reads its box,
 // whole feet and inches in US units, range by validateHealthInputs (A6).
-import { cellRange, rangeMessage } from '@roadmap/health-core/cell-unit';
+import { typedRangeError } from '@roadmap/health-core/cell-unit';
 import { commaQuestion, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
-import { cmToFeetInches, feetInchesToCm, formatDisplayValue, fromCanonicalValue, rangeFault, toCanonicalValue, type UnitSystem } from '@roadmap/health-core/units';
-import { convertValidationErrorsToUnits, getValidationErrors, validateHealthInputs } from '@roadmap/health-core/validation';
+import { fromCanonicalValue, toCanonicalValue, type UnitSystem } from '@roadmap/health-core/units';
+import { cmToFeetInches, feetInchesToCm, formatDisplayValue } from '@roadmap/health-core/units-display';
+import { getValidationErrors, validateHealthInputs } from '@roadmap/health-core/validation';
+import { convertValidationErrorsToUnits } from '@roadmap/health-core/validation-units';
 import { NUMERIC_SYNTAX_GUIDANCE, hasNumericSyntax, readTypedValue } from '../lib/blood-test-cell';
 
 export type Field = 'height' | 'weight' | 'waist';
@@ -109,7 +111,7 @@ export function readBox(field: Field, box: Box, system: UnitSystem): Reading {
 
 /** Why an entry is out of its range, in the units shown, or null: height by
  *  About you's rule (validateHealthInputs), weight and waist by the vitals
- *  grid's (its range and words in the unit shown, rangeMessage). Judged on the
+ *  grid's (its range and words in the unit shown, typedRangeError). Judged on the
  *  value's meaning, so a unit switch never changes what was typed (review C2). */
 function rangeError(field: Field, value: number, system: UnitSystem): string | null {
   if (field === 'height') {
@@ -117,8 +119,7 @@ function rangeError(field: Field, value: number, system: UnitSystem): string | n
     const fault = validation.errors ? getValidationErrors(validation.errors).heightCm : undefined;
     return fault ? convertValidationErrorsToUnits({ heightCm: fault }, system).heightCm : null;
   }
-  const fault = rangeFault(cellRange(field, system), fromCanonicalValue(field, value, system));
-  return fault ? rangeMessage(field, system, fault) : null;
+  return typedRangeError(field, fromCanonicalValue(field, value, system), system);
 }
 
 /** The boxes read: their values, which of them the person entered, each box's

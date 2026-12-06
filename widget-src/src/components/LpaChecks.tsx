@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
-import { type UnitSystem, reportedToCanonical, UNIT_DEFS } from '@roadmap/health-core/units';
+import { type UnitSystem, UNIT_DEFS } from '@roadmap/health-core/units';
+import { reportedToCanonical } from '@roadmap/health-core/units-reported';
 import { healthInputSchema } from '@roadmap/health-core/validation';
 import { formatShortDate } from '../lib/constants';
 import type { CorrectFn } from '../lib/matrix-save';

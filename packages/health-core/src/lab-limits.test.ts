@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as units from './units';
+import { reportedToCanonical } from './units-reported';
 import { LAB_CATALOG } from './lab-catalog';
 import {
   LIMIT_CUTOFFS, LIMIT_LABEL_CUTOFFS, limitLabelValue, limitNumber, bandDecides, limitRepresentative, readPrintedLimit, withComparator, withRowValue, type LimitField,
@@ -32,6 +33,70 @@ describe('US-12 AC20 — reading a printed limit', () => {
     expect(limitNumber(60 / 38.67, 1, '<')).toBe('1.56');
     expect(limitNumber(0.01, 1, '<')).toBe('0.01');
     expect(limitNumber(60, 0, '>')).toBe('60');
+  });
+
+  // US-21 AC25a: below 0.1, at least two significant figures, at 0 and 2 places here.
+  it.each([
+    [0.00042123, 2, '<', '0.00043'],
+    [0.00042123, 2, '>', '0.00042'],
+    [-0.04511, 0, '<', '-0.045'],
+    [1e-8, 0, '<', '0.00000001'],
+  ] as const)('US-21 AC25a: %s at %s places (%s) shows %s', (value, dp, comparator, text) => {
+    expect(limitNumber(value, dp, comparator)).toBe(text);
+  });
+
+  it.each([
+    [0.0565611, 2, '<', '0.057'],
+    [0.0565611, 2, '>', '0.056'],
+    [0.15678, 0, '<', '0.2'],
+    [0.056561123, 3, '<', '0.0566'],
+    [1.4999999, 1, '<', '1.50'],
+  ] as const)('control: %s at %s places (%s) shows %s, as on main', (value, dp, comparator, text) => {
+    expect(limitNumber(value, dp, comparator)).toBe(text);
+  });
+
+  // Review of the batch PR: two significant figures, trailing zeros dropped, as values show.
+  it.each([
+    [0.019512, 0, '<', '0.02'],
+    [0.09001, 0, '>', '0.09'],
+    [0.09999, 0, '>', '0.099'],
+    [0.09999, 0, '<', '0.1'],
+    [0.0995, 0, '<', '0.0995'],
+    [0.0995, 0, '>', '0.0995'],
+    [-0.04511, 0, '>', '-0.046'],
+  ] as const)('US-21 AC25a: %s at %s places (%s) shows %s, trailing zeros dropped', (value, dp, comparator, text) => {
+    expect(limitNumber(value, dp, comparator)).toBe(text);
+  });
+
+  it('US-21 AC25a: 20,000 bounds below 0.1, less those the places hold, each show a limit still true, with no bare point, empty text or -0', () => {
+    let seed = 0x2503; // mulberry32: a fixed seed, so a failure repeats
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const comparators = ['<', '<=', '>', '>='] as const;
+    // The stated rule: a bound within 1e-9 of a number the metric's places plus four hold shows as that number.
+    const held = (bound: number, dp: number) => [0, 1, 2, 3, 4].some((extra) =>
+      Math.abs(Number(bound.toFixed(dp + extra)) - bound) <= 1e-9 * Math.max(1, Math.abs(bound)));
+    const bad: string[] = [];
+    let checked = 0;
+    for (let k = 0; k < 20000; k++) {
+      const size = 10 ** (-8 + 7 * random()); // log-uniform in (1e-8, 0.1)
+      const bound = random() < 0.5 ? -size : size;
+      const comparator = comparators[k % 4];
+      const dp = Math.floor(random() * 4);
+      if (held(bound, dp)) continue;
+      checked++;
+      const text = limitNumber(bound, dp, comparator);
+      const shown = Number(text);
+      const slack = 1e-12 * Math.abs(bound);
+      const holds = comparator === '<' || comparator === '<=' ? shown >= bound - slack : shown <= bound + slack;
+      if (!holds || text === '' || text.endsWith('.') || text === '-0' || Number.isNaN(shown)) bad.push(`${bound} ${dp} ${comparator} -> ${text}`);
+    }
+    expect(bad).toEqual([]);
+    expect(checked).toBeGreaterThan(15000); // the skip cannot hollow the test
   });
 
   it('shows ≤ and ≥ only in display, with a space after the symbol', () => {
@@ -95,7 +160,7 @@ describe('US-12 AC20 — the cutoff set holds every threshold', () => {
     diastolicBp: 'diastolicBp', dia: 'diastolicBp', eGFR: 'labEgfr', egfr: 'labEgfr', labEgfr: 'labEgfr',
   };
   /** The plan's own files: what they compare an input against must be a grading line (adversary R7). */
-  const PLAN_FILES = ['suggestions.ts', 'medication-cascades.ts', 'calculations.ts', 'evidence.ts', 'evidence-screening.ts', 'plan.ts', 'reminders.ts', 'reminder-schedule.ts'];
+  const PLAN_FILES = ['suggestions.ts', 'suggestions-screening.ts', 'suggestions-lipids.ts', 'suggestions-lifestyle.ts', 'suggestions-metabolic.ts', 'suggestions-supplements.ts', 'suggestions-context.ts', 'bp-tier.ts', 'medication-cascades.ts', 'calculations.ts', 'evidence.ts', 'evidence-screening.ts', 'plan.ts', 'plan-series.ts', 'reminders.ts', 'reminder-schedule.ts'];
   /** The tiles and grids: their comparisons must be label lines. The grids' grades moved from the
    *  widget's blood-test-cell.ts into row-grade.ts (US-62 AC8), which both apps read. */
   const LABEL_FILES = ['stat-tiles.ts', 'row-grade.ts'];
@@ -221,8 +286,8 @@ describe('US-12 AC20 — every conversion a limit passes through keeps its order
     const spellings = ['umol/l', 'micromol/l', 'lb', 'mmol/mol', '%', 'ug/l', 'mg/dl', 'mg/l', 'mmhg'];
     for (const metric of Object.keys(units.UNIT_DEFS) as units.MetricType[]) {
       for (const unit of spellings) {
-        const a = units.reportedToCanonical(metric, 2, unit);
-        const b = units.reportedToCanonical(metric, 3, unit);
+        const a = reportedToCanonical(metric, 2, unit);
+        const b = reportedToCanonical(metric, 3, unit);
         if (a && b) expect(b.valueSI, `${metric} ${unit}`).toBeGreaterThan(a.valueSI);
       }
     }

@@ -4,7 +4,7 @@ import XCTest
 
 /// US-25 AC12: the phone's reminders. The engine says what is due and when
 /// (ios/engine/reminders.ts); these tests pin what the app does with it: only
-/// after opt-in and permission, at most 64 pending, rebuilt from scratch with
+/// after opt-in and permission, the engine's list as handed, rebuilt from scratch with
 /// stable ids, generic words on the lock screen, and nothing left after an erase.
 @MainActor
 final class ReminderSchedulerTests: XCTestCase {
@@ -51,7 +51,7 @@ final class ReminderSchedulerTests: XCTestCase {
         PhoneReminders(
             eraseEpoch: epoch,
             upcoming: [.init(category: "blood_test_lipids", group: "blood_test", label: "Lipid panel blood test", dueAt: days.first ?? "2027-01-15", overdue: false, dueText: "Jan 2027")],
-            notifications: days.map { .init(id: "reminder.\($0)", fireDay: $0, categories: ["blood_test_lipids"]) }
+            notifications: days.map { .init(id: "reminder.\($0)", fireDay: $0, categories: ["blood_test_lipids"], hour: 9) }
         )
     }
 
@@ -93,17 +93,29 @@ final class ReminderSchedulerTests: XCTestCase {
         XCTAssertEqual(center.pending.count, 0)
     }
 
-    func testNoMoreThan64ArePending() async {
-        // 100 days, 2027-01-01 onward, 28 to a month so every day is real.
-        let days: [String] = (0..<100).map { index in
+    /// US-25 AC32: the engine cuts the list to iOS's 64 (ios/engine/reminders-cut.test.ts); the app
+    /// schedules exactly what it is handed, in order, and makes no cut of its own.
+    func testTheAppSchedulesTheEnginesListAsHanded() async {
+        // 64 days, 2027-01-01 onward, 28 to a month so every day is real.
+        let days: [String] = (0..<64).map { index in
             let month = index / 28 + 1, day = index % 28 + 1
             return String(format: "2027-%02d-%02d", month, day)
         }
         engineOutput = reminders(epoch: 0, days: days)
         let scheduler = scheduler()
         _ = await scheduler.optIn()
-        XCTAssertEqual(center.pending.count, 64)
-        XCTAssertEqual(center.pending.map(\.identifier), engineOutput.notifications.prefix(64).map(\.id), "the soonest 64, in order")
+        XCTAssertEqual(center.pending.map(\.identifier), engineOutput.notifications.map(\.id), "the engine's 64, in order")
+    }
+
+    /// US-25 AC32: the hour is the engine's, carried in each notification. A notification with no
+    /// hour (a stale bundled engine) still shows, at the fallback 9:00, so no reminder is dropped.
+    func testTheTriggerTakesTheEnginesHour() {
+        func hour(_ hour: Int?) -> Int? {
+            let request = ReminderScheduler.request(for: .init(id: "reminder.2027-03-01", fireDay: "2027-03-01", categories: ["screening_colorectal"], hour: hour))
+            return (request.trigger as? UNCalendarNotificationTrigger)?.dateComponents.hour
+        }
+        XCTAssertEqual(hour(7), 7, "the engine's hour wins")
+        XCTAssertEqual(hour(nil), 9, "no hour from the engine: the fallback 9:00, never dropped")
     }
 
     func testARefillReplacesOurRemindersFromScratchAndLeavesOthersAlone() async {
@@ -178,7 +190,7 @@ final class ReminderSchedulerTests: XCTestCase {
     }
 
     func testTheLockScreenSaysOnlyThatACheckUpIsDue() throws {
-        let request = ReminderScheduler.request(for: .init(id: "reminder.2027-03-01", fireDay: "2027-03-01", categories: ["screening_colorectal"]))
+        let request = ReminderScheduler.request(for: .init(id: "reminder.2027-03-01", fireDay: "2027-03-01", categories: ["screening_colorectal"], hour: 9))
         XCTAssertEqual(request.identifier, "reminder.2027-03-01")
         XCTAssertEqual(request.content.title, "Dr Brad")
         XCTAssertEqual(request.content.body, "A check-up is due. Open the app to see which.")
@@ -193,7 +205,7 @@ final class ReminderSchedulerTests: XCTestCase {
     /// The engine's days are Gregorian; a trigger without a calendar is read in the phone's,
     /// so a Buddhist phone was asked for 1556 (never fired) and a Japanese one for 4117.
     func testTheReminderShowsOnItsDayWhateverCalendarThePhoneUses() throws {
-        let request = ReminderScheduler.request(for: .init(id: "reminder.2099-03-01", fireDay: "2099-03-01", categories: ["screening_colorectal"]))
+        let request = ReminderScheduler.request(for: .init(id: "reminder.2099-03-01", fireDay: "2099-03-01", categories: ["screening_colorectal"], hour: 9))
         let trigger = try XCTUnwrap(request.trigger as? UNCalendarNotificationTrigger)
         var gregorian = Calendar(identifier: .gregorian)
         gregorian.timeZone = .current
@@ -222,7 +234,7 @@ final class ReminderSchedulerTests: XCTestCase {
             NSTimeZone.resetSystemTimeZone()
         }
         movePhone(to: "America/New_York")
-        let request = ReminderScheduler.request(for: .init(id: "reminder.2099-03-01", fireDay: "2099-03-01", categories: ["screening_colorectal"]))
+        let request = ReminderScheduler.request(for: .init(id: "reminder.2099-03-01", fireDay: "2099-03-01", categories: ["screening_colorectal"], hour: 9))
         let archived = try NSKeyedArchiver.archivedData(withRootObject: try XCTUnwrap(request.trigger), requiringSecureCoding: true)
         movePhone(to: "Pacific/Auckland")
         let auckland = try XCTUnwrap(TimeZone(identifier: "Pacific/Auckland"))
@@ -242,6 +254,7 @@ final class ReminderSchedulerTests: XCTestCase {
         XCTAssertEqual(out.upcoming.map(\.category), ["annual_checkin"])
         XCTAssertEqual(out.upcoming.first?.dueAt, "2027-10-21")
         XCTAssertEqual(out.notifications.first?.id, "reminder.2027-10-21")
+        XCTAssertEqual(out.notifications.first?.hour, 9, "US-25 AC32: the real engine sends the hour")
     }
 
     /// US-17 AC15: the day the phone first saw each follow-up reminder is kept beside

@@ -23,7 +23,7 @@ final class USProductsTests: XCTestCase {
     private func record(_ engine: HealthEngine, birthYear: Int?) throws -> String {
         let empty = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
         let outcome = try engine.blocking { [now] in try $0.apply(.profile(sex: "female", birthYear: birthYear, birthMonth: birthYear == nil ? nil : 1, height: 165), to: empty, now: now, deviceId: "test") }
-        return try XCTUnwrap(outcome.record, outcome.message ?? "")
+        return try XCTUnwrap(outcome.record)
     }
 
     private func sections(_ engine: HealthEngine, _ record: String, isUS: Bool) throws -> [PlanSection] {
@@ -131,9 +131,9 @@ final class USProductsTests: XCTestCase {
             HealthEngine = (function (e) {
               var o = Object.assign({}, e);
               o.screenJson = function (a, b, c, d) {
-                var v = JSON.parse(e.screenJson(a, b, c, d));
+                var v = JSON.parse(e.screenJson(a, b, c, d).value);
                 if (v.plan) delete v.plan.usProducts;
-                return JSON.stringify(v);
+                return { ok: true, value: JSON.stringify(v) };
               };
               return o;
             })(HealthEngine);
@@ -169,7 +169,7 @@ final class USProductsTests: XCTestCase {
             HealthEngine = (function (e) {
               var o = Object.assign({}, e);
               o.screenJson = function (a, b, c, d, f) {
-                return e.screenJson(a, b, c, d, f).split("https://microvitamin.com/products/sleep").join("https://example.com/products/sleep");
+                return { ok: true, value: e.screenJson(a, b, c, d, f).value.split("https://microvitamin.com/products/sleep").join("https://example.com/products/sleep") };
               };
               return o;
             })(HealthEngine);

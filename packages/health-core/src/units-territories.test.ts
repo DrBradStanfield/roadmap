@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectUnitSystem } from './units';
+import { detectUnitSystem } from './units-locale';
 
 // US-05 AC5: labs in the US territories print US (conventional) units, as on
 // the mainland. The default came out SI there: a territory's own time zone was

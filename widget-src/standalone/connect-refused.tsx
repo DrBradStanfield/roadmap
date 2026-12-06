@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import { openBackendPicker } from '../src/lib/storage-notice';
+import { SIGN_IN_STORAGE_FULL } from './resolve-backend';
 
 export function ConnectRefusedNotice({ message }: { message: string }) {
   const [shown, setShown] = useState(true);
@@ -13,7 +14,8 @@ export function ConnectRefusedNotice({ message }: { message: string }) {
   return (
     <div className="hr-sync hr-page-notice" role="alert">
       <span className="hr-sync-status">{message}</span>
-      <button type="button" className="hr-sync-btn" onClick={openBackendPicker}>Try again</button>
+      {/* A full store would refuse the retry too (US-09 AC71), so that line offers none. */}
+      {message !== SIGN_IN_STORAGE_FULL && <button type="button" className="hr-sync-btn" onClick={openBackendPicker}>Try again</button>}
       <button type="button" className="hr-sync-link hr-page-notice-dismiss" onClick={() => setShown(false)}>
         Dismiss
       </button>

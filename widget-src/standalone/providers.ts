@@ -4,13 +4,13 @@
  * stays in backend-picker.tsx; Drive's in-place re-auth and its ID-token
  * reminders lane use the Google adapter's own API and stay where they run.
  */
-import { DropboxAdapter, GitHubAdapter, GoogleDriveAdapter, WebDavAdapter, type StorageAdapter } from '../src/storage';
+import { DropboxAdapter, GitHubAdapter, GoogleDriveAdapter, WebDavAdapter, type SignInAdapter } from '../src/storage';
 import type { ProductEventMetadata } from '../src/lib/server-api';
 import type { LogOffId } from '../src/lib/storage';
 import { dropboxConfig } from './dropbox-config';
 import { googleDriveConfig } from './google-config';
 import type { Backend } from './connect';
-import { CONFIG_KEY as DRIVE_CONFIG_KEY, TOKENS_KEY as DRIVE_TOKENS_KEY } from '../src/storage/drive';
+import { CONFIG_KEY as DRIVE_CONFIG_KEY, TOKENS_KEY as DRIVE_TOKENS_KEY } from '../src/storage/drive-config';
 import { CONFIG_KEY as DROPBOX_CONFIG_KEY, TOKEN_KEY as DROPBOX_TOKEN_KEY } from '../src/storage/dropbox';
 import { CONFIG_KEY as GITHUB_CONFIG_KEY } from '../src/storage/github';
 import { CONFIG_KEY as WEBDAV_CONFIG_KEY } from '../src/storage/webdav';
@@ -22,7 +22,7 @@ interface Provider {
   label: string;
   /** A fresh adapter. Each reads its own stored token, so a bare one reconnects.
    *  `gen`: the log-off id a sign-in it starts began under (US-09 AC45). */
-  adapter: (gen?: LogOffId) => StorageAdapter;
+  adapter: (gen?: LogOffId) => SignInAdapter;
   /** Reminders need an account email the browser can read (§10). */
   reminders: boolean;
   /** The provider name product events carry. */

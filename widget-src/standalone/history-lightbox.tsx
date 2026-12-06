@@ -8,34 +8,35 @@
  * chart library with it — lazy-loads on first open so the main bundle stays
  * light.
  */
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
-import { useModalDialog } from './use-dialog';
+import { historyLazy } from '../src/components/history-chunk';
+import { useModalDialog } from '../src/lib/use-dialog';
 
-const HistoryPanel = React.lazy(() =>
-  import('../src/components/HistoryPanel').then((m) => ({ default: m.HistoryPanel })),
-);
+const historyPanel = historyLazy('HistoryPanel');
 
 export function HistoryLightboxHost() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [metric, setMetric] = useState<string | null>(null);
+  // Open, with its metric and the link that opened it (US-14 AC15), or closed.
+  const [open, setOpen] = useState<{ metric: string | null; opener: HTMLElement | null } | null>(null);
 
   useEffect(() => {
     const onOpen = (e: Event) => {
-      setMetric((e as CustomEvent<{ metric: string | null }>).detail?.metric ?? null);
-      setIsOpen(true);
+      const detail = (e as CustomEvent<{ metric?: string | null; opener?: HTMLElement | null }>).detail;
+      setOpen({ metric: detail?.metric ?? null, opener: detail?.opener ?? null });
     };
     window.addEventListener('hr:open-history', onOpen);
     return () => window.removeEventListener('hr:open-history', onOpen);
   }, []);
 
-  if (!isOpen) return null;
-  return <HistoryDialog metric={metric} onClose={() => setIsOpen(false)} />;
+  if (!open) return null;
+  return <HistoryDialog metric={open.metric} opener={open.opener} onClose={() => setOpen(null)} />;
 }
 
-function HistoryDialog({ metric, onClose }: { metric: string | null; onClose: () => void }) {
-  const dialogRef = useModalDialog();
+function HistoryDialog({ metric, opener, onClose }: { metric: string | null; opener: HTMLElement | null; onClose: () => void }) {
+  const dialogRef = useModalDialog(opener);
+  // Taken once per opening: a history that failed to load asks again on the next (US-62 AC53).
+  const [HistoryPanel] = useState(historyPanel);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 

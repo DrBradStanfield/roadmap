@@ -14,7 +14,10 @@ vi.mock('./cloud', () => ({
   ERASED: 'Your record was erased on another device, so this was not saved.',
   commit: (at: unknown, file: unknown) => { cloud.commits.push([at, file]); return null; },
 }));
-const { documentSave, oneDocumentSaveAtATime } = await import('./cloud-documents');
+const { documentSave: door, oneDocumentSaveAtATime } = await import('./cloud-documents');
+const { failureOf } = await import('./failure');
+/** The save as the envelope reads it (bundle.ts, US-25 AC51): its text, or its refusal's failure as JSON. */
+const documentSave = (...args: Parameters<typeof door>) => door(...args).catch((error: unknown) => JSON.stringify(failureOf(error)));
 
 /** A session as the door reads it: its record, its erase and a store that counts puts. */
 function session(name: string) {

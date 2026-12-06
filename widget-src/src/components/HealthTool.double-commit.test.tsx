@@ -20,7 +20,7 @@
  *
  * Whole widget over a REAL RoadmapStore on jsdom's localStorage. Synthetic data only.
  */
-import { describe, it, expect, vi, type MockInstance } from 'vitest';
+import { describe, it, expect, vi, type MockInstance, beforeEach } from 'vitest';
 import { act, fireEvent, render, waitFor, within, type RenderResult } from '@testing-library/react';
 import { localDay } from '@roadmap/health-core/merge';
 import { toOldShape } from '@roadmap/health-core/blood-tests';
@@ -44,6 +44,7 @@ vi.mock('./UploadModal', () => ({
 }));
 
 import { HealthTool } from './HealthTool';
+import { loadUploadWindow } from '../testing/upload-window';
 
 useHealthToolLifecycle();
 
@@ -72,7 +73,7 @@ const row = (scope: Element, label: string) => [...scope.querySelectorAll<HTMLEl
   .find((r) => r.querySelector('.bt-name-label')?.textContent === label)!;
 const draftWeight = (view: RenderResult) => row(vitals(view), 'Weight').querySelector('.bt-cell-draft input') as HTMLInputElement;
 const bpHalf = (view: RenderResult, half: 'Systolic' | 'Diastolic') =>
-  row(vitals(view), 'Blood Pressure').querySelector(`.bt-cell-draft input[aria-label="${half} blood pressure"]`) as HTMLInputElement;
+  row(vitals(view), 'Blood pressure').querySelector(`.bt-cell-draft input[aria-label="${half} blood pressure"]`) as HTMLInputElement;
 /** A tap on the page outside every grid, as useSaveOnLeave hears it. */
 const tapOutside = () => { fireEvent.pointerDown(document.body); fireEvent.pointerUp(document.body); };
 /** Let the queued saves and the re-read finish. */
@@ -98,6 +99,9 @@ async function catchingRejections(body: (caught: unknown[]) => Promise<void>) {
 const writeFails = () => { throw new Error('test write failed'); };
 /** The store's inserts of one metric, as the save made them. */
 const insertsOf = (inserts: Inserts, metric: string) => inserts.mock.calls.filter((c) => c[0] === metric).length;
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-03 AC2, AC2a (double commit): a vitals New cell committed twice in one render saves once', () => {
   it('Enter and a tap outside in one render: one weight insert, one row today', async () => {
@@ -126,8 +130,10 @@ describe('US-03 AC2, AC2a (double commit): a vitals New cell committed twice in 
     noRefusal(view.container);
   });
 
-  it('a blood pressure: Enter on the diastolic and an upload starting in one render: one insert of each half', async () => {
+  // US-02 AC16: a new reading is one write of both halves (the store's batch), never a half alone.
+  it('a blood pressure: Enter on the diastolic and an upload starting in one render: one write of both halves', async () => {
     const { view, inserts } = await withGrid();
+    const pairs = vi.spyOn(RoadmapStore.prototype, 'bulkSaveMeasurements');
     typeInto(bpHalf(view, 'Systolic'), '128');
     typeInto(bpHalf(view, 'Diastolic'), '82');
     await act(async () => {
@@ -135,7 +141,8 @@ describe('US-03 AC2, AC2a (double commit): a vitals New cell committed twice in 
       await upload.onStart!();
     });
     await settled();
-    expect([insertsOf(inserts, 'systolic_bp'), insertsOf(inserts, 'diastolic_bp')]).toEqual([1, 1]);
+    expect([insertsOf(inserts, 'systolic_bp'), insertsOf(inserts, 'diastolic_bp')]).toEqual([0, 0]);
+    expect(pairs.mock.calls.map(([rows]) => rows.map((r) => [r.metricType, r.value]))).toEqual([[['systolic_bp', 128], ['diastolic_bp', 82]]]);
     expect(await rowsOf('systolic_bp')).toEqual([[128, today(), 'active']]);
     expect(await rowsOf('diastolic_bp')).toEqual([[82, today(), 'active']]);
     noRefusal(view.container);
@@ -158,7 +165,7 @@ describe('US-03 AC2, AC2a (double commit): a vitals New cell committed twice in 
 
 describe('US-03 AC2a (double commit): a blood-test New cell committed twice in one render saves once', () => {
   const blood = (view: RenderResult) => view.container.querySelector('.bt-timeline-title')!.closest('.bt-timeline') as HTMLElement;
-  const draftLdl = (view: RenderResult) => row(blood(view), 'LDL Cholesterol').querySelector('.bt-cell-draft input') as HTMLInputElement;
+  const draftLdl = (view: RenderResult) => row(blood(view), 'LDL cholesterol').querySelector('.bt-cell-draft input') as HTMLInputElement;
 
   it.each([
     ['a tap outside and an upload starting', async (_view: RenderResult) => {
@@ -254,7 +261,7 @@ describe('US-03 AC2, AC2a (double commit): the value page\'s Add pressed twice i
     await settled();
     expect(inserts).toHaveBeenCalledTimes(1);
     expect(caught).toHaveLength(1);
-    expect(add.disabled).toBe(false);
+    expect(add.getAttribute('aria-disabled')).toBe('false');
     expect(said).toEqual([]);
     fireEvent.submit(form);
     await settled();

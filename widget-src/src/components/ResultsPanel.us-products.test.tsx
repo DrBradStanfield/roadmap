@@ -14,7 +14,7 @@ import { calculateHealthResults } from '@roadmap/health-core/calculations';
 import { US_SUPPLEMENT_DESCRIPTIONS } from '@roadmap/health-core/suggestions';
 import { US_SUPPLEMENT_REFERENCES } from '@roadmap/health-core/evidence';
 import { US_OWNERSHIP_LINE, US_PRODUCT_LINES, type UsPlanSection } from '@roadmap/health-core/us-products';
-import { resolveMarketCountry } from '../lib/market-country';
+import { resolveMarketCountry } from '../lib/host-page';
 import { cascaded, parseRules, STYLES } from '../testing/css-cascade';
 
 const mocks = vi.hoisted(() => ({

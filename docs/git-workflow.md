@@ -129,7 +129,7 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    without conflict. To merge main in: `git merge --no-edit origin/main` (its own command), re-review that
    part (PR 150), push, and let CI run again; otherwise merge as is. What that skips (main changed a file the
    PR reaches only further down its imports) is first tested by CI on main, and nothing ships before
-   it passes: Pages waits for that run on the exact commit, and Deploy runs the full suite itself. A red main
+   it passes: Pages waits for that run on the exact commit, and Deploy runs the full suite itself unless that run passed its exact commit (US-64 AC45). A red main
    is then the next session's first fix. Once a re-run or a fix turns it green, a Pages run that already
    refused it does not come back on its own: `gh workflow run pages.yml`, or the next Deploy's Pages smoke
    fails on the refused run. Or let auto-ship merge it. Use merge commits, not squash: the cleanup
@@ -278,8 +278,10 @@ and Brad merges them. One at a time, each merge made the rest conflict and re-ru
    (exit 1); then it merges the reviewed head as is (GitHub then marks the PR merged when the batch lands), and
    merges add-only `docs/user-stories.md` conflicts (both sides' `- AC`
    lines, in order). The tool proves that merge changed the stories file by exactly the PR's own lines
-   (exit 3 and the merge undone if not), so those conflicts need no reviewer re-check. A repeated AC number or any other conflict stops it (exit 2): fix
-   it by hand and get one scoped re-check by a fresh adversary, since the fix is new lines.
+   (exit 3 and the merge undone if not), so those conflicts need no reviewer re-check. An AC number repeated in a block with different text, one the story already has outside the block, or any other conflict
+   stops it (exit 2): fix it by hand and get one scoped re-check by a fresh adversary, since the fix is new lines.
+   These checks run before the proof. When none of them stops it, the same `- AC` line added by both PRs in one
+   block is kept once, so the proof stops it (exit 3).
    After a clean build, a pre-flight runs before any reviewer starts. It gives the worktree its package
    clones by running the main checkout's worktree hook (never the batch tree's copy, which is contributor
    code until it lands), so reviewers spawned from the main checkout can run tests there. If a package
@@ -337,7 +339,7 @@ checked on the simulator.
 | Stranded-branch watch | `.github/workflows/stranded-branch-watch.yml` | Issue for a branch with unmerged commits, no PR, idle 20h+ |
 | Stale-PR watch | `.github/workflows/stale-pr-watch.yml` | One refreshed issue listing open PRs idle 48h+ (drafts 7 days+), daily. These two watches are the only exception to Brad's Claude-app-only notification rule (Brad 2026-11-01) |
 | Test worker cap | both `vitest.config.ts` (`scripts/test-workers.mjs`) | Every local vitest run, targeted ones too, takes max(2, cpus/4) workers unless a `--maxWorkers` flag says otherwise; CI unchanged (US-71 AC5) |
-| Simulator guard | `.claude/hooks/simulator-guard.cjs` (PreToolUse Bash) | Refuses `xcodebuild test` without `-parallel-testing-enabled NO`, and a simulator boot, create or clone while 2 are booted (`ALLOW_EXTRA_SIMULATOR=1` for demos); best effort, fails open if the check errors (US-71 AC6) |
+| Simulator guard | `.claude/hooks/simulator-guard.cjs` (PreToolUse Bash) | Refuses `xcodebuild test` without `-parallel-testing-enabled NO`, a simulator boot, create or clone while 2 are booted (fails open if that check errors), and any other simulator use outside `ios/scripts/sim-run.sh` (`ALLOW_EXTRA_SIMULATOR=other-device` lifts the last two, for a demo device only); best effort (US-71 AC6, AC7) |
 | Broad-test guard | `.claude/hooks/broad-test-guard.cjs` (PreToolUse Bash) | Refuses `npm test`, `npm run test:all` and the other whole-suite scripts, `vitest related`, and vitest with no file argument; run only the test files you touched, CI runs the rest. `ALLOW_BROAD_TESTS=<reason>` lets one through; off in CI and outside macOS (cloud sessions); best effort, the simulator guard's parser (US-71 AC10) |
 | File-size ratchet | `scripts/file-size-ratchet.test.ts`, `scripts/file-size-baseline.json` | A production file over 500 lines never grows; a new one starts at 500 or under; only growth fails, so a file that shrinks passes with its entry unchanged, and `node scripts/file-size-baseline.mjs --write` tightens the baseline by hand; raising a number by hand is caught only by review (US-64 AC23) |
 | Live-write gate | `tools/write-gate.mjs` | Live writes only from the main checkout or a session worktree, at exactly `origin/main` with no tracked change |

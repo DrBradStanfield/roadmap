@@ -1,7 +1,8 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { existsSync, readFileSync } from 'fs';
+import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { sharedResolve } from './vite.shared';
 import { composePage, EMPTY_SHELL, localiseBradServer, renderAppBlock, stubResponse, themeShell, type ThemeShell } from './shopify-dev/storefront';
 
 // The Shopify-like localhost (`npm run dev:shopify`, port 5174). It runs the
@@ -19,7 +20,6 @@ import { composePage, EMPTY_SHELL, localiseBradServer, renderAppBlock, stubRespo
 
 const LIVE_PAGE = 'https://drstanfield.com/pages/roadmap';
 const BLOCK = resolve(__dirname, '../extensions/health-tool-widget/blocks/app-block.liquid');
-const UPLOAD_BUNDLE = resolve(__dirname, '../extensions/health-tool-widget/assets/health-upload.js');
 
 let shell: Promise<ThemeShell> | null = null;
 /** Fetched once per server: the live theme changes rarely, and offline still works. */
@@ -57,17 +57,11 @@ export function shopifyDev(): Plugin {
           res.end(JSON.stringify(body));
           return;
         }
-        if (url.pathname === '/health-upload.js' && existsSync(UPLOAD_BUNDLE)) {
-          res.setHeader('Content-Type', 'text/javascript');
-          res.end(readFileSync(UPLOAD_BUNDLE));
-          return;
-        }
         if (url.pathname !== '/' && !url.pathname.startsWith('/pages/')) return next();
         try {
           const block = renderAppBlock(readFileSync(BLOCK, 'utf8'), {
             skipEmailGate: url.searchParams.get('skip_email_gate') === 'true',
             country: url.searchParams.get('country') ?? 'US',
-            uploadUrl: '/health-upload.js',
             entry: '/standalone/app.tsx',
           });
           const theme = url.searchParams.get('theme') === 'off' ? EMPTY_SHELL : await liveShell();
@@ -93,9 +87,5 @@ export default defineConfig({
     'import.meta.env.VITE_LOCAL_FIRST': JSON.stringify('true'),
     'import.meta.env.VITE_SHOPIFY_SURFACE': JSON.stringify('true'),
   },
-  resolve: {
-    alias: {
-      '@roadmap/health-core': resolve(__dirname, '../packages/health-core/src'),
-    },
-  },
+  resolve: sharedResolve,
 });

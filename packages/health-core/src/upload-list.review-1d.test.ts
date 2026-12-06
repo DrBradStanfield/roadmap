@@ -106,11 +106,11 @@ describe('each row\'s accessible name and its Replace label (US-13 AC10)', () =>
       labRead('f2', { reportDate: null, values: [core({})] }),
     ]);
     expect(list(s).rows.map((r) => r.name)).toEqual([
-      'LDL Cholesterol value from f0.pdf, 1 Nov 2026',
-      'LDL Cholesterol value from f0.pdf, 1 Nov 2026, another reading',
+      'LDL cholesterol value from f0.pdf, 1 Nov 2026',
+      'LDL cholesterol value from f0.pdf, 1 Nov 2026, another reading',
       'HbA1c value from f0.pdf, 1 Nov 2026',
-      'LDL Cholesterol value from f1.pdf, 1 Nov 2026',
-      'LDL Cholesterol value from f2.pdf',
+      'LDL cholesterol value from f1.pdf, 1 Nov 2026',
+      'LDL cholesterol value from f2.pdf',
     ]);
   });
 
@@ -141,8 +141,8 @@ describe('each row\'s accessible name and its Replace label (US-13 AC10)', () =>
   it('a conflict\'s Replace label names the test and the day in words; no Replace, no label', () => {
     const record = bulkAppendValues(EMPTY, [{ kind: 'measurement', metricType: 'ldl', value: 2.0, recordedAt: DAY, source: 'manual' }], NOW).file;
     const rows = list(open([labRead('f0', { values: [core({}), hba1c()] })]), record).rows;
-    expect(rows.map((r) => r.replaceLabel)).toEqual([REVIEW_CELL_TEXT.replaceLabel('LDL Cholesterol', '1 Nov 2026'), null]);
-    expect(rows[0].replaceLabel).toBe('Replace the saved LDL Cholesterol value from 1 Nov 2026');
+    expect(rows.map((r) => r.replaceLabel)).toEqual([REVIEW_CELL_TEXT.replaceLabel('LDL cholesterol', '1 Nov 2026'), null]);
+    expect(rows[0].replaceLabel).toBe('Replace the saved LDL cholesterol value from 1 Nov 2026');
   });
 });
 
@@ -177,7 +177,7 @@ describe('each day control carries its words (US-12 AC14, US-13 AC24)', () => {
       ['labs.zip/scans/report.pdf', 'Day of the test, labs.zip/scans/report.pdf'],
       ['labs.zip/scans/report.pdf', 'Choose the date of the previous results, 15 Sep 2026, labs.zip/scans/report.pdf'],
     ]);
-    expect(list(open([member])).rows[0].name).toBe('LDL Cholesterol value from labs.zip/scans/report.pdf, 1 Nov 2026');
+    expect(list(open([member])).rows[0].name).toBe('LDL cholesterol value from labs.zip/scans/report.pdf, 1 Nov 2026');
   });
 
   it('the words moved from the web\'s grid, byte for byte', () => {

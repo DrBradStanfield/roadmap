@@ -3,7 +3,7 @@
 Status: **feature complete in the simulator, waiting on Brad's accounts** (2026-10-21,
 overnight). Built and on main: My data with medications, screenings, supplements and
 history (US-25 AC5-AC9); the plan (AC1, AC2, AC6); welcome, rating prompt, icon (AC10);
-Dropbox sync on the shared sync engine (AC11; Google Drive waits on its iOS client id);
+Dropbox and Google Drive sync on the shared sync engine (AC11);
 reminders (AC12); Apple Health (AC13-AC15); erase and export (AC16); chat and lab upload
 behind App Attest (US-52, server routes off until deployed with a team id); over-the-air
 engine updates, signed (D3, AC18, 2026-10-22). What Brad must do before TestFlight:
@@ -52,8 +52,11 @@ Why not a Swift rewrite:
 **The VO2 max fitness bands stay in the engine too (US-56 AC8, Brad 2026-10-26).** The table is
 health-core's `vo2max-bands.ts` (FRIEND 2022 percentiles), recorded in `health_roadmap_algorithm.md`
 with its reference in `evidence.ts` and `roadmap_text.html`. The engine serves the person's row on
-My health (`vo2Bands`, from the profile's sex and `calculateAge`), as it serves the guides; Swift only
-applies the three cut-points to a value (`AppleHealthMetrics/Vo2MaxBands.swift`). No VO2 max enters
+My health (`vo2Bands`, from the profile's sex and `calculateAge`), as it serves the guides. Since
+US-56 AC16 (lead M9) the row carries the bands themselves (`bands`: each band's name, lower bound and
+next bound, empty ones left out) and the note under the legend (`note`), from health-core's
+`vo2MaxBandsFor`; Swift only places a value in the bands the engine sends and draws the engine's
+labels and note (`AppleHealthMetrics/Vo2MaxBands.swift`). No VO2 max enters
 the engine (US-56 AC1), and a fix ships over the air. An older engine sends none, and the app
 shows no bands. **The row's meaning is in the bridge contract (2026-10-27, adversary R1, Codex
 R1):** from 60 its `p20`, the Low line, is Apple's Low Cardio Fitness alert line and can exceed
@@ -103,6 +106,20 @@ one contract, which hashes to `40fc97db4ca12547` with the story numbered US-72 i
 `EngineRelease.bridge` and `bridge.test.ts` carry it. The earlier ids `9bf2188d4f963385` and
 `ad98aa80d4353126` never shipped.
 
+**Bridge moved, 2026-12-04 (US-52 AC20; Brad: "do it. delete the stale code. I don't care about cutting the current build off from the over-the-air updates").** The first lab import's three doors, `labReviewJson`, `labSaveSummaryJson` and `cloudLabImport`, left the contract with their code, so it hashes to `0c254b5629ad7d96`; `EngineRelease.bridge` (generated), `bridge.test.ts`, `contract.test.ts` and `cloud-erase-held.test.ts` carry it. Every build cut before it, build 16 (in App Review that day) included, keeps `40fc97db4ca12547`: it runs its bundled engine, or the last release it took from `ios/engine-release/bridge-40fc97db4ca12547/`, and gets no later engine release; it needs the next app build. That folder stays on `main` for them. The first release on the new bridge has no earlier manifest in `bridge-0c254b5629ad7d96/`, so `release-build.mjs` starts its `minAppBuild` at the floor in `ios/engine-floor.json` (11) instead of 1, and the automatic CI release cuts it unattended (`release-engine.test.ts`); later releases carry that value over.
+
+**Bridge moved again, 2026-12-04 (US-25 AC49, untangle lead I-10 step 2; owner ruled 2026-12-03).** The app loads `ios/engine/bundle.ts`, which answers each door the contract marks `envelope` (the reads and the two edit doors) with `{ok: true, value}` or AC37's failure, never a throw; `HealthEngine.call` reads it. The hashed `bridge-contract.json` now holds each contract door's wire (kind, envelope, argument types, typed answer) and the required fields of the types those answers and the failure name. A new reason in an open list keeps the id, and so does a new optional answer field whose type is a primitive or a type already hashed (Swift reads an unknown reason as `unknown` and a missing optional field as nil); an optional field of a new named type moves it, since every type an answer reaches is hashed. Optional fields are listed in `bridge-optional.json` `optionalFields`, a union's with its case, frozen append-only field by field by `bridge.test.ts`. A required field added or retyped moves the id. Not hashed, held by tests instead: the Edit union the app sends, untyped (opaque text) answers, and the optional doors' envelope flag and answers. It hashes to `240ba281cc07e5e8`. No shipped build was on `0c254b5629ad7d96`.
+
+**Hard condition (orchestrator, 2026-12-04): no app build is cut between this step and the last envelope step (I-10 steps 3 to 5).** Lifted from the merge of step 5b, the last (US-25 AC53, bridge `3b90ccc3e0a1b1ec`). The last envelope step moves the bridge id (orchestrator, 2026-12-05), so a build cut in between would sit on an id no later engine release serves. That step also carries a test that no door, sync or Promise, contract or optional, is left outside the envelope but `settledJson`, whose text already is one. A step before it that changes only optional doors keeps the id (step 3). Until a build ships on the final id, the folder of the id before it under `ios/engine-release/` has no reader; it stays for now. The upload, settle and cloud Promise doors moved in steps 3 to 5b; this section's full rewrite, now due, is not done yet.
+
+**Step 3, 2026-12-05 (US-25 AC50): the shared upload's sync doors.** `uploadStartJson`, `uploadStepJson`, `uploadViewJson`, `uploadSavePlanJson` and `uploadUsageJson` answer the envelope: each refusal they gave as `{ok: false, reason, message}` text is `refused` with the same reason and words (`upload-doors.ts` throws a `Refusal`, an unexpected throw inside a door still `engine-error`). Swift's one reader, `UploadDoors.answer`, takes the refusal from `EngineError.refused`; the check that read any answer starting `{"ok":false` as a refusal is deleted. The bridge id stays `240ba281cc07e5e8`: the five are optional doors, whose envelope flag is outside the hash, and under the hard condition above no shipped build reads their old shape. An engine release on this id is already published (202612041218, built before this step) and speaks the old shape. What keeps it off a build made after this step is anti-rollback: a build's bundled engine version is its HEAD commit's UTC time (`build-engine.mjs` `commitVersion`), and the app takes only a release newer than that. So never build from a commit older than that release, and never set `ENGINE_VERSION` by hand. Picked as step 3 because they are one Swift reader's worth; the upload's Promise doors (`uploadSaveJson`, `documentSave`) need a Promise envelope and follow in a later step.
+
+**Step 4, 2026-12-05 (US-25 AC51): the Promise envelope, and the upload's Promise doors and the settle doors on it. Bridge moved to `a0af84faa6a920eb`.** A Promise door marked `envelope` resolves `{ok: true, value}` or the failure and never rejects: `bundle.ts` `answeringPromise` turns a throw or a rejection into `failureOf`'s answer, so a door raises a refusal as a `Refusal` and resolves only its value's text. Swift reads the resolved answer in `HealthEngine.settle` through `answered`, the reader `call` uses, so a Promise door's refusal is `EngineError.refused` with its reason and a fault `callFailed`, and no rejection is classified by name for these doors. A settle door answers in two halves: the call `{ok: true, value: ''}` or its failure at once, and `settledJson`'s text the work's envelope, its value JSON; `settled` throws `EngineError(failure)`, its `refused` flag gone. `uploadSaveJson` and `documentSave` (the upload's), and `chatListJson`, `chatMessagesJson`, `chatRecordExchangeJson`, `chatDeleteJson` and `erasePhoneJson` (the settle doors) carry the flag. For a Save nothing else changes: `uploadSave` turns a refused Save into the not-saved answer its `{ok: false}` text gave, in the same words, and a failed one still throws; the Save's catch-all stays refused `engine-error` (lead I-10b). `documentSave`'s and the settle doors' flag is hashed, so the id moved; under the hard condition above no build is cut on it. Left for step 5: the cloud's Promise doors (`cloudOpen`, `cloudRefresh`, `cloudFlush`, `cloudClose`, `cloudErase`, `documentOriginal`, `cloudEraseHeld`), which still reject with failure JSON in a plain `Error`, and `EngineError.refusal`'s name check in `settle`'s rejection handler, which only they now reach (none of them rejects with a `Refusal` today). `door-envelope.test.ts` lists exactly those seven and `settledJson` as the doors outside the envelope. `settledJson` is read once (the slot empties), so a settle door that throws before its work starts never hands back the earlier door's answer; Swift reads each answer right after its call. Before step 5 moves the cloud's plain-string doors (`cloudRefresh`, `cloudFlush`, `cloudClose`), the Promise reader must be as strict as the sync one: today `settle(_ value:)` turns an undefined value into "" and `stamped` turns a non-string into its `toString` ("[object Object]"), where `call` throws "the engine returned no text", so an empty or missing value could read as a real answer such as "same". Step 5 makes them throw the same way.
+
+**Step 5a, 2026-12-05 (US-25 AC52): the cloud's Promise doors. Bridge moved to `a72f97e54019285a`.** `cloudOpen`, `cloudRefresh`, `cloudFlush`, `cloudClose`, `documentOriginal` and `cloudEraseHeld` resolve the envelope and never reject. A cloud the door cannot read is the failure's `cloud` case with the reason the cloud's failure gives (`sign-in`, `too-new`, `storage-full`, `unreachable`; `documentOriginal` adds `not-open` and `no-original`): the door throws a `CloudFailure` (`cloud-adapters.ts` `cloudFailure`, the same kind and words the rejection's `{kind, detail}` JSON carried) and `failureOf` answers it. A superseded open and a call of the wrong type are `failed` `engine-error`; no cloud door answers `refused`. Swift reads `EngineError.cloud(reason)`: `SyncProblem.init(_ error:)` maps the reason to its kind, an unknown one to unreachable, and `RecordStore.failure` reads `not-open` and `no-original`; both JSON parses of a fault's message are deleted, and so is `EngineError.refusal`, the rejection handler's name check. What the person sees and every outcome the engine can produce are unchanged: each kind still reaches the same words, a flush the cloud refused still answers `failed` (never done), nothing is retried, and a held erase still holds. One difference in theory only: a Sync now whose flush resolved a value that is not text used to read it as "" and end waiting; it now throws and ends failed, unreachable. The engine cannot produce such a value. The 'failed' news (`notify`) still carries `{kind, detail}`, read by `SyncProblem.init(json:)`. The Promise reader is now as strict as `call`'s: `settle(_ value:)`, `stamped` and the generated optional reader throw "the engine returned no text" on an undefined or non-string value, so an empty answer never reads as "same", "none" or a word. `documentOriginal`'s value is the original's bytes, an ArrayBuffer, read as bytes: the one envelope value that is not text (contract.ts `envelope`). **`cloudErase` is the one door left outside** (`door-envelope.test.ts` lists exactly it and `settledJson`, whose text already is the settle doors' envelope): a test fixture under the `DataEraser*` rule, which only the owner can lift, reads its resolved text as JSON. It still rejects with a plain `Error` only, which Swift reads as `callFailed` with its message. When it moves (lead I-10 step 5b), the bridge id moves again, so the hard condition above holds until then: no app build is cut on `a72f97e54019285a`.
+
+**Step 5b, 2026-12-07 (US-25 AC53): `cloudErase`, the last door. Bridge moved to `3b90ccc3e0a1b1ec`, the last move of lead I-10.** `cloudErase` resolves the envelope and never rejects: its value is the erase's answer text, unchanged (`success`, `error`, `erased`, the chat fields, `view`), so every outcome of an erase (done, not sent and held, nothing erased because the cloud could not be read, the phone's chat write refused inside the chat step) is still an `ok` answer, as it was a resolved text. Only a fault (a call of the wrong type, an unexpected throw) is a failure, `failed`, which Swift reads as `callFailed`, as it read the rejection before; nothing in the erase throws a `CloudFailure`, so it never answers `cloud`. DataEraser shows "Something went wrong inside the app." for either, CloudSync's catch sends `SyncProblem` unreachable for either, and nothing is retried. `HealthEngine.cloudErase` already read its answer through `answered`; the only other change is the owner's one-line test edit (7 Dec) to `DataEraserTests`' reply-rewriting fixture, which now unwraps and rewraps the value. `door-envelope.test.ts` now lists `settledJson` alone outside the envelope, and checks that every function the app's `HealthEngine` holds is a contract door, sync, Promise or settle, contract or optional. `settle`'s rejection handler stays, a fault (`callFailed` with the rejection's message): no door rejects any more, but one that did must never leave Swift waiting. **The hard condition is lifted from this merge on:** an app build may be cut on `3b90ccc3e0a1b1ec`. Not part of the envelope: the 'failed' news (`notify`) still carries `{kind, detail}`, read by `SyncProblem.init(json:)` (a follow-up note on lead I-10).
+
 Speed, measured 2026-10-21 (Node 22, esbuild bundle, an Intel iMac, the sample record
 padded to 526 rows; `--jitless` stands in for an app's JavaScriptCore, which runs without a
 JIT): build the plan 1.3 ms with JIT, 1.6 ms without; merge two copies 3.2 ms vs 4.6 ms.
@@ -144,7 +161,7 @@ launch time: there, pre-main alone is 1.4 to 3 s (docs/reference.md gotcha).
 - **The marker's generation (engine, cloud.ts).** The pending marker is a number that rises at every set. A session holds the generation it saw as it read the phone's file, or set itself, and clears only that one (`clear-if:<n>`; there is no plain clear), so a marker set after it read the phone (an edit during an open) outlives its save (adversary R1). Disconnect and erase remove the marker file directly. The set and restore pair (`myDataAndWrite`, `PhoneFiles.restore(_:ifStill:)`) is atomic only because every call runs on the engine's actor; Disconnect's remove (`CloudSync`, `files.remove(files.pending)`) takes no lock and is a known narrow exception, healed by the next open's get and clear-if.
 - **The captured Screen.** A value sheet opened from My health or a metric page carries the row and the `Screen` taken at its tap, and its save is checked against that (`apply(_:as:)`), so its unit label and the units its value is read in agree; nothing is pinned at the tap. Every sheet that edits the record, these included, still pins on appear and unpins on disappear (`pinsRecord`); for these the carried Screen wins over the pin. A sheet's edit takes `pinned ?? screen` before it waits, and the erase check runs when its turn comes, so a sheet that closes mid-save still saves against the record it showed. An import (`applyNow`) reads the screen at its turn: the record as it is now, never a sheet's pin. On the phone, as in the cloud session (`dependsOnUnits`), a value or height typed before the record's units changed is refused.
 - **Unit switches hold entry.** While a per-test or master switch, or an Lp(a) unit choice, is still landing (`unitSwitches`), the units menu, Add Data, corrections, height and My health's value rows wait.
-- **A lab report's summary and its import are one step.** The shared upload's Save (`saveUpload`, one engine door) writes and counts in the same step, on the phone against the record of that turn and in the cloud against the session's working copy, so a value another device brought in is never counted as saved. Swift keeps no copy of the session's record. (Builds 12 and 13 did this through `cloudLabImport`; build 14's Swift no longer calls it, 2026-11-21.)
+- **A lab report's summary and its import are one step.** The shared upload's Save (`saveUpload`, one engine door) writes and counts in the same step, on the phone against the record of that turn and in the cloud against the session's working copy, so a value another device brought in is never counted as saved. Swift keeps no copy of the session's record. (Builds 12 and 13 did this through `cloudLabImport`; build 14's Swift no longer calls it, 2026-11-21. The door, with `labReviewJson` and `labSaveSummaryJson`, left the engine and the contract 2026-12-04, US-52 AC20, which moved the bridge id.)
 - **The cloud stamp.** The engine queue stamps every cloud record it hands to Swift (open, edit, erase and document save as their Promise resolves, each notify as it is sent). An edit's answer can arrive after news of a re-read made before it, so the screen keeps the record with the higher stamp.
 - Sheets claim their save in the button action (`SheetSave`), hold Save and Cancel, refuse swipe-down while saving and dismiss only on a save; pickers that save at once wait while their edit lands, so a quick change back is never lost. **One named save state (2026-11-11, US-25 AC21e, iPhone survey S5).** `SheetSave.State` is editing (with the engine's words), saving, finding the day's rows, asking to replace, declined (the question dismissed), or done, changed only by the pure `SheetSave.transition`; `SheetSaveTests` holds the table of every state and event. `tapped` is the synchronous claim (US-25 AC21d): it moves editing to saving in the tap's own turn, so no flag sits beside it. `busy` (saving or finding rows) holds Save, Cancel and swipe-down. Blood pressure reads the day's rows after a refusal names one, still held, and asks only when it finds them: rows it cannot read show the engine's words, so a replace never names no rows. A value sheet holds the named row at once; its Lp(a) unit choice is a saving step too, so a Save then does nothing. `done` is terminal; a save whose screen stays open (`landed` with `closes: false`, "Taking again") goes back to editing. A replace dialog is bound with `presenting:` the held rows, so "Replace it" sends `confirmed(held)` carrying them; it is taken only from asking, or from `declined(held)` when the dismissal landed first, and only for those same rows; a `declined` after it meets saving and is ignored, so no order drops the tap. `declined(held)` looks like editing to the person (Save live, no words, no dialog: the dialog presents only for asking); an edit or a Day change (`wordsStale`), a unit choice or a Save leaves it as from editing, so a late "Replace it" after the person changed the value, unit or day is ignored (owner's ruling N1, 2026-11-12). Each view's landing choice (`closes`, `asks`) is a static the table test reads. Every sheet holds the state: BloodPressureSheet, ValueEntrySheet, SupplementsSection's "Taking again", and (second S5 PR, 2026-11-12) the month wheel (`MonthPickerSheet`), FeetInchesSheet, SupplementSheet and AddSupplementSheet, which never ask (`NoHeld`) and save through `SheetSave.submit`. `SheetSave.run`, the `Bool` binding they used, and its `close` are gone. PlanView asks the engine nothing: it draws the plan the store keeps (below).
 - **One engine call draws both screens (2026-10-25, US-25 AC2; Brad: "one engine call that answers both My data and the plan").** Measured in the simulator with a temporary counter (removed): one edit on My data ran `applyEditJson` (a medication or screening answer plans inside it, in `applyFormEdit`; a value plans nothing), then `myDataJson`, whose medication and screening questions plan the record (`basisOf`, 1 computePlan), then `remindersJson` (none); opening My plan then ran `planViewJson`, a second computePlan of the same record and units, and every return to the tab ran it again, with no edit between. The door `screenJson` now reads the record once, plans it once and answers `{myData, plan}`: the plan half is `{sections, tiles, ms}`, or `{error, planError}` when the record cannot be planned, so a plan that throws never blanks My data and a tile that cannot be drawn never blanks the plan. My data that cannot be drawn still throws the whole call, on purpose: the store then shows the record's problem on both tabs (adversary R3), never a plan of a record My data cannot show. `ms` is the engine's own time from computePlan through the tiles and the layout (`planSections`), in whole milliseconds (JavaScriptCore has no finer clock), so the plan screen's "Worked out on this iPhone in N ms" is D2's plan budget, not My data's. `RecordStore` keeps one `drawn` from that call, set together with the record (`display`); `myData` and `plan` read it, so the two always show the same record revision. PlanView draws `store.plan` and never calls the engine. **Every return redraws (Codex R1):** the plan reads the time (ages, screening due dates, minor status), so `redraw` draws the same record again, in line (`chain`), each time the app becomes active, and at `.NSCalendarDayChanged` while active; between returns the tabs share the plan drawn. Not on a new calendar day only: health-core's minor-to-adult switch falls at midday UTC on the 1st of the birth month (`isKnownMinor` judges the date at UTC-12), so a calendar-day check missed it (RecordStoreTests `testAReturnWithinOneLocalDayCrossesTheMiddayUTCSwitchToAdult`). A draw takes about a millisecond. The trial confirms in `display`, from the same stored plan, so it needs no engine call either. After: one edit is `applyEditJson` then `screenJson` (one computePlan; a form answer's `applyFormEdit` plans once more inside `applyEditJson`), and the Plan tab adds none (RecordStoreTests `testOneEditDrawsMyDataAndThePlanInOneEngineCall`, engine `screen.test.ts`). `myDataJson`, `planViewJson`, `HealthEngine.planSections` and `EngineTrial.planned` went with it; the bridge id moved (D3), so a downloaded engine built before it is refused at its manifest check and the bundled engine runs. What still plans on its own: `historyJson` (a metric page and a value sheet, for the plan's `excluded` rows) and the self-test's `planJson`.
@@ -152,6 +169,8 @@ launch time: there, pre-main alone is 1.4 to 3 s (docs/reference.md gotcha).
 - **Stages 3 and 4 (2026-10-23): nothing in the app waits on the engine.** `blocking` lives in the test target, so the app cannot call it; and wherever JavaScript runs (`callValue`, `settle`, `evaluate`), a DEBUG precondition checks it is on the engine's queue and not on the main queue, the real rule: no JavaScript on main. App code awaits an engine door or `perform` (a body run on the engine's actor). What moved:
   - **Launch.** `Launch` (HealthRoadmapApp.swift) starts `AppParts.build` from the app's init, not a view, so a background launch builds too, and shows `LaunchView` until it is done: My health's plain background, no mark, read as "Loading". The system launch screen has the same colour (`UILaunchScreen` > `UIColorName` = `LaunchBackground`, an asset equal to `systemGroupedBackground` in light and dark, normal and high contrast, set in `HealthRoadmap-Info.plist`, which the generated plist merges), and so does the welcome screen and the questions (`OnboardingView`); the first-run cover is presented without animation (`RootView.decideFirstRun`). So the opening never flashes: one background from the tap to My health, or to the welcome screen (Brad 2026-10-26; the logo showed for about 100 ms). The file reads run `@concurrent`; `EngineBoot` is no longer main-actor: its checks, both engine loads and the quarantined self-test run off main, and only the trial mark (`EngineTrial`) is set on main, before the parts are handed out; `RecordStore.open` awaits the first `loadPhone`, once, before the first screen. The notification delegate is set synchronously in `Launch.init`. `CloudSync.init` queues the attach with `engine.enqueue`: the engine's queue runs in order, so the attach lands before any engine call asked for after it, and the store's link (`RecordStore.link`: the account and the pending marker) is set before any edit can be asked for. Health's observer may be set after the app became active, so the build ends with one refresh when it is. Measured (simulator, iPhone 18 Pro Max, two-year record): first frame 150 ms after init, all blocked, before; launch screen at 50 ms and the app at 165 ms after, main free between.
   - **Typed numbers** are read in Swift, `TypedNumber.read`, the engine's `readNumber` rule (Arabic-Indic digits, JavaScript's trim, either mark, plain decimals only, -0 as 0; "1,234" read as thousands only inside the input range My health's `inputRanges` gives with the decimal reading below it, never as the decimal, else nil, with the screen's message line asking `TypedNumber.question`; grouped thousands only against a range, US-02 AC7, 2026-10-27); NumberReadingTests holds it to the engine's `numberJson` on 59 texts, and on them and four more under six ranges against the rule written once in the test over the engine's readings. The engine's door stays (tests only; no bridge change). It is in the binary: a change to health-core's number rule needs an app release (D3).
+  - **Range words while typing (2026-12-04, US-02 AC19).** The value sheet shows the engine's range words as a number is typed: each `inputRanges` entry carries `above` and `below`, the words `add` and `correct` refuse with (none for height or PSA), and `InputRange.refusal` picks one. A number more digits could still fix waits while the box is focused (`TypedNumber.mayStillFit`, health-core's rule, pinned by `typed-number-cases.json`). Why words in the view, not a door: typing never waits on the engine (US-25 AC21), and a field an older app ignores moves no bridge id, as `guides` and `markers` did. Why the wait rule is copied: it runs per keystroke; the shared table keeps the copy honest.
+  - **A blood pressure correction opens on the saved pair (2026-12-04, US-03 AC14).** `BloodPressureSheet.start` fills both boxes from the row's printed halves; Save sends the one pair edit. A box still showing its printed text sends the half as stored (the row's `systolicValue`/`diastolicValue`, new optional fields on the history view, no bridge change), so the engine's equal-value skip leaves that row alone even when 128.4 prints as "128": the web's `sameAsSaved`. The day is fixed while correcting, so a typed half never pairs with another day's.
   - **A value's history** is `RecordStore.chart(for:) async`, read once per metric and record `revision` (a counter that moves with the record and the per-test units; the eGFR and waist-to-height series once per draw too, review round 3); a second ask for the same revision joins the read under way, so a page and the page above it make one engine call. The store keeps each answer with its chart inputs (`ChartData`: points, days, the first and last day and the range a page opens on, built once per history) and drops older revisions' as a newer one lands. A page draws `shownChart(for:)`, which may trail the record by one read, and asks again on `.task(id: store.revision)`; only `shownHistory(for:)`, the history read for the record and units as they are now, opens a correction, so Show All Data holds its taps while it trails (adversary R2). An erase drops every kept history in the step that lands it, made here or taken in (`erasures`, lead S70), so no page draws a pre-erase chart while it reads again. A correction's "Now" hint comes from that current history, and for Lp(a) only one read in the sheet's unit (`correctionHint`): never "100 mg/dL" from a 100 nmol/L row.
   - **Onboarding's conversions** (`TypedAnswer`) await the engine; a unit switch's conversion lands only if the box did not move meanwhile, so a box never shows text in units it no longer holds. A trial's confirm needs no engine call: the store confirms as it draws.
   - **Chat history** (`ChatHistoryStore`) awaits the engine for its list, messages, saves and deletes; each save or delete reads, changes and writes in one engine step. The app has one store, made at launch (`AppParts`) and shared by Chat and the eraser: `DataEraser` reads its list again after an erase, and opening History reads it again, so Chat shows what is on disk without a refresh of its own. Both erases now write the chat tombstones on the engine's queue (the phone erase's `keepChat` runs through `perform`), so neither lands between a save's read and write. Opening a saved conversation is one state, `ChatThreadRead` (ready, loading, failed; root fix R29, US-52 AC17), changed only by its pure `transition`; each read names its attempt, so a late one changes nothing. A file that is there but cannot be read is a failed read, drawn in the web's words with Try again and New chat, and Send waits.
@@ -188,6 +207,19 @@ it shared, so a fix to `dropbox-rest.ts`, `drive-rest.ts`, `SyncManager` or
   ArrayBuffers, headers as JSON) with `cancelHttp`, `setTimer`/`clearTimer` on the
   engine's queue, and `utf8Encode`/`utf8Decode`. Plus the cloud calls (`CloudPort`): an access
   token, the phone's copy of the health record, the pending marker, and `notify`.
+- Typed failure reasons (2026-12-02, US-25 AC16i, lead H134): when `http` answers with no
+  response, the native layer may pass a typed reason as an optional sixth argument, JSON
+  (`NativeFailure`, `ios/engine/shim.ts`): `{"kind":"refused"}` (its allow-list),
+  `{"kind":"no-token","cause":...}` or `{"kind":"network","code":...}` (the platform's
+  NSURLErrorDomain code, as a number). A reason sent that the engine cannot read counts as
+  unknown, never as no reason. `accessToken`'s answer may carry the token's cause as an optional
+  fourth argument (`TokenCause`: `sign-in`, `no-answer`, `other`). Both are trailing and
+  optional, so `bridge-contract.json` and the bridge id are unchanged. Builds 11 to 13 send
+  neither, and only then does the engine read the words, as before. The engine decides what each reason
+  means (`nativeOutcome`, `cloud-adapters.ts`). An Android native layer must send the same two
+  arguments, mapping its exceptions to the same numeric codes in one table: no network -1009, a timeout
+  -1001, a host not found -1003, a host not reached -1004, a TLS handshake failure -1200, an
+  untrusted certificate -1202.
 - `ios/engine/shim.ts` builds on them exactly what the adapters touch: `fetch`,
   `Response`, `Headers`, `Blob`, `AbortController`, `AbortSignal` (`timeout`, `any`),
   `DOMException`, `setTimeout`/`clearTimeout`, `TextEncoder`/`TextDecoder`. A global the
@@ -215,6 +247,37 @@ from the web's `blood-test-cell.ts` and `lpa-unit.ts` so both clients run one co
 sheet carries holds the Lp(a) unit it showed; a unit chosen in the sheet moves that Screen with it
 (`ValueEntrySheet.lpaUnits`), and one changed elsewhere refuses an Lp(a) value or correction, on the phone's file in Swift and in the
 cloud session in `cloudEdit`, whose new last argument (`shownLpaUnit`) changed the bridge id (D3).
+
+**Sharing a state machine with the native clients (2026-12-02, US-52 AC18).** Logic lives once in
+health-core, but a mode that claims a tap must change in the same main-thread turn as the tap, and
+every engine door is async. So a tap-claiming union cannot round-trip through the engine. There is
+never a synchronous door and never JavaScript on the main thread. Each shared rule takes one of
+three forms; a later Android app follows the same three:
+- **Stepped through an optional door.** A flow that waits on the engine anyway (the upload) keeps
+  its state in health-core and steps it through an optional `*Json` door off the main thread (D3).
+- **Native port held to a generated table.** A tap-claiming union keeps a hand port in Swift (or
+  Kotlin). Its reference is the health-core `transition` the web runs in production. A health-core
+  test runs that reference over the port's whole state-by-event grid and requires equality with a
+  committed `packages/health-core/src/__fixtures__/<flow>-cases.json`; `build-engine.mjs` copies it
+  to `HealthRoadmapTests/Fixtures/`, and the port's `<Flow>TableTests` replays every case. The
+  table is never written by hand; the health-core test also asserts that placing each port state
+  into the reference's state and reading it back gives the same state. The port's test pins the
+  table by count and by content: it fails on an unknown state or event name, on a case count other
+  than the one it was checked against, and on a SHA-256 of the table file other than its pinned
+  `tableSHA256`. The health-core test reads that pin from the Swift file and requires it to equal
+  the committed table's hash, so CI, which runs no Swift, fails when the table is regenerated and
+  the port is not checked. To change a table: regenerate (`vitest -u`), check the port against each
+  changed case, then update the pin. A disagreement is reported, never settled by marking cases
+  expected to differ. First use:
+  `ChatThreadRead` against chat-turn.ts (`chat-thread-read-cases.json`). No new engine door.
+- **Native constants pinned by fixture.** Limits and words both clients hold are read from one
+  committed fixture (`upload-decisions.json`, UploadDecisionPinsTests; the number boxes' typing
+  widths in `typed-number-cases.json`, TypedNumberTableTests). The supplement dose rule and its
+  sentence ride in the same table (US-06 AC27, 2026-12-03): each case's `dose` is health-core's
+  `isTypedSupplementDoseAllowed`, and `doseRefused` its `SUPPLEMENT_DOSE_REFUSED`. Swift's
+  `TypedNumber.doseAllowed` and `doseRefused` copy them, since the sheet refuses before the async
+  engine is asked; a drift fails the table test, and the sentence also in CI. No new door: an
+  engine field would still need a native fallback for an older engine.
 
 ### D3 · Clinical fixes ship over the air, signed (Brad, 2026-10-21; built 2026-10-22, US-25 AC18)
 
@@ -291,7 +354,8 @@ A signature means "the key holder approved this bundle", nothing more.
   `HealthEngine.optionalCall`, which answers nil for a door the engine lacks (the feature
   unavailable, never a crash). That nil is the insurance, not the expected path. The frozen
   shapes are append-only (`bridge.test.ts` snapshots each door's arguments and answer), and
-  `EngineSelfTest`'s door list never names one. Enforced:
+  `EngineSelfTest`'s door list never names one. An optional door is removed only together with a
+  bridge move, which no earlier build crosses: `labReviewGroupsJson` left that way (2026-12-04, US-52 AC20). Enforced:
   `bridge.test.ts` (every export is in the contract or an optional door, never both, with its
   arity and argument names) and `EngineBridgeContractTests` (outside the contract and the
   self-test list, in the bundled engine with its arity, and no Swift call to it but through
@@ -306,12 +370,13 @@ A signature means "the key holder approved this bundle", nothing more.
   `HealthEngine.uploadRules`. The Swift copy of the rules went with the old per-report flow (2026-11-20,
   lead U14): the shared upload runs only on an engine with the door, and an answer it cannot read keeps
   nothing (`Rules.none`). No floor bump: builds 12 and 13 keep their own copy.
+  Since 2026-12-03 (US-52 AC19) it also answers `fileTypes` (health-core `PHONE_FILE_TYPES`), which a folder's walk keeps, held to the kinds the reader reads; the reader takes `pdfPages`, `textPageChars`, `photoPx` and `filesPerPick` from `limits`, each kept within 1 and `LabFileReader.Limits.today`, the values an engine before them reads as.
   Fourth (2026-11-15, import review series PRs 5-6, US-13 AC13): `labReviewGroupsJson(recordJson,
   extractionJson, refsJson, reportDay, nowIso, deviceId)`, one report's groups (sure, unsure, saved,
   not saved), every word the review shows and the refs Save sends, from health-core `import-review.ts`
   (`ios/engine/lab-review-groups.ts` holds the one call into it). Swift asks it again whenever a tick or
   the test day changes, and once more at Save, so it holds no rule and no copy of the words. Builds 12
-  and 13 still call it; since the one upload flow (2026-11-20) the app does not. Bridge id unchanged.
+  and 13 still call it; since the one upload flow (2026-11-20) the app does not. Bridge id unchanged. Deleted 2026-12-04 with the first lab import (US-52 AC20): an app that asks for it gets nil.
   Fifth (2026-11-15, shared upload PR 12, US-52 AC8c): five doors that let Swift drive health-core's
   one upload machine (`upload-flow.ts`) with the state as opaque JSON (`ios/engine/upload-doors.ts`):
   `uploadStartJson`, `uploadStepJson`, `uploadViewJson`, `uploadSavePlanJson`, `uploadUsageJson`. Every
@@ -344,15 +409,16 @@ A signature means "the key holder approved this bundle", nothing more.
 - **Typed numbers are read in the binary (US-25 AC21).** `TypedNumber.read` is Swift, a copy
   of health-core's `parseLocalisedNumber` rule, so typing never waits on the engine. An
   over-the-air engine does not change how the app reads a typed number: a change to that rule
-  in health-core needs an app release too (NumberReadingTests holds the copy to the bundled
-  engine's `numberJson`).
+  in health-core needs an app release too. TypedNumberTableTests replays a table generated from
+  health-core (`typed-number-cases.json`, US-25 AC33) and pins the typing widths to
+  `typed-number.ts`; NumberReadingTests checks the engine's Arabic-digit step through `numberJson`.
 - **The bundled engine has a version** (`health-engine.json`, beside the bundle): the
   source commit's UTC minute, not the build time, so a release built later from the same
   source is newer, and an App Store update whose engine is newer deletes older downloads.
 - **The check** (`EngineUpdater`): on coming on screen, launch included, at most once in 6
   hours. Two GETs (manifest, signature) on an ephemeral session: no cookies, no cache, a
   plain User-Agent, no redirects, 15 s timeouts, no health data, no device id. Only a
-  verified manifest leads to the third GET, the bundle, read up to its declared size (8 MB
+  verified manifest leads to the third GET, the bundle, read up to its declared size (8 MiB
   cap) and refused unless its SHA-256 matches. It is staged in `Application
   Support/Engine` (left out of backups, as the record is) with its manifest and signature.
   Failures are silent and keep the current engine. The GETs, the signature and hash checks
@@ -563,8 +629,8 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   registered scheme would only let other apps and links open this app with a code.
 - **Google Drive:** PKCE with an iOS client in the **same** Google Cloud project as the web,
   because `drive.file` only shows files the project created. No server token exchange.
-  Built 2026-10-21 but off: `CloudProvider.googleIOSClientId` is empty until Brad creates
-  the iOS client (project 687809032623); the redirect is the client's reversed id,
+  Built 2026-10-21; the iOS client exists (`CloudProvider.googleIOSClientId`, project
+  687809032623), so a person can connect Google Drive on the iPhone. The redirect is the client's reversed id,
   `com.googleusercontent.apps.<id>:/oauth2redirect`. Scope `drive.file` only (the web also
   asks `openid email`, for server reminders the app does not use, D7). A grant without
   `drive.file` is refused at sign-in.
@@ -583,7 +649,14 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   does not revoke the token at Dropbox (the web does not either). A cloud that cannot be
   read at Disconnect does not stop it (the web stops a switch then): the phone already
   holds every edit made here, and the Sync screen says the newest changes from other
-  devices may be missing. Erase from another device arrives through the merge (the higher
+  devices may be missing. Before Disconnect closes anything it asks the engine about an erase
+  made here (`cloudEraseHeld`, US-25 AC16i, AC35). The Sync screen asks it at the tap, then the
+  Disconnect row itself becomes the ordinary confirm or, when the engine says the erase never
+  reached the cloud, a question in its place, whose yes asks the engine again before going on.
+  No pop-up: the row shows its state (`DisconnectAsk`), so nothing waits on a presentation.
+  A switch asks the same way (AC36): its row rides the same union, each case naming what it is
+  for (Disconnect, or a switch to a named cloud), so on Sync one row asks at a time; the welcome
+  sheet's switch row keeps its own copy of the union. Erase from another device arrives through the merge (the higher
   `eraseEpoch` wins), and `RecordSession`'s erase guard refuses an edit typed against the
   pre-erase screen.
 - **The phone keeps a copy while connected (decision, 2026-10-21, cloud sync build).** The
@@ -690,7 +763,7 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   PR 3 (2026-11-12, US-25 AC11n, lead S24): switching clouds is one step, as on the web. Sync's
   connected branch and the welcome sheet at failed show a "Switch to <cloud>" row per other
   configured cloud (`SwitchCloudRow`), with a confirmation that names the cloud the record is in,
-  read when the dialog shows; with no session open it promises no copy, read from `recordOpen`, the
+  read when the confirm shows (in the list since AC36, no longer a dialog); with no session open it promises no copy, read from `recordOpen`, the
   fact that makes the engine answer 'none' (review R2). The sign-in session is read by the screen,
   which stays while the Disconnect drops the row (R1). `CloudSync.switchTo` is Disconnect, then connect, with no await
   between the Disconnect's end and connect's `signInStarted`, so no erase or connect slips in; it
@@ -1243,7 +1316,7 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   app keeps the day each follow-up was first seen in `reminders-first-seen`, beside the
   opt-in in the folder backups leave out (D5), and sends it back through `remindersJson`'s
   optional `firstSeenJson`; the engine fires that morning (or the next if 09:00 has
-  passed, `NOTIFY_HOUR`, pinned equal to `ReminderScheduler.hour` by a test), or on its due
+  passed, `NOTIFY_HOUR`, the hour each notification carries), or on its due
   day if later, and every 90 days from it. Cleared whenever reminders are off, refused or
   erased, even if the engine failed; an item no longer a follow-up drops its entry; a lost
   entry fires once more, never in a loop; a kept day in the future heals. Never sent anywhere.
@@ -1251,6 +1324,17 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   change: remove our pending ones (ids start `reminder.`), add the soonest 64. One
   notification a day, however many things fall due on it (the words are generic, so two
   would be the same banner twice); ids are `reminder.<day>`, stable across refills.
+- **The engine owns the cut and the hour** (US-25 AC32, leads M2 and M3). `remindersJson`'s
+  answer is already the soonest 64 days (`PHONE_REMINDER_LIMIT`), and each notification
+  carries `hour` (`NOTIFY_HOUR`, 9 on the phone's clock), an optional return field, so the
+  bridge id did not move. Swift adds every notification it is handed, in order, with no cut
+  of its own, and builds each trigger from that `hour`. When `hour` is missing it uses
+  `ReminderScheduler.fallbackHour` (9), pinned equal to `NOTIFY_HOUR` by
+  `ios/engine/reminders-cut.test.ts`. This is insurance, not the normal path: anti-rollback
+  keeps an older delivered engine off the phone, but the project has no build phase that runs
+  `build-engine.mjs`, so an archive made without it bundles a stale engine. Dropping a
+  notification with no hour would turn that slip into check-ups nobody is reminded of, so it
+  shows at 9:00 instead. An app before the field ignores it and keeps its own 9:00.
 - **The opt-in is this phone's, not the record's.** It is a small file
   (`reminders-opt-in`) beside the record, in the folder backups leave out (D5), holding
   the record's erase epoch when it was given. A phone restored from a backup starts a new
@@ -1764,7 +1848,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   (shape check, then migration), as the web, CLI and connector do.
 - `engine/shim.ts`: fetch, timers and friends over Swift's natives (D2). `engine/cloud.ts`:
   the phone's `RecordHost` and the cloud doors Swift calls (`cloudOpen`, `cloudEdit`,
-  `cloudLabImport`, `documentSave`, `cloudErase`, `cloudVisible`, `cloudHidden`,
+  `documentSave`, `cloudErase`, `cloudVisible`, `cloudHidden`,
   `cloudRefresh`, `cloudFlush`, `cloudClose`), D5. `engine/cloud-adapters.ts`: the two
   stores it stands on (the cloud through health-core's REST adapters, the phone's file as
   the mirror), the cloud natives and the failure kinds. All tested in Node by `shim.test.ts` and `cloud.test.ts`,
@@ -1775,6 +1859,8 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   health-core's own (`createEmptyFile`, `updateProfile`, `stampProfile`,
   `appendMeasurement`, `correctValue`, `upsertMedication`, `upsertSupplement`), with
   values in the user's units (US-25 AC7). Not yet through `RecordSession.edit` (D4).
+- `engine/lab-adds.ts`: the add sheet's lab adds (`labAdd`, `labAddName`), health-core's
+  `addLabValue`, called by `applyEdit` in `my-data.ts`.
 - `engine/blood-pressure.ts`: the `bloodPressure` edit (both halves or neither) and the
   paired history (D11). Tested by `engine/blood-pressure.test.ts`.
 - `engine/my-data-forms.ts`: the medication, screening and supplement questions
@@ -1788,19 +1874,46 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   JavaScriptCore) into `HealthRoadmap/Engine/health-engine.js`, and writes the parity
   goldens. Run it before any Xcode build: `node ios/scripts/build-engine.mjs`. Its outputs
   are generated and ignored by git.
+  **Minified since 2026-12-04 (Brad's permission; US-25 AC48).** esbuild `minifyWhitespace`
+  and `minifySyntax`; identifiers keep their names; no source map. Measured that day, bytes
+  raw / gzip: plain 1,173,781 / 295,964; whitespace and syntax 854,263 / 247,933, the one
+  chosen; full with `keepNames` 687,338 / 227,574; full 653,131 / 213,260. Every option
+  built twice was byte-identical. Why names stay: JavaScriptCore's TypeError text quotes
+  the source ("evaluating 'UNIT_DEFS[metric].label'" would read "evaluating 'U[e].label'"),
+  and that text is what a Swift test failure or a simulator session shows. Full minify
+  would save only about 35 KB more gzip, and load time does not change: on macOS `jsc`
+  (cold, median of 15) every option loads in 52 to 71 ms, within the run-to-run noise, and
+  the first plan takes 9 to 13 ms. The gain is bytes to download and store. The parity
+  check runs the built bundle against the source on `planJson` and `sectionsJson` for every
+  fixture; the wider proof is the XCTest suites, which run the built bundle.
 - `scripts/release-engine.mjs` (`npm run engine:build`, loading `release-build.mjs`), `scripts/sign-engine.mjs` (run directly), `scripts/engine-keygen.mjs`,
   `scripts/engine-signing.mjs`: signed over-the-air releases into `engine-release/` (D3).
   `engine/bridge-contract.json` is the native bridge's contract; its hash is the bridge id.
   `engine/bridge-optional.json` holds the both-way additions that keep it (D3, D14).
   Both are generated from `engine/contract.ts`, the one source (I-2, 2026-11-13):
   edit it, then `npx tsx ios/scripts/gen-contract.ts`; `engine/contract.test.ts` fails
-  when either file differs from what it generates. The same script writes
+  when either file differs from what it generates. Its optional doors live in
+  `engine/contract-optional-doors.ts` and its wire types in `engine/contract-wire.ts`
+  (split 2026-12-03, a pure move; `DOORS` spreads the optional doors in at their old place). The same script writes
   `engine/contract.schema.json` (the bridge, neutral, for any platform's generator) and the
   app's Swift, checked in: `HealthRoadmap/Engine/Generated/EngineContract.swift` (the bridge
   id, the doors list, the wire types: EngineEdit, EditOutcome, UnitConversion and the shapes
   they hold) and `EngineDoors.swift` (one typed `door…` method per door on HealthEngine, the
   app's only way to a door). `engine/contract-drift.test.ts` fails in CI on any difference, and
   on hand-written Swift that names a door in a raw `call`.
+  **One failure shape, declared ahead of use (I-10 step 1, 2026-12-03, US-25 AC37):** `contract.ts`
+  declares `FAILURE`, `{ok: false}` with a `kind` the app branches on (`refused`: the engine's words
+  for the person, `existingId` kept for the Replace; `cloud`: the app's own words by reason; `failed`:
+  a fault, words for code only) and a closed `reason` list under each, every reason one the engine
+  gives today. Two levels, not one flat list, so each platform switches on three kinds, not eight.
+  The generator writes it to Swift as `EngineFailure` (decoder and encoder) with `RefusalReason`,
+  `CloudReason` and `FailedReason`; a union's literal field other than its tag (`ok: false`) is a
+  constant, written and checked, never a case's parameter. A union an answer carries is read too.
+  The three reason enums are `open`: a build reads a reason added later as its kind and words
+  (`unknown(text)` in Swift), so an engine can add one without breaking an installed build; an
+  unknown kind, a missing message or `ok` other than false still fails to decode.
+  No door answers it yet, so the bridge id did not move; the producers' `reason` types narrowed to
+  the list, and `engine-failure-cases.json` (generated by running them) holds both sides to it.
   Tested by `scripts/release-engine.test.ts`, `scripts/signing-key-guard.test.ts` and
   `engine/bridge.test.ts`.
 - `scripts/ui-test.sh`: the UI tests, one at a time, each on a fresh install (US-54).
@@ -1858,7 +1971,10 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   - `Onboarding/`: the new-user flow (D12, US-54). `OnboardingSteps` (which questions,
     resume, region units, Health's sex and birth month and year), `TypedAnswer` (a typed
     height or weight and its entry-only unit switch), `OnboardingFlow` (the flow's one named
-    state, below), `OnboardingView` and `OnboardingPage` (one screen's layout). The tour after it (US-57): `TourState` (the tour's one
+    state, below), `OnboardingView` and `OnboardingPage` (one screen's layout). A new record's region
+    units are health-core's `phoneUnitSystem` through the optional door of that name (US-05 AC8, lead
+    M11): Swift sends its tag, time zone, measurement system and the region's own one; a broken engine
+    without the door gets `newRecordJson`'s region answer (`HealthEngine.regionUnits`), no Swift copy. The tour after it (US-57): `TourState` (the tour's one
     state and its pure `transition`; `TourSight`, the facts My health's list reports), `TourTips`
     (`TourGuide`, which runs it; the three tips, one line each, as the app's own popovers; the step kept
     in TipKit's store; `TourSetup` hides the tour under `--ui-testing` unless `--show-tips`), `TourList`
@@ -2045,7 +2161,11 @@ A new user answers sex, birth month and year, height and weight, one per screen,
   the prompt, and Sync opens in its onDismiss, so two sheets never overlap. One
   `.task(id: offerAsks)` holds the 1 s wait, so a newer ask restarts it. `FirstRunTests` holds
   both tables. Open: a remote erase while the backup or Sync sheet is up (S9 fault 1) waits for
-  a simulator probe.
+  a simulator probe. Every sheet below the tabs is presented through the closing modifier
+  (`sheet(isPresented:closeAsksOffer:)`, App/SheetClosed.swift), or calls the same `sheetClosed`
+  action from its own onDismiss, so the cover's look happens at its close (S65, 2026-12-03). Not a
+  document's preview or the plan card's dialog: their only close signal is a binding that can
+  change mid-dismissal, so they wait for the next tab change or return to the app.
 
 ### D13 · "Do you drink alcohol?": one profile answer, the engine drops the card (Brad, 2026-10-31, US-60)
 
@@ -2058,7 +2178,8 @@ nothing and shows one line in an alert on the same button (`messageAlert`, no ti
 the card stays because its advice applies to anyone who drinks, and About you changes the
 answer. `AlcoholQuestion` holds the prompt per answer and is nil for a non-drinker, whose
 card the engine has already dropped. Any save is checked against the screen recorded at
-the tap. Plan:
+the tap. The question's words come from health-core's `appAlcoholQuestion` through
+`screenJson`, on the reduce-alcohol suggestion, and Swift draws them (US-60 AC7). Plan:
 [docs/drafts/alcohol-question.md](../docs/drafts/alcohol-question.md).
 - **The answer is a profile field** (`profile.alcohol`), written by the engine's own edit
   (`{kind: 'alcohol'}` in `engine/my-data.ts`, health-core's `stampProfile`), so it merges

@@ -10,16 +10,15 @@
 import type { AlcoholAnswer, HealthInputs } from './types';
 import { encodeSex, decodeSex, encodeUnitSystem, decodeUnitSystem, isAlcoholAnswer, isSex } from './types';
 import { CANONICAL_UNITS, PSA_THRESHOLDS, rangeFault, UNIT_DEFS, type MetricType, type ValidationRange } from './units';
-import type { ApiScreening } from './screening-inputs';
 import { birthKept } from './validation';
 import { comparatorOf, limitOf, limitRepresentative, withRowValue } from './lab-limits';
 import { CORE_BLOOD_UNITS } from './roadmap-file';
 
 /**
  * Maps HealthInputs field names to metric_type values for storage in the
- * health_measurements table. Used when saving longitudinal measurements.
+ * record. Used when saving longitudinal measurements.
  *
- * NOTE: Excludes heightCm because height is stored on the profiles table,
+ * NOTE: Excludes heightCm because height is stored on the profile,
  * not as a time-series measurement. For unit conversions (which include
  * height), use FIELD_METRIC_MAP instead.
  */
@@ -90,10 +89,10 @@ export const METRIC_LABELS: Record<string, string> = {
   weight: 'Weight',
   waist: 'Waist',
   hba1c: 'HbA1c',
-  ldl: 'LDL Cholesterol',
-  hdl: 'HDL Cholesterol',
+  ldl: 'LDL cholesterol',
+  hdl: 'HDL cholesterol',
   triglycerides: 'Triglycerides',
-  total_cholesterol: 'Total Cholesterol',
+  total_cholesterol: 'Total cholesterol',
   apob: 'ApoB',
   systolic_bp: 'Systolic BP',
   diastolic_bp: 'Diastolic BP',
@@ -101,6 +100,9 @@ export const METRIC_LABELS: Record<string, string> = {
   psa: 'PSA',
   lpa: 'Lp(a)',
 };
+
+/** Blood pressure's name as a row and a page show it, on the web and the iPhone alike (US-62 AC50): no record row carries it. */
+export const BLOOD_PRESSURE_LABEL = 'Blood pressure';
 
 /**
  * Fields that are always pre-filled from saved data (demographics + height,
@@ -110,20 +112,6 @@ export const METRIC_LABELS: Record<string, string> = {
 export const PREFILL_FIELDS: ReadonlyArray<keyof HealthInputs> = [
   'heightCm', 'sex', 'birthYear', 'birthMonth', 'alcohol',
 ];
-
-/**
- * Does the form hold a demographics edit that has not been saved yet? US-34's
- * remote-change listener asks before it re-runs its load path: a record
- * arriving mid-typing would otherwise replace a half-entered birth year with
- * the stored one and take the keystrokes with it. The store keeps the merge
- * either way — the next save carries the edit up, and the page catches up then.
- */
-export function hasUnsavedProfileEdits(
-  current: Partial<HealthInputs>,
-  saved: Partial<HealthInputs>,
-): boolean {
-  return PREFILL_FIELDS.some((f) => current[f] !== saved[f]);
-}
 
 /**
  * Fields that use longitudinal UX: empty input + "Previous: value (date)" label.
@@ -365,35 +353,6 @@ export function diffInputsToMeasurements(
   }
 
   return changes;
-}
-
-/**
- * Check if an API response contains meaningful user-entered health data.
- * An auto-created profile row with all NULL fields does NOT count as "has data."
- *
- * Used by both sync-embed.liquid (duplicated in plain JS) and HealthTool.tsx
- * to decide whether localStorage→cloud sync should be skipped.
- *
- * Bug history: Before this check, the code used `!!profile` which is always
- * truthy for auto-created profile rows ({sex: null, birthYear: null, ...}),
- * causing sync to never run for new users.
- */
-export function hasCloudData(
-  profile: ApiProfile | null | undefined,
-  measurements: ApiMeasurement[],
-  medications?: ApiMedication[],
-  screenings?: ApiScreening[],
-): boolean {
-  if (measurements.length > 0) return true;
-  if (medications && medications.length > 0) return true;
-  if (screenings && screenings.length > 0) return true;
-  if (profile && (
-    profile.sex != null ||
-    profile.birthYear != null ||
-    profile.height != null ||
-    profile.unitSystem != null
-  )) return true;
-  return false;
 }
 
 /**

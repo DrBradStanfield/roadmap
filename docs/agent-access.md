@@ -199,8 +199,17 @@ someone's medical history, or lose their data at the next device sync.
    first when lowering them and the top number first when raising them. A day already
    inverted can be fixed one half at a time. The plan reads an inverted day as no blood
    pressure: `get_plan` leaves both halves out of `inputs`, and each blood pressure row in
-   `currentValues` has `excluded: true` and an `excludedReason`. Only a pair from one day is
-   judged: halves from different days are used.
+   `currentValues` has `excluded: true` and an `excludedReason`. The plan's blood pressure is
+   the newest complete reading, both halves from one day: halves from different days are never
+   combined, and a day holding one half is no reading, so it is not in `currentValues` and
+   `read_record` does not mark it `current`.
+   **A blood pressure is both numbers (US-02 AC16, 2026-12-04).** No write may leave a day holding
+   one active half where it held none: a half alone, on a day holding no other half, is refused
+   (`invalid-value`, "A blood pressure needs both numbers."). Send both in one `add_measurement` call:
+   `metricType: "systolic_bp"`, the top number as `value`, the bottom as `diastolic` (`--diastolic`
+   in `edit-record add`). Adding the missing half of a day that holds one, correcting either half of
+   a pair, and correcting the only half of an older day are accepted. Writing the file yourself,
+   append both rows together.
 9. **Timestamps are ISO 8601, and never in the future.** Measurement/lab `createdAt`
    and document `addedAt` are immutable content identity, so load keeps them as
    written. A future measurement/lab `createdAt` can take its day slot; agents must
@@ -452,7 +461,9 @@ Six things differ from the local path, and they are differences you will hit:
   accepts the connection and then goes quiet fails the call rather than hanging it.
   Reading and saving a record gets 30 s; a larger upload gets proportionally longer, so
   a slow uplink is not cut off mid-send. Browsers without the timeout API run unbounded.
-  Nothing was written; ask again.
+  A read that times out wrote nothing; ask again. A save or upload that times out after
+  it was sent may have landed, and the reply says so: read the record again before
+  trying it a second time.
 
 Trust model, revocation, and the residual risks we accepted knowingly:
 [mcp-architecture.md](mcp-architecture.md). The short version: your record still lives

@@ -7,24 +7,30 @@
 // from the same function that writes it, so the banner and the write agree.
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import {
-  chatMedicationChange, MEDICATION_ANSWERS, readProposedEdits, unsavedProfile,
-  type ChatMedicationRow, type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit,
+  MEDICATION_ANSWERS,
+  type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit,
 } from '../../packages/health-core/src/chat-edits';
+import { chatMedicationChange, readProposedEdits, unsavedProfile, type ChatMedicationRow } from '../../packages/health-core/src/chat-edits-apply';
+import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 import { FIELD_TO_METRIC, METRIC_LABELS } from '../../packages/health-core/src/mappings';
 import { latestDayOnEarth } from '../../packages/health-core/src/merge';
+import { SHORT_MONTHS } from '../../packages/health-core/src/record-time';
 import { isActive } from '../../packages/health-core/src/blood-tests';
 import { appendMeasurement, correctValue, findActiveInSlot, measurementValueFault, resolveRecordedAt } from '../../packages/health-core/src/record-edits';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
 import { upsertMedication } from '../../packages/health-core/src/state-edits';
 import { MEDICATION_NAMES } from '../../packages/health-core/src/medication-annotations';
-import { medicationSchema, PRESSURE_ORDER } from '../../packages/health-core/src/validation';
-import { cmToFeetInches, getDisplayLabel, toCanonicalValue, type MetricType } from '../../packages/health-core/src/units';
+import { PRESSURE_ORDER } from '../../packages/health-core/src/validation';
+import { medicationSchema } from '../../packages/health-core/src/upsert-schemas';
+import { toCanonicalValue, type MetricType } from '../../packages/health-core/src/units';
+import { formatHeightDisplay, getDisplayLabel } from '../../packages/health-core/src/units-display';
+import { sexLabel } from '../../packages/health-core/src/input-form';
 import { cellLabel, cellText } from '../../packages/health-core/src/cell-unit';
 import { applyPressure } from './blood-pressure';
 import { cellUnitFor, unitsOf, type UnitChoices } from './unit-choices';
 import { isReadableRow, readableView } from '../../packages/health-core/src/readable-rows';
 import { partRefusal } from '../../packages/health-core/src/chat-edit-refusals';
-import type { ChatEdit } from './contract';
+import type { ChatEdit, RefusalReason } from './contract';
 
 /** The chat's edits, as Swift passes them back to cloudEdit or applyEditJson: contract.ts's CHAT_EDIT (I-2). */
 export type { ChatEdit } from './contract';
@@ -43,7 +49,7 @@ export interface ChatEditsPreview {
 /** For each line, in order: its key and what the record held there (a row id, a pair's ids, a profile value, or null). */
 type Seen = Array<[string, unknown]>;
 
-type Outcome = { ok: true; file: RoadmapFile } | { ok: false; reason: string; message: string };
+type Outcome = { ok: true; file: RoadmapFile } | { ok: false; reason: RefusalReason; message: string };
 
 const UNREADABLE = 'The chat\'s suggestion could not be read, so nothing was saved.';
 const NOTHING_SAVED = 'Nothing was saved.';
@@ -278,11 +284,11 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], invalid: string[],
       const raw = file.profile as { sex?: unknown; heightCm?: unknown };
       const held = (value: unknown, words: string | null) => words ?? (value != null ? UNREADABLE_HELD : null);
       if (pending.sex) {
-        lines.push({ text: `Sex: ${pending.sex}`, replaces: held(raw.sex, sex ?? null) });
+        lines.push({ text: `Sex: ${sexLabel(pending.sex)}`, replaces: held(raw.sex, sex ? sexLabel(sex) : null) });
         seen.push(['profile:sex', raw.sex ?? null]);
       }
       if (pending.heightCm !== null) {
-        lines.push({ text: `Height ${heightText(pending.heightCm, system)}`, replaces: held(raw.heightCm, typeof heightCm === 'number' ? heightText(heightCm, system) : null) });
+        lines.push({ text: `Height ${formatHeightDisplay(pending.heightCm, system)}`, replaces: held(raw.heightCm, typeof heightCm === 'number' ? formatHeightDisplay(heightCm, system) : null) });
         seen.push(['profile:heightCm', raw.heightCm ?? null]);
       }
     }
@@ -290,22 +296,14 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], invalid: string[],
   return { file: next, lines, seen, refusal: null };
 }
 
-function heightText(cm: number, system: 'si' | 'conventional'): string {
-  if (system === 'si') return `${Math.round(cm)} cm`;
-  const { feet, inches } = cmToFeetInches(cm);
-  return `${feet} ft ${inches} in`;
-}
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 /** "today", "on 2 Nov", or "on 2 Nov 2025" in another year. */
 function dayText(day: string, today: string): string {
   if (day === today) return 'today';
   const [year, month, date] = day.split('-');
-  return `on ${Number(date)} ${MONTHS[Number(month) - 1] ?? month}${year === today.slice(0, 4) ? '' : ` ${year}`}`;
+  return `on ${Number(date)} ${SHORT_MONTHS[Number(month) - 1] ?? month}${year === today.slice(0, 4) ? '' : ` ${year}`}`;
 }
 
 function isRealDay(day: unknown): day is string {
-  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  if (typeof day !== 'string' || !ISO_DATE.test(day)) return false;
   return new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day;
 }

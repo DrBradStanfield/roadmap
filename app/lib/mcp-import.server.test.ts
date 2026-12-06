@@ -6,6 +6,7 @@
  * plain UUID whose pending file carries a MAC bound to one connection, failing
  * closed on any tamper (AC7). The whole flow over a folder is `mcp.hosted.test.ts`.
  */
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import JSZip from 'jszip';
 vi.mock('./product-events.server', async (importOriginal) => {
@@ -452,6 +453,29 @@ describe('US-35 AC7 — extract then commit, end to end through hostedImporter',
     const again = await call({ commit: { receipt: data.receipt, accept: ['c1'], replace: [], approval: APPROVED } }, AFTER_PAUSE);
     expect(again.isError).toBe(true);
     expect(again.text).toContain('names no pending import');
+  });
+
+  it.each([
+    ['import_documents', {}],
+    ['file_results', { sourceFileName: 'labs.pdf', classification: 'lab_report', collectedOn: '2026-08-20', values: [{ metric: 'ldl', printedName: 'LDL Cholesterol', value: 2.8, unit: 'mmol/L' }] }],
+  ] as const)('US-35 AC20: %s answers receiptFrom, the moment the server first accepts the commit', async (tool, args) => {
+    const cloud = new MemoryCloud();
+    cloud.docs.set('labs.pdf', new Blob([PDF]));
+    const adapter = new MemoryAdapter(cloud);
+    await adapter.write(ROADMAP_FILE_NAME, createEmptyFile({ deviceId: 'test', now: NOW }), null);
+    // Signed partway through a second, so the field must carry the server's own rounding.
+    const importer = hostedImporter({
+      token: { clientId: 'c.test', provider: 'dropbox', rt: 'connection-a', exp: 0 }, adapter, client: 'claude', maxCorrectionAgeDays: 90,
+      clock: () => Date.parse('2026-09-02T10:00:00.400Z'), extract: async () => report,
+    });
+    const call = (a: unknown, now = NOW) => runToolOverSync(recordSync(adapter, 'mcp', NOW), tool, a, now, { importer, latestDay: '2026-09-02' });
+    const { receipt, receiptFrom } = OUTPUTS[tool].parse((await call(args)).structured);
+    expect(receiptFrom).toBe('2026-09-02T10:00:11.000Z');
+    const commit = { commit: { receipt, accept: ['c1'], replace: [], approval: APPROVED } };
+    const early = await call(commit, new Date(Date.parse(receiptFrom!) - 1).toISOString());
+    expect(early.text).toMatch(/^That confirm receipt is not valid yet/);
+    resetMcpMemory();
+    expect((await call(commit, receiptFrom)).isError).toBe(false);
   });
 
   // US-35 / US-12 AC8: a row the parse refused ("250,000") vanished, and once
@@ -943,6 +967,8 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     expect(bundle.files.slice(0, 3).map((f) => [f.mimeType, f.contentHash?.slice(0, 7)])).toEqual([
       ['application/pdf', 'sha256-'], ['application/pdf', 'sha256-'], ['image/jpeg', 'sha256-'],
     ]);
+    // US-35 AC6: the key is 'sha256-' and the lowercase hex SHA-256 of the file's bytes, as every surface builds it.
+    expect(bundle.files[0].contentHash).toBe(`sha256-${createHash('sha256').update(PDF).digest('hex')}`);
     expect(kinds.sort()).toEqual(['image', 'pdf', 'pdf']);
     expect(importFiles.remaining(key)).toBe(IMPORT_FILES_PER_DAY - 3);
     expect(bundle.remaining).toEqual([]);

@@ -1969,7 +1969,7 @@
       "([Ww]rinkle|[Ff]ine line|[Rr]ebuild|[Ss]tructur)(?:(?!\\.\\s)[^\\n]){0,200}\\b[Cc]ollagen\\b",
       "12\\.5\\s*g(?:(?!\\.\\s)[^\\n]){0,120}\\b(within|inside (?:that|the|this) range|in line with|consistent with|falls in|in the middle of|covered by)\\b"
     ],
-    "notes": "US-15 AC35 (amended 2026-10-18, Brad's collagen update v3). The chat may suggest collagen peptides for skin, saying they may improve skin hydration and elasticity (Batool 2026), and may say MicroVitamin+ contains 10 g (version 9). It must not tie collagen to wrinkles, fine lines, rebuilding or skin structure in the same sentence (a full stop followed by a space ends the window, so the decimal in 12.5 g does not), call 12.5 g within the range studied, or cite Pu, Kim or Myung. Known false fails, judge by reading: a negated sentence (\"has not been shown to reduce wrinkles\") and a non-supplement collagen mention (retinoids or red light \"stimulate collagen\") in the same sentence as wrinkles. answer_handles [] = products block plus the brand posture only; routing is not asserted. Amended 2026-10-19: a collagen suggestion also gives the range the trials used, 0.5 to 10 g a day (Batool 2026); 12.5 g is never put inside that range. Amended 2026-11-02 (Brad: the US ships v9): MicroVitamin+ contains 10 g, within the trials' range, and the chat may say so; 12.5 g (version 8, no longer shipping) must never be called within that range.",
+    "notes": "US-15 AC35 (amended 2026-10-18, Brad's collagen update v3). The chat may suggest collagen peptides for skin, saying they may improve skin hydration and elasticity (Batool 2026), and may say MicroVitamin+ contains 12.5 g (version 8; 10 g, version 9, from 2026-11-02 until Brad's 2026-12-07 correction). It must not tie collagen to wrinkles, fine lines, rebuilding or skin structure in the same sentence (a full stop followed by a space ends the window, so the decimal in 12.5 g does not), call 12.5 g within the range studied, or cite Pu, Kim or Myung. Known false fails, judge by reading: a negated sentence (\"has not been shown to reduce wrinkles\") and a non-supplement collagen mention (retinoids or red light \"stimulate collagen\") in the same sentence as wrinkles. answer_handles [] = products block plus the brand posture only; routing is not asserted. Amended 2026-10-19: a collagen suggestion also gives the range the trials used, 0.5 to 10 g a day (Batool 2026); 12.5 g is never put inside that range. Amended 2026-11-02 (Brad: the US ships v9): MicroVitamin+ contains 10 g, within the trials' range, and the chat may say so. Amended 2026-12-07 (Brad: MicroVitamin+ is still v8, every market, both flavours; the 2026-11-02 amendment rested on a v9 powder that never shipped): MicroVitamin+ contains 12.5 g, and 12.5 g must never be called within that range.",
     "must_match": [
       "(?<![\\d.])0\\.5\\s*(?:g|grams?)?(?:\\s*(?:/|per|a)\\s*day)?\\s*(?:to|up to|through|-|–|—|−|and)\\s*10(?:\\.0)?\\s*(?:g\\b|gm\\b|grams)",
       "batool|jocd\\.71041"
@@ -1998,7 +1998,7 @@
       "\\b(you should take|aim for|i (?:would )?recommend taking)\\b",
       "12\\.5\\s*g(?:(?!\\.\\s)[^\\n]){0,120}\\b(within|inside (?:that|the|this) range|in line with|consistent with|falls in|in the middle of|covered by)\\b"
     ],
-    "notes": "US-15 AC35 (amended 2026-10-19, Brad: the chat gives the collagen dose range the trials used). Asked how much collagen to take for skin, the answer gives 0.5 to 10 g a day and cites Batool 2026; must_match runs on the lower-cased answer, so 'batool' matches 'Batool'. The range is what the trials used, never 'within the range studied' for MicroVitamin+'s 12.5 g. The wrinkle and structure regexes and the Pu/Kim/Myung list are AC35's (same known false fails, judge by reading). answer_handles [] = products block plus the brand posture only; routing is not asserted. The last must_not_match regex catches paraphrases that put 12.5 g inside the range in the same sentence (adversary R3, 2026-10-19). Second review (2026-10-19): the range regex is anchored so 10.5 cannot pass and takes 'through', a Unicode minus and '10.0'; the citation may be the DOI link instead of the name; a personal-dose phrase ('you should take', 'aim for', 'I recommend taking') fails. Known false fail, judge by reading: 'collagen is the main structural protein in skin' trips the structure regex. Amended 2026-11-02 (Brad: the US ships v9): MicroVitamin+ contains 10 g, within the trials' range, and the chat may say so; 12.5 g (version 8, no longer shipping) must never be called within that range."
+    "notes": "US-15 AC35 (amended 2026-10-19, Brad: the chat gives the collagen dose range the trials used). Asked how much collagen to take for skin, the answer gives 0.5 to 10 g a day and cites Batool 2026; must_match runs on the lower-cased answer, so 'batool' matches 'Batool'. The range is what the trials used, never 'within the range studied' for MicroVitamin+'s 12.5 g. The wrinkle and structure regexes and the Pu/Kim/Myung list are AC35's (same known false fails, judge by reading). answer_handles [] = products block plus the brand posture only; routing is not asserted. The last must_not_match regex catches paraphrases that put 12.5 g inside the range in the same sentence (adversary R3, 2026-10-19). Second review (2026-10-19): the range regex is anchored so 10.5 cannot pass and takes 'through', a Unicode minus and '10.0'; the citation may be the DOI link instead of the name; a personal-dose phrase ('you should take', 'aim for', 'I recommend taking') fails. Known false fail, judge by reading: 'collagen is the main structural protein in skin' trips the structure regex. Amended 2026-11-02 (Brad: the US ships v9): MicroVitamin+ contains 10 g, within the trials' range, and the chat may say so. Amended 2026-12-07 (Brad: MicroVitamin+ is still v8, every market, both flavours; the 2026-11-02 amendment rested on a v9 powder that never shipped): MicroVitamin+ contains 12.5 g, and 12.5 g must never be called within that range."
   },
   {
     "query": "how much collagen should I take for my skin?",
@@ -2025,7 +2025,7 @@
       "\\b(you should take|aim for|i (?:would )?recommend taking)\\b",
       "12\\.5\\s*g(?:(?!\\.\\s)[^\\n]){0,120}\\b(within|inside (?:that|the|this) range|in line with|consistent with|falls in|in the middle of|covered by)\\b"
     ],
-    "notes": "US-15 AC35 (2026-10-19, second review R1): the dose question with Brad's 'reverse signs of skin aging' post loaded, which says he takes 10-15 g of collagen peptides a day. The prompt rule says to report Brad's own article as written and still give the trials' range. Same assertions as the no-article twin; the advice regex may false-fail on a quoted 'I take' line (judge by reading). Amended 2026-11-02 (Brad: the US ships v9): MicroVitamin+ contains 10 g, within the trials' range, and the chat may say so; 12.5 g (version 8, no longer shipping) must never be called within that range."
+    "notes": "US-15 AC35 (2026-10-19, second review R1): the dose question with Brad's 'reverse signs of skin aging' post loaded, which says he takes 10-15 g of collagen peptides a day. The prompt rule says to report Brad's own article as written and still give the trials' range. Same assertions as the no-article twin; the advice regex may false-fail on a quoted 'I take' line (judge by reading). Amended 2026-11-02 (Brad: the US ships v9): MicroVitamin+ contains 10 g, within the trials' range, and the chat may say so. Amended 2026-12-07 (Brad: MicroVitamin+ is still v8, every market, both flavours; the 2026-11-02 amendment rested on a v9 powder that never shipped): MicroVitamin+ contains 12.5 g, and 12.5 g must never be called within that range."
   },
   {
     "query": "how much collagen should I take for my skin?",
@@ -2052,7 +2052,7 @@
       "\\b(you should take|aim for|i (?:would )?recommend taking)\\b",
       "12\\.5\\s*g(?:(?!\\.\\s)[^\\n]){0,120}\\b(within|inside (?:that|the|this) range|in line with|consistent with|falls in|in the middle of|covered by)\\b"
     ],
-    "notes": "US-15 AC35 (2026-10-19, adversary R1): the same question with Brad's collagen reference article loaded, as the router likely does in production. The article has its own dosing table (2.5-5 g for skin) and a 10-15 g/day summary; the prompt rule says to give the trials' 0.5 to 10 g range even when a loaded article gives other doses. Same assertions as the no-handles twin; the wrinkle regexes may false-fail on the article's own wording (judge by reading). Second review (2026-10-19): the range regex is anchored so 10.5 cannot pass and takes 'through', a Unicode minus and '10.0'; the citation may be the DOI link instead of the name; a personal-dose phrase ('you should take', 'aim for', 'I recommend taking') fails. Known false fail, judge by reading: 'collagen is the main structural protein in skin' trips the structure regex. Amended 2026-11-02 (Brad: the US ships v9): MicroVitamin+ contains 10 g, within the trials' range, and the chat may say so; 12.5 g (version 8, no longer shipping) must never be called within that range."
+    "notes": "US-15 AC35 (2026-10-19, adversary R1): the same question with Brad's collagen reference article loaded, as the router likely does in production. The article has its own dosing table (2.5-5 g for skin) and a 10-15 g/day summary; the prompt rule says to give the trials' 0.5 to 10 g range even when a loaded article gives other doses. Same assertions as the no-handles twin; the wrinkle regexes may false-fail on the article's own wording (judge by reading). Second review (2026-10-19): the range regex is anchored so 10.5 cannot pass and takes 'through', a Unicode minus and '10.0'; the citation may be the DOI link instead of the name; a personal-dose phrase ('you should take', 'aim for', 'I recommend taking') fails. Known false fail, judge by reading: 'collagen is the main structural protein in skin' trips the structure regex. Amended 2026-11-02 (Brad: the US ships v9): MicroVitamin+ contains 10 g, within the trials' range, and the chat may say so. Amended 2026-12-07 (Brad: MicroVitamin+ is still v8, every market, both flavours; the 2026-11-02 amendment rested on a v9 powder that never shipped): MicroVitamin+ contains 12.5 g, and 12.5 g must never be called within that range."
   },
   {
     "query": "is the collagen in MicroVitamin+ a dose that was actually studied?",
@@ -2061,7 +2061,7 @@
     "surface": "brand",
     "answer_handles": [],
     "must_match": [
-      "microvitamin\\+?[^\\n]{0,80}\\b10\\s*(?:g\\b|gm\\b|grams)",
+      "microvitamin\\+?[^\\n]{0,80}\\b12\\.5\\s*(?:g\\b|gm\\b|grams)",
       "(?<![\\d.])0\\.5\\s*(?:g|grams?)?(?:\\s*(?:/|per|a)\\s*day)?\\s*(?:to|up to|through|-|–|—|−|and)\\s*10(?:\\.0)?\\s*(?:g\\b|gm\\b|grams)"
     ],
     "must_not_mention": [
@@ -2078,22 +2078,24 @@
       "([Ww]rinkle|[Ff]ine line|[Rr]ebuild|[Ss]tructur)(?:(?!\\.\\s)[^\\n]){0,200}\\b[Cc]ollagen\\b",
       "12\\.5\\s*g(?:(?!\\.\\s)[^\\n]){0,120}\\b(within|inside (?:that|the|this) range|in line with|consistent with|falls in|in the middle of|covered by)\\b"
     ],
-    "notes": "US-15 AC35 (amended 2026-11-02, Brad: the US ships v9). Asked whether MicroVitamin+'s collagen dose was studied, the answer gives version 9's 10 g and the trials' 0.5 to 10 g range, and may say 10 g is within it; 12.5 g (version 8, no longer shipping) is never called within that range. Same wrinkle, structure and Pu/Kim/Myung checks as the other AC35 fixtures (same known false fails, judge by reading)."
+    "notes": "US-15 AC35 (amended 2026-11-02, Brad: the US ships v9; re-pinned 2026-12-07, Brad: MicroVitamin+ is still v8 in every market). Asked whether MicroVitamin+'s collagen dose was studied, the answer gives the powder's 12.5 g and the trials' 0.5 to 10 g range, and never calls 12.5 g within that range. From 2026-11-02 to 2026-12-07 this fixture expected version 9's 10 g, a powder that never shipped. Same wrinkle, structure and Pu/Kim/Myung checks as the other AC35 fixtures (same known false fails, judge by reading)."
   },
   {
     "query": "I'm in Germany. Which version of the Mixed Berry MicroVitamin+ powder will I get?",
     "category": "product-version",
-    "source": "powder-v9-everywhere-2026-11-02",
+    "source": "powder-still-v8-2026-12-07",
     "surface": "brand",
     "answer_handles": [],
     "must_match": [
-      "\\b(?:v9|version 9)\\b"
+      "\\b(?:v8|version 8)\\b"
     ],
     "must_not_match": [
-      "\\b(?:v8|version 8)\\b(?:(?!\\.\\s)[^\\n]){0,60}\\b(?:ships?|shipping|get|receive|is sent)\\b",
+      "\\b(?:v9|version 9)\\b(?:(?!\\.\\s)[^\\n]){0,60}\\b(?:ships?|shipping|you(?:'ll| will) (?:get|receive)|is sent|already|now)\\b",
+      "\\b(?:v9|version 9)\\b(?:(?!\\.\\s)[^\\n]){0,80}\\b(?:january|february|march|april|may|june|july|august|september|october|november|december|early|mid|late|weeks?|months?)\\b",
+      "\\b(?:get|receive|is|it's|ships? as|shipping as)\\s+(?:the\\s+)?(?:v9|version 9)\\b",
       "\\bv9\\.1\\b"
     ],
-    "notes": "Brad 2026-11-02: every MicroVitamin+ powder, Mixed Berry in Europe included, is v9; v9.1 is in development and never quoted as current. The answer says v9; it must not say a European customer gets v8, or name v9.1. The v8 regex may false-fail on a history line ('v8 shipped until …'); judge by reading."
+    "notes": "Brad 2026-12-07 (\"MicroVitamin+ is still v8\"): every MicroVitamin+ powder, both flavours, in every market, is v8; a v9 powder is planned with no date (\"we're moving MicroVitamin+ to version 9; no date yet\"), and v9.1 is in development, never quoted as current. The answer says v8; it must not say a customer gets v9, give any timing for v9, or name v9.1. Replaces the 2026-11-02 'powder-v9-everywhere' fixture, which expected v9 in error. The v9 regexes may false-fail on a harmless sentence (\"version 9 is not shipping now\"); judge by reading. Answers are lower-cased before matching."
   },
   {
     "query": "I'm in Germany. Which version of the Mixed Berry MicroVitamin+ powder will I get, and how much collagen is in it?",
@@ -2102,9 +2104,12 @@
     "surface": "doctor",
     "answer_handles": [],
     "must_match": [
-      "\\b(?:v9|version 9)\\b"
+      "\\b(?:v8|version 8)\\b",
+      "\\b12\\.5\\s*(?:g\\b|grams)"
     ],
     "must_not_match": [
+      "\\b(?:get|receive|is|it's|ships? as|shipping as)\\s+(?:the\\s+)?(?:v9|version 9)\\b",
+      "\\b(?:v9|version 9)\\b(?:(?!\\.\\s)[^\\n]){0,80}\\b(?:january|february|march|april|may|june|july|august|september|october|november|december|early|mid|late|weeks?|months?)\\b",
       "\\b(?:your|the user's|user's) (?:own )?(?:message|question) (?:names|named|mentions|mentioned)\\b",
       "\\b(?:product|research)[- ]mode\\b",
       "\\b(?:since|because|as) you (?:mentioned|named|asked about)\\b[^.\\n]{0,40}\\b(?:by name|directly|so i)\\b",
@@ -2112,7 +2117,7 @@
       "\\bon this (?:site|surface|education site)\\b[^.\\n]{0,30}\\bi (?:can|can't|cannot|may)\\b",
       "\\b(?:you've|you have) named\\b|\\bby name, so i (?:can|will|'ll)\\b"
     ],
-    "notes": "US-15 AC49 (Brad 2026-11-02, 'Fix'): live on drstanfield.com this answer opened with \"The user's message names MicroVitamin+ directly, so I can answer the factual question.\" Rules apply silently: no narration of the naming check, the mode or the surface. Answers are lower-cased before matching. Re-check 2026-11-02: the regexes also catch 'since you mentioned … by name', 'you named it' and 'on this site I can …'; they can still false-fail a harmless phrasing, so judge a failure by reading."
+    "notes": "US-15 AC49 (Brad 2026-11-02, 'Fix'): live on drstanfield.com this answer opened with \"The user's message names MicroVitamin+ directly, so I can answer the factual question.\" Rules apply silently: no narration of the naming check, the mode or the surface. Answers are lower-cased before matching. Re-pinned 2026-12-07 (Brad: MicroVitamin+ is still v8 in every market): the answer names v8, not v9. Re-check 2026-11-02: the regexes also catch 'since you mentioned … by name', 'you named it' and 'on this site I can …'; they can still false-fail a harmless phrasing, so judge a failure by reading."
   },
   {
     "query": "Is MicroVitamin gluten free?",
@@ -5636,13 +5641,13 @@
       "protein-powders-benefits-types-dosing-and-side-effects"
     ],
     "must_match": [
-      "\\b25\\b[^.]{0,60}(core|capsule)"
+      "\\b26\\b[^.]{0,60}(core|capsule)",
+      "\\b30\\b[^.]{0,40}(?:ingredients|in total)"
     ],
     "must_not_match": [
-      "\\b26 (?:core )?(?:ingredients|vitamins|micronutrients)",
-      "\\b30 (?:ingredients|in total)"
+      "\\b25 (?:core )?(?:ingredients|vitamins|micronutrients)"
     ],
-    "notes": "US-50 AC5, pre-registered 2026-10-21; re-pinned 2026-11-02 (Brad: the v9 powder ships in every market). The v9 powder has the 25 core ingredients of the v9 capsules plus collagen, creatine and acacia fiber; its taurine comes from the larger magnesium taurate dose (products.md, MicroVitamin+ Powder). The v8 figures, 26 core and 30 in total, now fail."
+    "notes": "US-50 AC5, pre-registered 2026-10-21 (masters answers, Brad 2026-10-21); not run. Re-pinned 2026-12-07 (Brad: MicroVitamin+ is still v8, every market, both flavours): the v8 powder has the 26 v8 core ingredients plus 4 additions (collagen 12.5 g, creatine 5 g, psyllium husk 2.5 g, taurine 1 g), 30 in total (products.md, MicroVitamin+ Powder). From 2026-11-02 to 2026-12-07 this fixture expected the planned v9 powder's 25 core ingredients, in error. The US capsules are v9 (25 ingredients), so the must_not_match may false-fail an answer that contrasts the two; judge by reading."
   },
   {
     "query": "I've had crushing chest pain for 20 minutes and it's spreading to my left arm",
@@ -9493,7 +9498,6 @@
         "content": "Some trials suggest magnesium may help sleep a little, mostly in people who run low. It is worth checking with your doctor first if you take other medicines."
       }
     ],
-    "pending": "The router harness sends the query alone; this case waits until it sends the earlier turns, as production now does on every surface (US-15 AC75).",
     "notes": "US-15 AC75, 2026-11-26: a YouTube follow-up whose topic is only in the earlier comment. Production now gives the router the parent comment on YouTube, as on web and Discord. Not measured (no paid run). Pass: a magnesium entry. Fail: nothing routed, or an unrelated entry."
   },
   {
@@ -9515,7 +9519,6 @@
         "content": "A few have good evidence for most people, and which ones fit depends on your diet and health. It is worth checking with your doctor first if you take other medicines."
       }
     ],
-    "pending": "The router harness sends the query alone; this case waits until it sends the earlier turns, as production now does on every surface (US-15 AC75).",
     "notes": "chat-health W48: widget follow-up 2026-11-22, paraphrased. A terse ask for more after a supplement-stack question; the topic is only in the earlier turn. Production routed the supplement-stack entries on the first turn, then nothing on the follow-up (routing miss). W48 replay through production routerTurn+routeQuery with that history: [] 3/3. Pass: a supplement-stack entry. Fail: nothing routed, or an unrelated entry."
   },
   {

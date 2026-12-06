@@ -1,6 +1,6 @@
 ---
 title: Health Roadmap Architecture
-artifact: https://claude.ai/artifact/BvxuSfA86Lw95E5hMTow24
+artifact: https://claude.ai/artifact/RXQAiKngG1U1NavVGhkh3p
 ---
 
 <a id="intro"></a>

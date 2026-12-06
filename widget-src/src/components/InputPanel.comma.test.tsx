@@ -9,6 +9,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { InputPanel } from './InputPanel';
+import { withForms } from '../testing/panel-forms';
 import { myHealth } from '../testing/my-health-props';
 import { openAboutYou } from '../testing/health-tool-harness';
 
@@ -31,7 +32,7 @@ const renderPanel = (onboarding: typeof DONE | typeof WEIGHT_BOX = DONE) => {
   const scheduleLongitudinalSave = vi.fn();
   const props = {
     ...myHealth({ settingsOpen: true }), // About you, low, sits in Settings (US-62 AC24)
-    inputs, effectiveInputs: inputs, onChange, errors: {}, unitSystem: 'si' as const,
+    inputs, onChange, errors: {}, unitSystem: 'si' as const,
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
     onMedicationChange: vi.fn(), onScreeningChange, supplements: [], onSupplementChange: vi.fn(),
@@ -43,7 +44,7 @@ const renderPanel = (onboarding: typeof DONE | typeof WEIGHT_BOX = DONE) => {
     onSupplementDelete: vi.fn(), scheduleLongitudinalSave, flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: true, onboarding, planBasis: { age: 66, screeningAge: 66 }, grading: {},
   };
-  const view = render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])} />);
+  const view = render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
   openAboutYou(view.container); // About you is low, as rows; open each, so the height box shows (US-62 AC12)
   const box = (id: string) => view.container.querySelector<HTMLInputElement>(`#${id}`)!;
   return { ...view, box, onChange, onScreeningChange, scheduleLongitudinalSave };

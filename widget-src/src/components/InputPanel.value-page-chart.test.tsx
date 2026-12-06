@@ -34,6 +34,7 @@ vi.mock('../lib/server-api', async original => ({
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('min-width'), media: q, addEventListener() {}, removeEventListener() {} }));
 
 import { InputPanel } from './InputPanel';
+import { withForms } from '../testing/panel-forms';
 import { MY_HEALTH_PROPS } from '../testing/my-health-props';
 
 const row = (id: string, metricType: string, value: number, day: string) =>
@@ -43,9 +44,9 @@ const WEIGHT = [row('w1', 'weight', 80, '2026-06-01')];
 const inputs = { sex: 'male' as const, heightCm: 180, weightKg: 80, birthYear: 1980, birthMonth: 1 };
 
 /** InputPanel's props as HealthTool builds them: a fresh object, with fresh callbacks, every render. */
-const panelProps = (bloodTestHistory: ApiMeasurement[], vitalsHistory: ApiMeasurement[], labValues: unknown[] = NO_LABS) => ({
+const panelProps = (bloodTestHistory: ApiMeasurement[], vitalsHistory: ApiMeasurement[], labValues: unknown[] = NO_LABS) => withForms({
   ...MY_HEALTH_PROPS,
-  inputs, effectiveInputs: inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si' as const,
+  inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si' as const,
   unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory, vitalsHistory,
   labValues, onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
   onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), screenings: [],
@@ -66,7 +67,7 @@ async function openPage(view: RenderResult, label: string, points: number) {
   await waitFor(() => expect(chart.made).toHaveLength(1), { timeout: 10_000 });
   expect(chart.made[0].data.datasets[0].data).toHaveLength(points);
 }
-const openLdlPage = (view: RenderResult) => openPage(view, 'LDL Cholesterol', 2);
+const openLdlPage = (view: RenderResult) => openPage(view, 'LDL cholesterol', 2);
 
 afterEach(() => { cleanup(); chart.made.length = 0; chart.destroyed = 0; });
 

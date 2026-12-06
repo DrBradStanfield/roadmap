@@ -1,2 +1,2 @@
 id,section,title,status,evidence,pr,durability_check,needs_brad
-I-3,S3 cloud storage and sync,Name the cloud failure kinds in the bridge and test the Swift enum,not started,Kinds typed in ios/engine/cloud-adapters.ts:222 and SyncProblem.swift:6 with no shared list or parity test,,,no
+I-3,S3 cloud storage and sync,Name the cloud failure kinds in the bridge and test the Swift enum,done,"Done 2026-12-03 (US-25 AC38, PR 2431): FAILURE_KINDS exported from cloud-adapters.ts; ios/engine/sync-problem-kinds.test.ts checks SyncProblem.Kind (plus app-only busy). Kinds typed in ios/engine/cloud-adapters.ts:222 and SyncProblem.swift:6 with no shared list or parity test",2431,,no

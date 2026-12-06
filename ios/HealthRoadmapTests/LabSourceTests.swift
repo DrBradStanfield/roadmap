@@ -295,11 +295,19 @@ final class LabSourceTests: XCTestCase {
     // MARK: Checked before reading (US-52 AC10, adversary R3)
 
     /// A folder with no report says so in a folder's words, not a file's.
+    /// It names HEIC, which a folder's walk keeps (US-52 AC21).
     func testAnEmptyFolderIsSaidAsAFolder() async throws {
         let folder = try newFolder("Empty")
         try Data("notes".utf8).write(to: folder.appending(path: "notes.txt"))
         await assertRefused(try await LabFileReader.picked(folder, ask: Self.rules),
-                            "This folder holds no reports the app can read: no PDF, JPEG or PNG.")
+                            "This folder holds no reports the app can read: no PDF, JPEG, PNG or HEIC.")
+    }
+
+    /// A picked file of a kind the app does not read names every kind a picked file is read as,
+    /// HEIC among them (US-52 AC21).
+    func testAFileOfAnotherKindNamesTheKindsAPickedFileIsRead_US52_AC21() async {
+        await assertRefused(try LabFileReader.document(from: Data("notes".utf8), name: "notes.txt", rules: .swift),
+                            "notes.txt is not a PDF, JPEG, PNG, HEIC or ZIP.")
     }
 
     /// A report over its cap in a folder is never read: it goes by its listed size alone, for the
@@ -324,8 +332,8 @@ final class LabSourceTests: XCTestCase {
     }
 
     /// Re-check N2: a listed size can understate the bytes (or be missing), so the reads keep
-    /// their own total. Here the files grow after the listing (as the rules are asked), before
-    /// they are read.
+    /// their own total. Here the files grow after the listing (as the rules are asked for their
+    /// sizes, not the walk's first question, US-52 AC19), before they are read.
     func testAFolderWhoseReadsOutgrowTheCapIsRefused() async throws {
         let folder = try newFolder("Growing")
         for name in ["a.png", "b.png", "c.png"] { try Self.png.write(to: folder.appending(path: name)) }
@@ -334,7 +342,7 @@ final class LabSourceTests: XCTestCase {
         }
         let grown = folder
         await assertRefused(try await LabFileReader.picked(folder: folder, maxBytes: Self.png.count * 3 + 100) { files, members in
-            for name in ["b.png", "c.png"] { try? big.write(to: grown.appending(path: name)) }
+            if !files.isEmpty { for name in ["b.png", "c.png"] { try? big.write(to: grown.appending(path: name)) } }
             return await Self.rules(files, members)
         }, "This folder holds more than 200 MB of reports. Pick a smaller folder, or the reports one at a time.")
     }

@@ -16,11 +16,12 @@ import { uploadFileName } from '@roadmap/health-core/upload-flow';
 import { UploadModal } from './UploadModal';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { getDocumentArchiveMode, recordFileSync, saveUpload } from '../lib/roadmap-data';
-import { isPdf } from '../lib/pdf-extract';
 import { isImage } from '../lib/image-resize';
-import { isZip } from '../lib/file-kinds';
+import { isPdf, isZip } from '../lib/file-kinds';
 import { findReviewValue } from '../testing/import-review';
+import { uploadStub } from '../testing/upload-stub';
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));
 vi.mock('../lib/roadmap-data', () => ({ recordFileSync: vi.fn(() => null), saveUpload: vi.fn(), uploadKnownIndex: vi.fn(() => new Map()), isLegacyUpload: vi.fn(() => false), getDocumentArchiveMode: vi.fn(() => 'cloud'), getLpaUnit: vi.fn(), setLpaUnit: vi.fn(), getEraseIdentity: vi.fn(() => ''), getShownErase: vi.fn(() => '') }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn(), PROXY_PATH: '/apps/synthetic', parseJsonResponse: vi.fn() }));
@@ -76,7 +77,7 @@ beforeEach(() => {
   vi.mocked(labImport).mockResolvedValue(extraction({ reportDate: null }));
   vi.mocked(saveUpload).mockResolvedValue({ ok: true, outcome: { values: 0, documents: 1, archived: 0, unstored: 0 }, added: [] });
   // The upload bundle's real type checks, with readers that only say they ran.
-  Object.assign(window, { HealthUpload: { ...UPLOAD_ENGINE, isPdf, isImage, isZip, ...readers } });
+  Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE, isPdf, isImage, isZip, ...readers } });
 });
 afterEach(cleanup);
 

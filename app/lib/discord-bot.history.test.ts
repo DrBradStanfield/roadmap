@@ -103,7 +103,7 @@ beforeEach(async () => {
     DISCORD_DrBradStanfield_USER_ID: '' })) vi.stubEnv(key, value);
   edge.complete.mockResolvedValue({ content: 'Synthetic answer',
     usage: { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 },
-    isFallback: false, routerResult: null, classifier: { classification: 'GREETING', routerSkipped: true } });
+    isFallback: false, turn: { current: '', recent: [] }, routerResult: null, classifier: { classification: 'GREETING', routerSkipped: true } });
   stop = (await import('./discord-bot.server')).stopDiscordBot;
 });
 afterEach(() => { stop(); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllEnvs(); });

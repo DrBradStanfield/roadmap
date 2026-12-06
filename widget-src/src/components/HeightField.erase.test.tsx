@@ -11,6 +11,7 @@ import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { InputPanel } from './InputPanel';
+import { withForms } from '../testing/panel-forms';
 import { myHealth } from '../testing/my-health-props';
 import type { HealthInputs } from '@roadmap/health-core/types';
 
@@ -21,9 +22,9 @@ afterEach(cleanup);
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: !q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} }));
 
 /** The onboarding's first question, height and weight, as a new record shows it. */
-const props = (inputs: Partial<HealthInputs>, onChange: (field: keyof HealthInputs, value: unknown) => void, unitSystem: 'si' | 'conventional') => ({
+const props = (inputs: Partial<HealthInputs>, onChange: (field: keyof HealthInputs, value: unknown) => void, unitSystem: 'si' | 'conventional') => withForms({
   ...myHealth(),
-  inputs, effectiveInputs: inputs, onChange, errors: {}, unitSystem,
+  inputs, onChange, errors: {}, unitSystem,
   unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
   labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
   onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), screenings: [],

@@ -68,13 +68,14 @@ describe('US-03 AC2a: the Add form while its save runs (P1)', () => {
     const page = valuePage(onSave);
     fireEvent.change(page.value(), { target: { value: '90' } });
     await act(async () => { fireEvent.submit(page.form()); });
-    expect(page.button().disabled).toBe(true);
+    // Busy, not disabled, so the focus stays (US-03 AC11).
+    expect(page.button().getAttribute('aria-disabled')).toBe('true');
     expect(page.button().textContent).toBe('Add');
     await act(async () => { fireEvent.submit(page.form()); });
     expect(onSave).toHaveBeenCalledTimes(1);
     await act(async () => { save.open(new Map()); });
     await settled();
-    expect(page.button().disabled).toBe(false);
+    expect(page.button().getAttribute('aria-disabled')).toBe('false');
     expect(page.said()).toBe('Added.');
     expect(onSave).toHaveBeenCalledTimes(1);
   });
@@ -171,7 +172,7 @@ describe('US-05 AC2, D2: the unit changes while a save is out (P4)', () => {
       await settled();
       expect(caught).toHaveLength(1);
       expect(page.alert()).toBe(UNIT_CHANGED);
-      expect(page.button().disabled).toBe(false);
+      expect(page.button().getAttribute('aria-disabled')).toBe('false');
     } finally {
       process.off('unhandledRejection', mine);
       for (const l of before) process.on('unhandledRejection', l);
@@ -196,7 +197,7 @@ describe('US-03 AC2a, lead H128: a save that throws (P5)', () => {
       expect(page.alert()).toBeNull();
       expect(page.said()).toBe('');
       expect(page.value().value).toBe('90');
-      expect(page.button().disabled).toBe(false);
+      expect(page.button().getAttribute('aria-disabled')).toBe('false');
     } finally {
       process.off('unhandledRejection', mine);
       for (const l of before) process.on('unhandledRejection', l);
@@ -250,7 +251,7 @@ describe('US-62 AC10: the unsaved mark after a save (P6, and an ok Add on the sa
     expect(confirm).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(openPage()).toBeNull());
 
-    fireEvent.click(await rowNamed(view, 'LDL Cholesterol'));
+    fireEvent.click(await rowNamed(view, 'LDL cholesterol'));
     fireEvent.change(within(openPage()!).getByLabelText(/Value/), { target: { value: '2.5' } });
     await act(async () => { write.open(); });
     await settled();

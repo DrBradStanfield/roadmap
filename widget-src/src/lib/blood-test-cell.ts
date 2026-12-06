@@ -3,11 +3,12 @@
 // components; everything here is data → data.
 
 import { commaQuestion } from '@roadmap/health-core/parseNumber';
-import { rangeFault, type MetricType, type ValidationRange } from '@roadmap/health-core/units';
-import { rangeMessage, cellRange, cellToSI, limitCellText, type CellUnit } from '@roadmap/health-core/cell-unit';
+import type { MetricType, ValidationRange } from '@roadmap/health-core/units';
+import { typedRangeError, cellRange, cellToSI, limitCellText, type CellUnit } from '@roadmap/health-core/cell-unit';
 import { ENTER_A_NUMBER, hasNumericSyntax, NUMERIC_SYNTAX_GUIDANCE, readTypedValue } from '@roadmap/health-core/cell-input';
 import { statusOf, type GradeStatus } from '@roadmap/health-core/row-grade';
 import { trendRange } from '@roadmap/health-core/recent-trend';
+import { refusesTypedChange, type TypedNumberField } from '@roadmap/health-core/typed-number';
 
 import type React from 'react';
 
@@ -21,6 +22,8 @@ import type { Grading } from '@roadmap/health-core/row-target';
 // (cell-unit.ts), which the iPhone app reads too.
 export { type CellUnit, cellToSI, cellFromSI, cellDecimalPlaces, cellText, cellLabel, cellNumber } from '@roadmap/health-core/cell-unit';
 export { comparatorSymbol } from '@roadmap/health-core/lab-limits';
+// The range wait's rule (US-02 AC9) lives in health-core, where the iPhone's copy is pinned to it.
+export { mayStillFit } from '@roadmap/health-core/typed-number';
 
 // Keystroke filters (US-02 AC4). Most of our numeric cells are type="text"
 // (for inputMode/pattern control), and even type="number" doesn't reject
@@ -40,6 +43,21 @@ export function blockBadNumericKeys(e: React.KeyboardEvent<HTMLInputElement>) {
 /** Integer-only fields (BP, birth year, pack-years): digits only. */
 export function blockNonIntegerKeys(e: React.KeyboardEvent<HTMLInputElement>) {
   blockKeysOutside(/[0-9]/, e);
+}
+
+/** A text box's `onBeforeInput` for `field`: typed text that would break health-core's
+ *  typing rule (one decimal mark, the field's digit widths; US-25 AC39) is not inserted,
+ *  as the iPhone's boxes undo it. Only one typed character is judged: a paste or drop
+ *  inserts longer text and goes on to the box's change handler, which cleans and checks it
+ *  as before. A blank character passes: React reports Enter as "\r" where a browser has
+ *  no TextEvent, and refusing it would stop the form's submit. */
+export function refuseTypedPast(field: TypedNumberField) {
+  return (e: React.FormEvent<HTMLInputElement> & { data?: string | null }) => {
+    if (e.data?.length !== 1 || !e.data.trim()) return;
+    const { value, selectionStart, selectionEnd } = e.currentTarget;
+    const next = value.slice(0, selectionStart ?? value.length) + e.data + value.slice(selectionEnd ?? value.length);
+    if (refusesTypedChange(field, value, next)) e.preventDefault();
+  };
 }
 
 // The blood pressure auto-advance rules live in health-core, which the iPhone reads too.
@@ -79,7 +97,7 @@ export { sameAsSaved, hasNumericSyntax, readNumericCell, readTypedValue, NUMERIC
 const CHANGES_THE_NUMBER = [
   /[\t\p{Pd}\p{Sk}\p{Lm}\p{Pi}\p{Pf}➖]/u, // a sign or dash in any script: '－5', '˗5', 'ー5'
   /(?![↑↓])\p{Sm}/u, // a comparison or approximation: '＜5', '~5'
-  /(?![0-9])\p{Nd}/u, // a non-ASCII digit: '1５'
+  /(?![0-9])[\p{Nd}\p{Nl}]/u, // a non-ASCII digit or number letter: '1５', '1〇', '5Ⅴ'
   /(?:^|[^\p{L}])\p{No}|\p{No}[0-9.,]/u, // a superscript or fraction off a unit's letter, or touching a digit: '10³', '5 ½'
   /[0-9.,][eE]/, // exponent notation: '1e1'
 ];
@@ -97,19 +115,6 @@ export function numericCellText(text: string): string {
   return token ? token[1] : /[0-9.,]/.test(text) ? text : '';
 }
 
-/** Whether a whole number still being typed could reach the range with more
- *  digits ("19" on the way to 190), so its range error waits for the field to
- *  be left (US-02 AC9). A number too big, or one no further digit can bring in
- *  ("3" for a waist of 40 to 200 cm), is wrong already and says so at once. */
-export function mayStillFit(typed: string, min: number, max: number): boolean {
-  const n = Number(typed);
-  if (!/^\d+$/.test(typed) || n === 0) return false;
-  for (let lo = n * 10, span = 10; lo <= max; lo *= 10, span *= 10) {
-    if (lo + span - 1 >= min) return true;
-  }
-  return false;
-}
-
 /** Validate a typed display-unit value against the metric's range. */
 export function validateTypedValue(
   metric: MetricType,
@@ -124,8 +129,7 @@ export function validateTypedValue(
   // Include the display unit in min/max errors so a user who typed (e.g.)
   // a mg/dL number into an mmol/L field can see the unit mismatch instead
   // of a bare "Max 22.6".
-  const fault = rangeFault(range, n);
-  return { error: fault ? rangeMessage(metric, display, fault) : null, range };
+  return { error: typedRangeError(metric, n, display), range };
 }
 
 /** Live status from a typed display value (parsed + canonicalised). */

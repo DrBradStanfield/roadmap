@@ -1,10 +1,11 @@
 import { type ActionFunctionArgs } from "react-router";
 import * as Sentry from '@sentry/react-router';
-import * as z from '../../packages/health-core/src/zod';
+import * as z from '../../packages/health-core/src/zod-classic';
 import { authenticate } from '../shopify.server';
 import { subscribeToKlaviyo } from '../lib/klaviyo.server';
 import { sendPlanReadyEmail } from '../lib/email.server';
-import { buildUnsubscribeUrl, emailLimiterKey, enrolByEmail, scheduleSchema, type Enrolment } from '../lib/reminder-v2.server';
+import { buildUnsubscribeUrl, enrolByEmail, type Enrolment } from '../lib/reminder-v2.server';
+import { emailLimiterKey, scheduleSchema } from '../lib/reminder-v2-request.server';
 import { recordServerEvent } from '../lib/product-events.server';
 import { BODY_TOO_LARGE, parseSimpleRequestJson } from '../lib/local-first-route.server';
 import { clientKey, type IpKey, type PlainKey } from '../lib/ip-key.server';

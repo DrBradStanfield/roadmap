@@ -49,7 +49,6 @@ describe('production Sentry bundle filters', () => {
   // build:pages output is not committed; enumerate it when a local build exists.
   const pagesAssets = [
     ...emittedJs('../../dist-pages/assets/').map(f => 'assets/' + f),
-    ...emittedJs('../../dist-pages/'),
   ];
   describe.skipIf(pagesAssets.length === 0)('Pages build output', () => {
     it.each(pagesAssets)('accepts the emitted Pages asset %s', name => expect(accepted(pages + name)).toBe(true));
@@ -58,8 +57,15 @@ describe('production Sentry bundle filters', () => {
   it.each([
     pages + 'assets/main-test123.js',
     pages + 'assets/HistoryPanel-test123.js',
-    pages + 'health-upload.js',
+    pages + 'assets/UploadModal-test123.js', // US-12 AC34: the upload window's lazy chunk
+    pages + 'assets/pdf-extract-test123.js', // US-12 AC33: its lazy PDF chunk
   ])('accepts our Pages asset shape %s', url => expect(accepted(url)).toBe(true));
+
+  // US-12 AC33, AC34: after a failed fetch the upload chunk and its PDF chunk load again under a ?retry= URL.
+  it.each([
+    extension + 'health-plan-v2-UploadModal.js?retry=1', extension + 'health-plan-v2-pdf-extract.js?retry=2',
+    pages + 'assets/UploadModal-test123.js?retry=1', pages + 'assets/pdf-extract-test123.js?retry=3',
+  ])('accepts the retry URL %s', url => expect(accepted(url)).toBe(true));
 
   it.each([
     extension + 'upcart-bundle.js', extension + 'health-tool.js',

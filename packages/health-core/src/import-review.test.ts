@@ -1,8 +1,8 @@
-// US-13 AC13: the import review's groups, summary and "Not saved" words,
+// US-13 AC13: the import review's groups and "Not saved" words,
 // one rule for the website and the iPhone (docs/drafts/import-review-redesign.md).
 import { describe, it, expect } from 'vitest';
 import {
-  classifyImportValues, importRow, importSummary, importSummaryText, IMPORT_REVIEW_TEXT, notSavedGroups, recordFromHistory, valueDays,
+  classifyImportValues, importRow, IMPORT_REVIEW_TEXT, notSavedGroups, valueDays,
   type ClassifiedValue, type ImportFile,
 } from './import-review';
 import { UNDATED_PREVIOUS } from './lab-extraction';
@@ -127,54 +127,24 @@ describe('slot precedence (ruling A, US-12 AC12, AC14)', () => {
   });
 });
 
-describe('the website\'s history as a record', () => {
-  it('classifies alike from the history and from the record it came from, limits included', () => {
-    const history = {
-      measurements: [{ id: 'm1', metricType: 'ldl', value: 2.4, recordedAt: DAY, createdAt: NOW }, { id: 'm2', metricType: 'psa', value: 0.1, recordedAt: DAY, createdAt: NOW, comparator: '<' as const }],
-      labValues: [{ id: 'l1', metricName: 'ferritin', value: 80, unit: 'µg/L', recordedAt: DAY, createdAt: NOW, comparator: '>' as const }],
-    };
-    const fromHistory = recordFromHistory(history.measurements, history.labValues);
-    const fromWrite = recordWith([
-      { kind: 'measurement', metricType: 'ldl', value: 2.4 },
-      { kind: 'measurement', metricType: 'psa', value: 0.1, comparator: '<' },
-      { kind: 'lab', metricName: 'ferritin', value: 80, unit: 'µg/L', comparator: '>' },
-    ]);
-    const files = [lab({ values: [core(), core({ metric: 'psa', valueSI: 0.1, comparator: '<' })], additionalValues: [extra({ comparator: '>' }), extra({ name: 'TSH', unit: 'mIU/L', value: 2 })] })];
-    expect(classify(files, fromHistory)).toEqual(classify(files, fromWrite));
-    expect(classify(files, fromHistory).map(shape)).toEqual([{ group: 'unsure', reasons: ['conflict'] }, { group: 'saved' }, { group: 'saved' }, { group: 'sure' }]);
-  });
-});
-
 describe('the review per D3 case', () => {
   const groups = (files: ImportFile[], record: RoadmapFile = EMPTY) => {
     const all = classify(files, record);
     const count = (g: ClassifiedValue['group']) => all.filter((v) => v.group === g).length;
-    return { sure: count('sure'), unsure: count('unsure'), notSaved: count('notSaved'), saved: count('saved'), summary: importSummaryText(importSummary(files)) };
+    return { sure: count('sure'), unsure: count('unsure'), notSaved: count('notSaved'), saved: count('saved') };
   };
-  it('zero unsure: a summary and Save, no rows', () => {
-    expect(groups([lab({ values: [core()], additionalValues: [extra()] })])).toEqual({ sure: 2, unsure: 0, notSaved: 0, saved: 0, summary: 'Found 2 blood test values' });
+  it('zero unsure: Save, no rows', () => {
+    expect(groups([lab({ values: [core()], additionalValues: [extra()] })])).toEqual({ sure: 2, unsure: 0, notSaved: 0, saved: 0 });
   });
   it('only unsure: the rows and Save, nothing behind Show all', () => {
-    expect(groups([lab({ values: [core({ unitGuessed: true })] })])).toEqual({ sure: 0, unsure: 1, notSaved: 0, saved: 0, summary: 'Found 1 blood test value' });
+    expect(groups([lab({ values: [core({ unitGuessed: true })] })])).toEqual({ sure: 0, unsure: 1, notSaved: 0, saved: 0 });
   });
-  it('nothing to save: the summary and the Not saved line', () => {
+  it('nothing to save: the Not saved line', () => {
     const files = [lab({ refusedValues: [{ metric: 'creatinine', value: 3, unit: 'mg/mmol', reason: 'x' }], unreadValues: [{ name: 'tsh', reason: 'unreadable' }], droppedValueCount: 1 })];
-    expect(groups(files)).toEqual({ sure: 0, unsure: 0, notSaved: 2, saved: 0, summary: 'No blood test values or documents found.' });
+    expect(groups(files)).toEqual({ sure: 0, unsure: 0, notSaved: 2, saved: 0 });
   });
   it('already saved: counted, not a row and not Not saved', () => {
     expect(groups([lab({ values: [core()] })], LDL_SAME)).toMatchObject({ sure: 0, unsure: 0, notSaved: 0, saved: 1 });
-  });
-});
-
-describe('importSummaryText (strings 1 to 3)', () => {
-  const doc = (classification: string): ImportFile => ({ result: { classification, document: { classification, title: 't', documentDate: null, contentMarkdown: '', metadata: {} } }, rows: {}, days: {} });
-  it('counts values and documents by kind across files', () => {
-    const files = [lab({ values: [core()], additionalValues: [extra(), extra({ name: 'TSH', unit: 'mIU/L', value: 2 })] }), doc('clinic_letter'), doc('scan_result'), doc('scan_result')];
-    expect(importSummaryText(importSummary(files))).toBe('Found 3 blood test values, 2 scan results and 1 clinic letter in 4 files');
-  });
-  it('a single document, and an unknown kind as other', () => {
-    expect(importSummaryText(importSummary([doc('discharge_summary')]))).toBe('Found 1 discharge summary');
-    expect(importSummaryText(importSummary([doc('mystery'), doc('other')]))).toBe('Found 2 other documents in 2 files');
   });
 });
 
@@ -231,11 +201,6 @@ describe('PR 1826 fix round (US-13 AC13)', () => {
   it('a reading the write refuses alone takes no slot: the valid reading of that day is written (refusedAlone)', () => {
     const values = classify([lab({ additionalValues: [extra({ value: 10, unit: 'furlongs' })] }), lab({ additionalValues: [extra({ value: 85, confidence: 'low' })] })]);
     expect(values.map((v) => [v.file, v.group, v.writes]).sort()).toEqual([[0, 'notSaved', false], [1, 'unsure', true]]);
-  });
-
-  it('importSummary counts a document by its kind even when its file also holds values', () => {
-    const letter = { classification: 'lab_report', values: [core()], document: { classification: 'clinic_letter', title: 'x', documentDate: null, contentMarkdown: '', metadata: {} } } as ImportFile['result'];
-    expect(importSummaryText(importSummary([{ result: letter }]))).toBe('Found 1 blood test value and 1 clinic letter');
   });
 });
 

@@ -14,6 +14,7 @@ import {
   markSyncPending,
   signalLogOff,
   type GitHubAdapter,
+  type SignInAdapter,
   type StorageAdapter,
   type WebDavAdapter,
 } from '../src/storage';
@@ -25,7 +26,7 @@ import { getChatGate } from '../src/lib/chat-api'; // byok-chat on Pages; null o
 import { clearAutoEnrolBlock } from './reminders';
 import { didNotConnect, signInRefused, switchStopCause, switchStopMessage } from './switch-stop';
 import { PROVIDERS, SIGN_IN_KEYS, providerOf, type CloudBackend } from './providers';
-import { clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, IDENTITY_DAY_KEY, removeByPrefix, safeGetItem, safeRemoveItem, setSignIn, type LogOffId } from '../src/lib/storage';
+import { clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, IDENTITY_DAY_KEY, removeByPrefix, safeGetItem, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../src/lib/storage';
 import { CLEARED_ERASE_KEY } from '../src/lib/cleared-erase';
 import { failureTags, recordFailure } from '../src/lib/error-diagnostics';
 import { deviceRecordStored, FULL } from '../src/storage/local-storage-adapter';
@@ -192,12 +193,12 @@ export async function finishFormConnect(adapter: GitHubAdapter | WebDavAdapter, 
  *  only then is the device copy lifted into the cloud, marked pending first
  *  so a page that stops mid-lift lifts it on the next load. */
 export function rememberSignIn(saved: boolean, backend: CloudBackend, gen: LogOffId): boolean {
-  return saved && rememberBackend(backend, gen);
+  return saved && rememberBackend(backend, gen) === 'saved';
 }
 
 /** The adapter for a connected cloud backend (null for the on-device tier);
  *  `gen` as in Provider.adapter. */
-export function adapterFor(backend: Backend, gen?: LogOffId): StorageAdapter | null {
+export function adapterFor(backend: Backend, gen?: LogOffId): SignInAdapter | null {
   return providerOf(backend)?.adapter(gen) ?? null;
 }
 
@@ -206,9 +207,9 @@ export function adapterFor(backend: Backend, gen?: LogOffId): StorageAdapter | n
 export function rememberedBackend(): Backend | null {
   return safeGetItem(BACKEND_KEY) as Backend | null;
 }
-/** Saved only while `gen` is the current log-off id (US-09 AC45); true when saved. */
-export function rememberBackend(backend: Backend, gen: LogOffId): boolean {
-  return setSignIn(BACKEND_KEY, backend, gen);
+/** Saved only while `gen` is the current log-off id (US-09 AC45); a refusal names a full store (AC72). */
+export function rememberBackend(backend: Backend, gen: LogOffId): SignInWrite {
+  return writeSignIn(BACKEND_KEY, backend, gen);
 }
 export function forgetBackend(): void {
   safeRemoveItem(BACKEND_KEY);

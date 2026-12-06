@@ -17,11 +17,11 @@
  * save of a non-taking status records nothing (v1 logged it as 'initial').
  */
 import type { FileMedication, FileSupplement, HistoryChangeType } from './roadmap-file';
-import { isEscalationKey } from './validation';
+import { isEscalationKey } from './upsert-schemas';
 
 /**
  * Status placeholders stored in `drugName` that mean "not currently taking"
- * (see the FHIR MedicationStatement table in CLAUDE.md). Anything else —
+ * (see the FHIR MedicationStatement table in docs/reference.md). Anything else —
  * including 'yes', the PCSK9 inhibitor's "taking" answer (US-06 AC24) — is an actual drug.
  */
 const NON_TAKING_DRUG_NAMES = new Set(['none', 'no', 'not_yet', 'not_tolerated']);

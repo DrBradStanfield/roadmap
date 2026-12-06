@@ -9,7 +9,7 @@ import { SMALL_BODY_CAP } from '../lib/capped-body.server';
 
 /**
  * Lab extraction for the LOCAL-FIRST storefront page (Phase 4 "thin server
- * AI"). Same Claude pipeline as api.lab-import.ts, but no Shopify session
+ * AI"). No Shopify session
  * and no accounts — the §7 posture: extracted text/images transit, results
  * return, nothing is stored.
  *

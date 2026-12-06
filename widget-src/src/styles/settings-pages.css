@@ -1,0 +1,362 @@
+/* Settings (AC24): one heading level, plain group labels, the storage question in plain text. */
+.mh-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mh-settings-title {
+  margin: 0;
+}
+.mh-settings-done {
+  min-height: 44px;
+  font-weight: 600;
+}
+.mh-settings > .section-card {
+  margin: 12px 0 0;
+  padding: 0 !important; /* beats a phone card's forced 12px: one content edge in Settings and Account (US-62 AC34) */
+  box-shadow: none;
+}
+.mh-settings .delete-data-section {
+  margin-top: 16px;
+  text-align: left;
+}
+.mh-settings .delete-data-link {
+  font-size: 14px;
+}
+.mh-settings .about-card .health-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+.mh-settings .about-card .section-icon {
+  display: none;
+}
+.mh-settings .hr-sync,
+.mh-foot-storage .hr-sync {
+  background: #fff;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+/* Inside Settings the card is one more group of the sheet, not a box in a box. */
+.mh-settings .hr-sync {
+  gap: 8px 12px;
+  box-shadow: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+/* The foot is quiet (design review 2026-11-06): the disclaimer needs no frame, and
+   "Send feedback" is a link beside "View source code", not a second filled button. */
+.mh-foot .health-disclaimer {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.mh-foot .feedback-btn,
+.mh-foot .feedback-btn:hover {
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  color: var(--color-brand-text);
+  font-weight: 600;
+}
+.mh-foot .feedback-btn:hover {
+  text-decoration: underline;
+}
+/* Settings keep the storage button's own filled style, a control, not a heading (US-62 AC35a):
+   on desktop it hugs its words; Account's spans the card, the one sign-in (AC34). */
+.mh-settings .hr-sync .hr-sync-btn-full {
+  width: auto;
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 15px;
+}
+.mh-foot-storage .hr-sync .hr-sync-btn {
+  width: auto;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+}
+.mh-account .hr-sync .hr-sync-btn {
+  width: 100%;
+  text-wrap: balance;
+  min-height: 44px;
+  font-size: 16px;
+}
+/* A phone's Account is the iPhone's inset grouped list (US-62 AC35b, MyDataView.swift settingsList):
+   no outer card, each part a white 12px group on the page grey, a quiet heading above its group. */
+.mh-account .mh-settings {
+  background: none;
+  box-shadow: none;
+  padding: 8px 0 16px;
+}
+.mh-account .mh-settings-head {
+  padding: 0 16px; /* the title, the headings and the rows share one left edge */
+}
+.mh-account .mh-settings > .hr-sync,
+.mh-account .mh-settings > .section-card > .basic-info-units,
+.mh-account .mh-settings .about-card .prefill-fields-wrapper,
+.mh-account .mh-settings .hr-reminders-section > .hr-sync,
+.mh-account .mh-settings > .delete-data-section {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: none;
+  padding: 12px 16px;
+}
+.mh-account .mh-settings > .hr-sync,
+.mh-account .mh-settings > .delete-data-section {
+  margin-top: 16px;
+}
+.mh-account .mh-settings > .hr-sync {
+  padding: 16px;
+}
+.mh-account .mh-settings > .section-card {
+  margin-top: 16px;
+  background: none;
+}
+.mh-account .mh-settings > .section-card > .basic-info-units {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+}
+.mh-account .mh-settings .about-card .health-section {
+  padding: 0;
+}
+.mh-account .mh-settings .about-card .prefill-fields-wrapper {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.mh-account .about-card .hr-section-card-header,
+.mh-account .hr-reminders-heading {
+  padding: 0 16px;
+  margin: 8px 0 6px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.mh-account .hr-reminders-heading {
+  font-weight: 600;
+}
+.mh-account .hr-reminders-section {
+  margin: 16px 0 0;
+}
+.mh-account .about-card .basic-info-units {
+  margin: 0;
+}
+.mh-account .mh-settings > .delete-data-section {
+  padding: 0;
+}
+.mh-account .delete-data-link {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+  text-decoration: none;
+}
+/* The latest value leads the page, large, as the iPhone's metric page (design review 2026-11-06). */
+.md-page-latest {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 4px 0 6px;
+}
+.md-page-latest-value {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+.md-page-latest-unit {
+  font-size: 15px;
+  color: var(--color-text-secondary);
+}
+.md-page-latest-day {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+/* The tiles on a page: one row of plain stats, parted by a hairline, not boxes in a grid. */
+.md-page .md-page-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin: 8px 0 4px;
+}
+.md-page .md-page-tiles .stat-card,
+.md-page .md-page-tiles .stat-card:hover {
+  flex: 1 1 0;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 8px 12px;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  transform: none;
+  border-left: 1px solid var(--bt-ink-100);
+}
+.md-page .md-page-tiles .stat-card:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.md-page .md-page-tiles .stat-card-open {
+  flex-basis: 100%;
+}
+/* Tile words 13px or more, on one line each (design re-check 2026-11-06). */
+.md-page .md-page-tiles .stat-card > span:not(.stat-value) {
+  font-size: 13px;
+}
+.md-page .md-page-tiles .stat-label {
+  white-space: nowrap;
+}
+/* A phone: two tiles a row, so "Ideal Body Weight" never breaks mid-label. */
+@media (max-width: 768px) {
+  .md-page .md-page-tiles {
+    row-gap: 8px;
+  }
+  .md-page .md-page-tiles .stat-card {
+    flex: 0 0 50%;
+  }
+  .md-page .md-page-tiles .stat-card:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+.md-page-link {
+  display: block;
+  min-height: 44px;
+}
+
+/* US-62 AC27: on desktop the sections the page holds, listed beside them, sticky; the one being
+   read marked in the iPhone's green, a red dot on one holding an urgent card. */
+.mh-nav {
+  display: none;
+}
+.health-tool .mh-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.health-tool .mh-nav-list > li {
+  margin: 0;
+  padding: 0;
+}
+.health-tool .mh-nav-link,
+.health-tool .mh-nav-link:visited {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: var(--color-text-secondary);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.health-tool .mh-nav-link:hover {
+  color: var(--color-text);
+  background: rgba(0, 0, 0, 0.04);
+  text-decoration: none;
+}
+.health-tool .mh-nav-link--active,
+.health-tool .mh-nav-link--active:hover {
+  color: var(--color-brand-text);
+  background: rgba(0, 163, 139, 0.1);
+  font-weight: 600;
+}
+.mh-nav-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mh-nav-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-grade-bad-text);
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .health-tool .mh-nav-link { transition: none; }
+}
+
+/* The placeholder tiles before a plan: grey words, not a status colour, and no box. */
+.stat-card--awaiting .stat-status {
+  color: var(--color-text-secondary);
+  background: none;
+}
+
+@media (min-width: 769px) {
+  .mh-header {
+    min-height: 28px;
+  }
+  /* The doctor line on the title's row (Brad 2026-11-23). Short of room it wraps its words
+     beside the title, its last line on the title's baseline, so two lines still fit the 44px
+     row and the cards line up with the chat column's. Under 180px beside it, it drops under
+     the title. The title never wraps. A Safari without last baseline keeps the first. */
+  .mh-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    align-items: last baseline;
+    flex: 1 1 0;
+    column-gap: 16px;
+    min-width: 0;
+  }
+  .mh-heading > .mh-education {
+    flex: 1 1 180px;
+    margin: 0;
+  }
+  .mh-sections {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 760px);
+    column-gap: 40px;
+    align-items: start;
+  }
+  .mh-pills {
+    display: none;
+  }
+  .mh-nav {
+    display: block;
+    position: sticky;
+    top: 24px;
+    padding-top: 4px;
+  }
+}
+
+/* A phone: every control a 44px target (Brad 2026-11-06). */
+@media (max-width: 768px) {
+  /* Option A (Brad 2026-11-09, US-62 AC34): Sign in and Settings live in the Account tab, and
+     the tab bar names the screen, so My health draws no header row at all. The title stays for
+     screen readers and as the focus a landing or a dismissed card moves to. */
+  .mh-header {
+    display: contents;
+  }
+  .mh-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .md-foot-btn,
+  .md-back,
+  .feedback-btn {
+    min-height: 44px;
+  }
+}

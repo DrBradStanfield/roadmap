@@ -8,9 +8,12 @@ import { getEgfrStatus, getHba1cStatus, getLipidStatus, getLpaStatus, getProtein
 import { lipidMarkerFor, type LipidMarker } from './suggestions';
 import { LIMIT_NOT_GRADED, formatLimit, formatValue, limitLabelValue, limitSIText, type LimitField } from './lab-limits';
 import {
-  APOB_THRESHOLDS, LDL_THRESHOLDS, NON_HDL_THRESHOLDS, formatDisplayValue, formatGradedReading, formatGradedValue, formatHeightDisplay,
-  getDisplayLabel, isWaistToHeightElevated, type MetricType, type UnitSystem,
+  APOB_THRESHOLDS, LDL_THRESHOLDS, NON_HDL_THRESHOLDS, isWaistToHeightElevated, type MetricType, type UnitSystem,
 } from './units';
+import {
+  formatDisplayValue, formatGradedReading, formatGradedValue, formatHeightDisplay, getDisplayLabel,
+} from './units-display';
+import { METRIC_LABELS } from './mappings';
 
 /** A status's weight: the web's `status-*` class without its prefix. */
 export type StatTone = 'normal' | 'info' | 'attention' | 'urgent';
@@ -114,8 +117,8 @@ function waistToHeightTileStatus(ratio: number): StatTileStatus {
 /** The lipid tile for each kind of the plan's lipid marker (ApoB, then non-HDL, then LDL). */
 const LIPID_TILES: Record<LipidMarker['kind'], { label: string; thresholds: Parameters<typeof getLipidStatus>[1]; metric: MetricType; evidence: string }> = {
   apoB: { label: 'ApoB', thresholds: APOB_THRESHOLDS, metric: 'apob', evidence: 'apob' },
-  nonHdl: { label: 'Non-HDL Cholesterol', thresholds: NON_HDL_THRESHOLDS, metric: 'ldl', evidence: 'non-hdl' },
-  ldl: { label: 'LDL Cholesterol', thresholds: LDL_THRESHOLDS, metric: 'ldl', evidence: 'ldl' },
+  nonHdl: { label: 'Non-HDL cholesterol', thresholds: NON_HDL_THRESHOLDS, metric: 'ldl', evidence: 'non-hdl' },
+  ldl: { label: METRIC_LABELS.ldl, thresholds: LDL_THRESHOLDS, metric: 'ldl', evidence: 'ldl' },
 };
 
 /** The tiles for a plan's results, in display order. */
@@ -128,7 +131,7 @@ export function statTiles(results: HealthResults, { unitSystem, unitOverrides, s
 
   if (results.waistToHeightRatio !== undefined) {
     tiles.push({
-      key: 'whtr', label: 'Waist-to-Height', value: String(results.waistToHeightRatio), unit: '',
+      key: 'whtr', label: 'Waist-to-height', value: String(results.waistToHeightRatio), unit: '',
       status: waistToHeightTileStatus(results.waistToHeightRatio), evidence: STAT_CARD_EVIDENCE['whtr'],
     });
   }
@@ -142,7 +145,7 @@ export function statTiles(results: HealthResults, { unitSystem, unitOverrides, s
   // Both need sex (US-07 AC8).
   if (adult && results.idealBodyWeight !== undefined && results.proteinTarget !== undefined) {
     tiles.push({
-      key: 'ibw', label: 'Ideal Body Weight',
+      key: 'ibw', label: 'Ideal body weight',
       value: formatDisplayValue('weight', results.idealBodyWeight, usFor('weight')), unit: getDisplayLabel('weight', usFor('weight')),
       // Height reads in the plan's units: it has no per-test toggle.
       // No tone: a fact, not a grade, so neutral gray (Brad 2026-10-31).
@@ -151,7 +154,7 @@ export function statTiles(results: HealthResults, { unitSystem, unitOverrides, s
     });
     const rate = getProteinRate(results.eGFR);
     tiles.push({
-      key: 'protein', label: 'Protein Target', value: String(results.proteinTarget), unit: 'g/day',
+      key: 'protein', label: 'Protein target', value: String(results.proteinTarget), unit: 'g/day',
       status: { label: `${rate.toFixed(1)} g/kg ideal weight` },
       evidence: getProteinEvidence(results.idealBodyWeight, rate, results.eGFR),
     });
@@ -183,7 +186,7 @@ export function statTiles(results: HealthResults, { unitSystem, unitOverrides, s
   }
   // A limit that does not decide is shown as printed, with no grade (US-12 AC20).
   const ungraded = (field: LimitField) => (results.limits?.[field]?.graded === false ? results.limits[field] : undefined);
-  for (const [field, key, label, metric] of [['apoB', 'apoB', 'ApoB', 'apob'], ['ldlC', 'ldl', 'LDL Cholesterol', 'ldl']] as const) {
+  for (const [field, key, label, metric] of [['apoB', 'apoB', 'ApoB', 'apob'], ['ldlC', 'ldl', METRIC_LABELS.ldl, 'ldl']] as const) {
     const limit = ungraded(field);
     if (limit && marker?.kind !== key) {
       tiles.push({ key, label, value: formatLimit(metric, limit, usFor(metric)), unit: getDisplayLabel(metric, usFor(metric)), status: NOT_GRADED });

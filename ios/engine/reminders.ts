@@ -8,7 +8,8 @@ import { GROUP_COOLDOWNS, formatReminderDate } from '../../packages/health-core/
 import { localDay } from '../../packages/health-core/src/merge';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 
-/** iOS keeps at most 64 pending notifications per app. */
+/** iOS keeps at most 64 pending notifications per app. The engine cuts the list to it;
+ *  Swift schedules what it is handed and keeps no copy (US-25 AC32). */
 export const PHONE_REMINDER_LIMIT = 64;
 
 /** US-17 AC15: the app's own list names a follow-up as its plan card does (DRAFT
@@ -19,7 +20,8 @@ const FOLLOWUP_LABEL: Record<FollowupKind, (name: string) => string> = {
   repeat: (name) => name, // "Repeat PSA (your last result)" (US-06 AC21, Brad 2026-11-12)
 };
 
-/** The hour a notification shows on its day: ReminderScheduler.hour in Swift (a test pins the two). */
+/** The hour, on the phone's clock, a notification shows on its day. Sent in each
+ *  notification, so Swift keeps no copy (US-25 AC32). */
 export const NOTIFY_HOUR = 9;
 
 /** How far ahead the phone schedules. Every launch refills, so two years is plenty. */
@@ -33,6 +35,8 @@ export interface PhoneNotification {
   fireDay: string;
   /** What falls due that day, for the app's own use; never shown on the lock screen. */
   categories: Array<ReminderScheduleItem['category']>;
+  /** NOTIFY_HOUR: the hour on the phone's clock it shows (US-25 AC32). */
+  hour: number;
 }
 
 export interface PhoneReminders {
@@ -99,7 +103,7 @@ export function phoneReminders(
     const step = GROUP_COOLDOWNS[item.group];
     for (let day = startOf(item); day <= horizon; day = addDays(day, step)) {
       if (day < today) continue;
-      const notification = byDay.get(day) ?? { id: `reminder.${day}`, fireDay: day, categories: [] };
+      const notification = byDay.get(day) ?? { id: `reminder.${day}`, fireDay: day, categories: [], hour: NOTIFY_HOUR };
       notification.categories.push(item.category);
       byDay.set(day, notification);
     }

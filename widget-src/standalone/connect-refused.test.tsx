@@ -9,6 +9,12 @@ import { render, fireEvent, cleanup } from '@testing-library/react';
 import { OPEN_PICKER_EVENT } from '../src/lib/storage-notice';
 import { ConnectRefusedNotice } from './connect-refused';
 
+vi.mock('../src/lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
+vi.mock('../src/lib/server-api', () => ({ trackProductEvent: vi.fn() }));
+
+const STORAGE_FULL = "This browser's storage is full, so your sign-in could not be kept.";
+const LOGGED_OFF = 'Sign-in did not finish because this browser was logged off. Please try again.';
+
 afterEach(cleanup);
 
 describe('ConnectRefusedNotice (US-09 AC15)', () => {
@@ -27,5 +33,20 @@ describe('ConnectRefusedNotice (US-09 AC15)', () => {
     const { getByText, queryByRole } = render(<ConnectRefusedNotice message="x" />);
     fireEvent.click(getByText('Dismiss'));
     expect(queryByRole('alert')).toBeNull();
+  });
+
+  it('US-09 AC71: the full-store line has no Try again, since a retry cannot succeed while the store is full; Dismiss stays', () => {
+    const { getByRole, queryByText, getByText } = render(<ConnectRefusedNotice message={STORAGE_FULL} />);
+    expect(getByRole('alert').textContent).toContain(STORAGE_FULL);
+    expect(queryByText('Try again')).toBeNull();
+    expect(getByText('Dismiss')).not.toBeNull();
+  });
+
+  it('US-09 AC71: every other line keeps its Try again, the log-off line among them', () => {
+    for (const message of [LOGGED_OFF, 'Google Drive was not connected.']) {
+      const { getByText, unmount } = render(<ConnectRefusedNotice message={message} />);
+      expect(getByText('Try again')).not.toBeNull();
+      unmount();
+    }
   });
 });

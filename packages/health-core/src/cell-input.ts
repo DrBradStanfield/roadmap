@@ -33,7 +33,7 @@ export const NUMERIC_SYNTAX_GUIDANCE = 'Type one decimal number, without signs, 
 /** A typed number no reading takes (moved from the web's blood-test-cell.ts, byte for byte). */
 export const ENTER_A_NUMBER = 'Enter a number';
 
-/** Why held text is no number, in the cells' words (blood-test-cell.ts `validateCell`, US-02 AC4, AC7): the syntax
+/** Why held text is no number, in the cells' words (US-02 AC4, AC7): the syntax
  *  guidance, the comma question ("Did you mean 1234 or 1.234?"), else "Enter a number". */
 export const typedTextError = (text: string): string =>
   (!hasNumericSyntax(text.trim()) ? NUMERIC_SYNTAX_GUIDANCE : commaQuestion(text.trim()) ?? ENTER_A_NUMBER);

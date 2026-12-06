@@ -7,7 +7,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('@sentry/react', () => ({ captureMessage: vi.fn(), captureException: vi.fn() }));
 vi.mock('./sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 const store = vi.hoisted(() => ({
-  recordExchange: vi.fn(async () => {}),
+  recordExchange: vi.fn(async (): Promise<unknown> => []),
+  heldChanges: vi.fn(() => []),
   eraseMarks: vi.fn(() => []),
   deleteConversation: vi.fn(async () => {}),
   getMessages: vi.fn(() => []),

@@ -56,7 +56,7 @@ describe('upload view for the phone: each value as the report printed it', () =>
   it('the same test in two reports on different days is told apart by its day (Codex re-check item 2)', () => {
     const v = viewOf(open([read('a', labX()), read('b', labX({ reportDate: '2026-09-15' }))]));
     const rows = v.sure?.rows ?? [];
-    expect(rows.map((r) => [r.label, r.dayLine])).toEqual([['LDL Cholesterol', '1 Nov 2026'], ['LDL Cholesterol', '15 Sep 2026']]);
+    expect(rows.map((r) => [r.label, r.dayLine])).toEqual([['LDL cholesterol', '1 Nov 2026'], ['LDL cholesterol', '15 Sep 2026']]);
   });
 
   it('Replace is offered on a value whose day the record already holds, in the web\'s word', () => {
@@ -64,7 +64,7 @@ describe('upload view for the phone: each value as the report printed it', () =>
     const s = open([read('lab', labX())]);
     const v = viewOf(s, record);
     const row = v.sections.flatMap((x) => (x.kind === 'unsure' ? x.rows : []))[0];
-    expect(row).toMatchObject({ ref: 'v0', replace: 'Replace', replaceLabel: 'Replace the saved LDL Cholesterol value from 1 Nov 2026', replacing: false });
+    expect(row).toMatchObject({ ref: 'v0', replace: 'Replace', replaceLabel: 'Replace the saved LDL cholesterol value from 1 Nov 2026', replacing: false });
     expect(row.replaces).toBeTruthy();
     expect([row.value, row.unit, row.held]).toEqual(['3.1', 'mmol/L', '2 mmol/L']);
   });

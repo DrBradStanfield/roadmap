@@ -2,7 +2,8 @@
 // InputPanel.tsx (W1-2, US-64).
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { FIELD_METRIC_MAP, type ApiMeasurement, type FormStage } from '@roadmap/health-core/mappings';
-import { type UnitSystem, getDisplayLabel, hasUnitChoice } from '@roadmap/health-core/units';
+import { type UnitSystem } from '@roadmap/health-core/units';
+import { getDisplayLabel, hasUnitChoice } from '@roadmap/health-core/units-display';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';

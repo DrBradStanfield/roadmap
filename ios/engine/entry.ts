@@ -2,34 +2,39 @@
 // The same health-core the web runs; this file only gives Swift a
 // string-in, string-out door, because JSON is the one shape both sides share.
 // Its door list is bridge-contract.json; bridge.test.ts holds the two together.
+// bundle.ts is what the app loads: these doors, those the contract marks `envelope`
+// answering the failure envelope (I-10). The engine's tests call them here, plain.
 import { mergeFiles } from '../../packages/health-core/src/merge';
 import { isCalendarDay } from '../../packages/health-core/src/measurement-history';
-import { computePlan, PlanError, type Plan } from '../../packages/health-core/src/plan';
+import { computePlan, planAndBasis, PlanError, type Plan } from '../../packages/health-core/src/plan';
 import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-file';
 import { planSections, topicSections, type PlanSection, type TopicLayout } from '../../packages/health-core/src/plan-sections';
 import { statTiles, type StatTile } from '../../packages/health-core/src/stat-tiles';
-import { cmToFeetInches, formatDisplayValue, fromCanonicalValue, toCanonicalValue, UNIT_DEFS, type MetricType, type UnitSystem } from '../../packages/health-core/src/units';
+import { parseLocalisedNumber } from '../../packages/health-core/src/parseNumber';
+import { fromCanonicalValue, toCanonicalValue, UNIT_DEFS, type MetricType, type UnitSystem } from '../../packages/health-core/src/units';
+import { cmToFeetInches, formatDisplayValue } from '../../packages/health-core/src/units-display';
 import { labSearch } from '../../packages/health-core/src/lab-extraction';
 import { bpSysAdvance as sysAdvance } from '../../packages/health-core/src/bp-advance';
+import { phoneUnitSystem as unitsForPhone } from '../../packages/health-core/src/phone-units';
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
-import { applyEdit, movedRecord, myData, newRecord, parseEdit, readNumber, readRecord, readView } from './my-data';
+import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
+import { applyEdit, movedRecord, myData, newRecord, parseEdit, readRecord, readView, refused } from './my-data';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
 import { chatEditsPreview } from './chat-edits';
 import { readUnitChoices } from './unit-choices';
 import { phoneReminders } from './reminders';
 import { installShim, type Natives } from './shim';
 import { eraseHeld, NOT_OPEN, open } from './cloud';
-import { failed } from './cloud-adapters';
+import { cloudFailure } from './cloud-adapters';
+import { CloudFailure } from './failure';
 import { StorageError } from '../../packages/health-core/src/adapter';
 import { documentShelf } from './documents';
-import { fileVerdict, UPLOAD_LIMITS, zipMemberVerdict } from '../../packages/health-core/src/upload-rules';
+import { fileVerdict, PHONE_FILE_TYPES, UPLOAD_LIMITS, zipMemberVerdict } from '../../packages/health-core/src/upload-rules';
 import { checkArgs } from './contract';
-import { labReviewGroups } from './lab-review-groups';
 import { uploadPlanOf, uploadStart, uploadStep, uploadUsage, uploadViewOf } from './upload-doors';
 import { uploadSaveRun, type OriginalReader } from './upload-save-door';
-import type { Extraction } from './lab-review';
 
 // The web APIs the cloud adapters need, over Swift's natives (shim.ts). Absent
 // in Node, where the parity goldens run the bundle with nothing but ECMAScript.
@@ -56,7 +61,7 @@ export function mergeJson(localJson: string, remoteJson: string, nowIso: string,
 
 // Cloud sync (cloud.ts): cloudOpen, cloudRefresh, cloudFlush, cloudClose, cloudErase and
 // documentSave answer a Promise; the rest answer at once.
-export { cloudClose, cloudEdit, cloudErase, cloudLabImport, cloudFlush, cloudHidden, cloudOpen, cloudRefresh, cloudVisible } from './cloud';
+export { cloudClose, cloudEdit, cloudErase, cloudFlush, cloudHidden, cloudOpen, cloudRefresh, cloudVisible } from './cloud';
 export { documentSave } from './cloud-documents';
 // "Delete all my data" on the phone's own file (erase.ts); a cloud's is cloudErase.
 export { erasePhoneJson } from './erase';
@@ -116,25 +121,28 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   checkArgs('screenJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
-  let plan: Plan | null = null;
+  let planned: ReturnType<typeof planAndBasis> | null = null;
   let view: { sections: PlanSection[]; tiles: StatTile[]; usProducts?: UsPlanSection[]; topics?: TopicLayout; ms: number } | { error: string; planError: boolean };
   try {
     const start = Date.now();
-    plan = computePlan(file, new Date(nowIso), choices);
+    planned = planAndBasis(file, new Date(nowIso), choices);
+    const { plan } = planned;
     let tiles: StatTile[] = [];
     try {
       tiles = statTiles(plan.results, { unitSystem: plan.unitSystem, unitOverrides: choices, sex: plan.inputs.sex });
     } catch {
       // tiles stay empty
     }
-    const sections = planSections(plan.results.suggestions);
+    // The alcohol question's words ride on its card, wherever the app draws it; they say every
+    // device only while a cloud record is open here (US-60 AC7).
+    const sections = planSections(withAppAlcoholQuestion(plan.results.suggestions, plan.inputs.alcohol, open !== null));
     const usProducts = usProductSections(sections, plan.results, isUS === true, 'ios') ?? undefined;
     view = { sections, tiles, usProducts, ms: Date.now() - start };
   } catch (error) {
     view = { error: String(error), planError: error instanceof PlanError };
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
-  const data = { ...myData(file, nowIso, choices, plan), documents: documentShelf(file) };
+  const data = { ...myData(file, nowIso, choices, planned), documents: documentShelf(file) };
   if ('sections' in view) {
     try {
       view.topics = topicSections(view.usProducts ?? view.sections, data);
@@ -147,13 +155,13 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
 }
 
 /** One edit, as JSON: `{ ok: true, record }` with the new record as text (and the
- *  outcome's other fields, such as a Health Records batch's counts), or the refusal. */
+ *  outcome's other fields, such as a Health Records batch's counts). A refusal is thrown. */
 export function applyEditJson(recordJson: string, editJson: string, nowIso: string, deviceId: string, unitsJson?: string): string {
   checkArgs('applyEditJson', arguments);
   const read = parseEdit(editJson);
-  if (!read.ok) return JSON.stringify(read);
+  if (!read.ok) refused(read);
   const outcome = applyEdit(readRecord(recordJson, nowIso, deviceId), read.edit, nowIso, readUnitChoices(unitsJson));
-  if (!outcome.ok) return JSON.stringify(outcome);
+  if (!outcome.ok) refused(outcome);
   const { file, ok, ...extra } = outcome;
   return JSON.stringify({ ok, record: JSON.stringify(file), ...extra });
 }
@@ -167,10 +175,11 @@ export function chatEditsJson(recordJson: string, editsJson: string, nowIso: str
   return JSON.stringify(chatEditsPreview(readRecord(recordJson, nowIso, deviceId), JSON.parse(editsJson), nowIso, today, readUnitChoices(unitsJson)));
 }
 
-/** A typed number as JSON: the number, or null when it is not a plain decimal. */
+/** A typed number as JSON, by the web's reader (Arabic-Indic digits too, US-25 AC39): the
+ *  number, or null when it is not a plain decimal. */
 export function numberJson(text: string): string {
   checkArgs('numberJson', arguments);
-  return JSON.stringify(readNumber(text) ?? null);
+  return JSON.stringify(parseLocalisedNumber(text) ?? null);
 }
 
 /** A typed value in the other units, as JSON, by health-core's own factors (units.ts):
@@ -225,9 +234,17 @@ export function bpSysAdvance(systolic: string, diastolic: string): string {
   return sysAdvance(systolic, diastolic);
 }
 
+/** The units a new record starts in on the phone, as one bare word, "si" or "conventional"
+ *  (health-core phoneUnitSystem, US-05 AC8). An optional door, like labSearchJson: an app reaches
+ *  it only through HealthEngine.optionalCall; the app always runs an engine at least as new as its own. */
+export function phoneUnitSystem(locale: string, timeZone: string, measurement: string, regionMeasurement: string): string {
+  checkArgs('phoneUnitSystem', arguments);
+  return unitsForPhone(locale, timeZone, measurement, regionMeasurement);
+}
+
 /** The upload's verdicts for one pick on the phone, as JSON (health-core upload-rules, US-52 AC7):
  *  `request` {files: [{name, bytes}], zipMembers: [path]} answers {limits, files: [verdict],
- *  zipMembers: [verdict]}, in order, each "keep", "tooLarge", "unsupported" or "hidden". An optional
+ *  zipMembers: [verdict], fileTypes}, in order, each "keep", "tooLarge", "unsupported" or "hidden". An optional
  *  door: an app reaches it only through HealthEngine.optionalCall and keeps nothing without it (lead U14). */
 export function uploadVerdictsJson(request: string): string {
   checkArgs('uploadVerdictsJson', arguments);
@@ -236,11 +253,12 @@ export function uploadVerdictsJson(request: string): string {
     limits: UPLOAD_LIMITS.phone,
     files: files.map(({ name, bytes }) => fileVerdict({ name, bytes, platform: 'phone' })),
     zipMembers: zipMembers.map((path) => zipMemberVerdict(path, 'phone')),
+    fileTypes: PHONE_FILE_TYPES,
   });
 }
 
 // The shared upload (upload-doors.ts, design PR 12, US-52 AC8c): optional doors, each answering
-// its JSON or {ok: false, reason, message}, never a throw on malformed JSON. The state is opaque.
+// its JSON or refusing in its own words (the envelope's refused, I-10 step 3). The state is opaque.
 
 /** A new upload's state for `platform` ("web" or "phone"). */
 export function uploadStartJson(platform: string): string {
@@ -324,8 +342,9 @@ export function uploadUsageJson(stateJson: string): string {
  * (`erase`, as documentSave takes it) through the session, and the engine writes each original the
  * plan stores, reading its bytes with `readOriginal(fileId)` (an ArrayBuffer, or null) for the
  * files `originalsJson` ({fileId: mimeType}) names; with none (`erase` '') onto `recordJson`.
- * Answers `{ok, record, erase?, outcome: {values, documents, archived, unstored}}`; Swift then
- * sends `saved {run, attempt, outcome}`. Or `{ok: false, reason, message}`, then `saveFailed`.
+ * Resolves `{ok, record, erase?, outcome: {values, documents, archived, unstored}}`; Swift then
+ * sends `saved {run, attempt, outcome}`. A refusal rejects as a Refusal, which the app's envelope
+ * answers as refused (bundle.ts, US-25 AC51); Swift then sends `saveFailed`.
  */
 export async function uploadSaveJson(stateJson: string, recordJson: string, erase: string, nowIso: string, deviceId: string, originalsJson: string, readOriginal: OriginalReader): Promise<string> {
   checkArgs('uploadSaveJson', arguments);
@@ -352,20 +371,20 @@ export async function cloudEraseHeld(): Promise<string> {
 
 /** A listed document's original from the person's cloud, as bytes (US-73 AC12; the web's "View
  *  original file", US-14): the document page's door, optional like labSearchJson. By the document's
- *  id, so only a file the record names is read. Rejects with the failure JSON Swift reads (review R6
- *  of PR 972): kind "not-open" when no cloud is open, "no-original" when the record names none for
- *  it, else the cloud's own failure, classed as a save's is (`failed`: sign-in, unreachable...). */
+ *  id, so only a file the record names is read. Its failure is the envelope's cloud failure (US-25
+ *  AC52; review R6 of PR 972): reason "not-open" when no cloud is open, "no-original" when the record
+ *  names none for it, else the cloud's own, classed as a save's is (`cloudFailure`: sign-in, unreachable...). */
 export async function documentOriginal(id: string): Promise<ArrayBuffer> {
   checkArgs('documentOriginal', arguments);
   const at = open;
-  if (!at) throw new Error(JSON.stringify({ kind: 'not-open', detail: NOT_OPEN }));
+  if (!at) throw new CloudFailure('not-open', NOT_OPEN);
   const doc = at.session.file.documents.find((d) => d.id === id && !d.deleted);
-  if (!doc?.fileRef) throw new Error(JSON.stringify({ kind: 'no-original', detail: 'This document has no original in your cloud.' }));
+  if (!doc?.fileRef) throw new CloudFailure('no-original', 'This document has no original in your cloud.');
   try {
     return await (await at.host.store.readDocument(doc.fileRef)).arrayBuffer();
   } catch (error) {
-    if (originalGone(error)) throw new Error(JSON.stringify({ kind: 'no-original', detail: 'This document\'s original is not in your cloud.' }));
-    throw new Error(failed(at.provider, error));
+    if (originalGone(error)) throw new CloudFailure('no-original', 'This document\'s original is not in your cloud.');
+    throw cloudFailure(at.provider, error);
   }
 }
 
@@ -376,17 +395,8 @@ export async function documentOriginal(id: string): Promise<ArrayBuffer> {
 function originalGone(error: unknown): boolean {
   return error instanceof StorageError && (error.status === 404 || error.status === 409 || error.reason === 'not-found');
 }
-// Chat and lab upload (US-52): app-doors.ts.
-export { chatContextJson, chatListJson, chatMessagesJson, chatRecordExchangeJson, chatDeleteJson, settledJson, labReviewJson, labSaveSummaryJson } from './app-doors';
-
-/** The import review's groups and words for the ticks and test day the screen holds now (US-13
- *  AC13, US-52 AC8; lab-review-groups.ts), against the record read raw, as the save writes it.
- *  Optional, like labSearchJson: an app reaches it only through HealthEngine.optionalCall. */
-export function labReviewGroupsJson(recordJson: string, extractionJson: string, refsJson: string, reportDay: string, nowIso: string, deviceId: string): string {
-  checkArgs('labReviewGroupsJson', arguments);
-  const file = recordJson ? readRecord(recordJson, nowIso, deviceId) : null;
-  return JSON.stringify(labReviewGroups(JSON.parse(extractionJson) as Extraction, file, JSON.parse(refsJson) as string[], reportDay, nowIso));
-}
+// Chat (US-52): app-doors.ts.
+export { chatContextJson, chatListJson, chatMessagesJson, chatRecordExchangeJson, chatDeleteJson, settledJson } from './app-doors';
 /** The phone's reminders (reminders.ts): health-core's schedule plus the notification days, as JSON.
  *  `firstSeenJson` (US-17 AC15): the follow-up first-seen days the app keeps; anything that is not
  *  an object of calendar days counts as none kept. An app before it sends none, and is answered as before. */

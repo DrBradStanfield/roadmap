@@ -4,8 +4,6 @@
  * fades, on its calm card and on its row. The glow is one soft teal tint, not
  * the priority's colour; the page's real stylesheet decides what shows.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import { calculateHealthResults } from '@roadmap/health-core/calculations';
@@ -21,11 +19,12 @@ vi.mock('../lib/assistant-config', () => ({ getSkipEmailGate: () => false }));
 vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 import { PlanHost } from '../testing/plan-host';
 import { RowSuggestions } from './PlanCards';
+import { STYLES_TEXT } from '../testing/styles-text';
 
 const TEAL = 'rgba(0, 163, 139, 0.08)';
 beforeAll(() => {
   const style = document.createElement('style');
-  style.textContent = readFileSync(resolve(__dirname, '../styles.css'), 'utf8');
+  style.textContent = STYLES_TEXT;
   document.head.appendChild(style);
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });

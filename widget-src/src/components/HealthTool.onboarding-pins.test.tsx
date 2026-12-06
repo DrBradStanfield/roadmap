@@ -82,6 +82,7 @@ vi.mock('./UploadModal', () => ({
 }));
 import { HealthTool } from './HealthTool';
 import { deleteButton } from '../testing/settings';
+import { loadUploadWindow } from '../testing/upload-window';
 
 // Read at assertion time, not module load: a run that crosses local midnight stamps rows with the new day.
 const localToday = () => localDay(new Date());
@@ -179,6 +180,9 @@ async function eraseHere(view: RenderResult) {
 }
 /** The focus is on the plan-ready heading or My health's title: AC25's landing. */
 const landed = () => !!document.activeElement?.matches('.mh-ready-title, .mh-title');
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-62 AC13: a step answered in this tab by an upload or the chat counts', () => {
   it('US-62 AC13: an upload whose save completes a step sends onboarding_step for that step (N5)', async () => {
@@ -969,8 +973,8 @@ describe('US-16 AC1 (R1): a chat waist or pressure sent before the whole form mo
   const rowsOn = async (metric: string) => (await recordOnDisk()).measurements.filter((m) => m.metricType === metric);
 
   it.each([
-    ['a waist', [{ field: 'waistCm', displayValue: 91 }], 'Waist Circumference', ['91'], ['waist']],
-    ['a blood pressure pair', [{ field: 'systolicBp', displayValue: 120 }, { field: 'diastolicBp', displayValue: 80 }], 'Blood Pressure', ['120', '80'], ['systolic_bp', 'diastolic_bp']],
+    ['a waist', [{ field: 'waistCm', displayValue: 91 }], 'Waist', ['91'], ['waist']],
+    ['a blood pressure pair', [{ field: 'systolicBp', displayValue: 120 }, { field: 'diastolicBp', displayValue: 80 }], 'Blood pressure', ['120', '80'], ['systolic_bp', 'diastolic_bp']],
   ])('%s from the chat at stage 2: the open form shows it in the grid, unsaved, and a weight blur saves none of it', async (_what, edits, label, shownValues, metrics) => {
     const view = await open();
     await measurements(view); // stage 2: the sex question
@@ -1005,7 +1009,7 @@ describe('US-16 AC1 (R1): a chat waist or pressure sent before the whole form mo
     await wait(50); // the sex answer's reveal focuses the month, as a person's next tap would follow it
     birth(view, '5', '1975'); // the last answer
     await waitFor(() => expect(fullForm(view)).toBe(true));
-    const cell = () => vitalsRow(view, 'Waist Circumference')!.querySelector<HTMLInputElement>('.bt-cell-draft input')!;
+    const cell = () => vitalsRow(view, 'Waist')!.querySelector<HTMLInputElement>('.bt-cell-draft input')!;
     await waitFor(() => expect(cell().value).toBe('91'));
     const focus = () => (document.activeElement === cell() ? 'the grid cell'
       : document.activeElement?.matches('.mh-ready-title') ? 'the landing' : document.activeElement?.tagName);

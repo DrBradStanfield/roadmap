@@ -26,11 +26,12 @@
 import { chmodSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { escapeHtml as esc } from './escape-html.mjs';
-import * as z from '../packages/health-core/src/zod';
+import * as z from '../packages/health-core/src/zod-classic';
 import { FileAdapter } from '../packages/health-core/src/file-adapter';
 import { FIELD_METRIC_MAP } from '../packages/health-core/src/mappings';
 import { updateProfile } from '../packages/health-core/src/profile-edits';
-import { appendLabValue, appendMeasurement } from '../packages/health-core/src/record-edits';
+import { appendLabValue, type AppendMeasurementRequest } from '../packages/health-core/src/record-edits';
+import { appendMeasurements } from '../packages/health-core/src/record-edits-pressure';
 import { recordSync } from '../packages/health-core/src/roadmap-doc';
 import { readableView } from '../packages/health-core/src/readable-rows';
 import { describeStorageFailure, isStorageFailure } from '../packages/health-core/src/sync-manager';
@@ -44,15 +45,16 @@ import {
   planPayload,
   printable,
   renderJson,
-  SCHEMA_URL,
   shownValue,
   type DisplayRow,
   type Plan,
 } from '../packages/health-core/src/plan';
+import { SCHEMA_URL } from '../packages/health-core/src/repo-links';
 import { createEmptyFile, BASE_SCHEMA_VERSION, type RoadmapFile } from '../packages/health-core/src/roadmap-file';
 import type { Suggestion } from '../packages/health-core/src/types';
-import { formatDisplayValue, getDisplayLabel, hasUnitChoice, UNIT_DEFS, type MetricType } from '../packages/health-core/src/units';
-import { zod3Message } from '../packages/health-core/src/validation';
+import { UNIT_DEFS, type MetricType } from '../packages/health-core/src/units';
+import { formatDisplayValue, getDisplayLabel, hasUnitChoice } from '../packages/health-core/src/units-display';
+import { zod3Message } from '../packages/health-core/src/zod-message';
 
 // ---------------------------------------------------------------------------
 // Load — the untrusted-bytes boundary
@@ -126,6 +128,7 @@ export function recordFromValues(raw: string, now = new Date()): RoadmapFile {
   // In memory only, so no profile timestamp to keep.
   if (spec.unitSystem) file = { ...file, profile: { ...file.profile, unitSystem: spec.unitSystem } };
 
+  const core: Array<{ i: number; req: AppendMeasurementRequest }> = []; // written after: a date's blood pressure is one reading (US-02 AC16)
   for (const [i, row] of spec.values.entries()) {
     const where = `values[${i}]`;
     if (!row.metric === !row.test) throw new PlanError(`${where}: give either metric (a core metric) or test (a blood test by name)`, VALUES_SHAPE);
@@ -136,13 +139,14 @@ export function recordFromValues(raw: string, now = new Date()): RoadmapFile {
       const { si, conventional } = UNIT_DEFS[metric].label;
       throw new PlanError(`${where}: ${oneLine(row.metric)} needs a unit (${si} or ${conventional})`, 'Add "unit", e.g. {"metric":"ldl","value":3.2,"unit":"mmol/L"}.');
     }
-    const result = row.metric
-      ? appendMeasurement(file, { metricType: row.metric, value: row.value, unit: row.unit, recordedAt: row.date, now: at })
-      : appendLabValue(file, { metricName: row.test!, value: row.value, unit: row.unit ?? '', recordedAt: row.date, now: at });
+    if (row.metric) { core.push({ i, req: { metricType: row.metric, value: row.value, unit: row.unit, recordedAt: row.date, now: at } }); continue; }
+    const result = appendLabValue(file, { metricName: row.test!, value: row.value, unit: row.unit ?? '', recordedAt: row.date, now: at });
     if (!result.ok) throw new PlanError(`${where}: ${oneLine(result.message)}`, 'Nothing was computed. Run with --help for the options.');
     file = result.file;
   }
-  return file;
+  const written = appendMeasurements(file, core.map((c) => c.req));
+  if (!written.ok) throw new PlanError(`values[${core[written.index].i}]: ${oneLine(written.message)}`, 'Nothing was computed. Run with --help for the options.');
+  return written.file;
 }
 
 function readValues(source: string): string {
@@ -481,5 +485,14 @@ export async function run(argv: string[]): Promise<number> {
 // through a symlinked folder a plain compare never matched (US-32 AC56).
 const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : '';
 if (entry === realpathSync(fileURLToPath(import.meta.url))) {
-  run(process.argv.slice(2)).then((code) => process.exit(code));
+  // The run ends on its own, with no process.exit: a pipe takes about 64 KB at once and Node sends the rest
+  // later, so an exit straight after the write cut a longer plan short, with exit 0 (US-30 AC1a).
+  // A reader that closes the pipe early makes the rest of the write fail (EPIPE): the run ends with exit 0 and
+  // no stack on stderr. Any other write error (a full disk) ends it with exit 1 and one line.
+  process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code === 'EPIPE') return;
+    process.stderr.write(`get_plan: could not write the plan (${error.code ?? error.message}).\n`);
+    process.exit(1);
+  });
+  run(process.argv.slice(2)).then((code) => { process.exitCode = code; });
 }

@@ -52,7 +52,7 @@ struct SupplementSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: saveDose).disabled(!doseReadable || state.busy) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: saveDose).disabled(state.busy) }
             }
             .confirmationDialog("Stop taking \(row.name)?", isPresented: $confirmingStop, titleVisibility: .visible) {
                 Button("Stop taking") {
@@ -73,11 +73,28 @@ struct SupplementSheet: View {
         return [own] + units
     }
 
-    /// An empty dose is "no dose"; anything else must read as a number.
-    private var doseReadable: Bool { dose.trimmingCharacters(in: .whitespaces).isEmpty || TypedNumber.read(dose) != nil }
+    /// What Save does with the box's text (US-06 AC27).
+    enum DoseSave: Equatable {
+        /// Send this dose; nil is "no dose".
+        case send(Double?)
+        /// Send nothing; show `TypedNumber.doseRefused`.
+        case refused
+    }
+
+    /// The web's rule: a box still showing the stored dose sends it as stored, never checked or
+    /// rewritten (AC26); an empty box is "no dose"; any other text is sent only if health-core's
+    /// rule (`TypedNumber.doseAllowed`) allows it.
+    nonisolated static func doseSave(typed: String, stored: Double?) -> DoseSave {
+        if typed == stored.map(doseText) ?? "" { return .send(stored) }
+        guard TypedNumber.doseAllowed(typed) else { return .refused }
+        return .send(TypedNumber.read(typed))
+    }
 
     private func saveDose() {
-        let value = dose.trimmingCharacters(in: .whitespaces).isEmpty ? nil : TypedNumber.read(dose)
+        guard case .send(let value) = Self.doseSave(typed: dose, stored: row.dose) else {
+            // Refused before anything is sent, in the web's words.
+            return SheetSave.submit($state, dismiss: { dismiss() }) { .refused(message: TypedNumber.doseRefused, existingId: nil) }
+        }
         submit(.supplement(key: row.key, name: row.name, dose: value, unit: unit.isEmpty ? nil : unit, stopped: false))
     }
 
@@ -95,6 +112,8 @@ struct SupplementSheet: View {
 /// Add a supplement: search health-core's list, or add the typed name as your own.
 struct AddSupplementSheet: View {
     let choices: [SupplementsView.Choice]
+    /// The supplements already taken, by name: no Add for these (US-06 AC29).
+    let taken: [String]
     let save: (FormEdit) async -> RecordStore.ApplyResult
 
     @Environment(\.dismiss) private var dismiss
@@ -148,9 +167,12 @@ struct AddSupplementSheet: View {
         typed.isEmpty ? choices : choices.filter { $0.name.localizedCaseInsensitiveContains(typed) }
     }
 
-    /// A typed name with no exact match on the list can always be added (the web's rule).
-    private var canAddTyped: Bool {
-        !typed.isEmpty && !choices.contains { $0.name.caseInsensitiveCompare(typed) == .orderedSame }
+    private var canAddTyped: Bool { Self.canAdd(typed, choices: choices, taken: taken) }
+
+    /// The web's rule: a typed name can be added unless it is a choice on the list or a supplement
+    /// already taken (`taken`, the engine's takenNames, US-06 AC29), whose add would change nothing.
+    nonisolated static func canAdd(_ typed: String, choices: [SupplementsView.Choice], taken: [String]) -> Bool {
+        !typed.isEmpty && !(choices.map(\.name) + taken).contains { $0.caseInsensitiveCompare(typed) == .orderedSame }
     }
 
     private func submit(_ edit: FormEdit) {

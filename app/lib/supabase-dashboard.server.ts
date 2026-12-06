@@ -79,6 +79,36 @@ export function chatTurnStats(
   };
 }
 
+/** Rows asked for per page of readTurnUserIds; PostgREST answers at most 1000 (Supabase's default max rows). */
+const TURN_PAGE = 1000;
+
+/** user_id of every chat turn since `windowStart`, read in pages by id until a
+ *  page comes back empty (US-15 AC52b). One select with `.limit(10000)` got at
+ *  most the server's max rows, so past 1000 turns a person seen only in later
+ *  turns was not counted. An empty page, not a short one, ends the read, so a
+ *  cap below the page size still reads all. A refused page gives null, so the
+ *  figure reads 0. The nil uuid sorts below every other uuid. */
+async function readTurnUserIds(
+  db: NonNullable<typeof supabaseAdmin>,
+  windowStart: string,
+): Promise<{ user_id: string }[] | null> {
+  const rows: { id: string; user_id: string }[] = [];
+  let afterId = '00000000-0000-0000-0000-000000000000';
+  for (;;) {
+    const { data } = await db
+      .from('chat_match_events')
+      .select('id, user_id')
+      .gte('created_at', windowStart)
+      .gt('id', afterId)
+      .order('id', { ascending: true })
+      .limit(TURN_PAGE);
+    if (!data) return null;
+    if (!data.length) return rows;
+    rows.push(...data);
+    afterId = data[data.length - 1].id;
+  }
+}
+
 export interface ReminderOptinRow {
   provider: string | null;
   last_sent: Record<string, string> | null;
@@ -126,6 +156,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     convDiscordRes,
     convShopifyRes,
     chatTurnsRes,
+    turnUserIds,
     chatFallbacksRes,
     optinRes,
     recentChatRes,
@@ -144,15 +175,13 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       .select('*', { count: 'exact', head: true })
       .eq('platform', 'shopify'),
     // Chat turns in the window: one chat_match_events row per answered turn on
-    // every surface (the widget stores no chat_messages, US-15 AC7). user_id
-    // only, for distinct chatters; the count rides on the same query.
-    // PostgREST pages at 1000 rows by default; the explicit limit keeps the
-    // distinct-chatter count honest well past today's volume (~80 turns/wk).
+    // every surface (the widget stores no chat_messages, US-15 AC7). The count
+    // is exact; the distinct chatters come from every row, read in pages.
     supabaseAdmin
       .from('chat_match_events')
-      .select('user_id', { count: 'exact' })
-      .gte('created_at', windowStart)
-      .limit(10000),
+      .select('*', { count: 'exact', head: true })
+      .gte('created_at', windowStart),
+    readTurnUserIds(supabaseAdmin, windowStart),
     supabaseAdmin
       .from('chat_match_events')
       .select('*', { count: 'exact', head: true })
@@ -189,7 +218,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const activeTest = activeTests[0] ?? null;
   const klaviyo: KlaviyoCaptureStats | null = klaviyoSettled.ok ? klaviyoSettled.value : null;
 
-  const chat30d = chatTurnStats(chatTurnsRes.count, chatTurnsRes.data as { user_id: string }[] | null, chatFallbacksRes.count);
+  const chat30d = chatTurnStats(chatTurnsRes.count, turnUserIds, chatFallbacksRes.count);
   const reminderAgg = aggregateReminderOptins(
     optinRes.data as ReminderOptinRow[] | null,
     todayStr,

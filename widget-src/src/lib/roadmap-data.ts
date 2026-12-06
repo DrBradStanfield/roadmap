@@ -245,10 +245,10 @@ const MEASURE_OF: Partial<Record<MetricType, (typeof MEASURES)[number]>> = { wai
 const OTHER_HALF: Partial<Record<MetricType, MetricType>> = { systolic_bp: 'diastolic_bp', diastolic_bp: 'systolic_bp' };
 export function countMeasuresAdded(added: ApiMeasurement[]): void {
   if (!store || added.length === 0) return;
-  const active = store.loadAllHistory();
+  const onRecord = new Set(store.loadAllHistory().filter((m) => m.metricType in OTHER_HALF).map((m) => `${m.metricType} ${dayOf(m.recordedAt)}`));
   const complete = (row: ApiMeasurement) => {
     const other = OTHER_HALF[row.metricType as MetricType];
-    return !other || active.some((m) => m.metricType === other && dayOf(m.recordedAt) === dayOf(row.recordedAt));
+    return !other || onRecord.has(`${other} ${dayOf(row.recordedAt)}`);
   };
   const measures = new Set(added.filter(complete).map((row) => MEASURE_OF[row.metricType as MetricType]).filter((m) => m !== undefined));
   for (const measure of measures) trackProductEvent('measurement_added', { measure });
@@ -298,11 +298,12 @@ function countMeasurementRefused(reason: MeasurementRefusal['reason'], metricTyp
   else if (reason === 'out-of-range') trackProductEvent('measurement_refused', { refusal: reason }, metricType);
   else trackProductEvent('measurement_refused', { refusal: reason });
 }
-export async function bulkSaveMeasurements(measurements: BulkMeasurementInput[], erase: string): Promise<BulkSaveResult> {
+/** `counted` false: the caller counts the rows itself once the store has kept them (US-74 review C8), as `addMeasurement`. */
+export async function bulkSaveMeasurements(measurements: BulkMeasurementInput[], erase: string, counted = true): Promise<BulkSaveResult> {
   if (!store) return { saved: [], skippedDuplicates: 0, errorCount: measurements.length, refused: [] };
   const result = store.bulkSaveMeasurements(measurements, erase);
   for (const row of result.refused) countMeasurementRefused(row.reason, row.metricType);
-  countMeasuresAdded(result.saved.filter((row) => !row.correctsId));
+  if (counted) countMeasuresAdded(result.saved.filter((row) => !row.correctsId));
   return result;
 }
 /** A lab value a person adds (US-21 AC2, US-25 AC25), by health-core's one lab add; null when nothing could be written. */
@@ -313,8 +314,8 @@ export async function addLabValue(input: AddLabValueRequest, erase: string): Pro
 }
 /** The shared upload's one Save (storage/upload-save-store.ts), and the counts today's writers send for it: each lab
  *  the review did not send for its unit or number, by its own refusal (`lab_unit_refused`, US-21 AC15, as the grid's
- *  Save counts them), and the vitals the commit added. A core value the write refuses never reaches Save: the review
- *  holds it as unsure until it is cleared. With no record open, the Save fails. The flow's Save (lib/upload-shared-save.ts) calls it. */
+ *  Save counts them), and the vitals the commit added. A core value the write refuses is left out by the review and
+ *  named on the done screen, never sent (US-13 AC27). With no record open, the Save fails. The flow's Save (lib/upload-shared-save.ts) calls it. */
 export async function saveUpload(engine: UploadEngine, s: WebSaving, now: string, io: WebUploadIO, person?: ScreeningPerson): Promise<UploadSaveAnswer> {
   if (!store) return { ok: false, reason: 'no-record', message: SAVE_FAILED };
   // The review uploadSave judges, on the record it starts from (uploadSave builds its own; it takes none).
@@ -336,8 +337,8 @@ export async function deleteDocument(documentId: string, erase: string): Promise
   return store ? store.deleteDocument(documentId, erase) : false;
 }
 /** Standalone: history opens as a lightbox (host listens in standalone/app.tsx). */
-export function openHistoryLightbox(metric: string | null): boolean {
-  window.dispatchEvent(new CustomEvent('hr:open-history', { detail: { metric } }));
+export function openHistoryLightbox(metric: string | null, opener: HTMLElement | null = null): boolean {
+  window.dispatchEvent(new CustomEvent('hr:open-history', { detail: { metric, opener } }));
   return true;
 }
 
@@ -438,7 +439,7 @@ export async function getReportHtml(): Promise<{ success: boolean; html?: string
   const clone = clonePlanPanel();
   if (!clone) return { success: false, error: 'Your plan is still loading — try again in a moment.' };
   // link.href is already absolutized by the DOM, so styles resolve from the
-  // print window (document.write into about:blank breaks relative URLs).
+  // print window (HTML written into about:blank breaks relative URLs).
   const styles = [
     ...[...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map(
       (l) => `<link rel="stylesheet" href="${l.href}">`,

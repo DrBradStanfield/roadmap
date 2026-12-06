@@ -13,6 +13,9 @@ struct MyData: Decodable {
         let heightUnit: String
         /// A US height in feet and inches, by health-core's `cmToFeetInches`; nil in metric (AC17).
         let feetInches: FeetInches?
+        /// The height as the web prints it, 5'10" or 178 cm (health-core formatHeightDisplay, US-25 AC45);
+        /// nil with no height or from an engine before it.
+        var heightText: String? = nil
         /// "Do you drink alcohol?" (US-60); nil when not answered, from an older engine, or
         /// unreadable. Read leniently, so a value this app does not know never hides My health.
         var alcohol: Lenient<Alcohol>? = nil
@@ -114,6 +117,9 @@ struct MyData: Decodable {
     /// The VO2 max bands' row for the person's sex and age today (US-56 AC8); nil from an older
     /// engine, without sex or birth year, or outside 20 to 89. Read leniently.
     let vo2Bands: Lenient<Vo2MaxBands>?
+    /// Whether the lab eGFR's page links to creatinine (US-73 AC15, health-core `creatinineLinkShows`);
+    /// nil from an older engine, which shows no link.
+    var creatinineLink: Bool? = nil
     /// Each metric's input range by unit ("si", "conventional", Lp(a)'s own), what a typed
     /// "1,234" is read against (US-02 AC7); nil from an older engine. Read leniently.
     let inputRanges: Lenient<[String: [String: InputRange]]>?
@@ -156,6 +162,8 @@ struct MyData: Decodable {
         let day: String?
         /// The extracted markdown.
         let content: String
+        /// That markdown as the engine's blocks (US-14 AC17); nil from an older engine.
+        var blocks: SentBlocks? = nil
         let sourceFileName: String?
         /// The original in the person's cloud; nil for a text-only row.
         let original: Original?
@@ -168,11 +176,25 @@ struct MyData: Decodable {
     struct InputRange: Decodable, Sendable {
         let min: Double
         let max: Double
+        /// The bottom itself is refused ("Must be above 0 mmol/L").
+        var minExclusive: Bool? = nil
+        /// The engine's words for a typed number past the top or the bottom (US-02 AC19); nil
+        /// where it refuses none there, or from an older engine.
+        var above: String? = nil
+        var below: String? = nil
+
+        var bounds: ClosedRange<Double> { min...max }
+
+        /// health-core's `rangeFault`, in the engine's words: nil inside the range, or without words.
+        func refusal(_ number: Double) -> String? {
+            if minExclusive == true ? number <= min : number < min { return below }
+            return number > max ? above : nil
+        }
     }
 
     /// The range a value typed for `metric` in `unit` is read against; nil when unknown.
-    func inputRange(_ metric: String, _ unit: String) -> ClosedRange<Double>? {
-        inputRanges?.value?[metric]?[unit].flatMap { $0.min <= $0.max ? $0.min...$0.max : nil }
+    func inputRange(_ metric: String, _ unit: String) -> InputRange? {
+        inputRanges?.value?[metric]?[unit].flatMap { $0.min <= $0.max ? $0 : nil }
     }
 }
 
@@ -259,9 +281,6 @@ enum RecordEdit: Encodable, Equatable {
     case healthRecords([HealthRecord])
     /// A medication, screening or supplement answer (FormModels.swift).
     case form(FormEdit)
-    /// The ticked values of an uploaded lab report (US-52 AC8): the server's extraction
-    /// as JSON text, the refs ticked, and the report's day.
-    case labImport(extractionJSON: String, refs: [String], reportDay: String)
     /// A chat reply's edits (US-67): the server's proposals as received, never read here, and
     /// the phone's local day. The engine parses, converts and writes `part` of them. `seen`:
     /// the review preview's own token, passed back on Save as it came (nil: none).
@@ -307,8 +326,6 @@ enum RecordEdit: Encodable, Equatable {
         case .appleHealth(let samples): try EngineEdit.appleHealth(samples: samples).encode(to: encoder)
         case .healthRecords(let records): try EngineEdit.healthRecords(records: records).encode(to: encoder)
         case .form(let edit): try edit.wire.encode(to: encoder)
-        case .labImport(let extractionJSON, let refs, let reportDay):
-            try EngineEdit.labImport(extractionJson: extractionJSON, refs: refs, reportDay: reportDay).encode(to: encoder)
         case .chatEdits(let part, let edits, let today, let seen):
             try EngineEdit.chatEdits(part: part.rawValue, edits: edits, today: today, seen: seen).encode(to: encoder)
         }
@@ -316,6 +333,7 @@ enum RecordEdit: Encodable, Equatable {
 }
 
 extension HeightFeetInches {
+    /// "5 ft 10 in": what VoiceOver says for a US height the screen prints as 5'10" (US-25 AC45).
     var text: String { "\(feet) ft \(inches) in" }
 }
 

@@ -20,6 +20,7 @@ import { ChatThreadList } from './ChatThreadList';
 import { ChatHeaderTitle } from './ChatHeaderTitle';
 import { MUTED_CHAT } from './chat-muted';
 import { chatCopy } from './chat-copy';
+import type { ChatSurface } from '../lib/host-page';
 
 export type { ChatPrefetchData } from '../hooks/useChatState';
 import type { ChatPrefetchData } from '../hooks/useChatState';
@@ -35,6 +36,10 @@ interface ChatSectionProps {
   onProposeEdit?: ChatEditTarget;
   /** Before the onboarding is done: the general wording, as ChatEmbed's. */
   muted?: boolean;
+  /** The store this chat speaks for (US-15 AC12); none is `doctor`. Only the site chat is given one. */
+  surface?: ChatSurface;
+  /** US-50 AC14: the blog post the site chat is open on. */
+  articleHandle?: string | null;
 }
 
 function hasChatDraft(message: string, keyField: HTMLInputElement | null) {
@@ -68,20 +73,20 @@ function useChatDialog(isExpanded: boolean, inline: boolean | undefined, hide: (
   return { titleRef, close, onKeyDown };
 }
 
-export function ChatSection({ isLoggedIn, startExpanded, inline, onClose, onExpand, guestInputs, prefetchedData, onProposeEdit, muted }: ChatSectionProps) {
+export function ChatSection({ isLoggedIn, startExpanded, inline, onClose, onExpand, guestInputs, prefetchedData, onProposeEdit, muted, surface, articleHandle }: ChatSectionProps) {
   const [isExpanded, setIsExpanded] = useState(startExpanded ?? false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showThreads, setShowThreads] = useState(false);
   // BYOK gate (standalone build only — null on the Shopify widget).
   const [, refreshGate] = useReducer((x: number) => x + 1, 0);
   const gate = getChatGate();
-  const copy = chatCopy();
+  const copy = chatCopy(surface);
 
   const closeThreadsPanel = useCallback(() => setShowThreads(false), []);
   const chat = useChatState({
     isLoggedIn, guestInputs, prefetchedData,
     onRemoteConversationSelected: closeThreadsPanel,
-    onProposeEdit,
+    onProposeEdit, articleHandle,
   });
   const { state, actions, refs: { messagesContainerRef } } = chat;
   const keyInputRef = useRef<HTMLInputElement>(null);
@@ -165,6 +170,7 @@ export function ChatSection({ isLoggedIn, startExpanded, inline, onClose, onExpa
         {showThreads && (
           <ChatThreadList
             conversations={state.conversations}
+            list={state.list}
             activeConversationId={state.activeConversationId}
             className="chat-thread-list"
             onSelect={handleSelectConversation}

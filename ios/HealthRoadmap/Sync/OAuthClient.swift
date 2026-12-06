@@ -15,13 +15,15 @@ final class OAuthClient {
         /// The provider no longer honours the refresh token: sign in again.
         case signInAgain
         case unreachable(String)
+        /// The token endpoint never answered (no network, the deadline passed): a retry may.
+        case noAnswer(String)
 
         var errorDescription: String? {
             switch self {
             case .cancelled: "Sign-in was cancelled."
             case .refused(let why): why
             case .signInAgain: "Sign in again to keep syncing."
-            case .unreachable(let why): why
+            case .unreachable(let why), .noAnswer(let why): why
             }
         }
     }
@@ -160,12 +162,17 @@ final class OAuthClient {
         tokens.delete(provider)
     }
 
+    /// How long a refresh waits for the token endpoint: the web's TRANSFER_DEADLINE_MS.tokenRefresh
+    /// (transfer-deadline.ts), since every read and save waits on it (US-25 AC31). The refresh runs
+    /// here, outside the engine, so the number is written twice; token-refresh-deadline.test.ts pins it.
+    static let refreshDeadline: TimeInterval = 5
+
     private func refresh(_ provider: CloudProvider, _ saved: OAuthTokens) async throws -> OAuthTokens {
         let answer = try await post(provider, [
             "grant_type": "refresh_token",
             "refresh_token": saved.refreshToken,
             "client_id": clientId(provider),
-        ])
+        ], timeout: Self.refreshDeadline)
         // Google may rotate the refresh token; Dropbox keeps the one it gave.
         let next = OAuthTokens(accessToken: answer.accessToken, refreshToken: answer.refreshToken ?? saved.refreshToken, expiresAt: expiry(answer))
         // A Disconnect or a new sign-in while this ran replaced the grant it refreshed:
@@ -200,9 +207,11 @@ final class OAuthClient {
         }
     }
 
-    /// One form POST to the token endpoint. A 400 or 401 means the grant is gone.
-    private func post(_ provider: CloudProvider, _ form: [String: String]) async throws -> TokenAnswerBody {
+    /// One form POST to the token endpoint. A 400 or 401 means the grant is gone. No answer
+    /// within `timeout` (the platform's 60 s when nil) fails as a dead network does.
+    private func post(_ provider: CloudProvider, _ form: [String: String], timeout: TimeInterval? = nil) async throws -> TokenAnswerBody {
         var request = URLRequest(url: provider.tokenURL)
+        if let timeout { request.timeoutInterval = timeout }
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data(Self.formBody(form).utf8)
@@ -211,7 +220,7 @@ final class OAuthClient {
         do {
             (data, response) = try await session.data(for: request)
         } catch {
-            throw Failure.unreachable("\(provider.label) did not answer. Check the connection and try again.")
+            throw Failure.noAnswer("\(provider.label) did not answer. Check the connection and try again.")
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 400 || status == 401 { throw Failure.signInAgain }

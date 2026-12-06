@@ -18,7 +18,8 @@ import {
   setReminderRows, getShownErase,
 } from '../lib/roadmap-data';
 import { formatShortDate } from '../lib/constants';
-import { formatDisplayValue, type MetricType } from '@roadmap/health-core/units';
+import { type MetricType } from '@roadmap/health-core/units';
+import { formatDisplayValue } from '@roadmap/health-core/units-display';
 import { recordTextInAttributes } from '../testing/no-record-text-in-attributes';
 import { seedOpenDocuments, seedOpenLabValues } from '../testing/seed-record';
 import { UPLOAD_ENGINE } from '../testing/upload-engine';
@@ -69,6 +70,7 @@ const VALUES = [
 // document's own text (the link is the person's own; DOCUMENT_LINKS below).
 const LOOKED_FOR = [...WORDS, ...VALUES];
 
+vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('chart.js', () => {
   class Chart { static register() {} destroy() {} update() {} }
   return { Chart, LineController: {}, LineElement: {}, PointElement: {}, LinearScale: {}, TimeScale: {}, Tooltip: {}, Filler: {} };
@@ -98,9 +100,11 @@ import { HistoryLightboxHost } from '../../standalone/history-lightbox';
 import { RemindersControl } from '../../standalone/reminders-control';
 // Loaded up front, so the lightbox's lazy import resolves without a bundler.
 import './HistoryPanel';
-import { trackLiveRefresh, stopLiveRefresh, showTables } from '../testing/health-tool-harness';
+import { addPressure, trackLiveRefresh, stopLiveRefresh, showTables } from '../testing/health-tool-harness';
 import { openSettings } from '../testing/settings';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
+import { uploadStub } from '../testing/upload-stub';
+import { loadUploadWindow } from '../testing/upload-window';
 
 configure({ asyncUtilTimeout: 5000 });
 
@@ -135,8 +139,7 @@ async function seed() {
     await addMeasurement(metric, latest, '2026-10-12T00:00:00.000Z', getShownErase());
     await addMeasurement(metric, earlier, '2026-04-02T00:00:00.000Z', getShownErase());
   }
-  await addMeasurement('systolic_bp', 187, BP_DAY, getShownErase());
-  await addMeasurement('diastolic_bp', 117, BP_DAY, getShownErase());
+  await addPressure(187, 117, BP_DAY);
   seedOpenLabValues([
     { metricName: SENTINEL.lab, value: 4.2, unit: SENTINEL.labUnit, recordedAt: '2026-10-12T00:00:00.000Z', source: 'manual' },
     { metricName: SENTINEL.lab, value: 3.9, unit: SENTINEL.labUnit, recordedAt: '2026-04-02T00:00:00.000Z', source: 'manual' },
@@ -158,6 +161,9 @@ const DOCUMENT_LINKS = ['.doc-lightbox-content a[href]'];
 const leaks = () => recordTextInAttributes(document.body, LOOKED_FOR, DOCUMENT_LINKS);
 const shown = (word: string) => expect(document.body.textContent).toContain(word);
 const settle = (ms = 20) => act(async () => { await new Promise(r => setTimeout(r, ms)); });
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-09 AC7l: the record\'s own text sits in no attribute on any main screen', () => {
   it('desktop: My data rows and grids, every value page, My health, a document, Settings and the chat', async () => {
@@ -255,13 +261,14 @@ describe('US-09 AC7l: the record\'s own text sits in no attribute on any main sc
       values: [{ metric: 'lpa', valueSI: 613.4, displayValue: 613.4, displayUnit: 'nmol/L', confidence: 'high' }],
       additionalValues: [{ name: SENTINEL.uploadLab, value: 4.4, unit: SENTINEL.uploadUnit }],
     } } as Awaited<ReturnType<typeof labImport>>);
-    vi.stubGlobal('HealthUpload', { ...UPLOAD_ENGINE,
+    Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE,
       extractFromPdf: vi.fn(async () => ({ pages: [{ type: 'text', content: 'synthetic' }], truncated: false })),
       isPdf: () => true, isZip: () => false, isImage: () => false,
-    });
+    } });
     render(<HealthTool />);
     await waitFor(() => expect(document.querySelector('.md-row')).not.toBeNull());
     fireEvent.click((await screen.findAllByRole('button', { name: 'Upload labs' }))[0]);
+    await waitFor(() => expect(document.querySelector('.upload-modal')).not.toBeNull()); // a lazy chunk (US-12 AC34)
     const keepless = screen.queryByRole('button', { name: /Continue without keeping the files/ });
     if (keepless) fireEvent.click(keepless);
     fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['synthetic'], `${SENTINEL.fileName}.pdf`, { type: 'application/pdf' })] } });

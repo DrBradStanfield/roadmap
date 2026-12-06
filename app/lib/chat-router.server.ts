@@ -9,7 +9,7 @@
  * Separate from chat.server.ts for single-responsibility and testability.
  */
 import * as Sentry from '@sentry/react-router';
-import * as z from '../../packages/health-core/src/zod';
+import * as z from '../../packages/health-core/src/zod-classic';
 import { callAnthropicWithUsage, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
 import { requireChatDocs } from './chat-system-prompt.server';
 import { parseRouterReply } from './router-reply';

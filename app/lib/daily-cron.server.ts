@@ -34,7 +34,7 @@ let sharedLineLogged = false;
  *  and run with the winning app's env, so they run only on health-tool-app
  *  (US-28 AC8, US-23 AC14). Only the exact string 'true' (fly.toml [env]) turns
  *  them on. Logs one fixed line, the first time a machine asks. */
-export function sharedCronsOn(): boolean {
+function sharedCronsOn(): boolean {
   const on = process.env.RUN_SHARED_CRONS === 'true';
   if (!sharedLineLogged) {
     sharedLineLogged = true;
@@ -45,7 +45,7 @@ export function sharedCronsOn(): boolean {
 
 /** One Sentry message, fixed text and tags (the cron, the hours), when a run
  *  outlasts its cron's stuck limit (US-28 AC7). No ids, no error text. */
-export function reportStuckRun(label: string, feature: string, startedAt: number, now: number): void {
+function reportStuckRun(label: string, feature: string, startedAt: number, now: number): void {
   const hours = Math.round((now - startedAt) / CRON_INTERVAL_MS);
   console.error(`${label} run still going after ${hours} h`);
   Sentry.captureMessage('Daily cron run still going', { level: 'warning', tags: { feature, hours } });

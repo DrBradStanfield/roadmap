@@ -4,7 +4,8 @@
  * re-exports it, so old import paths keep working.
  */
 import * as z from './zod';
-import { reportedToCanonical, type MetricType } from './units';
+import { type MetricType } from './units';
+import { reportedToCanonical } from './units-reported';
 import { foldName, labNameForUnit, normalizeLabUnit } from './lab-catalog';
 import { cutText } from './chat-history';
 import { parseLocalisedNumber } from './parseNumber';
@@ -85,24 +86,24 @@ function refusedCountRow(row: unknown): boolean {
       && (!COUNT_STRING.test(v) || readModelNumber(v) === null || DOT_THOUSANDS_TOKEN.test(NUMBER_TOKEN.exec(v)?.[1] ?? '')));
 }
 
-const labValue = z.preprocess(readModelNumber, z.number());
+const labValue = z.pipe(z.transform(readModelNumber), z.number());
 /** A value's own day, from a dated previous-results column (US-12 AC12): blank
  *  is none, a datetime is cut to its day. Whether the day is usable is
  *  `toUnifiedResult`'s call, so a bad one never costs the row a count. */
-const labDay = z.preprocess(d => {
+const labDay = z.pipe(z.transform((d: unknown) => {
   if (d === undefined || d === null) return undefined;
   // Any other non-string (20250902, {}, []) is no day: a value that is not a
   // calendar day, which `toUnifiedResult` leaves out. Never the primary column.
   if (typeof d !== 'string') return 'unusable';
   return toDay(d) || undefined;
-}, z.string().optional());
+}), z.optional(z.string()));
 
 /** A printed date trimmed, and a datetime cut to its day. */
 function toDay(text: string): string {
   const trimmed = text.trim();
   return /^\d{4}-\d{2}-\d{2}[T ]/.test(trimmed) ? trimmed.slice(0, 10) : trimmed;
 }
-const labBound = z.preprocess(readModelNumber, z.number().nullable()).optional();
+const labBound = z.optional(z.pipe(z.transform(readModelNumber), z.nullable(z.number())));
 /**
  * Longest test name or unit a tool will take, and longest row id. Neither is a
  * clinical limit — a real test name is a few words and an id is a UUID (~45
@@ -112,52 +113,52 @@ const labBound = z.preprocess(readModelNumber, z.number().nullable()).optional()
  */
 export const MAX_NAME_LENGTH = 120;
 /** The test's name as the report printed it (US-07 AC10): one line, control codes gone, bounded. */
-const printedNameField = z.unknown().transform(n => {
+const printedNameField = z.optional(z.pipe(z.unknown(), z.transform(n => {
   const line = typeof n === 'string' ? fileNameLine(n.replace(/\s+/g, ' ')).trim() : '';
   return line ? cutText(line, MAX_NAME_LENGTH) : undefined;
-}).optional();
+})));
 
 /** Set only by `readableRows` from the printed value, never taken from the model (US-12 AC20). */
-const labComparator = z.enum(COMPARATORS).optional();
+const labComparator = z.optional(z.enum(COMPARATORS));
 
 const coreValueRow = z.object({
   metric: z.string(),
   value: labValue,
   comparator: labComparator,
   // Null, missing or blank is "no unit printed", as on an additional row.
-  unit: z.string().nullish().transform(u => u?.trim() ?? ''),
+  unit: z.pipe(z.nullish(z.string()), z.transform(u => u?.trim() ?? '')),
   confidence: z.enum(['high', 'medium', 'low']),
-  question: z.string().nullish().transform(q => q ?? undefined).optional(),
+  question: z.optional(z.pipe(z.nullish(z.string()), z.transform(q => q ?? undefined))),
   recordedAt: labDay,
-  printedMonth: z.unknown().transform(m => (typeof m === 'string' ? m.trim() : undefined)).optional(),
+  printedMonth: z.optional(z.pipe(z.unknown(), z.transform(m => (typeof m === 'string' ? m.trim() : undefined)))),
   printedName: printedNameField,
 });
 
 const additionalValueRow = z.object({
-  name: z.string().trim().min(1),
+  name: z.string().check(z.trim(), z.minLength(1)),
   value: labValue,
   comparator: labComparator,
-  unit: z.string().nullish().transform(u => u?.trim() ?? ''),
+  unit: z.pipe(z.nullish(z.string()), z.transform(u => u?.trim() ?? '')),
   referenceLow: labBound,
   referenceHigh: labBound,
   recordedAt: labDay,
-  printedMonth: z.unknown().transform(m => (typeof m === 'string' ? m.trim() : undefined)).optional(),
+  printedMonth: z.optional(z.pipe(z.unknown(), z.transform(m => (typeof m === 'string' ? m.trim() : undefined)))),
   printedName: printedNameField,
 });
 
 const unifiedResultSchema = z.object({
   classification: z.enum(DOCUMENT_CLASSIFICATIONS),
-  reportDate: z.string().nullable(),
-  values: z.array(z.unknown()).default([]),
-  additionalValues: z.array(z.unknown()).default([]),
-  unrecognized: z.array(z.string()).optional(),
-  document: z.object({
+  reportDate: z.nullable(z.string()),
+  values: z._default(z.array(z.unknown()), []),
+  additionalValues: z._default(z.array(z.unknown()), []),
+  unrecognized: z.optional(z.array(z.string())),
+  document: z._default(z.nullable(z.object({
     title: z.string(),
-    documentDate: z.string().nullable(),
-    contentMarkdown: z.string().default(''),
-    summary: z.string().optional(),
-    metadata: z.record(z.string(), z.unknown()).default({}),
-  }).nullable().default(null),
+    documentDate: z.nullable(z.string()),
+    contentMarkdown: z._default(z.string(), ''),
+    summary: z.optional(z.string()),
+    metadata: z._default(z.record(z.string(), z.unknown()), {}),
+  })), null),
 });
 
 /** A dropped row by its test's name ("" for none), why and day (US-12 AC19):
@@ -175,7 +176,7 @@ function unreadValue(row: unknown): UnreadLabValue {
 
 /** The rows of `rows` that `schema` reads; the rest are dropped, each to
  *  `unread`. */
-function readableRows<T extends z.ZodType<object>>(schema: T, rows: unknown[], unread: UnreadLabValue[]): Array<z.output<T>> {
+function readableRows<T extends z.ZodMiniType<object>>(schema: T, rows: unknown[], unread: UnreadLabValue[]): Array<z.output<T>> {
   return rows.flatMap(raw => {
     const row = withPrintedLimit(raw);
     const r = schema.safeParse(row);

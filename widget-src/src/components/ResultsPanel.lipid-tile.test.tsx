@@ -61,8 +61,8 @@ describe('US-07 AC5: LDL and non-HDL tiles', () => {
   // One tile, for the plan's marker: ApoB, else non-HDL, else LDL
   it.each([
     [{ apoB: 0.6, totalCholesterol: 5.0, hdlC: 1.2, ldlC: 3.0 }, 'ApoB', '0.60 g/L'],
-    [{ totalCholesterol: 5.0, hdlC: 1.2, ldlC: 3.0 }, 'Non-HDL Cholesterol', '3.8 mmol/L'],
-    [{ totalCholesterol: 5.0, ldlC: 3.0 }, 'LDL Cholesterol', '3.0 mmol/L'],
+    [{ totalCholesterol: 5.0, hdlC: 1.2, ldlC: 3.0 }, 'Non-HDL cholesterol', '3.8 mmol/L'],
+    [{ totalCholesterol: 5.0, ldlC: 3.0 }, 'LDL cholesterol', '3.0 mmol/L'],
   ])('%o shows the %s tile', (values, label, value) => {
     const tiles = lipidTiles(values);
     expect(tiles).toHaveLength(1);

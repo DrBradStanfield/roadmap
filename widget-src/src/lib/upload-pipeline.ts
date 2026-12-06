@@ -2,14 +2,15 @@
 // run's counts and notices read. The flow is health-core's upload-flow.ts (hooks/useUploadFlow.ts); the
 // review and the Save are the shared engine's (components/UploadReviewList.tsx).
 import { resolveLabValues, type RefusedLabValue, type UnreadLabValue } from '@roadmap/health-core/lab-extraction';
-import { UNIT_DEFS, reportedToCanonical } from '@roadmap/health-core/units';
+import { UNIT_DEFS } from '@roadmap/health-core/units';
+import { reportedToCanonical } from '@roadmap/health-core/units-reported';
 import { comparatorOf } from '@roadmap/health-core/lab-limits';
 import { bloodTestKeyOf } from '@roadmap/health-core/blood-tests';
 import { fileVerdict, UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 import type { UploadOutcomeKey } from '@roadmap/health-core/product-events';
 import type { ExtractedValue, AdditionalLabValue, DocumentResult, LabImportResult, PageContent, UploadErrorCode } from './api-types';
 import { isDocx, isLegacyDoc } from './file-kinds';
-// Type only: a value import would pull the lazy upload bundle into the main one.
+// Type only: the engine is read through lib/upload-bundle.ts.
 import type { HealthUploadAPI } from '../upload-entry';
 
 export interface FileResult {

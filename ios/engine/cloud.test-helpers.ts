@@ -8,6 +8,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { DOORS, type Door } from './contract';
+
+type Answer = { ok: true; value: string } | { ok: false };
+/** An envelope door's answer as text: its value, or its failure's JSON. */
+const text = (answer: Answer) => (answer.ok ? answer.value : JSON.stringify(answer));
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const NOW = '2026-10-21T08:00:00.000Z';
@@ -15,7 +20,7 @@ export const NOW = '2026-10-21T08:00:00.000Z';
 let bundle: string | null = null;
 async function engineSource(): Promise<string> {
   bundle ??= (await build({
-    entryPoints: [join(here, 'entry.ts')], bundle: true, format: 'iife', globalName: 'HealthEngine',
+    entryPoints: [join(here, 'bundle.ts')], bundle: true, format: 'iife',
     target: 'safari17', platform: 'neutral', mainFields: ['module', 'main'], write: false, logLevel: 'silent',
   })).outputFiles[0].text;
   return bundle;
@@ -32,6 +37,8 @@ export class FakeDropbox {
   online = true;
   /** Set: Swift refuses every request with these words, never sending it (S50b). */
   refusal?: string;
+  /** Set: Swift's typed reason beside those words or an offline failure's (Server.reason). */
+  reason?: object | string;
   delay = 0;
   delayFor?: Server['delayFor'];
   /** False: uploads fail with a 500; reads still work. */
@@ -92,8 +99,6 @@ export interface Engine {
   applyEditJson(record: string, edit: string, now: string, device: string): string;
   historyJson(record: string, metric: string, now: string, device: string, unitsJson?: string): string;
   cloudOpen(provider: string, device: string, first: boolean, mergePhone: boolean): Promise<string>;
-  cloudLabImport(extraction: string, refs: string, reportDay: string, erase: string, units: string, now: string, unitsJson: string): string;
-  labSaveSummaryJson(record: string, extraction: string, refs: string, reportDay: string, now: string, device: string): string;
   cloudEdit(edit: string, erase: string, units: string, now: string, unitsJson?: string, shownLpaUnit?: string): string;
   chatEditsJson(record: string, edits: string, now: string, device: string, today: string, unitsJson?: string): string;
   cloudVisible(): string;
@@ -121,6 +126,9 @@ export interface Server {
   online: boolean;
   /** Set: every request is answered by Swift's own refusal with these words, never sent (S50b). */
   refusal?: string;
+  /** Set: the typed reason Swift sends beside a refusal's or an offline failure's words (US-25 AC16i).
+   *  Unset: none, as builds 11 to 13 send. A string is sent as it is (text that may not parse). */
+  reason?: object | string;
   answer(url: string, headers: Record<string, string>, body: string | null, method: string): { status: number; headers: Record<string, string>; body: string };
   /** Milliseconds every answer waits (an open still in flight). */
   delay?: number;
@@ -136,19 +144,22 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
     refreshRefused: false,
     /** Set: every token ask fails with these words and no sign-in, as Swift's TokenAnswer.failed (S50b). */
     tokenError: null as string | null,
+    /** Set: why Swift gave no token, sent beside `tokenError` (US-25 AC16i). Unset: none, as builds 11 to 13. */
+    tokenCause: undefined as string | undefined,
     /** Phone writes that fail before one works (lead S54); `phoneRemoveFails`: removes that leave the file. */
     phoneWriteFailures: 0, phoneRemoveFails: 0 };
   const encode = (text: string) => new Uint8Array(Buffer.from(text, 'utf8')).buffer;
   const decode = (bytes: ArrayBuffer) => Buffer.from(new Uint8Array(bytes)).toString('utf8');
   let next = 1;
   const native = {
-    http(method: string, url: string, headers: string, body: ArrayBuffer | null, done: (s: number, t: string, h: string, b: ArrayBuffer | null, e: string | null) => void) {
+    http(method: string, url: string, headers: string, body: ArrayBuffer | null, done: (s: number, t: string, h: string, b: ArrayBuffer | null, e: string | null, why?: string | null) => void) {
       const wait = dropbox.delayFor?.(url, JSON.parse(headers) as Record<string, string>) ?? dropbox.delay ?? 0;
+      const why = dropbox.reason === undefined ? [] : [typeof dropbox.reason === 'string' ? dropbox.reason : JSON.stringify(dropbox.reason)];
       setTimeout(() => {
-        if (dropbox.refusal) return done(0, '', '{}', null, dropbox.refusal);
-        if (!dropbox.online) return done(0, '', '{}', null, 'The Internet connection appears to be offline.');
+        if (dropbox.refusal) return done(0, '', '{}', null, dropbox.refusal, ...why);
+        if (!dropbox.online) return done(0, '', '{}', null, 'The Internet connection appears to be offline.', ...why);
         const answer = dropbox.answer(url, JSON.parse(headers) as Record<string, string>, body ? decode(body) : null, method);
-        done(answer.status, '', JSON.stringify(answer.headers), encode(answer.body), null);
+        done(answer.status, '', JSON.stringify(answer.headers), encode(answer.body), null, ...(why.length ? [null] : []));
       }, wait);
       return next++;
     },
@@ -159,11 +170,12 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
     clearTimer: (id: number) => clearTimeout(id),
     utf8Encode: encode,
     utf8Decode: decode,
-    accessToken(_provider: string, force: boolean, done: (t: string | null, e: string | null, signIn: boolean) => void) {
+    accessToken(_provider: string, force: boolean, done: (t: string | null, e: string | null, signIn: boolean, cause?: string) => void) {
       if (force) state.tokenRefreshes += 1;
       if (force && state.refreshedToken && !state.refreshRefused) state.token = state.refreshedToken;
+      const cause = state.tokenCause === undefined ? [] : [state.tokenCause];
       setImmediate(() => (state.signedOut || (force && state.refreshRefused) ? done(null, 'Dropbox refused the sign-in.', true)
-        : state.tokenError !== null ? done(null, state.tokenError, false) : done(state.token, null, false)));
+        : state.tokenError !== null ? done(null, state.tokenError, false, ...cause) : done(state.token, null, false)));
     },
     phoneRead: () => JSON.stringify({ text: state.phoneText }),
     phoneWrite: (text: string) => {
@@ -196,9 +208,19 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
   // The engine's clock, moved on by `advance` (S50b's 24-hour bound); real time otherwise.
   vm.runInContext('Date.now = ((real) => () => real() + (globalThis.__clockOffset || 0))(Date.now);', ctx);
   const advance = (ms: number) => { (ctx as { __clockOffset?: number }).__clockOffset = ((ctx as { __clockOffset?: number }).__clockOffset ?? 0) + ms; };
-  const engine = (ctx as unknown as { HealthEngine: Engine }).HealthEngine;
+  // A door marked `envelope` answers {ok: true, value} or the failure (I-10), a Promise door as what
+  // it resolves (US-25 AC51): the tests read the value, or the failure as its JSON ({ok: false, kind, reason, message}).
+  const doors = (ctx as unknown as { HealthEngine: Record<string, unknown> }).HealthEngine;
+  const engine = Object.fromEntries(Object.entries(doors).map(([name, door]) => {
+    const wire = (DOORS as Record<string, Door>)[name];
+    if (!wire?.envelope) return [name, door];
+    const call = door as (...a: unknown[]) => Answer | Promise<Answer>;
+    return [name, wire.kind === 'promise'
+      ? (...args: unknown[]) => (call(...args) as Promise<Answer>).then(text)
+      : (...args: unknown[]) => text(call(...args) as Answer)];
+  })) as unknown as Engine;
   opened.push(engine);
-  return { engine, state, advance };
+  return { engine, state, advance, doors };
 }
 
 /** A record with one weight row per day given, written by `device`. */

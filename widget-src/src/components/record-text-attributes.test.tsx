@@ -19,7 +19,8 @@ vi.mock('chartjs-adapter-date-fns', () => ({}));
 import { TimeSeriesChart } from './HistoryPanel';
 import { ChatThreadList } from './ChatThreadList';
 import { RowSuggestions } from './PlanCards';
-import { recordedChoice } from './form-kit';
+import { fieldChoice, type ChoiceField } from './form-kit';
+import { medicationForm } from '@roadmap/health-core/medication-form';
 import { labRead, letterRead, mount, open, openAll } from '../testing/upload-list-kit';
 import type { Suggestion } from '@roadmap/health-core/types';
 
@@ -51,11 +52,14 @@ describe('US-09 AC7l: the helper exempts only a form field\'s own value', () => 
 });
 
 describe('US-09 AC7l: a medicine select holding an answer off its list', () => {
-  const listed = [{ value: 'atorvastatin', label: 'Atorvastatin' }];
+  // The statin question as health-core's form describes it for the recorded drug (US-30 AC15).
+  const statin = (drug: string) => medicationForm({ statin: { drug, dose: null } }, {
+    lipidMarker: null, weightMedTrigger: { on: false, reasons: [] }, bmi: undefined, hasLipidInput: true, hasWeightInput: false, unitFor: () => 'si',
+  })[0].groups[0].fields[0] as ChoiceField;
 
   it('shows "Other (recorded)", the answer in no attribute; picking it writes nothing, a listed one writes', () => {
     const pick = vi.fn();
-    const { container } = render(<select aria-label="Statin" {...recordedChoice(listed, 'Plumquist', pick)}/>);
+    const { container } = render(<select aria-label="Statin" {...fieldChoice(statin('Plumquist'), pick)}/>);
     const select = screen.getByRole('combobox', { name: 'Statin' }) as HTMLSelectElement;
     expect(select.selectedOptions[0].textContent).toBe('Other (recorded)');
     expect(recordTextInAttributes(container, ['Plumquist'])).toEqual([]);
@@ -66,7 +70,7 @@ describe('US-09 AC7l: a medicine select holding an answer off its list', () => {
   });
 
   it('a listed answer keeps its own key', () => {
-    render(<select aria-label="Statin" {...recordedChoice(listed, 'atorvastatin', () => {})}/>);
+    render(<select aria-label="Statin" {...fieldChoice(statin('atorvastatin'), () => {})}/>);
     expect((screen.getByRole('combobox', { name: 'Statin' }) as HTMLSelectElement).value).toBe('atorvastatin');
   });
 });
@@ -115,7 +119,7 @@ describe('US-09 AC7l: the chat History list', () => {
   it('names each Delete after its thread, with the title in no attribute', () => {
     const { container } = render(
       <ChatThreadList conversations={[{ id: 'c1', title: CHAT, updatedAt: 'x', createdAt: 'x' }, { id: 'c2', title: '', updatedAt: 'x', createdAt: 'x' }]}
-        activeConversationId={null} className="t" onSelect={() => {}} onNew={() => {}} onDelete={() => {}}/>,
+        list="read" activeConversationId={null} className="t" onSelect={() => {}} onNew={() => {}} onDelete={() => {}}/>,
     );
     expect(screen.getByRole('button', { name: `Delete conversation ${CHAT}` })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete conversation Untitled' })).toBeTruthy();

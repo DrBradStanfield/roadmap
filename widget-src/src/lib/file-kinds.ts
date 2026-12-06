@@ -5,6 +5,11 @@
  */
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
+/** Returns true if the file looks like a PDF */
+export function isPdf(file: File): boolean {
+  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+}
+
 /** A ZIP by its type or name. A .docx is a ZIP too, and some browsers say so: the upload checks isDocx first. */
 export function isZip(file: File): boolean {
   return file.type === 'application/zip' ||

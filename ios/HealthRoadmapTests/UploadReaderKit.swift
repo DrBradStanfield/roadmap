@@ -15,7 +15,7 @@ extension LabFileReader {
     /// The old Swift copy's verdict on a ZIP member's path.
     static func swiftMemberVerdict(_ path: String) -> Verdict {
         if path.utf8.firstRange(of: Array("__MACOSX".utf8)) != nil || lastComponent(path).first == "." { return .hidden }
-        return isReport(path) ? .keep : .unsupported
+        return ["pdf", "jpg", "jpeg", "png"].contains(pathExtension(path)) ? .keep : .unsupported
     }
 
     /// The web's per-file limit: 20 MB for a ZIP, 10 MB otherwise.

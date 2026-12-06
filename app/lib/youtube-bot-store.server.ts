@@ -6,7 +6,7 @@
  */
 import * as Sentry from '@sentry/react-router';
 import { supabaseAdmin } from './supabase-client.server';
-import { matchEventRow, answerColumns } from './chat-persist.server';
+import { matchEventRow, answerRow } from './chat-persist.server';
 import { generateTitle } from './chat.server';
 import { COMMENT_MAX_AGE_DAYS, PLATFORM_YOUTUBE, BOT_PROFILE_ID } from './youtube-bot-config.server';
 import type { YouTubeThread } from './youtube-bot-api.server';
@@ -354,14 +354,13 @@ export async function persistYouTubeTurn(p: {
     let assistantMessageId: string | null = null;
     if (outcome.completion) {
       assistantMessageId = crypto.randomUUID();
-      const { error: asstErr } = await supabaseAdmin.from('chat_messages').insert({
+      const { error: asstErr } = await supabaseAdmin.from('chat_messages').insert(answerRow({
         id: assistantMessageId,
-        conversation_id: conversationId,
-        user_id: BOT_PROFILE_ID,
-        role: 'assistant',
+        conversationId,
+        userId: BOT_PROFILE_ID,
         content: outcome.completion.content.trim(), // as posted (completionOutcome trims)
-        ...answerColumns(outcome.completion),
-      });
+        completion: outcome.completion,
+      }));
       if (asstErr) {
         Sentry.captureException(new Error('YouTube: failed to save assistant message'), {
           tags: { feature: 'youtube-bot', subsystem: 'persist-chat' },

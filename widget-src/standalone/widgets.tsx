@@ -15,6 +15,7 @@ import '../src/widgets/widgets.css';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
+import { WIDGET_BLOCK_SELECTOR, resolveNextLabel, resolveNextUrl, resolveWidgetTopic } from '../src/lib/host-page';
 import { initRoadmapStore } from '../src/lib/roadmap-data';
 import { widgetFor } from '../src/widgets/router';
 import { boot } from './boot';
@@ -31,8 +32,8 @@ export async function startWidgets(doc: Document = document): Promise<void> {
   const page = window as unknown as Record<symbol, boolean | undefined>;
   if (page[STARTED]) return;
   // The blocks this build knows, in page order, each with its widget.
-  const blocks = [...doc.querySelectorAll<HTMLElement>('.hr-widget[data-widget]')]
-    .flatMap((el) => { const Widget = widgetFor(el.dataset.widget); return Widget ? [{ el, Widget }] : []; });
+  const blocks = [...doc.querySelectorAll<HTMLElement>(WIDGET_BLOCK_SELECTOR)]
+    .flatMap((el) => { const Widget = widgetFor(resolveWidgetTopic(el)); return Widget ? [{ el, Widget }] : []; });
   if (blocks.length === 0) return;
   page[STARTED] = true;
   const mounts = blocks.map(({ el, Widget }) => ({ el, Widget, root: createRoot(el) }));
@@ -50,7 +51,7 @@ export async function startWidgets(doc: Document = document): Promise<void> {
     root.render(
       <React.StrictMode>
         <ErrorBoundary feature="single-topic-widget" fallback={failure(new Error('render'))}>
-          <Widget nextUrl={el.dataset.nextUrl} nextLabel={el.dataset.nextLabel} />
+          <Widget nextUrl={resolveNextUrl(el)} nextLabel={resolveNextLabel(el)} />
         </ErrorBoundary>
       </React.StrictMode>,
     );

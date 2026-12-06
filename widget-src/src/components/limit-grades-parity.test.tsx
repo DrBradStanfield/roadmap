@@ -85,19 +85,19 @@ type Case = [string, Person, Array<[string, number, Comparator | undefined]>, st
 
 describe('web and iPhone grade a limit alike, with the same note (US-12 AC21)', () => {
   it.each<Case>([
-    ['LDL "< 3": open', ADULT_MAN, [['ldl', 3, '<']], 'ldl', 'LDL Cholesterol', null, true],
-    ['LDL "> 5": certainly high', ADULT_MAN, [['ldl', 5, '>']], 'ldl', 'LDL Cholesterol', 'bad', false],
+    ['LDL "< 3": open', ADULT_MAN, [['ldl', 3, '<']], 'ldl', 'LDL cholesterol', null, true],
+    ['LDL "> 5": certainly high', ADULT_MAN, [['ldl', 5, '>']], 'ldl', 'LDL cholesterol', 'bad', false],
     ['weight "> 100": certainly far over the 78 kg ideal', ADULT_MAN, [['weight', 100, '>']], 'weight', 'Weight', 'bad', false],
     ['weight "> 78": open', ADULT_MAN, [['weight', 78, '>']], 'weight', 'Weight', null, true],
     ['weight "≥ 83.5": certainly past 83 kg', ADULT_MAN, [['weight', 83.5, '>=']], 'weight', 'Weight', 'bad', false],
     ['waist "< 85": certainly under the healthy line', ADULT_MAN, [['waist', 85, '<']], 'waist', 'Waist', 'ok', false],
     ['waist "< 95": open', ADULT_MAN, [['waist', 95, '<']], 'waist', 'Waist', null, true],
-    ['blood pressure "< 125/78": open', ADULT_MAN, [['systolic_bp', 125, '<'], ['diastolic_bp', 78, undefined]], 'blood_pressure', 'Blood Pressure', null, true],
-    ['blood pressure "< 110/< 70": certainly on target', ADULT_MAN, [['systolic_bp', 110, '<'], ['diastolic_bp', 70, '<']], 'blood_pressure', 'Blood Pressure', 'ok', false],
-    ['blood pressure "≤ 110/≤ 70": certainly on target', ADULT_MAN, [['systolic_bp', 110, '<='], ['diastolic_bp', 70, '<=']], 'blood_pressure', 'Blood Pressure', 'ok', false],
-    ['blood pressure "> 160/< 90": certainly high whatever the diastolic', ADULT_MAN, [['systolic_bp', 160, '>'], ['diastolic_bp', 90, '<']], 'blood_pressure', 'Blood Pressure', 'bad', false],
+    ['blood pressure "< 125/78": open', ADULT_MAN, [['systolic_bp', 125, '<'], ['diastolic_bp', 78, undefined]], 'blood_pressure', 'Blood pressure', null, true],
+    ['blood pressure "< 110/< 70": certainly on target', ADULT_MAN, [['systolic_bp', 110, '<'], ['diastolic_bp', 70, '<']], 'blood_pressure', 'Blood pressure', 'ok', false],
+    ['blood pressure "≤ 110/≤ 70": certainly on target', ADULT_MAN, [['systolic_bp', 110, '<='], ['diastolic_bp', 70, '<=']], 'blood_pressure', 'Blood pressure', 'ok', false],
+    ['blood pressure "> 160/< 90": certainly high whatever the diastolic', ADULT_MAN, [['systolic_bp', 160, '>'], ['diastolic_bp', 90, '<']], 'blood_pressure', 'Blood pressure', 'bad', false],
     ['a known minor\'s weight "> 100": no adult line, no note', { sex: 'male', birthYear: 2015 }, [['weight', 100, '>']], 'weight', 'Weight', null, false],
-    ['a known minor\'s blood pressure "< 110/< 70": no adult line, no note', { sex: 'male', birthYear: 2015 }, [['systolic_bp', 110, '<'], ['diastolic_bp', 70, '<']], 'blood_pressure', 'Blood Pressure', null, false],
+    ['a known minor\'s blood pressure "< 110/< 70": no adult line, no note', { sex: 'male', birthYear: 2015 }, [['systolic_bp', 110, '<'], ['diastolic_bp', 70, '<']], 'blood_pressure', 'Blood pressure', null, false],
     ['no sex, so no ideal weight: weight "> 100" has no grade and no note', { birthYear: 1970 }, [['weight', 100, '>']], 'weight', 'Weight', null, false],
   ])('%s', (_name, person, values, metric, label, grade, note) => {
     const { web, engine } = both(person, values, metric, label);

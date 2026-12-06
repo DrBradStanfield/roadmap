@@ -27,25 +27,31 @@ Drag-and-drop lab report upload with automatic extraction. The LLM reads the rep
 The upload feature is split across two bundles to avoid bloating the initial page load:
 
 ```
-health-tool.js   — Main widget. Contains upload UI (modal, review table).
-                   Shares React instance, design tokens, existing components.
+health-plan-v2.js — The tool's entry. Holds the upload controls and the page's
+                   one load state for the upload code (lib/upload-loader.ts).
 
-health-upload.js — Processing bundle. Contains pdfjs-dist + JSZip + image resize.
-                   Loaded on-demand when the user clicks "Upload your lab results".
-                   No React, no UI — pure processing functions only.
-                   Exposes window.HealthUpload API.
+health-plan-v2-UploadModal.js — The upload window's lazy chunk: the modal, the
+                   review list, the flow (useUploadFlow) and the engine
+                   (upload-entry.ts: JSZip, image resize, .docx text, the shared
+                   Save and review). Shares the entry's React and modules.
+
+health-plan-v2-pdf-extract.js — The upload chunk's own lazy chunk: pdfjs-dist and
+                   the inlined pdf.js worker (about 1.7 MB). Fetched only when a
+                   pick holds a PDF or a ZIP (US-12 AC33).
 ```
 
-**Why two bundles?** One bundle would make every visitor pay ~400KB on initial load for a feature most won't use; putting the UI in the upload bundle would need a second copy of React, since Vite IIFE bundles can't share modules across entry points. Dynamic import isn't an option either — IIFE format has no code splitting, and Shopify theme extensions give us no control over import maps. A separate IIFE exposing `window.HealthUpload` is the simplest thing that works.
+On Pages the same chunks carry hashed names (`assets/UploadModal-<hash>.js`, `assets/pdf-extract-<hash>.js`).
 
-**Script loading**: The Shopify CDN URL for `health-upload.js` is passed via `data-upload-url` attribute on `#health-tool-root` in `app-block.liquid`. The widget reads this attribute and injects a `<script>` tag on demand. A promise cache (`loadPromiseRef`) prevents duplicate script injection if the user opens the modal multiple times.
+**Why a lazy chunk?** Most visitors never upload, so the window and its engine stay out of the entry. Until US-12 AC34 they were a separate build (`health-upload.js`, read through `window.HealthUpload`) that downloaded again about 180 KB the entry already had (zod, the lab catalogue, shared health-core). As a chunk of the tool's own ES build it shares the entry's modules: the tool page loads less and a first upload fetches less.
+
+**Loading** (US-12 AC34): a pointer, focus or touch on an upload control ("Upload labs", "Upload your lab results") starts the one load (`UPLOAD_INTENT`). A press opens the window at once once loaded; before that it opens the window's frame at once (`UploadShell`: the title, "Preparing upload..." and Cancel, as the window drew while its old bundle loaded), and the window takes its place when the code lands. Cancel, Escape or × closes the frame and gives the focus back; the load carries on, and the next press opens the window once the code has landed (the frame again while it loads). One state for the page (`lib/upload-load.ts`, a pure `transition`). A failed load a press asked for is reported once (one Sentry report, one `upload_extract_failed`), and shown in the frame (`REFUSED_TEXT.server`) if it is still open; a hover's prefetch fails silently. The next press asks again under `?retry=<n>` (`upload-import.ts`, `retryUrl`). Leaving the page closes the frame and forgets the press, so a late failure reports nothing. A pick that holds a PDF or a ZIP then fetches the PDF chunk (`loadPdfReader`) before anything is read or sent; one that will not load refuses the run then, as the server's fault (US-12 AC33). Each chunk imports only the entry, by its plain name, and the PDF chunk imports nothing, so each can load again on its own. The window's rules stay in the one stylesheet (`cssCodeSplit: false`).
 
 ### Data Flow
 
 ```
 User drops file(s) or ZIP
   ↓
-health-upload.js extracts text/images from PDF (client-side, pdfjs-dist)
+the upload chunk extracts text/images from PDF (client-side, pdfjs-dist, in its lazy PDF chunk)
   ↓
 POST extracted content through the Shopify app proxy to api.lab-import-v2
   (BYOK build: browser → api.anthropic.com direct)
@@ -133,7 +139,7 @@ Health data must never be auto-saved without explicit user confirmation. The rev
 1. **Target metrics** with aliases — e.g. LDL can appear as "LDL", "LDL-C", "LDL Cholesterol", "Low Density Lipoprotein"
 2. **Disambiguation rules** to avoid common extraction errors:
    - Extract ACTUAL measured values; a printed reference range goes in `referenceLow`/`referenceHigh`
-   - Units exactly as printed (beside the result, else the row's own range, else the column header), never converted, empty when none is printed (US-21 AC7)
+   - Units exactly as printed (beside the result, else the row's own range, else the column header), never converted, empty when none is printed (US-21 AC7); a text page that holds TABs is read as one printed row per line, a TAB between columns, a column's header above the first row or on an earlier page (US-12 AC35, its own line after the numbered rules)
    - The most recent previous-results column is extracted (older ones ignored), each value with `recordedAt`: its day when printed as a full day (US-12 AC12), else "undated" for a month only or no date, and the review asks the user its day (AC14; sent only to a widget whose request carries both `ownDates: true` and `undatedPrev: true`). The connector's `import_documents` leaves those values out until the MCP 1.0.2 review ends (US-35 AC5)
    - Use COLLECTION/SAMPLE date, not report/print date
    - For ambiguous date formats (03/04/2026): prefer DD/MM/YYYY for non-US labs, MM/DD/YYYY for US
@@ -170,8 +176,8 @@ Health data must never be auto-saved without explicit user confirmation. The rev
 
 1. Load PDF via `pdfjsLib.getDocument()`
 2. For each page, up to `IMPORT_LIMITS.websitePdfPages` (20). A longer PDF returns `truncated: true`, and the upload names it (US-12 AC9):
-   - Extract text via `page.getTextContent()` → join text items
-   - If meaningful text found (`TEXT_THRESHOLD` = 50 chars): send as `{ type: "text" }` — cheaper LLM call
+   - Extract text runs via `page.getTextContent()`. Text or scan is decided on the runs joined by spaces, as before
+   - If meaningful text found (`TEXT_THRESHOLD` = 50 chars): send as `{ type: "text" }` — cheaper LLM call. Since US-12 AC35 the text keeps the page's rows and columns: health-core `pdf-layout.ts` (handed in through `pdf-read-rules.ts`, so the chunk imports nothing) puts each printed line on its own line with a TAB between columns. The rule that bounds it: the text is today's text (the runs joined by spaces, in the PDF's stream order) with some spaces turned into line breaks or TABs, and nothing else. Each line must be runs that sit next to each other in the stream, in stream order, and the lines come out in stream order, so what sits beside what is exactly as today. Whitespace inside and between runs collapses to one space, and blank runs carry no text. A page where any line is not, or a page that is not clean (a run leaning more than 0.3°, runs in more than one direction, a run with no width, height or position), goes as today's text. So a page stored column by column, and side-by-side panels stored one after the other, still go as today's text
    - If text layer is empty/sparse (scanned PDF): render to canvas at 1.5x scale → JPEG base64 (quality 0.8) → send as `{ type: "image" }` — vision LLM call
 3. Canvas memory cleanup: set `canvas.width = 0; canvas.height = 0` after `toDataURL()`
 
@@ -415,7 +421,7 @@ Key mechanics:
 - `widget-src/src/lib/byok-upload.ts` — **BYOK transport** for the GitHub Pages / self-host build (`vite.config.standalone.ts` redirects upload-api → byok-upload): the browser calls api.anthropic.com directly with the user's own key (`hr_anthropic_key`, shared with the BYOK chat). No key → the shared upload state refuses the run (`runRefused`, reason `noKey`) and the modal shows the "connect your key" message (health-core `KEY_TEXT.missing`). Each file is one direct call, 5 at a time, as on the Shopify build; a 429 from the person's key fails that file only (`keyRateLimit`), never the run.
 - Prompt + response schema + unit resolution live in **`packages/health-core/src/lab-extraction.ts`**, imported by BOTH transports — single source, they can never drift. This ships the prompt in the public Pages bundle: Brad accepted that 2026-06-10 (mechanical value extraction, not clinical IP — the algorithm doc never leaves the server).
 
-The `health-upload.js` extraction bundle (pdf.js/JSZip — transport-independent) builds into the Pages site too (`PAGES_BUILD=1`, no public sourcemap).
+The upload chunk and its PDF chunk (pdf.js/JSZip — transport-independent) build into the Pages site too, as chunks of its entry.
 
 ### 3. Anthropic integration notes
 

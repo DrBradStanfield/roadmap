@@ -25,14 +25,15 @@ struct SupplementsSection: View {
             }
             Button { adding = true } label: { Label("Add another supplement", systemImage: "plus.circle.fill") }
         }
-        .sheet(item: $editing) { row in
+        // Both sheets save, so their close also asks for a due backup offer (S65).
+        .sheet(item: $editing, closeAsksOffer: true) { row in
             SupplementSheet(row: row, units: supplements.units) { edit in
                 saved(await store.apply(.form(edit)))
             }
             .presentationDetents([.medium, .large])
         }
-        .sheet(isPresented: $adding) {
-            AddSupplementSheet(choices: supplements.choices) { edit in saved(await store.apply(.form(edit))) }
+        .sheet(isPresented: $adding, closeAsksOffer: true) {
+            AddSupplementSheet(choices: supplements.choices, taken: supplements.takenNames ?? []) { edit in saved(await store.apply(.form(edit))) }
         }
         .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
 

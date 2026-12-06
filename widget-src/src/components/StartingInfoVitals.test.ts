@@ -175,9 +175,10 @@ describe('vitalsCellsOf', () => {
     ]);
   });
 
-  it('never saves half a BP pair, or one mid-typed', () => {
-    expect(vitalsCellsOf({ sys: '128' }, si)).toEqual([{ keys: ['sys', 'dia'], values: null }]);
-    expect(vitalsCellsOf({ dia: '82' }, si)).toEqual([{ keys: ['sys', 'dia'], values: null }]);
+  it('never saves half a BP pair, or one mid-typed; a lone half in range is marked lone (US-02 AC17)', () => {
+    expect(vitalsCellsOf({ sys: '128' }, si)).toEqual([{ keys: ['sys', 'dia'], values: null, lone: true }]);
+    expect(vitalsCellsOf({ dia: '82' }, si)).toEqual([{ keys: ['sys', 'dia'], values: null, lone: true }]);
+    expect(vitalsCellsOf({ sys: '6' }, si)).toEqual([{ keys: ['sys', 'dia'], values: null }]);
     expect(vitalsCellsOf({ sys: '128', dia: '8' }, si)).toEqual([{ keys: ['sys', 'dia'], values: null }]);
   });
 

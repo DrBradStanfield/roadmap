@@ -66,7 +66,7 @@ it('bounds aggregate waiting at ten behind three active calls, then recovers aft
   // Rejection does not reserve a waiting slot, even when sending the refusal fails.
   const refused = message('refused'); refused.reply.mockRejectedValue(new Error('synthetic send failure'));
   send(refused); await settle();
-  const result = { content: 'Synthetic answer', usage: {}, isFallback: false, routerResult: null,
+  const result = { content: 'Synthetic answer', usage: {}, isFallback: false, turn: { current: '', recent: [] }, routerResult: null,
     classifier: { classification: 'SKIP', routerSkipped: true } };
   held[0].reject(new Error('synthetic provider failure'));
   held[1].resolve(result); held[2].resolve(result); await settle();

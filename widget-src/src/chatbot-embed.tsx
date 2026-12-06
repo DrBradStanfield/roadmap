@@ -1,20 +1,22 @@
 /**
- * Embedded chatbot widget — IIFE entry point.
- * Mounted as a section block (target: "section") anywhere on the storefront.
+ * Embedded chatbot widget, in the chat bundle's lazy chunk (US-15 AC98).
+ * A section block (target: "section") anywhere on the storefront.
  * Syncs live with the FAB and inline ChatSection via BroadcastChannel.
  * Like site-chat.tsx, it sends the cached record as context, and the server
  * stores the question, the reply and a title, blanked after 30 days; a
  * scrubbed copy of a health question is kept with no end date (US-15 AC44).
  */
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { ChatEmbed } from './components/ChatEmbed';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { computeFormStage, type FormStage } from '@roadmap/health-core/mappings';
 import { loadFromLocalStorage, loadGuestInputs, MIRROR_CHANGED_EVENT, MIRROR_KEY } from './lib/storage';
-import { resolveAssistantName, setAssistantName } from './lib/assistant-config';
+import { setAssistantName } from './lib/assistant-config';
+import { resolveAssistantName, resolveLoggedIn } from './lib/host-page';
 import { initSentry } from './lib/sentry';
-import './styles.css';
+import './chat-styles.css';
 
 initSentry();
 
@@ -48,24 +50,17 @@ function ChatEmbedRoot({ isLoggedIn }: { isLoggedIn: boolean }) {
   return <ChatEmbed isLoggedIn={isLoggedIn} guestInputs={loadGuestInputs} muted={formStage < 4} />;
 }
 
-function mount() {
-  const container = document.getElementById('health-chatbot-embed-root');
-  if (!container) return;
-
+/** The panel on its root; chat-loader.ts calls it as soon as the page has one (US-15 AC98). */
+export function mountChatbotEmbed(container: HTMLElement) {
   setAssistantName(resolveAssistantName(container));
 
-  const isLoggedIn = container.dataset.loggedIn === 'true';
+  const isLoggedIn = resolveLoggedIn(container);
 
   const root = createRoot(container);
-  root.render(
+  // flushSync: the panel is in the page when this returns, so the bubble's lift measures the page with it.
+  flushSync(() => root.render(
     <ErrorBoundary>
       <ChatEmbedRoot isLoggedIn={isLoggedIn} />
     </ErrorBoundary>,
-  );
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', mount);
-} else {
-  mount();
+  ));
 }

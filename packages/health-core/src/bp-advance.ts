@@ -12,6 +12,9 @@
  *         the diastolic holds text, so a typed diastolic is never jumped into.
  */
 export type BpAdvance = 'advance' | 'defer' | 'stay';
+/** How long a 'defer' waits before it moves (US-25 AC42): the web's every deferred advance
+ *  (useAutoAdvance) and the iPhone's `SystolicAdvance.pause`, pinned by __fixtures__/shared-constants.json. */
+export const ADVANCE_PAUSE_MS = 800;
 export function bpSysAdvance(typed: string, diastolic = ''): BpAdvance {
   const t = typed.trim();
   if (diastolic !== '' || !/^\d+$/.test(t)) return 'stay';

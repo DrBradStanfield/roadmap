@@ -55,6 +55,7 @@ vi.mock('../hooks/useListSaves', async importOriginal => {
 });
 
 import { HealthTool } from './HealthTool';
+import { loadUploadWindow } from '../testing/upload-window';
 
 type Hide = 'hidden' | 'pagehide';
 /** Every order the browser sends them in. */
@@ -134,7 +135,7 @@ function typeHeight(view: RenderResult, value: string) {
 }
 /** The saved LDL clicked open and retyped; `leave` blurs it, so its click-away save is asked for. */
 function retypeLdl(view: RenderResult, value: string, { leave }: { leave: boolean }): HTMLInputElement {
-  const ldl = row(bloodMatrix(view), 'LDL Cholesterol');
+  const ldl = row(bloodMatrix(view), 'LDL cholesterol');
   fireEvent.click(ldl.querySelector('.bt-cell-clickable')!);
   const editor = ldl.querySelector('.bt-cell-correcting input') as HTMLInputElement;
   fireEvent.change(editor, { target: { value } });
@@ -159,6 +160,9 @@ function hide<T>(sequence: Hide[], look: () => T): T[] {
   return seen;
 }
 const hiddenEvents = (sequence: Hide[]) => sequence.filter(e => e === 'hidden').length;
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe.each(SEQUENCES.map(sequence => ({ label: name(sequence), sequence })))('H92 pins: the page hides ($label)', ({ sequence }) => {
   it(`US-01 AC4: a height typed and not left is on disk after the first event; the next writes nothing`, async () => {
@@ -185,7 +189,7 @@ describe.each(SEQUENCES.map(sequence => ({ label: name(sequence), sequence })))(
     const editor = retypeLdl(view, '3.4', { leave: false });
     const seen = hide(sequence, () => activeValues('ldl'));
     expect(seen).toEqual(sequence.map(() => [3.0]));
-    expect(row(bloodMatrix(view), 'LDL Cholesterol').querySelector('.bt-cell-correcting input')).toBe(editor);
+    expect(row(bloodMatrix(view), 'LDL cholesterol').querySelector('.bt-cell-correcting input')).toBe(editor);
   });
 
   it(`US-01 AC4 + US-04 AC1: a typed height and an editor's click-away save both reach disk from one hide`, async () => {
@@ -198,7 +202,7 @@ describe.each(SEQUENCES.map(sequence => ({ label: name(sequence), sequence })))(
 
   it(`US-03 AC5: an open blood-pressure draft stays on the device; the record is not written`, async () => {
     const view = await page();
-    const bp = row(vitalsMatrix(view), 'Blood Pressure');
+    const bp = row(vitalsMatrix(view), 'Blood pressure');
     typeInto(bp.querySelector('.bt-cell-draft input[aria-label="Systolic blood pressure"]') as HTMLInputElement, '120');
     typeInto(bp.querySelector('.bt-cell-draft input[aria-label="Diastolic blood pressure"]') as HTMLInputElement, '80');
     const before = writes.mock.calls.length;
@@ -210,7 +214,7 @@ describe.each(SEQUENCES.map(sequence => ({ label: name(sequence), sequence })))(
 
   it(`US-03 AC5: a hide while an upload's start is still saving the drafts loses nothing and writes the value once`, async () => {
     const view = await page();
-    typeInto(row(vitalsMatrix(view), 'Waist Circumference').querySelector('.bt-cell-draft input') as HTMLInputElement, '90');
+    typeInto(row(vitalsMatrix(view), 'Waist').querySelector('.bt-cell-draft input') as HTMLInputElement, '90');
     typeHeight(view, '182');
     let started!: Promise<void>;
     act(() => { started = upload.onStart!(); }); // the drafts' commits begin, not awaited

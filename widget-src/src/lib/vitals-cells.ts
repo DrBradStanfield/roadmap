@@ -34,12 +34,12 @@ export const FIELD_OF = { weight: 'weightKg', waist: 'waistCm', sys: 'systolicBp
  *  as the cells a commit saves: a weight, a waist, a BP pair committed
  *  together (mmHg is stored as typed). `values` (SI, by metric) is null for a
  *  cell that cannot be saved as it stands: out of range, not a number, or
- *  half a pair. */
+ *  half a pair; `lone` marks a pair with one half typed, in range (US-02 AC17). */
 export function vitalsCellsOf(
   typed: Partial<Record<VitalsKey, string>>,
   unitFor: (metric: 'weight' | 'waist') => UnitSystem,
-): Array<{ keys: VitalsKey[]; values: Record<string, number> | null }> {
-  const cells: Array<{ keys: VitalsKey[]; values: Record<string, number> | null }> = [];
+): Array<{ keys: VitalsKey[]; values: Record<string, number> | null; lone?: boolean }> {
+  const cells: Array<{ keys: VitalsKey[]; values: Record<string, number> | null; lone?: boolean }> = [];
   for (const metric of ['weight', 'waist'] as const) {
     const text = typed[metric];
     if (!text) continue;
@@ -50,7 +50,9 @@ export function vitalsCellsOf(
   const { sys = '', dia = '' } = typed;
   if (sys || dia) {
     const ok = bpPairReady(sys, dia);
-    cells.push({ keys: ['sys', 'dia'], values: ok ? { systolic_bp: parseLocalisedNumber(sys)!, diastolic_bp: parseLocalisedNumber(dia)! } : null });
+    // One half typed, and in range: its own error, if any, is said first.
+    const lone = (!sys || !dia) && !validateTypedValue(sys ? 'systolic_bp' : 'diastolic_bp', sys || dia, 'si').error;
+    cells.push({ keys: ['sys', 'dia'], values: ok ? { systolic_bp: parseLocalisedNumber(sys)!, diastolic_bp: parseLocalisedNumber(dia)! } : null, ...(lone ? { lone } : {}) });
   }
   return cells;
 }

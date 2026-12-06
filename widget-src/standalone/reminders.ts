@@ -69,7 +69,7 @@ export function clearAutoEnrolBlock(): void {
  *  answers by showing a one-time typed field — never a silent enrolment. */
 export class ReminderEmailNeeded extends Error {
   constructor() {
-    super('We could not read the email on your cloud account — type the address reminders should go to.');
+    super('We could not read the email address on your cloud storage account. Type the address reminders should go to.');
     this.name = 'ReminderEmailNeeded';
   }
 }
@@ -128,6 +128,8 @@ function noReminderLane(backend: never): never {
  * whose storage is blocked.
  */
 let switchHoldsOldToken = false;
+/** Tests only: a fresh page load, without re-importing the module. */
+export function resetSwitchHoldForTests(): void { switchHoldsOldToken = false; }
 const SWITCH_CANCELLED_KEY = 'hr_reminders_switch_cancelled';
 
 /** The stored object as it was read: absent both times, or the same token's
@@ -174,7 +176,7 @@ export async function optInToReminders(
   backend: Backend,
   { marketingEmail, email, silent }: { marketingEmail?: string; email?: string; silent?: { from: FileReminderOptIn | undefined; retired?: ReminderTokenRow } } = {},
 ): Promise<OptInResult> {
-  if (!remindersSupported(backend)) throw new Error('Reminders need a connected cloud account.');
+  if (!remindersSupported(backend)) throw new Error('Reminders need connected cloud storage.');
   // US-07 AC6: the plan is built for adults, and so are its reminders.
   if (isKnownMinorNow()) throw new Error('Check-up reminders are for adults aged 18 and over.');
   // The record this enrolment was asked for: a reply landing after an erase

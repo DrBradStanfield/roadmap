@@ -1,0 +1,346 @@
+{
+ "differ": {},
+ "same": {
+  "basis": {
+   "screeningAge": 17,
+   "weightMedTrigger": {
+    "on": false,
+    "reasons": []
+   },
+   "lipidMarker": null
+  },
+  "dropped": [],
+  "forms.medications": [
+   {
+    "id": "lipid-medications",
+    "title": "Your cholesterol medications",
+    "intro": "Are you currently taking any cholesterol medications? Recording these helps track your health over time. Discuss any you take with your doctor.",
+    "groups": [
+     {
+      "id": "statin",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "statin",
+        "label": "Statin",
+        "options": [
+         {
+          "value": "none",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "atorvastatin",
+          "label": "Atorvastatin"
+         },
+         {
+          "value": "pitavastatin",
+          "label": "Pitavastatin"
+         },
+         {
+          "value": "pravastatin",
+          "label": "Pravastatin"
+         },
+         {
+          "value": "rosuvastatin",
+          "label": "Rosuvastatin"
+         },
+         {
+          "value": "simvastatin",
+          "label": "Simvastatin"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "none"
+       }
+      ]
+     },
+     {
+      "id": "ezetimibe",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "ezetimibe",
+        "label": "On Ezetimibe 10mg?",
+        "options": [
+         {
+          "value": "not_yet",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "yes",
+          "label": "Yes"
+         },
+         {
+          "value": "no",
+          "label": "No"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "not_yet"
+       }
+      ]
+     },
+     {
+      "id": "bempedoic_acid",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "bempedoic_acid",
+        "label": "Bempedoic acid",
+        "options": [
+         {
+          "value": "not_yet",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "bempedoic_acid",
+          "label": "Bempedoic acid (Nexletol)"
+         },
+         {
+          "value": "bempedoic_acid_ezetimibe",
+          "label": "Bempedoic acid with Ezetimibe (Nexlizet)"
+         },
+         {
+          "value": "none",
+          "label": "Not taking"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "not_yet"
+       }
+      ]
+     },
+     {
+      "id": "pcsk9i",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "pcsk9i",
+        "label": "On a PCSK9 inhibitor?",
+        "options": [
+         {
+          "value": "not_yet",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "yes",
+          "label": "Yes"
+         },
+         {
+          "value": "no",
+          "label": "No"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "not_yet"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "weight-medications",
+    "title": "Your weight & diabetes medications",
+    "intro": "Are you currently taking any weight or diabetes medications? Recording these helps track your health over time. Discuss any you take with your doctor.",
+    "groups": [
+     {
+      "id": "glp1",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "glp1",
+        "label": "GLP-1 Medication",
+        "options": [
+         {
+          "value": "none",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "tirzepatide",
+          "label": "Tirzepatide (Mounjaro/Zepbound)"
+         },
+         {
+          "value": "semaglutide_injection",
+          "label": "Semaglutide injection (Ozempic/Wegovy)"
+         },
+         {
+          "value": "semaglutide_oral",
+          "label": "Semaglutide oral (Rybelsus)"
+         },
+         {
+          "value": "dulaglutide",
+          "label": "Dulaglutide (Trulicity)"
+         },
+         {
+          "value": "other",
+          "label": "Other GLP-1"
+         },
+         {
+          "value": "no",
+          "label": "No"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "none"
+       }
+      ]
+     },
+     {
+      "id": "sglt2i",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "sglt2i",
+        "label": "SGLT2 Inhibitor",
+        "options": [
+         {
+          "value": "none",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "empagliflozin",
+          "label": "Empagliflozin (Jardiance)"
+         },
+         {
+          "value": "dapagliflozin",
+          "label": "Dapagliflozin (Farxiga)"
+         },
+         {
+          "value": "canagliflozin",
+          "label": "Canagliflozin (Invokana)"
+         },
+         {
+          "value": "no",
+          "label": "No"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "none"
+       }
+      ]
+     },
+     {
+      "id": "metformin",
+      "title": "",
+      "notes": [],
+      "fields": [
+       {
+        "kind": "choice",
+        "key": "metformin",
+        "label": "Metformin",
+        "options": [
+         {
+          "value": "none",
+          "label": "Haven't tried yet"
+         },
+         {
+          "value": "ir_500",
+          "label": "IR 500mg/day"
+         },
+         {
+          "value": "ir_1000",
+          "label": "IR 1000mg/day"
+         },
+         {
+          "value": "ir_1500",
+          "label": "IR 1500mg/day"
+         },
+         {
+          "value": "ir_2000",
+          "label": "IR 2000mg/day"
+         },
+         {
+          "value": "xr_500",
+          "label": "XR 500mg/day"
+         },
+         {
+          "value": "xr_1000",
+          "label": "XR 1000mg/day"
+         },
+         {
+          "value": "xr_1500",
+          "label": "XR 1500mg/day"
+         },
+         {
+          "value": "xr_2000",
+          "label": "XR 2000mg/day"
+         },
+         {
+          "value": "no",
+          "label": "No"
+         },
+         {
+          "value": "not_tolerated",
+          "label": "Not tolerated"
+         }
+        ],
+        "value": "none"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "forms.screeningNote": "No screening questions apply at your age and sex yet.",
+  "forms.screenings": [],
+  "inputs.birthMonth": 12,
+  "inputs.birthYear": 2008,
+  "inputs.heightCm": 175,
+  "inputs.ldlC": 4,
+  "inputs.sex": "male",
+  "inputs.unitSystem": "si",
+  "inputs.weightKg": 70,
+  "plan": "made",
+  "pressureOrder": false,
+  "results.age": 17,
+  "results.bmi": 22.9,
+  "results.bmiCategory": "Normal",
+  "results.heightCm": 175,
+  "results.idealBodyWeight": 73.8,
+  "results.knownMinor": true,
+  "results.ldlC": 4,
+  "results.proteinTarget": 89,
+  "suggestions": [
+   {
+    "order": 0,
+    "id": "adults-only",
+    "priority": "info",
+    "category": "general",
+    "title": "This plan is built for adults",
+    "description": "The suggestions here, including medicines to discuss with a doctor, are designed for people aged 18 and over. For anyone younger, talk with their doctor."
+   }
+  ]
+ },
+ "webFieldErrors": null,
+ "engineError": null
+}

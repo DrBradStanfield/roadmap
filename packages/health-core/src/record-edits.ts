@@ -30,22 +30,23 @@
  * screening op — those are last-write-wins current state, which a second
  * writer can only edit safely with the lamport discipline this does not take on.
  */
-import {
-  canonicalLabRow, canonicalLabValue, correctionOffScale, type CountFault, displayLabUnit, foldName, labCountFault, type LabCatalogEntry, LAB_PLAUSIBLE_RANGES, labPlausibleBound,
-  labNameForUnit, labSlotKey, looseFold, labUnitRefusal, normalizeLabUnit, resolveLabCatalogEntry, type StoredLabRow,
-} from './lab-catalog';
+import { canonicalLabRow, canonicalLabValue, correctionOffScale, type CountFault, displayLabUnit, foldName, labCountFault, type LabCatalogEntry, LAB_PLAUSIBLE_RANGES,
+  labPlausibleBound, labNameForUnit, labSlotKey, looseFold, labUnitRefusal, normalizeLabUnit, resolveLabCatalogEntry, type StoredLabRow } from './lab-catalog';
 import { bloodTestKeyOf, coreStored, createCoreRow, isActive, isBloodTestKey, isCoreRow, labRowSlot } from './blood-tests';
 import { bulkRowTarget, outcomeLog, type BulkRowOutcome } from './bulk-row-target';
 import { METRIC_TO_FIELD } from './mappings';
 import { resolveCoreMetricName } from './lab-extraction';
 import { dayOf, latestStamp, localDay, rootIdOf } from './merge';
+import { slotKeeps } from './merge-rows';
 import { isCalendarDay, isClinicalDay } from './measurement-history';
 import { CORE_BLOOD_UNITS, createLabValue, createMeasurement, recordSchemaVersion, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
-import { canonicalToReported, reportedToCanonical, UNIT_DEFS, type MetricType } from './units';
+import { UNIT_DEFS, type MetricType } from './units';
+import { canonicalToReported, reportedToCanonical } from './units-reported';
 import { comparatorOf, type Comparator } from './lab-limits';
 import { formatLabValue, LAB_DAY_REFUSAL, labNumberText, labUnitRefusalLine, savedLabText } from './lab-series';
-import { withEffectiveComparator } from './readable-rows';
-import { healthInputSchema, type MeasurementSource, METRIC_TYPES, PRESSURE_ORDER, pressureInverted } from './validation';
+import { asText, withEffectiveComparator } from './readable-rows';
+import { healthInputSchema, type MeasurementSource, METRIC_TYPES } from './validation';
+import { OTHER_HALF, pressureAppendFault, pressureDayFaults, pressureFault } from './pressure-halves';
 import type { MEASUREMENT_REFUSAL_REASONS } from './product-events';
 
 /**
@@ -276,26 +277,6 @@ export function measurementValueFault(metricType: string, value: number): EditRe
   return reject('out-of-range', parsed.error?.issues[0]?.message ?? 'Value out of range');
 }
 
-/** A Map, not an object: a metric named `__proto__` or `toString` must not find a half. */
-const OTHER_HALF = new Map([['systolic_bp', 'diastolic_bp'], ['diastolic_bp', 'systolic_bp']]);
-/** A one-half refusal says how to change both numbers without passing through an inverted pair. */
-export const PRESSURE_ORDER_HALF = `${PRESSURE_ORDER} To change both numbers, change the bottom number first when lowering them, and the top number first when raising them.`;
-
-/**
- * US-02 AC8 for one half written on `day`: refused when it would leave the
- * day's active pair inverted. A day already inverted (saved before the rule,
- * or made by a merge of two devices' corrections) is not refused, so it can be
- * fixed one half at a time.
- */
-function pressureFault(file: RoadmapFile, metricType: string, value: number, day: string): EditRejection | null {
-  const other = OTHER_HALF.get(metricType);
-  if (!other) return null;
-  const otherValue = findActiveInSlot(file, 'measurement', other, day)?.value;
-  const inverted = (own: number | undefined) => (metricType === 'systolic_bp' ? pressureInverted(own, otherValue) : pressureInverted(otherValue, own));
-  const before = findActiveInSlot(file, 'measurement', metricType, day)?.value;
-  return inverted(value) && !inverted(before) ? reject('out-of-range', PRESSURE_ORDER_HALF) : null;
-}
-
 /**
  * The file with this row appended and `meta.updatedAt` moved to the write
  * clock — rule 6. Forward ONLY, like `mergeFiles` (merge.ts): `meta.updatedAt`
@@ -345,10 +326,11 @@ export function slotOfRow(row: FileMeasurement | FileLabValue, day = dayOf(row.r
   return `${slotBase(row)}@${day}`;
 }
 
-/** Every active row (a legacy row with no status is active) by its slot — one pass, for a writer with many rows to place. */
+/** Every active row (a legacy row with no status is active) by its slot — one pass, for a writer with many rows to place.
+ *  A slot holding two is the row merge keeps (`slotKeeps`, US-07 AC30). */
 export function slotIndex(file: RoadmapFile): Map<string, FileMeasurement | FileLabValue> {
   const index = new Map<string, FileMeasurement | FileLabValue>();
-  for (const row of [...file.measurements, ...file.labValues]) if (isActive(row)) index.set(slotOfRow(row), row);
+  for (const row of [...file.measurements, ...file.labValues]) if (isActive(row)) index.set(slotOfRow(row), slotKeeps(index.get(slotOfRow(row)), row));
   return index;
 }
 
@@ -359,7 +341,7 @@ export function slotIndex(file: RoadmapFile): Map<string, FileMeasurement | File
  */
 export function findActiveInSlot(file: RoadmapFile, kind: SlotKind, metric: string, day: string): FileMeasurement | FileLabValue | undefined {
   const key = slotKey(kind, metric, day);
-  return [...file.measurements, ...file.labValues].find((row) => isActive(row) && slotOfRow(row) === key);
+  return [...file.measurements, ...file.labValues].filter((row) => isActive(row) && slotOfRow(row) === key).reduce<FileMeasurement | FileLabValue | undefined>(slotKeeps, undefined);
 }
 
 /**
@@ -442,8 +424,8 @@ export function placeMeasurement(
     const row = createCoreRow({ id: newId(), metric: metricType, value, recordedAt, createdAt: now, ...(source ? { source } : null) });
     return { ok: true, file: withRow(file, 'labValues', [...file.labValues, row], now), row };
   }
-  const inverted = pressureFault(file, metricType, value, recordedAt);
-  if (inverted) return inverted;
+  const pressure = pressureAppendFault(file, metricType, value, recordedAt);
+  if (pressure) return pressure;
   const row = createMeasurement({ id: newId(), metricType, value, recordedAt, createdAt: now, ...(source ? { source } : null) });
   return { ok: true, file: withRow(file, 'measurements', [...file.measurements, row], now), row };
 }
@@ -653,7 +635,7 @@ export function correctValue(file: RoadmapFile, request: CorrectValueRequest): E
   const labRow = lab as FileLabValue;
   const entry = resolveLabCatalogEntry(labRow.metricName);
   if (request.unit !== undefined && !entry) {
-    return reject('unknown-unit', `${labRow.metricName} is stored in the unit it was reported in (${labRow.unit}) — correct the number only`);
+    return reject('unknown-unit', `${asText(labRow.metricName)} is stored in the unit it was reported in (${asText(labRow.unit)}) — correct the number only`);
   }
   // A corrected number is typed too, so it meets the add's plausible range (US-21 AC26), in the
   // person's words; checked first, as `toStoredLab` would refuse it without the full stop.
@@ -925,14 +907,15 @@ export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string
   const labValues = [...file.labValues];
   const saved: Array<FileMeasurement | FileLabValue> = [];
   let skippedDuplicates = 0;
-  const taken = new Set(slotIndex(file).keys());
+  const held = slotIndex(file);
+  const taken = new Set(held.keys());
   // One index per list: a `correctsId` of the other kind must miss, not land on that list's row at the same position.
   const atMeasurement = new Map(measurements.map((m, i) => [m.id, i]));
   const atLab = new Map(labValues.map((l, i) => [l.id, i]));
 
   const refused: BulkAppendResult['refused'] = [];
   const measurementRefusals: MeasurementRefusal[] = [];
-  const inverted = invertedPressureDays(file, rows);
+  const pressure = pressureDayFaults(rows, (metric, day) => held.get(slotKey('measurement', metric, day)), (metric, value) => !measurementValueFault(metric, value));
   const { outcomes, settle } = outcomeLog(() => ({ saved: saved.length, skipped: skippedDuplicates }));
 
   for (const [index, input] of rows.entries()) {
@@ -970,8 +953,9 @@ export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string
           : { index, metricType: metric, reason: 'invalid-value', message: invalid.message });
         continue;
       }
-      if (OTHER_HALF.has(metric) && inverted.has(dayOf(input.recordedAt))) {
-        measurementRefusals.push({ index, metricType: metric, reason: 'out-of-range', message: PRESSURE_ORDER });
+      const pair = OTHER_HALF.has(metric) ? pressure.get(dayOf(input.recordedAt)) : undefined;
+      if (pair) {
+        measurementRefusals.push({ index, metricType: metric, reason: pair.reason, message: pair.message });
         continue;
       }
       makeRow = (recordedAt, correctsId) => (isBloodTestKey(metric)
@@ -1000,30 +984,4 @@ export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string
   if (rows.length) settle();
   const next = saved.length ? stampUpdatedAt({ ...file, measurements, labValues }, now) : file;
   return { file: next, saved, skippedDuplicates, refused, measurementRefusals, outcomes };
-}
-
-/**
- * US-02 AC8 for a batch: the days whose blood pressure the batch would leave
- * inverted, judged on the pair it leaves (a half it writes, else the half the
- * record holds). Every half the batch has for such a day is refused, so an
- * inverted pair is never half saved. A half that would not land (refused for
- * its number, its slot taken, or a stale `correctsId`) leaves the held value
- * in place.
- */
-function invertedPressureDays(file: RoadmapFile, rows: BulkRow[]): Set<string> {
-  const held = slotIndex(file);
-  const heldValue = (metric: string, day: string) => held.get(slotKey('measurement', metric, day))?.value;
-  const landing = new Map<string, Record<string, number>>();
-  for (const row of rows) {
-    if (row.kind !== 'measurement' || !OTHER_HALF.has(row.metricType) || measurementValueFault(row.metricType, row.value)) continue;
-    const day = dayOf(row.recordedAt);
-    const holder = held.get(slotKey('measurement', row.metricType, day));
-    if (row.correctsId ? holder?.id !== row.correctsId : holder) continue;
-    const pair = landing.get(day) ?? {};
-    pair[row.metricType] ??= row.value;
-    landing.set(day, pair);
-  }
-  const days = [...landing].filter(([day, pair]) =>
-    pressureInverted(pair.systolic_bp ?? heldValue('systolic_bp', day), pair.diastolic_bp ?? heldValue('diastolic_bp', day)));
-  return new Set(days.map(([day]) => day));
 }

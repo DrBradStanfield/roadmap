@@ -5,7 +5,7 @@
 import * as Sentry from '@sentry/react-router';
 import { generateTitle } from './chat.server';
 import type { RouterResult } from './chat-router.server';
-import { matchEventRow, matchEventText, answerColumns } from './chat-persist.server';
+import { matchEventRow, matchEventText, answerRow } from './chat-persist.server';
 import { supabaseAdmin } from './supabase-client.server';
 import { DISCORD_BOT_PROFILE_ID, PLATFORM_DISCORD } from './discord-bot-config.server';
 
@@ -42,7 +42,7 @@ interface PersistParams {
   contextRecent: string[];
 }
 
-// Model tag comes from chat.server.ts (through answerColumns) — the single source of truth for which
+// Model tag comes from chat.server.ts (through answerRow) — the single source of truth for which
 // model actually answers. This was a hard-coded 'claude-haiku-4-5-20251001'
 // until 2026-08-07 and did not follow the Sonnet 5 cutover, so every Discord
 // row persisted since then is labelled with the wrong model. Rows created
@@ -100,15 +100,14 @@ export async function persistConversation(p: PersistParams): Promise<void> {
   const assistantMessageId = p.silent ? null : crypto.randomUUID();
   const { error: asstErr } = !assistantMessageId ? { error: null } : await supabaseAdmin
     .from('chat_messages')
-    .insert({
+    .insert(answerRow({
       id: assistantMessageId,
-      conversation_id: conversationId,
-      user_id: DISCORD_BOT_PROFILE_ID,
-      role: 'assistant',
+      conversationId,
+      userId: DISCORD_BOT_PROFILE_ID,
       content: p.assistantContent,
-      ...answerColumns(p),
-      discord_message_id: firstSentId,
-    });
+      completion: p,
+      discordMessageId: firstSentId,
+    }));
   if (asstErr) {
     Sentry.captureException(new Error('Discord: failed to save assistant message'), {
       tags: { platform: PLATFORM_DISCORD },

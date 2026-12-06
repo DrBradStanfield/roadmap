@@ -5,7 +5,7 @@
  * context shows its 140 mg. A dose the person states in chat is kept and shows.
  */
 import { describe, expect, it } from 'vitest';
-import { medicationWrites } from './input-form';
+import { medicationWrites } from './medication-form';
 import { medicationsToInputs, type ApiMedication } from './mappings';
 import { medicationAnnotations, medicationChanges } from './medication-annotations';
 import { buildChatContextJson, chatContextOf } from './chat-context';

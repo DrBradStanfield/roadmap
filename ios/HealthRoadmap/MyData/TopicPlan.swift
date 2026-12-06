@@ -283,6 +283,6 @@ struct DerivedRow {
 
     var latest: MetricHistory.Row { history.rows[0] }
     var previous: String? { history.rows.dropFirst().first?.value }
-    /// The newest seven values, oldest first.
-    var trend: [Double] { history.rows.prefix(7).compactMap(\.number).reversed() }
+    /// The recent values, oldest first, in the engine's window, which the web draws too (US-62 AC43).
+    var trend: [Double] { history.trend ?? [] }
 }

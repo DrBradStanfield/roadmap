@@ -1,7 +1,7 @@
 /**
  * BYOK chat — the standalone (GitHub Pages / self-host) replacement for
  * chat-api.ts, swapped in by the vite resolveId redirect (same mechanism as
- * api.ts → roadmap-data.ts). Identical export surface, different transport:
+ * upload-api.ts → byok-upload.ts). Identical export surface, different transport:
  *
  *   Shopify widget:  browser → app proxy → Fly → Claude (Brad pays, capped)
  *   Standalone:      browser → api.anthropic.com DIRECT with the USER's key
@@ -18,19 +18,21 @@
  * data; for the full cited experience the copy points at drstanfield.com.
  */
 import { buildChatContextJson, MINOR_CHAT_RULE, NO_PLAN_CHAT_RULE, NO_SEX_CHAT_RULE, LIMIT_CHAT_RULE } from '@roadmap/health-core/chat-context';
-import { chatToolsFor, withRoadmapRound, type ChatTurnMessage } from '@roadmap/health-core/run-roadmap';
+import { chatToolsFor } from '@roadmap/health-core/chat-tools';
+import { withRoadmapRound, type ChatTurnMessage } from '@roadmap/health-core/run-roadmap';
 import { MAX_HISTORY_MESSAGES } from '@roadmap/health-core/chat-history';
 import { toolOnlyAck, type ProposedEdit } from '@roadmap/health-core/chat-edits';
 import { modelParams } from '@roadmap/health-core/models';
 import { safeGetItem, safeSetItem, safeRemoveItem } from './storage';
 import * as Sentry from '@sentry/react';
 import { askChatHistory, getChatHistory } from './chat-history-access';
-import { chatAskedUnder, recordEraseIn } from './chat-erase';
+import { chatAskedUnder } from './chat-erase';
+import { askReplyMark, saveExchange } from './chat-history-save';
 import { recordFailure } from './error-diagnostics';
 import { ByokAnthropicError, callAnthropicDirectRaw } from './byok-anthropic';
 // Types come from chat-api.ts, the one home callers compile against. `import
 // type` is erased, so the Shopify transport never enters the Pages bundle.
-import type { ChatDelta, ChatError, ChatGate, ChatListResult, ChatMessage, SendMessageResult } from './chat-api';
+import type { ChatDelta, ChatGate, ChatListResult, ChatMessage, ChatSent, ReplyMark, SendMessageResult } from './chat-api';
 
 // ---------------------------------------------------------------------------
 // API key (this device only)
@@ -146,7 +148,10 @@ export async function sendMessage(
   shownHistory: ChatMessage[] = [],
   _onDelta?: (delta: ChatDelta) => void,
   _canApplyEdits?: boolean,
-): Promise<{ result: SendMessageResult | null; error: ChatError | null }> {
+  // The reply's name: the screen's, so the history file names it alike (US-15 AC89).
+  replyId = `a-${Date.now()}`,
+  markReply: ReplyMark = () => undefined, // asked as the reply lands, before it is saved (US-15 AC92)
+): Promise<ChatSent> {
   const apiKey = getAnthropicKey();
   if (!apiKey) {
     return { result: null, error: { error: 'Connect your Anthropic API key to use chat.' } };
@@ -208,35 +213,23 @@ export async function sendMessage(
     return { result: null, error: { error: 'Network error reaching Anthropic. Check your connection.' } };
   }
 
-  // Persist to the user's cloud, unless an erase began since the question
-  // (US-11 AC2h) — fire-and-forget, history is best-effort.
+  // Persist to the user's cloud (best-effort, never awaited here).
   const convId = conversationId ?? `conv-${Date.now()}`;
-  const assistantId = `a-${Date.now()}`;
-  void opened
-    .then(({ store, askedMarks }) =>
-      chatAskedUnder() !== asked ? undefined : store?.recordExchange({
-        askedMarks,
-        askedUnder: recordEraseIn(asked),
-        conversationId: convId,
-        isNew: !conversationId,
-        userText: message,
-        assistantText: content,
-        assistantMessageId: assistantId,
-      }),
-    )
-    .catch((error) => {
-      // A turn missing from the history file is reported, not only dropped (US-15 AC47).
-      Sentry.captureException(recordFailure(error, 'Chat-history save failed'), { tags: { area: 'chat-history', op: 'save' } });
-    });
-
-  return {
-    result: {
-      conversationId: convId,
-      messageId: assistantId,
-      content,
-      isGuest: false,
-      ...(proposedEdits.length > 0 ? { proposedEdits } : {}),
-    },
-    error: null,
+  const result: SendMessageResult = {
+    conversationId: convId,
+    messageId: replyId,
+    content,
+    isGuest: false,
+    ...(proposedEdits.length > 0 ? { proposedEdits } : {}),
   };
+  const notSaved = askReplyMark(markReply, result);
+  const saved = saveExchange(opened, asked, {
+    conversationId: convId,
+    isNew: !conversationId,
+    userText: message,
+    assistantText: content,
+    assistantMessageId: replyId,
+    ...(notSaved ? { notSaved } : {}),
+  });
+  return { result, error: null, saved };
 }

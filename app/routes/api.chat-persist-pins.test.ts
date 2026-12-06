@@ -4,6 +4,7 @@
 // question before the model call and fails the turn when either fails; it writes
 // the answer, the event and the timestamp after, fire-and-forget.
 // US-15 AC73 (lead S-1): its event row is the one matchEventRow builds.
+// US-15 AC88 (lead S-1 step 4): its answer row is the one answerRow builds.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Write =
@@ -34,17 +35,17 @@ vi.mock('../lib/chat.server', async (original) => (await import('../lib/chat-ser
 vi.mock('../lib/chat-router.server', async (original) => ({
   ...await original<typeof import('../lib/chat-router.server')>(), routeQuery: vi.fn(), reportRouterFailure: vi.fn(),
 }));
-// The real builder, watched, so a web turn that builds its own event row fails AC73's tests.
+// The real builders, watched, so a web turn that builds its own event or answer row fails AC73's or AC88's tests.
 vi.mock('../lib/chat-persist.server', async (original) => {
   const real = await original<typeof import('../lib/chat-persist.server')>();
-  return { ...real, matchEventRow: vi.fn(real.matchEventRow) };
+  return { ...real, matchEventRow: vi.fn(real.matchEventRow), answerRow: vi.fn(real.answerRow) };
 });
 vi.mock('../lib/chat-classifier.server', () => ({
   classifyMessage: async () => ({ routerSkipped: true, classification: 'SKIP', latencyMs: 0 }), shouldFireRouter: () => false,
 }));
 
 import { action } from './api.chat';
-import { matchEventRow } from '../lib/chat-persist.server';
+import { matchEventRow, answerRow } from '../lib/chat-persist.server';
 import { redactForWidget } from '../lib/chat-router.server';
 
 const id = '12345678-1234-4234-8234-123456789abc';
@@ -162,5 +163,16 @@ describe('US-15 AC70: every write a web chat turn makes', () => {
     expect(matchEventRow).toHaveBeenCalledTimes(1);
     const built = vi.mocked(matchEventRow).mock.results[0].value;
     expect(mocks.writes).toEqual([{ op: 'insert', table: 'chat_match_events', row: redactForWidget(built) }]);
+  });
+
+  it('AC88: the stored answer row is the one answerRow built, columns in today\'s order; the widget builds none', async () => {
+    await post({ message: 'hello' });
+    expect(answerRow).toHaveBeenCalledTimes(1);
+    const written = mocks.writes.find((w) => w.op === 'insert' && w.row.role === 'assistant') as { row: Record<string, unknown> };
+    expect(written.row).toBe(vi.mocked(answerRow).mock.results[0].value);
+    expect(Object.keys(written.row)).toEqual(['id', 'conversation_id', 'user_id', 'role', 'content', 'input_tokens', 'output_tokens', 'model', 'is_fallback', 'failure_mode', 'error_detail']);
+    vi.mocked(answerRow).mockClear();
+    await post({ message: 'hello', localFirst: true });
+    expect(answerRow).not.toHaveBeenCalled();
   });
 });

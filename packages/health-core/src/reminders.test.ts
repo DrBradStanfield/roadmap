@@ -3,8 +3,6 @@ import {
   getCategoryGroup,
   formatReminderDate,
   GROUP_COOLDOWNS,
-  REMINDER_CATEGORIES,
-  REMINDER_CATEGORY_LABELS,
 } from './reminders';
 import type {
   ReminderProfile,
@@ -521,13 +519,6 @@ describe('DEXA screening reminders', () => {
 });
 
 describe('Constants', () => {
-  it('has labels for all reminder categories', () => {
-    for (const cat of REMINDER_CATEGORIES) {
-      expect(REMINDER_CATEGORY_LABELS[cat]).toBeDefined();
-      expect(REMINDER_CATEGORY_LABELS[cat].length).toBeGreaterThan(0);
-    }
-  });
-
   it('has cooldowns for all groups', () => {
     expect(GROUP_COOLDOWNS.screening).toBe(90);
     expect(GROUP_COOLDOWNS.blood_test).toBe(180);

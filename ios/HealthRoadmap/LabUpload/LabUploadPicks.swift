@@ -24,13 +24,16 @@ extension LabFileReader {
         UploadRunner.Picked(name: name, data: Data(), bytes: bytes)
     }
 
-    /// The reports in a picked folder and the folders inside it: every PDF, JPEG and PNG, in name
-    /// order, at most `maxFolderFiles`, each named `<folder>/<path inside>`. Every listed size is
+    /// The reports in a picked folder and the folders inside it: every kind a direct pick reads (the
+    /// engine's `fileTypes`, asked before the walk, US-52 AC19), in name order, at most its
+    /// `filesPerPick`, each named `<folder>/<path inside>`. Every listed size is
     /// checked before anything is read: a file the rules call too large goes by its size alone, for
     /// the engine to refuse; the rest may hold `maxBytes` in all, checked again as they are read.
     /// The folder's reads are held in memory together, so `maxBytes` is the most they take.
     static func picked(folder: URL, maxBytes: Int = maxFolderBytes, ask: AskRules) async throws -> [UploadRunner.Picked] {
-        let files = try listed(folder).sorted { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending }.prefix(maxFolderFiles)
+        let limits = await ask([], []).limits
+        let files = try listed(folder, kinds: limits.fileTypes).sorted { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending }
+            .prefix(limits.filesPerPick)
         guard !files.isEmpty else { throw Failure.folderEmpty }
         let named = { (url: URL) in "\(folder.lastPathComponent)/\(url.path.dropFirst(folder.path.count).trimmingCharacters(in: CharacterSet(charactersIn: "/")))" }
         // A size the system does not give is unknown: the reads below are checked instead.
@@ -73,7 +76,7 @@ extension LabFileReader {
     /// The document camera's pages as one PDF, a page each, named by the app's word for a scan.
     /// Each page is the JPEG a picked picture is sent as (`jpeg`: long side 2,000, quality 0.8), and
     /// those JPEGs are the pages sent (`Picked.pages`): the convert never draws them again, so what
-    /// is sent is what the size check saw. Past `maxPages` the PDF ends with one blank placeholder
+    /// is sent is what the size check saw. Past the engine's `pdfPages` (asked first) the PDF ends with one blank placeholder
     /// page, so it says the rest was cut without weighing on the size. A scan the engine's rules
     /// (`ask`) call too large is built again with its pages smaller, a step at a time (`scanSteps`),
     /// and the first that fits is used; if none does, the smallest goes, and the engine refuses it
@@ -81,7 +84,8 @@ extension LabFileReader {
     @concurrent
     static func picked(scan images: [UIImage], ask: AskRules? = nil, working: (@Sendable () -> Void)? = nil) async throws -> UploadRunner.Picked {
         working?()
-        let name = "Scanned report.pdf", kept = Array(images.prefix(maxPages)), cut = images.count > maxPages
+        let pageCap = await ask?([], []).limits.pdfPages ?? Limits.today.pdfPages
+        let name = "Scanned report.pdf", kept = Array(images.prefix(pageCap)), cut = images.count > pageCap
         var scan = try scanPDF(kept, cut: cut, longSide: 2000, quality: 0.8)
         if let ask {
             for (longSide, quality) in scanSteps {

@@ -21,12 +21,12 @@ describe('zod runs jitless: no dependency code calls new Function (CLAUDE.md sec
     expect(made).not.toHaveBeenCalled();
   });
 
-  it('every module that builds a schema takes z from ./zod, never from zod itself', () => {
+  it('every module that builds a schema takes z from a door (./zod, or ./zod-classic on the server), never from zod itself', () => {
     // import, export-from, require() and import(), of zod or a subpath, in any source a bundle or the server runs.
     const reachesZod = `(from|require\\(|import\\()[[:space:]]*['"]zod(/[^'"]*)?['"]`;
     const sources = ['*.ts', '*.tsx', '*.mts', '*.cts', '*.js', '*.mjs', '*.cjs'];
     const hits = execFileSync('git', ['grep', '--untracked', '-lE', reachesZod, '--', ...sources, ':!docs'], { cwd: repo })
       .toString().trim().split('\n');
-    expect(hits).toEqual(['packages/health-core/src/zod.ts']);
+    expect(hits).toEqual(['packages/health-core/src/zod-classic.ts', 'packages/health-core/src/zod.ts']);
   });
 });

@@ -1,17 +1,20 @@
 // A page that mounts the real upload modal (mount 3b) over a real record in memory, for screenshots and real-WebKit
-// checks. Not shipped: no build entry names upload-modal-harness.html; serve it with Vite rooted at widget-src. Every
-// read is synthetic: `fetch` to the lab-import endpoint is answered here and nothing leaves the page; the upload bundle
-// is a stand-in whose page text is the file's name, with the real shared engine. `?s=` picks a scenario. No real record.
+// checks. Not shipped: no build entry names upload-modal-harness.html; serve it with
+// `npx vite --config src/testing/upload-harness.vite.ts` (from widget-src), which stands testing/upload-stub.ts in for
+// lib/upload-bundle.ts. Every read is synthetic: `fetch` to the lab-import endpoint is answered here and nothing leaves
+// the page; the upload engine is a stand-in whose page text is the file's name, with the real shared engine. `?s=` picks
+// a scenario. No real record.
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import type { MetricType, UnitSystem } from '@roadmap/health-core/units';
-import { UploadModal } from '../components/UploadModal';
+import { UploadModal, type UploadOpen } from '../components/UploadModal';
 import { initRoadmapStore } from '../lib/roadmap-data';
 import { BACKEND_KEY } from '../storage/web-record-host';
 import { RoadmapStore } from '../storage/roadmap-store';
 import { UPLOAD_ENGINE } from './upload-engine';
+import { uploadStub } from './upload-stub';
 import '../styles.css';
 
 const DAY = '2026-11-01';
@@ -54,7 +57,7 @@ window.fetch = async (input, init) => {
   if (page === 'slow.pdf') await new Promise((r) => setTimeout(r, 600_000));
   return new Response(JSON.stringify({ success: true, data: READS[page] }), { headers: { 'content-type': 'application/json' } });
 };
-Object.assign(window, { HealthUpload: {
+Object.assign(uploadStub, { api: {
   ...UPLOAD_ENGINE,
   isPdf: (f: File) => f.name.endsWith('.pdf'), isZip: () => false, isImage: () => false,
   extractFromPdf: async (f: File) => ({ pages: [{ type: 'text', content: f.name }], truncated: false }),
@@ -92,13 +95,14 @@ async function start() {
 }
 
 function Page() {
-  const [open, setOpen] = useState(true);
+  // As HealthTool: a button passes itself as the opener; the floating indicator and the first render pass none (US-12 AC4a).
+  const [open, setOpen] = useState<UploadOpen>({ opener: null });
   const [units, setUnits] = useState<Partial<Record<MetricType, UnitSystem>>>({});
   return (
     <div className="health-tool">
-      <button type="button" onClick={() => setOpen(true)}>Upload lab results</button>
+      <button type="button" onClick={e => setOpen({ opener: e.currentTarget })}>Upload lab results</button>
       <UploadModal
-        open={open} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} onComplete={() => {}}
+        open={!!open} opener={open ? open.opener : null} onOpen={() => setOpen({ opener: null })} onClose={() => setOpen(false)} onComplete={() => {}}
         unitSystem="si" metricUnitOverrides={units} age={55} sex="female"
         onSetFieldUnit={(field, to) => setUnits((u) => ({ ...u, [FIELD_METRIC_MAP[field] as MetricType]: to }))}
       />

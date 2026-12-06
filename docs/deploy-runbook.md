@@ -8,7 +8,7 @@
 
 **Preferred path (since 2026-08-10): the CI pipeline.** `.github/workflows/deploy.yml`
 runs the whole sequence below deterministically — gate → GitHub Pages WebKit smoke →
-full test suite (in America/Los_Angeles; PRs test in UTC only) → tsc typecheck (widget-src + health-core) → builds → Sentry maps → Shopify deploy ×2 → Fly deploy ×2
+full test suite (in America/Los_Angeles; PRs test in UTC only; skipped when ci.yml's push run on main already passed the exact commit being deployed, every suite job green, US-64 AC45; the `run_tests` input forces it) → tsc typecheck (widget-src + health-core) → builds → Sentry maps → Shopify deploy ×2 → Fly deploy ×2
 (`--strategy canary`) → health gates → live WebKit verify — with all deploy
 credentials in GitHub Actions secrets (proven end-to-end: run 31332275404,
 fly-only, shipped v396/v30). Trigger: Actions → Deploy → Run workflow (choose
@@ -53,14 +53,14 @@ inrel() { [ -f .git ] && [ -n "${D:-}" ] && [ "$(pwd -P)" = "$D" ] || { echo "ST
 #    When done: cd back, `git worktree remove --force "$D"` (--force: the build output).
 
 # 1. Build the live v2 widget bundle (from project root). build:shopify-prod
-#    emits health-plan-v2.js + the upload bundle into the extension assets.
-#    (build:widget only builds the side bundles: upload, site-chat, chatbot, widgets.)
+#    emits health-plan-v2.js and its lazy chunks (history, upload, PDF reader)
+#    into the extension assets. (build:widget only builds the side bundles: chat, widgets.)
 inrel && npm run build:shopify-prod
 
 # 2. Upload WIDGET sourcemaps to Sentry (requires SENTRY_AUTH_TOKEN in .env — local only).
 #    sentry:sourcemaps uploads from extensions/health-tool-widget/assets, which holds the
-#    main v2 bundle (step 1) PLUS the side bundles (site-chat, chatbot, widgets). build:shopify-prod
-#    only emits the main v2 + upload bundles, so run build:widget first to refresh the
+#    main v2 bundle (step 1) PLUS the side bundles (chat, widgets). build:shopify-prod
+#    only emits the main v2 bundle and its chunks, so run build:widget first to refresh the
 #    side bundles' maps too, or their Sentry maps go stale.
 inrel && npm run build:widget
 inrel && cd widget-src && npm run sentry:sourcemaps && cd ..
@@ -267,8 +267,8 @@ to both — deploy twice, see "Shopify app configs".**)
   **defaulting to `"Brad AI"`**. Flow: metafield → Liquid blocks emit
   `data-assistant-name="{{ shop.metafields.health_roadmap.chat_assistant_name | default: 'Brad AI' }}"`
   on the chat/widget roots (`app-block.liquid`, `chat-embed.liquid`, `chatbot-embed.liquid`) → read
-  at boot by `widget-src/src/lib/assistant-config.ts` (`resolveAssistantName`/`setAssistantName`/
-  `getAssistantName`) → rendered by `ChatMessageBubble.tsx` (the single name render site for ALL chat
+  at boot through `resolveAssistantName` (`widget-src/src/lib/host-page.ts`) into
+  `widget-src/src/lib/assistant-config.ts` (`setAssistantName`/`getAssistantName`) → rendered by `ChatMessageBubble.tsx` (the single name render site for ALL chat
   surfaces: roadmap-tool chat, site-chat FAB, embedded chatbot). Because both stores ship the SAME
   bundle, the name MUST come from this per-store metafield (a build flag can't differ them).
   **Live state: `drstanfield.com` has no metafield → `"Brad AI"`; `microvitamin.com` metafield set
@@ -276,7 +276,7 @@ to both — deploy twice, see "Shopify app configs".**)
   owner = the Shop GID, type `single_line_text_field`) — no redeploy needed.
   **Chat surface (2026-09-29):** the site-chat FAB's title, subtitle and empty state come from a
   second shop metafield, `health_roadmap.chat_surface` (`doctor` default | `brand`), emitted as
-  `data-surface` by `chat-embed.liquid` and read by `resolveChatSurface` in `assistant-config.ts`.
+  `data-surface` by `chat-embed.liquid` and read by `resolveChatSurface` in `host-page.ts`, which the site chat passes to its chat as a prop (US-15 AC97).
   The inline chat panel (`ChatEmbed`) takes the same words from the same table (`chat-copy.ts`,
   US-15 AC77); the tool page and the chatbot embed block emit no `data-surface`, so they read as `doctor`.
   `microvitamin.com` is set to `brand` ("Ask MicroVitamin", products copy); `drstanfield.com` is

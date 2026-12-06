@@ -181,7 +181,7 @@ function stalledProvider(provider: keyof typeof PROVIDERS, cloud: MemoryCloud) {
   const adapter = PROVIDERS[provider]();
   const transport = new StalledCloud(cloud);
   const calls = transport as unknown as Record<string, ((...args: unknown[]) => unknown) | undefined>;
-  for (const method of ['connect', 'isConnected', 'disconnect', 'read', 'write', 'readDocument', 'writeDocument', 'list', 'remove', 'watch']) {
+  for (const method of ['read', 'write', 'readDocument', 'writeDocument', 'list', 'remove', 'watch']) {
     Object.assign(adapter, { [method]: calls[method]?.bind(transport) });
   }
   return adapter;

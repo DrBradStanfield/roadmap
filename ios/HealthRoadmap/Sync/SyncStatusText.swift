@@ -70,6 +70,7 @@ enum SyncStatusText {
         case .stopped(.failed): return disconnectFailed(old)
         case .stopped(.eraseUnsent): return EraseText.unsent(old)
         // Refused by the state (a second tap, a Disconnect closing): silent, as Disconnect's is.
+        // `eraseRefused` is the not-erased question, which the row itself shows (US-25 AC36).
         case .stopped, .moved: return nil
         case .failed(let error):
             let cancelled = error as? OAuthClient.Failure == .cancelled

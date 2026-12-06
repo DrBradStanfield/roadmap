@@ -16,10 +16,9 @@ import type { RefreshReason } from '../../packages/health-core/src/refresh-pause
 import { ERASE_UNREACHABLE, RecordSession, saveRecordInto } from '../../packages/health-core/src/record-session';
 import { copyCloudDown, liftDeviceCopy } from '../../packages/health-core/src/record-transfer';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter, type CloudNatives, type Provider } from './cloud-adapters';
+import { cloudFailure, eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter, type CloudNatives, type Provider } from './cloud-adapters';
 import { eraseChatText } from './app-doors';
-import { labRows, type Extraction } from './lab-review';
-import { movedBloodTests, parseEdit, type Edit } from './my-data';
+import { movedBloodTests, parseEdit, refused } from './my-data';
 import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-edit';
 import { checkArgs } from './contract';
 
@@ -78,7 +77,7 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
       if (at.op !== 'persist') return;
       // session.flush throws a bare SAVE_FAILED: the kind is read here, from the real error.
       if (open?.id === id && open.held) open.held.failure = eraseFailure(error);
-      __native.notify('failed', failed(provider, error), id);
+      __native.notify('failed', failed(cloudFailure(provider, error)), id);
     },
   };
 }
@@ -98,8 +97,10 @@ export interface Open {
   unflushed: number;
   /** Set while an erase made here waits for a verified save (S50b, US-25 AC16i): how the last
    *  save of it failed, and `since`, the engine clock's time of its first failed send, which a
-   *  later failure never moves. Read by cloudEraseHeld. Null once any save lands (pending.clear). */
-  held: null | { failure?: 'transient' | 'definite' | 'unknown'; since: number };
+   *  later failure never moves. `writesOut`, the store's count of record writes that reached or may have
+   *  reached the cloud before this erase: a higher count now means the erase may be there (US-25 AC34).
+   *  Read by cloudEraseHeld. Null once any save lands (pending.clear). */
+  held: null | { failure?: 'transient' | 'definite' | 'unknown'; since: number; writesOut: number };
 }
 
 export let open: Open | null = null; // read by entry.ts documentOriginal (US-73 AC12); written only here
@@ -135,7 +136,7 @@ function keepPhoneCopy(at: Open): void {
  * cloud refused marks the phone copy pending, and the session merges it in.
  * `mergePhone`: the phone took edits while an earlier open ran; the session
  * merges the phone's file in whatever the marker says (Swift's reopen).
- * Rejects when the cloud cannot be read; the app then stays on the phone.
+ * A cloud that cannot be read is its cloud failure (the envelope, US-25 AC52); the app then stays on the phone.
  */
 export async function cloudOpen(provider: Provider, deviceId: string, firstConnect: boolean, mergePhone: boolean): Promise<string> {
   checkArgs('cloudOpen', arguments);
@@ -165,8 +166,8 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   try {
     session = await RecordSession.open(host);
   } catch (error) {
-    // Swift reads the kind from the message (CloudSync.swift).
-    throw new Error(failed(provider, error));
+    // The envelope answers it as cloud, its reason the kind (SyncProblem.swift, US-25 AC52).
+    throw cloudFailure(provider, error);
   }
   const at: Open = { id, provider, host, phone, session, live: null!, visible: true, unflushed: waiting ? 1 : 0, held: null };
   at.live = new LiveRefresh(session, host, { reread: () => reread(at), isVisible: () => at.visible });
@@ -211,12 +212,17 @@ export function commit(at: Open, next: RoadmapFile, erase: string, nowIso: strin
  * it is saved by the save loop, merged on a conflict, and refused if an erase
  * from another device has arrived since. The phone's copy and its pending
  * marker are written first, so an edit that has not reached the cloud yet
- * survives the app being closed (US-09 AC4).
+ * survives the app being closed (US-09 AC4). A refusal is thrown.
  */
 export function cloudEdit(editJson: string, erase: string, shownUnits: string, nowIso: string, unitsJson?: string, shownLpaUnit?: string): string {
   checkArgs('cloudEdit', arguments);
   const read = parseEdit(editJson);
-  return JSON.stringify(read.ok ? editSession(read.edit, erase, shownUnits, nowIso, unitsJson, shownLpaUnit) : read);
+  if (!read.ok) refused(read);
+  const at = open;
+  if (!at) refused(refuse('not-open', NOT_OPEN));
+  const outcome = guardedEdit(cloudTarget(at, erase, nowIso), read.edit, { units: shownUnits, lpaUnit: shownLpaUnit, choicesJson: unitsJson }, nowIso);
+  if (!outcome.ok) refused(outcome);
+  return JSON.stringify(outcome);
 }
 
 /** The open session as an edit's target (guarded-edit.ts), at the erase the screen showed. */
@@ -227,31 +233,6 @@ function cloudTarget(at: Open, erase: string, nowIso: string): EditTarget {
     commit: (next) => commit(at, next, erase, nowIso),
     answer: () => ({ record: JSON.stringify(at.session.file), erase: at.session.eraseIdentity }),
   };
-}
-
-/** cloudEdit's work, answering an object, so cloudLabImport adds its summary without a JSON round trip of the record. */
-function editSession(edit: Edit, erase: string, shownUnits: string, nowIso: string, unitsJson?: string, shownLpaUnit?: string) {
-  const at = open;
-  if (!at) return refuse('not-open', NOT_OPEN);
-  return guardedEdit(cloudTarget(at, erase, nowIso), edit, { units: shownUnits, lpaUnit: shownLpaUnit, choicesJson: unitsJson }, nowIso);
-}
-
-/**
- * A lab report's ticked values through the session (US-52 AC8), and what saving
- * them did, in one synchronous step: the summary is taken against the working copy
- * the import lands on, so a value another device brought in is never counted as
- * saved. Answers cloudEdit's outcome with `summary` when it was taken.
- */
-export function cloudLabImport(extractionJson: string, refsJson: string, reportDay: string, erase: string, shownUnits: string, nowIso: string, unitsJson: string): string {
-  checkArgs('cloudLabImport', arguments);
-  const at = open;
-  if (!at) return JSON.stringify(refuse('not-open', NOT_OPEN));
-  const refs = JSON.parse(refsJson) as string[];
-  const rows = labRows(JSON.parse(extractionJson) as Extraction, refs, reportDay, nowIso, at.session.file);
-  if (!rows.ok) return JSON.stringify(rows);
-  const summary = rows.summary;
-  const outcome = editSession({ kind: 'labImport', extractionJson, refs, reportDay }, erase, shownUnits, nowIso, unitsJson);
-  return JSON.stringify(outcome.ok ? { ...outcome, summary } : outcome);
 }
 
 /**
@@ -280,6 +261,7 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
   const at = open;
   if (!at) return JSON.stringify({ success: false, error: ERASE_UNREACHABLE, chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null, erased: false, view: null });
   const before = at.session.eraseIdentity;
+  const writesOut = at.host.store.writesOut;
   let chatHistory: string | null = null;
   let cloudChatErased = false;
   let cloudChatProblem: 'unreachable' | 'unreadable' | null = null;
@@ -310,7 +292,7 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
     at.unflushed = 0;
   } else if (erased) {
     at.unflushed += 1; // the background flush retries it
-    at.held = { since: at.held?.since ?? at.host.clock.now() };
+    at.held = { since: at.held?.since ?? at.host.clock.now(), writesOut: at.held?.writesOut ?? writesOut };
   }
   return JSON.stringify({ ...result, cloudChatErased, cloudChatProblem, chatHistory, erased, view: erased ? JSON.parse(view(at)) : null });
 }
@@ -349,7 +331,7 @@ export function cloudHidden(): string {
 }
 
 /** Re-read now ("Sync now"): answers 'changed' or 'same'. A pressed read skips the five-second
- *  pause (lead H31). A failure rejects with its kind, as an open does. */
+ *  pause (lead H31). A failure throws its kind, as an open does: the envelope's cloud failure. */
 export async function cloudRefresh(): Promise<string> {
   checkArgs('cloudRefresh', arguments);
   if (!open) return 'same';
@@ -370,9 +352,9 @@ async function reread(at: Open, reason: RefreshReason = 'automatic'): Promise<bo
     if (!__native.pending('get')) __native.notify('synced', '', at.id);
     return changed;
   } catch (error) {
-    const why = failed(at.provider, error);
-    __native.notify('failed', why, at.id);
-    throw new Error(why);
+    const failure = cloudFailure(at.provider, error);
+    __native.notify('failed', failed(failure), at.id);
+    throw failure;
   }
 }
 
@@ -404,7 +386,8 @@ export async function eraseHeld(): Promise<'none' | 'transient' | 'definite' | '
   }
   const held: Open['held'] = at.held; // as the flush's report left it
   if (!held) return 'none';
-  const failure = held.failure ?? 'unknown';
+  // A refusal once the erase reached or may have reached the cloud cannot say it is not there.
+  const failure = held.failure === 'definite' && at.host.store.writesOut > held.writesOut ? 'unknown' : held.failure ?? 'unknown';
   return failure === 'transient' && !holdsStill(held.since, at.host.clock.now()) ? 'expired' : failure;
 }
 

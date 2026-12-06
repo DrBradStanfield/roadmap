@@ -26,7 +26,7 @@ function vitals() {
   const cell = (label: string) => Array.from(view.container.querySelectorAll<HTMLElement>('.bt-row'))
     .find((r) => r.querySelector('.bt-name-label')?.textContent === label)!
     .querySelector<HTMLElement>('.bt-cell-draft')!.querySelector('input')!;
-  return { weight: cell('Weight'), waist: cell('Waist Circumference') };
+  return { weight: cell('Weight'), waist: cell('Waist') };
 }
 
 describe('US-11 AC6 — drafts typed before the record opens', () => {

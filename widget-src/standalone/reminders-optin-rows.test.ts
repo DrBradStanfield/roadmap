@@ -21,6 +21,9 @@ const A = 'test-token-a';
 const B = 'test-token-b';
 const C = 'test-token-c';
 const T = (n: number) => `2026-11-0${n}T00:00:00.000Z`;
+/** Another device's re-enrolment, stamped after this erase's marker (built at the real clock).
+ *  A fixed date here broke the day the wall clock passed it (1 Dec 2026, docs/gotchas.md). */
+const afterNow = () => new Date(Date.now() + 60_000).toISOString();
 const row = (token: string, status: 'active' | 'cancelled', n: number, extra: Partial<ReminderTokenRow> = {}): ReminderTokenRow =>
   ({ status, token, email: `${token}@example.test`, provider: 'dropbox', updatedAt: T(n), lamport: n, ...extra });
 const nest = (top: ReminderTokenRow, ...tokens: ReminderTokenRow[]): FileReminderOptIn => (tokens.length ? { ...top, tokens } : top);
@@ -201,7 +204,7 @@ describe('US-11 AC15: an erase cancels every active row of every copy it reads',
         erasedWritten = false;
         // Another device, at the new epoch, turns token A on again before this page reads back its write.
         const now = JSON.parse(t.cloud.files.get(ROADMAP_FILE_NAME)!.json) as RoadmapFile;
-        t.cloudWrites(nest(row(A, 'active', 1, { updatedAt: '2026-12-01T00:00:00.000Z', lamport: 9 }), now.reminderOptIn as ReminderTokenRow));
+        t.cloudWrites(nest(row(A, 'active', 1, { updatedAt: afterNow(), lamport: 9 }), now.reminderOptIn as ReminderTokenRow));
       }
       return read.apply(this, args);
     });
@@ -241,7 +244,7 @@ describe('US-11 AC15: an erase cancels every active row of every copy it reads',
       Object.assign(tab, { schemaVersion: 2, erasedRows: { fromEpoch: 1, ids: [] } });
       tab.meta.eraseEpoch = 1;
       tab.meta.erasedAt = T(5);
-      tab.reminderOptIn = row(A, 'active', 1, { provider: 'google-drive', updatedAt: '2026-12-01T00:00:00.000Z', lamport: 9 });
+      tab.reminderOptIn = row(A, 'active', 1, { provider: 'google-drive', updatedAt: afterNow(), lamport: 9 });
       localStorage.setItem('health_roadmap_file_v2', JSON.stringify(tab));
       return null;
     });
@@ -270,7 +273,7 @@ describe('US-11 AC15: an erase cancels every active row of every copy it reads',
       Object.assign(tab, { schemaVersion: 2, erasedRows: { fromEpoch: 1, ids: [] } });
       tab.meta.eraseEpoch = 1;
       tab.meta.erasedAt = T(5);
-      tab.reminderOptIn = row(A, 'active', 1, { provider: 'google-drive', updatedAt: '2026-12-01T00:00:00.000Z', lamport: 9 });
+      tab.reminderOptIn = row(A, 'active', 1, { provider: 'google-drive', updatedAt: afterNow(), lamport: 9 });
       localStorage.setItem('health_roadmap_file_v2', JSON.stringify(tab));
       return null;
     });

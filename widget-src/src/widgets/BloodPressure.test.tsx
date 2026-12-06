@@ -11,7 +11,9 @@ import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { calculateHealthResults } from '@roadmap/health-core/calculations';
 import type { SuggestionInputs } from '@roadmap/health-core/types';
 import { computePlan } from '@roadmap/health-core/plan';
-import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
+import { createMeasurement, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
+import { localDay } from '@roadmap/health-core/merge';
+import { ensureIsoDatetime } from '../lib/recordedAt';
 import { PRESSURE_ORDER } from '@roadmap/health-core/validation';
 import { REMOTE_CHANGED_EVENT, RoadmapStore } from '../storage/roadmap-store';
 import * as data from '../lib/roadmap-data';
@@ -31,6 +33,26 @@ vi.mock('../lib/server-api', async (importOriginal) => ({
 
 const OLD = '2026-01-10T00:00:00.000Z';
 let cloud: MemoryCloud;
+/** A blood pressure as the app saves one: both halves in one write (US-02 AC16); no day is today. */
+const addPressure = async (systolic: number, diastolic: number, at = ensureIsoDatetime(localDay(new Date()))) => {
+  const half = (metricType: string, value: number) => ({ metricType, value, recordedAt: at, source: 'manual' as const });
+  expect((await data.bulkSaveMeasurements([half('systolic_bp', systolic), half('diastolic_bp', diastolic)], data.getShownErase())).saved).toHaveLength(2);
+};
+/** The store the page runs in, for a change that arrives by sync. */
+let liveStore: RoadmapStore | null = null;
+/** Half a blood pressure alone, as a record from before US-02 AC16 (or an older app on another device) holds one:
+ *  every write refuses it, so the row goes into the cloud's file, and the store opens it again (`reopen`, before the
+ *  page renders) or takes it in as a sync brings it (an open page). */
+const placeHalfAlone = async (metricType: string, value: number, at: string, reopen = true) => {
+  await data.flushRoadmapStore();
+  const adapter = new MemoryAdapter(cloud);
+  const { body, version } = await adapter.read(ROADMAP_FILE_NAME);
+  const file = (body ?? structuredClone(data.recordFileSync()!)) as RoadmapFile;
+  await adapter.write(ROADMAP_FILE_NAME, { ...file, measurements: [...file.measurements, createMeasurement({ id: crypto.randomUUID(), metricType, value, recordedAt: at, createdAt: new Date().toISOString() })] }, version);
+  if (reopen) { await data.initRoadmapStore(new MemoryAdapter(cloud)); return; }
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10_000); // past the re-read's five-second pause
+  try { expect(await liveStore!.refreshFromRemote()).toBe(true); } finally { clock.mockRestore(); }
+};
 /** The record as the store last wrote it to the cloud; none written yet reads as no rows. */
 const persisted = (): RoadmapFile => {
   const written = cloud.files.get(ROADMAP_FILE_NAME);
@@ -58,7 +80,7 @@ const calls = (name: string) => vi.mocked(trackProductEvent).mock.calls.filter((
 const tierCard = (file: RoadmapFile) => computePlan(file).results.suggestions.find((s) => s.id.startsWith('bp-') && s.id !== 'bp-measure' && s.category === 'blood_pressure' && s.id !== 'measure-bp');
 
 beforeEach(async () => {
-  vi.spyOn(RoadmapStore.prototype, 'startLiveRefresh').mockReturnValue(() => {});
+  vi.spyOn(RoadmapStore.prototype, 'startLiveRefresh').mockImplementation(function (this: RoadmapStore) { liveStore = this; return () => {}; });
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no HTTP')));
   localStorage.clear();
   localStorage.setItem('health_roadmap_backend', 'memory');
@@ -240,8 +262,7 @@ describe('US-75 blood pressure widget', () => {
   });
 
   it('AC3: prefills Reading 1 from the record\'s latest pair, an older day\'s with "from <date>"; untouched, it is never saved', async () => {
-    await data.addMeasurement('systolic_bp', 128, OLD, data.getShownErase());
-    await data.addMeasurement('diastolic_bp', 82, OLD, data.getShownErase());
+    await addPressure(128, 82, OLD);
     await data.flushRoadmapStore();
     render(<BloodPressureWidget />);
     expect([box(1, 'top').value, box(1, 'bottom').value]).toEqual(['128', '82']);
@@ -259,8 +280,7 @@ describe('US-75 blood pressure widget', () => {
   });
 
   it('AC3 (Codex R7): editing one half of the record\'s reading clears its other half, so no day\'s half is saved with today\'s', async () => {
-    await data.addMeasurement('systolic_bp', 165, OLD, data.getShownErase());
-    await data.addMeasurement('diastolic_bp', 98, OLD, data.getShownErase());
+    await addPressure(165, 98, OLD);
     await data.flushRoadmapStore();
     render(<BloodPressureWidget />);
     type(1, 'top', '125');
@@ -271,8 +291,7 @@ describe('US-75 blood pressure widget', () => {
   });
 
   it('AC3 (adversary R7): today\'s saved reading prefills with no note and is not averaged in again', async () => {
-    await data.addMeasurement('systolic_bp', 130, undefined, data.getShownErase());
-    await data.addMeasurement('diastolic_bp', 80, undefined, data.getShownErase());
+    await addPressure(130, 80);
     render(<BloodPressureWidget />);
     expect(screen.queryByText(/^from /)).toBeNull();
     enterPair(2, '140', '90');
@@ -283,18 +302,17 @@ describe('US-75 blood pressure widget', () => {
   });
 
   it('AC3 (Codex R6): a newer lone half does not hide the newest complete pair', async () => {
-    await data.addMeasurement('systolic_bp', 128, OLD, data.getShownErase());
-    await data.addMeasurement('diastolic_bp', 82, OLD, data.getShownErase());
-    await data.addMeasurement('systolic_bp', 150, '2026-02-01T00:00:00.000Z', data.getShownErase());
+    await addPressure(128, 82, OLD);
+    await placeHalfAlone('systolic_bp', 150, '2026-02-01T00:00:00.000Z');
     render(<BloodPressureWidget />);
     expect([box(1, 'top').value, box(1, 'bottom').value]).toEqual(['128', '82']);
   });
 
   it('AC5 (Codex R3): a slot holding a row the page did not show refuses both halves; nothing is half saved', async () => {
     render(<BloodPressureWidget />);
-    // Another tab writes today's diastolic after the page opened: the page has not seen it.
-    await data.addMeasurement('diastolic_bp', 70, undefined, data.getShownErase());
-    await data.flushRoadmapStore();
+    // Another device writes today's diastolic after the page opened (an older app: today's writers save both numbers,
+    // US-02 AC16), and a sync brings it in: the page has not seen it.
+    await placeHalfAlone('diastolic_bp', 70, ensureIsoDatetime(localDay(new Date())), false);
     enterPair(1, '150', '95');
     await leave();
     expect([active('systolic_bp'), active('diastolic_bp')]).toEqual([[], [70]]);
@@ -315,8 +333,7 @@ describe('US-75 blood pressure widget', () => {
   });
 
   it('AC5 (Codex R11): an exact stored value is compared exactly, never by its display', async () => {
-    await data.addMeasurement('systolic_bp', 179.6, undefined, data.getShownErase());
-    await data.addMeasurement('diastolic_bp', 85, undefined, data.getShownErase());
+    await addPressure(179.6, 85);
     render(<BloodPressureWidget />);
     enterPair(1, '180', '90');
     expect(shown('.hr-widget-sr, .hr-widget-status')).toBe('Crisis range');
@@ -373,8 +390,7 @@ describe('US-75 blood pressure widget', () => {
   it('AC4 (Codex 1876b R1): the card is always the typed pair\'s, whatever pair the record holds on a later day', async () => {
     await data.saveChangedMeasurements({ heightCm: 178, birthYear: 1970, birthMonth: 1, sex: 'male' }, {}, data.getShownErase());
     const tomorrow = new Date(Date.now() + 36 * 3600_000).toISOString().slice(0, 10) + 'T00:00:00.000Z';
-    await data.addMeasurement('systolic_bp', 118, tomorrow, data.getShownErase());
-    await data.addMeasurement('diastolic_bp', 76, tomorrow, data.getShownErase());
+    await addPressure(118, 76, tomorrow);
     render(<BloodPressureWidget />);
     enterPair(1, '190', '125');
     expect(advice()).toMatch(/^Your blood pressure of 190\/125 mmHg is dangerously high\./);

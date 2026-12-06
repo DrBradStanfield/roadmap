@@ -16,7 +16,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type * as z from './zod';
 
 /** The value through its schema as text, the way a door reads it back: unchanged, or the schema misses a field. */
-const roundTrips = (schema: z.ZodType, value: unknown) => isDeepStrictEqual(schema.parse(JSON.parse(JSON.stringify(value))), value);
+const roundTrips = (schema: z.ZodMiniType, value: unknown) => isDeepStrictEqual(schema.parse(JSON.parse(JSON.stringify(value))), value);
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;

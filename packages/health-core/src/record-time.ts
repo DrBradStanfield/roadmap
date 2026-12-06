@@ -19,6 +19,9 @@ export function daysBetween(from: string, to: string): number {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/** Short month names, January first: the one list every surface prints a month with. */
+export const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
 /**
  * The calendar day an instant falls on IN THE WRITER'S OWN TIMEZONE — what a
  * person means by "today". `dayOf` reads the day out of a stored string and is

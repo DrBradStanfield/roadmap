@@ -9,7 +9,7 @@
  * Throw-based: `callAnthropicDirectRaw` returns the assistant content or throws a
  * `ByokAnthropicError` carrying a stable `code` + a user-facing `message`.
  * Each caller maps that into its own return shape (chat's `{error}` object /
- * upload's `ByokUploadError`).
+ * upload's `{ error, errorCode }`).
  */
 
 import { extractionStopCode, refusalLine, toRefusalCategory, type ExtractionStopCode } from '@roadmap/health-core/models';

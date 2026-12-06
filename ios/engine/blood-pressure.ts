@@ -4,15 +4,19 @@
 // neither, and reads them back as pairs.
 import type { FileMeasurement, RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { appendMeasurement, correctValue, findActiveInSlot, resolveRecordedAt, slotKey } from '../../packages/health-core/src/record-edits';
+import { appendPressurePair } from '../../packages/health-core/src/record-edits-pressure';
+import { slotKeeps } from '../../packages/health-core/src/merge-rows';
 import { PRESSURE_ORDER, pressureInverted } from '../../packages/health-core/src/validation';
-import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
+import { currentPressure } from '../../packages/health-core/src/day-readings';
+import { BLOOD_PRESSURE_LABEL } from '../../packages/health-core/src/mappings';
 import { isActive } from '../../packages/health-core/src/blood-tests';
-import { formatDisplayValue } from '../../packages/health-core/src/units';
+import { formatDisplayValue } from '../../packages/health-core/src/units-display';
 import { formatValue } from '../../packages/health-core/src/lab-limits';
 import { comparatorOf } from '../../packages/health-core/src/lab-limits';
+import { typedRangeError } from '../../packages/health-core/src/cell-unit';
 import type { PressureReading } from '../../packages/health-core/src/row-grade';
 import type { HistoryRow, MetricHistory } from './my-data-forms';
-import type { PressureEdit } from './contract';
+import type { PressureEdit, RefusalReason } from './contract';
 
 /** The phone's name for the pair; no row carries it. */
 export const BLOOD_PRESSURE = 'blood_pressure';
@@ -27,24 +31,29 @@ export type { PressureEdit } from './contract';
 
 type Outcome =
   | { ok: true; file: RoadmapFile }
-  | { ok: false; reason: string; message: string; existingId?: string };
+  | { ok: false; reason: RefusalReason; message: string; existingId?: string };
 
 /**
- * Both halves, or neither. Each half is health-core's own write
- * (`appendMeasurement`, or `correctValue` when replacing), applied to the
- * record in turn; the first refusal returns, and the record given is never
- * changed, so a refused half leaves nothing behind.
+ * Both halves, or neither. A new reading is health-core's pair write
+ * (`appendPressurePair`); on a day already holding a half, each half is its
+ * own write (`appendMeasurement`, or `correctValue` when replacing), applied
+ * to the record in turn; the first refusal returns, and the record given is
+ * never changed, so a refused half leaves nothing behind.
  */
 export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string): Outcome {
   const values = [edit.systolic, edit.diastolic];
   if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) {
     return { ok: false, reason: 'invalid-value', message: 'A blood pressure needs both numbers.' };
   }
-  if (pressureInverted(edit.systolic, edit.diastolic)) return { ok: false, reason: 'out-of-range', message: PRESSURE_ORDER };
   const day = resolveRecordedAt(edit.day, { now });
+  const held = HALVES.map((metric) => (typeof day === 'string' ? findActiveInSlot(file, 'measurement', metric, day) : undefined));
+  // The web's order (ValuePage.tsx): each changed half's range in its cell words, the top first, then the
+  // pair's order (US-25 AC44). A half the edit leaves as it is is not judged again, as before.
+  const range = HALVES.map((metric, index) => (unchanged(held[index], values[index]) ? null : typedRangeError(metric, values[index], 'si'))).find(Boolean);
+  if (range) return { ok: false, reason: 'out-of-range', message: range };
+  if (pressureInverted(edit.systolic, edit.diastolic)) return { ok: false, reason: 'out-of-range', message: PRESSURE_ORDER };
   if (typeof day !== 'string') return day;
   // Ask before touching a day that holds either half, so a free half is never written alone.
-  const held = HALVES.map((metric) => findActiveInSlot(file, 'measurement', metric, day));
   const taken = held.find((row) => row !== undefined);
   if (taken && !edit.replace) {
     return { ok: false, reason: 'slot-occupied', message: `Blood pressure already has a value on ${day}.`, existingId: taken.id };
@@ -54,6 +63,11 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
   if (edit.replace && !sameIds(edit.seenIds, held.flatMap((row) => (row ? [row.id] : [])))) {
     return { ok: false, reason: 'record-changed', message: CHANGED };
   }
+  // A day holding neither half takes both at once: a half alone is refused (US-02 AC16).
+  if (!taken) {
+    const pair = appendPressurePair(file, { systolic: edit.systolic, diastolic: edit.diastolic, unit: UNIT, recordedAt: day, now });
+    return pair.ok ? { ok: true, file: pair.file } : { ok: false, reason: pair.reason, message: pair.message };
+  }
   let next = file;
   // A lower bottom number goes first, so neither half, written alone, inverts the pair (US-02 AC8).
   const order = held[1] && edit.diastolic < held[1].value ? [1, 0] : [0, 1];
@@ -62,7 +76,7 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
     const old = held[index];
     // Only a changed half is corrected. Re-correcting an unchanged one would join
     // merge's last-writer-wins and could undo another device's fix of that half.
-    if (old && Math.abs(old.value - values[index]) < 1e-9) continue;
+    if (unchanged(old, values[index])) continue;
     const result = old
       ? correctValue(next, { id: old.id, newValue: values[index], unit: UNIT, now })
       : appendMeasurement(next, { metricType, value: values[index], unit: UNIT, recordedAt: day, now });
@@ -71,6 +85,9 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
   }
   return { ok: true, file: next };
 }
+
+/** A half the day already holds at this value: the edit leaves it as it is. */
+const unchanged = (old: { value: number } | undefined, value: number) => !!old && Math.abs(old.value - value) < 1e-9;
 
 function sameIds(seen: unknown, held: string[]): boolean {
   if (!Array.isArray(seen) || seen.length !== held.length) return false;
@@ -88,18 +105,20 @@ function sameIds(seen: unknown, held: string[]): boolean {
  */
 export function pressureHistory(file: RoadmapFile, excludedFields: readonly string[], shown?: Map<string, PressureReading>): Omit<MetricHistory, 'markers'> {
   const rows = file.measurements.filter((row) => (HALVES as readonly string[]).includes(row.metricType));
-  const current = new Set(latestActivePerMetric(rows).map((row) => row.id));
+  // The reading the plan counts (US-07 AC30): the newest complete day's two rows.
+  const reading = currentPressure(rows);
+  const current = new Set(reading ? [reading.sys.id, reading.dia.id] : []);
   // One pass each, not one per day: a filter per day was quadratic, 17 s for ten years
   // of daily readings on an iPhone 15 Pro Max.
   const byDay = new Map<string, FileMeasurement[]>();
-  const firstActive = new Map<string, FileMeasurement>();
+  const kept = new Map<string, FileMeasurement>();
   for (const row of rows) {
     const day = row.recordedAt.slice(0, 10);
     const onDay = byDay.get(day);
     if (onDay) onDay.push(row);
     else byDay.set(day, [row]);
     const slot = slotKey('measurement', row.metricType, row.recordedAt);
-    if (isActive(row) && !firstActive.has(slot)) firstActive.set(slot, row);
+    if (isActive(row)) kept.set(slot, slotKeeps(kept.get(slot), row));
   }
   const pairs: HistoryRow[] = [];
   for (const day of [...byDay.keys()].sort().reverse()) {
@@ -122,8 +141,8 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
       }
     }
     // The pair now: the engine's own slot lookup, the ids a replace must send back (re-check R4).
-    // findActiveInSlot's answer (its first active row in the slot), from the index above.
-    const held = HALVES.flatMap((metric) => firstActive.get(slotKey('measurement', metric, day)) ?? []);
+    // findActiveInSlot's answer (the row merge keeps, US-07 AC30), from the index above.
+    const held = HALVES.flatMap((metric) => kept.get(slotKey('measurement', metric, day)) ?? []);
     const shownRow = (index: number): HistoryRow => {
       const now = held.length > 0 && index === stateAt;
       const snapshot = snapshots[index];
@@ -133,7 +152,7 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
         shown?.set(`${day}:${snapshot.id}`, { value: snapshot.sys.value, ...comparatorOf(snapshot.sys), dia: { value: snapshot.dia.value, ...comparatorOf(snapshot.dia) } });
       }
       return {
-        ...pair(snapshot.sys, snapshot.dia, now ? 'active' : 'entered-in-error', now && held.some((row) => current.has(row.id))),
+        ...pair(snapshot.sys, snapshot.dia, now ? 'active' : 'entered-in-error', now && [snapshot.sys, snapshot.dia].some((row) => !!row && current.has(row.id))),
         id: `${day}:${snapshot.id}`, day, correction: snapshot.rows.some((row) => !!row.correctsId),
         ...(now ? { pairIds: held.map((row) => row.id) } : null),
       };
@@ -144,7 +163,7 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
   }
   return {
     metric: BLOOD_PRESSURE,
-    label: 'Blood pressure',
+    label: BLOOD_PRESSURE_LABEL,
     unit: UNIT,
     excluded: excludedFields.includes('systolicBp') || excludedFields.includes('diastolicBp'),
     rows: pairs,
@@ -192,6 +211,8 @@ function pair(sys: FileMeasurement | undefined, dia: FileMeasurement | undefined
   const diastolicLimit = limit(dia, 'diastolic_bp');
   return {
     value: `${shown(sys, 'systolic_bp')}/${shown(dia, 'diastolic_bp')}`, systolic, diastolic, status, current: isCurrent,
+    // As stored, for a correction that leaves a half as printed (US-03 AC14): 128.4 is printed "128".
+    ...(sys ? { systolicValue: sys.value } : null), ...(dia ? { diastolicValue: dia.value } : null),
     ...(systolicLimit ? { systolicLimit } : null), ...(diastolicLimit ? { diastolicLimit } : null),
   };
 }

@@ -1,7 +1,7 @@
 /**
  * BYOK lab extraction — the standalone (GitHub Pages / self-host) replacement
  * for upload-api.ts, swapped in by the vite resolveId redirect (same mechanism
- * as api.ts → roadmap-data.ts and chat-api.ts → byok-chat.ts). Identical
+ * as chat-api.ts → byok-chat.ts). Identical
  * export surface, different transport:
  *
  *   Shopify v2 page:  browser → Brad's Fly endpoint → Claude (Brad pays, capped)
@@ -16,14 +16,10 @@
  * Each file is one direct call; the upload sends 5 at a time (health-core
  * UPLOAD_LIMITS), and Cancel aborts the calls in flight (US-12 AC28).
  */
-import {
-  EXTRACTION_MAX_TOKENS,
-  UNIFIED_SYSTEM_PROMPT,
-  pagesToContentBlocks,
-  parseExtractionJson,
-  parseUnifiedResult,
-  toUnifiedResult,
-} from '@roadmap/health-core/lab-extraction';
+// From the defining modules, not lab-extraction's re-exports: the two re-export each other, and through the re-export
+// this lazy upload chunk would import a module of the entry's that imports back into the chunk (US-12 AC34).
+import { EXTRACTION_MAX_TOKENS, UNIFIED_SYSTEM_PROMPT } from '@roadmap/health-core/lab-extraction-contract';
+import { pagesToContentBlocks, parseExtractionJson, parseUnifiedResult, toUnifiedResult } from '@roadmap/health-core/lab-extraction-parse';
 import { EXTRACTION_MODEL, extractionStopCode, modelParams } from '@roadmap/health-core/models';
 import { getAnthropicKey } from './byok-chat';
 import { ByokAnthropicError, callAnthropicDirectRaw, type ByokErrorCode } from './byok-anthropic';
@@ -116,3 +112,6 @@ export async function labImport(
     return { result: null, error: 'Could not read this document. Try again.', errorCode: 'server_error' };
   }
 }
+
+// The Pages build swaps upload-api.ts for this module. tsc fails here when this module has no function for a value export of upload-api.ts, or has one with an incompatible signature.
+({ checkLabImportQuota, labImport }) satisfies typeof import('./upload-api');

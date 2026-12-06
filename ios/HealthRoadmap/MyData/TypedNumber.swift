@@ -9,22 +9,35 @@ struct TypedNumber {
     let whole: Int
     /// Most digits after it; 0 allows no decimal mark at all.
     let decimals: Int
+    /// The largest value, inclusive, or nil for none past the digit counts.
+    var limit: Double? = nil
 
     /// Blood pressure: whole mmHg, three digits.
     static let pressure = TypedNumber(whole: 3, decimals: 0)
     /// A measurement or blood test: five whole digits (PSA's range ends at 10000) and three decimals.
     static let value = TypedNumber(whole: 5, decimals: 3)
-    /// A supplement dose: up to 99999.99, the web's own limit (vitamin D runs to 50,000 IU).
-    static let dose = TypedNumber(whole: 5, decimals: 2)
+    /// health-core's SUPPLEMENT_DOSE_MAX (US-06 AC25), copied: typing never waits on the
+    /// engine. TypedNumberTableTests fails if these widths drift from typed-number.ts (US-25 AC33).
+    static let doseMax: Double = 99999
+    /// A supplement dose: up to 99999, the web's limit (vitamin D runs to 50,000 IU).
+    static let dose = TypedNumber(whole: 5, decimals: 2, limit: doseMax)
+    /// health-core's SUPPLEMENT_DOSE_REFUSED (US-06 AC26, AC27), copied: typed-number-cases.test.ts
+    /// and TypedNumberTableTests fail if it drifts.
+    static let doseRefused = "Enter a dose greater than 0 and no more than 99999, with up to two decimal places. This dose was not saved."
 
-    /// Whether `text` fits this field. Anything else is refused, never rewritten: a
-    /// rewrite could turn a paste of "1,234.5" into a different number (review R2).
+    /// Whether `text` fits this field: health-core's `acceptsTyped` (typed-number.ts);
+    /// TypedNumberTableTests replays its cases (US-25 AC39). Arabic-Indic digits and the
+    /// Arabic decimal mark count as `read` maps them, so a box takes what it can read. Anything
+    /// else is refused, never rewritten: a rewrite could turn a paste of "1,234.5" into a
+    /// different number (review R2).
     func accepts(_ text: String) -> Bool {
-        let parts = text.split(separator: /[.,]/, maxSplits: 2, omittingEmptySubsequences: false)
+        let parts = Self.asciiDigits(text).split(separator: /[.,]/, maxSplits: 2, omittingEmptySubsequences: false)
         guard parts.count <= (decimals > 0 ? 2 : 1),
               parts.allSatisfy({ $0.allSatisfy { $0.isASCII && $0.isNumber } })
         else { return false }
-        return parts[0].count <= whole && (parts.count == 1 || parts[1].count <= decimals)
+        guard parts[0].count <= whole && (parts.count == 1 || parts[1].count <= decimals) else { return false }
+        guard let limit, let typed = Double(parts.joined(separator: ".")) else { return true }
+        return typed <= limit
     }
 
     /// The text to put back after a change from `old` to `new`, or nil to keep `new`.
@@ -47,8 +60,8 @@ extension View {
 }
 
 extension TypedNumber {
-    /// A typed number by the web's rule: the engine's `readNumber` (ios/engine/my-data.ts)
-    /// over health-core's `parseLocalisedNumber`. Arabic-Indic digits and decimal mark
+    /// A typed number by the web's rule: health-core's `parseLocalisedNumber`, which the
+    /// engine's number door calls. Arabic-Indic digits and decimal mark
     /// become ASCII, JavaScript's `trim` runs, a comma is a decimal mark, and only a plain
     /// decimal reads; anything else is nil. One comma before exactly three digits ("1,234")
     /// is 1234 or 1.234: thousands only when they are inside `range` (the field's input range
@@ -93,10 +106,38 @@ extension TypedNumber {
         if typed.wholeMatch(of: groupedThousands) != nil { return "Type the number without commas." }
         guard typed.wholeMatch(of: ambiguousComma) != nil else { return nil }
         let parts = typed.split(separator: ",")
+        // Each reading is printed as a JavaScript number, which drops a leading + (lead I-6).
+        let whole = parts[0].hasPrefix("+") ? parts[0].dropFirst() : parts[0]
         var decimals = String(parts[1])
         while decimals.hasSuffix("0") { decimals.removeLast() }
-        let point = decimals.isEmpty ? String(parts[0]) : "\(parts[0]).\(decimals)"
-        return "Did you mean \(parts[0])\(parts[1]) or \(point)?"
+        let point = decimals.isEmpty ? String(whole) : "\(whole).\(decimals)"
+        return "Did you mean \(whole)\(parts[1]) or \(point)?"
+    }
+
+    /// health-core's `isTypedSupplementDoseAllowed` (US-06 AC27): nothing typed, or a number above 0
+    /// and at most `doseMax` with at most `dose.decimals` digits after the mark. Each case of the
+    /// shared table pins it (TypedNumberTableTests), Arabic-Indic texts included (US-25 AC39).
+    static func doseAllowed(_ text: String) -> Bool {
+        let typed = ascii(text)
+        if typed.isEmpty { return true }
+        guard let number = read(typed) else { return false }
+        let decimals = typed.firstMatch(of: /[.,]([0-9]*)$/)?.1.count ?? 0
+        return number > 0 && number <= doseMax && decimals <= dose.decimals
+    }
+
+    /// health-core's `mayStillFit` (US-02 AC9): plain ASCII digits, not 0, that more digits could
+    /// still bring into `min...max` ("19" on the way to 190), so the range words wait. Each case's
+    /// `stillFits` in the shared table pins it (TypedNumberTableTests, US-02 AC19).
+    static func mayStillFit(_ text: String, min: Double, max: Double) -> Bool {
+        guard !text.isEmpty, text.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) }),
+              let n = Double(text), n != 0 else { return false }
+        var low = n * 10, span = 10.0
+        while low <= max {
+            if low + span - 1 >= min { return true }
+            low *= 10
+            span *= 10
+        }
+        return false
     }
 
     /// 1-3 digits (no leading 0), a comma and exactly 3 digits; and two or more such groups.
@@ -106,17 +147,22 @@ extension TypedNumber {
     /// Arabic-Indic digits and the Arabic decimal mark as ASCII, then JavaScript's `trim`.
     /// A comma is kept: `read` decides what it means.
     private static func ascii(_ text: String) -> String {
-        var scalars = text.unicodeScalars.map { scalar -> Unicode.Scalar in
+        var scalars = Array(asciiDigits(text).unicodeScalars)[...]
+        while let first = scalars.first, isJavaScriptSpace(first) { scalars.removeFirst() }
+        while let last = scalars.last, isJavaScriptSpace(last) { scalars.removeLast() }
+        return String(String.UnicodeScalarView(scalars))
+    }
+
+    /// health-core's `asciiDigits`: Arabic-Indic and extended digits and the Arabic decimal mark as ASCII.
+    static func asciiDigits(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.map { scalar -> Unicode.Scalar in
             switch scalar.value {
             case 0x0660...0x0669: Unicode.Scalar(scalar.value - 0x0660 + 0x30)!
             case 0x06F0...0x06F9: Unicode.Scalar(scalar.value - 0x06F0 + 0x30)!
             case 0x066B: "."
             default: scalar
             }
-        }[...]
-        while let first = scalars.first, isJavaScriptSpace(first) { scalars.removeFirst() }
-        while let last = scalars.last, isJavaScriptSpace(last) { scalars.removeLast() }
-        return String(String.UnicodeScalarView(scalars))
+        }))
     }
 
     /// What JavaScript's `trim` removes: its WhiteSpace and LineTerminator.

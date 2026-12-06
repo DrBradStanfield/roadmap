@@ -37,7 +37,7 @@ vi.mock('./ChatSection', () => ({ ChatSection: () => null }));
 vi.mock('./UploadModal', () => ({ UploadModal: () => null }));
 
 import { HealthTool } from './HealthTool';
-import { openAboutYou, showTables } from '../testing/health-tool-harness';
+import { addPressure, openAboutYou, showTables } from '../testing/health-tool-harness';
 import { bmiOnRow, planTitles, suggestionText } from '../testing/plan-on-page';
 import { openSettings } from '../testing/settings';
 
@@ -87,8 +87,7 @@ async function guestWith(r: GuestRecord): Promise<RenderResult> {
   if (r.hba1c) await addMeasurement('hba1c', r.hba1c, day, getShownErase());
   if (r.triglycerides) await addMeasurement('triglycerides', r.triglycerides, day, getShownErase());
   if (r.bp) {
-    await addMeasurement('systolic_bp', r.bp[0], day, getShownErase());
-    await addMeasurement('diastolic_bp', r.bp[1], day, getShownErase());
+    await addPressure(r.bp[0], r.bp[1], day);
   }
   if (r.lipids?.total) await addMeasurement('total_cholesterol', r.lipids.total, day, getShownErase());
   if (r.lipids?.hdl) await addMeasurement('hdl', r.lipids.hdl, day, getShownErase());
@@ -163,7 +162,7 @@ afterEach(async () => {
 
 /** The vitals' Blood Pressure row (US-62 AC8). */
 const pressureRow = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll('.md-row')).find((r) => r.querySelector('.md-row-label')?.textContent === 'Blood Pressure');
+  Array.from(container.querySelectorAll('.md-row')).find((r) => r.querySelector('.md-row-label')?.textContent === 'Blood pressure');
 /** Every blood-pressure target on the form: the row's, the plain field's and the grid's. */
 const bpTargets = (container: HTMLElement) =>
   Array.from(container.querySelectorAll('.md-row-meta, .field-hint, .bt-ref-label')).map((h) => h.textContent).filter((t) => t?.includes('/80'));
@@ -452,7 +451,7 @@ describe('US-06 AC5: the form\'s age-based targets and sections follow the plan\
   it('a returning user who clears their height: the matrix states no BP target and colours no BP status', async () => {
     localStorage.setItem('health_roadmap_data', SAVED_WEIGHT_MIRROR);
     const view = await guestWith({ sex: 'male', birthYear: 1970, birthMonth: 1, weight: 80, bp: [135, 85] });
-    const bpRow = () => Array.from(view.container.querySelectorAll('.bt-row')).find((r) => r.textContent?.includes('Blood Pressure'));
+    const bpRow = () => Array.from(view.container.querySelectorAll('.bt-row')).find((r) => r.textContent?.includes('Blood pressure'));
     await waitFor(() => expect(bpRow()?.querySelector('.bt-ref-label')?.textContent).toBe('Target: <120/80 mmHg'));
     expect(Array.from(bpRow()!.querySelectorAll('.bt-status-tick')).map((t) => t.className)).toContain('bt-status-tick bt-status-bad');
     openAboutYou(view.container);
@@ -510,23 +509,23 @@ describe('US-06 AC5: the vitals matrix takes its weight and waist targets from t
     // The ideal body weight's tile sits on the weight row's page (US-62 AC26).
     fireEvent.click([...view.container.querySelectorAll('.md-row')].find(r => r.querySelector('.md-row-label')?.textContent === 'Weight')!);
     const ibw = Array.from(view.container.querySelectorAll('.md-page .stat-card'))
-      .find((c) => c.querySelector('.stat-label')?.textContent === 'Ideal Body Weight')?.querySelector('.stat-value')?.textContent;
+      .find((c) => c.querySelector('.stat-label')?.textContent === 'Ideal body weight')?.querySelector('.stat-value')?.textContent;
     fireEvent.click(view.getByRole('button', { name: '‹ Back' }));
     expect(await matrixTarget(view.container, 'Weight')).toBe(`Target: ${ibw}`);
     // At 178 cm the plan's ratio rounds to 0.50 from 88.11 cm: 88 cm is
     // healthy and 89 cm elevated, so the label is the first elevated value.
-    expect(await matrixTarget(view.container, 'Waist Circumference')).toBe('Target: <89 cm');
+    expect(await matrixTarget(view.container, 'Waist')).toBe('Target: <89 cm');
   });
 
   /** The status ticks on the waist row. */
   const waistTicks = (container: HTMLElement) => Array.from(
-    Array.from(container.querySelectorAll('.bt-row')).find((r) => r.textContent?.includes('Waist Circumference'))
+    Array.from(container.querySelectorAll('.bt-row')).find((r) => r.textContent?.includes('Waist'))
       ?.querySelectorAll('.bt-status-tick') ?? [],
   ).map((t) => t.className.replace('bt-status-tick ', ''));
 
   it('a waist of 88.6 cm at 178 cm is 0.50 to the plan, so the matrix flags it too', async () => {
     const view = await guestWith({ sex: 'male', weight: 82.4, waist: 88.6 }); // WHtR 0.4978, 0.50 rounded
-    expect(await matrixTarget(view.container, 'Waist Circumference')).toBe('Target: <89 cm');
+    expect(await matrixTarget(view.container, 'Waist')).toBe('Target: <89 cm');
     await waitFor(() => expect(planGlp1(view.container)).toContain('elevated waist-to-height ratio'));
     await waitFor(() => expect(waistTicks(view.container)).toContain('bt-status-warn'));
     expect(waistTicks(view.container)).not.toContain('bt-status-ok');
@@ -534,7 +533,7 @@ describe('US-06 AC5: the vitals matrix takes its weight and waist targets from t
 
   it('a waist of 87.9 cm at 178 cm is healthy to the plan and the matrix', async () => {
     const view = await guestWith({ sex: 'male', weight: 82.4, waist: 87.9 }); // WHtR 0.4938
-    expect(await matrixTarget(view.container, 'Waist Circumference')).toBe('Target: <89 cm');
+    expect(await matrixTarget(view.container, 'Waist')).toBe('Target: <89 cm');
     await waitFor(() => expect(waistTicks(view.container)).toContain('bt-status-ok'));
     expect(planGlp1(view.container)).toBeUndefined();
   });
@@ -542,7 +541,7 @@ describe('US-06 AC5: the vitals matrix takes its weight and waist targets from t
   it('a height the plan sets aside as invalid gives the matrix no weight or waist target', async () => {
     const view = await guestWith({ sex: 'male', height: 260, weight: 80, waist: 85, lipids: { ldl: 2 } }); // above the 250 cm bound; the blood test opens the whole form
     expect(await matrixTarget(view.container, 'Weight')).toBe('Set height to see target');
-    expect(await matrixTarget(view.container, 'Waist Circumference')).toBe('Set height to see target');
+    expect(await matrixTarget(view.container, 'Waist')).toBe('Set height to see target');
   });
 });
 
@@ -608,14 +607,14 @@ describe('US-07 AC6: the form withholds its medicine wording when the plan does'
       localStorage.setItem('health_roadmap_data', SAVED_WEIGHT_MIRROR); // opens the vitals matrix at mount
       const view = await guestWith(MINOR);
       await waitFor(() => expect(planCard(view.container, 'This plan is built for adults')).toBeDefined());
-      await waitFor(() => expect(vitalsRow(view.container, 'Waist Circumference')?.querySelector('.bt-ref-label')?.textContent).toMatch(/^Target: </));
+      await waitFor(() => expect(vitalsRow(view.container, 'Waist')?.querySelector('.bt-ref-label')?.textContent).toMatch(/^Target: </));
 
       const weight = vitalsRow(view.container, 'Weight')!;
       expect(weight.querySelector('.bt-ref-label')).toBeNull();
       expect(weight.textContent).toContain('80');
       expect(colours(weight)).toEqual([]);
 
-      const bp = vitalsRow(view.container, 'Blood Pressure')!;
+      const bp = vitalsRow(view.container, 'Blood pressure')!;
       expect(bp.querySelector('.bt-ref-label')).toBeNull();
       expect(bp.textContent).toContain('150');
       expect(colours(bp)).toEqual([]);

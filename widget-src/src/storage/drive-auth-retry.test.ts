@@ -12,7 +12,8 @@ import { RecordSession } from '@roadmap/health-core/record-session';
 import type { RecordHost } from '@roadmap/health-core/record-host';
 import { ROADMAP_DOC } from '@roadmap/health-core/roadmap-doc';
 import { createMeasurement } from '@roadmap/health-core/roadmap-file';
-import { CONFIG_KEY as DRIVE_CONFIG, GoogleDriveAdapter, TOKENS_KEY as DRIVE_TOKENS } from './drive';
+import { GoogleDriveAdapter } from './drive';
+import { CONFIG_KEY as DRIVE_CONFIG, TOKENS_KEY as DRIVE_TOKENS } from './drive-config';
 
 const CONFIG = {
   clientId: 'test-client-id',

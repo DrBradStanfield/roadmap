@@ -1,2 +1,2 @@
 id,section,title,status,evidence,pr,durability_check,needs_brad
-A1-7,S3 cloud storage and sync,Drive multiple-copy reconciliation moves up into the sync layer,not started,drive-rest.ts:326 (discoverRecord) onward still reconciles copies inside the adapter,,,yes
+A1-7,S3 cloud storage and sync,Drive multiple-copy reconciliation moves up into the sync layer,not started,packages/health-core/src/drive-rest-record.ts:82 discoverRecord (moved out of drive-rest.ts) and its callers at :135 and :276 still reconcile copies inside the adapter (checked on main 2026-12-04). Was: drive-rest.ts:326 (discoverRecord) onward still reconciles copies inside the adapter,,,yes

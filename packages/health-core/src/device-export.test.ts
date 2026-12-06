@@ -6,12 +6,18 @@ import { describe, expect, it } from 'vitest';
 import { deviceWrites } from './device-export';
 import { importDeviceSamples } from './device-import';
 import { appendMeasurement, correctValue } from './record-edits';
-import { createEmptyFile, type RoadmapFile } from './roadmap-file';
+import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
 
 const T1 = '2026-10-21T08:00:00.000Z';
 const T2 = '2026-10-21T09:00:00.000Z';
 
-function add(file: RoadmapFile, metricType: string, value: number, day: string, now = T1): RoadmapFile {
+/** A row as the record holds it. A blood pressure half goes in alone, as a record from before
+ *  US-02 AC16 (or another device's import) can hold one, so a test can build each state of a day. */
+function add(file: RoadmapFile, metricType: string, value: number, day: string, now = T1, source?: 'apple_health'): RoadmapFile {
+  if (metricType.endsWith('_bp')) {
+    const row = createMeasurement({ id: crypto.randomUUID(), metricType, value, recordedAt: day, createdAt: now, ...(source ? { source, externalId: `hk-${metricType}` } : null) });
+    return { ...file, measurements: [...file.measurements, row] };
+  }
   const result = appendMeasurement(file, { metricType, value, recordedAt: day, now });
   if (!result.ok) throw new Error(result.message);
   return result.file;
@@ -77,9 +83,7 @@ describe('deviceWrites', () => {
 
   it('writes neither half when one half came from the device store', () => {
     let file = add(empty(), 'systolic_bp', 128, '2026-10-21');
-    file = importDeviceSamples(file, [
-      { externalId: 'hk-dia', metricType: 'diastolic_bp', value: 82, measuredAt: '2026-10-21T08:00:00+13:00' },
-    ], { now: T1, source: 'apple_health' }).file;
+    file = add(file, 'diastolic_bp', 82, '2026-10-21', T1, 'apple_health');
     expect(deviceWrites(file, 'apple_health')).toEqual([]);
   });
 
@@ -115,9 +119,7 @@ describe('deviceWrites', () => {
     // marks its day: that pair is the store's and is never written back.
     it('writes no pressure on a day whose systolic came from Apple Health out of range (US-25 AC14b)', () => {
       const day = '2026-10-21';
-      const imported = importDeviceSamples(add(empty(), 'diastolic_bp', 80, day), [
-        { externalId: 'hk-sys', metricType: 'systolic_bp', value: 120, measuredAt: '2026-10-21T08:00:00+13:00' },
-      ], { now: T1, source: 'apple_health' }).file;
+      const imported = add(add(empty(), 'diastolic_bp', 80, day), 'systolic_bp', 120, day, T1, 'apple_health');
       const bad = { ...imported, measurements: imported.measurements.map((row) => (row.source === 'apple_health' ? { ...row, value: 1e308 } : row)) };
       expect(bad.measurements.map((row) => [row.metricType, row.source])).toEqual([['diastolic_bp', 'manual'], ['systolic_bp', 'apple_health']]);
       expect(deviceWrites(bad, 'apple_health')).toEqual([]);

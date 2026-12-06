@@ -113,7 +113,7 @@ const WRITERS: Record<string, (file: RoadmapFile, now: string) => RoadmapFile> =
     if (!('rows' in plan)) throw new Error(plan.message);
     return ok(moveBloodTest(file, { from: DAY, to: NEW_DAY, expectedIds: plan.rows.map((r) => r.id), keep: {}, now })).file;
   },
-  // Lab import saves: the web's bulk saves and the engine's labImport.
+  // Lab import saves: the bulk saves the web's upload and the shared upload's Save make.
   bulkAppendValues: (file, now) => bulkAppendValues(file, [
     { kind: 'lab', metricName: 'hba1c', value: 40, unit: 'mmol/mol', recordedAt: NEW_DAY, source: 'lab_import' },
     { kind: 'lab', metricName: 'Ferritin', value: 85, unit: 'ug/L', recordedAt: NEW_DAY, source: 'lab_import' },

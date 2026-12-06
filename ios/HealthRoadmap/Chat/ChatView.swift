@@ -43,7 +43,7 @@ struct ChatView: View {
             .navigationTitle("Chat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if consented { toolbar } }
-            .sheet(isPresented: $showingHistory) {
+            .sheet(isPresented: $showingHistory, closeAsksOffer: false) {
                 ChatHistoryList(history: history, open: open)
             }
         }

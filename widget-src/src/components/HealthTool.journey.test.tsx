@@ -20,7 +20,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ChatEditTarget } from '../hooks/useChatState';
 import { render, cleanup, fireEvent, waitFor, within, act, type RenderResult } from '@testing-library/react';
-import { formatDisplayValue, toCanonicalValue } from '@roadmap/health-core/units';
+import { toCanonicalValue } from '@roadmap/health-core/units';
+import { formatDisplayValue } from '@roadmap/health-core/units-display';
 import { localDay } from '@roadmap/health-core/merge';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
@@ -41,7 +42,7 @@ import {
 } from '../lib/roadmap-data';
 import { BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY } from '../lib/storage';
 import { trackProductEvent } from '../lib/server-api';
-import { openAboutYou, showTables, trackLiveRefresh, stopLiveRefresh, recordOnDisk } from '../testing/health-tool-harness';
+import { addPressure, openAboutYou, placeHalfAlone, showTables, trackLiveRefresh, stopLiveRefresh, recordOnDisk } from '../testing/health-tool-harness';
 import { hidePage, pickDraftDate, press, pressMouse, pressWithoutFocus, releaseMouse, showPage, typeInto, typeWithoutTap } from '../testing/matrix-gestures';
 import { SAME_SLOT, SAVE_ERRORS } from './BloodTestTimeline';
 
@@ -91,6 +92,7 @@ import { HealthTool } from './HealthTool';
 import { eraseDone } from '../lib/erase-copy';
 import { deleteButton, openSettings } from '../testing/settings';
 import { seedOpenLabValues } from '../testing/seed-record';
+import { loadUploadWindow } from '../testing/upload-window';
 
 // Read at assertion time, not module load: a run that crosses local midnight stamps rows with the new day.
 const localToday = () => localDay(new Date());
@@ -193,7 +195,7 @@ const draftInput = (scope: Element, label: string) => row(scope, label).querySel
 const backfillInput = (scope: Element, label: string) => row(scope, label).querySelector('.bt-cell-backfill input') as HTMLInputElement;
 /** One half of the blood pressure in the vitals matrix's New column. */
 const bpHalf = (scope: Element, half: 'Systolic' | 'Diastolic') =>
-  row(scope, 'Blood Pressure').querySelector(`.bt-cell-draft input[aria-label="${half} blood pressure"]`) as HTMLInputElement;
+  row(scope, 'Blood pressure').querySelector(`.bt-cell-draft input[aria-label="${half} blood pressure"]`) as HTMLInputElement;
 /** The element, once the page has rendered it. */
 function shown<T extends HTMLElement>(container: HTMLElement, selector: string): Promise<T> {
   return waitFor(() => {
@@ -222,10 +224,10 @@ function savePdf(view: RenderResult) {
 }
 /** The LDL figure on the plan: its tile on the page (the onboarding's, or the PDF's), else the tile the plan holds. */
 const ldlTile = (container: HTMLElement) => Array.from(container.querySelectorAll('.stat-card'))
-  .find((c) => c.querySelector('.stat-label')?.textContent === 'LDL Cholesterol')?.querySelector('.stat-value')?.textContent
+  .find((c) => c.querySelector('.stat-label')?.textContent === 'LDL cholesterol')?.querySelector('.stat-value')?.textContent
   ?? (container.ownerDocument === document ? planLdl() : undefined);
 const planLdl = () => {
-  const tile = planSeen.tiles.find((t) => t.label === 'LDL Cholesterol');
+  const tile = planSeen.tiles.find((t) => t.label === 'LDL cholesterol');
   return tile && `${tile.value} ${tile.unit}`;
 };
 /** The LDL the chat is told about: its current value and its newest dated point. */
@@ -316,6 +318,9 @@ afterEach(async () => {
 });
 
 // US-02 AC4 / US-03 AC5: prove refusal at the real local record boundary.
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
+
 describe('malformed numeric drafts over the real record', () => {
   it.each([
     ['HbA1c', 'hba1c', '-5', '5,2 %', 5.2],
@@ -327,7 +332,7 @@ describe('malformed numeric drafts over the real record', () => {
     await shown(view.container, '.bt-timeline-title');
     toggleChip(bloodMatrix(view.container), label); // SI -> conventional, as in the report
     typeInto(draftInput(bloodMatrix(view.container), label), text);
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3.2');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3.2');
     fireEvent.keyDown(draftInput(bloodMatrix(view.container), label), { key: 'Enter' });
     await wait(600);
     expect(await rowsOf(metric)).toEqual([]);
@@ -353,7 +358,7 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
     const matrix = bloodMatrix(view.container);
 
     // The natural order: type the value, then go to fix the date.
-    typeInto(draftInput(matrix, 'LDL Cholesterol'), '3.2');
+    typeInto(draftInput(matrix, 'LDL cholesterol'), '3.2');
     const dateCell = matrix.querySelector('.bt-header-row .bt-cell-draft-date') as HTMLElement;
     fireEvent.pointerDown(dateCell);
     fireEvent.click(dateCell);
@@ -375,7 +380,7 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
     const view = render(<HealthTool />);
     await waitFor(() => expect(ldlTile(view.container)).toBe('2.1 mmol/L'));
 
-    const editor = openEditor(row(bloodMatrix(view.container), 'LDL Cholesterol'), 'last');
+    const editor = openEditor(row(bloodMatrix(view.container), 'LDL cholesterol'), 'last');
     fireEvent.change(editor, { target: { value: '1.9' } });
     fireEvent.keyDown(editor, { key: 'Enter' });
 
@@ -410,18 +415,18 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
   // later correction of the other, in the plan and in the chat.
   it.each([
     ['a tap outside', (container: HTMLElement) => tapOutside(container)],
-    ['Enter', (container: HTMLElement) => fireEvent.keyDown(draftInput(bloodMatrix(container), 'HDL Cholesterol'), { key: 'Enter' })],
+    ['Enter', (container: HTMLElement) => fireEvent.keyDown(draftInput(bloodMatrix(container), 'HDL cholesterol'), { key: 'Enter' })],
   ])('US-04: after two tests saved together (by %s), correcting one reaches the plan and the chat', async (_how, commit) => {
     await guest({ weight: 82 });
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3.2');
-    typeInto(draftInput(bloodMatrix(view.container), 'HDL Cholesterol'), '1.4');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3.2');
+    typeInto(draftInput(bloodMatrix(view.container), 'HDL cholesterol'), '1.4');
     commit(view.container);
     await waitFor(async () => expect(await activeOn('ldl')).toEqual([[3.2, localToday()]]));
     await waitFor(() => expect(ldlTile(view.container)).toBe('3.2 mmol/L'));
 
-    const editor = openEditor(row(bloodMatrix(view.container), 'LDL Cholesterol'), 'last');
+    const editor = openEditor(row(bloodMatrix(view.container), 'LDL cholesterol'), 'last');
     fireEvent.change(editor, { target: { value: '2.1' } });
     fireEvent.keyDown(editor, { key: 'Enter' });
 
@@ -437,7 +442,7 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
     showTables(view.container);
-    typeInto(backfillInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3.0');
+    typeInto(backfillInput(bloodMatrix(view.container), 'LDL cholesterol'), '3.0');
 
     const header = Array.from(bloodMatrix(view.container).querySelectorAll<HTMLElement>('.bt-cell-movable'))
       .find((b) => b.querySelector('input')!.value === RIGHT_DAY)!;
@@ -447,7 +452,7 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
     await waitFor(() => expect(view.container.querySelector('.bt-move-status')?.textContent)
       .toBe("Save or clear the values you typed on 10 Jan '26 first."));
     expect(await activeOn('ldl')).toEqual([[2.1, RIGHT_DAY]]);
-    expect(backfillInput(bloodMatrix(view.container), 'LDL Cholesterol').value).toBe('3.0');
+    expect(backfillInput(bloodMatrix(view.container), 'LDL cholesterol').value).toBe('3.0');
     expect(trackProductEvent).not.toHaveBeenCalledWith('blood_test_moved');
   });
 
@@ -455,8 +460,8 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
     await guest({ weight: 82 });
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3.2');
-    typeInto(draftInput(bloodMatrix(view.container), 'HDL Cholesterol'), '1.4');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3.2');
+    typeInto(draftInput(bloodMatrix(view.container), 'HDL cholesterol'), '1.4');
     tapOutside(view.container);
     await waitFor(async () => expect(await activeOn('ldl')).toEqual([[3.2, localToday()]]));
 
@@ -482,40 +487,40 @@ describe('US-03 AC3: two cells for one test on one day are an error, never a pic
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
     const matrix = bloodMatrix(view.container);
-    typeInto(backfillInput(matrix, 'LDL Cholesterol'), '3.1');
+    typeInto(backfillInput(matrix, 'LDL cholesterol'), '3.1');
     pickDraftDate(matrix, RIGHT_DAY);
-    typeInto(draftInput(matrix, 'LDL Cholesterol'), '3.4');
+    typeInto(draftInput(matrix, 'LDL cholesterol'), '3.4');
     typeInto(draftInput(matrix, 'Triglycerides'), '1.1'); // an empty slot: added
-    typeInto(draftInput(matrix, 'HDL Cholesterol'), '1.5'); // a held slot: corrected
+    typeInto(draftInput(matrix, 'HDL cholesterol'), '1.5'); // a held slot: corrected
     tapOutside(view.container);
 
     await waitFor(async () => expect(await activeOn('triglycerides')).toEqual([[1.1, RIGHT_DAY]]));
     const hdl = await rowsOf('hdl');
     expect(hdl.map((m) => [m.value, m.status]).sort()).toEqual([[1.4, 'entered-in-error'], [1.5, 'active']]);
     expect(await rowsOf('ldl')).toEqual([]);
-    const ldl = row(bloodMatrix(view.container), 'LDL Cholesterol');
+    const ldl = row(bloodMatrix(view.container), 'LDL cholesterol');
     expect(within(ldl).getAllByText(SAME_SLOT)).toHaveLength(2);
-    expect(draftInput(bloodMatrix(view.container), 'LDL Cholesterol').value).toBe('3.4');
+    expect(draftInput(bloodMatrix(view.container), 'LDL cholesterol').value).toBe('3.4');
 
-    typeInto(backfillInput(bloodMatrix(view.container), 'LDL Cholesterol'), ''); // settled: the draft's is right
+    typeInto(backfillInput(bloodMatrix(view.container), 'LDL cholesterol'), ''); // settled: the draft's is right
     tapOutside(view.container);
     await waitFor(async () => expect(await activeOn('ldl')).toEqual([[3.4, RIGHT_DAY]]));
-    expect(within(row(bloodMatrix(view.container), 'LDL Cholesterol')).queryByText(SAME_SLOT)).toBeNull();
+    expect(within(row(bloodMatrix(view.container), 'LDL cholesterol')).queryByText(SAME_SLOT)).toBeNull();
   });
 
   // The guest's 2026-09-01 column holds a weight and an empty waist cell.
   it('in the vitals matrix', async () => {
     const view = await returningGuest();
     const vitals = vitalsMatrix(view.container);
-    typeInto(backfillInput(vitals, 'Waist Circumference'), '91');
+    typeInto(backfillInput(vitals, 'Waist'), '91');
     pickDraftDate(vitals, '2026-09-01');
-    typeInto(draftInput(vitals, 'Waist Circumference'), '90');
+    typeInto(draftInput(vitals, 'Waist'), '90');
     press(view.container.querySelector('.bt-timeline-title') as HTMLElement); // on to the blood tests
     await wait(1000);
     expect(await rowsOf('waist')).toEqual([]);
-    expect(within(row(vitalsMatrix(view.container), 'Waist Circumference')).getAllByText(SAME_SLOT)).toHaveLength(2);
+    expect(within(row(vitalsMatrix(view.container), 'Waist')).getAllByText(SAME_SLOT)).toHaveLength(2);
 
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), ''); // the column's is right
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), ''); // the column's is right
     press(view.container.querySelector('.bt-timeline-title') as HTMLElement);
     await waitFor(async () => expect(await activeOn('waist')).toEqual([[91, '2026-09-01']]));
   });
@@ -699,9 +704,8 @@ describe('the 2026-09-22 feedback: edits that added new things instead', () => {
   // plan reads 98/100 from two days and keeps its blood pressure card.
   it('US-02 AC8: halves from different days are not judged: 98 then 100 from the day before still gives the BP card', async () => {
     await guest();
-    await addMeasurement('systolic_bp', 150, '2026-10-26', getShownErase());
-    await addMeasurement('diastolic_bp', 100, '2026-10-26', getShownErase());
-    await addMeasurement('systolic_bp', 98, '2026-10-27', getShownErase());
+    await addPressure(150, 100, '2026-10-26');
+    await placeHalfAlone('systolic_bp', 98, '2026-10-27', true); // alone, as a record from before US-02 AC16 holds one
     expect(await activeOn('systolic_bp')).toEqual([[150, '2026-10-26'], [98, '2026-10-27']]);
     const view = render(<HealthTool />);
     await waitFor(() => expect(view.container.textContent).toContain('Blood pressure in the stage 2 range'));
@@ -768,7 +772,7 @@ describe('the 2026-09-22 feedback: edits that added new things instead', () => {
     editHeight(view.container);
     await addMeasurement('hdl', 1.4, RIGHT_DAY, getShownErase()); // another writer, while the height is unsaved
     remoteChange(); // held
-    const ldl = draftInput(bloodMatrix(view.container), 'LDL Cholesterol');
+    const ldl = draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     for (const typed of ['3', '3.1', '3.2', '3.3', '3.4']) { // a keystroke every 300 ms
       typeInto(ldl, typed);
       await wait(300);
@@ -808,14 +812,14 @@ describe('US-16 AC1: before the whole form, one chat reply\'s edits all wait', (
     const view = render(<HealthTool />);
     await shown(view.container, '#weightKg');
     propose({ weightKg: 84, waistCm: 90 });
-    await waitFor(() => expect(draftInput(vitalsMatrix(view.container), 'Waist Circumference').value).toBe('90'));
+    await waitFor(() => expect(draftInput(vitalsMatrix(view.container), 'Waist').value).toBe('90'));
     expect(chat.context?.weightKg).toBe(84);
 
     savePdf(view);
     await waitFor(async () => expect(await activeOn('weight')).toEqual([[84, localToday()]]));
     await wait(300);
     expect(await activeOn('waist')).toEqual([]);
-    expect(draftInput(vitalsMatrix(view.container), 'Waist Circumference').value).toBe('90');
+    expect(draftInput(vitalsMatrix(view.container), 'Waist').value).toBe('90');
   });
 });
 
@@ -841,8 +845,7 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
 
   it('US-03 AC6: half a blood pressure in the vitals grid drives nothing; the record\'s pair stays in the plan and the chat', async () => {
     await guest({ weight: 82 });
-    await addMeasurement('systolic_bp', 130, '2026-09-01', getShownErase());
-    await addMeasurement('diastolic_bp', 85, '2026-09-01', getShownErase());
+    await addPressure(130, 85, '2026-09-01');
     const view = await secondVisit();
     await waitFor(() => expect([chat.context?.systolicBp, chat.context?.diastolicBp]).toEqual([130, 85]));
     typeInto(bpHalf(vitalsMatrix(view.container), 'Systolic'), '150');
@@ -864,7 +867,7 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
     const view = await ldlOnRecord(3.9, '2026-09-10');
     await waitFor(() => expect(chat.proposeEdit).toBeTruthy());
     propose({ ldlC: 2.1 });
-    const cell = () => draftInput(bloodMatrix(view.container), 'LDL Cholesterol');
+    const cell = () => draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     await waitFor(() => expect(cell().value).toBe('2.1'));
     await wait(200);
     expect(ldlTile(view.container)).toBe('3.9 mmol/L');
@@ -892,11 +895,18 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
     expect(chat.context?.waistCm).toBeUndefined();
 
     await typeAndLeave(box, '84'); // the last answer: the whole form opens
-    await waitFor(() => expect(draftInput(vitalsMatrix(view.container), 'Waist Circumference').value).toBe('90'));
+    await waitFor(() => expect(draftInput(vitalsMatrix(view.container), 'Waist').value).toBe('90'));
     await waitFor(async () => expect(await activeOn('weight')).toEqual([[84, localToday()]]));
     await wait(200);
     expect(chat.context?.waistCm).toBeUndefined();
     expect(await rowsOf('waist')).toEqual([]);
+
+    // Positive control (H409): confirmed, the same waist saves and reaches the chat, so both checks above can see it.
+    const cell = draftInput(vitalsMatrix(view.container), 'Waist');
+    press(cell);
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    await waitFor(async () => expect(await activeOn('waist')).toEqual([[90, localToday()]]));
+    await waitFor(() => expect(chat.context?.waistCm).toBe(90));
   });
 
   // PR 1579 F1: a whole re-read rebuilt the form from the record, so the waiting waist and pressure went.
@@ -915,11 +925,17 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
 
     await typeAndLeave(box, '84'); // the last answer: the whole form opens
     const vitals = () => vitalsMatrix(view.container);
-    await waitFor(() => expect(draftInput(vitals(), 'Waist Circumference').value).toBe('90'));
+    await waitFor(() => expect(draftInput(vitals(), 'Waist').value).toBe('90'));
     expect([bpHalf(vitals(), 'Systolic').value, bpHalf(vitals(), 'Diastolic').value]).toEqual(['120', '80']);
     await wait(300);
     expect([...await rowsOf('waist'), ...await rowsOf('systolic_bp'), ...await rowsOf('diastolic_bp')]).toEqual([]);
     expect(chat.context?.waistCm).toBeUndefined();
+
+    // Positive control (H409): confirmed, the same waist saves and reaches the chat, so the checks above can see it.
+    press(draftInput(vitals(), 'Waist'));
+    fireEvent.keyDown(draftInput(vitals(), 'Waist'), { key: 'Enter' });
+    await waitFor(async () => expect(await activeOn('waist')).toEqual([[90, localToday()]]));
+    await waitFor(() => expect(chat.context?.waistCm).toBe(90));
   });
 
   // H72: the fields' save read a waiting chat waist or pressure out of the
@@ -934,6 +950,14 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
     await waitFor(async () => expect(await activeOn('weight')).toEqual([[84, localToday()]]));
     await wait(300);
     expect([...await rowsOf('waist'), ...await rowsOf('systolic_bp'), ...await rowsOf('diastolic_bp')]).toEqual([]);
+
+    // Positive control (H409): the waist and pressure were waiting in the form at that save. Another device's
+    // blood test opens the whole form, and the grid receives them.
+    await addMeasurement('ldl', 3.0, '2026-09-01', getShownErase());
+    remoteChange();
+    const vitals = () => vitalsMatrix(view.container);
+    await waitFor(() => expect(draftInput(vitals(), 'Waist').value).toBe('90'));
+    expect([bpHalf(vitals(), 'Systolic').value, bpHalf(vitals(), 'Diastolic').value]).toEqual(['120', '80']);
   });
 });
 
@@ -941,7 +965,7 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
   it('the vitals matrix commits when you leave it, never while you move between its cells', async () => {
     const view = await returningGuest();
     const vitals = vitalsMatrix(view.container);
-    typeInto(draftInput(vitals, 'Waist Circumference'), '90');
+    typeInto(draftInput(vitals, 'Waist'), '90');
     typeInto(bpHalf(vitals, 'Systolic'), '120');
     typeInto(bpHalf(vitals, 'Diastolic'), '80');
     await wait(5000);
@@ -959,28 +983,28 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
   // from the device and from the cloud.
   it('the page hiding mid-entry writes nothing; the draft is there when it comes back, and after a reload', async () => {
     const view = await returningGuest();
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), '90');
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), '90');
     hidePage();
     await wait(5000);
     expect(await rowsOf('waist')).toEqual([]);
     showPage();
-    expect(draftInput(vitalsMatrix(view.container), 'Waist Circumference').value).toBe('90');
+    expect(draftInput(vitalsMatrix(view.container), 'Waist').value).toBe('90');
 
     view.unmount(); // the phone had put the page away for good: it loads again
     const again = render(<HealthTool />);
     await shown(again.container, '.bt-vitals-card');
-    expect(draftInput(vitalsMatrix(again.container), 'Waist Circumference').value).toBe('90');
+    expect(draftInput(vitalsMatrix(again.container), 'Waist').value).toBe('90');
 
     // The same for the blood tests, the waist still waiting in its draft.
-    typeInto(draftInput(bloodMatrix(again.container), 'LDL Cholesterol'), '3.2');
+    typeInto(draftInput(bloodMatrix(again.container), 'LDL cholesterol'), '3.2');
     hidePage();
     await wait(5000);
     showPage();
     again.unmount();
     const third = render(<HealthTool />);
     await shown(third.container, '.bt-vitals-card');
-    expect(draftInput(bloodMatrix(third.container), 'LDL Cholesterol').value).toBe('3.2');
-    expect(draftInput(vitalsMatrix(third.container), 'Waist Circumference').value).toBe('90');
+    expect(draftInput(bloodMatrix(third.container), 'LDL cholesterol').value).toBe('3.2');
+    expect(draftInput(vitalsMatrix(third.container), 'Waist').value).toBe('90');
     expect([...await rowsOf('waist'), ...await rowsOf('ldl')]).toEqual([]);
   });
 
@@ -997,14 +1021,13 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
     const cloud = new MemoryCloud();
     const adapter = new HangingAdapter(cloud);
     localStorage.setItem(BACKEND_KEY, 'memory'); // a cloud page runs with its backend remembered: its drafts are its own
-    await adapter.connect();
     await initRoadmapStore(adapter);
     await saveChangedMeasurements({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, {}, getShownErase());
     await addMeasurement('weight', 82, '2026-09-01', getShownErase());
     await flushRoadmapStore();
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3.2');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3.2');
 
     adapter.hang = true;
     hidePage();
@@ -1019,7 +1042,7 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
     showPage();
     const again = render(<HealthTool />);
     await shown(again.container, '.bt-timeline-title');
-    expect(draftInput(bloodMatrix(again.container), 'LDL Cholesterol').value).toBe('3.2');
+    expect(draftInput(bloodMatrix(again.container), 'LDL cholesterol').value).toBe('3.2');
   });
 
   // The draft outlives the page, so a saved column's empty cell can be filled
@@ -1027,13 +1050,13 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
   // screen: what was typed never commits, and never corrects the new value.
   it('a value typed into a cell another device filled since is never committed over it', async () => {
     const view = await returningGuest(); // 2026-09-01 holds a weight; its waist cell is empty
-    typeInto(backfillInput(vitalsMatrix(view.container), 'Waist Circumference'), '91');
+    typeInto(backfillInput(vitalsMatrix(view.container), 'Waist'), '91');
     hidePage();
     await wait(1000);
     showPage();
     await addMeasurement('waist', 88, '2026-09-01', getShownErase()); // a connector, meanwhile
     remoteChange();
-    await waitFor(() => expect(backfillInput(vitalsMatrix(view.container), 'Waist Circumference')).toBeNull());
+    await waitFor(() => expect(backfillInput(vitalsMatrix(view.container), 'Waist')).toBeNull());
 
     typeInto(draftInput(vitalsMatrix(view.container), 'Weight'), '84');
     press(view.container.querySelector('.bt-timeline-title') as HTMLElement); // leave
@@ -1048,13 +1071,13 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
     await guest({ weight: 82 });
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
-    const ldl = draftInput(bloodMatrix(view.container), 'LDL Cholesterol');
+    const ldl = draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     typeInto(ldl, '3.2');
     tapOutside(view.container);
     await waitFor(async () => expect(await activeOn('ldl')).toEqual([[3.2, localToday()]]));
 
-    expect(document.activeElement).toBe(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'));
-    typeWithoutTap(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3.5');
+    expect(document.activeElement).toBe(draftInput(bloodMatrix(view.container), 'LDL cholesterol'));
+    typeWithoutTap(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3.5');
     tapOutside(view.container);
     await waitFor(async () => expect(await activeOn('ldl')).toEqual([[3.5, localToday()]]));
   });
@@ -1063,9 +1086,9 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
   // display's precision, and saved the rounded number.
   it('the vitals draft keeps what was typed, and saves that number', async () => {
     const view = await returningGuest();
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), '90.4');
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), '90.4');
     await wait(50);
-    expect(draftInput(vitalsMatrix(view.container), 'Waist Circumference').value).toBe('90.4');
+    expect(draftInput(vitalsMatrix(view.container), 'Waist').value).toBe('90.4');
     press(view.container.querySelector('.bt-timeline-title') as HTMLElement);
     await waitFor(async () => expect(await activeOn('waist')).toEqual([[90.4, localToday()]]));
   });
@@ -1086,7 +1109,7 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
   });
 
   it.each([
-    ['Waist Circumference', 'waist', '90.4', 90.4],
+    ['Waist', 'waist', '90.4', 90.4],
     ['Weight', 'weight', '84', 84],
   ])('%s typed, switched to the other unit and back, reads as typed and saves exactly that', async (label, metric, typed, saved) => {
     const view = await returningGuest();
@@ -1166,7 +1189,7 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
   // vitals draft restored from the device waited through the extraction.
   it('starting a lab upload commits a vitals draft restored from the device, before any file is read', async () => {
     const view = await returningGuest();
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), '90');
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), '90');
     hidePage();
     await wait(500);
     showPage();
@@ -1187,11 +1210,11 @@ describe('leftover form state never writes a value', () => {
   it('correct today\'s waist to 92, then Save as PDF: 92 stays', async () => {
     const view = await returningGuest();
     typeInto(draftInput(vitalsMatrix(view.container), 'Weight'), '84');
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), '90');
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), '90');
     press(view.container.querySelector('.bt-timeline-title') as HTMLElement); // leave: saved under today
     await waitFor(async () => expect(await activeOn('waist')).toEqual([[90, localToday()]]));
 
-    const editor = openEditor(row(vitalsMatrix(view.container), 'Waist Circumference'), 'last');
+    const editor = openEditor(row(vitalsMatrix(view.container), 'Waist'), 'last');
     fireEvent.change(editor, { target: { value: '92' } });
     fireEvent.keyDown(editor, { key: 'Enter' });
     await waitFor(async () => expect(await activeOn('waist')).toEqual([[92, localToday()]]));
@@ -1207,7 +1230,7 @@ describe('leftover form state never writes a value', () => {
     await addMeasurement('waist', 90, localToday(), getShownErase());
     const view = await secondVisit();
     pickDraftDate(vitalsMatrix(view.container), '2026-08-20');
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), '95');
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), '95');
     typeInto(draftInput(vitalsMatrix(view.container), 'Weight'), '1'); // on its way to a number; not one yet
 
     savePdf(view); // the press leaves the matrix: its valid cells are saved
@@ -1304,7 +1327,7 @@ describe('another writer changes a value the user is working on', () => {
     await addMeasurement('ldl', 3.0, RIGHT_DAY, getShownErase());
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
-    const editor = openEditor(row(bloodMatrix(view.container), 'LDL Cholesterol'));
+    const editor = openEditor(row(bloodMatrix(view.container), 'LDL cholesterol'));
     expect(editor.value).toBe('3.0');
 
     const [saved] = (await loadAllHistory()).filter((m) => m.metricType === 'ldl');
@@ -1315,7 +1338,7 @@ describe('another writer changes a value the user is working on', () => {
     await wait(500);
 
     expect(await activeOn('ldl')).toEqual([[2.5, RIGHT_DAY]]);
-    const ldl = row(bloodMatrix(view.container), 'LDL Cholesterol');
+    const ldl = row(bloodMatrix(view.container), 'LDL cholesterol');
     expect(ldl.querySelector('.bt-cell-correcting')).toBeNull();
     expect(within(ldl).getByText(CHANGED)).toBeTruthy();
   });
@@ -1348,31 +1371,31 @@ describe('another writer changes a value the user is working on', () => {
     await guest({ weight: 82 });
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3.2');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3.2');
     hidePage(); // the phone put the page away: the draft waits on the device
     await wait(1000);
     showPage();
     await addMeasurement('ldl', 3.0, `${localToday()}T00:00:00.000Z`, getShownErase()); // a connector, meanwhile
     remoteChange();
-    await waitFor(() => expect(within(row(bloodMatrix(view.container), 'LDL Cholesterol')).getByText(SAME_SLOT)).toBeTruthy());
+    await waitFor(() => expect(within(row(bloodMatrix(view.container), 'LDL cholesterol')).getByText(SAME_SLOT)).toBeTruthy());
 
-    typeInto(draftInput(bloodMatrix(view.container), 'HDL Cholesterol'), '1.4');
+    typeInto(draftInput(bloodMatrix(view.container), 'HDL cholesterol'), '1.4');
     tapOutside(view.container);
     await waitFor(async () => expect(await activeOn('hdl')).toEqual([[1.4, localToday()]]));
     expect((await rowsOf('ldl')).map((m) => [m.value, m.status])).toEqual([[3, 'active']]);
-    expect(draftInput(bloodMatrix(view.container), 'LDL Cholesterol').value).toBe('3.2');
+    expect(draftInput(bloodMatrix(view.container), 'LDL cholesterol').value).toBe('3.2');
 
     // Typed again, it still names the empty slot it was typed against: the
     // record refuses it, however often it is typed (round 5).
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3.3');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3.3');
     tapOutside(view.container);
     await wait(1000);
     expect((await rowsOf('ldl')).map((m) => [m.value, m.status])).toEqual([[3, 'active']]);
-    expect(within(row(bloodMatrix(view.container), 'LDL Cholesterol')).getByText(SAME_SLOT)).toBeTruthy();
+    expect(within(row(bloodMatrix(view.container), 'LDL cholesterol')).getByText(SAME_SLOT)).toBeTruthy();
 
     // Emptied, then typed with 3.0 on screen: the user's correction of it.
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '');
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3.3');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3.3');
     tapOutside(view.container);
     await waitFor(async () => expect(await activeOn('ldl')).toEqual([[3.3, localToday()]]));
   });
@@ -1388,14 +1411,14 @@ describe('another writer changes a value the user is working on', () => {
     ['its diastolic, between the two halves', 'diastolic_bp', 85, ['Systolic'], '—/85'],
   ])('US-03 AC2: a BP typed into an empty column cell, %s filled for that day elsewhere: the column shows that half, and leaving writes nothing', async (_when, metric, value, typed, half) => {
     const view = await returningGuest(); // 1 Sep holds a weight; its BP cell is empty
-    const bp = () => row(vitalsMatrix(view.container), 'Blood Pressure');
+    const bp = () => row(vitalsMatrix(view.container), 'Blood pressure');
     for (const which of typed) {
       typeInto(bp().querySelector(`.bt-cell-backfill input[aria-label="${which} blood pressure"]`) as HTMLInputElement, which === 'Systolic' ? '120' : '80');
     }
     hidePage(); // the phone put the page away: the draft waits on the device
     await wait(300);
     showPage();
-    await addMeasurement(metric, value, '2026-09-01T00:00:00.000Z', getShownErase()); // a connector, meanwhile
+    await placeHalfAlone(metric, value, '2026-09-01T00:00:00.000Z'); // an older app on another device, meanwhile (US-02 AC16: today's writers save both)
     remoteChange();
     await waitFor(() => expect(within(bp()).getByText(half)).toBeTruthy());
     expect(bp().querySelector('.bt-cell-backfill input')).toBeNull();
@@ -1414,24 +1437,24 @@ describe('another writer changes a value the user is working on', () => {
     await guest({ weight: 82 });
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
-    const ldl = () => draftInput(bloodMatrix(view.container), 'LDL Cholesterol');
+    const ldl = () => draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     typeInto(ldl(), '3.2');
     editHeight(view.container);
     await addMeasurement('ldl', 3.0, `${localToday()}T00:00:00.000Z`, getShownErase()); // a connector, meanwhile
     remoteChange();
-    expect(row(bloodMatrix(view.container), 'LDL Cholesterol').querySelector('.bt-cell-clickable')).toBeNull(); // not on the page
+    expect(row(bloodMatrix(view.container), 'LDL cholesterol').querySelector('.bt-cell-clickable')).toBeNull(); // not on the page
 
     fireEvent.keyDown(ldl(), { key: 'Enter' });
     await wait(1000);
     expect((await rowsOf('ldl')).map((m) => [m.value, m.status])).toEqual([[3, 'active']]);
     expect(ldl().value).toBe('3.2');
-    expect(within(row(bloodMatrix(view.container), 'LDL Cholesterol')).getByText(SAME_SLOT)).toBeTruthy();
+    expect(within(row(bloodMatrix(view.container), 'LDL cholesterol')).getByText(SAME_SLOT)).toBeTruthy();
     expect(ldlTile(view.container)).toBe('3.0 mmol/L');
   });
 
   it('US-03 AC2: a value emptied and typed again while the page shows an older record names the row the page shows, and is refused', async () => {
     const view = await ldlOnRecord(3.0, `${localToday()}T00:00:00.000Z`);
-    const ldl = () => draftInput(bloodMatrix(view.container), 'LDL Cholesterol');
+    const ldl = () => draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     typeInto(ldl(), '3.2');
     editHeight(view.container);
     const [shownRow] = (await loadAllHistory()).filter((m) => m.metricType === 'ldl');
@@ -1446,19 +1469,22 @@ describe('another writer changes a value the user is working on', () => {
     expect(ldl().value).toBe('3.4');
   });
 
-  it('US-03 AC2: a blood pressure whose half another writer filled while the page could not show it is refused as a pair', async () => {
+  // What this pins is the page held back by a profile edit (US-03 AC2), so the other writer saves a whole reading,
+  // as every writer does since US-02 AC16: a half alone cannot reach this copy while its own save waits, only by the
+  // merge of that save. The half alone arriving while a pair is typed is the it.each above.
+  it('US-03 AC2: a blood pressure another writer filled while the page could not show it is refused as a pair', async () => {
     const view = await returningGuest();
-    const bp = () => row(vitalsMatrix(view.container), 'Blood Pressure');
+    const bp = () => row(vitalsMatrix(view.container), 'Blood pressure');
     typeInto(bpHalf(vitalsMatrix(view.container), 'Systolic'), '120');
     typeInto(bpHalf(vitalsMatrix(view.container), 'Diastolic'), '80');
     editHeight(view.container);
-    await addMeasurement('systolic_bp', 130, `${localToday()}T00:00:00.000Z`, getShownErase()); // a connector, meanwhile
+    await addPressure(130, 85, `${localToday()}T00:00:00.000Z`); // a connector, meanwhile
     remoteChange();
 
     leaveVitals(view.container);
     await wait(1000);
     expect(await rowsOf('systolic_bp')).toMatchObject([{ value: 130, status: 'active' }]);
-    expect(await rowsOf('diastolic_bp')).toEqual([]);
+    expect(await rowsOf('diastolic_bp')).toMatchObject([{ value: 85, status: 'active' }]);
     expect(within(bp()).getByText(SAME_SLOT)).toBeTruthy();
   });
 
@@ -1466,9 +1492,9 @@ describe('another writer changes a value the user is working on', () => {
   // empty pair to type into, and the half already there was corrected unseen.
   it('US-03 AC2: a saved column holding half a blood pressure shows that half, and offers nothing to type over it', async () => {
     await guest({ weight: 82 });
-    await addMeasurement('systolic_bp', 130, '2026-09-01', getShownErase());
+    await placeHalfAlone('systolic_bp', 130, '2026-09-01', true); // alone, as a record from before US-02 AC16 holds one
     const view = await secondVisit();
-    const bp = row(vitalsMatrix(view.container), 'Blood Pressure');
+    const bp = row(vitalsMatrix(view.container), 'Blood pressure');
     expect(within(bp).getByText('130/—')).toBeTruthy();
     expect(bp.querySelector('.bt-cell-backfill input')).toBeNull();
   });
@@ -1482,8 +1508,8 @@ describe('US-03 AC1: the New column\'s day', () => {
     await guest({ weight: 82 });
     await addMeasurement('hdl', 1.4, RIGHT_DAY, getShownErase()); // a saved column with an empty LDL cell
     const first = await secondVisit(); // 1 Sep holds a weight; its waist cell is empty
-    typeInto(backfillInput(vitalsMatrix(first.container), 'Waist Circumference'), '91');
-    typeInto(backfillInput(bloodMatrix(first.container), 'LDL Cholesterol'), '3.1');
+    typeInto(backfillInput(vitalsMatrix(first.container), 'Waist'), '91');
+    typeInto(backfillInput(bloodMatrix(first.container), 'LDL cholesterol'), '3.1');
     hidePage(); // put away for the night: both drafts wait on the device
     await wait(500);
     showPage();
@@ -1507,7 +1533,7 @@ describe('US-03 AC1: the New column\'s day', () => {
     await guest({ weight: 82 });
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3.2');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3.2');
     pickDraftDate(bloodMatrix(view.container), RIGHT_DAY);
     pickDraftDate(bloodMatrix(view.container), '');
     const dateInput = bloodMatrix(view.container).querySelector('.bt-cell-draft-date input') as HTMLInputElement;
@@ -1528,8 +1554,8 @@ describe('US-03 AC4: a commit that partly lands', () => {
     await addMeasurement('ldl', 3.0, `${localToday()}T00:00:00.000Z`, getShownErase());
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '2.5'); // corrects the 3.0 the page shows
-    typeInto(draftInput(bloodMatrix(view.container), 'HDL Cholesterol'), '1.4');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '2.5'); // corrects the 3.0 the page shows
+    typeInto(draftInput(bloodMatrix(view.container), 'HDL cholesterol'), '1.4');
     // The record refuses the LDL correction and takes the HDL. The refusal
     // used to be provoked by typing an LDL of 500 mg/dL, which the cell took
     // and the record's range did not; US-05 AC2b closed that gap, so the cell
@@ -1545,19 +1571,19 @@ describe('US-03 AC4: a commit that partly lands', () => {
     tapOutside(view.container);
 
     await waitFor(async () => expect(await activeOn('hdl')).toEqual([[1.4, localToday()]]));
-    await waitFor(() => expect(draftInput(bloodMatrix(view.container), 'HDL Cholesterol').value).toBe(''));
-    expect(draftInput(bloodMatrix(view.container), 'LDL Cholesterol').value).toBe('2.5');
-    expect(within(row(bloodMatrix(view.container), 'LDL Cholesterol')).getByText(SAVE_ERRORS.invalid)).toBeTruthy();
+    await waitFor(() => expect(draftInput(bloodMatrix(view.container), 'HDL cholesterol').value).toBe(''));
+    expect(draftInput(bloodMatrix(view.container), 'LDL cholesterol').value).toBe('2.5');
+    expect(within(row(bloodMatrix(view.container), 'LDL cholesterol')).getByText(SAVE_ERRORS.invalid)).toBeTruthy();
     expect(await activeOn('ldl')).toEqual([[3, localToday()]]);
     // The page sent the typed correction; only the store's input was changed.
     expect(correcting.mock.calls.some(([id, value]) => id === ldlRow.id && value === 2.5)).toBe(true);
 
     // The saved HDL, corrected, stays corrected through the next leave.
-    const editor = openEditor(row(bloodMatrix(view.container), 'HDL Cholesterol'));
+    const editor = openEditor(row(bloodMatrix(view.container), 'HDL cholesterol'));
     fireEvent.change(editor, { target: { value: '1.2' } });
     fireEvent.keyDown(editor, { key: 'Enter' });
     await waitFor(async () => expect(await activeOn('hdl')).toEqual([[1.2, localToday()]]));
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), ''); // the user settles the refused LDL
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), ''); // the user settles the refused LDL
     tapOutside(view.container);
     await wait(1000);
     expect(await activeOn('hdl')).toEqual([[1.2, localToday()]]);
@@ -1578,7 +1604,7 @@ describe('US-03: what the plan and the chat read of a draft', () => {
     const view = render(<HealthTool />);
     const weight = await shown<HTMLInputElement>(view.container, '#weightKg');
     typeInto(weight, '82'); // the blood tests appear
-    const ldl = await waitFor(() => draftInput(bloodMatrix(view.container), 'LDL Cholesterol'));
+    const ldl = await waitFor(() => draftInput(bloodMatrix(view.container), 'LDL cholesterol'));
     fireEvent.change(ldl, { target: { value: '2.0' } }); // typed with the focus still in the weight
     await wait(200);
     expect(ldlTile(view.container)).toBeUndefined();
@@ -1587,11 +1613,11 @@ describe('US-03: what the plan and the chat read of a draft', () => {
     fireEvent.change(weight, { target: { value: '' } }); // the weight taken back
     expect(view.container.querySelector('#weightKg')).toBe(weight); // the field was never moved
     expect(view.container.querySelector('.bt-timeline-title')).toBeTruthy();
-    expect(draftInput(bloodMatrix(view.container), 'LDL Cholesterol').value).toBe('2.0');
+    expect(draftInput(bloodMatrix(view.container), 'LDL cholesterol').value).toBe('2.0');
     expect(ldlTile(view.container)).toBeUndefined();
     expect(chat.context?.ldlC).toBeUndefined();
 
-    const cell = draftInput(bloodMatrix(view.container), 'LDL Cholesterol');
+    const cell = draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     press(cell);
     fireEvent.keyDown(cell, { key: 'Enter' }); // the person confirms it: now it drives the chat
     await waitFor(() => expect(chat.context?.ldlC).toBe(2));
@@ -1607,23 +1633,23 @@ describe('US-03: what the plan and the chat read of a draft', () => {
     await addMeasurement('ldl', 3.9, '2026-09-10', getShownErase());
     localStorage.setItem(BT_TIMELINE_DRAFT_KEY, JSON.stringify({ draft: { values: { ldl: '2.0' } }, backfills: {} })); // left by an earlier load
     const view = render(<HealthTool />);
-    await waitFor(() => expect(draftInput(bloodMatrix(view.container), 'LDL Cholesterol').value).toBe('2.0'));
+    await waitFor(() => expect(draftInput(bloodMatrix(view.container), 'LDL cholesterol').value).toBe('2.0'));
     await wait(200);
     expect(ldlTile(view.container)).toBe('3.9 mmol/L');
     expect(chat.context?.ldlC).toBe(3.9);
     expect(await printedLdl(view)).toBe('3.9 mmol/L');
 
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '2.1');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '2.1');
     await wait(200);
     expect(ldlTile(view.container)).toBe('3.9 mmol/L');
     await turnPhone(); // portrait
     await turnPhone(); // landscape again
     await shown(view.container, '.bt-timeline-title');
-    expect(draftInput(bloodMatrix(view.container), 'LDL Cholesterol').value).toBe('2.1');
+    expect(draftInput(bloodMatrix(view.container), 'LDL cholesterol').value).toBe('2.1');
     expect(ldlTile(view.container)).toBe('3.9 mmol/L');
     expect(chat.context?.ldlC).toBe(3.9);
 
-    const cell = draftInput(bloodMatrix(view.container), 'LDL Cholesterol');
+    const cell = draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     press(cell);
     fireEvent.keyDown(cell, { key: 'Enter' }); // the person confirms it: now it drives the plan and the chat
     await waitFor(() => expect(ldlTile(view.container)).toBe('2.1 mmol/L'));
@@ -1654,7 +1680,7 @@ describe('US-03: what the plan and the chat read of a draft', () => {
   // saved (US-03 AC6), and an upload's start saves it (US-03 AC5).
   it('US-03 AC6: across a remote change, a draft typed on this page stays on screen, and the plan and the chat read the record', async () => {
     const view = await ldlOnRecord(4.0, RIGHT_DAY);
-    const ldl = () => draftInput(bloodMatrix(view.container), 'LDL Cholesterol');
+    const ldl = () => draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     typeInto(ldl(), '3');
     await addMeasurement('hdl', 1.4, RIGHT_DAY, getShownErase()); // another writer's value, for another test
     remoteChange();
@@ -1671,7 +1697,7 @@ describe('US-03: what the plan and the chat read of a draft', () => {
 
   it('US-03 AC6: a draft typed on this page drives the plan and the chat once an upload\'s start saves it', async () => {
     const view = await ldlOnRecord(4.0, RIGHT_DAY);
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3');
     await wait(50);
     expect(ldlTile(view.container)).toBe('4.0 mmol/L');
 
@@ -1738,7 +1764,6 @@ describe('US-11: an erase made here', () => {
     }
     const cloud = new MemoryCloud();
     const adapter = new HeldWrite(cloud);
-    await adapter.connect();
     localStorage.setItem(BACKEND_KEY, 'memory'); // a cloud page runs with its backend remembered
     await initRoadmapStore(adapter);
     await saveChangedMeasurements({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, {}, getShownErase());
@@ -1749,7 +1774,7 @@ describe('US-11: an erase made here', () => {
     vi.spyOn(window, 'alert').mockImplementation(() => {});
     fireEvent.click(deleteButton());
     await adapter.reached;
-    typeInto(draftInput(vitalsMatrix(view.container), 'Waist Circumference'), '90');
+    typeInto(draftInput(vitalsMatrix(view.container), 'Waist'), '90');
     leaveVitals(view.container); // the matrix commits as you leave it
     await wait(1500);
     release();
@@ -1763,7 +1788,7 @@ describe('US-11: an erase made here', () => {
   it('clears the drafts: the plan and the chat read neither, and no draft is left on the device', async () => {
     const view = await returningGuest(); // 82 kg on 1 Sep
     typeWithoutTap(draftInput(vitalsMatrix(view.container), 'Weight'), '84');
-    typeWithoutTap(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3');
+    typeWithoutTap(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3');
     await waitFor(() => expect([localStorage.getItem(VITALS_DRAFT_KEY), localStorage.getItem(BT_TIMELINE_DRAFT_KEY)]).not.toContain(null));
     expect([chat.context?.weightKg, chat.context?.ldlC]).toEqual([82, undefined]); // unsaved: the drafts drive nothing (US-03 AC6)
     expect(ldlTile(view.container)).toBeUndefined();
@@ -1800,7 +1825,6 @@ describe('US-11: an erase made on another device', () => {
   it('clears this device\'s drafts when the page takes it in; starting again brings nothing back', async () => {
     const cloud = new MemoryCloud();
     const adapter = new MemoryAdapter(cloud);
-    await adapter.connect();
     localStorage.setItem(BACKEND_KEY, 'memory'); // a cloud page runs with its backend remembered: it owns the off-file clear
     await initRoadmapStore(adapter);
     await saveChangedMeasurements({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, {}, getShownErase());
@@ -1808,7 +1832,7 @@ describe('US-11: an erase made on another device', () => {
     await flushRoadmapStore();
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3.2');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3.2');
     hidePage(); // put away: the draft waits on the device
     await wait(500);
     showPage();
@@ -1830,7 +1854,7 @@ describe('US-11: an erase made on another device', () => {
     view.unmount();
     const again = render(<HealthTool />);
     await shown(again.container, '.bt-timeline-title');
-    expect(draftInput(bloodMatrix(again.container), 'LDL Cholesterol').value).toBe('');
+    expect(draftInput(bloodMatrix(again.container), 'LDL cholesterol').value).toBe('');
   });
 
   // Codex R1 (2026-09-24, round 4): the other device erased and started
@@ -1840,7 +1864,6 @@ describe('US-11: an erase made on another device', () => {
   it('clears a draft still on screen: no keystroke brings it back, and leaving commits nothing', async () => {
     const cloud = new MemoryCloud();
     const adapter = new MemoryAdapter(cloud);
-    await adapter.connect();
     localStorage.setItem(BACKEND_KEY, 'memory'); // a cloud page runs with its backend remembered: it owns the off-file clear
     await initRoadmapStore(adapter);
     await saveChangedMeasurements({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, {}, getShownErase());
@@ -1848,7 +1871,7 @@ describe('US-11: an erase made on another device', () => {
     await flushRoadmapStore();
     const view = render(<HealthTool />);
     await shown(view.container, '.bt-timeline-title');
-    typeInto(draftInput(bloodMatrix(view.container), 'LDL Cholesterol'), '3.2');
+    typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3.2');
     hidePage(); // put away: the draft waits on the device
     await wait(500);
     showPage();
@@ -1864,7 +1887,7 @@ describe('US-11: an erase made on another device', () => {
     await wait(6000);
     act(() => { window.dispatchEvent(new Event('focus')); }); // this page comes back, and re-reads
 
-    const ldl = () => draftInput(bloodMatrix(view.container), 'LDL Cholesterol');
+    const ldl = () => draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     await waitFor(() => expect(ldl().value).toBe(''));
     expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
     const inCloud = async (metric: string) => {
@@ -1876,7 +1899,7 @@ describe('US-11: an erase made on another device', () => {
     await wait(1000);
     expect(await inCloud('ldl')).toEqual([]);
 
-    typeInto(draftInput(bloodMatrix(view.container), 'HDL Cholesterol'), '1.4'); // a keystroke
+    typeInto(draftInput(bloodMatrix(view.container), 'HDL cholesterol'), '1.4'); // a keystroke
     await wait(50);
     expect(ldl().value).toBe('');
     expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).not.toContain('3.2');
@@ -1912,7 +1935,6 @@ describe('US-34 AC6: another tab of this browser saves', () => {
   it('a change from another device, on a cloud, counts as the cloud\'s', async () => {
     const cloud = new MemoryCloud();
     const adapter = new MemoryAdapter(cloud);
-    await adapter.connect();
     await initRoadmapStore(adapter);
     await saveChangedMeasurements({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, {}, getShownErase());
     await addMeasurement('weight', 82, '2026-09-01', getShownErase());
@@ -1940,12 +1962,12 @@ describe('US-34 AC6: another tab of this browser saves', () => {
 // and is viewed in the other, just below or just above its line.
 describe('US-03 AC3, US-04 AC1, US-07 AC5: the number a matrix shows, typed again beside its line', () => {
   const cases = [
-    ['LDL just below its line, entered in mg/dL, viewed in mmol/L', 'ldl', 'LDL Cholesterol', toCanonicalValue('ldl', 54, 'conventional'), 'si'],
-    ['LDL at its line, entered in mmol/L, viewed in mg/dL', 'ldl', 'LDL Cholesterol', 1.4, 'conventional'],
+    ['LDL just below its line, entered in mg/dL, viewed in mmol/L', 'ldl', 'LDL cholesterol', toCanonicalValue('ldl', 54, 'conventional'), 'si'],
+    ['LDL at its line, entered in mmol/L, viewed in mg/dL', 'ldl', 'LDL cholesterol', 1.4, 'conventional'],
     ['ApoB just below its line, entered in g/L, viewed in mg/dL', 'apob', 'ApoB', 0.498, 'conventional'],
     ['ApoB just above its line, entered in g/L, viewed in mg/dL', 'apob', 'ApoB', 0.503, 'conventional'],
-    ['a waist just below its line at 178 cm tall, entered in cm, viewed in inches', 'waist', 'Waist Circumference', 88.1, 'conventional'],
-    ['a waist just above its line at 178 cm tall, entered in inches, viewed in cm', 'waist', 'Waist Circumference', toCanonicalValue('waist', 34.7, 'conventional'), 'si'],
+    ['a waist just below its line at 178 cm tall, entered in cm, viewed in inches', 'waist', 'Waist', 88.1, 'conventional'],
+    ['a waist just above its line at 178 cm tall, entered in inches, viewed in cm', 'waist', 'Waist', toCanonicalValue('waist', 34.7, 'conventional'), 'si'],
   ] as const;
 
   /** The guest's one saved value on RIGHT_DAY, its matrix in the unit to view. */
@@ -2083,7 +2105,7 @@ describe('US-04 AC1 / US-05 AC2: the Units pill held while a value is being corr
     await guest({ weight: 82 });
     await addMeasurement('ldl', 3.2, '2026-08-15', getShownErase());
     const view = await secondVisit();
-    const editor = openEditor(row(bloodMatrix(view.container), 'LDL Cholesterol'), 'last');
+    const editor = openEditor(row(bloodMatrix(view.container), 'LDL cholesterol'), 'last');
     fireEvent.change(editor, { target: { value: '3.5' } });
     pressWithoutFocus(pill(view));
     await wait(1200);
@@ -2091,6 +2113,6 @@ describe('US-04 AC1 / US-05 AC2: the Units pill held while a value is being corr
     await wait(300);
     expect(view.getByRole('button', { name: 'Switch units. Current: US' })).toBeTruthy();
     expect(await activeOn('ldl')).toEqual([[3.2, '2026-08-15']]);
-    expect(within(row(bloodMatrix(view.container), 'LDL Cholesterol')).getByText(UNIT_FIRST)).toBeTruthy();
+    expect(within(row(bloodMatrix(view.container), 'LDL cholesterol')).getByText(UNIT_FIRST)).toBeTruthy();
   });
 });

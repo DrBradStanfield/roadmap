@@ -28,23 +28,25 @@ export const UNIT_FIRST = 'Not saved: choose the unit first, then type the value
  * `openAt`, the erase the page showed as it opened, which the correction is
  * written under, however late its save runs (US-16 AC2a).
  * - closed: the saved value shows, with `message` if the last edit said one;
- *   `refocus`: the focus comes back to the cell (a unit switch closed the
- *   editor that had it).
- * - editing: the editor is open with the focus; `error` a refusal it shows.
+ *   `refocus`: the focus comes back to the cell (a unit switch, or a close
+ *   asked from the keyboard, closed the editor that had it; US-04 AC7, AC7a).
+ * - editing: the editor is open with the focus; `error` a refusal it shows;
+ *   `refocus`: the focus goes back to it (a refused Enter save; AC7a).
  * - blurPending: the focus left; the click-away save waits. `delay`: 150 ms,
  *   so a click on the cell's neighbours runs first. `press`: due during a
  *   press, it waits for the release (its click has not run), a second at most
  *   (a release can be lost). `release`: a task on, so the click runs first.
  *   Coming back cancels it (PR 1691); the page going away runs it.
- * - saving: the correction is out; the editor shows it, disabled.
+ * - saving: the correction is out; the editor shows it, disabled. `how`: asked
+ *   by Enter, from the editor that had the focus, or by a leave.
  * - savingClosed: a unit switch closed the editor while its save was out;
  *   the save reports its own result.
  */
 export type ValueCellState =
   | { kind: 'closed'; message?: string; refocus?: true }
-  | { kind: 'editing'; row: string; unit?: CellUnit; openAt: string; typed: string; error?: string }
+  | { kind: 'editing'; row: string; unit?: CellUnit; openAt: string; typed: string; error?: string; refocus?: true }
   | { kind: 'blurPending'; row: string; unit?: CellUnit; openAt: string; typed: string; error?: string; wait: 'delay' | 'press' | 'release' }
-  | { kind: 'saving'; row: string; unit?: CellUnit; openAt: string; typed: string }
+  | { kind: 'saving'; row: string; unit?: CellUnit; openAt: string; typed: string; how: 'enter' | 'leave' }
   | { kind: 'savingClosed' };
 
 /** How long each click-away wait lasts, in ms. */
@@ -67,7 +69,7 @@ export type ValueCellEvent =
   | { type: 'pageHidden'; verdict: Verdict } // the tab was hidden or the page went away
   | { type: 'escape' }
   | { type: 'submitted'; how: 'enter' | 'leave'; verdict: Verdict }
-  | { type: 'result'; status: CorrectStatus } // the correction answered
+  | { type: 'result'; status: CorrectStatus; hadFocus: boolean } // the correction answered; `hadFocus`: the editor, or the page it dropped to, holds the focus
   | { type: 'unitSwitched'; hadFocus: boolean } // the unit shown changed
   | { type: 'leftForUnit'; edited: boolean } // a press on, or Tab to, a unit control that governs this editor
   | { type: 'refocused' }; // the cell took the focus back
@@ -79,7 +81,9 @@ export interface Step { state: ValueCellState; effects: ValueCellEffect[] }
 
 export const CLOSED: ValueCellState = { kind: 'closed' };
 const stay = (state: ValueCellState): Step => ({ state, effects: [] });
-const closed = (message?: string): Step => stay(message ? { kind: 'closed', message } : CLOSED);
+/** `refocus`: asked from the keyboard, in an editor that held the focus (US-04 AC7, AC7a). */
+const closed = (message?: string, refocus = false): Step =>
+  stay(message || refocus ? { kind: 'closed', ...(message ? { message } : {}), ...(refocus ? { refocus: true } : {}) } : CLOSED);
 
 /** The editor is on screen (`saving` too: it shows the correction going out). */
 export const isOpen = (s: ValueCellState): s is Extract<ValueCellState, { typed: string }> =>
@@ -90,12 +94,13 @@ export const messageOf = (s: ValueCellState): string | undefined =>
   s.kind === 'closed' ? s.message : s.kind === 'editing' || s.kind === 'blurPending' ? s.error : undefined;
 
 /** A save asked from an open editor. Enter keeps an unusable text open, for
- *  the editor to say why; a leave drops it, never leaving a half-open form. */
+ *  the editor to say why; a leave drops it, never leaving a half-open form.
+ *  Enter is a key pressed in the editor, so a close it asks gives the cell the focus. */
 function submit(s: Extract<ValueCellState, { kind: 'editing' | 'blurPending' }>, how: 'enter' | 'leave', verdict: Verdict): Step {
-  if (verdict === 'unitChanged') return closed(UNIT_CHANGED);
-  if (verdict === 'unchanged') return closed();
+  if (verdict === 'unitChanged') return closed(UNIT_CHANGED, how === 'enter');
+  if (verdict === 'unchanged') return closed(undefined, how === 'enter');
   if (verdict === 'unusable') return how === 'enter' ? stay(s) : closed();
-  return { state: { kind: 'saving', row: s.row, unit: s.unit, openAt: s.openAt, typed: s.typed }, effects: [{ type: 'save', row: s.row, value: verdict.save, erase: s.openAt }] };
+  return { state: { kind: 'saving', row: s.row, unit: s.unit, openAt: s.openAt, typed: s.typed, how }, effects: [{ type: 'save', row: s.row, value: verdict.save, erase: s.openAt }] };
 }
 
 /** The only way the editor's mode changes. Every pair not named leaves it as it is. */
@@ -111,16 +116,16 @@ export function transition(state: ValueCellState, event: ValueCellEvent): Step {
       const editing: ValueCellState = { kind: 'editing', row, unit, openAt, typed, ...(error ? { error } : {}) };
       const pending = (wait: 'delay' | 'press' | 'release'): Step => stay({ ...editing, kind: 'blurPending', wait });
       switch (event.type) {
-        case 'unitSwitched':
-          return stay(event.hadFocus ? { kind: 'closed', message: UNIT_CHANGED, refocus: true } : { kind: 'closed', message: UNIT_CHANGED });
+        case 'unitSwitched': return closed(UNIT_CHANGED, event.hadFocus);
         case 'leftForUnit': return closed(event.edited ? UNIT_FIRST : undefined);
       }
       if (state.kind === 'editing') {
         switch (event.type) {
           case 'typed': return stay({ kind: 'editing', row, unit, openAt, typed: event.text });
           case 'blurred': return pending('delay');
-          case 'escape': return closed();
+          case 'escape': return closed(undefined, true); // a key pressed in the editor, which held the focus
           case 'submitted': return submit(state, event.how, event.verdict);
+          case 'refocused': return state.refocus ? stay(editing) : stay(state);
           default: return stay(state); // pageHidden: text left in an open editor is not saved (US-04 AC1)
         }
       }
@@ -137,14 +142,17 @@ export function transition(state: ValueCellState, event: ValueCellEvent): Step {
         default: return stay(state);
       }
     }
-    case 'saving':
+    case 'saving': {
       if (event.type === 'unitSwitched') return stay({ kind: 'savingClosed' });
       if (event.type !== 'result') return stay(state);
       // A value replaced meanwhile closes the editor, and the cell says the
-      // edit went; any other failure keeps it open for a retry.
-      if (event.status === 'ok') return closed();
-      if (event.status === 'changed') return closed(saveErrorText(event.status));
-      return stay({ kind: 'editing', row: state.row, unit: state.unit, openAt: state.openAt, typed: state.typed, error: saveErrorText(event.status) });
+      // edit went; any other failure keeps it open for a retry. Asked by
+      // Enter with the focus still held, the cell or the editor takes it.
+      const back = state.how === 'enter' && event.hadFocus;
+      if (event.status === 'ok') return closed(undefined, back);
+      if (event.status === 'changed') return closed(saveErrorText(event.status), back);
+      return stay({ kind: 'editing', row: state.row, unit: state.unit, openAt: state.openAt, typed: state.typed, error: saveErrorText(event.status), ...(back ? { refocus: true } : {}) });
+    }
     case 'savingClosed':
       if (event.type !== 'result') return stay(state);
       return closed(event.status === 'ok' ? undefined : saveErrorText(event.status));

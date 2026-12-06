@@ -27,6 +27,18 @@
  * the inputs alone (the record holds the metadata-only letter row `held-doc` for `h-f1`, and f1 is a read letter), asserts
  * the changed seeds are exactly those and the classes above, and that with the held row's title and date put back where
  * the person made no fix (in the plan and in the view's documents row) each hashes to main's answer. Synthetic values only.
+ *
+ * US-02 AC16 (Brad 2026-12-04) changes, on purpose, one more class: a blood pressure is saved as both numbers, so a half
+ * whose other half does not land (unticked, edited out of range, or refused) is refused too, with "A blood pressure
+ * needs both numbers." The test names its seeds by that refusal in the review (`halfAlone`), asserts the changed
+ * seeds are exactly those and the classes above, and pins their count. No undo is computed: the rule lives in the
+ * write the review dry-runs.
+ *
+ * US-13 AC27 (Brad 2026-11-26) changes, on purpose, Save's `enabled` and `why` wherever a selected core value has a fault:
+ * Save leaves that row out and no longer waits on it. Undone for every seed in `parts`, after checking no blocker names
+ * such a row: Save off, saying main's first reason (the fix line when one such row is sent, else the first day blocker,
+ * else the fix line). After a failed Save, Save now stays off while the plan writes nothing; undone there too, after
+ * checking it.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -35,12 +47,14 @@ import { describe, expect, it } from 'vitest';
 import { UNDATED_PREVIOUS, type AdditionalLabValue, type ExtractedValue, type UnifiedExtractionResult } from './lab-extraction';
 import { bulkAppendValues, type BulkRow } from './record-edits';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
+import { candidates } from './upload-candidates';
 import { NO_CHOICES, type FileChoices } from './upload-choices';
 import type { UploadFile, UploadState } from './upload-flow';
 import { labReadFound, planIsEmpty, uploadSavePlan, type UploadSavePlan } from './upload-plan';
 import { uploadReview } from './upload-review';
-import { FILE_NOTICE_TEXT, UPLOAD_TEXT } from './upload-text';
+import { FILE_NOTICE_TEXT, FIX_ERRORS_TEXT, UPLOAD_TEXT } from './upload-text';
 import { documentDateLine, uploadView } from './upload-view';
+import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 
 const GOLDEN = join(__dirname, '__fixtures__', 'upload-pr0-golden.json');
 const SEEDS = 800;
@@ -55,6 +69,8 @@ const AC11_SEEDS = 15;
 const EDIT_PREVIEW_SEEDS = 19;
 /** How many seeds the read-letter ruling names (`heldLetter`): the spread, on both platforms. */
 const HELD_LETTER_SEEDS = 35;
+/** How many seeds, outside the classes above, the pair rule names (`halfAlone`): the spread, on both platforms. */
+const HALF_ALONE_SEEDS = 52;
 
 /** Kept here, not shared: a shared generator that changed would change every seed and the golden with it. */
 function mulberry32(seed: number): () => number {
@@ -185,7 +201,8 @@ function parts(c: Case, previewEdits = true) {
   // US-12 AC6 (2026-11-23): Save says "Saving..." while it saves, on both platforms, on purpose. Undone here for every
   // saving seed, after checking it: the label main drew then, the plan's words.
   if (c.state.phase === 'saving') expect(drawn.save.label).toBe(UPLOAD_TEXT.saving);
-  const view = c.state.phase === 'saving' ? { ...drawn, save: { ...drawn.save, label: mainLabel(plan.counts) } } : drawn;
+  const view = c.state.phase === 'saving' ? { ...drawn, save: { ...drawn.save, label: mainLabel(plan.counts) } }
+    : { ...drawn, save: mainSave(drawn.save, c.state, review) };
   const labFiles = review.labFiles.map((l) => {
     const { needsColumnDay, waits, days: _days, ...old } = l as typeof l & { needsColumnDay?: boolean; waits?: readonly string[]; days?: unknown };
     expect(needsColumnDay ?? false).toBe(false);
@@ -195,6 +212,23 @@ function parts(c: Case, previewEdits = true) {
   return { review: { ...review, labFiles }, plan, view: mainView(view, c.state) };
 }
 const answer = (c: Case): string => canonical(parts(c));
+
+/** The selected core values with a fault (US-13 AC27), while Save could be pressed: main blocked Save on them. */
+const refusedOpen = (s: UploadState, review: ReturnType<typeof uploadReview>) =>
+  (s.phase === 'open' || s.phase === 'saveFailed' ? candidates(review, s).filter((x) => x.refused) : []);
+
+/** Save as main's rule drew it: off, at the first of main's blockers, while a selected core value has a fault; after a
+ *  failed Save, on with nothing to write (US-13 AC27 now keeps it off, saying so: checked, then undone). */
+function mainSave(save: ReturnType<typeof uploadView>['save'], s: UploadState, review: ReturnType<typeof uploadReview>) {
+  const refused = refusedOpen(s, review);
+  if (!refused.length && s.phase === 'saveFailed' && save.why === UPLOAD_TEXT.saveNothing) {
+    expect(save).toMatchObject({ enabled: false, blockers: [] });
+    return { ...save, enabled: true, why: null };
+  }
+  if (!refused.length) return save;
+  expect(save.blockers.filter((b) => refused.some((r) => b.at === `${r.fileId}:${r.ref}`))).toEqual([]);
+  return { ...save, enabled: false, why: refused.some((r) => r.v.sent) ? FIX_ERRORS_TEXT : save.blockers[0]?.why ?? FIX_ERRORS_TEXT };
+}
 
 /**
  * US-14 AC11's reports in a case, from the inputs alone: with a cloud, a read lab report with nothing ticked in
@@ -241,6 +275,11 @@ function asMain(c: Case, kept: ReturnType<typeof keptAlone>): string {
   const empty = c.state.phase === 'open' && view.save.why === null && planIsEmpty(main);
   const save = { ...view.save, label, ...(empty ? { enabled: false, why: UPLOAD_TEXT.saveNothing } : {}) };
   return canonical({ review, plan: main, view: { ...view, save } });
+}
+
+/** US-02 AC16's seeds: the review refuses a blood pressure half as half a reading. */
+function halfAlone(c: Case): boolean {
+  return uploadReview(c.state, c.record, NOW).classification.values.some((v) => v.refusal !== undefined && 'measurement' in v.refusal && v.refusal.measurement.message === PRESSURE_NEEDS_BOTH);
 }
 
 /** The metadata-only letter row `genRecord` may hold, for `h-f1`: its title and date, as main's plan started from them. */
@@ -302,7 +341,10 @@ function mainView(view: ReturnType<typeof uploadView>, s: UploadState) {
   };
 }
 
-const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 24);
+/** US-62 AC52 put three labels in sentence case after the golden was taken: main's words go back before the hash, so that rename alone is excused. */
+const MAIN_LABELS: ReadonlyArray<readonly [string, string]> = [['LDL cholesterol', 'LDL Cholesterol'], ['HDL cholesterol', 'HDL Cholesterol'], ['Total cholesterol', 'Total Cholesterol']];
+const asMainLabels = (text: string) => MAIN_LABELS.reduce((t, [now, was]) => t.split(now).join(was), text);
+const hash = (text: string) => createHash('sha256').update(asMainLabels(text)).digest('hex').slice(0, 24);
 
 describe('US-13 AC24: PR 0 is inert with none of its choices set', () => {
   it(`uploadReview, uploadView and uploadSavePlan answer as main did, for ${SEEDS} seeds on both platforms`, () => {
@@ -321,7 +363,10 @@ describe('US-13 AC24: PR 0 is inert with none of its choices set', () => {
       return editPreviewCandidate(c) && hash(canonical(parts(c, false))) !== now[seed];
     });
     const held = Object.keys(now).filter((seed) => heldLetter(genCase(Number(seed))) !== null);
-    expect(changed).toEqual(Object.keys(now).filter((seed) => ac11.includes(seed) || previewed.includes(seed) || held.includes(seed)));
+    const halves = Object.keys(now).filter((seed) => halfAlone(genCase(Number(seed))) && !ac11.includes(seed) && !previewed.includes(seed) && !held.includes(seed));
+    expect(changed).toEqual(Object.keys(now).filter((seed) => ac11.includes(seed) || previewed.includes(seed) || held.includes(seed) || halves.includes(seed)));
+    expect(halves).toHaveLength(HALF_ALONE_SEEDS);
+    expect(new Set(halves.map((seed) => genCase(Number(seed)).state.platform))).toEqual(new Set(['web', 'phone']));
     expect(ac11).toHaveLength(AC11_SEEDS);
     expect(previewed.filter((seed) => !ac11.includes(seed))).toHaveLength(EDIT_PREVIEW_SEEDS);
     // The read-letter class shares no seed with the others, so each is undone alone.
@@ -344,6 +389,9 @@ describe('US-13 AC24: PR 0 is inert with none of its choices set', () => {
       if (!plan.counts.values && !plan.counts.documents) expect(view.save.label, seed).toBe(UPLOAD_TEXT.saveOriginals(plan.counts.originals));
       expect(hash(asMain(c, kept)), seed).toBe(golden[seed]);
     }
+    // US-13 AC27 is reached on both platforms, and undone in `parts` for every seed.
+    const refusing = Object.keys(now).map((seed) => genCase(Number(seed))).filter((c) => refusedOpen(c.state, uploadReview(c.state, c.record, NOW)).length);
+    expect(new Set(refusing.map((c) => c.state.platform))).toEqual(new Set(['web', 'phone']));
     // Both platforms and every phase are covered.
     const cases = Object.keys(now).map((seed) => genCase(Number(seed)).state);
     expect(new Set(cases.map((s) => ('platform' in s ? s.platform : '')))).toEqual(new Set(['web', 'phone']));

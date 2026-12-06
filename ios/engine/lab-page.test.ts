@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyEdit, myData, newRecord } from './my-data';
 import { applyEditJson, historyJson } from './entry';
+import { answered } from './bundle.test-helpers';
 import { labHistory } from './my-data-forms';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 
@@ -131,7 +132,7 @@ describe('adding and correcting a lab value (US-25 AC25)', () => {
       const { status: _status, ...legacy } = lab('z1', 'Zinc custom', 80, 'µg/dL', '2026-08-01');
       return JSON.stringify(record([legacy as RoadmapFile['labValues'][number]]));
     };
-    const edit = (text: string, e: object) => JSON.parse(applyEditJson(text, JSON.stringify(e), NOW, 'phone'));
+    const edit = (text: string, e: object) => answered('applyEditJson', text, JSON.stringify(e), NOW, 'phone');
 
     it('refuses a labAdd on its day, offering it for correcting, and writes nothing', () => {
       const out = edit(legacyJson(), { kind: 'labAdd', series: 'zinc custom', value: 85, day: '2026-08-01' });

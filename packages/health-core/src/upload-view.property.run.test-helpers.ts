@@ -3,10 +3,11 @@
  * P5). The harness and the properties' list: upload-view.property.test-helpers.ts.
  */
 import { bulkRowTarget } from './bulk-row-target';
-import { bulkAppendValues, slotKey, slotOfRow, type BulkRow } from './record-edits';
+import { slotKey, slotOfRow, type BulkRow } from './record-edits';
 import { mergeFiles } from './merge';
 import type { RoadmapFile } from './roadmap-file';
 import { initialUpload, transition, type UploadState } from './upload-flow';
+import { candidates } from './upload-candidates';
 import { uploadSavePlan } from './upload-plan';
 import { lostReplaces, uploadReview, type UploadReview } from './upload-review';
 import { uploadSave, type UploadSaveIO } from './upload-save';
@@ -17,7 +18,7 @@ import { checkSaveBar } from './upload-list-page.test-helpers';
 import { uploadListPage, type ListPage } from './upload-list-page';
 import type { TypedText } from './upload-choices';
 import { UPLOAD_TEXT } from './upload-text';
-import { NOW, type Setup, type Step, rowsOf, isActive, key, allRows, written, fail, type Note, fullDayChange, checkDayChange, checkFhir, unitsOf } from './upload-view.property.base.test-helpers';
+import { NOW, type Setup, type Step, rowsOf, isActive, key, allRows, written, fail, type Note, fullDayChange, checkDayChange, checkFhir, unitsOf, writeRows } from './upload-view.property.base.test-helpers';
 import { checkText, checkView } from './upload-view.property.view.test-helpers';
 
 /** A cloud that keeps what is written; ids fixed so runs compare. */
@@ -132,8 +133,8 @@ export class Run {
   /** Another writer's rows: on this record, or on another device's copy of the record as it was at the start, merged in. */
   private write(record: RoadmapFile, rows: BulkRow[], merge: boolean, free: string | null = null): RoadmapFile {
     if (free) record = { ...record, labValues: record.labValues.map((l) => (l.id === free ? { ...l, status: 'entered-in-error' as const } : l)), measurements: record.measurements.map((m) => (m.id === free ? { ...m, status: 'entered-in-error' as const } : m)) };
-    if (!merge) return bulkAppendValues(record, rows, NOW).file;
-    const remote = bulkAppendValues({ ...this.setup.record, meta: { ...this.setup.record.meta, lastDeviceId: 'other' } }, rows, NOW).file;
+    if (!merge) return writeRows(record, rows);
+    const remote = writeRows({ ...this.setup.record, meta: { ...this.setup.record.meta, lastDeviceId: 'other' } }, rows);
     return mergeFiles(record, remote, { deviceId: 'test', now: NOW });
   }
 
@@ -170,7 +171,11 @@ export class Run {
       // Nothing a person reviewed vanishes: each reviewed value not written is counted in the outcome.
       const missing = want.filter((w) => !got.includes(w)).length;
       // Every reviewed value is written, counted as skipped, or named as refused at the commit (a pressure pair turned).
-      const refused = outcome.refused?.length ?? 0;
+      // The commit's own refusals, one code each, and the reviewed rows the review left out at Save, the record having
+      // changed (US-13 AC27): `refused` names each once, and none is counted as skipped too.
+      const reviewed = new Set((this.s.phase === 'saving' ? this.s.reviewed ?? [] : []).map((v) => `${v.file}:${v.ref}`));
+      const leftOut = candidates(uploadReview(this.s, atSave, NOW), this.s).filter((c) => c.refused && reviewed.has(`${c.fileId}:${c.ref}`)).length;
+      const refused = (outcome.refusedCodes?.length ?? 0) + leftOut;
       if (refused) this.note('refusedAtCommit');
       if (changed && missing !== skipped + refused) fail('P2', `record changed: ${missing} reviewed values not written, ${skipped} counted\nwant ${JSON.stringify(want)}\ngot ${JSON.stringify(got)}`);
       // Never more: nothing is written that the page did not show as to be written.

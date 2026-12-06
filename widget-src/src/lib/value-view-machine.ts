@@ -8,7 +8,7 @@
  * Changed only through the pure `transition`. The hook (useValuePage) runs
  * what the browser must do: the history entry, the focus, the confirm.
  */
-import type { ValueSubject } from '../components/MyDataRows';
+import type { ValueSubject } from '@roadmap/health-core/plan-rows';
 
 /** The field a chat edit filled, for My health to show (US-16 AC2). */
 export type RevealCell = { field: string; grid: boolean } | null;

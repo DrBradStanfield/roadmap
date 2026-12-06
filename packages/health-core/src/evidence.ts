@@ -146,7 +146,7 @@ const REF_MPOD: SuggestionReference = { label: 'Wilson 2021 – Lutein/zeaxanthi
 
 /**
  * The references of the US variants (US-61 AC3), keyed by card id like
- * suggestions.ts's US_SUPPLEMENT_DESCRIPTIONS. Read only by the US product
+ * suggestions-supplements.ts's US_SUPPLEMENT_DESCRIPTIONS. Read only by the US product
  * overlay (us-products.ts); never attached by the engine.
  */
 export const US_SUPPLEMENT_REFERENCES: Readonly<Partial<Record<UsProductCardId, SuggestionReference[]>>> = {

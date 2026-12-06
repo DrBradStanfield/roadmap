@@ -1,11 +1,10 @@
 // The record written here goes to the user's own cloud or localStorage, never to
 // our server. README.md, "Verifying this yourself", says how to check that live.
 /**
- * RoadmapStore — the local-first data layer that replaces `widget-src/src/lib/api.ts`.
+ * RoadmapStore — the local-first data layer.
  *
- * It exposes the SAME function surface the app already calls (loadLatestMeasurements,
- * addMeasurement, saveMedication, …) so wiring HealthTool is a near-mechanical
- * swap, but instead of POSTing to Shopify/Supabase it operates on an in-memory
+ * It exposes the function surface the app calls (loadLatestMeasurements,
+ * addMeasurement, saveMedication, …) and operates on an in-memory
  * working copy of the user's RoadmapFile and persists it to their own cloud (or
  * localStorage) through health-core's RecordSession.
  *
@@ -32,13 +31,14 @@ import { medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { computeReminderSchedule, type ReminderScheduleItem } from '@roadmap/health-core/reminder-schedule';
 import { diffInputsToMeasurements, measurementsToInputs, PREFILL_FIELDS, type ApiMeasurement, type ApiMedication } from '@roadmap/health-core/mappings';
 import { fileProfileToApi, fileScreeningRows } from '@roadmap/health-core/file-inputs';
-import { isClinicalDay, latestActivePerMetric } from '@roadmap/health-core/measurement-history';
+import { isClinicalDay } from '@roadmap/health-core/measurement-history';
+import { planCurrentRows } from '@roadmap/health-core/day-readings';
 import { localDay } from '@roadmap/health-core/merge';
 import type { FileDocument, FileReminderOptIn, FileSupplement, RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { type HealthInputs, isAlcoholAnswer } from '@roadmap/health-core/types';
 import type { LpaUnit } from '@roadmap/health-core/units';
 import { isCoreRow, currentValueRows } from '@roadmap/health-core/blood-tests';
-import { egfrSeries, whtrSeries, type EgfrPoint, type WhtrPoint } from '@roadmap/health-core/plan';
+import { egfrSeries, whtrSeries, type EgfrPoint, type WhtrPoint } from '@roadmap/health-core/plan-series';
 import { isReadableRow, readableView } from '@roadmap/health-core/readable-rows';
 import { ROADMAP_DOC } from '@roadmap/health-core/roadmap-doc';
 import type { StorageAdapter } from '@roadmap/health-core/adapter';
@@ -172,7 +172,7 @@ export class RoadmapStore {
 
     return {
       inputs,
-      previousMeasurements: latestActivePerMetric(measurements),
+      previousMeasurements: planCurrentRows(measurements),
       medications: this.view.medications as ApiMedication[],
       screenings: fileScreeningRows(this.view.screenings),
       supplements: this.view.supplements as ApiSupplement[],
@@ -205,7 +205,8 @@ export class RoadmapStore {
    *  profile is the screen's (`shown`): an answer typed is read before its save lands. */
   loadDerivedSeries(shown: Partial<Pick<RoadmapFile['profile'], 'heightCm' | 'sex' | 'birthYear' | 'birthMonth'>>, now = new Date()): DerivedSeries {
     const file = { ...this.view, profile: { ...this.view.profile, ...shown } };
-    return { whtr: whtrSeries(file), egfr: egfrSeries(file, now) };
+    const rows = currentValueRows(file); // read once for both series
+    return { whtr: whtrSeries(file, rows), egfr: egfrSeries(file, now, rows) };
   }
 
   /** Non-tombstoned documents — the ONE place the deleted-filter invariant lives. */

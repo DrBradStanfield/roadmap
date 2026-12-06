@@ -1,5 +1,7 @@
 import { useState, useEffect, useId, useRef, useMemo, useReducer } from 'react';
-import { type UnitSystem, fromCanonicalValue, getDisplayLabel, UNIT_DEFS, detectUnitSystem } from '@roadmap/health-core/units';
+import { type UnitSystem, fromCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
+import { getDisplayLabel } from '@roadmap/health-core/units-display';
+import { detectUnitSystem } from '@roadmap/health-core/units-locale';
 import { type ApiMeasurement, METRIC_TO_FIELD, FIELD_METRIC_MAP, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { medicationAnnotations, type ChartAnnotation } from '@roadmap/health-core/medication-annotations';
 import { formatValue } from '@roadmap/health-core/lab-limits';
@@ -75,9 +77,10 @@ const LAB_VALUE_PALETTE = [
 /** No chart animation when the person asks for reduced motion (US-06 AC4a); the default otherwise. */
 const chartAnimation = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? false : undefined);
 
-/** Show only the chosen event's number and redraw the kept chart, not a new one (US-06 AC4a). */
-function showSelectedEvent(labels: Record<string, { display: boolean }>, selectedId: string | null, chart: Chart | null): void {
-  for (const [id, label] of Object.entries(labels)) label.display = id === selectedId;
+/** Show only the chosen event's number and redraw the kept chart, not a new one (US-06 AC4a).
+ *  A Map, not an object: a row id of `__proto__` is a key like any other (US-06 AC4c). */
+function showSelectedEvent(labels: Map<string, { display: boolean }>, selectedId: string | null, chart: Chart | null): void {
+  for (const [id, label] of labels) label.display = id === selectedId;
   if (selectedId) chart?.update('none');
 }
 
@@ -109,7 +112,7 @@ export function TimeSeriesChart({
   // Choosing an event only moves its number (US-06 AC4a): the chart is kept, not rebuilt.
   const selectedRef = useRef(selectedEventId);
   selectedRef.current = selectedEventId;
-  const labelsRef = useRef<Record<string, { display: boolean }>>({});
+  const labelsRef = useRef(new Map<string, { display: boolean }>());
 
   useEffect(() => {
     if (!canvasRef.current || data.length === 0) return;
@@ -125,9 +128,9 @@ export function TimeSeriesChart({
     if (chartRef.current) {
       chartRef.current.destroy();
     }
-    const labels: Record<string, { display: boolean }> = {};
+    const labels = new Map<string, { display: boolean }>();
     labelsRef.current = labels;
-    const keep = <T extends { display: boolean }>(id: string, label: T) => (labels[id] = label);
+    const keep = <T extends { display: boolean }>(id: string, label: T) => (labels.set(id, label), label);
 
     chartRef.current = new Chart(canvasRef.current, {
       type: 'line',

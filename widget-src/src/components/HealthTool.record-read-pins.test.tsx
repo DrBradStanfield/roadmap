@@ -19,7 +19,8 @@ import { localDay, rowRootIds } from '@roadmap/health-core/merge';
 import { migrateFile } from '@roadmap/health-core/migrate';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { toOldShape } from '@roadmap/health-core/blood-tests';
-import { formatDisplayValue, toCanonicalValue } from '@roadmap/health-core/units';
+import { toCanonicalValue } from '@roadmap/health-core/units';
+import { formatDisplayValue } from '@roadmap/health-core/units-display';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { addMeasurement, flushRoadmapStore, initRoadmapStore, loadLatestMeasurements, saveChangedMeasurements, saveMedication, saveScreening, getShownErase } from '../lib/roadmap-data';
@@ -140,6 +141,7 @@ vi.mock('./UploadModal', async () => {
   };
 });
 import { HealthTool } from './HealthTool';
+import { loadUploadWindow } from '../testing/upload-window';
 
 // Read at assertion time, not module load: a run that crosses local midnight stamps rows with the new day.
 const localToday = () => localDay(new Date());
@@ -242,6 +244,9 @@ async function eraseFromAnotherDevice(profile: Partial<RoadmapFile['profile']> =
   await adapter.write(ROADMAP_FILE_NAME, erased, version);
   await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: null })); });
 }
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-34 AC4: a change announced before the page has shown its first read', () => {
   // Survey R2 (2026-11-10, PR 1155 review R1): the page reads the record as it first renders
@@ -426,7 +431,7 @@ describe('US-04 AC1, US-34 AC7: a unit switch from another device never changes 
   /** The blood-test matrix's LDL row, once it is on the page. */
   const ldlRow = (view: RenderResult) => waitFor(() => {
     const row = Array.from(view.container.querySelectorAll<HTMLElement>('.bt-timeline .bt-row'))
-      .find((r) => r.querySelector('.bt-name-label')?.textContent === 'LDL Cholesterol');
+      .find((r) => r.querySelector('.bt-name-label')?.textContent === 'LDL cholesterol');
     if (!row) throw new Error('no LDL row');
     return row;
   });
@@ -977,7 +982,7 @@ describe('US-34 AC4a: the page\'s own save re-reads the values, and a held chang
     expect(calls('remote_change_applied')).toEqual([]);
   }
   const ldlRow = (view: RenderResult) => Array.from(view.container.querySelectorAll<HTMLElement>('.bt-timeline .bt-row'))
-    .find((r) => r.querySelector('.bt-name-label')?.textContent === 'LDL Cholesterol')!;
+    .find((r) => r.querySelector('.bt-name-label')?.textContent === 'LDL cholesterol')!;
   // endsHold: the save first flushes the profile's (useLongitudinalSave), and that save settles, refused or not (AC8).
   const OWN_SAVES: Array<[string, (view: RenderResult) => Promise<void>, (view: RenderResult) => void | Promise<void>, endsHold: boolean]> = [
     // Since H71 (2026-11-13) a record with data but no weight shows a Weight row, not a field: its page's Add saves.

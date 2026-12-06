@@ -1,7 +1,7 @@
 /**
  * BroadcastChannel sync layer for cross-instance chat state.
  * All chat widget instances (inline, FAB, embed) share this channel.
- * Works same-tab (separate React roots) and cross-tab (same origin).
+ * Works same-tab (separate React roots, in one bundle or two) and cross-tab (same origin).
  */
 
 import type { Key } from '@roadmap/health-core/chat-turn';
@@ -52,11 +52,20 @@ function getChannel(): BroadcastChannel | null {
 }
 
 export function postSync(msg: SyncMessage): void {
-  getChannel()?.postMessage(msg);
+  const ch = getChannel();
+  if (!ch) return;
+  ch.postMessage(msg);
+  // A channel never delivers to its own sender, and the store-wide bubble and the
+  // embedded panel share this module (one chat bundle, US-15 AC97). So this page's
+  // other chats get a copy too, a task later as the channel delivers; each ignores
+  // its own instanceId. They get the sender's own object, so a receiver never
+  // mutates a message. Nothing is handed on once the page has gone (pagehide).
+  const event = new MessageEvent('message', { data: msg });
+  setTimeout(() => {
+    if (channel !== ch) return;
+    for (const listener of [...listeners]) listener(event);
+  }, 0);
 }
-
-/** What a state message carries. */
-export type SyncState = Extract<SyncMessage, { type: 'state' }>['payload'];
 
 export function subscribeSync(handler: (msg: SyncMessage) => void): () => void {
   const ch = getChannel();

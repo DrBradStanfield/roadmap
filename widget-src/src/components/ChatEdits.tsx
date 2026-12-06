@@ -7,8 +7,11 @@ import { createPortal } from 'react-dom';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import type { ApiMedication } from '@roadmap/health-core/mappings';
 import { FIELD_TO_METRIC } from '@roadmap/health-core/mappings';
-import { toCanonicalValue, formatHeightDisplay, type MetricType, type UnitSystem } from '@roadmap/health-core/units';
-import { VITALS_INPUT_FIELDS, chatMedicationChange, unsavedProfile, type ChatMedicationRow, type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit } from '@roadmap/health-core/chat-edits';
+import { toCanonicalValue, type MetricType, type UnitSystem } from '@roadmap/health-core/units';
+import { formatHeightDisplay } from '@roadmap/health-core/units-display';
+import { sexLabel } from '@roadmap/health-core/input-form';
+import { VITALS_INPUT_FIELDS, type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit } from '@roadmap/health-core/chat-edits';
+import { chatMedicationChange, unsavedProfile, type ChatMedicationRow } from '@roadmap/health-core/chat-edits-apply';
 import { ERASE_IN_PROGRESS, RECORD_CHANGED_SINCE_ASKED } from '@roadmap/health-core/erase';
 import { askedUnder, getEraseIdentity, loadLatestMeasurementsSync, holdsUnreadableMedication, stillShown } from '../lib/roadmap-data';
 import type { ChatEditTarget } from '../hooks/useChatState';
@@ -42,8 +45,6 @@ export function routeVitalsEdit(matrixMounted: boolean): 'matrix' | 'field' {
 /** The profile fields a chat proposal carries: the names its counter may send (US-16 AC2). */
 const profileFields = (p: ProposedProfileEdit) =>
   [...(p.sex ? ['sex' as const] : []), ...(p.heightCm !== null ? ['heightCm' as const] : [])];
-
-const sexLabel = (sex: 'male' | 'female') => (sex === 'male' ? 'Male' : 'Female');
 
 interface ChatEditsDeps {
   medications: ApiMedication[];

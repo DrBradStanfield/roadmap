@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { calculateHealthResults } from './calculations';
 import { GLP1_NAMES, SGLT2I_NAMES, METFORMIN_OPTIONS, type MedicationInputs } from './types';
-import { medicationForm, medicationWrites, type MedicationBasis } from './input-form';
+import { medicationForm, medicationWrites, type MedicationBasis } from './medication-form';
 import { medicationsToInputs } from './mappings';
 import { classifyMedicationChange, isTakingDrug } from './history-change';
 import { countsForMedicationReview } from './reminders';

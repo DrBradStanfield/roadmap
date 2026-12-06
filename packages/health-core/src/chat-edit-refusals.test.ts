@@ -1,6 +1,6 @@
 // US-67 AC2: one entry of a part that is not its shape refuses that whole part, with the iPhone's words.
 import { describe, expect, it } from 'vitest';
-import { readProposedEdits } from './chat-edits';
+import { readProposedEdits } from './chat-edits-apply';
 import { CHAT_VALUES_UNREADABLE, CHAT_MEDS_UNREADABLE, refuseUnreadableEdits } from './chat-edit-refusals';
 
 const field = { kind: 'field', field: 'ldlC', displayValue: 3.4, unitSystem: 'si', date: null };

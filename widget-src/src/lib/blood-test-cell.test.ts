@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type React from 'react';
-import { formatDisplayValue, fromCanonicalValue, toCanonicalValue } from '@roadmap/health-core/units';
+import { fromCanonicalValue, toCanonicalValue } from '@roadmap/health-core/units';
+import { formatDisplayValue } from '@roadmap/health-core/units-display';
 import { formatLabValue } from '@roadmap/health-core/lab-series';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { statusOf } from '@roadmap/health-core/row-grade';

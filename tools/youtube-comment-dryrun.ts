@@ -43,6 +43,7 @@ import { isUnreadableAnswer } from '../app/lib/chat-classifier.server';
 import {
   CHAT_EFFORT, CHAT_MAX_TOKENS, CLASSIFIER_MAX_TOKENS, CLASSIFIER_MODEL, PROMPT_CACHE, YOUTUBE_MODEL, getArg as getArgOf, modelParams, parseClassification, SILENT_ON_YOUTUBE, type Classification,
 } from '../packages/health-core/src/models';
+import { postMessages } from './anthropic-messages';
 import { extractVideoId, filterComment, type BlogPost, type DryRunResult, type YouTubeComment } from './youtube-comment-dryrun-rules';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -146,16 +147,7 @@ function fetchComments(videoId: string, count: number): YouTubeComment[] {
 interface CallRaw { status?: number; error?: string; stop_reason?: string; content?: Array<{ type: string; text?: string }> }
 
 async function callAnthropic(body: object): Promise<{ ok: boolean; text: string; raw: CallRaw }> {
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey!,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(60_000),
-  });
+  const res = await postMessages(apiKey!, body, { timeoutMs: 60_000 });
   if (!res.ok) {
     const errBody = await res.text().catch(() => '');
     return { ok: false, text: '', raw: { status: res.status, error: errBody.slice(0, 300) } };

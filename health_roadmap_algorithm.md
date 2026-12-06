@@ -178,7 +178,7 @@ Source: `units.ts`
 | psa | 1 | 1 |
 | lpa | 0 | 1 (mg/dL; mg/L, a tenth of it, at 0) |
 
-An additional lab test (one this table does not list) shows its stored value to up to two decimal places with no trailing zeros. Below 0.1 it keeps two significant figures instead, so a suppressed TSH of 0.004 mIU/L shows as 0.004, not 0, and 0.0456 as 0.046 (`formatLabValue`, US-21 AC25, Brad 2026-11-04). A value printed as a limit shows as printed ("< 0.005"). Display only: the stored number is unchanged.
+An additional lab test (one this table does not list) shows its stored value to up to two decimal places with no trailing zeros. Below 0.1 it keeps two significant figures instead, so a suppressed TSH of 0.004 mIU/L shows as 0.004, not 0, and 0.0456 as 0.046 (`formatLabValue`, US-21 AC25, Brad 2026-11-04). A value printed as a limit shows as printed ("< 0.005"). A limit converted from another unit that four decimals do not hold is rounded at two significant figures below 0.1, away from its band: testosterone printed "< 2.5 ng/dL" shows "< 0.087" nmol/L (US-21 AC25a). Display only: the stored number is unchanged.
 
 ### Lab catalogue conversions
 
@@ -572,11 +572,15 @@ With no sex on record the plan grades no HDL, so `hdl-low` does not show (US-07 
 
 **Raised blood pressure** means one thing everywhere (the `bp-stage1` card and the weight-medication trigger): systolic >= 130 OR diastolic >= 80 (ACC/AHA 2017: stage 1 is 130–139 or 80–89; Brad 2026-11-03). Either half counts on its own; the stage cards still need both halves to show.
 
-**Inverted blood pressure (US-02 AC8):** a pair from one day with systolic at or below diastolic is not a blood pressure. When the newest systolic and diastolic are from the same day and inverted, the plan leaves both out (`validateHealthInputs` names the rule on both), so it shows no blood pressure tier card and raises no marker, the weight-medication trigger included, until a half is corrected. The plan shows the `measure-bp` card in its "Check your blood pressure reading" form instead (section 4, Missing Measurements First; US-07 AC11). It does not fall back to an earlier day. Halves from different days are not judged as a pair and are used as before. Writes refuse such a pair (section 12); a merge of two devices' one-half corrections can still make one. `evidence.ts` and `roadmap_text.html` do not change: this is an input-integrity rule, with no new threshold, card text or citation.
+**Which reading the plan uses (US-07 AC30, Brad 2026-12-04):** the newest complete reading: the active systolic and diastolic from one calendar day, the newest such day winning. Halves from different days are never combined, and a day holding one half is not a reading. With no complete reading, the plan has no blood pressure. `evidence.ts` and `roadmap_text.html` do not change: neither states which reading is used.
+
+**Inverted blood pressure (US-02 AC8):** a pair from one day with systolic at or below diastolic is not a blood pressure. When the newest complete reading is inverted, the plan leaves both out (`validateHealthInputs` names the rule on both), so it shows no blood pressure tier card and raises no marker, the weight-medication trigger included, until a half is corrected. The plan shows the `measure-bp` card in its "Check your blood pressure reading" form instead (section 4, Missing Measurements First; US-07 AC11). It does not fall back to an earlier day. Writes refuse such a pair (section 12); a merge of two devices' one-half corrections can still make one. `evidence.ts` and `roadmap_text.html` do not change: this is an input-integrity rule, with no new threshold, card text or citation.
 
 **Age-dependent target** (based on SPRINT 2015 + ESPRIT 2024; `bpTargetFor` in `units.ts`, which the stage 1 card, the low-salt card, the Lp(a) checklist and the form's BP targets all read):
 - Age < 65: < 120/80
 - Age >= 65: < 130/80
+
+**At goal** means below both numbers: systolic below the age's target and diastolic below 80. A reading is above goal when the systolic is at or above the target or the diastolic is 80 or more, either half on its own (`isBpAboveGoal` in `bp-tier.ts`). The low-salt card shows above goal, and the Lp(a) checklist's blood pressure line shows ✅ only at goal, as the stage 1 card's goal sentence ("Dr Brad aims for below …/80"), the Lp(a) checklist and the form's colours state it. A reading in the Elevated range (systolic from the target to 129, diastolic under 80) gets the low-salt card but no blood pressure tier card (US-07 AC28, approved by Brad 2026-12-04; until then the low-salt card read the systolic alone, strictly over the target).
 
 ### eGFR (mL/min/1.73m^2)
 
@@ -797,7 +801,7 @@ Brad, 2026-11-02: when the waist is not on record, measuring it is always the fi
 | ID | Category | Condition | Priority | Text |
 |----|----------|-----------|----------|------|
 | `measure-waist` | general | No waist on record (no waist-to-height ratio), at any BMI (35 and over included), and with no weight yet. The plan needs only a height | attention | "Measure your waist circumference": "Fat around the middle raises heart and metabolic risk, even at a healthy weight. Aim for a waist under half your height. Add your waist measurement." One text for every BMI (Brad, 2026-11-02) |
-| `measure-bp` | blood_pressure | No systolic or no diastolic on record (the BP tier cards need both halves) | attention | "Measure your blood pressure": "High blood pressure usually causes no symptoms, yet it raises the risk of stroke, heart attack and kidney disease. A simple automated upper-arm cuff at home is all you need. Sit quietly for a few minutes, then add your reading. Dr Brad aims for below 120/80 (130/80 if you're frail)." One sentence at every age (Brad, 2026-11-02: "It's just 130 if frail"; restated 2026-11-30, when "Aim for" became "Dr Brad aims for", US-07 AC25): neither this card nor its reason uses the age rule. The tier cards and the tiles keep it (section 3) |
+| `measure-bp` | blood_pressure | No complete blood pressure reading on record: no day holding both halves (the BP tier cards need both; section 3) | attention | "Measure your blood pressure": "High blood pressure usually causes no symptoms, yet it raises the risk of stroke, heart attack and kidney disease. A simple automated upper-arm cuff at home is all you need. Sit quietly for a few minutes, then add your reading. Dr Brad aims for below 120/80 (130/80 if you're frail)." One sentence at every age (Brad, 2026-11-02: "It's just 130 if frail"; restated 2026-11-30, when "Aim for" became "Dr Brad aims for", US-07 AC25): neither this card nor its reason uses the age rule. The tier cards and the tiles keep it (section 3) |
 | `measure-bp`, swapped reading | blood_pressure | The newest pair was the wrong way up, so the plan left both halves out (section 3, US-02 AC8). `planInputsFrom` (plan.ts), shared by the plan and the web form, strips the pair and sets `pressureOrder`; the chat context sets it from its own check | attention | "Check your blood pressure reading": "Your last reading looks swapped: the top number (systolic) should be higher than the bottom (diastolic). Check it and add it again." Same id and place |
 
 Evidence: `measure-waist` keeps AACE 2025, NICE and Ashwell 2012 (WHtR a better screen for cardiometabolic risk than BMI). Its reason, approved by Brad 2026-11-02, fits every BMI: "Fat around the middle is linked to heart and metabolic risk. Waist-to-height ratio can flag risk that a healthy BMI misses; the AACE 2025 and NICE guidelines suggest keeping it under 0.5." Both forms of `measure-bp` share one reason, with no age: "This plan aims for <120/80 mmHg, as some doctors do, based on the SPRINT and ESPRIT trials, or <130/80 mmHg if you're frail." It cites the 2017 ACC/AHA guideline (Whelton 2017) and the SPRINT and ESPRIT trials behind the <120/80 target, the references the BP cards already use. `roadmap_text.html` is unchanged: its Blood Pressure section advises home monitoring with an automated cuff and describes the tier targets (<120/80 under 65, <130/80 at 65 or older), which the tier cards and tiles still use; it quotes neither prompt's text and does not describe the waist prompt.
@@ -817,10 +821,10 @@ Evidence: `measure-waist` keeps AACE 2025, NICE and Ashwell 2012 (WHtR a better 
 
 | ID | Condition | Priority | Notes |
 |----|-----------|----------|-------|
-| `low-salt` | systolicBp > 120 (age < 65) or > 130 (age >= 65) | info | Target: <1,500 mg/day (ACC/AHA 2017). Salt substitute line (US-07 AC13, Brad 2026-11-02), shown only with a current eGFR of 45 or more (Brad 2026-11-09): the same `potassiumSafe` check as the `high-potassium` card (eGFR >= `EGFR_THRESHOLDS.mildlyDecreased` and not `labEgfrOutdated`), so with no eGFR, an eGFR below 45 or one a newer creatinine has outdated it is left out: "A potassium-enriched salt substitute can also help cut sodium, but not if you are pregnant, have kidney disease or diabetes, have been told to limit potassium, or take a potassium-sparing diuretic, a potassium supplement, an ACE inhibitor or an ARB, unless your doctor agrees." Sources: SSaSS (Neal 2021, N Engl J Med, DOI: 10.1056/NEJMoa2105675); 2025 AHA/ACC guideline (useful except in kidney disease or with medicines that reduce potassium excretion; Gulati 2025, DOI: 10.1016/j.jacc.2025.07.010); diabetes, pregnancy and older people from NICE NG136 1.4.5 (verified 2026-11-09: not for older people, people with diabetes, pregnant women, people with kidney disease or people taking some antihypertensives, such as ACE inhibitors and ARBs). The card names pregnancy; the reason adds that NICE also advises against them for older people (Brad 2026-11-09). |
+| `low-salt` | Above the blood pressure goal (section 3): systolic 120 or more (age < 65) or 130 or more (age >= 65), or diastolic 80 or more, either half on its own (US-07 AC28; until then systolicBp > 120 or > 130, the diastolic not read) | info | Target: <1,500 mg/day (ACC/AHA 2017). Salt substitute line (US-07 AC13, Brad 2026-11-02), shown only with a current eGFR of 45 or more (Brad 2026-11-09): the same `potassiumSafe` check as the `high-potassium` card (eGFR >= `EGFR_THRESHOLDS.mildlyDecreased` and not `labEgfrOutdated`), so with no eGFR, an eGFR below 45 or one a newer creatinine has outdated it is left out: "A potassium-enriched salt substitute can also help cut sodium, but not if you are pregnant, have kidney disease or diabetes, have been told to limit potassium, or take a potassium-sparing diuretic, a potassium supplement, an ACE inhibitor or an ARB, unless your doctor agrees." Sources: SSaSS (Neal 2021, N Engl J Med, DOI: 10.1056/NEJMoa2105675); 2025 AHA/ACC guideline (useful except in kidney disease or with medicines that reduce potassium excretion; Gulati 2025, DOI: 10.1016/j.jacc.2025.07.010); diabetes, pregnancy and older people from NICE NG136 1.4.5 (verified 2026-11-09: not for older people, people with diabetes, pregnant women, people with kidney disease or people taking some antihypertensives, such as ACE inhibitors and ARBs). The card names pregnancy; the reason adds that NICE also advises against them for older people (Brad 2026-11-09). |
 | `high-potassium` | eGFR >= 45 (safe kidney function), from an eGFR no newer creatinine has outdated (US-07 AC8, section 1) | info | |
 | `trig-nutrition` | triglycerides 150 mg/dL (about 1.7 mmol/L) or more | attention | Its text names "limit alcohol" among the key measures, except for someone who answered "I don't drink": then "Key measures: reduce sugar intake, and reduce total fat and calorie intake." (US-60, Brad 2026-10-31). Its evidence reason is one text for everyone: "reducing sugar and total calorie intake, and reducing alcohol for people who drink." |
-| `reduce-alcohol` | (BMI >= 30, OR (BMI >= 25 AND WHtR >= 0.5), OR triglycerides 150 mg/dL (about 1.7 mmol/L) or more), and the person has not answered "I don't drink" | attention | "I drink" or no answer keeps the card (US-60) |
+| `reduce-alcohol` | (BMI classified Overweight or Obese (section 1: BMI >= 30, or BMI 25–29.9 with WHtR >= 0.5 or no waist on record), OR triglycerides 150 mg/dL (about 1.7 mmol/L) or more), and the person has not answered "I don't drink" | attention | "I drink" or no answer keeps the card (US-60). The weight test is the Lp(a) checklist's BMI line, the elevated BMI category (`isBmiElevated`), which the weight-medication trigger also reads as one of its parts, so with no waist a BMI of 25–29.9 shows the card (US-07 AC28, approved by Brad 2026-12-04; until then it needed a waist on record). The two weight cards differ on purpose (Brad 2026-12-04): with no waist, a BMI of 25–29.9 shows this card, while the weight-medicine card needs more there, a BMI over 28 or a raised marker (section 6), and a missing waist is never its raised waist-to-height marker |
 
 ### The Alcohol Question (US-60)
 
@@ -873,7 +877,7 @@ Below 75 nmol/L (in any unit it was typed in) there is no card: the Lp(a) result
 - Blood pressure (the age-dependent target: < 120/80 under 65, < 130/80 at 65 or older)
 - BMI (target < 25; shows ✅ when BMI 25–29.9 with WHtR < 0.5)
 - HbA1c (target < 38.8 mmol/mol)
-- Medication status (statin, ezetimibe, PCSK9i — when tracked; with no birth year the "not started" lines are left out, and what the user takes or did not tolerate stays). Whenever the checklist names a medicine, in any state, the card ends "Consider discussing these medicines with your doctor." (one doctor line; the "not started" lines no longer carry their own, US-07 AC17)
+- Medication status (statin, ezetimibe, PCSK9i — when tracked; with no birth year the "not started" lines are left out, and what the user takes or did not tolerate stays). Whenever the checklist names a medicine not taken (not started or not tolerated), the card ends "Consider discussing these medicines with your doctor." (one doctor line; the "not started" lines no longer carry their own, US-07 AC17). When every medicine it names is taken, the line is left out (US-07 AC32, Brad 2026-12-04).
 - PCSK9i note: also lowers Lp(a) ~25-30%
 - After the checklist, with a lipid marker on record, one line says the lipid target is Dr Brad's (US-07 AC23; Card Words, section 4).
 
@@ -902,7 +906,7 @@ The blood pressure page (`blocks/blood-pressure.liquid`) takes one or two readin
 
 Stage 1 shows age-dependent target: < 120/80 for age < 65, < 130/80 for age >= 65.
 
-With no reading on record (either half missing), none of these shows; `measure-bp` asks for one instead (Missing Measurements First, above).
+With no complete reading on record (no day holding both halves), none of these shows; `measure-bp` asks for one instead (Missing Measurements First, above).
 
 Stage 1 and 2 include conditional extra paragraphs:
 - If eGFR >= 45, from an eGFR no newer creatinine has outdated (US-07 AC8, section 1): potassium recommendation
@@ -919,13 +923,13 @@ Stage 1 and 2 include conditional extra paragraphs:
 
 ## 4b. Dietary Interventions for Elevated Lipids (`lipid-diet`)
 
-Source: `suggestions.ts` (nutrition section) + `evidence.ts`
+Source: `suggestions-lifestyle.ts` (nutrition section) + `evidence.ts`
 
 ### Trigger
 
-Any atherogenic marker at or above its optimal line (each marker checked on its own, not through the hierarchy):
-- ApoB ≥ 0.5 g/L (50 mg/dL), OR
-- Non-HDL ≥ 1.6 mmol/L (62 mg/dL), OR
+The plan's one lipid marker (ApoB, else non-HDL, else LDL-C: `lipidMarkerFor`) at or above its on-treatment target, the same test as the medicine cascade and the Lp(a) checklist's lipid line (US-07 AC28, approved by Brad 2026-12-04: "yes, it should follow the top card"; until then any one marker at or above its line, each checked on its own, so ApoB under target beside an LDL over it still showed the card):
+- ApoB ≥ 0.5 g/L (50 mg/dL), when ApoB is on record; else
+- Non-HDL ≥ 1.6 mmol/L (62 mg/dL), when total cholesterol and HDL are on record; else
 - LDL-C ≥ 1.4 mmol/L (55 mg/dL)
 
 **NOT suppressed by medication cascade** — diet is always complementary to medications.
@@ -963,7 +967,7 @@ Beans, lentils, chickpeas, and mixed vegetables — high in soluble fibre but al
 
 ## 5. Cholesterol Medication Cascade
 
-Source: `suggestions.ts` (lipids section) + `medication-cascades.ts` (`lipidCascade`, the step decisions) + `types.ts` (statin helpers)
+Source: `suggestions-lipids.ts` (lipids section) + `medication-cascades.ts` (`lipidCascade`, the step decisions) + `types.ts` (statin helpers)
 
 ### Trigger
 
@@ -1057,7 +1061,7 @@ Atorvastatin and simvastatin are fat-soluble; higher doses carry more myopathy r
 
 ## 6. Weight & Diabetes Medication Cascade
 
-Source: `suggestions.ts` (`weightMedicationTrigger`, weight section) + `medication-cascades.ts` (`weightCascade`, the step decisions) + `types.ts` (GLP-1 helpers)
+Source: `suggestions-metabolic.ts` (`weightMedicationTrigger`, weight section) + `medication-cascades.ts` (`weightCascade`, the step decisions) + `types.ts` (GLP-1 helpers)
 
 ### Trigger (`weightMedicationTrigger`)
 
@@ -1176,7 +1180,7 @@ Options: `'none'`, `'ir_500'` through `'ir_2000'`, `'xr_500'` through `'xr_2000'
 
 ## 8. Cancer Screening
 
-Source: `suggestions.ts` (screening section) + `types.ts` (intervals/follow-up)
+Source: `suggestions-screening.ts` (screening section) + `types.ts` (intervals/follow-up)
 
 ### Eligibility by Age & Sex
 
@@ -1186,7 +1190,7 @@ Source: `suggestions.ts` (screening section) + `types.ts` (intervals/follow-up)
 | Breast | 40+ | Female | 40-44 optional (info), 45+ recommended (attention) |
 | Cervical | 25-65 | Female | — |
 | Lung | 50-80 | Both | Former/current smoker AND >= 20 pack-years (ACS 2023; no quit window) |
-| Prostate | 45+ | Male | Shared decision; the 45-49 note names the men the ACS advises to start at 45 (Black men; a close relative with prostate cancer); the tool asks no risk question |
+| Prostate | 45+ | Male | Shared decision; the 45-49 note and start card name the men the ACS advises to start at 45 (Black men; a close relative with prostate cancer); the tool asks no risk question |
 | Endometrial | 45+ | Female | Abnormal bleeding = urgent |
 | DEXA | Female >= 50, Male >= 60 | Both | Dr Brad's ages; guidelines: women 65+ (USPSTF 2025), men 70+ (BHOF 2022), younger with risk factors |
 
@@ -1276,7 +1280,7 @@ Result-based intervals:
 
 ## 9. Skin Health; Supplements (separate groups)
 
-Source: `suggestions.ts`
+Source: `suggestions-supplements.ts`
 
 ### Skin Health (adults, like the whole plan)
 
@@ -1301,7 +1305,7 @@ adds a product block (`us-products.ts`) for a known adult in the US: MicroVitami
 the micronutrient base, creatine, collagen, lutein and zeaxanthin and TMG cards; Sleep
 on the sleep card; none on omega-3 or fiber; one ownership line under the section. On
 three cards the overlay also swaps in a US text, kept beside the generic one in maps
-keyed by card id (`US_SUPPLEMENT_DESCRIPTIONS` in suggestions.ts,
+keyed by card id (`US_SUPPLEMENT_DESCRIPTIONS` in suggestions-supplements.ts,
 `US_SUPPLEMENT_REFERENCES` in evidence.ts; the keys lost their `-us` suffix on
 2026-11-01, a rename only, with no text changed), so no disease outcome sits beside a named
 product: `supplement-micronutrient-base` drops the WHO 2026 dementia sentences and
@@ -1401,7 +1405,7 @@ Only the label and date reach the server, and the labels stay plain, but the dat
 
 ### Missing Profile Fields
 
-The schedule needs a birth year: without one it holds only the annual check-in floor. It does not need a sex (US-07 AC8): with no sex on record (or one that is not male or female) the blood-test, medication-review, colorectal and lung reminders run as usual, and only the sexed screenings (breast, cervical, prostate, bone density) drop out.
+The schedule needs a birth year: without one it holds only the annual check-in floor. A stored birth year the plan drops (before 1900 or after this year) gives no screening reminders, as the plan shows no screening cards; the blood-test and medication-review reminders stay. A stored birth month outside 1 to 12 reads as January, as in the plan (US-23 AC6d). It does not need a sex (US-07 AC8): with no sex on record (or one that is not male or female) the blood-test, medication-review, colorectal and lung reminders run as usual, and only the sexed screenings (breast, cervical, prostate, bone density) drop out.
 
 ### Preference Filtering
 

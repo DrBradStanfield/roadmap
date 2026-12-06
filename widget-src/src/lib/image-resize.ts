@@ -1,6 +1,6 @@
 /**
  * Client-side image resize via canvas.
- * Bundled in health-upload.js (separate IIFE).
+ * In the upload window's lazy chunk (upload-import.ts, US-12 AC34), not the entry.
  */
 
 /**

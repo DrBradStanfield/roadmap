@@ -3,8 +3,7 @@
 // every door that reads a state refuses one holding a screening tick ('invalid-state'), whatever platform it claims, as
 // it refuses held text (upload-doors.typed.test.ts). Synthetic values only.
 import { describe, expect, it } from 'vitest';
-import { uploadSavePlanJson, uploadStepJson, uploadViewJson } from './entry';
-import { uploadSaveRun } from './upload-save-door';
+import { uploadSaveJson, uploadSavePlanJson, uploadStepJson, uploadViewJson } from './upload-doors.test-helpers';
 
 const NOW = '2026-11-02T00:00:00.000Z';
 const extraction = {
@@ -30,13 +29,13 @@ describe('US-13 AC6: the phone never holds a screening tick', () => {
       expect(reason(uploadStepJson(state(platform, true), JSON.stringify({ type: 'stop' }), '', 'phone'))).toBe('invalid-state');
       expect(reason(uploadViewJson(state(platform, true), '', NOW, false, 'phone'))).toBe('invalid-state');
       expect(reason(uploadSavePlanJson(state(platform, true), '', NOW, false, 'phone'))).toBe('invalid-state');
-      const out = await uploadSaveRun(JSON.stringify({ ...JSON.parse(state(platform, true)), phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null);
+      const out = await uploadSaveJson(JSON.stringify({ ...JSON.parse(state(platform, true)), phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null);
       expect(reason(out)).toBe('invalid-state');
     }
   });
 
   it('a phone letter with a screening type saves with no screening date', async () => {
-    const out = JSON.parse(await uploadSaveRun(JSON.stringify({ ...JSON.parse(state('phone')), phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null));
+    const out = JSON.parse(await uploadSaveJson(JSON.stringify({ ...JSON.parse(state('phone')), phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null));
     expect(out.ok).toBe(true);
     expect(JSON.parse(out.record).screenings.colorectalLastDate).toBeUndefined();
     expect(out.outcome.screenings).toBeUndefined();

@@ -17,7 +17,8 @@ import { oneLine } from './plan';
 import { readableView } from './readable-rows';
 import type { RoadmapFile, RoadmapProfile } from './roadmap-file';
 import { stampProfile } from './state-edits';
-import { BIRTH_IN_FUTURE, birthInFuture, healthInputSchema, zod3Message } from './validation';
+import { BIRTH_IN_FUTURE, birthInFuture, healthInputSchema } from './validation';
+import { zod3Message } from './zod-message';
 import type * as z from './zod';
 
 /**

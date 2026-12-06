@@ -3,7 +3,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { useState } from 'react';
-import { formatDisplayValue, type UnitSystem } from '@roadmap/health-core/units';
+import { type UnitSystem } from '@roadmap/health-core/units';
+import { formatDisplayValue } from '@roadmap/health-core/units-display';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { Refused, SaveTask } from '../lib/matrix-save';
 import { StartingInfoVitals } from './StartingInfoVitals';
@@ -13,8 +14,8 @@ afterEach(() => { cleanup(); localStorage.clear(); });
 const cases = [
   ['Weight', 'weight', 'draft', '80,4', 80.4],
   ['Weight', 'weight', 'backfill', '80,4', 80.4],
-  ['Waist Circumference', 'waist', 'draft', '90,4', 90.4],
-  ['Waist Circumference', 'waist', 'backfill', '90,4', 90.4],
+  ['Waist', 'waist', 'draft', '90,4', 90.4],
+  ['Waist', 'waist', 'backfill', '90,4', 90.4],
 ] as const;
 
 function vitalsCell(label: string, slot: 'draft' | 'backfill') {

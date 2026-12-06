@@ -828,10 +828,10 @@ describe('generateSuggestions', () => {
       expect(suggestions.find(s => s.id === 'low-salt')).toBeDefined();
     });
 
-    it('hides low salt for age <65 when SBP = 120', () => {
+    it('shows low salt for age <65 when SBP = 120, the goal being below 120 (US-07 AC28)', () => {
       const { inputs, results } = createTestData({ systolicBp: 120, diastolicBp: 75 }, { age: 50 });
       const suggestions = generateSuggestions(inputs, results);
-      expect(suggestions.find(s => s.id === 'low-salt')).toBeUndefined();
+      expect(suggestions.find(s => s.id === 'low-salt')).toBeDefined();
     });
 
     it('shows low salt for age ≥65 when SBP > 130', () => {
@@ -2708,10 +2708,10 @@ describe('generateSuggestions', () => {
       expect(suggestions.find(s => s.id === 'reduce-alcohol')).toBeUndefined();
     });
 
-    it('hides alcohol reduction when BMI 25-29.9 and no waist data', () => {
+    it('shows alcohol reduction when BMI 25-29.9 and no waist data (US-07 AC28)', () => {
       const { inputs, results } = createTestData({}, { bmi: 27 });
       const suggestions = generateSuggestions(inputs, results);
-      expect(suggestions.find(s => s.id === 'reduce-alcohol')).toBeUndefined();
+      expect(suggestions.find(s => s.id === 'reduce-alcohol')).toBeDefined();
     });
 
     it('shows alcohol reduction when triglycerides elevated', () => {
@@ -3314,13 +3314,14 @@ describe('Evidence attachment', () => {
     const watching = html.slice(html.indexOf('<h3>Supplements/Medications Worth Watching'), html.indexOf('<h3>Supplements Not Included Here'));
     // Every supplement card has its entry, under the dose Brad takes.
     for (const heading of ['Creatine Monohydrate 5g', 'Omega-3 1g', 'Low-dose Multivitamin', 'Lutein 10mg &amp; Zeaxanthin 2mg',
-      'Trimethylglycine 500mg', 'Collagen Peptides 10g', 'Hyaluronic Acid 200mg', 'Acacia Fiber 5g', 'Sleep support']) {
+      'Trimethylglycine 500mg', 'Collagen Peptides 12.5g', 'Hyaluronic Acid 200mg', 'Psyllium Husk 2.5g', 'Sleep support']) {
       expect(section, heading).toContain(heading);
     }
-    // Fiber is a gap in intake, never a cholesterol or blood pressure claim.
-    expect(section).not.toContain('Psyllium');
+    // Fiber is a gap in intake, never a cholesterol or blood pressure claim (the heading is psyllium again: Brad
+    // 2026-12-07, MicroVitamin+ is still v8).
     expect(section).toContain('about 95% of adults and children fall short.[139]');
     expect(section).not.toMatch(/fib(?:er|re)[^<]*(?:cholesterol|blood pressure)/i);
+    expect(section).not.toMatch(/psyllium[^<]*(?:cholesterol|blood pressure)/i);
     // AREDS framing (Brad): never "did not significantly slow progression".
     expect(section).toContain('In AREDS2, 10 mg of lutein and 2 mg of zeaxanthin worked as well as beta-carotene in that formula.');
     expect(section).toContain('lutein and zeaxanthin did not.[138, 144]');
@@ -3882,6 +3883,25 @@ describe('US-07 AC6: who the plan is for', () => {
       expect(unknown).toContain('\u26A0\uFE0F Ezetimibe: not tolerated');
       expect(unknown).toContain('\u2705 PCSK9 inhibitor: taking (also lowers Lp(a) ~25\u201330%)');
       expect(unknown).toBe(desc({ ...adultBase, lpa: 200 }, meds, 'lpa-elevated'));
+    });
+
+    // US-07 AC32 (Brad 2026-12-04, "Fix"): every medicine the checklist names already taken, so the doctor
+    // line goes; the rest of the card is unchanged. Any medicine not taken (not started or not tolerated) keeps it.
+    it('high Lp(a): no doctor line when every medicine named is taken (US-07 AC32)', () => {
+      const LINE = '\n\nConsider discussing these medicines with your doctor.';
+      const statin = { drug: 'atorvastatin', dose: 20 } as const;
+      const allTaken = desc({ ...adultBase, lpa: 200 }, { statin, ezetimibe: 'yes', pcsk9i: 'yes' }, 'lpa-elevated');
+      expect(allTaken.endsWith('✅ PCSK9 inhibitor: taking (also lowers Lp(a) ~25–30%)')).toBe(true);
+      expect(allTaken).not.toContain('Consider discussing');
+      // No birth year: the "not started" lines go, so a statin alone is every medicine the card names.
+      expect(desc({ ...base, lpa: 200 }, { statin, ezetimibe: 'not_yet', pcsk9i: 'not_yet' }, 'lpa-elevated').endsWith('✅ Statin: Atorvastatin 20mg')).toBe(true);
+      for (const meds of [
+        { statin, ezetimibe: 'not_yet', pcsk9i: 'not_yet' },
+        { statin, ezetimibe: 'yes', pcsk9i: 'not_yet' },
+        { statin, ezetimibe: 'not_tolerated', pcsk9i: 'yes' },
+      ] as MedicationInputs[]) {
+        expect(desc({ ...adultBase, lpa: 200 }, meds, 'lpa-elevated').endsWith(LINE)).toBe(true);
+      }
     });
 
     // Adversary R1 (2026-10-14, orchestrator's decision): the BP cards' weight

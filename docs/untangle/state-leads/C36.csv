@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+C36,web sync,Form connect and popup re-grant: say when a full store could not keep the sign-in,gap,not started,"rememberSignIn (widget-src/standalone/connect.ts) turns rememberBackend's storage-full answer into false, so the GitHub and self-host form connect (finishFormConnect, connect.ts) and the Drive popup re-grant (widget-src/standalone/sync-control.tsx) end with no line when a full store refuses the sign-in. Out of scope for US-09 AC71 and AC72 (owner ruling 2026-12-03); a line would reuse SIGN_IN_STORAGE_FULL.",,yes

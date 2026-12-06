@@ -38,9 +38,10 @@ final class PlanLayoutTests: XCTestCase {
         let layout = sections.map { section in (section.title, section.cards.map { $0.suggestions.map(\.id) }) }
 
         XCTAssertEqual(layout.map(\.0), ["Next Steps", "Foundation", "Skin Health", "Supplements"])
-        // US-07 AC11: the waist prompt leads Next Steps.
+        // US-07 AC11: the waist prompt leads Next Steps. US-07 AC28: BMI 25 to 29.9 with no waist shows the alcohol card.
         XCTAssertEqual(layout[0].1, [
             ["measure-waist"],
+            ["reduce-alcohol"],
             ["screening-colorectal", "screening-cervical"],
             ["weight-med-glp1", "med-ezetimibe"],
             ["bp-stage1"],
@@ -111,7 +112,7 @@ final class PlanLayoutTests: XCTestCase {
         let tiles = try view(units: #"{"hba1c":"conventional"}"#).tiles
 
         XCTAssertEqual(tiles.map(\.key), ["bmi", "ibw", "protein", "ldl", "hba1c"])
-        XCTAssertEqual(tiles.map(\.label), ["BMI", "Ideal Body Weight", "Protein Target", "LDL Cholesterol", "HbA1c"])
+        XCTAssertEqual(tiles.map(\.label), ["BMI", "Ideal body weight", "Protein target", "LDL cholesterol", "HbA1c"], "the engine's labels, in sentence case (US-62 AC52)")
         XCTAssertNil(tiles[0].status, "BMI 25-29.9 with no waist has no label, as on the web")
         XCTAssertEqual(tiles[3].status?.label, "Borderline")
         XCTAssertEqual(tiles[3].status?.tone, "info")
@@ -157,7 +158,7 @@ final class PlanLayoutTests: XCTestCase {
 
         const realScreen = HealthEngine.screenJson;
         HealthEngine = Object.assign({}, HealthEngine, { screenJson: function (r, n, d, u) {
-          const screen = JSON.parse(realScreen(r, n, d, u)); screen.plan.tiles = [{ key: 7 }]; return JSON.stringify(screen);
+          const screen = JSON.parse(realScreen(r, n, d, u).value); screen.plan.tiles = [{ key: 7 }]; return { ok: true, value: JSON.stringify(screen) };
         } });
 
         """

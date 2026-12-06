@@ -1044,11 +1044,27 @@ final class CloudSyncTests: XCTestCase, CloudFixtures {
         let (store, sync, _) = try app()
         let editing = Editing()
         var day = 0
-        dropbox.onDownload = {
-            guard editing.on else { return }
+        // Each try's download is held until the edit it sends has landed, so every try sees an
+        // edit and the third ends busy. Unheld, a busy main queue at a cold launch could let the
+        // open hand over before the edit was asked for, and the open stood with no busy try.
+        let sendEdit: @MainActor (StubHTTP.Gate) -> Void = { gate in
+            guard editing.on else { return gate.open() }
             day += 1
             let day = day
-            Task { _ = await store.apply(.add(metric: "weight", value: 80, day: "2026-10-0\(day)")) }
+            Task {
+                _ = await store.apply(.add(metric: "weight", value: 80, day: "2026-10-0\(day)"))
+                gate.open()
+            }
+        }
+        let fake = dropbox!
+        StubHTTP.handler = { request in
+            var answer = fake.answer(request)
+            guard request.url.path.hasSuffix("/files/download"),
+                  request.headers["dropbox-api-arg"]?.contains("/health-roadmap.json") == true else { return answer }
+            let gate = StubHTTP.Gate()
+            answer.gate = gate
+            DispatchQueue.main.async { MainActor.assumeIsolated { sendEdit(gate) } }
+            return answer
         }
         let reopened = XCTestExpectation(description: "a foreground in the window opened again")
         Self.reopenOnBusy(sync, editing, reopened)
@@ -1115,8 +1131,9 @@ final class CloudSyncTests: XCTestCase, CloudFixtures {
         dropbox.onDownload = nil
         XCTAssertEqual(sync.status, .problem(SyncProblem(kind: .busy)))
         XCTAssertNil(store.cloudErase)
-        let probe = try engine.blocking { try $0.cloudEdit(.add(metric: "weight", value: 80, day: "2026-10-09"), erase: "x", units: "si", now: .now, lpaUnit: "nmol/L") }
-        XCTAssertEqual(probe.outcome.reason, "not-open", "the engine holds no session that would poll and say Synced")
+        XCTAssertThrowsError(try engine.blocking { try $0.cloudEdit(.add(metric: "weight", value: 80, day: "2026-10-09"), erase: "x", units: "si", now: .now, lpaUnit: "nmol/L") }) {
+            guard case HealthEngine.EngineError.refused(_, .notOpen?, _) = $0 else { return XCTFail("the engine holds no session that would poll and say Synced") }
+        }
         XCTAssertNotNil(SyncProblem(kind: .busy).words(.dropbox).range(of: "on this iPhone"))
     }
 

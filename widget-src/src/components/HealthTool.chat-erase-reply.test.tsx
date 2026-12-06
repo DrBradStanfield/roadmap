@@ -20,7 +20,7 @@ import { parseProposedEdit, type ProposedEdit } from '@roadmap/health-core/chat-
 import { ERASE_IN_PROGRESS, RECORD_CHANGED_SINCE_ASKED } from '@roadmap/health-core/erase';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
-import { stampFields } from '@roadmap/health-core/merge';
+import { stampFields } from '@roadmap/health-core/merge-fields';
 import { ERASE_UNREACHABLE, RoadmapStore } from '../storage/roadmap-store';
 import { BACKEND_KEY } from '../storage/web-record-host';
 import { addMeasurement, flushRoadmapStore, initRoadmapStore, saveChangedMeasurements, saveMedication, getShownErase } from '../lib/roadmap-data';

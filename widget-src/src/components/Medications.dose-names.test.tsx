@@ -5,11 +5,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ApiMedication } from '@roadmap/health-core/mappings';
-import type { LipidMarker } from '@roadmap/health-core/suggestions';
-import { MEDICATION_TEXT } from '@roadmap/health-core/input-form';
-import { LipidMedications } from './LipidMedications';
-import { WeightMedications } from './WeightMedications';
-import type { PlanBasis } from './InputPanel';
+import type { LipidMarker, WeightMedicationTrigger } from '@roadmap/health-core/suggestions';
+import { medicationsToInputs } from '@roadmap/health-core/mappings';
+import { MEDICATION_TEXT, lipidCascadeOn, medicationForm, weightCascadeOn } from '@roadmap/health-core/medication-form';
+import { MedicationSection } from './MedicationSection';
 import type { Placement } from './MyHealth';
 
 afterEach(cleanup);
@@ -18,18 +17,22 @@ const place: Placement = { on: () => null, in: () => null, noteShown: () => fals
 const med = (medicationKey: string, drugName: string, doseValue: number | null): ApiMedication =>
   ({ id: `m-${medicationKey}`, medicationKey, drugName, doseValue, doseUnit: doseValue === null ? null : 'mg', updatedAt: '2026-01-02T00:00:00.000Z' });
 const elevated: LipidMarker = { kind: 'ldl', label: 'LDL', value: 4.2, target: 2.6, elevated: true };
-const weightOn = { bmi: 32, weightMedTrigger: { on: true, reasons: [] } } as unknown as PlanBasis;
+const weightOff: WeightMedicationTrigger = { on: false, reasons: [] };
+const weightOn: WeightMedicationTrigger = { on: true, reasons: [] };
 
-const lipid = (medications: ApiMedication[], lipidMarker: LipidMarker | null = null) => {
+/** The section as InputPanel draws it: the one HealthTool's forms hold, in its cascade or flat. */
+const draw = (medications: ApiMedication[], lipidMarker: LipidMarker | null, weightMedTrigger: WeightMedicationTrigger, id: string, cascade: boolean) => {
   const writeMedication = vi.fn();
-  render(<LipidMedications place={place} writeMedication={writeMedication} medications={medications} lipidMarker={lipidMarker} fieldUnit={() => 'si'}/>);
+  const section = medicationForm(medicationsToInputs(medications), {
+    lipidMarker, weightMedTrigger, bmi: undefined, hasLipidInput: id === 'lipid-medications', hasWeightInput: id === 'weight-medications', unitFor: () => 'si',
+  }).find(s => s.id === id)!;
+  render(<MedicationSection place={place} writeMedication={writeMedication} medications={medications} cascade={cascade} section={section}/>);
   return writeMedication;
 };
-const weight = (medications: ApiMedication[], planBasis: PlanBasis | null = null) => {
-  const writeMedication = vi.fn();
-  render(<WeightMedications place={place} writeMedication={writeMedication} medications={medications} planBasis={planBasis}/>);
-  return writeMedication;
-};
+const lipid = (medications: ApiMedication[], lipidMarker: LipidMarker | null = null) =>
+  draw(medications, lipidMarker, weightOff, 'lipid-medications', lipidCascadeOn(lipidMarker));
+const weight = (medications: ApiMedication[], weightMedTrigger = weightOff) =>
+  draw(medications, null, weightMedTrigger, 'weight-medications', weightCascadeOn(weightMedTrigger));
 const select = (name: string) => screen.getByRole('combobox', { name }) as HTMLSelectElement;
 const taken = [med('glp1', 'tirzepatide', 5), med('sglt2i', 'empagliflozin', 10)];
 

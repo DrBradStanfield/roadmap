@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { myData, newRecord } from './my-data';
 import { stampProfile } from '../../packages/health-core/src/state-edits';
+import { VO2MAX_BANDS_NOTE, vo2MaxBandsFor } from '../../packages/health-core/src/vo2max-bands';
 
 const NOW = '2026-10-15T12:00:00.000Z';
 const person = (sex?: 'male' | 'female', birthYear?: number, birthMonth?: number) =>
@@ -10,7 +11,7 @@ const person = (sex?: 'male' | 'female', birthYear?: number, birthMonth?: number
 
 describe('vo2Bands on My data (US-56 AC8)', () => {
   it('is the FRIEND 2022 row for the person\'s sex and age decade', () => {
-    expect(person('female', 1984, 6)).toEqual({ sex: 'female', fromAge: 40, toAge: 49, p20: 19.7, p50: 25.7, p80: 33.0 });
+    expect(person('female', 1984, 6)).toMatchObject({ sex: 'female', fromAge: 40, toAge: 49, p20: 19.7, p50: 25.7, p80: 33.0 });
   });
 
   it('covers ages 20 to 89 only', () => {
@@ -42,7 +43,7 @@ describe("vo2Bands from 60: Apple's Low line (US-56 AC8)", () => {
     ['female', 1951, { fromAge: 70, toAge: 79, p20: 15, p50: 17.2, p80: 20.8 }],
     ['female', 1941, { fromAge: 80, toAge: 89, p20: 15, p50: 15.4, p80: 18.4 }],
   ] as const)('%s born %i: the Low line is Apple\'s, P50 and P80 are FRIEND\'s', (sex, year, row) => {
-    expect(person(sex, year, 1)).toEqual({ sex, ...row });
+    expect(person(sex, year, 1)).toMatchObject({ sex, ...row });
   });
 
   it('men 80 to 89: the Low line sits above the median, so Below Average is empty', () => {
@@ -55,5 +56,15 @@ describe("vo2Bands from 60: Apple's Low line (US-56 AC8)", () => {
     expect(person('male', 1966, 1)?.p20).toBe(18); // 60
     expect(person('female', 1967, 1)?.p20).toBe(18.5); // 59
     expect(person('female', 1966, 1)?.p20).toBe(15); // 60
+  });
+});
+
+// US-56 AC16 (lead M9): the row carries the bands the app draws, their labels and the note under
+// them, from health-core; the app keeps no copy of the rule or the words.
+describe('vo2Bands carries the bands and the note (US-56 AC16)', () => {
+  it("is health-core's row for the person's age today", () => {
+    expect(person('female', 1984, 6)).toEqual(vo2MaxBandsFor('female', 42));
+    expect(person('male', 1941, 1)?.bands.map((b) => b.label)).toEqual(['Low', 'Above Average', 'High']);
+    expect(person('male', 1941, 1)?.note).toBe(VO2MAX_BANDS_NOTE);
   });
 });

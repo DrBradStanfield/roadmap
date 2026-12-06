@@ -109,7 +109,7 @@ final class UploadPageTests: XCTestCase {
         guard case .unsure(let title, _, let rows) = page.sections.first(where: { if case .unsure = $0 { true } else { false } }) else { return XCTFail("no unsure section: \(page.sections)") }
         XCTAssertEqual(title, "Check this value")
         XCTAssertEqual(rows.map(\.ref), ["v1"])
-        XCTAssertEqual(rows.first.map { [$0.label, $0.value, $0.unit] }, ["HDL Cholesterol", "1.2", "mmol/L"], "a value is checked against its printed number")
+        XCTAssertEqual(rows.first.map { [$0.label, $0.value, $0.unit] }, ["HDL cholesterol", "1.2", "mmol/L"], "a value is checked against its printed number; the engine's label in sentence case (US-62 AC52)")
         // The tick is the engine's default for the phone (upload-rules defaultTicked), drawn as given: not pinned here.
         XCTAssertEqual(page.save.label, rows.first?.ticked == true ? "Save 2 values and 1 document" : "Save 1 value and 1 document")
         guard case .failed(let failedTitle, let failed, let retry) = page.sections.first(where: { if case .failed = $0 { true } else { false } }) else { return XCTFail("no failed section") }
@@ -231,8 +231,10 @@ final class UploadPageTests: XCTestCase {
     }
 
     /// Codex pass on d31f5855a, item 2: a conflicting out-of-range value whose Replace is off is never
-    /// written, so it does not block Save; with Replace on it blocks, in the existing words.
-    func testAKeptConflictOutOfRangeDoesNotBlockSave() async throws {
+    /// written, so it does not block Save. US-13 AC27: with Replace on it still blocks nothing; its row
+    /// alone is left out, reading the write's range words and no "Replaces" caption, Save writes the
+    /// rest, the held value stays as it was, and the done screen names the row left out.
+    func testAnOutOfRangeConflictIsLeftOutAloneWithReplaceOnOrOff() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Kept conflict \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -250,8 +252,26 @@ final class UploadPageTests: XCTestCase {
         let ldl = try XCTUnwrap(Self.unsure(page).first { $0.ref == "v0" })
         drive.step(UploadAction.replace(fileId: "lab", ref: "v0", correctsId: ldl.replaces).event(now: Self.now))
         page = try drive.page()
-        XCTAssertFalse(page.save.enabled)
-        XCTAssertEqual(page.save.why, "Correct or clear the values with errors before saving.")
+        XCTAssertTrue(page.save.enabled, "the refused row is left out; it blocks nothing")
+        XCTAssertNil(page.save.why)
+        XCTAssertEqual(page.save.label, "Save 1 value and 1 document", "the HDL and the letter; the LDL is not counted")
+        let refused = try XCTUnwrap(Self.unsure(page).first { $0.ref == "v0" })
+        XCTAssertEqual(refused.error, "LDL-c must be at most 12.9 mmol/L", "the write's own range words")
+        XCTAssertNil(refused.conflict, "a row left out never says it replaces")
+        XCTAssertEqual(refused.ticked, true, "the row stays on the list, ticked")
+        XCTAssertEqual(page.reviewed, [.init(file: "lab", ref: "v1", lab: false)], "Save promises the HDL alone")
+
+        drive.step(UploadAction.saveEvent(promised: page.reviewed))
+        let saved = await store.saveUpload(state: drive.state, originals: [:], read: { _ in nil }, as: store.screen)
+        drive.step(UploadSession.event(saved, run: drive.run, attempt: 1))
+        drive.record = store.recordJSON
+        let file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(store.recordJSON.utf8)) as? [String: Any])
+        let rows = (file["labValues"] as? [[String: Any]] ?? []).map { [$0["metricName"] as? String, ($0["value"] as? Double).map { "\($0)" }, $0["status"] as? String] }
+        XCTAssertEqual(rows.filter { $0[0] == "ldl" }, [["ldl", "2.0", "active"]], "the held LDL is still the active row: not corrected, not entered-in-error")
+        XCTAssertEqual(rows.filter { $0[0] == "hdl" }, [["hdl", "1.2", "active"]], "the HDL is written")
+        let done = try XCTUnwrap(try drive.page().done)
+        XCTAssertEqual(done.line, "Saved 1 value and 1 document.")
+        XCTAssertEqual(done.notSaved, ["LDL cholesterol: the number looks misread. Check the report"])
     }
 
     /// Codex pass on d31f5855a, item 4: the done screen keeps naming what was not saved.

@@ -69,7 +69,7 @@ export function screeningRange(key: string): { min: number; max: number } | unde
 }
 
 /** A numeric screening answer as the plan and the chat both read it (US-06 AC14): trimmed, parsed against its range, and inside it; else undefined. */
-export function screeningNumber(key: string, value: string): number | undefined {
+function screeningNumber(key: string, value: string): number | undefined {
   const range = screeningRange(key), n = range ? parseLocalisedNumber(value, range) : undefined;
   return range && n !== undefined && !rangeFault(range, n) ? n : undefined;
 }

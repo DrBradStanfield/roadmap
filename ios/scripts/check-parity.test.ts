@@ -43,14 +43,15 @@ describe('checkParity (US-25 AC1)', () => {
     writeFileSync(bundle, `var HealthEngine = (() => {
   const sample = ${JSON.stringify(sampleText)};
   const answers = ${JSON.stringify(answers)};
+  // Each door answers {ok: true, value}, as the real bundle's do (I-10).
   return {
     planJson(text, now, device) {
       const answer = answers[new Date(now).getTimezoneOffset()];
-      return text === sample && answer && device === ${JSON.stringify(DEVICE)} ? answer.plan : 'wrong';
+      return { ok: true, value: text === sample && answer && device === ${JSON.stringify(DEVICE)} ? answer.plan : 'wrong' };
     },
     sectionsJson(plan) {
       const answer = Object.values(answers).find((a) => a.plan === plan);
-      return answer ? answer.sections : 'wrong';
+      return { ok: true, value: answer ? answer.sections : 'wrong' };
     },
   };
 })();
@@ -76,12 +77,13 @@ describe('checkParity, one process per zone (TA-C02)', () => {
   function plantWrong(fixture: string, offset: number) {
     const text = JSON.stringify(parityFixtures(sample)[fixture], null, 2); // as checkParity writes it
     const file = join(work, `planted-${fixture}-${offset}.js`);
-    const engine = readFileSync(real, 'utf8').replace(/^var HealthEngine =/m, 'var RealEngine =');
-    writeFileSync(file, `${engine}
-var HealthEngine = {
+    // The real bundle sets the global HealthEngine (bundle.ts); this one takes its place.
+    writeFileSync(file, `${readFileSync(real, 'utf8')}
+var RealEngine = HealthEngine;
+HealthEngine = {
   ...RealEngine,
   planJson(text, now, device) {
-    if (text === ${JSON.stringify(text)} && new Date(now).getTimezoneOffset() === ${offset}) return '{"planted":true}';
+    if (text === ${JSON.stringify(text)} && new Date(now).getTimezoneOffset() === ${offset}) return { ok: true, value: '{"planted":true}' };
     return RealEngine.planJson(text, now, device);
   },
 };

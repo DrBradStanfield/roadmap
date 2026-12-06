@@ -1,7 +1,7 @@
 import { useRef, useEffect, useId, useMemo, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { UnitSystem, MetricType } from '@roadmap/health-core/units';
-import { UPLOAD_EXPLAINER_TEXT, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
+import { UPLOAD_EXPLAINER_TEXT } from '@roadmap/health-core/upload-text';
 import { FileNotices } from './UploadNotices';
 import { UploadExplainer } from './UploadExplainer';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -28,8 +28,14 @@ interface UploadModalProps {
   sex?: 'male' | 'female';
   /** Visibility does not end the session or discard review drafts. */
   open: boolean;
+  /** The control that opened the window, the click's `currentTarget` (Safari does not focus a clicked button,
+   *  so `document.activeElement` is not it); none for the floating indicator. Read when the window opens. */
+  opener?: HTMLElement | null;
   onOpen: () => void;
 }
+
+/** HealthTool's upload window state: hidden, or open from a control (US-12 AC4a). */
+export type UploadOpen = false | { opener: HTMLElement | null };
 
 /** Enter or Space on the drop zone opens the file chooser, as a click does (US-12 AC1b). */
 function browseOnKey(e: React.KeyboardEvent, input: HTMLInputElement | null): void {
@@ -38,14 +44,13 @@ function browseOnKey(e: React.KeyboardEvent, input: HTMLInputElement | null): vo
   input?.click();
 }
 
-export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, onComplete, onStart, onClose, age, sex, open, onOpen }: UploadModalProps) {
+export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, onComplete, onStart, onClose, age, sex, open, opener, onOpen }: UploadModalProps) {
   const person = useMemo(() => (age === undefined && sex === undefined ? undefined : { age, sex }), [age, sex]);
   const flow = useUploadFlow({ unitSystem, onComplete, onStart, onClose, person });
   const { phase, files, notices, progress, readError, skipArchive, engine } = flow;
   const picking = phase === 'picking' || phase === 'readFailed';
-  // The list shows the files as each is read, the review, the Save and its done screen (US-12 AC26), once the upload
-  // bundle has loaded the engine it draws with; before that, the reading screen's progress.
-  const listed = !!engine && (phase === 'reading' || phase === 'reviewing' || phase === 'saving' || phase === 'saveFailed' || phase === 'done');
+  // The list shows the files as each is read, the review, the Save and its done screen (US-12 AC26), drawn with the engine.
+  const listed = phase === 'reading' || phase === 'reviewing' || phase === 'saving' || phase === 'saveFailed' || phase === 'done';
   const handleClose = flow.close;
   // A review that Cancel discards sends its counts; × and Escape only hide it, to
   // resume (US-12 AC4). The flow sends one per review, none while a Save runs (US-13 AC13).
@@ -62,7 +67,7 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const indicatorRef = useRef<HTMLDivElement>(null);
-  useDialogFocus(open, dialogRef, titleRef, indicatorRef);
+  useDialogFocus(open, opener, dialogRef, titleRef, indicatorRef);
 
   useEffect(() => {
     if (!open) return;
@@ -150,23 +155,8 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
             </div>
           )}
 
-          {phase === 'reading' && !listed && (
-            <div className="upload-processing">
-              <div className="upload-progress-bar">
-                <div
-                  className="upload-progress-fill upload-progress-fill--smooth"
-                  style={{ width: `${progress.current}%` }}
-                >&nbsp;</div>
-              </div>
-              <p className="upload-progress-file">{progress.fileName}</p>
-              <button className="btn-primary upload-cancel-btn" onClick={flow.cancel}>
-                {UPLOAD_TEXT.cancel}
-              </button>
-            </div>
-          )}
-
           {listed && <FileNotices notices={flow.heldNotices} />}
-          {listed && engine && (
+          {listed && (
             // A review that throws while rendering is never a dead widget (US-13 AC9).
             <ErrorBoundary feature="upload_review" fallback={
               <div className="upload-review-error" role="alert">
@@ -188,19 +178,18 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
 }
 
 /** US-12 AC4a: opening the window moves the focus to its title. Hiding or removing it gives
- *  the focus back to what held it on opening, unless the focus has since gone somewhere
- *  outside the window (another dialog it opened). When that holder has left the page or was
- *  the page itself (the floating indicator leaves as the window shows), the focus goes to the
- *  floating indicator if hiding shows it. */
-function useDialogFocus(open: boolean, dialogRef: RefObject<HTMLElement>, titleRef: RefObject<HTMLElement>, indicatorRef: RefObject<HTMLElement>) {
+ *  the focus back to the control that opened it, unless the focus has since gone somewhere
+ *  outside the window (another dialog it opened). When no control did, or it has left the page
+ *  (the floating indicator leaves as the window shows), the focus goes to the floating
+ *  indicator if hiding shows it. Neither move scrolls the page. */
+function useDialogFocus(open: boolean, opener: HTMLElement | null | undefined, dialogRef: RefObject<HTMLElement>, titleRef: RefObject<HTMLElement>, indicatorRef: RefObject<HTMLElement>) {
   useEffect(() => {
     if (!open) return;
-    const opener = document.activeElement as HTMLElement; // never null: the page has a body
-    titleRef.current?.focus();
+    titleRef.current?.focus({ preventScroll: true });
     return () => {
       const now = document.activeElement;
-      const back = opener.isConnected && opener !== document.body ? opener : indicatorRef.current;
-      if (now === document.body || dialogRef.current?.contains(now)) back?.focus();
+      const back = opener?.isConnected ? opener : indicatorRef.current;
+      if (now === document.body || dialogRef.current?.contains(now)) back?.focus({ preventScroll: true });
     };
   }, [open]);
 }

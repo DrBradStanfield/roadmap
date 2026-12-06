@@ -17,7 +17,7 @@ vi.mock('../lib/chat-sync', () => ({
   subscribeSync: (h: (m: SyncMessage) => void) => { sync.handler = h; return () => { sync.handler = undefined; }; },
 }));
 const store = vi.hoisted(() => ({
-  recordExchange: vi.fn(async () => {}), eraseMarks: vi.fn(() => []), deleteConversation: vi.fn(async () => {}),
+  recordExchange: vi.fn(async () => []), heldChanges: vi.fn(() => []), eraseMarks: vi.fn(() => []), deleteConversation: vi.fn(async () => {}),
   getMessages: vi.fn(() => []), listConversations: vi.fn(() => []),
 }));
 vi.mock('../lib/chat-history-access', () => ({ getChatHistory: () => Promise.resolve(store), askChatHistory: () => Promise.resolve({ store, askedMarks: [] }) }));

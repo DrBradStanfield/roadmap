@@ -5,9 +5,7 @@ how to improve it. Maintained by the weekly loop (see [LOOP.md](LOOP.md)) and by
 build sessions. Dated, tagged, newest at the bottom. Read before appending — no
 duplicates.
 
-- **2026-08-06 [usage]** First audit: a small, deeply engaged audience (23–69-min
-  sessions); blog→CTA→tool is the working funnel; the chatbot doubles as
-  customer support (~17% of queries). Detail: docs/usage-audit-2026-08.md.
+- **2026-08-06 [usage]** First audit (blog→CTA→tool funnel; chat doubles as support): docs/usage-audit-2026-08.md.
 - **2026-08-07 [bug-class]** The three defects found this week (eraseEpoch
   resurrection, reminder-optout revert, BP validation hole) share one shape:
   a mutation path that bypasses the established stamped/validated helper. When
@@ -83,12 +81,8 @@ duplicates.
   archaeology via the GitHub API (shallow session clones cannot see it).
   Restored + gated 2026-09-06: the HTML build now refuses a source that
   drops a published story or references an undefined one.
-- **2026-09-05 [usage]** First MCP-instrumented week (US-32/34/35 events live
-  09-02/09-04): treat the counts as Brad's verification traffic, not adoption
-  — `client` resolved to `other` on 45/50 tool calls because MCP Inspector /
-  Claude Code CLI sit outside the closed chatgpt/claude enum. Until the enum
-  widens and the ChatGPT app verdict lands, per-assistant adoption is
-  unreadable and any MCP trend line starts at W37, not W36.
+- **2026-09-05 [usage]** Connector counts are Brad's verification traffic until shown otherwise: every
+  row carries the server's one visitor id (W48), so people are uncountable. MCP trends start at W37.
 - **2026-09-19 [fleet]** The cloud fleet went silent 2026-09-11 → 09-16: no
   product-health or chat-health W37, no sentry-fix report between 09-10 and
   09-17, and sentry-fix's 09-17 report records five routines FAILED on
@@ -148,7 +142,8 @@ duplicates.
   `product_events` carry no referrer. The tempting correlate was false: the
   YouTube-bot's rise (37 → 86) came from a video first seen 09-23 (checkable via
   `router_context.videoId`). A referrer HOST on `results_viewed` (no path, no
-  query) is the missing instrument (W39 backlog #3).
+  query) is the missing instrument (W39 backlog #3). Cost it again W49: new visitors' first-step
+  share fell a third from 11-28 with no code cause, and mix vs defect stayed undecidable.
 - **2026-10-03 [usage]** The plan-ready email's button brings a guest's plan
   back only in the browser that made it, and mostly lands elsewhere: 14 of 17
   W40 clicks fired `email_landing_empty` within ~3.4 s (16 of 21 since 09-24);
@@ -166,6 +161,9 @@ duplicates.
   redesign dropped `guide_opened`'s `header` emit (40 → 9) and redefined `results_viewed` twice.
 - **2026-10-18 [feedback]** Replies to our emails are feedback the form search misses: W40's Drive
   complaint and W42's urine-creatinine defect both came that way. Search them every run.
+- **2026-12-06 [instrumentation]** `onboarding_step` fires when a step is ANSWERED (useOnboarding.ts:193),
+  so `step=measurements` counts finished height/weight, not starts. Split tool openers into new
+  (first event that day) and returning before reading a share: almost all openers are new.
 - **2026-10-18 [instrumentation]** `upload_started`/`upload_saved` fire once per TAB; only
   `upload_outcome` (live 10-13) counts runs, so started vs saved hides a tab's later runs. Since
   US-12 AC6c (11-09) `upload_saved`'s `count` is the session's total, a retry included;
@@ -186,6 +184,8 @@ duplicates.
   found"), and as root the US-31 AC8 unwritable-folder test passes its write, so Stryker's dry run
   aborts. Run it alone, as a non-root user, in a copy of the checkout; start it first (~1 h).
   W45: that user cannot read the proxy CA; copy it and pass the proxy env, or npm ci fails.
+  W49: a test that reads mutated source as text aborts the dry run (suggestions-order.test.ts after
+  the 12-04 split); exclude it in the copy, say so, and run in the background (~4.5 h).
 - **2026-10-31 [fleet]** A loop's ledger can silently skip a range: repo-health's had no rows from
   #263 on, so W44's pass logged 98 items at once and the median fell for a batch-merge reason.
   Check the last ledgered ref against the newest external item before computing a median.

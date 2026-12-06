@@ -20,6 +20,7 @@ import { DropboxAdapter, GitHubAdapter, GoogleDriveAdapter, LocalStorageAdapter 
 import { bootSignIn, currentSignIn } from '../src/storage/sign-in-state';
 import { CloudIdentityObserver, observeCloudIdentity } from './cloud-identity-observe';
 import { IDENTITY_DAY_KEY } from '../src/lib/storage';
+import { SignInStorageFullError } from '../src/storage/pkce';
 
 const DRIVE_TOKENS = 'health_roadmap_gdrive_tokens';
 const DRIVE_CONFIG = 'health_roadmap_gdrive';
@@ -205,7 +206,8 @@ describe('observeCloudIdentity (US-09 AC67)', () => {
       realSet.call(this, k, v);
     });
     const config = { clientId: 'c', redirectUri: `${window.location.origin}/` };
-    expect(await DropboxAdapter.completeRedirect(config)).toBeNull();
+    // A full store ends the new sign-in with its own error (US-09 AC71); the stored grant is untouched.
+    await expect(DropboxAdapter.completeRedirect(config)).rejects.toThrow(SignInStorageFullError);
     refuse.mockRestore();
     fetchMock.mockClear();
     // What boot does next: the remembered Dropbox sign-in, from storage.

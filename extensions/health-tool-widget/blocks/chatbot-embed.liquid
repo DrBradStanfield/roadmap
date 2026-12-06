@@ -1,3 +1,9 @@
+{%- comment -%}
+  The root's data attributes and their defaults are a contract with the
+  widget bundles, named once in widget-src/src/lib/host-page.ts; host-page.test.ts
+  fails when this block drifts from it. One chat bundle, health-site-chat, serves
+  this block and chat-embed.liquid (US-15 AC97), as a module, so a page runs it once (AC98).
+{%- endcomment -%}
 <div id="health-chatbot-embed-root"
   data-clarity-mask="true"
   data-logged-in="{% if customer %}true{% else %}false{% endif %}"
@@ -5,8 +11,8 @@
   {% if routes.account_login_url %}data-login-url="{{ routes.account_login_url }}"{% endif %}
 ></div>
 
-{{ 'health-chatbot-embed.css' | asset_url | stylesheet_tag }}
-{{ 'health-chatbot-embed.js' | asset_url | script_tag }}
+{{ 'health-site-chat.css' | asset_url | stylesheet_tag }}
+<script type="module" src="{{ 'health-site-chat.js' | asset_url }}"></script>
 
 {% schema %}
 {

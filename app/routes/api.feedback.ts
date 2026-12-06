@@ -1,6 +1,6 @@
 import { type ActionFunctionArgs } from "react-router";
 import * as Sentry from '@sentry/react-router';
-import * as z from '../../packages/health-core/src/zod';
+import * as z from '../../packages/health-core/src/zod-classic';
 import { authenticate } from '../shopify.server';
 import { sendFeedbackEmail } from '../lib/email.server';
 import { recordFeedbackSubmission } from '../lib/product-events.server';
@@ -17,9 +17,6 @@ const checkFeedbackRateLimit = createRateLimiter<IpKey>(FEEDBACK_PER_HOUR, 60 * 
 const feedbackSchema = z.object({
   email: z.email().max(200),
   message: z.string().min(1).max(2000),
-  // Honeypot: a filled field fails max(0), so the request is a 400 before any
-  // insert or send. The trap is the schema — there is no second check below.
-  website: z.string().max(0).optional(),
 });
 
 export async function action({ request }: ActionFunctionArgs) {

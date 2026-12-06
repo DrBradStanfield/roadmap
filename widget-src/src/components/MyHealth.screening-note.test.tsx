@@ -12,7 +12,7 @@ import { MyHealth, type FormSlots } from './MyHealth';
 import { OpenEvidenceContext } from './PlanCards';
 import { usePlanView } from './ResultsPanel';
 import { setMarketCountry } from '../lib/market-country';
-import type { PlanForms } from '../lib/plan-forms';
+import type { PlanForms } from '@roadmap/health-core/plan-forms';
 
 const flags = vi.hoisted(() => ({ shopify: false }));
 vi.mock('../lib/build-flags', async importOriginal => ({ ...await importOriginal<typeof import('../lib/build-flags')>(), get SHOPIFY_SURFACE() { return flags.shopify; } }));

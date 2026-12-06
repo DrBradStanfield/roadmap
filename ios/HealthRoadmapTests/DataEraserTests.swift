@@ -359,7 +359,7 @@ final class DataEraserTests: XCTestCase {
 
         globalThis.__eraseReply = \(rewrite);
         HealthEngine = Object.assign({}, HealthEngine, { cloudErase: (door => async function () {
-          return JSON.stringify(__eraseReply(JSON.parse(await door.apply(this, arguments))));
+          const a = await door.apply(this, arguments); return a.ok ? { ok: true, value: JSON.stringify(__eraseReply(JSON.parse(a.value))) } : a;
         })(HealthEngine.cloudErase) });
 
         """

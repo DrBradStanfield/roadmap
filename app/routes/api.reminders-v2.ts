@@ -1,19 +1,17 @@
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
-import * as z from '../../packages/health-core/src/zod';
+import * as z from '../../packages/health-core/src/zod-classic';
 import { createRateLimiter, DAY_MS } from '../lib/rate-limiter';
 import { ALLOWED_ORIGINS, BODY_TOO_LARGE, corsHeaders, parseSimpleRequestJson } from '../lib/local-first-route.server';
 import { clientKey, hashedKey, type IpKey, type PlainKey } from '../lib/ip-key.server';
 import {
   buildUnsubscribeUrl,
   cancelByToken,
-  emailLimiterKey,
   enrolByEmail,
-  scheduleSchema,
   updateScheduleByToken,
   upsertVerifiedOptin,
-  verifyGoogleIdToken,
   type Enrolment,
 } from '../lib/reminder-v2.server';
+import { emailLimiterKey, scheduleSchema, verifyGoogleIdToken } from '../lib/reminder-v2-request.server';
 import { subscribeToKlaviyo } from '../lib/klaviyo.server';
 import { sendPlanReadyEmail } from '../lib/email.server';
 import { hashClientIp } from '../lib/supabase-guest.server';

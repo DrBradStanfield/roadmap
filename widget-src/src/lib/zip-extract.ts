@@ -1,6 +1,6 @@
 /**
  * Client-side ZIP listing using JSZip.
- * Bundled in health-upload.js (separate IIFE).
+ * In the upload window's lazy chunk (upload-import.ts, US-12 AC34), not the entry.
  */
 import JSZip from 'jszip';
 import { fileNameLine } from '@roadmap/health-core/lab-extraction';

@@ -9,13 +9,14 @@ import * as entry from './entry';
 import { checkArgs, DOORS, EDIT, type Door } from './contract';
 import { parseEdit } from './my-data';
 import { bridgeContractJson, bridgeOptionalJson } from './contract-json';
+import { answered } from './bundle.test-helpers';
 
 const file = (name: string) => readFileSync(join(__dirname, name), 'utf8');
 
 describe('bridge contract source (I-2, US-25 AC18, AC18c)', () => {
   it('generates bridge-contract.json byte for byte, so the bridge id is unchanged', () => {
     expect(bridgeContractJson()).toBe(file('bridge-contract.json'));
-    expect(createHash('sha256').update(bridgeContractJson()).digest('hex').slice(0, 16)).toBe('40fc97db4ca12547');
+    expect(createHash('sha256').update(bridgeContractJson()).digest('hex').slice(0, 16)).toBe('3b90ccc3e0a1b1ec');
   });
 
   it('generates bridge-optional.json byte for byte', () => {
@@ -101,7 +102,7 @@ describe('US-25 AC18c: the Edit the app sends (I-2 step 2)', () => {
 
   it('names every kind of the contract\'s Edit', () => {
     const kinds = new Set(SWIFT_EDITS.map((edit) => (edit as { kind: string }).kind));
-    expect([...kinds].sort()).toEqual(EDIT.options.map((option) => option.shape.kind.value).sort());
+    expect([...kinds].sort()).toEqual(EDIT.def.options.map((option) => option.shape.kind.def.values[0]).sort());
   });
 
   it('refuses an edit that is not JSON, names no kind, or has a field of the wrong type', () => {
@@ -114,9 +115,8 @@ describe('US-25 AC18c: the Edit the app sends (I-2 step 2)', () => {
 
   it('applyEditJson and cloudEdit answer a malformed edit with the refusal, writing nothing', () => {
     const record = entry.newRecordJson('2026-10-21T08:00:00.000Z', 'phone', 'en-NZ', 'Pacific/Auckland');
-    expect(JSON.parse(entry.applyEditJson(record, '{"kind":"add","metric":"weight"}', '2026-10-21T08:00:00.000Z', 'phone')))
-      .toEqual({ ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
-    expect(JSON.parse(entry.cloudEdit('{"kind":"add","metric":"weight"}', 'e', 'si', '2026-10-21T08:00:00.000Z')))
-      .toEqual({ ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' });
+    const refused = { kind: 'refused', ok: false, reason: 'invalid-edit', message: 'This change could not be read, so it was not saved.' };
+    expect(answered('applyEditJson', record, '{"kind":"add","metric":"weight"}', '2026-10-21T08:00:00.000Z', 'phone')).toEqual(refused);
+    expect(answered('cloudEdit', '{"kind":"add","metric":"weight"}', 'e', 'si', '2026-10-21T08:00:00.000Z')).toEqual(refused);
   });
 });

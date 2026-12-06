@@ -393,8 +393,8 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertThrowsError(try engine.blocking { try $0.plan(recordJSON: shown, now: .now, deviceId: "test") }, "an empty record has no height or sex")
 
         await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: 1975, birthMonth: 6, height: 178)))
-        await XCTAssertSaved(await store.apply(.add(metric: "systolic_bp", value: 150, day: "2026-10-20")))
-        await XCTAssertSaved(await store.apply(.add(metric: "diastolic_bp", value: 95, day: "2026-10-20")))
+        // One reading, both halves in one edit, as BloodPressureSheet saves it: a lone half is refused (US-02 AC16).
+        await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 150, diastolic: 95, day: "2026-10-20", replace: false)))
         guard case .planned(_, let sections, _) = store.plan else { return XCTFail("the store keeps the plan for the record it shows") }
         let ids = sections.flatMap(\.cards).flatMap(\.suggestions).map(\.id)
         XCTAssertTrue(ids.contains { $0.hasPrefix("bp-") }, "a 150/95 reading must reach the plan: \(ids)")
@@ -568,7 +568,9 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertFalse(fault.refused)
         XCTAssertEqual(fault.heading, "Your record did not load")
         XCTAssertTrue(fault.words.hasSuffix("Close the app and open it again; if this keeps happening, contact us."), fault.words)
-        XCTAssertTrue(RecordProblem.refuses(HealthEngine.EngineError.callFailed("RecordShapeError: Not a health-roadmap.json")))
+        // By the failure's reason, never its text (US-25 AC49).
+        XCTAssertTrue(RecordProblem.refuses(HealthEngine.EngineError.callFailed("RecordShapeError: Not a health-roadmap.json", reason: .invalidRecord)))
+        XCTAssertFalse(RecordProblem.refuses(HealthEngine.EngineError.callFailed("SyntaxError: JSON Parse error")))
     }
 
     /// US-54 AC5b, AC5c (break-it pass 2026-10-30): a future birth month and an

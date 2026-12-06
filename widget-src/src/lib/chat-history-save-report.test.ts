@@ -10,7 +10,8 @@ const sentry = vi.hoisted(() => ({ captureException: vi.fn(), captureMessage: vi
 vi.mock('@sentry/react', () => sentry);
 vi.mock('./sentry', () => ({ Sentry: sentry }));
 const store = vi.hoisted(() => ({
-  recordExchange: vi.fn(async () => {}),
+  recordExchange: vi.fn(async (): Promise<unknown> => []),
+  heldChanges: vi.fn((): unknown[] => []),
   eraseMarks: vi.fn(() => []),
   getMessages: vi.fn(() => []),
   listConversations: vi.fn(() => []),
@@ -83,6 +84,7 @@ describe.each([
     } as unknown as RecordHost;
     const session = await ChatSession.open(host);
     store.recordExchange.mockImplementationOnce((...args: unknown[]) => session.recordExchange(args[0] as Parameters<ChatSession['recordExchange']>[0]));
+    store.heldChanges.mockImplementationOnce(() => session.heldChanges());
     const { result, error } = await send('hello', null, null);
     await settle();
     expect(error).toBeNull();

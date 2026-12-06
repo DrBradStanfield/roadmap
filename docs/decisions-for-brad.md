@@ -25,13 +25,6 @@ issue, and nothing private.
   check the range in the plan too, so an answer over 200 stops counting; or lift the chat's check, so it counts in
   both. Either changes a clinical gate. Recommendation: none
   yet; the lead and PR 1604 leave the choice to you.
-- **The 45 to 49 prostate card.** Issue: you kept this card ("KEEP the 45-49 card", 14 Nov) and asked to look again
-  before it is built. What to look at: its sentence, drafted in
-  [drafts/screening-words-2026-11-12.md](drafts/screening-words-2026-11-12.md) (Change 5), and when it shows: men
-  aged 45 to 49, with the card from 50 unchanged
-  ([drafts/prostate-stop-age-and-flag-line-design.md](drafts/prostate-stop-age-and-flag-line-design.md), section 10,
-  item 6). PR 1610 marks Change 5's older words as superseded in part. Options: approve the sentence as drafted;
-  edit it; drop the card. Recommendation: none until you have looked, as you asked.
 
 ### Product and code decisions
 
@@ -46,6 +39,27 @@ issue, and nothing private.
   signed in CI, and no Engine release run waits at its signing step.
 
 ## Decided
+
+2026-12-04, Brad's words in quotes:
+- The 45 to 49 prostate card: for men aged 45 to 49, "Discuss prostate cancer screening" (priority info, title
+  unchanged) reads "Prostate screening usually starts at 50. The American Cancer Society recommends starting at 45
+  for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor." From
+  50 the card is unchanged; the ages, gates, raised-PSA rule, intervals and follow-up do not change (US-06 AC28).
+- The iPhone engine's first lab-import path, since no one really uses the current iPhone app: "delete", then "do it.
+  delete the stale code. I don't care about cutting the current build off from the over-the-air updates", and asked
+  again, "B. Move the bridge now, as built." Its code and its three bridge doors are removed, so the bridge id moves
+  from `40fc97db4ca12547` to `0c254b5629ad7d96`. App builds up to 16 keep their bundled engine, or the last release
+  they took, and take no later engine release; the next app build carries the new bridge (PR 2505, US-52 AC20).
+- Three plan rules (PR 2510, US-07 AC28; the exact before and after put to him by the orchestrator, his answer
+  "yes to all"):
+  - Alcohol card without a waist: "With no waist entered and BMI 27 ... we should have the alcohol card". It now
+    reads the elevated BMI category, so BMI 25 to 29.9 with no waist shows it; a healthy waist still keeps it off.
+    The weight-medicine card keeps its own rule (BMI over 28 or a raised marker), so the two differ on purpose.
+  - Low-salt card and the blood pressure goal: "we should factor in diastolic as well". It shows above the goal of
+    below 120/80 (under 65) or 130/80 (from 65): systolic at or above the target, or diastolic 80 or more, either
+    half on its own. A systolic exactly at the target now counts as above goal.
+  - Cholesterol diet card: "yes, it should follow the top card". It follows the plan's one lipid marker (ApoB, else
+    non-HDL, else LDL-c), so ApoB under target beside an LDL over it no longer shows the card.
 
 2026-11-27, Brad's words in quotes:
 - Medicine names: "Capitals everywhere. Every medicine name gets a capital, in titles and sentences." Every medicine
@@ -100,7 +114,7 @@ issue, and nothing private.
 - Prostate (same words): PR 1610 (merged), the words for no rectal exam and the Society's position on 45 to 49,
   option (a); the 45 to 49 card is a later change that waits for Brad's look. PR 1604 (merged), old PSA answers by the
   rules decided on 13 Nov, with six sentences in the algorithm document. PR 1607 (merged), the design note for the
-  stop age and the flag line, complete: routine cards to 79, everything ends at 80, the line 3.0 under 70 and 6.5
+  stop age and the flag line ([drafts/prostate-stop-age-and-flag-line-design.md](drafts/prostate-stop-age-and-flag-line-design.md)), complete: routine cards to 79, everything ends at 80, the line 3.0 under 70 and 6.5
   from 70, graded by age on the test day. PR 1601 closed as superseded. Not built yet: the stop age, the flag line,
   the 45 to 49 card, and the blog section rewrite (kept in another repository).
 - Screen-reader names on the web upload list: option 1, on (PR 2161, US-13 AC28). "LDL Cholesterol value from

@@ -61,6 +61,7 @@ import { HealthTool } from './HealthTool';
 import { eraseDone, WRITE_REFUSED } from '../lib/erase-copy';
 import { deleteButton } from '../testing/settings';
 import { seedOpenDocuments, seedOpenLabValues } from '../testing/seed-record';
+import { loadUploadWindow } from '../testing/upload-window';
 
 /** The guest's record as this browser holds it, after every pending save. */
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
@@ -117,6 +118,9 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+
+// The upload window is a lazy chunk (US-12 AC34): mounted from the first render, as these tests expect.
+beforeEach(async () => { await loadUploadWindow(); });
 
 describe('US-16 AC2: the chat proposes a sex and height; the user confirms', () => {
   it('Save writes both to the profile, and the plan then computes', async () => {

@@ -33,8 +33,9 @@ export interface Seed {
   failWrite?: boolean;
   /** Runs as the first original is written: between the plan and the commit (an erase, another writer's edit). */
   midway?: () => Promise<void>;
-  /** Another writer's edit after the review was read and before the Save commits: at the first original write. */
-  beforeValues?: () => Promise<void>;
+  /** Another writer's edit after the review was read and before the Save commits: at the first original write. It is
+   *  handed the cloud, for a writer whose change arrives by sync. */
+  beforeValues?: (cloud: MemoryCloud) => Promise<void>;
   /** The first Save fails (the Save rejects), and the person saves again. */
   failFirst?: boolean;
   /** The starting record, written through the store's own writers. */
@@ -63,7 +64,7 @@ class SeedCloud extends MemoryAdapter {
   private reached = false;
   async writeDocument(ref: string, bytes: Blob): Promise<void> {
     const midway = this.seed.beforeValues ?? this.seed.midway;
-    if (midway && !this.reached) { this.reached = true; await midway(); }
+    if (midway && !this.reached) { this.reached = true; await midway(this.cloud); }
     if (this.seed.failWrite) throw new Error('Synthetic test: the cloud refused the original');
     return super.writeDocument(ref, bytes);
   }
@@ -193,7 +194,7 @@ export const parityBundle = () => ({
   extractFromPdf: async (f: File) => ({ pages: [{ type: 'text', content: await f.text() }], truncated: false }),
   isPdf: (f: File) => f.name.endsWith('.pdf'), isZip: (f: File) => f.name.endsWith('.zip'), isImage: () => false,
   resizeImage: async () => 'base64', docxToText: async () => ({ text: '', truncated: false }),
-  uploadSave, uploadReview,
+  uploadSave, uploadReview, loadPdfReader: async () => {}, // the PDF reader chunk, here already fetched (US-12 AC33)
   getZipEntries: async (zip: File) => (await zip.text()).slice('read:'.length).split(',').map((read, i) => ({
     name: `member-${i}-${read}.pdf`, bytes: 12, entry: { async: async () => new Blob([`read:${read}`]) },
   })),

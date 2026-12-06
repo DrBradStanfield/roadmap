@@ -7,9 +7,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { StorageError } from '../../packages/health-core/src/adapter';
-import { failed } from './cloud-adapters';
+import { cloudFailure } from './cloud-adapters';
 
-const kindOf = (error: unknown) => (JSON.parse(failed('dropbox', error)) as { kind: string }).kind;
+const kindOf = (error: unknown) => cloudFailure('dropbox', error).reason;
 
 describe('US-09 AC38 (#979): a full Dropbox is read by its reason', () => {
   it('a StorageError with reason storage-full is storage-full, whatever it says', () => {

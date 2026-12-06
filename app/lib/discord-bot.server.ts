@@ -22,7 +22,6 @@ import {
 } from 'discord.js';
 import * as Sentry from '@sentry/react-router';
 import { platformChatCompletion } from './platform-chat.server';
-import { routerTurn } from './chat-router-stage.server';
 import { claimChatTurn } from './chat-dedup.server';
 import { sleep } from './cron-helpers.server';
 import { reportChatFallback } from './chat.server';
@@ -315,15 +314,18 @@ async function handleMessage(message: GuildMessage): Promise<void> {
     // Narrow history to what the LLM call needs (role+content). When there's no
     // DB-backed reply chain but the message is in a thread, fall back to Discord-API
     // thread history (no dedup possible there — no is_fallback / created_at).
+    // A thread's router reads the opener, then the asker's own messages (US-15 AC91).
+    const thread = !conversationId && message.channel.isThread() ? await loadThreadHistory(message, clientUserId) : null;
     const history: Array<{ role: 'user' | 'assistant'; content: string }> = conversationId
       ? dbResult.history.map(h => ({ role: h.role, content: h.content }))
-      : (message.channel.isThread() ? await loadThreadHistory(message, clientUserId) : []);
+      : (thread?.history ?? []);
 
     stage = 'ask';
     const tBeforeLlm = Date.now();
     const result = await platformChatCompletion({
       message: truncatedInput,
       history,
+      routerHistory: thread?.routerHistory,
       purpose: 'DISCORD',
     });
     const tAfterLlm = Date.now();
@@ -361,10 +363,8 @@ async function handleMessage(message: GuildMessage): Promise<void> {
 
     // Fire-and-forget: persist the conversation and the router event.
     // All DB errors go to Sentry but never block the Discord response.
-    // 'store' covers building the stored text (sentText, the history find and
-    // filter) as well as the write.
+    // 'store' covers building the stored text (sentText) as well as the write.
     stage = 'store';
-    const routerInput = routerTurn(truncatedInput, history);
     persistConversation({
       conversationId,
       authorId,
@@ -384,9 +384,9 @@ async function handleMessage(message: GuildMessage): Promise<void> {
         classification: result.classifier.classification,
         routerSkipped: result.classifier.routerSkipped,
       },
-      // The router's input, by the rule platformChatCompletion used (US-15 AC75).
-      contextFirst: routerInput.first,
-      contextRecent: routerInput.recent,
+      // The router's input, as platformChatCompletion routed on it (US-15 AC75, AC87).
+      contextFirst: result.turn.first,
+      contextRecent: result.turn.recent,
     }).catch((err) => {
       console.error('Discord: persistConversation failed:', safeErrorFields(err));
       Sentry.captureException(err, {

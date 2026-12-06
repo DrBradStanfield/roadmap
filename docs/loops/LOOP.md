@@ -14,7 +14,7 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
 - **By name** (Brad 2026-10-19): `worker` (Sonnet) for mechanical work, `worker-opus` for live write paths or loop
   code, `adversary` (Opus); `.claude/agents/*.md` pin model and effort; never a per-call `model`.
   Sonnet 5.5 and Haiku are allowed for mechanical jobs (Brad 2026-10-07, 2026-10-13). You run at medium effort: the cloud environment sets `CLAUDE_CODE_EFFORT_LEVEL=medium`
-  (Brad, 2026-10-19; was high from 2026-09-28). It overrides every agent's pin (high), so cloud workers and
+  (Brad, 2026-10-19; was high from 2026-09-28). It overrides every agent's own effort pin, so cloud workers and
   reviewers run at medium too; change it only on Brad's word.
 - Judgment that shapes the loop's conclusions is never delegated: what a finding means, what to propose, what to
   amend, creative/clinical/compliance calls. Workers gather, build and verify; you decide.

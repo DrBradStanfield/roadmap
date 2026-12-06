@@ -87,21 +87,20 @@ struct RecordProblem: Equatable, Sendable {
         }
     }
 
-    /// A refusal: the engine's own (`Refusal`), its not-JSON or not-a-record exception, read by
-    /// the JavaScript error's name, or a file that is not UTF-8 text.
+    /// A refusal: the engine's own (`Refusal`), its failure reading a record that is not JSON or not a
+    /// record (reason invalid-record, US-25 AC49), or a file that is not UTF-8 text.
     static func refuses(_ error: Error) -> Bool {
         switch error {
         case HealthEngine.EngineError.refused: true
-        case HealthEngine.EngineError.callFailed(let thrown): thrown.hasPrefix("SyntaxError:") || thrown.hasPrefix("RecordShapeError:")
+        case HealthEngine.EngineError.callFailed(_, .invalidRecord): true
         case let error as CocoaError: error.code == .fileReadInapplicableStringEncoding || error.code == .fileReadCorruptFile
         default: false
         }
     }
 }
 
-/// What one edit to the phone's file did.
+/// What one edit to the phone's file did; a refusal is thrown (`ApplyResult(refusal:)`).
 enum PhoneApply: Sendable {
-    case refused(EditOutcome)
     /// The edit changed nothing, so nothing was written. `healthRecords`: what a Health Records
     /// batch did all the same, results skipped for a bad date included (US-72 AC18).
     case unchanged(healthRecords: HealthRecordCounts?)
@@ -162,8 +161,20 @@ extension HealthEngine {
     /// (the per-test units in force after it), then the atomic write.
     func applyOnPhone(_ edit: RecordEdit, to record: String, units: String, shownIn: String, file: URL, marking: PhoneFiles?, deviceId: String) throws -> PhoneApply {
         let outcome = try apply(edit, to: record, now: .now, deviceId: deviceId, units: units)
-        guard outcome.ok, let next = outcome.record else { return .refused(outcome) }
+        guard let next = outcome.record else { throw EngineError.callFailed("the edit answered no record") }
         if next == record { return .unchanged(healthRecords: outcome.healthRecords) }
         return .saved(record: next, drawn: try drawAndWrite(next, units: shownIn, to: file, marking: marking, deviceId: deviceId), healthRecords: outcome.healthRecords)
+    }
+}
+
+extension RecordStore.ApplyResult {
+    /// An edit that threw: the engine's refusal, its words and the row holding the day (US-25 AC49),
+    /// or any other failure in its plain words.
+    init(refusal error: Error) {
+        if case HealthEngine.EngineError.refused(let words, _, let existingId) = error {
+            self = .refused(message: words, existingId: existingId)
+        } else {
+            self = .refused(message: error.localizedDescription, existingId: nil)
+        }
     }
 }

@@ -1,0 +1,424 @@
+{
+ "weight": [
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "waist"
+   },
+   "label": "Waist",
+   "target": "Target <32.2 in",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "in",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#5856D6",
+   "status": null,
+   "graded": "waist",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "weight"
+   },
+   "label": "Weight",
+   "target": "BMI 11.3",
+   "day": "2026-11-11",
+   "latest": "68",
+   "previous": "70",
+   "unit": "lbs",
+   "trend": [
+    31.75150366049478,
+    30.844317841623504
+   ],
+   "trendLimits": [
+    false,
+    false
+   ],
+   "tint": "#AF52DE",
+   "status": "warn",
+   "graded": "weight",
+   "pageTiles": [
+    "bmi",
+    "ibw",
+    "protein"
+   ]
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "hba1c"
+   },
+   "label": "HbA1c",
+   "target": "Normal <5.7%",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "%",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#D07A00",
+   "status": null,
+   "graded": "hba1c",
+   "pageTiles": []
+  }
+ ],
+ "bloodPressure": [
+  {
+   "subject": {
+    "kind": "bp"
+   },
+   "label": "Blood pressure",
+   "target": "Target <120/80",
+   "day": "2026-11-14",
+   "latest": "119/< 73",
+   "previous": "122/74",
+   "unit": "mmHg",
+   "trend": [
+    122,
+    119
+   ],
+   "trendLimits": [
+    false,
+    true
+   ],
+   "tint": "#FF3B30",
+   "status": "ok",
+   "graded": "blood_pressure",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "creatinine"
+   },
+   "label": "Creatinine",
+   "target": "Normal 0.5–1.0 mg/dL",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mg/dL",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#A2845E",
+   "status": null,
+   "graded": "creatinine",
+   "pageTiles": []
+  }
+ ],
+ "cholesterol": [
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "apob"
+   },
+   "label": "ApoB",
+   "target": "Optimal <50 mg/dL",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mg/dL",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#2E9ED2",
+   "status": null,
+   "graded": "apob",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "ldl"
+   },
+   "label": "LDL cholesterol",
+   "target": "Optimal <55",
+   "day": "2026-11-11",
+   "latest": "3",
+   "previous": "3",
+   "unit": "mg/dL",
+   "trend": [
+    0.08016550297388156,
+    0.07240755107318333
+   ],
+   "trendLimits": [
+    false,
+    false
+   ],
+   "tint": "#007AFF",
+   "status": "ok",
+   "graded": "ldl",
+   "pageTiles": [
+    "ldl"
+   ]
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "total_cholesterol"
+   },
+   "label": "Total cholesterol",
+   "target": "Optimal <135 mg/dL",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mg/dL",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#2A9BB0",
+   "status": null,
+   "graded": "total_cholesterol",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "hdl"
+   },
+   "label": "HDL cholesterol",
+   "target": "Optimal >50",
+   "day": "2026-11-11",
+   "latest": "2",
+   "previous": "1",
+   "unit": "mg/dL",
+   "trend": [
+    0.03620377553659167,
+    0.038789759503491075
+   ],
+   "trendLimits": [
+    false,
+    false
+   ],
+   "tint": "#2CA84B",
+   "status": "bad",
+   "graded": "hdl",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "triglycerides"
+   },
+   "label": "Triglycerides",
+   "target": "Normal <150",
+   "day": "2026-11-11",
+   "latest": "1",
+   "previous": "1",
+   "unit": "mg/dL",
+   "trend": [
+    0.013548605622671335,
+    0.011290504685559446
+   ],
+   "trendLimits": [
+    false,
+    false
+   ],
+   "tint": "#B28F00",
+   "status": "ok",
+   "graded": "triglycerides",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "lpa"
+   },
+   "label": "Lp(a)",
+   "target": "Normal <30",
+   "day": "2026-11-11",
+   "latest": "45.0",
+   "previous": "40.0",
+   "unit": "mg/dL",
+   "trend": [
+    100,
+    112.5
+   ],
+   "trendLimits": [
+    false,
+    false
+   ],
+   "tint": "#B2598C",
+   "status": "warn",
+   "graded": "lpa",
+   "pageTiles": [
+    "lpa"
+   ]
+  }
+ ],
+ "bloodTests": [
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "hba1c"
+   },
+   "label": "HbA1c",
+   "target": "Normal <5.7%",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "%",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#D07A00",
+   "status": null,
+   "graded": "hba1c",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "creatinine"
+   },
+   "label": "Creatinine",
+   "target": "Normal 0.5–1.0 mg/dL",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mg/dL",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#A2845E",
+   "status": null,
+   "graded": "creatinine",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "apob"
+   },
+   "label": "ApoB",
+   "target": "Optimal <50 mg/dL",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mg/dL",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#2E9ED2",
+   "status": null,
+   "graded": "apob",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "ldl"
+   },
+   "label": "LDL cholesterol",
+   "target": "Optimal <55",
+   "day": "2026-11-11",
+   "latest": "3",
+   "previous": "3",
+   "unit": "mg/dL",
+   "trend": [
+    0.08016550297388156,
+    0.07240755107318333
+   ],
+   "trendLimits": [
+    false,
+    false
+   ],
+   "tint": "#007AFF",
+   "status": "ok",
+   "graded": "ldl",
+   "pageTiles": [
+    "ldl"
+   ]
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "total_cholesterol"
+   },
+   "label": "Total cholesterol",
+   "target": "Optimal <135 mg/dL",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mg/dL",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#2A9BB0",
+   "status": null,
+   "graded": "total_cholesterol",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "hdl"
+   },
+   "label": "HDL cholesterol",
+   "target": "Optimal >50",
+   "day": "2026-11-11",
+   "latest": "2",
+   "previous": "1",
+   "unit": "mg/dL",
+   "trend": [
+    0.03620377553659167,
+    0.038789759503491075
+   ],
+   "trendLimits": [
+    false,
+    false
+   ],
+   "tint": "#2CA84B",
+   "status": "bad",
+   "graded": "hdl",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "triglycerides"
+   },
+   "label": "Triglycerides",
+   "target": "Normal <150",
+   "day": "2026-11-11",
+   "latest": "1",
+   "previous": "1",
+   "unit": "mg/dL",
+   "trend": [
+    0.013548605622671335,
+    0.011290504685559446
+   ],
+   "trendLimits": [
+    false,
+    false
+   ],
+   "tint": "#B28F00",
+   "status": "ok",
+   "graded": "triglycerides",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "lpa"
+   },
+   "label": "Lp(a)",
+   "target": "Normal <30",
+   "day": "2026-11-11",
+   "latest": "45.0",
+   "previous": "40.0",
+   "unit": "mg/dL",
+   "trend": [
+    100,
+    112.5
+   ],
+   "trendLimits": [
+    false,
+    false
+   ],
+   "tint": "#B2598C",
+   "status": "warn",
+   "graded": "lpa",
+   "pageTiles": [
+    "lpa"
+   ]
+  }
+ ],
+ "supplements": []
+}

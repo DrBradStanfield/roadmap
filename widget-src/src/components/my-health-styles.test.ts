@@ -8,12 +8,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cascaded, nest } from '../testing/css-cascade';
+import { STYLES_TEXT } from '../testing/styles-text';
 
 const PHONE = 390;
 const DESKTOP = 1280;
 afterEach(() => { document.body.replaceChildren(); });
 
-const css = readFileSync(resolve(__dirname, '../styles.css'), 'utf8');
+const css = STYLES_TEXT;
 /** Every declaration block whose selector list names `selector`. */
 const blocks = (selector: RegExp) => [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, sel]) => selector.test(sel)).map(([, , body]) => body);
 
@@ -165,6 +166,23 @@ describe('US-62 AC10b (H78): the value page focus ring', () => {
       expect(blocks(new RegExp(`\\.${cell}:has\\(> \\.bt-date-hidden-icon:focus\\)`))).toEqual(ring);
       // :focus-within would also match the clicked button itself, a ring on every Chromium click (R1).
       expect(blocks(new RegExp(`\\.${cell}:focus-within`))).toEqual([]);
+    }
+  });
+});
+
+describe('US-62 AC46: the vitals table sits inside the blood-tests card, inset like the blood-test table', () => {
+  // The tree MyHealth.tsx and MyDataTable.tsx draw under "All results as a table".
+  const card = ['section-card section-card--bt mh-rows-card', 'md-table'];
+  const vitals = () => nest(...card, 'section|health-section', 'bt-timeline bt-vitals-card');
+  const blood = () => nest(...card, 'bt-timeline');
+
+  it('no side margin on the vitals table at any width, as the blood-test table has none', () => {
+    expect(cascaded(nest('section-card section-card--bt'), 'padding-left', DESKTOP)).toBe('0'); // the card adds no inset to pull back
+    for (const width of [DESKTOP, 1440, PHONE]) {
+      for (const side of ['margin-left', 'margin-right']) {
+        expect(cascaded(vitals(), side, width)).toBeUndefined();
+        expect(cascaded(blood(), side, width)).toBeUndefined();
+      }
     }
   });
 });

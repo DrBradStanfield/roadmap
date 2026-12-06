@@ -6,8 +6,9 @@
  * import, and a device import.
  */
 import { describe, it, expect } from 'vitest';
-import { appendMeasurement, bulkAppendValues, correctValue, placeMeasurement, PRESSURE_ORDER_HALF } from './record-edits';
+import { appendMeasurement, bulkAppendValues, correctValue, placeMeasurement } from './record-edits';
 import { PRESSURE_ORDER } from './validation';
+import { PRESSURE_NEEDS_BOTH, PRESSURE_ORDER_HALF } from './pressure-halves';
 import { importDeviceSamples } from './device-import';
 import { calculateHealthResults } from './calculations';
 import { mergeFiles } from './merge';
@@ -44,15 +45,16 @@ describe('US-02 AC8: one half against the other half held that day', () => {
   });
 
   it('accepts the right way up, and another day is another pair', () => {
-    const sys = withRows(['s', 'systolic_bp', 120]);
+    const sys = withRows(['s', 'systolic_bp', 120], ['s2', 'systolic_bp', 140, '2026-10-21']);
     expect(appendMeasurement(sys, { metricType: 'diastolic_bp', value: 80, recordedAt: DAY, now: NOW }).ok).toBe(true);
     expect(appendMeasurement(sys, { metricType: 'diastolic_bp', value: 130, recordedAt: '2026-10-21', now: NOW }).ok).toBe(true);
   });
 
+  // Not refused for the order; refused as a lone half since US-02 AC16.
   it('an entered-in-error half does not count', () => {
     const file = withRows(['s', 'systolic_bp', 80]);
     file.measurements[0] = { ...file.measurements[0], status: 'entered-in-error' };
-    expect(appendMeasurement(file, { metricType: 'diastolic_bp', value: 120, recordedAt: DAY, now: NOW }).ok).toBe(true);
+    expect(appendMeasurement(file, { metricType: 'diastolic_bp', value: 120, recordedAt: DAY, now: NOW })).toMatchObject({ message: PRESSURE_NEEDS_BOTH });
   });
 
   it('refuses a correction of one half that would invert the pair (D11: only the changed half is corrected)', () => {

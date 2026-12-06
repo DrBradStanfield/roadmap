@@ -39,9 +39,15 @@ extension HealthEngine {
             return read(id).map { EngineNatives.arrayBuffer($0, in: context) } ?? JSValue(nullIn: context)
         }
         let originalsJSON = String(decoding: try JSONEncoder().encode(originals), as: UTF8.self)
-        let stampedAnswer = try await doorUploadSaveJson(stateJson: state, recordJson: recordJSON, erase: erase, nowIso: now.formatted(Self.iso),
+        let stampedAnswer: (String, Int)?
+        do {
+            stampedAnswer = try await doorUploadSaveJson(stateJson: state, recordJson: recordJSON, erase: erase, nowIso: now.formatted(Self.iso),
                                                          deviceId: deviceId, originalsJson: originalsJSON,
                                                          readOriginal: unsafeBitCast(reader, to: AnyObject.self), read: stamped)
+        } catch EngineError.refused(let words, _, _) {
+            // The envelope's refusal (US-25 AC51), in the Save's words, the answer its {ok: false} text gave before. A failed Save still throws.
+            return UploadSaveAnswer(ok: false, record: nil, erase: nil, outcome: nil, message: words)
+        }
         guard let (json, order) = stampedAnswer else { return nil }
         var answer = try JSONDecoder().decode(UploadSaveAnswer.self, from: Data(json.utf8))
         answer.order = order
@@ -67,7 +73,7 @@ extension HealthEngine {
     }
 
     func uploadUsage(state: String) throws -> UploadUsage? {
-        guard let text = try doorUploadUsageJson(stateJson: state), case .answered(let json) = UploadDoors.answer(text) else { return nil }
+        guard case .answered(let json)? = try UploadDoors.answer({ try doorUploadUsageJson(stateJson: state) }) else { return nil }
         return try JSONDecoder().decode(UploadUsage.self, from: Data(json.utf8))
     }
 }

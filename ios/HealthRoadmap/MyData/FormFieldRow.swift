@@ -77,7 +77,8 @@ struct FormFieldRow: View {
                 .tint(.primary)
             }
         }
-        .sheet(item: $asking) { asking in
+        // An answer sheet saves, so its close also asks for a due backup offer (S65).
+        .sheet(item: $asking, closeAsksOffer: true) { asking in
             switch (asking, field) {
             case (.month, .month(_, let label, let value, let future, let min)):
                 MonthPickerSheet(title: label, months: (future ? months.future : months.past).filter { $0 >= (min ?? "") },
@@ -147,7 +148,7 @@ struct FormFieldRow: View {
                 .accessibilityLabel("About \(guide?.title ?? label)")
                 // The suggestions' own titles, so VoiceOver says one is inside.
                 .accessibilityValue(suggestions.map(\.title).joined(separator: ", "))
-                .sheet(isPresented: $guideShown) { GuideSheet(guide: guide, suggestions: suggestions) }
+                .sheet(isPresented: $guideShown, closeAsksOffer: false) { GuideSheet(guide: guide, suggestions: suggestions) }
             }
         }
     }

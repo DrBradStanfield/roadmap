@@ -16,7 +16,7 @@ final class RecordEditTests: XCTestCase {
         var record = try emptyRecord(engine)
         for day in ["2026-10-19", "2026-10-20"] {
             let outcome = try engine.blocking { [now] in try $0.apply(.add(metric: "weight", value: 80, day: day), to: record, now: now, deviceId: "test") }
-            XCTAssertTrue(outcome.ok, outcome.message ?? "")
+            XCTAssertTrue(outcome.ok)
             record = try XCTUnwrap(outcome.record)
         }
         let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(record.utf8)) as? [String: Any])["measurements"] as? [[String: Any]]
@@ -31,11 +31,13 @@ final class RecordEditTests: XCTestCase {
     func testTheEngineRefusesInItsOwnWords() throws {
         let engine = try HealthEngine()
         let start = try emptyRecord(engine)
-        let outcome = try engine.blocking { [now] in try $0.apply(.add(metric: "systolic_bp", value: 400, day: "2026-10-20"), to: start, now: now, deviceId: "test") }
-        XCTAssertFalse(outcome.ok)
-        XCTAssertEqual(outcome.reason, "out-of-range")
-        XCTAssertNotNil(outcome.message)
-        XCTAssertNil(outcome.record)
+        // A refusal is thrown (US-25 AC49): its reason, and its words as the error's text.
+        XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.add(metric: "systolic_bp", value: 400, day: "2026-10-20"), to: start, now: now, deviceId: "test") }) {
+            guard case HealthEngine.EngineError.refused(let words, let reason, nil) = $0 else { return XCTFail("\($0)") }
+            XCTAssertEqual(reason, .outOfRange)
+            XCTAssertEqual($0.localizedDescription, words)
+            XCTAssertFalse(words.isEmpty)
+        }
     }
 
     func testReplacingADayIsACorrection() throws {
@@ -43,9 +45,12 @@ final class RecordEditTests: XCTestCase {
         let start = try emptyRecord(engine)
         let first = try XCTUnwrap(engine.blocking { [now] in try $0.apply(.add(metric: "weight", value: 80, day: "2026-10-20"), to: start, now: now, deviceId: "test") }.record)
 
-        let held = try engine.blocking { [now] in try $0.apply(.add(metric: "weight", value: 82, day: "2026-10-20"), to: first, now: now, deviceId: "test") }
-        XCTAssertEqual(held.reason, "slot-occupied")
-        let oldId = try XCTUnwrap(held.existingId)
+        var held: String?
+        XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.add(metric: "weight", value: 82, day: "2026-10-20"), to: first, now: now, deviceId: "test") }) {
+            guard case HealthEngine.EngineError.refused(_, .slotOccupied?, let existingId) = $0 else { return XCTFail("\($0)") }
+            held = existingId
+        }
+        let oldId = try XCTUnwrap(held)
 
         let corrected = try XCTUnwrap(engine.blocking { [now] in try $0.apply(.correct(id: oldId, value: 82), to: first, now: now, deviceId: "test") }.record)
         let rows = try XCTUnwrap((JSONSerialization.jsonObject(with: Data(corrected.utf8)) as? [String: Any])?["measurements"] as? [[String: Any]])
@@ -119,7 +124,6 @@ final class RecordEditTests: XCTestCase {
             "supplement": .form(.supplement(key: "creatine", name: "Creatine", dose: nil, unit: nil, stopped: false)),
             "supplementStopped": .form(.supplement(key: "creatine", name: "Creatine", dose: 5, unit: "g", stopped: true)),
             "customSupplement": .form(.customSupplement(name: "Magnesium")),
-            "labImport": .labImport(extractionJSON: "{}", refs: ["v0"], reportDay: "2026-10-20"),
             "chatEdits": .chatEdits(part: .review, edits: try opaque("chatEdits", "edits"), today: "2026-10-21"),
             "chatEditsSeen": .chatEdits(part: .review, edits: try opaque("chatEditsSeen", "edits"), today: "2026-10-21", seen: try opaque("chatEditsSeen", "seen")),
             "chatUndo": .engineEdit(try JSONDecoder().decode(OpaqueJSON.self, from: JSONSerialization.data(withJSONObject: try XCTUnwrap(expected["chatUndo"])))),

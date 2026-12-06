@@ -14,7 +14,7 @@ import type { SavedOutcome, UploadSaveIO } from '@roadmap/health-core/upload-sav
 import type { ScreeningPerson } from '@roadmap/health-core/upload-screening';
 import { recordFailure, writesStopped } from '../lib/error-diagnostics';
 import { Sentry } from '../lib/sentry';
-// Type only: the engine comes from the upload bundle, so a page that never uploads never loads it.
+// Type only: the engine is read through lib/upload-bundle.ts, in the upload window's lazy chunk.
 import type { HealthUploadAPI } from '../upload-entry';
 
 /** An original as the web holds it: its bytes are read only as it is written, so a ZIP member inflates then. */

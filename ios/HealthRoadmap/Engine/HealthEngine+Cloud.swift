@@ -53,15 +53,16 @@ extension HealthEngine {
     func stamp() -> Int { natives.stamp() }
 
     /// A door's answer as text, stamped as it resolves on the engine's queue, not when
-    /// Swift's continuation runs: news sent after it is stamped later.
-    var stamped: (JSValue) -> (String, Int) {
-        { [natives] answer in (answer.isUndefined ? "" : answer.toString(), natives.stamp()) }
+    /// Swift's continuation runs: news sent after it is stamped later. An answer that is not
+    /// text throws, as `call`'s does (US-25 AC52).
+    var stamped: (JSValue) throws -> (String, Int) {
+        { [natives] answer in (try HealthEngine.text(answer), natives.stamp()) }
     }
 
     /// Open the cloud record. `firstConnect` merges the phone's record up first.
     /// `mergePhone`: the phone took edits while an earlier open ran, so the session
     /// merges the phone's file in whatever its marker says.
-    /// Throws `EngineError.callFailed` whose text is the failure's JSON (`SyncProblem`).
+    /// A cloud that cannot be read throws `EngineError.cloud` with its reason (`SyncProblem`, US-25 AC52).
     func cloudOpen(provider: CloudProvider, deviceId: String, firstConnect: Bool, mergePhone: Bool = false) async throws -> CloudView {
         let (json, order) = try await doorCloudOpen(provider: provider.rawValue, deviceId: deviceId, firstConnect: firstConnect, mergePhone: mergePhone, read: stamped)
         var view = try JSONDecoder().decode(CloudView.self, from: Data(json.utf8))
@@ -109,10 +110,18 @@ extension HealthEngine {
         CloudClose(rawValue: try await doorCloudClose(copyDown: copyDown)) ?? .unreachable
     }
 
-    /// True when an erase made here is still unsent over a failure that may pass (US-25 AC16i,
-    /// `cloudEraseHeld`, which flushes first). False for every other answer, a word this build
-    /// does not know, and an engine without the door (optionalCall's nil): Disconnect runs as before.
-    func eraseHeldOverAPassingFailure() async throws -> Bool {
-        try await doorCloudEraseHeld() == "transient"
+    /// What `cloudEraseHeld` (which flushes first) says of an erase made here (US-25 AC16i, AC35):
+    /// `notHeld` ('none'), nothing unsent; `transient`, unsent over a failure that may pass;
+    /// `definite`, the provider refused it and none of it reached the cloud; `unknown`, it may have;
+    /// `expired`, unsent for 24 hours. Not `none`, which an optional of it would shadow.
+    enum EraseHeld: String {
+        case notHeld = "none"
+        case transient, definite, unknown, expired
+    }
+
+    /// The door's answer. Nil for a word this build does not know and for an engine without the
+    /// door (optionalCall's nil): Disconnect runs as before.
+    func eraseHeld() async throws -> EraseHeld? {
+        EraseHeld(rawValue: try await doorCloudEraseHeld() ?? "")
     }
 }

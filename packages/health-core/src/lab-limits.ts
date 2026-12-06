@@ -14,11 +14,12 @@
  */
 import type { HealthInputs } from './types';
 import {
-  UNIT_DEFS, formatDisplayValue, formatGradedReading, fromCanonicalValue, type MetricType, type UnitSystem,
-  APOB_RISK_ENHANCING, APOB_THRESHOLDS, BP_THRESHOLDS, CREATININE_GRID_BANDS, EGFR_THRESHOLDS, HBA1C_THRESHOLDS,
-  HDL_GRID_BANDS, HDL_THRESHOLDS, LDL_THRESHOLDS, LIPID_TREATMENT_TARGETS, LPA_THRESHOLDS, PSA_THRESHOLDS,
-  TOTAL_CHOLESTEROL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS, bpTargetFor,
+  UNIT_DEFS, fromCanonicalValue, type MetricType, type UnitSystem, APOB_RISK_ENHANCING, APOB_THRESHOLDS, BP_THRESHOLDS,
+  CREATININE_GRID_BANDS, EGFR_THRESHOLDS, HBA1C_THRESHOLDS, HDL_GRID_BANDS, HDL_THRESHOLDS, LDL_THRESHOLDS,
+  LIPID_TREATMENT_TARGETS, LPA_THRESHOLDS, PSA_THRESHOLDS, TOTAL_CHOLESTEROL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS,
+  bpTargetFor,
 } from './units';
+import { formatDisplayValue, formatGradedReading } from './units-display';
 import { fieldBounds, inRange } from './validation';
 
 /** FHIR Quantity.comparator's codes, as the file stores them. */
@@ -47,7 +48,8 @@ export function comparatorOf(row: { comparator?: unknown } | null | undefined): 
  * A limit's bound as displayed, with its symbol. The metric's own decimal
  * places when they hold the bound exactly ("< 0.01" stays 0.01 at more places
  * than PSA shows); else one place more, rounded away from the band, so the
- * shown limit is still true: 60 mg/dL HDL shown in mmol/L is "> 1.55".
+ * shown limit is still true: 60 mg/dL HDL shown in mmol/L is "> 1.55". Below
+ * 0.1, at least two significant figures: 0.08675 is "< 0.087", not "< 0.1".
  */
 export function limitText(displayed: number, dp: number, comparator: Comparator): string {
   return withComparator(limitNumber(displayed, dp, comparator), comparator);
@@ -59,9 +61,13 @@ export function limitNumber(displayed: number, dp: number, comparator: Comparato
     const fixed = displayed.toFixed(places);
     if (Math.abs(Number(fixed) - displayed) <= 1e-9 * Math.max(1, Math.abs(displayed))) return fixed;
   }
-  const scale = 10 ** (dp + 1);
+  // Below 0.1, at least two significant figures, as a lab value keeps (US-21 AC25a); past dp + 1 places, trailing zeros go.
+  const size = Math.abs(displayed);
+  const places = size < 0.1 ? Math.max(dp + 1, 1 - Math.floor(Math.log10(size))) : dp + 1;
+  const scale = 10 ** places;
   const steps = Number((displayed * scale).toPrecision(12));
-  return ((comparator === '<' || comparator === '<=' ? Math.ceil(steps) : Math.floor(steps)) / scale).toFixed(dp + 1);
+  const fixed = ((comparator === '<' || comparator === '<=' ? Math.ceil(steps) : Math.floor(steps)) / scale).toFixed(places);
+  return places > dp + 1 ? fixed.replace(/0+$/, '') : fixed;
 }
 
 /** A core metric's limit in a unit system, as `formatDisplayValue` shows an exact value. */

@@ -242,9 +242,9 @@ extension HealthEngine {
     /// Each planned letter's Markdown by file id (health-core uploadSavePlan, `contentMd`): the text
     /// Save writes. Nil from an engine without the door, or one that refused.
     func uploadLetters(state: String, record: String, cloudConnected: Bool, deviceId: String) throws -> [String: String]? {
-        guard let text = try doorUploadSavePlanJson(stateJson: state, recordJson: record, nowIso: Date.now.formatted(Self.iso),
-                                                    cloudConnected: cloudConnected, deviceId: deviceId),
-              case .answered(let plan) = UploadDoors.answer(text) else { return nil }
+        guard case .answered(let plan)? = try UploadDoors.answer({
+            try doorUploadSavePlanJson(stateJson: state, recordJson: record, nowIso: Date.now.formatted(Self.iso), cloudConnected: cloudConnected, deviceId: deviceId)
+        }) else { return nil }
         struct Plan: Decodable {
             struct Entry: Decodable { let fileId: String; let fields: Fields }
             struct Fields: Decodable { let contentMd: String }

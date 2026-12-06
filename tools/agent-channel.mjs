@@ -131,7 +131,7 @@ function loadConfig(env, root, home) {
   });
   if (!SNOWFLAKE.test(channel)) throw new Refused(`${CHANNEL_KEY} is not a Discord channel id (17 to 20 digits)`);
   const values = sourceValues(root, home);
-  const shared = values.find((v) => /^DISCORD_.*TOKEN$/.test(v.key) && v.key !== TOKEN_KEY && v.value === token);
+  const shared = values.find((v) => /^DISCORD_.*TOKEN$/.test(v.key) && v.key !== TOKEN_KEY && v.value.trim() === token);
   if (shared) throw new Refused(`${TOKEN_KEY} is also ${shared.key}; this tool needs its own bot`);
   const secrets = [{ key: TOKEN_KEY, value: token }, ...values.filter((v) => secretShaped(v.value))].map((v) => ({ ...v, forms: forms(v.value) }));
   // #general is optional: its problems refuse only a run that asks for it (AC1).

@@ -59,7 +59,7 @@ beforeEach(async () => {
   for (const [key, value] of Object.entries({ DISCORD_BOT_TOKEN: 'synthetic', DISCORD_FORCE_START: 'true',
     DISCORD_SERVER_ID: 'guild', DISCORD_BOT_PROFILE_ID: 'synthetic',
     DISCORD_DEDICATED_AI_CHANNEL_ID: 'ai', DISCORD_EXCLUDED_CHANNEL_IDS: 'agents, blocked' })) vi.stubEnv(key, value);
-  edge.complete.mockResolvedValue({ content: 'Synthetic answer', usage: {}, isFallback: false, routerResult: null,
+  edge.complete.mockResolvedValue({ content: 'Synthetic answer', usage: {}, isFallback: false, turn: { current: '', recent: [] }, routerResult: null,
     classifier: { classification: 'SKIP', routerSkipped: true } });
   stop = (await import('./discord-bot.server')).stopDiscordBot;
 });
