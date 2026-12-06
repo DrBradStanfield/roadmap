@@ -18,10 +18,9 @@
  */
 import * as Sentry from '@sentry/react-router';
 import { postReply, type YouTubeThread } from './youtube-bot-api.server';
-import { isAccountWide, nextPosting, type Posting, type Sent } from './youtube-bot-post-result';
-import { markPosting, releasePostingMark, unclaimComment, markPosted, persistYouTubeTurn, readOwedClaims } from './youtube-bot-store.server';
-import { PER_VIDEO_REPLY_CAP } from './youtube-bot-config.server';
-import { claimOf, transition, type Answer, type Claim } from './youtube-bot-claim';
+import { isAccountWide, type Sent } from './youtube-bot-post-result';
+import { markPosting, releasePostingMark, unclaimComment, markPosted, persistYouTubeTurn } from './youtube-bot-store.server';
+import { transition, type Answer, type Claim } from './youtube-bot-claim';
 import type { PipelineOutcome } from './youtube-bot-pipeline.server';
 
 /** Posts `replyText` under `thread` for the comment just claimed and run: `claim.id` is the thread id or a
@@ -37,35 +36,9 @@ export function postClaimed(
   return postAnswer(token, thread, { ...claim, state: { kind: 'running' } }, answer, outcome);
 }
 
-/** Posts the answers an account-wide refusal left owed (issue 2328), oldest first, before any new model run,
- *  within the daily budget and the per-video cap; one over its video's cap stays owed until cleanup. */
-export async function postOwed(
-  token: string,
-  budget: number,
-  videoPostCounts: Map<string, number>,
-  tally: { posted: number; unknown: number; skipped: number },
-  posting: Posting,
-): Promise<Posting> {
-  if (budget <= 0) return posting;
-  for (const r of await readOwedClaims(budget)) {
-    const state = claimOf(r);
-    if (posting.kind === 'halted' || tally.posted + tally.unknown >= budget) break;
-    if (state.kind !== 'owed' || !r.video_id || (videoPostCounts.get(r.video_id) ?? 0) >= PER_VIDEO_REPLY_CAP) continue;
-    // A follow-up's id is `<threadId>.<suffix>`: the reply goes under its thread.
-    const thread: YouTubeThread = {
-      topLevelCommentId: r.youtube_comment_id.split('.')[0], videoId: r.video_id,
-      authorDisplayName: r.user_channel ?? '', authorChannelId: null, text: r.user_comment ?? '', publishedAt: '',
-    };
-    const sent = await postAnswer(token, thread, { id: r.youtube_comment_id, rowId: r.id, state }, state.answer, null);
-    countSent(sent, tally, videoPostCounts, r.video_id);
-    posting = nextPosting(posting, sent);
-  }
-  return posting;
-}
-
-/** `claim.state` is running (a fresh claim) or owed (a kept answer). `outcome` is null for a kept answer:
- *  its turn was stored when the model ran. */
-async function postAnswer(
+/** `claim.state` is running (a fresh claim) or owed (a kept answer, youtube-bot-owed.server.ts). `outcome` is
+ *  null for a kept answer: its turn was stored when the model ran. */
+export async function postAnswer(
   token: string,
   thread: YouTubeThread,
   claim: { id: string; rowId: number; state: Claim },

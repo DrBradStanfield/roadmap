@@ -110,6 +110,19 @@ export async function listRecentThreads(token: string): Promise<YouTubeThread[]>
   });
 }
 
+/** Whether a thread still takes replies (US-27 AC6): `gone` when its top-level comment was deleted or hidden,
+ *  `closed` when it no longer takes replies. Throws when unreadable. */
+export async function readThreadState(token: string, threadId: string): Promise<'open' | 'closed' | 'gone'> {
+  const url = new URL('https://www.googleapis.com/youtube/v3/commentThreads');
+  url.searchParams.set('id', threadId);
+  url.searchParams.set('part', 'snippet');
+  const res = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(YOUTUBE_TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`YouTube thread read failed: ${res.status}`);
+  const item = ((await res.json()) as { items?: Array<{ snippet?: { canReply?: boolean } }> }).items?.[0];
+  if (!item) return 'gone';
+  return item.snippet?.canReply === false ? 'closed' : 'open';
+}
+
 export interface YouTubeReply {
   id: string;
   authorDisplayName: string;

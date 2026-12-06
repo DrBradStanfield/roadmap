@@ -78,7 +78,8 @@ import {
   type PipelineOutcome,
 } from './youtube-bot-pipeline.server';
 import { safeErrorFields } from './safe-error-fields.server';
-import { postClaimed, postOwed, countSent } from './youtube-bot-post.server';
+import { postClaimed, countSent } from './youtube-bot-post.server';
+import { postOwed, reportExpiredOwed } from './youtube-bot-owed.server';
 import { nextPosting, OPEN_POSTING, type Posting } from './youtube-bot-post-result';
 import { chatDocs } from './chat-system-prompt.server';
 import { transition, type Effect, type Lifecycle, type LifecycleEvent } from './youtube-bot-lifecycle';
@@ -421,6 +422,7 @@ async function tick(): Promise<void> {
     logTickError(err);
   }
 
+  await reportExpiredOwed();
   await cleanupSkippedRows();
 
   console.log(JSON.stringify({

@@ -11,7 +11,7 @@ import { generateTitle } from './chat.server';
 import { COMMENT_MAX_AGE_DAYS, PLATFORM_YOUTUBE, BOT_PROFILE_ID } from './youtube-bot-config.server';
 import type { YouTubeThread } from './youtube-bot-api.server';
 import type { PipelineOutcome } from './youtube-bot-pipeline.server';
-import { claimOf, releaseOf, type Claim, type ClaimRow } from './youtube-bot-claim';
+import { claimOf, releaseOf, type Claim } from './youtube-bot-claim';
 
 // ---------------------------------------------------------------------------
 // Dedup table operations
@@ -65,7 +65,7 @@ export async function unclaimComment(commentId: string, claimRowId: number): Pro
 /** A follow-up's claim as the scan sees it (US-15 AC68; the states: youtube-bot-claim.ts). */
 export type FollowUpClaim = Exclude<Claim['kind'], 'free'>;
 
-const CLAIM_COLUMNS = 'youtube_comment_id, posted, classification, reply_text';
+export const CLAIM_COLUMNS = 'youtube_comment_id, posted, classification, reply_text';
 
 /** The bot's claims on these reply ids. Throws when unreadable, so the scan skips the thread this tick. */
 export async function readFollowUpClaims(ids: string[]): Promise<Map<string, FollowUpClaim>> {
@@ -79,24 +79,6 @@ export async function readFollowUpClaims(ids: string[]): Promise<Map<string, Fol
   }
   return out;
 }
-
-/** The answers an account-wide refusal left owed (issue 2328), oldest first. Throws when unreadable. */
-export async function readOwedClaims(limit: number): Promise<OwedRow[]> {
-  if (!supabaseAdmin) return [];
-  const { data, error } = await supabaseAdmin
-    .from('youtube_bot_log')
-    .select(`id, video_id, user_channel, user_comment, router_handles, ${CLAIM_COLUMNS}`)
-    .eq('posted', false)
-    .not('reply_text', 'is', null)
-    .order('id', { ascending: true })
-    .limit(limit);
-  if (error) throw error;
-  return data ?? [];
-}
-
-export type OwedRow = ClaimRow & {
-  id: number; youtube_comment_id: string; video_id: string | null; user_channel: string | null; user_comment: string | null;
-};
 
 /** Records the decision on a kept claim that ended without a post, so the follow-up scan passes over it
  *  (US-15 AC68). Only this claim's row, and only while unposted. A failed write leaves it `running`, which
@@ -426,14 +408,16 @@ export async function persistYouTubeTurn(p: {
   }
 }
 
+/** Unposted claims older than this are deleted by cleanupSkippedRows. */
+export const skippedCutoff = () => new Date(Date.now() - (COMMENT_MAX_AGE_DAYS + 1) * 24 * 60 * 60_000).toISOString();
+
 /** Forgets a claim that ended without a post once no scan can bring its comment back (US-15 AC68): neither
  *  scan runs a comment older than COMMENT_MAX_AGE_DAYS, and a claim is never older than its comment; the extra
  *  day absorbs clock skew. The youtube_bot_cleanup_skipped RPC kept only the newest 200 such rows, so on a busy
  *  day a skipped follow-up's claim fell out while its thread was still scanned, and it ran again (chat-health W46). */
 export async function cleanupSkippedRows(): Promise<void> {
   if (!supabaseAdmin) return;
-  const cutoff = new Date(Date.now() - (COMMENT_MAX_AGE_DAYS + 1) * 24 * 60 * 60_000).toISOString();
-  const { error } = await supabaseAdmin.from('youtube_bot_log').delete().eq('posted', false).lt('processed_at', cutoff);
+  const { error } = await supabaseAdmin.from('youtube_bot_log').delete().eq('posted', false).lt('processed_at', skippedCutoff());
   if (error) {
     Sentry.captureException(error, { tags: { feature: 'youtube-bot', subsystem: 'cleanup' } });
   }

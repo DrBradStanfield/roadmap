@@ -19,6 +19,10 @@ describe('US-27 AC5 / US-15 AC68: the claim transition table', () => {
     // A definite refusal: account-wide keeps the answer owed; any other ends the claim.
     [{ kind: 'posted', answer: A }, { type: 'refused', accountWide: true }, { kind: 'owed', answer: A }],
     [{ kind: 'posted', answer: A }, { type: 'refused', accountWide: false }, { kind: 'done' }],
+    // The bot may no longer speak there: a kept answer is withdrawn, never posted.
+    [{ kind: 'owed', answer: A }, { type: 'withdraw' }, { kind: 'done' }],
+    [{ kind: 'running' }, { type: 'withdraw' }, { kind: 'running' }],
+    [{ kind: 'posted', answer: A }, { type: 'withdraw' }, { kind: 'posted', answer: A }],
     // Events that do not apply leave the state alone.
     [{ kind: 'done' }, { type: 'mark', answer: B }, { kind: 'done' }],
     [{ kind: 'free' }, { type: 'mark', answer: B }, { kind: 'free' }],
@@ -54,6 +58,7 @@ describe('the row encoding: no schema change', () => {
     const done = releaseOf({ kind: 'done' }, thread);
     expect(done).toMatchObject({ posted: false, posted_at: null, video_id: null, reply_text: null, user_comment: null, classification: 'POST_REFUSED' });
     expect(claimOf(done as Parameters<typeof claimOf>[0])).toEqual({ kind: 'done' });
+    expect(releaseOf({ kind: 'done' }, thread, 'KEPT_WITHDRAWN')).toMatchObject({ classification: 'KEPT_WITHDRAWN', reply_text: null });
     expect(releaseOf({ kind: 'free' }, thread)).toBe('delete');
     expect(releaseOf({ kind: 'running' }, thread)).toBeNull();
     expect(releaseOf({ kind: 'posted', answer: A }, thread)).toBeNull();

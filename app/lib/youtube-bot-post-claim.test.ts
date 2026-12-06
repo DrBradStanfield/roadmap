@@ -197,6 +197,9 @@ const g = {
   posts: [] as Array<{ parentId: string; text: string }>,
   plan: [] as PostPlan[],
   calls: [] as string[],
+  /** Threads Google no longer lists, and threads that no longer take replies. */
+  gone: new Set<string>(),
+  closed: new Set<string>(),
 };
 
 function googleError(status: number, reason = 'forbidden', message = `Refused ${GOOGLE_BODY}`): Response {
@@ -209,6 +212,11 @@ async function googleFetch(input: RequestInfo | URL, init?: RequestInit): Promis
   const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 });
   if (url.hostname === 'oauth2.googleapis.com') return json({ access_token: 'test-access', expires_in: 3600 });
   if (url.pathname === '/youtube/v3/channels') return json({ items: [{ snippet: { customUrl: '@drbrad' } }] });
+  if (url.pathname === '/youtube/v3/commentThreads' && url.searchParams.has('id')) {
+    // One thread by id (a kept answer's check, US-27 AC6): gone or closed as the test sets.
+    const id = url.searchParams.get('id')!;
+    return json({ items: g.gone.has(id) ? [] : [{ snippet: { canReply: !g.closed.has(id) } }] });
+  }
   if (url.pathname === '/youtube/v3/commentThreads') {
     return json({ items: g.threads.map((id) => ({ snippet: { videoId: 'v1', canReply: true, topLevelComment: { id, snippet: {
       authorDisplayName: 'Viewer', authorChannelId: { value: 'UC_viewer' },
@@ -292,7 +300,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   process.env.YOUTUBE_BOT_FORCE_START = 'true';
   Object.assign(db, { table: [], nextId: 1, claimsBornOld: false, requests: [], fail: null });
-  Object.assign(g, { threads: [], replies: new Map(), posts: [], plan: [], calls: [] });
+  Object.assign(g, { threads: [], replies: new Map(), posts: [], plan: [], calls: [], gone: new Set(), closed: new Set() });
   Object.assign(ctl, { pipelineCalls: [], pipelineTexts: [], hold: null, skip: false, noVideo: false });
   persisted.length = 0;
   spy.captureException.mockReset();
@@ -1026,13 +1034,95 @@ describe('issue 2328 (US-27 AC5, US-15 AC68): an account-wide refusal keeps the 
   const QUOTA = { status: 403, reason: 'quotaExceeded' } as const;
   const rowsFor = (id: string) => db.table.filter((r) => r.youtube_comment_id === id);
 
-  function seedOwed(id: string, text: string): void {
+  function seedOwed(id: string, text: string, ageMs = 0): void {
     db.table.push({
       id: db.nextId++, youtube_comment_id: id, posted: false, video_id: 'v1', posted_at: null, posted_youtube_id: null,
-      user_channel: 'Viewer', user_comment: 'the comment', reply_text: text, classification: 'QUESTION',
-      router_handles: [], processed_at: NOW.toISOString(),
+      user_channel: 'Viewer', user_comment: `${MARKER} the comment`, reply_text: text, classification: 'QUESTION',
+      router_handles: [], processed_at: new Date(NOW.getTime() - ageMs).toISOString(),
     });
   }
+  const BOT = { id: 'bot-1', author: 'Dr Brad', channel: 'UC_brad', text: 'first answer', publishedAt: '2026-11-12T09:10:00.000Z' };
+  const WITHDRAWN = { posted: false, reply_text: null, user_comment: null, classification: 'KEPT_WITHDRAWN' };
+  const brad = (id: string, publishedAt: string) => ({ id, author: 'Dr Brad', channel: 'UC_brad', text: 'my own reply', publishedAt });
+  const viewer = (id: string, publishedAt: string) => ({ id, author: 'Viewer', channel: 'UC_viewer', text: 'and at night?', publishedAt });
+
+  describe('US-27 AC6: before a kept answer posts, the bot checks it may still speak there', () => {
+    for (const [name, setup] of [
+      ['the top-level comment was deleted', () => g.gone.add('c1')],
+      ['the thread no longer takes replies', () => g.closed.add('c1')],
+      ['the owner replied to the comment meanwhile', () => g.replies.set('c1', [brad('c1.b1', '2026-11-12T09:30:00.000Z')])],
+      ['the video reached its cap', () => { for (let i = 0; i < 30; i++) seedPosted(`p${i}`, { posted_at: '2026-11-01T00:00:00.000Z' }); }],
+    ] as const) {
+      it(`top-level: ${name}: withdrawn, never posted, no model run`, async () => {
+        seedOwed('c1', 'kept answer');
+        setup();
+        await bootMachine();
+        await tickTo(FIRST_TICK_MS, 1);
+        expect(g.posts).toHaveLength(0);
+        expect(row('c1')).toMatchObject(WITHDRAWN);
+        await tickTo(TICK_MS, 2);
+        expect(g.posts).toHaveLength(0);
+        expect(ctl.pipelineCalls).toEqual([]);
+      });
+    }
+
+    for (const [name, replies] of [
+      ['the owner replied in the thread meanwhile', [BOT, viewer('T1.r2', '2026-11-12T09:50:00.000Z'), brad('T1.b2', '2026-11-12T09:55:00.000Z')]],
+      ['the follow-up was deleted', [BOT]],
+    ] as const) {
+      it(`follow-up: ${name}: withdrawn, never posted`, async () => {
+        seedPosted('T1', { posted_youtube_id: 'bot-1' });
+        g.replies.set('T1', [...replies]);
+        seedOwed('T1.r2', 'kept answer');
+        await bootMachine();
+        await tickTo(FIRST_TICK_MS, 1);
+        expect(g.posts).toHaveLength(0);
+        expect(row('T1.r2')).toMatchObject(WITHDRAWN);
+        expect(ctl.pipelineCalls).toEqual([]);
+      });
+    }
+
+    it('the bot\'s own earlier reply in the thread is not the owner\'s: the kept follow-up posts', async () => {
+      seedPosted('T1', { posted_youtube_id: 'bot-1' });
+      g.replies.set('T1', [BOT, viewer('T1.r2', '2026-11-12T09:50:00.000Z')]);
+      seedOwed('T1.r2', 'kept answer');
+      await bootMachine();
+      await tickTo(FIRST_TICK_MS, 1);
+      expect(g.posts).toEqual([{ parentId: 'T1', text: 'kept answer' }]);
+    });
+
+    it('a check Google cannot answer keeps the answer for a later tick', async () => {
+      seedOwed('c1', 'kept answer');
+      let failed = false;
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        const u = new URL(String(input));
+        if (!failed && u.pathname === '/youtube/v3/commentThreads' && u.searchParams.has('id')) {
+          failed = true;
+          return new Response('{}', { status: 503 });
+        }
+        return googleFetch(input, init);
+      });
+      await bootMachine();
+      await tickTo(FIRST_TICK_MS, 1);
+      expect(g.posts).toHaveLength(0);
+      expect(row('c1')).toMatchObject({ posted: false, reply_text: 'kept answer' });
+      await tickTo(TICK_MS, 2);
+      expect(g.posts).toEqual([{ parentId: 'c1', text: 'kept answer' }]);
+    });
+  });
+
+  it('US-27 AC6: a kept answer the cleanup deletes unposted raises a Sentry warning with ids and a count only', async () => {
+    seedOwed('c1', `kept ${MARKER} answer`, 9 * 86_400_000);
+    db.fail = (r) => (r.method === 'GET' && r.params.get('reply_text') === 'not.is.null' && !r.params.has('processed_at')
+      ? new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }) : null); // not posted first
+    await bootMachine();
+    await tickTo(FIRST_TICK_MS, 1);
+    expect(row('c1')).toBeUndefined();
+    const call = spy.captureMessage.mock.calls.find((c) => c[0] === 'YouTube bot: kept answer expired unposted');
+    expect(call?.[1]).toMatchObject({ level: 'warning', extra: { count: 1, commentIds: ['c1'] } });
+    expect(dump(call)).not.toContain(MARKER);
+    expect(dump(call)).not.toContain('Viewer');
+  });
 
   it('refused on tick 1, accepted on tick 2: one reply, one model run, one claim row, the turn stored once', async () => {
     g.threads = ['c1'];

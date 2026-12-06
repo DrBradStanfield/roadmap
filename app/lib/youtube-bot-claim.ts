@@ -26,7 +26,10 @@ export type ClaimEvent =
   /** The mark or its read-back failed: applied to the state before the mark. */
   | { type: 'markFailed' }
   /** Google definitely refused the post. */
-  | { type: 'refused'; accountWide: boolean };
+  | { type: 'refused'; accountWide: boolean }
+  /** Before a kept answer posts, the bot may no longer speak there (US-27 AC6): the comment is gone, the thread
+   *  closed, the owner replied, or the video is at its cap. */
+  | { type: 'withdraw' };
 
 export function transition(c: Claim, e: ClaimEvent): Claim {
   switch (e.type) {
@@ -39,6 +42,8 @@ export function transition(c: Claim, e: ClaimEvent): Claim {
     case 'refused':
       if (c.kind !== 'posted') return c;
       return e.accountWide ? { kind: 'owed', answer: c.answer } : { kind: 'done' };
+    case 'withdraw':
+      return c.kind === 'owed' ? { kind: 'done' } : c;
   }
 }
 
@@ -57,13 +62,14 @@ export function claimOf(r: ClaimRow): Claim {
   return { kind: r.classification === null ? 'running' : 'done' };
 }
 
-/** The write that leaves a marked row in state `to`, matched by the mark's token: a delete for free, null when
- *  nothing is written. An owed row keeps what the success write would store, so a later tick can post it. */
-export function releaseOf(to: Claim, thread: YouTubeThread): 'delete' | Record<string, unknown> | null {
+/** The write that leaves a row in state `to`: a delete for free, null when nothing is written. An owed row keeps
+ *  what the success write would store, so a later tick can post it. A done row records `marker`, an internal
+ *  marker never shown. */
+export function releaseOf(to: Claim, thread: YouTubeThread, marker = 'POST_REFUSED'): 'delete' | Record<string, unknown> | null {
   const unmarked = { posted: false, posted_at: null };
   switch (to.kind) {
     case 'free': return 'delete';
-    case 'done': return { ...unmarked, video_id: null, user_channel: null, user_comment: null, reply_text: null, router_handles: null, classification: 'POST_REFUSED' };
+    case 'done': return { ...unmarked, video_id: null, user_channel: null, user_comment: null, reply_text: null, router_handles: null, classification: marker };
     case 'owed': return {
       ...unmarked, video_id: thread.videoId, user_channel: thread.authorDisplayName, user_comment: thread.text,
       reply_text: to.answer.text, classification: to.answer.classification, router_handles: to.answer.routerHandles,
