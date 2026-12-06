@@ -317,10 +317,11 @@ final class UploadPageTests: XCTestCase {
         XCTAssertEqual(page.alreadySaved, "1 already in your record", "the held HDL, equal")
     }
 
-    /// US-13 AC27 (owner, 2026-12-07, "iPhone matches the web"): a copy of a refused reading shows
-    /// its copy caption and its winner's refusal, the web's words, so the page says neither saves;
-    /// the winner shows the refusal alone; a copy of an accepted reading draws no row, as before.
-    /// Mutation: `!v.copy` restored on the engine view row's `error` (upload-view.ts) fails the copy row.
+    /// US-13 AC27 (owner, 2026-12-07, "iPhone copy rows match the web"): a copy of a refused reading
+    /// shows its winner's refusal alone, one line, as the web's refused row, so the page says neither
+    /// saves; so does the winner; a copy of an accepted reading draws no row, as before.
+    /// Mutations: `!v.copy` restored on the engine view row's `error`, or the caption kept on a
+    /// refused copy (`copy` in upload-view.ts `valueRow`), fails the copy row.
     func testACopyOfARefusedReadingShowsItsRefusal_US13_AC27() throws {
         let order = "The top number (systolic) must be higher than the bottom number (diastolic)."
         let turned = #"{"metric":"systolic_bp","valueSI":80,"displayValue":80,"displayUnit":"mmHg","displaySystem":"si","confidence":"high"},{"metric":"diastolic_bp","valueSI":120,"displayValue":120,"displayUnit":"mmHg","displaySystem":"si","confidence":"high"}"#
@@ -329,7 +330,7 @@ final class UploadPageTests: XCTestCase {
         refused.read("lab", Self.lab(values: "\(turned),\(turned)"))
         let rows = Self.unsure(try refused.page())
         let drawn = rows.filter { $0.ref == "v0" || $0.ref == "v2" }.map { [$0.ref, $0.copy, $0.error] }
-        XCTAssertEqual(drawn, [["v0", nil, order], ["v2", "another reading of this test is on the same day", order]])
+        XCTAssertEqual(drawn, [["v0", nil, order], ["v2", nil, order]])
         var accepted = try Drive()
         accepted.pick(["lab"])
         accepted.read("lab", Self.lab(values: "\(Self.ldl),\(Self.ldl)"))

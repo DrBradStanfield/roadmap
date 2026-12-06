@@ -243,11 +243,14 @@ const valueRow = (review: UploadReview, reads: Map<string, ReturnType<typeof rea
     const heldId = review.held.get(`${v.file}:${v.ref}`);
     const dayLine = facts.day ? longDate(facts.day) ?? facts.day : null;
     const at = unitOf && read ? valueAt(read.status.extraction, v.ref) : undefined;
-    return { ...facts, dayLine, ...rowOf(review, v),
+    const row = rowOf(review, v);
+    return { ...facts, dayLine, ...row,
       replace: heldId ? REVIEW_CELL_TEXT.replace : null,
       replaceLabel: heldId && dayLine ? REVIEW_CELL_TEXT.replaceLabel(v.label, dayLine) : null,
       held: heldText(heldId ? rows.get(heldId) : undefined, record),
-      copy: v.copy ? NOT_SAVED_TEXT.sameDay : null,
+      // A refused copy says only why, as the web's refused row; one in a conflict keeps its caption, as the web's copy row
+      // (owner, 2026-12-07).
+      copy: v.copy && !(row.error && !row.reasons.includes('conflict')) ? NOT_SAVED_TEXT.sameDay : null,
       saves: v.sent && v.writes && (!promised || promised.has(`${lab.fileId}:${v.ref}`)),
       ...(unitOf && at ? { shown: shownValue(at, edit, at.kind === 'core' ? unitOf(at.value.metric as MetricType) : 'si', read?.status.choices.editUnits?.[v.ref]) } : {}),
     };
@@ -263,8 +266,8 @@ const rowOf = (review: UploadReview, v: ClassifiedValue, refused = refusedRow(re
   ticked: review.labFiles[v.file].ticked.includes(v.ref),
   replaces: review.held.get(`${v.file}:${v.ref}`) ?? null,
   replacing: replacingOf(review, v),
-  // A copy of a refused reading shows its winner's refusal beside its copy caption, as the web's list does (owner,
-  // 2026-12-07, reversing the pin of 2026-11-21 that showed the caption alone).
+  // A copy of a refused reading shows its winner's refusal, as the web's list does (owner, 2026-12-07, reversing the pin
+  // of 2026-11-21 that showed the caption alone).
   error: refused && v.refusal && 'measurement' in v.refusal ? v.refusal.measurement.message : null,
 });
 

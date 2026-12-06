@@ -266,7 +266,7 @@ describe('the phone\'s preview of a value not sent', () => {
 
 // Found by the list-view property on PR 1942 (seed 71), owner ruling 2026-11-21; closed in web list PR 1b, where each row's
 // error comes from its own candidate (upload-candidates.ts). The phone's copies drew none until the owner's ruling of
-// 2026-12-07 ("iPhone matches the web", US-13 AC27): now they draw the same words beside their copy caption.
+// 2026-12-07 ("iPhone matches the web", US-13 AC27): now they draw the same words alone, as the web does.
 describe('a copy of a refused reading (web list PR 1b)', () => {
   it('copyBlocksWithoutError, closed: in the web list a copy of a blood pressure the write refuses draws the error it is refused for (US-13 AC27)', () => {
     const turned = [core({ metric: 'systolic_bp', valueSI: 80, displayValue: 80, displayUnit: 'mmHg' }), core({ metric: 'diastolic_bp', valueSI: 120, displayValue: 120, displayUnit: 'mmHg' })];
@@ -275,8 +275,8 @@ describe('a copy of a refused reading (web list PR 1b)', () => {
     expect(view.save.blockers).toEqual([]);
     const list = uploadList(s, EMPTY, NOW, review, () => 'si');
     expect(list.rows.map((r) => [r.ref, r.error, r.status.kind])).toEqual(['v0', 'v1', 'v2', 'v3'].map((ref) => [ref, PRESSURE_ORDER, 'refused']));
-    // The phone's view: each copy keeps its caption and shows its winner's refusal, as the web does (owner, 2026-12-07).
-    expect(rows(view).filter((r) => r.ref === 'v2' || r.ref === 'v3').map((r) => [r.ref, r.error, r.copy])).toEqual([['v2', PRESSURE_ORDER, NOT_SAVED_TEXT.sameDay], ['v3', PRESSURE_ORDER, NOT_SAVED_TEXT.sameDay]]);
+    // The phone's view: each copy shows its winner's refusal alone, as the web's refused row does (owner, 2026-12-07).
+    expect(rows(view).filter((r) => r.ref === 'v2' || r.ref === 'v3').map((r) => [r.ref, r.error, r.copy])).toEqual([['v2', PRESSURE_ORDER, null], ['v3', PRESSURE_ORDER, null]]);
   });
 });
 

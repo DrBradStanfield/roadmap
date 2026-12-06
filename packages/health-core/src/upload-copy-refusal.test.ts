@@ -2,9 +2,13 @@
  * US-13 AC27, amended 2026-12-07 (owner: "iPhone matches the web"): a copy (an equal reading of the same test and day in
  * one upload, never saved) of a reading the write refuses shows that refusal's words on both clients, so the phone says
  * neither reading saves. Each row of the table is drawn by the phone's view (`uploadView`) and the web's list
- * (`uploadList`) from one review, and their error words are pinned equal.
+ * (`uploadList`) from one review, and their lines are pinned equal (owner, 2026-12-07, "iPhone copy rows match the web"):
+ * a refused copy with no conflict shows the words alone, as the web's `refused` row; a copy of a winner refused under
+ * its Replace shows its caption and the words, as the web's `copy` row.
  * Mutations (each failed first, before the fix): restoring `!v.copy` on the view row's `error` (upload-view.ts `rowOf`)
- * fails both refused-copy rows; dropping `!!v.copy` from `refusedRow` fails the copy of a winner refused under its Replace.
+ * fails both refused-copy rows; dropping `!!v.copy` from `refusedRow` fails the copy of a winner refused under its
+ * Replace; keeping the caption on a refused copy (`copy` in `valueRow`) fails the copy of a refused winner; dropping its
+ * conflict term fails the copy refused under its Replace.
  * Synthetic values only.
  */
 import { describe, expect, it } from 'vitest';
@@ -39,7 +43,7 @@ const TABLE: Case[] = [
   { name: 'a copy of an accepted winner', values: [ldl, ldl], ref: 'v1',
     phone: null, web: { status: 'copy', caption: NOT_SAVED_TEXT.sameDay, error: null } },
   { name: 'a copy of a refused winner', values: [...turned, ...turned], ref: 'v2',
-    phone: { copy: NOT_SAVED_TEXT.sameDay, error: PRESSURE_ORDER }, web: { status: 'refused', caption: PRESSURE_ORDER, error: PRESSURE_ORDER } },
+    phone: { copy: null, error: PRESSURE_ORDER }, web: { status: 'refused', caption: PRESSURE_ORDER, error: PRESSURE_ORDER } },
   { name: 'the refused winner itself', values: [...turned, ...turned], ref: 'v0',
     phone: { copy: null, error: PRESSURE_ORDER }, web: { status: 'refused', caption: PRESSURE_ORDER, error: PRESSURE_ORDER } },
   { name: 'the accepted winner itself', values: [ldl, ldl], ref: 'v0',
@@ -61,12 +65,15 @@ describe('US-13 AC27 (owner, 2026-12-07): a copy row shows its winner\'s refusal
     const p = draw('phone');
     const row = allRows(uploadView(p.s, record, NOW, p.review, false)).find((r) => r.ref === ref);
     expect(row ? { copy: row.copy, error: row.error } : null).toEqual(phone);
-    // A copy never shows a conflict line on the phone, and never offers or holds a Replace.
-    if (row?.copy) expect([row.conflict, row.replace, row.replacing]).toEqual([null, null, false]);
+    // A copy (every case's v2) never shows a conflict line on the phone, and never offers or holds a Replace.
+    if (row && ref === 'v2') expect([row.conflict, row.replace, row.replacing]).toEqual([null, null, false]);
     const w = draw('web');
     const listed = uploadList(w.s, record, NOW, w.review, () => 'si').rows.find((r) => r.ref === ref)!;
     expect({ status: listed.status.kind, caption: listed.caption, error: listed.error }).toEqual(web);
-    // The two clients' error words, pinned equal wherever the phone draws the row.
-    if (row) expect(row.error).toBe(listed.error);
+    // The two clients' lines, pinned equal wherever the phone draws the row: the phone draws its copy caption, then its
+    // error (UploadReviewView.swift `valueText`); the web its caption unless that is its error, then its error
+    // (UploadListRow.tsx).
+    const lines = (xs: Array<string | null | undefined>) => xs.filter((x): x is string => x != null);
+    if (row) expect(lines([row.copy, row.conflict, row.error])).toEqual(lines([listed.caption !== listed.error ? listed.caption : null, listed.error]));
   });
 });
