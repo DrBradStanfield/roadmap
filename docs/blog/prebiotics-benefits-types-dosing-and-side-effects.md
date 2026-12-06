@@ -78,8 +78,6 @@ PHGG is guar gum that has been partly broken down, so it does not thicken liquid
 
 Acacia fiber (gum arabic) is a soluble fiber with prebiotic effects [3]. In a 4-week trial in 180 adults with IBS-C, 10 g a day raised stool frequency compared with placebo [18].
 
-Dr Brad Stanfield's [MicroVitamin+ Powder](https://drstanfield.com/products/microvitamin-powder) has 5 g of acacia fiber in each scoop. It adds collagen and creatine to the 25 core ingredients of MicroVitamin. The trial above used 10 g of acacia fiber a day, twice the amount in one scoop.
-
 ### Glucomannan
 
 Glucomannan is a soluble fiber from konjac root that forms a thick gel with water. In an 8-week trial in elite male taekwondo athletes with functional constipation, konjac glucomannan improved constipation symptoms and bowel movement frequency compared with placebo [19].
@@ -91,6 +89,8 @@ Soluble corn fiber comes from corn starch. In a crossover trial in healthy men, 
 ### Psyllium Husk
 
 Psyllium husk comes from the seeds of Plantago ovata and forms a gel in water; it also has prebiotic effects [3]. The 2023 AGA-ACG guideline on chronic idiopathic constipation made a conditional recommendation for fiber [22]. A 2026 meta-analysis of 30 trials in 1,904 people with IBS found that, in the 16 trials (1,293 people) that reported response, 52% responded to fiber supplements against 44% to control (risk ratio 1.21, 95% CI 1.03 to 1.41), with a benefit for psyllium specifically (risk ratio 1.53, 95% CI 1.06 to 2.19) [48]. In 9 trials (497 people), overall symptom scores did not improve, except with β-galacto-oligosaccharides [48].
+
+Dr Brad Stanfield's [MicroVitamin+ Powder](https://drstanfield.com/products/microvitamin-powder) has 2.5 g of psyllium husk in each scoop, alongside collagen, creatine and 26 core vitamin and mineral ingredients.
 
 ### Key Principles for Form Selection
 

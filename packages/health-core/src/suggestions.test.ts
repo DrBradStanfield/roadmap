@@ -3314,13 +3314,14 @@ describe('Evidence attachment', () => {
     const watching = html.slice(html.indexOf('<h3>Supplements/Medications Worth Watching'), html.indexOf('<h3>Supplements Not Included Here'));
     // Every supplement card has its entry, under the dose Brad takes.
     for (const heading of ['Creatine Monohydrate 5g', 'Omega-3 1g', 'Low-dose Multivitamin', 'Lutein 10mg &amp; Zeaxanthin 2mg',
-      'Trimethylglycine 500mg', 'Collagen Peptides 10g', 'Hyaluronic Acid 200mg', 'Acacia Fiber 5g', 'Sleep support']) {
+      'Trimethylglycine 500mg', 'Collagen Peptides 12.5g', 'Hyaluronic Acid 200mg', 'Psyllium Husk 2.5g', 'Sleep support']) {
       expect(section, heading).toContain(heading);
     }
-    // Fiber is a gap in intake, never a cholesterol or blood pressure claim.
-    expect(section).not.toContain('Psyllium');
+    // Fiber is a gap in intake, never a cholesterol or blood pressure claim (the heading is psyllium again: Brad
+    // 2026-12-07, MicroVitamin+ is still v8).
     expect(section).toContain('about 95% of adults and children fall short.[139]');
     expect(section).not.toMatch(/fib(?:er|re)[^<]*(?:cholesterol|blood pressure)/i);
+    expect(section).not.toMatch(/psyllium[^<]*(?:cholesterol|blood pressure)/i);
     // AREDS framing (Brad): never "did not significantly slow progression".
     expect(section).toContain('In AREDS2, 10 mg of lutein and 2 mg of zeaxanthin worked as well as beta-carotene in that formula.');
     expect(section).toContain('lutein and zeaxanthin did not.[138, 144]');
