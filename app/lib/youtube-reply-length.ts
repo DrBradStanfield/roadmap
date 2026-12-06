@@ -19,7 +19,7 @@ const SAFETY_LINES = [EMERGENCY_LINE, CRISIS_LINE];
 
 /**
  * The one shorten request, sent after the long reply on the same model and prompt.
- * Model-facing wording: awaits the owner's yes (PR 2590).
+ * Model-facing wording, approved by the owner 2026-12-07 (PR 2590).
  */
 export const SHORTEN_INSTRUCTION = 'Your reply above is over the 90-word limit for a YouTube reply. Rewrite it in 90 words or fewer; URLs do not count. Keep any emergency or crisis line word for word, and keep the closing educational line. Change no fact and add nothing. Output only the rewritten reply.';
 
