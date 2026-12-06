@@ -110,14 +110,25 @@ export async function listRecentThreads(token: string): Promise<YouTubeThread[]>
   });
 }
 
+/** A failed read, with Google's answer classified as a post's is, so a caller can tell a refusal of the whole
+ *  account (isAccountWide) from any other failure. */
+export class YouTubeReadError extends Error {
+  constructor(message: string, readonly result: PostResult) { super(message); }
+}
+
+async function readFailure(what: string, res: Response, withBody: boolean): Promise<YouTubeReadError> {
+  const body = await res.text().catch(() => '');
+  return new YouTubeReadError(`YouTube ${what} failed: ${res.status}${withBody ? ` ${body.slice(0, 200)}` : ''}`, classifyPost({ status: res.status, body }));
+}
+
 /** Whether a thread still takes replies (US-27 AC6): `gone` when its top-level comment was deleted or hidden,
- *  `closed` when it no longer takes replies. Throws when unreadable. */
+ *  `closed` when it no longer takes replies. Throws a YouTubeReadError when unreadable. */
 export async function readThreadState(token: string, threadId: string): Promise<'open' | 'closed' | 'gone'> {
   const url = new URL('https://www.googleapis.com/youtube/v3/commentThreads');
   url.searchParams.set('id', threadId);
   url.searchParams.set('part', 'snippet');
   const res = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(YOUTUBE_TIMEOUT_MS) });
-  if (!res.ok) throw new Error(`YouTube thread read failed: ${res.status}`);
+  if (!res.ok) throw await readFailure('thread read', res, false);
   const item = ((await res.json()) as { items?: Array<{ snippet?: { canReply?: boolean } }> }).items?.[0];
   if (!item) return 'gone';
   return item.snippet?.canReply === false ? 'closed' : 'open';
@@ -135,6 +146,12 @@ export interface YouTubeReply {
  *  every reply's parentId is the top-level comment, and reply IDs are
  *  `<threadId>.<suffix>`). Sorted oldest-first. */
 export async function listReplies(token: string, topLevelCommentId: string): Promise<YouTubeReply[]> {
+  return (await readReplies(token, topLevelCommentId)).replies;
+}
+
+/** The first page of replies, and whether Google has more (`more`: the list is not the whole thread).
+ *  Throws a YouTubeReadError when unreadable. */
+export async function readReplies(token: string, topLevelCommentId: string): Promise<{ replies: YouTubeReply[]; more: boolean }> {
   const url = new URL('https://www.googleapis.com/youtube/v3/comments');
   url.searchParams.set('parentId', topLevelCommentId);
   url.searchParams.set('part', 'snippet');
@@ -142,11 +159,9 @@ export async function listReplies(token: string, topLevelCommentId: string): Pro
   url.searchParams.set('textFormat', 'plainText');
 
   const res = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(YOUTUBE_TIMEOUT_MS) });
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`YouTube replies list failed: ${res.status} ${body.slice(0, 200)}`);
-  }
+  if (!res.ok) throw await readFailure('replies list', res, true);
   const data = await res.json() as {
+    nextPageToken?: string;
     items?: Array<{
       id: string;
       snippet: {
@@ -157,7 +172,7 @@ export async function listReplies(token: string, topLevelCommentId: string): Pro
       };
     }>;
   };
-  return (data.items ?? [])
+  const replies = (data.items ?? [])
     .map(item => ({
       id: item.id,
       authorDisplayName: item.snippet.authorDisplayName,
@@ -166,6 +181,7 @@ export async function listReplies(token: string, topLevelCommentId: string): Pro
       publishedAt: item.snippet.publishedAt,
     }))
     .sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));
+  return { replies, more: Boolean(data.nextPageToken) };
 }
 
 /** channelId → "@handle" (null = lookup failed / no handle). Process-lifetime cache. */

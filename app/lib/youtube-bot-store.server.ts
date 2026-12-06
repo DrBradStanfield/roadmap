@@ -112,18 +112,30 @@ function reportMark(step: string, commentId: string, error: { code?: unknown }):
   });
 }
 
+/** Spread of a mark's token past now, in microseconds: two machines marking one kept answer in the same
+ *  millisecond draw the same token about once in 10^9 (US-27 AC6). Forward, never back, so an unknown post's
+ *  row still counts toward today's cap; at worst it also counts toward tomorrow's (17 minutes past midnight). */
+const TOKEN_SPREAD_US = 1e9;
+
+/** The posting mark's token, a posted_at to the microsecond: `now` plus a random draw in [0, 10^9) µs. */
+export function markToken(now: number, draw: number): string {
+  const us = Math.floor(draw * TOKEN_SPREAD_US);
+  return new Date(now + Math.floor(us / 1000)).toISOString().replace('Z', `${String(us % 1000).padStart(3, '0')}Z`);
+}
+
 /** Marks a claimed comment as posting before the post: posted=true, its video and a token, no viewer text.
  *  Once marked, the row counts toward both caps and neither cleanup nor unclaim removes it. */
-export async function markPosting(commentId: string, claimRowId: number, videoId: string): Promise<PostingMark> {
-  // Microseconds from a random draw: two machines marking in the same millisecond still differ.
-  const token = new Date().toISOString().replace('Z', `${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}Z`);
+export async function markPosting(commentId: string, claimRowId: number, videoId: string, from: Claim['kind']): Promise<PostingMark> {
+  const token = markToken(Date.now(), Math.random());
   if (!supabaseAdmin) return { state: 'failed', token };
-  const { error } = await supabaseAdmin
+  const mark = supabaseAdmin
     .from('youtube_bot_log')
     .update({ posted: true, video_id: videoId, posted_at: token })
     .eq('id', claimRowId)
     .eq('youtube_comment_id', commentId)
     .eq('posted', false);
+  // A kept answer is marked only while still kept: one another machine just withdrew is lost (US-27 AC6).
+  const { error } = await (from === 'owed' ? mark.not('reply_text', 'is', null) : mark);
   if (error) {
     reportMark('mark', commentId, error);
     return { state: 'failed', token };

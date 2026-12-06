@@ -34,6 +34,8 @@ const db = vi.hoisted(() => {
   delete process.env.DISCORD_BOT_PROFILE_ID;
   return {
     table: [] as Row[],
+    /** chat_match_events rows, seeded by a test (persistYouTubeTurn itself is observed, not run). */
+    events: [] as Array<Record<string, unknown>>,
     nextId: 1,
     /** Claims are stamped 30 days old, past the cleanup window. */
     claimsBornOld: false,
@@ -85,10 +87,16 @@ vi.mock('./supabase-client.server', async () => {
     new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json', ...headers } });
   const NOT_FILTERS = new Set(['select', 'order', 'limit', 'columns']);
 
-  function predicate(column: string, raw: string): (r: Record<string, unknown>) => boolean {
+  function predicate(path: string, raw: string): (r: Record<string, unknown>) => boolean {
     const dot = raw.indexOf('.');
     const op = raw.slice(0, dot);
     const value = raw.slice(dot + 1);
+    // `col->>key` reads a JSON field as text, as PostgREST does.
+    const [column, key] = path.split('->>');
+    if (key) {
+      const inner = predicate('v', raw);
+      return (r) => inner({ v: (r[column] as Record<string, unknown> | null)?.[key] ?? null });
+    }
     if (op === 'eq') return (r) => r[column] !== null && String(r[column]) === value;
     if (op === 'gt') return (r) => Number(r[column]) > Number(value);
     if (op === 'gte') return (r) => r[column] !== null && String(r[column]) >= value;
@@ -118,9 +126,15 @@ vi.mock('./supabase-client.server', async () => {
       db.table = db.table.filter((r) => r.posted || keep.has(r.id));
       return new Response(null, { status: 204 });
     }
+    const preds = [...url.searchParams].filter(([k]) => !NOT_FILTERS.has(k)).map(([k, v]) => predicate(k, v));
+    if (url.pathname === '/rest/v1/chat_match_events') {
+      // The stored turns: only a read and an update are modelled (a withdrawn kept answer's, US-27 AC6).
+      const found = db.events.filter((e) => preds.every((p) => p(e)));
+      if (req.method === 'PATCH') for (const e of found) Object.assign(e, JSON.parse(req.body));
+      return req.method === 'PATCH' ? new Response(null, { status: 204 }) : json(found);
+    }
     if (url.pathname !== '/rest/v1/youtube_bot_log') return json({ message: `not modelled: ${url.pathname}` }, 404);
 
-    const preds = [...url.searchParams].filter(([k]) => !NOT_FILTERS.has(k)).map(([k, v]) => predicate(k, v));
     // Applied now, as Postgres applies a WHERE when the statement runs.
     const hits = () => db.table.filter((r) => preds.every((p) => p(r as unknown as Record<string, unknown>)));
     const select = url.searchParams.get('select')?.split(',') ?? null;
@@ -200,6 +214,9 @@ const g = {
   /** Threads Google no longer lists, and threads that no longer take replies. */
   gone: new Set<string>(),
   closed: new Set<string>(),
+  /** A thread read by id that Google refuses, and reply lists that have a next page. */
+  threadFail: new Map<string, { status: number; reason: string }>(),
+  morePages: new Set<string>(),
 };
 
 function googleError(status: number, reason = 'forbidden', message = `Refused ${GOOGLE_BODY}`): Response {
@@ -215,6 +232,8 @@ async function googleFetch(input: RequestInfo | URL, init?: RequestInit): Promis
   if (url.pathname === '/youtube/v3/commentThreads' && url.searchParams.has('id')) {
     // One thread by id (a kept answer's check, US-27 AC6): gone or closed as the test sets.
     const id = url.searchParams.get('id')!;
+    const fail = g.threadFail.get(id);
+    if (fail) return googleError(fail.status, fail.reason);
     return json({ items: g.gone.has(id) ? [] : [{ snippet: { canReply: !g.closed.has(id) } }] });
   }
   if (url.pathname === '/youtube/v3/commentThreads') {
@@ -225,7 +244,8 @@ async function googleFetch(input: RequestInfo | URL, init?: RequestInit): Promis
     } } } })) });
   }
   if (url.pathname === '/youtube/v3/comments' && (init?.method ?? 'GET') === 'GET') {
-    return json({ items: (g.replies.get(url.searchParams.get('parentId')!) ?? []).map((r) => ({ id: r.id, snippet: {
+    const parentId = url.searchParams.get('parentId')!;
+    return json({ ...(g.morePages.has(parentId) && { nextPageToken: 'page-2' }), items: (g.replies.get(parentId) ?? []).map((r) => ({ id: r.id, snippet: {
       authorDisplayName: r.author, authorChannelId: { value: r.channel }, textOriginal: r.text, publishedAt: r.publishedAt,
     } })) });
   }
@@ -299,8 +319,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   vi.setSystemTime(NOW);
   process.env.YOUTUBE_BOT_FORCE_START = 'true';
-  Object.assign(db, { table: [], nextId: 1, claimsBornOld: false, requests: [], fail: null });
-  Object.assign(g, { threads: [], replies: new Map(), posts: [], plan: [], calls: [], gone: new Set(), closed: new Set() });
+  Object.assign(db, { table: [], events: [], nextId: 1, claimsBornOld: false, requests: [], fail: null });
+  Object.assign(g, { threads: [], replies: new Map(), posts: [], plan: [], calls: [], gone: new Set(), closed: new Set(), threadFail: new Map(), morePages: new Set() });
   Object.assign(ctl, { pipelineCalls: [], pipelineTexts: [], hold: null, skip: false, noVideo: false });
   persisted.length = 0;
   spy.captureException.mockReset();
@@ -1108,6 +1128,141 @@ describe('issue 2328 (US-27 AC5, US-15 AC68): an account-wide refusal keeps the 
       expect(row('c1')).toMatchObject({ posted: false, reply_text: 'kept answer' });
       await tickTo(TICK_MS, 2);
       expect(g.posts).toEqual([{ parentId: 'c1', text: 'kept answer' }]);
+    });
+  });
+
+  describe('US-27 AC6 review: one failed check never lets new comments run ahead of the kept answers', () => {
+    it('an account-wide refusal on a check halts the tick: the next kept answer is not tried, no new comment is claimed or run', async () => {
+      seedOwed('c1', 'kept one');
+      seedOwed('c2', 'kept two');
+      g.threads = ['c3'];
+      g.threadFail.set('c1', { status: 403, reason: 'rateLimitExceeded' });
+      await bootMachine();
+      await tickTo(FIRST_TICK_MS, 1);
+      expect(g.posts).toHaveLength(0);
+      expect(row('c1')).toMatchObject({ posted: false, reply_text: 'kept one' });
+      expect(row('c2')).toMatchObject({ posted: false, reply_text: 'kept two' });
+      expect(row('c3')).toBeUndefined();
+      expect(ctl.pipelineCalls).toEqual([]);
+      expect(tickLogs()[0]).toMatchObject({ halted: 'accountWide' });
+    });
+
+    it('any other failed check keeps that answer and moves on: the next kept answer posts, then new comments run', async () => {
+      seedOwed('c1', 'kept one');
+      seedOwed('c2', 'kept two');
+      g.threads = ['c3'];
+      g.threadFail.set('c1', { status: 503, reason: 'backendError' });
+      await bootMachine();
+      await tickTo(FIRST_TICK_MS, 1);
+      expect(row('c1')).toMatchObject({ posted: false, reply_text: 'kept one' });
+      expect(g.posts[0]).toEqual({ parentId: 'c2', text: 'kept two' });
+      expect(ctl.pipelineCalls).toEqual(['c3']);
+      expect(row('c3')).toMatchObject({ posted: true });
+    });
+  });
+
+  it('US-27 AC6: a kept answer more than 24 hours past its claim is withdrawn with a warning; one under 24 hours posts', async () => {
+    seedOwed('c1', 'late answer', 25 * 3_600_000);
+    seedOwed('c2', 'kept answer', 23 * 3_600_000);
+    await bootMachine();
+    await tickTo(FIRST_TICK_MS, 1);
+    expect(row('c1')).toMatchObject(WITHDRAWN);
+    expect(g.posts).toEqual([{ parentId: 'c2', text: 'kept answer' }]);
+    const call = spy.captureMessage.mock.calls.find((c) => c[0] === 'YouTube bot: kept answer expired unposted');
+    expect(call?.[1]).toMatchObject({ level: 'warning', extra: { count: 1, commentIds: ['c1'] } });
+    expect(dump(call)).not.toContain(MARKER);
+  });
+
+  it('US-27 AC6: a thread whose replies run past one page is withdrawn: the bot cannot see every reply', async () => {
+    seedOwed('c1', 'kept answer');
+    g.morePages.add('c1');
+    await bootMachine();
+    await tickTo(FIRST_TICK_MS, 1);
+    expect(g.posts).toHaveLength(0);
+    expect(row('c1')).toMatchObject(WITHDRAWN);
+  });
+
+  it('US-27 AC6: a machine holding a stale kept read cannot mark a row another machine withdrew', async () => {
+    seedOwed('c1', 'kept answer');
+    const stale = { ...row('c1')! };
+    Object.assign(row('c1')!, { reply_text: null, user_comment: null, classification: 'KEPT_WITHDRAWN' }); // A withdrew it
+    db.fail = (r) => {
+      if (r.method !== 'GET' || r.params.get('reply_text') !== 'not.is.null' || r.params.has('processed_at')) return null;
+      const cols = r.params.get('select')!.split(',');
+      return new Response(JSON.stringify([Object.fromEntries(cols.map((c) => [c, (stale as Record<string, unknown>)[c]]))]), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    await bootMachine(); // B, with the stale read
+    await tickTo(FIRST_TICK_MS, 1);
+    expect(markReqs()).toHaveLength(1);
+    expect(markReqs()[0].params.get('reply_text')).toBe('not.is.null');
+    expect(g.posts).toHaveLength(0);
+    expect(row('c1')).toMatchObject({ posted: false, posted_at: null, classification: 'KEPT_WITHDRAWN' });
+  });
+
+  describe('US-27 AC6, second review', () => {
+    it('the mark token spreads over 10^9 microseconds: two draws a millionth apart at one instant differ', async () => {
+      const { markToken } = await import('./youtube-bot-store.server');
+      const now = NOW.getTime();
+      expect(markToken(now, 0.5000001)).not.toBe(markToken(now, 0.5000002));
+      expect(markToken(now, 0)).toBe('2026-11-12T10:00:00.000000Z');
+      expect(markToken(now, 0.999999999)).toBe('2026-11-12T10:16:39.999999Z'); // forward only, under 17 minutes
+    });
+
+    it('two machines mark one kept answer at the same instant with draws a millionth apart: the second does not verify and posts nothing', async () => {
+      const { markToken } = await import('./youtube-bot-store.server');
+      seedOwed('c1', 'kept answer');
+      const owedAtStart = { ...row('c1')! };
+      // Machine B read the row as kept, and marks with this draw. Machine A marked it at the same instant, just
+      // before, with a draw a millionth lower, and is posting; its mark stays.
+      vi.spyOn(Math, 'random').mockReturnValue(0.5000002);
+      db.fail = (r) => {
+        if (r.method === 'PATCH' && r.params.get('posted') === 'eq.false') {
+          Object.assign(row('c1')!, { posted: true, posted_at: markToken(Date.now(), 0.5000001) });
+          return null;
+        }
+        if (r.method !== 'GET' || r.params.get('reply_text') !== 'not.is.null' || r.params.has('processed_at')) return null;
+        const cols = r.params.get('select')!.split(',');
+        return new Response(JSON.stringify([Object.fromEntries(cols.map((c) => [c, (owedAtStart as Record<string, unknown>)[c]]))]), { status: 200, headers: { 'content-type': 'application/json' } });
+      };
+      await bootMachine();
+      await tickTo(FIRST_TICK_MS, 1);
+      expect(markReqs()).toHaveLength(1);
+      expect(g.posts).toHaveLength(0); // B's read-back finds A's token, not its own: lost
+    });
+
+    it('a kept follow-up in a thread whose other follow-up the bot already answered is withdrawn: the thread cap holds', async () => {
+      seedPosted('T1', { posted_youtube_id: 'bot-1' });
+      seedPosted('T1.r3', { posted_youtube_id: null }); // answered, its reply not listed yet
+      g.replies.set('T1', [BOT, viewer('T1.r2', '2026-11-12T09:50:00.000Z'), viewer('T1.r3', '2026-11-12T09:52:00.000Z')]);
+      seedOwed('T1.r2', 'kept answer');
+      await bootMachine();
+      await tickTo(FIRST_TICK_MS, 1);
+      expect(g.posts).toHaveLength(0);
+      expect(row('T1.r2')).toMatchObject(WITHDRAWN);
+    });
+
+    it('a withdrawn kept answer\'s stored turn is set back to not posted; other turns are untouched', async () => {
+      seedOwed('c1', 'kept answer');
+      g.replies.set('c1', [brad('c1.b1', '2026-11-12T09:30:00.000Z')]);
+      const ctx = { platform: 'youtube', videoId: 'v1', followUpCommentId: null, postedYoutubeId: null, posted: true, skipReason: null };
+      db.events.push({ id: 1, router_context: { ...ctx, commentId: 'c1' } }, { id: 2, router_context: { ...ctx, commentId: 'c9' } });
+      await bootMachine();
+      await tickTo(FIRST_TICK_MS, 1);
+      expect(row('c1')).toMatchObject(WITHDRAWN);
+      expect(db.events[0].router_context).toMatchObject({ commentId: 'c1', posted: false, skipReason: 'kept answer withdrawn: owner-replied' });
+      expect(db.events[1].router_context).toMatchObject({ commentId: 'c9', posted: true });
+    });
+
+    it('withdrawals spend no post budget: with one post left, two expired kept answers do not starve a newer one', async () => {
+      for (let i = 0; i < 49; i++) seedPosted(`p${i}`, { video_id: `v${i + 10}`, posted_at: NOW.toISOString() });
+      seedOwed('c1', 'late one', 25 * 3_600_000);
+      seedOwed('c2', 'late two', 25 * 3_600_000);
+      seedOwed('c3', 'kept answer');
+      await bootMachine();
+      await tickTo(FIRST_TICK_MS, 1);
+      expect(row('c1')).toMatchObject(WITHDRAWN);
+      expect(row('c2')).toMatchObject(WITHDRAWN);
+      expect(g.posts).toEqual([{ parentId: 'c3', text: 'kept answer' }]);
     });
   });
 

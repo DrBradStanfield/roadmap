@@ -47,7 +47,7 @@ export async function postAnswer(
 ): Promise<Sent> {
   const claimId = claim.id;
   const followUpCommentId = claimId === thread.topLevelCommentId ? null : claimId;
-  const mark = await markPosting(claimId, claim.rowId, thread.videoId);
+  const mark = await markPosting(claimId, claim.rowId, thread.videoId, claim.state.kind);
   if (mark.state === 'lost') return 'skipped';
   if (mark.state === 'failed') {
     // Our mark may have landed; take it back. A fresh claim is then freed for a later tick; an owed one keeps its answer.
