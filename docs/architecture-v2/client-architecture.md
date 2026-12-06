@@ -1,6 +1,6 @@
 ---
 title: Roadmap Client Architecture
-artifact: https://claude.ai/artifact/PdE3SjhLfTzpRAZYwgVmUH
+artifact: https://claude.ai/artifact/QeYLz3Dp7gRVoDaUuwpxNf
 ---
 
 # Client architecture

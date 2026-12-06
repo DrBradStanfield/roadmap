@@ -1,6 +1,6 @@
 ---
 title: Roadmap Server and Data
-artifact: https://claude.ai/artifact/UHX89T2TiEVpPRGn2WbKBY
+artifact: https://claude.ai/artifact/QrTU7YDhNek3KhW3aPBqVs
 ---
 
 # Server & data
