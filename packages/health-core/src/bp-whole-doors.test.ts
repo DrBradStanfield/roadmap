@@ -12,6 +12,7 @@ import { readProposedEdits } from './chat-edits-apply';
 import { importDeviceSamples } from './device-import';
 import { valueAt } from './import-review';
 import { appendPressurePair } from './record-edits-pressure';
+import { pressureBoxText } from './typed-number';
 
 const said = (field: string, displayValue: number) =>
   readProposedEdits([{ kind: 'field', field, displayValue, unitSystem: 'si', date: null }]).edits.map((e) => e.kind === 'field' && e.displayValue);
@@ -26,6 +27,14 @@ const device = importDeviceSamples(EMPTY, [
 
 describe('US-02 AC20, AC21: a blood pressure fraction, door by door', () => {
   it.each<[door: string, rule: 'refuse' | 'take' | 'round' | 'as given', got: () => unknown, want: unknown]>([
+    // A paste or change into a pressure box (value page, vitals grid, widget, upload review row): the shared rule.
+    ['a paste of "120.5" into an empty pressure box', 'refuse', () => pressureBoxText('', '120.5'), ''],
+    ['a paste of "120,5"', 'refuse', () => pressureBoxText('', '120,5'), ''],
+    ['a paste of "1205"', 'refuse', () => pressureBoxText('', '1205'), ''],
+    ['a paste of "abc"', 'take', () => pressureBoxText('', 'abc'), ''],
+    ['a paste of "120 mmHg" is cleaned', 'take', () => pressureBoxText('', '120 mmHg'), '120'],
+    ['a change from "120" to "120.5" keeps "120"', 'refuse', () => pressureBoxText('120', '120.5'), '120'],
+    // Text that reaches a box some other way is refused by the reader, the backstop.
     ['a typed box (value page, vitals grid, widget): "120.5"', 'refuse', () => readTypedValue('systolic_bp', '120.5', 'si'), undefined],
     ['a typed box: "120,5"', 'refuse', () => readTypedValue('systolic_bp', '120,5', 'si'), undefined],
     ['a typed box: diastolic "80.5"', 'refuse', () => readTypedValue('diastolic_bp', '80.5', 'si'), undefined],

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// US-02 AC20: the upload review's typed edit of a blood pressure row takes a whole mmHg. A decimal mark typed there is
-// refused as the other blood pressure boxes refuse it; a fraction that still arrives (a paste, kept as pasted, as every
-// row keeps one) is held with the existing words and saves nothing. Before, a typed "128.5" saved 128.5, shown as 129.
+// US-02 AC20: the upload review's typed edit of a blood pressure row takes a whole mmHg, by the shared pressure rule
+// (pressureBoxText) every pressure box uses: a decimal mark typed is refused, and a paste or change that breaks the rule
+// leaves the row as it was, with no words. Before, a typed "128.5" saved 128.5, shown as 129.
 // Chrome and Safari report a typed key to React through TextEvent ("textInput"); jsdom has none, so it is defined here
 // before React loads (as typed-number-paste.test.tsx does). Through the real engine. Synthetic values only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,9 +9,8 @@ vi.hoisted(() => {
   class TextEvent extends Event {}
   Object.assign(globalThis, { TextEvent });
 });
-import { act, cleanup } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent } from '@testing-library/react';
 import { core } from '@roadmap/health-core/import-review.test-helpers';
-import { ENTER_A_NUMBER } from '@roadmap/health-core/cell-input';
 import { blur, input, labRead, mount, open, openAll, typeInto } from '../testing/upload-list-kit';
 
 afterEach(cleanup);
@@ -43,16 +42,26 @@ describe('US-02 AC20: the upload review\'s blood pressure row takes a whole mmHg
     expect(typeKey('f0:v2', '.')).toBe(true);
   });
 
-  it('"128.5" arriving in the row is held with "Enter a number" and is no edit', () => {
+  it('a change to "128.5" leaves the row at 128 with no words; "130" is an edit', () => {
     const host = read();
     openAll();
     typeInto('f0:v0', '128.5');
     blur();
-    const [sys] = host.see().list.rows;
-    expect(sys.error).toBe(ENTER_A_NUMBER);
+    expect(input('f0:v0').value).toBe('128');
+    expect(host.see().list.rows[0].error).toBeNull();
     typeInto('f0:v0', '130');
     blur();
     expect(host.see().list.rows[0].error).toBeNull();
     expect(host.see().list.rows[0].shown.text).toBe('130');
+  });
+
+  it.each([['120.5', ''], ['120,5', ''], ['120 mmHg', '120'], ['abc', ''], ['1205', '']])('a paste of %j into the emptied row goes in as %j', (text, kept) => {
+    read();
+    openAll();
+    typeInto('f0:v0', '');
+    const box = input('f0:v0');
+    box.setSelectionRange(0, 0);
+    fireEvent(box, createEvent.paste(box, { clipboardData: { getData: () => text } }));
+    expect(input('f0:v0').value).toBe(kept);
   });
 });

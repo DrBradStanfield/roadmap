@@ -6,6 +6,7 @@
 import { useRef } from 'react';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
+import { pressureBoxText } from '@roadmap/health-core/typed-number';
 import { blockNonIntegerKeys, bpDiaAdvance, bpSysAdvance, mayStillFit, refuseTypedPast, validateTypedValue } from './blood-test-cell';
 import { useAutoAdvance } from './useAutoAdvance';
 import { useRangeWait } from './useRangeWait';
@@ -25,7 +26,7 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   const advanceToDia = useAutoAdvance();
   const advanceToNext = useAutoAdvance();
   // BP is integer-only (US-02 AC4) — block non-digit keystrokes, and a digit past
-  // three (onBeforeInput below); paste is sanitised in the change handlers below.
+  // three (onBeforeInput below); a paste that breaks the rule is refused in the change handlers below (US-02 AC20).
   const onKey: React.KeyboardEventHandler<HTMLInputElement> = (e) => {
     blockNonIntegerKeys(e);
     if (e.key === 'Enter') { e.preventDefault(); rangeWait.settle(); onEnter(); }
@@ -47,14 +48,16 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   // A pause moves only if systolic has the focus when it ends (AC6b, the hook's rule: leaving
   // and coming back first still moves); never if dia had content when systolic last changed (health-core's rule).
   const handleSysChange = (raw: string) => {
-    const v = raw.replace(/[^0-9]/g, '');
+    const v = pressureBoxText(sys, raw);
+    if (v === sys) return;
     typedHalf('sys', v);
     onSysChange(v);
     const adv = bpSysAdvance(v, dia);
     advanceToDia(adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
   };
   const handleDiaChange = (raw: string) => {
-    const v = raw.replace(/[^0-9]/g, '');
+    const v = pressureBoxText(dia, raw);
+    if (v === dia) return;
     typedHalf('dia', v);
     onDiaChange(v);
     const box = next?.();

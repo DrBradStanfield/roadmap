@@ -48,6 +48,14 @@ export function refusesTypedChange(field: TypedNumberField, old: string, next: s
   return !acceptsTyped(next, field) && acceptsTyped(old, field);
 }
 
+/** What a blood pressure box holds after a change to `next` (a paste, a drop, a key) from `old` (US-02 AC20): `next`
+ *  with everything but its digits and decimal marks removed ("120 mmHg" is "120"), or `old` when that breaks the
+ *  pressure rule ("120.5", "120,5", "1205"): the change is refused as a typed key is, and no words are shown. */
+export function pressureBoxText(old: string, next: string): string {
+  const cleaned = asciiDigits(next).replace(/[^0-9.,]/g, '');
+  return refusesTypedChange('pressure', old, cleaned) ? old : cleaned;
+}
+
 /** Whether a whole number still being typed could reach the range with more
  *  digits ("19" on the way to 190), so its range error waits for the field to
  *  be left (US-02 AC9). A number too big, or one no further digit can bring in
