@@ -59,8 +59,10 @@ final class LabReadSenderTests: XCTestCase {
         Kit.serve(server) { _ in .init(status: 503, headers: Kit.json, body: Data(text.utf8)) }
         let outcome = try await LabReadSender(attest: Kit.client()).send(Self.body)
         XCTAssertEqual(outcome, .refused(status: 503, body: text, contentType: "application/json"))
-        XCTAssertEqual(UploadRunner.event(for: outcome, run: 2, id: "f0"),
-                       EngineNatives.json(["type": "sendFailed", "run": 2, "id": "f0", "status": 503, "body": text, "contentType": "application/json"]))
+        // Compared as JSON values: the event is built from a dictionary, so its key order varies by run.
+        let event = UploadRunner.event(for: outcome, run: 2, id: "f0")
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: Data(event.utf8)) as? NSDictionary,
+                       ["type": "sendFailed", "run": 2, "id": "f0", "status": 503, "body": text, "contentType": "application/json"] as NSDictionary)
     }
 
     /// Only 200 is accepted: another 2xx is the server's failure, never a stream.
