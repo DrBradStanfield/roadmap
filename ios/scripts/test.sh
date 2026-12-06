@@ -9,19 +9,30 @@
 set -eu
 cd "$(dirname "$0")/.."
 node scripts/build-engine.mjs
-LOG="build/test-output.txt"
-STATUS="build/sim-run-status"
 # DerivedData outside the repo, one folder per checkout: a repo in an iCloud-synced
 # ~/Documents gets Finder xattrs on its build products, and codesign refuses them.
 DERIVED="${HR_DERIVED_DATA:-${TMPDIR:-/tmp}/HealthRoadmap-$(pwd | shasum | cut -c1-8)}"
 mkdir -p build
-trap scripts/clean-test-clones.sh EXIT
+# Each run reads only its own log and status. Two runs in one checkout once shared build/test-output.txt,
+# and a failed run passed on the other's "TEST SUCCEEDED" (US-71 AC13). The shared name keeps a copy.
+RUN=$(mktemp -d build/run.XXXXXX)
+LOG="$RUN/test-output.txt"
+STATUS="$RUN/sim-run-status"
+trap 'rm -rf "$RUN"; scripts/clean-test-clones.sh' EXIT
 FAILED=""
 LOGS=""
 report_failed() { [ -z "$FAILED" ] || { echo "iOS tests FAILED in:$FAILED (logs:$LOGS)"; exit 1; }; }
+# A zone passes only on its run's "TEST SUCCEEDED" with no failure signal: a nonzero exit, "TEST FAILED",
+# a failed assertion ("error: -["), or failures in any bundle's Executed line (US-71 AC13). No retries
+# are set (no shared scheme or test plan; sim-run adds none), so a test that failed, then passed, fails.
+zone_failed() {
+  [ -z "$(cat "$STATUS" 2>/dev/null)" ] || return 0
+  grep -qE '\*\* TEST FAILED \*\*|error: -\[|Executed .* [1-9][0-9]* failures? \(' "$LOG" && return 0
+  ! grep -q '\*\* TEST SUCCEEDED \*\*' "$LOG"
+}
 for ZONE in UTC Pacific/Auckland; do
   echo "== tests in $ZONE"
-  # A failed zone's log is copied here, since the next zone's run overwrites $LOG.
+  # A failed zone's log is copied here, since the next zone's run overwrites build/test-output.txt.
   ZLOG="build/test-output-$(echo "$ZONE" | tr / -).txt"
   rm -f "$STATUS" "$ZLOG"
   # sim-run adds the shared device, -parallel-testing-enabled NO and a time limit. Its exit code is
@@ -33,11 +44,12 @@ for ZONE in UTC Pacific/Auckland; do
     -derivedDataPath "$DERIVED" 2>&1 || echo $? > "$STATUS"; } | tee "$LOG" | grep -E "Test case|error:|TEST (SUCCEEDED|FAILED)|sim-run:" || true
   # The last "Executed N tests" line is xcodebuild's total for the zone; the filter above drops it (lead S60).
   grep "Executed " "$LOG" | tail -n 1
+  cp "$LOG" build/test-output.txt
   case "$(cat "$STATUS" 2>/dev/null)" in
     75) echo "NOT RUN in $ZONE: sim-run refused or gave up; see its line above (not a test failure)"; report_failed; exit 75;;
     76) echo "STOPPED in $ZONE: another simulator booted during the run; see sim-run's line above (not a test failure)"; report_failed; exit 76;;
   esac
-  if ! grep -q "TEST SUCCEEDED" "$LOG"; then
+  if zone_failed; then
     cp "$LOG" "$ZLOG"; echo "FAILED in $ZONE (log: ios/$ZLOG)"; FAILED="$FAILED $ZONE"; LOGS="$LOGS ios/$ZLOG"
   elif grep -q "testEveryFixtureMatchesTheSourceInThisZone().*skipped" "$LOG"; then
     cp "$LOG" "$ZLOG"
