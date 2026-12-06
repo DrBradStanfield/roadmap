@@ -3,7 +3,7 @@
  * one calculated from creatinine, whichever is newer by measurement day; on the
  * same day the lab's wins. Never a creatinine worked back from an eGFR.
  */
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { createEmptyFile, createLabValue, createMeasurement, type RoadmapFile } from './roadmap-file';
 import { computePlan, labEgfrOf, planPayload, withLabEgfr } from './plan';
 import { buildChatContextJson, chatContextOf } from './chat-context';
@@ -35,6 +35,12 @@ function fileWith(opts: {
 
 const plan = (file: RoadmapFile) => computePlan(file, NOW);
 const ids = (file: RoadmapFile) => plan(file).results.suggestions.map((s) => s.id);
+/** A creatinine with no day is aged on today, so a test that expects her age at NOW (76) runs with the clock at NOW. */
+function pinClockAtNow(): void {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+}
+afterEach(() => { vi.useRealTimers(); });
 /** The eGFR creatinine 80 µmol/L gives this 76-year-old woman (CKD-EPI 2021). */
 const CALC_80 = Math.round(calculateEGFR(80, 76, 'female'));
 
@@ -375,6 +381,7 @@ describe('US-07 AC7: the eGFR uses the age on the creatinine\'s day', () => {
     const payload = chatContextOf(plan(file).inputs, 'si', [], [], file.measurements);
     const sent = JSON.parse(buildChatContextJson({ ...payload, creatinineDay: '1990-01-01' })!);
     expect(sent.derivedValues.eGFR).toBe(plan(file).results.eGFR);
+    pinClockAtNow();
     const typed = JSON.parse(buildChatContextJson({ ...payload, creatinine: 81 })!);
     expect(typed.derivedValues.eGFR).toBe(Math.round(calculateEGFR(81, 76, 'female')));
   });
@@ -586,6 +593,7 @@ describe('US-07 AC7: the lab eGFR is weighed against the creatinine in use, a ma
   it('a draft point on another metric is dropped and dates nothing', () => {
     const file = fileWith({ creatinine: [{ value: 80, day: '2016-03-01' }] });
     const payload = chatContextOf(plan(file).inputs, 'si', [], [], file.measurements);
+    pinClockAtNow();
     const sent = JSON.parse(buildChatContextJson({
       ...payload, creatinine: 70,
       measurementHistory: { ...payload.measurementHistory, weight: [{ date: '2020-01-01', value: 65 }, { date: '2000-01-01', value: 70, draft: true }] },
@@ -615,5 +623,15 @@ describe('US-07 AC7: the lab eGFR is weighed against the creatinine in use, a ma
       values: [{ field: 'creatinine', value: 70, unit: 'µmol/L', date: '2017-01-01' }],
     }, NOW);
     expect(run.rejected).toEqual([{ field: 'creatinine', reason: 'older than the saved value' }]);
+  });
+});
+
+describe('US-07 AC7 tests: a clock pinned at NOW is put back after the test', () => {
+  it('pinClockAtNow sets the clock to NOW', () => {
+    pinClockAtNow();
+    expect(new Date().toISOString()).toBe(NOW.toISOString());
+  });
+  it('the next test reads the real clock again', () => {
+    expect(vi.getMockedSystemTime()).toBeNull();
   });
 });

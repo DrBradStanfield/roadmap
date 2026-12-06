@@ -139,7 +139,7 @@ Health data must never be auto-saved without explicit user confirmation. The rev
 1. **Target metrics** with aliases — e.g. LDL can appear as "LDL", "LDL-C", "LDL Cholesterol", "Low Density Lipoprotein"
 2. **Disambiguation rules** to avoid common extraction errors:
    - Extract ACTUAL measured values; a printed reference range goes in `referenceLow`/`referenceHigh`
-   - Units exactly as printed (beside the result, else the row's own range, else the column header), never converted, empty when none is printed (US-21 AC7)
+   - Units exactly as printed (beside the result, else the row's own range, else the column header), never converted, empty when none is printed (US-21 AC7); a text page that holds TABs is read as one printed row per line, a TAB between columns, a column's header above the first row or on an earlier page (US-12 AC35, its own line after the numbered rules)
    - The most recent previous-results column is extracted (older ones ignored), each value with `recordedAt`: its day when printed as a full day (US-12 AC12), else "undated" for a month only or no date, and the review asks the user its day (AC14; sent only to a widget whose request carries both `ownDates: true` and `undatedPrev: true`). The connector's `import_documents` leaves those values out until the MCP 1.0.2 review ends (US-35 AC5)
    - Use COLLECTION/SAMPLE date, not report/print date
    - For ambiguous date formats (03/04/2026): prefer DD/MM/YYYY for non-US labs, MM/DD/YYYY for US
@@ -176,8 +176,8 @@ Health data must never be auto-saved without explicit user confirmation. The rev
 
 1. Load PDF via `pdfjsLib.getDocument()`
 2. For each page, up to `IMPORT_LIMITS.websitePdfPages` (20). A longer PDF returns `truncated: true`, and the upload names it (US-12 AC9):
-   - Extract text via `page.getTextContent()` → join text items
-   - If meaningful text found (`TEXT_THRESHOLD` = 50 chars): send as `{ type: "text" }` — cheaper LLM call
+   - Extract text runs via `page.getTextContent()`. Text or scan is decided on the runs joined by spaces, as before
+   - If meaningful text found (`TEXT_THRESHOLD` = 50 chars): send as `{ type: "text" }` — cheaper LLM call. Since US-12 AC35 the text keeps the page's rows and columns: health-core `pdf-layout.ts` (handed in through `pdf-read-rules.ts`, so the chunk imports nothing) puts each printed line on its own line with a TAB between columns. The rule that bounds it: the text is today's text (the runs joined by spaces, in the PDF's stream order) with some spaces turned into line breaks or TABs, and nothing else. Each line must be runs that sit next to each other in the stream, in stream order, and the lines come out in stream order, so what sits beside what is exactly as today. Whitespace inside and between runs collapses to one space, and blank runs carry no text. A page where any line is not, or a page that is not clean (a run leaning more than 0.3°, runs in more than one direction, a run with no width, height or position), goes as today's text. So a page stored column by column, and side-by-side panels stored one after the other, still go as today's text
    - If text layer is empty/sparse (scanned PDF): render to canvas at 1.5x scale → JPEG base64 (quality 0.8) → send as `{ type: "image" }` — vision LLM call
 3. Canvas memory cleanup: set `canvas.width = 0; canvas.height = 0` after `toDataURL()`
 
