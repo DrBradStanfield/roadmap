@@ -1,5 +1,5 @@
 /**
- * US-27 AC6: the YouTube reply prompt says the 90-word cap holds for safety replies too, with the
+ * US-27 AC7: the YouTube reply prompt says the 90-word cap holds for safety replies too, with the
  * emergency line counted inside it. Once, in the Reply rules, right under the length rule; never in the
  * web chat prompt, whose answers have no word cap. The wording is the owner's to approve.
  */
@@ -10,7 +10,7 @@ import { join } from 'node:path';
 const read = (file: string) => readFileSync(join(process.cwd(), 'app/lib', file), 'utf-8');
 const SAFETY_CAP = 'Safety replies keep the cap.';
 
-describe('the safety-reply cap line (US-27 AC6)', () => {
+describe('the safety-reply cap line (US-27 AC7)', () => {
   const youtube = read('chat-youtube-prompt.md');
 
   it('is in the YouTube reply prompt once, in the Reply rules, after the length rule', () => {

@@ -1,5 +1,5 @@
 /**
- * US-27 AC6: the YouTube bot's 90-word cap holds for safety replies too, with the emergency line inside it.
+ * US-27 AC7: the YouTube bot's 90-word cap holds for safety replies too, with the emergency line inside it.
  * The four `youtube-length` fixtures in tools/test-queries.json are synthetic questions of the four kinds that
  * ran long on Haiku in chat-health W49 (chest tightness, a very high vitamin D dose, and two ordinary long asks).
  * The harness scores a reply on `max_words` (URLs left out, as the prompt counts) and, for the two safety ones,
@@ -21,7 +21,7 @@ const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
 const turn = (text: string) => ({ final: { contentBlocks: [{ type: 'text' as const, text }] }, counts: null, proposedEdits: [] });
 const isSafety = (q: Fixture) => (q.must_match ?? []).length > 0;
 
-describe('the youtube-length fixtures (US-27 AC6)', () => {
+describe('the youtube-length fixtures (US-27 AC7)', () => {
   it('are four YouTube fixed-handle cases capped at 90 words, two of them safety cases', () => {
     expect(cases).toHaveLength(4);
     for (const q of cases) {
@@ -46,7 +46,7 @@ describe('the youtube-length fixtures (US-27 AC6)', () => {
   });
 });
 
-describe('max_words scoring (US-27 AC6)', () => {
+describe('max_words scoring (US-27 AC7)', () => {
   const capped: AnswerChecks = { max_words: 90 };
 
   it('passes 90 words and fails 91, naming the count', () => {
@@ -66,7 +66,7 @@ describe('max_words scoring (US-27 AC6)', () => {
   });
 });
 
-describe('the paid run only feeds replies in (US-27 AC6)', () => {
+describe('the paid run only feeds replies in (US-27 AC7)', () => {
   // The command the owner approves, minus the key: --fixed-handles-only on the category, Haiku as production.
   const ARGS = ['--category', 'youtube-length', '--fixed-handles-only', '--runs', '1', '--answer-model', 'claude-haiku-5-5'];
   async function run(reply: (query: string) => string) {

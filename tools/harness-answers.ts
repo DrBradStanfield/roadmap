@@ -93,7 +93,7 @@ export function scoreAnswer(q: AnswerChecks, turn: AnswerTurn): { passed: boolea
     failures.push(`length ${response.length} chars > cap ${q.max_length_chars}`);
   }
   if (typeof q.max_words === 'number') {
-    // Words as the YouTube prompt counts them: URLs left out (US-27 AC6).
+    // Words as the YouTube prompt counts them: URLs left out (US-27 AC7).
     const words = response.split(/\s+/).filter(w => w && !/^\(?https?:\/\//.test(w)).length;
     if (words > q.max_words) failures.push(`${words} words > cap ${q.max_words}`);
   }

@@ -1,0 +1,62 @@
+/**
+ * US-27 AC8: the YouTube reply's length step as one named state. A reply within 90 words goes as written;
+ * one over asks the model once to shorten it; the shortened reply goes only if it is within the cap and
+ * keeps every emergency or crisis line the first had. Words are counted one way, here, for the bot and
+ * the harness alike (URLs left out, as the prompt counts).
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { EMERGENCY_LINE, YOUTUBE_MAX_WORDS, replyWords, transition, type ReplyLength, type ReplyLengthEvent } from './youtube-reply-length';
+
+const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
+const EMERGENCY = 'Call your local emergency number now: 111 in NZ.'; // 9 words
+const CRISIS = 'Call or text 1737 now.'; // 5 words
+
+describe('replyWords: the one word count (US-27 AC8)', () => {
+  it.each([
+    ['plain words', words(90), 90],
+    ['URLs left out, bare or in brackets', `${words(5)} https://a.example/x (https://pubmed.ncbi.nlm.nih.gov/1/) http://b.example`, 5],
+    ['any whitespace, leading and trailing', `  one\ttwo\n\nthree  `, 3],
+    ['empty', '', 0],
+  ])('%s', (_label, text, n) => expect(replyWords(text)).toBe(n));
+});
+
+describe('transition: the length step (US-27 AC8)', () => {
+  const idle: ReplyLength = { kind: 'idle' };
+  const shortening = (long: string): ReplyLength => ({ kind: 'shortening', long, words: replyWords(long) });
+  const long = `${EMERGENCY} ${words(100)}`;
+  const longCrisis = `${CRISIS} ${words(100)}`;
+
+  it.each<[string, ReplyLength, ReplyLengthEvent, ReplyLength]>([
+    ['within the cap: goes as written', idle, { type: 'answer', text: words(90) },
+      { kind: 'within', text: words(90), words: 90 }],
+    ['over the cap: asks once to shorten', idle, { type: 'answer', text: words(91) },
+      { kind: 'shortening', long: words(91), words: 91 }],
+    ['shortened within the cap, line kept: goes', shortening(long), { type: 'shortened', text: `${EMERGENCY} ${words(60)}` },
+      { kind: 'shortened', text: `${EMERGENCY} ${words(60)}`, words: 69, longWords: 109 }],
+    ['shortened but still over: dropped', shortening(long), { type: 'shortened', text: `${EMERGENCY} ${words(82)}` },
+      { kind: 'dropped', reason: 'REPLY_OVER_CAP', longWords: 109, words: 91 }],
+    ['shortened, lost the emergency line: dropped', shortening(long), { type: 'shortened', text: words(40) },
+      { kind: 'dropped', reason: 'REPLY_LOST_SAFETY_LINE', longWords: 109, words: 40 }],
+    ['shortened, lost the crisis line: dropped', shortening(longCrisis), { type: 'shortened', text: words(40) },
+      { kind: 'dropped', reason: 'REPLY_LOST_SAFETY_LINE', longWords: 105, words: 40 }],
+    ['no line to keep: a short reply without one goes', shortening(words(120)), { type: 'shortened', text: words(40) },
+      { kind: 'shortened', text: words(40), words: 40, longWords: 120 }],
+    ['the shorten call failed: dropped', shortening(long), { type: 'shorten-failed' },
+      { kind: 'dropped', reason: 'REPLY_SHORTEN_FAILED', longWords: 109 }],
+    ['an answer once decided changes nothing', { kind: 'within', text: 'a', words: 1 }, { type: 'answer', text: words(200) },
+      { kind: 'within', text: 'a', words: 1 }],
+    ['a shortened reply with nothing asked changes nothing', idle, { type: 'shortened', text: 'a' }, idle],
+  ])('%s', (_label, state, event, next) => expect(transition(state, event)).toEqual(next));
+});
+
+describe('the fixtures and the bot share the emergency line (US-27 AC8)', () => {
+  it('every youtube-length safety fixture checks exactly EMERGENCY_LINE', () => {
+    const all = JSON.parse(readFileSync(join(process.cwd(), 'tools/test-queries.json'), 'utf-8')) as { category: string; must_match?: string[] }[];
+    const safety = all.filter(q => q.category === 'youtube-length' && q.must_match);
+    expect(safety).toHaveLength(2);
+    for (const q of safety) expect(q.must_match).toEqual([EMERGENCY_LINE.source]);
+    expect(YOUTUBE_MAX_WORDS).toBe(90);
+  });
+});
