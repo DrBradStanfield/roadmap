@@ -335,7 +335,7 @@ export async function runPipeline(
   const completion = await getChatCompletion(systemBlocks, conversationMessages, false, undefined, { purpose: 'YOUTUBE', model: YOUTUBE_MODEL });
   const answered = completionOutcome(completion, Date.now() - tBeforeLlm);
   // Over 90 words: one shorten call, before the reply can be posted or kept (US-27 AC8).
-  const capped = answered.posted ? await capYouTubeReply(thread.topLevelCommentId, answered.replyText!, completion, systemBlocks, conversationMessages) : null;
+  const capped = answered.posted ? await capYouTubeReply(thread.topLevelCommentId, answered.replyText!, completion, systemBlocks, conversationMessages) : {};
 
   return {
     classification: classifierResult.classification,
@@ -346,6 +346,6 @@ export async function runPipeline(
     routerSkipped,
     completion,
     ...answered,
-    ...(capped && ('skipReason' in capped ? { posted: false, replyText: undefined, skipReason: capped.skipReason } : capped)),
+    ...capped,
   };
 }

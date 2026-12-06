@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EMERGENCY_LINE, YOUTUBE_MAX_WORDS, replyWords, transition, type ReplyLength, type ReplyLengthEvent } from './youtube-reply-length';
+import { EMERGENCY_LINE, YOUTUBE_MAX_WORDS, replyWords, shortenEvent, startReplyLength, transition, type ReplyLength, type ReplyLengthEvent } from './youtube-reply-length';
 
 const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
 const EMERGENCY = 'Call your local emergency number now: 111 in NZ.'; // 9 words
@@ -22,17 +22,26 @@ describe('replyWords: the one word count (US-27 AC8)', () => {
   ])('%s', (_label, text, n) => expect(replyWords(text)).toBe(n));
 });
 
+describe('startReplyLength and shortenEvent (US-27 AC8)', () => {
+  it.each<[string, string, ReplyLength]>([
+    ['within the cap: goes as written', words(90), { kind: 'within', text: words(90), words: 90 }],
+    ['over the cap: asks once to shorten', words(91), { kind: 'shortening', long: words(91), words: 91 }],
+  ])('%s', (_label, text, state) => expect(startReplyLength(text)).toEqual(state));
+
+  it.each<[string, string | null, ReplyLengthEvent]>([
+    ['a reply, trimmed', '  short reply \n', { type: 'shortened', text: 'short reply' }],
+    ['a failed or refused call', null, { type: 'shorten-failed' }],
+    ['empty', '  ', { type: 'shorten-failed' }],
+    ['SKIP_NO_REPLY', 'SKIP_NO_REPLY', { type: 'shorten-failed' }],
+  ])('%s', (_label, text, event) => expect(shortenEvent(text)).toEqual(event));
+});
+
 describe('transition: the length step (US-27 AC8)', () => {
-  const idle: ReplyLength = { kind: 'idle' };
   const shortening = (long: string): ReplyLength => ({ kind: 'shortening', long, words: replyWords(long) });
   const long = `${EMERGENCY} ${words(100)}`;
   const longCrisis = `${CRISIS} ${words(100)}`;
 
   it.each<[string, ReplyLength, ReplyLengthEvent, ReplyLength]>([
-    ['within the cap: goes as written', idle, { type: 'answer', text: words(90) },
-      { kind: 'within', text: words(90), words: 90 }],
-    ['over the cap: asks once to shorten', idle, { type: 'answer', text: words(91) },
-      { kind: 'shortening', long: words(91), words: 91 }],
     ['shortened within the cap, line kept: goes', shortening(long), { type: 'shortened', text: `${EMERGENCY} ${words(60)}` },
       { kind: 'shortened', text: `${EMERGENCY} ${words(60)}`, words: 69, longWords: 109 }],
     ['shortened but still over: dropped', shortening(long), { type: 'shortened', text: `${EMERGENCY} ${words(82)}` },
@@ -45,9 +54,10 @@ describe('transition: the length step (US-27 AC8)', () => {
       { kind: 'shortened', text: words(40), words: 40, longWords: 120 }],
     ['the shorten call failed: dropped', shortening(long), { type: 'shorten-failed' },
       { kind: 'dropped', reason: 'REPLY_SHORTEN_FAILED', longWords: 109 }],
-    ['an answer once decided changes nothing', { kind: 'within', text: 'a', words: 1 }, { type: 'answer', text: words(200) },
+    ['a shortened reply with nothing asked changes nothing', { kind: 'within', text: 'a', words: 1 }, { type: 'shortened', text: words(200) },
       { kind: 'within', text: 'a', words: 1 }],
-    ['a shortened reply with nothing asked changes nothing', idle, { type: 'shortened', text: 'a' }, idle],
+    ['an emergency line in capitals still counts', shortening(`CALL 911 NOW. ${words(100)}`), { type: 'shortened', text: `Call 911 now. ${words(20)}` },
+      { kind: 'shortened', text: `Call 911 now. ${words(20)}`, words: 23, longWords: 103 }],
   ])('%s', (_label, state, event, next) => expect(transition(state, event)).toEqual(next));
 });
 

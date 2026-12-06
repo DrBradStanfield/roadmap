@@ -62,6 +62,8 @@ describe('US-27 AC8: one shorten call for a reply over 90 words', () => {
     expect(outcome).toMatchObject({ posted: true, replyText: short });
     // persistYouTubeTurn stores completion.content as posted: it must be the short one.
     expect(outcome.completion?.content.trim()).toBe(short);
+    // ...and it carries both calls' tokens, so the stored cost is the whole turn's.
+    expect(outcome.completion?.usage).toMatchObject({ inputTokens: 2, outputTokens: 2 });
   });
 
   it.each<[string, Array<string | Error>, string]>([
@@ -85,8 +87,8 @@ describe('US-27 AC8: one shorten call for a reply over 90 words', () => {
     const long = `${EMERGENCY} ${words(120)}`;
     const second = `${EMERGENCY} ${words(95)}`;
     await run(long, second);
-    const drops = capture.mock.calls.filter(c => c[0] === 'YouTube bot: reply dropped, over the word cap');
-    expect(drops).toEqual([['YouTube bot: reply dropped, over the word cap', {
+    const drops = capture.mock.calls.filter(c => c[0] === 'YouTube bot: reply dropped at the 90-word check');
+    expect(drops).toEqual([['YouTube bot: reply dropped at the 90-word check', {
       level: 'warning', tags: { feature: 'youtube-bot', subsystem: 'reply-length', platform: 'youtube' },
       extra: { threadId: 't1', reason: 'REPLY_OVER_CAP', firstWords: 129, shortenedWords: 104 },
     }]]);
@@ -95,7 +97,7 @@ describe('US-27 AC8: one shorten call for a reply over 90 words', () => {
     capture.mockClear();
     await run(words(30));
     await run(words(120), words(40));
-    expect(capture.mock.calls.filter(c => c[0] === 'YouTube bot: reply dropped, over the word cap')).toHaveLength(0);
+    expect(capture.mock.calls.filter(c => c[0] === 'YouTube bot: reply dropped at the 90-word check')).toHaveLength(0);
   });
 
   it('the tick log counts the outcomes, with no text in it', async () => {

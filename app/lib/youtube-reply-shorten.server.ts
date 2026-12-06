@@ -6,13 +6,14 @@
  * ends as done with the reason. Never cut in code. Only the YouTube pipeline imports this.
  */
 import * as Sentry from '@sentry/react-router';
-import { getChatCompletion } from './chat.server';
+import { addUsage, getChatCompletion } from './chat.server';
 import type { ChatCompletionResult } from './chat-completion-result.server';
 import { YOUTUBE_MODEL } from '../../packages/health-core/src/models';
-import { SHORTEN_INSTRUCTION, transition, type ReplyLength } from './youtube-reply-length';
+import { SHORTEN_INSTRUCTION, shortenEvent, startReplyLength, transition, type ReplyLength } from './youtube-reply-length';
 
 type SystemBlocks = Parameters<typeof getChatCompletion>[0];
 type Messages = Parameters<typeof getChatCompletion>[1];
+export type CappedReply = { posted: true; replyText: string; completion: ChatCompletionResult } | { posted: false; replyText: undefined; skipReason: string };
 
 /** This tick's length outcomes, by kind or drop reason: counts only, never text. */
 const tickCounts = new Map<string, number>();
@@ -24,37 +25,39 @@ export function logTickReplyLength(): void {
   tickCounts.clear();
 }
 
+function count(state: ReplyLength): void {
+  const key = state.kind === 'dropped' ? state.reason : state.kind;
+  tickCounts.set(key, (tickCounts.get(key) ?? 0) + 1);
+}
+
 /**
- * The reply to post (the first, or its shortened form, with the completion that wrote it) or the drop
- * reason. A failed or refused shorten call, an empty one or SKIP_NO_REPLY is a failed shorten.
+ * The reply to post, or why none posts. A shortened reply carries the second call's text and both calls'
+ * usage, so the stored row is what posted and what it cost.
  */
 export async function capYouTubeReply(
   threadId: string, replyText: string, completion: ChatCompletionResult, systemBlocks: SystemBlocks, messages: Messages,
-): Promise<{ replyText: string; completion: ChatCompletionResult } | { skipReason: string }> {
-  let state: ReplyLength = transition({ kind: 'idle' }, { type: 'answer', text: replyText });
-  let second: ChatCompletionResult | null = null;
+): Promise<CappedReply> {
+  let state = startReplyLength(replyText);
   if (state.kind === 'shortening') {
+    let second: ChatCompletionResult | null = null;
     try {
       second = await getChatCompletion(systemBlocks, [...messages, { role: 'assistant', content: replyText }, { role: 'user', content: SHORTEN_INSTRUCTION }],
         false, undefined, { purpose: 'YOUTUBE', model: YOUTUBE_MODEL });
-      const text = second.content.trim();
-      const failed = second.isFallback || second.isRefusal || !text || text === 'SKIP_NO_REPLY';
-      state = transition(state, failed ? { type: 'shorten-failed' } : { type: 'shortened', text });
-    } catch {
-      state = transition(state, { type: 'shorten-failed' });
+    } catch { /* a thrown call is a failed shorten */ }
+    state = transition(state, shortenEvent(second && !second.isFallback && !second.isRefusal ? second.content : null));
+    if (state.kind === 'shortened') {
+      count(state);
+      return { posted: true, replyText: state.text, completion: { ...second!, content: state.text, usage: addUsage(completion.usage, second!.usage) } };
     }
   }
-  const key = state.kind === 'dropped' ? state.reason : state.kind;
-  tickCounts.set(key, (tickCounts.get(key) ?? 0) + 1);
-  if (state.kind === 'within') return { replyText, completion };
-  if (state.kind === 'shortened') return { replyText: state.text, completion: second! };
+  count(state);
   if (state.kind === 'dropped') {
     // One warning per dropped reply: our thread id, the reason and the two counts, never any text.
-    Sentry.captureMessage('YouTube bot: reply dropped, over the word cap', {
+    Sentry.captureMessage('YouTube bot: reply dropped at the 90-word check', {
       level: 'warning', tags: { feature: 'youtube-bot', subsystem: 'reply-length', platform: 'youtube' },
       extra: { threadId, reason: state.reason, firstWords: state.longWords, shortenedWords: state.words ?? null },
     });
-    return { skipReason: state.reason };
+    return { posted: false, replyText: undefined, skipReason: state.reason };
   }
-  throw new Error(`reply length ended in ${state.kind}`);
+  return { posted: true, replyText, completion };
 }

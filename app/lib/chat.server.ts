@@ -259,7 +259,7 @@ export const SUBSCRIPTION_TOOL_ONLY_ACK = 'Here is the change for you to confirm
 /** Shown while the second call of a run_roadmap round runs (US-15 AC33). The widget clears the text streamed before any status line (AC38), so the first call's preamble goes. */
 export const ROADMAP_STATUS = 'Running your numbers through the roadmap';
 
-const addUsage = (a: AnthropicUsage, b: AnthropicUsage): AnthropicUsage => ({
+export const addUsage = (a: AnthropicUsage, b: AnthropicUsage): AnthropicUsage => ({
   inputTokens: a.inputTokens + b.inputTokens,
   outputTokens: a.outputTokens + b.outputTokens,
   cacheCreationTokens: a.cacheCreationTokens + b.cacheCreationTokens,

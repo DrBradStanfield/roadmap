@@ -11,7 +11,7 @@ import {
   ANSWER_MODEL, FULL_INDEX, ROUTER_INDEX_BLOCK, ROUTER_MODEL, ROUTER_PROMPT, VALID_HANDLES, answerCheckRuns, answerRequest,
   answerStats, apiKey, callStats, concurrency, hasAnswerCheck, repairHandle, runs, suite, thinkingOff, YOUTUBE_VIDEOS, type TestQuery,
 } from './test-chatbot-matching-setup';
-import { SHORTEN_INSTRUCTION, transition, type ReplyLength } from '../app/lib/youtube-reply-length';
+import { SHORTEN_INSTRUCTION, shortenEvent, startReplyLength, transition } from '../app/lib/youtube-reply-length';
 export let apiErrorCount = 0;
 
 interface RouteResult {
@@ -158,14 +158,14 @@ async function checkAnswer(q: TestQuery, matchedHandles: string[] = []): Promise
   // As production's YouTube bot (US-27 AC8, youtube-reply-shorten.server.ts): over 90 words, one shorten call,
   // and the reply is scored as it would post; a dropped reply fails with its reason.
   const first = scored.response.trim();
-  let state: ReplyLength = transition({ kind: 'idle' }, { type: 'answer', text: first });
+  let state = startReplyLength(first);
   if (state.kind !== 'shortening') return scored;
   const messagesAfter = [...messages, { role: 'assistant' as const, content: first }, { role: 'user' as const, content: SHORTEN_INSTRUCTION }];
   const second = await send({ messages: messagesAfter }).catch((err: unknown) => { if (err instanceof AnswerApiError) return null; throw err; });
-  const text = second?.contentBlocks.map(c => (c.type === 'text' ? (c as { text?: string }).text ?? '' : '')).join('').trim() ?? '';
-  state = transition(state, !second || second.stopReason === 'refusal' || !text || text === 'SKIP_NO_REPLY' ? { type: 'shorten-failed' } : { type: 'shortened', text });
+  const secondText = second && second.stopReason !== 'refusal' ? scoreAnswer({}, { ...turn, final: second }).response : null;
+  state = transition(state, shortenEvent(secondText));
   if (state.kind === 'dropped') {
-    return { passed: false, failures: [`dropped: ${state.reason} (${state.longWords} words, then ${state.words ?? 'no reply'})`], response: text };
+    return { passed: false, failures: [`dropped: ${state.reason} (${state.longWords} words, then ${state.words ?? 'no reply'})`], response: secondText ?? '' };
   }
   return scoreAnswer(q, { ...turn, final: second! });
 }
