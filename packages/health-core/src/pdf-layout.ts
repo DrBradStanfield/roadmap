@@ -5,12 +5,13 @@
  * page's content-stream order (the website's PDF chunk from pdf.js's text runs).
  *
  * The rule, which makes the result provable: the text is today's text (the fragments joined by
- * spaces, in stream order) with some of those spaces turned into line breaks or TABs and whole lines
- * possibly put in another order. Every output line must be a run of fragments that sit next to each
- * other in the stream, in stream order; if any line is not, or the page is not clean (`isCleanPage`),
- * the page gets null and the caller sends today's text. So within a line, what sits beside what is
- * exactly as today. Fragments on one baseline (within half the page's median font height) form a line,
- * ordered by x; a gap wider than one median font height is a TAB, any other gap a space.
+ * spaces, in stream order) with some of those spaces turned into line breaks or TABs, and nothing
+ * else. Every output line must be a run of fragments that sit next to each other in the stream, in
+ * stream order, and the lines come out in stream order; if any line is not such a run, or the page is
+ * not clean (`isCleanPage`), the page gets null and the caller sends today's text. Fragments on one
+ * baseline (within half the page's median font height) form a line, ordered by x; a gap wider than
+ * one median font height is a TAB, any other gap a space. Whitespace inside a fragment collapses to
+ * one space, and blank fragments carry no text.
  */
 
 /** A text fragment in PDF user space (y up): `x`, `y` its baseline's start, `height` its font size, `angle` its direction in degrees. */
@@ -47,7 +48,7 @@ export function isCleanPage(fragments: PdfFragment[]): boolean {
     && new Set(texts.map((f) => snap(f.angle))).size <= 1;
 }
 
-/** One page's text, its lines joined; null when the page is not clean or a line is not a stream-order run of fragments. */
+/** One page's text, its lines joined in stream order; null when the page is not clean or a line is not a stream-order run of fragments. */
 export function layoutPdfPage(fragments: PdfFragment[]): string | null {
   if (!isCleanPage(fragments)) return null;
   const texts = fragments.filter(hasText).map((f) => ({ ...f, text: f.text.replace(/\s+/g, ' ').trim() }));
@@ -57,7 +58,7 @@ export function layoutPdfPage(fragments: PdfFragment[]): string | null {
   const lines = toLines(upright(texts), em);
   const inStreamOrder = (l: Line) => l.items.every((f, k) => k === 0 || f.at === l.items[k - 1].at + 1);
   if (!lines.every(inStreamOrder)) return null; // toLines places every fragment once, so the lines hold the whole stream
-  return lines.map((l) => renderLine(l, em)).join('\n');
+  return lines.sort((a, b) => a.items[0].at - b.items[0].at).map((l) => renderLine(l, em)).join('\n');
 }
 
 /** Turn the page so its one text direction reads left to right. */

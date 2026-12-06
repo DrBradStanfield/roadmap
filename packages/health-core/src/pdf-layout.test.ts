@@ -183,6 +183,47 @@ describe('US-12 AC35: the text is today\'s text with breaks, TABs and lines reor
   });
 });
 
+describe('US-12 AC35: lines come out in stream order, so the text is today\'s with some spaces made TABs or breaks', () => {
+  it('A: a value set 0.7 em above its name keeps stream order, never the value first', () => {
+    const fragments = [['Sodium', '140'], ['Potassium', '4.1'], ['Chloride', '104']].flatMap(([n, v], i) => [run(n, 40, 700 - 14 * i), run(v, 160, 700 - 14 * i + 7)]);
+    expect(layoutPdfPage(fragments)).toBe('Sodium\n140\nPotassium\n4.1\nChloride\n104');
+  });
+  it('B: side panels with unaligned baselines, stored one after the other: the left rows, the heading, then the right rows', () => {
+    const left = [['Sodium', '139'], ['Potassium', '4.1'], ['Urea', '5.6']].flatMap(([n, v], i) => [run(n, 40, 700 - 16 * i), run(v, 140, 700 - 16 * i)]);
+    const right = [['Sodium', '131'], ['Potassium', '5.9'], ['Urea', '9.9']].flatMap(([n, v], i) => [run(n, 320, 692 - 16 * i), run(v, 420, 692 - 16 * i)]);
+    expect(layoutPdfPage([...left, run('Collected 01/02/2019', 320, 708), ...right]))
+      .toBe('Sodium\t139\nPotassium\t4.1\nUrea\t5.6\nCollected 01/02/2019\nSodium\t131\nPotassium\t5.9\nUrea\t9.9');
+  });
+  it('C: a trailing raised mark (1.73 m with a raised 2) stays after its row', () => {
+    const fragments = [run('eGFR', 40, 700), run('>90', 160, 700), { ...run('mL/min/1.73 m', 230, 700), width: 65 }, { ...run('2', 295, 703.5, 6), width: 3 }, run('Creatinine', 40, 686), run('74', 160, 686)];
+    expect(layoutPdfPage(fragments)).toBe('eGFR\t>90\tmL/min/1.73 m 2\nCreatinine\t74');
+  });
+  it('C: a two-line test name with its value centred between the lines keeps stream order', () => {
+    const fragments = [run('Vitamin D', 40, 700), run('(25-OH)', 40, 688), run('72', 160, 694), run('Ferritin', 40, 670), run('140', 160, 670)];
+    expect(layoutPdfPage(fragments)).toBe('Vitamin D\n(25-OH)\n72\nFerritin\t140');
+  });
+  it('D: every laid-out page, TABs and breaks read as spaces, is exactly today\'s text, with no re-sort', () => {
+    const rand = seeded(37);
+    let accepted = 0;
+    for (let page = 0; page < 600; page++) {
+      const perRow = 1 + Math.floor(rand() * 6);
+      const fragments = Array.from({ length: 1 + Math.floor(rand() * 30) }, (_, i): PdfFragment => {
+        const height = [6, 8, 10, 12][Math.floor(rand() * 4)];
+        const text = ['Na', '140', 'mmol/L', '10', '9', 'x  y'][Math.floor(rand() * 6)];
+        const [x, y] = page % 2
+          ? [rand() * 500, rand() * 800]
+          : [40 + (i % perRow) * 70 + rand() * 4, 700 - Math.floor(i / perRow) * 14 + (rand() - 0.5) * 12];
+        return { text, x, y, width: text.length * height * 0.5, height, angle: [0, 90, 180, 270][page % 4] };
+      });
+      const text = layoutPdfPage(fragments);
+      if (text === null) continue;
+      accepted++;
+      expect(text.replace(/[\t\n]/g, ' '), `page ${page}`).toBe(fragments.map((f) => f.text.replace(/\s+/g, ' ').trim()).join(' '));
+    }
+    expect(accepted).toBeGreaterThan(100);
+  });
+});
+
 describe('US-12 AC35: the lab prompt says how TAB lines read (the owner\'s words, 2026-12-07)', () => {
   const sentence = "Where a text page holds TABs, each line is one printed row and a TAB separates columns; a column's header may be printed above the first row or on an earlier page.";
   it.each(['full', 'metadata'] as const)('%s: once, its own unnumbered line right after the last rule, the earlier sentence gone', (mode) => {
