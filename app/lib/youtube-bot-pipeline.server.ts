@@ -124,8 +124,9 @@ export function assessThreadFollowUp(p: {
 
   if (channelReplies.some(r => !p.botPostedIds.has(r.id))) return { skip: 'brad-engaged' };
   if (channelReplies.length === 0) return { skip: 'no-bot-reply-visible' };
-  // A follow-up the bot answered counts toward the cap even before its reply shows in the list.
-  const answered = p.replies.filter(r => p.claims.get(r.id) === 'posted').length;
+  // A follow-up the bot answered, or owes an answer kept after an account-wide refusal (issue 2328), counts
+  // toward the cap even before its reply shows in the list.
+  const answered = p.replies.filter(r => { const c = p.claims.get(r.id); return c === 'posted' || c === 'owed'; }).length;
   if (Math.max(channelReplies.length, 1 + answered) >= MAX_CHANNEL_REPLIES_PER_THREAD) return { skip: 'thread-cap' };
   // Every claim on a reply is one model run, finished or running, so one viewer cannot buy unlimited runs.
   if (p.claims.size >= MAX_FOLLOWUP_EVALUATIONS_PER_THREAD) return { skip: 'thread-evaluations-cap' };

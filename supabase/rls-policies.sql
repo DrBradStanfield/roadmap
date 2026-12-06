@@ -581,6 +581,8 @@ NOTIFY pgrst, 'reload schema';
 -- (b) skipped comments — the comment_id for dedup (a finished follow-up also
 --     its classification, US-15 AC68), deleted 8 days after the
 --     claim (app/lib/youtube-bot-store.server.ts cleanupSkippedRows, US-15 AC68).
+--     A skipped row with a reply_text is an answer Google refused for the whole
+--     account, kept for a later tick to post (US-27 AC6; states: youtube-bot-claim.ts).
 --
 -- Race-safe via UNIQUE on youtube_comment_id: the bot INSERTs a claim row
 -- (posted=FALSE) before running the LLM pipeline; if another Fly machine

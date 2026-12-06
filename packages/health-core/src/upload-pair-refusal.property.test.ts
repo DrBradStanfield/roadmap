@@ -7,7 +7,8 @@
  *   selected there is outside the bounds written below, or the selected halves are the wrong way up.
  * - O2: a day that held no half holds both or neither after the Save (US-02 AC16).
  * - O3 (review R7): every row the list said saves is written, as many as are written, and no row it showed refused is.
- * - O4: a row the list shows refused for a reason its number does not show, not a copy, has the same words on the phone.
+ * - O4: a row the list shows refused for a reason its number does not show, a copy included (owner, 2026-12-07), has the
+ *   same words on the phone. Mutation: `!v.copy` restored on the view row's `error` (upload-view.ts) fails O4.
  * Mutation: the pair rule in classifyImportValues skipped (import-review.ts, `return false` at the top of `leftOut`)
  * fails O1 on seed 54. Synthetic values only.
  */
@@ -128,12 +129,12 @@ describe('US-13 AC27: no Save writes half a blood pressure whose other half was 
       const review = uploadReview(s, record, NOW);
       const view = uploadView(s, record, NOW, review, false);
       const list = uploadList(s, record, NOW, review, () => 'si');
-      // O4: a row the list shows refused for a reason its number does not show, not a copy, says the same on the phone.
+      // O4: a row the list shows refused for a reason its number does not show, a copy included (owner, 2026-12-07), says
+      // the same on the phone.
       const phone = new Map(view.sections.flatMap((x) => (x.kind === 'unsure' ? x.rows : [])).map((r) => [`${r.fileId}:${r.ref}`, r.error]));
-      const copied = new Set(review.classification.values.filter((v) => v.copy).map((v) => `${review.labFiles[v.file].fileId}:${v.ref}`));
       for (const c of candidates(review, s)) {
         const key = `${c.fileId}:${c.ref}`;
-        if (!c.refused || c.fault?.kind !== 'refused' || copied.has(key)) continue;
+        if (!c.refused || c.fault?.kind !== 'refused') continue;
         expect(phone.get(key), `O4 seed ${seed}: ${key}`).toBe(list.rows.find((r) => r.key === key)!.error);
       }
       if (!view.save.enabled) continue;

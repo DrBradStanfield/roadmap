@@ -13,6 +13,7 @@ vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessa
 vi.mock('./supabase-client.server', () => ({ supabaseAdmin: {} }));
 
 import { assessThreadFollowUp, filterThread } from './youtube-bot-pipeline.server';
+import type { FollowUpClaim } from './youtube-bot-store.server';
 import { buildYouTubePlatformContext } from './youtube-context';
 import type { YouTubeReply } from './youtube-bot-api.server';
 
@@ -40,12 +41,14 @@ describe('US-15 AC56: a short crisis follow-up reaches the pipeline', () => {
 
   it('US-15 AC68: a crisis after a reply the bot already handled is seen; one still running holds the thread', () => {
     const replies = [bot, viewer('r1', 'thanks doc, really useful video', minutesAgo(90)), viewer('r2', 'now I have chest pain', minutesAgo(30))];
-    const at = (claims: Map<string, 'running' | 'done' | 'posted'>) => assessThreadFollowUp({
+    const at = (claims: Map<string, FollowUpClaim>) => assessThreadFollowUp({
       replies, botPostedIds: new Set(['bot1']), channelId: CHANNEL, originalAuthor: 'Viewer', channelHandle: null, claims,
     });
     expect(at(new Map([['r1', 'done']]))).toEqual({ candidate: expect.objectContaining({ id: 'r2' }) });
     expect(at(new Map([['r1', 'running']]))).toEqual({ skip: 'claim-running' });
     expect(at(new Map([['r1', 'posted']]))).toEqual({ skip: 'thread-cap' }); // its answer is not listed yet
+    // Issue 2328: an answer kept after an account-wide refusal will be posted, so it is the thread's follow-up.
+    expect(at(new Map([['r1', 'owed']]))).toEqual({ skip: 'thread-cap' });
     expect(at(new Map([['r1', 'done'], ['r2', 'done']]))).toEqual({ skip: 'followups-handled' });
     // Cost bound: three evaluations on the thread, of any outcome, and the next addressed reply is not run.
     expect(at(new Map([['r0', 'done'], ['r1', 'done'], ['rx', 'done']]))).toEqual({ skip: 'thread-evaluations-cap' });
