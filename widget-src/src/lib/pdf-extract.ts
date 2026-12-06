@@ -27,7 +27,7 @@ export interface PdfReadRules {
   /** A text page's characters, its label included (AC13). */
   maxPageChars: number;
   cutText: (text: string, max: number) => string;
-  /** A text page's lines, rows and columns kept; null for a page it cannot lay out without loss (AC35). */
+  /** A text page's lines, rows and columns kept; null when it cannot keep today's order within each line (AC35). */
   layoutPage: (fragments: PdfFragment[]) => string | null;
 }
 
@@ -80,12 +80,12 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars,
     const page = await pdf.getPage(i);
 
     // Try text extraction first. Text or scan is decided on the runs joined by spaces, as before AC35,
-    // and a page the layout cannot keep lossless is sent as that joined text.
+    // and it is sent as that joined text whenever the layout gives none (AC35).
     const runs = (await page.getTextContent()).items as TextRun[];
     const joined = runs.map(run => run.str || '').join(' ').trim();
     if (joined.length > TEXT_THRESHOLD) {
       const fragments = fragmentsOf(runs);
-      const text = (fragments && layoutPage(fragments)) ?? joined;
+      const text = (fragments && layoutPage(fragments)) || joined;
       const label = `[Page ${i}/${pdf.numPages}]\n`;
       const kept = cutText(text, maxPageChars - label.length);
       cut ||= kept.length < text.length;

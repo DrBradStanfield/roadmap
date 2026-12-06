@@ -1,8 +1,8 @@
 /**
  * US-12 AC13: a PDF page's text past the server's text-page cap is cut at a
  * space and marked truncated, so one dense page never fails a whole batch.
- * US-12 AC35: the text sent keeps the page's rows and columns, and loses nothing: a page the
- * layout cannot keep lossless goes as the old joined text.
+ * US-12 AC35: the text sent keeps the page's rows and columns; a page the layout cannot keep in
+ * today's order within each line goes as the old joined text.
  * pdf.js is faked: only getTextContent matters for a text page.
  */
 import { describe, it, expect, vi } from 'vitest';
@@ -67,8 +67,10 @@ describe('US-12 AC13: extractFromPdf cuts a page past the text-page cap', () => 
     { name: 'a text layer leaning 1.5° (an OCR\'d scan)', runs: SKEWED },
     { name: 'a portrait header above a table turned 90°', runs: [at('Patient: Jane Example DOB 01/01/1960', 40, 780), ...Array.from({ length: 4 }, (_, i) => [lean('Haemoglobin', 100 + 14 * i, 100, 90), lean(String(130 + i), 100 + 14 * i, 300, 90)]).flat()] },
     { name: 'a run with no width', runs: [at('Sodium', 40, 700), { ...at('140', 200, 700), width: 0 }, at('mmol/L', 260, 700), at('135 - 145', 330, 700), at('reference interval for adults', 420, 700)] },
+    { name: 'a table stored column by column', runs: [['Test', 'Haemoglobin', 'Sodium', 'Potassium'], ['Result', '128', '139', '4.1'], ['Units', 'g/L', 'mmol/L', 'mmol/L']].flatMap((col, k) => col.map((c, i) => at(c, 72 + 130 * k, 700 - 14 * i))) },
+    { name: 'a value set 0.7 em below its name', runs: [['Sodium', '140'], ['Potassium', '4.1'], ['Chloride', '104'], ['Urea', '5.2'], ['Creatinine', '88']].flatMap(([n, v], i) => [at(n, 40, 700 - 12 * i), at(v, 160, 700 - 12 * i - 7)]) },
     { name: 'a run with text and no transform', runs: [at('Ferritin', 72, 700), { str: 'unplaced text with no transform at all' }, at('85 ug/L (30 - 400)', 200, 700)] },
-  ])('sends the old joined text when the page is not clean: $name (AC35)', async ({ runs }) => {
+  ])('sends the old joined text, byte for byte, when the layout cannot keep today\'s order: $name (AC35)', async ({ runs }) => {
     doc.pages = [runs];
     expect((await extractFromPdf(new File([], 'u.pdf'))).pages).toEqual([{ type: 'text', content: `[Page 1/1]\n${runs.map(r => r.str).join(' ').trim()}` }]);
   });
