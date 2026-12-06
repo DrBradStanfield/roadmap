@@ -321,9 +321,10 @@ describe('bridge contract (US-25 AC18)', () => {
   // envelope, and each contract door's wire and its answers' types are hashed.
   // Moved 2026-12-05 (US-25 AC51, I-10 step 4): documentSave and the settle doors answer it.
   // Moved 2026-12-05 (US-25 AC52, I-10 step 5a): cloudOpen, cloudRefresh, cloudFlush and cloudClose answer it.
-  it('the contract hashes to exactly the bridge id the app serves (a72f97e54019285a)', () => {
+  // Moved 2026-12-07 (US-25 AC53, I-10 step 5b): cloudErase answers it, the last door to move.
+  it('the contract hashes to exactly the bridge id the app serves (3b90ccc3e0a1b1ec)', () => {
     const bytes = readFileSync(join(__dirname, 'bridge-contract.json'));
-    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('a72f97e54019285a');
+    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('3b90ccc3e0a1b1ec');
     expect(contract.doors.screenJson.args).toEqual(['recordJson', 'nowIso', 'deviceId', 'unitsJson']);
     expect(optional.doors.screenJson.optionalArgs).toEqual(['isUS']);
   });

@@ -2,7 +2,7 @@
 // built bundle as JavaScriptCore runs it (cloud.test-helpers.ts `phone`): each resolves
 // {ok: true, value}, its value exact, or its failure, and never rejects. A cloud the door cannot
 // read is `cloud` with the reason Swift words (SyncProblem.swift), a fault `failed`; no cloud door
-// answers `refused`. cloudErase alone stays outside for step 5b: its text as before.
+// answers `refused`. US-25 AC53 (step 5b): cloudErase too, its answer as the value.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type * as z from '../../packages/health-core/src/zod';
@@ -100,12 +100,20 @@ describe('US-25 AC52: the cloud\'s Promise doors answer the envelope', () => {
     expect(await settled(doors, 'documentOriginal', 7)).toEqual(wrongType('documentOriginal', 'id'));
   });
 
-  it('cloudErase stays outside (step 5b): it resolves its text and a wrong-typed call rejects', async () => {
+  // US-25 AC53 (step 5b): cloudErase answers it too. An erase's outcome, a cloud it could not
+  // reach included, is its value, as its text was; only a fault is a failure.
+  it('cloudErase resolves its answer as the value; an unreachable cloud is still its answer; a fault is failed', async () => {
     const { doors, engine } = await cloud();
     await engine.cloudOpen('dropbox', 'ios-1', false, false);
-    const text = await (doors.cloudErase(null, NOW, () => '') as Promise<unknown>);
-    expect(typeof text).toBe('string');
-    expect(JSON.parse(text as string)).toMatchObject({ success: true, erased: true });
-    await expect(doors.cloudErase(null, 7) as Promise<unknown>).rejects.toThrow("cloudErase: nowIso is not the contract's type");
+    const erased = await settled(doors, 'cloudErase', null, NOW, () => '');
+    expect(erased).toEqual({ ok: true, value: expect.any(String) });
+    expect(JSON.parse((erased as { value: string }).value)).toMatchObject({ success: true, erased: true });
+    const offline = await cloud();
+    await offline.engine.cloudOpen('dropbox', 'ios-1', false, false);
+    offline.dropbox.online = false;
+    const unsent = await settled(offline.doors, 'cloudErase', null, NOW, () => '');
+    expect(unsent).toEqual({ ok: true, value: expect.any(String) });
+    expect(JSON.parse((unsent as { value: string }).value)).toMatchObject({ success: false, erased: false });
+    expect(await settled(doors, 'cloudErase', null, 7)).toEqual(wrongType('cloudErase', 'nowIso'));
   });
 });

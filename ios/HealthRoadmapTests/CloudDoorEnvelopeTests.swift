@@ -5,8 +5,8 @@ import XCTest
 /// cloudClose, documentOriginal, cloudEraseHeld) resolve the envelope. Swift reads a value through
 /// `call`'s reader, a cloud failure as `EngineError.cloud(reason)`, which SyncProblem and the
 /// document page word by reason, and never parses a fault's text. A Promise answer that is not
-/// text throws, so a missing value never reads as "same" or "none". cloudErase stays outside:
-/// its rejection is `callFailed`, never classed by its name.
+/// text throws, so a missing value never reads as "same" or "none". US-25 AC53 (step 5b): cloudErase
+/// too; a door that rejects anyway is `callFailed`, never classed by its name, and never hangs.
 final class CloudDoorEnvelopeTests: XCTestCase {
     /// The bundled engine, with `standIn` (JavaScript run after it) replacing doors on `HealthEngine`.
     private func engine(_ standIn: String = "") throws -> HealthEngine {
@@ -110,10 +110,32 @@ final class CloudDoorEnvelopeTests: XCTestCase {
         XCTAssertEqual(data, Data("%PDF".utf8))
     }
 
-    /// cloudErase, still outside the envelope, rejects with a plain Error: `callFailed` with its
-    /// message, whatever the error's name. Mutation: put back `EngineError.refusal`'s name check in
-    /// `settle`'s rejection handler, and a rejection named Refusal shows its text as words.
-    func testACloudEraseRejectionIsAFaultWhateverItsName_US25_AC52() async throws {
+    /// The bundled cloudErase resolves the envelope (US-25 AC53), and Swift reads its answer from it:
+    /// with no cloud open, the engine's own "not erased", nothing changed. A fault is `callFailed`, in
+    /// the same words DataEraser shows for any thrown erase. Mutations: drop cloudErase's `envelope`
+    /// flag (contract.ts, then rebuild the engine), and the raw door resolves text; in `settle`'s
+    /// fulfilled block pass `answer` to `read` without `answered`, and the erase throws, never an answer.
+    func testACloudErasesAnswerIsReadFromTheEnvelope_US25_AC53() async throws {
+        let engine = try engine()
+        let raw = try await engine.settleScript("HealthEngine.cloudErase(null, '2026-10-21T08:00:00.000Z').then((a) => a !== null && typeof a === 'object' && a.ok === true && typeof a.value === 'string' ? 'envelope' : typeof a)")
+        XCTAssertEqual(raw, "envelope")
+        let answer = try await engine.cloudErase(historyJSON: nil, now: .now) { _ in true }
+        XCTAssertFalse(answer.success)
+        XCTAssertFalse(answer.erased, "nothing erased with no cloud open")
+        XCTAssertEqual(answer.error, "Your cloud storage could not be reached, so nothing was deleted. Try again once it answers.")
+        let faulty = try self.engine(resolving("cloudErase", "{ kind: 'failed', ok: false, reason: 'engine-error', message: 'Error: a fault' }"))
+        let error = await fails { try await faulty.cloudErase(historyJSON: nil, now: .now) { _ in true } }
+        guard case HealthEngine.EngineError.callFailed(let message, .engineError)? = error else { return XCTFail(String(describing: error)) }
+        XCTAssertEqual(message, "Error: a fault")
+        XCTAssertEqual(error?.localizedDescription, "Something went wrong inside the app.")
+        XCTAssertEqual(SyncProblem(error!).kind, .unreachable)
+    }
+
+    /// No door rejects since AC53, but one that does is still a fault, `callFailed` with its message,
+    /// whatever the error's name, and Swift never waits on it (AC52's test, kept by AC53). Mutation: put
+    /// back `EngineError.refusal`'s name check in `settle`'s rejection handler, and a rejection named
+    /// Refusal shows its text as words.
+    func testARejectionIsAFaultWhateverItsName_US25_AC52() async throws {
         let engine = try engine("HealthEngine.cloudErase = function () { var e = new Error('a fault'); e.name = 'Refusal'; return Promise.reject(e); };")
         let error = await fails { try await engine.cloudErase(historyJSON: nil, now: .now) { _ in true } }
         guard case HealthEngine.EngineError.callFailed(let message, .engineError)? = error else { return XCTFail(String(describing: error)) }
