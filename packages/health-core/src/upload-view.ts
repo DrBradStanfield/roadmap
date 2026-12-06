@@ -256,15 +256,16 @@ const valueRow = (review: UploadReview, reads: Map<string, ReturnType<typeof rea
 const rowOf = (review: UploadReview, v: ClassifiedValue, refused = refusedRow(review)(v)) => ({
   fileId: review.labFiles[v.file].fileId, ref: v.ref, label: v.label,
   reasons: v.group === 'unsure' ? v.reasons : [],
-  // A copy of another reading has nothing to resolve: it shows only its own caption (`copy`), never a conflict line. A row
+  // A copy of another reading has nothing to resolve: it shows its own caption (`copy`), never a conflict line. A row
   // Save leaves out says why (`error`), never that it replaces, as the web's list says it (US-13 AC27).
   conflict: !v.copy && v.group === 'unsure' && v.reasons.includes('conflict') && !refused
     ? (replacingOf(review, v) ? UPLOAD_TEXT.replaces : IMPORT_REVIEW_TEXT.conflictKept) : null,
   ticked: review.labFiles[v.file].ticked.includes(v.ref),
   replaces: review.held.get(`${v.file}:${v.ref}`) ?? null,
   replacing: replacingOf(review, v),
-  // A copy shows its copy caption alone on the phone, never error words (owner's pin, 2026-11-21).
-  error: refused && !v.copy && v.refusal && 'measurement' in v.refusal ? v.refusal.measurement.message : null,
+  // A copy of a refused reading shows its winner's refusal beside its copy caption, as the web's list does (owner,
+  // 2026-12-07, reversing the pin of 2026-11-21 that showed the caption alone).
+  error: refused && v.refusal && 'measurement' in v.refusal ? v.refusal.measurement.message : null,
 });
 
 /** A copy is never written, so its Replace, if one was chosen, does nothing (`copy`). */
@@ -272,10 +273,11 @@ const replacingOf = (review: UploadReview, v: ClassifiedValue) => !v.copy && rev
 
 /**
  * A selected core value the write refuses shows the write's words on its row: sent, not written, and out of its range or
- * otherwise refused (a same-day loser is not an error). It blocks nothing: Save leaves it out (US-13 AC27).
+ * otherwise refused (a same-day loser is not an error). It blocks nothing: Save leaves it out (US-13 AC27). A copy's
+ * conflict is its winner's, refused under the winner's Replace (owner, 2026-12-07).
  */
 const refusedRow = (review: UploadReview) => (v: ClassifiedValue) => isCoreRef(v.ref) && v.sent && !v.writes
-  && (v.group === 'unsure' ? v.reasons.includes('outOfRange') && (!v.reasons.includes('conflict') || replacingOf(review, v)) : v.group === 'notSaved' && v.reason !== 'sameDay');
+  && (v.group === 'unsure' ? v.reasons.includes('outOfRange') && (!v.reasons.includes('conflict') || !!v.copy || replacingOf(review, v)) : v.group === 'notSaved' && v.reason !== 'sameDay');
 
 /** Each reason once, naming its tests, as "Not saved" names them in the review (NOT_SAVED_TEXT); then each own line once. */
 function refusedLines(refused: NonNullable<SaveOutcome['refused']>): string[] {
