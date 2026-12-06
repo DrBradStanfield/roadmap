@@ -176,6 +176,15 @@ describe('US-12 AC35: layoutPdfPage keeps rows and columns', () => {
     expect(isCleanPage(fragments)).toBe(false);
     expect(layoutPdfPage(fragments)).toBeNull();
   });
+  it('the separator, pinned: a copy drawn at the same x, nudged up, stays beside its original', () => {
+    expect(layoutPdfPage([run('Na', 0, 700), run('Na', 0, 700.3), run('140', 50, 700)])).toBe('Na Na\t140');
+  });
+  it('the separator, pinned: overlapping runs (a negative gap) get a space', () => {
+    expect(layoutPdfPage([run('Sodium', 40, 700), run('140', 60, 700)])).toBe('Sodium 140');
+  });
+  it('the separator, pinned: a stream predecessor to the right on the same printed line gets a break', () => {
+    expect(layoutPdfPage([run('140', 160, 700), run('Sodium', 40, 700)])).toBe('140\nSodium');
+  });
   it('a lean within 0.3° is clean', () => {
     expect(layoutPdfPage(skewed(0.2))).toBe('Sodium\t140\tmmol/L\nPotassium\t4.1\tmmol/L');
   });

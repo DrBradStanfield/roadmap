@@ -87,7 +87,7 @@ function toLines(placed: Placed[], em: number): Line[] {
       if (f.height > line.h) { line.h = f.height; line.base = f.y; }
     } else lines.push({ base: f.y, h: f.height, items: [f] });
   }
-  for (const l of lines) l.items.sort((a, b) => a.x - b.x);
+  for (const l of lines) l.items.sort((a, b) => a.x - b.x || a.at - b.at);
   return lines;
 }
 
