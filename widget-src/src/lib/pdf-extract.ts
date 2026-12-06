@@ -5,6 +5,7 @@
 import { WITH_RESOLVERS_PREFIX } from './promise-with-resolvers'; // must precede pdfjs-dist
 import * as pdfjsLib from 'pdfjs-dist';
 import workerCode from 'pdfjs-dist/build/pdf.worker.min.mjs?raw';
+import type { PdfFragment } from '@roadmap/health-core/pdf-layout';
 
 // Inline the pdf.js worker as a blob URL so it works from any CDN origin.
 // The ?raw import inlines the worker source at build time.
@@ -26,7 +27,17 @@ export interface PdfReadRules {
   /** A text page's characters, its label included (AC13). */
   maxPageChars: number;
   cutText: (text: string, max: number) => string;
+  /** A text page's lines, rows and columns kept, and the pages' text with repeated headers dropped (AC35). */
+  layoutPage: (fragments: PdfFragment[]) => string[];
+  dropRepeated: (pages: string[][]) => string[];
 }
+
+/** A pdf.js text run: transform [a, b, c, d, x, y] in PDF user space. */
+interface TextRun { str?: string; transform?: number[]; width?: number; height?: number }
+
+/** pdf.js's runs as positioned fragments; a run with no transform (marked content) has no text to place. */
+const fragmentsOf = (runs: TextRun[]): PdfFragment[] => runs.flatMap(({ str, transform: t, width, height }) =>
+  str && t ? [{ text: str, x: t[4], y: t[5], width: width ?? 0, height: height || Math.hypot(t[2], t[3]), angle: (Math.atan2(t[1], t[0]) * 180) / Math.PI }] : []);
 
 export interface PageContent {
   type: 'text' | 'image';
@@ -54,26 +65,20 @@ export async function extractFromPdf(file: File, rules: PdfReadRules, signal?: A
   }
 }
 
-async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars, cutText }: PdfReadRules): Promise<{ pages: PageContent[]; truncated: boolean }> {
+async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars, cutText, layoutPage, dropRepeated }: PdfReadRules): Promise<{ pages: PageContent[]; truncated: boolean }> {
   const pageCount = Math.min(pdf.numPages, maxPages);
   const pages: PageContent[] = [];
-  let cut = false;
+  /** Text pages' lines, joined once all are read, so a header repeated on each is kept once (AC35). */
+  const textPages: Array<{ at: number; label: string; lines: string[] }> = [];
 
   for (let i = 1; i <= pageCount; i++) {
     const page = await pdf.getPage(i);
 
-    // Try text extraction first
-    const textContent = await page.getTextContent();
-    const text = (textContent.items as Array<{ str?: string }>)
-      .map(item => item.str || '')
-      .join(' ')
-      .trim();
-
-    if (text.length > TEXT_THRESHOLD) {
-      const label = `[Page ${i}/${pdf.numPages}]\n`;
-      const kept = cutText(text, maxPageChars - label.length);
-      cut ||= kept.length < text.length;
-      pages.push({ type: 'text', content: label + kept });
+    // Try text extraction first. Text or scan is decided on the runs joined by spaces, as before AC35.
+    const runs = (await page.getTextContent()).items as TextRun[];
+    if (runs.map(run => run.str || '').join(' ').trim().length > TEXT_THRESHOLD) {
+      textPages.push({ at: pages.length, label: `[Page ${i}/${pdf.numPages}]\n`, lines: layoutPage(fragmentsOf(runs)) });
+      pages.push({ type: 'text', content: '' });
     } else {
       // Scanned page — render to canvas → JPEG
       const viewport = page.getViewport({ scale: renderScale(page.getViewport({ scale: 1 })) });
@@ -94,5 +99,12 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars,
     page.cleanup();
   }
 
+  let cut = false;
+  dropRepeated(textPages.map(p => p.lines)).forEach((text, k) => {
+    const { at, label } = textPages[k];
+    const kept = cutText(text, maxPageChars - label.length);
+    cut ||= kept.length < text.length;
+    pages[at] = { type: 'text', content: label + kept };
+  });
   return { pages, truncated: pdf.numPages > pageCount || cut };
 }

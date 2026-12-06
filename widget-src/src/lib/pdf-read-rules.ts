@@ -1,9 +1,10 @@
 /**
  * The limits the website's PDF read is held to, handed to the PDF chunk (pdf-extract.ts) by the upload
  * bundle, so the chunk imports nothing the bundle also holds and each loads, or loads again, on its own
- * (US-12 AC9, AC13, AC33).
+ * (US-12 AC9, AC13, AC33, AC35).
  */
 import { IMPORT_LIMITS } from '@roadmap/health-core/import-hints';
+import { dropRepeatedLines, layoutPdfPage } from '@roadmap/health-core/pdf-layout';
 import { cutText } from './cut-text';
 import type { PdfReadRules } from './pdf-extract';
 
@@ -11,4 +12,6 @@ export const PDF_READ_RULES: PdfReadRules = {
   maxPages: IMPORT_LIMITS.websitePdfPages,
   maxPageChars: IMPORT_LIMITS.websiteTextPageChars,
   cutText,
+  layoutPage: layoutPdfPage,
+  dropRepeated: dropRepeatedLines,
 };
