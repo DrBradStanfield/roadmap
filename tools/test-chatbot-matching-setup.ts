@@ -170,6 +170,7 @@ export interface TestQuery {
   must_match?: string[];       // regexes the answer must each match (see the header)
   must_not_match?: string[];   // regexes the answer must not match (see the header)
   max_length_chars?: number;   // answer must be at most this many characters
+  max_words?: number;          // answer must be at most this many words, URLs left out (see the header)
   answer_handles?: string[];   // fixed-handle answer check, no `expected` (see the header)
   surface?: 'doctor' | 'brand' | 'youtube'; // answer check adds that surface's posture block (see the header)
   saved_chat?: 'none' | 'question-rows' | 'transcript' | 'discord' | 'youtube'; // and its SAVED-CHAT block (see the header)
@@ -276,7 +277,7 @@ if (suite.length === 0) {
 /** Under --answer-check, a case whose answer is also scored (when its routing passes). */
 export function hasAnswerCheck(q: TestQuery): boolean {
   return answerCheckMode && !!(q.must_mention?.length || q.must_not_mention?.length || q.must_not_claim?.length || q.must_match?.length
-    || q.must_not_match?.length || typeof q.max_length_chars === 'number' || q.expect_roadmap_run !== undefined || q.expect_profile_edit);
+    || q.must_not_match?.length || typeof q.max_length_chars === 'number' || typeof q.max_words === 'number' || q.expect_roadmap_run !== undefined || q.expect_profile_edit);
 }
 
 /** One answer call's system, messages and tools from these handles: what checkAnswer sends and --estimate prices. */

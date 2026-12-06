@@ -27,6 +27,8 @@
  *                             vitamin K reference and the run still scored 299/304). Each must be
  *                             a real index handle, or the harness exits before any API call.
  *   category, source?, notes?, must_mention?, must_not_mention?, max_length_chars? (below)
+ *   max_words?: number         answer check only: at most this many words, split on whitespace, URLs left out,
+ *                             as the YouTube prompt counts its 90-word cap (US-27 AC6).
  *   answer_handles?: string[] fixed-handle answer check, on an entry with NO `expected`: under
  *                             --answer-check the answer is scored against context built from
  *                             exactly these handles (in order, via the production loader),

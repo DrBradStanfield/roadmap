@@ -22,7 +22,7 @@ Output exactly ONE word — nothing else, no punctuation, no quotes:
               pricing, shipping, vegan status, "what does Brad take". These
               are answered factually from the product knowledge — routing the
               clinical knowledge base isn't needed.
-  ACCOUNT   — order status, subscription, billing, account access
+  ACCOUNT   — order status, subscription, billing, discount codes, account access
   MEASUREMENT — the user is asking you to READ BACK, RESTATE or CORRECT their
               own already-recorded numbers. Those values are already in your
               context, so a knowledge-base lookup adds nothing.
