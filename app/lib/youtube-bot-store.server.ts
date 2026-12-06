@@ -4,6 +4,7 @@
  * each turn, and the recent threads scanned for follow-ups. Split out of
  * youtube-bot.server.ts (issue #429), which re-exports its public names.
  */
+import { randomInt } from 'node:crypto';
 import * as Sentry from '@sentry/react-router';
 import { supabaseAdmin } from './supabase-client.server';
 import { matchEventRow, answerRow } from './chat-persist.server';
@@ -117,16 +118,15 @@ function reportMark(step: string, commentId: string, error: { code?: unknown }):
  *  row still counts toward today's cap; at worst it also counts toward tomorrow's (17 minutes past midnight). */
 const TOKEN_SPREAD_US = 1e9;
 
-/** The posting mark's token, a posted_at to the microsecond: `now` plus a random draw in [0, 10^9) µs. */
-export function markToken(now: number, draw: number): string {
-  const us = Math.floor(draw * TOKEN_SPREAD_US);
+/** The posting mark's token, a posted_at to the microsecond: `now` plus `us`, a whole draw in [0, 10^9). */
+export function markToken(now: number, us: number): string {
   return new Date(now + Math.floor(us / 1000)).toISOString().replace('Z', `${String(us % 1000).padStart(3, '0')}Z`);
 }
 
 /** Marks a claimed comment as posting before the post: posted=true, its video and a token, no viewer text.
  *  Once marked, the row counts toward both caps and neither cleanup nor unclaim removes it. */
 export async function markPosting(commentId: string, claimRowId: number, videoId: string, from: Claim['kind']): Promise<PostingMark> {
-  const token = markToken(Date.now(), Math.random());
+  const token = markToken(Date.now(), randomInt(TOKEN_SPREAD_US));
   if (!supabaseAdmin) return { state: 'failed', token };
   const mark = supabaseAdmin
     .from('youtube_bot_log')

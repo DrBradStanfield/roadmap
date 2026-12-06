@@ -341,7 +341,9 @@ async function tick(): Promise<void> {
   try {
     posting = await postOwed(token, DAILY_REPLY_CAP - startingDailyCount, videoPostCounts, tally, posting);
   } catch (err) {
+    // Kept answers unknown ⇒ none may be passed over by a new model run: skip the tick, as a caps-read failure does.
     logTickError(err);
+    return;
   }
 
   for (const thread of posting.kind === 'open' ? threads : []) {

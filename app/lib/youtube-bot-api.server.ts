@@ -117,6 +117,8 @@ export class YouTubeReadError extends Error {
 }
 
 async function readFailure(what: string, res: Response, withBody: boolean): Promise<YouTubeReadError> {
+  // A 401 drops the cached token, as a refused post's does, so the next tick fetches a new one.
+  if (res.status === 401) cachedAccessToken = null;
   const body = await res.text().catch(() => '');
   return new YouTubeReadError(`YouTube ${what} failed: ${res.status}${withBody ? ` ${body.slice(0, 200)}` : ''}`, classifyPost({ status: res.status, body }));
 }

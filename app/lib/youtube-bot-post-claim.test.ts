@@ -46,6 +46,13 @@ const db = vi.hoisted(() => {
 });
 
 const spy = vi.hoisted(() => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
+/** The mark token's draw (randomInt): a fixed value when a test sets one, else the real draw. */
+const draw = vi.hoisted(() => ({ fixed: null as number | null }));
+vi.mock('node:crypto', async (orig) => {
+  const real = await orig<typeof import('node:crypto')>();
+  return { ...real, randomInt: ((...a: Parameters<typeof real.randomInt>) => draw.fixed ?? real.randomInt(...a)) as typeof real.randomInt };
+});
+
 vi.mock('@sentry/react-router', () => ({
   captureException: (...a: unknown[]) => spy.captureException(...a),
   captureMessage: (...a: unknown[]) => spy.captureMessage(...a),
@@ -216,6 +223,7 @@ const g = {
   closed: new Set<string>(),
   /** A thread read by id that Google refuses, and reply lists that have a next page. */
   threadFail: new Map<string, { status: number; reason: string }>(),
+  repliesFail: new Map<string, { status: number; reason: string }>(),
   morePages: new Set<string>(),
 };
 
@@ -245,6 +253,8 @@ async function googleFetch(input: RequestInfo | URL, init?: RequestInit): Promis
   }
   if (url.pathname === '/youtube/v3/comments' && (init?.method ?? 'GET') === 'GET') {
     const parentId = url.searchParams.get('parentId')!;
+    const fail = g.repliesFail.get(parentId);
+    if (fail) return googleError(fail.status, fail.reason);
     return json({ ...(g.morePages.has(parentId) && { nextPageToken: 'page-2' }), items: (g.replies.get(parentId) ?? []).map((r) => ({ id: r.id, snippet: {
       authorDisplayName: r.author, authorChannelId: { value: r.channel }, textOriginal: r.text, publishedAt: r.publishedAt,
     } })) });
@@ -320,8 +330,9 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   process.env.YOUTUBE_BOT_FORCE_START = 'true';
   Object.assign(db, { table: [], events: [], nextId: 1, claimsBornOld: false, requests: [], fail: null });
-  Object.assign(g, { threads: [], replies: new Map(), posts: [], plan: [], calls: [], gone: new Set(), closed: new Set(), threadFail: new Map(), morePages: new Set() });
+  Object.assign(g, { threads: [], replies: new Map(), posts: [], plan: [], calls: [], gone: new Set(), closed: new Set(), threadFail: new Map(), repliesFail: new Map(), morePages: new Set() });
   Object.assign(ctl, { pipelineCalls: [], pipelineTexts: [], hold: null, skip: false, noVideo: false });
+  draw.fixed = null;
   persisted.length = 0;
   spy.captureException.mockReset();
   spy.captureMessage.mockReset();
@@ -831,7 +842,7 @@ describe('condition 1: two machines, one comment, one public reply', () => {
 
 describe('token collision: the mark is matched by the claim row, not only its token', () => {
   it('two machines draw the same token on different claim rows (a re-inserted claim): only the live row\'s owner posts', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.5); // both tokens collide: same frozen millisecond, same draw
+    draw.fixed = 500_000_000; // both tokens collide: same frozen millisecond, same draw
     g.threads = ['c1'];
     ctl.hold = [];
     await bootMachine(); // machine A claims row 1
@@ -1132,19 +1143,35 @@ describe('issue 2328 (US-27 AC5, US-15 AC68): an account-wide refusal keeps the 
   });
 
   describe('US-27 AC6 review: one failed check never lets new comments run ahead of the kept answers', () => {
-    it('an account-wide refusal on a check halts the tick: the next kept answer is not tried, no new comment is claimed or run', async () => {
+    for (const read of ['thread', 'replies'] as const) {
+      it(`an account-wide refusal on the ${read} read halts the tick: the next kept answer is not tried, no new comment is claimed or run`, async () => {
+        seedOwed('c1', 'kept one');
+        seedOwed('c2', 'kept two');
+        g.threads = ['c3'];
+        (read === 'thread' ? g.threadFail : g.repliesFail).set('c1', { status: 403, reason: 'rateLimitExceeded' });
+        await bootMachine();
+        await tickTo(FIRST_TICK_MS, 1);
+        expect(g.posts).toHaveLength(0);
+        expect(row('c1')).toMatchObject({ posted: false, reply_text: 'kept one' });
+        expect(row('c2')).toMatchObject({ posted: false, reply_text: 'kept two' });
+        expect(row('c3')).toBeUndefined();
+        expect(ctl.pipelineCalls).toEqual([]);
+        expect(tickLogs()[0]).toMatchObject({ halted: 'accountWide' });
+      });
+    }
+
+    it('a 401 on a kept-answer read drops the cached token: the next tick fetches a new one', async () => {
       seedOwed('c1', 'kept one');
-      seedOwed('c2', 'kept two');
-      g.threads = ['c3'];
-      g.threadFail.set('c1', { status: 403, reason: 'rateLimitExceeded' });
+      g.threadFail.set('c1', { status: 401, reason: 'authError' });
+      const tokenCalls = () => g.calls.filter((c) => c === 'POST /token').length;
       await bootMachine();
       await tickTo(FIRST_TICK_MS, 1);
-      expect(g.posts).toHaveLength(0);
-      expect(row('c1')).toMatchObject({ posted: false, reply_text: 'kept one' });
-      expect(row('c2')).toMatchObject({ posted: false, reply_text: 'kept two' });
-      expect(row('c3')).toBeUndefined();
-      expect(ctl.pipelineCalls).toEqual([]);
       expect(tickLogs()[0]).toMatchObject({ halted: 'accountWide' });
+      expect(tokenCalls()).toBe(1);
+      g.threadFail.clear();
+      await tickTo(TICK_MS, 2);
+      expect(tokenCalls()).toBe(2);
+      expect(g.posts).toEqual([{ parentId: 'c1', text: 'kept one' }]);
     });
 
     it('any other failed check keeps that answer and moves on: the next kept answer posts, then new comments run', async () => {
@@ -1200,24 +1227,24 @@ describe('issue 2328 (US-27 AC5, US-15 AC68): an account-wide refusal keeps the 
   });
 
   describe('US-27 AC6, second review', () => {
-    it('the mark token spreads over 10^9 microseconds: two draws a millionth apart at one instant differ', async () => {
+    it('the mark token spreads over 10^9 microseconds: two draws 100 microseconds apart at one instant differ', async () => {
       const { markToken } = await import('./youtube-bot-store.server');
       const now = NOW.getTime();
-      expect(markToken(now, 0.5000001)).not.toBe(markToken(now, 0.5000002));
+      expect(markToken(now, 500_000_100)).not.toBe(markToken(now, 500_000_200));
       expect(markToken(now, 0)).toBe('2026-11-12T10:00:00.000000Z');
-      expect(markToken(now, 0.999999999)).toBe('2026-11-12T10:16:39.999999Z'); // forward only, under 17 minutes
+      expect(markToken(now, 999_999_999)).toBe('2026-11-12T10:16:39.999999Z'); // forward only, under 17 minutes
     });
 
-    it('two machines mark one kept answer at the same instant with draws a millionth apart: the second does not verify and posts nothing', async () => {
+    it('two machines mark one kept answer at the same instant with draws 100 microseconds apart: the second does not verify and posts nothing', async () => {
       const { markToken } = await import('./youtube-bot-store.server');
       seedOwed('c1', 'kept answer');
       const owedAtStart = { ...row('c1')! };
       // Machine B read the row as kept, and marks with this draw. Machine A marked it at the same instant, just
-      // before, with a draw a millionth lower, and is posting; its mark stays.
-      vi.spyOn(Math, 'random').mockReturnValue(0.5000002);
+      // before, with a draw 100 lower, and is posting; its mark stays.
+      draw.fixed = 500_000_200;
       db.fail = (r) => {
         if (r.method === 'PATCH' && r.params.get('posted') === 'eq.false') {
-          Object.assign(row('c1')!, { posted: true, posted_at: markToken(Date.now(), 0.5000001) });
+          Object.assign(row('c1')!, { posted: true, posted_at: markToken(Date.now(), 500_000_100) });
           return null;
         }
         if (r.method !== 'GET' || r.params.get('reply_text') !== 'not.is.null' || r.params.has('processed_at')) return null;
@@ -1263,6 +1290,56 @@ describe('issue 2328 (US-27 AC5, US-15 AC68): an account-wide refusal keeps the 
       expect(row('c1')).toMatchObject(WITHDRAWN);
       expect(row('c2')).toMatchObject(WITHDRAWN);
       expect(g.posts).toEqual([{ parentId: 'c3', text: 'kept answer' }]);
+    });
+  });
+
+  describe('US-27 AC6, re-check', () => {
+    const isKeptRead = (r: Req) => r.method === 'GET' && r.params.get('reply_text') === 'not.is.null' && !r.params.has('processed_at');
+    const isWithdrawWrite = (r: Req) => r.method === 'PATCH' && r.body.includes('KEPT_WITHDRAWN');
+    const expiredWarnings = () => spy.captureMessage.mock.calls.filter((c) => c[0] === 'YouTube bot: kept answer expired unposted');
+    const withdrawnLogs = () => logLines().filter((l) => l.includes('youtube_bot_kept_withdrawn'));
+
+    it('a failed read of the kept answers ends the tick: no new comment is claimed, no model runs', async () => {
+      g.threads = ['c3'];
+      db.fail = (r) => (isKeptRead(r) ? new Response(JSON.stringify({ message: 'synthetic' }), { status: 400 }) : null); // not a retried status
+      await bootMachine();
+      await vi.advanceTimersByTimeAsync(FIRST_TICK_MS);
+      await vi.waitFor(() => expect(spy.captureException).toHaveBeenCalled(), { timeout: 3000, interval: 1 });
+      expect(row('c3')).toBeUndefined();
+      expect(ctl.pipelineCalls).toEqual([]);
+      expect(g.posts).toHaveLength(0);
+    });
+
+    it('a withdraw another machine beat (it marked and posted meanwhile) logs nothing, warns nothing, and leaves the turn posted', async () => {
+      seedOwed('c1', 'kept answer', 25 * 3_600_000); // this machine decides: expired
+      const ctx = { platform: 'youtube', commentId: 'c1', videoId: 'v1', followUpCommentId: null, postedYoutubeId: null, posted: true };
+      db.events.push({ id: 1, router_context: { ...ctx } });
+      db.fail = (r) => {
+        if (isWithdrawWrite(r)) Object.assign(row('c1')!, { posted: true, posted_youtube_id: 'bot-x', posted_at: NOW.toISOString() }); // B won
+        return null;
+      };
+      await bootMachine();
+      await tickTo(FIRST_TICK_MS, 1);
+      expect(row('c1')).toMatchObject({ posted: true, posted_youtube_id: 'bot-x', reply_text: 'kept answer' });
+      expect(withdrawnLogs()).toEqual([]);
+      expect(expiredWarnings()).toHaveLength(0);
+      expect(db.events[0].router_context).toMatchObject({ posted: true });
+    });
+
+    it('the expiry warning is sent once, when the withdraw is confirmed: two failed withdraw writes send none', async () => {
+      seedOwed('c1', 'kept answer', 25 * 3_600_000);
+      let failures = 2;
+      db.fail = (r) => (isWithdrawWrite(r) && failures-- > 0 ? new Response(JSON.stringify({ message: 'synthetic' }), { status: 503 }) : null);
+      await bootMachine();
+      await tickTo(FIRST_TICK_MS, 1);
+      await tickTo(TICK_MS, 2);
+      expect(expiredWarnings()).toHaveLength(0);
+      expect(row('c1')).toMatchObject({ reply_text: 'kept answer' });
+      await tickTo(TICK_MS, 3);
+      await tickTo(TICK_MS, 4);
+      expect(row('c1')).toMatchObject(WITHDRAWN);
+      expect(expiredWarnings()).toHaveLength(1);
+      expect(withdrawnLogs()).toHaveLength(1);
     });
   });
 

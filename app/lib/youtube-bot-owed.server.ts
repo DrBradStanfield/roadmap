@@ -69,15 +69,21 @@ async function postedAmong(column: 'posted_youtube_id' | 'youtube_comment_id', i
   return new Set((data ?? []).map((r: Record<string, string>) => r[column]));
 }
 
-/** Ends a kept answer unposted: done, its text cleared. Only this row, and only while no machine has marked it. */
-async function withdraw(r: OwedRow, thread: YouTubeThread, why: Withdrawal): Promise<void> {
-  console.log(JSON.stringify({ evt: 'youtube_bot_kept_withdrawn', commentId: r.youtube_comment_id, why }));
+/** Ends a kept answer unposted: done, its text cleared. Only this row, and only while no machine has marked it.
+ *  True only when a separate read shows the row withdrawn: another machine may have marked and posted it. */
+async function withdraw(r: OwedRow, thread: YouTubeThread, why: Withdrawal): Promise<boolean> {
   const write = releaseOf(transition(claimOf(r), { type: 'withdraw' }), thread, 'KEPT_WITHDRAWN');
-  if (!supabaseAdmin || !write || write === 'delete') return;
-  const { error } = await supabaseAdmin.from('youtube_bot_log').update(write)
-    .eq('id', r.id).eq('youtube_comment_id', r.youtube_comment_id).eq('posted', false);
-  if (error) Sentry.captureException(error, { tags: { feature: 'youtube-bot', subsystem: 'kept-withdraw' }, extra: { commentId: r.youtube_comment_id } });
-  else await markTurnUnposted(r.youtube_comment_id, thread.topLevelCommentId, why);
+  if (!supabaseAdmin || !write || write === 'delete') return false;
+  const rows = supabaseAdmin.from('youtube_bot_log');
+  const { error } = await rows.update(write).eq('id', r.id).eq('youtube_comment_id', r.youtube_comment_id).eq('posted', false);
+  // A separate read, never .update().select(): PostgREST answers [] after a self-mutating WHERE (CLAUDE.md).
+  const { data, error: readError } = error ? { data: null, error } : await supabaseAdmin.from('youtube_bot_log').select('id')
+    .eq('id', r.id).eq('posted', false).eq('classification', 'KEPT_WITHDRAWN');
+  if (readError) Sentry.captureException(readError, { tags: { feature: 'youtube-bot', subsystem: 'kept-withdraw' }, extra: { commentId: r.youtube_comment_id } });
+  if (data?.length !== 1) return false;
+  console.log(JSON.stringify({ evt: 'youtube_bot_kept_withdrawn', commentId: r.youtube_comment_id, why }));
+  await markTurnUnposted(r.youtube_comment_id, thread.topLevelCommentId, why);
+  return true;
 }
 
 /** The turn stored at the refusal says posted (a kept answer usually posts later, so that path writes nothing);
@@ -140,8 +146,7 @@ export async function postOwed(
       continue; // kept for a later tick
     }
     if (why) {
-      if (why === 'expired') expired.push(r.youtube_comment_id);
-      await withdraw(r, thread, why);
+      if (await withdraw(r, thread, why) && why === 'expired') expired.push(r.youtube_comment_id);
       tally.skipped++;
       continue;
     }
