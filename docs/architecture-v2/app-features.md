@@ -1,6 +1,6 @@
 ---
 title: Roadmap App Features
-artifact: https://claude.ai/artifact/7gt3cKdKXDkBKWUUHy3Cwh
+artifact: https://claude.ai/artifact/RTTHavFFKy3Fr4WdrJvYPs
 ---
 
 # Features

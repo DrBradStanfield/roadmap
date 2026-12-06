@@ -1,6 +1,6 @@
 ---
 title: Roadmap Architecture Reference
-artifact: https://claude.ai/artifact/PfHK4MLPuPdufy1RJ8pd7M
+artifact: https://claude.ai/artifact/GPedceBDMaqo6TGNNvymqc
 ---
 
 # Reference
