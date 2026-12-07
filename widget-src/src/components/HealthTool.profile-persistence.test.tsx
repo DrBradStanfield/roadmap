@@ -125,6 +125,16 @@ it.each(['1800', '3000', '197'])(
   },
 );
 
+it('US-02 AC22: a pasted fraction is refused like a typed key: the box keeps 1976 and 1976 is saved', async () => {
+  const { year, live } = await form();
+  fireEvent.change(year, { target: { value: '1976' } });
+  fireEvent.change(live(), { target: { value: '1980.5' } });
+  expect(live().value).toBe('1976');
+  fireEvent.blur(live());
+  depart('beforeunload');
+  expect(saved().profile.birthYear).toBe(1976);
+});
+
 it('US-10 AC9: an explicit birth-year clear is staged before departure', async () => {
   const { year } = await form();
   fireEvent.change(year, { target: { value: '1975' } });
