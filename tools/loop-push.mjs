@@ -18,7 +18,7 @@
  * - the push is plain, never forced: the client sends a plain fast-forward push (pushArgs); GitHub ruleset
  *   26809362 (no force-push, no deletion, no bypass actors) is the server guarantee.
  *
- * Scope: `docs/loops/**` except Brad's files (docs/loops/REGISTRY.md, _TEMPLATE.md, any LOOP.md and any
+ * Scope: `docs/loops/**` except Brad's files (docs/loops/REGISTRY.md, _TEMPLATE.md, any LOOP.md, RULES.md and
  * lint-allowlist.json at any depth, case ignored), plus exactly docs/user-stories.md. Never a gitlink or a
  * symlink. Checked on the net change, on every non-merge commit since main against its parent, and on every
  * merge by its combined diff (what the merge itself made, never what it brought from main). Anything else goes
@@ -138,7 +138,7 @@ function scopeProblems(entries) {
 function isBrads(path) {
   const p = path.toLowerCase();
   return p === 'docs/loops/registry.md' || p === 'docs/loops/_template.md'
-    || /^docs\/loops\/(.+\/)?(loop\.md|lint-allowlist\.json)$/.test(p);
+    || /^docs\/loops\/(.+\/)?(loop\.md|rules\.md|lint-allowlist\.json)$/.test(p);
 }
 
 function inScope(path) {
@@ -247,7 +247,7 @@ function main() {
   if (bad.size) {
     const list = [...bad];
     refuse(`outside a loop's scope: ${list.slice(0, 5).join(', ')}${list.length > 5 ? ` and ${list.length - 5} more` : ''}. `
-      + 'Loops push only docs/loops/ (not REGISTRY.md, _TEMPLATE.md, any LOOP.md or lint-allowlist.json) and docs/user-stories.md; '
+      + 'Loops push only docs/loops/ (not REGISTRY.md, _TEMPLATE.md, any LOOP.md, RULES.md or lint-allowlist.json) and docs/user-stories.md; '
       + 'land the rest by a claude/ branch and PR.');
   }
 

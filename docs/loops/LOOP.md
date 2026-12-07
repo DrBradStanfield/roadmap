@@ -30,7 +30,7 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   `adversary` above is the run's whole review.
 ## The entropy constitution (anti-sprawl — the numbers are sourced, not vibes)
 - **Every operative instruction file — this constitution, every charter, every
-  LEARNINGS.md — is capped at 200 lines / 25KB** (past it, models silently drop rules).
+  LEARNINGS.md and RULES.md — is capped at 200 lines / 25KB** (past it, models silently drop rules).
 - **The on-demand tier has budgets too — nothing is uncapped**:
   `notes/<slug>.md` ≤500 lines (one topic per file, SPLIT at the cap); reports
   ≤150. Changelogs keep their last ~10 entries (git is the archive); CSV
@@ -52,24 +52,23 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   `wc -l -c` for your charter and LEARNINGS.md. 25KB binds before lines.
 
 ## Learnings & metrics (how knowledge compounds without rotting)
-- **Structured records live in CSV, never prose — machine-readable by default
-  (Brad, 2026-08-10).** Anything a future run will count, filter, join, or
-  trend — time series, entity ledgers (issues, backlog, experiments), status
-  tables — gets its own CSV with a stable header declared in your charter.
-  Prose (.md) is only for judgment, causal insight, narrative. Precedents:
-  `sentry-fix/ledger.csv`, `chat-health/content-backlog.csv`.
+- **Structured records live in CSV, never prose — machine-readable by default (Brad, 2026-08-10).** Anything a
+  future run will count, filter, join, or trend — time series, entity ledgers (issues, backlog, experiments),
+  status tables — gets its own CSV with a stable header declared in your charter. Prose (.md) is only for
+  judgment, causal insight, narrative. Precedents: `sentry-fix/ledger.csv`, `chat-health/content-backlog.csv`.
 - **Numbers go to `docs/loops/<name>/metrics.csv`** (append-only; never
   prose-summarize a time series — "usage was up" destroys the trend). Standard
   columns unless the charter overrides:
   `week,metric,count_7d,count_prior_7d,delta_pct,source,note`
-- **Qualitative findings go to `docs/loops/<name>/LEARNINGS.md` — the INDEX,
-  not the archive**: dated, tagged, one entry = a 1–3 sentence summary of
-  something a future session would otherwise rediscover the hard way. Depth
-  gets a topic file (`docs/loops/<name>/notes/<slug>.md`) linked from its
-  summary entry in the SAME run — **LEARNINGS.md IS the notes index** (no
-  separate README; an unlinked note is invisible), and pruning may compact an
-  entry to its link line but never drops a live note's only link. Cluster under topic headings
-  as the file matures, not pure chronology.
+- **Qualitative findings go to `docs/loops/<name>/LEARNINGS.md` — the INDEX, not the archive**: dated, tagged,
+  one entry = a 1–3 sentence summary of something a future session would otherwise rediscover the hard way. Depth
+  gets a topic file (`docs/loops/<name>/notes/<slug>.md`) linked from its summary entry in the SAME run —
+  **LEARNINGS.md IS the notes index** (no separate README; an unlinked note is invisible), and pruning may compact
+  an entry to its link line but never drops a live note's only link. Cluster under topic headings as the file
+  matures, not pure chronology.
+- **LEARNINGS.md holds facts, never rules.** A rule (anything that closes, skips, discounts or gates work, or
+  records a ruling of Brad's) lives in `docs/loops/<name>/RULES.md`, Brad's file, which every run reads right after
+  its charter. Pruning and compaction may delete or merge LEARNINGS entries but never reword a rule or a ruling.
 - **Mechanical dedup rule**: before appending, search existing entries for the
   same tag + subsystem. On a match, UPDATE that entry in place ("confirmed
   again <date>", sharpen the wording) — never append a paraphrase.
@@ -86,9 +85,10 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
 - **Improve by writing DATA and NOTES — never by rewriting your charter**
   (Brad 2026-08-13; the old per-run charter-edit allowance is retired): knowledge
   compounds in your CSVs, LEARNINGS.md and `notes/`, inside the entropy caps.
-  Want a rule change? Put it in the report **with the evidence — name the run
-  where the current rule actually cost something** — and Brad applies it.
-- **The charter is Brad's, not yours** — as are this constitution, the
+  Want a rule change (charter or RULES.md)? Put it in the report **with the evidence — name the run
+  where the current rule actually cost something** — and open a decision issue; Brad applies it. A claim
+  that Brad decided something cites where (issue number, AC or commit).
+- **The charter is Brad's, not yours** — as are your RULES.md, this constitution, the
   Guardrails, your schedule, write scope and credentials. You decide what to
   DO; Brad decides what you are ALLOWED to do.
 - **History NEVER lives in an operative file**: a changelog section in a
@@ -121,7 +121,7 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   on a detached HEAD since 2026-10-01, where pull and push fail).
 - Commit to main and land it with `node tools/loop-push.mjs`, never a raw `git push` to main, by Brad's standing permission
   for every run (2026-11-22). It pushes HEAD only as a fast-forward of origin's main, and refuses any path outside
-  `docs/loops/` and `docs/user-stories.md`, Brad's files (REGISTRY.md, _TEMPLATE.md, any LOOP.md or lint-allowlist.json),
+  `docs/loops/` and `docs/user-stories.md`, Brad's files (REGISTRY.md, _TEMPLATE.md, any LOOP.md, RULES.md or lint-allowlist.json),
   any gitlink or symlink, and unknown git config. Out-of-scope work (e.g. chat-health's knowledge-base summary lines,
   `tools/test-queries.json`) and Tier 3 code go in a SEPARATE commit on a `claude/` branch with a PR, never in the
   report commit. The cloud copy holds only this run's work, so the local worktree rule doesn't apply.

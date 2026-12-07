@@ -67,7 +67,8 @@ beforeEach(() => {
   execFileSync('git', [...ID, 'init', '-q', '-b', 'main', seed], { env: env() });
   commit(seed, {
     'docs/loops/LOOP.md': 'constitution\n', 'docs/loops/REGISTRY.md': 'registry\n', 'docs/loops/_TEMPLATE.md': 't\n',
-    'docs/loops/x/LOOP.md': 'charter\n', 'docs/loops/x/ledger.csv': 'id,v\n1,a\n', 'docs/user-stories.md': '# stories\n',
+    'docs/loops/x/LOOP.md': 'charter\n', 'docs/loops/x/RULES.md': 'rules\n', 'docs/loops/x/ledger.csv': 'id,v\n1,a\n',
+    'docs/user-stories.md': '# stories\n',
     'app/a.ts': 'export const a = 1;\n', 'tools/loop-push.mjs': readFileSync(SCRIPT, 'utf8'),
   }, 'seed');
   g(seed, 'remote', 'add', 'origin', remote);
@@ -320,6 +321,38 @@ describe('loop-push: scope (US-64 AC39)', () => {
     g(work, 'replace', evil, clean);
     expect(g(work, 'log', '-1', '--format=%s%n', '--name-only')).toContain('LEARNINGS');
     expectRefused(run(work), before, /app\/x\.ts/);
+  });
+});
+
+describe("loop-push: a loop's RULES.md is Brad's (US-64 AC47)", () => {
+  const cases: [string, () => void][] = [
+    ['adds a new docs/loops/y/RULES.md', () => { commit(work, { 'docs/loops/y/RULES.md': 'new rule\n' }); }],
+    ['edits docs/loops/x/RULES.md', () => { commit(work, { 'docs/loops/x/RULES.md': 'reworded\n' }); }],
+    ['deletes docs/loops/x/RULES.md', () => { commit(work, { 'docs/loops/x/RULES.md': null }); }],
+    ['renames docs/loops/x/RULES.md away', () => {
+      mkdirSync(join(work, 'docs/loops/x/notes'), { recursive: true });
+      g(work, 'mv', 'docs/loops/x/RULES.md', 'docs/loops/x/notes/old-rules.md');
+      g(work, 'commit', '-q', '-m', 'rename');
+    }],
+    ['adds a lowercase docs/loops/y/rules.md', () => { commit(work, { 'docs/loops/y/rules.md': 'new rule\n' }); }],
+    ['edits RULES.md beside a LEARNINGS.md edit', () => { commit(work, { ...loopFile, 'docs/loops/x/RULES.md': 'reworded\n' }); }],
+  ];
+  for (const [label, act] of cases) {
+    it(`refuses a commit that ${label}; main does not move`, () => {
+      const before = remoteMain();
+      act();
+      const r = run(work);
+      expectRefused(r, before, /docs\/loops\/[xy]\/(RULES|rules)\.md \(Brad's file: only Brad edits it\)/);
+      expect(r.out).toContain('RULES.md or lint-allowlist.json');
+    });
+  }
+
+  it('still pushes a LEARNINGS.md edit alone beside an untouched RULES.md', () => {
+    const sha = commit(work, loopFile);
+    const r = run(work);
+    expect(r.status, r.out).toBe(0);
+    expect(remoteMain()).toBe(sha);
+    expect(g(remote, 'show', 'refs/heads/main:docs/loops/x/RULES.md')).toBe('rules');
   });
 });
 

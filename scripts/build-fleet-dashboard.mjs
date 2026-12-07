@@ -139,7 +139,7 @@ function latestReport(dir, slug) {
 
 function vitals(dir) {
   const parts = [];
-  for (const f of ['LOOP.md', 'LEARNINGS.md']) {
+  for (const f of ['LOOP.md', 'LEARNINGS.md', 'RULES.md']) {
     const n = lineCount(path.join(dir, f));
     if (n == null) continue;
     const pct = Math.min(100, Math.round((n / 200) * 100));
