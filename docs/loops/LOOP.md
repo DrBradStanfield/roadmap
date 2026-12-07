@@ -39,7 +39,7 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   at least as many lines as they add.
 - **Outgrowing the cap means SPLIT, never raise**: push detail to a linked
   on-demand file; the operative file stays a router of binding rules.
-- **Prefer distillation over accretion**: sharpen an existing rule rather than
+- **Prefer distillation over accretion**: sharpen an existing entry rather than
   appending an exception. A playbook that reads like case law is failing.
 - **Monthly pruning pass** (first run of each month): read LEARNINGS.md and
   notes as a WHOLE — merge duplicates, correct what later evidence overtook,
@@ -65,12 +65,12 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   **LEARNINGS.md IS the notes index** (no separate README; an unlinked note is invisible), and pruning may compact
   an entry to its link line but never drops a live note's only link. Cluster under topic headings as the file
   matures, not pure chronology.
-- **LEARNINGS.md holds facts, never rules.** A rule (anything that closes, skips, discounts or gates work, or
-  records a ruling of Brad's) lives in `docs/loops/<name>/RULES.md`, Brad's file, which every run reads right after
-  its charter. Pruning and compaction may delete or merge LEARNINGS facts but never reword, merge or delete a rule
-  or a ruling: one still in LEARNINGS.md stays as written until Brad moves it to RULES.md.
+- **LEARNINGS.md holds facts, never rules.** A rule (anything that closes, skips, discounts or gates work, or records a
+  ruling of Brad's) lives in `docs/loops/<name>/RULES.md`, Brad's file, which every run reads right after its charter,
+  before any fast path or early exit. Pruning and compaction may delete or merge LEARNINGS facts but never reword, merge
+  or delete a rule or a ruling: one still in LEARNINGS.md stays as written until Brad moves it to RULES.md.
 - **Mechanical dedup rule**: before appending, search existing entries for the
-  same tag + subsystem. On a match, UPDATE that entry in place ("confirmed
+  same tag + subsystem. On a match, UPDATE that entry (a fact, never a rule) in place ("confirmed
   again <date>", sharpen the wording) — never append a paraphrase.
 - **Compaction is a standing constraint**: within 20 lines of the cap, compact
   in the same run — merge near-duplicates, drop superseded entries, demote
