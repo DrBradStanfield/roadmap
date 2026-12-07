@@ -161,11 +161,12 @@ async function checkAnswer(q: TestQuery, matchedHandles: string[] = []): Promise
   let state = startReplyLength(first);
   if (state.kind !== 'shortening') return scored;
   const messagesAfter = [...messages, { role: 'assistant' as const, content: first }, { role: 'user' as const, content: SHORTEN_INSTRUCTION }];
-  const second = await send({ messages: messagesAfter }).catch((err: unknown) => { if (err instanceof AnswerApiError) return null; throw err; });
+  // An API error on the shorten call counts like one on the answer: the run never exits green on it.
+  const second = await send({ messages: messagesAfter }).catch((err: unknown) => { if (err instanceof AnswerApiError) { apiErrorCount++; return null; } throw err; });
   const secondText = second && second.stopReason !== 'refusal' ? scoreAnswer({}, { ...turn, final: second }).response : null;
   state = transition(state, shortenEvent(secondText));
   if (state.kind === 'dropped') {
-    return { passed: false, failures: [`dropped: ${state.reason} (${state.longWords} words, then ${state.words ?? 'no reply'})`], response: secondText ?? '' };
+    return { passed: false, failures: [`dropped: ${state.reason} (${state.longWords} words, then ${'words' in state ? state.words : 'no reply'})`], response: secondText ?? '' };
   }
   return scoreAnswer(q, { ...turn, final: second! });
 }

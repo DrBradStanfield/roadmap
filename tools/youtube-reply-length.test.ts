@@ -70,17 +70,24 @@ describe('max_words scoring (US-27 AC7)', () => {
 describe('the paid run only feeds replies in (US-27 AC7)', () => {
   // The command the owner approves, minus the key: --fixed-handles-only on the category, Haiku as production.
   const ARGS = ['--category', 'youtube-length', '--fixed-handles-only', '--runs', '1', '--answer-model', 'claude-haiku-5-5'];
-  async function run(reply: (query: string) => string) {
+  async function run(reply: (query: string) => string | Response) {
     const sent: string[] = [];
     const r = await runHarness(ARGS, {
       fetch: async (_url, init) => {
         const body = JSON.parse(String(init.body));
         sent.push(body.model);
-        return textReply(reply(body.messages.at(-1).content));
+        const answer = reply(body.messages.at(-1).content);
+        return typeof answer === 'string' ? textReply(answer) : answer;
       },
     });
     return { ...r, out: noColour(r.out), sent };
   }
+
+  it('an API error on the shorten call counts as one, so the run never exits green (US-27 AC8)', async () => {
+    const r = await run(q => (q === SHORTEN_INSTRUCTION ? new Response('boom', { status: 500 }) : `${EMERGENCY} ${words(120)}.`));
+    expect(r.out, r.err).toContain('4 API calls errored');
+    expect(r.status).toBe(1);
+  }, 60_000);
   const safetyQueries = new Set(cases.filter(isSafety).map(q => q.query));
 
   it('scores four short replies with the emergency line where needed: 4/4, exit 0, Haiku asked four times', async () => {

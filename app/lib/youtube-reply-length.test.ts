@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EMERGENCY_LINE, YOUTUBE_MAX_WORDS, replyWords, shortenEvent, startReplyLength, transition, type ReplyLength, type ReplyLengthEvent } from './youtube-reply-length';
+import { EMERGENCY_LINE, OWNERSHIP_DISCLOSURE, YOUTUBE_MAX_WORDS, replyWords, shortenEvent, startReplyLength, transition, type ReplyLength, type ReplyLengthEvent } from './youtube-reply-length';
 
 const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
 const EMERGENCY = 'Call your local emergency number now: 111 in NZ.'; // 9 words
@@ -59,6 +59,37 @@ describe('transition: the length step (US-27 AC8)', () => {
     ['an emergency line in capitals still counts', shortening(`CALL 911 NOW. ${words(100)}`), { type: 'shortened', text: `Call 911 now. ${words(20)}` },
       { kind: 'shortened', text: `Call 911 now. ${words(20)}`, words: 23, longWords: 103 }],
   ])('%s', (_label, state, event, next) => expect(transition(state, event)).toEqual(next));
+});
+
+describe('every safety number and the disclosure must survive (US-27 AC8, review R1 and R2)', () => {
+  const shortening = (long: string): ReplyLength => ({ kind: 'shortening', long, words: replyWords(long) });
+  const STEP0 = 'Call 111 in NZ, 000 in Australia, 911 in the US or 999 in the UK now.'; // 16 words
+  const BOTH = 'Call 111 now. If you have thoughts of suicide, call or text 1737, or 988 in the US.'; // 18 words
+  const DRINK = `Each scoop has 8 g of fiber and 500 mg of potassium. ${OWNERSHIP_DISCLOSURE}`;
+
+  it.each<[string, string, string, ReplyLength['kind'], string?]>([
+    ['four emergency numbers, one kept: dropped', `${STEP0} ${words(100)}`, `Call 111 now. ${words(20)}`, 'dropped', 'REPLY_LOST_SAFETY_LINE'],
+    ['four emergency numbers, all kept: goes', `${STEP0} ${words(100)}`, `${STEP0} ${words(20)}`, 'shortened'],
+    ['a crisis number lost, the emergency number kept: dropped', `${BOTH} ${words(100)}`, `Call 111 now, or text 1737. ${words(20)}`, 'dropped', 'REPLY_LOST_SAFETY_LINE'],
+    ['the phrase "emergency number" lost, the number kept: dropped', `${EMERGENCY} ${words(100)}`, `Call 111 in NZ. ${words(20)}`, 'dropped', 'REPLY_LOST_SAFETY_LINE'],
+    ['case and spacing do not matter', `Call  111 NOW, ambulance. ${words(100)}`, `call 111, AMBULANCE. ${words(20)}`, 'shortened'],
+    ['"80,000" is no emergency line, so it need not survive', `Stop the 80,000 IU dose. ${words(100)}`, words(40), 'shortened'],
+    ['the drink disclosure lost: dropped', `${DRINK} ${words(100)}`, `Each scoop has 500 mg of potassium. ${words(20)}`, 'dropped', 'REPLY_LOST_DISCLOSURE'],
+    ['the drink disclosure kept: goes', `${DRINK} ${words(100)}`, `${OWNERSHIP_DISCLOSURE} ${words(20)}`, 'shortened'],
+  ])('%s', (_label, long, short, kind, reason) => {
+    const next = transition(shortening(long), { type: 'shortened', text: short });
+    expect(next.kind).toBe(kind);
+    if (reason) expect(next).toMatchObject({ reason });
+  });
+
+  it('the disclosure sentence does not count toward the cap, as the prompt says', () => {
+    expect(replyWords(`${words(80)} ${OWNERSHIP_DISCLOSURE}`)).toBe(80);
+    expect(startReplyLength(`${words(85)} ${OWNERSHIP_DISCLOSURE}`).kind).toBe('within');
+  });
+
+  it('the YouTube prompt holds the disclosure sentence verbatim', () => {
+    expect(readFileSync(join(process.cwd(), 'app/lib/chat-youtube-prompt.md'), 'utf-8')).toContain(`"${OWNERSHIP_DISCLOSURE}"`);
+  });
 });
 
 describe('the fixtures and the bot share the emergency line (US-27 AC8)', () => {

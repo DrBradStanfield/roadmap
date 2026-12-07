@@ -13,7 +13,7 @@ import { SHORTEN_INSTRUCTION, shortenEvent, startReplyLength, transition, type R
 /** The pipeline's own answer call (same model, same system blocks), so the chat model is still called only there (US-15 AC65). */
 type Turn = { role: 'user' | 'assistant'; content: string };
 type Ask = (messages: Turn[]) => Promise<ChatCompletionResult>;
-export type CappedReply = { posted: true; replyText: string; completion: ChatCompletionResult } | { posted: false; replyText: undefined; skipReason: string };
+export type CappedReply = { posted: true; replyText: string; completion: ChatCompletionResult } | { posted: false; replyText: undefined; skipReason: string; completion?: ChatCompletionResult };
 
 /** This tick's length outcomes, by kind or drop reason: counts only, never text. */
 const tickCounts = new Map<string, number>();
@@ -38,8 +38,8 @@ export async function capYouTubeReply(
   threadId: string, replyText: string, completion: ChatCompletionResult, messages: Turn[], ask: Ask,
 ): Promise<CappedReply> {
   let state = startReplyLength(replyText);
+  let second: ChatCompletionResult | null = null;
   if (state.kind === 'shortening') {
-    let second: ChatCompletionResult | null = null;
     try {
       second = await ask([...messages, { role: 'assistant', content: replyText }, { role: 'user', content: SHORTEN_INSTRUCTION }]);
     } catch { /* a thrown call is a failed shorten */ }
@@ -54,9 +54,10 @@ export async function capYouTubeReply(
     // One warning per dropped reply: our thread id, the reason and the two counts, never any text.
     Sentry.captureMessage('YouTube bot: reply dropped at the 90-word check', {
       level: 'warning', tags: { feature: 'youtube-bot', subsystem: 'reply-length', platform: 'youtube' },
-      extra: { threadId, reason: state.reason, firstWords: state.longWords, shortenedWords: state.words ?? null },
+      extra: { threadId, reason: state.reason, firstWords: state.longWords, shortenedWords: 'words' in state ? state.words : null },
     });
-    return { posted: false, replyText: undefined, skipReason: state.reason };
+    // The stored row keeps the first reply and both calls' tokens.
+    return { posted: false, replyText: undefined, skipReason: state.reason, ...(second && { completion: { ...completion, usage: addUsage(completion.usage, second.usage) } }) };
   }
   return { posted: true, replyText, completion };
 }

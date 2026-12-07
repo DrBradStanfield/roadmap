@@ -18,7 +18,7 @@ vi.mock('./chat-classifier.server', () => ({
 process.env.ANTHROPIC_API_KEY ??= 'sk-test-dummy';
 
 import { runPipeline, shouldUnclaim, reportTickFallbacks } from './youtube-bot.server';
-import { SHORTEN_INSTRUCTION } from './youtube-reply-length';
+import { OWNERSHIP_DISCLOSURE, SHORTEN_INSTRUCTION } from './youtube-reply-length';
 import * as Sentry from '@sentry/react-router';
 
 const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
@@ -29,10 +29,17 @@ const entry = { title: 'BP', handle: 'bp', url: 'https://drstanfield.com/blogs/n
 const ok = (text: string) => new Response(JSON.stringify({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }),
   { status: 200, headers: { 'content-type': 'application/json' } });
 
-/** runPipeline with the model answering `replies` in turn (a thrown Error rejects that fetch). */
-async function run(...replies: Array<string | Error>) {
+const overloaded = () => new Response(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }),
+  { status: 529, headers: { 'content-type': 'application/json' } });
+const refused = () => new Response(JSON.stringify({ content: [], stop_reason: 'refusal', usage: { input_tokens: 1, output_tokens: 1 } }),
+  { status: 200, headers: { 'content-type': 'application/json' } });
+const STEP0 = 'Call 111 in NZ, 000 in Australia, 911 in the US or 999 in the UK now.';
+const DRINK = `Each scoop has 8 g of fiber and 500 mg of potassium. ${OWNERSHIP_DISCLOSURE}`;
+
+/** runPipeline with the model answering `replies` in turn: text, a thrown Error, or a function making a Response. */
+async function run(...replies: Array<string | Error | (() => Response)>) {
   const fetchMock = vi.fn();
-  for (const r of replies) fetchMock.mockImplementationOnce(async () => { if (r instanceof Error) throw r; return ok(r); });
+  for (const r of replies) fetchMock.mockImplementationOnce(async () => { if (r instanceof Error) throw r; return typeof r === 'function' ? r() : ok(r); });
   fetchMock.mockImplementation(async () => { throw new Error('no more stubbed replies'); });
   vi.stubGlobal('fetch', fetchMock);
   const outcome = await runPipeline(thread, entry, 'Video body');
@@ -66,10 +73,27 @@ describe('US-27 AC8: one shorten call for a reply over 90 words', () => {
     expect(outcome.completion?.usage).toMatchObject({ inputTokens: 2, outputTokens: 2 });
   });
 
-  it.each<[string, Array<string | Error>, string]>([
+  it('a drink reply of 80 words plus the ownership sentence is within the cap: no second call (review R2)', async () => {
+    const reply = `${words(80)} ${OWNERSHIP_DISCLOSURE}`;
+    const { outcome, bodies } = await run(reply);
+    expect(bodies).toHaveLength(1);
+    expect(outcome).toMatchObject({ posted: true, replyText: reply });
+  });
+
+  it('a dropped turn stores both calls\' tokens', async () => {
+    const { outcome } = await run(`${EMERGENCY} ${words(120)}`, `${EMERGENCY} ${words(95)}`);
+    expect(outcome.posted).toBe(false);
+    expect(outcome.completion?.usage).toMatchObject({ inputTokens: 2, outputTokens: 2 });
+  });
+
+  it.each<[string, Array<string | Error | (() => Response)>, string]>([
     ['still over the cap', [`${EMERGENCY} ${words(120)}`, `${EMERGENCY} ${words(95)}`], 'REPLY_OVER_CAP'],
     ['the shortened reply dropped the emergency line', [`${EMERGENCY} ${words(120)}`, words(50)], 'REPLY_LOST_SAFETY_LINE'],
+    ['four emergency numbers shortened to one (review R1)', [`${STEP0} ${words(100)}`, `Call 111 now. ${words(20)}`], 'REPLY_LOST_SAFETY_LINE'],
+    ['the drink ownership sentence lost (review R2)', [`${DRINK} ${words(100)}`, `Each scoop has 500 mg of potassium. ${words(20)}`], 'REPLY_LOST_DISCLOSURE'],
     ['the shorten call throws', [`${EMERGENCY} ${words(120)}`, new Error('reset')], 'REPLY_SHORTEN_FAILED'],
+    ['the shorten call falls back (529, then 529 on its retry)', [`${EMERGENCY} ${words(120)}`, overloaded, overloaded], 'REPLY_SHORTEN_FAILED'],
+    ['the shorten call is refused', [`${EMERGENCY} ${words(120)}`, refused], 'REPLY_SHORTEN_FAILED'],
     ['the shorten call answers SKIP_NO_REPLY', [words(120), 'SKIP_NO_REPLY'], 'REPLY_SHORTEN_FAILED'],
   ])('%s: nothing posted, the claim kept as done, one retry only', async (_label, replies, reason) => {
     const { outcome, bodies } = await run(...replies);

@@ -32,9 +32,21 @@ beforeAll(() => {
     row('y4', 'yt-refusal', 'youtube', 'assistant', { failure_mode: 'refusal' }),
     row('d1', 'discord-fallback', 'discord', 'user'),
     row('d2', 'discord-fallback', 'discord', 'assistant', { is_fallback: true, failure_mode: 'api-error' }),
+    // US-27 AC8: a reply the length step dropped is stored, but its turn's routing row says posted false.
+    row('y5', 'yt-dropped', 'youtube', 'user'),
+    row('y6', 'yt-dropped', 'youtube', 'assistant'),
+    row('y7', 'yt-posted', 'youtube', 'user'),
+    row('y8', 'yt-posted', 'youtube', 'assistant'),
   ];
+  const routed = (id: string, conv: string, context: Record<string, unknown>) => ({
+    created_at: '2026-11-03T10:00:00Z', message_id: id, conversation_id: conv, user_id: 'bot', message: null, router_context: { platform: 'youtube', ...context },
+    is_fallback: false, failure_mode: null, matched_handles: [], router_latency_ms: 1, router_cache_hit: true, router_error: null, router_raw: null, classification: 'ROUTE', router_skipped: false,
+  });
   writeFileSync(join(dir, 'messages.json'), JSON.stringify(messages));
-  writeFileSync(join(dir, 'routing.json'), '[]');
+  writeFileSync(join(dir, 'routing.json'), JSON.stringify([
+    routed('y6', 'yt-dropped', { posted: false, skipReason: 'REPLY_OVER_CAP' }),
+    routed('y8', 'yt-posted', { posted: true, skipReason: null }),
+  ]));
   const r = spawnSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'tools/chat-audit-pull.ts', '--from-existing', dir], {
     cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', TZ: 'UTC' },
   });
@@ -51,7 +63,13 @@ describe('US-15 AC52: chat-audit-pull labels a YouTube fallback or refusal as no
     expect(md).toContain('⚠️ REFUSAL · not posted');
     // Discord posted its fallback line: one plain FALLBACK, no "not posted".
     expect(md.match(/⚠️ FALLBACK$/gm)?.length).toBe(1);
-    expect(md.match(/not posted/g)?.length).toBe(2);
+    expect(md.match(/not posted/gi)?.length).toBe(3);
+  });
+
+  it('labels a reply the length step dropped as not posted, with its reason, and a posted one plainly (US-27 AC8)', () => {
+    expect(md).toContain('**Assistant** · ⚠️ NOT POSTED · REPLY_OVER_CAP');
+    expect(html).toContain('>NOT POSTED · REPLY_OVER_CAP</span>');
+    expect(md.match(/NOT POSTED/g)?.length).toBe(1);
   });
 
   it('in conversations.html', () => {
