@@ -62,6 +62,33 @@ const read = (path: string): RoadmapFile => JSON.parse(readFileSync(path, 'utf8'
 const coreRows = (path: string) => read(path).labValues.filter((l) => l.core === true);
 const backups = (dir: string) => readdirSync(dir).filter((n) => n.includes('.bak-'));
 
+// US-02 AC16 (Brad 2026-12-04): a blood pressure is both numbers, in one add.
+describe('US-02 AC16 — add and a blood pressure', () => {
+  // The save's merge orders one write's rows by id, which is random: compare as a set.
+  const bp = (path: string) => read(path).measurements.filter((m) => m.metricType.endsWith('_bp')).map((m) => [m.metricType, m.value, m.status]).sort();
+
+  it('refuses half a blood pressure, says how to give both, and writes nothing', async () => {
+    const { dir, path } = writeFixture();
+    const result = await captureRun(['add', path, '--metric', 'systolic_bp', '--value', '120', '--date', '2026-08-14']);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toBe('edit_record: A blood pressure needs both numbers.\n  Nothing was written. Give both numbers: --metric systolic_bp --value <top> --diastolic <bottom>.\n');
+    expect(bp(path)).toEqual([]);
+    expect(backups(dir)).toEqual([]);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('adds both numbers with --diastolic, echoing each row; --diastolic goes with systolic_bp only', async () => {
+    const { dir, path } = writeFixture();
+    const result = await captureRun(['add', path, '--metric', 'systolic_bp', '--value', '120', '--diastolic', '80', '--date', '2026-08-14']);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(/^Added systolic_bp 120 mmHg on 2026-08-14 — new row \S+\nAdded diastolic_bp 80 mmHg on 2026-08-14 — new row \S+\n/);
+    expect(bp(path)).toEqual([['diastolic_bp', 80, 'active'], ['systolic_bp', 120, 'active']]);
+    const wrong = await captureRun(['add', path, '--metric', 'weight', '--value', '80', '--diastolic', '80', '--date', '2026-08-15']);
+    expect([wrong.code, wrong.stderr]).toEqual([1, 'edit_record: --diastolic goes with --metric systolic_bp\n  Give both numbers: --metric systolic_bp --value <top> --diastolic <bottom>.\n']);
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
 describe('US-31 AC1/AC5 — add', () => {
   it('US-06 AC18: a PSA of 3.96, below the line, echoes 3.96, as the app prints it, not 4.0', async () => {
     const { dir, path } = writeFixture();

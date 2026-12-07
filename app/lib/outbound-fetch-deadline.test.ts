@@ -83,7 +83,8 @@ describe('US-09 AC31: every server fetch passes a signal', () => {
         if (!/\bsignal\b/.test(args)) missing.push(`${path.relative(APP, file)}: fetch(${args.split('\n')[0]}`);
       }
     }
-    expect(seen).toBeGreaterThan(15);
+    // A floor that proves the scan found the calls: 15 today, after the batch path took its five (2026-11-15).
+    expect(seen).toBeGreaterThan(12);
     expect(missing).toEqual([]);
   });
 });
@@ -125,7 +126,7 @@ describe('US-09 AC31: a stalled provider is abandoned at the deadline', () => {
   }
 
   it('Google tokeninfo (reminder opt-in) gives up at 10 s and reads as unverified', async () => {
-    const { verifyGoogleIdToken } = await import('./reminder-v2.server');
+    const { verifyGoogleIdToken } = await import('./reminder-v2-request.server');
     const { early, outcome } = await settleBy(verifyGoogleIdToken('synthetic-id-token'), 10_000);
     expect(early).toBe(false);
     expect(outcome).toBeNull();

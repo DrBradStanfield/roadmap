@@ -30,8 +30,8 @@ No single food or supplement will unclog arteries, though a heart-healthy diet, 
 ## Brad's videos on this topic
 
 - 9 Nov 2026, [We Finally Know How To Remove Plaque From Arteries](https://drstanfield.com/blogs/articles/we-finally-know-how-to-remove-plaque-from-arteries): a trial of a statin plus ezetimibe shrank artery plaque; Brad treats high LDL with rosuvastatin 5 mg, then ezetimibe, then a PCSK9 inhibitor for people who cannot take statins.
-- 23 May 2025, [Ezetimibe is the Most Underrated Weapon Against Heart Disease](https://drstanfield.com/blogs/articles/ezetimibe-is-the-most-underrated-weapon-against-heart-disease): a low-dose statin plus ezetimibe lowers LDL with fewer side effects than a high-dose statin; Brad mentions psyllium husk in a supplement he uses. Product detail outdated: the Powder now uses acacia fiber.
-- 10 Sep 2024, [Myth Busting: Can Foods Help You Unclog Your Arteries?](https://drstanfield.com/blogs/articles/foods-help-unclog-arteries): no food or supplement unclogs arteries; fiber, unsaturated fats and phytosterol-rich foods may help lower cholesterol, and extra niacin may be unwise. Product detail outdated: the Powder now uses acacia fiber.
+- 23 May 2025, [Ezetimibe is the Most Underrated Weapon Against Heart Disease](https://drstanfield.com/blogs/articles/ezetimibe-is-the-most-underrated-weapon-against-heart-disease): a low-dose statin plus ezetimibe lowers LDL with fewer side effects than a high-dose statin; Brad mentions psyllium husk in a supplement he uses.
+- 10 Sep 2024, [Myth Busting: Can Foods Help You Unclog Your Arteries?](https://drstanfield.com/blogs/articles/foods-help-unclog-arteries): no food or supplement unclogs arteries; fiber, unsaturated fats and phytosterol-rich foods may help lower cholesterol, and extra niacin may be unwise.
 
 ## 1. Overview
 
@@ -143,7 +143,7 @@ Water-soluble fibers that form a thick gel, such as psyllium, lower total and LD
 
 **With a statin:** In a 12-week trial in 68 patients, 15 g of psyllium a day added to simvastatin 10 mg lowered LDL cholesterol as much as simvastatin 20 mg alone [83].
 
-Dr Brad Stanfield's [MicroVitamin+ Powder](https://drstanfield.com/products/microvitamin-powder) no longer contains psyllium: its current v9 formula, the same in every market, uses 5 g of acacia fiber instead, which supports overall fiber intake and gut health.
+Dr Brad Stanfield's [MicroVitamin+ Powder](https://drstanfield.com/products/microvitamin-powder) includes 2.5 g of psyllium husk per daily serving, which contributes to overall soluble fiber intake and supports gut health.
 
 ### Soluble Fiber: Beta-Glucan (Oats and Barley)
 

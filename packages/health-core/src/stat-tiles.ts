@@ -1,5 +1,5 @@
 // The summary tiles at the top of the plan: the web's Quick Stats (ResultsPanel.tsx)
-// and the phone's My plan tiles (US-25 AC22). One source for which tiles show, in what
+// and the phone's plan tiles (US-25 AC22). One source for which tiles show, in what
 // order, with what words and status; each surface only draws them.
 import type { HealthResults } from './types';
 import type { SuggestionEvidence } from './evidence';
@@ -8,9 +8,12 @@ import { getEgfrStatus, getHba1cStatus, getLipidStatus, getLpaStatus, getProtein
 import { lipidMarkerFor, type LipidMarker } from './suggestions';
 import { LIMIT_NOT_GRADED, formatLimit, formatValue, limitLabelValue, limitSIText, type LimitField } from './lab-limits';
 import {
-  APOB_THRESHOLDS, LDL_THRESHOLDS, NON_HDL_THRESHOLDS, formatDisplayValue, formatGradedReading, formatGradedValue, formatHeightDisplay,
-  getDisplayLabel, isWaistToHeightElevated, type MetricType, type UnitSystem,
+  APOB_THRESHOLDS, LDL_THRESHOLDS, NON_HDL_THRESHOLDS, isWaistToHeightElevated, type MetricType, type UnitSystem,
 } from './units';
+import {
+  formatDisplayValue, formatGradedReading, formatGradedValue, formatHeightDisplay, getDisplayLabel,
+} from './units-display';
+import { METRIC_LABELS } from './mappings';
 
 /** A status's weight: the web's `status-*` class without its prefix. */
 export type StatTone = 'normal' | 'info' | 'attention' | 'urgent';
@@ -78,6 +81,21 @@ const TONES: Record<string, StatTone> = {
   'Diabetic': 'urgent',
 };
 
+/** The word a tile shows for a grade that names a condition: the range, never the person (Brad 2026-11-20).
+ *  The grade itself (calculations.ts) is unchanged; only its display word. */
+const RANGE_WORD: Record<string, string> = {
+  'Underweight': 'Underweight range', 'Overweight': 'Overweight range', 'Obese': 'Obesity range',
+  'Prediabetic': 'Prediabetes range', 'Diabetic': 'Diabetes range', 'Kidney Failure': 'eGFR below 15',
+};
+
+/** The value pages' line under a tile graded outside its normal range (Brad 2026-11-20): the iPhone shows it
+ *  in the tile's `about`, the web under the page's tiles. */
+export const RANGE_NOT_DIAGNOSIS = 'A range is not a diagnosis. Your doctor confirms one.';
+const RANGE_TILES = new Set<StatTileKey>(['bmi', 'hba1c', 'egfr']);
+/** A BMI, HbA1c or eGFR tile graded outside Normal: a range a reader could take for a diagnosis. */
+export const rangeShown = (tile: Pick<StatTile, 'key' | 'status'>): boolean =>
+  RANGE_TILES.has(tile.key) && !!tile.status && tile.status !== NOT_GRADED && tile.status.label !== 'Normal';
+
 const graded = (label: string): StatTileStatus => ({ label, tone: TONES[label] });
 
 /** A limit's tile status when the bound does not decide: no tone, as no grade (US-12 AC20). */
@@ -99,8 +117,8 @@ function waistToHeightTileStatus(ratio: number): StatTileStatus {
 /** The lipid tile for each kind of the plan's lipid marker (ApoB, then non-HDL, then LDL). */
 const LIPID_TILES: Record<LipidMarker['kind'], { label: string; thresholds: Parameters<typeof getLipidStatus>[1]; metric: MetricType; evidence: string }> = {
   apoB: { label: 'ApoB', thresholds: APOB_THRESHOLDS, metric: 'apob', evidence: 'apob' },
-  nonHdl: { label: 'Non-HDL Cholesterol', thresholds: NON_HDL_THRESHOLDS, metric: 'ldl', evidence: 'non-hdl' },
-  ldl: { label: 'LDL Cholesterol', thresholds: LDL_THRESHOLDS, metric: 'ldl', evidence: 'ldl' },
+  nonHdl: { label: 'Non-HDL cholesterol', thresholds: NON_HDL_THRESHOLDS, metric: 'ldl', evidence: 'non-hdl' },
+  ldl: { label: METRIC_LABELS.ldl, thresholds: LDL_THRESHOLDS, metric: 'ldl', evidence: 'ldl' },
 };
 
 /** The tiles for a plan's results, in display order. */
@@ -113,7 +131,7 @@ export function statTiles(results: HealthResults, { unitSystem, unitOverrides, s
 
   if (results.waistToHeightRatio !== undefined) {
     tiles.push({
-      key: 'whtr', label: 'Waist-to-Height', value: String(results.waistToHeightRatio), unit: '',
+      key: 'whtr', label: 'Waist-to-height', value: String(results.waistToHeightRatio), unit: '',
       status: waistToHeightTileStatus(results.waistToHeightRatio), evidence: STAT_CARD_EVIDENCE['whtr'],
     });
   }
@@ -127,7 +145,7 @@ export function statTiles(results: HealthResults, { unitSystem, unitOverrides, s
   // Both need sex (US-07 AC8).
   if (adult && results.idealBodyWeight !== undefined && results.proteinTarget !== undefined) {
     tiles.push({
-      key: 'ibw', label: 'Ideal Body Weight',
+      key: 'ibw', label: 'Ideal body weight',
       value: formatDisplayValue('weight', results.idealBodyWeight, usFor('weight')), unit: getDisplayLabel('weight', usFor('weight')),
       // Height reads in the plan's units: it has no per-test toggle.
       // No tone: a fact, not a grade, so neutral gray (Brad 2026-10-31).
@@ -136,7 +154,7 @@ export function statTiles(results: HealthResults, { unitSystem, unitOverrides, s
     });
     const rate = getProteinRate(results.eGFR);
     tiles.push({
-      key: 'protein', label: 'Protein Target', value: String(results.proteinTarget), unit: 'g/day',
+      key: 'protein', label: 'Protein target', value: String(results.proteinTarget), unit: 'g/day',
       status: { label: `${rate.toFixed(1)} g/kg ideal weight` },
       evidence: getProteinEvidence(results.idealBodyWeight, rate, results.eGFR),
     });
@@ -168,7 +186,7 @@ export function statTiles(results: HealthResults, { unitSystem, unitOverrides, s
   }
   // A limit that does not decide is shown as printed, with no grade (US-12 AC20).
   const ungraded = (field: LimitField) => (results.limits?.[field]?.graded === false ? results.limits[field] : undefined);
-  for (const [field, key, label, metric] of [['apoB', 'apoB', 'ApoB', 'apob'], ['ldlC', 'ldl', 'LDL Cholesterol', 'ldl']] as const) {
+  for (const [field, key, label, metric] of [['apoB', 'apoB', 'ApoB', 'apob'], ['ldlC', 'ldl', METRIC_LABELS.ldl, 'ldl']] as const) {
     const limit = ungraded(field);
     if (limit && marker?.kind !== key) {
       tiles.push({ key, label, value: formatLimit(metric, limit, usFor(metric)), unit: getDisplayLabel(metric, usFor(metric)), status: NOT_GRADED });
@@ -201,8 +219,10 @@ export function statTiles(results: HealthResults, { unitSystem, unitOverrides, s
   }
   return tiles.map((t) => ({
     ...t,
+    // The grade's display word (RANGE_WORD); tones above stay keyed by the grade.
+    ...(t.status && RANGE_WORD[t.status.label] ? { status: { ...t.status, label: RANGE_WORD[t.status.label] } } : {}),
     about: `${!adult && t.key === 'bmi' ? STAT_TILE_ABOUT_MINOR_BMI
-      : t.key === 'egfr' && (results.eGFRFromLab || results.limits?.labEgfr) ? STAT_TILE_ABOUT_LAB_EGFR : STAT_TILE_ABOUT[t.key]}${t.status === NOT_GRADED ? ` ${LIMIT_NOT_GRADED}` : ''}`,
+      : t.key === 'egfr' && (results.eGFRFromLab || results.limits?.labEgfr) ? STAT_TILE_ABOUT_LAB_EGFR : STAT_TILE_ABOUT[t.key]}${t.status === NOT_GRADED ? ` ${LIMIT_NOT_GRADED}` : ''}${rangeShown(t) ? ` ${RANGE_NOT_DIAGNOSIS}` : ''}`,
   }));
 }
 

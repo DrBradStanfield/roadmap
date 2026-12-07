@@ -4,13 +4,13 @@
  * stays in backend-picker.tsx; Drive's in-place re-auth and its ID-token
  * reminders lane use the Google adapter's own API and stay where they run.
  */
-import { DropboxAdapter, GitHubAdapter, GoogleDriveAdapter, WebDavAdapter, type StorageAdapter } from '../src/storage';
+import { DropboxAdapter, GitHubAdapter, GoogleDriveAdapter, WebDavAdapter, type SignInAdapter } from '../src/storage';
 import type { ProductEventMetadata } from '../src/lib/server-api';
 import type { LogOffId } from '../src/lib/storage';
 import { dropboxConfig } from './dropbox-config';
 import { googleDriveConfig } from './google-config';
 import type { Backend } from './connect';
-import { CONFIG_KEY as DRIVE_CONFIG_KEY, TOKENS_KEY as DRIVE_TOKENS_KEY } from '../src/storage/drive';
+import { CONFIG_KEY as DRIVE_CONFIG_KEY, TOKENS_KEY as DRIVE_TOKENS_KEY } from '../src/storage/drive-config';
 import { CONFIG_KEY as DROPBOX_CONFIG_KEY, TOKEN_KEY as DROPBOX_TOKEN_KEY } from '../src/storage/dropbox';
 import { CONFIG_KEY as GITHUB_CONFIG_KEY } from '../src/storage/github';
 import { CONFIG_KEY as WEBDAV_CONFIG_KEY } from '../src/storage/webdav';
@@ -22,7 +22,7 @@ interface Provider {
   label: string;
   /** A fresh adapter. Each reads its own stored token, so a bare one reconnects.
    *  `gen`: the log-off id a sign-in it starts began under (US-09 AC45). */
-  adapter: (gen?: LogOffId) => StorageAdapter;
+  adapter: (gen?: LogOffId) => SignInAdapter;
   /** Reminders need an account email the browser can read (§10). */
   reminders: boolean;
   /** The provider name product events carry. */
@@ -39,6 +39,12 @@ export const PROVIDERS = {
 /** Where a record is safe: "in your Dropbox", or "on your own server", never "in your your own server" (US-09 AC49). */
 export function safeWhere(backend: CloudBackend): string {
   return backend === 'self-host' ? 'on your own server' : `in your ${PROVIDERS[backend].label}`;
+}
+
+/** Said where a switch starts: a switch copies the record down and never touches the old cloud's file
+ *  (US-09 AC13). The iPhone's words (SyncStatusText.switchMessage, US-25 AC11n), lead A12. */
+export function recordStays(backend: CloudBackend): string {
+  return `Your record ${backend === 'self-host' ? 'on your own server' : `in ${PROVIDERS[backend].label}`} stays there as it is.`; // as safeWhere places it
 }
 
 /** US-09 AC49: asked before "Use this browser only" starts an empty record. */

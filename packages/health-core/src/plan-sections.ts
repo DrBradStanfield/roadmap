@@ -1,7 +1,7 @@
 /**
  * How a plan's suggestions are laid out on screen: five sections, cards in a
  * fixed category order, and some categories merged into one grouped card.
- * One function, so the web's results panel and the iOS app show the same plan
+ * One function, so the web's results panel and the iPhone app show the same plan
  * in the same order (US-25 AC2). Layout only; it changes no suggestion.
  * `topicSections` lays the same cards out by topic, for the iPhone's My health (US-73).
  */
@@ -133,7 +133,7 @@ export interface TopicLayout<S extends Suggestion = Suggestion> {
   screenings: Array<{ group: string; suggestions: S[] }>;
 }
 
-/** The lipid cards' ids (suggestions.ts): ApoB, LDL, non-HDL, Lp(a), total cholesterol, HDL, triglycerides. */
+/** The lipid cards' ids (suggestions-lipids.ts): ApoB, LDL, non-HDL, Lp(a), total cholesterol, HDL, triglycerides. */
 const LIPID_PREFIXES = ['apob-', 'ldl-', 'non-hdl-', 'lpa-', 'total-chol-', 'hdl-', 'trig-'];
 
 /** A suggestion's topic: by category, nutrition and bloodwork by id; a medicine's is its cascade's. */

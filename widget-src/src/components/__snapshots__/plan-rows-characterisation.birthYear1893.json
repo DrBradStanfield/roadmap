@@ -1,0 +1,360 @@
+{
+ "weight": [
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "waist"
+   },
+   "label": "Waist",
+   "target": "Target <82 cm",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "cm",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#5856D6",
+   "status": null,
+   "graded": "waist",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "weight"
+   },
+   "label": "Weight",
+   "target": "BMI 22.8",
+   "day": "2026-11-10",
+   "latest": "62.0",
+   "previous": null,
+   "unit": "kg",
+   "trend": [
+    62
+   ],
+   "trendLimits": [
+    false
+   ],
+   "tint": "#AF52DE",
+   "status": "ok",
+   "graded": "weight",
+   "pageTiles": [
+    "bmi",
+    "ibw",
+    "protein"
+   ]
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "hba1c"
+   },
+   "label": "HbA1c",
+   "target": "Normal <39 mmol/mol",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/mol",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#D07A00",
+   "status": null,
+   "graded": "hba1c",
+   "pageTiles": []
+  }
+ ],
+ "bloodPressure": [
+  {
+   "subject": {
+    "kind": "bp"
+   },
+   "label": "Blood pressure",
+   "target": "Target <120/80 mmHg",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmHg",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#FF3B30",
+   "status": null,
+   "graded": "blood_pressure",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "creatinine"
+   },
+   "label": "Creatinine",
+   "target": "Normal 45–90 µmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "µmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#A2845E",
+   "status": null,
+   "graded": "creatinine",
+   "pageTiles": []
+  }
+ ],
+ "cholesterol": [
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "apob"
+   },
+   "label": "ApoB",
+   "target": "Optimal <0.50 g/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "g/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#2E9ED2",
+   "status": null,
+   "graded": "apob",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "ldl"
+   },
+   "label": "LDL cholesterol",
+   "target": "Optimal <1.4 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#007AFF",
+   "status": null,
+   "graded": "ldl",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "total_cholesterol"
+   },
+   "label": "Total cholesterol",
+   "target": "Optimal <3.5 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#2A9BB0",
+   "status": null,
+   "graded": "total_cholesterol",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "hdl"
+   },
+   "label": "HDL cholesterol",
+   "target": "Optimal >1.3 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#2CA84B",
+   "status": null,
+   "graded": "hdl",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "triglycerides"
+   },
+   "label": "Triglycerides",
+   "target": "Normal <1.7 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#B28F00",
+   "status": null,
+   "graded": "triglycerides",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "lpa"
+   },
+   "label": "Lp(a)",
+   "target": "Normal <75 nmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "nmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#B2598C",
+   "status": null,
+   "graded": "lpa",
+   "pageTiles": []
+  }
+ ],
+ "bloodTests": [
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "hba1c"
+   },
+   "label": "HbA1c",
+   "target": "Normal <39 mmol/mol",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/mol",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#D07A00",
+   "status": null,
+   "graded": "hba1c",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "creatinine"
+   },
+   "label": "Creatinine",
+   "target": "Normal 45–90 µmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "µmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#A2845E",
+   "status": null,
+   "graded": "creatinine",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "apob"
+   },
+   "label": "ApoB",
+   "target": "Optimal <0.50 g/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "g/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#2E9ED2",
+   "status": null,
+   "graded": "apob",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "ldl"
+   },
+   "label": "LDL cholesterol",
+   "target": "Optimal <1.4 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#007AFF",
+   "status": null,
+   "graded": "ldl",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "total_cholesterol"
+   },
+   "label": "Total cholesterol",
+   "target": "Optimal <3.5 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#2A9BB0",
+   "status": null,
+   "graded": "total_cholesterol",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "hdl"
+   },
+   "label": "HDL cholesterol",
+   "target": "Optimal >1.3 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#2CA84B",
+   "status": null,
+   "graded": "hdl",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "triglycerides"
+   },
+   "label": "Triglycerides",
+   "target": "Normal <1.7 mmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "mmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#B28F00",
+   "status": null,
+   "graded": "triglycerides",
+   "pageTiles": []
+  },
+  {
+   "subject": {
+    "kind": "core",
+    "metric": "lpa"
+   },
+   "label": "Lp(a)",
+   "target": "Normal <75 nmol/L",
+   "day": null,
+   "latest": null,
+   "previous": null,
+   "unit": "nmol/L",
+   "trend": [],
+   "trendLimits": [],
+   "tint": "#B2598C",
+   "status": null,
+   "graded": "lpa",
+   "pageTiles": []
+  }
+ ],
+ "supplements": []
+}

@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the Sync screen and My data say about where the record is (US-25 AC11e,
+/// What the Sync screen and My health say about where the record is (US-25 AC11e,
 /// AC11f). Pure, so a test pins the words.
 enum SyncStatusText {
     /// The status line's headline.
@@ -68,7 +68,9 @@ enum SyncStatusText {
         case .stopped(.unreachable):
             return "\(old.label) could not be reached, so your record there could not be copied to this iPhone. Try again once it answers."
         case .stopped(.failed): return disconnectFailed(old)
+        case .stopped(.eraseUnsent): return EraseText.unsent(old)
         // Refused by the state (a second tap, a Disconnect closing): silent, as Disconnect's is.
+        // `eraseRefused` is the not-erased question, which the row itself shows (US-25 AC36).
         case .stopped, .moved: return nil
         case .failed(let error):
             let cancelled = error as? OAuthClient.Failure == .cancelled
@@ -78,7 +80,7 @@ enum SyncStatusText {
         }
     }
 
-    /// The footer under My data: where the record is kept, and nothing more.
+    /// The footer under Settings: where the record is kept, and nothing more.
     /// `earlier`: the cloud it was synced with before a Disconnect, whose copy stays.
     static func myDataFooter(provider: CloudProvider?, earlier: CloudProvider?) -> String {
         if let provider {

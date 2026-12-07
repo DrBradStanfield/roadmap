@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { toCanonicalValue, type UnitSystem } from '@roadmap/health-core/units';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
-import { buildColumns } from './StartingInfoVitals';
+import { buildColumns } from '../lib/vitals-columns';
 import { bpPairReady, vitalsCellsOf } from '../lib/vitals-cells';
 import { routeVitalsEdit } from './ChatEdits';
 
@@ -137,6 +137,13 @@ describe('bpPairReady', () => {
     expect(bpPairReady('120', '200')).toBe(false); // dia too high
     expect(bpPairReady('40', '80')).toBe(false); // sys too low
   });
+
+  // US-02 AC20: the gate reads the pair as the cell does (`validateTypedValue`), so a cell showing an error never saves.
+  it('US-02 AC20: is false for a fraction, which the cell shows as "Enter a number"', () => {
+    expect(bpPairReady('120.5', '80')).toBe(false);
+    expect(bpPairReady('120', '80,5')).toBe(false);
+    expect(vitalsCellsOf({ sys: '120.5', dia: '80' }, () => 'si')).toEqual([{ keys: ['sys', 'dia'], values: null }]);
+  });
 });
 
 // Each typed column (the draft's, or a saved column's empty cells) becomes
@@ -175,9 +182,10 @@ describe('vitalsCellsOf', () => {
     ]);
   });
 
-  it('never saves half a BP pair, or one mid-typed', () => {
-    expect(vitalsCellsOf({ sys: '128' }, si)).toEqual([{ keys: ['sys', 'dia'], values: null }]);
-    expect(vitalsCellsOf({ dia: '82' }, si)).toEqual([{ keys: ['sys', 'dia'], values: null }]);
+  it('never saves half a BP pair, or one mid-typed; a lone half in range is marked lone (US-02 AC17)', () => {
+    expect(vitalsCellsOf({ sys: '128' }, si)).toEqual([{ keys: ['sys', 'dia'], values: null, lone: true }]);
+    expect(vitalsCellsOf({ dia: '82' }, si)).toEqual([{ keys: ['sys', 'dia'], values: null, lone: true }]);
+    expect(vitalsCellsOf({ sys: '6' }, si)).toEqual([{ keys: ['sys', 'dia'], values: null }]);
     expect(vitalsCellsOf({ sys: '128', dia: '8' }, si)).toEqual([{ keys: ['sys', 'dia'], values: null }]);
   });
 

@@ -57,10 +57,10 @@ const save = vi.fn(async () => new Map());
 function matrices() {
   return render(<>
     <BloodTestTimeline bloodTestHistory={[]} unitSystem="si" unitOverrides={{}}
-      onToggleFieldUnit={turnFrom('si')} onSaveBatch={save} onDraftValue={noop}
+      onToggleFieldUnit={turnFrom('si')} onSaveBatch={save}
       isSaving={false} grading={null} hasApiResponse={true}/>
     <StartingInfoVitals vitalsHistory={[]} unitSystem="si" unitOverrides={{}}
-      onToggleFieldUnit={noop} onSave={save} onDraftValue={noop} formStage={3}
+      onToggleFieldUnit={noop} onSave={save} formStage={3}
       plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }}/>
   </>);
 }
@@ -142,7 +142,7 @@ describe('shared-device cloud log-off clears off-file health data', () => {
     // Do not focus/type: a draft restored from an earlier load need not commit.
     noteCloudPage('dropbox'); // the previous user's page is on their cloud's record, as it is before it renders
     const previous = matrices();
-    expect(input(previous.container, 'LDL Cholesterol').value).toBe('2.7');
+    expect(input(previous.container, 'LDL cholesterol').value).toBe('2.7');
     expect(input(previous.container, 'Weight').value).toBe('84');
     await act(async () => { await logOff('dropbox'); });
     previous.unmount();
@@ -151,7 +151,7 @@ describe('shared-device cloud log-off clears off-file health data', () => {
     expect(await next.adapter.read(ROADMAP_FILE_NAME)).toEqual({ body: null, version: null });
     const current = matrices();
     // These assertions expose the retained-value path, not just key deletion.
-    expect(input(current.container, 'LDL Cholesterol').value).toBe('');
+    expect(input(current.container, 'LDL cholesterol').value).toBe('');
     expect(input(current.container, 'Weight').value).toBe('');
     expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
     expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();

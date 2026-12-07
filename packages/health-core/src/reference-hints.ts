@@ -3,7 +3,9 @@
 // legacy form labels. SI ↔ conventional pairs, with optional male/female
 // variants for sex-specific reference ranges (creatinine, HDL).
 
-import { type LpaUnit, type MetricType, LIPID_TREATMENT_TARGETS, LPA_THRESHOLDS, formatTargetLine, getDisplayLabel, lookupUnit } from './units';
+import { type LpaUnit, type MetricType, LIPID_TREATMENT_TARGETS, LPA_THRESHOLDS } from './units';
+import { formatTargetLine, getDisplayLabel } from './units-display';
+import { lookupUnit } from './units-reported';
 
 /** `si` and `conv` are the grid's hint, unit and all; `bare` is the same
  *  target without its unit, for a row that prints the unit beside the value

@@ -8,12 +8,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cascaded, nest } from '../testing/css-cascade';
+import { STYLES_TEXT } from '../testing/styles-text';
 
 const PHONE = 390;
 const DESKTOP = 1280;
 afterEach(() => { document.body.replaceChildren(); });
 
-const css = readFileSync(resolve(__dirname, '../styles.css'), 'utf8');
+const css = STYLES_TEXT;
 /** Every declaration block whose selector list names `selector`. */
 const blocks = (selector: RegExp) => [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, sel]) => selector.test(sel)).map(([, , body]) => body);
 
@@ -59,6 +60,23 @@ describe('US-62 AC30: My health styles', () => {
     // Desktop draws it.
     expect(cascaded(title, 'font-size', DESKTOP)).toBe('28px');
     expect(cascaded(title, 'clip', DESKTOP)).toBeUndefined();
+  });
+
+  it('US-73 AC13: on desktop the doctor line shares the title row, wrapping its words beside the title, dropping under it only below 180px', () => {
+    const line = nest('mh-header', 'mh-heading', 'p|mh-education');
+    const heading = line.parentElement!;
+    expect(cascaded(heading, 'display', DESKTOP)).toBe('flex');
+    expect(cascaded(heading, 'flex-wrap', DESKTOP)).toBe('wrap');
+    // Its last line on the title's baseline: two 13px lines then fit the 44px row, so the
+    // cards still line up with the chat column's at 1200px with a long Reconnect (2026-11-23).
+    expect(cascaded(heading, 'align-items', DESKTOP)).toBe('last baseline');
+    // A browser that drops `last baseline` (an older Safari) keeps plain baseline, declared first.
+    const [headingBlock] = blocks(/\.mh-heading\s*$/);
+    expect(headingBlock.replace(/\s+/g, ' ')).toContain('align-items: baseline; align-items: last baseline;');
+    expect(cascaded(line, 'flex', DESKTOP)).toBe('1 1 180px'); // fills the room beside the title; drops only below 180px
+    expect(cascaded(line, 'margin-top', DESKTOP)).toBe('0'); // no offset from the title's baseline
+    expect(cascaded(line, 'margin-bottom', DESKTOP)).toBe('0'); // nothing to push the row past 44px
+    expect(cascaded(nest('mh-title'), 'flex', DESKTOP)).toBe('0 0 auto'); // the title never shrinks or wraps
   });
 });
 
@@ -135,5 +153,36 @@ describe('US-62 AC10b (H78): the value page focus ring', () => {
     expect(ring[0]).toMatch(/outline:\s*2px solid var\(--color-brand-text\)/);
     expect(ring[0]).toMatch(/outline-offset:\s*-2px/);
     expect(blocks(/\.md-add input:focus-visible/)).toEqual(ring);
+  });
+
+  it('H89: the lab Add form\'s date box and the matrix\'s date cells draw that same ring', () => {
+    const ring = blocks(/\.md-add input\[type="date"\]:focus-within/);
+    // AddLabTest's Value and Date boxes, as the value page's Add form.
+    expect(blocks(/\.alr-add-form input:focus-visible/)).toEqual(ring);
+    expect(blocks(/\.alr-add-form input\[type="date"\]:focus-within/)).toEqual(ring);
+    // DraftDateCell: the button by keyboard, and while its hidden date input has focus (WebKit's only Tab stop).
+    for (const cell of ['bt-cell-draft-date', 'bt-cell-movable']) {
+      expect(blocks(new RegExp(`\\.${cell}:focus-visible`))).toEqual(ring);
+      expect(blocks(new RegExp(`\\.${cell}:has\\(> \\.bt-date-hidden-icon:focus\\)`))).toEqual(ring);
+      // :focus-within would also match the clicked button itself, a ring on every Chromium click (R1).
+      expect(blocks(new RegExp(`\\.${cell}:focus-within`))).toEqual([]);
+    }
+  });
+});
+
+describe('US-62 AC46: the vitals table sits inside the blood-tests card, inset like the blood-test table', () => {
+  // The tree MyHealth.tsx and MyDataTable.tsx draw under "All results as a table".
+  const card = ['section-card section-card--bt mh-rows-card', 'md-table'];
+  const vitals = () => nest(...card, 'section|health-section', 'bt-timeline bt-vitals-card');
+  const blood = () => nest(...card, 'bt-timeline');
+
+  it('no side margin on the vitals table at any width, as the blood-test table has none', () => {
+    expect(cascaded(nest('section-card section-card--bt'), 'padding-left', DESKTOP)).toBe('0'); // the card adds no inset to pull back
+    for (const width of [DESKTOP, 1440, PHONE]) {
+      for (const side of ['margin-left', 'margin-right']) {
+        expect(cascaded(vitals(), side, width)).toBeUndefined();
+        expect(cascaded(blood(), side, width)).toBeUndefined();
+      }
+    }
   });
 });

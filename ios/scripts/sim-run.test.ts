@@ -51,7 +51,7 @@ esac
 const XCODEBUILD = '#!/bin/bash\necho "$*" >> "$FAKE/xcodebuild.log"\n';
 // The load guard's inputs. sysctl reads $FAKE/loads, one 1-minute load per call, staying on the last
 // line ("fail" exits 1); hw.ncpu prints $FAKE/ncpu (missing exits 1) and logs apart; ps prints $FAKE/ps.
-// Every test starts at load 1 with no Codex review running, and env() pins HR_SIM_MAX_LOAD to 8.
+// Every test starts at load 1, and env() pins HR_SIM_MAX_LOAD to 8.
 const SYSCTL = `#!/bin/bash
 if [ "$*" = "-n hw.ncpu" ]; then echo x >> "$FAKE/ncpu.log"; [ -f "$FAKE/ncpu" ] && cat "$FAKE/ncpu"; exit $?; fi
 echo "$*" >> "$FAKE/sysctl.log"
@@ -86,14 +86,6 @@ afterAll(() => rmSync(tools, { recursive: true, force: true }));
 const testPath = () => `${fake}:${join(tools, 'bin')}:/bin`;
 const setLoads = (...loads: string[]) => writeFileSync(join(fake, 'loads'), `${loads.join('\n')}\n`);
 const setPs = (lines: string[]) => writeFileSync(join(fake, 'ps.txt'), ['    1 /sbin/launchd', ...lines].join('\n') + '\n');
-const CODEX = '  101 /opt/homebrew/bin/node /Users/x/repo/tools/codex-review.mjs --base main';
-const CODEX2 = '  102 node tools/codex-review.mjs';
-const DECOYS = [
-  "  103 /bin/bash -c cd /x && node tools/codex-review.mjs --base main",
-  '  104 node /x/tools/codex-review.mjs --codex /tmp/fake-codex',
-  '  105 node /x/node_modules/.bin/vitest related tools/codex-review.mjs --run',
-  '  106 node --check tools/codex-review.mjs',
-];
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'sim-run-test-'));
   fake = join(dir, 'fake');
@@ -664,46 +656,6 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       expect(r.stderr).toContain('1-minute load 7.60 is over 7.5');
     });
 
-    it('at load 7 with two real Codex reviews waits and names them', () => {
-      setLoads('7.00');
-      setPs([CODEX, CODEX2]);
-      const r = run(['--', 'true'], { ...fast, HR_SIM_WAIT_SECONDS: '1' });
-      expect(r.status).toBe(75);
-      expect(r.stderr).toContain('sim-run: waiting (load guard): 2 Codex reviews running (HR_SIM_IGNORE_LOAD=1 skips this)');
-      expect(tookLock()).toBe(false);
-    });
-
-    it('names both causes when both trip', () => {
-      setLoads('12.40');
-      setPs([CODEX, CODEX2]);
-      const r = run(['--', 'true'], { ...fast, HR_SIM_WAIT_SECONDS: '1' });
-      expect(r.stderr).toContain('waiting (load guard): 1-minute load 12.40 is over 8; 2 Codex reviews running');
-    });
-
-    it('a bash -c line, a --codex fake, vitest related and node --check on the script do not count', () => {
-      setLoads('7.00');
-      setPs([CODEX, ...DECOYS]);
-      const r = run(['--', 'true'], { ...fast, HR_SIM_WAIT_SECONDS: '1' });
-      expect(r.status).toBe(0);
-      expect(r.stderr).not.toContain('load guard');
-    });
-
-    it('counts node codex-review.mjs run from inside tools/, after node flags', () => {
-      setLoads('7.00');
-      setPs([CODEX, '  107 node --no-warnings codex-review.mjs --base main']);
-      const r = run(['--', 'true'], { ...fast, HR_SIM_WAIT_SECONDS: '1' });
-      expect(r.status).toBe(75);
-      expect(r.stderr).toContain('2 Codex reviews running');
-    });
-
-    it('at load 7 with one Codex review proceeds', () => {
-      setLoads('7.00');
-      setPs([CODEX]);
-      const r = run(['--', 'sh', '-c', 'echo ran'], { ...fast, HR_SIM_WAIT_SECONDS: '1' });
-      expect(r.status).toBe(0);
-      expect(r.stdout).toContain('ran');
-    });
-
     it('proceeds when the guard clears mid-wait', () => {
       setLoads('9.00', '9.00', '9.00', '2.00');
       const r = run(['--', 'sh', '-c', 'echo ran'], { ...fast, HR_SIM_WAIT_SECONDS: '10' });
@@ -749,7 +701,6 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
 
     it('HR_SIM_IGNORE_LOAD=1 proceeds at any load', () => {
       setLoads('50.00');
-      setPs([CODEX, CODEX2]);
       const r = run(['--', 'true'], { HR_SIM_IGNORE_LOAD: '1', HR_SIM_WAIT_SECONDS: '1' });
       expect(r.status).toBe(0);
       expect(r.stderr).not.toContain('load guard');
@@ -798,23 +749,12 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       expect(log('ncpu.log')).toBe('');
     });
 
-    it('a non-numeric HR_SIM_MAX_LOAD skips only the load check, with one line on stderr', () => {
+    it('a non-numeric HR_SIM_MAX_LOAD skips the load check, with one line on stderr', () => {
       setLoads('50.00');
-      setPs([CODEX]);
       const r = run(['--', 'sh', '-c', 'echo ran'], { ...fast, HR_SIM_MAX_LOAD: 'eight', HR_SIM_WAIT_SECONDS: '2' });
       expect(r.status).toBe(0);
       expect(r.stdout).toContain('ran');
-      expect(r.stderr.match(/sim-run: load guard: HR_SIM_MAX_LOAD=eight is not a number; checking Codex reviews only/g)).toHaveLength(1);
-    });
-
-    it('a non-numeric HR_SIM_MAX_LOAD with two real Codex reviews still waits', () => {
-      setLoads('1.00');
-      setPs([CODEX, CODEX2]);
-      const r = run(['--', 'true'], { ...fast, HR_SIM_MAX_LOAD: 'eight', HR_SIM_WAIT_SECONDS: '2' });
-      expect(r.status).toBe(75);
-      expect(r.stderr).toContain('sim-run: waiting (load guard): 2 Codex reviews running');
-      expect(r.stderr.match(/is not a number/g)).toHaveLength(1);
-      expect(tookLock()).toBe(false);
+      expect(r.stderr.match(/sim-run: load guard: HR_SIM_MAX_LOAD=eight is not a number; skipping the load check/g)).toHaveLength(1);
     });
 
     it.each(['0', '0.2', 'soon'])('a poll setting of %s polls every second, not in a busy loop', (poll) => {

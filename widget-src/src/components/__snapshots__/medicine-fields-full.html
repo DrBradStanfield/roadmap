@@ -1,0 +1,254 @@
+<div class="section-card">
+<section class="health-section medication-cascade">
+<h4 class="mh-group-label">Your cholesterol medications</h4>
+<p class="health-section-desc">Are you currently taking any cholesterol medications? Recording these helps track your health over time. Discuss any you take with your doctor.</p>
+<div class="health-field">
+<label for="statin-name" id="statin-label">Statin</label>
+<span hidden="" id="statin-dose-word">dose</span>
+<p class="med-step-hint">Guidelines name statins the first medicine to consider when cholesterol stays above target. They reduce cholesterol production in the liver.</p>
+<div class="statin-selection-row">
+<select id="statin-name">
+<option value="none">Haven't tried yet</option>
+<option value="atorvastatin">Atorvastatin</option>
+<option value="pitavastatin">Pitavastatin</option>
+<option value="pravastatin">Pravastatin</option>
+<option value="rosuvastatin">Rosuvastatin</option>
+<option value="simvastatin">Simvastatin</option>
+<option value="not_tolerated">Not tolerated</option>
+</select>
+</div>
+<i data-placed="statin">
+</i>
+</div>
+<div class="med-step-enter">
+<p class="med-step-hint">PCSK9 inhibitors help your body clear LDL-c from the blood. They can reduce LDL-c by ~50%.</p>
+<div class="health-field">
+<label for="pcsk9i">On a PCSK9 inhibitor?</label>
+<select id="pcsk9i">
+<option value="not_yet">Haven't tried yet</option>
+<option value="yes">Yes</option>
+<option value="no">No</option>
+<option value="not_tolerated">Not tolerated</option>
+</select>
+<i data-placed="pcsk9i">
+</i>
+</div>
+</div>
+<div class="med-step-enter">
+<p class="med-step-hint">Ezetimibe works differently — it blocks cholesterol absorption in the intestine, adding ~20% more LDL-c reduction.</p>
+<div class="health-field">
+<label for="ezetimibe">On Ezetimibe 10mg?</label>
+<select id="ezetimibe">
+<option value="recorded-off-list">Other (recorded)</option>
+<option value="not_yet">Haven't tried yet</option>
+<option value="yes">Yes</option>
+<option value="no">No</option>
+<option value="not_tolerated">Not tolerated</option>
+</select>
+<i data-placed="ezetimibe">
+</i>
+</div>
+</div>
+<div class="health-field med-step-enter">
+<label for="statin-escalation">Higher dose or switch (recorded answer)</label>
+<select id="statin-escalation">
+<option value="not_yet">Not tried</option>
+<option value="not_tolerated">Didn't tolerate</option>
+</select>
+<i data-placed="statin_escalation">
+</i>
+</div>
+<div class="med-step-enter">
+<p class="med-step-hint">Bempedoic acid lowers cholesterol production via a different pathway than statins. It is an option when a statin is not tolerated.</p>
+<div class="health-field">
+<label for="bempedoic-acid">Bempedoic acid</label>
+<select id="bempedoic-acid">
+<option value="not_yet">Haven't tried yet</option>
+<option value="bempedoic_acid">Bempedoic acid (Nexletol)</option>
+<option value="bempedoic_acid_ezetimibe">Bempedoic acid with Ezetimibe (Nexlizet)</option>
+<option value="none">Not taking</option>
+<option value="not_tolerated">Not tolerated</option>
+</select>
+<i data-placed="bempedoic_acid">
+</i>
+</div>
+</div>
+</section>
+</div>
+<!-- statin-name=not_tolerated -->
+<!-- pcsk9i=not_tolerated -->
+<!-- ezetimibe=recorded-off-list -->
+<!-- statin-escalation=not_yet -->
+<!-- bempedoic-acid=bempedoic_acid -->
+
+<div class="section-card">
+<section class="health-section medication-cascade">
+<h4 class="mh-group-label">Your weight &amp; diabetes medications</h4>
+<p class="health-section-desc">At a BMI of 31.6 and an HbA1c of 45 mmol/mol, guidelines consider weight medicines. Ask your doctor.</p>
+<div class="health-field">
+<label for="glp1-name" id="glp1-label">GLP-1 Medication</label>
+<span hidden="" id="glp1-dose-word">dose</span>
+<p class="med-step-hint">GLP-1 medications reduce appetite and improve blood sugar control.</p>
+<div class="statin-selection-row">
+<select id="glp1-name">
+<option value="none">Haven't tried yet</option>
+<option value="tirzepatide">Tirzepatide (Mounjaro/Zepbound)</option>
+<option value="semaglutide_injection">Semaglutide injection (Ozempic/Wegovy)</option>
+<option value="semaglutide_oral">Semaglutide oral (Rybelsus)</option>
+<option value="dulaglutide">Dulaglutide (Trulicity)</option>
+<option value="other">Other GLP-1</option>
+<option value="no">No</option>
+<option value="not_tolerated">Not tolerated</option>
+</select>
+<select id="glp1-dose" aria-labelledby="glp1-label glp1-dose-word">
+<option value="2.5">2.5mg</option>
+<option value="5">5mg</option>
+<option value="7.5">7.5mg</option>
+<option value="10">10mg</option>
+<option value="12.5">12.5mg</option>
+<option value="15">15mg</option>
+</select>
+</div>
+<i data-placed="glp1,glp1_dose">
+</i>
+</div>
+<div class="health-field med-step-enter">
+<label for="glp1-escalation">Tried increasing GLP-1 dose?</label>
+<p class="med-step-hint">A higher dose may improve results. An option to discuss with your doctor.</p>
+<select id="glp1-escalation">
+<option value="not_yet">Not yet</option>
+<option value="not_tolerated">Didn't tolerate a higher dose</option>
+</select>
+<i data-placed="glp1_escalation">
+</i>
+</div>
+<div class="med-step-enter">
+<div class="health-field">
+<label for="sglt2i-name" id="sglt2i-label">SGLT2 Inhibitor</label>
+<span hidden="" id="sglt2i-dose-word">dose</span>
+<p class="med-step-hint">SGLT2 inhibitors help your kidneys remove excess glucose and offer additional heart and kidney protection.</p>
+<div class="statin-selection-row">
+<select id="sglt2i-name">
+<option value="none">Haven't tried yet</option>
+<option value="empagliflozin">Empagliflozin (Jardiance)</option>
+<option value="dapagliflozin">Dapagliflozin (Farxiga)</option>
+<option value="canagliflozin">Canagliflozin (Invokana)</option>
+<option value="no">No</option>
+<option value="not_tolerated">Not tolerated</option>
+</select>
+<select id="sglt2i-dose" aria-labelledby="sglt2i-label sglt2i-dose-word">
+<option value="10">10mg</option>
+<option value="25">25mg</option>
+</select>
+</div>
+<i data-placed="sglt2i,sglt2i_dose">
+</i>
+</div>
+</div>
+<div class="med-step-enter">
+<div class="health-field">
+<label for="metformin">Metformin</label>
+<p class="med-step-hint">Metformin improves insulin sensitivity. It is well-studied and inexpensive.</p>
+<select id="metformin">
+<option value="recorded-off-list">Other (recorded)</option>
+<option value="none">Haven't tried yet</option>
+<option value="ir_500">IR 500mg/day</option>
+<option value="ir_1000">IR 1000mg/day</option>
+<option value="ir_1500">IR 1500mg/day</option>
+<option value="ir_2000">IR 2000mg/day</option>
+<option value="xr_500">XR 500mg/day</option>
+<option value="xr_1000">XR 1000mg/day</option>
+<option value="xr_1500">XR 1500mg/day</option>
+<option value="xr_2000">XR 2000mg/day</option>
+<option value="no">No</option>
+<option value="not_tolerated">Not tolerated</option>
+</select>
+<i data-placed="metformin">
+</i>
+</div>
+</div>
+</section>
+</div>
+<!-- glp1-name=tirzepatide -->
+<!-- glp1-dose=5 -->
+<!-- glp1-escalation=not_yet -->
+<!-- sglt2i-name=empagliflozin -->
+<!-- sglt2i-dose=10 -->
+<!-- metformin=recorded-off-list -->
+
+<div class="section-card">
+<section class="health-section">
+<h4 class="mh-group-label">Your weight &amp; diabetes medications</h4>
+<p class="health-section-desc">Are you currently taking any weight or diabetes medications? Recording these helps track your health over time. Discuss any you take with your doctor.</p>
+<div class="health-field">
+<label for="glp1-name" id="glp1-label">GLP-1 Medication</label>
+<span hidden="" id="glp1-dose-word">dose</span>
+<div class="statin-selection-row">
+<select id="glp1-name">
+<option value="none">Haven't tried yet</option>
+<option value="tirzepatide">Tirzepatide (Mounjaro/Zepbound)</option>
+<option value="semaglutide_injection">Semaglutide injection (Ozempic/Wegovy)</option>
+<option value="semaglutide_oral">Semaglutide oral (Rybelsus)</option>
+<option value="dulaglutide">Dulaglutide (Trulicity)</option>
+<option value="other">Other GLP-1</option>
+<option value="no">No</option>
+<option value="not_tolerated">Not tolerated</option>
+</select>
+<select id="glp1-dose" aria-labelledby="glp1-label glp1-dose-word">
+<option value="2.5">2.5mg</option>
+<option value="5">5mg</option>
+<option value="7.5">7.5mg</option>
+<option value="10">10mg</option>
+<option value="12.5">12.5mg</option>
+<option value="15">15mg</option>
+</select>
+</div>
+<i data-placed="glp1,glp1_dose">
+</i>
+</div>
+<div class="health-field">
+<label for="sglt2i-name" id="sglt2i-label">SGLT2 Inhibitor</label>
+<span hidden="" id="sglt2i-dose-word">dose</span>
+<div class="statin-selection-row">
+<select id="sglt2i-name">
+<option value="none">Haven't tried yet</option>
+<option value="empagliflozin">Empagliflozin (Jardiance)</option>
+<option value="dapagliflozin">Dapagliflozin (Farxiga)</option>
+<option value="canagliflozin">Canagliflozin (Invokana)</option>
+<option value="no">No</option>
+<option value="not_tolerated">Not tolerated</option>
+</select>
+<select id="sglt2i-dose" aria-labelledby="sglt2i-label sglt2i-dose-word">
+<option value="10">10mg</option>
+<option value="25">25mg</option>
+</select>
+</div>
+<i data-placed="sglt2i,sglt2i_dose">
+</i>
+</div>
+<div class="health-field">
+<label for="metformin">Metformin</label>
+<select id="metformin">
+<option value="recorded-off-list">Other (recorded)</option>
+<option value="none">Haven't tried yet</option>
+<option value="ir_500">IR 500mg/day</option>
+<option value="ir_1000">IR 1000mg/day</option>
+<option value="ir_1500">IR 1500mg/day</option>
+<option value="ir_2000">IR 2000mg/day</option>
+<option value="xr_500">XR 500mg/day</option>
+<option value="xr_1000">XR 1000mg/day</option>
+<option value="xr_1500">XR 1500mg/day</option>
+<option value="xr_2000">XR 2000mg/day</option>
+<option value="no">No</option>
+<option value="not_tolerated">Not tolerated</option>
+</select>
+<i data-placed="metformin">
+</i>
+</div>
+</section>
+</div>
+<!-- glp1-name=tirzepatide -->
+<!-- glp1-dose=5 -->
+<!-- sglt2i-name=empagliflozin -->
+<!-- sglt2i-dose=10 -->
+<!-- metformin=recorded-off-list -->

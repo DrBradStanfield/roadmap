@@ -13,10 +13,11 @@ import { registerPageDeparture } from './page-departure';
 import { createRoot } from 'react-dom/client';
 import { HealthTool } from '../src/components/HealthTool';
 import { GuestContext } from '../src/lib/storage-notice';
-import { ErrorBoundary } from '../src/components/ErrorBoundary';
+import { CrashBoundary } from './crash-screen';
 import { initRoadmapStore, setPreEraseHook } from '../src/lib/roadmap-data';
-import { resolveAssistantName, setAssistantName, resolveSkipEmailGate, setSkipEmailGate } from '../src/lib/assistant-config';
-import { resolveMarketCountry, setMarketCountry } from '../src/lib/market-country';
+import { setAssistantName, setSkipEmailGate } from '../src/lib/assistant-config';
+import { setMarketCountry } from '../src/lib/market-country';
+import { HOST_ROOT, resolveAssistantName, resolveMarketCountry, resolveSkipEmailGate } from '../src/lib/host-page';
 import { autoEnrolReminders, cancelRemindersForErase, pushReminderSchedule } from './reminders';
 import { RemindersEnrolledNotice } from './reminders-control';
 import { LocalSaveAlert, StorageBar, SyncControl, RemindersSection } from './sync-control';
@@ -26,18 +27,20 @@ import { HistoryLightboxHost } from './history-lightbox';
 import { boot } from './boot';
 import { storageState } from './connect';
 import { resolveBackend } from './resolve-backend';
+import { CloudIdentityObserver } from './cloud-identity-observe';
 
 async function main() {
   // Nothing may run before boot(): its first line notes another tab's log-off
   // (US-09 AC2h), and logout-latch-during-load.test.ts runs only boot().
-  const { backend, refused, fromEmail } = await boot(resolveBackend, initRoadmapStore);
+  const { backend, adapter, refused, fromEmail } = await boot(resolveBackend, initRoadmapStore);
   const state = storageState(backend);
   const emailLanding = await emailLandingApplies(fromEmail, state);
-  // "Delete all my data" must also delete the reminder row on Brad's server,
-  // and the token that authorises it dies with the file — so it runs first.
+  // "Delete all my data" must also delete the reminder row on Brad's server.
+  // The token dies with the file, so it is read inside the erase; the cancel
+  // follows only an erase that stands (US-11 AC4c).
   setPreEraseHook(cancelRemindersForErase);
 
-  const container = document.getElementById('health-tool-root');
+  const container = document.getElementById(HOST_ROOT.tool);
   if (!container) {
     console.warn('Health tool mount point not found');
     return;
@@ -52,7 +55,7 @@ async function main() {
   // synced" line was) via the syncControl prop — not as a separate top banner.
   createRoot(container).render(
     <React.StrictMode>
-      <ErrorBoundary>
+      <CrashBoundary backend={backend}>
         {/* US-17: the default-on enrolment notice sits ABOVE the widget, not in
             the plan panel — the plan is slide 2 of the mobile tab layout and
             every connect path reloads onto slide 1, so a notice inside it would
@@ -70,7 +73,9 @@ async function main() {
           />
         </GuestContext.Provider>
         <HistoryLightboxHost />
-      </ErrorBoundary>
+        {/* US-09 AC67: a measurement only, started after the first commit; it changes nothing a person sees. */}
+        <CloudIdentityObserver adapter={adapter} />
+      </CrashBoundary>
     </React.StrictMode>,
   );
 

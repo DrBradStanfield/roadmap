@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One metric's page, pushed from My data (US-25 AC9, AC17), laid out as Apple
+/// One metric's page, pushed from My health (US-25 AC9, AC17), laid out as Apple
 /// Health's (Brad 2026-10-23: "just copy what Apple Health have done"): "+" at
 /// the top, the range picker, the latest value large with its day, a chart that
 /// opens on the newest value and scrolls back, then Show All Data and Unit, then
@@ -50,7 +50,7 @@ struct MetricDetailView: View {
         _chartRead = State(initialValue: .reading(revision: store.revision))
     }
 
-    /// What Add Data and the "+" open: the entry sheet for the metric as My data shows it now.
+    /// What Add Data and the "+" open: the entry sheet for the metric as My health shows it now.
     static func adding(_ row: MyData.Row, in store: RecordStore) -> Editing {
         .add(live(row, in: store) ?? row, store.screen)
     }
@@ -162,7 +162,7 @@ struct MetricDetailView: View {
         return live(row, in: data)?.latest != nil
     }
 
-    /// This metric's row in My data now, so a units switch shows at once; a lab test's too (US-25 AC25).
+    /// This metric's row in My health now, so a units switch shows at once; a lab test's too (US-25 AC25).
     static func live(_ row: MyData.Row, in store: RecordStore) -> MyData.Row? {
         store.myData.flatMap { live(row, in: $0) }
     }
@@ -175,13 +175,13 @@ struct MetricDetailView: View {
     }
 
     /// The other eGFR history, when it exists: creatinine's page links to the lab's eGFR results,
-    /// the lab eGFR's page to creatinine (US-73 AC7).
+    /// the lab eGFR's page to creatinine when the engine says so (US-73 AC7, AC15).
     static func otherEgfr(_ row: MyData.Row, in data: MyData?) -> (title: String, row: MyData.Row)? {
         guard let data else { return nil }
         if row.metric == "creatinine", row.series == nil, let lab = data.labTests?.first(where: HealthPage.isLabEgfr) {
             return ("Lab eGFR results", lab)
         }
-        if HealthPage.isLabEgfr(row), let creatinine = data.bloodTests.first(where: { $0.metric == "creatinine" }), creatinine.latest != nil {
+        if HealthPage.isLabEgfr(row), data.creatinineLink == true, let creatinine = data.bloodTests.first(where: { $0.metric == "creatinine" }) {
             return ("Creatinine", creatinine)
         }
         return nil
@@ -197,6 +197,14 @@ struct MetricDetailView: View {
     /// which its correction is stored (US-25 AC25, review R2); else the row's.
     nonisolated static func correctionUnit(_ value: MetricHistory.Row, shown: MyData.Row, lpaUnit: String?) -> String {
         shown.series == nil ? lpaUnit ?? value.unit ?? shown.unit : value.unit ?? shown.unit
+    }
+
+    /// The row VoiceOver lands on when a correction's sheet closes (H413, US-25 AC41): the value
+    /// itself while still active (nothing saved), else the active row that now holds its day.
+    nonisolated static func focusAfterCorrection(of value: MetricHistory.Row, in history: MetricHistory?) -> String? {
+        guard let rows = history?.rows else { return nil }
+        if rows.contains(where: { $0.id == value.id && $0.isActive }) { return value.id }
+        return rows.first { $0.isActive && $0.day == value.day }?.id
     }
 
     /// A core metric's "About" guide (US-58); none for a lab test, whatever its name (review N1).
@@ -305,6 +313,8 @@ private struct AllDataView: View {
     let row: MyData.Row
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
     @State private var editing: MetricDetailView.Editing?
+    /// The row VoiceOver is on; set to the corrected row when a correction's sheet closes (H413).
+    @AccessibilityFocusState private var focused: String?
 
     var body: some View {
         // The rows last read; a tap waits until they are read for the record as it is now
@@ -314,19 +324,22 @@ private struct AllDataView: View {
             if let history = store.shownChart(for: row.metric, series: row.series)?.history {
                 Section {
                     ForEach(history.rows) { value in
-                        if value.isActive {
-                            Button { editing = .correct(value, MetricDetailView.live(row, in: store) ?? row, store.screen) } label: {
+                        Group {
+                            if value.isActive {
+                                Button { editing = .correct(value, MetricDetailView.live(row, in: store) ?? row, store.screen) } label: {
+                                    HistoryRow(row: value, unit: history.unit, excluded: history.excluded)
+                                }
+                                .tint(.primary)
+                                .disabled(store.unitSwitches > 0 || !current)
+                                .accessibilityHint("Opens a correction")
+                            } else {
                                 HistoryRow(row: value, unit: history.unit, excluded: history.excluded)
                             }
-                            .tint(.primary)
-                            .disabled(store.unitSwitches > 0 || !current)
-                            .accessibilityHint("Opens a correction")
-                        } else {
-                            HistoryRow(row: value, unit: history.unit, excluded: history.excluded)
                         }
+                        .accessibilityFocused($focused, equals: value.id)
                     }
                 } footer: {
-                    Text("Tap a value to correct it. The old value stays in your record, struck through and marked as entered in error.")
+                    Text("Tap a value to correct it. The old value stays in your record, struck through and kept as a mistake.")
                 }
             }
         }
@@ -335,17 +348,24 @@ private struct AllDataView: View {
         .navigationBarTitleDisplayMode(.inline)
         // Joins the page beneath's read of the same revision: one engine call.
         .task(id: store.revision) { _ = await store.chart(for: row.metric, series: row.series) }
-        .editingSheet($editing, store: store, saved: saved)
+        .editingSheet($editing, store: store, saved: saved) { closed in
+            guard case .correct(let value, _, _) = closed else { return }
+            // Joins the read the save started: the corrected row is in it.
+            Task { focused = MetricDetailView.focusAfterCorrection(of: value, in: await store.chart(for: row.metric, series: row.series)?.history) }
+        }
     }
 }
 
 private extension View {
     /// Presents a new value's or a correction's sheet; a correction reopens on its new screen
-    /// when Lp(a)'s unit changes in it.
+    /// when Lp(a)'s unit changes in it. `closed` hears the item when its sheet goes.
     func editingSheet(_ editing: Binding<MetricDetailView.Editing?>, store: RecordStore,
-                      saved: @escaping (RecordStore.ApplyResult) -> RecordStore.ApplyResult) -> some View {
-        sheet(item: editing) { item in
+                      saved: @escaping (RecordStore.ApplyResult) -> RecordStore.ApplyResult,
+                      closed: @escaping (MetricDetailView.Editing) -> Void = { _ in }) -> some View {
+        // A new value or a correction saves, so its close also asks for a due backup offer (S65).
+        sheet(item: editing, closeAsksOffer: true) { item in
             EditingSheet(store: store, editing: item, saved: saved) { editing.wrappedValue = $0 }
+                .onDisappear { closed(item) }
         }
     }
 }
@@ -398,7 +418,7 @@ private struct HistoryRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(DayText.short(row.day))
                 if !row.isActive {
-                    Text("Entered in error").font(.caption).foregroundStyle(.secondary)
+                    Text("Kept as a mistake").font(.caption).foregroundStyle(.secondary)
                 } else if row.current && excluded {
                     Text("Not used: outside the range your plan accepts").font(.caption).foregroundStyle(.orange)
                 } else if let note = row.note {
@@ -421,7 +441,7 @@ private struct HistoryRow: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(row.isActive ? "\(row.value) \(shownUnit), \(DayText.short(row.day))" : "Entered in error: \(row.value) \(shownUnit), \(DayText.short(row.day))")
+        .accessibilityLabel(row.isActive ? "\(row.value) \(shownUnit), \(DayText.short(row.day))" : "Kept as a mistake: \(row.value) \(shownUnit), \(DayText.short(row.day))")
     }
 
     /// The row's own unit in a lab series reported in more than one, else the page's.

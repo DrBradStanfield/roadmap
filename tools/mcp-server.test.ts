@@ -125,6 +125,17 @@ describe('US-32 — the JSON-RPC handshake', () => {
     expect((await call(path, 'delete_everything')).result?.isError).toBe(true);
     rmSync(dir, { recursive: true, force: true });
   });
+
+  it('US-32 AC1a: answers a name every object carries as an unknown tool, and leaves the file alone', async () => {
+    const { dir, path } = writeFixture(fixture());
+    const before = readFileSync(path, 'utf8');
+    for (const name of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+      expect(await call(path, name), name).toEqual({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: `No tool named ${name}.` }], isError: true } });
+    }
+    expect(readFileSync(path, 'utf8')).toBe(before);
+    expect(readdirSync(dir)).toEqual(['health-roadmap.json']);
+    rmSync(dir, { recursive: true, force: true });
+  });
 });
 
 describe('US-32 — tools/call against a real file', () => {
@@ -399,8 +410,10 @@ describe('US-32 — nothing that could reach the network is imported', () => {
     join(here, '..', 'packages', 'health-core', 'src', 'file-adapter.ts'),
     join(here, '..', 'packages', 'health-core', 'src', 'mcp-tools.ts'),
     // Split out of mcp-tools.ts (issue #429): the same guarantee covers the moved code.
-    ...['mcp-tool-contract.ts', 'mcp-feedback.ts', 'mcp-import.ts', 'mcp-tool-catalogue.ts'].map((name) => join(here, '..', 'packages', 'health-core', 'src', name)),
+    ...['mcp-tool-contract.ts', 'mcp-feedback.ts', 'mcp-import.ts', 'mcp-import-extract.ts', 'mcp-import-file-results.ts', 'mcp-tool-catalogue.ts', 'mcp-refusals.ts', 'mcp-read-tools.ts', 'mcp-tool-outputs.ts', 'mcp-tool-definition.ts', 'mcp-tool-catalogue-reads.ts', 'mcp-tool-catalogue-writes.ts', 'mcp-tool-catalogue-imports.ts'].map((name) => join(here, '..', 'packages', 'health-core', 'src', name)),
     join(here, '..', 'packages', 'health-core', 'src', 'plan.ts'),
+    // Split out of plan.ts: the same guarantee covers the moved code.
+    join(here, '..', 'packages', 'health-core', 'src', 'plan-series.ts'),
   ];
 
   it('imports only health-core sources, siblings, zod and node builtins', async () => {
@@ -595,6 +608,7 @@ describe('US-36 AC1 — file_results runs here: the receipt lives in this proces
     const data = OUTPUTS.file_results.parse(propose.result!.structuredContent);
     expect(data.candidates.map((c) => [c.metric, c.slot.state])).toEqual([['ldl', 'free'], ['ferritin', 'free']]);
     expect(data.receipt).toMatch(/^[0-9a-f-]{36}$/); // the payload id, unsealed: no key locally, one user, one process
+    expect(data).not.toHaveProperty('receiptFrom'); // US-35 AC20: no pause here, so no start time
     expect(readFileSync(path, 'utf8')).toBe(before);
     expect(readdirSync(dir)).toEqual(['health-roadmap.json']); // nothing parked beside the record
 

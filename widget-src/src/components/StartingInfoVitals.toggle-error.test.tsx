@@ -35,7 +35,7 @@ function vitalsDraftCell(label: string, backfill = false) {
   function Page() {
     const [overrides, setOverrides] = useState<Record<string, UnitSystem>>({});
     return <StartingInfoVitals vitalsHistory={history} unitSystem="si"
-      onSave={onSave} onDraftValue={() => {}} formStage={4} plan={null}
+      onSave={onSave} formStage={4} plan={null}
       unitOverrides={overrides}
       onToggleFieldUnit={field => setOverrides(o => ({
         ...o, [field]: o[field] === 'conventional' ? 'si' : 'conventional',
@@ -61,7 +61,7 @@ describe('US-05 AC2a: the shown error agrees with the save after a unit toggle',
   });
 
   it('waist 79 in shown in cm', async () => {
-    const { input, onSave, toggle, save } = vitalsDraftCell('Waist Circumference');
+    const { input, onSave, toggle, save } = vitalsDraftCell('Waist');
     toggle(); // cm → in
     fireEvent.change(input, { target: { value: '79' } }); // typed in inches (max 79)
     toggle(); // in → cm: shows 200.66 rounded to "201", over 200
@@ -76,10 +76,10 @@ describe('US-05 AC2a: the shown error agrees with the save after a unit toggle',
   it.each([
     { label: 'Weight', typedFirstToggled: false, typed: '19.9', shows: '44', error: true }, // kg → lbs
     { label: 'Weight', typedFirstToggled: true, typed: '661.4', shows: '300.0', error: true }, // lbs → kg
-    { label: 'Waist Circumference', typedFirstToggled: false, typed: '40', shows: '15.7', error: false }, // cm → in
-    { label: 'Waist Circumference', typedFirstToggled: true, typed: '15.9', shows: '40', error: true }, // in → cm
-    { label: 'Waist Circumference', typedFirstToggled: true, typed: '79', shows: '201', error: true }, // in → cm, over 78.7 in (US-05 AC2b)
-    { label: 'Waist Circumference', typedFirstToggled: true, typed: '78.7', shows: '200', error: false }, // in → cm, the inch maximum
+    { label: 'Waist', typedFirstToggled: false, typed: '40', shows: '15.7', error: false }, // cm → in
+    { label: 'Waist', typedFirstToggled: true, typed: '15.9', shows: '40', error: true }, // in → cm
+    { label: 'Waist', typedFirstToggled: true, typed: '79', shows: '201', error: true }, // in → cm, over 78.7 in (US-05 AC2b)
+    { label: 'Waist', typedFirstToggled: true, typed: '78.7', shows: '200', error: false }, // in → cm, the inch maximum
   ])('$label typed $typed, shown as $shows: error $error, saved exactly when no error', async ({ label, typedFirstToggled, typed, shows, error }) => {
     const { input, onSave, toggle, save } = vitalsDraftCell(label);
     if (typedFirstToggled) toggle();
@@ -92,7 +92,7 @@ describe('US-05 AC2a: the shown error agrees with the save after a unit toggle',
   });
 
   it('78.7 in, the inch maximum, is saved as 199.90 cm, inside the record\'s 200 (US-05 AC2b)', async () => {
-    const { input, onSave, toggle, save } = vitalsDraftCell('Waist Circumference');
+    const { input, onSave, toggle, save } = vitalsDraftCell('Waist');
     toggle();
     fireEvent.change(input, { target: { value: '78.7' } });
     toggle();

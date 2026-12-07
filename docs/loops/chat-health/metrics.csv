@@ -230,3 +230,139 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W45,yt_reply_gt90w_count_7d,7,0,,chat_messages,"7/126 (max 138; five over 110), spread 11-03 to 11-07; >5 sentences 16; any sentence >25 words 25 (max 34); recounted by the orchestrator with URL-safe splitting, same counts; proposal 1"
 2026-W45,harness_full_pass,289,250,16,tools/test-chatbot-matching.ts,"first v5 arm: 289/308 (93.8%), 'variance' (fail rate) 6.2% (gate 5%), --runs 3, claude-sonnet-5-5 thinking off, 0 API errors, $5.43, HEAD 59b8fa0, router view 302 entries; not comparable with W44 250/271 (36 condition-guide fixtures joined, all pass). 19 fails: 8 symptom fixtures expecting [] get a treatment entry, 4 stale since the guides (eGFR-40 → kidney-health, LDL-cause ×2 and ApoB estimate → high-cholesterol), 3 own-data asks ∅, 4 others"
 2026-W45,harness_classifier_pass,30,23,30,tools/test-classifier.ts,"--runs 1, claude-haiku-5-5, 32 fixtures, $0.0007; fails 'female' (known), book-spam (known). After this run's fixture (33), final wording --runs 3: 30/33 ($0.0021; + calcium-score KNOWN-FLAKY; new capsule-shell PRODUCT 3/3)"
+2026-W46,lint_unresolved_marker,87,87,0,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_uncited_reference,19,20,-5,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_uncited_list,39,39,0,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_doi_shape,2,1,100,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_pmid_shape,1,1,0,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_id_mismatch,2,1,100,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_link_dead,14,14,0,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_grokipedia,0,4,-100,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_dose_mismatch,11,10,10,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_product_rise,4,4,0,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_guide_shape,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_topic_no_master,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_master_front,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_master_gate,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_master_doi,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_master_key_points,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_master_stale,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_source_stale,30,42,-29,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_master_places,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_master_overlap,44,69,-36,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_grokipedia_only_sentences,0,55,-100,tools/knowledge-lint.ts,weekly lint
+2026-W46,lint_due_entries,225,214,5,tools/knowledge-lint.ts,weekly lint
+2026-W46,empty_handle_turns,44,55,-20,chat_match_events,"window 2026-11-07T22:25Z → 11-14T22:25Z; split youtube 38 / widget 3 / shopify 3 / discord 0; 0 error rows; total events 212 = 48 skipped + 164 ran (all v5); YouTube empty rate 38/142 (27%; W45 24%); W45 re-measured 321 / 55 = published; 42 unique comments: 2 YouTube follow-ups processed twice (a third was GREETING twice)"
+2026-W46,classifier_catchable_share_pct,0,3.6,-100,manual categorisation + replay,"0/44 by the prompt: a lone non-word on the storefront replays ROUTE 2/3 (production ROUTE; the prompt has no non-word clause). By intent 2/44 (4.5%): that non-word + 1 storefront 'does it have side effects?' naming no product. Classifier skipped 48 upstream (GREETING 30 / SPAM 9 / PRODUCT 5 / ACCOUNT 4)"
+2026-W46,routing_miss_share_pct,2.3,1.8,25,manual categorisation + replay,"1/44: widget priority ask 'what should I focus on first?' (rule 7 names it ROUTE; replays ∅ 3/3 then routes 2/3: KNOWN-FLAKY; own-data shape failing since W41). Non-miss: YouTube oblique/on-video 38 (15 replied, 23 SKIP), profile statement 1, renin content gap 1, supplement during blood-cancer treatment 1 (rule 6 carve-out, ∅ correct), unnamed-product 1, non-word 1. Fixtures: router +2, classifier +1"
+2026-W46,router_errors_7d,0,0,0,chat_match_events,"0 router errors; fallbacks 0 (chat_match_events and chat_messages)"
+2026-W46,router_latency_median_ms,1335,1709,-22,chat_match_events,n=164 ran (no error rows; all v5)
+2026-W46,router_latency_p90_ms,1987,2245,-11,chat_match_events,nearest-rank n=164; no timeouts
+2026-W46,router_cache_hit_rate_pct,74.4,78.5,-5,chat_match_events,"122/164; hit gaps ≤300 s 53, 300–3,600 s 63, >3,600 s 6, first 0 (previous ran row, any platform); hit median 1262 vs miss 1517.5 ms"
+2026-W46,yt_reply_median_words,72,73,-1,chat_messages,"n=104 replies excluding 39 SKIP_NO_REPLY and 0 failed rows; all claude-sonnet-5-5; recounted by the orchestrator, same"
+2026-W46,yt_reply_gt90w_count_7d,3,7,-57,chat_messages,"3/104 (91, 92, 159 words); >5 sentences 13; any sentence >25 words 13 (max 32); 3/104 carry the main prompt's 'educational information' disclaimer, including the 159-word reply"
+2026-W46,harness_full_pass,298,289,3,tools/test-chatbot-matching.ts,"298/322 (92.5%), 'variance' (fail rate) 7.5% (gate 5%), --runs 3, claude-sonnet-5-5 thinking off, 0 API errors, $5.72, HEAD 756683a1, router view 306 entries; not comparable with W45 289/308 (14 fixtures joined). Paired arm with the 36 summaries changed since W45 restored (21 masters batches 1–2, 8 re-sourced masters 11-09, 7 US-70 guides): 298/322 like-for-like (299/324 incl. this run's 2 fixtures), $5.76: no measurable routing change"
+2026-W46,harness_classifier_pass,30,30,0,tools/test-classifier.ts,"--runs 1, claude-haiku-5-5, 33 fixtures, $0.0007; fails 'female' (known), calcium-score (KNOWN-FLAKY), book-spam (known). After this run's fixture (34), --runs 3: 30/34 ($0.0022); new non-word fixture ROUTE 2/3 (KNOWN-FLAKY)"
+2026-W47,lint_unresolved_marker,87,87,0,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_uncited_reference,19,19,0,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_uncited_list,39,39,0,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_doi_shape,2,2,0,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_pmid_shape,1,1,0,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_id_mismatch,2,2,0,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_link_dead,12,14,-14,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_grokipedia,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_dose_mismatch,11,11,0,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_product_rise,4,4,0,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_guide_shape,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_topic_no_master,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_master_front,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_master_gate,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_master_doi,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_master_key_points,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_master_stale,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_source_stale,30,30,0,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_master_places,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_master_overlap,44,44,0,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_grokipedia_only_sentences,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W47,lint_due_entries,227,225,1,tools/knowledge-lint.ts,weekly lint
+2026-W47,empty_handle_turns,67,44,52,chat_match_events,"window 2026-11-14T22:25Z → 11-21T22:25Z; split youtube 66 / shopify 1 / widget 0 / discord 0; total events 276 = 87 skipped + 189 ran (all v5); YouTube empty rate 66/179 (37%; W46 27%); 6 empties are a 40-second copy-paste burst of 2 texts across 4 videos; duplicate processing 0 (248 YouTube events, 248 unique comment/follow-up ids); W46 re-measured 212 / 44 = published"
+2026-W47,classifier_catchable_share_pct,0,0,,manual categorisation + replay,"0/67 by the prompt; by intent 1/67 (1.5%): storefront 'difference between V8 and V9' (MicroVitamin versions, no product named) ROUTE 3/3 on replay. Classifier skipped 87 upstream (GREETING 46 / SPAM 25 / ACCOUNT 11 / PRODUCT 5)"
+2026-W47,routing_miss_share_pct,0,2.3,-100,manual categorisation + replay,"0/67. 8 replayed 3x through production classifyMessage/routeQuery: 7 ∅ 3/3 with no covering entry; the router-error turn routed 3/3 in clean JSON. Widget ran 7, matched 7 (no own-data miss this week, first since W41). Fixtures: router +1, classifier +1. Content gaps 5 (kidney and prostate cancer, trial access, Whitehall, drop-out rate)"
+2026-W47,router_errors_7d,1,0,,chat_match_events,"1: YouTube 11-19T16:14Z, prose reasoning then JSON cut at the output cap (W43 shape); replay clean 3/3; fallbacks 0"
+2026-W47,router_latency_median_ms,1431,1335,7,chat_match_events,n=188 ran (error row excluded; all v5)
+2026-W47,router_latency_p90_ms,2007,1987,1,chat_match_events,nearest-rank n=188; max 4663; no timeouts
+2026-W47,router_cache_hit_rate_pct,78.7,74.4,6,chat_match_events,"148/188; hit gaps ≤300 s 96, 300–3,600 s 50, >3,600 s 2, first 0 (previous ran row in window, any platform); hit median 1385 vs miss 1520 ms"
+2026-W47,yt_reply_median_words,73,72,1,chat_messages,"n=122 replies excluding 59 SKIP_NO_REPLY and 0 failed rows; all claude-sonnet-5-5; recounted by the orchestrator, same"
+2026-W47,yt_reply_gt90w_count_7d,4,3,33,chat_messages,"4/122 (91, 113, 136, 155); without the disclaimer line 91, 94, 117, 136: all still over; >5 sentences 16; any sentence >25 words 24 (max 37); 7/122 carry the 'educational information' line (W46 3/104), 3 of the 4 over-cap among them"
+2026-W47,harness_full_pass,297,298,0,tools/test-chatbot-matching.ts,"297/324 (91.7%), 'variance' (fail rate) 8.3% (gate 5%), --runs 3, claude-sonnet-5-5 thinking off, 2 parse errors (both Bombyx mori fixture: prose reply, scored ∅ = its expected; the tool flags the arm NOT trustworthy), $5.79, HEAD 9f3b8b48, router view 308 entries (+2 blogs); W46 298/322 not like-for-like (2 fixtures joined). New fail vs W46: GLP-1-with-reflux 1/3 runs missing the weight guide; snoring 1/3 ∅. Before this run's 2 fixtures"
+2026-W47,harness_classifier_pass,30,30,0,tools/test-classifier.ts,"--runs 1, claude-haiku-5-5, 34 fixtures, $0.0012; fails 'female' (known), calcium-score (KNOWN-FLAKY), book-spam (known), Kalimoru (KNOWN-FLAKY). After this run's fixture (35), --runs 3: 30/35 ($0.0022); new V8/V9 PRODUCT fixture ROUTE 3/3 (KNOWN-FAIL)"
+2026-W48,empty_handle_turns,31,67,-54,chat_match_events,"window 2026-11-21T22:25Z → 11-28T22:25Z; split youtube 19 / widget 10 / shopify 2 / discord 0; total events 283 = 52 skipped + 231 ran (144 ok + 87 API-400 error rows; all v5); YouTube empty rate 19/112 ok rows (17%; W47 37%); duplicate processing 0 (19 YouTube empties, 19 unique followUpCommentId||commentId)"
+2026-W48,classifier_catchable_share_pct,9.7,0,,manual categorisation + replay,"3/31 by the prompt (the same non-ROUTE label ≥2/3 on replay: a tool-cost list ACCOUNT 3/3, a pasted blood count MEASUREMENT 3/3, praise for doctors GREETING 2/3; production ROUTE all); by intent 6 more (tool cost, lab-upload unease, 'add them anyway', 'could Brad prescribe', YouTube deleting a link comment, 'change my blood results' mixed labels): 9/31 (29%). Classifier skipped 52 upstream (GREETING 26 / SPAM 12 / ACCOUNT 8 / PRODUCT 4 / MEASUREMENT 2)"
+2026-W48,routing_miss_share_pct,9.7,0,,manual categorisation + replay,"3/31: widget 'any more' right after a supplements turn (replay with production routerTurn history ∅ 3/3; 3 stack entries cover it; selection-side); widget own-data 'what do you recommend' after a lab paste (the W41–W46 shape); storefront bare 'how about AFib' (blood-thinners body covers AF, its summary does not name it). 31 replayed 3x on current main: 29 ∅ 3/3; 1 YouTube turn routes 3/3 (one sample); a follow-up re-run with production history routes 1/3. Content gaps 2 (low blood pressure + fatigue, a rarer cancer's treatment)"
+2026-W48,router_errors_7d,87,1,8600,chat_match_events,"87: all YouTube, all 'Anthropic API error (status 400) (invalid_request_error)', 11-24 08:15:46Z → 19:46:18Z, ticks at :15/:45 on 8 comments; 5 answered and posted 20:16Z after recovery, 1 unposted, 2 later skipped; is_fallback all api-error; the week's only fallbacks"
+2026-W48,router_latency_median_ms,1411.5,1431,-1,chat_match_events,"n=144 ran (87 error rows excluded; all v5). YouTube before Haiku (to 11-26T09:08Z) n=81 median 1637; YouTube on Haiku n=31 median 617"
+2026-W48,router_latency_p90_ms,2182,2007,9,chat_match_events,nearest-rank n=144; max 3196; no timeouts
+2026-W48,router_cache_hit_rate_pct,61.8,78.7,-21,chat_match_events,"89/144; hit gaps ≤300 s 63, 300–3,600 s 25, >3,600 s 1, first 0 (previous ran row, any platform, error rows counted); YouTube Sonnet 54/81 (67%) vs YouTube Haiku 11/31 (35%): separate caches from 11-26 (AC78); hit median 1467 vs miss 1304 ms (misses now include fast Haiku calls)"
+2026-W48,yt_reply_median_words,75,73,3,chat_messages,"n=95 replies excluding 17 SKIP_NO_REPLY and 87 failed rows; models sonnet 71 (median 76) / haiku 24 (median 67, first row 11-26T09:08Z); after the first-person change (11-26T22:26Z) n=17 all Haiku median 66"
+2026-W48,yt_reply_gt90w_count_7d,6,4,50,chat_messages,"6/95 (92, 92, 93, 97, 107, 182), all Sonnet, all 11-24 → 11-25; without the disclaimer line 85, 92, 92, 93, 95, 170 (5 still over); Haiku 0/24; >5 sentences 15; any sentence >25 words 24 (max 40); 7/95 carry the 'educational information' line"
+2026-W48,harness_full_pass,300,297,1,tools/test-chatbot-matching.ts,"300/325 (92.3%), 'variance' (fail rate) 7.7% (gate 5%), --runs 3, claude-sonnet-5-5 thinking off, 0 API errors, $5.83, HEAD bb3b5b2b, router view 309 entries, 1 pending skipped; W47 297/324 (2 parse errors) — no content change to attribute"
+2026-W48,harness_haiku_arm_pass,285,,,tools/test-chatbot-matching.ts,"--model claude-haiku-5-5 (YOUTUBE_MODEL since 11-26, US-15 AC78): 285/325 (87.7%), fail rate 12.3%, 0 API errors, $0.29, same HEAD and fixtures as the Sonnet arm (300/325). AC78 recorded 276/304 vs 297/304 and Brad accepted it; gap 15 fixtures here vs 21 there. Fixtures are web-shaped"
+2026-W48,harness_classifier_pass,31,30,3,tools/test-classifier.ts,"--runs 1, claude-haiku-5-5, 35 fixtures, $0.0007; fails 'female' (known), calcium-score (KNOWN-FLAKY), book-spam (known), V8/V9 PRODUCT (KNOWN-FAIL, #961)"
+2026-W48,lint_unresolved_marker,87,87,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_uncited_reference,19,19,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_uncited_list,39,39,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_doi_shape,2,2,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_pmid_shape,1,1,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_id_mismatch,2,2,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_link_dead,12,12,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_grokipedia,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_dose_mismatch,11,11,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_product_rise,4,4,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_guide_shape,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_topic_no_master,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_front,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_gate,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_doi,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_key_points,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_stale,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_source_stale,38,30,27,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_places,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_master_overlap,44,44,0,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_grokipedia_only_sentences,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W48,lint_due_entries,229,227,1,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_unresolved_marker,87,87,0,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_uncited_reference,19,19,0,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_uncited_list,39,39,0,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_doi_shape,2,2,0,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_pmid_shape,1,1,0,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_id_mismatch,2,2,0,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_link_dead,12,12,0,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_grokipedia,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_dose_mismatch,11,11,0,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_product_rise,4,4,0,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_guide_shape,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_topic_no_master,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_master_front,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_master_gate,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_master_doi,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_master_key_points,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_master_stale,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_source_stale,78,38,105,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_master_places,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_master_overlap,44,44,0,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_grokipedia_only_sentences,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W49,lint_due_entries,230,229,0,tools/knowledge-lint.ts,weekly lint
+2026-W49,empty_handle_turns,32,31,3,chat_match_events,"window 2026-11-28T22:25Z → 12-05T22:25Z; split youtube 29 / shopify 2 / widget 1 / discord 0; total events 145 = 38 skipped + 107 ran (106 ok + 1 error; all v5); YouTube empty rate 29/100 ok rows (29%; W48 17%); duplicate processing 0 (29 YouTube empties, 29 unique followUpCommentId||commentId); widget events 3 (W48 29; W37 had 2)"
+2026-W49,classifier_catchable_share_pct,6.3,9.7,-35,manual categorisation + replay,"2/32 by the prompt (same non-ROUTE label ≥2/3 on replay: storefront 'Introductory 10%' SPAM 3/3, a wrong label for a discount ask; a YouTube AI-progress remark GREETING 3/3; production ROUTE both); by intent 3 more (two book-promo comments 6 s apart, ROUTE 3/3 each, the known book-spam miss; a storefront gluten-free product ask, ROUTE 3/3): 5/32 (16%). Classifier skipped 38 upstream (GREETING 17 / SPAM 12 / ACCOUNT 5 / PRODUCT 4 / MEASUREMENT 0)"
+2026-W49,routing_miss_share_pct,6.3,9.7,-35,manual categorisation + replay,"2/32 (after review R1; 7/32 counting the 5 turns that route 3/3 on replay): its follow-up on SGLT2 in longevity, wrong picks 2/3 and ∅ 1/3, never the guide; and the YouTube reaction on SGLT2 genital gangrene, ∅ in production and on replay 3/3 (Haiku); type-2-diabetes-and-prediabetes body line 33 carries the warning, summary names neither SGLT2 nor side effects. 32 replayed 3x on main e423437 (classifyTurn/routeTurn, production model per surface): 19 ∅ 3/3; 5 YouTube turns route 3/3 on replay (one production sample each, unexplained), 1 more 2/3 to a companion-neighbour post (filed oblique); content gap 1 (glioblastoma, T-cell therapy); ambiguous bare widget follow-up 1 ('what about medications?', no history recoverable)"
+2026-W49,router_errors_7d,1,87,-99,chat_match_events,"1: YouTube 12-05T13:12:31Z, 'Unexpected token T, The user i... is not valid JSON' (prose before JSON, now on the Haiku router); is_fallback false; 0 fallbacks all week"
+2026-W49,router_latency_median_ms,783,1411.5,-45,chat_match_events,"n=106 ran-ok (1 error row excluded; all v5); youtube n=100 median 753 (all Haiku since 11-26); shopify n=4 1552; widget n=2 1097. Model mix changed: W48 had 81 YouTube Sonnet rows"
+2026-W49,router_latency_p90_ms,1743,2182,-20,chat_match_events,nearest-rank n=106; max 2890; no timeouts
+2026-W49,router_cache_hit_rate_pct,57.5,61.8,-7,chat_match_events,"61/106; youtube 61/100 (61%; W48 Haiku period 35%), shopify 0/4, widget 0/2"
+2026-W49,yt_reply_median_words,65.5,75,-13,chat_messages,"n=76 replies, all claude-haiku-5-5, excluding 27 SKIP_NO_REPLY and 0 failed rows; without the disclaimer line 65.0"
+2026-W49,yt_reply_gt90w_count_7d,4,6,-33,chat_messages,"4/76 (91, 215, 223, 330), ALL Haiku; 330 is the longest reply on record (prior max 182, W48); without the disclaimer line 91, 196, 204, 311; topics: NR/NMN absorption 91, an 80,000 IU vitamin D dose 215, chest tightness with raised BP (emergency line first) 223, lithium orotate vs carbonate 330; >5 sentences 8; any sentence >25 words 16 (max 42); 5/76 carry the 'educational information' line"
+2026-W49,harness_full_pass,297,300,-1,tools/test-chatbot-matching.ts,"297/328 (90.5%), 'variance' (fail rate) 9.5% (gate 5%), --runs 3, claude-sonnet-5-5 thinking off, 0 API errors, $5.90, HEAD e4234378, router view 310 entries; W48 300/325 not like-for-like (3 fixtures joined). New fails vs W48: AFib (W48 fixture, KNOWN-FAIL), renin ask high-blood-pressure 2/3, pomegranate+epoetin 1/3, nerve pain 1/3, spotting after sex 1/3 (flaky); gone: none"
+2026-W49,harness_haiku_arm_pass,291,285,2,tools/test-chatbot-matching.ts,"--model claude-haiku-5-5 (YOUTUBE_MODEL): 291/328 (88.7%), 0 API errors, $0.29, same HEAD and fixtures as the Sonnet arm; W48 285/325"
+2026-W49,harness_classifier_pass,31,31,0,tools/test-classifier.ts,"--runs 1, claude-haiku-5-5, 36 fixtures, $0.0008; fails 'female' (known), book-promo SPAM (known), calcium-score (KNOWN-FLAKY), Kalimoru (KNOWN-FLAKY), V8/V9 PRODUCT (KNOWN-FAIL, #961)"
+2026-W49,summary_trial_blood_thinners,53.75,54.5,-1,tools/test-chatbot-matching.ts,"REVERTED. --category cardiovascular,condition-guides --runs 3, 65 fixtures; Haiku mean of 4 interleaved arms 53.75 (54,54,53,54) vs unedited 54.50 (55,56,53,54); Sonnet one arm 61 vs 59. AFib fixture passed 4/4 Haiku and 1/1 Sonnet with the edit, 0 without. Distant flips: ApoB-level and 'mum keeps forgetting' failed 4/4 edited vs 0/4 unedited on Haiku. Summary tried: 'Warfarin, Eliquis and other blood thinners for AFib and clots: who needs them, the INR, bleeding, interactions with food, medicines and supplements.'"
+2026-W49,summary_trial_t2d_sglt2,51.75,54.5,-5,tools/test-chatbot-matching.ts,"REVERTED. Same command; Haiku mean 51.75 (52,53,51,51) vs 54.50; Sonnet one arm 60 vs 59. SGLT2 fixture passed 1/4 Haiku, 1/1 Sonnet. Distant flips on Haiku 4/4 vs 0/4: ApoB level, 'mum keeps forgetting', cystatin C vs creatinine. Summary tried: 'Blood sugar and A1c cut-offs, reversing prediabetes, insulin resistance (HOMA-IR), diet, exercise, supplements, drugs and SGLT2 side effects.'"

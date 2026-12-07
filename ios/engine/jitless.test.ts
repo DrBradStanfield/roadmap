@@ -37,7 +37,7 @@ describe('US-25: the engine bundle runs zod jitless (no new Function)', () => {
         vm.runInContext(code, ctx);
         if (warmAt) ctx.HealthEngine.historyJson(text, 'weight', warmAt, 'synthetic');
         for (const [a, b] of [[text, deleted], [deleted, text]]) {
-          const merged = JSON.parse(ctx.HealthEngine.mergeJson(a, b, late, 'synthetic'));
+          const merged = JSON.parse(ctx.HealthEngine.mergeJson(a, b, late, 'synthetic').value);
           expect(merged.measurements).toEqual(dead.measurements);
           expect(merged.labValues).toEqual(dead.labValues);
         }
@@ -56,10 +56,9 @@ describe('US-25: the engine bundle runs zod jitless (no new Function)', () => {
     const sample = JSON.parse(readFileSync(join(repo, 'docs/examples/health-roadmap.sample.json'), 'utf8'));
     let planned = 0;
     for (const record of Object.values(parityFixtures(sample))) {
-      try {
-        ctx.HealthEngine.sectionsJson(ctx.HealthEngine.planJson(JSON.stringify(record), '2026-10-21T12:30:00.000Z', 'jitless'));
-        planned++;
-      } catch { /* a refused record (no height) is still a parse */ }
+      // Each door answers {ok, value} or its failure (I-10); a refused record (no height) is still a parse.
+      const plan = ctx.HealthEngine.planJson(JSON.stringify(record), '2026-10-21T12:30:00.000Z', 'jitless');
+      if (plan.ok && ctx.HealthEngine.sectionsJson(plan.value).ok) planned++;
     }
     expect(planned).toBeGreaterThan(0);
     expect(vm.runInContext('globalThis.__zod_globalConfig.jitless', ctx)).toBe(true);

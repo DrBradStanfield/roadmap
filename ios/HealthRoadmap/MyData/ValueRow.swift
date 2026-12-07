@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// How My data draws one value (US-25 AC17, AC17d): a row, or an Apple Health card for
+/// How My health draws one value (US-25 AC17, AC17d): a row, or an Apple Health card for
 /// a vital, with its trend line and a bounce when a new value lands. `CardValue` is
 /// shared with the plan's summary tiles, `LabelValue` with the metric page. The web
 /// twin of the row is MyDataRows.tsx's MetricRow (US-62 AC8).
@@ -23,8 +23,10 @@ struct ValueRow: View {
     var gradeWords: String?
     /// Why a value printed as a limit has no grade, said in the grade's place, as the web's row says it.
     var note: String?
-    /// A US height, shown as 5 ft 10 in in place of the value (AC17).
+    /// A US height, shown in place of the value (AC17): as `heightText` when given, else feet and inches side by side.
     var feetInches: MyData.FeetInches?
+    /// That height as the web prints it, 5'10" (the engine's heightText, US-25 AC45); nil from an engine before it.
+    var heightText: String?
     /// The recent days, drawn small beside the value (AC17d).
     var trend: [Double] = []
     var tint: Color = .blue
@@ -163,7 +165,7 @@ struct ValueRow: View {
     @ViewBuilder
     private func reading(_ value: String?, _ unit: String, previous: String? = nil, feetInches: MyData.FeetInches? = nil, stacked: Bool) -> some View {
         if let value {
-            let parts = feetInches.map { [(String($0.feet), "ft"), (String($0.inches), "in")] } ?? [(value, unit)]
+            let parts = feetInches.map { Self.heightParts($0, text: heightText) } ?? [(value, unit, value)]
             // The unit under the value, but for a US height; at accessibility sizes too, where
             // beside "92.4 (94.1)" it broke as "k" over "g" (US-73, largest size).
             let under = feetInches == nil
@@ -187,8 +189,10 @@ struct ValueRow: View {
                         // VoiceOver: "3.4, above optimal, previous 2.9"; brackets and colour alone say
                         // nothing out loud (the web's rule).
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(spokenLabel(parts[index].0, previous: previous))
-                        Text(parts[index].1).font(stacked ? .caption : .subheadline).foregroundStyle(.secondary)
+                        .accessibilityLabel(spokenLabel(parts[index].2, previous: previous))
+                        if feetInches == nil || !parts[index].1.isEmpty {
+                            Text(parts[index].1).font(stacked ? .caption : .subheadline).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -196,7 +200,7 @@ struct ValueRow: View {
             // phone): the label wraps instead. Under it, at accessibility sizes, it has the row.
             .fixedSize(horizontal: stacked, vertical: false)
         } else {
-            // VoiceOver: "LDL Cholesterol, no value yet, add one", never a bare "Add" beside the lab upload's (US-52 AC7b).
+            // VoiceOver: "LDL cholesterol, no value yet, add one", never a bare "Add" beside the lab upload's (US-52 AC7b).
             Text("Add").foregroundStyle(Color.accentColor).accessibilityLabel("No value yet, add one")
         }
     }
@@ -262,6 +266,14 @@ extension ValueRow {
         }
     }
 
+    /// A US height's parts as the row draws them, (shown, unit, what VoiceOver says): the web's 5'10"
+    /// whole when `text` is given (US-25 AC45), said as "5 ft 10 in"; else feet and inches side by
+    /// side, each said as its number, as before.
+    nonisolated static func heightParts(_ height: MyData.FeetInches, text: String?) -> [(String, String, String)] {
+        if let text { return [(text, "", height.text)] }
+        return [(String(height.feet), "ft", String(height.feet)), (String(height.inches), "in", String(height.inches))]
+    }
+
     /// What VoiceOver says for this row's value, its grade words included (the hidden column's
     /// copies say it too, unheard).
     func spokenLabel(_ value: String, previous: String?) -> String {
@@ -310,12 +322,12 @@ struct CardShell<Value: View>: View {
     }
 }
 
-/// A card's value, large, with its unit: My data's vitals cards and the plan's summary tiles.
+/// A card's value, large, with its unit: My health's vitals cards and the plan's summary tiles.
 struct CardValue: View {
     let value: String
     /// Empty for a value with no unit (BMI).
     let unit: String
-    /// Counts new values, for My data's bounce.
+    /// Counts new values, for My health's bounce.
     var bounces = 0
     /// A vital's grade colour (`ValueRow.gradeColor`); nil draws it plain.
     var color: Color? = nil
@@ -358,7 +370,7 @@ private struct Bounce: ViewModifier {
 }
 
 /// A row's label and value: side by side, stacked at accessibility text sizes so
-/// neither is squeezed into a broken word. Used by My data and the metric page.
+/// neither is squeezed into a broken word. Used by My health and the metric page.
 enum LabelValue {
     /// Side by side, the value centred on the row (Brad 2026-10-23): on the label's first
     /// line, a value whose label has a day or a note under it sat high.

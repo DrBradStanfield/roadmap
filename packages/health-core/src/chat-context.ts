@@ -53,27 +53,30 @@
  *     as UNLISTED; it reads any finite dose as the widget does. Neither an
  *     unlisted name nor an out-of-range dose appears in this JSON.
  *   - screenings: screeningsToInputs over rows whose key is a SCREENING_KEY;
- *     a number parses whole into its range as the widget reads it
- *     (parseLocalisedNumber), and screeningsToInputs keeps a
+ *     a number goes on whole for screeningsToInputs to read as the plan
+ *     does (US-15 AC90), and screeningsToInputs keeps a
  *     date only if it is a real calendar date (a "last done" date no later
  *     than this month) and an option only if it is listed, as it does for
  *     the widget's plan.
  *   - currentSuggestions: the plan computed from the above, each card with
  *     the description the user sees (US-15 AC31). The cards are code text;
- *     the only record text they can print is the statin's name and dose (the
- *     Lp(a) checklist, the switch card), so the descriptions come from the
+ *     the record text they can print is the statin's name and dose (the
+ *     Lp(a) checklist, the switch card) and the pack-years number (the lung
+ *     card, a parsed number: US-15 AC90), so the descriptions come from the
  *     same plan run over the medications shown here, and a card that run
  *     lacks has none. derivedValues: the plan's own numbers and BMI category,
  *     withheld for a known minor as plan.ts withholds them; missingInputs:
- *     the plan's gating field names it lacks. uploadedDocuments is always empty.
+ *     the plan's gating field names it lacks.
  * Every other key is dropped.
  */
+import * as z from './zod';
 import type { CreatinineDay, HealthInputs, SuggestionInputs } from './types';
 import { MEDICATION_ANSWERS } from './chat-edits';
-import { rangeFault, type UnitSystem } from './units';
+import type { UnitSystem } from './units';
 import {
-  healthInputSchema, inRange, inputsPressureInverted, sanitizeInputs, excludedInputFields, MEDICATION_KEYS, SCREENING_KEYS,
+  healthInputSchema, inRange, inputsPressureInverted, sanitizeInputs, excludedInputFields,
 } from './validation';
+import { MEDICATION_KEYS, SCREENING_KEYS } from './upsert-schemas';
 import {
   FIELD_UNITS, LONGITUDINAL_FIELDS, METRIC_TO_FIELD, medicationsToInputs, screeningRange, screeningsToInputs, withPsaMeasurement,
   type ApiMedication, type ApiScreening,
@@ -83,9 +86,7 @@ import {
   type DatedMeasurement, type MeasurementHistoryMap,
 } from './measurement-history';
 import { calculateAge, calculateHealthResults, knownMinorOf, missingPlanInputs } from './calculations';
-import { parseLocalisedNumber } from './parseNumber';
 import { comparatorOf, egfrAsPrinted, isComparator, isLimitField, limitOf, limitSIText, withoutLimit, withRowValue, type Comparator, type LimitField } from './lab-limits';
-import { localDay } from './merge';
 
 /** What a client sends as the chat's context. A row carries only the fields
  *  the builder reads: never its id, update time or lamport clock. */
@@ -217,9 +218,10 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   for (const field of outOfRange) delete sanitized[field];
   // Saved points only from here on: a draft creatinine point lends its day and nothing else (US-07 AC7).
   const { history: measurementHistory } = historyOf(raw.measurementHistory);
-  // US-02 AC8: a blood pressure the wrong way up from one day is no blood
-  // pressure, for the plan and for latestValues alike.
-  const pressure = pressureOf(sanitized, measurementHistory);
+  // US-02 AC8: a blood pressure the wrong way up is no blood pressure, for the
+  // plan and for latestValues alike. The snapshot's pair is one day's reading,
+  // the plan's own (US-07 AC30), so it is judged as one.
+  const pressure = inputsPressureInverted(sanitized);
   if (pressure) {
     delete sanitized.systolicBp;
     delete sanitized.diastolicBp;
@@ -234,7 +236,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
 
   const regraded = sanitized.limits;
   const inputs: Partial<HealthInputs> = {
-    ...(parsed.success ? parsed.data : healthInputSchema.partial().parse(sanitized)),
+    ...(parsed.success ? parsed.data : z.partial(healthInputSchema).parse(sanitized)),
     ...(regraded ? { limits: regraded } : {}),
   };
   const excludedFields = [...new Set([
@@ -299,8 +301,9 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
     && [inputs, medications, screenings].every(o => Object.values(o).every(v => v === undefined))) return null;
   // A field the plan left out (out of range, or a pressure the wrong way up)
   // gets no older value either: the plan reads as if none was entered (US-03 AC7).
+  // Nor does a blood pressure the snapshot lacks: a half-day is no reading (US-07 AC30).
   for (const [field, value] of Object.entries(latestFromHistory(measurementHistory))) {
-    if (excludedFields.includes(field)) continue;
+    if (excludedFields.includes(field) || field === 'systolicBp' || field === 'diastolicBp') continue;
     latestValues[field] ??= `${value}`;
   }
 
@@ -344,26 +347,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
         description: descriptions.get(s.id),
       })),
     } : {}),
-    uploadedDocuments: [],
   }, null, 2);
-}
-
-/**
- * US-02 AC8: the blood pressure latestValues would hold (the snapshot's, else
- * the history's latest) is one day's reading the wrong way up. A snapshot
- * half's day is its history point's when the latest point holds the same
- * value; a half that differs is an unsaved draft, so today's, as HealthTool
- * dates a typed half.
- */
-function pressureOf(snapshot: Partial<HealthInputs>, history: MeasurementHistoryMap): boolean {
-  const today = localDay(new Date());
-  const half = (field: 'systolicBp' | 'diastolicBp', metric: string) => {
-    const latest = history[metric]?.at(-1);
-    const value = snapshot[field] ?? latest?.value;
-    return { value, day: latest && latest.value === value ? latest.date : today };
-  };
-  const [sys, dia] = [half('systolicBp', 'systolic_bp'), half('diastolicBp', 'diastolic_bp')];
-  return inputsPressureInverted({ systolicBp: sys.value, diastolicBp: dia.value }, { systolicBp: sys.day, diastolicBp: dia.day });
 }
 
 /** The age the plan would compute, for a context with no plan (US-15 AC36). */
@@ -424,13 +408,11 @@ function screeningRows(raw: unknown): Array<Pick<ApiScreening, 'screeningKey' | 
   return raw.flatMap((row) => {
     const { screeningKey, value } = fields(row);
     if (typeof screeningKey !== 'string' || !(SCREENING_KEYS as readonly string[]).includes(screeningKey)) return [];
-    if (typeof value !== 'string' || value.length > MAX_SCREENING_VALUE) return [];
-    const range = screeningRange(screeningKey);
-    if (range) {
-      const n = parseLocalisedNumber(value, range) ?? NaN;
-      if (!Number.isFinite(n) || rangeFault(range, n)) return [];
-    }
-    return [{ screeningKey, value }];
+    if (typeof value !== 'string') return [];
+    // A number goes on whole, whatever its length, and screeningsToInputs reads it as it does for the
+    // plan: one reading, so a pack-years answer over 200 counts in both (US-06 AC14, US-15 AC90).
+    if (screeningRange(screeningKey)) return [{ screeningKey, value }];
+    return value.length > MAX_SCREENING_VALUE ? [] : [{ screeningKey, value }];
   });
 }
 

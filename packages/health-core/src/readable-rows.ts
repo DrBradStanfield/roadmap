@@ -12,11 +12,12 @@
  * Hand-written checks, not Zod: this runs over every row on every read.
  */
 import { BLOOD_TEST_METRICS } from './mappings';
-import { MEDICATION_KEYS, METRIC_TYPES } from './validation';
+import { METRIC_TYPES } from './validation';
+import { MEDICATION_KEYS } from './upsert-schemas';
 import { LPA_UNITS, UNIT_SYSTEMS } from './units';
 import { ALCOHOL_ANSWERS, isSex } from './types';
 import { isComparator } from './lab-limits';
-import type { RoadmapFile } from './roadmap-file';
+import { ROW_ARRAYS, type RoadmapFile, type RowArray } from './roadmap-file';
 
 type Row = Record<string, unknown>;
 
@@ -54,10 +55,9 @@ const ROWS = {
   // Every field a reader renders: a number or an object in any of them reached React as a child.
   documents: (r: Row) => strings(r, ['title', 'type', 'date', 'fileRef', 'contentHash', 'mimeType', 'extractedText', 'addedAt', 'sourceFileName'])
     && opt(isObject)(r.metadata) && opt((v) => typeof v === 'boolean')(r.deleted),
-} as const;
+} as const satisfies Record<RowArray, (r: Row) => boolean>;
 
-export type RowArray = keyof typeof ROWS;
-const ROW_ARRAYS = Object.keys(ROWS) as RowArray[];
+export type { RowArray } from './roadmap-file';
 
 /** The profile fields readers use, and each one's test. */
 const PROFILE: Record<string, (v: unknown) => boolean> = {
@@ -79,6 +79,18 @@ export function isReadableRow(key: RowArray, row: unknown): boolean {
 }
 
 /**
+ * A row field as text. A hidden lab row's name or unit may be any JSON (AC1,
+ * AC5), and a correction copies it onto the new row. `String` throws on an
+ * object whose own `toString` is not a function; JSON.stringify does not, and
+ * the save writes the same field with it. A removed field reads "undefined".
+ */
+export function asText(value: unknown): string {
+  return typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value));
+}
+
+type ChainRow = { id: string; value: number; correctsId?: string | null; comparator?: unknown; source?: unknown };
+
+/**
  * US-12 AC20, older builds: a row's comparator as this build reads it. A build
  * before limits corrected a lab row by copying it (`...labRow`), so "> 60"
  * corrected to 85 was written "> 85", and its moves copied that row again.
@@ -89,11 +101,19 @@ export function isReadableRow(key: RowArray, row: unknown): boolean {
  * parent: when that row is such a manual correction, every row after it is
  * exact. The file keeps them as written; readers and moves use this.
  */
-export function effectiveComparator<R extends { id: string; value: number; correctsId?: string | null; comparator?: unknown; source?: unknown }>(
-  rows: readonly R[], row: R,
-): R['comparator'] | undefined {
+export function effectiveComparator<R extends ChainRow>(rows: readonly R[], row: R): R['comparator'] | undefined {
+  return comparatorAlong(row, indexOnce(rows));
+}
+
+/** An array's rows by id, made once and only when a chain is walked: a read walks many rows' chains. */
+function indexOnce<R extends ChainRow>(rows: readonly R[]): () => ReadonlyMap<string, R> {
+  let byId: Map<string, R> | undefined;
+  return () => (byId ??= new Map(rows.map((r) => [r.id, r])));
+}
+
+function comparatorAlong<R extends ChainRow>(row: R, index: () => ReadonlyMap<string, R>): R['comparator'] | undefined {
   if (row.comparator === undefined || typeof row.correctsId !== 'string') return row.comparator;
-  const byId = new Map(rows.map((r) => [r.id, r]));
+  const byId = index();
   let current = row;
   for (let steps = 0; typeof current.correctsId === 'string' && steps < 1000; steps++) {
     const parent = byId.get(current.correctsId);
@@ -107,16 +127,15 @@ export function effectiveComparator<R extends { id: string; value: number; corre
 }
 
 /** The row as this build reads it: without a comparator an older build carried over by mistake. */
-export function withEffectiveComparator<R extends { id: string; value: number; correctsId?: string | null; comparator?: unknown; source?: unknown }>(
-  rows: readonly R[], row: R,
-): R {
-  if (row.comparator === undefined || effectiveComparator(rows, row) !== undefined) return row;
+export function withEffectiveComparator<R extends ChainRow>(rows: readonly R[], row: R): R {
+  return exactAlong(row, indexOnce(rows));
+}
+
+function exactAlong<R extends ChainRow>(row: R, index: () => ReadonlyMap<string, R>): R {
+  if (row.comparator === undefined || comparatorAlong(row, index) !== undefined) return row;
   const { comparator: _copied, ...exact } = row;
   return exact as R;
 }
-
-const olderBuildCorrection = (row: Row, rows: Row[]) =>
-  row.comparator !== undefined && effectiveComparator(rows as Array<Row & { id: string; value: number }>, row as Row & { id: string; value: number }) === undefined;
 
 /** Whether a reader would show this row at all: a corrected or deleted one it would
  *  not, so it never keeps the line alive (US-65 AC4). */
@@ -147,7 +166,11 @@ export function readableView(file: RoadmapFile): ReadableView {
   const profile = file.profile as unknown as Row;
   const badFields = PROFILE_FIELDS.filter((field) => !PROFILE[field](profile[field]));
   const badArrays = ROW_ARRAYS.filter((key) => !(file[key] as unknown as Row[]).every((row) => ROWS[key](row)));
-  const repaired = (['measurements', 'labValues'] as const).filter((key) => (file[key] as unknown as Row[]).some((row) => olderBuildCorrection(row, file[key] as unknown as Row[])));
+  const repaired = (['measurements', 'labValues'] as const).filter((key) => {
+    const rows = file[key] as unknown as ChainRow[];
+    const index = indexOnce(rows);
+    return rows.some((row) => exactAlong(row, index) !== row);
+  });
   let view: ReadableView = { file, count: 0 };
   if (badFields.length > 0 || badArrays.length > 0 || repaired.length > 0) {
     let count = badFields.length;
@@ -161,8 +184,9 @@ export function readableView(file: RoadmapFile): ReadableView {
       });
     }
     for (const key of repaired) {
-      const rows = out[key] as Row[];
-      out[key] = rows.map((row) => withEffectiveComparator(rows as Array<Row & { id: string; value: number }>, row as Row & { id: string; value: number }));
+      const rows = out[key] as ChainRow[];
+      const index = indexOnce(rows);
+      out[key] = rows.map((row) => exactAlong(row, index));
     }
     if (badFields.length > 0) out.profile = Object.fromEntries(Object.entries(profile).filter(([field]) => !badFields.includes(field)));
     view = { file: out as unknown as RoadmapFile, count };

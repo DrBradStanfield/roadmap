@@ -84,7 +84,7 @@ struct DocumentPage: View {
                 .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
             }
             if !document.content.isEmpty {
-                Section { DocumentText(markdown: document.content, title: document.title).padding(.vertical, 6) }
+                Section { DocumentText(markdown: document.content, title: document.title, sent: document.blocks?.blocks).padding(.vertical, 6) }
             }
         }
         .listStyle(.insetGrouped)
@@ -126,7 +126,8 @@ struct DocumentPage: View {
     /// read (its task cancelled): nothing is written (review R2).
     static func fetch(_ original: MyData.Document.Original, in folder: URL = originals,
                       read: () async -> RecordStore.Original) async -> Opened? {
-        guard let name = previewName(original) else {
+        // The engine decides (US-14 AC14); an older engine sends no name, and nothing opens.
+        guard let name = original.previewName else {
             return .problem("This kind of file cannot be shown on the iPhone. Open it from your cloud storage.")
         }
         let result = await read()
@@ -154,29 +155,6 @@ struct DocumentPage: View {
     /// The web's words for an original that would not load (DocumentLightbox).
     static let couldNotLoad = "Could not load the original file from your cloud storage."
 
-    /// The web's passive kinds, each extension's one type (file-kinds.ts VIEWABLE_TYPES, US-14 AC3):
-    /// only these open, never an SVG or a web page, which can carry script.
-    static let viewableTypes: [String: String] = [
-        "pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "heic": "image/heic",
-    ]
-
-    /// The name Quick Look reads the original under, or nil when it may not open. As the web's
-    /// viewableType: the extension must be a passive kind, and a stated type must be exactly its
-    /// type, or none, or application/octet-stream ("image/jpg" does not pass). A name with no
-    /// extension takes its type's (review R4).
-    static func previewName(_ original: MyData.Document.Original) -> String? {
-        let file = (original.name as NSString).lastPathComponent
-        let stated = original.mimeType.split(separator: ";").first.map { $0.trimmingCharacters(in: .whitespaces).lowercased() } ?? ""
-        var ext = (file as NSString).pathExtension.lowercased()
-        var name = file
-        if ext.isEmpty, let own = viewableTypes.filter({ $0.value == stated }).keys.sorted().first {
-            ext = own
-            name = "\(file.isEmpty ? "document" : file).\(own)"
-        }
-        guard let type = viewableTypes[ext], stated == type || stated.isEmpty || stated == "application/octet-stream" else { return nil }
-        return name
-    }
-
     /// Where the copies Quick Look reads live, each in a folder of its own.
     nonisolated static var originals: URL { FileManager.default.temporaryDirectory.appending(path: "originals", directoryHint: .isDirectory) }
 
@@ -203,15 +181,18 @@ struct DocumentPage: View {
     }
 }
 
-/// A document's markdown as the web's renderer reads it (widget-src/src/lib/markdown.ts): headings,
+/// A document's markdown in health-core's blocks (document-blocks.ts, US-14 AC17; the web's viewer draws the same): headings,
 /// lists, tables and paragraphs, with bold and italic inside. Links are drawn as plain text: the
 /// words come from an uploaded file, so nothing in them opens anything.
 struct DocumentText: View {
     let markdown: String
     /// The page's title: a first heading that only repeats it is not drawn again.
     var title: String? = nil
+    /// The engine's blocks for `markdown` (health-core documentBlocks, US-14 AC17), drawn when
+    /// present; nil from an older engine, and the page splits the markdown itself, the same rules.
+    var sent: [Block]? = nil
 
-    enum Block: Equatable {
+    enum Block: Equatable, Hashable, Sendable {
         case heading(level: Int, text: String)
         case bullet(String)
         case numbered(String, String)
@@ -222,7 +203,7 @@ struct DocumentText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(Self.blocks(markdown, title: title).enumerated()), id: \.offset) { _, block in
+            ForEach(Array((sent ?? Self.blocks(markdown, title: title)).enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .heading(let level, let text):
                     Text(Self.inline(text)).font(level <= 1 ? .title3.bold() : level == 2 ? .headline : .subheadline.bold())
@@ -278,7 +259,8 @@ struct DocumentText: View {
         }
     }
 
-    /// The markdown's blocks, line by line as the web's renderer splits them; a first heading
+    /// The markdown's blocks, line by line, for an engine that sends none: a copy of health-core's
+    /// documentBlocks with IPHONE_BLOCK_RULES, pinned by DocumentBlocksPinTests; a first heading
     /// that only repeats `title` is left out.
     static func blocks(_ markdown: String, title: String?) -> [Block] {
         let all = blocks(markdown)
@@ -330,5 +312,32 @@ struct DocumentText: View {
         var string = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
         for run in string.runs where run.link != nil { string[run.range].link = nil }
         return string
+    }
+}
+
+/// A document's blocks as the engine sends them (myData.documents[].blocks, US-14 AC17), one per
+/// list item as the page draws them. `blocks` is nil when the answer holds none this app can read
+/// (a kind it does not know, a wrong type), so the page falls back to its own splitter.
+struct SentBlocks: Decodable, Hashable, Sendable {
+    let blocks: [DocumentText.Block]?
+
+    init(from decoder: Decoder) throws { blocks = (try? [Group](from: decoder))?.flatMap(\.blocks) }
+
+    private struct Group: Decodable {
+        let blocks: [DocumentText.Block]
+        private struct Item: Decodable { let marker: String; let text: String }
+        private enum Key: String, CodingKey { case kind, level, text, items, rows }
+
+        init(from decoder: Decoder) throws {
+            let group = try decoder.container(keyedBy: Key.self)
+            switch try group.decode(String.self, forKey: .kind) {
+            case "heading": blocks = [.heading(level: try group.decode(Int.self, forKey: .level), text: try group.decode(String.self, forKey: .text))]
+            case "paragraph": blocks = [.paragraph(try group.decode(String.self, forKey: .text))]
+            case "bullets": blocks = try group.decode([String].self, forKey: .items).map { .bullet($0) }
+            case "numbered": blocks = try group.decode([Item].self, forKey: .items).map { .numbered($0.marker, $0.text) }
+            case "table": blocks = [.table(try group.decode([[String]].self, forKey: .rows))]
+            default: throw DecodingError.dataCorruptedError(forKey: .kind, in: group, debugDescription: "a block kind this app does not know")
+            }
+        }
     }
 }

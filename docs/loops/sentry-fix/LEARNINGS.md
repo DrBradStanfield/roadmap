@@ -13,7 +13,7 @@
   native-frames-only unhandled rejections, or onerror with a single
   `<anonymous>` frame (our bundles always load from real CDN URLs). When the
   minified symbol/pattern greps to nothing in our bundles — ledger-on-sight
-  (08-25 Ba`prod; 09-03 Ka`prod; 09-04 n.data.split, Tizen TV; 09-10
+  (08-25 Ba`prod; 09-03 Ka`prod; 10-29 La`, 11-12 Ma`prod (source grep), GSA; 09-04 n.data.split, Tizen TV; 09-10
   `window.webkit.messageHandlers` in `unload`, GSA's WKWebView; 09-20 zaloJSV2).
   An AbortError's stack names who ABORTED, not who leaked: re-run the
   watch-loop Chromium repro before ledgering one not-ours (11-11, 7K).
@@ -39,7 +39,7 @@
 - `[gotcha][sentry-api]` 2026-08-12 — Issues-list `count` is LIFETIME and
   `statsPeriod` shapes only `stats` (''/24h/14d): rank by summing buckets,
   test newness by `lastSeen` vs the ledger. Corrected 11-03: `/issues/<id>/events/`
-  returns every event (up to 100 a page): read them all, not just `latest`.
+  pages (`full=true`: 10 a page; 11-27): follow Link rel=next to the end, not just `latest`.
 - `[noise][server]` 2026-08-12 — youtube-bot `logTickError` (handled=yes,
   tag `feature=youtube-bot`) relays upstream Google failures as the exception
   value: OAuth 500s, Cloudflare HTML pages, and (confirmed again 2026-09-08) a
@@ -67,15 +67,15 @@
   36→0 and gated in ci.yml, which surfaced a second latent crash (Object.hasOwn
   on iOS WebKit <15.4 → hasOwnProperty.call, floors kept at ES2020). app/ is
   still ungated — a standing task.
-- `[noise][server]` 2026-08-23, sharpened 11-01 — Probe errors: OAuth `exitIframe=javascript:`
-  → "Refusing to redirect"; misses → "No route matches URL" (72 pools all: read each new event),
+- `[noise][server]` 2026-08-23, sharpened 12-01 — Probe errors: OAuth `exitIframe=javascript:`
+  → "Refusing to redirect"; misses → "No route matches URL" (7X since 12-03, 72 before; chunk renames re-home it: read each new event),
   POST / → 76, OPTIONS → 7F. Sentry keeps only host/UA/content-type/length/accept
   (instrument-scrub KEPT_HEADERS): no Origin, no ACRM, no body. Wontfix ONLY if unsigned AND
   a named tool UA (curl, Go-http-client, fasthttp, l9scan) or a secret/config/GraphQL guess
-  path; never `/.well-known/*` on mcp. Ours: proxy path + browser UA (73: a real Chrome admin
+  path; never a `/.well-known/*` miss on mcp (7V: a 405 POST to the served doc, MCP Accept). Ours: proxy path + browser UA (73: a real Chrome admin
   action read as a probe), or POST / or OPTIONS from one non-scanner UA repeating over days.
 - `[gap][sentry]` 2026-09-07 — Widget no-op days before 09-08 are lower bounds (PR #73); a `release` tag = side bundle, none = health-plan-v2; adapters put document titles in thrown messages: READ before quoting.
-- `[gotcha][chat]` 2026-11-06 — A chat fallback's raw `err.message` is in `chat_messages.error_detail` (+ `is_fallback`, `failure_mode`): read it before calling a Sentry `errorKind` indeterminate. Fast path: a rule-bearing `lastSeen` that moved is never a no-op (11-02 and 11-05 both missed 72's events).
+- `[gotcha][chat]` 2026-11-06 — A chat fallback's raw `err.message` is in `chat_messages.error_detail` (+ `is_fallback`, `failure_mode`): read it before calling a Sentry `errorKind` indeterminate. Fast path: a rule-bearing `lastSeen` that moved is never a no-op (11-02 and 11-05 both missed 72's events). Every-run Supabase rules (test each, list each in the report): 7791728518 router (chat_match_events, a full 7-day window), 7768377301 openFailed (upload_outcome) and no_files (upload_extract_failed: no_files is not an upload_outcome key) (dropped 11-06..11-16 and 11-22). Sentry event lists truncate silently: follow the Link `results="true"` cursor to the end before counting (11-13 and 11-17 both under-counted 72).
 - `[base-rate][server]` 2026-10-14, met 10-16 — Router (Sonnet 5.5): 5 s a try, one
   retry on timeout; a double timeout reads `latencyMs` ~11 000, text in `router_error`
   (Supabase only; Sentry sees /api/chat alone). 104 turns 09-29..10-16: good p95 3.5 s;
@@ -144,7 +144,7 @@
   must be checked against the merge that brings it back (eraseEpoch, LWW,
   marker timing); a guest view for a signed-in user is a fork, not a fallback,
   and our tests proved only the fallback.
-- `[gotcha][supabase]` 2026-09-24, missed 10-15, 10-22..10-24, 10-26, 10-28, 11-09..11-12 (LEARNINGS read only in part: read it WHOLE) — `SUPABASE_PRODUCT_HEALTH_KEY` is a Bearer
+- `[gotcha][supabase]` 2026-09-24, missed 10-15, 10-22..10-24, 10-26, 10-28, 11-09..11-12, 11-22, 11-24 (LEARNINGS read only in part: read it WHOLE) — `SUPABASE_PRODUCT_HEALTH_KEY` is a Bearer
   JWT, not an API key: send `apikey: $SUPABASE_ANON_KEY` (a publishable key)
   + `Authorization: Bearer $SUPABASE_PRODUCT_HEALTH_KEY` (role
   `product_health_ro`, valid to 2027-08-07; the product-health charter has
@@ -153,7 +153,7 @@
   misuse, not a dead key (bit again 10-15). Funnel column: `event_name`. Reads
   product_events, ab_events, feedback, chat_* and reminder_optin_v2 (emails):
   counts and event names only into a public report, never rows.
-- `[gotcha][process]` 2026-08-14 — Clones are SHALLOW: `git log -S` blames graft-boundary
+- `[gotcha][process]` 2026-08-14, missed 12-01 (read as a rewrite) — Clones are SHALLOW (local main can read ahead/behind origin): `git log -S` blames graft-boundary
   commits; `git fetch --deepen=400`. Live-bundle proof: the event's debug id, grepped in
   committed `assets/` (10-02: edu-96 = 73291a90).
 - `[gotcha][server]` 2026-10-29 — Server events inherit background crumbs from the default scope

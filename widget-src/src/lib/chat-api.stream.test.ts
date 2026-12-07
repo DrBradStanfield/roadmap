@@ -53,7 +53,7 @@ describe('chat-api streaming (US-15 AC16/AC17)', () => {
       { type: 'text', text: 'Final ' },
       { type: 'text', text: 'answer' },
     ]);
-    expect(result).toEqual({ conversationId: 'c1', messageId: null, content: 'Final answer', sessionToken: undefined, isGuest: undefined });
+    expect(result).toEqual({ conversationId: 'c1', messageId: expect.stringMatching(/^a-/), content: 'Final answer', sessionToken: undefined, isGuest: undefined }); // no replyId passed: the default name (US-15 AC89)
     // The cloud history gets the final answer only, never the thinking.
     await Promise.resolve();
     await Promise.resolve();
@@ -131,6 +131,14 @@ describe('chat-api streaming (US-15 AC16/AC17)', () => {
     expect((await sendMessage('q', null, null, [], () => {}, true)).result?.proposedEdits).toEqual([field, profile]);
     fetchMock.mockResolvedValueOnce(ndjson([{ ...done, proposedEdits: [{ kind: 'goal' }] }]));
     expect((await sendMessage('r', null, null, [], () => {}, true)).result).not.toHaveProperty('proposedEdits');
+  });
+
+  // US-02 AC21: a blood pressure stated in the chat reaches the vitals cell rounded to the whole mmHg, halves up, so the
+  // number the cell shows is the number its Save stores. Other values keep their decimals.
+  it('US-02 AC21: a stated blood pressure arrives as a whole mmHg; an LDL keeps its decimals', async () => {
+    const said = (field: string, displayValue: number) => ({ kind: 'field', field, displayValue, unitSystem: 'si', date: null });
+    fetchMock.mockResolvedValueOnce(ndjson([{ ...done, proposedEdits: [said('systolicBp', 120.5), said('diastolicBp', 80.4), said('ldlC', 4.15)] }]));
+    expect((await sendMessage('q', null, null, [], () => {}, true)).result?.proposedEdits).toEqual([said('systolicBp', 121), said('diastolicBp', 80), said('ldlC', 4.15)]);
   });
 
   // US-67 AC2: the web reads a reply's edits once, through health-core's readProposedEdits,

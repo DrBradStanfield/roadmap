@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // US-15 AC7 (2026-09-10): the question text is kept for 30 days to check
 // article matching, then removed on every platform. The counts the audit runs
@@ -198,10 +198,9 @@ vi.mock('./supabase-cron-lock.server', () => ({ tryAcquireCronLock: vi.fn(async 
 
 import * as Sentry from '@sentry/react-router';
 import {
-  ARCHIVE_MAX_QUESTIONS, ARCHIVED_PLATFORMS, clearConversationMatchEvents, purgeOldChatText, purgeWithLock, PURGE_AFTER_DAYS, PURGED_PLATFORMS, PURGED_TEXT,
+  ARCHIVE_MAX_QUESTIONS, ARCHIVED_PLATFORMS, clearConversationMatchEvents, purgeDay, purgeOldChatText, PURGE_AFTER_DAYS, PURGED_PLATFORMS, PURGED_TEXT,
 } from './chat-purge-cron.server';
 import { DISCORD_SAVED_CHAT, YOUTUBE_SAVED_CHAT } from './chat-save-answers';
-import { tryAcquireCronLock } from './supabase-cron-lock.server';
 import { scrubQuestion } from './chat-question-scrub.server';
 import { recordServerEvent } from './product-events.server';
 
@@ -286,7 +285,6 @@ beforeEach(() => {
     message('msg-discord-fresh', 'conv-discord-fresh', 2),
     message('msg-youtube', 'conv-youtube-old', 400),
   ];
-  vi.mocked(tryAcquireCronLock).mockClear().mockResolvedValue('won');
 });
 
 const byId = (id: string) => store.chat_match_events.find((r) => r.id === id)!;
@@ -431,27 +429,114 @@ describe('purgeOldChatText — US-15 AC8 bubble and embed transcripts', () => {
   });
 });
 
-describe('purgeWithLock — one machine per day', () => {
-  it('purges under the chat_text_purge lock', async () => {
-    expect(await purgeWithLock('2026-09-10', NOW)).toEqual({ matchEvents: 4, messages: 3, conversations: 2, archive: null, didNotBlank: 0 });
-    expect(vi.mocked(tryAcquireCronLock).mock.calls[0][2]).toBe('chat_text_purge');
+// US-28 AC10: the purge's hourly tick, driven as production drives it (fake hourly interval and
+// clock, NODE_ENV production, RUN_SHARED_CRONS on). These pins hold the purge's behaviour on
+// whichever scheduler runs it: which rows go and stay, the lock, the end write, the log line,
+// the event, and that a second tick the same day, or another machine's day, does nothing.
+describe('US-28 AC10: the chat purge on its daily tick', () => {
+  const HOUR_MS = 60 * 60_000;
+  const BEFORE = '2026-09-10T03:30:00Z'; // the first tick lands at 04:30 UTC, the target hour
+  const TICK_AT = new Date('2026-09-10T04:30:00Z');
+  const LINE_OFF = 'Chat text purge (older than 30 days): 4 match events, 3 messages, 2 conversation titles; question archive off; 0 rows did not blank';
+  let stop: (() => void) | null = null;
+  afterEach(() => {
+    stop?.();
+    stop = null;
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
   });
 
-  // A lock fault must reach the tick, which marks the day before the run and
-  // releases it on a throw (US-28 AC7), so the day stays unclaimed and the
-  // next tick retries. If this resolved instead, the day would be marked done
-  // with nothing purged.
-  it('propagates a lock fault instead of purging, so the day is never claimed', async () => {
-    vi.mocked(tryAcquireCronLock).mockRejectedValue(new Error('cron lock row missing (chat_text_purge)'));
-    await expect(purgeWithLock('2026-09-10', NOW)).rejects.toThrow(/cron lock row missing/);
-    expect(byId('old-widget').message).toBe('question old-widget');
+  async function boot() {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    vi.setSystemTime(new Date(BEFORE));
+    vi.resetModules();
+    vi.stubEnv('FLY_MACHINE_ID', 'pin-machine');
+    const cron = await import('./chat-purge-cron.server'); // NODE_ENV=test: its self-start is a no-op
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('RUN_SHARED_CRONS', 'true');
+    const lockMod = await import('./supabase-cron-lock.server');
+    const sentry = await import('@sentry/react-router');
+    const events = await import('./product-events.server');
+    const scrub = await import('./chat-question-scrub.server');
+    vi.mocked(scrub.scrubQuestion).mockImplementation(async (text: string) => `scrubbed: ${text}`);
+    const lock = vi.mocked(lockMod.tryAcquireCronLock).mockClear().mockResolvedValue('won');
+    const end = vi.mocked(lockMod.endCronLock).mockClear();
+    vi.mocked(sentry.captureException).mockClear();
+    vi.mocked(sentry.captureMessage).mockClear();
+    const event = vi.mocked(events.recordServerEvent).mockClear();
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    stop = cron.stopChatPurgeCron;
+    cron.startChatPurgeCron();
+    return { lock, end, sentry, event, log, error };
+  }
+  const tick = () => vi.advanceTimersByTimeAsync(HOUR_MS);
+  const logged = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.map((c) => c.join(' '));
+
+  it('purges stale rows only, under its own lock, ends it finished and logs the counts; a second tick that day does nothing', async () => {
+    const { lock, end, event, log } = await boot();
+    await tick();
+    expect(lock.mock.calls).toEqual([['pin-machine', '2026-09-10', 'chat_text_purge', { now: TICK_AT, stuckCutoff: new Date(TICK_AT.getTime() - 6 * HOUR_MS) }]]);
+    for (const id of ['old-widget', 'old-shopify', 'old-youtube', 'half-purged']) expect(byId(id)).toMatchObject({ message: null, router_raw: null, router_error: null });
+    expect(byId('fresh').message).toBe('question fresh');
+    for (const id of ['msg-shopify-q', 'msg-shopify-a', 'msg-discord']) expect(msg(id).content).toBeNull();
+    for (const id of ['msg-shopify-fresh', 'msg-discord-fresh', 'msg-youtube']) expect(msg(id).content).toBe(`text ${id}`);
+    expect([conv('conv-shopify-old').title, conv('conv-discord-old').title]).toEqual([null, null]);
+    expect(conv('conv-youtube-old').title).toBe('title conv-youtube-old');
+    expect(end.mock.calls).toEqual([['pin-machine', '2026-09-10', 'chat_text_purge', TICK_AT, 'finished', expect.any(Date)]]);
+    expect(logged(log)).toContain(LINE_OFF);
+    expect(event).not.toHaveBeenCalled(); // the archive is off
+
+    store.chat_messages.push(message('aged-since', 'conv-shopify-old', 40));
+    await tick();
+    await tick();
+    expect(lock).toHaveBeenCalledTimes(1);
+    expect(msg('aged-since').content).toBe('text aged-since');
   });
 
-  it.each(['closed', 'busy'] as const)('does nothing, and says so, when the lock answers %s', async (answer) => {
-    vi.mocked(tryAcquireCronLock).mockResolvedValue(answer);
-    expect(await purgeWithLock('2026-09-10', NOW)).toBe(answer);
+  it.each(['closed', 'busy'] as const)('a lock answering %s (another machine has the day) purges nothing and writes no end', async (answer) => {
+    const { lock, end, event, log } = await boot();
+    lock.mockResolvedValue(answer);
+    await tick();
     expect(byId('old-widget').message).toBe('question old-widget');
     expect(msg('msg-shopify-q').content).toBe('text msg-shopify-q');
+    expect(conv('conv-shopify-old').title).toBe('title conv-shopify-old');
+    expect(end).not.toHaveBeenCalled();
+    expect(event).not.toHaveBeenCalled();
+    expect(logged(log).filter((line) => line.startsWith('Chat text purge ('))).toEqual([]);
+  });
+
+  it('a failed run ends its lock failed, reports with the cron tag and no chat text, and the next tick runs it again', async () => {
+    const { lock, end, sentry, log, error } = await boot();
+    store.updateError = { message: 'PGRST204' };
+    await tick();
+    expect(end.mock.calls).toEqual([['pin-machine', '2026-09-10', 'chat_text_purge', TICK_AT, 'failed', expect.any(Date)]]);
+    expect(vi.mocked(sentry.captureException).mock.calls).toEqual([[expect.any(Error), { tags: { feature: 'chat_text_purge_cron' } }]]);
+    expect(logged(error)[0]).toMatch(/^Chat text purge cron error:/);
+    const seen = JSON.stringify([log.mock.calls, error.mock.calls, vi.mocked(sentry.captureException).mock.calls, vi.mocked(sentry.captureMessage).mock.calls]);
+    for (const text of ['question old-widget', 'text msg-shopify-q', 'title conv-shopify-old', 'HbA1c']) expect(seen).not.toContain(text);
+
+    store.updateError = null;
+    await tick();
+    expect(lock).toHaveBeenCalledTimes(2);
+    expect(end).toHaveBeenLastCalledWith('pin-machine', '2026-09-10', 'chat_text_purge', new Date(TICK_AT.getTime() + HOUR_MS), 'finished', expect.any(Date));
+    expect(byId('old-widget').message).toBeNull();
+  });
+
+  it('with the archive on, records the counts as a value-free event and logs them', async () => {
+    const { event, log } = await boot();
+    vi.stubEnv('CHAT_QUESTION_ARCHIVE', 'on');
+    await tick();
+    expect(event.mock.calls).toEqual([['chat_question_archived', { eligible: 2, kept: 1, skipped: 1 }]]);
+    expect(logged(log)).toContain(
+      'Chat text purge (older than 30 days): 4 match events, 3 messages, 2 conversation titles; questions archived: 2 eligible, 1 kept, 1 skipped; 0 rows did not blank',
+    );
+  });
+
+  it('logs its start line with the hour and this machine', async () => {
+    const { log } = await boot();
+    expect(logged(log)).toContain('Chat text purge cron started (first tick ≥ 4:00 UTC daily, machine: pin-machine)');
   });
 });
 
@@ -530,10 +615,11 @@ describe('purgeOldChatText — US-15 AC44 question archive', () => {
     store.insertError = { message: 'new row violates check', details: 'Failing row contains (SENTINEL_TEXT)', hint: 'SENTINEL_HINT' };
     const spies = (['log', 'error', 'warn'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
     try {
-      const counts = await purgeWithLock('2026-09-10', NOW);
-      expect(counts?.archive).toEqual({ eligible: 2, kept: 0, skipped: 2 });
-      expect(counts?.matchEvents).toBe(6);
+      const line = await purgeDay(NOW);
+      expect(line).toContain('6 match events');
+      expect(line).toContain('questions archived: 2 eligible, 0 kept, 2 skipped');
       const seen = JSON.stringify([
+        line,
         spies.map((s) => s.mock.calls),
         vi.mocked(Sentry.captureMessage).mock.calls,
         vi.mocked(Sentry.captureException).mock.calls,
@@ -608,26 +694,17 @@ describe('purgeOldChatText — US-15 AC44 question archive', () => {
   });
 
   it('records the counts as a value-free product event and in the log line', async () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    try {
-      await purgeWithLock('2026-09-10', NOW);
-      expect(vi.mocked(recordServerEvent)).toHaveBeenCalledWith('chat_question_archived', { eligible: 2, kept: 2, skipped: 0 });
-      expect(log.mock.calls.join(' ')).toContain('questions archived: 2 eligible, 2 kept, 0 skipped');
-    } finally {
-      log.mockRestore();
-    }
+    const line = await purgeDay(NOW);
+    expect(vi.mocked(recordServerEvent)).toHaveBeenCalledWith('chat_question_archived', { eligible: 2, kept: 2, skipped: 0 });
+    expect(line).toContain('questions archived: 2 eligible, 2 kept, 0 skipped');
   });
 
   it.each([undefined, 'off', 'true', 'ON'])('with CHAT_QUESTION_ARCHIVE=%s: no scrub, no insert, no event; blanking as before', async (value) => {
     if (value === undefined) delete process.env.CHAT_QUESTION_ARCHIVE;
     else process.env.CHAT_QUESTION_ARCHIVE = value;
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    try {
-      const counts = await purgeWithLock('2026-09-10', NOW);
-      expect(counts).toEqual({ matchEvents: 6, messages: 3, conversations: 2, archive: null, didNotBlank: 0 });
-    } finally {
-      log.mockRestore();
-    }
+    expect(await purgeDay(NOW)).toBe(
+      'Chat text purge (older than 30 days): 6 match events, 3 messages, 2 conversation titles; question archive off; 0 rows did not blank',
+    );
     expect(vi.mocked(scrubQuestion)).not.toHaveBeenCalled();
     expect(store.archiveInserts).toEqual([]);
     expect(vi.mocked(recordServerEvent)).not.toHaveBeenCalled();
@@ -657,14 +734,13 @@ describe('purgeOldChatText — US-15 AC44 question archive', () => {
     store.swallowFirstBlank = new Set(['stuck-SENTINEL-1', 'stuck-SENTINEL-2']);
     const spies = (['log', 'error', 'warn'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
     try {
-      const counts = await purgeWithLock('2026-09-10', NOW);
-      expect(counts?.didNotBlank).toBe(2);
+      const line = await purgeDay(NOW);
       expect(vi.mocked(Sentry.captureMessage).mock.calls).toEqual([
         ['Chat text purge: rows did not blank', { level: 'error', tags: { feature: 'chat_text_purge', stuck_rows: 2 } }],
       ]);
-      const log = spies[0].mock.calls.join(' ');
-      expect(log).toContain('questions archived: 152 eligible, 152 kept, 0 skipped; 2 rows did not blank');
+      expect(line).toContain('questions archived: 152 eligible, 152 kept, 0 skipped; 2 rows did not blank');
       const seen = JSON.stringify([
+        line,
         spies.map((s) => s.mock.calls),
         vi.mocked(Sentry.captureMessage).mock.calls,
         vi.mocked(Sentry.captureException).mock.calls,
@@ -677,13 +753,7 @@ describe('purgeOldChatText — US-15 AC44 question archive', () => {
   });
 
   it('US-15 AC60: a clean run reports nothing and logs 0 rows did not blank', async () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    try {
-      expect((await purgeWithLock('2026-09-10', NOW))?.didNotBlank).toBe(0);
-      expect(log.mock.calls.join(' ')).toContain('2 eligible, 2 kept, 0 skipped; 0 rows did not blank');
-    } finally {
-      log.mockRestore();
-    }
+    expect(await purgeDay(NOW)).toContain('2 eligible, 2 kept, 0 skipped; 0 rows did not blank');
     expect(vi.mocked(Sentry.captureMessage)).not.toHaveBeenCalled();
   });
 
@@ -748,12 +818,13 @@ describe('purgeOldChatText — US-15 AC44 question archive', () => {
     store.neverBlank = new Set(['stuck-SENTINEL']);
     const spies = (['log', 'error', 'warn'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
     try {
-      expect((await purgeWithLock('2026-09-10', NOW))?.didNotBlank).toBe(1);
+      const line = await purgeDay(NOW);
       expect(vi.mocked(Sentry.captureMessage).mock.calls).toEqual([
         ['Chat text purge: rows did not blank', { level: 'error', tags: { feature: 'chat_text_purge', stuck_rows: 1 } }],
       ]);
-      expect(spies[0].mock.calls.join(' ')).toContain('questions archived: 1 eligible, 1 kept, 0 skipped; 1 rows did not blank');
+      expect(line).toContain('questions archived: 1 eligible, 1 kept, 0 skipped; 1 rows did not blank');
       const seen = JSON.stringify([
+        line,
         spies.map((s) => s.mock.calls),
         vi.mocked(Sentry.captureMessage).mock.calls,
         vi.mocked(Sentry.captureException).mock.calls,

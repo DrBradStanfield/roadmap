@@ -10,8 +10,13 @@ import path from 'path';
 /** The user saw a substituted line: a fallback, or a refusal (US-15 AC14: `is_fallback` false, `failure_mode` 'refusal'). */
 export const servedFallback = (m: { is_fallback: boolean | null; failure_mode: string | null }) => m.is_fallback === true || m.failure_mode === 'refusal';
 /** The badge for a substituted line. On YouTube nobody saw it: the bot posts nothing on a failed turn (US-15 AC52). */
-export const fallbackLabel = (m: { platform: string; failure_mode: string | null }) =>
+const fallbackLabel = (m: { platform: string; failure_mode: string | null }) =>
   `${m.failure_mode === 'refusal' ? 'REFUSAL' : 'FALLBACK'}${m.platform === 'youtube' ? ' · not posted' : ''}`;
+/** The badge for an assistant line, or null: a substituted line, or one its turn's routing row says was never posted
+ *  (US-27 AC8: a reply the length step dropped). Both renderers use this one rule. */
+export const assistantBadge = (m: { platform: string; is_fallback: boolean | null; failure_mode: string | null }, route?: RoutingEvent): string | null =>
+  servedFallback(m) ? fallbackLabel(m)
+    : route?.router_context?.posted === false ? `NOT POSTED · ${route.router_context.skipReason ?? 'no reason'}` : null;
 
 const args = process.argv.slice(2);
 function getArg(flag: string, defaultValue: string): string {
@@ -76,7 +81,7 @@ export interface RoutingEvent {
    *  (US-15 AC7, chat-purge-cron.server.ts). */
   message: string | null;
   /** `platform` names the surface on every row since 2026-09-10 (backfilled). */
-  router_context: { platform?: string } | null;
+  router_context: { platform?: string; posted?: boolean; skipReason?: string | null } | null;
   is_fallback: boolean | null;
   failure_mode: string | null;
   matched_handles: string[] | null;
@@ -264,9 +269,10 @@ export function renderConversations(messages: Message[], routingById: Map<string
     for (const msg of msgs) {
       const ts = new Date(msg.created_at).toISOString().slice(11, 19);
       const isFallback = msg.role === 'assistant' && servedFallback(msg);
+      const badge = msg.role === 'assistant' ? assistantBadge(msg, routingById.get(msg.message_id)) : null;
       const role = msg.role === 'user'
         ? '**User**'
-        : isFallback ? `**Assistant** · ⚠️ ${fallbackLabel(msg)}` : '**Assistant**';
+        : badge ? `**Assistant** · ⚠️ ${badge}` : '**Assistant**';
 
       // Truncate very long responses for readability
       const content = msg.content.length > 2000

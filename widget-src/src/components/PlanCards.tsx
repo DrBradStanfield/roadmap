@@ -23,14 +23,14 @@ function useOpenEvidence(key: string): [boolean, () => void] {
 }
 
 /** A control that opens a card's evidence by mouse or keyboard (US-07 AC16):
- *  focusable, says whether it is open, and Enter or Space toggles it. Enter or
- *  Space on a link inside an open tile is left to the link. Without `toggle`, nothing. */
-function evidenceToggle(open: boolean, toggle: (() => void) | undefined) {
+ *  focusable, says whether it is open, and Enter or Space toggles it. It holds
+ *  only text, never a link (US-07 AC16a). Without `toggle`, nothing. */
+function evidenceToggle(open: boolean, toggle: (() => void) | undefined, labelledBy?: string) {
   if (!toggle) return {};
   return {
-    role: 'button', tabIndex: 0, 'aria-expanded': open, onClick: toggle,
+    role: 'button', tabIndex: 0, 'aria-expanded': open, 'aria-labelledby': labelledBy, onClick: toggle,
     onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+      if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault(); // Space would scroll the page
       toggle();
     },
@@ -46,12 +46,15 @@ function StatCard({ openKey, label, value, status, evidence }: {
 }) {
   const [open, toggle] = useOpenEvidence(openKey);
   const hasDetail = !!evidence;
+  const id = useId();
+  // The title is the button, named by the title, value and status, so the open
+  // tile's links sit outside it (US-07 AC16a). A click anywhere on the tile toggles.
+  const { onClick, ...control } = evidenceToggle(open, hasDetail ? toggle : undefined, `${id}l ${id}v ${id}s`);
   return (
-    <div className={`stat-card${hasDetail ? ' stat-card-clickable' : ''}${open ? ' stat-card-open' : ''}`}
-         {...evidenceToggle(open, hasDetail ? toggle : undefined)}>
-      <span className="stat-label">{label}</span>
-      <span className="stat-value">{value}</span>
-      {status?.label && <span className={`stat-status ${status.className}`}>{status.label}</span>}
+    <div className={`stat-card${hasDetail ? ' stat-card-clickable' : ''}${open ? ' stat-card-open' : ''}`} onClick={onClick}>
+      <span className="stat-label" id={`${id}l`} {...control}>{label}</span>
+      <span className="stat-value" id={`${id}v`}>{value}</span>
+      {status?.label && <span className={`stat-status ${status.className}`} id={`${id}s`}>{status.label}</span>}
       {hasDetail && open && (
         <div className="stat-detail">
           <p className="stat-detail-text">{evidence.reason}</p>
@@ -261,13 +264,20 @@ const highlightClass = (id: string, { highlighted, fadingOut }: Highlights) =>
   fadingOut.has(id) ? ' suggestion-highlight suggestion-fade-out' : highlighted.has(id) ? ' suggestion-highlight' : '';
 export const NO_HIGHLIGHTS: Set<string> = new Set();
 
-/** One topic's cards, each with its DOM id; a grouped card as one card (US-62 AC18). */
-export function PlanCardList({ cards, plan }: { cards: ReadonlyArray<TopicCard<UsSuggestion>>; plan: PlanView }) {
+/** The DOM id of a list's card `i` (US-09 AC7d). One missing is a bug: development throws; production falls back to its place in the list. */
+export function cardIdAt(ids: readonly string[], i: number): string {
+  if (ids[i] !== undefined) return ids[i];
+  if (import.meta.env.DEV) throw new Error(`PlanCardList: no DOM id for card ${i} of ${ids.length}`);
+  return `mh-card-at-${i}`;
+}
+
+/** One topic's cards, each with its DOM id (`ids`, in the same order); a grouped card as one card (US-62 AC18). */
+export function PlanCardList({ cards, ids, plan }: { cards: ReadonlyArray<TopicCard<UsSuggestion>>; ids: readonly string[]; plan: PlanView }) {
   const { highlighted, fadingOut } = plan.highlights;
   return (
     <>
-      {cards.map((card) => {
-        const id = plan.cardIds.get(card)!;
+      {cards.map((card, i) => {
+        const id = cardIdAt(ids, i);
         const s = card.suggestions[0];
         return (
           <div key={id} id={id} tabIndex={-1} className="mh-card">
@@ -294,12 +304,16 @@ function RowSuggestion({ suggestion, describes, glow }: { suggestion: Suggestion
   const [open, setOpen] = useState(false);
   const [evidenceOpen, toggleEvidence] = useOpenEvidence(suggestion.id);
   const detailId = useId();
+  // A title can carry the person's own value: the button is named from text, never an attribute (US-09 AC7l).
+  const [aboutId, titleId] = [`${detailId}about`, `${detailId}title`];
   return (
     <div className={`mh-row-suggestion ${priorityColors[suggestion.priority]}${glow}`}>
       <div className="mh-row-suggestion-line">
-        <span className="mh-row-suggestion-text">{describes ? suggestion.description : suggestion.title}</span>
+        <span id={describes ? undefined : titleId} className="mh-row-suggestion-text">{describes ? suggestion.description : suggestion.title}</span>
+        <span id={aboutId} hidden>About:</span>
+        {describes && <span id={titleId} hidden>{suggestion.title}</span>}
         <button type="button" className="mh-info-btn" aria-expanded={open} aria-controls={detailId}
-                aria-label={`About: ${suggestion.title}`} onClick={() => setOpen(o => !o)}>
+                aria-labelledby={`${aboutId} ${titleId}`} onClick={() => setOpen(o => !o)}>
           <span aria-hidden="true">i</span>
         </button>
       </div>
@@ -351,12 +365,12 @@ export function PlanEmptyPreview() {
           <span className="stat-status">Awaiting</span>
         </div>
         <div className="stat-card stat-card--awaiting">
-          <span className="stat-label">Ideal Body Weight</span>
+          <span className="stat-label">Ideal body weight</span>
           <span className="stat-value">—</span>
           <span className="stat-status">Awaiting</span>
         </div>
         <div className="stat-card stat-card--awaiting">
-          <span className="stat-label">Protein Target</span>
+          <span className="stat-label">Protein target</span>
           <span className="stat-value">—</span>
           <span className="stat-status">Awaiting</span>
         </div>

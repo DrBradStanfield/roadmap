@@ -1,0 +1,2 @@
+id,section,title,status,evidence,pr,durability_check,needs_brad
+SH-PLAN-FIXTURES,S6 record edits and iPhone engine,Plan test records copied My data's builders,done,"Merged 2026-12-03 (PR 2498) (checked on main 2026-12-04). Was: 2026-12-04: plan-records.fixture.ts imports NOW, at, apply, decade and sparseWoman from my-data-records.fixture.ts; every characterisation snapshot unchanged.",2498,the five characterisation tests that read the fixtures,

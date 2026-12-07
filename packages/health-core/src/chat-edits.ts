@@ -13,7 +13,7 @@
  * drift on the tool name, the field enum, or the unit-resolution rules.
  *
  * Three tools:
- *  - propose_field_edit       — longitudinal measurements (weight, LDL, BP, …).
+ *  - propose_field_edit       — longitudinal values (weight, LDL, BP, …).
  *                               Pre-fills the real form cell; the user Saves.
  *  - propose_medication_edit  — medications (statin, ezetimibe, …). These
  *                               auto-save today, so the chat states the change;
@@ -23,10 +23,13 @@
  *                               to confirm before it writes anything.
  */
 import * as z from './zod';
-import { formatHeightDisplay, lookupUnit, reportedToCanonical, type MetricType, type UnitSystem } from './units';
+import { type MetricType, type UnitSystem } from './units';
+import { lookupUnit, reportedToCanonical } from './units-reported';
 import { FIELD_TO_METRIC, LONGITUDINAL_FIELDS } from './mappings';
-import { ESCALATION_KEY_OF, MEDICATION_KEYS, sanitizeInputs, UNANSWERED_OF } from './validation';
-import { escalationOptions } from './input-form';
+import { MEDICATION_KEYS, sanitizeInputs } from './validation';
+import { escalationOptions } from './medication-form';
+import { isCalendarDay } from './measurement-history';
+import { asTyped } from './typed-number';
 import {
   BEMPEDOIC_ACID_OPTIONS, EZETIMIBE_OPTIONS, GLP1_NAMES, METFORMIN_OPTIONS, PCSK9I_OPTIONS, SGLT2I_NAMES, STATIN_NAMES,
   type HealthInputs,
@@ -81,22 +84,22 @@ const STATIN_BRANDS: Array<[string, string]> = ([
 /** An answer as a token: trimmed, lower case, no apostrophes, runs of spaces or hyphens as '_' ("Not yet" is not_yet). */
 const tokenOf = (text: string) => text.trim().toLowerCase().replace(/['\u2019]/g, '').replace(/[\s-]+/g, '_');
 /** The brands an option's own label names, each to the option's value: the single words in its parentheses
- *  ("Semaglutide injection (Ozempic/Wegovy)") and a one-word name before them ("Nexletol (bempedoic acid
- *  180mg)"), never a word of the value itself (US-16 AC3, review R2). */
+ *  ("Semaglutide injection (Ozempic/Wegovy)", "Bempedoic acid (Nexletol)"), never a word of the value
+ *  itself (US-16 AC3, review R2). */
 const brandsOf = ({ value, label }: { value: string; label: string }): Array<[string, string]> => {
-  const paren = /^(.*?) \((.*)\)$/.exec(label);
+  const paren = /^.*? \((.*)\)$/.exec(label);
   if (!paren) return [];
-  return [paren[1], ...paren[2].split('/')].filter((w) => /^[A-Za-z]+$/.test(w))
+  return paren[1].split('/').filter((w) => /^[A-Za-z]+$/.test(w))
     .map((w) => w.toLowerCase()).filter((w) => !value.split('_').includes(w)).map((w) => [w, value]);
 };
-/** The user's words that mean one of the question's own answers (Brad 2026-11-02): an option's own label
- *  ("Other GLP-1"); "not taking" ezetimibe or a PCSK9 inhibitor is "no"; "not yet" a drug is its "haven't tried
- *  yet" ('none'); the drug's own name is "yes"; a brand its option's label names, or a listed statin's brand,
- *  is that option. */
+/** The user's words that mean one of the question's own answers (Brad 2026-11-02): an option's own label ("Other GLP-1"); "not taking" is "no"
+ *  where the question has a "No" (US-06 AC22); "none" is "no" for ezetimibe or a PCSK9 inhibitor, which have no 'none', but on purpose stays
+ *  "haven't tried yet" ('none') for a drug, as "not yet" is; the drug's own name is "yes"; a brand its option's label names, or a listed statin's brand, is that option. */
 const SAME_ANSWER = new Map(MEDICATION_KEYS.map((key) => [key, new Map<string, string>([
   ...MEDICATION_ANSWERS[key].map((o): [string, string] => [tokenOf(o.label), o.value]),
   ...MEDICATION_ANSWERS[key].flatMap(brandsOf),
-  ...(key === 'ezetimibe' || key === 'pcsk9i' ? [['none', 'no'], ['not_taking', 'no'], ...YES([key])] as Array<[string, string]> : []),
+  ...(key === 'ezetimibe' || key === 'pcsk9i' ? [['none', 'no'], ...YES([key])] as Array<[string, string]> : []),
+  ...(MEDICATION_ANSWERS[key].some((o) => o.value === 'no') ? [['not_taking', 'no']] as Array<[string, string]> : []),
   ...(key === 'pcsk9i' ? YES(['evolocumab', 'alirocumab', 'inclisiran', 'repatha', 'praluent', 'leqvio']) : []),
   ...(key === 'statin' ? STATIN_BRANDS : []),
   ...(UNLISTED_DRUG.has(key) || key === 'metformin' ? [['not_yet', 'none']] as Array<[string, string]> : []),
@@ -135,7 +138,7 @@ function answersText(key: MedicationKey): string {
 /**
  * Tool: propose a single longitudinal-measurement edit. The model emits the
  * user's stated value + unit (NEVER SI) + an optional ISO date. Multiple
- * measurements from one lab draw should be emitted as multiple tool_use blocks
+ * values from one lab draw should be emitted as multiple tool_use blocks
  * sharing the same `date` — the widget batches same-date edits into one Save.
  */
 export const PROPOSE_FIELD_EDIT_TOOL = {
@@ -286,7 +289,7 @@ export const APP_CHAT_EDIT_TOOLS = [
 ];
 
 /**
- * Shown in the chat thread when the model proposed a form edit but returned no
+ * Shown in the conversation when the model proposed a form edit but returned no
  * prose. Shared by both transports so the two surfaces can't drift. A
  * measurement waits for Save; a medication saves at once, and no line promises an Undo (US-67 N3);
  * a profile change waits for its own banner's Save, so a mixed turn says so
@@ -363,29 +366,27 @@ export type ProposedEdit = ProposedFieldEdit | ProposedMedicationEdit | Proposed
 // Zod validators
 // ---------------------------------------------------------------------------
 
-const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
-
 const rawFieldEditSchema = z.object({
   field: z.enum(EDITABLE_FIELDS as unknown as [EditableField, ...EditableField[]]),
   value: z.number(),
-  unit: z.string().min(1),
-  date: z.string().regex(isoDateRe).optional().nullable(),
+  unit: z.string().check(z.minLength(1)),
+  date: z.nullable(z.optional(z.string().check(z.refine(isCalendarDay)))),
 });
 
 // An empty drugName is a misfit to ask about (US-16 AC3), not a shape to drop.
 const rawMedicationEditSchema = z.object({
   medicationKey: z.enum(MEDICATION_KEYS),
-  drugName: z.string().max(64),
-  doseValue: z.number().positive().optional().nullable(),
-  doseUnit: z.string().max(16).optional().nullable(),
+  drugName: z.string().check(z.maxLength(64)),
+  doseValue: z.nullable(z.optional(z.number().check(z.positive()))),
+  doseUnit: z.nullable(z.optional(z.string().check(z.maxLength(16)))),
 });
 
 // A null field is absent (the model may send `sex: null`); an unknown key, at
 // either level, refuses the whole edit.
-const rawProfileEditSchema = z.object({
-  sex: z.enum(['male', 'female']).nullish(),
-  height: z.object({ value: z.number(), unit: z.enum(['cm', 'in']) }).strict().nullish(),
-}).strict();
+const rawProfileEditSchema = z.strictObject({
+  sex: z.nullish(z.enum(['male', 'female'])),
+  height: z.nullish(z.strictObject({ value: z.number(), unit: z.enum(['cm', 'in']) })),
+});
 
 /**
  * Validate + normalise a single tool_use block into a ProposedEdit.
@@ -416,7 +417,8 @@ export function parseProposedEdit(toolName: string, rawInput: unknown): Proposed
     if (!metric) return null;
     const alias = lookupUnit(metric, unit);
     if (!alias) return null; // ambiguous / wrong unit — drop rather than guess
-    return { kind: 'field', field, displayValue: value * (alias.scale ?? 1), unitSystem: alias.system, date: date ?? null };
+    // A blood pressure half as its box holds it, the whole mmHg, on the server and in the BYOK chat alike (US-02 AC21).
+    return { kind: 'field', field, displayValue: asTyped(metric, value * (alias.scale ?? 1)), unitSystem: alias.system, date: date ?? null };
   }
 
   if (toolName === PROPOSE_MEDICATION_EDIT_TOOL.name) {
@@ -481,106 +483,3 @@ export function parseProposedEdits(
 export const VITALS_INPUT_FIELDS: ReadonlyArray<keyof HealthInputs> = [
   'weightKg', 'waistCm', 'systolicBp', 'diastolicBp',
 ];
-
-// ---------------------------------------------------------------------------
-// Applying a reply's edits: the rules the web widget and the iPhone engine share
-// ---------------------------------------------------------------------------
-
-/** A medication row as the chat's change and its Undo read it. */
-export interface ChatMedicationRow {
-  medicationKey: string;
-  drugName: string;
-  doseValue: number | null;
-  doseUnit: string | null;
-}
-
-/**
- * One chat medication edit against the saved rows (US-06 AC12). `undo`: every
- * row the change writes, as it was before, in the order Undo writes them; a
- * key with no row goes back to its unanswered value ('none' would read as an
- * answer for a step such as ezetimibe or an escalation). `reset`: the drug's
- * escalation key when a new drug or dose resets its answer, as the form does,
- * else null. The answer is about the old drug, so it is reset unless the same
- * reply states it (`stated`: every key the reply names). The web also passes
- * `onForm`, the form's unsaved row for the key; the caller writes the reset
- * ('not_yet') when `undo` holds the saved answer, the web form holds one
- * not yet saved, or the record holds one this build cannot read (US-67 N3:
- * both clients then save the same record, with no Undo).
- */
-export function chatMedicationChange(
-  edit: ProposedMedicationEdit,
-  saved: readonly ChatMedicationRow[],
-  stated: ReadonlySet<string>,
-  onForm?: { drugName: string; doseValue: number | null },
-): { undo: ChatMedicationRow[]; reset: string | null } {
-  const prior = saved.find(m => m.medicationKey === edit.medicationKey);
-  const undo: ChatMedicationRow[] = [{
-    medicationKey: edit.medicationKey,
-    drugName: prior?.drugName ?? UNANSWERED_OF[edit.medicationKey],
-    doseValue: prior?.doseValue ?? null,
-    doseUnit: prior?.doseUnit ?? null,
-  }];
-  const escalationKey = (ESCALATION_KEY_OF as Partial<Record<string, string>>)[edit.medicationKey];
-  const changes = (row: { drugName: string; doseValue: number | null } | undefined) =>
-    !!row && (edit.drugName !== row.drugName || edit.doseValue !== row.doseValue);
-  if (!escalationKey || stated.has(escalationKey) || !(changes(undo[0]) || changes(onForm))) return { undo, reset: null };
-  const answer = saved.find(m => m.medicationKey === escalationKey && m.drugName !== 'not_yet');
-  if (answer) undo.unshift({ medicationKey: answer.medicationKey, drugName: answer.drugName, doseValue: answer.doseValue, doseUnit: answer.doseUnit });
-  return { undo, reset: escalationKey };
-}
-
-/** The fields of a profile proposal the profile does not already hold, as the
- *  user sees them in `units`; null when none, so no banner (US-16 AC2). */
-export function unsavedProfile(
-  p: ProposedProfileEdit,
-  saved: { sex?: string | null; heightCm?: number | null },
-  units: UnitSystem,
-): ProposedProfileEdit | null {
-  const sex = p.sex !== saved.sex ? p.sex : null;
-  const heightCm = p.heightCm !== null && (saved.heightCm == null
-    || formatHeightDisplay(saved.heightCm, units) !== formatHeightDisplay(p.heightCm, units)) ? p.heightCm : null;
-  return sex || heightCm !== null ? { kind: 'profile', sex, heightCm } : null;
-}
-
-const receivedEdit = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('field'),
-    field: z.enum(EDITABLE_FIELDS as unknown as [EditableField, ...EditableField[]]),
-    displayValue: z.number().finite(),
-    unitSystem: z.enum(['si', 'conventional']),
-    date: z.string().regex(isoDateRe).nullable(),
-  }),
-  z.object({
-    kind: z.literal('medication'),
-    medicationKey: z.enum(MEDICATION_KEYS),
-    drugName: z.string().min(1).max(64),
-    doseValue: z.number().positive().finite().nullable(),
-    doseUnit: z.string().max(16).nullable(),
-  }),
-  z.object({
-    kind: z.literal('profile'),
-    sex: z.enum(['male', 'female']).nullable(),
-    heightCm: z.number().finite().nullable(),
-  }).refine(p => p.sex !== null || p.heightCm !== null),
-]);
-const KINDS: readonly string[] = ['field', 'medication', 'profile'];
-
-/**
- * A reply's `proposedEdits` as a client receives them, read again (US-67 AC2):
- * from the network, so untrusted. An entry of a kind this build does not know
- * is left out (a newer server's); an entry of a known kind that is not its
- * shape, or a list that is not one, is `invalid` and the caller refuses.
- */
-export function readProposedEdits(raw: unknown): { edits: ProposedEdit[]; invalid: Array<ProposedEdit['kind'] | 'list'> } {
-  if (!Array.isArray(raw)) return { edits: [], invalid: ['list'] };
-  const edits: ProposedEdit[] = [];
-  const invalid: Array<ProposedEdit['kind']> = [];
-  for (const entry of raw) {
-    const kind = entry && typeof entry === 'object' ? (entry as { kind?: unknown }).kind : undefined;
-    if (typeof kind !== 'string' || !KINDS.includes(kind)) continue;
-    const parsed = receivedEdit.safeParse(entry);
-    if (parsed.success) edits.push(parsed.data as ProposedEdit);
-    else invalid.push(kind as ProposedEdit['kind']);
-  }
-  return { edits, invalid };
-}

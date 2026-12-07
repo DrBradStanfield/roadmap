@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { ApiScreening } from '@roadmap/health-core/mappings';
 import { InputPanel } from './InputPanel';
+import { withForms } from '../testing/panel-forms';
 import { MY_HEALTH_PROPS } from '../testing/my-health-props';
 
 const spy = vi.hoisted(() => ({ screeningWrites: vi.fn() }));
@@ -34,15 +35,15 @@ function panel(screenings: Record<string, string>, sex: 'female' | 'male' = 'fem
   const inputs = { sex, heightCm: 170, birthYear: 2026 - age, birthMonth: 1 };
   const props = {
     ...MY_HEALTH_PROPS,
-    inputs, effectiveInputs: inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
+    inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
-    labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), onDraftValue: vi.fn(),
+    labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
     medications: [], onMedicationChange: vi.fn(), screenings: rows(screenings), onScreeningChange,
     supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age }, grading: {},
+    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age, screeningAge: age }, grading: {},
   };
-  const { container } = render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])} />);
+  const { container } = render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
   const date = (key: string) => container.querySelector<HTMLSelectElement>(`select#${key}`);
   return { container, date, onScreeningChange };
 }

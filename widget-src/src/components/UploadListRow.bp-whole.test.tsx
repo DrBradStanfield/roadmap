@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+// US-02 AC20: the upload review's typed edit of a blood pressure row takes a whole mmHg, by the shared pressure rule
+// (pressureBoxText) every pressure box uses: a decimal mark typed is refused, and a paste or change that breaks the rule
+// leaves the row as it was, with no words. Before, a typed "128.5" saved 128.5, shown as 129.
+// Chrome and Safari report a typed key to React through TextEvent ("textInput"); jsdom has none, so it is defined here
+// before React loads (as typed-number-paste.test.tsx does). Through the real engine. Synthetic values only.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+vi.hoisted(() => {
+  class TextEvent extends Event {}
+  Object.assign(globalThis, { TextEvent });
+});
+import { act, cleanup, createEvent, fireEvent } from '@testing-library/react';
+import { core } from '@roadmap/health-core/import-review.test-helpers';
+import { blur, input, labRead, mount, open, openAll, typeInto } from '../testing/upload-list-kit';
+
+afterEach(cleanup);
+
+const read = () => mount(open([labRead('f0', { values: [
+  core({ metric: 'systolic_bp', valueSI: 128, displayValue: 128, displayUnit: 'mmHg' }),
+  core({ metric: 'diastolic_bp', valueSI: 82, displayValue: 82, displayUnit: 'mmHg' }),
+  core({ metric: 'waist', valueSI: 90, displayValue: 90, displayUnit: 'cm' }),
+] })]));
+
+/** One key typed at the end of `key`'s box, as a TextEvent browser reports it; false when the box refused it. */
+function typeKey(key: string, char: string): boolean {
+  const box = input(key);
+  act(() => box.focus());
+  box.setSelectionRange(box.value.length, box.value.length);
+  const event = new Event('textInput', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'data', { value: char });
+  box.dispatchEvent(event);
+  return !event.defaultPrevented;
+}
+
+describe('US-02 AC20: the upload review\'s blood pressure row takes a whole mmHg', () => {
+  it('a blood pressure row opens the number keypad, as the other pressure boxes do; a waist row the decimal one', () => {
+    read();
+    openAll();
+    expect([input('f0:v0').inputMode, input('f0:v1').inputMode, input('f0:v2').inputMode]).toEqual(['numeric', 'numeric', 'decimal']);
+  });
+
+  it('a decimal mark typed into a blood pressure row is refused; a waist row still takes one', () => {
+    read();
+    openAll();
+    expect(typeKey('f0:v0', '.')).toBe(false);
+    expect(typeKey('f0:v1', ',')).toBe(false);
+    expect(typeKey('f0:v1', '5')).toBe(true); // "825": three digits
+    expect(typeKey('f0:v2', '.')).toBe(true);
+  });
+
+  it('a change to "128.5" leaves the row at 128 with no words; "130" is an edit', () => {
+    const host = read();
+    openAll();
+    typeInto('f0:v0', '128.5');
+    blur();
+    expect(input('f0:v0').value).toBe('128');
+    expect(host.see().list.rows[0].error).toBeNull();
+    typeInto('f0:v0', '130');
+    blur();
+    expect(host.see().list.rows[0].error).toBeNull();
+    expect(host.see().list.rows[0].shown.text).toBe('130');
+  });
+
+  it.each([['120.5', ''], ['120,5', ''], ['120 mmHg', '120'], ['abc', ''], ['1205', '']])('a paste of %j into the emptied row goes in as %j', (text, kept) => {
+    read();
+    openAll();
+    typeInto('f0:v0', '');
+    const box = input('f0:v0');
+    box.setSelectionRange(0, 0);
+    fireEvent(box, createEvent.paste(box, { clipboardData: { getData: () => text } }));
+    expect(input('f0:v0').value).toBe(kept);
+  });
+});

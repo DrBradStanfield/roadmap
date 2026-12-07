@@ -1,0 +1,22 @@
+{
+ "web": {
+  "grading": {
+   "sex": "female"
+  },
+  "plan": {
+   "age": 46,
+   "idealBodyWeight": 60,
+   "heightCm": 165.1
+  }
+ },
+ "engine": {
+  "grading": {
+   "sex": "female"
+  },
+  "plan": {
+   "age": 46,
+   "idealBodyWeight": 60,
+   "heightCm": 165.1
+  }
+ }
+}

@@ -93,6 +93,29 @@ enum Cover: Equatable {
             }
         }
     }
+
+    /// What a record change asks of RootView (S48).
+    enum RecordChange: Equatable {
+        /// Raise the questions: send `.erased`.
+        case erase
+        /// Close the backup prompt or Sync sheet first; its onDismiss asks again.
+        case closeOffer
+        /// Take the count of a record not yet counted (RootView.takeCount).
+        case takeCount
+        /// The questions wait: another sheet is up, and its close asks again (S16, S65).
+        case waitForSheets
+    }
+
+    /// Only over the bare tabs, with no hold from this phone's own erase. An erase from elsewhere
+    /// closes the backup offer's sheet first; with any other sheet up (`sheetUp`) it waits, so the
+    /// cover never presents under a sheet (S48, S65). Each sheet's close works the erase out
+    /// again, so a Disconnect confirmed just before the pull that reaches showPhone during the
+    /// close can still hide it (S71). `uncounted`: the record shown is one the phone has not counted yet.
+    static func onRecordChange(cover: Cover, offer: Offer, holding: Bool, sheetUp: Bool, erasedElsewhere: Bool, uncounted: Bool) -> RecordChange? {
+        guard cover == .none, !holding else { return nil }
+        if erasedElsewhere { return offer != .idle ? .closeOffer : sheetUp ? .waitForSheets : .erase }
+        return uncounted ? .takeCount : nil
+    }
 }
 
 /// The backup offer after the person's third save (US-57 AC8; iPhone survey S16): idle, the

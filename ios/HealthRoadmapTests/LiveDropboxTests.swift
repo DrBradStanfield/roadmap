@@ -83,11 +83,11 @@ final class LiveDropboxTests: XCTestCase {
 
         // 2. Another device adds a row to the cloud file; a re-read brings it to the phone.
         let cloudJSON = String(decoding: try JSONSerialization.data(withJSONObject: afterPhone.record), as: UTF8.self)
-        let other = try engine.blocking { try $0.apply(.add(metric: "ldl", value: 2.6, day: "2026-01-02"), to: cloudJSON, now: .now, deviceId: "web-e2e") }
-        if let next = other.record {
-            try await upload(next, rev: afterPhone.rev)
-        } else {
-            XCTAssertEqual(other.reason, "slot-occupied", "the row from an earlier run is already there")
+        do {
+            let other = try engine.blocking { try $0.apply(.add(metric: "ldl", value: 2.6, day: "2026-01-02"), to: cloudJSON, now: .now, deviceId: "web-e2e") }
+            try await upload(XCTUnwrap(other.record), rev: afterPhone.rev)
+        } catch HealthEngine.EngineError.refused(_, let reason, _) {
+            XCTAssertEqual(reason, .slotOccupied, "the row from an earlier run is already there")
         }
         await sync.syncNow()
         XCTAssertTrue(rows(try JSONSerialization.jsonObject(with: Data(store.recordJSON.utf8)) as! [String: Any], metric: "ldl")

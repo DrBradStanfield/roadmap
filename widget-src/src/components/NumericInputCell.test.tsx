@@ -54,6 +54,31 @@ describe('NumericInputCell pasted syntax', () => {
     expect(input.value).toBe('5.2');
     expect(input.getAttribute('aria-invalid')).toBe('false');
   });
+
+  // US-02 AC4a: a number letter (Unicode Nl: Roman, CJK '〇', Hangzhou, cuneiform and runic numerals) is kept for refusal.
+  it.each(['1〇', '〇.5', '5Ⅴ', '5 Ⅻ', 'Ⅻ', '1〡', '0.55𒑂', 'ᛮ0'])('US-02 AC4a: a pasted %j is kept and refused, not cut to its digits', text => {
+    const view = cell();
+    const input = view.getByRole('textbox') as HTMLInputElement;
+    fireEvent.paste(input, { clipboardData: { getData: () => text } });
+    expect(input.value).toBe(text);
+    expect(view.getByRole('textbox', { description: 'Type one decimal number, without signs, < > or spaces' })).toBe(input);
+  });
+
+  it('US-02 AC4a: a number letter dropped, or brought by the change event, is kept and refused; a plain decimal pasted over it is taken', () => {
+    const input = cell().getByRole('textbox') as HTMLInputElement;
+    fireEvent.drop(input, { dataTransfer: { getData: () => '1〇' } });
+    expect(input.value).toBe('1〇');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(input, { target: { value: '5Ⅴ' } });
+    expect(input.value).toBe('5Ⅴ');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    // Following the guidance: one plain decimal pasted over it is taken.
+    input.select();
+    fireEvent.paste(input, { clipboardData: { getData: () => '10' } });
+    expect(input.value).toBe('10');
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+  });
+
   it.each(['<0.5', '1 234'])('US-02 AC4: explains how to correct %j', text => {
     const view = cell();
     const input = view.getByRole('textbox');

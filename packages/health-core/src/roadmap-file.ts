@@ -46,15 +46,23 @@ export const CURRENT_SCHEMA_VERSION = 3;
 
 /**
  * The version a file is stamped with (US-66 AC15): its stated version as an
- * integer in [1, CURRENT], raised to 2 when it carries `erasedRows` and to 3
- * when it holds a core row. Never lowers a version. Every migrate, merge,
- * erase and edit stamps through it, so no writer saves a core row below 3.
+ * integer in [1, CURRENT], raised to 2 when it carries `erasedRows` or opt-in
+ * `tokens` rows, and to 3 when it holds a core row. Never lowers a version.
+ * Every migrate, merge, erase and edit stamps through it, so no writer saves a
+ * core row below 3. The `tokens` floor (US-17 AC19): readers from before
+ * 2 Oct 2026 strip only the opt-in's own `token` from what an agent sees;
+ * version 2 arrived on 20 Oct, so every reader from before 20 Oct refuses a
+ * file with `tokens`.
  */
-export function recordSchemaVersion(file: { schemaVersion?: unknown; erasedRows?: unknown; labValues?: readonly unknown[] }): number {
+export function recordSchemaVersion(file: {
+  schemaVersion?: unknown; erasedRows?: unknown; labValues?: readonly unknown[]; reminderOptIn?: { tokens?: readonly unknown[] };
+}): number {
   const stated = file.schemaVersion;
   const base = typeof stated === 'number' && stated >= BASE_SCHEMA_VERSION ? Math.min(CURRENT_SCHEMA_VERSION, Math.floor(stated)) : BASE_SCHEMA_VERSION;
   const core = (file.labValues ?? []).some((row) => typeof row === 'object' && row !== null && (row as { core?: unknown }).core === true);
-  return Math.max(base, file.erasedRows ? ERASED_ROWS_SCHEMA_VERSION : BASE_SCHEMA_VERSION, core ? CORE_ROWS_SCHEMA_VERSION : BASE_SCHEMA_VERSION);
+  const tokens = file.reminderOptIn?.tokens;
+  const listed = file.erasedRows || (Array.isArray(tokens) && tokens.length > 0);
+  return Math.max(base, listed ? ERASED_ROWS_SCHEMA_VERSION : BASE_SCHEMA_VERSION, core ? CORE_ROWS_SCHEMA_VERSION : BASE_SCHEMA_VERSION);
 }
 
 /** Sync bookkeeping carried on every mutable record so merge can pick a winner. */
@@ -133,7 +141,7 @@ export interface RoadmapProfile extends FieldStamped {
   alcohol?: AlcoholAnswer | null;
 }
 
-/** One immutable measurement row (mirrors a `health_measurements` row, camelCase). */
+/** One immutable measurement row. */
 export interface FileMeasurement {
   id: string;
   metricType: string;       // MetricTypeValue
@@ -232,14 +240,24 @@ export interface FileReminderPreference extends SyncStamp {
  * flips `status` rather than deleting the object, so last-write-wins merge
  * propagates the cancel to every device (an absent field can't win a merge).
  */
-export interface FileReminderOptIn extends SyncStamp {
+export interface FileReminderOptIn extends ReminderTokenRow {
+  /** The newest row of every other token this record has held, sorted by
+   *  token; absent when there is none (US-17 AC19, reminder-rows.ts). */
+  tokens?: ReminderTokenRow[];
+}
+
+/** One token's opt-in row: the object's own fields and stamp, no `tokens`. */
+export interface ReminderTokenRow extends SyncStamp {
   status: 'active' | 'cancelled';
   /** Opaque server-issued capability token — manages ONLY the reminder schedule. */
   token: string;
   /** Provider-verified destination address (display + change-detection only). */
   email: string;
-  provider: 'google-drive' | 'dropbox' | 'github';
+  provider: (typeof REMINDER_PROVIDERS)[number];
 }
+
+/** The clouds an opt-in names: the only providers a reminders writer stores. */
+export const REMINDER_PROVIDERS = ['google-drive', 'dropbox', 'github'] as const;
 
 /**
  * What the erases removed, by row (US-09 AC23). The merge and `migrate` drop
@@ -265,8 +283,8 @@ export interface FileDocument {
   mimeType: string;         // '' if text-only
   extractedText: string;    // kept so history/chatbot search survives without Supabase
   addedAt: string;          // ISO
-  metadata?: Record<string, unknown>; // LLM extraction metadata (was DB `metadata`)
-  sourceFileName?: string | null;     // original upload filename (was DB `source_file_name`)
+  metadata?: Record<string, unknown>; // LLM extraction metadata
+  sourceFileName?: string | null;     // original upload filename
   /**
    * Tombstone — a hard-removed row would RESURRECT from any other copy via the
    * union merge, so deletion flips this instead (kept forever; reads filter it;
@@ -301,6 +319,36 @@ export interface RoadmapFile {
   /** The rows the erases removed (optional — absent until an erase lists them). */
   erasedRows?: ErasedRows;
 }
+
+type RecordArray = { [K in keyof RoadmapFile]-?: RoadmapFile[K] extends readonly unknown[] ? K : never }[keyof RoadmapFile];
+
+/**
+ * Every array in the record, and how its rows are kept (lead A1-3): the one
+ * list the shape gate, the readers' row tests, the merge's row stamps and the
+ * verify-after-write derive theirs from. A new array is classified here or the
+ * typecheck fails. `appended`: rows are only ever added, each with an id;
+ * `current`: id-carrying rows of current state, keyed and replaced; `whole`:
+ * no ids, taken whole by the merge. Key order is the shape gate's check order.
+ */
+const RECORD_ARRAYS = {
+  measurements: 'appended',
+  labValues: 'appended',
+  medications: 'current',
+  supplements: 'current',
+  documents: 'appended',
+  medicationHistory: 'appended',
+  supplementHistory: 'appended',
+  reminderPreferences: 'whole',
+  recommendationSnapshots: 'whole',
+} as const satisfies Record<RecordArray, 'appended' | 'current' | 'whole'>;
+
+/** The arrays a record keeps id-carrying rows in. */
+export type RowArray = { [K in RecordArray]: (typeof RECORD_ARRAYS)[K] extends 'whole' ? never : K }[RecordArray];
+const arraysOf = (kinds: readonly string[]) =>
+  (Object.keys(RECORD_ARRAYS) as RecordArray[]).filter((key) => kinds.includes(RECORD_ARRAYS[key])) as RowArray[];
+export const ROW_ARRAYS: readonly RowArray[] = arraysOf(['appended', 'current']);
+/** The row arrays whose rows are never removed or rewritten. */
+export const APPEND_ONLY_ARRAYS: readonly RowArray[] = arraysOf(['appended']);
 
 /** Create a brand-new, empty record for a first-time user. */
 export function createEmptyFile(opts: { deviceId: string; now: string }): RoadmapFile {

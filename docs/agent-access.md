@@ -17,7 +17,8 @@ Tools that enforce this contract for you: `tools/get-plan.ts`, `tools/edit-recor
   `https://raw.githubusercontent.com/DrBradStanfield/roadmap/main/docs/health-roadmap-file.schema.json`
 - Current `schemaVersion`: **3**, the highest the app reads. A file holding a core blood row
   (a `labValues` row with `core: true`, any status) is **3** (US-66 AC15). One with no core row
-  that carries `erasedRows` (rule 6) is **2** (US-09 AC23). Any other file is **1**. The app
+  that carries `erasedRows` (rule 6), or a `reminderOptIn.tokens` row (rule 12, US-17 AC19), is
+  **2** (US-09 AC23). Any other file is **1**. The app
   stamps the version; it never lowers one. A copy of this repo or its CLI from before November
   2026 refuses a version-3 file and writes nothing: update it (`git pull`).
 - TypeScript source of truth: `packages/health-core/src/roadmap-file.ts`
@@ -52,8 +53,9 @@ document has `fileRef: ""`.
 1. Parse the JSON.
 2. Check `schemaVersion`. If it is greater than 3, stop, a newer app wrote this file and
    you may not understand every field. Read if you like; do not write. A file at 2 carries
-   `erasedRows` (rule 6), and a file at 3 holds core blood rows in `labValues`: if your tool
-   predates either, do not write that file. If you add the first `core: true` row to a file
+   `erasedRows` (rule 6) or nested reminder rows in `reminderOptIn.tokens` (rule 12), and a
+   file at 3 holds core blood rows in `labValues`: if your tool predates either, do not write
+   that file. A file stated at a higher version than its contents need keeps that version. If you add the first `core: true` row to a file
    below 3, set `schemaVersion` to 3 in the same write.
 3. Current values live in the arrays, not in a separate "current" object.
    - `labValues` (every blood test) and `measurements` (weight, waist and blood pressure) are
@@ -197,8 +199,17 @@ someone's medical history, or lose their data at the next device sync.
    first when lowering them and the top number first when raising them. A day already
    inverted can be fixed one half at a time. The plan reads an inverted day as no blood
    pressure: `get_plan` leaves both halves out of `inputs`, and each blood pressure row in
-   `currentValues` has `excluded: true` and an `excludedReason`. Only a pair from one day is
-   judged: halves from different days are used.
+   `currentValues` has `excluded: true` and an `excludedReason`. The plan's blood pressure is
+   the newest complete reading, both halves from one day: halves from different days are never
+   combined, and a day holding one half is no reading, so it is not in `currentValues` and
+   `read_record` does not mark it `current`.
+   **A blood pressure is both numbers (US-02 AC16, 2026-12-04).** No write may leave a day holding
+   one active half where it held none: a half alone, on a day holding no other half, is refused
+   (`invalid-value`, "A blood pressure needs both numbers."). Send both in one `add_measurement` call:
+   `metricType: "systolic_bp"`, the top number as `value`, the bottom as `diastolic` (`--diastolic`
+   in `edit-record add`). Adding the missing half of a day that holds one, correcting either half of
+   a pair, and correcting the only half of an older day are accepted. Writing the file yourself,
+   append both rows together.
 9. **Timestamps are ISO 8601, and never in the future.** Measurement/lab `createdAt`
    and document `addedAt` are immutable content identity, so load keeps them as
    written. A future measurement/lab `createdAt` can take its day slot; agents must
@@ -218,10 +229,14 @@ someone's medical history, or lose their data at the next device sync.
     HbA1c, creatinine and the rest) goes here too, with `core: true`, its key as `metricName`
     and its SI unit (rule 8); the file is then `schemaVersion` 3 (How to read, step 2).
     Weight, waist and blood pressure stay in `measurements`.
+    A white-cell differential printed in % (and reticulocytes in %, NRBC per 100 WBC) is
+    its own test: write it under the `_pct` key (`neutrophils_pct`, …, `nrbc_per_100_wbc`),
+    never under the count's key, which holds the ×10⁹/L count (US-21 AC28).
 11. **Deleting a document** means setting `deleted: true` on its row. A removed row comes
     straight back from any other device.
 12. **`reminderOptIn.token` is a capability secret.** Leave it where it is; never copy it
-    out of the file.
+    out of the file. So is every `token` in `reminderOptIn.tokens`, the rows of the
+    record's other tokens (US-17 AC19).
 13. **Never write `fieldStamps`** on `profile` or `screenings` (US-10 AC6). They say when
     each field was last written, so the merge can take each field's newest write
     instead of the newest whole object. To change a field by hand, change it, set that
@@ -256,7 +271,7 @@ Validate your result against the schema before you write it back.
 ## Caveats: read these before you automate anything
 
 - **A write you make is now visible almost at once in an open browser tab** (US-34, 2026-09-02). The widget no longer waits for a timer: on Dropbox it holds a `list_folder/longpoll` open on the app folder and re-reads within about a second of your write; on Google Drive it walks the changes feed every 3 seconds. That is a reason to write the whole record in one go rather than in pieces, a half-finished sequence is on the user's screen while you are still writing it.
-- **There is no lock and no version guard on a filesystem write.** The web app writes
+- **There is no lock and no version guard on a filesystem write.** The website writes
   with an optimistic-concurrency check; you do not have one. Read, modify, and write back
   promptly. Do not hold the file open across a long task, and do not write while the user
   has the app open in a browser tab.
@@ -344,6 +359,27 @@ user connects once and then asks in words. It offers nine tools, `read_record`,
 `report_feedback`, `import_documents`, `file_results`,
 over the user's own Dropbox or Google Drive folder, and it enforces the rules above in
 code rather than asking you to keep them. Two ways a lab file comes in (US-35, US-36).
+
+Gemini is a client the server can accept, off by default; pending one live confirmation (US-32
+AC59-AC65, 2026-11-23). Brad turns it on with the server's `MCP_GEMINI=on` (docs/deploy-runbook.md
+§ Environment variables). Gemini → Settings → Connected apps → add a custom app → `https://mcp.drstanfield.com/mcp`,
+client id and secret left blank.
+
+The cross-account check comes first. Account A starts the connect and copies the authorize URL.
+Open that URL in a browser signed into Google account B, and once more signed out, and approve
+it there. A's Gemini must NOT end up connected. If it does, switch `MCP_GEMINI` off: the consent
+screen needs something account-specific before any wider use.
+
+To verify the rest, a US tester connects once while someone watches
+`fly logs -a <the hosted MCP app>` (name: docs/deploy-runbook.md) for `/mcp/register` and an
+`authorize refused` line (host only), and counts `mcp_authorize_shown`, `mcp_connect` and
+`mcp_connect_failed` rows with `client = gemini`, plus `mcp_authorize_refused` rows with
+`reason = register-redirect` (`detail` `gemini-like` means Gemini sent a shape we do not accept).
+Each such refusal also writes one `[mcp] gemini-like registration refused:` line, read with
+`fly logs -a health-tool-edu`: the reason, the redirect count, and each redirect's shape in
+allow-listed words and lengths only (US-32 AC66). It shares the refusal allowance: one line per
+caller address per minute, so a refusal of another kind from the same address in that minute
+can use the allowance up and the line never appears.
 `file_results` is the chat route: you drop a file into ChatGPT or Claude, on any device
 and on either cloud, and your assistant reads it itself; the file never reaches our
 server. Only the values it read do, in memory for one request, and they are written to
@@ -376,7 +412,8 @@ with a `hint` in plain words (the type, the size limit, the day's quota, a missi
 Three tools are permanent — `correct_value`, `update_profile`, `report_feedback` — and on
 the hosted server they take two calls: a proposal with a `confirm` receipt, then the same
 call with it after your yes, carrying your words as `approval`, quoted. An import's
-`commit` carries `approval` the same way. The server holds those words for one request
+`commit` carries `approval` the same way. Both wait 10 seconds: a confirm or a commit sent
+less than 10 seconds after its receipt was handed back is refused, says how many seconds are left and when it can be used, and writes nothing. The server holds those words for one request
 and never stores or logs them (the mechanism and its limits: docs/mcp-architecture.md §3).
 A catalogued lab test past its plausible range (`LAB_PLAUSIBLE_RANGES`, US-21 AC26:
 glucose 5.5 mg/dL is 0.31 mmol/L) is refused as a typing or unit slip on every write:
@@ -424,7 +461,9 @@ Six things differ from the local path, and they are differences you will hit:
   accepts the connection and then goes quiet fails the call rather than hanging it.
   Reading and saving a record gets 30 s; a larger upload gets proportionally longer, so
   a slow uplink is not cut off mid-send. Browsers without the timeout API run unbounded.
-  Nothing was written; ask again.
+  A read that times out wrote nothing; ask again. A save or upload that times out after
+  it was sent may have landed, and the reply says so: read the record again before
+  trying it a second time.
 
 Trust model, revocation, and the residual risks we accepted knowingly:
 [mcp-architecture.md](mcp-architecture.md). The short version: your record still lives

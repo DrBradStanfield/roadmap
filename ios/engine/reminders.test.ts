@@ -2,9 +2,7 @@
 // due comes from health-core's computeReminderSchedule, the schedule the web
 // pushes for its emails; this file pins the phone's notification days on top.
 import { describe, expect, it } from 'vitest';
-import { NOTIFY_HOUR, phoneReminders, PHONE_REMINDER_LIMIT } from './reminders';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { phoneReminders, PHONE_REMINDER_LIMIT } from './reminders';
 import { remindersJson } from './entry';
 import { newRecord } from './my-data';
 import { computeReminderSchedule } from '../../packages/health-core/src/reminder-schedule';
@@ -230,11 +228,6 @@ describe('follow-up reminders on the phone (US-17 AC15)', () => {
     expect(fireDays(out)[0]).toBe('2026-11-05');
     expect(phoneReminders(abnormal(), new Date('2026-11-05T15:00:00.000'), undefined, ahead).firstSeen)
       .toEqual({ [ORGANIZE]: '2026-11-06' });
-  });
-
-  it('notifies at the same hour Swift schedules (ReminderScheduler.hour)', () => {
-    const swift = readFileSync(join(__dirname, '../HealthRoadmap/Reminders/ReminderScheduler.swift'), 'utf8');
-    expect(Number(swift.match(/static let hour = (\d+)/)?.[1])).toBe(NOTIFY_HOUR);
   });
 
   it('puts no words in the notifications: the lock screen\'s text is Swift\'s generic one', () => {

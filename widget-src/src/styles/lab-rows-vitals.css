@@ -1,0 +1,401 @@
+/* ============================================================================
+ * AdditionalLabRows (US-21 phase 1) — grouped, collapsed-by-default read-only
+ * rows for stored labValues beyond the core 8. Sits inside `.section-card--bt`
+ * (which zeros the card's own padding for the matrix above), so this block
+ * supplies its own inset. Reuses the `.bt-unit-chip` look, so the `--bt-ink-*`
+ * scale is redeclared here — this renders as a sibling of `.bt-timeline`, not
+ * a descendant, so it can't inherit that scope's custom properties.
+ * ============================================================================ */
+.alr-wrap {
+  --bt-ink-50: #f6f7f8;
+  --bt-ink-100: #eceef0;
+  --bt-ink-200: #d7dbdf;
+  --bt-ink-400: #7b858e;
+  --bt-ink-500: #5b6670;
+  --bt-ink-700: #2b3036;
+  --bt-warn: #c58b2a;
+  border-top: 1px solid var(--bt-ink-100);
+  /* Keep this inset FIXED (non-responsive): `.alr-matrix`'s -16px margin
+     cancels it exactly so group matrices align with the core matrix. */
+  padding: 4px 16px 8px;
+}
+
+.alr-group {
+  border-bottom: 1px solid var(--bt-ink-100);
+}
+.alr-group:last-child {
+  border-bottom: none;
+}
+
+.alr-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--bt-ink-400);
+  padding: 12px 2px 2px;
+}
+
+.alr-group-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 6px;
+  min-height: 44px; /* iOS tap-target minimum (visual audit measured 35px without it) */
+  background: none;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  color: var(--bt-ink-700);
+  transition: background-color 0.15s ease;
+}
+.alr-group-header:hover {
+  background: var(--bt-ink-50);
+}
+
+/* Tinted icon badge — one hue per panel so groups scan at a glance. */
+.alr-group-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  color: var(--bt-ink-500);
+  background: var(--bt-ink-50);
+}
+.alr-group-icon--kidney  { color: #e11d48; background: #fff1f2; }
+.alr-group-icon--liver   { color: #b45309; background: #fffbeb; }
+.alr-group-icon--droplet { color: #dc2626; background: #fef2f2; }
+.alr-group-icon--thyroid { color: #7c3aed; background: #f5f3ff; }
+.alr-group-icon--hormones{ color: #db2777; background: #fdf2f8; }
+.alr-group-icon--vitamins{ color: #059669; background: #ecfdf5; }
+.alr-group-icon--flame   { color: #ea580c; background: #fff7ed; }
+.alr-group-icon--flask   { color: #64748b; background: #f1f5f9; }
+
+.alr-group-label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  color: var(--bt-ink-800, #1f2937);
+}
+
+.alr-group-count {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--bt-ink-500);
+  background: var(--bt-ink-50);
+  border: 1px solid var(--bt-ink-100);
+  border-radius: 999px;
+  min-width: 20px;
+  text-align: center;
+  padding: 1px 6px;
+  line-height: 1.5;
+}
+
+.alr-chevron {
+  margin-left: auto;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+.alr-chevron--open {
+  transform: rotate(180deg);
+}
+
+/* Expanded group body — the SAME bt matrix as the core table (US-21 AC1).
+   All cell/scroller/sticky rules come from the `.bt-timeline` machinery above;
+   only the flush alignment and the no-trend width are group-specific.
+   Pull the matrix back out past `.alr-wrap`'s 16px inset so its columns start
+   at the same edge as the core matrix (whose `.bt-timeline-body` supplies the
+   identical 14px-desktop / 0-mobile inset this nested body then re-applies). */
+.alr-matrix {
+  margin: 0 -16px 10px;
+}
+.alr-matrix .bt-timeline-scroll-inner {
+  /* No trend column in the read-only lab matrix — drop --bt-trend-w from
+     the core width calc so the scroller ends at the last date column. */
+  width: calc(var(--bt-name-w) + var(--bt-col-count) * var(--bt-value-w));
+}
+
+/* Per-point unit beside the value, shown only when a series mixes units. */
+.alr-cell-unit {
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--bt-ink-400);
+  margin-left: 3px;
+}
+
+/* "+ Add a blood test" (US-21 phase 2) — collapsed button + inline form. */
+.alr-add-btn {
+  display: block;
+  margin: 8px 0 2px;
+  padding: 8px 12px;
+  min-height: 40px;
+  background: none;
+  border: 1px dashed var(--bt-ink-200);
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--bt-ink-500);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.alr-add-btn:hover {
+  background: var(--bt-ink-50);
+  color: var(--bt-ink-700);
+}
+
+.alr-add-form {
+  margin: 8px 0 2px;
+  padding: 10px;
+  border: 1px solid var(--bt-ink-100);
+  border-radius: 10px;
+  background: var(--bt-ink-50);
+}
+.alr-add-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.alr-add-select,
+.alr-add-input {
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--bt-ink-700);
+  background: #fff;
+  border: 1px solid var(--bt-ink-200);
+  border-radius: var(--control-radius, 8px);
+  padding: 6px 8px;
+  min-height: 36px;
+  box-sizing: border-box;
+}
+.alr-add-select { max-width: 100%; }
+/* WebKit ~280px input min-content trap: cap the numeric/unit inputs hard. */
+.alr-add-value, .alr-add-unit { width: 84px; }
+.alr-add-name  { width: 150px; }
+.alr-add-date  { width: 140px; }
+
+.alr-add-notice {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--bt-warn);
+}
+
+.alr-add-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+/* US-05 AC3: the Lp(a) check under the blood-test matrix: four answers that wrap at phone width. */
+.lpa-check { margin: 12px 0 0; }
+.lpa-check p { margin: 0; }
+.lpa-check .alr-add-actions { flex-wrap: wrap; }
+.lpa-check .lpa-check-note { margin-top: 8px; }
+.lpa-check-wait { align-self: center; }
+.lpa-check-status { margin: 8px 0 0; }
+/* US-04 AC1: a matrix's live region for its cells' messages; each shows in its cell.
+   US-62 AC11: what the phone's My data says when a chat edit closes a value page. */
+.bt-cell-messages,
+.md-panel-messages {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.alr-add-save,
+.alr-add-cancel {
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 7px 14px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.alr-add-save {
+  background: var(--bt-ink-700);
+  color: #fff;
+  border: 1px solid var(--bt-ink-700);
+}
+.alr-add-save:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.alr-add-cancel {
+  background: none;
+  border: 1px solid var(--bt-ink-200);
+  color: var(--bt-ink-500);
+}
+
+/* ============================================================================
+   StartingInfoVitals — per-metric matrix rows in the Starting Info card.
+   Reuses all `.bt-*` cell classes from the BloodTestTimeline matrix; only
+   adds the per-row container, the floating Save button, the date+icon
+   button inside the draft cell, and the BP-specific dual-input draft.
+   ============================================================================ */
+/* The vitals card renders through the SAME unified single-scroller grid as
+   BloodTestTimeline (`.bt-timeline-scroll` + `--bt-col-count` pixel-width
+   inner), so it inherits every column/cell/sticky rule from the
+   `.bt-timeline-scroll` block above. Only the few things below are
+   vitals-specific: the two-line waist label and the BP dual-input draft +
+   saved BP cell.
+
+   The vitals table is deliberately frame-LESS (no border / radius / shadow of
+   its own) so it sits flush inside the "Starting Info" `.section-card`, exactly
+   like the blood-test table sits flush inside its `.section-card--bt` parent.
+   Brad's note: the vitals table must NOT look like it's in a separate container
+   — it should match the borderless blood-test table. `.bt-vitals-card` is kept
+   only as a hook for the two vitals-specific rules below. */
+/* No side margin (US-62 AC46): both tables sit in the same `.section-card--bt`,
+   so they share its inset. */
+@media (max-width: 768px) {
+  /* Match the blood-test matrix's mobile vars (the unified grid uses the
+     same `.bt-timeline` machinery now, so the same widths keep the two
+     tables aligned at narrow viewports). */
+  .bt-timeline.bt-vitals-card {
+    --bt-name-w: 152px;
+    --bt-value-w: 91px;
+    --bt-trend-w: 63px;
+  }
+}
+/* Side-by-side sys / dia inputs in the BP draft cell. */
+.bt-vitals-bp-inputs {
+  display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%;
+}
+/* The column cell centres [inputs + .bt-cell-foot] as one block, so the 14px
+   status-tick foot below the inputs drags the *visible* sys/dia group ~8px
+   above the cell midline. A normal saved cell hides this because its value is
+   short, but BP shows two prominent numbers and the offset reads as "not
+   centred". Balance the foot with an equal-height spacer above the inputs so
+   the sys/dia group sits on the cell's true vertical centre (foot/tick/
+   underline unchanged). Shares --bt-foot-h with .bt-cell-foot so they can't
+   drift apart. */
+.bt-cell-value:has(> .bt-vitals-bp-inputs)::before {
+  content: ''; order: -1; flex: 0 0 var(--bt-foot-h); width: 0;
+}
+.bt-vitals-bp-inputs .bt-input { width: 42%; font-size: 13px; }
+/* US-20 AC8: the phone's 16px guard for `.bt-input`, for the pair too. After
+   the rule above, which has two classes and would otherwise win, so iOS
+   zoomed the page when either half was tapped. */
+@media (max-width: 768px) {
+  .bt-vitals-bp-inputs .bt-input { font-size: 16px; }
+}
+.bt-vitals-bp-sep { color: var(--bt-ink-400); font-size: 13px; font-weight: 600; }
+/* Saved BP cell renders the "128/80" value at slightly smaller size to fit. */
+.bt-value-num--bp { font-size: 13px; }
+
+
+/* --- BYOK chat key gate (standalone build; dead rules on Shopify) --- */
+.chat-key-gate {
+  flex: 1; display: flex; flex-direction: column; justify-content: center;
+  padding: 18px 20px; overflow-y: auto;
+}
+.chat-key-gate-title { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: #1c2b33; }
+.chat-key-gate-copy { font-size: 13px; line-height: 1.5; color: #44535b; margin: 0 0 10px; }
+.chat-key-gate-copy a { color: var(--color-brand-text); }
+.chat-key-gate-form { display: flex; gap: 8px; margin: 4px 0 8px; }
+.chat-key-gate-form input {
+  flex: 1; min-width: 0; padding: 9px 11px; border: 1px solid #cdd9dd;
+  border-radius: 8px; font-size: 13px;
+}
+.chat-key-gate-form button {
+  background: var(--color-brand-text); color: #fff; border: 0; border-radius: 8px;
+  font-size: 13px; font-weight: 600; padding: 9px 16px; cursor: pointer;
+}
+.chat-key-gate-form button:disabled { opacity: 0.5; cursor: default; }
+.chat-key-gate-error { color: #b91c1c; font-size: 12.5px; margin: 0 0 8px; }
+.chat-key-gate-fineprint { font-size: 12px; color: #5a6b73; margin: 0; }
+.chat-key-gate-fineprint a { color: var(--color-brand-text); }
+.chat-key-disconnect {
+  background: none; border: 0; color: #8aa0a9; font-size: 11.5px;
+  text-decoration: underline; cursor: pointer; padding: 0;
+}
+
+/* --- View-original in the document lightbox (v2 archive) --- */
+.doc-view-original-btn {
+  background: #fff; color: var(--color-brand-text); border: 1px solid var(--color-brand); border-radius: 8px;
+  font-size: 13px; font-weight: 600; padding: 8px 14px; cursor: pointer;
+}
+.doc-view-original-btn:hover { background: #f0faf8; }
+.doc-view-original-btn:disabled { opacity: 0.5; cursor: default; }
+.doc-view-original-error { color: #b91c1c; font-size: 12.5px; }
+
+/* US-09 AC5 — the storage promise, one line per surface. */
+.hr-storage-notice {
+  color: #5a6b73;
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin: 8px 0 0;
+}
+/* The provider names are a real button (keyboard focusable) that inherits the
+   sentence's type, so the line still reads as a sentence. */
+.hr-storage-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--color-brand-text);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.hr-storage-link:hover { color: var(--color-brand-text-hover); }
+
+/* US-61: Brad's product at the foot of a US supplement card. Part of the card,
+   in its own quiet type, never a banner; the ownership line sits once below
+   the last Supplements card. Neither is printed (the PDF clone also drops
+   .no-print). */
+.us-product {
+  margin-top: var(--spacing-md);
+  padding-top: var(--spacing-sm);
+  border-top: 1px solid var(--color-gray-border);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-gray-medium);
+}
+
+.us-product-line {
+  margin: 0 0 var(--spacing-xs);
+}
+
+.us-product-link {
+  font-weight: 600;
+  color: var(--color-brand-text);
+  text-decoration: none;
+}
+
+.us-product-link:hover {
+  color: var(--color-brand-text-hover);
+  text-decoration: underline;
+}
+
+.us-ownership {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-gray-medium); /* #888 would fail AA contrast at 12px */
+}
+
+@media print {
+  .us-product,
+  .us-ownership {
+    display: none !important;
+  }
+}
+
+/* US-20 AC6: on a phone, what scrolls into view stops clear of the bottom tab
+   bar. After the base rules, so these win. */
+@media (max-width: 768px) {
+  .feedback-form,
+  .bt-move-panel {
+    scroll-margin-bottom: 60px;
+  }
+}
+

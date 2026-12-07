@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+S61,ios engine,"Words for an erase whose phone copy could not be removed (the S54 residual)",gap,closed,"Below the realism bar (owner ruling 2 Dec 2026): it needs four phone file failures in a row. No change. Pinned: ios/engine/cloud.test.ts 'lead S54 residual (words: lead S61)'.",,yes

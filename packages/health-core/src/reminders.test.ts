@@ -3,8 +3,6 @@ import {
   getCategoryGroup,
   formatReminderDate,
   GROUP_COOLDOWNS,
-  REMINDER_CATEGORIES,
-  REMINDER_CATEGORY_LABELS,
 } from './reminders';
 import type {
   ReminderProfile,
@@ -332,15 +330,19 @@ describe('due reminders on the schedule', () => {
       expect(result.reminders.find(r => r.category === 'medication_review')).toBeUndefined();
     });
 
-    it('does not return medication review for inactive medications (none/not_yet/not_tolerated)', () => {
+    it('does not return medication review for answers that decided nothing (none/not_yet)', () => {
       const medications: MedicationRecord[] = [
         { medicationKey: 'statin', drugName: 'none', updatedAt: monthsAgo(14) },
         { medicationKey: 'ezetimibe', drugName: 'not_yet', updatedAt: monthsAgo(14) },
-        { medicationKey: 'pcsk9i', drugName: 'not_tolerated', updatedAt: monthsAgo(14) },
-        { medicationKey: 'glp1', drugName: 'no', updatedAt: monthsAgo(14) },
       ];
       const result = dueReminders(maleProfile, undefined, {}, medications, NOW);
       expect(result.reminders.find(r => r.category === 'medication_review')).toBeUndefined();
+    });
+
+    it.each(['not_tolerated', 'no'])('US-23 AC17: a declined medicine (%s) 14 months ago is due for review', (drugName) => {
+      const medications: MedicationRecord[] = [{ medicationKey: 'pcsk9i', drugName, updatedAt: monthsAgo(14) }];
+      const result = dueReminders(maleProfile, undefined, {}, medications, NOW);
+      expect(result.reminders.find(r => r.category === 'medication_review')).toBeDefined();
     });
 
     it('does not return medication review when no medications', () => {
@@ -473,15 +475,14 @@ describe('DEXA screening reminders', () => {
     expect(result.reminders.find(r => r.category === 'screening_dexa')).toBeDefined();
   });
 
-  it('does not return DEXA reminder for male age 69', () => {
-    const youngMale: ReminderProfile = { sex: 'male', age: 69 };
+  it('returns the overdue DEXA reminder for men from 60, not at 59 (US-07 AC22)', () => {
     const screenings: ScreeningInputs = {
       dexaScreening: 'dexa_scan',
       dexaLastDate: monthsAgoYYYYMM(65),
       dexaResult: 'normal',
     };
-    const result = dueReminders(youngMale, screenings, {}, [], NOW);
-    expect(result.reminders.find(r => r.category === 'screening_dexa')).toBeUndefined();
+    const has = (age: number) => dueReminders({ sex: 'male', age }, screenings, {}, [], NOW).reminders.some(r => r.category === 'screening_dexa');
+    expect([59, 60, 69].map(has)).toEqual([false, true, true]);
   });
 
   it('does not return DEXA reminder when not_yet_started', () => {
@@ -518,13 +519,6 @@ describe('DEXA screening reminders', () => {
 });
 
 describe('Constants', () => {
-  it('has labels for all reminder categories', () => {
-    for (const cat of REMINDER_CATEGORIES) {
-      expect(REMINDER_CATEGORY_LABELS[cat]).toBeDefined();
-      expect(REMINDER_CATEGORY_LABELS[cat].length).toBeGreaterThan(0);
-    }
-  });
-
   it('has cooldowns for all groups', () => {
     expect(GROUP_COOLDOWNS.screening).toBe(90);
     expect(GROUP_COOLDOWNS.blood_test).toBe(180);

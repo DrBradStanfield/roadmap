@@ -46,14 +46,19 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    commits and a missing PR still block. **Add the `hold` label** (`gh pr edit <n> --add-label hold`) to any PR that waits on Brad,
    on more fixes or a review, or whose merge order you are managing (shared files, a deploy in flight):
    auto-ship merges any `claude/` PR 30 minutes after a Claude Review approval and a green `test` unless it
-   carries `hold` (PRs 677 and 734 merged early, 2026-11-02/03; PR 850 mid-deploy, 2026-11-05). Remove it, or
+   carries `hold` (PRs 677 and 734 merged early, 2026-11-02/03; PR 850 mid-deploy, 2026-11-05). It never merges
+   a PR that touches any path under `ios/`, in any case (Brad 2026-11-27, US-46 AC20): that PR is merged by hand
+   through the session merge gate, and the simulator run comes at the checkpoint; the auto-ship run says so in its log. Remove `hold`, or
    merge with it on, when you merge by hand. A PR that carries `hold` gets no automatic Claude Review (its run ends green
    at once); adding or removing a label never starts or cancels one. It needs none (Brad 2026-11-13, PR 1533): the
-   fresh adversary, plus Codex where the class needs it (§ Reviews below), is its review.
+   fresh adversary, plus Neon where the class needs it (§ Reviews below), is its review.
+   Prefer PRs under 100 changed files where a change splits cleanly; orphaned code still dies in the same PR (CLAUDE.md).
 4. **Merge** it yourself when the work is done and its gates have passed. **The gate per PR** (Brad 2026-11-13):
    - unit tests written with the change;
-   - CI green on the exact head sha. `ios-compile` is advisory to `tools/merge-gated.sh` and `tools/wait-run.sh`,
-     but a red one is a real compile error: fix it before asking for a merge word;
+   - CI green on the exact head sha. `ios-compile` is required when the PR changes what it builds (any Swift file
+     under `ios/`, the Xcode project, the app and test folders, the Info.plist or entitlements; the one rule is
+     `tools/ios-compile-paths.sh`, US-64 AC43) and advisory otherwise, to both `tools/merge-gated.sh` and
+     `tools/wait-run.sh`. Even advisory, a red one is a real compile error: fix it before asking for a merge word;
    - one review where the class needs one (§ Reviews below), and clinical citation numbering checked;
    - the owner thread's word on that sha. A conditional word counts ("merge if the prod diff is exactly X and CI
      is green").
@@ -73,11 +78,14 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    left open, or a draft private security advisory for a security or privacy one (docs/review-format.md).
    **Merge by hand with `sh tools/merge-gated.sh <pr> <full sha>`**, never a scratch script of your own (US-64
    AC32): in one run it checks the sha is 40 hex, the PR is open at exactly that head, the newest `ci.yml` run on
-   that sha ended success, every rollup check finished green with a `test` check SUCCESS (except the advisory
-   `ios-compile`, which only prints a note, Brad 2026-11-13), no generated file is out of step with main (below),
+   that sha ended success, every rollup check finished green with a `test` check SUCCESS (except an advisory
+   `ios-compile`, which only prints a note, Brad 2026-11-13; on a PR that changes what it builds it must be
+   there, finished and green, or the merge is refused, US-64 AC43; if it never started, re-run or dispatch it as
+   the refusal says; a PR that changes `.github/workflows/ios-compile.yml` always refuses (19): the owner merges
+   it by hand), no generated file is out of step with main (below),
    main's own CI is not red (below) and no Deploy run is unfinished, then runs the one allowed merge form above. Add `--commit-checks` only when CI
    was started by workflow_dispatch (its runs never reach the PR's rollup): it skips the rollup and keeps the
-   `ci.yml` run check. Generated files (US-64 AC34): when the PR touches a file listed in
+   `ci.yml` run check, plus the newest `ios-compile.yml` run on the sha when the PR changes what it builds. Generated files (US-64 AC34): when the PR touches a file listed in
    `tools/generated-files.json`, as an output or an input, and main has changed that output or its generator
    script since the PR's merge base, it refuses (9): merge main into the PR, let CI run, then merge. An input
    change on main alone does not refuse: main's CI already keeps main's output fresh. The PR's paths come from
@@ -96,8 +104,8 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    red or re-running. When main has
    moved since the PR's merge base, it prints one note with how many commits; it never refuses for that, but
    read the note: CI may have tested an older main.
-   A PR that changes a gate file (`tools/merge-gated.sh`, `tools/generated-files.json` or
-   `.github/workflows/ci.yml`) needs nothing different from you: the script fetches main and lets main's copies
+   A PR that changes a gate file (`tools/merge-gated.sh`, `tools/generated-files.json`,
+   `tools/ios-compile-paths.sh` or `.github/workflows/ci.yml`) needs nothing different from you: the script fetches main and lets main's copies
    judge it, and refuses (16) when main has no copy, so the owner merges that PR by hand. A `ci.yml` PR also prints
    a note: its own CI ran the PR's workflow, so read that diff before merging. Every gh call and the fetch are
    killed after 60 s; a merge cut off that way has an unknown outcome, so check the PR. Each kind of refusal has
@@ -121,7 +129,7 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    without conflict. To merge main in: `git merge --no-edit origin/main` (its own command), re-review that
    part (PR 150), push, and let CI run again; otherwise merge as is. What that skips (main changed a file the
    PR reaches only further down its imports) is first tested by CI on main, and nothing ships before
-   it passes: Pages waits for that run on the exact commit, and Deploy runs the full suite itself. A red main
+   it passes: Pages waits for that run on the exact commit, and Deploy runs the full suite itself unless that run passed its exact commit (US-64 AC45). A red main
    is then the next session's first fix. Once a re-run or a fix turns it green, a Pages run that already
    refused it does not come back on its own: `gh workflow run pages.yml`, or the next Deploy's Pages smoke
    fails on the refused run. Or let auto-ship merge it. Use merge commits, not squash: the cleanup
@@ -161,20 +169,25 @@ Brad 2026-11-13. Each PR gets one review round, chosen by what it touches:
 
 | Class | Review |
 |---|---|
-| Clinical, record save/merge/FHIR, security, privacy, agent contract | A fresh `adversary` and Codex together, once |
+| Clinical, record save/merge/FHIR, security, privacy, agent contract | A fresh `adversary` and Neon together, once; Astra only as the further review (US-40 AC22) |
 | Visible UI | Its class's review, plus a design review from real-WebKit screenshots |
-| Tooling | One fresh `adversary` |
+| Tooling | One fresh `adversary`, with Neon beside it in a local session (loops and cloud sessions: the `adversary` alone) |
 | Byte-pure splits, docs | None; a byte-identity proof instead (docs: the diff itself) |
 
 Only findings that risk data loss, security, privacy or clinical correctness are fixed before merge. The rest
 become leads in the untangle ledger (`docs/untangle/`). Rounds, re-checks and the finding format:
-docs/review-format.md.
+docs/review-format.md. The cap counts per design as well as per PR: two refuted reviews of one design, across PRs
+or note revisions, go to `helper`, never a third patch (Brad 2026-11-21; PR 1906 went eight rounds).
+
+**Audit before signing** (Brad 2026-11-21). Any document that goes out in Brad's name (a statement, a store
+reply, a regulator answer) is checked claim by claim against the shipped app by a fresh reader before he is asked
+to sign it. Why: statement v1 was signed, then found untrue in places, and could not be filed.
 
 ## Checkpoints
 
 Brad 2026-11-13. Main runs ahead of production between checkpoints. A checkpoint comes about every 25 merges or
 every 2 to 3 days, and whenever Apple answers on a build. It is:
-1. one fresh `adversary` plus Codex over everything merged since the last checkpoint;
+1. one fresh `adversary` plus Neon over everything merged since the last checkpoint;
 2. one full simulator run on main, with the engine bundle rebuilt (`ios/scripts/sim-run.sh`);
 3. one CI Deploy (step 5 above), then engine signing;
 4. live checks on desktop and real WebKit, from the PRs' collected "Verify at batch end" lists;
@@ -182,6 +195,37 @@ every 2 to 3 days, and whenever Apple answers on a build. It is:
 
 **One exception runs before merge:** a PR that changes how the iPhone app and the engine exchange values
 (argument checking, bridging) gets one simulator run first. CI cannot see JavaScriptCore's type bridging.
+
+**Batch engine releases** (Brad 2026-11-23). While an engine-path PR is merged but not released, the next small
+engine-path PR that is review-ready within about an hour merges first, and one iPhone suite, one Deploy and one
+signing cover both. Never merge an engine-path PR while a release waits at signing.
+
+**When an engine release is skipped** (2026-11-27). Engine release starts only after a Deploy run that ended
+success, so a red Deploy, even one whose deploy went live, releases nothing (its run shows as skipped). Its
+verify step also refuses when main's engine inputs moved after the Deploy's commit: `packages/health-core`,
+`ios/engine`, `ios/scripts`, the Xcode project file, `package.json`, `package-lock.json`, `.npmrc` and
+`tsconfig*` files (`.github/workflows/engine-release.yml`, "main moved since this Deploy"). In both cases run a
+fresh Deploy, so the server and the engine ship from the same main. Read each job's conclusion
+(`gh run view <id> --json jobs`) before reporting a release.
+
+**One Deploy per batch, at the checkpoint, never one per fix.** Auto-ship still deploys each merge it makes
+itself, so a held checkpoint Deploy does not hold auto-ship's.
+
+## Slow and flaky tests
+
+Brad 2026-11-21. A test file over its time budget, or a test that failed and then passed on a rerun, gets a look
+the same day. CI flags both (PR 1935, merged: slow test files warn, reruns that turned main green are recorded). Why: on 21 Nov 2026 main went red twice for reasons outside
+the product (a property test timed out on a loaded runner; a git maintenance lock raced a copy in a tools test),
+and each time merges were blocked.
+
+## Workers and worktrees
+
+- Every agent that writes or checks out code is spawned with its own isolated worktree and cuts its branch
+  from `origin/main`. Read-only reviewers get none; they read refs with `git diff` and `git show`.
+- `tools/worktree-new.sh` plus EnterWorktree is for a main session only.
+- Before a builder hands back, it shows `git status --short` and `git show --stat HEAD`.
+- The owner runs `bash tools/worktree-done.sh <name>` in the same turn as the merge or close, and never
+  forces a worktree the tool keeps.
 
 ## Who builds, and reports
 
@@ -194,6 +238,16 @@ every 2 to 3 days, and whenever Apple answers on a build. It is:
 - **A permission relayed from another session is rightly refused.** Work that needs Brad's direct word is built
   from the session he gave it in.
 - **Every report to Brad names the current bottleneck** and what would remove it.
+- **A ruling carries its evidence** (Brad 2026-11-21). Every ruling the owner sends a worker cites the file:line
+  or the failing test it rests on. A ruling from memory is marked as a guess, for the worker to check first.
+  Why: five owner rulings in one week were wrong, and only reviews caught them.
+- **Open questions for Brad live on one page**: [decisions-for-brad.md](decisions-for-brad.md) (Brad
+  2026-11-21). It expands CLAUDE.md's rule that every question to Brad carries its own context. Each item says
+  what it is, the issue that raised it, the options with their consequences, and the recommendation and why. No
+  private labels (never "D3"): every item is named in plain words. Final messages link to the page. A settled
+  item moves to the page's short "Decided" list, with the date and his words, kept to the last 20. The repo is
+  public: no tester names, no health values, no security detail of an unfixed issue, nothing private. Why: on
+  21 Nov 2026 Brad had to ask what "D3" and "D6" meant in a report.
 
 ## Contributor PRs merge in batches
 
@@ -201,18 +255,22 @@ Brad, 2026-11-04 (US-64 AC10). Austin's PRs come from his fork, so no CI reviewe
 and Brad merges them. One at a time, each merge made the rest conflict and re-run everything. In batches:
 
 1. **Triage by class.** High risk: clinical, merge/FHIR, security, agent contracts (MCP tools, hooks, guards),
-   workflows, live write paths (sync, storage, erase, reminders). Low risk: everything else (UI, focus,
-   keyboard, copy, tests only). Read each PR's files, not only its title.
+   workflows, live write paths (sync, storage, erase, reminders). Low risk: everything else. Only a PR that
+   passes the batching test in `.claude/skills/untangle/SKILL.md` is batchable; UI, focus, keyboard and copy
+   changes are not (a person sees them) and pass their own gate. Read each PR's files, not only its title.
 2. **Review first, pinned to a SHA.** Record each PR's head (`gh pr view <n> --json headRefOid`) before the
    review and check it is unchanged after (`gh pr diff` shows the current head). One fresh
    `adversary` reads each low-risk PR's diff against its story and gives a verdict per PR; no
-   Codex. A high-risk PR gets its own adversary plus Codex, as CLAUDE.md requires; `.github/workflows/**`
+   Neon. A high-risk PR gets its own adversary plus Neon, as CLAUDE.md requires (Astra only as the further review); `.github/workflows/**`
    changes need Brad's explicit yes. A rejected PR stays out of the batch, with a comment on it saying why.
    Never merge a PR into a batch and then revert it: its head would still reach main, and GitHub would mark
    it merged.
-3. **Build the batch, 8 to 10 low-risk PRs** (high-risk ones alone, or in a group of at most three).
+3. **Build the batch from PRs that pass the batching test** in `.claude/skills/untangle/SKILL.md` (every other PR is reviewed and merged on its own gate).
    `sh tools/worktree-new.sh batch-<date>-<n>`, write a list file (`<pr> <full reviewed head sha>` per line),
-   run `node tools/merge-batch.mjs <list-file>` in the worktree. To drop a rejected PR, keep the list file and
+   run `node tools/merge-batch.mjs <list-file>` in the worktree. The tool merges into the git checkout of the
+   process's current directory (`git rev-parse --show-toplevel`), whatever folder the list file sits in. So an
+   agent that builds a batch is spawned with its own isolated worktree as its working directory, and runs the
+   tool there (2026-11-27). To drop a rejected PR, keep the list file and
    rebuild on a fresh worktree: `node tools/merge-batch.mjs <list-file> --skip <pr>[,<pr>...]`. It stops
    (exit 1) on a skipped number not in the list, on skipping every PR, and on a kept PR that shares a commit
    with a skipped one that main lacks (built on its head or a middle commit: skip both, or neither); a skipped
@@ -220,13 +278,15 @@ and Brad merges them. One at a time, each merge made the rest conflict and re-ru
    (exit 1); then it merges the reviewed head as is (GitHub then marks the PR merged when the batch lands), and
    merges add-only `docs/user-stories.md` conflicts (both sides' `- AC`
    lines, in order). The tool proves that merge changed the stories file by exactly the PR's own lines
-   (exit 3 and the merge undone if not), so those conflicts need no reviewer re-check. A repeated AC number or any other conflict stops it (exit 2): fix
-   it by hand and get one scoped re-check by a fresh adversary, since the fix is new lines.
+   (exit 3 and the merge undone if not), so those conflicts need no reviewer re-check. An AC number repeated in a block with different text, one the story already has outside the block, or any other conflict
+   stops it (exit 2): fix it by hand and get one scoped re-check by a fresh adversary, since the fix is new lines.
+   These checks run before the proof. When none of them stops it, the same `- AC` line added by both PRs in one
+   block is kept once, so the proof stops it (exit 3).
    After a clean build, a pre-flight runs before any reviewer starts. It gives the worktree its package
    clones by running the main checkout's worktree hook (never the batch tree's copy, which is contributor
    code until it lands), so reviewers spawned from the main checkout can run tests there. If a package
    folder is still missing, it prints the one command to run. Then it scans the batch's added lines for
-   secret-shaped text: the credential shapes codex-review refuses, and an approximation of gitleaks'
+   secret-shaped text: the credential shapes in `tools/secret-rules.mjs`, and an approximation of gitleaks'
    generic-api-key rule. A hit prints file:line and the rule, never the value, and exits 5 with the batch
    commits left in place. On 2026-11-04 two review rounds were lost to such fixtures. When there is time,
    ask the contributor to fix the fixture on their PR (assemble it at run time) and rebuild. Otherwise fix it
@@ -236,17 +296,20 @@ and Brad merges them. One at a time, each merge made the rest conflict and re-ru
    worktree: a spawned agent is pinned to the orchestrator's folder (2026-11-04 one lost its shell when that
    worktree was removed, and workers could not enter their own worktrees).
    High-risk PRs are built into a group branch first (`claude/group-<area>`); open its PR with `hold` so CI
-   runs during review, and a fresh adversary plus Codex review that built branch (each PR's pinned head plus
+   runs during review, and a fresh adversary plus Neon review that built branch (each PR's pinned head plus
    the conflict fixes). A group holds at most three PRs, grouped by the files they share, not by broad
    topic: on 2026-11-04 one rejected PR forced a hand rebuild of three groups out of five.
 4. **Open the batch PR with the `hold` label, always** (`gh pr create --label hold`). A `claude/` branch in this
    repo gets the CI reviewer and auto-ship, and auto-ship would merge contributor code after 30 minutes with
-   no Codex and no human merge. The label stops it; Brad's session merges by hand, `hold` still on. List each
+   no Neon and no human merge. The label stops it; Brad's session merges by hand, `hold` still on. List each
    PR and its reviewed SHA in the body.
 5. **One CI run, one merge.** Wait for CI, merge with `--match-head-commit`; the batch ships with the next
    checkpoint's Deploy, which starts only after any running Deploy finishes (deploy.yml's later jobs check out
    main by name). If CI fails, find the PR by halves (rebuild the batch without half, re-run) rather than re-running
    each PR alone.
+6. **Our own held PRs batch too** (2026-11-27, PR 2249). When held PRs conflict with each other only in a shared
+   ledger file, build one batch PR rather than merging them one by one. A batch that includes Swift gets one
+   combined simulator run; if main's engine inputs move before it merges, rerun the unit tests only.
 
 Rough cost (2026-11-04): one PR at a time paid about 9 min of CI, 8 min of local tests and its own review and
 deploy, repeated for every PR after each conflict. A batch pays one 3 min CI run and one review round.
@@ -257,6 +320,10 @@ deploy, repeated for every PR after each conflict. A batch pays one 3 min CI run
 - Never use secret-shaped test values (keys, tokens, PATs, a `key = 'x1y2…'` line); assemble any such
   fixture at run time.
 - Run its own adversarial pass against docs/review-format.md before opening.
+
+**While an iPhone build is being cut** (2026-11-27), contributor PRs that touch `ios/` or an engine path wait:
+none merges, alone or in a batch, until the build is uploaded. Why: the build must carry exactly what was
+checked on the simulator.
 
 ## What enforces it
 
@@ -272,19 +339,45 @@ deploy, repeated for every PR after each conflict. A batch pays one 3 min CI run
 | Stranded-branch watch | `.github/workflows/stranded-branch-watch.yml` | Issue for a branch with unmerged commits, no PR, idle 20h+ |
 | Stale-PR watch | `.github/workflows/stale-pr-watch.yml` | One refreshed issue listing open PRs idle 48h+ (drafts 7 days+), daily. These two watches are the only exception to Brad's Claude-app-only notification rule (Brad 2026-11-01) |
 | Test worker cap | both `vitest.config.ts` (`scripts/test-workers.mjs`) | Every local vitest run, targeted ones too, takes max(2, cpus/4) workers unless a `--maxWorkers` flag says otherwise; CI unchanged (US-71 AC5) |
-| Simulator guard | `.claude/hooks/simulator-guard.cjs` (PreToolUse Bash) | Refuses `xcodebuild test` without `-parallel-testing-enabled NO`, and a simulator boot, create or clone while 2 are booted (`ALLOW_EXTRA_SIMULATOR=1` for demos); best effort, fails open if the check errors (US-71 AC6) |
+| Simulator guard | `.claude/hooks/simulator-guard.cjs` (PreToolUse Bash) | Refuses `xcodebuild test` without `-parallel-testing-enabled NO`, a simulator boot, create or clone while 2 are booted (fails open if that check errors), and any other simulator use outside `ios/scripts/sim-run.sh` (`ALLOW_EXTRA_SIMULATOR=other-device` lifts the last two, for a demo device only); best effort (US-71 AC6, AC7) |
 | Broad-test guard | `.claude/hooks/broad-test-guard.cjs` (PreToolUse Bash) | Refuses `npm test`, `npm run test:all` and the other whole-suite scripts, `vitest related`, and vitest with no file argument; run only the test files you touched, CI runs the rest. `ALLOW_BROAD_TESTS=<reason>` lets one through; off in CI and outside macOS (cloud sessions); best effort, the simulator guard's parser (US-71 AC10) |
-| File-size ratchet | `scripts/file-size-ratchet.test.ts`, `scripts/file-size-baseline.json` | A production file over 500 lines never grows; a new one starts at 500 or under; shrinking lowers the baseline (`node scripts/file-size-baseline.mjs --write`); raising a number by hand is caught only by review (US-64 AC23) |
+| File-size ratchet | `scripts/file-size-ratchet.test.ts`, `scripts/file-size-baseline.json` | A production file over 500 lines never grows; a new one starts at 500 or under; only growth fails, so a file that shrinks passes with its entry unchanged, and `node scripts/file-size-baseline.mjs --write` tightens the baseline by hand; raising a number by hand is caught only by review (US-64 AC23) |
 | Live-write gate | `tools/write-gate.mjs` | Live writes only from the main checkout or a session worktree, at exactly `origin/main` with no tracked change |
 | Deploy | `deploy.yml` (CI, `ref: main`); `tools/release-checkout.sh` (manual, docs/deploy-runbook.md step 0) | Only merged code ships |
 
 Tests: `tests/worktree-guard.test.ts`, `tests/git-push-guard.test.ts` (runs `.claude/hooks/git-push-guard.test.sh`),
 `tests/write-gate.test.ts`, `tests/release-checkout.test.ts` and `tests/stale-prs.test.ts`, all in `test:all`. claude_business has no worktree guard since 2026-11-04; its push guard is a separate copy with its own rules.
 
+## Test time and flake watch
+
+Two CI outputs warn before a slow or flaky test turns main red (US-64 AC36). Neither fails a job.
+
+- **Test time.** Each `unit` shard's "Test time budget" step prints its ten slowest files, with seconds and
+  test count; the run's summary page shows every shard's table. A file's time is vitest's module duration: its
+  tests and hooks, not import or collect time. A yellow warning names a file over 40 s, or a test past half its
+  own timeout ("took 45.6 s of its 60.0 s timeout (76%)"). The second kind is the one to act on: speed the test
+  up, or give it a stated timeout, before a loaded runner pushes it over. GitHub shows at most 10 warning
+  annotations per step; the job summary lists them all. 40 s is a starting number from main push run
+  44863827263 (2026-11-21): every file ran under 30 s except `tools/codex-review.test.ts` (55 s) and
+  `upload-view.property.test.ts` (46 s, the one that timed out). That file reached 116 s and then timed out at
+  126.6 s, so PR 1952 split its 3000 seeds into `upload-view.property.part1.test.ts` to `part6`, 500 seeds each,
+  sharing one harness. On PR 1952's run 44899857040 the parts took 7.8 to 20.4 s, under 40 s, each with a 90 s
+  timeout. Change `FILE_BUDGET_MS` in `tools/test-time-budget.mjs` once a few weeks of tables show where the
+  line belongs.
+- **Flake watch.** When someone reruns a red run on main and it goes green, a `flake-watch` job runs at the end.
+  Its summary lists each job that failed on an earlier attempt (not the `test` gate, which only follows them),
+  the attempt, and the failed test files; each also shows as a warning on the run. In CI the files come only
+  from the failed attempt's annotations: the workflow's read-only token can read those, but not the job log. A
+  job with no file says "a job failed then passed, no test file found"; open its log by hand. The job may fail
+  without failing the run (`continue-on-error`), and every request gives up after 20 s. It has not yet run
+  live: the first rerun of main proves the CI path. To check any run by hand, with your `gh` token (which can
+  also read the log): `node tools/flake-watch.mjs <run id> --repo DrBradStanfield/roadmap`.
+
 ## Exceptions
 
 - **Cloud loops** run in their own throwaway checkout and commit straight to `main` (docs/loops/LOOP.md § Repo
-  rules; Tier 3 code goes by `claude/` branch + PR). The guard skips cloud sessions (`CLAUDE_CODE_REMOTE=true`),
+  rules; Tier 3 code goes by `claude/` branch + PR). They land with `node tools/loop-push.mjs`, never a raw
+  `git push` to main (US-64 AC39). The guard skips cloud sessions (`CLAUDE_CODE_REMOTE=true`),
   and so does the push guard's branch-to-main refusal.
 - **Unattended local jobs** that commit their own files to `main` from the main checkout set
   `CLAUDE_MAIN_CHECKOUT_WRITES=1`. None in this repo today; claude_business's `tools/stock-velocity-run.sh` is

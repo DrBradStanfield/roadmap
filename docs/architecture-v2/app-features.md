@@ -1,6 +1,6 @@
 ---
 title: Roadmap App Features
-artifact: https://claude.ai/artifact/7gt3cKdKXDkBKWUUHy3Cwh
+artifact: https://claude.ai/artifact/RTTHavFFKy3Fr4WdrJvYPs
 ---
 
 # Features
@@ -15,7 +15,7 @@ How the chatbot works (transports, display name, tool-use edits, server pipeline
 <a id="lab-upload"></a>
 ## Lab upload
 
-PDF text/image extraction is client-side (the `health-upload.js` pdf.js + JSZip bundle, loaded on demand). Only the extracted *text* goes to an LLM. The extraction prompt lives in [health-core/lab-extraction.ts](../../packages/health-core/src/lab-extraction.ts) and is imported by *both* the server route and the BYOK path so the two transports can't drift.
+PDF text/image extraction is client-side (the upload window's lazy chunk with JSZip, loaded on an upload control's intent or press, US-12 AC34, and its pdf.js chunk, fetched only for a pick with a PDF or a ZIP: US-12 AC33). Only the extracted *text* goes to an LLM. The extraction prompt lives in [health-core/lab-extraction.ts](../../packages/health-core/src/lab-extraction.ts) and is imported by *both* the server route and the BYOK path so the two transports can't drift.
 
 - **Storefront** — [/api/lab-import-v2](../../app/routes/api.lab-import-v2.ts), behind the app-proxy HMAC, per-IP + hard per-machine daily caps, nothing stored. The path: `UploadModal.tsx` runs pdf.js in the browser → the text goes to lab-import-v2 → `ReviewTable.tsx` shows every value against the record (conflicts held, not overwritten) → one bulk save into the file.
 - **Pages** — [byok-upload.ts](../../widget-src/src/lib/byok-upload.ts), browser → Anthropic with the user's key, a client-side queue (concurrency 2) in place of the Batch API.
@@ -42,6 +42,8 @@ sequenceDiagram
 
 The email is *provider-verified*, never client-typed — the only address anyone can target is their own. Two tokens, never interchanged: the powerful cloud token stays on the device; a per-subscription capability token (stored raw, because the unsubscribe link must carry it) controls only the reminder schedule. A daily cron emails what's due; one-click unsubscribe (RFC 8058) deletes the row.
 
+In the record, `reminderOptIn` keeps one row per token (US-17 AC19, [reminder-rows.ts](../../packages/health-core/src/reminder-rows.ts)): the object is the newest row, and `tokens` holds the newest row of every other token. The merge keeps the newest row per token, in any order. The control names every active address, and one Turn off cancels them all. An erase leaves a cancelled marker with no token (US-11 AC15).
+
 Route [api.reminders-v2.ts](../../app/routes/api.reminders-v2.ts); cron [reminder-v2-cron.server.ts](../../app/lib/reminder-v2-cron.server.ts) (lock `reminder_v2_cron`); table `reminder_optin_v2`. Group cooldowns: screening 90 d / blood test 180 d / medication review 365 d. The vocabulary is "opt-in", never "subscription" (which means paid products in this business).
 
 <a id="lead-capture"></a>
@@ -52,14 +54,14 @@ The "Get Your Personalized Plan" button does **exactly two things**: (1) the ema
 - **Client** — the shim's `sendGuestReport(email,…)` POSTs only `{klaviyoCapture:{email}}`; the PDF (`getReportHtml` → print window) is built first, inside the click's user activation. Gated to `SHOPIFY_SURFACE` — never fires on Pages.
 - **Server** — [api.measurements.ts](../../app/routes/api.measurements.ts) is gutted to a single survivor, `handleKlaviyoCapture`: validates `{email}` only, rate-limited 5/day/email, calls `subscribeToKlaviyo` (email-only, no profile properties), stores nothing.
 - **One Klaviyo account (Brad, 2026-09-28).** Both Fly apps hold the same `KLAVIYO_API_KEY` / `KLAVIYO_LIST_ID` pair: every roadmap-guest email, from either store, joins the **microvitamin** Klaviyo list `TpwCKK` "Health Roadmap Guests" and gets its "EP - Roadmap Guests" flow. The drstanfield Klaviyo account (list `R5nrgP`, set up 2026-06-25) is shut down; its `KLAVIYO_DR_BRAD_*` pair in `.env` is unused. **[by decision; the per-app split of 2026-06-25 was reversed]**
-- **One-time flag** — on capture, `markReportEmailCaptured()` sets `profile.reportEmailCaptured` in the user's own file. On return, the email box never reappears; instead an inline **"Save as PDF"** button renders in the "Your plan to discuss with your doctor" header (the same slot the logged-in print button used). The flag rides whole-profile LWW — a concurrent cross-device edit at the exact capture moment could drop it, but it's monotonic and low-stakes (the box reappears once; Klaviyo dedups).
+- **One-time flag** — on capture, `markReportEmailCaptured()` sets `profile.reportEmailCaptured` in the user's own file. On return, the email box never reappears; instead an inline **"Save as PDF"** button renders in the "Your plan to discuss with your doctor" header (the same slot the signed-in print button used). The flag rides whole-profile LWW — a concurrent cross-device edit at the exact capture moment could drop it, but it's monotonic and low-stakes (the box reappears once; Klaviyo dedups).
 
 <a id="ab-blog-bots"></a>
 ## A/B testing · blog/trending · bots
 
 #### A/B testing
 
-[app.ab-testing.tsx](../../app/routes/app.ab-testing.tsx) dashboard, [api.ab.ts](../../app/routes/api.ab.ts) events and `ab-stats.ts` remain. Admin permits one active test per target and writes a shop metafield, but the current `app-block.liquid` renders fixed copy without reading it. [Current wiring and historical rationale](../reference.md#ab-testing).
+[app.ab-testing.tsx](../../app/routes/app.ab-testing.tsx) dashboard and `ab-stats.ts` remain; the event calls and `/api/ab` were retired on 2026-11-26 (US-09 AC62). Admin permits one active test per target and writes a shop metafield, but the current `app-block.liquid` renders fixed copy without reading it. [Current wiring and historical rationale](../reference.md#ab-testing).
 
 #### Blog / trending
 

@@ -13,7 +13,8 @@ import type { RecordHost } from '@roadmap/health-core/record-host';
 import { ROADMAP_FILE_NAME, StorageError, type StorageAdapter } from '@roadmap/health-core/adapter';
 import { createMeasurement } from '@roadmap/health-core/roadmap-file';
 import { DropboxAdapter, TOKEN_KEY as DROPBOX_TOKENS } from './dropbox';
-import { CONFIG_KEY as DRIVE_CONFIG, GoogleDriveAdapter, TOKENS_KEY as DRIVE_TOKENS } from './drive';
+import { GoogleDriveAdapter } from './drive';
+import { CONFIG_KEY as DRIVE_CONFIG, TOKENS_KEY as DRIVE_TOKENS } from './drive-config';
 import { GitHubAdapter } from './github';
 import { WebDavAdapter } from './webdav';
 
@@ -79,7 +80,7 @@ function host(store: StorageAdapter): RecordHost {
 async function afterFailedSave(real: StorageAdapter): Promise<{ run: Promise<boolean> | null; due: boolean }> {
   const store = new Handover(new MemoryCloud());
   const session = await RecordSession.open(host(store));
-  session.edit((file) => void file.measurements.push(createMeasurement({ id: 'a', metricType: 'weight', value: 80, recordedAt: '2026-11-01', createdAt: new Date().toISOString() })));
+  session.edit((file) => void file.measurements.push(createMeasurement({ id: 'a', metricType: 'weight', value: 80, recordedAt: '2026-11-01', createdAt: new Date().toISOString() })), session.shownErase);
   store.real = real;
   await expect(session.flush()).rejects.toThrow();
   const due = session.retryDue;
@@ -94,7 +95,7 @@ const retryAfterFailedSave = async (real: StorageAdapter) => (await afterFailedS
 async function retryAfterVerifyFails(real: StorageAdapter): Promise<{ run: Promise<boolean> | null; due: boolean }> {
   const store = new VerifyHandover(new MemoryCloud());
   const session = await RecordSession.open(host(store));
-  session.edit((file) => void file.measurements.push(createMeasurement({ id: 'a', metricType: 'weight', value: 80, recordedAt: '2026-11-01', createdAt: new Date().toISOString() })));
+  session.edit((file) => void file.measurements.push(createMeasurement({ id: 'a', metricType: 'weight', value: 80, recordedAt: '2026-11-01', createdAt: new Date().toISOString() })), session.shownErase);
   store.real = real;
   await expect(session.flush()).rejects.toThrow();
   expect(store.wrote).toBe(true);

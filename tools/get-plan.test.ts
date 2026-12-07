@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { calculateHealthResults } from '@roadmap/health-core/calculations';
 import { createEmptyFile, createMeasurement, type FileLabValue, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs } from '@roadmap/health-core/mappings';
-import { mergeFiles } from '@roadmap/health-core/merge';
+import { localDay, mergeFiles } from '@roadmap/health-core/merge';
 import { migrateFile } from '@roadmap/health-core/migrate';
 import { toOldShape } from '@roadmap/health-core/blood-tests';
 import type { HealthInputs } from '@roadmap/health-core/types';
@@ -121,7 +121,7 @@ async function widgetInputs(file: RoadmapFile, draft?: { value: number; day: str
 
 /** The web form's plan and its chat (chatContextOf, as HealthTool sends it, then the server's builder) over `web`. */
 function webPlanAndChat(file: RoadmapFile, web: Partial<HealthInputs>) {
-  const plan = calculateHealthResults(planInputsFrom(web, validateHealthInputs(web, undefined, NOW))!, 'si', undefined, undefined, undefined, NOW);
+  const plan = calculateHealthResults(planInputsFrom(web, validateHealthInputs(web, NOW))!, 'si', undefined, undefined, undefined, NOW);
   const chat = JSON.parse(buildChatContextJson(chatContextOf(web, 'si', [], [], currentValueRows(file)))!);
   return {
     plan: { eGFR: plan.eGFR, ids: plan.suggestions.map((s) => s.id) },
@@ -202,10 +202,10 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
   it('AC1: text carries the profile, current values with dates, what is due, and cited suggestions', () => {
     const text = renderText(plan());
     expect(text).toContain('55y · male · 178cm');
-    expect(text).toMatch(/LDL Cholesterol\s+2\.1 mmol\/L\s+2026-07-14/);
+    expect(text).toMatch(/LDL cholesterol\s+2\.1 mmol\/L\s+2026-07-14/);
     expect(text).toContain('Ferritin');
     expect(text).toContain('DUE NOW   Colorectal screening');
-    expect(text).toContain('Consider adding Ezetimibe');
+    expect(text).toContain('Consider discussing Ezetimibe with your doctor');
     expect(text).toContain('https://doi.org/10.1016/j.jacc.2025.11.016');
   });
 
@@ -218,7 +218,7 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
     expect(text).toContain('10y · male · 178cm · BMI 29.2');
     expect(text).not.toMatch(/BMI 29\.2 \(/);
     expect(text).not.toContain('eGFR');
-    expect(text).toMatch(/LDL Cholesterol\s+2\.1 mmol\/L\s+2026-07-14/);
+    expect(text).toMatch(/LDL cholesterol\s+2\.1 mmol\/L\s+2026-07-14/);
     expect(text).toContain('WHAT’S DUE\n  (nothing scheduled)');
     expect(text).toContain('This plan is built for adults');
     expect(text).not.toContain('Ezetimibe');
@@ -234,7 +234,7 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
     expect(json.profile).toMatchObject({ sex: 'male', age: 55, heightCm: 178 });
     // `id` is the row id `edit-record.ts correct --id` takes: the hint that
     // sends a reader here for ids is only honest if they are printed.
-    expect(json.currentValues).toContainEqual({ id: 'm004', metric: 'ldl', label: 'LDL Cholesterol', value: '2.1', unit: 'mmol/L', date: '2026-07-14' });
+    expect(json.currentValues).toContainEqual({ id: 'm004', metric: 'ldl', label: 'LDL cholesterol', value: '2.1', unit: 'mmol/L', date: '2026-07-14' });
     expect(json.labValues).toEqual([
       { id: 'l1', key: 'ferritin', label: 'Ferritin', value: 210, unit: 'µg/L', date: '2026-07-14' },
       { id: 'l2', key: 'tsh', label: 'TSH', value: 2.3, unit: 'mIU/L', date: '2026-07-14' },
@@ -253,10 +253,17 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
     expect(html).not.toMatch(/<link/i);
     // Reference links are allowed; www.who.int is the WHO 2026 dementia guideline (US-07 AC1, 2026-10-21);
     // NHLBI, FDA and NICE are the BP crisis, statin pregnancy and salt substitute sources (US-07 AC12-AC14);
-    // DailyMed holds the lipid drug labels' pregnancy sections (US-06 AC20, 2026-11-09).
-    expect(html).not.toMatch(/(src|href)\s*=\s*["']https?:\/\/(?!doi\.org|www\.cancer\.org|diabetesjournals\.org|www\.who\.int|www\.nhlbi\.nih\.gov|www\.fda\.gov|www\.nice\.org\.uk|dailymed\.nlm\.nih\.gov)/i);
+    // DailyMed holds the lipid drug labels' pregnancy sections (US-06 AC20, 2026-11-09); academic.oup.com, kdigo.org
+    // and the USPSTF hold the Endocrine Society 2015, KDIGO 2024 and USPSTF 2022 guidelines (US-07 AC24 to AC27, 2026-11-30).
+    expect(html).not.toMatch(/(src|href)\s*=\s*["']https?:\/\/(?!doi\.org|www\.cancer\.org|diabetesjournals\.org|www\.who\.int|www\.nhlbi\.nih\.gov|www\.fda\.gov|www\.nice\.org\.uk|dailymed\.nlm\.nih\.gov|academic\.oup\.com|kdigo\.org|www\.uspreventiveservicestaskforce\.org)/i);
     expect(html).toContain('<style>');
-    expect(html).toContain('Consider adding Ezetimibe');
+    expect(html).toContain('Consider discussing Ezetimibe with your doctor');
+  });
+
+  it('US-25 AC30: the html plan carries the web\'s disclaimer, naming Dr Brad\'s views', () => {
+    expect(renderHtml(plan())).toContain('<p class="disclaimer"><b>Disclaimer:</b> This tool is for educational purposes only and is not a substitute for professional medical advice. '
+      + 'Always consult with your healthcare provider before making any health decisions. '
+      + "Suggestions are based on published guidelines and Dr Brad's views, and may not apply to your individual situation.</p>");
   });
 
   it('AC1/AC4: a record whose only rows are unknown metrics shows the empty state, not an empty table', () => {
@@ -517,7 +524,7 @@ describe('US-30 follow-up — an ignored value is never shown as a plan input', 
     expect(plan.inputs.ldlC).toBeUndefined();
     expect(plan.excluded).toContain('ldlC');
 
-    expect(renderText(plan)).toMatch(/LDL Cholesterol.*9999.*excluded — out of range/);
+    expect(renderText(plan)).toMatch(/LDL cholesterol.*9999.*excluded — out of range/);
     expect(renderHtml(plan)).toContain('excluded — out of range');
 
     const json = JSON.parse(renderJson(plan));
@@ -556,7 +563,7 @@ describe('US-30 follow-up — an ignored value is never shown as a plan input', 
     expect(result.code).toBe(0);
     // The migration boundary drops malformed rows, rather than presenting an
     // undated stored observation as a current plan value (US-29 AC4).
-    expect(result.stdout).not.toContain('LDL Cholesterol');
+    expect(result.stdout).not.toContain('LDL cholesterol');
     const json = await captureRun([path, '--json']);
     expect(json.code).toBe(0);
     expect(JSON.parse(json.stdout).currentValues).toEqual([]);
@@ -573,7 +580,7 @@ describe('US-30 follow-up — an ignored value is never shown as a plan input', 
       ...plan,
       currentRows: plan.currentRows.map((r) => ({ ...r, recordedAt: undefined as unknown as string })),
     };
-    expect(renderText(undated)).toContain('LDL Cholesterol');
+    expect(renderText(undated)).toContain('LDL cholesterol');
     expect(() => renderHtml(undated)).not.toThrow();
     expect(JSON.parse(renderJson(undated)).currentValues[0].date).toBe('');
   });
@@ -590,7 +597,7 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
   const stable = (json: string) => JSON.stringify(JSON.parse(json), (k, v) => k === 'id' || k === 'generatedAt' ? undefined : v);
 
   it('prints the plan an equivalent record file prints (text and --json)', async () => {
-    const rows = [['ldl', 3.2], ['hba1c', 41], ['systolic_bp', 130]] as const;
+    const rows = [['ldl', 3.2], ['hba1c', 41], ['systolic_bp', 130], ['diastolic_bp', 85]] as const;
     const file = createEmptyFile(CTX);
     Object.assign(file.profile, { sex: 'male', birthYear: new Date().getFullYear() - 52, birthMonth: 1, heightCm: 178, updatedAt: CTX.now, lamport: 1 });
     rows.forEach(([metricType, value], i) => file.measurements.push(createMeasurement({
@@ -601,6 +608,7 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
       { metric: 'ldl', value: 3.2, unit: 'mmol/L', date: '2026-08-20' },
       { metric: 'hba1c', value: 41, unit: 'mmol/mol', date: '2026-08-20' },
       { metric: 'systolic_bp', value: 130, date: '2026-08-20' },
+      { metric: 'diastolic_bp', value: 85, date: '2026-08-20' },
     ]);
 
     const fromFile = await captureRun([path, '--json']);
@@ -612,6 +620,27 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
     expect(text).toContain('from the values you gave.');
     expect(text.replace('the values you gave', 'your record file')).toBe((await captureRun([path])).stdout);
     rmSync(fileDir, { recursive: true, force: true });
+  });
+
+  // US-02 AC16: a blood pressure is both numbers, as every writer takes it.
+  it('US-02 AC16: takes a blood pressure as its two rows of one date, and refuses half of one, computing nothing', async () => {
+    const pair = await captureRun(['--from-values', spec([{ metric: 'diastolic_bp', value: 85, date: '2026-08-20' }, { metric: 'systolic_bp', value: 130, date: '2026-08-20' }]), '--json']);
+    expect(pair.code).toBe(0);
+    expect(JSON.parse(pair.stdout).inputs).toMatchObject({ systolicBp: 130, diastolicBp: 85 });
+    const half = await captureRun(['--from-values', spec([{ metric: 'systolic_bp', value: 130, date: '2026-08-20' }])]);
+    expect(half.code).toBe(1);
+    expect(half.stderr).toContain('values[0]: A blood pressure needs both numbers.');
+  });
+
+  it('US-02 AC16: pairs on the resolved date (no date is today), and the second half meets every row\'s own checks', async () => {
+    const today = localDay(new Date());
+    const pair = await captureRun(['--from-values', spec([{ metric: 'systolic_bp', value: 130 }, { metric: 'diastolic_bp', value: 85, date: today }]), '--json']);
+    expect(pair.code).toBe(0);
+    expect(JSON.parse(pair.stdout).inputs).toMatchObject({ systolicBp: 130, diastolicBp: 85 });
+    const refused = async (values: unknown[]) => (await captureRun(['--from-values', spec(values)])).stderr;
+    expect(await refused([{ metric: 'foo_bp', value: 130, date: today }, { metric: 'diastolic_bp', value: 85, date: today }])).toContain('values[0]: "foo_bp" is not a core metric');
+    expect(await refused([{ metric: 'systolic_bp', value: 130, date: today }, { metric: 'diastolic_bp', test: 'x', value: 85, date: today }])).toContain('values[1]: give either metric');
+    expect(await refused([{ metric: 'systolic_bp', value: 130, date: today }, { metric: 'diastolic_bp', value: 85, unit: 'furlongs', date: today }])).toContain('values[1]: diastolic_bp is measured in mmHg');
   });
 
   it('US-21 AC26: refuses a blood test past its plausible range, as edit-record does, computing nothing', async () => {
@@ -646,7 +675,7 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
   it('shows mg/dL when unitSystem is conventional', async () => {
     const result = await captureRun(['--from-values', spec([{ metric: 'ldl', value: 3.2, unit: 'mmol/L' }], { unitSystem: 'conventional' })]);
     expect(result.code).toBe(0);
-    expect(result.stdout).toMatch(/LDL Cholesterol\s+124 mg\/dL/);
+    expect(result.stdout).toMatch(/LDL cholesterol\s+124 mg\/dL/);
   });
 
   it('never lets --html overwrite an input, whatever the argument order (Codex R1)', async () => {

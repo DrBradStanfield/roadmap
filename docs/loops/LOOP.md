@@ -14,7 +14,7 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
 - **By name** (Brad 2026-10-19): `worker` (Sonnet) for mechanical work, `worker-opus` for live write paths or loop
   code, `adversary` (Opus); `.claude/agents/*.md` pin model and effort; never a per-call `model`.
   Sonnet 5.5 and Haiku are allowed for mechanical jobs (Brad 2026-10-07, 2026-10-13). You run at medium effort: the cloud environment sets `CLAUDE_CODE_EFFORT_LEVEL=medium`
-  (Brad, 2026-10-19; was high from 2026-09-28). It overrides every agent's pin (high), so cloud workers and
+  (Brad, 2026-10-19; was high from 2026-09-28). It overrides every agent's own effort pin, so cloud workers and
   reviewers run at medium too; change it only on Brad's word.
 - Judgment that shapes the loop's conclusions is never delegated: what a finding means, what to propose, what to
   amend, creative/clinical/compliance calls. Workers gather, build and verify; you decide.
@@ -25,8 +25,8 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   ledger row; re-judge customer-facing output through its full compliance and quality gates with fresh eyes; and
   hunt for the claim whose evidence is missing. One round: the orchestrator fixes or rebuts every finding by
   name in the retro; the reviewer has no write authority; "no findings" must state what was checked.
-- **No Codex in loops** (Brad, 2026-10-11, superseding 2026-10-04): loops never run, request or wait on Codex;
-  no Codex run or waiver gates a loop's commit, PR or merge, and neither PRs nor retros mention it. The fresh
+- **No Neon or Codex in loops** (Brad, 2026-10-11, superseding 2026-10-04): loops never run, request or wait on Neon or Codex;
+  no such run or waiver gates a loop's commit, PR or merge, and neither PRs nor retros mention it. The fresh
   `adversary` above is the run's whole review.
 ## The entropy constitution (anti-sprawl — the numbers are sourced, not vibes)
 - **Every operative instruction file — this constitution, every charter, every
@@ -119,15 +119,18 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   gotcha archiving, plus the essentials restated below.
 - **First git act:** `git fetch origin main && git checkout main && git merge --ff-only origin/main` (cloud copies arrive
   on a detached HEAD since 2026-10-01, where pull and push fail).
-- Commit everything to main and push (no branches, no PRs; the cloud copy holds only this run's work, so local
-  sessions' worktree + PR rule doesn't apply — EXCEPT Tier 3 code changes, which go via `claude/` branch + PR).
-  `docs/products.md` must be a REAL file (mode 100644), never a symlink
-  (inverted 2026-08-10; `scripts/check-symlinks.mjs` enforces).
-- **Landing check — the run's LAST git act**: `git rev-list --count
-  origin/main..HEAD` prints 0, or an OPEN Tier 3 PR holds the commits — else
-  push to main before ending. **Push rejected** (someone pushed meanwhile):
-  `git fetch origin main && git merge origin/main` (never force or rebase;
-  conflicts keep BOTH sides' rows), push again, up to 3 tries; the cloud copy
+- Commit to main and land it with `node tools/loop-push.mjs`, never a raw `git push` to main, by Brad's standing permission
+  for every run (2026-11-22). It pushes HEAD only as a fast-forward of origin's main, and refuses any path outside
+  `docs/loops/` and `docs/user-stories.md`, Brad's files (REGISTRY.md, _TEMPLATE.md, any LOOP.md or lint-allowlist.json),
+  any gitlink or symlink, and unknown git config. Out-of-scope work (e.g. chat-health's knowledge-base summary lines,
+  `tools/test-queries.json`) and Tier 3 code go in a SEPARATE commit on a `claude/` branch with a PR, never in the
+  report commit. The cloud copy holds only this run's work, so the local worktree rule doesn't apply.
+  `docs/products.md` must be a REAL file (mode 100644), never a symlink (inverted 2026-08-10; `scripts/check-symlinks.mjs` enforces).
+- **Landing check — the run's LAST git act**: after `git fetch origin main`, `git rev-list --count
+  origin/main..main` prints 0 (the report commit landed), AND every pushed `claude/` branch holding
+  out-of-scope commits has an open PR — else run `node tools/loop-push.mjs` before ending. **Main has moved** (someone pushed meanwhile):
+  `git fetch origin main`, then `git merge --no-edit origin/main` (never force or rebase;
+  conflicts keep BOTH sides' rows), run the script again, up to 3 tries; the cloud copy
   is discarded, so unpushed work is lost. Session branches strand work invisibly
   (chat-health W34, twice, 2026-08). Backstop: `stranded-branch-watch.yml`.
 - Never print secret values; never commit real user data or health values;
@@ -157,6 +160,7 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
     evidence (+ /simplify) → an INDEPENDENT reviewer (fresh context, diff-only,
     correctness-only mandate) posts a sha-pinned APPROVE → `auto-ship.yml`
     opens Brad's veto issue, waits 30 min, merges, dispatches `deploy.yml`.
+    It never merges a PR that touches `ios/` (Brad 2026-11-27, US-46 AC20).
     That 30 min is the ONLY window: since 2026-09-02 the `production`
     environment has no wait timer and no required reviewer, so `deploy.yml`
     runs straight through once its gate passes (veto = close PR / `hold`

@@ -11,9 +11,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROADMAP_FILE_NAME, StorageError } from '@roadmap/health-core/adapter';
 import { GoogleDriveAdapter } from './drive';
+import { savePopupGrant } from './drive-popup-grant';
 import { DropboxAdapter } from './dropbox';
 import { bootSignIn, currentSignIn, resetSignIn, subscribeSignIn } from './sign-in-state';
-import { pkceEntry } from './pkce';
+import { pkceEntry, SignInUnfinishedError } from './pkce';
 import { sweepStaleSignIns } from '../lib/storage';
 
 const BACKEND_KEY = 'health_roadmap_backend';
@@ -224,6 +225,37 @@ describe('US-09 AC48 (D2): a Drive popup grant raises once its token has expired
   });
 });
 
+describe('US-09 AC73: the stored popup grant follows a refused token', () => {
+  it('after an API 401, a fresh adapter sends nothing on that token; a newly saved grant passes', async () => {
+    chosen('google-drive', { accessToken: 'test-token-popup', expiresAt: Date.now() + 3_600_000 });
+    answer = () => reply(401, { error: 'revoked' });
+    const live = new GoogleDriveAdapter(DRIVE);
+    expect((await failure(live.read(ROADMAP_FILE_NAME)))?.status).toBe(401);
+    await failure(live.read(ROADMAP_FILE_NAME)); // the refused token ends the sign-in
+    expect(currentSignIn()).toEqual({ kind: 'signedOut', provider: 'google-drive' });
+    expect(apiCalls()).toBe(1);
+
+    expect((await failure(new GoogleDriveAdapter(DRIVE).read(ROADMAP_FILE_NAME)))?.reason).toBe('reconnect');
+    expect(apiCalls()).toBe(1); // the picker's fresh adapter sends no request
+
+    expect(savePopupGrant({ accessToken: 'test-token-new', expiresAt: Date.now() + 3_600_000 }, null)).toBe(true);
+    answer = () => reply(404);
+    await failure(new GoogleDriveAdapter(DRIVE).read(ROADMAP_FILE_NAME));
+    expect(apiCalls()).toBeGreaterThan(1); // the reconnect's grant is used
+  });
+
+  it('a refusal leaves a grant another tab saved meanwhile alone', async () => {
+    chosen('google-drive', { accessToken: 'test-token-popup', expiresAt: Date.now() + 3_600_000 });
+    const newer = { accessToken: 'test-token-new', expiresAt: Date.now() + 3_600_000 };
+    answer = () => {
+      localStorage.setItem(DRIVE_TOKENS, JSON.stringify(newer)); // another tab's reconnect lands first
+      return reply(401, { error: 'revoked' });
+    };
+    await failure(new GoogleDriveAdapter(DRIVE).read(ROADMAP_FILE_NAME));
+    expect(JSON.parse(localStorage.getItem(DRIVE_TOKENS)!)).toEqual(newer);
+  });
+});
+
 describe('US-09 AC48 (Q3): an API 401 on a cached token sends the next call to the refresh, which decides', () => {
   it.each(['google-drive', 'dropbox'] as const)('%s', async (provider) => {
     chosen(provider, LIVE());
@@ -278,7 +310,7 @@ describe('US-09 AC48 (R6): the Dropbox config, an empty object whose presence sa
 
   it('is not written when a log-off came during the sign-in', async () => {
     localStorage.setItem(LOG_OFF_ID_KEY, 'gen-2');
-    expect(await connectDropbox('gen-1')).toBeNull();
+    await expect(connectDropbox('gen-1')).rejects.toBeInstanceOf(SignInUnfinishedError); // said at load (US-09 AC60)
     expect(localStorage.getItem(DROPBOX_CONFIG)).toBeNull();
     expect(localStorage.getItem(DROPBOX_TOKENS)).toBeNull();
   });

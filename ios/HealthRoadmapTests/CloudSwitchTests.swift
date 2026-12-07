@@ -46,8 +46,8 @@ final class CloudSwitchTests: XCTestCase, CloudFixtures {
         }
     }
 
-    /// An engine whose copy-down throws: it closes the session, then rejects, as an engine
-    /// failing partway would. A close without the copy-down passes through.
+    /// An engine whose copy-down fails: it closes the session, then answers a failed envelope, as
+    /// the real door answers a throw partway (US-25 AC52). A close without the copy-down passes through.
     private func throwingEngine() throws -> HealthEngine {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let throwing = """
@@ -55,7 +55,7 @@ final class CloudSwitchTests: XCTestCase, CloudFixtures {
               var o = Object.assign({}, e);
               o.cloudClose = function (copyDown) {
                 if (!copyDown) return e.cloudClose(false);
-                return e.cloudClose(false).then(function () { throw new Error('test-close-fails'); });
+                return e.cloudClose(false).then(function () { return { kind: 'failed', ok: false, reason: 'engine-error', message: 'Error: test-close-fails' }; });
               };
               return o;
             })(HealthEngine);
@@ -152,6 +152,22 @@ final class CloudSwitchTests: XCTestCase, CloudFixtures {
         let outcome = try await sync.switchTo(.dropbox, authenticate: noSignIn)
         guard case .stopped(.unreachable) = outcome else { return XCTFail("the switch stops: \(outcome)") }
         XCTAssertEqual(SyncStatusText.switchEnded(outcome, from: .googleDrive, to: .dropbox, connected: sync.provider), stopped)
+        try assertStillOnDrive(sync)
+    }
+
+    /// US-25 AC16i (S50b): an erase made here that Drive has not taken, over a passing failure,
+    /// stops a switch before anything closes: the session stays open, no sign-in starts.
+    func testASwitchWaitsWhileAnEraseIsUnsentOverAPassingFailure_US25_AC16i() async throws {
+        let (_, sync) = try await driveOpen()
+        // The erase reads the record, then Drive stops answering, as a dead network does.
+        drive.onMedia = { [drive] in drive?.online = false }
+        let erased = try await sync.erase(chatHistory: nil) { _ in true }
+        XCTAssertEqual(erased?.success, false)
+        XCTAssertEqual(erased?.erased, true, "made here, not sent")
+        let outcome = try await sync.switchTo(.dropbox, authenticate: noSignIn)
+        guard case .stopped(.eraseUnsent) = outcome else { return XCTFail("the switch waits on the erase: \(outcome)") }
+        XCTAssertEqual(SyncStatusText.switchEnded(outcome, from: .googleDrive, to: .dropbox, connected: sync.provider), EraseText.unsent(.googleDrive))
+        guard case .open = sync.connection else { return XCTFail("nothing closed: \(sync.connection)") }
         try assertStillOnDrive(sync)
     }
 

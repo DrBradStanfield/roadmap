@@ -15,6 +15,7 @@
  */
 import type { UsProductCardId } from './types';
 import { SCREENING_EVIDENCE } from './evidence-screening';
+import { BMI_THRESHOLDS } from './bmi-thresholds';
 
 export interface SuggestionReference {
   label: string;
@@ -43,6 +44,12 @@ const REFS_SODIUM: SuggestionReference[] = [
   { label: 'Huang 2020 – Dietary sodium reduction & BP (BMJ)', url: 'https://doi.org/10.1136/bmj.m315' },
 ];
 
+/** The FDA and NICE on statins in pregnancy: med-statin, and every card that carries the on-a-statin
+ *  pregnancy sentence (suggestions.ts `onStatinPregnancy`, US-07 AC14). */
+const REFS_STATIN_PREGNANCY: SuggestionReference[] = [
+  { label: 'FDA 2021 – Statins in pregnancy: strongest warning removed, most patients should still stop', url: 'https://www.fda.gov/drugs/drug-safety-and-availability/fda-requests-removal-strongest-warning-against-using-cholesterol-lowering-statins-during-pregnancy' },
+  { label: 'NICE NG238 – Cardiovascular disease: risk assessment and reduction, including lipid modification', url: 'https://www.nice.org.uk/guidance/ng238/chapter/Recommendations' },
+];
 const REF_BP_2017: SuggestionReference = { label: 'Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)', url: 'https://doi.org/10.1161/HYP.0000000000000065' };
 
 const REFS_BP_LIFESTYLE: SuggestionReference[] = [
@@ -98,7 +105,7 @@ const REF_CHOLESTEROL_2018: SuggestionReference = {
 };
 
 /** When the plan suggests a weight medication, and how that differs from the guidelines (US-06 AC6). */
-const WEIGHT_MED_TRIGGER_NOTE = '\n\nThis plan raises these medications earlier than guidelines do. Guidelines consider them at a BMI above 30, or above 27 with a weight-related condition, after 3–6 months of lifestyle change. This plan suggests discussing them at a BMI of 30 or more, above 28 unless your waist is in the healthy range, and from 25 when a marker is raised: HbA1c, blood pressure, triglycerides, cholesterol or waist size. No guideline supports these lower BMI thresholds, and a doctor may not agree to prescribe below the licensed ones. The cholesterol lines (ApoB 130 mg/dL, LDL-C 160 mg/dL, non-HDL-C 190 mg/dL or more) are the risk-enhancing levels in the 2018 AHA/ACC cholesterol guideline, which uses them to guide statin decisions, not weight medication.';
+const WEIGHT_MED_TRIGGER_NOTE = '\n\nWeight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition. The Endocrine Society guideline (2015) uses the same lines, names high blood pressure, dyslipidaemia, type 2 diabetes and obstructive sleep apnea as examples, and pairs the medicine with diet, exercise and behaviour change. This plan suggests discussing them at a BMI of 30 or more, above 28 unless your waist is in the healthy range, and from 25 when a marker is raised: HbA1c, blood pressure, triglycerides, cholesterol or waist size. The plan cannot see diagnoses such as sleep apnea, and one raised blood pressure reading is not a diagnosis. The Endocrine Society guideline does not support a BMI below 27, or 27 to 30 without a qualifying condition, and a doctor may not agree to prescribe below the licensed ones. The cholesterol lines (ApoB 130 mg/dL, LDL-C 160 mg/dL, non-HDL-C 190 mg/dL or more) are the risk-enhancing levels in the 2018 AHA/ACC cholesterol guideline, which uses them to guide statin decisions, not weight medication.';
 
 const REFS_SGLT2I: SuggestionReference[] = [
   { label: 'Zinman 2015 – EMPA-REG OUTCOME: empagliflozin CV outcomes (NEJM)', url: 'https://doi.org/10.1056/NEJMoa1504720' },
@@ -107,6 +114,16 @@ const REFS_SGLT2I: SuggestionReference[] = [
   { label: 'Vaduganathan 2022 – SGLT2 inhibitors in heart failure: meta-analysis of five trials (Lancet)', url: 'https://doi.org/10.1016/S0140-6736(22)01429-5' },
   { label: 'Neuen 2025 – SMART-C: SGLT2 inhibitors and kidney outcomes by GFR and albuminuria (JAMA)', url: 'https://doi.org/10.1001/jama.2025.20834' },
 ];
+
+/** L2, L3: the 2019 European order and Dr Brad's (US-07 AC23). */
+const EZETIMIBE_ORDER = 'The 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person\'s heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.';
+
+/** The weight-medicine guideline: licence lines, examples of weight-related conditions, Rec 3.1 (US-07 AC24). */
+const REF_ENDOCRINE_2015: SuggestionReference = { label: 'Apovian 2015 – Pharmacological management of obesity: Endocrine Society guideline (JCEM)', url: 'https://academic.oup.com/jcem/article/100/2/342/2813109' };
+/** KDIGO 2024 Rec 3.3.1.1: 0.8 g/kg body weight a day in CKD stages 3 to 5 (US-07 AC26). */
+const REF_KDIGO_2024_CKD: SuggestionReference = { label: 'KDIGO 2024 – Clinical practice guideline for the evaluation and management of CKD', url: 'https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf' };
+/** USPSTF 2022 on multivitamins (US-07 AC27). The label names no disease: it also shows on the US product card (US-61). */
+const REF_USPSTF_2022_VITAMINS: SuggestionReference = { label: 'USPSTF 2022 – Vitamin, mineral and multivitamin supplementation: recommendation statement', url: 'https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/vitamin-supplementation-to-prevent-cvd-and-cancer-preventive-medication' };
 
 const REFS_BP_TRIALS: SuggestionReference[] = [
   { label: 'SPRINT 2015 – Intensive BP lowering <120 mmHg (NEJM)', url: 'https://doi.org/10.1056/NEJMoa1511939' },
@@ -129,12 +146,12 @@ const REF_MPOD: SuggestionReference = { label: 'Wilson 2021 – Lutein/zeaxanthi
 
 /**
  * The references of the US variants (US-61 AC3), keyed by card id like
- * suggestions.ts's US_SUPPLEMENT_DESCRIPTIONS. Read only by the US product
+ * suggestions-supplements.ts's US_SUPPLEMENT_DESCRIPTIONS. Read only by the US product
  * overlay (us-products.ts); never attached by the engine.
  */
 export const US_SUPPLEMENT_REFERENCES: Readonly<Partial<Record<UsProductCardId, SuggestionReference[]>>> = {
   // No WHO dementia guideline.
-  'supplement-micronutrient-base': [...REFS_COSMOS, REF_K2_VKA],
+  'supplement-micronutrient-base': [...REFS_COSMOS, REF_K2_VKA, REF_USPSTF_2022_VITAMINS],
   // No cognition or memory references.
   'supplement-creatine': [REF_CREATINE_STRENGTH],
   // No macular degeneration trials.
@@ -159,7 +176,7 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
 
   // Same scope rule, for an unknown age: it stands in for the medicine cards.
   'add-birth-year': {
-    reason: 'The medicines this plan can suggest come from guidelines written for adults aged 18 and over. Without your birth year the plan cannot tell whether they apply to you, so it leaves them out until you add it.',
+    reason: 'The medicines this plan can suggest discussing with your doctor come from guidelines written for adults aged 18 and over. Without your birth year the plan cannot tell whether they apply to you, so it leaves them out until you add it.',
     guidelines: [],
     references: [],
   },
@@ -167,9 +184,9 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   // ── Nutrition ──────────────────────────────────────────────
 
   'protein-target': {
-    reason: 'Higher protein intake supports muscle maintenance, metabolic health, and healthy aging. Research shows that 1.2g per kg of ideal body weight optimises muscle protein synthesis. If kidney function is reduced (eGFR below 45), a lower target of 1.0g/kg is recommended to reduce kidney workload.',
-    guidelines: ['ISSN 2017'],
-    references: REFS_PROTEIN,
+    reason: 'Higher protein intake supports muscle maintenance, metabolic health, and healthy aging. Research shows that 1.2g per kg of ideal body weight optimises muscle protein synthesis. If kidney function is reduced (eGFR below 45), Dr Brad lowers the target to 1.0 g/kg of ideal body weight; KDIGO 2024 suggests 0.8 g/kg of body weight for adults with chronic kidney disease, stages 3 to 5, who are not on dialysis.',
+    guidelines: ['ISSN 2017', 'KDIGO 2024'],
+    references: [...REFS_PROTEIN, REF_KDIGO_2024_CKD],
   },
 
   'low-salt': {
@@ -245,13 +262,13 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   // ── Weight & Diabetes Medications ──────────────────────────
 
   'weight-med-glp1': {
-    reason: 'GLP-1 receptor agonists like tirzepatide and semaglutide have been shown in large randomised trials to produce significant, sustained weight loss alongside improvements in blood sugar, blood pressure, and triglycerides. Tirzepatide is preferred due to its dual GIP/GLP-1 mechanism, which may provide greater weight loss. These medications work best alongside diet, exercise, and sleep optimisation.' + WEIGHT_MED_TRIGGER_NOTE,
-    guidelines: [],
-    references: [...REFS_GLP1, REF_CHOLESTEROL_2018],
+    reason: 'GLP-1 receptor agonists like Tirzepatide and Semaglutide have been shown in large randomised trials to produce significant, sustained weight loss alongside improvements in blood sugar, blood pressure, and triglycerides. This plan lists Tirzepatide first because of its dual GIP/GLP-1 mechanism, which may provide greater weight loss. These medications work best alongside diet, exercise, and sleep optimisation.' + WEIGHT_MED_TRIGGER_NOTE,
+    guidelines: ['Endocrine Society 2015'],
+    references: [...REFS_GLP1, REF_CHOLESTEROL_2018, REF_ENDOCRINE_2015],
   },
 
   'weight-med-glp1-dose': {
-    reason: 'GLP-1 medications are started at a low dose and stepped up gradually; clinical trials used this dose escalation to improve tolerability. Which step comes next depends on the dose you take now.',
+    reason: 'GLP-1 medications are started at a low dose and stepped up gradually; clinical trials used this dose escalation to improve tolerability. Which option to discuss with your doctor next depends on the dose you take now.',
     guidelines: [],
     references: REFS_GLP1,
   },
@@ -263,30 +280,32 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'weight-med-glp1-switch': {
-    reason: 'Tirzepatide (Mounjaro/Zepbound) works on both GIP and GLP-1 receptors, which may provide greater weight loss than GLP-1-only medications. In clinical trials, tirzepatide achieved up to 22% body weight loss.',
+    reason: 'Tirzepatide (Mounjaro/Zepbound) works on both GIP and GLP-1 receptors, which may provide greater weight loss than GLP-1-only medications. In clinical trials, Tirzepatide achieved up to 22% body weight loss. In SURMOUNT-5, a head-to-head trial in adults with obesity without diabetes, weight fell by 20.2% on Tirzepatide and 13.7% on Semaglutide over 72 weeks; the trial was open-label and funded by the maker of Tirzepatide.',
     guidelines: [],
-    references: REFS_GLP1,
+    references: [...REFS_GLP1, { label: 'Aronne 2025 – SURMOUNT-5: tirzepatide vs semaglutide for obesity (NEJM)', url: 'https://doi.org/10.1056/NEJMoa2416394' }],
   },
 
   'weight-med-sglt2i': {
-    reason: 'SGLT2 inhibitors (empagliflozin, dapagliflozin) work by a different mechanism to GLP-1 medications — they cause the kidneys to excrete excess glucose. Beyond modest weight loss, they provide proven cardiovascular and kidney protection in some populations, making them a valuable addition for metabolic health.',
-    guidelines: [],
-    references: REFS_SGLT2I,
+    reason: 'SGLT2 inhibitors (Empagliflozin, Dapagliflozin) work by a different mechanism to GLP-1 medications — they cause the kidneys to excrete excess glucose. Beyond modest weight loss, they provide proven cardiovascular and kidney protection in some populations, making them a valuable addition for metabolic health. The Endocrine Society guideline (2015) suggests against using medicines licensed for other conditions only to lose weight; for weight alone, this step is Dr Brad\'s.',
+    guidelines: ['Endocrine Society 2015'],
+    references: [...REFS_SGLT2I, REF_ENDOCRINE_2015],
   },
 
   'weight-med-metformin': {
-    reason: 'Metformin has been used for decades to improve blood sugar control. The Diabetes Prevention Program (DPP) trial showed that metformin reduced the move from prediabetes to diabetes by about a third versus placebo; lifestyle change did more. Extended-release formulations cause fewer gastrointestinal side effects.',
-    guidelines: [],
+    reason: 'Metformin has been used for decades to improve blood sugar control. The Diabetes Prevention Program (DPP) trial showed that Metformin reduced the move from prediabetes to diabetes by about a third versus placebo; lifestyle change did more. Extended-release formulations cause fewer gastrointestinal side effects. The Endocrine Society guideline (2015) suggests against using medicines licensed for other conditions only to lose weight; for weight alone, this step is Dr Brad\'s.',
+    guidelines: ['ADA Standards of Care', 'Endocrine Society 2015'],
     references: [
+      { label: 'ADA – Standards of Medical Care in Diabetes', url: 'https://diabetesjournals.org/care/issue/47/Supplement_1' },
+      REF_ENDOCRINE_2015,
       { label: 'Knowler 2002 – Diabetes Prevention Program: lifestyle or metformin & incidence of type 2 diabetes (NEJM)', url: 'https://doi.org/10.1056/NEJMoa012512' },
       { label: 'Lee 2021 – Metformin & mortality in Diabetes Prevention Program (Diabetes Care)', url: 'https://doi.org/10.2337/dc21-1046' },
     ],
   },
 
   'weight-glp1': {
-    reason: 'GLP-1 receptor agonists like tirzepatide and semaglutide have been shown in large randomised trials to produce significant weight loss alongside improvements in metabolic health. These medications work best as part of a comprehensive approach including diet, exercise, and sleep.' + WEIGHT_MED_TRIGGER_NOTE,
-    guidelines: [],
-    references: [...REFS_GLP1, REF_CHOLESTEROL_2018],
+    reason: 'GLP-1 receptor agonists like Tirzepatide and Semaglutide have been shown in large randomised trials to produce significant weight loss alongside improvements in metabolic health. These medications work best as part of a comprehensive approach including diet, exercise, and sleep.' + WEIGHT_MED_TRIGGER_NOTE,
+    guidelines: ['Endocrine Society 2015'],
+    references: [...REFS_GLP1, REF_CHOLESTEROL_2018, REF_ENDOCRINE_2015],
   },
 
   // ── General ────────────────────────────────────────────────
@@ -302,7 +321,7 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   // ── Blood Work: HbA1c ─────────────────────────────────────
 
   'hba1c-diabetic': {
-    reason: 'An HbA1c in the diabetic range (≥6.5% / ≥47.5 mmol/mol) indicates sustained high blood sugar levels over the past 2–3 months. This requires medical management to prevent complications including cardiovascular disease, kidney damage, nerve damage, and vision loss.',
+    reason: 'An HbA1c in the range the ADA calls diabetes (≥6.5% / ≥47.5 mmol/mol) indicates sustained high blood sugar levels over the past 2–3 months. Guidelines advise medical management at this level to prevent complications including cardiovascular disease, kidney damage, nerve damage, and vision loss.',
     guidelines: ['ADA Standards of Care'],
     references: [
       { label: 'ADA – Standards of Medical Care in Diabetes', url: 'https://diabetesjournals.org/care/issue/47/Supplement_1' },
@@ -310,15 +329,7 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'hba1c-prediabetic': {
-    reason: 'An HbA1c in the prediabetic range (5.7–6.4% / 38.8–47.4 mmol/mol) means your blood sugar is higher than normal but not yet diabetic. This is a critical window — lifestyle changes at this stage can prevent or significantly delay progression to type 2 diabetes.',
-    guidelines: ['ADA Standards of Care'],
-    references: [
-      { label: 'ADA – Standards of Medical Care in Diabetes', url: 'https://diabetesjournals.org/care/issue/47/Supplement_1' },
-    ],
-  },
-
-  'hba1c-normal': {
-    reason: 'A normal HbA1c (below 5.7% / below 38.8 mmol/mol) indicates healthy blood sugar control over the past 2–3 months. Maintaining this through diet, exercise, and healthy weight reduces your long-term risk of diabetes.',
+    reason: 'An HbA1c in the range the ADA calls prediabetes (5.7–6.4% / 38.8–47.4 mmol/mol) means your blood sugar is higher than normal but below the diabetes range. This is a critical window — lifestyle changes at this stage can prevent or significantly delay progression to type 2 diabetes.',
     guidelines: ['ADA Standards of Care'],
     references: [
       { label: 'ADA – Standards of Medical Care in Diabetes', url: 'https://diabetesjournals.org/care/issue/47/Supplement_1' },
@@ -340,7 +351,7 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'apob-borderline': {
-    reason: 'ApoB measures the total number of atherogenic particles in your blood. Standard guidelines would classify this level as normal, but this tool uses a lower target, based on the Ez-PAVE trial of LDL-C targets and the PESA study, which showed that cumulative LDL/ApoB exposure drives atherosclerosis even in young, apparently healthy adults. This is why your result shows as borderline rather than normal.',
+    reason: 'ApoB measures the total number of atherogenic particles in your blood. Guidelines set ApoB goals by heart risk. Dr Brad uses a lower target than those goals, based on the Ez-PAVE trial of LDL-C targets and the PESA study, which showed that cumulative LDL/ApoB exposure drives atherosclerosis even in young, apparently healthy adults. This is why your result shows as borderline rather than normal.',
     guidelines: [...GUIDELINES_LIPIDS, 'EAS Consensus'],
     references: [...REFS_LIPID_EVIDENCE, REF_EZ_PAVE, ...REFS_PESA],
   },
@@ -358,13 +369,13 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'ldl-borderline': {
-    reason: 'Standard guidelines would classify this LDL level as normal, but some doctors use more aggressive targets based on the PESA study, which showed that cumulative LDL exposure drives atherosclerosis even in young, apparently healthy adults. LDL is a causal factor in atherosclerosis — the lower, the better over a lifetime of exposure.\n\nNote: ApoB is a more accurate marker than LDL cholesterol. If available, ask your doctor about testing ApoB.',
+    reason: 'This level is above the goals guidelines set for people at high and very high heart risk. Some doctors, Dr Brad among them, use lower targets based on the PESA study, which showed that cumulative LDL exposure drives atherosclerosis even in young, apparently healthy adults. LDL is a causal factor in atherosclerosis — the lower, the better over a lifetime of exposure.\n\nNote: ApoB is a more accurate marker than LDL cholesterol. If available, ask your doctor about testing ApoB.',
     guidelines: [...GUIDELINES_LIPIDS],
     references: [...REFS_LIPID_EVIDENCE, ...REFS_PESA],
   },
 
   'non-hdl-very-high': {
-    reason: 'Non-HDL cholesterol captures all atherogenic particles (LDL + VLDL + remnants) and is a better predictor of cardiovascular risk than LDL cholesterol alone. Your level is very high, indicating significantly elevated risk. Treatment with statins and lifestyle modification is typically recommended. Discuss it with your doctor.\n\nNote: ApoB is the most accurate single marker. If available, ask your doctor about testing ApoB.',
+    reason: 'Non-HDL cholesterol captures all atherogenic particles (LDL + VLDL + remnants) and is a better predictor of cardiovascular risk than LDL cholesterol alone. Your level is very high, indicating significantly elevated risk. Guidelines typically recommend treatment with statins and lifestyle modification. Discuss it with your doctor.\n\nNote: ApoB is the most accurate single marker. If available, ask your doctor about testing ApoB.',
     guidelines: [...GUIDELINES_LIPIDS],
     references: REFS_LIPID_EVIDENCE,
   },
@@ -376,7 +387,7 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'non-hdl-borderline': {
-    reason: 'Non-HDL cholesterol captures all atherogenic particles (LDL + VLDL + remnants). Standard guidelines would classify this level as normal, but some doctors use more aggressive targets based on the PESA study, which showed that cumulative exposure to atherogenic lipids drives atherosclerosis even in young, apparently healthy adults.\n\nNote: ApoB is the most accurate single marker. If available, ask your doctor about testing ApoB.',
+    reason: 'Non-HDL cholesterol captures all atherogenic particles (LDL + VLDL + remnants). This level is above the goals guidelines set for people at high and very high heart risk. Some doctors, Dr Brad among them, use lower targets based on the PESA study, which showed that cumulative exposure to atherogenic lipids drives atherosclerosis even in young, apparently healthy adults.\n\nNote: ApoB is the most accurate single marker. If available, ask your doctor about testing ApoB.',
     guidelines: [...GUIDELINES_LIPIDS],
     references: [...REFS_LIPID_EVIDENCE, ...REFS_PESA],
   },
@@ -391,12 +402,6 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
 
   'lpa-borderline': {
     reason: 'Your Lp(a) is in the borderline range. Lp(a) is genetically determined and does not change with lifestyle. The 2026 ACC/AHA guideline recommends measuring Lp(a) at least once in all adults. Borderline levels still warrant attention to other cardiovascular risk factors.',
-    guidelines: ['ACC/AHA 2026', 'EAS 2022'],
-    references: REFS_LPA,
-  },
-
-  'lpa-normal': {
-    reason: 'Your Lp(a) is in the normal range. Since Lp(a) is genetically determined and does not change significantly over time, this is typically a one-time test. The 2026 ACC/AHA guideline recommends measuring Lp(a) at least once in all adults.',
     guidelines: ['ACC/AHA 2026', 'EAS 2022'],
     references: REFS_LPA,
   },
@@ -445,13 +450,13 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'bp-stage2': {
-    reason: 'Stage 2 hypertension (≥140/90 mmHg) significantly increases the risk of heart attack, stroke, kidney disease, and heart failure. At this level, medication is typically recommended alongside lifestyle measures. Discuss it with your doctor.\n\nSome doctors target <120/80 mmHg for adults under 65, based on the SPRINT trial (9,300 participants), which showed that intensive blood pressure lowering to <120 mmHg significantly reduced cardiovascular events and mortality compared to the standard <140 mmHg target. The ESPRIT trial (11,255 participants) confirmed these benefits extend to patients with diabetes and prior stroke.',
+    reason: 'Blood pressure in the stage 2 range (≥140/90 mmHg) significantly increases the risk of heart attack, stroke, kidney disease, and heart failure. At this level, guidelines typically recommend medication alongside lifestyle measures. Discuss it with your doctor.\n\nSome doctors target <120/80 mmHg for adults under 65, based on the SPRINT trial (9,300 participants), which showed that intensive blood pressure lowering to <120 mmHg significantly reduced cardiovascular events and mortality compared to the standard <140 mmHg target. The ESPRIT trial (11,255 participants) confirmed these benefits extend to patients with diabetes and prior stroke.',
     guidelines: [...GUIDELINES_BP, 'SPRINT 2015', 'ESPRIT 2024'],
     references: [...REFS_BP_LIFESTYLE, ...REFS_SODIUM, ...REFS_BP_TRIALS],
   },
 
   'bp-stage1': {
-    reason: 'Stage 1 hypertension (130–139 systolic or 80–89 diastolic mmHg) is the point at which blood pressure starts to cause meaningful cardiovascular damage over time. Lifestyle measures are the first-line treatment: reduce sodium, increase potassium-rich foods, exercise regularly, prioritise sleep, and manage weight.\n\nSome doctors target <120/80 mmHg for adults under 65. The SPRINT trial showed that targeting <120 mmHg (vs <140 mmHg) reduced cardiovascular events by 25% and all-cause mortality by 27%. The ESPRIT trial extended these findings to a broader population including those with diabetes.',
+    reason: 'Blood pressure in the stage 1 range (130–139 systolic or 80–89 diastolic mmHg) is the point at which blood pressure starts to cause meaningful cardiovascular damage over time. Lifestyle measures are the first-line treatment: reduce sodium, increase potassium-rich foods, exercise regularly, prioritise sleep, and manage weight.\n\nSome doctors target <120/80 mmHg for adults under 65. The SPRINT trial showed that targeting <120 mmHg (vs <140 mmHg) reduced cardiovascular events by 25% and all-cause mortality by 27%. The ESPRIT trial extended these findings to a broader population including those with diabetes.',
     guidelines: [...GUIDELINES_BP, 'SPRINT 2015', 'ESPRIT 2024'],
     references: [...REFS_BP_LIFESTYLE, ...REFS_SODIUM, ...REFS_BP_TRIALS],
   },
@@ -459,59 +464,61 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   // ── Cholesterol Medication Cascade ─────────────────────────
 
   'med-statin': {
-    reason: 'Statins are the cornerstone of cholesterol-lowering therapy. Both the AHA/ACC and ESC/EAS guidelines recommend statins as first-line treatment when lipid levels exceed targets. Statins reduce LDL/ApoB by inhibiting cholesterol synthesis in the liver, and large clinical trials consistently show they reduce cardiovascular events and mortality.\n\nSome doctors use more aggressive on-treatment lipid targets (ApoB below 50 mg/dL, LDL below 55 mg/dL) based on the PESA study, which showed that even young, healthy adults develop subclinical atherosclerosis when exposed to elevated lipids over time. Multiple studies confirm that very low LDL levels are safe.\n\nThe FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive.',
+    reason: 'Statins are the cornerstone of cholesterol-lowering therapy. Both the AHA/ACC and ESC/EAS guidelines recommend statins as first-line treatment when lipid levels exceed targets. Statins reduce LDL/ApoB by inhibiting cholesterol synthesis in the liver, and large clinical trials consistently show they reduce cardiovascular events and mortality.\n\nSome doctors use more aggressive on-treatment lipid targets (ApoB below 50 mg/dL, LDL below 55 mg/dL) based on the PESA study, which showed that even young, healthy adults develop subclinical atherosclerosis when exposed to elevated lipids over time. Multiple studies confirm that very low LDL levels are safe.\n\n' + EZETIMIBE_ORDER + '\n\nThe FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive.',
     guidelines: [...GUIDELINES_LIPIDS],
     references: [
       ...REFS_LIPID_GUIDELINES, ...REFS_PESA, ...REFS_LDL_SAFETY,
-      { label: 'FDA 2021 – Statins in pregnancy: strongest warning removed, most patients should still stop', url: 'https://www.fda.gov/drugs/drug-safety-and-availability/fda-requests-removal-strongest-warning-against-using-cholesterol-lowering-statins-during-pregnancy' },
-      { label: 'NICE NG238 – Cardiovascular disease: risk assessment and reduction, including lipid modification', url: 'https://www.nice.org.uk/guidance/ng238/chapter/Recommendations' },
+      ...REFS_STATIN_PREGNANCY,
     ],
   },
 
   'med-ezetimibe': {
-    reason: 'Ezetimibe works differently from statins — it blocks cholesterol absorption in the intestine. Adding ezetimibe to a statin typically lowers LDL by an additional 15–20%. Recent evidence shows that starting ezetimibe early alongside a statin produces better cardiovascular outcomes than adding it later.\n\nIf a statin is not tolerated, this plan suggests a PCSK9 inhibitor first, because the outcome evidence for ezetimibe on its own is limited, and ezetimibe after it if your level is still above target.\n\nIts US label says there are not enough data on ezetimibe in pregnancy to judge the risk.',
+    reason: 'Ezetimibe works differently from statins — it blocks cholesterol absorption in the intestine. Adding Ezetimibe to a statin typically lowers LDL by an additional 15–20%. Recent evidence shows that starting Ezetimibe early alongside a statin produces better cardiovascular outcomes than adding it later.\n\n' + EZETIMIBE_ORDER + '\n\nIf a statin is not tolerated, this plan suggests discussing a PCSK9 inhibitor first, because the outcome evidence for Ezetimibe on its own is limited, and Ezetimibe after it if your level is still above target.\n\nIts US label says there are not enough data on Ezetimibe in pregnancy to judge the risk.',
     guidelines: [...GUIDELINES_LIPIDS],
     references: [
       ...REFS_LIPID_GUIDELINES,
       { label: 'Leosdottir 2025 – Early vs late ezetimibe initiation (JACC)', url: 'https://doi.org/10.1016/j.jacc.2025.02.007' },
       { label: 'FDA label – Zetia (ezetimibe), 8.1 Pregnancy: insufficient data to evaluate risk (DailyMed)', url: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=174e45e0-45bb-48b7-9e60-8f6cfc1d22bb' },
+      ...REFS_STATIN_PREGNANCY,
     ],
   },
 
   'med-bempedoic-acid': {
-    reason: 'Bempedoic acid (Nexletol) inhibits ATP citrate lyase, lowering cholesterol production via a different pathway than statins. The CLEAR Outcomes trial showed a 13% reduction in major adverse cardiovascular events in statin-intolerant patients. This plan suggests it only if you cannot take a statin and your level is still above target after the PCSK9 inhibitor and ezetimibe steps (each taken, declined or not tolerated). The combination pill with ezetimibe (Nexlizet) offers convenience.\n\nIts US label says to stop it when pregnancy is recognized, unless the benefits outweigh the possible risks to the baby.',
+    reason: 'Bempedoic acid (Nexletol) inhibits ATP citrate lyase, lowering cholesterol production via a different pathway than statins. The CLEAR Outcomes trial showed a 13% reduction in major adverse cardiovascular events in statin-intolerant patients. This plan suggests discussing it only if you cannot take a statin and your level is still above target after the PCSK9 inhibitor and Ezetimibe steps (each taken, declined or not tolerated). The combination pill with Ezetimibe (Nexlizet) offers convenience.\n\nIts US label says to stop it when pregnancy is recognized, unless the benefits outweigh the possible risks to the baby.',
     guidelines: ['ACC/AHA 2026', 'ESC/EAS 2019'],
     references: [
+      ...REFS_LIPID_GUIDELINES,
       { label: 'Nissen 2023 – CLEAR Outcomes: bempedoic acid in statin-intolerant patients (NEJM)', url: 'https://doi.org/10.1056/NEJMoa2215024' },
       { label: 'FDA label – Nexletol (bempedoic acid), 8.1 Pregnancy: discontinue when pregnancy is recognized (DailyMed)', url: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=88d06d89-a3da-40b4-b273-8f4f7d56c4c9' },
     ],
   },
 
   'med-statin-dose': {
-    reason: 'Statin strength depends on both the drug and the dose. Doubling a statin dose typically lowers LDL by a further 6–7% (the "rule of 6"), and rosuvastatin 40mg gives the largest reduction (~63%). Which step comes next depends on the dose you take now.',
+    reason: 'Statin strength depends on both the drug and the dose. Doubling a statin dose typically lowers LDL by a further 6–7% (the "rule of 6"), and Rosuvastatin 40mg gives the largest reduction (~63%). Which option to discuss with your doctor next depends on the dose you take now.',
     guidelines: [...GUIDELINES_STATIN_STEPS],
-    references: [REF_ESC_EAS_2019],
+    references: [REF_ESC_EAS_2019, ...REFS_STATIN_PREGNANCY],
   },
 
   'med-statin-increase': {
     reason: 'Doubling the statin dose typically provides an additional 6–7% LDL reduction (the "rule of 6"). While each dose increase has diminishing returns, the cumulative benefit of reaching lower lipid targets is supported by guidelines and the PESA study evidence.',
     guidelines: [...GUIDELINES_STATIN_STEPS],
-    references: [REF_ESC_EAS_2019],
+    references: [REF_ESC_EAS_2019, ...REFS_STATIN_PREGNANCY],
   },
 
   'med-statin-switch': {
-    reason: 'Different statins vary in potency. Rosuvastatin 40mg provides the highest LDL reduction (~63%), while some other statins max out at lower potencies. Switching to a more potent statin is recommended by ESC/EAS guidelines before adding additional medications.',
+    reason: 'Different statins vary in potency. Rosuvastatin 40mg provides the highest LDL reduction (~63%), while some other statins max out at lower potencies, so a more potent statin can lower LDL further. The 2019 European guideline adds other medicines when the goal is not reached on a maximally tolerated statin. Suggesting the switch after Ezetimibe is Dr Brad\'s order.',
     guidelines: [...GUIDELINES_STATIN_STEPS],
-    references: [REF_ESC_EAS_2019],
+    references: [REF_ESC_EAS_2019, ...REFS_STATIN_PREGNANCY],
   },
 
   'med-pcsk9i': {
-    reason: 'PCSK9 inhibitors (evolocumab, alirocumab) are injectable medications that can lower LDL by an additional 50–60% beyond statins. They are recommended by AHA/ACC and ESC/EAS guidelines when lipid targets are not met with maximally tolerated statin plus ezetimibe. They also lower Lp(a) by approximately 25–30%.\n\nStatin muscle damage is rare, but if it happens, stop the statin and move to a PCSK9 inhibitor. If a statin is not tolerated for any reason, this plan suggests a PCSK9 inhibitor next. If your level is still above target after that step (taken, declined or not tolerated), ezetimibe comes next; bempedoic acid last.\n\nTheir US labels say there are not enough data on PCSK9 inhibitors in pregnancy to judge the risk.',
+    reason: 'PCSK9 inhibitors (Evolocumab, Alirocumab) are injectable medications that can lower LDL by an additional 50–60% beyond statins. They are recommended by AHA/ACC and ESC/EAS guidelines when lipid targets are not met with maximally tolerated statin plus Ezetimibe. They also lower Lp(a) by approximately 25–30%.\n\nStatin muscle damage is rare. If it happens, the statin is usually stopped, and a PCSK9 inhibitor is one option to discuss with your doctor. If a statin is not tolerated for any reason, this plan suggests discussing a PCSK9 inhibitor next. If your level is still above target after that step (taken, declined or not tolerated), Ezetimibe comes next; Bempedoic acid last.\n\nTheir US labels say there are not enough data on PCSK9 inhibitors in pregnancy to judge the risk.',
     guidelines: [...GUIDELINES_LIPIDS],
     references: [
       ...REFS_LIPID_GUIDELINES,
       { label: 'FDA label – Repatha (evolocumab), 8.1 Pregnancy: data insufficient to evaluate risk (DailyMed)', url: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=cd61e902-166d-4aa6-9f3c-a18c1008d07e' },
       { label: 'FDA label – Praluent (alirocumab), 8.1 Pregnancy: data insufficient to evaluate risk (DailyMed)', url: 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7bcfbac2-e8ac-4569-8edc-bcde3b1fd172' },
+      ...REFS_STATIN_PREGNANCY,
     ],
   },
 
@@ -521,12 +528,13 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   // ── Supplements ────────────────────────────────────────────
 
   'supplement-micronutrient-base': {
-    reason: 'A comprehensive daily supplement can help fill nutritional gaps. The COSMOS trial enrolled men aged 60 and over and women aged 65 and over. A meta-analysis of its three cognition sub-studies (about 5,200 people) found that a daily multivitamin-mineral improved global cognition and episodic memory compared with placebo. The effect on global cognition was equivalent to about 2 years less cognitive ageing. This suggests broad micronutrient support may benefit brain health alongside physical health.\n\nThe WHO 2026 guideline on reducing the risk of cognitive decline and dementia recommends against vitamin B, vitamin E, omega-3 and multivitamin-mineral supplements for that purpose in people without a diagnosed deficiency. It is a strong recommendation based on moderate-certainty evidence; WHO gave the reason as \'unexpected harmful effects that outweigh any potential benefits\'. It kept its 2019 recommendation without reassessing supplements, and it did not cite the COSMOS trials.\n\nThe base includes vitamin K2. In healthy volunteers taking a vitamin K antagonist, MK-7 (a form of vitamin K2) at 10 to 20 mcg a day lowered the INR enough to matter clinically in at least 40 to 60% of people, and 45 mcg a day lowered the group\'s average INR by about 40%. The study authors concluded that MK-7 supplements should be avoided with vitamin K antagonist therapy. If you take warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.',
+    reason: 'A comprehensive daily supplement can help fill nutritional gaps. The COSMOS trial enrolled men aged 60 and over and women aged 65 and over. A meta-analysis of its three cognition sub-studies (about 5,200 people) found that a daily multivitamin-mineral improved global cognition and episodic memory compared with placebo. The effect on global cognition was equivalent to about 2 years less cognitive ageing. This suggests broad micronutrient support may benefit brain health alongside physical health.\n\nThe WHO 2026 guideline on reducing the risk of cognitive decline and dementia recommends against vitamin B, vitamin E, omega-3 and multivitamin-mineral supplements for that purpose in people without a diagnosed deficiency. It is a strong recommendation based on moderate-certainty evidence; WHO gave the reason as \'unexpected harmful effects that outweigh any potential benefits\'. It kept its 2019 recommendation without reassessing supplements, and it did not cite the COSMOS trials.\n\nThe US Preventive Services Task Force (2022) found the evidence insufficient to weigh the benefits and harms of multivitamins for preventing heart disease or cancer in non-pregnant adults. Suggesting one daily is Dr Brad\'s view.\n\nThe base includes vitamin K2. In healthy volunteers taking a vitamin K antagonist, MK-7 (a form of vitamin K2) at 10 to 20 mcg a day lowered the INR enough to matter clinically in at least 40 to 60% of people, and 45 mcg a day lowered the group\'s average INR by about 40%. The study authors concluded that MK-7 supplements should be avoided with vitamin K antagonist therapy. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.',
     guidelines: [],
     references: [
       ...REFS_COSMOS,
       REF_WHO_DEMENTIA_2026,
       REF_K2_VKA,
+      REF_USPSTF_2022_VITAMINS,
     ],
   },
 
@@ -579,7 +587,7 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'supplement-omega3': {
-    reason: 'An updated meta-analysis of interventional trials found that omega-3 supplementation reduces cardiovascular events and cardiac death, with benefits increasing at higher doses. The effect appears strongest for EPA-rich formulations.\n\nHigher doses carry a cost. A meta-analysis of seven large cardiovascular trials found that omega-3 supplements raised the risk of atrial fibrillation, an irregular heart rhythm. The risk was greater in trials testing more than 1 g a day (hazard ratio 1.49) than in trials testing 1 g a day or less (1.12). Dr Stanfield thinks it is reasonable for everyone to consider up to 1 g a day of EPA and DHA combined: benefit may rise with dose, but so may the risk of atrial fibrillation. If you have atrial fibrillation or take a blood thinner, check with your doctor first.\n\nOmega-3 levels may also matter for brain health. In one trial (VITACOG), B vitamin supplementation slowed brain atrophy by 40%, but only in participants with good omega-3 levels. When omega-3 was low, B vitamins had no effect. This suggests the cognitive benefit of B vitamins may depend on good omega-3 levels. A Dutch trial found the reverse. In FACIT (791 adults aged 50 to 70 with raised homocysteine), 800 mcg of folic acid a day improved global cognition and processing speed only in people with lower omega-3 levels. Omega-3 was not randomised in either trial, so how the two interact remains uncertain.\n\nThe WHO 2026 guideline on reducing the risk of cognitive decline and dementia recommends against omega-3, vitamin B, vitamin E and multivitamin-mineral supplements for that purpose in people without a diagnosed deficiency. It is a strong recommendation based on moderate-certainty evidence; WHO gave the reason as \'unexpected harmful effects that outweigh any potential benefits\'. It kept its 2019 recommendation without reassessing supplements, and it did not consider the omega-3 analyses of VITACOG or FACIT. It does not address omega-3 for heart health.',
+    reason: 'An updated meta-analysis of interventional trials found that omega-3 supplementation reduces cardiovascular events and cardiac death, with benefits increasing at higher doses. The effect appears strongest for EPA-rich formulations.\n\nHigher doses carry a cost. A meta-analysis of seven large cardiovascular trials found that omega-3 supplements raised the risk of atrial fibrillation, an irregular heart rhythm. The risk was greater in trials testing more than 1 g a day (hazard ratio 1.49) than in trials testing 1 g a day or less (1.12). Dr Brad thinks it is reasonable for adults to consider up to 1 g a day of EPA and DHA combined: benefit may rise with dose, but so may the risk of atrial fibrillation. If you have atrial fibrillation or take a blood thinner, check with your doctor first.\n\nOmega-3 levels may also matter for brain health. In one trial (VITACOG), B vitamin supplementation slowed brain atrophy by 40%, but only in participants with good omega-3 levels. When omega-3 was low, B vitamins had no effect. This suggests the cognitive benefit of B vitamins may depend on good omega-3 levels. A Dutch trial found the reverse. In FACIT (791 adults aged 50 to 70 with raised homocysteine), 800 mcg of folic acid a day improved global cognition and processing speed only in people with lower omega-3 levels. Omega-3 was not randomised in either trial, so how the two interact remains uncertain.\n\nThe WHO 2026 guideline on reducing the risk of cognitive decline and dementia recommends against omega-3, vitamin B, vitamin E and multivitamin-mineral supplements for that purpose in people without a diagnosed deficiency. It is a strong recommendation based on moderate-certainty evidence; WHO gave the reason as \'unexpected harmful effects that outweigh any potential benefits\'. It kept its 2019 recommendation without reassessing supplements, and it did not consider the omega-3 analyses of VITACOG or FACIT. It does not address omega-3 for heart health.',
     guidelines: [],
     references: [
       { label: 'Bernasconi 2021 – Omega-3 dose & cardiovascular outcomes (Mayo Clin Proc)', url: 'https://doi.org/10.1016/j.mayocp.2020.08.034' },
@@ -621,7 +629,7 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'skin-retinoid': {
-    reason: 'Retinoids (vitamin A derivatives) are the most studied topical anti-aging treatment. They stimulate collagen production, accelerate cell turnover, and improve skin texture. A randomised trial found adapalene 0.3% comparable in efficacy to tretinoin 0.05% for treating photoaging, with better tolerability. Caution: retinoids must not be used during pregnancy.',
+    reason: 'Retinoids (vitamin A derivatives) are a well-studied topical treatment for skin ageing. They stimulate collagen production, accelerate cell turnover, and improve skin texture. A randomised trial found Adapalene 0.3% comparable in efficacy to Tretinoin 0.05% for treating photoaging, with a similar safety profile. Caution: retinoids must not be used during pregnancy.',
     guidelines: [],
     references: [
       { label: 'Bagatin 2018 – Adapalene vs tretinoin for photoaging (Eur J Dermatol)', url: 'https://doi.org/10.1684/ejd.2018.3320' },
@@ -691,7 +699,7 @@ export const GUIDE_REFERENCES: SuggestionReference[] = [
 /** Static stat card evidence entries. */
 export const STAT_CARD_EVIDENCE: Record<string, SuggestionEvidence> = {
   'apob': {
-    reason: 'Apolipoprotein B (ApoB) counts the total number of atherogenic lipoprotein particles in your blood and is the most accurate single predictor of cardiovascular risk — more precise than LDL-cholesterol, which only measures cholesterol content. Each atherogenic particle carries exactly one ApoB molecule. The 2026 ACC/AHA Dyslipidemia Guideline recommends ApoB measurement to assess residual ASCVD risk, with treatment targets based on cardiovascular risk category: below 90 mg/dL for borderline-intermediate risk, below 70 mg/dL for high risk, and below 55 mg/dL for very high risk. ApoB is preferred over LDL-C because it captures all atherogenic particles including VLDL remnants and Lp(a).',
+    reason: 'Apolipoprotein B (ApoB) counts the total number of atherogenic lipoprotein particles in your blood and is the most accurate single predictor of cardiovascular risk — more precise than LDL-cholesterol, which only measures cholesterol content. Each atherogenic particle carries exactly one ApoB molecule. The 2026 ACC/AHA Dyslipidemia Guideline recommends ApoB measurement to assess residual ASCVD risk, with treatment targets based on cardiovascular risk category: below 90 mg/dL for borderline-intermediate risk, below 70 mg/dL for high risk, and below 55 mg/dL for very high risk. ApoB is preferred over LDL-C because it captures all atherogenic particles including VLDL remnants and Lp(a). This tool calls ApoB optimal only below 0.5 g/L (50 mg/dL), Dr Brad\'s target, lower than the goals above.',
     guidelines: ['ACC/AHA 2026', 'ESC/EAS 2019'],
     references: [
       ...REFS_LIPID_GUIDELINES,
@@ -713,7 +721,7 @@ export const STAT_CARD_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'egfr': {
-    reason: 'Estimated glomerular filtration rate (eGFR) measures kidney function. The plan uses the eGFR printed on your lab report when it is from your latest test; otherwise it calculates one with the CKD-EPI 2021 equation (race-free) from your creatinine, age, and sex. Bands: ≥70 Normal, 60-69 Low Normal, 45-59 Mildly to Moderately Decreased (KDIGO G3a), 30-44 Moderately to Severely Decreased (G3b), 15-29 Severely Decreased (G4), <15 Kidney Failure (G5). The two bands from 60 up are this tool\'s own: KDIGO 2024 calls 60-89 mildly decreased (G2). An eGFR below 60 sustained for 3+ months is consistent with chronic kidney disease.',
+    reason: 'Estimated glomerular filtration rate (eGFR) measures kidney function. The plan uses the eGFR printed on your lab report when it is from your latest test; otherwise it calculates one with the CKD-EPI 2021 equation (race-free) from your creatinine, age, and sex. Bands: ≥70 Normal, 60-69 Low Normal, 45-59 Mildly to Moderately Decreased (KDIGO G3a), 30-44 Moderately to Severely Decreased (G3b), 15-29 Severely Decreased (G4), below 15 (G5, which KDIGO calls kidney failure). The two bands from 60 up are this tool\'s own: KDIGO 2024 calls 60-89 mildly decreased (G2). An eGFR below 60 sustained for 3+ months is consistent with chronic kidney disease.',
     guidelines: ['KDIGO'],
     references: REFS_EGFR,
   },
@@ -731,7 +739,7 @@ export const STAT_CARD_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'hba1c': {
-    reason: 'HbA1c (glycated haemoglobin) reflects average blood sugar over the past 2–3 months. ADA thresholds: <5.7% (<38.8 mmol/mol) Normal, 5.7–6.4% (38.8–47.4 mmol/mol) Prediabetic — a critical window where lifestyle change can prevent type 2 diabetes — and ≥6.5% (≥47.5 mmol/mol) Diabetic, requiring medical management to prevent cardiovascular, kidney, nerve, and vision complications.',
+    reason: 'HbA1c (glycated haemoglobin) reflects average blood sugar over the past 2–3 months. ADA thresholds: <5.7% (<38.8 mmol/mol) Normal, 5.7–6.4% (38.8–47.4 mmol/mol) Prediabetes range, a critical window where lifestyle change can prevent type 2 diabetes; and ≥6.5% (≥47.5 mmol/mol) Diabetes range, where guidelines advise medical management to prevent cardiovascular, kidney, nerve, and vision complications.',
     guidelines: ['ADA'],
     references: [
       { label: 'ADA – Standards of Medical Care in Diabetes', url: 'https://diabetesjournals.org/care/issue/47/Supplement_1' },
@@ -776,7 +784,7 @@ export function getProteinEvidence(ibwKg: number, proteinRate: number, eGFR?: nu
 export function getBmiEvidence(bmi: number, sex: 'male' | 'female', waistToHeightRatio?: number): SuggestionEvidence {
   const range = sex === 'male' ? '23-26' : '20-23';
   // BMI 25–29.9 is the band a healthy waist reclassifies as Normal (getBMICategory)
-  const whtrNote = bmi >= 25 && bmi < 30 && waistToHeightRatio === undefined
+  const whtrNote = bmi >= BMI_THRESHOLDS.overweight && bmi < BMI_THRESHOLDS.obese && waistToHeightRatio === undefined
     ? '\n\nMeasuring your waist circumference would help refine this — a waist-to-height ratio <0.5 can reclassify Overweight BMI as Normal per AACE 2025.'
     : '';
   const guidelines = whtrNote ? ['AACE 2025'] : [];

@@ -13,7 +13,9 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { basename, dirname, resolve } from 'node:path';
+import { frontMatter } from './guide-front-matter.mjs';
 import { escapeHtml as esc } from '../tools/escape-html.mjs';
+import { safeHref } from './build-master-html.mjs';
 
 const argv = process.argv.slice(2);
 const noScript = argv.includes('--no-script');
@@ -28,18 +30,11 @@ if (!mdPath) {
 const ASSETS = new URL('../docs/guides/assets/', import.meta.url);
 const md = readFileSync(mdPath, 'utf8');
 
-const fm = md.match(/^---\n([\s\S]*?)\n---\n/);
-if (!fm) {
+const meta = frontMatter(md);
+if (!meta) {
   console.error(`${mdPath}: no front matter. A guide starts with a --- block carrying at least title: and slug:.`);
   process.exit(1);
 }
-const fmRaw = fm[1];
-const meta = Object.fromEntries(
-  fmRaw.split('\n').map((l) => {
-    const i = l.indexOf(':');
-    return [l.slice(0, i).trim(), l.slice(i + 1).trim().replace(/^"|"$/g, '')];
-  }),
-);
 
 // --- held HTML ------------------------------------------------------------
 // Generated HTML and code alike are parked as one-line tokens before the
@@ -55,13 +50,13 @@ const held = [];
 const hold = (html) => `@@T${NONCE}${held.push(html) - 1}@@`;
 
 // A block-level fragment alone in a paragraph loses the paragraph — a <div> or
-// a <pre> is not a phrase, but a lone code span still wants one. Anything the
-// builder did not park is prose: put it back verbatim.
+// a <pre> is not a phrase, but a lone code span or refused link text still
+// wants one. Anything the builder did not park is prose: put it back verbatim.
 const restore = (html) =>
   html.replace(new RegExp(`<p>@@T${NONCE}(\\d+)@@</p>|@@T${NONCE}(\\d+)@@`, 'g'), (match, alone, inline) => {
     const fragment = held[alone ?? inline];
     if (fragment === undefined) return match;
-    return alone !== undefined && fragment.startsWith('<code') ? `<p>${fragment}</p>` : fragment;
+    return alone !== undefined && /^(?:<code|[^<])/.test(fragment) ? `<p>${fragment}</p>` : fragment;
   });
 
 let body = md.slice(md.indexOf('\n---\n', 4) + 5);
@@ -123,10 +118,16 @@ body = body.replace(/^\[diagram:([a-z0-9-]+)\]$/gm, (_, name) => {
 // Code spans come out first, for the same reason: a quote inside `--out "x"`
 // is a literal, not prose, and the smart-quote pass would curl it. The pass runs
 // on escaped text, so a straight quote reads &quot; there.
+// A link that is not web, mail, a site path or an anchor (javascript:, data:)
+// stays its markdown text: it is held, escaped, before every pass below, so its
+// label is not formatted. A code span is matched alongside and left alone, so a
+// link written inside one stays code. The later check catches a link that only
+// forms once a code span is parked.
 const inline = (s) =>
-  esc(s.replace(/`([^`]+)`/g, (_, code) => hold(`<code>${esc(code)}</code>`)))
+  esc(s.replace(/`[^`]+`|\[[^\]]+\]\(([^)]+)\)/g, (m, url) => (url === undefined || safeHref(url) ? m : hold(esc(m))))
+    .replace(/`([^`]+)`/g, (_, code) => hold(`<code>${esc(code)}</code>`)))
     .replace(/&quot;((?:(?!&quot;)[\s\S])+)&quot;/g, '“$1”')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, text, url) => (safeHref(url) ? `<a href="${url}">${text}</a>` : m))
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 
 // A block that starts with "- " or "1. " is a list: each such line starts an
@@ -213,7 +214,7 @@ const mdFile = `docs/guides/${basename(mdPath)}`;
 const repoPublic = /export const REPO_PUBLIC = true;/.test(readFileSync(new URL('../packages/health-core/src/plan.ts', import.meta.url), 'utf8'));
 const mdLink = repoPublic
   ? `<p class="rmg-md">This guide is also published as plain Markdown for AI agents: <a href="https://raw.githubusercontent.com/DrBradStanfield/roadmap/main/${mdFile}">${mdFile}</a>. The Markdown is the master; this page is built from it.</p>`
-  : `<p class="rmg-md">This page is built from ${mdFile}, which is not public while the project’s GitHub is not. The published guide is <a href="https://drstanfield.com/blogs/guides/${meta.slug}">drstanfield.com/blogs/guides/${meta.slug}</a>.</p>`;
+  : `<p class="rmg-md">This page is built from ${mdFile}, which is not public while the project’s GitHub is not. The published guide is <a href="https://drstanfield.com/blogs/guides/${esc(meta.slug)}">drstanfield.com/blogs/guides/${esc(meta.slug)}</a>.</p>`;
 
 // Structured data for AI and search crawlers, from front matter only. "<" is
 // escaped so no value can close the script tag. Dropped by --no-script, whose

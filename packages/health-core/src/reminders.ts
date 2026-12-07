@@ -3,7 +3,9 @@
  * itself (what is due, and when) is `reminder-schedule.ts`.
  */
 import { isTakingDrug } from './history-change';
-import { isEscalationKey } from './validation';
+import { SHORT_MONTHS } from './record-time';
+import { ISO_DATE } from './validation';
+import { isEscalationKey } from './upsert-schemas';
 
 // ===== Types =====
 
@@ -39,10 +41,18 @@ export const MEDICATION_REVIEW_STALE_MONTHS = 12;
 /** Lipid metric types that count as "lipids" for blood_test_lipids reminders. */
 export const LIPID_METRICS = ['ldl', 'total_cholesterol', 'hdl', 'triglycerides', 'apob'];
 
-/** Active = a real drug, not a "no/none/not yet" sentinel, and not an
- *  escalation answer (US-06 AC11). */
-export function isActiveMedication(m: { medicationKey: string; drugName: string }): boolean {
-  return !isEscalationKey(m.medicationKey) && isTakingDrug(m.drugName);
+/** A decision against a medicine: "No", "Not tolerated", or bempedoic acid's
+ *  'none', the one picker where 'none' is labelled "Not taking" (types.ts
+ *  BEMPEDOIC_ACID_OPTIONS); on every other picker 'none' is "Haven't tried yet". */
+export function isDeclinedMedicine(m: { medicationKey: string; drugName: string }): boolean {
+  return m.drugName === 'no' || m.drugName === 'not_tolerated' || (m.medicationKey === 'bempedoic_acid' && m.drugName === 'none');
+}
+
+/** A row the medication review counts: a real drug, or a decline (US-23 AC17,
+ *  Brad 2026-11-23). "Haven't tried yet" decided nothing, and an escalation
+ *  answer is not a medication (US-06 AC11). */
+export function countsForMedicationReview(m: { medicationKey: string; drugName: string }): boolean {
+  return !isEscalationKey(m.medicationKey) && (isTakingDrug(m.drugName) || isDeclinedMedicine(m));
 }
 
 // ===== Profile info needed for reminder eligibility =====
@@ -74,31 +84,13 @@ export function getCategoryGroup(category: ReminderCategory): ReminderGroup {
 }
 
 /**
- * Human-readable labels for reminder categories (used in UI and email preferences page).
- */
-export const REMINDER_CATEGORY_LABELS: Record<ReminderCategory, string> = {
-  screening_colorectal: 'Colorectal screening reminders',
-  screening_breast: 'Mammogram reminders',
-  screening_cervical: 'Cervical screening reminders',
-  screening_lung: 'Lung screening reminders',
-  screening_prostate: 'PSA test reminders',
-  screening_dexa: 'Bone density (DEXA) reminders',
-  blood_test_lipids: 'Lipid panel reminders',
-  blood_test_hba1c: 'HbA1c test reminders',
-  blood_test_creatinine: 'Creatinine test reminders',
-  medication_review: 'Medication review reminders',
-  annual_checkin: 'Annual health check-in reminders',
-};
-
-/**
  * Format a date as "Mon YYYY" for email display.
  */
 export function formatReminderDate(dateStr: string): string {
   const date = new Date(dateStr);
   // Date-only inputs name a calendar month, not an instant in the local zone.
-  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
+  const dateOnly = ISO_DATE.test(dateStr);
   const month = dateOnly ? date.getUTCMonth() : date.getMonth();
   const year = dateOnly ? date.getUTCFullYear() : date.getFullYear();
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${months[month]} ${year}`;
+  return `${SHORT_MONTHS[month]} ${year}`;
 }

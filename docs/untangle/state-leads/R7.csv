@@ -1,2 +1,2 @@
 id,area,title,kind,status,evidence,pr,needs_brad
-R7,record read,Refused-write cycle broken only by a forwarding ref,hidden link,cannot tell,Not rechecked after 1155,,no
+R7,record read,Refused-write cycle broken only by a forwarding ref,hidden link,done,"Checked 2026-12-02: the cycle is named, not hidden in a ref. widget-src/src/hooks/useRecordApply.ts interface Later states it (a refused save re-reads; the re-read starts the waiting save; that save can be refused) and reaches the later hooks through one later() step; HealthTool.tsx passes later as a thunk over the hooks declared below. Built in PR 1155.",1155,no

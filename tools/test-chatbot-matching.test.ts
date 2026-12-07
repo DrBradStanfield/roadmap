@@ -403,8 +403,8 @@ describe('runHarness guards (test support, TA-T01)', () => {
 // US-15 (issue #135, 2026-10-12): a fixture's `user_context` reaches the answer as
 // production builds it: the widget payload through resolveChatContext, the system
 // through buildSystemBlocks with the fixture's posture. A payload that would not
-// make the intended plan, or a fixture with no posture, exits the harness before
-// any API call; an explicit {} is production's empty context.
+// make the intended plan exits the harness before any API call; an explicit {} is
+// production's empty context. A fixture with no surface is the doctor's (US-15 AC94, T-5b).
 describe('test-chatbot-matching user_context (US-15, issue #135)', () => {
   interface Entry extends AnswerChecks {
     query: string; category: string; surface?: string; answer_handles?: string[]; expected?: string[]; user_context?: unknown;
@@ -485,15 +485,14 @@ describe('test-chatbot-matching user_context (US-15, issue #135)', () => {
     }
   }, 120_000);
 
-  it('an explicit {} sends production\'s empty context; a fixture with no surface exits before any API call', async () => {
+  it('an explicit {} sends production\'s empty context; a fixture with no surface gets the doctor posture and the widget\'s block (US-15 AC94)', async () => {
     const fixture = (extra: Partial<Entry>): Entry => ({ query: 'can you analyze my data', category: 'own-data-analysis', surface: 'doctor', answer_handles: [], user_context: {}, must_mention: ['x'], ...extra });
     const empty = await run([fixture({})]);
     expect(empty.calls.length, empty.stderr).toBe(1);
     expect(empty.calls[0].system.map(b => b.text)).toContain('## Current User Health Data\n\n{}');
     const noSurface = await run([fixture({ surface: undefined })]);
-    expect(noSurface.stderr).toMatch(/user_context needs a surface on: can you analyze my data/);
-    expect(noSurface.calls).toEqual([]);
-    expect(noSurface.status).toBe(1);
+    expect(noSurface.calls.map(c => c.system), noSurface.stderr).toEqual(empty.calls.map(c => c.system));
+    expect(noSurface.calls[0].system.map(b => b.text)).toContain(savedChatBlock(SAVED_CHAT_BY_RETENTION['question-rows']));
   }, 60_000);
 
   // US-15 AC36 (2026-10-18): production sends the saved values with no plan when the height is
@@ -956,8 +955,9 @@ describe('test-chatbot-matching pending entries (US-50)', () => {
 
 // C1 (US-45 AC8): a fixture's `saved_chat` adds production's SAVED-CHAT block right after the
 // posture, imported from app/lib/chat-save-answers.ts, and nothing else's. A youtube
-// fixture always gets YouTube's. Left out, a brand fixture gets the bubble's and a doctor
-// user_context fixture the widget's. A key production never sends on that surface exits.
+// fixture always gets YouTube's. Left out, a brand fixture gets the bubble's, a doctor
+// user_context fixture the widget's, and a doctor fixture with no context (or no surface,
+// US-15 AC94) the bubble's. A key production never sends on that surface exits.
 describe('test-chatbot-matching saved_chat (C1, US-45 AC8)', () => {
   interface Entry { query: string; category: string; surface?: string; saved_chat?: string; youtube_video?: string; answer_handles?: string[]; user_context?: unknown; must_mention?: string[] }
   const all = JSON.parse(readFileSync(join(REPO_ROOT, 'tools/test-queries.json'), 'utf-8')) as Entry[];
@@ -1002,12 +1002,15 @@ describe('test-chatbot-matching saved_chat (C1, US-45 AC8)', () => {
       fixture('widget default', { surface: 'doctor', user_context: {} }),
       fixture('bubble with context', { surface: 'doctor', saved_chat: 'transcript', user_context: {} }),
       fixture('doctor, no context', { surface: 'doctor' }),
+      fixture('no surface', {}),
+      fixture('no surface, iPhone app', { saved_chat: 'none' }),
     ]);
-    expect(calls.length, stderr).toBe(4);
+    expect(calls.length, stderr).toBe(6);
     const blocks = Object.fromEntries(calls.map(({ query, system }) =>
       [query, Object.keys(BLOCKS).find(k => system.includes(savedChatBlock(BLOCKS[k]))) ?? 'no block']));
     expect(blocks).toEqual({
-      'brand default': 'transcript', 'widget default': 'question-rows', 'bubble with context': 'transcript', 'doctor, no context': 'no block',
+      'brand default': 'transcript', 'widget default': 'question-rows', 'bubble with context': 'transcript', 'doctor, no context': 'transcript',
+      'no surface': 'transcript', 'no surface, iPhone app': 'none',
     });
   }, 120_000);
 
@@ -1017,7 +1020,7 @@ describe('test-chatbot-matching saved_chat (C1, US-45 AC8)', () => {
     [{ surface: 'brand', user_context: {}, saved_chat: 'none' }],
     [{ surface: 'doctor', saved_chat: 'discord', user_context: {} }],
     [{ surface: 'doctor', saved_chat: 'toString' }],
-    [{ saved_chat: 'none' }],
+    [{ saved_chat: 'youtube' }],
   ])('%j exits before any API call', async (extra) => {
     const { status, stderr, calls } = await run([{ query: 'is this saved?', category: 'saved-chat', answer_handles: [], must_mention: ['x'], ...extra }]);
     expect(status).toBe(1);
@@ -1053,8 +1056,9 @@ describe('test-chatbot-matching answer system is buildSystemBlocks (US-15 AC24a,
     const articles = loadMatchedContent(handles).content || null;
     expect(articles).not.toBeNull();
     expect(systems, res.err).toEqual({
-      'no surface': buildSystemBlocks('{}', { savedChat: '', blogArticles: articles }),
-      'doctor, no context': buildSystemBlocks('{}', { surfaceContext: posture('doctor'), savedChat: '', blogArticles: articles }),
+      // US-15 AC94 (T-5b): no surface is the doctor's, and both get the bubble's block, as /api/chat sends them.
+      'no surface': buildSystemBlocks('{}', { surfaceContext: posture('doctor'), savedChat: savedChatBlock(SAVED_CHAT_BY_RETENTION.transcript), blogArticles: articles }),
+      'doctor, no context': buildSystemBlocks('{}', { surfaceContext: posture('doctor'), savedChat: savedChatBlock(SAVED_CHAT_BY_RETENTION.transcript), blogArticles: articles }),
       brand: buildSystemBlocks('{}', { surfaceContext: posture('brand'), savedChat: savedChatBlock(SAVED_CHAT_BY_RETENTION.transcript), blogArticles: articles }),
       'doctor with data': buildSystemBlocks(resolveChatContext({ sex: 'male', heightCm: 178, unitSystem: 'si', medications: [], screenings: [] }).userContextJson,
         { surfaceContext: posture('doctor'), savedChat: savedChatBlock(SAVED_CHAT_BY_RETENTION['question-rows']), blogArticles: articles }),
@@ -1240,4 +1244,94 @@ describe('test-chatbot-matching report and request shapes (synthetic fixtures)',
     }
     expect(runs).toMatchSnapshot();
   });
+});
+
+// US-15 AC24c: a count flag (--runs, --concurrency, --answer-check-runs) that is not digits only and
+// 1 or more exits before any API call. Before, `--concurrency x` (or `--concurrency --verbose`)
+// paid for the warm-up call, then ran no case and exited 0 with "Total: 0".
+describe('test-chatbot-matching count flags (US-15 AC24c)', () => {
+  const INDEX = [{ title: 'Pin A', handle: 'pin-a', url: 'https://example.com/a', type: 'article', summary: 'Synthetic summary A.' }];
+
+  /** One in-process run of a one-case synthetic suite whose router always routes pin-a; `check` adds answer checks. */
+  async function run(flags: string[], check: object = {}) {
+    const dir = mkdtempSync(join(tmpdir(), 'chatbot-count-'));
+    try {
+      const index = join(dir, 'index.json');
+      writeFileSync(index, JSON.stringify(INDEX));
+      let calls = 0;
+      const r = await runHarness(['--index', index, '--category', 'pin', ...flags], {
+        fixtures: [{ query: 'q-count', category: 'pin', expected: ['pin-a'], ...check }],
+        fetch: async () => { calls++; return textReply('{"handles":["pin-a"]}'); },
+      });
+      return { status: r.status, out: noColour(r.out), err: r.err, calls };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it.each([1, 3])('--runs N --concurrency N runs the case and exits 0 (N = %i)', async (n) => {
+    const r = await run(['--runs', String(n), '--concurrency', String(n)]);
+    expect(r.out, r.err).toContain(`Runs each:   ${n}`);
+    expect(r.out).toContain(`Concurrency: ${n}`);
+    expect(r.out).toContain('Total:       1');
+    expect(r.out).toContain('Passing:     1');
+    expect(r.calls).toBe(1 + n); // the warm-up, then the case once per run
+    expect(r.status).toBe(0);
+  });
+
+  it.each([
+    ['--concurrency', 'x'], ['--concurrency', '--verbose'], ['--concurrency', '0'], ['--concurrency', '1.5'],
+    ['--runs', 'x'], ['--runs', '0'], ['--runs', '-1'], ['--answer-check-runs', 'x'], ['--answer-check-runs', '0'],
+    // Digits only, the rule search_knowledge uses: `Number` would read these as 10 and 16 runs.
+    ['--runs', '1e1'], ['--runs', '0x10'],
+  ])('%s %s exits 1 naming the flag, with no API call', async (flag, value) => {
+    refused(await run([flag, value]), flag);
+  });
+
+  // No value: an empty one, or the flag given last. Before, both took the default.
+  it.each([
+    ["--runs ''", '--runs', ['--runs', '']], ['--concurrency given last', '--concurrency', ['--concurrency']],
+  ])('%s exits 1 naming the flag, with no API call', async (_label, flag, flags) => {
+    refused(await run(flags as string[]), flag as string);
+  });
+
+  // Past the safe range: `Number` reads '1' and 309 zeros as Infinity and 9007199254740993 as
+  // 9007199254740992, so these are refused too. --estimate keeps the code before the fix from making
+  // the endless run; the count is checked before --estimate reads it.
+  const HUGE = '1' + '0'.repeat(309);
+  it.each(['--runs', '--concurrency', '--answer-check-runs'].flatMap(flag =>
+    [HUGE, '9007199254740993', '9007199254740992'].map(value => [flag, value.length > 20 ? "'1' and 309 zeros" : value, value])),
+  )('%s %s is past the safe range: exits 1 naming the flag, with no API call', async (flag, _label, value) => {
+    const r = await run(['--estimate', flag, value]);
+    expect(r.status, r.out).toBe(1);
+    expect(r.calls).toBe(0);
+    expect(r.err).toContain(`Error: ${flag} must be 9007199254740991 or less`);
+    expect(r.out).not.toContain('ESTIMATE');
+  });
+
+  // A huge safe count is accepted, not capped (Brad's ruling), and --estimate prices it with no call.
+  // Before, the estimate built one entry per answer call: past 4294967295 that threw RangeError.
+  const answerEstimate = (flags: string[]) => run(['--answer-check', '--estimate', ...flags], { must_mention: ['alpha'] });
+  const SAFE = String(Number.MAX_SAFE_INTEGER);
+  it.each([['--answer-check-runs', '4294967296'], ['--answer-check-runs', SAFE], ['--runs', '4294967296'], ['--runs', SAFE]])(
+    '--answer-check --estimate %s %s prints the estimate and exits 0, with no API call', async (flag, value) => {
+      const r = await answerEstimate([flag, value]);
+      expect(r.status, r.err).toBe(0);
+      expect(r.calls).toBe(0);
+      expect(r.out).toContain(`answer calls=${value} expected $`);
+      expect(r.out).toContain('No API call made.');
+      expect(r.out).not.toMatch(/NaN|Infinity/);
+    });
+
+  it('--estimate prices each answer run: twice the answer runs, twice the "up to" answer figure', async () => {
+    const upTo = async (n: string) => Number((await answerEstimate(['--answer-check-runs', n])).out
+      .match(/answer calls=\d+ expected \$[\d.]+ with prompt caching, up to \$([\d.]+)/)![1]);
+    expect(await upTo('8589934592')).toBeCloseTo(2 * await upTo('4294967296'), 1);
+  });
+
+  function refused(r: Awaited<ReturnType<typeof run>>, flag: string) {
+    expect(r.status, r.out).toBe(1);
+    expect(r.calls).toBe(0);
+    expect(r.err).toContain(`Error: ${flag} must be a whole number of 1 or more`);
+  }
 });

@@ -178,7 +178,7 @@ struct AppParts {
         #endif
         sync = CloudSync(engine: engine, store: store, oauth: oauth)
         let (engine, store) = (engine, store)
-        reminders = ReminderScheduler(center: center, folder: folder) { firstSeen in
+        reminders = ReminderScheduler(center: center, folder: folder, erasures: { store.erasures }) { firstSeen in
             guard let json = store.readable?.json else { throw NoRecord() }
             return try await engine.reminders(recordJSON: json, now: .now, deviceId: store.deviceId, firstSeen: firstSeen)
         }
@@ -205,6 +205,7 @@ private struct LaunchFiles: Sendable {
     static func read() async throws -> LaunchFiles {
         #if DEBUG
         let record = try DemoRecord.recordFolder()
+        try DemoRecord.writeUnreadable(in: record)
         // A demo record runs the bundled engine only: the phone's downloaded engines and their watermark stay as they are.
         let engineFolder = DemoRecord.isOn ? nil : try? EngineFolder.live()
         #else

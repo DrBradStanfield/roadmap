@@ -7,28 +7,25 @@
  * does keep chat text: see US-15 AC7/AC8 and app/lib/chat-purge-cron.server.ts.
  */
 import * as Sentry from '@sentry/react-router';
-import fs from 'fs';
-import path from 'path';
-import { loadBlogIndex, type BlogIndexEntry } from './blog-index.server';
 import { loadBlogArticle, loadMatchedContent } from './matched-content';
-import { SUGGESTION_EVIDENCE } from '../../packages/health-core/src/evidence';
 import { buildChatContextJson } from '../../packages/health-core/src/chat-context';
-import { toolOnlyAck, type ProposedEdit } from '../../packages/health-core/src/chat-edits';
-import { chatToolsFor, withRoadmapRound, type ChatTurnMessage, type RoadmapRoundCounts, type ToolResultFor } from '../../packages/health-core/src/run-roadmap';
-import { callAnthropicWithUsage, streamAnthropicWithUsage, isNetworkOrTimeoutError, type AnthropicStreamEvent, type AnthropicUsage } from './anthropic.server';
-import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, REFUSAL_RESPONSES, modelParams, refusalLine, type RefusalCategory } from '../../packages/health-core/src/models';
+import { toolOnlyAck } from '../../packages/health-core/src/chat-edits';
+import { chatToolsFor } from '../../packages/health-core/src/chat-tools';
+import { withRoadmapRound, type ChatTurnMessage, type RoadmapRoundCounts, type ToolResultFor } from '../../packages/health-core/src/run-roadmap';
+import { callAnthropicWithUsage, streamAnthropicWithUsage, isNetworkOrTimeoutError, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
+import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, REFUSAL_RESPONSES, modelParams, refusalLine } from '../../packages/health-core/src/models';
 import { cutText } from '../../packages/health-core/src/chat-history';
-import { PRODUCTS_BLOCK_FILES, productsBlockText } from './chat-products-block';
-import { PROPOSE_SUBSCRIPTION_CHANGE_TOOL, parseSubscriptionProposal, type SubscriptionProposal } from './subscription-gateway.server';
-import { CHAT_PROMPT } from './chat-system-prompt.server';
+import { PROPOSE_SUBSCRIPTION_CHANGE_TOOL, parseSubscriptionProposal } from './subscription-gateway.server';
+import type { ChatCompletionResult, ChatErrorKind, ChatStreamEvent } from './chat-completion-result.server';
+import { requireChatDocs } from './chat-system-prompt.server'; // Every chat doc is one load state, read once at server start (US-15 AC65, AC72, AC80).
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
-// The main answer runs on Sonnet 5.5 (CHAT_MODEL, pinned in health-core
-// models.ts with every other hop); the router is Sonnet 5.5 with thinking off,
-// the classifier Haiku 5.5 with thinking off.
+// The main answer runs on Sonnet 5.5 (CHAT_MODEL, pinned in health-core models.ts with
+// every other hop; YouTube's passes YOUTUBE_MODEL, Haiku 5.5, as `opts.model`);
+// the router is Sonnet 5.5 with thinking off, the classifier Haiku 5.5 with thinking off.
 // The 2026-08-06 audit's failures were self-check failures in the ANSWER
 // (fabricated citation ids), so the answer is the hop worth the better model;
 // 5.5 reasons better than Sonnet 5 at the same price and tokenizer.
@@ -43,127 +40,10 @@ import { CHAT_PROMPT } from './chat-system-prompt.server';
 //     summary; it is not empty): a form-edit turn with no `text` then shows
 //     toolOnlyAck (below).
 //   • A refusal returns 200 with `stop_reason: 'refusal'`: its own outcome.
-// Persistence paths tag rows with CHAT_MODEL re-exported from here; never
-// re-declare the string locally (Discord once did, and mislabelled its rows).
+// Persistence paths tag rows with the result's `model`, else CHAT_MODEL re-exported
+// from here; never re-declare the string locally (Discord once did, and mislabelled its rows).
 const MAX_MESSAGE_LENGTH = 8000;
 const HISTORY_TOKEN_BUDGET = 8000;
-
-// ---------------------------------------------------------------------------
-// Algorithm document — read once at module load from project root
-// ---------------------------------------------------------------------------
-
-let ALGORITHM_DOC: string;
-try {
-  ALGORITHM_DOC = fs.readFileSync(
-    path.join(process.cwd(), 'health_roadmap_algorithm.md'), 'utf-8',
-  );
-} catch {
-  console.warn('health_roadmap_algorithm.md not found — chat will have limited context');
-  ALGORITHM_DOC = '';
-}
-
-// ---------------------------------------------------------------------------
-// Products document — read once at module load
-// ---------------------------------------------------------------------------
-
-let PRODUCTS_DOC: string;
-try {
-  PRODUCTS_DOC = fs.readFileSync(
-    path.join(process.cwd(), PRODUCTS_BLOCK_FILES.products), 'utf-8',
-  );
-} catch {
-  console.warn('docs/products.md not found — chat will not have product knowledge');
-  PRODUCTS_DOC = '';
-}
-
-// ---------------------------------------------------------------------------
-// Writing style + answer bank — read once at module load, synced or generated
-// from claude_business (never edited here). They ride in the products block.
-// Missing = every answer silently loses them, so this logs loudly.
-// ---------------------------------------------------------------------------
-
-function loadSharedDoc(file: string): string {
-  try {
-    return fs.readFileSync(path.join(process.cwd(), file), 'utf-8');
-  } catch {
-    console.error(`CHAT KNOWLEDGE MISSING: ${file} not found — the chatbot answers without it`);
-    Sentry.captureMessage(`Chat knowledge file missing: ${file}`, { level: 'error' });
-    return '';
-  }
-}
-
-// Every surface (both websites, YouTube, Discord) gets the same block (US-15 AC29).
-const PRODUCTS_BLOCK = productsBlockText({
-  products: PRODUCTS_DOC,
-  writingStyle: loadSharedDoc(PRODUCTS_BLOCK_FILES.writingStyle),
-  answerBank: loadSharedDoc(PRODUCTS_BLOCK_FILES.answerBank),
-});
-
-// ---------------------------------------------------------------------------
-// Blog article index — read once at module load
-// ---------------------------------------------------------------------------
-
-const BLOG_INDEX: BlogIndexEntry[] = loadBlogIndex();
-
-function buildKnowledgeOverview(): string {
-  if (BLOG_INDEX.length === 0) return '';
-  const blogCount = BLOG_INDEX.filter(a => !a.type || a.type === 'article').length;
-  const refCount = BLOG_INDEX.filter(a => a.type === 'reference').length;
-  const guidelines = BLOG_INDEX.filter(a => a.type === 'guideline');
-
-  const guidelineLines = guidelines.map(g => {
-    let line = `- ${g.title}`;
-    if (g.summary) {
-      const words = g.summary.split(/\s+/);
-      line += ` — ${words.length > 50 ? words.slice(0, 50).join(' ') + '...' : g.summary}`;
-    }
-    return line;
-  }).join('\n');
-
-  return `## Knowledge Base
-
-You have access to a health knowledge base with ${BLOG_INDEX.length} entries. When the user asks about a topic, a retrieval step loads relevant content if available. You do not need to search or request content — if it's relevant, it will appear below.
-
-### Blog & Reference Articles (${blogCount + refCount})
-${blogCount} video-based articles and ${refCount} supplement reference articles covering: supplements, skin health, bone health, sleep, longevity, diet, exercise, blood pressure, cholesterol, and blood test interpretation.
-
-### Clinical Guidelines
-${guidelineLines}
-
-If matched content appears below, use it to inform your answer. If no content is loaded for a topic, answer from the algorithm, evidence, and product knowledge above.`;
-}
-
-const KNOWLEDGE_OVERVIEW = buildKnowledgeOverview();
-
-// ---------------------------------------------------------------------------
-// Evidence document — serialized from evidence.ts at module load
-// ---------------------------------------------------------------------------
-
-function serializeEvidence(): string {
-  const lines: string[] = ['# Clinical Evidence Reference\n'];
-  for (const [id, ev] of Object.entries(SUGGESTION_EVIDENCE)) {
-    lines.push(`## ${id}`);
-    lines.push(`Reason: ${ev.reason}`);
-    if (ev.guidelines.length > 0) {
-      lines.push(`Guidelines: ${ev.guidelines.join(', ')}`);
-    }
-    for (const ref of ev.references) {
-      lines.push(`- ${ref.label} (${ref.url})`);
-    }
-    lines.push('');
-  }
-  return lines.join('\n');
-}
-
-const EVIDENCE_DOC = serializeEvidence();
-
-// ---------------------------------------------------------------------------
-// System prompt — read once at import by chat-system-prompt.server.ts (US-15 AC65)
-// ---------------------------------------------------------------------------
-
-// Pre-concatenate at module level to avoid per-request string allocation.
-// 'missing' has no text; getChatCompletion refuses before any model call.
-const SYSTEM_PROMPT_WITH_ALGORITHM = CHAT_PROMPT.kind === 'loaded' ? CHAT_PROMPT.text + ALGORITHM_DOC : '';
 
 // ---------------------------------------------------------------------------
 // Surface posture blocks — the per-surface override layer (identity, voice, and
@@ -174,17 +54,10 @@ const SYSTEM_PROMPT_WITH_ALGORITHM = CHAT_PROMPT.kind === 'loaded' ? CHAT_PROMPT
 // microvitamin.com store. See claude_business docs/chat-architecture.md → "Surface posture".
 // ---------------------------------------------------------------------------
 
-function loadPosture(file: string): string {
-  try {
-    return fs.readFileSync(path.join(process.cwd(), 'app/lib', file), 'utf-8');
-  } catch {
-    console.warn(`Chat: ${file} not found — surface posture missing`);
-    return '';
-  }
+export function surfacePosture(surface: 'doctor' | 'brand'): string {
+  const docs = requireChatDocs();
+  return surface === 'brand' ? docs.brandPosture : docs.doctorPosture;
 }
-
-export const DOCTOR_POSTURE = loadPosture('chat-posture-doctor.md');
-export const BRAND_POSTURE = loadPosture('chat-posture-brand.md');
 
 // ---------------------------------------------------------------------------
 // Context assembly — always from the client-supplied plan (local-first v2)
@@ -200,14 +73,14 @@ export const EMPTY_CHAT_CONTEXT: ChatContext = Object.freeze({
 });
 
 /**
- * Resolve the health context for a chat turn — logged-in or guest alike.
+ * Resolve the health context for a chat turn — signed-in or guest alike.
  *
  * The v1 server-side health tables were purged June 2026, so the
  * client-supplied `guestInputs` is the ONLY possible source of health context.
  * Inputs that are absent or hold nothing (an empty form — v2 invites chat
  * before any data entry — or a malformed payload) degrade to the empty
  * context, never an error; saved values with no sex or height still reach the
- * model, with no plan (US-15 AC36). (Regression: Sentry 7563968375 — the logged-in
+ * model, with no plan (US-15 AC36). (Regression: Sentry 7563968375 — the signed-in
  * path used to read the purged tables and 500 on every message.) The Pages
  * BYOK chat builds the same JSON with the same function, which is also the
  * anti-injection boundary: see health-core chat-context.ts (US-15 AC11).
@@ -249,25 +122,26 @@ export function buildSystemBlocks(
   // block (uncached), then per-user blocks. All four markers are 1-hour
   // (PROMPT_CACHE): in chat_timing only 170 of 456 turns (37%) came within
   // 5 minutes of the one before (router calls: 38 of 169, 22%; audit F9).
+  const docs = requireChatDocs();
   const blocks: SystemBlock[] = [
     {
       type: 'text',
-      text: SYSTEM_PROMPT_WITH_ALGORITHM,
+      text: docs.systemPrompt,
       cache_control: PROMPT_CACHE,
     },
     {
       type: 'text',
-      text: EVIDENCE_DOC,
+      text: docs.evidence,
       cache_control: PROMPT_CACHE,
     },
-    ...(PRODUCTS_BLOCK ? [{
+    ...(docs.productsBlock ? [{
       type: 'text' as const,
-      text: PRODUCTS_BLOCK,
+      text: docs.productsBlock,
       cache_control: PROMPT_CACHE,
     }] : []),
-    ...(KNOWLEDGE_OVERVIEW ? [{
+    ...(docs.knowledgeOverview ? [{
       type: 'text' as const,
-      text: KNOWLEDGE_OVERVIEW,
+      text: docs.knowledgeOverview,
       cache_control: PROMPT_CACHE,
     }] : []),
     ...(opts?.surfaceContext ? [{ type: 'text' as const, text: opts.surfaceContext }] : []),
@@ -286,7 +160,7 @@ export function buildSystemBlocks(
     });
   }
 
-  // US-59: the logged-in customer's subscriptions and the rules for proposing a
+  // US-59: the signed-in customer's subscriptions and the rules for proposing a
   // change (brand surface, while enabled). Per request and uncached, like orders.
   if (opts?.subscriptionBlock) {
     blocks.push({ type: 'text', text: opts.subscriptionBlock });
@@ -364,15 +238,10 @@ export function buildConversationMessages(
  * Exported so api.chat.ts and tests can reference the exact string.
  */
 export const FALLBACK_RESPONSE =
-  "Sorry — I'm having trouble responding right now. Please try again, or email brad@drstanfield.com if it keeps happening.";
+  "Sorry — I'm having trouble responding right now. Please try again, or email brad@microvitamin.com if it keeps happening.";
 
 /** The server's own lines, never the model's answer (US-15 AC42). */
 const ERROR_LINES = new Set([FALLBACK_RESPONSE, REFUSAL_RESPONSES.clinical, REFUSAL_RESPONSES.request]);
-
-export type ChatFailureMode = 'api-error' | 'empty-response' | 'refusal';
-
-/** Closed set for the Sentry `errorKind` tag. Derived from the error's shape, never its text. */
-export type ChatErrorKind = 'timeout' | 'http_5xx' | 'overloaded_529' | 'parse' | 'other';
 
 export function classifyChatError(err: unknown): ChatErrorKind {
   if (isNetworkOrTimeoutError(err)) return 'timeout';
@@ -384,42 +253,13 @@ export function classifyChatError(err: unknown): ChatErrorKind {
   return 'other';
 }
 
-export interface ChatCompletionResult {
-  content: string;
-  usage: AnthropicUsage;
-  /** True when the LLM call failed or returned empty and we substituted the fallback message. */
-  isFallback: boolean;
-  /** True when the model declined: content is a REFUSAL_RESPONSES line. Not a fallback. */
-  isRefusal?: boolean;
-  refusalCategory?: RefusalCategory;
-  /** The API's stop_reason; absent when the call failed. */
-  stopReason?: string;
-  /** Set on a fallback, and 'refusal' on a refusal. */
-  failureMode?: ChatFailureMode;
-  /** Error detail for the conversation failure record; never sent to Sentry. */
-  errorDetail?: string;
-  /** Sentry grouping key for api-error fallbacks; the only error-derived value that leaves the process. */
-  errorKind?: ChatErrorKind;
-  /** Form edits the model proposed via tool_use (additive — empty on normal turns). */
-  proposedEdits?: ProposedEdit[];
-  /** Set when the turn ran run_roadmap (US-15 AC33): how many stated values it used and rejected. Counts only, never a value. */
-  roadmapRun?: RoadmapRoundCounts;
-  /** Set when the turn made a second call (a run_roadmap round, or a value asked about for its unit, US-67 AC2). */
-  toolRound?: true;
-  /** A subscription change the model proposed (US-59); the route turns it into a confirm card or drops it. */
-  subscriptionProposal?: SubscriptionProposal;
-}
-
 /** Shown when the model proposed a subscription change with no prose; the card carries the detail (US-59). */
 export const SUBSCRIPTION_TOOL_ONLY_ACK = 'Here is the change for you to confirm.';
-
-/** What the web chat streams: the model's deltas, and a status line between a tool round's two calls. */
-export type ChatStreamEvent = AnthropicStreamEvent | { type: 'status'; text: string };
 
 /** Shown while the second call of a run_roadmap round runs (US-15 AC33). The widget clears the text streamed before any status line (AC38), so the first call's preamble goes. */
 export const ROADMAP_STATUS = 'Running your numbers through the roadmap';
 
-const addUsage = (a: AnthropicUsage, b: AnthropicUsage): AnthropicUsage => ({
+export const addUsage = (a: AnthropicUsage, b: AnthropicUsage): AnthropicUsage => ({
   inputTokens: a.inputTokens + b.inputTokens,
   outputTokens: a.outputTokens + b.outputTokens,
   cacheCreationTokens: a.cacheCreationTokens + b.cacheCreationTokens,
@@ -458,7 +298,7 @@ const subscriptionToolResult: ToolResultFor = (b, blocks) => {
  * the first call's usage and the round's counts.
  *
  * `opts.subscriptionTool` (US-59): the propose-only subscription tool, sent on
- * every brand-surface turn while subscription actions are enabled, logged in or
+ * every brand-surface turn while subscription actions are enabled, signed in or
  * not, so that surface keeps one cached prefix shape. In a run_roadmap round its
  * call gets its own tool_result, and the proposal is read from both calls' blocks.
  *
@@ -474,16 +314,16 @@ export async function getChatCompletion(
   systemBlocks: SystemBlock[],
   messages: ChatTurnMessage[],
   canApplyEdits: boolean,
-  onEvent?: (event: ChatStreamEvent) => void,
-  opts?: { subscriptionTool?: boolean; guestInputs?: unknown; profileEdits?: boolean; app?: boolean },
+  onEvent: ((event: ChatStreamEvent) => void) | undefined,
+  opts: { purpose: ChatPurpose; subscriptionTool?: boolean; guestInputs?: unknown; profileEdits?: boolean; app?: boolean; model?: string },
 ): Promise<ChatCompletionResult> {
-  // Backstop for any caller that skipped its own guard (US-15 AC65).
-  if (CHAT_PROMPT.kind === 'missing') throw new Error('Chat system prompt missing; no model call');
+  requireChatDocs(); // backstop for blocks built without the docs (US-15 AC65)
   const profileEdits = opts?.profileEdits === true;
   const app = opts?.app === true;
   const tools = [...(canApplyEdits ? chatToolsFor(messages, profileEdits, app) : []), ...(opts?.subscriptionTool ? [PROPOSE_SUBSCRIPTION_CHANGE_TOOL] : [])];
+  const model = opts.model ?? CHAT_MODEL;
   const body = {
-    ...modelParams(CHAT_MODEL, CHAT_MAX_TOKENS, CHAT_EFFORT),
+    ...modelParams(model, CHAT_MAX_TOKENS, CHAT_EFFORT),
     system: systemBlocks,
     ...(tools.length ? { tools } : {}),
   };
@@ -493,7 +333,7 @@ export async function getChatCompletion(
   let calls = 0;
   const send = async (fields: { messages: ChatTurnMessage[]; tool_choice?: { type: 'none' } }) => {
     if (++calls > 1) roadmapRun = { ...roadmapRun, toolRound: true };
-    const reply = onEvent ? await streamAnthropicWithUsage({ ...body, ...fields }, onEvent) : await callAnthropicWithUsage({ ...body, ...fields });
+    const reply = onEvent ? await streamAnthropicWithUsage({ ...body, ...fields }, onEvent, opts.purpose) : await callAnthropicWithUsage({ ...body, ...fields }, opts.purpose);
     usage = addUsage(usage, reply.usage);
     return reply;
   };
@@ -511,7 +351,7 @@ export async function getChatCompletion(
       const refusalCategory = result.refusalCategory ?? 'other';
       return {
         content: refusalLine(refusalCategory),
-        usage,
+        usage, model,
         isFallback: false,
         isRefusal: true,
         refusalCategory,
@@ -534,7 +374,7 @@ export async function getChatCompletion(
       if (proposedEdits.length > 0 || refused > 0) {
         return {
           content: toolOnlyAck(proposedEdits, app, refused),
-          usage,
+          usage, model,
           isFallback: false,
           stopReason,
           ...(proposedEdits.length > 0 ? { proposedEdits } : {}),
@@ -543,11 +383,11 @@ export async function getChatCompletion(
         };
       }
       if (subscriptionProposal) {
-        return { content: SUBSCRIPTION_TOOL_ONLY_ACK, usage, isFallback: false, stopReason, subscriptionProposal, ...roadmapRun };
+        return { content: SUBSCRIPTION_TOOL_ONLY_ACK, usage, model, isFallback: false, stopReason, subscriptionProposal, ...roadmapRun };
       }
       return {
         content: FALLBACK_RESPONSE,
-        usage,
+        usage, model,
         isFallback: true,
         stopReason,
         failureMode: 'empty-response',
@@ -556,7 +396,7 @@ export async function getChatCompletion(
     }
     return {
       content: result.content,
-      usage,
+      usage, model,
       isFallback: false,
       stopReason,
       ...(proposedEdits.length > 0 ? { proposedEdits } : {}),
@@ -572,7 +412,7 @@ export async function getChatCompletion(
       content: FALLBACK_RESPONSE,
       // The failed call's usage is unknown, so it counts zero; a first call that
       // returned before a failed second one keeps its usage and its round.
-      usage,
+      usage, model,
       isFallback: true,
       failureMode: 'api-error',
       errorDetail,
@@ -619,10 +459,6 @@ export function reportChatFallback(params: {
     Sentry.captureMessage('Chat: main-LLM fallback (empty-response)', { level: 'warning', tags, extra });
   }
 }
-
-// ---------------------------------------------------------------------------
-// Prompt cache warmup
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Conversation title generation

@@ -893,12 +893,12 @@ describe('US-21 AC4: the prompt suggests the lab catalogue keys, and only those'
       expect(block(prompt)).toEqual([
         '  Renal & electrolytes: sodium, potassium, chloride, bicarbonate, urea, urate, urine_acr, urine_creatinine, urine_pcr, cystatin_c, egfr, egfr_cystatin, egfr_combined, anion_gap, osmolality_serum',
         '  Liver: alt, ast, ggt, alp, bilirubin_total, bilirubin_direct, ldh, albumin, total_protein, globulin, bilirubin_indirect, lipase, amylase',
-        '  Blood count: haemoglobin, haematocrit, rbc, wbc, platelets, neutrophils, lymphocytes, monocytes, eosinophils, basophils, mcv, mch, mchc, rdw, rdw_sd, mpv, immature_granulocytes, reticulocytes, nrbc, d_dimer, fibrinogen',
+        '  Blood count: haemoglobin, haematocrit, rbc, wbc, platelets, neutrophils, lymphocytes, monocytes, eosinophils, basophils, mcv, mch, mchc, rdw, rdw_sd, mpv, immature_granulocytes, reticulocytes, nrbc, neutrophils_pct, lymphocytes_pct, monocytes_pct, eosinophils_pct, basophils_pct, immature_granulocytes_pct, reticulocytes_pct, nrbc_per_100_wbc, d_dimer, fibrinogen',
         '  Thyroid: tsh, ft4, ft3, anti_tpo, total_t4, total_t3, reverse_t3, t3_uptake, thyroglobulin, anti_tg, trab',
         '  Hormones: testosterone_total, free_testosterone, free_testosterone_calculated, shbg, estradiol, prolactin, cortisol_am, cortisol_random, cortisol_pm, psa_free, lh, fsh, progesterone, dhea_s, igf1, pth, amh, bioavailable_testosterone, psa_free_percent, estrone, androstenedione, oh_progesterone_17, dht, acth, gh, hcg',
         '  Vitamins & minerals: vitamin_d, vitamin_b12, b12_active, folate, ferritin, iron, tibc, transferrin, transferrin_sat, magnesium, calcium_corrected, calcium_total, phosphate, zinc, red_cell_folate, calcium_ionised, uibc, stfr, copper, caeruloplasmin, selenium, omega3_index, vitamin_a, vitamin_e, vitamin_c, vitamin_b6, vitamin_b1, mma',
         '  Inflammation: crp, esr, procalcitonin, ige, rf, anti_ccp, total_iga, ttg_iga',
-        '  Metabolic: glucose, glucose_random, insulin, apoa1, homocysteine, ck, nt_probnp, bnp, troponin_t, troponin_i, c_peptide, eag, vldl, lactate, fructosamine',
+        '  Metabolic: glucose, glucose_random, insulin, apoa1, homocysteine, ck, nt_probnp, bnp, troponin_t, troponin_i, c_peptide, eag, cholesterol_hdl_ratio, vldl, lactate, fructosamine',
         '  Any other test: use the best descriptive snake_case name.',
       ]);
     });
@@ -1261,12 +1261,12 @@ describe('US-12 AC19: a value not saved is named, with why', () => {
     expect(unreadLines({ droppedValueCount: 5, unreadValues: [
       { name: 'hdl', reason: 'unreadable' }, { name: 'crp', reason: 'unreadable' }, { name: 'lpa', reason: 'unreadable' }, { name: 'hdl', reason: 'unreadable' },
     ] })).toEqual({ lines: [
-      { label: 'HDL Cholesterol, CRP, Lp(a)', reason: 'could not be read' },
+      { label: 'HDL cholesterol, CRP, Lp(a)', reason: 'could not be read' },
     ], otherCount: 1 });
     expect(unreadLines({})).toEqual({ lines: [], otherCount: 0 });
     // US-12 AC20: a server from before it still sends `limit` on the wire; it reads as unreadable, never a throw.
     const olderServer = JSON.parse('{"droppedValueCount":1,"unreadValues":[{"name":"hdl","reason":"limit"}]}');
-    expect(unreadLines(olderServer).lines).toEqual([{ label: 'HDL Cholesterol', reason: 'could not be read' }]);
+    expect(unreadLines(olderServer).lines).toEqual([{ label: 'HDL cholesterol', reason: 'could not be read' }]);
   });
 
   it('unreadLines: one test under two reasons, or refused and unread at once, is one line, so no two lines share a label', () => {
@@ -1277,7 +1277,7 @@ describe('US-12 AC19: a value not saved is named, with why', () => {
     });
     expect(lines).toEqual([
       { label: 'Creatinine', reason: 'This unit is usually a urine result; could not be read' },
-      { label: 'HDL Cholesterol', reason: 'could not be read' },
+      { label: 'HDL cholesterol', reason: 'could not be read' },
     ]);
     expect(new Set(lines.map(l => l.label)).size).toBe(lines.length);
   });

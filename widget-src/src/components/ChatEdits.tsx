@@ -7,8 +7,11 @@ import { createPortal } from 'react-dom';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import type { ApiMedication } from '@roadmap/health-core/mappings';
 import { FIELD_TO_METRIC } from '@roadmap/health-core/mappings';
-import { toCanonicalValue, formatHeightDisplay, type MetricType, type UnitSystem } from '@roadmap/health-core/units';
-import { VITALS_INPUT_FIELDS, chatMedicationChange, unsavedProfile, type ChatMedicationRow, type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit } from '@roadmap/health-core/chat-edits';
+import { toCanonicalValue, type MetricType, type UnitSystem } from '@roadmap/health-core/units';
+import { formatHeightDisplay } from '@roadmap/health-core/units-display';
+import { sexLabel } from '@roadmap/health-core/input-form';
+import { VITALS_INPUT_FIELDS, type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit } from '@roadmap/health-core/chat-edits';
+import { chatMedicationChange, unsavedProfile, type ChatMedicationRow } from '@roadmap/health-core/chat-edits-apply';
 import { ERASE_IN_PROGRESS, RECORD_CHANGED_SINCE_ASKED } from '@roadmap/health-core/erase';
 import { askedUnder, getEraseIdentity, loadLatestMeasurementsSync, holdsUnreadableMedication, stillShown } from '../lib/roadmap-data';
 import type { ChatEditTarget } from '../hooks/useChatState';
@@ -43,8 +46,6 @@ export function routeVitalsEdit(matrixMounted: boolean): 'matrix' | 'field' {
 const profileFields = (p: ProposedProfileEdit) =>
   [...(p.sex ? ['sex' as const] : []), ...(p.heightCm !== null ? ['heightCm' as const] : [])];
 
-const sexLabel = (sex: 'male' | 'female') => (sex === 'male' ? 'Male' : 'Female');
-
 interface ChatEditsDeps {
   medications: ApiMedication[];
   inputs: Partial<HealthInputs>;
@@ -64,7 +65,7 @@ interface ChatEditsDeps {
   showForm: () => void;
   /** ...and shows the field the chat filled. */
   reveal: (cell: { field: string; grid: boolean }) => void;
-  /** The chat's weight, to the box or the grid: the onboarding's answer while the record's weight step is open (US-62 AC31a). */
+  /** The chat's weight, to the box or the grid: the onboarding's answer while the record's weight step is open and the box holds no plausible typed weight, or while the landing waits on a typed weight (US-62 AC31a, H53). */
   chatWeight: () => void;
   /** The whole form, with the vitals grid, is open (US-62 AC13). */
   fullForm: boolean;

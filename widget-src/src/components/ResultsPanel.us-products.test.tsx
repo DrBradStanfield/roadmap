@@ -14,7 +14,7 @@ import { calculateHealthResults } from '@roadmap/health-core/calculations';
 import { US_SUPPLEMENT_DESCRIPTIONS } from '@roadmap/health-core/suggestions';
 import { US_SUPPLEMENT_REFERENCES } from '@roadmap/health-core/evidence';
 import { US_OWNERSHIP_LINE, US_PRODUCT_LINES, type UsPlanSection } from '@roadmap/health-core/us-products';
-import { resolveMarketCountry } from '../lib/market-country';
+import { resolveMarketCountry } from '../lib/host-page';
 import { cascaded, parseRules, STYLES } from '../testing/css-cascade';
 
 const mocks = vi.hoisted(() => ({
@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../lib/roadmap-data', () => ({
   getReportHtml: vi.fn(), sendGuestReport: vi.fn(), getReportEmailCaptured: () => false, markReportEmailCaptured: vi.fn(), getShownErase: () => 'erase-1',
 }));
-vi.mock('../lib/server-api', () => ({ trackABConversion: vi.fn(), trackProductEvent: mocks.trackProductEvent }));
+vi.mock('../lib/server-api', () => ({ trackProductEvent: mocks.trackProductEvent }));
 vi.mock('../lib/build-flags', () => ({ get SHOPIFY_SURFACE() { return mocks.shopify.value; }, LOCAL_FIRST: true }));
 vi.mock('../lib/market-country', async (original) => ({
   ...await original<typeof import('../lib/market-country')>(),

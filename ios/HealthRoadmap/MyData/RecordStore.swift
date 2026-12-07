@@ -12,7 +12,7 @@ import Observation
 @Observable
 final class RecordStore {
     enum ApplyResult: Equatable, Sendable {
-        /// `healthRecords`: what a Health Records batch did when it changed the record (US-72).
+        /// `healthRecords`: what a Health Records batch did, whether or not it changed the record (US-72, AC18).
         case saved(healthRecords: HealthRecordCounts? = nil)
         /// Nothing changed. `existingId` names the row that already holds that day.
         case refused(message: String, existingId: String?)
@@ -34,8 +34,9 @@ final class RecordStore {
     /// Told after each edit: in the cloud, that a save is on its way; on the
     /// phone, that the file moved (CloudSync marks it for the cloud then).
     var onEdit: (() -> Void)?
-    /// Moves each time "Delete all my data" erases the record here (US-25 AC16),
-    /// so a view holding health data outside the record, the open chat, drops it.
+    /// Moves each time an erase reaches the record: "Delete all my data" here (US-25 AC16), or one
+    /// taken in from another device or a switch to a record at another erase (`land`, S70, S63).
+    /// A view holding health data outside the record, the open chat, drops it.
     private(set) var erasures = 0 { didSet { forgetCharts() } }
     /// The erase count the drawn screen shows: behind `erasures` when an erase's draw failed, so
     /// its rows predate the erase (a failed metric read's words, S25). Caught up only by a record
@@ -91,6 +92,7 @@ final class RecordStore {
     @ObservationIgnored private var shownOrder = 0
     /// The stamp on the record actually drawn; nil for one with none (the phone's file).
     @ObservationIgnored private var drawnOrder: Int?
+    @ObservationIgnored private var countedErases: Set<String?> = []  // each erase `land` counted (Codex R1)
 
     /// What `draw` did. `held`: landed with no drawing (an erase, `holdUndrawn`).
     /// `stale`: refused only because a record the engine stamped later is drawn.
@@ -103,15 +105,6 @@ final class RecordStore {
     /// entry waits (AC17e).
     var unitSwitches = 0
 
-    struct Stamp: Equatable {
-        let revision: Int
-        let draws: Int?
-    }
-
-    struct KeptHistory {
-        let stamp: Stamp
-        let chart: ChartData
-    }
     var histories: [String: KeptHistory] = [:]
     /// A history the engine is reading, for the stamp it was asked at.
     @ObservationIgnored var reading: [String: (stamp: Stamp, task: Task<ChartData?, Never>)] = [:]
@@ -170,7 +163,7 @@ final class RecordStore {
         return task
     }
 
-    /// My data and the plan, from one engine call, together. A downloaded engine on trial
+    /// My health's rows and the plan, from one engine call, together. A downloaded engine on trial
     /// is proven once it has drawn the user's own record and planned it (a plan, or
     /// health-core's PlanError), never when the plan threw: the failure the trial exists
     /// to catch (US-25 AC18, review R5).
@@ -189,8 +182,10 @@ final class RecordStore {
 
     /// The one door to `source`: the event's transition, then what it shows, in one synchronous
     /// step. Assigns only on change, so CloudSync's link after every send moves nothing it need not.
+    /// `erased`: an erase the caller saw move (`draw(_ view:)`), counted once it shows.
     @discardableResult
-    private func land(_ event: Source.Event, record: String? = nil, drawn: HealthEngine.Drawn? = nil, problem: RecordProblem? = nil) -> Source.Effect {
+    private func land(_ event: Source.Event, record: String? = nil, drawn: HealthEngine.Drawn? = nil, problem: RecordProblem? = nil, erased: Bool = false) -> Source.Effect {
+        let before = mark
         let (next, effect) = Source.transition(source, event)
         if next != source { source = next }
         switch effect {
@@ -206,6 +201,10 @@ final class RecordStore {
             self.problem = problem
         case .none, .drop: break
         }
+        if before.erased(by: mark) || (erased && effect == .show) {  // landed, on evidence (S70, S63, H200)
+            (erasures, screenErasures) = (erasures + 1, erasures + 1)
+            countedErases.insert(cloudErase)
+        }
         return effect
     }
 
@@ -217,15 +216,21 @@ final class RecordStore {
 
     /// `choices`: the per-test units to draw it in, published with it (nil: those in force).
     /// Not drawn: nothing on screen moved, the units included.
-    /// `holdUndrawn`: one the engine cannot draw is held all the same, with no drawing (showErased).
+    /// `holdUndrawn`: one the engine cannot draw is held all the same, with no drawing (showErased), as is
+    /// the shown session's own record at another erase: never the pre-erase record shown (S63, AC16f). So is
+    /// another session's (handOver's) at another eraseEpoch than the one drawn, both known (H200): counted by `land`.
     @discardableResult
     func draw(_ view: HealthEngine.CloudView, in choices: UnitChoices? = nil, holdUndrawn: Bool = false) async -> DrawResult {
-        await draw(view.record, order: view.order, as: .cloudShown(erase: view.erase, session: view.session), in: choices, holdUndrawn: holdUndrawn)
+        let drawnEpoch = mark.epoch
+        let moved = view.session != source.session && view.eraseEpoch != nil && drawnEpoch != nil && view.eraseEpoch != drawnEpoch
+        return await draw(view.record, order: view.order, as: .cloudShown(erase: view.erase, session: view.session), in: choices,
+                          holdUndrawn: holdUndrawn || moved || (view.session == source.session && view.erase != source.erase), erased: moved)
     }
 
     /// A cloud record onto the screen: `event` says whether the session sent it or an edit made it.
+    /// `erased`: the caller saw the erase move, which a record held undrawn cannot show `land` (H200).
     @discardableResult
-    func draw(_ record: String, order: Int?, as event: Source.Event, in choices: UnitChoices? = nil, holdUndrawn: Bool = false) async -> DrawResult {
+    func draw(_ record: String, order: Int?, as event: Source.Event, in choices: UnitChoices? = nil, holdUndrawn: Bool = false, erased: Bool = false) async -> DrawResult {
         // One the engine handed over before the record now shown is stale: the screen
         // keeps the newer one (a re-read that crossed an edit). Stale against the record
         // drawn, not one only handed over, whose own draw may have failed. The stamp moves
@@ -233,7 +238,7 @@ final class RecordStore {
         if let order, order <= shownOrder { return drawnOrder.map { order <= $0 } == true ? .stale : .failed }
         let choices = choices ?? unitChoices
         let shown = try? await engine.screen(recordJSON: record, now: .now, deviceId: deviceId, units: choices.json)
-        guard shown != nil || holdUndrawn, land(event, record: record, drawn: shown) == .show else { return .failed }
+        guard shown != nil || holdUndrawn, land(event, record: record, drawn: shown, erased: erased) == .show else { return .failed }
         if let order { (shownOrder, drawnOrder) = (order, order) }
         publish(choices)
         return shown == nil ? .held : .drawn
@@ -258,23 +263,16 @@ final class RecordStore {
     /// screening due dates, and minor status, which turns at midday UTC, not local midnight,
     /// so no calendar-day check can stand in). Called each time the app becomes active and at
     /// midnight while it is; a draw takes about a millisecond. In line with every change
-    /// (`chain`); nothing when no record is drawn.
+    /// (`chain`); nothing when no record is drawn or held. An erase held with no drawing is drawn
+    /// here once the engine can (lead S45): it then reads and takes edits; one predating an erase is not.
     @discardableResult
     func redraw(now: Date = .now) -> Task<Void, Never> {
         chain {
-            guard self.drawn != nil,
+            guard self.drawn != nil || self.hold == .heldUndrawn,
                   let shown = try? await self.engine.screen(recordJSON: self.recordJSON, now: now, deviceId: self.deviceId, units: self.unitChoices.json)
             else { return }
             self.display(shown)
         }
-    }
-
-    /// The App Store storefront's country (US-61, `AppStoreCountry`): a change draws the
-    /// record again, so the plan's supplement cards gain or lose Dr Brad's products.
-    func follow(storefrontIsUS isUS: Bool) async {
-        guard await engine.storefrontIsUS != isUS else { return }
-        await engine.useStorefront(isUS: isUS)
-        await redraw().value
     }
 
     // MARK: Erase (US-25 AC16)
@@ -311,9 +309,10 @@ final class RecordStore {
                 // the pre-erase file opens again and merges the erase in, whose higher
                 // eraseEpoch wins (US-09 AC23).
                 let shown = try await self.engine.drawAndWrite(result.record, units: UnitChoices().json, to: self.file, marking: self.source.link?.pending, deviceId: self.deviceId)
+                let counted = self.erasures
                 let drawnErase = self.land(.phoneWritten, record: result.record, drawn: shown) == .show
                 self.publish(UnitChoices())
-                self.erasures += 1
+                if self.erasures == counted { self.erasures += 1 }  // once, if land has not counted it
                 if drawnErase { self.screenErasures = self.erasures }
                 self.onEdit?()
                 return .erased(chatErased: chatErased)
@@ -326,14 +325,15 @@ final class RecordStore {
     /// The cloud record, erased by the engine's session: shown like any record it sends. The store
     /// holds it even when the engine cannot draw it, with no drawing, so nothing that reads the
     /// store's record or rows reads the one it replaced. Only a stale one is dropped: a record
-    /// the engine stamped after it is drawn, which holds the erase (`DrawResult`). Always counted (AC16g).
+    /// the engine stamped after it is drawn, which holds the erase (`DrawResult`). Always counted, once (AC16g).
     @discardableResult
     func showErased(_ view: HealthEngine.CloudView?, stillShown: @escaping @MainActor () -> Bool = { true }) -> Task<Void, Never> {
         chain {
             // A fresh start: no per-test choice, published only with the erase held (adversary R4).
-            // Stale: the record drawn was stamped after the erase, so it holds it (owner's ruling b).
+            // Counted unless `land` counted its erase (`countedErases`): the record shown then holds it. No view still counts (AC16g).
+            let counted = self.erasures
             let shown = await self.drawErased(view, stillShown: stillShown())
-            self.erasures += 1
+            if self.erasures == counted, !(view.map { self.countedErases.contains($0.erase) } ?? false) { self.erasures += 1 }
             if shown != .failed { self.screenErasures = self.erasures }
         }
     }
@@ -395,8 +395,11 @@ final class RecordStore {
         }
         // An erase held with no drawing (showErased) takes no edit until it is drawn: an Apple Health
         // pass that cannot see the erase without a drawing adds nothing to it (US-25 AC16f).
-        // A record an erase replaced, its draw failed, takes none either (lead S52).
-        if predatesErase || (drawn == nil && problem == nil) { return .refused(message: Self.recordChanged, existingId: nil) }
+        // A record an erase replaced, its draw failed, takes none either (lead S52), nor one not yet loaded.
+        switch hold {
+        case .predatesErase, .heldUndrawn, .empty: return .refused(message: Self.recordChanged, existingId: nil)
+        case .readable, .unreadable: break
+        }
         if let erase = seen.erase { return await applyInCloud(edit, erase: erase, seen: seen) }
         if let problem { return .refused(message: problem.words, existingId: nil) }
         // A number read in units the record no longer has, as the cloud session refuses it
@@ -412,14 +415,12 @@ final class RecordStore {
             // The master switch clears every choice, published only with the record it
             // changed: a failed write keeps both as they were (Codex R1).
             let choices = Self.clearsChoices(edit) ? UnitChoices() : unitChoices
-            // One engine call: the edit, My data and the atomic write, off the main thread.
+            // One engine call: the edit, My health and the atomic write, off the main thread.
             let answer = try await engine.applyOnPhone(edit, to: recordJSON, units: seen.choices, shownIn: choices.json, file: file, marking: source.link?.pending, deviceId: deviceId)
             switch answer {
-            case .refused(let outcome):
-                return .refused(message: outcome.message ?? "That could not be saved.", existingId: outcome.existingId)
             // An edit that changed nothing (an Apple Health batch with nothing new) writes nothing.
-            case .unchanged:
-                return .saved()
+            case .unchanged(let counts):
+                return .saved(healthRecords: counts)
             case .saved(let next, let shown, let counts):
                 land(.phoneWritten, record: next, drawn: shown)
                 publish(choices)
@@ -427,7 +428,7 @@ final class RecordStore {
                 return .saved(healthRecords: counts)
             }
         } catch {
-            return .refused(message: error.localizedDescription, existingId: nil)
+            return ApplyResult(refusal: error)
         }
     }
 
@@ -437,13 +438,13 @@ final class RecordStore {
             let (outcome, order) = try await engine.cloudEdit(edit, erase: erase, units: seen.units, now: .now, choices: seen.choices, lpaUnit: seen.lpaUnit)
             return await shown(outcome, order: order, of: edit)
         } catch {
-            return .refused(message: error.localizedDescription, existingId: nil)
+            return ApplyResult(refusal: error)
         }
     }
 
     /// A document save's record, onto the phone's file: written only over the record the
     /// save began from (`before`), never over an edit made while it ran. False when refused.
-    /// Runs inside a chained change (saveDocument); never chain it, or it waits on itself.
+    /// Runs inside a chained change (saveUpload); never chain it, or it waits on itself.
     func commitPhoneDocument(_ next: String, over before: String) async throws -> Bool {
         guard cloudErase == nil, recordJSON == before else { return false }
         if next != recordJSON {

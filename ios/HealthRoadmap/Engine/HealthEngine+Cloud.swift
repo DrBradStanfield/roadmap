@@ -13,6 +13,8 @@ extension HealthEngine {
         let session: Int
         /// The engine's stamp, set in Swift (`stamp`): one stamped earlier is older.
         var order: Int? = nil
+        /// The record's own meta.eraseEpoch (lead H200); nil from an engine before it: no evidence, no hold.
+        var eraseEpoch: Int? = nil
     }
 
     /// What a cloud session reports through the `notify` native (declared in
@@ -51,15 +53,16 @@ extension HealthEngine {
     func stamp() -> Int { natives.stamp() }
 
     /// A door's answer as text, stamped as it resolves on the engine's queue, not when
-    /// Swift's continuation runs: news sent after it is stamped later.
-    var stamped: (JSValue) -> (String, Int) {
-        { [natives] answer in (answer.isUndefined ? "" : answer.toString(), natives.stamp()) }
+    /// Swift's continuation runs: news sent after it is stamped later. An answer that is not
+    /// text throws, as `call`'s does (US-25 AC52).
+    var stamped: (JSValue) throws -> (String, Int) {
+        { [natives] answer in (try HealthEngine.text(answer), natives.stamp()) }
     }
 
     /// Open the cloud record. `firstConnect` merges the phone's record up first.
     /// `mergePhone`: the phone took edits while an earlier open ran, so the session
     /// merges the phone's file in whatever its marker says.
-    /// Throws `EngineError.callFailed` whose text is the failure's JSON (`SyncProblem`).
+    /// A cloud that cannot be read throws `EngineError.cloud` with its reason (`SyncProblem`, US-25 AC52).
     func cloudOpen(provider: CloudProvider, deviceId: String, firstConnect: Bool, mergePhone: Bool = false) async throws -> CloudView {
         let (json, order) = try await doorCloudOpen(provider: provider.rawValue, deviceId: deviceId, firstConnect: firstConnect, mergePhone: mergePhone, read: stamped)
         var view = try JSONDecoder().decode(CloudView.self, from: Data(json.utf8))
@@ -67,7 +70,7 @@ extension HealthEngine {
         return view
     }
 
-    /// One My data edit through the open session, checked against the erase and the
+    /// One My health edit through the open session, checked against the erase and the
     /// units the screen showed when the edit began (a sheet's opening).
     /// `choices`: the per-test units the sheet showed (US-25 AC17e), as JSON.
     /// `order`: the engine's stamp, taken as it answers (`stamp`).
@@ -75,21 +78,6 @@ extension HealthEngine {
         let editJSON = String(decoding: try JSONEncoder().encode(edit), as: UTF8.self)
         let outcome = try doorCloudEdit(editJson: editJSON, erase: erase, shownUnits: units, nowIso: now.formatted(Self.iso), unitsJson: choices, shownLpaUnit: lpaUnit)
         return (outcome, stamp())
-    }
-
-    /// A lab report's ticked values through the open session, and what saving them did:
-    /// one engine door takes the summary against the session's working copy and runs
-    /// the import on it in the same step (cloud.ts `cloudLabImport`), so a value another
-    /// device brought in is never counted as saved (US-52 AC8).
-    func cloudLabImport(extractionJSON: String, refs: [String], reportDay: String, erase: String, units: String, now: Date, choices: String) throws -> (outcome: EditOutcome, order: Int, summary: LabSaveSummary?) {
-        let refsJSON = String(decoding: try JSONEncoder().encode(refs), as: UTF8.self)
-        let json = try doorCloudLabImport(extractionJson: extractionJSON, refsJson: refsJSON, reportDay: reportDay, erase: erase, shownUnits: units, nowIso: now.formatted(Self.iso), unitsJson: choices)
-        let outcome = try JSONDecoder().decode(EditOutcome.self, from: Data(json.utf8))
-        return (outcome, stamp(), try JSONDecoder().decode(Summarised.self, from: Data(json.utf8)).summary)
-    }
-
-    private struct Summarised: Decodable {
-        let summary: LabSaveSummary?
     }
 
     /// The app came to the foreground: re-read, and retry a refused save.
@@ -120,5 +108,20 @@ extension HealthEngine {
     @discardableResult
     func cloudClose(copyDown: Bool) async throws -> CloudClose {
         CloudClose(rawValue: try await doorCloudClose(copyDown: copyDown)) ?? .unreachable
+    }
+
+    /// What `cloudEraseHeld` (which flushes first) says of an erase made here (US-25 AC16i, AC35):
+    /// `notHeld` ('none'), nothing unsent; `transient`, unsent over a failure that may pass;
+    /// `definite`, the provider refused it and none of it reached the cloud; `unknown`, it may have;
+    /// `expired`, unsent for 24 hours. Not `none`, which an optional of it would shadow.
+    enum EraseHeld: String {
+        case notHeld = "none"
+        case transient, definite, unknown, expired
+    }
+
+    /// The door's answer. Nil for a word this build does not know and for an engine without the
+    /// door (optionalCall's nil): Disconnect runs as before.
+    func eraseHeld() async throws -> EraseHeld? {
+        EraseHeld(rawValue: try await doorCloudEraseHeld() ?? "")
     }
 }

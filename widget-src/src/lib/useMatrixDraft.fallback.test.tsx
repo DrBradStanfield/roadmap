@@ -48,7 +48,7 @@ async function vitals() {
   }];
   const onSave = vi.fn(async () => new Map());
   const view = render(<StartingInfoVitals vitalsHistory={history} unitSystem="si"
-    onSave={onSave} onDraftValue={() => {}} formStage={3} plan={null}
+    onSave={onSave} formStage={3} plan={null}
     unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
   const row = Array.from(view.container.querySelectorAll<HTMLElement>('.bt-row'))
     .find(r => r.querySelector('.bt-name-label')?.textContent === 'Weight')!;
@@ -68,7 +68,7 @@ describe('US-11 AC6: a matrix mounted before the record opens', () => {
 
     await open();
     const waist = Array.from(m.view.container.querySelectorAll<HTMLElement>('.bt-row'))
-      .find(r => r.querySelector('.bt-name-label')?.textContent === 'Waist Circumference')!
+      .find(r => r.querySelector('.bt-name-label')?.textContent === 'Waist')!
       .querySelector<HTMLElement>('.bt-cell-draft')!.querySelector('input')!;
     fireEvent.change(waist, { target: { value: '90' } });
     expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).draft.values).toEqual({ weight: '80', waist: '90' });

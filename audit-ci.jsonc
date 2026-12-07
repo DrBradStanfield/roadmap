@@ -2,7 +2,7 @@
   // CI dependency-audit gate (replaces `npm audit --production --audit-level=high`).
   // Fails on NEW high/critical advisories in production deps. An advisory with no
   // non-breaking fix may be allowlisted below, but only WITH a documented reason and
-  // a removal trigger. The list is empty today.
+  // a removal trigger.
   //
   // Emptied 2026-10-14: audit-ci reported all six entries stale ("Consider not
   // allowlisting"). The five react-router advisories (GHSA-wrjc-x8rr-h8h6,
@@ -16,5 +16,7 @@
   "$schema": "https://github.com/IBM/audit-ci/raw/main/docs/schema.json",
   "high": true,
   "skip-dev": true,
+  // Emptied 2026-12-07: the picomatch entry added 2026-11-18 was stale (audit-ci said
+  // "Consider not allowlisting"); the audit passes without it.
   "allowlist": []
 }

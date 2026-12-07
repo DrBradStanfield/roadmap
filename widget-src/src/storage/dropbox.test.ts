@@ -106,10 +106,6 @@ class DeletedFileAdapter implements StorageAdapter {
   /** Set while the caller still believes the (now deleted) file is at this rev. */
   constructor(private staleVersion: string | null) {}
 
-  async connect(): Promise<void> {}
-  isConnected(): boolean { return true; }
-  async disconnect(): Promise<void> {}
-
   async read(): Promise<ReadResult> {
     // First read hands out the stale rev the caller is about to write against;
     // the file itself is already deleted, so there is no body. Afterwards the

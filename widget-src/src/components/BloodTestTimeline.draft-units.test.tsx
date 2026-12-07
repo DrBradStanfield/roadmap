@@ -64,7 +64,7 @@ function page(rows: ApiMeasurement[] = [], start?: UnitSystem, mountedIn: UnitSy
       <>
         <BloodTestTimeline bloodTestHistory={rows} unitSystem={system} unitOverrides={overrides} onToggleFieldUnit={toggle}
           startUnitOf={start && (() => start)} onUnitSwitch={onUnitSwitch}
-          onSaveBatch={onSaveBatch} onDraftValue={() => {}} isSaving={false} grading={{}} hasApiResponse prefillRef={prefillRef}/>
+          onSaveBatch={onSaveBatch} isSaving={false} grading={{}} hasApiResponse prefillRef={prefillRef}/>
         <button type="button" data-unit-control="all" onClick={() => {
           for (const listener of switches) listener(system, other(system));
           setSystem(other(system)); setOverrides({});
@@ -77,11 +77,11 @@ function page(rows: ApiMeasurement[] = [], start?: UnitSystem, mountedIn: UnitSy
   const row = (label: string) => Array.from(view.container.querySelectorAll('.bt-row'))
     .find((r) => r.querySelector('.bt-name-label')?.textContent === label) as HTMLElement;
   const cell = (label: string, sel = '.bt-cell-draft input') => row(label).querySelector(sel) as HTMLInputElement;
-  const ldl = () => cell('LDL Cholesterol');
+  const ldl = () => cell('LDL cholesterol');
   /** A mouse click: the press, the release, the click. */
   const click = (el: HTMLElement) => { pressMouse(el); releaseMouse(el); };
   const pill = () => click(view.getByRole('button', { name: 'Units' }));
-  const chip = () => click(row('LDL Cholesterol').querySelector('.bt-unit-chip') as HTMLElement);
+  const chip = () => click(row('LDL cholesterol').querySelector('.bt-unit-chip') as HTMLElement);
   /** LDL's unit toggled on another surface (the upload review's chip). */
   const elsewhere = () => act(() => outside.toggle('ldlC'));
   const fromRecord = (unit: UnitSystem) => act(() => outside.remote(unit));
@@ -108,11 +108,11 @@ describe('US-04 AC1, US-05 AC2: a row\'s chip re-reads the cells typed by hand o
 
   it('the chip re-reads only its field: LDL 3.5 reads mg/dL, HDL 1.2 stays mmol/L', async () => {
     const p = page();
-    typeInto(p.cell('HDL Cholesterol'), '1.2');
+    typeInto(p.cell('HDL cholesterol'), '1.2');
     typeInto(p.ldl(), '3.5');
     p.chip();
     expect(p.ldl().value).toBe('3.5');
-    expect(p.cell('HDL Cholesterol').value).toBe('1.2');
+    expect(p.cell('HDL cholesterol').value).toBe('1.2');
     await p.leave();
     expect(draftValue(p.saved())).toBeCloseTo(mgdl(3.5), 6);
     expect(draftValue(p.saved(), 'hdl')).toBe(1.2);
@@ -209,7 +209,7 @@ describe('US-04 AC1, US-34 AC7: a unit system from the record keeps every blood-
   it('a value the chat filled, and a saved column\'s empty cell, keep theirs too', async () => {
     const p = page(history([['hdl', 1.2, '2026-08-15']]));
     act(() => { p.prefillRef.current!('ldl', 3.5, 'si', null); });
-    typeInto(p.cell('LDL Cholesterol', '.bt-cell-backfill input'), '2.5');
+    typeInto(p.cell('LDL cholesterol', '.bt-cell-backfill input'), '2.5');
     p.fromRecord('conventional');
     await p.leave();
     expect(p.saved()['ldl@2026-08-15']).toBe(2.5);
@@ -234,10 +234,10 @@ describe('US-04 AC1, US-34 AC7: a unit system from the record keeps every blood-
       meta: { 'new|ldl': { unit: 'si' }, '2026-08-15|ldl': { unit: 'si' } } });
     const p = page(history([['hdl', 1.2, '2026-08-15']]));
     p.fromRecord('conventional');
-    const backfill = p.cell('LDL Cholesterol', '.bt-cell-backfill input');
+    const backfill = p.cell('LDL cholesterol', '.bt-cell-backfill input');
     expect(p.ldl().value).toBe(cellText('ldl', 12.9, 'conventional'));
     expect(backfill.value).toBe(cellText('ldl', 12.9, 'conventional'));
-    expect(within(p.row('LDL Cholesterol')).queryByText(/Max/)).toBeNull();
+    expect(within(p.row('LDL cholesterol')).queryByText(/Max/)).toBeNull();
     expect(p.ldl().getAttribute('aria-invalid')).toBe('false');
     expect(backfill.getAttribute('aria-invalid')).toBe('false');
     await p.leave();
@@ -251,7 +251,7 @@ describe('US-04 AC1, US-34 AC7: a unit system from the record keeps every blood-
     const p = page(history([['hdl', 1.2, '2026-08-15']]));
     p.fromRecord('conventional');
     expect(p.ldl().getAttribute('aria-invalid')).toBe('true');
-    expect(p.cell('LDL Cholesterol', '.bt-cell-backfill input').getAttribute('aria-invalid')).toBe('true');
+    expect(p.cell('LDL cholesterol', '.bt-cell-backfill input').getAttribute('aria-invalid')).toBe('true');
   });
 
   // Legacy: a cell kept before cells carried their unit is stamped as it is
@@ -291,14 +291,14 @@ describe('US-34 AC7a, US-05 AC2: a chip pressed while the record\'s units arrive
         <div ref={rootRef}>
           <BloodTestTimeline bloodTestHistory={[]} unitSystem={units.unitSystem} unitOverrides={units.unitOverrides}
             onToggleFieldUnit={units.handleToggleFieldUnit} onUnitSwitch={units.onSwitch}
-            onSaveBatch={onSaveBatch} onDraftValue={() => {}} isSaving={false} grading={{}} hasApiResponse prefillRef={{ current: null }}/>
+            onSaveBatch={onSaveBatch} isSaving={false} grading={{}} hasApiResponse prefillRef={{ current: null }}/>
           <button type="button">Elsewhere</button>
         </div>
       );
     }
     const view = render(<Page/>);
     const row = () => Array.from(view.container.querySelectorAll('.bt-row'))
-      .find((r) => r.querySelector('.bt-name-label')?.textContent === 'LDL Cholesterol') as HTMLElement;
+      .find((r) => r.querySelector('.bt-name-label')?.textContent === 'LDL cholesterol') as HTMLElement;
     const ldl = () => row().querySelector('.bt-cell-draft input') as HTMLInputElement;
     const chip = () => row().querySelector('.bt-unit-chip') as HTMLElement;
     typeInto(ldl(), '3.5');

@@ -1,7 +1,7 @@
 {
  "version": 1,
- "lastRun": "2026-10-04T01:14:20.468Z",
- "cursor": 1,
+ "lastRun": "2026-12-05T22:36:25.990Z",
+ "cursor": 2,
  "pairs": {
   "c6ab8482d146": {
    "last_attempted": "2026-10-04T01:14:20.468Z",
@@ -925,1277 +925,402 @@
   "adc6bb0c6ecc": {
    "last_attempted": "2026-11-07T22:36:59.306Z",
    "status": "done"
-  }
- },
- "algorithm": {
-  "lipids": "834534ae59d23027",
-  "glycaemia": "c04f19fc731f2872",
-  "weight": "f276151ef934555a",
-  "blood-pressure": "23da883e6a833045",
-  "kidney": "33989a63506d6f50",
-  "screening": "497e525afaea6912",
-  "supplements": "1ede274c1a9969ef"
- },
- "entries": {
-  "soon-well-forget-what-heart-attacks-are": {
-   "hash": "b4db039c6a2cdd50",
-   "products": 0
-  },
-  "we-are-witnessing-cancers-downfall": {
-   "hash": "31671b000cc7bd53",
-   "products": 0
-  },
-  "why-arent-cardiologists-prescribing-vitamin-k2": {
-   "hash": "463baa15817068c4",
-   "products": 0
-  },
-  "our-iq-will-start-dropping-soon-new-evidence": {
-   "hash": "9fc842d1c9fa1e88",
-   "products": 0
-  },
-  "this-vaccine-just-changed-cancer-forever": {
-   "hash": "c24aa7f40fd79d35",
-   "products": 0
-  },
-  "david-sinclair-says-popular-peptide-causes-blindness": {
-   "hash": "96ac0fdebf3980c3",
-   "products": 0
-  },
-  "multivitamins-are-no-longer-expensive-urine": {
-   "hash": "a7e6b5827706a13f",
-   "products": 0
-  },
-  "wrong-about-inflammation-heart-disease-new-study": {
-   "hash": "d9ac26f998b66ecc",
-   "products": 0
-  },
-  "nasa-found-how-to-stop-osteoporosis": {
-   "hash": "fb23b843040528b9",
-   "products": 0
-  },
-  "lose-visceral-fat-without-starving-yourself": {
-   "hash": "eb4e3d1a4cc7c675",
-   "products": 0
-  },
-  "debunked-6-pill-found-to-reduce-heart-disease": {
-   "hash": "8ef0ca09bb8abea9",
-   "products": 0
-  },
-  "did-the-fda-just-approve-bpc-157": {
-   "hash": "40dd3108a93f9422",
-   "products": 0
-  },
-  "jeremy-clarkson-says-to-lie-to-your-doctor": {
-   "hash": "1440a078884d8d43",
-   "products": 0
-  },
-  "what-should-your-blood-pressure-actually-be": {
-   "hash": "0c786bed8b212569",
-   "products": 0
-  },
-  "shrink-the-fat-around-your-heart": {
-   "hash": "9441f1f75447f6e2",
-   "products": 0
-  },
-  "fix-gout-without-giving-up-meat": {
-   "hash": "7b6dc7d30bc00428",
-   "products": 0
-  },
-  "more-vitamins-worse-health-new-trial": {
-   "hash": "da2872999c4e5a82",
-   "products": 0
-  },
-  "the-anti-aging-supplement-everyone-took-never-worked": {
-   "hash": "a9ed1228b980ecea",
-   "products": 0
-  },
-  "does-vitamin-k2-actually-protect-your-heart-new-trial": {
-   "hash": "187e647408d58b4c",
-   "products": 0
-  },
-  "12-product-beats-every-anti-aging-cream": {
-   "hash": "34734c1776fa18ea",
-   "products": 0
-  },
-  "were-all-about-to-become-lean-and-ripped-new-evidence": {
-   "hash": "502e605079fafbe4",
-   "products": 0
-  },
-  "ive-never-seen-anything-like-this-in-cancer-research": {
-   "hash": "036b6c9a0be33e9f",
-   "products": 0
-  },
-  "did-one-tiny-tweak-just-solve-heart-disease": {
-   "hash": "ad7b3c24e8da1aaa",
-   "products": 0
-  },
-  "the-grad-student-who-broke-microplastics-research": {
-   "hash": "d8d21277815dd4ed",
-   "products": 0
-  },
-  "why-i-take-low-dose-tirzepatide-zepbound": {
-   "hash": "d148573a03fa55bd",
-   "products": 6
-  },
-  "this-vaccine-is-quietly-doing-something-to-your-heart": {
-   "hash": "4e480d19368a4fe0",
-   "products": 0
-  },
-  "concerning-omega-3-brain-study": {
-   "hash": "d2805a1a7e8a61da",
-   "products": 1
-  },
-  "the-truth-about-seed-oil-toxicity": {
-   "hash": "567a667be64f58cb",
-   "products": 0
-  },
-  "whats-causing-colon-cancer-to-rise-so-fast": {
-   "hash": "98f79b7c80f41915",
-   "products": 0
-  },
-  "we-were-wrong-about-aspirin-new-evidence": {
-   "hash": "e987a0d91b1e7979",
-   "products": 0
-  },
-  "the-30-year-statin-panic-is-finally-over": {
-   "hash": "2decb744fff6c19f",
-   "products": 0
-  },
-  "99-of-heart-attacks-had-this-prior-warning": {
-   "hash": "900e2d0ba176f0a9",
-   "products": 0
-  },
-  "lizard-venom-regrows-irreplaceable-cartilage": {
-   "hash": "18c9800d22d0084c",
-   "products": 0
-  },
-  "the-cholesterol-war-is-over-heres-who-won": {
-   "hash": "115d63026517c9b0",
-   "products": 0
-  },
-  "this-2-remedy-beats-every-cold-medicine": {
-   "hash": "fc3804c35ff6c47e",
-   "products": 0
-  },
-  "new-study-says-i-was-wrong-about-nmn-and-nr": {
-   "hash": "69af88f6039339a2",
-   "products": 1
-  },
-  "the-anti-aging-supplement-scam-new-evidence": {
-   "hash": "42800534e5dde554",
-   "products": 0
-  },
-  "i-got-a-full-body-mri-heres-why-you-shouldnt": {
-   "hash": "457f4341243384fc",
-   "products": 0
-  },
-  "completely-wrong-about-salt-new-study": {
-   "hash": "79177a5208d1b819",
-   "products": 0
-  },
-  "best-diet-confirmed-by-5248916-person-year-study": {
-   "hash": "4ddaf1c8996f4004",
-   "products": 0
-  },
-  "your-skin-loses-hyaluronic-acid-with-age": {
-   "hash": "d96c51f908534c04",
-   "products": 2
-  },
-  "this-2-food-beats-every-nitric-oxide-supplement": {
-   "hash": "3ce49be7ddf1446a",
-   "products": 0
-  },
-  "surprising-heart-results-from-this-huge-melatonin-study": {
-   "hash": "f3a881e7508dd2d8",
-   "products": 0
-  },
-  "more-exercise-more-plaque": {
-   "hash": "325ff6945124859e",
-   "products": 0
-  },
-  "ridiculously-cheap-ways-to-treat-skin-aging": {
-   "hash": "37f34103f32eb7b6",
-   "products": 0
-  },
-  "what-coffee-actually-does-to-your-brain-131821-person-study": {
-   "hash": "2c79a07949544f1d",
-   "products": 0
-  },
-  "what-microneedling-really-does-for-skin-aging": {
-   "hash": "0b43cfd0adfe77d0",
-   "products": 0
-  },
-  "the-truth-about-nitric-oxide-supplements-nitralis": {
-   "hash": "d6fc5a6e587890ee",
-   "products": 0
-  },
-  "the-truth-about-saturated-fat-and-heart-disease": {
-   "hash": "87662ed4fd513d38",
-   "products": 0
-  },
-  "the-unexpected-cause-of-the-scary-cancer-surge": {
-   "hash": "0dd59660e5ad7463",
-   "products": 0
-  },
-  "1-394-person-study-on-taurine-proves-what-we-suspected": {
-   "hash": "e1278236265bfa12",
-   "products": 4
-  },
-  "almost-all-turmeric-curcumin-brands-are-a-scam": {
-   "hash": "92acba65ab2d2d46",
-   "products": 0
-  },
-  "coronary-heart-disease-is-almost-eliminated": {
-   "hash": "88af0dc00a2596a0",
-   "products": 0
-  },
-  "the-most-important-antioxidant-study-i-ve-ever-read": {
-   "hash": "e821c79ee1714a5a",
-   "products": 2
-  },
-  "peanut-allergies": {
-   "hash": "4766a782fe680c7a",
-   "products": 0
-  },
-  "weapon-against-alzheimer-s-just-got-fda-approved": {
-   "hash": "3ccd8fe86a631583",
-   "products": 0
-  },
-  "do-what-to-your-balls-to-increase-lifespan": {
-   "hash": "80cde21c373a366d",
-   "products": 0
-  },
-  "eat-real-food-i-was-wrong": {
-   "hash": "319a4680080d067c",
-   "products": 0
-  },
-  "cancer-tests-you-need-right-now": {
-   "hash": "03ce9ef4aa3295c1",
-   "products": 0
-  },
-  "hrt-just-changed": {
-   "hash": "18271f2bd10fdb6e",
-   "products": 0
-  },
-  "new-study-reveals-the-best-exercise-to-treat-knee-arthritis": {
-   "hash": "38d12378e2ee11f1",
-   "products": 0
-  },
-  "nmn-nad-supplements-for-anti-aging-just-changed": {
-   "hash": "5d8f7d9d87dc0731",
-   "products": 1
-  },
-  "shingles-vaccine-dementia": {
-   "hash": "cfcd89edaa79eafe",
-   "products": 1
-  },
-  "the-coffee-evidence-just-changed": {
-   "hash": "aa6ef05db1f8c693",
-   "products": 0
-  },
-  "weight-loss-in-new-retatrutide-study": {
-   "hash": "aa401ce5b0978272",
-   "products": 0
-  },
-  "pcsk9i-breakthrough-cuts-heart-disease": {
-   "hash": "ad80e02f768566d1",
-   "products": 1
-  },
-  "vitamin-k-benefits-forms-dosing-and-side-effects": {
-   "hash": "e2a8fe9eefd1eeb0",
-   "products": 3
-  },
-  "exercise-snacks-are-a-longevity-cheat-code": {
-   "hash": "51a329c10604c198",
-   "products": 0
-  },
-  "omega-3-breakthrough-cuts-major-heart-events-by-43": {
-   "hash": "a6b1d175aa07585a",
-   "products": 0
-  },
-  "this-vitamin-d-study-forced-me-to-change-my-view": {
-   "hash": "d9593036e3b2bcdb",
-   "products": 1
-  },
-  "blood-pressure-targets-just-changed": {
-   "hash": "9b137e7e0d842571",
-   "products": 1
-  },
-  "why-healthy-people-still-have-heart-attacks": {
-   "hash": "acfc85eb5121e97d",
-   "products": 0
-  },
-  "shocking-study-links-melatonin-to-89-heart-failure-spike": {
-   "hash": "79833dd383173ec2",
-   "products": 0
-  },
-  "popular-longevity-treatment-makes-you-sick": {
-   "hash": "1d5bc4bc8ac40414",
-   "products": 1
-  },
-  "vitamin-a-benefits-forms-dosing-and-side-effects": {
-   "hash": "4d777100f5958ffa",
-   "products": 0
-  },
-  "experts-were-wrong-about-testosterone-shocking-new-proof": {
-   "hash": "2a2f53363809a760",
-   "products": 1
-  },
-  "dementia-rates-plunged-in-study-of-1-million-people": {
-   "hash": "2e60f109f4d932f4",
-   "products": 1
-  },
-  "this-study-destroys-what-we-thought-about-exercise": {
-   "hash": "cda260eac193d14a",
-   "products": 0
-  },
-  "what-they-re-hiding-about-lead-found-in-protein-powders": {
-   "hash": "8ae918c9c332fb03",
-   "products": 0
-  },
-  "fatty-liver-treatment-breakthrough": {
-   "hash": "b36b30337497edfe",
-   "products": 1
-  },
-  "surprising-microbiome-effects-from-artificial-sweeteners": {
-   "hash": "ae33bb2c8ec59a46",
-   "products": 0
-  },
-  "when-your-meds-start-making-you-sick": {
-   "hash": "ed83fdaeb97cbeae",
-   "products": 0
-  },
-  "microdosing-tirzepatide-ozempic-glp1-for-longevity": {
-   "hash": "bf34f8f4e56abe5f",
-   "products": 0
-  },
-  "sexual-enhancement-supplements-benefits-forms-dosing-and-side-effects": {
-   "hash": "13ff682492937094",
-   "products": 0
-  },
-  "new-vitamin-d-study-on-telomeres-and-aging": {
-   "hash": "e642b6ab85f80093",
-   "products": 1
-  },
-  "ashwagandha-supplement-fails-in-new-study": {
-   "hash": "288ab4b382b599c9",
-   "products": 1
-  },
-  "spirulina-significantly-improves-weight-in-new-study": {
-   "hash": "45ede2fe44dd9b53",
-   "products": 0
-  },
-  "5-supplements-that-actually-work": {
-   "hash": "5e2ce408751af522",
-   "products": 0
-  },
-  "same-benefits-forms-dosing-and-side-effects": {
-   "hash": "5d77a7acb963a16f",
-   "products": 2
-  },
-  "supplement-not-melatonin-improved-sleep-in-155-person-study": {
-   "hash": "0e0306383b67c8f9",
-   "products": 0
-  },
-  "the-protein-obsession-is-going-horribly-wrong": {
-   "hash": "90e492edba6ed463",
-   "products": 0
-  },
-  "saffron-benefits-forms-dosing-and-side-effects": {
-   "hash": "11329f1e301fa1c8",
-   "products": 0
-  },
-  "rhodiola-benefits-forms-dosing-and-side-effects": {
-   "hash": "ec2122dbee09728b",
-   "products": 0
-  },
-  "sleep-apnea-brain-aging": {
-   "hash": "32d44501b78297d2",
-   "products": 2
-  },
-  "the-most-underrated-exercise-for-overall-health-and-performance": {
-   "hash": "fe8e1bef45e54069",
-   "products": 0
-  },
-  "120-years-of-exercise-history": {
-   "hash": "173cda4c98f25f79",
-   "products": 1
-  },
-  "the-diet-my-patients-use-to-crush-visceral-fat": {
-   "hash": "1f4e00e161b0042f",
-   "products": 0
-  },
-  "low-dose-lithium-crushes-dementia": {
-   "hash": "19e8228cbc7ac601",
-   "products": 1
-  },
-  "an-evidence-based-anti-aging-skincare-routine": {
-   "hash": "d8d4ea4df5c16477",
-   "products": 1
-  },
-  "current-evidence-does-not-support-zone-2-training": {
-   "hash": "5abbdac363d38804",
-   "products": 0
-  },
-  "this-mineral-deficiency-is-causing-strokes": {
-   "hash": "e7fb8abc7dba4f57",
-   "products": 1
-  },
-  "no-evidence-to-support-the-use-of-collagen-supplements": {
-   "hash": "a6f7125f04ac5d86",
-   "products": 0
-  },
-  "this-amino-acid-was-accidentally-found-to-improve-our-sleep": {
-   "hash": "b7c5680c181b9ef1",
-   "products": 0
-  },
-  "harvard-says-this-is-the-healthiest-way-to-eat": {
-   "hash": "9e012503304e137b",
-   "products": 1
-  },
-  "if-we-re-wearing-sunscreen-why-are-skin-cancer-rates-still-rising": {
-   "hash": "fa3ba488d1af682d",
-   "products": 0
-  },
-  "are-we-wrong-about-the-perfect-protein-intake": {
-   "hash": "22dc52cc61c76f6d",
-   "products": 0
-  },
-  "the-only-three-supplements-doctor-brad-takes": {
-   "hash": "7471ed5c2f65529c",
-   "products": 12
-  },
-  "the-longevity-craze-is-actually-making-you-sicker": {
-   "hash": "eef799c8f0201b64",
-   "products": 0
-  },
-  "pqq-benefits-forms-dosing-and-side-effects": {
-   "hash": "db524e076a0c51b0",
-   "products": 0
-  },
-  "exercise-is-the-closest-thing-we-have-to-the-fountain-of-youth": {
-   "hash": "d847a6e8c9f18abc",
-   "products": 1
-  },
-  "lipoproteina": {
-   "hash": "e307242601233671",
-   "products": 0
-  },
-  "this-cheap-anti-inflammatory-cuts-heart-disease-by-12": {
-   "hash": "a54f54ce9652eb66",
-   "products": 0
-  },
-  "hard-to-believe-dementia-effects-found": {
-   "hash": "8db6aad2ebf1dd55",
-   "products": 1
-  },
-  "taurine-time-to-throw-it-away-two-new-studies": {
-   "hash": "3fa3bbbca02315b3",
-   "products": 5
-  },
-  "do-this-daily-to-stop-bone-loss-after-40": {
-   "hash": "26162e0edec69b59",
-   "products": 0
-  },
-  "what-is-the-best-magnesium-dose-form-14-studies-later": {
-   "hash": "ee519201479c261d",
-   "products": 2
-  },
-  "do-this-now-to-lower-your-heart-disease-risk-by-21": {
-   "hash": "5eaafad3c2faeafb",
-   "products": 0
-  },
-  "lithium-benefits-forms-dosing-and-side-effects": {
-   "hash": "bd32fcbd5c155641",
-   "products": 0
-  },
-  "when-dosed-correctly-vitamin-d-cuts-sick-days-by-17": {
-   "hash": "70544a1f59b5e18d",
-   "products": 2
-  },
-  "the-food-pyramids-replacement-is-a-huge-upgrade": {
-   "hash": "5c0ccf0b1427c609",
-   "products": 1
-  },
-  "25-reduction-in-skin-wrinkles-after-8-weeks-new-collagen-study": {
-   "hash": "6854873d4245aefa",
-   "products": 3
-  },
-  "aloe-vera-benefits-forms-dosing-and-side-effects": {
-   "hash": "9518fe282c328d7b",
-   "products": 0
-  },
-  "if-you-re-struggling-to-find-time-to-exercise-read-this": {
-   "hash": "2ae8a29b99546003",
-   "products": 1
-  },
-  "arthritis-breakthrough-from-a-common-6-drug": {
-   "hash": "2e913b739393fb99",
-   "products": 1
-  },
-  "huperzine-a-benefits-forms-dosing-and-side-effects": {
-   "hash": "a60a5cec557f609c",
-   "products": 0
-  },
-  "doctor-reveals-why-he-takes-glycine-every-day": {
-   "hash": "ae59304b577cc67c",
-   "products": 0
-  },
-  "ezetimibe-is-the-most-underrated-weapon-against-heart-disease": {
-   "hash": "686fd87e0aee5b55",
-   "products": 0
-  },
-  "new-study-just-crushed-the-coffee-health-controversy": {
-   "hash": "cfc22d27ae828b8c",
-   "products": 0
-  },
-  "scientists-just-found-an-easy-way-to-cut-dementia-risk-by-15": {
-   "hash": "f0be58330ffbe142",
-   "products": 1
-  },
-  "avocado-oil-benefits-forms-dosing-and-side-effects": {
-   "hash": "ed74d41612586da1",
-   "products": 0
-  },
-  "holy-basil-benefits-forms-dosing-and-side-effects": {
-   "hash": "84e6edeede9eb2a0",
-   "products": 0
-  },
-  "l-citrulline-benefits-forms-dosing-and-side-effects": {
-   "hash": "79416f39eb6da70a",
-   "products": 0
-  },
-  "maca-benefits-forms-dosing-and-side-effects": {
-   "hash": "0c99bb5282d18e75",
-   "products": 0
-  },
-  "saw-palmetto-and-prostate-supplements-benefits-forms-dosing-and-side-effects": {
-   "hash": "921b9f3e2e9233a1",
-   "products": 0
-  },
-  "st-johns-wort-benefits-forms-dosing-and-side-effects": {
-   "hash": "194596ef091e3cc1",
-   "products": 0
-  },
-  "this-incredibly-popular-supplement-damages-your-blood-vessels": {
-   "hash": "49833d5f695f3ef3",
-   "products": 0
-  },
-  "these-tiny-changes-massively-upgrade-your-sleep-quality": {
-   "hash": "22163a062e9fdb75",
-   "products": 0
-  },
-  "ginger-benefits-best-forms-dosing-and-side-effects": {
-   "hash": "78527a45e8003f84",
-   "products": 0
-  },
-  "probiotics-benefits-strains-dosing-and-side-effects": {
-   "hash": "b7a68d7ba48db439",
-   "products": 2
-  },
-  "psyllium-benefits-forms-dosing-and-side-effects": {
-   "hash": "8b72872d3c5a96de",
-   "products": 2
-  },
-  "taurine-benefits-forms-dosing-and-side-effects": {
-   "hash": "5a20e9ebb3ecff67",
-   "products": 4
-  },
-  "amla-benefits-forms-dosing-and-side-effects": {
-   "hash": "71ba1f5119c071e9",
-   "products": 0
-  },
-  "b-vitamins-benefits-forms-dosing-and-side-effects": {
-   "hash": "cda940eef766c13f",
-   "products": 2
-  },
-  "beetroot-benefits-forms-dosing-and-side-effects": {
-   "hash": "9dc5ded9a9741141",
-   "products": 0
-  },
-  "black-seed-oil-benefits-forms-dosing-and-side-effects": {
-   "hash": "b5a2ccedd2c56e75",
-   "products": 0
-  },
-  "bone-broth-benefits-forms-dosing-and-side-effects": {
-   "hash": "c152d03abf303494",
-   "products": 4
-  },
-  "calcium-benefits-best-forms-dosing-and-side-effects": {
-   "hash": "b7828662b7011615",
-   "products": 2
-  },
-  "cocoa-flavanols-benefits-forms-dosing-and-side-effects": {
-   "hash": "6a0a63377a7a7808",
-   "products": 0
-  },
-  "coconut-water-benefits-nutrition-hydration-and-side-effects": {
-   "hash": "b5d72c65b21b1597",
-   "products": 3
-  },
-  "coq10-benefits-best-forms-dosing-and-side-effects": {
-   "hash": "45c92646ef906881",
-   "products": 0
-  },
-  "creatine-benefits-best-forms-dosing-and-side-effects": {
-   "hash": "7792b9742fa0fa6b",
-   "products": 3
-  },
-  "dhea-benefits-dosing-and-side-effects": {
-   "hash": "269b0e64aaddd2a2",
-   "products": 0
-  },
-  "echinacea-benefits-dosing-and-side-effects": {
-   "hash": "a74234411e9089e8",
-   "products": 0
-  },
-  "electrolytes-benefits-dosing-and-side-effects": {
-   "hash": "86782697bd484648",
-   "products": 3
-  },
-  "extra-virgin-olive-oil-benefits-dosing-and-side-effects": {
-   "hash": "9ce9c7bc94278e1f",
-   "products": 0
-  },
-  "gaba-benefits-dosing-and-side-effects": {
-   "hash": "0bdfbdc264d51e51",
-   "products": 0
-  },
-  "garlic-benefits-best-forms-dosing-and-side-effects": {
-   "hash": "2382b8040cb3b3c5",
-   "products": 0
-  },
-  "glucosamine-and-joint-supplements-benefits-forms-dosing-and-side-effects": {
-   "hash": "fd2c232ca535277a",
-   "products": 4
-  },
-  "glycine-benefits-forms-dosing-and-side-effects": {
-   "hash": "64e174c1c4624425",
-   "products": 1
-  },
-  "green-coffee-bean-extract-benefits-forms-dosing-and-side-effects": {
-   "hash": "185d13298cbb6004",
-   "products": 0
-  },
-  "lutein-and-zeaxanthin-benefits-forms-dosing-and-side-effects": {
-   "hash": "880e2c14203fbe3b",
-   "products": 2
-  },
-  "lycopene-benefits-forms-dosing-and-side-effects": {
-   "hash": "2a54e315a9de23a3",
-   "products": 2
-  },
-  "melatonin-benefits-forms-dosing-and-side-effects": {
-   "hash": "483503b1042556ba",
-   "products": 1
-  },
-  "milk-thistle-benefits-best-forms-dosing-and-side-effects": {
-   "hash": "06ff414fc74c0ee4",
-   "products": 0
-  },
-  "nac-n-acetyl-cysteine-benefits-dosing-and-side-effects": {
-   "hash": "457395100a05ebea",
-   "products": 0
-  },
-  "prebiotics-benefits-types-dosing-and-side-effects": {
-   "hash": "3c594334062071d5",
-   "products": 2
-  },
-  "protein-powders-benefits-types-dosing-and-side-effects": {
-   "hash": "888fd0a644716bd8",
-   "products": 4
-  },
-  "quercetin-benefits-forms-dosing-and-side-effects": {
-   "hash": "d62782879d879d8c",
-   "products": 3
-  },
-  "red-yeast-rice-benefits-forms-dosing-and-side-effects": {
-   "hash": "56f78f4cb58a19d2",
-   "products": 2
-  },
-  "resveratrol-benefits-forms-dosing-and-side-effects": {
-   "hash": "208a7c00fb2adad2",
-   "products": 0
-  },
-  "selenium-benefits-forms-dosing-and-side-effects": {
-   "hash": "623330b451101b1b",
-   "products": 2
-  },
-  "shilajit-benefits-forms-dosing-and-side-effects": {
-   "hash": "ae6e9d98562b9155",
-   "products": 0
-  },
-  "turmeric-curcumin-benefits-best-forms-dosing-and-side-effects": {
-   "hash": "ff4b1d6394d076b8",
-   "products": 0
-  },
-  "valerian-benefits-forms-dosing-and-side-effects": {
-   "hash": "abc4ac10a158e239",
-   "products": 1
-  },
-  "vitamin-e-benefits-forms-dosing-and-side-effects": {
-   "hash": "06b70b2e65300a93",
-   "products": 4
-  },
-  "new-study-reveals-the-best-exercise-to-reverse-skin-wrinkles": {
-   "hash": "0551ee978fc47e42",
-   "products": 0
-  },
-  "doctor-recommended-intermittent-fasting-hack-that-actually-works": {
-   "hash": "7a914e1c7c05ce6a",
-   "products": 0
-  },
-  "chromium-benefits-forms-dosing-and-side-effects": {
-   "hash": "b69a5fbdc4fe00e8",
-   "products": 2
-  },
-  "collagen-benefits-best-forms-dosing-and-side-effects": {
-   "hash": "932de87c679ca128",
-   "products": 2
-  },
-  "cranberry-benefits-best-forms-dosing-and-side-effects": {
-   "hash": "684b38932b52df0a",
-   "products": 0
-  },
-  "flaxseed-oil-benefits-dosing-and-side-effects": {
-   "hash": "35c654068850803e",
-   "products": 0
-  },
-  "l-tryptophan-and-5-htp-benefits-forms-dosing-and-side-effects": {
-   "hash": "fab26f246b82d4e3",
-   "products": 0
-  },
-  "lions-mane-and-chaga-benefits-forms-dosing-and-side-effects": {
-   "hash": "e09ab6ffcce56c60",
-   "products": 0
-  },
-  "mangosteen-benefits-forms-dosing-and-side-effects": {
-   "hash": "014247544a9cf05c",
-   "products": 0
-  },
-  "manuka-honey-benefits-forms-dosing-and-side-effects": {
-   "hash": "695737856aae5d9e",
-   "products": 0
-  },
-  "nad-boosters-nmn-nr-nadh-benefits-dosing-and-side-effects": {
-   "hash": "6f41c9f85ba87fb7",
-   "products": 2
-  },
-  "olive-leaf-extract-benefits-forms-dosing-and-side-effects": {
-   "hash": "b38467f98da86126",
-   "products": 0
-  },
-  "omega-3-fish-oil-benefits-forms-dosing-and-side-effects": {
-   "hash": "ec392541eefa645c",
-   "products": 0
-  },
-  "weight-loss-supplements-benefits-evidence-and-safety": {
-   "hash": "0c7543dadd7f4ccc",
-   "products": 2
-  },
-  "is-the-berberine-hype-justified-should-you-take-it": {
-   "hash": "aad1ccd58b2c0cef",
-   "products": 1
-  },
-  "how-to-correctly-use-hyaluronic-acid-to-reverse-wrinkles-by-18": {
-   "hash": "effe419fc03ea17e",
-   "products": 1
-  },
-  "arginine-benefits-forms-dosing-and-side-effects": {
-   "hash": "5f1100f5b6711772",
-   "products": 0
-  },
-  "cholesterol-lowering-supplements-benefits-forms-dosing-and-side-effects": {
-   "hash": "b0f80b3cb7acc599",
-   "products": 2
-  },
-  "garcinia-cambogia-benefits-dosing-and-side-effects": {
-   "hash": "b540bea70d183ed9",
-   "products": 0
-  },
-  "ginkgo-biloba-benefits-best-forms-dosing-and-side-effects": {
-   "hash": "0ab2781abac3b2cc",
-   "products": 0
-  },
-  "glutamine-benefits-forms-dosing-and-side-effects": {
-   "hash": "36a689f1ae4f7e68",
-   "products": 0
-  },
-  "kelp-and-iodine-benefits-forms-dosing-and-side-effects": {
-   "hash": "f842c7a83989a6e0",
-   "products": 2
-  },
-  "l-theanine-benefits-forms-dosing-and-side-effects": {
-   "hash": "1ea328c24c2f5364",
-   "products": 0
-  },
-  "licorice-and-dgl-benefits-forms-dosing-and-side-effects": {
-   "hash": "8729cdd0252aceab",
-   "products": 0
-  },
-  "menopause-supplements-benefits-evidence-dosing-and-side-effects": {
-   "hash": "b884827d6fb6938e",
-   "products": 0
-  },
-  "nitric-oxide-supplements-benefits-forms-dosing-and-side-effects": {
-   "hash": "d4b37689723e73ca",
-   "products": 0
-  },
-  "phosphatidylserine-benefits-forms-dosing-and-side-effects": {
-   "hash": "279ef694cdfd915d",
-   "products": 0
-  },
-  "potassium-benefits-forms-dosing-and-side-effects": {
-   "hash": "68f89f4056f6c60e",
-   "products": 2
-  },
-  "vitamin-c-benefits-forms-dosing-and-side-effects": {
-   "hash": "c070599e92259eed",
-   "products": 3
-  },
-  "zinc-benefits-forms-dosing-and-side-effects": {
-   "hash": "5bc80dd17f0d5226",
-   "products": 2
-  },
-  "this-study-proved-we-were-wrong-about-vitamin-d": {
-   "hash": "7404fdb2dd6ba147",
-   "products": 1
-  },
-  "lean-mass-hyper-responders-see-rapid-plaque-progression": {
-   "hash": "2983ca9ff4c6b90d",
-   "products": 0
-  },
-  "acai-berry-benefits-forms-dosing-and-side-effects": {
-   "hash": "94c17b9d89aef808",
-   "products": 0
-  },
-  "ashwagandha-benefits-forms-dosing-and-side-effects": {
-   "hash": "890bfb59db28ddbb",
-   "products": 0
-  },
-  "berberine-benefits-forms-dosing-and-side-effects": {
-   "hash": "9727be650fb5ec6c",
-   "products": 0
-  },
-  "boron-benefits-forms-dosing-and-side-effects": {
-   "hash": "c4408b5c083cd24f",
-   "products": 2
-  },
-  "glutathione-benefits-forms-dosing-and-side-effects": {
-   "hash": "66ce5a5000abcde1",
-   "products": 3
-  },
-  "iron-benefits-forms-dosing-and-side-effects": {
-   "hash": "8b298f3a8b63d947",
-   "products": 0
-  },
-  "nattokinase-benefits-forms-dosing-and-side-effects": {
-   "hash": "ad251d8affa6f64b",
-   "products": 0
-  },
-  "reishi-mushroom-benefits-forms-dosing-and-side-effects": {
-   "hash": "25bf59cb75b9799b",
-   "products": 0
-  },
-  "vitamin-d-benefits-forms-dosing-and-side-effects": {
-   "hash": "af7e2f4ee8ffb343",
-   "products": 2
-  },
-  "magnesium-benefits-best-forms-dosing": {
-   "hash": "d0d46171c805204f",
-   "products": 0
-  },
-  "the-world-s-1-anti-aging-cream-sunscreen-just-got-updated": {
-   "hash": "f322467b20c04938",
-   "products": 0
-  },
-  "creatine-fails-in-new-study-don-t-be-misled": {
-   "hash": "177ebd0c572619ee",
-   "products": 2
-  },
-  "salt-substitutes-can-slash-your-death-risk-by-12": {
-   "hash": "4cf3274f67c415dc",
-   "products": 0
-  },
-  "multivitamins-benefits-evidence-dosing-and-side-effects": {
-   "hash": "a118422b490c35c3",
-   "products": 5
-  },
-  "why-creatine-is-the-one-supplement-all-longevity-researchers-are-taking": {
-   "hash": "415086c0a3b20f71",
-   "products": 1
-  },
-  "why-scientists-are-calling-taurine-the-youth-molecule": {
-   "hash": "07f68de81c36edf3",
-   "products": 2
-  },
-  "i-was-wrong-about-red-light-masks-skin-aging": {
-   "hash": "72174368586adcfd",
-   "products": 2
-  },
-  "these-foods-lower-death-risk-by-23": {
-   "hash": "9c1aa3df6dba5c37",
-   "products": 1
-  },
-  "collagen-peptides-can-fix-skin-wrinkles": {
-   "hash": "675071498ef2bfd1",
-   "products": 2
-  },
-  "best-diet-for-a-longer-healthier-life": {
-   "hash": "f700a887d62e82a7",
-   "products": 0
-  },
-  "the-surprising-truth-about-methylene-blue-and-anti-aging": {
-   "hash": "202a75c5a9aaf6bb",
-   "products": 1
-  },
-  "men-over-50-read-this-before-using-trt-testosterone-therapy": {
-   "hash": "c9ff4b2ac9b6b66f",
-   "products": 1
-  },
-  "the-fastest-way-to-reverse-skin-aging-new-science": {
-   "hash": "98fc9769f48b1808",
-   "products": 0
-  },
-  "a-healthy-blood-pressure-is-wrecking-your-brain-new-study": {
-   "hash": "da77f7eddcc67519",
-   "products": 1
-  },
-  "stop-these-longevity-supplements-dangerous-side-effects": {
-   "hash": "9155b250a268cf91",
-   "products": 2
-  },
-  "the-fastest-way-to-lower-your-blood-pressure-naturally": {
-   "hash": "1770851b1b17e7d5",
-   "products": 0
-  },
-  "should-you-use-ozempic-glp-1-weight-loss-meds-nuanced-answer": {
-   "hash": "d4ebe52436d8c484",
-   "products": 0
-  },
-  "should-you-be-taking-bpc-157-peptides": {
-   "hash": "a1335e5860f06fc0",
-   "products": 1
-  },
-  "the-best-diet-to-unclog-your-arteries": {
-   "hash": "1b8f94571bbaea50",
-   "products": 0
-  },
-  "do-not-use-apple-cider-vinegar-to-lose-weight-use-this-instead": {
-   "hash": "80141ea7f239acfa",
-   "products": 0
-  },
-  "the-1-top-remedy-for-dental-plaque": {
-   "hash": "ba2a3b4ca4f09fcf",
-   "products": 0
-  },
-  "new-studies-reveal-the-best-type-of-intermittent-fasting": {
-   "hash": "f915398537b477c7",
-   "products": 0
-  },
-  "how-to-prevent-a-heart-attack-for-5-45": {
-   "hash": "2f15b5c56084eea9",
-   "products": 0
-  },
-  "zma-supplements-benefits-research": {
-   "hash": "d873745accb9e810",
-   "products": 4
-  },
-  "supplement-gummies-compared-capsules": {
-   "hash": "c4fa0a1f23126cf8",
-   "products": 6
-  },
-  "elderberry-benefits-dosing-and-side-effects": {
-   "hash": "43a4fc922e4f195c",
-   "products": 0
-  },
-  "lysine-benefits-forms-dosing-and-side-effects": {
-   "hash": "ad39b4da1a72736d",
-   "products": 0
-  },
-  "pomegranate-benefits-forms-dosing-and-side-effects": {
-   "hash": "17318011f5fe5653",
-   "products": 0
-  },
-  "trace-minerals-vitamins-fad": {
-   "hash": "3d4224546198254e",
-   "products": 4
-  },
-  "study-exercise-blood-pressure": {
-   "hash": "445205f6d4e07408",
-   "products": 0
-  },
-  "losing-weight-intermittent-fasting": {
-   "hash": "1c2fb022d38a92ed",
-   "products": 2
-  },
-  "supplements-best-skin-tightening": {
-   "hash": "df39074a75286270",
-   "products": 4
-  },
-  "greens-powders-benefits-forms-dosing-and-side-effects": {
-   "hash": "4217bf221d7dbb85",
-   "products": 2
-  },
-  "green-tea-benefits-forms-dosing-and-side-effects": {
-   "hash": "ccfa31f8be822f5a",
-   "products": 0
-  },
-  "reverse-signs-skin-aging": {
-   "hash": "352f48f38d83a399",
-   "products": 2
-  },
-  "liposomal-vitamin-c-worth": {
-   "hash": "1f4c57c991d90cb9",
-   "products": 2
-  },
-  "nutrient-deficiency-blood-pressure": {
-   "hash": "edaa287c52ea9759",
-   "products": 1
-  },
-  "blood-type-diet-needs": {
-   "hash": "2d23fa6841e5d00b",
-   "products": 2
-  },
-  "best-worst-forms-magnesium": {
-   "hash": "34ce97d54934e0ae",
-   "products": 4
-  },
-  "methylated-multivitamin-regular-ones": {
-   "hash": "87f5b4605cc4d03f",
-   "products": 3
-  },
-  "vitamin-k2-d3-together": {
-   "hash": "f1b3d1845a49cd4d",
-   "products": 1
-  },
-  "only-supplements-work-2025": {
-   "hash": "635a57bd57dad2fd",
-   "products": 5
-  },
-  "food-proven-trigger-gout": {
-   "hash": "347902478bdbe569",
-   "products": 0
-  },
-  "ginseng-benefits-forms-dosing-and-side-effects": {
-   "hash": "f81b7993345446ce",
-   "products": 0
-  },
-  "anti-wrinkle-gel-cheap": {
-   "hash": "0aadc2e8956a6f70",
-   "products": 1
-  },
-  "human-studies-nmn-supplements": {
-   "hash": "6c04be0702fe313d",
-   "products": 2
-  },
-  "avoiding-cancer-easier-ever": {
-   "hash": "ed7a339c2a3ed0d2",
-   "products": 1
-  },
-  "theanine-anti-aging-longevity": {
-   "hash": "5fbeb114c7ef6a4e",
-   "products": 2
-  },
-  "spend-40-dollars-avoid-dying-early": {
-   "hash": "46a68a79812e1f65",
-   "products": 0
-  },
-  "resting-heart-rate-health": {
-   "hash": "17562926c45d38a4",
-   "products": 0
-  },
-  "mobile-iv-vitamin-therapy": {
-   "hash": "6a4f713246d3df80",
-   "products": 0
-  },
-  "best-anti-wrinkle-cream": {
-   "hash": "56a89c2335f422b5",
-   "products": 0
-  },
-  "diet-strongly-suspected-best": {
-   "hash": "84af80814f6275a0",
-   "products": 0
-  },
-  "calcium-rich-foods-diet": {
-   "hash": "265b3b373221c38c",
-   "products": 2
-  },
-  "tmg-betaine-exploding-popularity": {
-   "hash": "677d092f5adf0dda",
-   "products": 2
-  },
-  "difference-magnesium-oxide-glycinate": {
-   "hash": "b380e59c3fa8632b",
-   "products": 2
-  },
-  "seed-oils-toxic-inflammatory": {
-   "hash": "6d7029fb62ab4ae4",
-   "products": 0
-  },
-  "iron-supplementation-good-health": {
-   "hash": "a88dd02e33151077",
-   "products": 2
-  },
-  "brain-omega-3-discovery": {
-   "hash": "25226df4483b9fee",
-   "products": 1
-  },
-  "multivitamin-contains-enough-riboflavin": {
-   "hash": "5a3b7e8396b7606e",
-   "products": 5
-  },
-  "alpha-lipoic-acid-antioxidant": {
-   "hash": "23fe378b671ce2c1",
-   "products": 0
-  },
-  "difference-between-curcumin-turmeric": {
-   "hash": "1a24a28f2ae26091",
-   "products": 2
-  },
-  "foods-help-unclog-arteries": {
-   "hash": "b6df378295066348",
-   "products": 0
-  },
-  "benefits-apple-cider-vinegar": {
-   "hash": "d781d8800c466609",
-   "products": 2
-  },
-  "digestive-enzymes-benefits-dosing-and-side-effects": {
-   "hash": "43b8a7751ca0f274",
-   "products": 0
-  },
-  "5-livesaving-blog-tests": {
-   "hash": "57e33219406b7e16",
-   "products": 0
-  },
-  "build-muscle-faster-people": {
-   "hash": "a3d983ec9d1f23fa",
-   "products": 0
-  },
-  "d-mannose-benefits-dosing-and-side-effects": {
-   "hash": "39fbab24a052c831",
-   "products": 0
-  },
-  "breaking-reduce-dementia-risk-45-percent": {
-   "hash": "7d8e711395805a7e",
-   "products": 0
-  },
-  "longevity-experts-warning-fasting": {
-   "hash": "ab716669cdb932fa",
-   "products": 0
-  },
-  "fastest-reverse-skin-aging": {
-   "hash": "81d6dd762bc8bb0b",
-   "products": 1
-  },
-  "popular-supplements-try-avoid": {
-   "hash": "2d4c4f8d8d150aeb",
-   "products": 4
-  },
-  "controversial-supplement-cognitive-decline": {
-   "hash": "8a84db6d4e27d76a",
-   "products": 5
-  },
-  "sleep-schedule-wake-refreshed": {
-   "hash": "c9df1a69f07268cd",
-   "products": 0
-  },
-  "medications-potentially-improve-longevity": {
-   "hash": "f8d414c824701bb3",
-   "products": 2
-  },
-  "omega-3-heart-arrhythmia": {
-   "hash": "2b6ddfe712df9d6a",
-   "products": 2
-  },
-  "mistakes-people-make-magnesium": {
-   "hash": "ac49d5f97ceccc34",
-   "products": 3
-  },
-  "coconut-and-mct-oil-benefits-forms-dosing-and-side-effects": {
-   "hash": "bd36b6a87999a91f",
-   "products": 0
-  },
-  "older-adults-seniors-creatine-supplements": {
-   "hash": "5e7d1fd1e0ad7156",
-   "products": 0
-  },
-  "exaple-home-workout-schedule": {
-   "hash": "f80b8a91285c1c40",
-   "products": 0
-  },
-  "cla-benefits-forms-dosing-and-side-effects": {
-   "hash": "086987c30d7bf694",
-   "products": 0
-  },
-  "vitamin-d3-k2-benefits-differences": {
-   "hash": "4942913a9b4019bc",
-   "products": 2
-  },
-  "cinnamon-benefits-forms-dosing-and-side-effects": {
-   "hash": "7436cd01661078e5",
-   "products": 0
-  },
-  "magnesium-l-threonate-effects-sleep": {
-   "hash": "35f2de91e9486dde",
-   "products": 1
-  },
-  "choline-benefits-best-forms-dosing-and-side-effects": {
-   "hash": "e250b9f15816a328",
-   "products": 2
-  },
-  "chia-seed-benefits-forms-dosing-and-side-effects": {
-   "hash": "773a2c322605ab55",
-   "products": 2
-  },
-  "cbd-benefits-forms-dosing-and-side-effects": {
-   "hash": "2ebe205e666a0545",
-   "products": 0
-  },
-  "bilberry-benefits-forms-dosing-and-side-effects": {
-   "hash": "36ac08efe37f1748",
-   "products": 0
-  },
-  "baobab-benefits-forms-dosing-and-side-effects": {
-   "hash": "65c77ce9050d8382",
-   "products": 0
-  },
-  "astaxanthin-benefits-forms-dosing-and-side-effects": {
-   "hash": "3f7c2085b2e52cb8",
-   "products": 0
-  },
-  "apple-cider-vinegar-benefits-forms-dosing-and-side-effects": {
-   "hash": "5f38372a6fe7f40e",
-   "products": 0
-  },
-  "alpha-lipoic-acid-benefits-forms-dosing-and-side-effects": {
-   "hash": "291bd74cdaa9671e",
-   "products": 0
-  },
-  "alginates-benefits-forms-dosing-and-side-effects": {
-   "hash": "a17b462494e1cf1e",
-   "products": 0
-  },
-  "african-mango-benefits-forms-dosing-and-side-effects": {
-   "hash": "6b8f70fece7bce56",
-   "products": 0
-  },
-  "acetyl-l-carnitine-benefits-forms-dosing-and-side-effects": {
-   "hash": "23afba47463bee85",
-   "products": 0
-  },
-  "diet": {
-   "hash": "a351f837839f05ae",
-   "products": 4
-  },
-  "exercise": {
-   "hash": "e9105eeb65c6e8db",
-   "products": 1
-  },
-  "sleep": {
-   "hash": "cb2c5401681a9233",
-   "products": 5
+  },
+  "a8679b156563": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "cb39112092d1": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "941c9c8febec": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "bcf1c7aa0f13": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "097955f537e3": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "8b1998715e65": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "2268093abde5": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "5e3fefaf28ef": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "271b18e012dd": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "7c98b14fa196": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "a1ac853cea01": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "ddf77542af96": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "retry",
+   "attempts": 1
+  },
+  "c64fa6400fe2": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "e4cca5e9978d": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "764ff9c680ad": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "e18e4288c299": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "e3b7adf74dc3": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "e2ab05a110bf": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "becb29dbe531": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "e73726dd88b0": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "parked",
+   "attempts": 3
+  },
+  "5e1a0b6f833c": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "b1b062faacab": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "parked",
+   "attempts": 3
+  },
+  "c980d3bd64f2": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "f8366b728259": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "3a1d8104097b": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "de09e21ca240": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "b43b3bb92a03": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "e9adb8fe0122": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "01ab210482fb": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "ef670c7f7461": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "63d02e951d81": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "aec8be7f599e": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "a23b9ba590a6": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "3cbed788fbd3": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "6166ad86994a": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "0d0c24854784": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "257e5e140270": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "56170c135f15": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "da4555b29ce6": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "5f7879edcf93": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "63ea6297e176": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "67a802c51e69": {
+   "last_attempted": "2026-11-21T22:35:08.329Z",
+   "status": "done"
+  },
+  "20daefbe4af7": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "4bd4ecb841cc": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "1b861885084c": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "00d992623799": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "6c1b2681f510": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "461012ae9874": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "1be820c30bbb": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "2be55a771e6a": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "7c85fd858097": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "d8c844a71509": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "88ddd32a9c77": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "7966d7b028f3": {
+   "last_attempted": "2026-11-14T22:35:13.935Z",
+   "status": "done"
+  },
+  "26e2a8ff2422": {
+   "last_attempted": "2026-11-21T22:35:08.329Z",
+   "status": "done"
+  },
+  "019344312d29": {
+   "last_attempted": "2026-11-21T22:35:08.329Z",
+   "status": "done"
+  },
+  "69b2b1f4b2d4": {
+   "last_attempted": "2026-11-21T22:35:08.329Z",
+   "status": "done"
+  },
+  "d1b50354d02a": {
+   "last_attempted": "2026-11-21T22:35:08.329Z",
+   "status": "done"
+  },
+  "be12bf92e3f2": {
+   "last_attempted": "2026-11-21T22:35:08.329Z",
+   "status": "done"
+  },
+  "008e5062072d": {
+   "last_attempted": "2026-11-21T22:35:08.329Z",
+   "status": "done"
+  },
+  "3dcfad8fe2f6": {
+   "last_attempted": "2026-11-21T22:35:08.329Z",
+   "status": "done"
+  },
+  "2147c540c993": {
+   "last_attempted": "2026-11-21T22:35:08.329Z",
+   "status": "done"
+  },
+  "39b4fdd88129": {
+   "last_attempted": "2026-11-21T22:35:08.329Z",
+   "status": "done"
+  },
+  "78e2681b8248": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "97857477b273": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "f11cc906323f": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "951645d60299": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "49571b24cc92": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "76331153c1a1": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "565289165d47": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "2ee003e39b9c": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "2699d64a89d7": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "14e656b9dbf9": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "636ac3d3d6fb": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "14690292df59": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "retry",
+   "attempts": 1
+  },
+  "2dc792b5e083": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "7e703b963f60": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "18047c23e90a": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "c67d97c129bf": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "56d6bcca3dcd": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "3d166657ace8": {
+   "last_attempted": "2026-11-28T22:34:52.525Z",
+   "status": "done"
+  },
+  "cabf9c94ea62": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "b9d083464ed6": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "96c06b8c6a76": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "93e44505487e": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "bdcac67928fc": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "0370bc90b398": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "c465cff04fa0": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "a34ba6016c59": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "0426c89ed038": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "b130cb6c8234": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "8ca7a70fd173": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "8648c0d49574": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "8dbcba3904c6": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "a3cfa77024e4": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "a3deee6ac248": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "b9b2849c7ac7": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
+  },
+  "b6e998452076": {
+   "last_attempted": "2026-12-05T22:36:25.990Z",
+   "status": "done"
   }
  },
  "masters": {
@@ -2723,6 +1848,1375 @@
    "hash": "15a5a49cd5a3e4f9",
    "at": "2026-11-02",
    "places": {}
+  }
+ },
+ "algorithm": {
+  "lipids": "7129a288bafe26d7",
+  "weight": "46ba52eaa2be13ab",
+  "supplements": "c01b03fe81866105",
+  "high-cholesterol": "f88eb412ab28dd21",
+  "heart-disease-risk": "78f177222083a78d",
+  "high-blood-pressure": "9fb1e573b893a466",
+  "type-2-diabetes-and-prediabetes": "8e1f5656f05bd4b4",
+  "kidney-health": "f283ebafdfba2231",
+  "blood-thinners": "e3b0c44298fc1c14",
+  "osteoarthritis": "e3b0c44298fc1c14",
+  "cancer-screening": "1fd2d8b169e40a99",
+  "bone-health": "eb975e3b723db3fe",
+  "dementia": "e3b0c44298fc1c14"
+ },
+ "entries": {
+  "this-cholesterol-trial-forced-me-to-change-my-mind": {
+   "hash": "948655dc8bb42cae",
+   "products": 0
+  },
+  "seed-oils-good-science-finally-wins": {
+   "hash": "608357f3f34c4096",
+   "products": 0
+  },
+  "omega-3-brain-trial-shocks-scientists-now-what": {
+   "hash": "1df52354bc9c862b",
+   "products": 0
+  },
+  "ive-never-been-this-hopeful-about-cancer": {
+   "hash": "87aea4a95aa812e6",
+   "products": 0
+  },
+  "we-finally-know-how-to-remove-plaque-from-arteries": {
+   "hash": "7e90cd766ddcd3d7",
+   "products": 0
+  },
+  "mothers-took-choline-their-kids-scored-8-iq-points-higher": {
+   "hash": "8502d64edcda95c8",
+   "products": 0
+  },
+  "nr-in-parkinsons-what-the-nopark-trial-found": {
+   "hash": "c23fbdde55851b7f",
+   "products": 0
+  },
+  "the-sulforaphane-and-astaxanthin-story-is-changing": {
+   "hash": "124b5791c6610b66",
+   "products": 0
+  },
+  "lpa-cholesterol-study-shocks-cardiologists-now-what": {
+   "hash": "5a50e301b6cc5a03",
+   "products": 0
+  },
+  "the-collagen-peptides-for-skin-story-is-changing": {
+   "hash": "9f10a5b9dab8c1c2",
+   "products": 0
+  },
+  "the-one-number-id-measure-to-avoid-a-heart-attack": {
+   "hash": "44697f83be86d76d",
+   "products": 0
+  },
+  "we-are-witnessing-the-end-of-obesity": {
+   "hash": "0d2aef45187a1def",
+   "products": 0
+  },
+  "soon-well-forget-what-heart-attacks-are": {
+   "hash": "b4db039c6a2cdd50",
+   "products": 0
+  },
+  "we-are-witnessing-cancers-downfall": {
+   "hash": "31671b000cc7bd53",
+   "products": 0
+  },
+  "why-arent-cardiologists-prescribing-vitamin-k2": {
+   "hash": "afb399a2b6636119",
+   "products": 0
+  },
+  "our-iq-will-start-dropping-soon-new-evidence": {
+   "hash": "5a48349a30884ffc",
+   "products": 0
+  },
+  "this-vaccine-just-changed-cancer-forever": {
+   "hash": "c24aa7f40fd79d35",
+   "products": 0
+  },
+  "david-sinclair-says-popular-peptide-causes-blindness": {
+   "hash": "96ac0fdebf3980c3",
+   "products": 0
+  },
+  "multivitamins-are-no-longer-expensive-urine": {
+   "hash": "2a27085cb8ac6498",
+   "products": 0
+  },
+  "wrong-about-inflammation-heart-disease-new-study": {
+   "hash": "d9ac26f998b66ecc",
+   "products": 0
+  },
+  "nasa-found-how-to-stop-osteoporosis": {
+   "hash": "fd9e15b3b61a6cc9",
+   "products": 0
+  },
+  "lose-visceral-fat-without-starving-yourself": {
+   "hash": "eb4e3d1a4cc7c675",
+   "products": 0
+  },
+  "debunked-6-pill-found-to-reduce-heart-disease": {
+   "hash": "8ef0ca09bb8abea9",
+   "products": 0
+  },
+  "did-the-fda-just-approve-bpc-157": {
+   "hash": "40dd3108a93f9422",
+   "products": 0
+  },
+  "jeremy-clarkson-says-to-lie-to-your-doctor": {
+   "hash": "1440a078884d8d43",
+   "products": 0
+  },
+  "what-should-your-blood-pressure-actually-be": {
+   "hash": "0c786bed8b212569",
+   "products": 0
+  },
+  "shrink-the-fat-around-your-heart": {
+   "hash": "9441f1f75447f6e2",
+   "products": 0
+  },
+  "fix-gout-without-giving-up-meat": {
+   "hash": "7b6dc7d30bc00428",
+   "products": 0
+  },
+  "more-vitamins-worse-health-new-trial": {
+   "hash": "06388b9abe66be79",
+   "products": 0
+  },
+  "the-anti-aging-supplement-everyone-took-never-worked": {
+   "hash": "61bb5657444deb7e",
+   "products": 0
+  },
+  "does-vitamin-k2-actually-protect-your-heart-new-trial": {
+   "hash": "38f8b2ab3bd8c312",
+   "products": 0
+  },
+  "12-product-beats-every-anti-aging-cream": {
+   "hash": "34734c1776fa18ea",
+   "products": 0
+  },
+  "were-all-about-to-become-lean-and-ripped-new-evidence": {
+   "hash": "502e605079fafbe4",
+   "products": 0
+  },
+  "ive-never-seen-anything-like-this-in-cancer-research": {
+   "hash": "036b6c9a0be33e9f",
+   "products": 0
+  },
+  "did-one-tiny-tweak-just-solve-heart-disease": {
+   "hash": "ad7b3c24e8da1aaa",
+   "products": 0
+  },
+  "the-grad-student-who-broke-microplastics-research": {
+   "hash": "d8d21277815dd4ed",
+   "products": 0
+  },
+  "why-i-take-low-dose-tirzepatide-zepbound": {
+   "hash": "d148573a03fa55bd",
+   "products": 6
+  },
+  "this-vaccine-is-quietly-doing-something-to-your-heart": {
+   "hash": "4e480d19368a4fe0",
+   "products": 0
+  },
+  "concerning-omega-3-brain-study": {
+   "hash": "7b42f440cd92981f",
+   "products": 1
+  },
+  "the-truth-about-seed-oil-toxicity": {
+   "hash": "567a667be64f58cb",
+   "products": 0
+  },
+  "whats-causing-colon-cancer-to-rise-so-fast": {
+   "hash": "98f79b7c80f41915",
+   "products": 0
+  },
+  "we-were-wrong-about-aspirin-new-evidence": {
+   "hash": "e987a0d91b1e7979",
+   "products": 0
+  },
+  "the-30-year-statin-panic-is-finally-over": {
+   "hash": "2decb744fff6c19f",
+   "products": 0
+  },
+  "99-of-heart-attacks-had-this-prior-warning": {
+   "hash": "900e2d0ba176f0a9",
+   "products": 0
+  },
+  "lizard-venom-regrows-irreplaceable-cartilage": {
+   "hash": "18c9800d22d0084c",
+   "products": 0
+  },
+  "the-cholesterol-war-is-over-heres-who-won": {
+   "hash": "115d63026517c9b0",
+   "products": 0
+  },
+  "this-2-remedy-beats-every-cold-medicine": {
+   "hash": "ac95de6198d6e0c7",
+   "products": 0
+  },
+  "new-study-says-i-was-wrong-about-nmn-and-nr": {
+   "hash": "f7a59fe87b4ee09b",
+   "products": 1
+  },
+  "the-anti-aging-supplement-scam-new-evidence": {
+   "hash": "a797ba93d52e19d6",
+   "products": 0
+  },
+  "i-got-a-full-body-mri-heres-why-you-shouldnt": {
+   "hash": "457f4341243384fc",
+   "products": 0
+  },
+  "completely-wrong-about-salt-new-study": {
+   "hash": "8c4c409d10ea1a19",
+   "products": 0
+  },
+  "best-diet-confirmed-by-5248916-person-year-study": {
+   "hash": "4ddaf1c8996f4004",
+   "products": 0
+  },
+  "your-skin-loses-hyaluronic-acid-with-age": {
+   "hash": "d96c51f908534c04",
+   "products": 2
+  },
+  "this-2-food-beats-every-nitric-oxide-supplement": {
+   "hash": "c92956290116c374",
+   "products": 0
+  },
+  "surprising-heart-results-from-this-huge-melatonin-study": {
+   "hash": "972da05ba6229e79",
+   "products": 0
+  },
+  "more-exercise-more-plaque": {
+   "hash": "325ff6945124859e",
+   "products": 0
+  },
+  "ridiculously-cheap-ways-to-treat-skin-aging": {
+   "hash": "37f34103f32eb7b6",
+   "products": 0
+  },
+  "what-coffee-actually-does-to-your-brain-131821-person-study": {
+   "hash": "2c79a07949544f1d",
+   "products": 0
+  },
+  "what-microneedling-really-does-for-skin-aging": {
+   "hash": "0b43cfd0adfe77d0",
+   "products": 0
+  },
+  "the-truth-about-nitric-oxide-supplements-nitralis": {
+   "hash": "91229a5ec3294a1f",
+   "products": 0
+  },
+  "the-truth-about-saturated-fat-and-heart-disease": {
+   "hash": "87662ed4fd513d38",
+   "products": 0
+  },
+  "the-unexpected-cause-of-the-scary-cancer-surge": {
+   "hash": "0dd59660e5ad7463",
+   "products": 0
+  },
+  "1-394-person-study-on-taurine-proves-what-we-suspected": {
+   "hash": "ac6b0dfb7f62519f",
+   "products": 4
+  },
+  "almost-all-turmeric-curcumin-brands-are-a-scam": {
+   "hash": "cf3110807feafb12",
+   "products": 0
+  },
+  "coronary-heart-disease-is-almost-eliminated": {
+   "hash": "88af0dc00a2596a0",
+   "products": 0
+  },
+  "the-most-important-antioxidant-study-i-ve-ever-read": {
+   "hash": "007073bf2b2fa089",
+   "products": 2
+  },
+  "peanut-allergies": {
+   "hash": "4766a782fe680c7a",
+   "products": 0
+  },
+  "weapon-against-alzheimer-s-just-got-fda-approved": {
+   "hash": "3ccd8fe86a631583",
+   "products": 0
+  },
+  "do-what-to-your-balls-to-increase-lifespan": {
+   "hash": "80cde21c373a366d",
+   "products": 0
+  },
+  "eat-real-food-i-was-wrong": {
+   "hash": "319a4680080d067c",
+   "products": 0
+  },
+  "cancer-tests-you-need-right-now": {
+   "hash": "03ce9ef4aa3295c1",
+   "products": 0
+  },
+  "hrt-just-changed": {
+   "hash": "18271f2bd10fdb6e",
+   "products": 0
+  },
+  "new-study-reveals-the-best-exercise-to-treat-knee-arthritis": {
+   "hash": "38d12378e2ee11f1",
+   "products": 0
+  },
+  "nmn-nad-supplements-for-anti-aging-just-changed": {
+   "hash": "4b0f5a75df8a14b7",
+   "products": 1
+  },
+  "shingles-vaccine-dementia": {
+   "hash": "06288e6682543fd9",
+   "products": 1
+  },
+  "the-coffee-evidence-just-changed": {
+   "hash": "aa6ef05db1f8c693",
+   "products": 0
+  },
+  "weight-loss-in-new-retatrutide-study": {
+   "hash": "aa401ce5b0978272",
+   "products": 0
+  },
+  "pcsk9i-breakthrough-cuts-heart-disease": {
+   "hash": "ad80e02f768566d1",
+   "products": 1
+  },
+  "vitamin-k-benefits-forms-dosing-and-side-effects": {
+   "hash": "d80a99fb5dd75e20",
+   "products": 3
+  },
+  "exercise-snacks-are-a-longevity-cheat-code": {
+   "hash": "51a329c10604c198",
+   "products": 0
+  },
+  "omega-3-breakthrough-cuts-major-heart-events-by-43": {
+   "hash": "0e7de036b654d4db",
+   "products": 0
+  },
+  "this-vitamin-d-study-forced-me-to-change-my-view": {
+   "hash": "ea4cdc094c902c4e",
+   "products": 1
+  },
+  "blood-pressure-targets-just-changed": {
+   "hash": "9b137e7e0d842571",
+   "products": 1
+  },
+  "why-healthy-people-still-have-heart-attacks": {
+   "hash": "acfc85eb5121e97d",
+   "products": 0
+  },
+  "shocking-study-links-melatonin-to-89-heart-failure-spike": {
+   "hash": "2ef60ed82b8b2de6",
+   "products": 0
+  },
+  "popular-longevity-treatment-makes-you-sick": {
+   "hash": "61fd28cd1a0494b2",
+   "products": 1
+  },
+  "vitamin-a-benefits-forms-dosing-and-side-effects": {
+   "hash": "2370a28442c4f8d8",
+   "products": 0
+  },
+  "experts-were-wrong-about-testosterone-shocking-new-proof": {
+   "hash": "3e816b6dd5d6daa9",
+   "products": 1
+  },
+  "dementia-rates-plunged-in-study-of-1-million-people": {
+   "hash": "2e60f109f4d932f4",
+   "products": 1
+  },
+  "this-study-destroys-what-we-thought-about-exercise": {
+   "hash": "cda260eac193d14a",
+   "products": 0
+  },
+  "what-they-re-hiding-about-lead-found-in-protein-powders": {
+   "hash": "3707ec706167d533",
+   "products": 0
+  },
+  "fatty-liver-treatment-breakthrough": {
+   "hash": "b36b30337497edfe",
+   "products": 1
+  },
+  "surprising-microbiome-effects-from-artificial-sweeteners": {
+   "hash": "ae33bb2c8ec59a46",
+   "products": 0
+  },
+  "when-your-meds-start-making-you-sick": {
+   "hash": "ed83fdaeb97cbeae",
+   "products": 0
+  },
+  "microdosing-tirzepatide-ozempic-glp1-for-longevity": {
+   "hash": "bf34f8f4e56abe5f",
+   "products": 0
+  },
+  "sexual-enhancement-supplements-benefits-forms-dosing-and-side-effects": {
+   "hash": "e8fe47f514422838",
+   "products": 0
+  },
+  "new-vitamin-d-study-on-telomeres-and-aging": {
+   "hash": "acae76ed2e7350c9",
+   "products": 1
+  },
+  "ashwagandha-supplement-fails-in-new-study": {
+   "hash": "e8b1ccae7d021c1a",
+   "products": 1
+  },
+  "spirulina-significantly-improves-weight-in-new-study": {
+   "hash": "1149260cbb21ef62",
+   "products": 0
+  },
+  "5-supplements-that-actually-work": {
+   "hash": "567155b6da30b13c",
+   "products": 0
+  },
+  "same-benefits-forms-dosing-and-side-effects": {
+   "hash": "a60cdd890f42fdc7",
+   "products": 2
+  },
+  "supplement-not-melatonin-improved-sleep-in-155-person-study": {
+   "hash": "04ae63f98db518ca",
+   "products": 0
+  },
+  "the-protein-obsession-is-going-horribly-wrong": {
+   "hash": "90e492edba6ed463",
+   "products": 0
+  },
+  "saffron-benefits-forms-dosing-and-side-effects": {
+   "hash": "ea60d568bb00918f",
+   "products": 0
+  },
+  "rhodiola-benefits-forms-dosing-and-side-effects": {
+   "hash": "4997a6eac553f2c4",
+   "products": 0
+  },
+  "sleep-apnea-brain-aging": {
+   "hash": "32d44501b78297d2",
+   "products": 2
+  },
+  "the-most-underrated-exercise-for-overall-health-and-performance": {
+   "hash": "fe8e1bef45e54069",
+   "products": 0
+  },
+  "120-years-of-exercise-history": {
+   "hash": "173cda4c98f25f79",
+   "products": 1
+  },
+  "the-diet-my-patients-use-to-crush-visceral-fat": {
+   "hash": "1f4e00e161b0042f",
+   "products": 0
+  },
+  "low-dose-lithium-crushes-dementia": {
+   "hash": "2ae54784de6ebb68",
+   "products": 1
+  },
+  "an-evidence-based-anti-aging-skincare-routine": {
+   "hash": "ed57c5d99607c994",
+   "products": 1
+  },
+  "current-evidence-does-not-support-zone-2-training": {
+   "hash": "5abbdac363d38804",
+   "products": 0
+  },
+  "this-mineral-deficiency-is-causing-strokes": {
+   "hash": "970d0c15de94abc9",
+   "products": 1
+  },
+  "no-evidence-to-support-the-use-of-collagen-supplements": {
+   "hash": "9b331a6bd99e5b76",
+   "products": 0
+  },
+  "this-amino-acid-was-accidentally-found-to-improve-our-sleep": {
+   "hash": "676b505550aacc7e",
+   "products": 0
+  },
+  "harvard-says-this-is-the-healthiest-way-to-eat": {
+   "hash": "9e012503304e137b",
+   "products": 1
+  },
+  "if-we-re-wearing-sunscreen-why-are-skin-cancer-rates-still-rising": {
+   "hash": "fa3ba488d1af682d",
+   "products": 0
+  },
+  "are-we-wrong-about-the-perfect-protein-intake": {
+   "hash": "22dc52cc61c76f6d",
+   "products": 0
+  },
+  "the-only-three-supplements-doctor-brad-takes": {
+   "hash": "ad7467254d3080dc",
+   "products": 12
+  },
+  "the-longevity-craze-is-actually-making-you-sicker": {
+   "hash": "eef799c8f0201b64",
+   "products": 0
+  },
+  "pqq-benefits-forms-dosing-and-side-effects": {
+   "hash": "6219864f15a1d706",
+   "products": 0
+  },
+  "exercise-is-the-closest-thing-we-have-to-the-fountain-of-youth": {
+   "hash": "d847a6e8c9f18abc",
+   "products": 1
+  },
+  "lipoproteina": {
+   "hash": "e307242601233671",
+   "products": 0
+  },
+  "this-cheap-anti-inflammatory-cuts-heart-disease-by-12": {
+   "hash": "a54f54ce9652eb66",
+   "products": 0
+  },
+  "hard-to-believe-dementia-effects-found": {
+   "hash": "8db6aad2ebf1dd55",
+   "products": 1
+  },
+  "taurine-time-to-throw-it-away-two-new-studies": {
+   "hash": "1d35410ba1220afc",
+   "products": 5
+  },
+  "do-this-daily-to-stop-bone-loss-after-40": {
+   "hash": "8681370ed124ca4b",
+   "products": 0
+  },
+  "what-is-the-best-magnesium-dose-form-14-studies-later": {
+   "hash": "24880fe8f70dc251",
+   "products": 2
+  },
+  "do-this-now-to-lower-your-heart-disease-risk-by-21": {
+   "hash": "5eaafad3c2faeafb",
+   "products": 0
+  },
+  "lithium-benefits-forms-dosing-and-side-effects": {
+   "hash": "c0ac0fd800fb3deb",
+   "products": 0
+  },
+  "when-dosed-correctly-vitamin-d-cuts-sick-days-by-17": {
+   "hash": "7a550eddad714625",
+   "products": 2
+  },
+  "the-food-pyramids-replacement-is-a-huge-upgrade": {
+   "hash": "5c0ccf0b1427c609",
+   "products": 1
+  },
+  "25-reduction-in-skin-wrinkles-after-8-weeks-new-collagen-study": {
+   "hash": "c864161a1e35fb4e",
+   "products": 3
+  },
+  "aloe-vera-benefits-forms-dosing-and-side-effects": {
+   "hash": "94fadc864a75515e",
+   "products": 0
+  },
+  "if-you-re-struggling-to-find-time-to-exercise-read-this": {
+   "hash": "2ae8a29b99546003",
+   "products": 1
+  },
+  "arthritis-breakthrough-from-a-common-6-drug": {
+   "hash": "2e913b739393fb99",
+   "products": 1
+  },
+  "huperzine-a-benefits-forms-dosing-and-side-effects": {
+   "hash": "0e0ab7ac5f77185c",
+   "products": 0
+  },
+  "doctor-reveals-why-he-takes-glycine-every-day": {
+   "hash": "daa41f91cc518afd",
+   "products": 0
+  },
+  "ezetimibe-is-the-most-underrated-weapon-against-heart-disease": {
+   "hash": "686fd87e0aee5b55",
+   "products": 0
+  },
+  "new-study-just-crushed-the-coffee-health-controversy": {
+   "hash": "cfc22d27ae828b8c",
+   "products": 0
+  },
+  "scientists-just-found-an-easy-way-to-cut-dementia-risk-by-15": {
+   "hash": "f0be58330ffbe142",
+   "products": 1
+  },
+  "avocado-oil-benefits-forms-dosing-and-side-effects": {
+   "hash": "ac6020cdd1a840ea",
+   "products": 0
+  },
+  "holy-basil-benefits-forms-dosing-and-side-effects": {
+   "hash": "e284ceb3929796d8",
+   "products": 0
+  },
+  "l-citrulline-benefits-forms-dosing-and-side-effects": {
+   "hash": "fab9d95b6bde7060",
+   "products": 0
+  },
+  "maca-benefits-forms-dosing-and-side-effects": {
+   "hash": "3853835c18ee4a6e",
+   "products": 0
+  },
+  "saw-palmetto-and-prostate-supplements-benefits-forms-dosing-and-side-effects": {
+   "hash": "f1c24847ed94e7a4",
+   "products": 0
+  },
+  "st-johns-wort-benefits-forms-dosing-and-side-effects": {
+   "hash": "78858d5bae99a5eb",
+   "products": 0
+  },
+  "this-incredibly-popular-supplement-damages-your-blood-vessels": {
+   "hash": "74ed314394c17293",
+   "products": 0
+  },
+  "these-tiny-changes-massively-upgrade-your-sleep-quality": {
+   "hash": "22163a062e9fdb75",
+   "products": 0
+  },
+  "ginger-benefits-best-forms-dosing-and-side-effects": {
+   "hash": "24de564fc64113da",
+   "products": 0
+  },
+  "probiotics-benefits-strains-dosing-and-side-effects": {
+   "hash": "c791e2893841c677",
+   "products": 2
+  },
+  "psyllium-benefits-forms-dosing-and-side-effects": {
+   "hash": "f0a4b8a167eceb14",
+   "products": 2
+  },
+  "taurine-benefits-forms-dosing-and-side-effects": {
+   "hash": "af429c3710f97ba1",
+   "products": 4
+  },
+  "amla-benefits-forms-dosing-and-side-effects": {
+   "hash": "cf0968dc2e12f6e1",
+   "products": 0
+  },
+  "b-vitamins-benefits-forms-dosing-and-side-effects": {
+   "hash": "925e4acbbfa77d61",
+   "products": 2
+  },
+  "beetroot-benefits-forms-dosing-and-side-effects": {
+   "hash": "a5fde7043fc92c98",
+   "products": 0
+  },
+  "black-seed-oil-benefits-forms-dosing-and-side-effects": {
+   "hash": "e4553bce2e3125e2",
+   "products": 0
+  },
+  "bone-broth-benefits-forms-dosing-and-side-effects": {
+   "hash": "c38fee02ee6c8391",
+   "products": 4
+  },
+  "calcium-benefits-best-forms-dosing-and-side-effects": {
+   "hash": "8ac89c1e1804f29f",
+   "products": 2
+  },
+  "cocoa-flavanols-benefits-forms-dosing-and-side-effects": {
+   "hash": "5bfb9537ce653c51",
+   "products": 0
+  },
+  "coconut-water-benefits-nutrition-hydration-and-side-effects": {
+   "hash": "8d360a9f9d101c73",
+   "products": 1
+  },
+  "coq10-benefits-best-forms-dosing-and-side-effects": {
+   "hash": "e85570bb45b430ac",
+   "products": 0
+  },
+  "creatine-benefits-best-forms-dosing-and-side-effects": {
+   "hash": "f3239831a4eddbcd",
+   "products": 3
+  },
+  "dhea-benefits-dosing-and-side-effects": {
+   "hash": "f140ed74a4a0667e",
+   "products": 0
+  },
+  "echinacea-benefits-dosing-and-side-effects": {
+   "hash": "2225fe4e8915e9cf",
+   "products": 0
+  },
+  "electrolytes-benefits-dosing-and-side-effects": {
+   "hash": "6b70f5d133243586",
+   "products": 3
+  },
+  "extra-virgin-olive-oil-benefits-dosing-and-side-effects": {
+   "hash": "24c806de9c69d2ad",
+   "products": 0
+  },
+  "gaba-benefits-dosing-and-side-effects": {
+   "hash": "611b938be0ced22d",
+   "products": 0
+  },
+  "garlic-benefits-best-forms-dosing-and-side-effects": {
+   "hash": "d5da2a7fc3acff13",
+   "products": 0
+  },
+  "glucosamine-and-joint-supplements-benefits-forms-dosing-and-side-effects": {
+   "hash": "1fd5c897bcd0041f",
+   "products": 4
+  },
+  "glycine-benefits-forms-dosing-and-side-effects": {
+   "hash": "6d5ccc1b8a4c50ef",
+   "products": 1
+  },
+  "green-coffee-bean-extract-benefits-forms-dosing-and-side-effects": {
+   "hash": "94caf2e046b56c89",
+   "products": 0
+  },
+  "lutein-and-zeaxanthin-benefits-forms-dosing-and-side-effects": {
+   "hash": "bad15c996b6bded5",
+   "products": 2
+  },
+  "lycopene-benefits-forms-dosing-and-side-effects": {
+   "hash": "165b8a49e6f3ad7e",
+   "products": 2
+  },
+  "melatonin-benefits-forms-dosing-and-side-effects": {
+   "hash": "58360b1a02e56bb2",
+   "products": 1
+  },
+  "milk-thistle-benefits-best-forms-dosing-and-side-effects": {
+   "hash": "d018a1579ee6377a",
+   "products": 0
+  },
+  "nac-n-acetyl-cysteine-benefits-dosing-and-side-effects": {
+   "hash": "2597f190e8e6599f",
+   "products": 0
+  },
+  "prebiotics-benefits-types-dosing-and-side-effects": {
+   "hash": "8e70d8c84b540c85",
+   "products": 2
+  },
+  "protein-powders-benefits-types-dosing-and-side-effects": {
+   "hash": "0332d5fb2ea71932",
+   "products": 4
+  },
+  "quercetin-benefits-forms-dosing-and-side-effects": {
+   "hash": "22ab46f193ddbded",
+   "products": 3
+  },
+  "red-yeast-rice-benefits-forms-dosing-and-side-effects": {
+   "hash": "63d495ddb968a00c",
+   "products": 2
+  },
+  "resveratrol-benefits-forms-dosing-and-side-effects": {
+   "hash": "8acbe54c3ab283ae",
+   "products": 0
+  },
+  "selenium-benefits-forms-dosing-and-side-effects": {
+   "hash": "3f03fc27e48f6873",
+   "products": 2
+  },
+  "shilajit-benefits-forms-dosing-and-side-effects": {
+   "hash": "eb22430bf4b78aa6",
+   "products": 0
+  },
+  "turmeric-curcumin-benefits-best-forms-dosing-and-side-effects": {
+   "hash": "b128c1e5a3ed82d4",
+   "products": 0
+  },
+  "valerian-benefits-forms-dosing-and-side-effects": {
+   "hash": "ebcb6e4c6787ad82",
+   "products": 1
+  },
+  "vitamin-e-benefits-forms-dosing-and-side-effects": {
+   "hash": "e24dc9e6e22e18f9",
+   "products": 4
+  },
+  "new-study-reveals-the-best-exercise-to-reverse-skin-wrinkles": {
+   "hash": "0551ee978fc47e42",
+   "products": 0
+  },
+  "doctor-recommended-intermittent-fasting-hack-that-actually-works": {
+   "hash": "7a914e1c7c05ce6a",
+   "products": 0
+  },
+  "chromium-benefits-forms-dosing-and-side-effects": {
+   "hash": "203ba0619a5b6d2a",
+   "products": 2
+  },
+  "collagen-benefits-best-forms-dosing-and-side-effects": {
+   "hash": "ebd1cedfccb8a00b",
+   "products": 2
+  },
+  "cranberry-benefits-best-forms-dosing-and-side-effects": {
+   "hash": "e096a925b50cf042",
+   "products": 0
+  },
+  "flaxseed-oil-benefits-dosing-and-side-effects": {
+   "hash": "38d3c77d588add75",
+   "products": 0
+  },
+  "l-tryptophan-and-5-htp-benefits-forms-dosing-and-side-effects": {
+   "hash": "46370cd8f737d25f",
+   "products": 0
+  },
+  "lions-mane-and-chaga-benefits-forms-dosing-and-side-effects": {
+   "hash": "7365a61d674be38b",
+   "products": 0
+  },
+  "mangosteen-benefits-forms-dosing-and-side-effects": {
+   "hash": "ef37320f639f7b03",
+   "products": 0
+  },
+  "manuka-honey-benefits-forms-dosing-and-side-effects": {
+   "hash": "eff2a0441377acf1",
+   "products": 0
+  },
+  "nad-boosters-nmn-nr-nadh-benefits-dosing-and-side-effects": {
+   "hash": "ed2026d165864494",
+   "products": 0
+  },
+  "olive-leaf-extract-benefits-forms-dosing-and-side-effects": {
+   "hash": "75df781f43c89af8",
+   "products": 0
+  },
+  "omega-3-fish-oil-benefits-forms-dosing-and-side-effects": {
+   "hash": "b26c5ce531452ccc",
+   "products": 0
+  },
+  "weight-loss-supplements-benefits-evidence-and-safety": {
+   "hash": "db40728170700c00",
+   "products": 2
+  },
+  "is-the-berberine-hype-justified-should-you-take-it": {
+   "hash": "6426957b2fa6e626",
+   "products": 1
+  },
+  "how-to-correctly-use-hyaluronic-acid-to-reverse-wrinkles-by-18": {
+   "hash": "effe419fc03ea17e",
+   "products": 1
+  },
+  "arginine-benefits-forms-dosing-and-side-effects": {
+   "hash": "73d47a80694923ea",
+   "products": 0
+  },
+  "cholesterol-lowering-supplements-benefits-forms-dosing-and-side-effects": {
+   "hash": "924a07a52558c010",
+   "products": 2
+  },
+  "garcinia-cambogia-benefits-dosing-and-side-effects": {
+   "hash": "b75734d8e289eb8b",
+   "products": 0
+  },
+  "ginkgo-biloba-benefits-best-forms-dosing-and-side-effects": {
+   "hash": "814541009ee6d5c2",
+   "products": 0
+  },
+  "glutamine-benefits-forms-dosing-and-side-effects": {
+   "hash": "b92c27e2033110c8",
+   "products": 0
+  },
+  "kelp-and-iodine-benefits-forms-dosing-and-side-effects": {
+   "hash": "8c96f86d319477ca",
+   "products": 2
+  },
+  "l-theanine-benefits-forms-dosing-and-side-effects": {
+   "hash": "4ce38625e772c112",
+   "products": 0
+  },
+  "licorice-and-dgl-benefits-forms-dosing-and-side-effects": {
+   "hash": "e8ba529f9ef8480a",
+   "products": 0
+  },
+  "menopause-supplements-benefits-evidence-dosing-and-side-effects": {
+   "hash": "a7c153fac2cf4ab8",
+   "products": 0
+  },
+  "nitric-oxide-supplements-benefits-forms-dosing-and-side-effects": {
+   "hash": "2f971aa9431f33e8",
+   "products": 0
+  },
+  "phosphatidylserine-benefits-forms-dosing-and-side-effects": {
+   "hash": "6f035dc0fdc5e881",
+   "products": 0
+  },
+  "potassium-benefits-forms-dosing-and-side-effects": {
+   "hash": "352c0ad6670153b8",
+   "products": 2
+  },
+  "vitamin-c-benefits-forms-dosing-and-side-effects": {
+   "hash": "e7f9d58861c60804",
+   "products": 3
+  },
+  "zinc-benefits-forms-dosing-and-side-effects": {
+   "hash": "e319df610fb73b95",
+   "products": 2
+  },
+  "this-study-proved-we-were-wrong-about-vitamin-d": {
+   "hash": "109520045d8df78b",
+   "products": 1
+  },
+  "lean-mass-hyper-responders-see-rapid-plaque-progression": {
+   "hash": "2983ca9ff4c6b90d",
+   "products": 0
+  },
+  "acai-berry-benefits-forms-dosing-and-side-effects": {
+   "hash": "f3fafdf9d61f9438",
+   "products": 0
+  },
+  "ashwagandha-benefits-forms-dosing-and-side-effects": {
+   "hash": "7fb6d1c78a54a9ce",
+   "products": 0
+  },
+  "berberine-benefits-forms-dosing-and-side-effects": {
+   "hash": "69ef9bd1501d073c",
+   "products": 0
+  },
+  "boron-benefits-forms-dosing-and-side-effects": {
+   "hash": "9c2362d805b98aac",
+   "products": 2
+  },
+  "glutathione-benefits-forms-dosing-and-side-effects": {
+   "hash": "41e0c83b973c0a01",
+   "products": 3
+  },
+  "iron-benefits-forms-dosing-and-side-effects": {
+   "hash": "9862b66948190e05",
+   "products": 0
+  },
+  "nattokinase-benefits-forms-dosing-and-side-effects": {
+   "hash": "4aa88977f376625c",
+   "products": 0
+  },
+  "reishi-mushroom-benefits-forms-dosing-and-side-effects": {
+   "hash": "f48d2c840814d2bd",
+   "products": 0
+  },
+  "vitamin-d-benefits-forms-dosing-and-side-effects": {
+   "hash": "dd84c082120e60a4",
+   "products": 2
+  },
+  "magnesium-benefits-best-forms-dosing": {
+   "hash": "2a5efef5184fcca0",
+   "products": 0
+  },
+  "the-world-s-1-anti-aging-cream-sunscreen-just-got-updated": {
+   "hash": "f322467b20c04938",
+   "products": 0
+  },
+  "creatine-fails-in-new-study-don-t-be-misled": {
+   "hash": "259bc3d2c0870141",
+   "products": 2
+  },
+  "salt-substitutes-can-slash-your-death-risk-by-12": {
+   "hash": "3efc6ac0c79348e2",
+   "products": 0
+  },
+  "multivitamins-benefits-evidence-dosing-and-side-effects": {
+   "hash": "ff58539d6a3157ad",
+   "products": 5
+  },
+  "why-creatine-is-the-one-supplement-all-longevity-researchers-are-taking": {
+   "hash": "1749951081c1fcf8",
+   "products": 1
+  },
+  "why-scientists-are-calling-taurine-the-youth-molecule": {
+   "hash": "1c21245e1738fcf6",
+   "products": 2
+  },
+  "i-was-wrong-about-red-light-masks-skin-aging": {
+   "hash": "72174368586adcfd",
+   "products": 2
+  },
+  "these-foods-lower-death-risk-by-23": {
+   "hash": "9c1aa3df6dba5c37",
+   "products": 1
+  },
+  "collagen-peptides-can-fix-skin-wrinkles": {
+   "hash": "7198600ee833f8a1",
+   "products": 2
+  },
+  "best-diet-for-a-longer-healthier-life": {
+   "hash": "742ca9d312ecc8cf",
+   "products": 0
+  },
+  "the-surprising-truth-about-methylene-blue-and-anti-aging": {
+   "hash": "202a75c5a9aaf6bb",
+   "products": 1
+  },
+  "men-over-50-read-this-before-using-trt-testosterone-therapy": {
+   "hash": "c9ff4b2ac9b6b66f",
+   "products": 1
+  },
+  "the-fastest-way-to-reverse-skin-aging-new-science": {
+   "hash": "98fc9769f48b1808",
+   "products": 0
+  },
+  "a-healthy-blood-pressure-is-wrecking-your-brain-new-study": {
+   "hash": "da77f7eddcc67519",
+   "products": 1
+  },
+  "stop-these-longevity-supplements-dangerous-side-effects": {
+   "hash": "0767896704770360",
+   "products": 2
+  },
+  "the-fastest-way-to-lower-your-blood-pressure-naturally": {
+   "hash": "4e2e9863b417bcf3",
+   "products": 0
+  },
+  "should-you-use-ozempic-glp-1-weight-loss-meds-nuanced-answer": {
+   "hash": "d4ebe52436d8c484",
+   "products": 0
+  },
+  "should-you-be-taking-bpc-157-peptides": {
+   "hash": "a1335e5860f06fc0",
+   "products": 1
+  },
+  "the-best-diet-to-unclog-your-arteries": {
+   "hash": "2fde804553366e66",
+   "products": 0
+  },
+  "do-not-use-apple-cider-vinegar-to-lose-weight-use-this-instead": {
+   "hash": "fbda33097253492f",
+   "products": 0
+  },
+  "the-1-top-remedy-for-dental-plaque": {
+   "hash": "ba2a3b4ca4f09fcf",
+   "products": 0
+  },
+  "new-studies-reveal-the-best-type-of-intermittent-fasting": {
+   "hash": "f915398537b477c7",
+   "products": 0
+  },
+  "how-to-prevent-a-heart-attack-for-5-45": {
+   "hash": "2f15b5c56084eea9",
+   "products": 0
+  },
+  "zma-supplements-benefits-research": {
+   "hash": "8466f9c31a78df6f",
+   "products": 4
+  },
+  "supplement-gummies-compared-capsules": {
+   "hash": "c4fa0a1f23126cf8",
+   "products": 6
+  },
+  "elderberry-benefits-dosing-and-side-effects": {
+   "hash": "e4647044cfb23938",
+   "products": 0
+  },
+  "lysine-benefits-forms-dosing-and-side-effects": {
+   "hash": "50dc7499969e436b",
+   "products": 0
+  },
+  "pomegranate-benefits-forms-dosing-and-side-effects": {
+   "hash": "537a88db982a339e",
+   "products": 0
+  },
+  "trace-minerals-vitamins-fad": {
+   "hash": "2d4a5b5ce735f442",
+   "products": 4
+  },
+  "study-exercise-blood-pressure": {
+   "hash": "445205f6d4e07408",
+   "products": 0
+  },
+  "losing-weight-intermittent-fasting": {
+   "hash": "1c2fb022d38a92ed",
+   "products": 2
+  },
+  "supplements-best-skin-tightening": {
+   "hash": "efd7b1ea6c7d22f0",
+   "products": 4
+  },
+  "greens-powders-benefits-forms-dosing-and-side-effects": {
+   "hash": "3fc2c035c19cd36f",
+   "products": 2
+  },
+  "green-tea-benefits-forms-dosing-and-side-effects": {
+   "hash": "84b3755ef294a8e0",
+   "products": 0
+  },
+  "reverse-signs-skin-aging": {
+   "hash": "ac577aaaa99349ac",
+   "products": 2
+  },
+  "liposomal-vitamin-c-worth": {
+   "hash": "c8fa4e9bc9c8b54d",
+   "products": 2
+  },
+  "nutrient-deficiency-blood-pressure": {
+   "hash": "caaa1ae4deaca611",
+   "products": 1
+  },
+  "blood-type-diet-needs": {
+   "hash": "2d23fa6841e5d00b",
+   "products": 2
+  },
+  "best-worst-forms-magnesium": {
+   "hash": "52af9fe3b25e4a5c",
+   "products": 4
+  },
+  "methylated-multivitamin-regular-ones": {
+   "hash": "4f2247b2004c2f10",
+   "products": 3
+  },
+  "vitamin-k2-d3-together": {
+   "hash": "b3a8771066b27e3e",
+   "products": 1
+  },
+  "only-supplements-work-2025": {
+   "hash": "8150fb10fd5c6fdb",
+   "products": 5
+  },
+  "food-proven-trigger-gout": {
+   "hash": "347902478bdbe569",
+   "products": 0
+  },
+  "ginseng-benefits-forms-dosing-and-side-effects": {
+   "hash": "7dbf760e80b03cf8",
+   "products": 0
+  },
+  "anti-wrinkle-gel-cheap": {
+   "hash": "0aadc2e8956a6f70",
+   "products": 1
+  },
+  "human-studies-nmn-supplements": {
+   "hash": "d1459120772ec9fe",
+   "products": 2
+  },
+  "avoiding-cancer-easier-ever": {
+   "hash": "ed7a339c2a3ed0d2",
+   "products": 1
+  },
+  "theanine-anti-aging-longevity": {
+   "hash": "af90925b5fe84272",
+   "products": 2
+  },
+  "spend-40-dollars-avoid-dying-early": {
+   "hash": "46a68a79812e1f65",
+   "products": 0
+  },
+  "resting-heart-rate-health": {
+   "hash": "17562926c45d38a4",
+   "products": 0
+  },
+  "mobile-iv-vitamin-therapy": {
+   "hash": "6a4f713246d3df80",
+   "products": 0
+  },
+  "best-anti-wrinkle-cream": {
+   "hash": "56a89c2335f422b5",
+   "products": 0
+  },
+  "diet-strongly-suspected-best": {
+   "hash": "84af80814f6275a0",
+   "products": 0
+  },
+  "calcium-rich-foods-diet": {
+   "hash": "ce882ec8b4d56fd5",
+   "products": 2
+  },
+  "tmg-betaine-exploding-popularity": {
+   "hash": "c815f3e465d35d50",
+   "products": 2
+  },
+  "difference-magnesium-oxide-glycinate": {
+   "hash": "dcb20fd287276700",
+   "products": 2
+  },
+  "seed-oils-toxic-inflammatory": {
+   "hash": "6d7029fb62ab4ae4",
+   "products": 0
+  },
+  "iron-supplementation-good-health": {
+   "hash": "b341f62d1db4ecfe",
+   "products": 2
+  },
+  "brain-omega-3-discovery": {
+   "hash": "1cf996cb3a764489",
+   "products": 1
+  },
+  "multivitamin-contains-enough-riboflavin": {
+   "hash": "3cb5209e3189ac08",
+   "products": 5
+  },
+  "alpha-lipoic-acid-antioxidant": {
+   "hash": "4453583cd8472a50",
+   "products": 0
+  },
+  "difference-between-curcumin-turmeric": {
+   "hash": "d5942609fa378fb5",
+   "products": 2
+  },
+  "foods-help-unclog-arteries": {
+   "hash": "d52a417c1c74d4c9",
+   "products": 0
+  },
+  "benefits-apple-cider-vinegar": {
+   "hash": "28fb6acc0876ebe1",
+   "products": 2
+  },
+  "digestive-enzymes-benefits-dosing-and-side-effects": {
+   "hash": "913f772f3ba0dff8",
+   "products": 0
+  },
+  "5-livesaving-blog-tests": {
+   "hash": "57e33219406b7e16",
+   "products": 0
+  },
+  "build-muscle-faster-people": {
+   "hash": "a3d983ec9d1f23fa",
+   "products": 0
+  },
+  "d-mannose-benefits-dosing-and-side-effects": {
+   "hash": "e4e1a6813969ac02",
+   "products": 0
+  },
+  "breaking-reduce-dementia-risk-45-percent": {
+   "hash": "7d8e711395805a7e",
+   "products": 0
+  },
+  "longevity-experts-warning-fasting": {
+   "hash": "ab716669cdb932fa",
+   "products": 0
+  },
+  "fastest-reverse-skin-aging": {
+   "hash": "81d6dd762bc8bb0b",
+   "products": 1
+  },
+  "popular-supplements-try-avoid": {
+   "hash": "ecf2f4c448c93157",
+   "products": 4
+  },
+  "controversial-supplement-cognitive-decline": {
+   "hash": "b4994c0f7256f5a3",
+   "products": 5
+  },
+  "sleep-schedule-wake-refreshed": {
+   "hash": "c9df1a69f07268cd",
+   "products": 0
+  },
+  "medications-potentially-improve-longevity": {
+   "hash": "f8d414c824701bb3",
+   "products": 2
+  },
+  "omega-3-heart-arrhythmia": {
+   "hash": "ba206b8b8d538ba8",
+   "products": 2
+  },
+  "mistakes-people-make-magnesium": {
+   "hash": "f99a6057ec2d5925",
+   "products": 3
+  },
+  "coconut-and-mct-oil-benefits-forms-dosing-and-side-effects": {
+   "hash": "c2c8d67e3bbb8cb8",
+   "products": 0
+  },
+  "older-adults-seniors-creatine-supplements": {
+   "hash": "da03f09a2ff03d80",
+   "products": 0
+  },
+  "exaple-home-workout-schedule": {
+   "hash": "f80b8a91285c1c40",
+   "products": 0
+  },
+  "cla-benefits-forms-dosing-and-side-effects": {
+   "hash": "f079108b6ef058c5",
+   "products": 0
+  },
+  "vitamin-d3-k2-benefits-differences": {
+   "hash": "33d5919587440f8c",
+   "products": 2
+  },
+  "cinnamon-benefits-forms-dosing-and-side-effects": {
+   "hash": "5d3789f802112943",
+   "products": 0
+  },
+  "magnesium-l-threonate-effects-sleep": {
+   "hash": "0873cd9bba578312",
+   "products": 1
+  },
+  "choline-benefits-best-forms-dosing-and-side-effects": {
+   "hash": "603f445e9af7252e",
+   "products": 2
+  },
+  "chia-seed-benefits-forms-dosing-and-side-effects": {
+   "hash": "04cc8f04e3390aaa",
+   "products": 2
+  },
+  "cbd-benefits-forms-dosing-and-side-effects": {
+   "hash": "fbfefa2065adce88",
+   "products": 0
+  },
+  "bilberry-benefits-forms-dosing-and-side-effects": {
+   "hash": "29f92465811f7e78",
+   "products": 0
+  },
+  "baobab-benefits-forms-dosing-and-side-effects": {
+   "hash": "a7aed186a4ef7df9",
+   "products": 0
+  },
+  "astaxanthin-benefits-forms-dosing-and-side-effects": {
+   "hash": "3956343daa0c85ec",
+   "products": 0
+  },
+  "apple-cider-vinegar-benefits-forms-dosing-and-side-effects": {
+   "hash": "4149b28b56d83be0",
+   "products": 0
+  },
+  "alpha-lipoic-acid-benefits-forms-dosing-and-side-effects": {
+   "hash": "52ac6951cc18af5d",
+   "products": 0
+  },
+  "alginates-benefits-forms-dosing-and-side-effects": {
+   "hash": "a1e9d94fd8ea205a",
+   "products": 0
+  },
+  "african-mango-benefits-forms-dosing-and-side-effects": {
+   "hash": "edd63a15a2e3e109",
+   "products": 0
+  },
+  "acetyl-l-carnitine-benefits-forms-dosing-and-side-effects": {
+   "hash": "f991d741bc044f51",
+   "products": 0
+  },
+  "blood-thinners": {
+   "hash": "6dae474759c91897",
+   "products": 0
+  },
+  "bone-health": {
+   "hash": "e772a1c6e8b35fab",
+   "products": 0
+  },
+  "cancer-screening": {
+   "hash": "2fe006147b3fdcc7",
+   "products": 0
+  },
+  "dementia": {
+   "hash": "ecc6473bc6e64646",
+   "products": 0
+  },
+  "diet": {
+   "hash": "55b46696bd823265",
+   "products": 4
+  },
+  "exercise": {
+   "hash": "a4126dae01171ba3",
+   "products": 1
+  },
+  "heart-disease-risk": {
+   "hash": "dbccea879386622a",
+   "products": 0
+  },
+  "high-blood-pressure": {
+   "hash": "3b38937c5f288f76",
+   "products": 0
+  },
+  "high-cholesterol": {
+   "hash": "d7b455e658f60c25",
+   "products": 0
+  },
+  "kidney-health": {
+   "hash": "dacfad0825754b26",
+   "products": 0
+  },
+  "osteoarthritis": {
+   "hash": "129aab2643aad8d7",
+   "products": 0
+  },
+  "sleep": {
+   "hash": "ae5b035973929afc",
+   "products": 4
+  },
+  "type-2-diabetes-and-prediabetes": {
+   "hash": "064faf6db74e4a4d",
+   "products": 0
+  },
+  "weight": {
+   "hash": "b10e2134972db32f",
+   "products": 0
   }
  }
 }

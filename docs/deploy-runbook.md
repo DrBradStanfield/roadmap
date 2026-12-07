@@ -8,7 +8,7 @@
 
 **Preferred path (since 2026-08-10): the CI pipeline.** `.github/workflows/deploy.yml`
 runs the whole sequence below deterministically — gate → GitHub Pages WebKit smoke →
-full test suite (in America/Los_Angeles; PRs test in UTC only) → tsc typecheck (widget-src + health-core) → builds → Sentry maps → Shopify deploy ×2 → Fly deploy ×2
+full test suite (in America/Los_Angeles; PRs test in UTC only; skipped when ci.yml's push run on main already passed the exact commit being deployed, every suite job green, US-64 AC45; the `run_tests` input forces it) → tsc typecheck (widget-src + health-core) → builds → Sentry maps → Shopify deploy ×2 → Fly deploy ×2
 (`--strategy canary`) → health gates → live WebKit verify — with all deploy
 credentials in GitHub Actions secrets (proven end-to-end: run 31332275404,
 fly-only, shipped v396/v30). Trigger: Actions → Deploy → Run workflow (choose
@@ -27,6 +27,17 @@ output with `sed -n`, never `head`. The manual
 sequence below remains valid for local/emergency use; agents cannot trigger
 the workflow (auto-mode blocks production deploys — a human clicks Run).
 
+**A red Deploy run: read which step failed first** (2026-11-27; entries in docs/gotchas.md). Three failures seen
+that day, each fixed by running the Deploy again:
+- **The last step (closing the heads-up issue) fails on a GitHub 502.** Production is live and verified, but the
+  run is red. Close the heads-up issue by hand. No engine release follows a red run: run a fresh Deploy when the
+  phones need the engine (docs/git-workflow.md, "When an engine release is skipped").
+- **The Pages smoke's Playwright install fails on a 403 from the package server.** Nothing was deployed. Run the
+  Deploy again.
+- **The second Fly deploy (health-tool-edu) hangs until the job's time limit.** The run shows the deploy job as
+  cancelled. The storefront extensions and health-tool-app are deployed; whether edu took the new build is not
+  known, and the health gates and the live check never ran. Run the Deploy again; the gates and the live check then run.
+
 Full manual deploy (widget + Shopify extensions + backend):
 
 ```bash
@@ -42,14 +53,14 @@ inrel() { [ -f .git ] && [ -n "${D:-}" ] && [ "$(pwd -P)" = "$D" ] || { echo "ST
 #    When done: cd back, `git worktree remove --force "$D"` (--force: the build output).
 
 # 1. Build the live v2 widget bundle (from project root). build:shopify-prod
-#    emits health-plan-v2.js + the upload bundle into the extension assets.
-#    (build:widget only builds the side bundles: upload, site-chat, chatbot.)
+#    emits health-plan-v2.js and its lazy chunks (history, upload, PDF reader)
+#    into the extension assets. (build:widget only builds the side bundles: chat, widgets.)
 inrel && npm run build:shopify-prod
 
 # 2. Upload WIDGET sourcemaps to Sentry (requires SENTRY_AUTH_TOKEN in .env — local only).
 #    sentry:sourcemaps uploads from extensions/health-tool-widget/assets, which holds the
-#    main v2 bundle (step 1) PLUS the side bundles (site-chat, chatbot). build:shopify-prod
-#    only emits the main v2 + upload bundles, so run build:widget first to refresh the
+#    main v2 bundle (step 1) PLUS the side bundles (chat, widgets). build:shopify-prod
+#    only emits the main v2 bundle and its chunks, so run build:widget first to refresh the
 #    side bundles' maps too, or their Sentry maps go stale.
 inrel && npm run build:widget
 inrel && cd widget-src && npm run sentry:sourcemaps && cd ..
@@ -124,7 +135,7 @@ fly status -c fly.edu.toml  # health-tool-edu
 (b) Apply, as postgres in one transaction, the `handle_new_user` change and the profiles section of `supabase/rls-policies.sql` (trigger reads `raw_app_meta_data`; drop the "Users can update own profile" policy; `REVOKE ALL ON profiles FROM anon, authenticated`; `GRANT SELECT ON profiles TO authenticated`). Check that the trigger reads only `raw_app_meta_data` and that only `authenticated | SELECT` remains.
 (c) From the main checkout, at exactly `origin/main` with no tracked change (`tools/write-gate.mjs` refuses `--execute` otherwise; docs/git-workflow.md): `npx tsx --env-file=.env tools/backfill-shopify-link-proof.ts` (dry run: expect `to_write` = `confirmed` = `linked_profiles` and every skip 0; investigate any skip first), then the same with `--execute` (expect `verified` = `written`, `write_failed` 0). A second dry run shows `already_proven` = `linked_profiles`.
 (d) Deploy both Fly apps.
-(e) Once every machine of both apps runs the new code (`fly status` for each), run the dry run again: an old machine may have linked a new customer between (c) and (d) without `app_metadata`. If `to_write` > 0, run `--execute`. Then check `audit_logs` for `PAID_ORDER_UNPROVEN_LINK` rows: each is a paid message pack the webhook did not credit (order id and profile id, no customer id); credit it by hand once the link is proven. Sentry should show no "Shopify link without admin-written proof" warnings.
+(e) Once every machine of both apps runs the new code (`fly status` for each), run the dry run again: an old machine may have linked a new customer between (c) and (d) without `app_metadata`. If `to_write` > 0, run `--execute`. Then check `audit_logs` for `PAID_ORDER_UNPROVEN_LINK` rows: each is a paid message pack the webhook did not credit (order id and profile id, no customer id); credit it by hand once the link is proven. Since US-09 AC63 the webhook is gone and writes no such row. Sentry should show no "Shopify link without admin-written proof" warnings.
 
 ### Local-first (v2) builds & build flags
 
@@ -180,7 +191,7 @@ EDU app serves `drstanfield.com/pages/roadmap` (education). The same bundle ship
 to both — deploy twice, see "Shopify app configs".**)
 
 - **`VITE_LOCAL_FIRST`** — marks every local-first build: the user's plan lives
-  client-side (their cloud), so chat sends it as context, legacy login-sync
+  client-side (their cloud), so chat sends it as context, legacy sign-in sync
   server calls are neutralized, etc.
 - **`VITE_SHOPIFY_SURFACE`** — marks the Shopify-storefront v2 build ONLY (prod +
   edu apps; never Pages): gates features that need Brad's server via the Shopify app proxy.
@@ -242,12 +253,11 @@ to both — deploy twice, see "Shopify app configs".**)
   2. `shopify app config use shopify.app.edu.toml` → `shopify app deploy --allow-updates` (no rebuild — same
      assets) → verify banner **`health-roadmap-edu-<N>`** (edu / drstanfield).
   3. `shopify app config use shopify.app.toml` → **RESTORE prod active** (config drifts!).
-  (Reality check 2026-08-07, live verification: `microvitamin.com/pages/roadmap` **404s** — the
-  commerce store no longer has a roadmap tool page. Its `/pages/health-plan` page embeds ONLY the
-  site-chat bundle (`health-chat-root`), no `health-tool-root` app-block. So the education-only
-  split is effectively complete for the tool itself; the commerce app deploys still matter for the
-  chat bundles. Open decision for Brad: leave `/pages/roadmap` 404ing on commerce, or redirect it
-  to drstanfield.com/pages/roadmap.)
+  (Both stores run the tool (Brad, 2026-11-18): `microvitamin.com/pages/health-plan` mounts the full
+  roadmap (`health-tool-root`, `health-plan-v2.js`) in brand posture, the hero photo hidden by CSS;
+  `microvitamin.com/pages/roadmap` still 404s. The 2026-08-07 note that the commerce store had no
+  tool page is out of date. The single-topic widget blocks (US-74) on the same store share its
+  record, as browser storage is per site.)
 - **Chatbot runs identically on both domains, name differs per store.** Storefront → Shopify app
   proxy `/apps/health-tool-1/api/chat` → the store's Fly app (`drstanfield.com`→`health-tool-edu`,
   `microvitamin.com`→`health-tool-app`) → Anthropic (shared key). Both Fly apps share the same
@@ -257,8 +267,8 @@ to both — deploy twice, see "Shopify app configs".**)
   **defaulting to `"Brad AI"`**. Flow: metafield → Liquid blocks emit
   `data-assistant-name="{{ shop.metafields.health_roadmap.chat_assistant_name | default: 'Brad AI' }}"`
   on the chat/widget roots (`app-block.liquid`, `chat-embed.liquid`, `chatbot-embed.liquid`) → read
-  at boot by `widget-src/src/lib/assistant-config.ts` (`resolveAssistantName`/`setAssistantName`/
-  `getAssistantName`) → rendered by `ChatMessageBubble.tsx` (the single name render site for ALL chat
+  at boot through `resolveAssistantName` (`widget-src/src/lib/host-page.ts`) into
+  `widget-src/src/lib/assistant-config.ts` (`setAssistantName`/`getAssistantName`) → rendered by `ChatMessageBubble.tsx` (the single name render site for ALL chat
   surfaces: roadmap-tool chat, site-chat FAB, embedded chatbot). Because both stores ship the SAME
   bundle, the name MUST come from this per-store metafield (a build flag can't differ them).
   **Live state: `drstanfield.com` has no metafield → `"Brad AI"`; `microvitamin.com` metafield set
@@ -266,7 +276,9 @@ to both — deploy twice, see "Shopify app configs".**)
   owner = the Shop GID, type `single_line_text_field`) — no redeploy needed.
   **Chat surface (2026-09-29):** the site-chat FAB's title, subtitle and empty state come from a
   second shop metafield, `health_roadmap.chat_surface` (`doctor` default | `brand`), emitted as
-  `data-surface` by `chat-embed.liquid` and read by `resolveChatSurface` in `assistant-config.ts`.
+  `data-surface` by `chat-embed.liquid` and read by `resolveChatSurface` in `host-page.ts`, which the site chat passes to its chat as a prop (US-15 AC97).
+  The inline chat panel (`ChatEmbed`) takes the same words from the same table (`chat-copy.ts`,
+  US-15 AC77); the tool page and the chatbot embed block emit no `data-surface`, so they read as `doctor`.
   `microvitamin.com` is set to `brand` ("Ask MicroVitamin", products copy); `drstanfield.com` is
   unset. Same `metafieldsSet` call as the name; no redeploy needed after the extension is live.
 
@@ -292,12 +304,27 @@ Moved out of CLAUDE.md 2026-09-24 (entropy pass). `.env` has all of them.
   URL; production refuses to start without a TLS mode, US-09 AC31), SENTRY_*, RESEND_*,
   ANTHROPIC_API_KEY, SHOPIFY_*, KLAVIYO_API_KEY/KLAVIYO_LIST_ID (the same
   MicroVitamin pair on both apps, by decision 2026-09-28).
+- **Anthropic key per purpose** (optional; an unset or empty one falls back to ANTHROPIC_API_KEY), so the
+  Console shows spend by feature (`anthropicKey` in `app/lib/anthropic.server.ts`):
+  - `ANTHROPIC_API_KEY_CHAT`: web chat on both storefronts and the iPhone app's chat (classifier, router, answer). Both apps.
+  - `ANTHROPIC_API_KEY_YOUTUBE`: the YouTube comment bot's classifier, router and answer. health-tool-app.
+  - `ANTHROPIC_API_KEY_DISCORD`: the Discord bot's classifier, router and answer. health-tool-app.
+  - `ANTHROPIC_API_KEY_PURGE`: the chat-purge cron's question scrub (`RUN_SHARED_CRONS`). health-tool-app.
+  - `ANTHROPIC_API_KEY_LABS`: lab file reads from the website and the iPhone app. Both apps.
+  - `ANTHROPIC_API_KEY_CONNECTOR`: the hosted MCP's `import_documents`. health-tool-edu.
+  Keep them in one Console workspace: prompt caches are not shared across workspaces. A purpose key that is
+  set but wrong breaks that surface (no fallback), so check the surface after setting it. Console key names,
+  all in the Default workspace, follow `roadmap-<commerce|edu>-<purpose>`: roadmap-commerce-chat,
+  roadmap-commerce-youtube, roadmap-commerce-discord, roadmap-commerce-purge, roadmap-commerce-labs,
+  roadmap-edu-chat, roadmap-edu-labs, roadmap-edu-connector. Spend by key: `tools/anthropic-spend.mjs`
+  ([docs/ops/anthropic-spend.md](ops/anthropic-spend.md)). Story: US-76.
 - **Fly-only**: MCP_ISSUER, MCP_SEAL_KEYS, MCP_CLIENT_HMAC_KEY,
   GITHUB_ISSUES_TOKEN (edu; the connector files bug
   reports with it, and without it hands the user a link), DROPBOX_APP_KEY/SECRET,
   GOOGLE_DRIVE_CLIENT_ID/SECRET (BOTH Fly apps: `health-tool-app` for the
   widget's Google exchange, edu for the MCP's Drive leg). Setup and rotation:
   [deploy-runbook-mcp.md](deploy-runbook-mcp.md).
+- **`MCP_GEMINI` (edu app, the hosted MCP; not a secret):** exactly `on` accepts Gemini's custom connector as the pinned `gemini` client (US-32 AC59-AC65). Anything else, unset included, is off: Gemini registrations are refused, the `gemini` client is unknown, and every Gemini code and token stops opening. Off by default; Brad sets it himself, only after the cross-account check in [agent-access.md](agent-access.md) § The hosted path.
 - **Per-app secrets diverge post-split**: each app has its own SHOPIFY_ pair;
   KLAVIYO_ is shared (every sign-up joins the MicroVitamin list; the drstanfield
   Klaviyo account is shut down, Brad 2026-09-28); edu omits the Discord and

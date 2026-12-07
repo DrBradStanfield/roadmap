@@ -4,13 +4,16 @@
 // device mirror. Both are built from the natives Swift supplies. Web twins:
 // widget-src/src/storage/dropbox.ts and drive.ts (the cloud) and
 // local-storage-adapter.ts (the mirror). Also: how a cloud failure is named for Swift.
-import { ROADMAP_FILE_NAME, StorageError, ConflictError, UNREACHABLE_HINT, type ReadResult, type StorageAdapter, type WriteResult } from '../../packages/health-core/src/adapter';
+import { ROADMAP_FILE_NAME, StorageError, ConflictError, LostUpdateError, UNREACHABLE_HINT, type ReadResult, type StorageAdapter, type WriteResult } from '../../packages/health-core/src/adapter';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import { describeStorageFailure } from '../../packages/health-core/src/sync-manager';
+import { mayHaveLanded } from '../../packages/health-core/src/write-refusal';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { NativeError, readTokenCause } from './shim';
+import { CloudFailure } from './failure';
 
 export type Provider = 'dropbox' | 'google-drive';
 
@@ -22,8 +25,9 @@ export interface CloudNatives {
    *  The token is the sentinel `native-token:<provider>`: Swift keeps the real one
    *  and swaps it in on an allowed call only (EngineHTTP.swift, US-25 AC18).
    *  On failure, `error` says why and `signIn` whether only signing in again
-   *  fixes it (a refresh token the provider refused) or a retry may (no network). */
-  accessToken(provider: Provider, force: boolean, done: (token: string | null, error: string | null, signIn: boolean) => void): void;
+   *  fixes it (a refresh token the provider refused) or a retry may (no network), and
+   *  `cause` why, typed (shim.ts TokenCause; builds 11 to 13 send none). */
+  accessToken(provider: Provider, force: boolean, done: (token: string | null, error: string | null, signIn: boolean, cause?: string) => void): void;
   /** The phone's record file: `{"text": "..."}`, `{"text": null}` when there is
    *  none, or `{"error": "..."}` when it cannot be read. */
   phoneRead(): string;
@@ -43,23 +47,59 @@ export interface CloudNatives {
 
 declare const __native: CloudNatives;
 
-/** The provider refused the token, or the user must sign in again. */
+/** The provider refused the token, or the user must sign in again. Raised before its call, so nothing was sent. */
 class SignInError extends StorageError {
   constructor(message: string) {
-    super(message, undefined, undefined, 401);
+    super(message, undefined, undefined, 401, undefined, 'refused');
     this.name = 'SignInError';
   }
 }
 
 function accessToken(provider: Provider, force: boolean): Promise<string> {
   return new Promise((resolve, reject) => {
-    __native.accessToken(provider, force, (token, error, signIn) => {
+    __native.accessToken(provider, force, (token, error, signIn, cause) => {
       if (token) resolve(token);
       else if (signIn) reject(new SignInError(error ?? `${LABELS[provider]} needs you to sign in again.`));
-      else reject(new StorageError(error ?? `${LABELS[provider]} did not answer`, UNREACHABLE_HINT));
+      else {
+        const failure = new StorageError(error ?? `${LABELS[provider]} did not answer`, UNREACHABLE_HINT, undefined, undefined, undefined, 'no-answer');
+        // Only a token endpoint that never answered is an outage: a Keychain that will not
+        // save, or another status, is not (S50b). Builds 11 to 13 say so only in words.
+        const typed = readTokenCause(cause);
+        if (typed === undefined ? error !== null && / did not answer\./.test(error) : typed === 'no-answer') NO_ANSWER.add(failure);
+        reject(failure);
+      }
     });
   });
 }
+
+/** Token refreshes whose network call got no answer (`accessToken`): a known outage (S50b). */
+const NO_ANSWER = new WeakSet<object>();
+
+/** Builds 11 to 13 send no typed reason, so only these words of theirs tell a request they
+ *  never sent (the allow-list's refusal, a missing token) from a network failure. */
+const LEGACY_REFUSALS: readonly string[] = ['This app does not send that request.', 'Not signed in.'];
+
+/** URLError codes of a network failure known to pass: no connection, a lost or timed-out one,
+ *  a host not found or not reached, mobile data off or roaming barred for the app, and TLS or
+ *  certificate failures (a Wi-Fi login page, a clock far wrong; owner, 2026-12-02). */
+const PASSING_NETWORK_CODES: ReadonlySet<number> = new Set([
+  -1009, -1005, -1001, -1004, -1003, -1006, // notConnectedToInternet, networkConnectionLost, timedOut, cannotConnectToHost, cannotFindHost, dnsLookupFailed
+  -1020, -1018, // dataNotAllowed, internationalRoamingOff
+  -1200, -1201, -1202, -1203, -1204, -1205, -1206, // secureConnectionFailed and the certificate codes
+]);
+
+/** Whether a request the native layer answered with no response may pass: 'transient', or 'unknown'.
+ *  The words decide only when no reason was sent; a reason sent but unreadable is unknown. */
+export function nativeOutcome(error: NativeError): 'transient' | 'unknown' {
+  const native = error.native;
+  if (native === undefined) return LEGACY_REFUSALS.includes(error.message) ? 'unknown' : 'transient';
+  if (native.kind === 'refused' || native.kind === 'unreadable') return 'unknown';
+  if (native.kind === 'no-token') return native.cause === 'no-answer' ? 'transient' : 'unknown';
+  return PASSING_NETWORK_CODES.has(native.code) ? 'transient' : 'unknown';
+}
+
+/** 401s refreshOn401 did not retry: no fresh token was tried, so the next call starts on one (S57b). */
+const REFRESH_SKIPPED = new WeakSet<object>();
 
 /** A call the provider refused with 401 runs once more on a forced token refresh. */
 async function refreshOn401<T>(call: (force: boolean) => Promise<T>): Promise<T> {
@@ -67,8 +107,30 @@ async function refreshOn401<T>(call: (force: boolean) => Promise<T>): Promise<T>
     return await call(false);
   } catch (error) {
     if (!(error instanceof StorageError) || error.status !== 401 || error instanceof SignInError) throw error;
+    // Not after an upload that may have landed (Drive's verify read): the retry's own answer
+    // would replace that mark, and an erase could be put back over a cloud that holds it (S57).
+    if (mayHaveLanded(error)) {
+      REFRESH_SKIPPED.add(error);
+      throw error;
+    }
     return call(true);
   }
+}
+
+/** Whether the next token ask must force a refresh (S57b): 'owed' after a 401 refreshOn401 did not
+ *  retry. A call claims an owed refresh when it asks, before its await, so a call already waiting on
+ *  a token never pays it off; a claimed ask that fails owes it again (US-25 AC38). */
+type RefreshState = { kind: 'current' } | { kind: 'owed' };
+type RefreshEvent = { type: 'unretried-401' } | { type: 'claimed' } | { type: 'claim-failed' };
+
+export function refreshTransition(_state: RefreshState, event: RefreshEvent): RefreshState {
+  return { kind: event.type === 'claimed' ? 'current' : 'owed' };
+}
+
+/** True when `error`, or an error it wraps (SyncManager rewraps), is a 401 refreshOn401 did not retry. */
+function refreshSkipped(error: unknown): boolean {
+  for (let e = error, depth = 0; e instanceof Error && depth < 8; e = e.cause, depth++) if (REFRESH_SKIPPED.has(e)) return true;
+  return false;
 }
 
 /**
@@ -84,19 +146,18 @@ export class PhoneCloudAdapter implements StorageAdapter {
   readonly id: Provider;
   readonly label: string;
   private current: { token: string; adapter: StorageAdapter } | null = null;
+  private refresh: RefreshState = { kind: 'current' };
   /** Drive's record copies, kept across token refreshes (US-10 AC4a). */
   private readonly recordIds = new Set<string>();
+
+  /** Record writes that reached or may have reached the cloud, landed or not: only ever counts up.
+   *  An erase held by cloud.ts compares it with the count before the erase (US-25 AC34). */
+  writesOut = 0;
 
   constructor(private readonly provider: Provider, private readonly session: number) {
     this.id = provider;
     this.label = LABELS[provider];
   }
-
-  async connect(): Promise<void> {}
-  isConnected(): boolean {
-    return true;
-  }
-  async disconnect(): Promise<void> {}
 
   /** The record as the newest read found it, the session's open read included:
    *  what an open compares its moved record with (US-66 AC14). */
@@ -112,8 +173,15 @@ export class PhoneCloudAdapter implements StorageAdapter {
     // Sync status is the record's: the chat file's writes say nothing (adversary R3).
     const record = fileName === ROADMAP_FILE_NAME;
     if (record) __native.notify('saving', '', this.session);
-    const written = await this.run((cloud) => cloud.write(fileName, body, expectedVersion, signal));
-    if (record) __native.notify('saved', '', this.session);
+    const written = await this.run((cloud) => cloud.write(fileName, body, expectedVersion, signal)).catch((error: unknown) => {
+      // Drive's LostUpdateError follows a write that landed; a plain conflict carries no outcome, stored nothing.
+      if (record && (error instanceof LostUpdateError || mayHaveLanded(error))) this.writesOut += 1;
+      throw error;
+    });
+    if (record) {
+      this.writesOut += 1;
+      __native.notify('saved', '', this.session);
+    }
     return written;
   }
 
@@ -125,13 +193,24 @@ export class PhoneCloudAdapter implements StorageAdapter {
     return this.run((cloud) => cloud.writeDocument(ref, bytes));
   }
 
-  private run<T>(call: (cloud: StorageAdapter) => Promise<T>): Promise<T> {
-    return refreshOn401(async (force) => call(await this.adapter(force)));
+  private async run<T>(call: (cloud: StorageAdapter) => Promise<T>): Promise<T> {
+    try {
+      return await refreshOn401(async (force) => call(await this.adapter(force)));
+    } catch (error) {
+      // The failed write is not retried; the same error goes on, its mark intact.
+      if (refreshSkipped(error)) this.refresh = refreshTransition(this.refresh, { type: 'unretried-401' });
+      throw error;
+    }
   }
 
   /** One adapter per token, so Drive's file-id cache lives as long as the token. */
   private async adapter(force: boolean): Promise<StorageAdapter> {
-    const token = await accessToken(this.provider, force);
+    const claimed = this.refresh.kind === 'owed';
+    if (claimed) this.refresh = refreshTransition(this.refresh, { type: 'claimed' });
+    const token = await accessToken(this.provider, force || claimed).catch((error: unknown) => {
+      if (claimed) this.refresh = refreshTransition(this.refresh, { type: 'claim-failed' });
+      throw error;
+    });
     if (this.current?.token !== token) {
       const options = { documents: 'write' } as const;
       // No oldest-first chat lookup: EngineHTTP.swift allows no orderBy (US-10 AC4a).
@@ -158,16 +237,10 @@ export class PhoneFileAdapter implements StorageAdapter {
   readonly id = 'file' as const;
   readonly label = 'This iPhone';
 
-  async connect(): Promise<void> {}
-  isConnected(): boolean {
-    return true;
-  }
-  async disconnect(): Promise<void> {}
-
   /** The raw text, or null when there is no file. Throws when it cannot be read. */
   private text(): string | null {
     const answer = JSON.parse(__native.phoneRead()) as { text?: string | null; error?: string };
-    if (answer.error !== undefined) throw new StorageError(answer.error);
+    if (answer.error !== undefined) throw new StorageError(answer.error, undefined, undefined, undefined, undefined, 'refused');
     return answer.text ?? null;
   }
 
@@ -178,7 +251,7 @@ export class PhoneFileAdapter implements StorageAdapter {
     try {
       return JSON.parse(text);
     } catch (error) {
-      throw new StorageError('The record on this iPhone is not valid JSON.', undefined, error);
+      throw new StorageError('The record on this iPhone is not valid JSON.', undefined, error, undefined, undefined, 'no-answer');
     }
   }
 
@@ -189,7 +262,7 @@ export class PhoneFileAdapter implements StorageAdapter {
   }
 
   async write(fileName: string, body: object, expectedVersion: string | null): Promise<WriteResult> {
-    if (fileName !== ROADMAP_FILE_NAME) throw new StorageError(`This iPhone keeps only ${ROADMAP_FILE_NAME}.`);
+    if (fileName !== ROADMAP_FILE_NAME) throw new StorageError(`This iPhone keeps only ${ROADMAP_FILE_NAME}.`, undefined, undefined, undefined, undefined, 'refused');
     const now = this.text();
     if ((now === null ? null : fingerprint(now)) !== expectedVersion) throw new ConflictError();
     return { version: this.writeText(JSON.stringify(body)) };
@@ -198,7 +271,7 @@ export class PhoneFileAdapter implements StorageAdapter {
   /** Writes the file now; answers its version, throws when the phone refused. */
   private writeText(text: string): string {
     const error = __native.phoneWrite(text);
-    if (error) throw new StorageError(error);
+    if (error) throw new StorageError(error, undefined, undefined, undefined, undefined, 'refused'); // Swift writes atomically: a failure left the file as it was
     return fingerprint(text);
   }
 
@@ -211,28 +284,80 @@ export class PhoneFileAdapter implements StorageAdapter {
   }
 
   async readDocument(): Promise<Blob> {
-    throw new StorageError('The iPhone keeps no documents yet.');
+    throw new StorageError('The iPhone keeps no documents yet.', undefined, undefined, undefined, undefined, 'refused');
   }
   async writeDocument(): Promise<void> {
-    throw new StorageError('The iPhone keeps no documents yet.');
+    throw new StorageError('The iPhone keeps no documents yet.', undefined, undefined, undefined, undefined, 'refused');
   }
 }
 
+/** Every word `failureKind` answers. SyncProblem.Kind holds each one (sync-problem-kinds.test.ts). */
+export const FAILURE_KINDS = ['sign-in', 'too-new', 'storage-full', 'unreachable'] as const;
+type FailureKind = (typeof FAILURE_KINDS)[number];
+
 /** What went wrong, as one word Swift turns into plain words (SyncProblem.swift). */
-function failureKind(error: unknown): 'sign-in' | 'too-new' | 'storage-full' | 'unreachable' {
+function failureKind(error: unknown): FailureKind {
   if (error instanceof SignInError) return 'sign-in';
-  if (error instanceof StorageError && error.status === 401) return 'sign-in';
+  // A 401 after an upload that may have landed was never retried on a fresh token, so signing
+  // in again is not yet known to be needed: the next call refreshes first (S57b).
+  if (error instanceof StorageError && error.status === 401) return refreshSkipped(error) ? 'unreachable' : 'sign-in';
   // A 403 is a refusal of access, except Drive's limits, read from the body's
   // reason: a rate or daily limit passes (retry later), a full Drive needs space.
   // Neither is fixed by signing in again.
+  // The reason may sit on a cause: Drive wraps a PATCH's refusal ("record update failed.").
   if (error instanceof StorageError && error.status === 403) {
-    if (/ratelimitexceeded|dailylimitexceeded/i.test(error.message)) return 'unreachable';
-    if (/storagequotaexceeded/i.test(error.message)) return 'storage-full';
+    const said = messages(error);
+    // dailyLimitExceededUnreg is a call with no valid credentials, not a passing limit.
+    if (/ratelimitexceeded|dailylimitexceeded(?!unreg)/i.test(said)) return 'unreachable';
+    if (/storagequotaexceeded/i.test(said)) return 'storage-full';
     return 'sign-in';
   }
   if (dropboxFull(error)) return 'storage-full';
   if (error instanceof SchemaTooNewError) return 'too-new';
   return 'unreachable';
+}
+
+/**
+ * How a failed save of an erase failed, for cloudEraseHeld (S50b, US-25 AC16i). 'transient' only
+ * for a failure known to pass: a network call with no answer (fetch never answered, a timeout,
+ * an abort), 408, 429, a 5xx, or Google's rate or daily limit. 'definite': the provider refused
+ * (sign in, storage full, a newer schema, any other status) and nothing was written. 'unknown':
+ * anything else, a 401 whose refresh was skipped included, and any refusal met after a write that
+ * may have landed (a later step's, or an upload's answer outside the refusals: US-25 AC34). Only 'transient' holds a Disconnect,
+ * so a failure nobody recognised never traps the person. Not the error's outcome, which says
+ * whether a write certainly did not land (write-refusal.ts).
+ */
+export function eraseFailure(error: unknown): 'transient' | 'definite' | 'unknown' {
+  const refused = mayHaveLanded(error) ? 'unknown' : 'definite';
+  if (failureKind(error) !== 'unreachable' || (error instanceof StorageError && error.reason === 'reconnect')) return refused;
+  if (!(error instanceof StorageError)) return 'unknown';
+  const status = error.status;
+  if (status === undefined) return noAnswer(error) ? 'transient' : 'unknown';
+  if (status === 401) return 'unknown'; // 'unreachable' only when its refresh was skipped (failureKind)
+  // A 403 reads 'unreachable' only as Google's rate or daily limit (failureKind).
+  return status === 408 || status === 429 || status >= 500 || status === 403 ? 'transient' : refused;
+}
+
+/** A network call that got no answer: fetchOrFail's or untilAborted's failure (a request the
+ *  native layer failed in a way that may pass, `nativeOutcome`, or an abort or timeout), or a
+ *  token refresh Swift said got none (`NO_ANSWER`), found through any rewrap (SyncManager's).
+ *  A TypeError the shim's own code threw is no outage. */
+function noAnswer(error: unknown): boolean {
+  for (let e = error, depth = 0; e instanceof Error && depth < 8; e = e.cause, depth++) {
+    if (NO_ANSWER.has(e)) return true;
+    if (!(e instanceof StorageError) || e.status !== undefined) continue;
+    const cause = e.cause;
+    if (cause instanceof NativeError && nativeOutcome(cause) === 'transient') return true;
+    if (cause instanceof Error && (cause.name === 'AbortError' || cause.name === 'TimeoutError')) return true;
+  }
+  return false;
+}
+
+/** The messages of `error` and the errors it wraps, joined. */
+function messages(error: unknown): string {
+  const said: string[] = [];
+  for (let e = error, depth = 0; e instanceof Error && depth < 8; e = e.cause, depth++) said.push(e.message);
+  return said.join('\n');
 }
 
 /** health-core's full Dropbox (dropbox-rest.ts, US-09 AC35/AC38), by its typed reason (#979). The save
@@ -242,7 +367,12 @@ function dropboxFull(error: unknown): boolean {
   return full(error) || (error instanceof StorageError && full(error.cause));
 }
 
-/** A cloud failure as the JSON Swift reads: its kind, and health-core's words for it. */
-export function failed(provider: Provider, error: unknown): string {
-  return JSON.stringify({ kind: failureKind(error), detail: describeStorageFailure(error, `The record in ${LABELS[provider]}`).message });
+/** A cloud failure as a door throws it: its kind, and health-core's words for it. */
+export function cloudFailure(provider: Provider, error: unknown): CloudFailure {
+  return new CloudFailure(failureKind(error), describeStorageFailure(error, `The record in ${LABELS[provider]}`).message);
+}
+
+/** A cloud failure as the JSON the 'failed' news carries (SyncProblem.init(json:)). */
+export function failed(failure: CloudFailure): string {
+  return JSON.stringify({ kind: failure.reason, detail: failure.message });
 }

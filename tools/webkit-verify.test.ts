@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { BLOOD_TABLE, advisory, assertDesktopLayout, assertFocusRing, assertMatrixLayout, assertPhoneLayout, assertRows, assertTabBar, assertValuePage, settleTop, wheelDistance } from './webkit-verify.mjs';
+import { spawnSync } from 'node:child_process';
+import { BLOOD_TABLE, assertDesktopLayout, assertFocusRing, assertMatrixLayout, assertPhoneLayout, assertRows, assertTabBar, assertValuePage, probeFocusRing, scrollPastTop, settleTop, wheelDistance } from './webkit-verify.mjs';
+import { probeDateCellRing, probeLabFocusRing } from './webkit-verify.mjs';
 
 describe('US-20: WebKit deployment gate', () => {
   const values = ['35', '36', '2.4'].map(text => ({ text, width: 72, height: 40, numberWidth: 20, numberHeight: 18, visible: true, boxSizing: 'border-box' }));
@@ -26,6 +28,13 @@ describe('US-20: WebKit deployment gate', () => {
   it('reads the blood table, not the vitals card drawn above it', () => {
     const { document } = new JSDOM(`
       <div class="bt-timeline bt-vitals-card" id="vitals"></div>
+      <div class="bt-timeline" id="blood"></div>`).window;
+    expect(document.querySelector(BLOOD_TABLE)?.id).toBe('blood');
+  });
+  // H89: the seeded Ferritin draws the additional labs' .bt-timeline; the gate reads the blood table, whatever the order.
+  it('reads the blood table, not the additional labs table', () => {
+    const { document } = new JSDOM(`
+      <div class="bt-timeline alr-matrix" id="labs"></div>
       <div class="bt-timeline" id="blood"></div>`).window;
     expect(document.querySelector(BLOOD_TABLE)?.id).toBe('blood');
   });
@@ -80,7 +89,7 @@ describe('US-62 AC8: WebKit rows gate', () => {
 
 describe('US-62 AC16, AC27: WebKit desktop gate', () => {
   const valid = {
-    viewportWidth: 1440, viewportHeight: 900, documentWidth: 1440, scrolled: 2000, topicsTop: -1120,
+    viewportWidth: 1440, viewportHeight: 900, documentWidth: 1440, scrolled: 2000, wheels: 1, topicsTop: -1120,
     nav: { links: 9, position: 'sticky', topAfter: 24, right: 244, current: 1 }, topicsLeft: 284, pillsShown: false,
     select: { appearance: 'none', paddingRight: 36, backgroundImage: 'url("data:image/svg+xml,…")' }, unitSelect: { paddingRight: 20 },
     chatColumn: true, floatingChat: false, smallTargets: [] as string[], chatCardTop: 52, firstCardTop: 52,
@@ -168,6 +177,99 @@ describe('US-62 AC16: the desktop scroll is measured once it has happened', () =
   });
 });
 
+// Deploy 2026-11-28 (run 46122005714) and 2026-11-30 (run 46317471533, attempt 1): the live
+// desktop check failed "scrolled too little" (topics top 778 at 1200, 760 at 1440) and passed
+// on a re-run. A good run rests at 898 and 880 and lands 2000px higher; these came to rest
+// 120px up, so the one wheel's scroll stopped short. The gate now wheels until the topics pass
+// the screen's top, a bounded number of times, and a page that cannot get there still fails.
+describe('US-62 AC27: the sticky check scrolls until the topics pass the top', () => {
+  const valid = {
+    viewportWidth: 1440, viewportHeight: 900, documentWidth: 1440,
+    nav: { links: 9, position: 'sticky', topAfter: 24, right: 244, current: 1 }, topicsLeft: 284, pillsShown: false,
+    select: { appearance: 'none', paddingRight: 36, backgroundImage: 'url("data:image/svg+xml,…")' }, unitSelect: { paddingRight: 20 },
+    chatColumn: true, floatingChat: false, smallTargets: [] as string[], chatCardTop: 52, firstCardTop: 52,
+  };
+  // A fake page whose wheel n moves the topics up moves[n] px (0 once the list runs out):
+  // a short page, or a wheel cut short, moves less than the wheel asked for.
+  function page(moves: number[]) {
+    const state = { top: 880, wheels: 0, rests: [] as number[] };
+    return {
+      state,
+      readTop: async () => state.top,
+      wheel: async () => { state.top -= moves[state.wheels] ?? 0; state.wheels += 1; },
+      atRest: async () => { state.rests.push(state.top); },
+      // Yields, so a loop with no bound fails by timeout instead of hanging.
+      sleep: async () => { await new Promise(setImmediate); },
+    };
+  }
+  // A scroll that pauses: the wheel moves the topics 120px, they hold still `stall` ms
+  // (past settleTop's 300ms), then the other 1880px arrive at once.
+  function stallingPage(stall: number) {
+    const state = { top: 880, wheels: 0, clock: 0, resumeAt: Infinity, rests: [] as number[] };
+    return {
+      state,
+      readTop: async () => state.top,
+      wheel: async () => { state.wheels += 1; state.top -= 120; state.resumeAt = state.clock + stall; },
+      atRest: async () => { state.rests.push(state.top); },
+      sleep: async (ms: number) => {
+        await new Promise(setImmediate);
+        state.clock += ms;
+        if (state.clock >= state.resumeAt) { state.top -= 1880; state.resumeAt = Infinity; }
+      },
+    };
+  }
+  it('sends no second wheel when the first scroll pauses past 300ms and then resumes', async () => {
+    const p = stallingPage(400);
+    const { scrolled, wheels } = await scrollPastTop(p);
+    expect(p.state.wheels).toBe(1);
+    expect({ scrolled, wheels, top: p.state.top }).toEqual({ scrolled: 2000, wheels: 1, top: -1120 });
+  });
+  it('sends no second wheel when the pause lasts 800ms, past two settle windows', async () => {
+    const p = stallingPage(800);
+    const { scrolled, wheels } = await scrollPastTop(p);
+    expect(p.state.wheels).toBe(1);
+    expect({ scrolled, wheels, top: p.state.top }).toEqual({ scrolled: 2000, wheels: 1, top: -1120 });
+  });
+  it('wheels again when the topics land exactly on the top (0 has not passed it)', async () => {
+    const { p, layout } = await gate([880, 2000]);
+    expect(p.state.wheels).toBe(2);
+    expect(layout).toMatchObject({ scrolled: 2880, topicsTop: -2000 });
+  });
+  async function gate(moves: number[]) {
+    const p = page(moves);
+    const { scrolled, wheels } = await scrollPastTop(p);
+    return { p, layout: { ...valid, scrolled, wheels, topicsTop: await p.readTop() } };
+  }
+  it('passes a page ready at once with one wheel', async () => {
+    const { p, layout } = await gate([2000]);
+    expect(p.state.wheels).toBe(1);
+    expect(layout).toMatchObject({ scrolled: 2000, wheels: 1, topicsTop: -1120 });
+    expect(() => assertDesktopLayout(layout)).not.toThrow();
+  });
+  it('passes a page that grows late: the first wheel stops 120px in, the next goes past', async () => {
+    const { p, layout } = await gate([120, 2000]);
+    expect(p.state.wheels).toBe(2);
+    expect(layout).toMatchObject({ scrolled: 2120, topicsTop: -1240 });
+    expect(() => assertDesktopLayout(layout)).not.toThrow();
+  });
+  it('reads the page state once, at rest before the first wheel', async () => {
+    const { p } = await gate([120, 2000]);
+    expect(p.state.rests).toEqual([880]);
+  });
+  it('fails a page that never gets tall enough, after three wheels, with the same message', async () => {
+    const { p, layout } = await gate([120]);
+    expect(p.state.wheels).toBe(3);
+    expect(() => assertDesktopLayout(layout)).toThrow('the page scrolled too little to test the sticky list (topics top 760');
+    expect(() => assertDesktopLayout(layout)).toThrow('120px in 3 wheels');
+  });
+  it('fails a page that does not scroll at all, after three wheels', async () => {
+    const { p, layout } = await gate([]);
+    expect(p.state.wheels).toBe(3);
+    expect(layout.scrolled).toBe(0);
+    expect(() => assertDesktopLayout(layout)).toThrow('did not scroll');
+  });
+});
+
 describe('US-62 AC14, AC17: WebKit phone gate', () => {
   const header = { height: 0, controls: 0 };
   it('passes one gap between sections, the pills on one row, 44px controls, no header row', () => {
@@ -217,20 +319,120 @@ describe('US-62 AC10b (H78): WebKit focus ring gate', () => {
     expect(() => assertFocusRing({ date: { ...teal, outlineColor: 'rgb(26, 26, 26)' }, value: teal })).toThrow('differs from the Value box');
     expect(() => assertFocusRing({ date: teal, value: { ...teal, outlineStyle: 'none' } })).toThrow('the Value box shows no focus ring');
   });
-  // H90: a new probe is advisory until one green production deploy: printed, never raised.
-  const labels = { passed: (r: string) => `desktop 1440: focus rings verified ${r}`, failed: 'desktop 1440: focus ring probe' };
-  it('prints a pass with its reading', async () => {
-    const log: string[] = [];
-    await advisory(async () => 'teal', labels, (line: string) => log.push(line));
-    expect(log).toEqual(['desktop 1440: focus rings verified teal']);
+  // H90: enforcing since Deploy run 43456092815 printed "focus rings verified" on all four devices.
+  const fakePage = (date: object, value: object) => ({
+    keyboard: { press: async () => {} },
+    locator: (selector: string) => ({ first: () => ({
+      focus: async () => {},
+      evaluate: async () => (selector.includes('type="date"') ? date : value),
+    }) }),
   });
-  it('prints a failing assert (or a missing box) and does not raise it', async () => {
+  const noRing = { ...teal, outlineStyle: 'none', boxShadow: 'none' };
+  it('H90: prints a pass with the date box reading', async () => {
     const log: string[] = [];
-    const date = { ...teal, outlineStyle: 'none' };
-    await expect(advisory(async () => assertFocusRing({ date, value: teal }), labels, (line: string) => log.push(line))).resolves.toBeUndefined();
-    await advisory(async () => { throw new Error('locator timed out'); }, labels, (line: string) => log.push(line));
-    expect(log[0]).toMatch(/^desktop 1440: focus ring probe FAILED \(advisory\): the date box shows no focus ring/);
-    expect(log[1]).toBe('desktop 1440: focus ring probe FAILED (advisory): locator timed out');
+    await probeFocusRing(fakePage(teal, teal), 'desktop 1440', (line: string) => log.push(line));
+    expect(log).toEqual([`desktop 1440: focus rings verified ${JSON.stringify(teal)}`]);
+  });
+  it('H90: a date box with no ring (outline none, no box-shadow) throws, and prints no pass', async () => {
+    const log: string[] = [];
+    await expect(probeFocusRing(fakePage(noRing, teal), 'desktop 1440', (line: string) => log.push(line)))
+      .rejects.toThrow('the date box shows no focus ring on keyboard focus');
+    expect(log).toEqual([]);
+  });
+  it('H90: the gate exits non-zero when the focus step throws at top level, as main() runs it', () => {
+    const script = `import { probeFocusRing } from ${JSON.stringify(new URL('./webkit-verify.mjs', import.meta.url).href)};
+      const teal = ${JSON.stringify(teal)};
+      const page = { keyboard: { press: async () => {} }, locator: (s) => ({ first: () => ({ focus: async () => {},
+        evaluate: async () => (s.includes('type="date"') ? ${JSON.stringify(noRing)} : teal) }) }) };
+      await probeFocusRing(page, 'desktop 1440');`;
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain('the date box shows no focus ring on keyboard focus');
+  });
+  // H100: webkit-verify.mjs run as itself, its 'playwright' swapped for a fake browser whose value page
+  // passes and whose date box has no ring. inspect() must stop at the focus step and the run fail: a
+  // try/catch round probeFocusRing would go on to press Back, which the fake prints.
+  it('H100: inspect() lets a focus-ring failure end the run before its next step, and the run exits non-zero', () => {
+    const fake = `const say = (m) => process.stdout.write(m + '\\n');
+      const results = ${JSON.stringify({
+        collectRows: { viewportWidth: 390, documentWidth: 390, rows: [{ label: 'HbA1c', value: '36 (35)', right: 380, height: 58 }] },
+        collectPhoneLayout: { gaps: [16, 16], pillRows: 1, smallTargets: [], header: { height: 0, controls: 0 } },
+        topOf: 72,
+        collectValuePage: { headerBottom: 60, backTop: 72, tileFonts: [13], wrappedLabels: [], baselines: [0], dayFont: 13, valueFont: 16 },
+      })};
+      const focus = (sel) => sel.includes('type="date"') ? ${JSON.stringify(noRing)} : ${JSON.stringify(teal)};
+      const locator = (sel) => { const l = {
+        first: () => l, locator: () => l, waitFor: async () => {}, focus: async () => {},
+        tap: async () => say('fake pressed ' + sel), click: async () => say('fake pressed ' + sel),
+        evaluate: async (fn) => fn.name === 'collectFocus' ? focus(sel) : results[fn.name],
+      }; return l; };
+      const page = { locator, getByRole: (role, o) => locator(role + ' ' + o.name), evaluate: async (fn) => results[fn.name],
+        keyboard: { press: async () => {} }, mouse: { move: async () => {}, wheel: async () => {} },
+        waitForTimeout: async () => {}, waitForLoadState: async () => {}, addInitScript: async () => {}, goto: async () => {}, screenshot: async () => {} };
+      export const devices = { 'iPhone 13': {}, 'iPhone SE': {} };
+      export const webkit = { launch: async () => ({ close: async () => {},
+        newContext: async () => ({ route: async () => {}, newPage: async () => page, close: async () => {} }) }) };`;
+    const dataUrl = (code: string) => `data:text/javascript,${encodeURIComponent(code)}`;
+    const hooks = `export async function resolve(spec, ctx, next) {
+      return spec === 'playwright' ? { url: ${JSON.stringify(dataUrl(fake))}, shortCircuit: true } : next(spec, ctx); }`;
+    const loader = `import { register } from 'node:module'; register(${JSON.stringify(dataUrl(hooks))});`;
+    const run = spawnSync(process.execPath, ['--import', dataUrl(loader), new URL('./webkit-verify.mjs', import.meta.url).pathname], { encoding: 'utf8' });
+    expect(run.stdout).toContain('iPhone 13: value page verified'); // the fake reached the focus step
+    expect(run.stdout).not.toContain('fake pressed .md-page .md-back');
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain('the date box shows no focus ring on keyboard focus');
+  });
+});
+
+describe('H89 (US-62 AC10b): the lab focus ring probes, advisory until one production deploy', () => {
+  const teal = { active: true, within: true, outlineStyle: 'solid', outlineWidth: '2px', outlineColor: 'rgb(0, 124, 106)', outlineOffset: '-2px', boxShadow: 'none' };
+  // The live WebKit read before the fix: the date box's outline style none.
+  const noRing = { ...teal, outlineStyle: 'none', outlineWidth: '3px', outlineColor: 'rgb(43, 48, 54)', outlineOffset: '0px' };
+  const fake = (date: object, { formMissing = false } = {}) => {
+    const taps: string[] = [];
+    const loc = (sel: string): any => ({
+      sel,
+      first: () => loc(sel),
+      locator: (sub: string) => loc(`${sel} ${sub}`),
+      focus: async () => { if (formMissing && sel.includes('alr-add-value')) throw new Error('locator.focus: Timeout 5000ms exceeded.'); },
+      // collectFocus's reading; any other read (the date cell's :focus-within) is true.
+      evaluate: async (fn: { name: string }) => (fn.name !== 'collectFocus' ? true : sel.includes('date') ? date : teal),
+      count: async () => (sel.includes('md-back') ? 1 : 0),
+      waitFor: async () => {},
+    });
+    const page = { keyboard: { press: async () => {} }, locator: (sel: string) => loc(sel) };
+    return { taps, page, tap: async (l: { sel: string }) => { taps.push(l.sel); } };
+  };
+  it('prints a pass with the lab date box reading, and goes back to My health', async () => {
+    const { page, tap, taps } = fake(teal);
+    const log: string[] = [];
+    await probeLabFocusRing(page, 'iPhone 13', (line: string) => log.push(line), tap);
+    expect(log).toEqual([`iPhone 13: ADVISORY lab focus rings verified ${JSON.stringify(teal)}`]);
+    expect(taps).toEqual(['.md-row', '.md-page:not(.mh-settings) .alr-add-btn', '.md-page:not(.mh-settings) .md-back']);
+  });
+  it('a lab date box with no ring prints a failure and never throws, so the gate goes on', async () => {
+    const { page, tap, taps } = fake(noRing);
+    const log: string[] = [];
+    await expect(probeLabFocusRing(page, 'iPhone SE', (line: string) => log.push(line), tap)).resolves.toBeUndefined();
+    expect(log).toHaveLength(1);
+    expect(log[0]).toMatch(/^iPhone SE: ADVISORY lab focus ring failed: the date box shows no focus ring on keyboard focus/);
+    expect(taps.at(-1)).toBe('.md-page:not(.mh-settings) .md-back');
+  });
+  it('a page that never shows the form prints a failure and still goes back', async () => {
+    const { page, tap, taps } = fake(teal, { formMissing: true });
+    const log: string[] = [];
+    await probeLabFocusRing(page, 'desktop 1440', (line: string) => log.push(line), tap);
+    expect(log).toEqual(['desktop 1440: ADVISORY lab focus ring failed: locator.focus: Timeout 5000ms exceeded.']);
+    expect(taps.at(-1)).toBe('.md-page:not(.mh-settings) .md-back');
+  });
+  it('the New date cell: a pass prints its reading, no ring prints a failure and never throws', async () => {
+    const cell = { ...teal, active: false };
+    const pass: string[] = [];
+    await probeDateCellRing(fake(cell).page, 'desktop 1200', (line: string) => pass.push(line));
+    expect(pass).toEqual([`desktop 1200: ADVISORY date cell ring verified ${JSON.stringify(cell)}`]);
+    const fail: string[] = [];
+    await expect(probeDateCellRing(fake({ ...noRing, active: false }).page, 'desktop 1200', (line: string) => fail.push(line))).resolves.toBeUndefined();
+    expect(fail[0]).toMatch(/^desktop 1200: ADVISORY date cell ring failed: the New date cell shows no teal ring/);
   });
 });
 

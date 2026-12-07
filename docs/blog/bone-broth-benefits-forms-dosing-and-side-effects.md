@@ -184,7 +184,7 @@ We found no study that measured how much bone broth would supply the collagen do
 
 ### Product Context
 
-Dr Brad Stanfield's MicroVitamin+ Powder includes 10 g of collagen peptides alongside 5 g of creatine monohydrate, 5 g of acacia fiber and 25 core vitamin and mineral ingredients ([shop MicroVitamin+ Powder](https://microvitamin.com/products/microvitamin-plus)).
+Dr Brad Stanfield's MicroVitamin+ Powder includes 12.5 g of collagen peptides alongside 5 g of creatine monohydrate, 2.5 g of psyllium husk, 1 g of taurine and 26 core vitamin and mineral ingredients ([shop MicroVitamin+ Powder](https://microvitamin.com/products/microvitamin-plus)).
 
 ### Timing and Administration
 

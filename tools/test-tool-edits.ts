@@ -39,8 +39,9 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { postMessages } from './anthropic-messages';
 import { parseProposedEdits, type ProposedEdit } from '../packages/health-core/src/chat-edits';
-import { chatToolsFor } from '../packages/health-core/src/run-roadmap';
+import { chatToolsFor } from '../packages/health-core/src/chat-tools';
 import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, getArg as getArgOf, modelParams } from '../packages/health-core/src/models';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -57,7 +58,7 @@ const getArg = (flag: string, defaultValue: string) => getArgOf(args, flag, defa
 const MODEL = getArg('--model', CHAT_MODEL);
 
 const runs = Math.max(1, parseInt(getArg('--runs', '3'), 10));
-// Concurrency 2 keeps us under the Tier-1 ITPM limit (see CLAUDE.md/memory).
+// Concurrency 2 keeps us under the Tier-1 ITPM limit.
 const concurrency = Math.max(1, parseInt(getArg('--concurrency', '2'), 10));
 const verbose = args.includes('--verbose');
 const nameFilter = args.includes('--name') ? getArg('--name', '') : null;
@@ -146,16 +147,7 @@ async function runChat(query: string, retryOnRateLimit = true): Promise<ChatRunR
     messages,
   };
 
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey!,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(60_000), // as production: adaptive thinking takes 10-20 s
-  });
+  const res = await postMessages(apiKey!, body, { timeoutMs: 60_000 }); // as production: adaptive thinking takes 10-20 s
 
   if (res.status === 429 && retryOnRateLimit) {
     const retryAfter = parseInt(res.headers.get('retry-after') ?? '30', 10);

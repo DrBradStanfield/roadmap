@@ -13,6 +13,7 @@ import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { BloodTestTimeline, ValueCell } from './BloodTestTimeline';
 import { hidePage, pickDraftDate, press, pressMouse, pressWithoutFocus, releaseMouse, showPage, turnFrom, typeInto, typeWithoutTap } from '../testing/matrix-gestures';
 import { slotOf, type Refused, type SaveTask } from '../lib/matrix-save';
+import { getShownErase } from '../lib/roadmap-data';
 import { noteDevicePage } from '../lib/storage';
 
 // This page's record is open, on this device: the drafts it keeps are its own (US-11 AC6).
@@ -91,7 +92,7 @@ describe('US-04 — the saved-value editor', () => {
     fireEvent.change(input, { target: { value: '3.24' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await wait(0);
-    expect(onCorrect).toHaveBeenCalledWith('r1', 3.24);
+    expect(onCorrect).toHaveBeenCalledWith('r1', 3.24, getShownErase());
   });
 
   it('US-03 AC3: a lab value re-entered as displayed (1.17 over a stored 1.1655) writes nothing', async () => {
@@ -108,7 +109,7 @@ describe('US-04 — the saved-value editor', () => {
     fireEvent.change(input, { target: { value: '100' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await wait(0);
-    expect(onCorrect).toHaveBeenCalledWith('r1', toCanonicalValue('ldl', 100, 'conventional'));
+    expect(onCorrect).toHaveBeenCalledWith('r1', toCanonicalValue('ldl', 100, 'conventional'), getShownErase());
   });
 
   // US-02 AC7: "1,234" is read in the editor's unit, or asked about.
@@ -133,7 +134,7 @@ describe('US-04 — the saved-value editor', () => {
     fireEvent.change(cr.input, { target: { value: '1,234' } });
     fireEvent.keyDown(cr.input, { key: 'Enter' });
     await wait(0);
-    expect(cr.onCorrect).toHaveBeenCalledWith('r1', 1234);
+    expect(cr.onCorrect).toHaveBeenCalledWith('r1', 1234, getShownErase());
   });
 
   it('US-02 AC7: a lab value has no range, so "1,050" asks and writes nothing', async () => {
@@ -161,7 +162,7 @@ describe('US-04 — the saved-value editor', () => {
     fireEvent.change(input, { target: { value: '54' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await wait(0);
-    expect(onCorrect).toHaveBeenCalledWith('r1', 54);
+    expect(onCorrect).toHaveBeenCalledWith('r1', 54, getShownErase());
   });
 
   // US-05 AC2: the page's unit switch never changes a lab value's unit, so a
@@ -181,7 +182,7 @@ describe('US-04 — the saved-value editor', () => {
     await wait(1200);
     releaseMouse(pill);
     await wait(0);
-    expect(onCorrect).toHaveBeenCalledWith('r1', 54);
+    expect(onCorrect).toHaveBeenCalledWith('r1', 54, getShownErase());
     expect(view.queryByText('Not saved: choose the unit first, then type the value.')).toBeNull();
   });
 
@@ -219,7 +220,7 @@ describe('US-04 — the saved-value editor', () => {
     fireEvent.change(input, { target: { value: '3.3' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await wait(0);
-    expect(onCorrect).toHaveBeenCalledWith('r1', 3.3);
+    expect(onCorrect).toHaveBeenCalledWith('r1', 3.3, getShownErase());
   });
 
   it('a value replaced elsewhere closes the editor, and the cell says the edit was not saved', async () => {
@@ -271,7 +272,7 @@ describe('US-04 / US-05 AC2 — a unit switch while correcting LDL', () => {
       return (
         <>
           <BloodTestTimeline bloodTestHistory={rows} unitSystem={system} unitOverrides={overrides} onToggleFieldUnit={toggle}
-            onSaveBatch={vi.fn().mockResolvedValue(new Map())} onCorrectValue={onCorrectValue} onDraftValue={noop}
+            onSaveBatch={vi.fn().mockResolvedValue(new Map())} onCorrectValue={onCorrectValue}
             isSaving={false} grading={{}} hasApiResponse/>
           <button type="button" data-unit-control="all" onClick={() => { setSystem(other(system)); setOverrides({}); }}>Units</button>
         </>
@@ -280,12 +281,12 @@ describe('US-04 / US-05 AC2 — a unit switch while correcting LDL', () => {
     const view = render(<Page/>);
     const row = (label: string) => Array.from(view.container.querySelectorAll('.bt-row'))
       .find((r) => r.querySelector('.bt-name-label')?.textContent === label) as HTMLElement;
-    const ldl = () => row('LDL Cholesterol');
+    const ldl = () => row('LDL cholesterol');
     fireEvent.click(ldl().querySelector('.bt-cell-clickable')!);
     const input = ldl().querySelector('.bt-cell-correcting input') as HTMLInputElement;
     expect(document.activeElement).toBe(input);
     const chip = () => ldl().querySelector('.bt-unit-chip') as HTMLElement;
-    const hdlChip = () => row('HDL Cholesterol').querySelector('.bt-unit-chip') as HTMLElement;
+    const hdlChip = () => row('HDL cholesterol').querySelector('.bt-unit-chip') as HTMLElement;
     const pill = () => view.getByRole('button', { name: 'Units' });
     const title = () => view.container.querySelector('.bt-timeline-title') as HTMLElement;
     /** A mouse press held `ms`, then released: the click. */
@@ -438,7 +439,7 @@ describe('US-04 / US-05 AC2 — a unit switch while correcting LDL', () => {
     expect(p.onCorrectValue).not.toHaveBeenCalled();
     await wait(100);
     expect(p.onCorrectValue).toHaveBeenCalledTimes(1);
-    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5);
+    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5, getShownErase());
     expect(within(p.ldl()).queryByText(UNIT_CHANGED)).toBeNull();
     expect(within(p.ldl()).queryByText(UNIT_FIRST)).toBeNull();
   });
@@ -449,7 +450,7 @@ describe('US-04 / US-05 AC2 — a unit switch while correcting LDL', () => {
     await p.clickNoFocus(p.hdlChip, 1200);
     await wait(0);
     expect(p.onCorrectValue).toHaveBeenCalledTimes(1);
-    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5);
+    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5, getShownErase());
     expect(p.chip().textContent).toBe('mmol/L');
     expect(within(p.ldl()).queryByText(UNIT_FIRST)).toBeNull();
   });
@@ -460,7 +461,7 @@ describe('US-04 / US-05 AC2 — a unit switch while correcting LDL', () => {
     await p.click(p.hdlChip, 200);
     expect(p.onCorrectValue).not.toHaveBeenCalled(); // the click had not run when the save was due
     await wait(0);
-    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5);
+    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5, getShownErase());
   });
 
   it('Tab from the editor to its own chip writes nothing, says to choose the unit first, and leaves the focus on the chip', async () => {
@@ -479,7 +480,7 @@ describe('US-04 / US-05 AC2 — a unit switch while correcting LDL', () => {
     fireEvent.change(p.input, { target: { value: '3.5' } });
     act(() => p.hdlChip().focus());
     await wait(200);
-    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5);
+    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5, getShownErase());
   });
 
   it('a click anywhere else still saves after 150 ms', async () => {
@@ -489,7 +490,7 @@ describe('US-04 / US-05 AC2 — a unit switch while correcting LDL', () => {
     await wait(100);
     expect(p.onCorrectValue).not.toHaveBeenCalled();
     await wait(100);
-    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5);
+    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5, getShownErase());
   });
 
   // Adversary R5: a click-away save pending when another device's switch lands.
@@ -568,7 +569,7 @@ describe('US-04 / US-05 AC2 — a unit switch while correcting LDL', () => {
     expect(p.onCorrectValue).not.toHaveBeenCalled();
     await wait(100);
     expect(p.onCorrectValue).toHaveBeenCalledTimes(1);
-    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5);
+    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5, getShownErase());
     expect(within(p.ldl()).queryByText(UNIT_CHANGED)).toBeNull();
   });
 
@@ -592,7 +593,7 @@ describe('US-04 / US-05 AC2 — a unit switch while correcting LDL', () => {
     hidePage();
     await wait(0);
     expect(p.onCorrectValue).toHaveBeenCalledTimes(1);
-    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5);
+    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5, getShownErase());
     await wait(1500);
     expect(p.onCorrectValue).toHaveBeenCalledTimes(1);
   });
@@ -604,7 +605,7 @@ describe('US-04 / US-05 AC2 — a unit switch while correcting LDL', () => {
     await wait(200);
     act(() => { window.dispatchEvent(new Event('pagehide')); });
     await wait(0);
-    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5);
+    expect(p.onCorrectValue).toHaveBeenCalledWith('row0', 3.5, getShownErase());
   });
 
   // Codex R2 / adversary R3: a live region set to the text it already holds
@@ -650,12 +651,12 @@ function history(rows: Array<[string, number, string]>): ApiMeasurement[] {
 }
 /** The matrix on a page, with a control and some text outside it.
  *  `showHistory` renders the page again over another history. */
-function matrix(rows: ApiMeasurement[] = [], onSaveBatch: Mock = vi.fn().mockResolvedValue(new Map()), onDraftValue: () => void = noop) {
+function matrix(rows: ApiMeasurement[] = [], onSaveBatch: Mock = vi.fn().mockResolvedValue(new Map())) {
   const onCorrectValue = vi.fn();
   const page = (recorded: ApiMeasurement[]) => (
     <>
       <BloodTestTimeline bloodTestHistory={recorded} unitSystem="si" unitOverrides={{}} onToggleFieldUnit={turnFrom('si')}
-        onSaveBatch={onSaveBatch} onCorrectValue={onCorrectValue} onDraftValue={onDraftValue}
+        onSaveBatch={onSaveBatch} onCorrectValue={onCorrectValue}
         isSaving={false} grading={{}} hasApiResponse/>
       <button type="button">Elsewhere</button>
       <p>Page text</p>
@@ -718,7 +719,7 @@ describe('US-03 — the draft', () => {
 
   it('keeps typed values when the save does not land, says so, and a retry clears both (US-03 AC4)', async () => {
     const m = matrix([], vi.fn().mockResolvedValueOnce(new Map([[slotOf(localToday(), 'ldl'), 'error']])).mockResolvedValueOnce(new Map()));
-    const draft = m.cell('LDL Cholesterol');
+    const draft = m.cell('LDL cholesterol');
     typeInto(draft, '3.2');
     fireEvent.keyDown(draft, { key: 'Enter' });
     await wait(0);
@@ -728,7 +729,7 @@ describe('US-03 — the draft', () => {
 
     fireEvent.keyDown(draft, { key: 'Enter' });
     await wait(0);
-    expect(m.cell('LDL Cholesterol').value).toBe('');
+    expect(m.cell('LDL cholesterol').value).toBe('');
     expect(m.view.queryByText('Some values did not save. Try again.')).toBeNull();
   });
 
@@ -737,19 +738,19 @@ describe('US-03 — the draft', () => {
   // while both hold a value; the rest of the draft is.
   it('two cells for one test on one day are an error on both, and neither is sent until one is cleared', async () => {
     const m = matrix(history([['hdl', 1.4, '2026-08-15']]));
-    typeInto(m.backfill('LDL Cholesterol'), '3.1');
+    typeInto(m.backfill('LDL cholesterol'), '3.1');
     pickDraftDate(m.root, '2026-08-15');
-    typeInto(m.cell('LDL Cholesterol'), '3.4');
+    typeInto(m.cell('LDL cholesterol'), '3.4');
     typeInto(m.cell('Triglycerides'), '1.1');
     press(m.elsewhere);
     await wait(0);
     expectSent(m.onSaveBatch, 0, [{ date: '2026-08-15', values: { triglycerides: 1.1 } }]);
-    expect(within(m.row('LDL Cholesterol')).getAllByText(SAME_SLOT)).toHaveLength(2);
-    expect(m.cell('LDL Cholesterol').value).toBe('3.4');
-    expect(m.backfill('LDL Cholesterol').value).toBe('3.1');
+    expect(within(m.row('LDL cholesterol')).getAllByText(SAME_SLOT)).toHaveLength(2);
+    expect(m.cell('LDL cholesterol').value).toBe('3.4');
+    expect(m.backfill('LDL cholesterol').value).toBe('3.1');
 
-    typeInto(m.backfill('LDL Cholesterol'), '');
-    expect(within(m.row('LDL Cholesterol')).queryByText(SAME_SLOT)).toBeNull();
+    typeInto(m.backfill('LDL cholesterol'), '');
+    expect(within(m.row('LDL cholesterol')).queryByText(SAME_SLOT)).toBeNull();
     press(m.elsewhere);
     await wait(0);
     expectSent(m.onSaveBatch, 1, [{ date: '2026-08-15', values: { ldl: 3.4 } }]);
@@ -757,14 +758,14 @@ describe('US-03 — the draft', () => {
 
   it('a cell the test cannot take stays, with its error; the others are sent', async () => {
     const m = matrix();
-    typeInto(m.cell('LDL Cholesterol'), '3.2');
-    typeInto(m.cell('HDL Cholesterol'), '99');
+    typeInto(m.cell('LDL cholesterol'), '3.2');
+    typeInto(m.cell('HDL cholesterol'), '99');
     press(m.elsewhere);
     await wait(0);
     expectSent(m.onSaveBatch, 0, [{ date: localToday(), values: { ldl: 3.2 } }]);
-    expect(m.cell('LDL Cholesterol').value).toBe('');
-    expect(m.cell('HDL Cholesterol').value).toBe('99');
-    expect(m.cell('HDL Cholesterol').getAttribute('aria-invalid')).toBe('true');
+    expect(m.cell('LDL cholesterol').value).toBe('');
+    expect(m.cell('HDL cholesterol').value).toBe('99');
+    expect(m.cell('HDL cholesterol').getAttribute('aria-invalid')).toBe('true');
     expect(m.view.getByText('Fix invalid values')).toBeTruthy();
   });
 
@@ -773,10 +774,10 @@ describe('US-03 — the draft', () => {
   // it waits. The cell is gone from the screen; what was typed never commits.
   it('never commits a cell that has since been filled elsewhere, and is no longer on screen', async () => {
     const m = matrix(history([['hdl', 1.4, '2026-08-15']]));
-    typeInto(m.backfill('LDL Cholesterol'), '3.1');
+    typeInto(m.backfill('LDL cholesterol'), '3.1');
     typeInto(m.cell('Triglycerides'), '1.1');
     m.showHistory(history([['hdl', 1.4, '2026-08-15'], ['ldl', 2.9, '2026-08-15']]));
-    expect(m.backfill('LDL Cholesterol')).toBeNull();
+    expect(m.backfill('LDL cholesterol')).toBeNull();
     press(m.elsewhere);
     await wait(0);
     expectSent(m.onSaveBatch, 0, [{ date: localToday(), values: { triglycerides: 1.1 } }]);
@@ -792,19 +793,19 @@ describe('US-03 — the draft', () => {
     const refusedAsChanged = new Map([[slotOf('2026-08-15', 'ldl'), 'changed']]); // as the store answers
     const m = matrix(history([['hdl', 1.4, '2026-08-15']]), vi.fn().mockResolvedValueOnce(refusedAsChanged).mockResolvedValue(new Map()));
     pickDraftDate(m.root, '2026-08-15');
-    typeInto(m.cell('LDL Cholesterol'), '3.4');
+    typeInto(m.cell('LDL cholesterol'), '3.4');
     m.showHistory(filled);
-    expect(within(m.row('LDL Cholesterol')).getByText(SAME_SLOT)).toBeTruthy();
+    expect(within(m.row('LDL cholesterol')).getByText(SAME_SLOT)).toBeTruthy();
 
-    typeInto(m.cell('LDL Cholesterol'), '3.5'); // typed again
+    typeInto(m.cell('LDL cholesterol'), '3.5'); // typed again
     press(m.elsewhere);
     await wait(0);
     expectSent(m.onSaveBatch, 0, [{ date: '2026-08-15', values: { ldl: 3.5 }, expected: { ldl: null } }]);
-    expect(within(m.row('LDL Cholesterol')).getByText(SAME_SLOT)).toBeTruthy();
+    expect(within(m.row('LDL cholesterol')).getByText(SAME_SLOT)).toBeTruthy();
 
-    typeInto(m.cell('LDL Cholesterol'), '');
-    typeInto(m.cell('LDL Cholesterol'), '3.6'); // with 2.9 on screen
-    expect(within(m.row('LDL Cholesterol')).queryByText(SAME_SLOT)).toBeNull();
+    typeInto(m.cell('LDL cholesterol'), '');
+    typeInto(m.cell('LDL cholesterol'), '3.6'); // with 2.9 on screen
+    expect(within(m.row('LDL cholesterol')).queryByText(SAME_SLOT)).toBeNull();
     press(m.elsewhere);
     await wait(0);
     expectSent(m.onSaveBatch, 1, [{ date: '2026-08-15', values: { ldl: 3.6 }, expected: { ldl: 'row1' } }]);
@@ -816,21 +817,21 @@ describe('US-03 — the draft', () => {
   it('a refused cell that has left the screen no longer holds up the "did not save" line', async () => {
     const refusedAsChanged = new Map([[slotOf('2026-08-15', 'ldl'), 'changed']]);
     const m = matrix(history([['hdl', 1.4, '2026-08-15']]), vi.fn().mockResolvedValue(refusedAsChanged));
-    typeInto(m.backfill('LDL Cholesterol'), '3.1');
+    typeInto(m.backfill('LDL cholesterol'), '3.1');
     press(m.elsewhere);
     await wait(0);
     expect(m.view.getByText('Some values did not save. Try again.')).toBeTruthy();
     m.showHistory(history([['hdl', 1.4, '2026-08-15'], ['ldl', 2.9, '2026-08-15']]));
-    expect(m.backfill('LDL Cholesterol')).toBeNull();
+    expect(m.backfill('LDL cholesterol')).toBeNull();
     expect(m.view.queryByText('Some values did not save. Try again.')).toBeNull();
   });
 
   it('keeps a typed draft across a reload, unsaved', () => {
     const first = matrix();
-    typeInto(first.cell('LDL Cholesterol'), '3.2');
+    typeInto(first.cell('LDL cholesterol'), '3.2');
     first.view.unmount();
     const again = matrix();
-    expect(again.cell('LDL Cholesterol').value).toBe('3.2');
+    expect(again.cell('LDL cholesterol').value).toBe('3.2');
     expect(again.dateInput.value).toBe(localToday());
     expect(first.onSaveBatch).not.toHaveBeenCalled();
   });
@@ -838,45 +839,20 @@ describe('US-03 — the draft', () => {
   it('leaves the device only once the save is accepted, not when it starts', async () => {
     let accept: (refused: Refused) => void = noop;
     const first = matrix([], vi.fn(() => new Promise<Refused>((resolve) => { accept = resolve; })));
-    typeInto(first.cell('LDL Cholesterol'), '3.2');
+    typeInto(first.cell('LDL cholesterol'), '3.2');
     press(first.elsewhere);
     await wait(0);
     expect(first.onSaveBatch).toHaveBeenCalledTimes(1);
     // The same device, read while the save is still running: the draft is there.
     const whileSaving = render(<BloodTestTimeline bloodTestHistory={[]} unitSystem="si" unitOverrides={{}}
-      onToggleFieldUnit={turnFrom('si')} onSaveBatch={vi.fn()} onDraftValue={noop} isSaving={false} grading={{}} hasApiResponse/>);
-    const ldl = within(whileSaving.container).getByText('LDL Cholesterol').closest('.bt-row')!;
+      onToggleFieldUnit={turnFrom('si')} onSaveBatch={vi.fn()} isSaving={false} grading={{}} hasApiResponse/>);
+    const ldl = within(whileSaving.container).getByText('LDL cholesterol').closest('.bt-row')!;
     expect((ldl.querySelector('.bt-cell-draft input') as HTMLInputElement).value).toBe('3.2');
     whileSaving.unmount();
 
     await act(async () => { accept(new Map()); });
     first.view.unmount();
-    expect(matrix().cell('LDL Cholesterol').value).toBe('');
-  });
-
-  // Brad, 2026-09-25: the record read again no longer takes back what the
-  // draft lent. The matrix judges the draft again against each history it is
-  // given, with nothing typed.
-  it('US-03 AC6: a new history judges the draft again, with nothing typed: it lends while its slot holds what it expects, and nothing once another row fills it', () => {
-    const onDraftValue = vi.fn();
-    const m = matrix([], undefined, onDraftValue);
-    typeInto(m.cell('LDL Cholesterol'), '3');
-    expect(onDraftValue).toHaveBeenLastCalledWith('ldlC', 3, localToday());
-
-    m.showHistory(history([['hdl', 1.4, localToday()]])); // another test
-    expect(onDraftValue).not.toHaveBeenCalledWith('ldlC', undefined);
-
-    m.showHistory(history([['hdl', 1.4, localToday()], ['ldl', 2.9, localToday()]])); // the draft's slot, filled elsewhere
-    expect(onDraftValue).toHaveBeenLastCalledWith('ldlC', undefined);
-  });
-
-  it('US-07 AC7: the draft lends its value with the day it is dated, and lends it again when that day changes', () => {
-    const onDraftValue = vi.fn();
-    const m = matrix([], undefined, onDraftValue);
-    typeInto(m.cell('Creatinine'), '80');
-    expect(onDraftValue).toHaveBeenLastCalledWith('creatinine', 80, localToday());
-    fireEvent.change(m.dateInput, { target: { value: '2026-07-01' } });
-    expect(onDraftValue).toHaveBeenLastCalledWith('creatinine', 80, '2026-07-01');
+    expect(matrix().cell('LDL cholesterol').value).toBe('');
   });
 });
 
@@ -888,13 +864,13 @@ describe('US-03 AC5 — the matrix commits when you leave it', () => {
 
   it('moving from cell to cell never commits, however long it takes; leaving then commits once', async () => {
     const m = matrix();
-    typeInto(m.cell('LDL Cholesterol'), '3.2');
-    typeInto(m.cell('HDL Cholesterol'), '1'); // on its way to 1.4
+    typeInto(m.cell('LDL cholesterol'), '3.2');
+    typeInto(m.cell('HDL cholesterol'), '1'); // on its way to 1.4
     await wait(5000);
     expect(m.onSaveBatch).not.toHaveBeenCalled();
-    expect(m.cell('HDL Cholesterol').value).toBe('1');
+    expect(m.cell('HDL cholesterol').value).toBe('1');
 
-    fireEvent.change(m.cell('HDL Cholesterol'), { target: { value: '1.4' } });
+    fireEvent.change(m.cell('HDL cholesterol'), { target: { value: '1.4' } });
     press(m.elsewhere);
     await wait(0);
     expect(m.onSaveBatch).toHaveBeenCalledTimes(1);
@@ -918,8 +894,8 @@ describe('US-03 AC5 — the matrix commits when you leave it', () => {
 
   it('a press outside the matrix commits, once', async () => {
     const m = matrix();
-    typeInto(m.cell('LDL Cholesterol'), '3.2');
-    typeInto(m.cell('HDL Cholesterol'), '1.4');
+    typeInto(m.cell('LDL cholesterol'), '3.2');
+    typeInto(m.cell('HDL cholesterol'), '1.4');
     press(m.elsewhere);
     await wait(0);
     expect(m.onSaveBatch).toHaveBeenCalledTimes(1);
@@ -933,15 +909,15 @@ describe('US-03 AC5 — the matrix commits when you leave it', () => {
   // "3." saved on the way to 3.2 would have been a row, then a correction.
   it('a touch outside that turns into a scroll does not commit; a tap then commits the finished number', async () => {
     const m = matrix();
-    typeInto(m.cell('LDL Cholesterol'), '3.'); // on its way to 3.2
+    typeInto(m.cell('LDL cholesterol'), '3.'); // on its way to 3.2
     fireEvent.pointerDown(m.text, { pointerId: 7 });
     fireEvent.pointerCancel(m.text, { pointerId: 7 }); // the page scrolls
     fireEvent.pointerUp(m.text, { pointerId: 7 });
     await wait(5000);
     expect(m.onSaveBatch).not.toHaveBeenCalled();
-    expect(m.cell('LDL Cholesterol').value).toBe('3.');
+    expect(m.cell('LDL cholesterol').value).toBe('3.');
 
-    typeWithoutTap(m.cell('LDL Cholesterol'), '3.2');
+    typeWithoutTap(m.cell('LDL cholesterol'), '3.2');
     m.tapText(8);
     await wait(0);
     expect(m.onSaveBatch).toHaveBeenCalledTimes(1);
@@ -950,7 +926,7 @@ describe('US-03 AC5 — the matrix commits when you leave it', () => {
 
   it('a tap outside on nothing focusable commits, once', async () => {
     const m = matrix();
-    typeInto(m.cell('LDL Cholesterol'), '3.2');
+    typeInto(m.cell('LDL cholesterol'), '3.2');
     m.tapText(8);
     await wait(0);
     expect(m.onSaveBatch).toHaveBeenCalledTimes(1);
@@ -964,13 +940,13 @@ describe('US-03 AC5 — the matrix commits when you leave it', () => {
   // space, so a second value is typed with no new tap.
   it('after a commit, a value typed into the cell that kept the focus commits on the next leave', async () => {
     const m = matrix();
-    typeInto(m.cell('LDL Cholesterol'), '3.2');
+    typeInto(m.cell('LDL cholesterol'), '3.2');
     m.tapText(8);
     await wait(0);
     expect(m.onSaveBatch).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).toBe(m.cell('LDL Cholesterol'));
+    expect(document.activeElement).toBe(m.cell('LDL cholesterol'));
 
-    typeWithoutTap(m.cell('LDL Cholesterol'), '3.5');
+    typeWithoutTap(m.cell('LDL cholesterol'), '3.5');
     m.tapText(9);
     await wait(0);
     expect(m.onSaveBatch).toHaveBeenCalledTimes(2);
@@ -979,7 +955,7 @@ describe('US-03 AC5 — the matrix commits when you leave it', () => {
 
   it('a focus outside the matrix commits, once', async () => {
     const m = matrix();
-    typeInto(m.cell('LDL Cholesterol'), '3.2');
+    typeInto(m.cell('LDL cholesterol'), '3.2');
     act(() => m.elsewhere.focus()); // Tab
     await wait(0);
     expect(m.onSaveBatch).toHaveBeenCalledTimes(1);
@@ -988,13 +964,13 @@ describe('US-03 AC5 — the matrix commits when you leave it', () => {
 
   it('Enter commits at once, and so does the tick', async () => {
     const m = matrix();
-    const ldl = m.cell('LDL Cholesterol');
+    const ldl = m.cell('LDL cholesterol');
     typeInto(ldl, '3.2');
     fireEvent.keyDown(ldl, { key: 'Enter' });
     await wait(0);
     expect(m.onSaveBatch).toHaveBeenCalledTimes(1);
 
-    typeInto(m.cell('HDL Cholesterol'), '1.4');
+    typeInto(m.cell('HDL cholesterol'), '1.4');
     fireEvent.click(m.view.getByRole('button', { name: 'Save typed values' }));
     await wait(0);
     expect(m.onSaveBatch).toHaveBeenCalledTimes(2);
@@ -1004,17 +980,17 @@ describe('US-03 AC5 — the matrix commits when you leave it', () => {
   // draft as its save began; a phone that never came back lost the values.
   it('the page hiding commits nothing; the draft is there when it comes back, and after a reload, to commit then', async () => {
     const m = matrix();
-    typeInto(m.cell('LDL Cholesterol'), '3.2');
+    typeInto(m.cell('LDL cholesterol'), '3.2');
     hidePage();
     await wait(5000);
     expect(m.onSaveBatch).not.toHaveBeenCalled();
     showPage();
-    expect(m.cell('LDL Cholesterol').value).toBe('3.2');
+    expect(m.cell('LDL cholesterol').value).toBe('3.2');
     m.view.unmount();
 
     const again = matrix();
-    expect(again.cell('LDL Cholesterol').value).toBe('3.2');
-    press(again.cell('LDL Cholesterol'));
+    expect(again.cell('LDL cholesterol').value).toBe('3.2');
+    press(again.cell('LDL cholesterol'));
     press(again.elsewhere);
     await wait(0);
     expectSent(again.onSaveBatch, 0, [{ date: localToday(), values: { ldl: 3.2 } }]);
@@ -1022,7 +998,7 @@ describe('US-03 AC5 — the matrix commits when you leave it', () => {
 
   it('the date picker, opened by a press, never commits; leaving commits under the picked date', async () => {
     const m = matrix();
-    typeInto(m.cell('LDL Cholesterol'), '3.2');
+    typeInto(m.cell('LDL cholesterol'), '3.2');
     fireEvent.pointerDown(m.dateCell); // Safari never gives the button focus
     fireEvent.pointerUp(m.dateCell);
     fireEvent.click(m.dateCell);
@@ -1040,7 +1016,7 @@ describe('US-03 AC5 — the matrix commits when you leave it', () => {
 
   it('the date picker, opened from the keyboard, never commits; tabbing out commits under the picked date', async () => {
     const m = matrix();
-    const ldl = m.cell('LDL Cholesterol');
+    const ldl = m.cell('LDL cholesterol');
     act(() => ldl.focus());
     fireEvent.keyUp(ldl, { key: 'Tab' }); // Tab lands here: the user is in (US-16 AC1a)
     fireEvent.change(ldl, { target: { value: '3.2' } });
@@ -1065,7 +1041,7 @@ describe('US-07 AC5: a lipid cell shows its plain value, coloured by the plan\'s
   const cellOf = (metric: string, value: number, unitOverrides: Record<string, 'si' | 'conventional'> = {}) => {
     const view = render(
       <BloodTestTimeline bloodTestHistory={history([[metric, value, '2026-09-01']])} unitSystem="si" unitOverrides={unitOverrides}
-        onToggleFieldUnit={turnFrom('si')} onSaveBatch={vi.fn()} onCorrectValue={vi.fn()} onDraftValue={noop} isSaving={false} grading={{}} hasApiResponse/>,
+        onToggleFieldUnit={turnFrom('si')} onSaveBatch={vi.fn()} onCorrectValue={vi.fn()} isSaving={false} grading={{}} hasApiResponse/>,
     );
     const r = Array.from(view.container.querySelectorAll('.bt-row')).find((row) => row.querySelector('.bt-cell-value .bt-value-num'))!;
     return [r.querySelector('.bt-ref-label')?.textContent, r.querySelector('.bt-value-num')?.textContent, r.querySelector('.bt-cell-value .bt-status-tick')?.className];
@@ -1084,5 +1060,31 @@ describe('US-07 AC5: a lipid cell shows its plain value, coloured by the plan\'s
   it('a value typed in the shown unit reads as typed', () => {
     expect(cellOf('ldl', 1.4)[1]).toBe('1.4');
     expect(cellOf('apob', 0.49)[1]).toBe('0.49');
+  });
+});
+
+// US-12: the header's way into the upload. My data's table (MyDataTable.tsx),
+// the one page that draws this matrix, always passes onUploadClick; the
+// tests' own matrices pass none.
+describe('US-12: the Blood Test Results header\'s upload button', () => {
+  const actions = (onUploadClick?: () => void) => render(
+    <BloodTestTimeline bloodTestHistory={[]} unitSystem="si" unitOverrides={{}} onToggleFieldUnit={turnFrom('si')}
+      onSaveBatch={vi.fn()} isSaving={false} grading={{}} hasApiResponse onUploadClick={onUploadClick}/>,
+  ).container.querySelector('.bt-timeline-actions') as HTMLElement;
+  const NAME = 'Upload your lab results';
+
+  it('with onUploadClick, as My data\'s table passes it: one enabled button, and a click opens the upload', () => {
+    const onUploadClick = vi.fn();
+    const [button, ...more] = within(actions(onUploadClick)).getAllByRole('button') as HTMLButtonElement[];
+    expect(more).toEqual([]);
+    expect(button.textContent).toBe(NAME);
+    expect(button.className).toBe('btn-primary upload-lab-btn');
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(onUploadClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no onUploadClick: no upload button', () => {
+    expect(within(actions()).queryByRole('button', { name: NAME })).toBeNull();
   });
 });

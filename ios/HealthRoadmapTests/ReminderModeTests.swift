@@ -22,11 +22,13 @@ final class ReminderModeTests: XCTestCase {
         ("read same", .read(epoch: 5)),
         ("read moved", .read(epoch: 6)),
         ("read failed", .read(epoch: nil)),
+        ("erased", .erased),
     ]
 
     private static let table: [(ReminderMode, [Row])] = [
         (.off, [
-            ("tappedOn", .asking(attempt: 2), .askPermission(attempt: 2)),
+            // A tap from off takes the erase count afresh: an erase before it does not end the opt-in.
+            ("tappedOn", .asking(attempt: 2), .resnapshotAndAsk(attempt: 2)),
             ("tappedOff", .off, nil),
             // A late answer after the user turned reminders off is dropped.
             ("asked granted", .off, nil),
@@ -40,6 +42,7 @@ final class ReminderModeTests: XCTestCase {
             ("read same", .off, nil),
             ("read moved", .off, nil),
             ("read failed", .off, nil),
+            ("erased", .off, nil),
         ]),
         (.asking(attempt: 1), [
             // A double tap while iOS answers asks nothing more.
@@ -60,9 +63,12 @@ final class ReminderModeTests: XCTestCase {
             ("read same", .asking(attempt: 1), nil),
             ("read moved", .asking(attempt: 1), nil),
             ("read failed", .asking(attempt: 1), nil),
+            // An erase while iOS answers: the late answer then lands on off and is dropped.
+            ("erased", .off, nil),
         ]),
         (.on(epoch: 5), [
             // "Allow notifications" asks again; reminders stay on whatever iOS says.
+            // An unseen erase must still end it, no resnapshot.
             ("tappedOn", .on(epoch: 5), .askPermission(attempt: 2)),
             ("tappedOff", .off, .refresh),
             ("asked granted", .on(epoch: 5), .refresh),
@@ -78,6 +84,8 @@ final class ReminderModeTests: XCTestCase {
             ("read moved", .off, nil),
             // A failed read is not an erase.
             ("read failed", .on(epoch: 5), nil),
+            // An erase here, even one held with no record to read (S52).
+            ("erased", .off, nil),
         ]),
     ]
 
@@ -92,6 +100,6 @@ final class ReminderModeTests: XCTestCase {
                 rows += 1
             }
         }
-        XCTAssertEqual(rows, 39)
+        XCTAssertEqual(rows, 42)
     }
 }

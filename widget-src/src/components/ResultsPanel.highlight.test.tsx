@@ -4,8 +4,6 @@
  * fades, on its calm card and on its row. The glow is one soft teal tint, not
  * the priority's colour; the page's real stylesheet decides what shows.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import { calculateHealthResults } from '@roadmap/health-core/calculations';
@@ -15,17 +13,18 @@ import type { HealthInputs } from '@roadmap/health-core/types';
 vi.mock('../lib/roadmap-data', () => ({
   getReportHtml: vi.fn(), sendGuestReport: vi.fn(), getReportEmailCaptured: () => false, markReportEmailCaptured: vi.fn(), getShownErase: () => 'erase-1',
 }));
-vi.mock('../lib/server-api', () => ({ trackABConversion: vi.fn(), trackProductEvent: vi.fn() }));
+vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('../lib/build-flags', () => ({ SHOPIFY_SURFACE: false }));
 vi.mock('../lib/assistant-config', () => ({ getSkipEmailGate: () => false }));
 vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 import { PlanHost } from '../testing/plan-host';
 import { RowSuggestions } from './PlanCards';
+import { STYLES_TEXT } from '../testing/styles-text';
 
 const TEAL = 'rgba(0, 163, 139, 0.08)';
 beforeAll(() => {
   const style = document.createElement('style');
-  style.textContent = readFileSync(resolve(__dirname, '../styles.css'), 'utf8');
+  style.textContent = STYLES_TEXT;
   document.head.appendChild(style);
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });

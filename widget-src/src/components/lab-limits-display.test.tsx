@@ -9,11 +9,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
-import type { ApiMeasurement } from '@roadmap/health-core/mappings';
+import { BLOOD_TEST_METRICS, METRIC_TO_FIELD, type ApiMeasurement } from '@roadmap/health-core/mappings';
+import type { MetricType } from '@roadmap/health-core/units';
 import { BloodTestTimeline } from './BloodTestTimeline';
 import { turnFrom } from '../testing/matrix-gestures';
 import { AdditionalLabRows } from './AdditionalLabRows';
-import { BLOOD_ROWS, MetricRows, coreRow, pressureRow, type RowContext } from './MyDataRows';
+import { MetricRows, coreRow, pressureRow, type RowContext } from './MyDataRows';
+
+/** The core blood tests' rows, in the grid's order (PSA is asked under prostate screening). */
+const BLOOD_ROWS = BLOOD_TEST_METRICS.filter(m => m !== 'psa' && METRIC_TO_FIELD[m]) as MetricType[];
 import { NumericInputCell } from './NumericInputCell';
 import type { ApiLabValue } from '../lib/api-types';
 
@@ -33,7 +37,7 @@ const history = [
 function timeline() {
   const view = render(
     <BloodTestTimeline bloodTestHistory={history} unitSystem="si" unitOverrides={{}} onToggleFieldUnit={turnFrom('si')}
-      onSaveBatch={vi.fn().mockResolvedValue(new Map())} onCorrectValue={vi.fn().mockResolvedValue('ok')} onDraftValue={() => {}}
+      onSaveBatch={vi.fn().mockResolvedValue(new Map())} onCorrectValue={vi.fn().mockResolvedValue('ok')}
       isSaving={false} grading={{ sex: 'male' }} hasApiResponse/>,
   );
   const rowOf = (label: string) => [...view.container.querySelectorAll('.bt-row')]
@@ -46,7 +50,7 @@ function timeline() {
 describe('US-12 AC20: the blood-test grid', () => {
   it('shows each limit with its symbol and colours it only when the bound decides', () => {
     const { savedCell } = timeline();
-    const ldl = savedCell('LDL Cholesterol', '< 1.5');
+    const ldl = savedCell('LDL cholesterol', '< 1.5');
     expect(ldl).toBeTruthy();
     expect(ldl.querySelector('.bt-status-tick')!.className).toContain('bt-status-none');
     expect(ldl.getAttribute('title')).toContain(LIMIT_NOT_GRADED);
@@ -59,7 +63,7 @@ describe('US-12 AC20: the blood-test grid', () => {
 
   it('draws the limit as a hollow dot off the trend line', () => {
     const { rowOf } = timeline();
-    const spark = rowOf('LDL Cholesterol').querySelector('.bt-cell-trend svg')!;
+    const spark = rowOf('LDL cholesterol').querySelector('.bt-cell-trend svg')!;
     expect(spark.querySelectorAll('circle.bt-spark-limit')).toHaveLength(1);
     expect(spark.querySelector('circle.bt-spark-limit')!.getAttribute('fill')).toBe('none');
     // The line joins the two exact values only: one move, one line segment.
@@ -69,7 +73,7 @@ describe('US-12 AC20: the blood-test grid', () => {
 
   it('opens the correction editor on the bound as a plain number', () => {
     const { savedCell, view } = timeline();
-    fireEvent.click(savedCell('LDL Cholesterol', '< 1.5'));
+    fireEvent.click(savedCell('LDL cholesterol', '< 1.5'));
     const input = view.container.querySelector('.bt-cell-correcting input') as HTMLInputElement;
     expect(input.value).toBe('1.5');
   });
@@ -96,7 +100,7 @@ describe('US-12 AC20: the phone rows', () => {
   it('shows the latest and previous limit with their symbols, ungraded when undecided', () => {
     const rows = [row('l2', 'ldl', 1.5, '2026-07-01', '<'), row('l1', 'ldl', 2.8, '2026-06-01')];
     const view = render(<MetricRows rows={BLOOD_ROWS.map(m => coreRow(m, rows, ctx))} onOpen={() => {}}/>);
-    const ldl = rowNamed(view.container, 'LDL Cholesterol');
+    const ldl = rowNamed(view.container, 'LDL cholesterol');
     const latest = ldl.querySelector('.md-row-latest')!;
     expect(latest.textContent).toBe('< 1.5');
     expect(latest.className).toContain('md-status-none');
@@ -111,7 +115,7 @@ describe('US-12 AC20: the phone rows', () => {
     const lpa = rowNamed(view.container, 'Lp(a)');
     expect(lpa.querySelector('.md-row-latest')!.textContent).toBe('< 10');
     expect(lpa.querySelector('.md-row-latest')!.className).toContain('md-status-ok');
-    expect(lpa.querySelector('.md-row-prev')!.textContent).toBe(' (40)');
+    expect(lpa.querySelector('.md-row-prev')!.textContent).toBe('(40)'); // the space sits outside it (H108)
     const dot = lpa.querySelector('circle.md-trend-limit')!;
     expect(dot.getAttribute('fill')).toBe('none');
     // One exact day: no line is drawn through the limit, and the exact day is a filled dot.
@@ -132,7 +136,7 @@ describe('US-12 AC20a: the phone blood pressure row', () => {
     ];
     const view = render(<MetricRows rows={[pressureRow(rows, ctx)]} onOpen={() => {}}/>);
     const bp = [...view.container.querySelectorAll('.md-row')]
-      .find(r => r.querySelector('.md-row-label')?.textContent === 'Blood Pressure') as HTMLElement;
+      .find(r => r.querySelector('.md-row-label')?.textContent === 'Blood pressure') as HTMLElement;
     return {
       hollow: bp.querySelectorAll('circle.md-trend-limit').length,
       fills: [...bp.querySelectorAll('.md-row-trend circle')].map(c => c.getAttribute('fill')),

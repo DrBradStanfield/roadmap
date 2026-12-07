@@ -9,16 +9,16 @@
  */
 import type { AlcoholAnswer, HealthInputs } from './types';
 import { encodeSex, decodeSex, encodeUnitSystem, decodeUnitSystem, isAlcoholAnswer, isSex } from './types';
-import { CANONICAL_UNITS, rangeFault, UNIT_DEFS, type MetricType, type ValidationRange } from './units';
-import type { ApiScreening } from './screening-inputs';
+import { CANONICAL_UNITS, PSA_THRESHOLDS, rangeFault, UNIT_DEFS, type MetricType, type ValidationRange } from './units';
 import { birthKept } from './validation';
 import { comparatorOf, limitOf, limitRepresentative, withRowValue } from './lab-limits';
+import { CORE_BLOOD_UNITS } from './roadmap-file';
 
 /**
  * Maps HealthInputs field names to metric_type values for storage in the
- * health_measurements table. Used when saving longitudinal measurements.
+ * record. Used when saving longitudinal measurements.
  *
- * NOTE: Excludes heightCm because height is stored on the profiles table,
+ * NOTE: Excludes heightCm because height is stored on the profile,
  * not as a time-series measurement. For unit conversions (which include
  * height), use FIELD_METRIC_MAP instead.
  */
@@ -89,10 +89,10 @@ export const METRIC_LABELS: Record<string, string> = {
   weight: 'Weight',
   waist: 'Waist',
   hba1c: 'HbA1c',
-  ldl: 'LDL Cholesterol',
-  hdl: 'HDL Cholesterol',
+  ldl: 'LDL cholesterol',
+  hdl: 'HDL cholesterol',
   triglycerides: 'Triglycerides',
-  total_cholesterol: 'Total Cholesterol',
+  total_cholesterol: 'Total cholesterol',
   apob: 'ApoB',
   systolic_bp: 'Systolic BP',
   diastolic_bp: 'Diastolic BP',
@@ -100,6 +100,9 @@ export const METRIC_LABELS: Record<string, string> = {
   psa: 'PSA',
   lpa: 'Lp(a)',
 };
+
+/** Blood pressure's name as a row and a page show it, on the web and the iPhone alike (US-62 AC50): no record row carries it. */
+export const BLOOD_PRESSURE_LABEL = 'Blood pressure';
 
 /**
  * Fields that are always pre-filled from saved data (demographics + height,
@@ -109,20 +112,6 @@ export const METRIC_LABELS: Record<string, string> = {
 export const PREFILL_FIELDS: ReadonlyArray<keyof HealthInputs> = [
   'heightCm', 'sex', 'birthYear', 'birthMonth', 'alcohol',
 ];
-
-/**
- * Does the form hold a demographics edit that has not been saved yet? US-34's
- * remote-change listener asks before it re-runs its load path: a record
- * arriving mid-typing would otherwise replace a half-entered birth year with
- * the stored one and take the keystrokes with it. The store keeps the merge
- * either way — the next save carries the edit up, and the page catches up then.
- */
-export function hasUnsavedProfileEdits(
-  current: Partial<HealthInputs>,
-  saved: Partial<HealthInputs>,
-): boolean {
-  return PREFILL_FIELDS.some((f) => current[f] !== saved[f]);
-}
 
 /**
  * Fields that use longitudinal UX: empty input + "Previous: value (date)" label.
@@ -159,10 +148,9 @@ export function mergeLongitudinalInputs(
 /**
  * Metric types for blood test results (as opposed to body measurements).
  * Used to determine which measurements should use the user-selected blood test date.
+ * The core blood tests' keys, in their order: the matrix draws its rows in it.
  */
-export const BLOOD_TEST_METRICS: ReadonlyArray<string> = [
-  'hba1c', 'creatinine', 'psa', 'apob', 'ldl', 'total_cholesterol', 'hdl', 'triglycerides', 'lpa',
-];
+export const BLOOD_TEST_METRICS: ReadonlyArray<string> = Object.keys(CORE_BLOOD_UNITS);
 
 /** Metric types for the vitals (the body measurements the vitals matrix shows). */
 export const VITAL_METRICS: ReadonlyArray<string> = ['weight', 'waist', 'systolic_bp', 'diastolic_bp'];
@@ -263,20 +251,30 @@ export { SCREENING_RANGES, screeningRange, screeningsToInputs, type ApiScreening
  * The newer by date wins over the old answers; in the same month the row
  * wins, since the answer gives no day. A PSA printed as a limit is graded
  * only when the limit decides against 4.0 (US-12 AC20): otherwise it has no
- * value, and its day still counts; `planPsa`'s `raisedBefore` rides on the
- * limit (US-06 AC21 item 6).
+ * value, and its day still counts; `planPsa`'s `raisedBefore` becomes
+ * `prostatePsaRaisedBefore` (US-06 AC21 item 6). An old answer whose value
+ * is outside the PSA range keeps its date and loses its value
+ * (`screeningNumber`, Brad 2026-11-13). A newer date-only answer does not show the PSA is below 4.0, so when the
+ * row holds the 3-month rule, the rule holds from the answer's date (US-06
+ * AC21, Brad 2026-11-13); only a value in range and below 4.0 ends it.
  */
 export function withPsaMeasurement(
   screenings: import('./types').ScreeningInputs,
   psa: { value: number; recordedAt: string; comparator?: unknown; raisedBefore?: true } | undefined,
 ): import('./types').ScreeningInputs {
   const day = psa?.recordedAt.slice(0, 10);
-  if (!psa || !day || (screenings.prostateLastDate ?? '') > day) return screenings;
+  if (!psa || !day) return screenings;
   const { comparator } = comparatorOf(psa);
-  if (!comparator) return { ...screenings, prostatePsaValue: psa.value, prostatePsaLimit: undefined, prostateLastDate: day };
-  const graded = limitRepresentative('psa', comparator, psa.value);
-  const limit = { comparator, bound: psa.value, ...(psa.raisedBefore && graded === null && { raisedBefore: true as const }) };
-  return { ...screenings, prostatePsaValue: graded ?? undefined, prostatePsaLimit: limit, prostateLastDate: day };
+  const graded = comparator ? limitRepresentative('psa', comparator, psa.value) : psa.value;
+  const holds = graded === null ? psa.raisedBefore === true : graded >= PSA_THRESHOLDS.normal;
+  if ((screenings.prostateLastDate ?? '') > day) {
+    return holds && screenings.prostatePsaValue === undefined ? { ...screenings, prostatePsaRaisedBefore: true } : screenings;
+  }
+  const limit = comparator ? { comparator, bound: psa.value } : undefined;
+  return {
+    ...screenings, prostatePsaValue: graded ?? undefined, prostatePsaLimit: limit, prostateLastDate: day,
+    ...(graded === null && holds && { prostatePsaRaisedBefore: true as const }),
+  };
 }
 
 /** API profile shape (camelCase, as returned by API endpoints). */
@@ -312,19 +310,19 @@ export function measurementsToInputs(
 
   if (profile) {
     if (profile.sex != null) {
-      (inputs as any).sex = decodeSex(profile.sex);
+      inputs.sex = decodeSex(profile.sex);
     }
     if (profile.birthYear != null) {
-      (inputs as any).birthYear = profile.birthYear;
+      inputs.birthYear = profile.birthYear;
     }
     if (profile.birthMonth != null) {
-      (inputs as any).birthMonth = profile.birthMonth;
+      inputs.birthMonth = profile.birthMonth;
     }
     if (profile.unitSystem != null) {
-      (inputs as any).unitSystem = decodeUnitSystem(profile.unitSystem);
+      inputs.unitSystem = decodeUnitSystem(profile.unitSystem);
     }
     if (profile.height != null) {
-      (inputs as any).heightCm = profile.height;
+      inputs.heightCm = profile.height;
     }
     // The file may be hand-edited: only the two answers count (US-60).
     if (isAlcoholAnswer(profile.alcohol)) {
@@ -355,35 +353,6 @@ export function diffInputsToMeasurements(
   }
 
   return changes;
-}
-
-/**
- * Check if an API response contains meaningful user-entered health data.
- * An auto-created profile row with all NULL fields does NOT count as "has data."
- *
- * Used by both sync-embed.liquid (duplicated in plain JS) and HealthTool.tsx
- * to decide whether localStorage→cloud sync should be skipped.
- *
- * Bug history: Before this check, the code used `!!profile` which is always
- * truthy for auto-created profile rows ({sex: null, birthYear: null, ...}),
- * causing sync to never run for new users.
- */
-export function hasCloudData(
-  profile: ApiProfile | null | undefined,
-  measurements: ApiMeasurement[],
-  medications?: ApiMedication[],
-  screenings?: ApiScreening[],
-): boolean {
-  if (measurements.length > 0) return true;
-  if (medications && medications.length > 0) return true;
-  if (screenings && screenings.length > 0) return true;
-  if (profile && (
-    profile.sex != null ||
-    profile.birthYear != null ||
-    profile.height != null ||
-    profile.unitSystem != null
-  )) return true;
-  return false;
 }
 
 /**

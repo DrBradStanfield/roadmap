@@ -24,7 +24,7 @@ const tracked = (...paths: string[]) =>
 const source = (f: string) => readFileSync(join(ROOT, f), 'utf8');
 
 const serverFiles = tracked('app', 'server.ts', 'instrument.server.mjs', 'packages/health-core/src')
-  .filter((f) => /\.(ts|tsx|mjs|js)$/.test(f) && !/\.(test|spec)\./.test(f));
+  .filter((f) => /\.(ts|tsx|mjs|js)$/.test(f) && !/\.(test|spec)[.-]/.test(f)); // tests and their helpers (`.test-helpers.ts`) are no server
 const readByServer = new Map<string, string>();
 for (const f of serverFiles) {
   const text = source(f);

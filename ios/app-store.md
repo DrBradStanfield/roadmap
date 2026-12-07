@@ -27,7 +27,7 @@ Add your height, weight, blood pressure and blood tests. Apple Health can fill i
 the vitals, and you can upload a lab report from your phone, Dropbox or Google
 Drive. The app reads it and asks you to confirm each value before saving it.
 
-If you allow it, My data also shows your resting heart rate, sleep, VO2
+If you allow it, My health also shows your resting heart rate, sleep, VO2
 max and steps from Apple Health, with a chart for each. They stay out of your record
 and never leave your iPhone.
 *(For the next version: 0.1 is in review with the old text, "They are shown from Apple
@@ -116,9 +116,9 @@ declares the three rows below; declare them as written.
   Apple's permission sheet. Allow or Don't Allow, then answer height, sex and birth
   year. A person who declines can turn access on later in iOS Settings (My health shows
   Open Settings); one who came in through 'I already use Health Roadmap' connects from
-  My data's Apple Health row. To see a full plan quickly, add LDL cholesterol 160 mg/dL
+  the Apple Health row in the app's own Settings (the person button on My health). To see a full plan quickly, add LDL cholesterol 160 mg/dL
   and systolic blood pressure 145 mmHg. Tap a step marked "Sources" to see its sources.
-- Cloud sync is optional (My data, Sync). A reviewer Dropbox account: give the
+- Cloud sync is optional (My health, Sync). A reviewer Dropbox account: give the
   details in the notes field, never in this file.
 - Chat and lab upload use Apple's App Attest to prove the request comes from this
   app; there is no user account.
@@ -144,7 +144,7 @@ declares the three rows below; declare them as written.
   record and writes typed values back. In the same single permission sheet, shown once
   during onboarding (the Apple Health page's "Continue"), it also asks to read resting
   heart rate, sleep, VO2 max and steps. A person who connected before this
-  was added gets "Turn On" on My data, the same sheet again; after a refusal, "Open Settings"
+  was added gets "Turn On" on My health, the same sheet again; after a refusal, "Open Settings"
   opens Settings. These four never go into the record: the app keeps a copy of what the cards
   and charts draw (each card's latest reading and trend values, each chart's daily history, the
   last week of hourly values, and sleep's stages) in files on this iPhone only (not backed up,
@@ -200,7 +200,21 @@ declares the three rows below; declare them as written.
    `ios/scripts/app-store-video.sh` records and edits the app video and the
    product-page header (`app-store-video-compose.swift`); its lab read goes through a
    local reader (`app-store-video-lab-server.mts`). Rerun both after a UI change.
-7. Archive in Xcode, upload, TestFlight, then submit.
-8. Get advice on whether the app counts as a medical device in each market
+7. **Read the review screenshots before each submission** (Brad 2026-11-21). Run
+   `ios/scripts/review-shots.sh [output folder]` (default `ios/build/review-shots`). It
+   builds the app, installs it fresh on the shared simulator under its lock, seeds the
+   fictional sample record with the values in `ios/scripts/fixtures/review-shots.values.json`,
+   skips the welcome and onboarding, and runs the opt-in `ReviewScreenshots` UI test. It
+   saves numbered pictures of the screens whose words name a medicine or a range:
+   Settings, the lab upload's first screen, Chat's consent before agreeing, the BMI, HbA1c
+   and eGFR pages, My health screen by screen, and every plan step that names a medicine,
+   opened to its sources. It sends nothing: it never agrees to Chat or the lab read, and
+   the app's server points at a closed local port. It checks no wording itself, so read
+   every picture for wording, and its notes for any screen it could not reach. The store
+   text and any reply to App Review are audited claim by claim first
+   (docs/git-workflow.md, § Reviews). Why: Apple rejected build 12 under guideline 1.4.1
+   on wording, and build 14's wording check then needed a simulator pass built by hand.
+8. Archive in Xcode, upload, TestFlight, then submit.
+9. Get advice on whether the app counts as a medical device in each market
    (ios/architecture.md, Open questions). Apple asks medical apps for regulatory
    clearance where it applies.

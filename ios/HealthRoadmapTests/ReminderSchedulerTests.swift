@@ -4,7 +4,7 @@ import XCTest
 
 /// US-25 AC12: the phone's reminders. The engine says what is due and when
 /// (ios/engine/reminders.ts); these tests pin what the app does with it: only
-/// after opt-in and permission, at most 64 pending, rebuilt from scratch with
+/// after opt-in and permission, the engine's list as handed, rebuilt from scratch with
 /// stable ids, generic words on the lock screen, and nothing left after an erase.
 @MainActor
 final class ReminderSchedulerTests: XCTestCase {
@@ -18,6 +18,8 @@ final class ReminderSchedulerTests: XCTestCase {
     /// resumed: a read in flight across a record switch (S41).
     private var holdsReads = false
     private var heldReads: [CheckedContinuation<Void, Never>] = []
+    /// The store's erase count (RecordStore.erasures), as the app hands it in.
+    private var erasureCount = 0
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: folder)
@@ -32,10 +34,11 @@ final class ReminderSchedulerTests: XCTestCase {
         sentFirstSeen = []
         holdsReads = false
         heldReads = []
+        erasureCount = 0
     }
 
     private func scheduler() -> ReminderScheduler {
-        ReminderScheduler(center: center, folder: folder) { [unowned self] firstSeen in
+        ReminderScheduler(center: center, folder: folder, erasures: { [unowned self] in erasureCount }) { [unowned self] firstSeen in
             sentFirstSeen.append(firstSeen)
             let fails = engineFails, output = engineOutput
             if holdsReads { await withCheckedContinuation { heldReads.append($0) } }
@@ -48,7 +51,7 @@ final class ReminderSchedulerTests: XCTestCase {
         PhoneReminders(
             eraseEpoch: epoch,
             upcoming: [.init(category: "blood_test_lipids", group: "blood_test", label: "Lipid panel blood test", dueAt: days.first ?? "2027-01-15", overdue: false, dueText: "Jan 2027")],
-            notifications: days.map { .init(id: "reminder.\($0)", fireDay: $0, categories: ["blood_test_lipids"]) }
+            notifications: days.map { .init(id: "reminder.\($0)", fireDay: $0, categories: ["blood_test_lipids"], hour: 9) }
         )
     }
 
@@ -90,17 +93,29 @@ final class ReminderSchedulerTests: XCTestCase {
         XCTAssertEqual(center.pending.count, 0)
     }
 
-    func testNoMoreThan64ArePending() async {
-        // 100 days, 2027-01-01 onward, 28 to a month so every day is real.
-        let days: [String] = (0..<100).map { index in
+    /// US-25 AC32: the engine cuts the list to iOS's 64 (ios/engine/reminders-cut.test.ts); the app
+    /// schedules exactly what it is handed, in order, and makes no cut of its own.
+    func testTheAppSchedulesTheEnginesListAsHanded() async {
+        // 64 days, 2027-01-01 onward, 28 to a month so every day is real.
+        let days: [String] = (0..<64).map { index in
             let month = index / 28 + 1, day = index % 28 + 1
             return String(format: "2027-%02d-%02d", month, day)
         }
         engineOutput = reminders(epoch: 0, days: days)
         let scheduler = scheduler()
         _ = await scheduler.optIn()
-        XCTAssertEqual(center.pending.count, 64)
-        XCTAssertEqual(center.pending.map(\.identifier), engineOutput.notifications.prefix(64).map(\.id), "the soonest 64, in order")
+        XCTAssertEqual(center.pending.map(\.identifier), engineOutput.notifications.map(\.id), "the engine's 64, in order")
+    }
+
+    /// US-25 AC32: the hour is the engine's, carried in each notification. A notification with no
+    /// hour (a stale bundled engine) still shows, at the fallback 9:00, so no reminder is dropped.
+    func testTheTriggerTakesTheEnginesHour() {
+        func hour(_ hour: Int?) -> Int? {
+            let request = ReminderScheduler.request(for: .init(id: "reminder.2027-03-01", fireDay: "2027-03-01", categories: ["screening_colorectal"], hour: hour))
+            return (request.trigger as? UNCalendarNotificationTrigger)?.dateComponents.hour
+        }
+        XCTAssertEqual(hour(7), 7, "the engine's hour wins")
+        XCTAssertEqual(hour(nil), 9, "no hour from the engine: the fallback 9:00, never dropped")
     }
 
     func testARefillReplacesOurRemindersFromScratchAndLeavesOthersAlone() async {
@@ -175,9 +190,9 @@ final class ReminderSchedulerTests: XCTestCase {
     }
 
     func testTheLockScreenSaysOnlyThatACheckUpIsDue() throws {
-        let request = ReminderScheduler.request(for: .init(id: "reminder.2027-03-01", fireDay: "2027-03-01", categories: ["screening_colorectal"]))
+        let request = ReminderScheduler.request(for: .init(id: "reminder.2027-03-01", fireDay: "2027-03-01", categories: ["screening_colorectal"], hour: 9))
         XCTAssertEqual(request.identifier, "reminder.2027-03-01")
-        XCTAssertEqual(request.content.title, "Health Roadmap")
+        XCTAssertEqual(request.content.title, "Dr Brad")
         XCTAssertEqual(request.content.body, "A check-up is due. Open the app to see which.")
         let trigger = try XCTUnwrap(request.trigger as? UNCalendarNotificationTrigger)
         XCTAssertFalse(trigger.repeats)
@@ -190,7 +205,7 @@ final class ReminderSchedulerTests: XCTestCase {
     /// The engine's days are Gregorian; a trigger without a calendar is read in the phone's,
     /// so a Buddhist phone was asked for 1556 (never fired) and a Japanese one for 4117.
     func testTheReminderShowsOnItsDayWhateverCalendarThePhoneUses() throws {
-        let request = ReminderScheduler.request(for: .init(id: "reminder.2099-03-01", fireDay: "2099-03-01", categories: ["screening_colorectal"]))
+        let request = ReminderScheduler.request(for: .init(id: "reminder.2099-03-01", fireDay: "2099-03-01", categories: ["screening_colorectal"], hour: 9))
         let trigger = try XCTUnwrap(request.trigger as? UNCalendarNotificationTrigger)
         var gregorian = Calendar(identifier: .gregorian)
         gregorian.timeZone = .current
@@ -219,7 +234,7 @@ final class ReminderSchedulerTests: XCTestCase {
             NSTimeZone.resetSystemTimeZone()
         }
         movePhone(to: "America/New_York")
-        let request = ReminderScheduler.request(for: .init(id: "reminder.2099-03-01", fireDay: "2099-03-01", categories: ["screening_colorectal"]))
+        let request = ReminderScheduler.request(for: .init(id: "reminder.2099-03-01", fireDay: "2099-03-01", categories: ["screening_colorectal"], hour: 9))
         let archived = try NSKeyedArchiver.archivedData(withRootObject: try XCTUnwrap(request.trigger), requiringSecureCoding: true)
         movePhone(to: "Pacific/Auckland")
         let auckland = try XCTUnwrap(TimeZone(identifier: "Pacific/Auckland"))
@@ -239,6 +254,7 @@ final class ReminderSchedulerTests: XCTestCase {
         XCTAssertEqual(out.upcoming.map(\.category), ["annual_checkin"])
         XCTAssertEqual(out.upcoming.first?.dueAt, "2027-10-21")
         XCTAssertEqual(out.notifications.first?.id, "reminder.2027-10-21")
+        XCTAssertEqual(out.notifications.first?.hour, 9, "US-25 AC32: the real engine sends the hour")
     }
 
     /// US-17 AC15: the day the phone first saw each follow-up reminder is kept beside
@@ -294,6 +310,132 @@ final class ReminderSchedulerTests: XCTestCase {
         engineOutput = reminders(epoch: 1, days: ["2027-01-15"])
         await scheduler.refresh()
         XCTAssertFalse(firstSeenKept)
+    }
+
+    private var optInKept: Bool {
+        FileManager.default.fileExists(atPath: folder.appending(path: "reminders-opt-in").path(percentEncoded: false))
+    }
+
+    /// US-25 AC12b (S52): an erase held with no record to read still ends reminders. The failed
+    /// read alone is not an erase, but the store's erase count moved: the erase words say
+    /// reminders are deleted, so the opt-in and the first-seen days go.
+    func testAnEraseHeldWithNoRecordEndsReminders_US25_AC12b() async {
+        engineOutput.firstSeen = ["screening_colorectal:organize": "2026-11-05"]
+        let scheduler = scheduler()
+        _ = await scheduler.optIn()
+        XCTAssertTrue(optInKept)
+        XCTAssertTrue(firstSeenKept)
+        erasureCount = 1
+        engineFails = true
+        await scheduler.refresh()
+        XCTAssertFalse(scheduler.optedIn, "the erase ends the opt-in though nothing could be read")
+        XCTAssertFalse(optInKept)
+        XCTAssertFalse(firstSeenKept)
+        XCTAssertEqual(center.pending.count, 0)
+    }
+
+    /// US-25 AC12b (S52): after a held erase, the user turns reminders on again under the new
+    /// record, and that opt-in holds: the count was already seen.
+    func testAnOptInAfterAHeldEraseHolds() async {
+        let scheduler = scheduler()
+        _ = await scheduler.optIn()
+        erasureCount = 1
+        engineFails = true
+        await scheduler.refresh()
+        XCTAssertFalse(scheduler.optedIn)
+        engineFails = false
+        engineOutput = reminders(epoch: 1, days: ["2027-01-15"])
+        let on = await scheduler.optIn()
+        XCTAssertTrue(on)
+        XCTAssertEqual(center.pending.count, 1)
+        await scheduler.refresh()
+        XCTAssertTrue(scheduler.optedIn, "the erase was seen once; it ends nothing more")
+        XCTAssertEqual(center.pending.count, 1)
+    }
+
+    /// US-25 AC12b (S52, adversary finding 1): an erase moves the count, and the person turns
+    /// reminders on before any refresh has seen it. That opt-in is made after the erase, under
+    /// the new record: the next refresh must not take it for the erase and end it.
+    func testAnOptInBeforeTheRefreshThatSeesTheEraseHolds_US25_AC12b() async {
+        let scheduler = scheduler()
+        erasureCount = 1
+        engineOutput = reminders(epoch: 1, days: ["2027-01-15"])
+        let on = await scheduler.optIn()
+        XCTAssertTrue(on)
+        await scheduler.refresh()
+        XCTAssertTrue(scheduler.optedIn, "the erase came before the opt-in; it ends nothing")
+        XCTAssertTrue(optInKept)
+        XCTAssertEqual(center.pending.count, 1)
+    }
+
+    /// US-25 AC12b (S52): already on, "Allow notifications" tapped after a held erase the
+    /// scheduler has not seen yet. The tap is not an opt-in after the erase: the erase still ends it.
+    func testAllowNotificationsAfterAnUnseenHeldEraseStillEndsReminders_US25_AC12b() async {
+        let scheduler = scheduler()
+        _ = await scheduler.optIn()
+        erasureCount = 1
+        engineFails = true
+        _ = await scheduler.optIn()
+        await scheduler.refresh()
+        XCTAssertFalse(scheduler.optedIn)
+        XCTAssertFalse(optInKept)
+        XCTAssertEqual(center.pending.count, 0)
+    }
+
+    /// Owner pin 1a (S52): an erase made on another device reaches this phone as a record whose
+    /// erase epoch moved. This phone's erase count does not move for it (only RecordStore's
+    /// own erases count), so the epoch rule ends the opt-in, and both files go the same way.
+    func testARemoteEraseSeenHereEndsRemindersTheSameWay_US25_AC12b() async {
+        engineOutput.firstSeen = ["screening_colorectal:organize": "2026-11-05"]
+        let scheduler = scheduler()
+        _ = await scheduler.optIn()
+        engineOutput = reminders(epoch: 1, days: ["2027-01-15"])
+        await scheduler.refresh()
+        XCTAssertFalse(scheduler.optedIn)
+        XCTAssertFalse(optInKept)
+        XCTAssertFalse(firstSeenKept)
+        XCTAssertEqual(center.pending.count, 0)
+    }
+
+    /// Owner pin 1b (S52): an own erase whose record draws at once moves both the count and the
+    /// epoch in one refresh. Reminders end once: one mode change, no effect, one engine read.
+    func testAnOwnDrawnEraseEndsRemindersExactlyOnce_US25_AC12b() async {
+        engineOutput.firstSeen = ["screening_colorectal:organize": "2026-11-05"]
+        let scheduler = scheduler()
+        _ = await scheduler.optIn()
+        let (asks, reads) = (center.permissionAsks, sentFirstSeen.count)
+        erasureCount = 1
+        engineOutput = reminders(epoch: 1, days: ["2027-01-15"])
+        await scheduler.refresh()
+        XCTAssertFalse(scheduler.optedIn)
+        XCTAssertFalse(optInKept)
+        XCTAssertFalse(firstSeenKept)
+        XCTAssertEqual(center.pending.count, 0)
+        XCTAssertEqual(center.permissionAsks, asks, "no ask")
+        XCTAssertEqual(sentFirstSeen.count, reads + 1, "one read: no refresh effect ran a second")
+        // The two events that refresh sent: the first ends the opt-in, the epoch rule then has nothing to end.
+        let (afterErase, eraseEffect) = ReminderMode.transition(.on(epoch: 0), .erased)
+        let (afterRead, readEffect) = ReminderMode.transition(afterErase, .read(epoch: 1))
+        XCTAssertEqual([afterErase, afterRead], [.off, .off])
+        XCTAssertEqual([eraseEffect, readEffect], [nil, nil])
+    }
+
+    /// Owner pin 2, the kill limit (S52): killed between the store's erase and the refresh, the
+    /// next launch's scheduler starts from the store's fresh count (0), so the count cannot tell.
+    /// Its first good read, at the new epoch, ends the opt-in through the epoch rule.
+    func testAKillBetweenTheEraseAndTheRefreshEndsRemindersAtTheNextGoodRead_US25_AC12b() async {
+        engineOutput.firstSeen = ["screening_colorectal:organize": "2026-11-05"]
+        _ = await scheduler().optIn()
+        erasureCount = 1 // the store erased; the app was killed before the refresh
+        erasureCount = 0 // the next launch: a new store's count
+        engineOutput = reminders(epoch: 1, days: ["2027-01-15"])
+        let relaunched = scheduler()
+        XCTAssertTrue(relaunched.optedIn, "the saved opt-in, before any read")
+        await relaunched.refresh()
+        XCTAssertFalse(relaunched.optedIn)
+        XCTAssertFalse(optInKept)
+        XCTAssertFalse(firstSeenKept)
+        XCTAssertEqual(center.pending.count, 0)
     }
 
     /// US-17 AC15: the real engine answers first-seen days when the app sends them.
@@ -547,20 +689,21 @@ final class ReminderSchedulerTests: XCTestCase {
     }
 
     /// US-25 AC12b, US-11 (lead S41, checkpoint review): the cloud's open lands before its record is
-    /// drawn (CloudSync.open sets the session, then RecordStore.draw awaits the engine). A refresh in
-    /// that gap reads the phone's copy under the open's token. The draw moves ShownRecord's epoch,
-    /// and RootView treats that as a switch too, so the phone's epoch never vouches for the cloud
-    /// record's erase during the ask. A contract test: on main RootView's key left the epoch out, so
-    /// it made no call at the draw; this test drives the scheduler as RootView now does.
+    /// drawn (CloudSync.open sets the session, then RecordStore.draw awaits the engine). The open
+    /// alone leaves ShownRecord as it was (S72: open turns true only at the draw), so a refresh in
+    /// that gap reads the phone's copy under the sign-in's token. The draw flips ShownRecord's open
+    /// and moves its epoch, and RootView treats that as a switch, so the phone's epoch never vouches
+    /// for the cloud record's erase during the ask. A contract test: this drives the scheduler as
+    /// RootView does.
     func testARefreshBetweenTheOpenAndTheDrawNeverVouchesForTheCloudRecord_US25_AC12b() async {
         engineOutput = reminders(epoch: 5, days: ["2027-01-15"])
         let scheduler = scheduler()
         await scheduler.refresh() // the phone's record at epoch 5
         scheduler.recordSourceChanged() // signed in: the provider is set, the phone's copy still shows
-        scheduler.recordSourceChanged() // the cloud's session opens; its record is not drawn yet
-        await scheduler.refresh() // a refresh in the gap reads the phone's copy at 5, under the open's token
+        // The cloud's session opens; its record is not drawn yet, so ShownRecord is unchanged: no call.
+        await scheduler.refresh() // a refresh in the gap reads the phone's copy at 5, under the sign-in's token
         engineOutput = reminders(epoch: 1, days: ["2027-01-15"])
-        scheduler.recordSourceChanged() // the cloud record is drawn at epoch 1: ShownRecord's epoch moves 5 to 1
+        scheduler.recordSourceChanged() // the cloud record is drawn at epoch 1: ShownRecord's open flips, its epoch moves 5 to 1
         center.holdsAnswers = true
         engineFails = true // the tap's read before the ask fails
         let ask = Task { await scheduler.optIn() }
@@ -578,6 +721,26 @@ final class ReminderSchedulerTests: XCTestCase {
     /// drawn record's erase epoch, so the draw moving it is a switch for the reminders: PR 1608's key
     /// left the epoch out and missed a refresh between the cloud's open and its draw.
     func testRootViewsKeyCarriesTheDrawnRecordsEpoch_US25_AC12b() async throws {
+        let (store, records) = try phoneStoreAtEpoch5()
+
+        let cloud = ShownRecord(source: "google-drive", shownSession: 7, store: store)
+        XCTAssertEqual(cloud.epoch, 5, "the drawn epoch is carried")
+        XCTAssertEqual(cloud.source, "google-drive")
+        let phone = ShownRecord(source: "", shownSession: nil, store: store)
+        XCTAssertEqual(phone.epoch, 5)
+        XCTAssertEqual(phone.source, "", "the phone's record: no source")
+        XCTAssertTrue(phone.open, "the store is on the phone's record: open (S73)")
+
+        try FileManager.default.removeItem(at: records)
+        await store.showPhone().value // the phone's file cannot be read: nothing is drawn
+        XCTAssertNil(store.myData, "fixture: no drawn record")
+        let undrawn = ShownRecord(source: "dropbox", shownSession: nil, store: store)
+        XCTAssertNil(undrawn.epoch, "no drawn record gives no epoch")
+        XCTAssertEqual(undrawn.source, "dropbox")
+    }
+
+    /// A phone RecordStore whose drawn record is at erase epoch 5, and its folder.
+    private func phoneStoreAtEpoch5() throws -> (RecordStore, URL) {
         let records = folder.appending(path: "record")
         try FileManager.default.createDirectory(at: records, withIntermediateDirectories: true)
         let file = records.appending(path: "health-roadmap.json")
@@ -592,22 +755,107 @@ final class ReminderSchedulerTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: record).write(to: file)
         let store = try RecordStore(folder: records, engine: engine, deviceId: "ios-test")
         XCTAssertEqual(store.myData?.eraseEpoch, 5, "fixture: the drawn record is at epoch 5")
+        return (store, records)
+    }
 
-        let cloud = ShownRecord(source: "google-drive", open: true, store: store)
-        XCTAssertEqual(cloud.epoch, 5, "the drawn epoch is carried")
-        XCTAssertEqual(cloud.source, "google-drive")
-        XCTAssertTrue(cloud.open)
-        let phone = ShownRecord(source: "", open: false, store: store)
-        XCTAssertEqual(phone.epoch, 5)
-        XCTAssertEqual(phone.source, "", "the phone's record: no source, not open")
-        XCTAssertFalse(phone.open)
+    /// US-25 AC12b, US-54 AC7 (leads S72, S73): "open" is the source's own record drawn. Connected:
+    /// the shown session's record; with no session open, nil on both sides, the nil guard keeps it
+    /// closed, and the phone's flag counts for nothing. Local: the store on the phone's record,
+    /// whatever session a Disconnect's cloud record still carries.
+    func testOpenIsTheSourcesOwnRecordDrawn_S72_S73() {
+        let rows: [(source: String, shown: Int?, drawn: Int?, phoneDrawn: Bool, want: Bool)] = [
+            ("dropbox", nil, nil, false, false), ("dropbox", 7, nil, false, false), ("dropbox", nil, 7, false, false),
+            ("dropbox", 7, 7, false, true), ("dropbox", 8, 7, false, false), ("dropbox", nil, nil, true, false),
+            ("", nil, nil, true, true), ("", nil, 7, false, false), ("", nil, nil, false, false),
+        ]
+        for row in rows {
+            XCTAssertEqual(ShownRecord.open(source: row.source, shown: row.shown, drawn: row.drawn, phoneDrawn: row.phoneDrawn), row.want, "\(row)")
+        }
+    }
 
-        try FileManager.default.removeItem(at: records)
-        await store.showPhone().value // the phone's file cannot be read: nothing is drawn
-        XCTAssertNil(store.myData, "fixture: no drawn record")
-        let undrawn = ShownRecord(source: "dropbox", open: false, store: store)
-        XCTAssertNil(undrawn.epoch, "no drawn record gives no epoch")
-        XCTAssertEqual(undrawn.source, "dropbox")
+    /// US-25 AC12b, US-54 AC7 (lead S72): on a real store, a session open with the phone's copy
+    /// still drawn is not open; the session's record drawn is, with the cloud's epoch. At an equal
+    /// epoch the key still changes at the draw, so RootView's onChange runs and takes the count.
+    func testTheCloudsDrawFlipsOpenEvenAtAnEqualEpoch_S72() async throws {
+        let (store, _) = try phoneStoreAtEpoch5()
+        let before = ShownRecord(source: "dropbox", shownSession: 7, store: store)
+        XCTAssertFalse(before.open, "the session is open but the phone's copy is drawn")
+        XCTAssertEqual(before.epoch, 5)
+
+        // The cloud's record, at the same erase epoch 5.
+        await store.showCloud(HealthEngine.CloudView(record: store.recordJSON, erase: "e", session: 7)).value
+        XCTAssertEqual(store.source.session, 7, "fixture: the cloud's record is drawn")
+        let after = ShownRecord(source: "dropbox", shownSession: 7, store: store)
+        XCTAssertTrue(after.open, "the shown session's record is drawn")
+        XCTAssertEqual(after.epoch, 5, "the cloud's epoch")
+        XCTAssertNotEqual(before, after, "the draw changes the key at an equal epoch")
+        XCTAssertFalse(ShownRecord(source: "dropbox", shownSession: 8, store: store).open, "a newer session's record is not drawn yet")
+    }
+
+    /// US-54 AC7 (lead S73): on a real store, a Disconnect turns the source local while the cloud's
+    /// record is still drawn: not open. The phone's record landing is, and at an equal epoch the
+    /// key still changes at the land, so RootView's onChange runs and takes the phone's count.
+    func testThePhonesLandFlipsOpenEvenAtAnEqualEpoch_S73() async throws {
+        let (store, _) = try phoneStoreAtEpoch5()
+        await store.showCloud(HealthEngine.CloudView(record: store.recordJSON, erase: "e", session: 7)).value
+        XCTAssertNotNil(store.source.erase, "fixture: the cloud's record is drawn")
+
+        let landing = store.showPhone() // CloudSync.disconnect queues it, then sends .disconnectEnded
+        let before = ShownRecord(source: "", shownSession: nil, store: store)
+        XCTAssertFalse(before.open, "the source is local but the cloud's record is still drawn")
+        XCTAssertEqual(before.epoch, 5)
+
+        await landing.value
+        XCTAssertNil(store.source.erase, "fixture: the phone's record is drawn")
+        let after = ShownRecord(source: "", shownSession: nil, store: store)
+        XCTAssertTrue(after.open, "the phone's record is drawn")
+        XCTAssertEqual(after.epoch, 5, "the phone's epoch, equal to the cloud's")
+        XCTAssertNotEqual(before, after, "the land changes the key at an equal epoch")
+    }
+
+    /// US-25 AC9, US-11 (lead S73, the owner's reminders case): a Disconnect whose phone copy is
+    /// byte-equal to the cloud's record. RootView bumps the token twice (the source going local, then
+    /// the phone's land flipping open), but readable.json never changes, so its .task(id:) does not
+    /// refresh. A bump only moves the token and drops the fallback epoch: nothing removes or adds a
+    /// notification, so the person keeps the reminders the cloud's record scheduled, which are the
+    /// phone's own (same record), until the next foreground or edit refreshes them. A contract test
+    /// of the scheduler side, driven as RootView does.
+    func testADisconnectToAnEqualRecordKeepsTheRemindersScheduled_S73() async {
+        engineOutput = reminders(epoch: 0, days: ["2027-01-15", "2027-03-01"]) // the cloud's record
+        let scheduler = scheduler()
+        _ = await scheduler.optIn()
+        let scheduled = center.pending.map(\.identifier)
+        XCTAssertEqual(scheduled, ["reminder.2027-01-15", "reminder.2027-03-01"])
+        let reads = sentFirstSeen.count
+
+        scheduler.recordSourceChanged() // .disconnectEnded: the source goes from dropbox to ""
+        scheduler.recordSourceChanged() // the phone's copy lands: ShownRecord's open flips; the json is unchanged, no refresh
+        XCTAssertEqual(sentFirstSeen.count, reads, "a bump reads nothing")
+        XCTAssertEqual(center.pending.map(\.identifier), scheduled, "a bump removes nothing: the reminders stay")
+        XCTAssertTrue(scheduler.optedIn)
+
+        await scheduler.refresh() // the next return to the foreground
+        XCTAssertEqual(center.pending.map(\.identifier), scheduled, "the same record schedules the same days")
+    }
+
+    /// US-25 AC12b, US-11 (lead S72): a switch whose new cloud's draw fails. Its open never flips
+    /// ShownRecord, but the source changes at the Disconnect and the connect bump the token, and the
+    /// refresh when the phone's file lands removes every reminder of ours and schedules from the
+    /// record now shown, so the old cloud record's days do not stay. A contract test of the
+    /// scheduler side, driven as RootView does; RootView's .task(id: readable json) is checked by reading.
+    func testASwitchWhoseNewCloudNeverDrawsReschedulesFromTheShownRecord_S72() async {
+        engineOutput = reminders(epoch: 0, days: ["2027-01-15", "2027-03-01"]) // Dropbox's record
+        let scheduler = scheduler()
+        _ = await scheduler.optIn()
+        XCTAssertEqual(center.pending.map(\.identifier), ["reminder.2027-01-15", "reminder.2027-03-01"])
+        scheduler.recordSourceChanged() // the Disconnect: the source goes from dropbox to ""
+        engineOutput = reminders(epoch: 0, days: ["2027-06-01"]) // the phone's file after the copy-down
+        await scheduler.refresh() // the phone's file lands: RootView's .task(id: readable json)
+        scheduler.recordSourceChanged() // the connect: "" to google-drive. Its draw fails: no more calls.
+        XCTAssertEqual(center.pending.map(\.identifier), ["reminder.2027-06-01"], "Dropbox's days are gone")
+        engineFails = true
+        await scheduler.refresh() // a later round that cannot read the shown record
+        XCTAssertEqual(center.pending.count, 0, "a failed read schedules nothing")
     }
 
     /// US-25 AC12b, US-11 (lead S41): a refresh that began reading record A lands after the switch

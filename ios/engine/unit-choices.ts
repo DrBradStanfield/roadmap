@@ -3,7 +3,8 @@
 // Lp(a)'s unit is the record's own (US-05 AC2, US-25 AC20).
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { BLOOD_TEST_METRICS } from '../../packages/health-core/src/mappings';
-import { hasUnitChoice, unitSystemOf, type LpaUnit, type MetricType, type UnitSystem } from '../../packages/health-core/src/units';
+import { unitSystemOf, type LpaUnit, type MetricType, type UnitSystem } from '../../packages/health-core/src/units';
+import { hasUnitChoice } from '../../packages/health-core/src/units-display';
 import { recordLpaUnit, type CellUnit } from '../../packages/health-core/src/cell-unit';
 
 /** Per-test display units, the web's per-field toggles (US-25 AC17e). Like the web's, they are

@@ -47,24 +47,24 @@
  */
 import {
   recordSchemaVersion,
-  stableStringify,
   type ErasedRows,
-  type RoadmapFile,
+  type RoadmapFile, type RowArray,
   type FileMeasurement,
   type FileLabValue,
   type FileMedication,
   type FileSupplement,
   type FileReminderPreference,
-  type FileReminderOptIn,
   type FileDocument,
-  type FieldStamped,
   type RoadmapProfile,
   type FileScreenings,
-  type RecommendationSnapshot,
-  type SyncStamp,
 } from './roadmap-file';
-import type { MeasurementStatus } from './validation';
-import { isFoldRow, labRowSlot, v2FormOf } from './core-rows';
+import { isFoldRow, labRowSlot } from './core-rows';
+import { cmpStr, latestStamp, mergeByKey, stampInstant } from './record-time';
+import { mergeOptIn } from './reminder-rows';
+import { mergeDocuments, mergeSlotted, mergeSnapshots, unionLog } from './merge-rows';
+import { mergeFields } from './merge-fields';
+// The time and stamp primitives live in record-time.ts; these keep the old import paths working.
+export { cmpStr, dayOf, daysBetween, laterStamp, latestDayOnEarth, latestStamp, localDay, stampInstant } from './record-time';
 
 /**
  * Ceiling for the file's counters (`meta.lamport`, `meta.eraseEpoch`) — far
@@ -88,109 +88,6 @@ export interface MergeOptions {
   now: string;
 }
 
-/** A row that participates in append-only slot resolution. */
-interface SlottableRow {
-  id: string;
-  recordedAt: string;
-  createdAt: string;
-  status: MeasurementStatus;
-}
-
-/** Normalise an ISO timestamp to its calendar day — the slot granularity. */
-export function dayOf(iso: string): string {
-  return iso.slice(0, 10);
-}
-
-/** Whole UTC days from one ISO day to another; 0 when either does not parse. The one age rule every surface reads. */
-export function daysBetween(from: string, to: string): number {
-  const ms = Date.parse(to) - Date.parse(from);
-  return Number.isFinite(ms) ? Math.floor(ms / 86_400_000) : 0;
-}
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/**
- * The calendar day an instant falls on IN THE WRITER'S OWN TIMEZONE — what a
- * person means by "today". `dayOf` reads the day out of a stored string and is
- * right for that; using it on a clock reading puts an 11am Auckland write on
- * yesterday, because the instant is still 23:00Z.
- */
-export function localDay(instant: string | Date): string {
-  const d = instant instanceof Date ? instant : new Date(instant);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-/**
- * How far ahead of UTC the earliest-rising timezone runs (Kiritimati, UTC+14).
- */
-const MAX_UTC_OFFSET_MS = 14 * 3_600_000;
-
-/**
- * The latest calendar day anyone on Earth has reached at `now`. A server in
- * UTC cannot know the user's timezone, so this — not its own local day — is
- * the only future check it can make without refusing the day an Auckland user
- * is living in (US-31 AC6/AC11).
- */
-export function latestDayOnEarth(now: string | Date): string {
-  const ms = now instanceof Date ? now.getTime() : Date.parse(now);
-  return dayOf(new Date(ms + MAX_UTC_OFFSET_MS).toISOString());
-}
-
-/** Stable string comparison (-1 | 0 | 1). */
-export function cmpStr(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/**
- * Recency comparison for an append-only row WITHIN a slot: newer = later
- * createdAt, tie-broken by larger id (deterministic + symmetric).
- * Returns true if `a` is newer than `b`.
- */
-export function rowIsNewer(a: SlottableRow, b: SlottableRow): boolean {
-  if (a.createdAt !== b.createdAt) return a.createdAt > b.createdAt;
-  return a.id > b.id;
-}
-
-/**
- * Content signature of an append-only row, EXCLUDING `id` (the field a second
- * writer may have reused) and any MONOTONIC field merged separately (`status`
- * on a measurement, `deleted` on a document). Same signature = the same fact.
- * A blood test moved out of `measurements` is signed in its old form, so a
- * `#dup-` id and its base-id winner do not change with the move (US-66 AC2).
- */
-function contentOf(row: object, omit: readonly string[]): string {
-  const rest = { ...(v2FormOf(row) as Record<string, unknown>) };
-  delete rest.id;
-  for (const key of omit) delete rest[key];
-  return stableStringify(rest);
-}
-
-/** 32-bit FNV-1a as hex — a short, stable tag for a quarantined row's id. */
-function shortHash(text: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0');
-}
-
-/**
- * The id a row was written under, before any quarantine suffix. Grouping on it
- * makes the whole assignment a pure function of the (id, content) pairs in the
- * inputs — a third device's divergent copy re-runs it over all the contents
- * instead of layering a second suffix on the first result. Generated ids are
- * UUIDs, so `#dup-` can only appear on a row the quarantine produced. ALL
- * trailing suffixes go: a writer that layers a second one on a quarantined id
- * belongs in the original id's group, and since no base can then end in
- * `#dup-<8 hex>`, an assigned id can never collide with another group's.
- *
- * Only that suffix: migrate.ts's `#si` conversion id (US-21 phase 3) must
- * survive here, or a converted row would merge into its own parent's group.
- */
-export function baseIdOf(id: string): string {
-  return id.replace(/(?:#dup-[0-9a-f]{8})+$/, '');
-}
-
 /**
  * The id a row's original was written under: `baseIdOf` with the `#si`
  * conversion, `#core` fold and `#mv-` move suffixes stripped too, so an
@@ -200,383 +97,6 @@ export function baseIdOf(id: string): string {
  */
 export function rootIdOf(id: string): string {
   return id.replace(/(?:#dup-[0-9a-f]{8}|#si|#core|#mv-[0-9a-f]{8})+$/, '');
-}
-
-/**
- * Union append-only rows by id, keeping every distinct CONTENT. The one place
- * row immutability is enforced — every append-only array goes through it.
- *
- * Same id + same content is one row seen twice: keep one, folding in the
- * monotonic fields `omit` left out of the signature (`absorb`). Same id +
- * different content means a second writer reused an id (see the header) —
- * keeping the first-seen copy would edit an immutable clinical row in place AND
- * make the merge asymmetric, so both rows survive: the deterministic winner
- * (smallest content signature) keeps the base id, every other is quarantined
- * under `<id>#dup-<hash-of-content>`. The assignment is a pure function of the
- * (id, content) pairs on both sides — quarantined rows regroup under their base
- * id — so it survives re-merging and any order of devices: every device that
- * has seen the same writes lands on the same rows.
- *
- * The winner is the SMALLEST signature, which means a divergent row can capture
- * the base id (and any `correctsId` chain pointing at it) from the row that was
- * written under it first. Both contents are preserved and the choice is
- * deterministic; there is no trustworthy tiebreaker, since `createdAt` is
- * exactly what a sloppy second writer forges.
- */
-function unionRows<T extends { id: string }>(
-  rows: T[],
-  omit: readonly string[] = [],
-  absorb: (target: T, source: T) => void = () => {},
-): T[] {
-  const distinct = new Map<string, { row: T; base: string; content: string }>();
-  const winnerByBase = new Map<string, string>();
-  for (const row of rows) {
-    const base = baseIdOf(row.id);
-    const content = contentOf(row, omit);
-    const winner = winnerByBase.get(base);
-    if (winner === undefined || content < winner) winnerByBase.set(base, content);
-    const key = `${base}\u0000${content}`;
-    const seen = distinct.get(key);
-    if (seen) absorb(seen.row, row);
-    else distinct.set(key, { row: { ...row }, base, content });
-  }
-
-  // Sorted so that even a hash collision between two contents in one base group
-  // resolves the same way whichever side merged first.
-  const groups = [...distinct.values()].sort(
-    (a, b) => cmpStr(a.base, b.base) || cmpStr(a.content, b.content),
-  );
-  const out = new Map<string, T>();
-  for (const { row, base, content } of groups) {
-    const id = content === winnerByBase.get(base) ? base : `${base}#dup-${shortHash(content)}`;
-    const seen = out.get(id);
-    if (seen) absorb(seen, row);
-    else {
-      row.id = id;
-      out.set(id, row);
-    }
-  }
-  return [...out.values()];
-}
-
-/**
- * unionRows for slot rows: `status` is monotonic (active → entered-in-error).
- * On corrupt input a slot can converge with ZERO active rows — every copy
- * arrived already flipped, and nothing here un-flips a monotonic status. The
- * values are still in the file; only the "current value" reads skip them.
- */
-export function unionSlotRows<T extends SlottableRow>(rows: T[]): T[] {
-  return unionRows(rows, ['status'], (target, source) => {
-    if (source.status === 'entered-in-error') target.status = 'entered-in-error';
-  });
-}
-
-/**
- * Merge two lists of append-only rows that obey the one-active-per-slot
- * invariant. Slot = (metricKey, day-of-recordedAt). `metricKeyOf` reads the
- * row (`metricType` for measurements, `labRowSlot` for lab values). A row
- * `yields` is active only when no other active row holds its slot: a fold
- * into a core value loses to a real one, whatever the clocks say (US-66 AC5).
- */
-function mergeSlotted<T extends SlottableRow>(
-  local: T[],
-  remote: T[],
-  metricKeyOf: (row: T) => string,
-  yields: (row: T) => boolean = () => false,
-): T[] {
-  // 1. Union by id + content. 2. Group by slot.
-  const bySlot = new Map<string, T[]>();
-  for (const row of unionSlotRows([...remote, ...local])) {
-    const slot = `${metricKeyOf(row)}@${dayOf(row.recordedAt)}`;
-    const arr = bySlot.get(slot);
-    if (arr) arr.push(row);
-    else bySlot.set(slot, [row]);
-  }
-
-  // 3. Within each slot, keep exactly one `active` (the newest). Any other
-  //    still-active rows (same-day double entry, or a correction race) are
-  //    demoted to 'entered-in-error' — preserved in history, never deleted.
-  const out: T[] = [];
-  for (const rows of bySlot.values()) {
-    const actives = rows.filter((r) => r.status === 'active');
-    if (actives.length > 1) {
-      let winner = actives[0];
-      const beats = (a: T, b: T) => (yields(a) === yields(b) ? rowIsNewer(a, b) : yields(b));
-      for (const r of actives) if (beats(r, winner)) winner = r;
-      for (const r of rows) {
-        if (r.status === 'active' && r.id !== winner.id) r.status = 'entered-in-error';
-      }
-    }
-    out.push(...rows);
-  }
-
-  out.sort((a, b) => cmpStr(a.id, b.id));
-  return out;
-}
-
-/**
- * Recency for a mutable record: the clock order (`cmpClock`), then the
- * deterministic content tie-break. Returns true if `a` should win over `b`.
- */
-function stampIsNewer(a: SyncStamp, b: SyncStamp): boolean {
-  const order = cmpClock(clockOf(a), clockOf(b));
-  return order !== 0 ? order > 0 : stableStringify(a) > stableStringify(b);
-}
-
-/** Per-key last-write-wins for current-state lists (medications, supplements, prefs). */
-function mergeByKey<T extends SyncStamp>(
-  local: T[],
-  remote: T[],
-  keyOf: (row: T) => string,
-): T[] {
-  const map = new Map<string, T>();
-  for (const row of remote) map.set(keyOf(row), row);
-  for (const row of local) {
-    const key = keyOf(row);
-    const existing = map.get(key);
-    if (!existing || stampIsNewer(row, existing)) map.set(key, row);
-  }
-  return [...map.values()].sort((a, b) => cmpStr(keyOf(a), keyOf(b)));
-}
-
-/**
- * Union two append-only change logs (medication/supplement history). Same
- * immutability rule as the slot rows, minus the slots: a history log has no
- * one-active-per-day contest to resolve, so a quarantined row is simply kept.
- */
-function unionLog<T extends { id: string }>(local: T[], remote: T[]): T[] {
-  return unionRows([...remote, ...local]).sort((a, b) => cmpStr(a.id, b.id));
-}
-
-/**
- * Documents union: same immutability rule, plus the `deleted` tombstone, which
- * is MONOTONIC — if either side has deleted a row, the merged row is deleted
- * (mirrors the measurements' active→entered-in-error flip; without this, a
- * delete would resurrect from any copy that hadn't seen it). `deleted` is
- * therefore excluded from the content signature: a deleted and an undeleted
- * copy of one document are one row, not two.
- */
-function mergeDocuments(local: FileDocument[], remote: FileDocument[]): FileDocument[] {
-  return unionRows([...remote, ...local], ['deleted'], (target, source) => {
-    if (source.deleted) target.deleted = true;
-  }).sort((a, b) => cmpStr(a.id, b.id));
-}
-
-/** Dedup recommendation snapshots by date; on collision keep the richer one. */
-function mergeSnapshots(
-  local: RecommendationSnapshot[],
-  remote: RecommendationSnapshot[],
-): RecommendationSnapshot[] {
-  const map = new Map<string, RecommendationSnapshot>();
-  for (const snap of remote) map.set(snap.date, snap);
-  for (const snap of local) {
-    const existing = map.get(snap.date);
-    if (!existing) {
-      map.set(snap.date, snap);
-      continue;
-    }
-    const richer =
-      snap.suggestions.length > existing.suggestions.length ||
-      (snap.suggestions.length === existing.suggestions.length &&
-        stableStringify(snap) > stableStringify(existing));
-    if (richer) map.set(snap.date, snap);
-  }
-  return [...map.values()].sort((a, b) => cmpStr(a.date, b.date));
-}
-
-/** The newer of two OPTIONAL singletons by `cmpClock`: present always
- *  beats absent. */
-export function pickNewerOptional<T extends SyncStamp>(
-  local: T | undefined,
-  remote: T | undefined,
-): T | undefined {
-  if (!local) return remote;
-  if (!remote) return local;
-  return stampIsNewer(local, remote) ? local : remote;
-}
-
-/** The keys of a field-stamped singleton that are its clocks, not its fields. */
-export const CLOCK_KEYS: ReadonlySet<string> = new Set(['updatedAt', 'lamport', 'fieldStamps']);
-
-type Clock = Required<SyncStamp>;
-
-/** A stamp as the merge compares and stores it: the two clocks, nothing else. */
-function clockOf(stamp: SyncStamp): Clock {
-  return { lamport: stamp.lamport ?? 0, updatedAt: stamp.updatedAt };
-}
-
-/** A stamp's time as the merge orders it: the instant, or -Infinity for a
- *  time that is unknown (`""` after migrate) or does not parse. */
-function timeOf(iso: string | undefined): number {
-  const t = stampInstant(iso);
-  return Number.isNaN(t) ? -Infinity : t;
-}
-
-/**
- * -1, 0 or 1: the newer edit by clock time wins (US-10 AC8, Brad 2026-10-22);
- * the lamport only breaks a tie in time. Two spellings of one instant with one
- * lamport compare 0, so a winner falls to the value or content tie-break, never
- * to the spelling. Wall-clock time is not skew-proof: a device whose clock runs
- * ahead wins until real time passes it, or until an edit made after seeing it,
- * which stamps no earlier (`laterStamp`).
- */
-function cmpClock(a: Clock, b: Clock): number {
-  const [ta, tb] = [timeOf(a.updatedAt), timeOf(b.updatedAt)];
-  if (ta !== tb) return ta < tb ? -1 : 1;
-  return a.lamport === b.lamport ? 0 : a.lamport < b.lamport ? -1 : 1;
-}
-
-/** `cmpClock`, then the spelling: which of two clocks to STORE, so a tie
- *  writes the same spelling whichever side merges. Never picks a value. */
-function cmpStored(a: Clock, b: Clock): number {
-  return cmpClock(a, b) || cmpStr(a.updatedAt, b.updatedAt);
-}
-
-/**
- * The time a write stamps: `now`, or the stamp it replaces when that is later
- * (US-10 AC8). With the counter one past it too, an edit always beats the
- * value it was made on, even one a clock running ahead stamped. The merge
- * itself cannot read `now` and stay pure, so this is the skew guard.
- */
-export function laterStamp(now: string, replaced: string | undefined): string {
-  return timeOf(replaced) > timeOf(now) ? (replaced as string) : now;
-}
-
-/** A field's value, own properties only: a field named `__proto__` in a
- *  hand-edited file is a field, and one no object holds is undefined. */
-function fieldValue(obj: FieldStamped, field: string): unknown {
-  return Object.prototype.hasOwnProperty.call(obj, field) ? (obj as unknown as Record<string, unknown>)[field] : undefined;
-}
-
-/**
- * When each field of a profile or the screening answers was last written, as
- * the merge reads it: a clock, or null for a field nobody has written. It is a
- * pure function of the one object, which is what makes the merge give one
- * answer in any order (US-10 AC6).
- *
- * The stamp invariant: the object's own stamp is at or above every field
- * stamp. `stampFields` keeps it by stamping a write past every clock the
- * object holds; `mergeFields` by taking the newest winning field clock as the
- * result's stamp. Field stamps count while the object's stamp is not past the
- * newest of them. When it runs ahead, a writer that does not stamp fields (an
- * app from before 2026-09-25, or a hand edit under the agent rules) moved it,
- * left the field stamps as it found them, and cannot say which fields it
- * changed. Then, and when there are no field stamps at all, every field the
- * object holds, or has a stamp for, carries the object's stamp. A field it
- * neither holds nor stamps was never written: no writer deletes a key, so an
- * absence says nothing.
- */
-function fieldClock(obj: FieldStamped): (field: string) => Clock | null {
-  const own = clockOf(obj);
-  const stamps = new Map(Object.entries(obj.fieldStamps ?? {}).map(([field, stamp]) => [field, clockOf(stamp)]));
-  let newest: Clock | null = null;
-  for (const clock of stamps.values()) if (!newest || cmpClock(clock, newest) > 0) newest = clock;
-  const stale = !newest || cmpClock(own, newest) > 0;
-  return (field) =>
-    (stale ? undefined : stamps.get(field)) ?? (stamps.has(field) || fieldValue(obj, field) !== undefined ? own : null);
-}
-
-/** The keys a clock is read for: every field the object holds or has stamped. */
-function fieldNames(...objs: FieldStamped[]): string[] {
-  const names = new Set(objs.flatMap((obj) => [...Object.keys(obj), ...Object.keys(obj.fieldStamps ?? {})]));
-  return [...names].filter((name) => !CLOCK_KEYS.has(name)).sort();
-}
-
-/** Whether a field's local side wins, given `cmpClock(local, remote)`. A
- *  field never written loses to any write. Tied clocks are one write seen
- *  twice, or a hand edit that moved no clock: the larger value wins, so every
- *  order picks the same one. */
-function fieldWins(order: number, local: unknown, remote: unknown): boolean {
-  return order > 0 ||
-    (order === 0 && local !== remote && (stableStringify(local) ?? '') > (stableStringify(remote) ?? ''));
-}
-
-/**
- * Merge a profile or the screening answers field by field (US-10 AC6). Each
- * field takes its newer write, so a copy that changed one field no longer
- * carries its old copy of every other. `fieldStamps` records each field's
- * winning clock and the object's own stamp is the newest of them, so the
- * result reads back exactly as it was merged, and the merge is commutative,
- * associative and idempotent. Two copies from before field stamps merge the
- * same way: the union of their fields, the newer object's value where both
- * hold one, and the result gains `fieldStamps`.
- *
- * An object that holds no field, and stamps none, says nothing. The empty
- * record made for a missing file is one, stamped now; its fresh stamp once
- * beat every field of a copy whose lamport was 0 or absent, and emptied it. Of
- * two such objects the older stamp stays, so a fresh empty record changes
- * nothing.
- */
-function mergeFields<T extends FieldStamped>(local: T, remote: T): T {
-  const localAt = fieldClock(local);
-  const remoteAt = fieldClock(remote);
-  const values: Array<[string, unknown]> = [];
-  const stamps: Array<[string, Clock]> = [];
-  let newest: Clock | null = null;
-  for (const field of fieldNames(local, remote)) {
-    const a = localAt(field);
-    const b = remoteAt(field);
-    if (!a && !b) continue;
-    const l = fieldValue(local, field);
-    const r = fieldValue(remote, field);
-    const order = !b ? 1 : !a ? -1 : cmpClock(a, b);
-    const takeLocal = fieldWins(order, l, r);
-    const value = takeLocal ? l : r;
-    const clock = order > 0 ? a! : order < 0 ? b! : cmpStored(a!, b!) <= 0 ? a! : b!;
-    if (value !== undefined) values.push([field, value]);
-    stamps.push([field, clock]);
-    if (!newest || cmpStored(clock, newest) > 0) newest = clock;
-  }
-  const older = cmpStored(clockOf(local), clockOf(remote)) <= 0 ? clockOf(local) : clockOf(remote);
-  // Built from entries, never by assignment: a field named `__proto__` in a
-  // hand-edited file must stay a field.
-  return {
-    ...Object.fromEntries(values),
-    ...(newest ?? older),
-    ...(stamps.length > 0 ? { fieldStamps: Object.fromEntries(stamps) } : null),
-  } as T;
-}
-
-/**
- * The stamped fields of `ours` that `stored` does not hold: each one where
- * merging `ours` in would change what `stored` keeps (US-10 AC6a). The rule is
- * `mergeFields`' own, so a field another writer stamped later is held.
- */
-export function fieldsBehind<T extends FieldStamped>(ours: T, stored: T): string[] {
-  const ourAt = fieldClock(ours);
-  const storedAt = fieldClock(stored);
-  return fieldNames(ours).filter((field) => {
-    const clock = ourAt(field);
-    const kept = storedAt(field);
-    return clock !== null && fieldWins(kept ? cmpClock(clock, kept) : 1, fieldValue(ours, field), fieldValue(stored, field));
-  });
-}
-
-/**
- * A write to some fields of a profile or the screening answers (US-10 AC6).
- * The fields written take one new stamp, a lamport past every clock the
- * object holds, at `now` or the latest of those clocks if later (AC8); every
- * other field keeps the clock the merge reads for it now, so the object's new
- * stamp is not taken for theirs. Pass only the fields
- * that changed. Returns a new object; the one given is untouched.
- */
-export function stampFields<T extends FieldStamped>(obj: T, changes: Partial<T>, now: string): T {
-  const at = fieldClock(obj);
-  const kept = fieldNames(obj).flatMap((field): Array<[string, Clock]> => {
-    const clock = at(field);
-    return clock ? [[field, clock]] : [];
-  });
-  const clocks = [clockOf(obj), ...kept.map(([, clock]) => clock)];
-  const stamp = {
-    lamport: 1 + Math.max(...clocks.map((clock) => clock.lamport)),
-    updatedAt: clocks.reduce((time, clock) => laterStamp(time, clock.updatedAt), now),
-  };
-  return {
-    ...obj,
-    ...changes,
-    ...stamp,
-    fieldStamps: Object.fromEntries([...kept, ...Object.keys(changes).map((field): [string, Clock] => [field, stamp])]),
-  };
 }
 
 /**
@@ -594,7 +114,7 @@ const ROW_STAMPS = {
   medicationHistory: (r: FileMedication) => r.updatedAt,
   supplements: (r: FileSupplement) => r.updatedAt,
   supplementHistory: (r: FileSupplement) => r.updatedAt,
-} as const;
+} as const satisfies Record<RowArray, (r: never) => string>; // every row array, from roadmap-file.ts (lead A1-3)
 
 type StampedArray = keyof typeof ROW_STAMPS;
 
@@ -606,43 +126,6 @@ type StampedArray = keyof typeof ROW_STAMPS;
  * the row was created after it.
  */
 const CREATED_STAMPS: readonly StampedArray[] = ['measurements', 'labValues', 'documents'];
-
-/** The stamps this parser reads: a day, alone or with a time after a T, a t or
- *  a space, and an optional zone (Z, z, +HHMM or +HH:MM; an hour-only +HH only
- *  after a space, Postgres's text style). Looser than `migrate.ts`'s STAMP,
- *  which needs a zone after a space and keeps an offset within 00-14 hours and
- *  00-59 minutes; its `isStamp` takes only what both accept. */
-const STAMP_PARTS = /^(\d{4}-\d{2}-\d{2})(?:(?:[Tt](\d{2}:\d{2}(?::\d{2})?)(?:\.(\d+))?([Zz]|[+-]\d{2}:?\d{2})?)|(?: (\d{2}:\d{2}(?::\d{2})?)(?:\.(\d+))?([Zz]|[+-]\d{2}(?::?\d{2})?)?))?$/;
-
-/**
- * An ISO stamp as an instant; NaN when it is not a string or not a stamp, and
- * NaN compares false. A date-time with no zone reads as UTC, as a date-only
- * string already does, never as this machine's local time. The stamp is
- * rebuilt in the one form ECMAScript defines before parsing, and a day the
- * calendar lacks or a time past 23:59:59 is NaN, so V8 and the iPhone's
- * JavaScriptCore give the same answer for every string (US-10 AC8 review, R3, N1).
- */
-export function stampInstant(iso: unknown): number {
-  const m = typeof iso === 'string' ? STAMP_PARTS.exec(iso) : null;
-  if (!m) return NaN;
-  const [day, time, fraction, zone] = [m[1], m[2] ?? m[5], m[3] ?? m[6], m[4] ?? m[7]];
-  // Engines differ on what they roll over (V8 reads 2026-02-30 as March 2),
-  // so a day the calendar lacks, an hour of 24 or a leap second is no time.
-  const [y, mo, d] = day.split('-').map(Number);
-  const [h, mi, s = 0] = (time ?? '00:00').split(':').map(Number);
-  const utc = new Date(Date.UTC(y, mo - 1, d));
-  if (utc.getUTCFullYear() !== y || utc.getUTCMonth() !== mo - 1 || utc.getUTCDate() !== d || h > 23 || mi > 59 || s > 59) return NaN;
-  if (time === undefined) return Date.parse(day);
-  const offset = !zone || /^[Zz]$/.test(zone) ? 'Z' : `${zone.slice(0, 3)}:${zone.slice(3).replace(':', '') || '00'}`;
-  return Date.parse(`${day}T${time}${fraction ? `.${fraction.padEnd(3, '0').slice(0, 3)}` : ''}${offset}`);
-}
-
-/** The later of two ISO stamps as instants; of one instant in two spellings,
- *  the larger string, so the choice is the same in either order. */
-export function latestStamp(a: string, b: string): string {
-  const [ta, tb] = [timeOf(a), timeOf(b)];
-  return ta !== tb ? (ta > tb ? a : b) : a > b ? a : b;
-}
 
 /** The root an app from before US-04 AC5a gives a row: only `#dup-…`, `#si`
  *  and `#core` stripped, so a moved row's is its own id. */
@@ -811,12 +294,15 @@ export function mergeFiles(
     if (kept) {
       // `now: updatedAt` carries the max over BOTH metas into the re-merge —
       // the pruned copy wears the winner's meta, so the loser's own clock
-      // would otherwise be dropped here (the never-rewind guard above).
+      // would otherwise be dropped here (the never-rewind guard above). The
+      // winner's opt-in stands whole, as when nothing is rescued (US-17 AC19).
       const next = { ...opts, now: updatedAt };
-      return localWins ? mergeFiles(winner, kept, next) : mergeFiles(kept, winner, next);
+      return { ...(localWins ? mergeFiles(winner, kept, next) : mergeFiles(kept, winner, next)), reminderOptIn: winner.reminderOptIn };
     }
     return {
       ...winner,
+      // One row per key here too, as in any merge (US-10 AC15).
+      ...mergeKeyed(winner, NO_KEYED),
       meta: {
         ...winner.meta,
         updatedAt,
@@ -827,7 +313,7 @@ export function mergeFiles(
     };
   }
 
-  return {
+  const merged = {
     // Spread both first so unknown/future top-level fields are preserved at
     // runtime (H7). Known fields below overwrite these.
     ...remote,
@@ -853,10 +339,7 @@ export function mergeFiles(
 
     profile: mergeFields<RoadmapProfile>(local.profile, remote.profile),
     screenings: mergeFields<FileScreenings>(local.screenings, remote.screenings),
-    reminderOptIn: pickNewerOptional<FileReminderOptIn>(
-      local.reminderOptIn,
-      remote.reminderOptIn,
-    ),
+    reminderOptIn: mergeOptIn(local.reminderOptIn, remote.reminderOptIn),
 
     measurements: mergeSlotted<FileMeasurement>(
       local.measurements,
@@ -865,29 +348,24 @@ export function mergeFiles(
     ),
     labValues: mergeSlotted<FileLabValue>(local.labValues, remote.labValues, labRowSlot, isFoldRow),
 
-    medications: mergeByKey<FileMedication>(
-      local.medications,
-      remote.medications,
-      (r) => r.medicationKey,
-    ),
-    supplements: mergeByKey<FileSupplement>(
-      local.supplements,
-      remote.supplements,
-      (r) => r.supplementKey,
-    ),
-    reminderPreferences: mergeByKey<FileReminderPreference>(
-      local.reminderPreferences,
-      remote.reminderPreferences,
-      (r) => r.category,
-    ),
+    ...mergeKeyed(local, remote),
 
     medicationHistory: unionLog<FileMedication>(local.medicationHistory, remote.medicationHistory),
     supplementHistory: unionLog<FileSupplement>(local.supplementHistory, remote.supplementHistory),
     documents: mergeDocuments(local.documents, remote.documents),
-
-    recommendationSnapshots: mergeSnapshots(
-      local.recommendationSnapshots,
-      remote.recommendationSnapshots,
-    ),
   } as RoadmapFile;
+  return { ...merged, schemaVersion: recordSchemaVersion(merged) }; // the merge that first writes opt-in `tokens` lifts it (US-17 AC19)
+}
+
+type KeyedLists = Pick<RoadmapFile, 'medications' | 'supplements' | 'reminderPreferences' | 'recommendationSnapshots'>;
+const NO_KEYED: KeyedLists = { medications: [], supplements: [], reminderPreferences: [], recommendationSnapshots: [] };
+
+/** The lists that keep one row per key, within a copy as across (US-10 AC15). */
+function mergeKeyed(local: KeyedLists, remote: KeyedLists): KeyedLists {
+  return {
+    medications: mergeByKey<FileMedication>(local.medications, remote.medications, (r) => r.medicationKey),
+    supplements: mergeByKey<FileSupplement>(local.supplements, remote.supplements, (r) => r.supplementKey),
+    reminderPreferences: mergeByKey<FileReminderPreference>(local.reminderPreferences, remote.reminderPreferences, (r) => r.category),
+    recommendationSnapshots: mergeSnapshots(local.recommendationSnapshots, remote.recommendationSnapshots),
+  };
 }

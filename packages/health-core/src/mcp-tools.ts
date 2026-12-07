@@ -12,164 +12,50 @@
  * Nothing here reads the clock, the filesystem or the network.
  */
 import { deadlineSignal } from './adapter';
-import { isCoreRow, labRowSlot } from './blood-tests';
-import { dayOf, localDay } from './merge';
-import { labSlotKey } from './lab-catalog';
-import { latestActivePerMetric } from './measurement-history';
-import { resolveCoreMetricName } from './lab-extraction';
-import { computePlan, oneLine, PlanError, planPayload } from './plan';
-import { appendLabValue, appendMeasurement, type EditContext, correctValue, type EditRejection } from './record-edits';
-import type { FileLabValue, RoadmapFile } from './roadmap-file';
-import { CORE_BLOOD_UNITS } from './roadmap-file';
+import { localDay } from './merge';
+import { appendLabValue, appendMeasurement, type EditContext, correctValue } from './record-edits';
+import { appendPressurePair } from './record-edits-pressure';
+import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
+import { type FileLabValue, type RoadmapFile } from './roadmap-file';
 import type { SyncManager } from './sync-manager';
-import { CANONICAL_UNITS } from './units';
 import { IMPORT_REFUSALS } from './import-hints';
-import { type McpRefusalReason } from './product-events';
-import { zod3Message } from './validation';
-import * as z from './zod';
-import { readableView } from './readable-rows';
+import { type McpRefusalReason } from './mcp-vocab';
+import { zod3Message } from './zod-message';
+import * as z from './zod-classic';
+import { asText, readableView } from './readable-rows';
 import {
   addLabValuesInput,
-  addLabValuesOutput,
   addMeasurementInput,
-  addMeasurementOutput,
   correctValueInput,
-  correctValueOutput,
   describe,
   fileResultsInput,
   getPlanInput,
-  getPlanOutput,
   type ImportCommit,
   importDocumentsInput,
-  importDocumentsOutput,
-  readableSlotRow,
   readRecordInput,
-  readRecordOutput,
   reportFeedbackInput,
-  reportFeedbackOutput,
   rowValue,
   ToolContractError,
   type ToolOutcome,
   updateProfileInput,
-  updateProfileOutput,
 } from './mcp-tool-contract';
+import {
+  addLabValuesOutput,
+  addMeasurementOutput,
+  correctValueOutput,
+  getPlanOutput,
+  importDocumentsOutput,
+  readRecordOutput,
+  reportFeedbackOutput,
+  updateProfileOutput,
+} from './mcp-tool-outputs';
 import { type FeedbackFiler, fileFeedback, reportFeedback } from './mcp-feedback';
-import { extractNext, fitReceipt, importDocumentsCommit, type ImportSurface, type ImportTool, prepareImport } from './mcp-import';
+import { importDocumentsCommit, type ImportSurface, type ImportTool } from './mcp-import';
+import { extractNext, fitReceipt, prepareImport } from './mcp-import-extract';
 import { MCP_TOOLS } from './mcp-tool-catalogue';
+import { batchRejection, rejection } from './mcp-refusals';
 import { updateProfile } from './profile-edits';
-
-/** Per-row sync bookkeeping and device identifiers: the merge's, never what the record says. */
-const BOOKKEEPING = ['createdAt', 'updatedAt', 'lamport', 'fieldStamps', 'externalId'] as const;
-type Plain<T> = Omit<T, (typeof BOOKKEEPING)[number]>;
-
-function plain<T extends object>(row: T): Plain<T> {
-  const copy = { ...row } as Record<string, unknown>;
-  for (const key of BOOKKEEPING) delete copy[key];
-  return copy as Plain<T>;
-}
-
-/**
- * The record an assistant reads (US-32 AC41): what it says, and nothing it
- * needs only to sync. `meta` is clocks and a device id; the reminder opt-in
- * holds a capability token that can cancel someone's reminders (agent-access
- * rule 12) and an email address; reminder settings, recommendation
- * snapshots and the erase list (`erasedRows`, US-09 AC23) are the app's own,
- * and so is `profile.reportEmailCaptured`. Row
- * ids stay, because `correct_value` takes them. Each measurement and lab row
- * says whether it is `current`: the row the plan counts for its metric, by the
- * plan's own rule, so two active rows in one slot never leave a reader guessing
- * without `createdAt`. A deleted document is gone, text and all. Always a copy:
- * the caller must never be holding the store's own object.
- */
-export function redactRecord(file: RoadmapFile) {
-  const {
-    meta: _meta, reminderOptIn: _optIn, reminderPreferences: _prefs, recommendationSnapshots: _snapshots, erasedRows: _erased,
-    profile, screenings, measurements, labValues, medications, medicationHistory, supplements, supplementHistory, documents, ...rest
-  } = file;
-  const { reportEmailCaptured: _emailFlag, ...shownProfile } = plain(profile);
-  // By position, never by id: a reused id must not make a second row current.
-  const currentMeasurements = new Set(latestActivePerMetric(measurements.map((m, at) => ({ ...m, at }))).map((r) => r.at));
-  // A core row counts only in its core unit, as the plan reads it (US-66 AC7).
-  const counted = labValues.flatMap((l, at) => (isCoreRow(l) && l.unit !== CORE_BLOOD_UNITS[l.metricName] ? [] : [{ ...l, metricType: labRowSlot(l), at }]));
-  const currentLabs = new Set(latestActivePerMetric(counted).map((r) => r.at));
-  return {
-    ...rest,
-    profile: shownProfile,
-    screenings: plain(screenings),
-    measurements: measurements.map((row, at) => ({ ...plain(row), current: currentMeasurements.has(at) })),
-    labValues: labValues.map((row, at) => ({ ...plain(row), current: currentLabs.has(at) })),
-    medications: medications.map(plain),
-    // A history row's `updatedAt` is when the change happened: the user's own history, so it stays.
-    medicationHistory: medicationHistory.map((row) => ({ ...plain(row), updatedAt: row.updatedAt })),
-    supplements: supplements.map(plain),
-    supplementHistory: supplementHistory.map((row) => ({ ...plain(row), updatedAt: row.updatedAt })),
-    documents: documents.filter((d) => !d.deleted).map(({ id, title, type, date, sourceFileName, extractedText }) =>
-      ({ id, title, type, date, sourceFileName: sourceFileName ?? null, extractedText })),
-  };
-}
-
-function matchesMetric(name: string, query: string): boolean {
-  return name.toLowerCase() === query || resolveCoreMetricName(name) === query || labSlotKey(name) === query;
-}
-
-/**
- * The record as JSON, filtered. `metric` narrows the two value arrays to one
- * test — by core metric name or catalogue key, so "LDL-C" and `ldl`, or
- * "Gamma GT" and `ggt`, are the same question —
- * and `since` drops rows recorded before that day. Everything else (profile,
- * medications, supplements, screenings, documents) comes back whole: a filter
- * that silently hid a medication would make the plan unreadable.
- */
-export function readRecord(file: RoadmapFile, request: z.infer<typeof readRecordInput>): ToolOutcome {
-  const record = redactRecord(file);
-  const metric = request.metric ? resolveCoreMetricName(request.metric) ?? labSlotKey(request.metric) : undefined;
-  const since = request.since;
-  const keep = (row: { recordedAt?: string | null }) => !since || dayOf(row.recordedAt ?? '') >= since;
-
-  const filtered = {
-    ...record,
-    measurements: record.measurements.filter((m) => (!metric || matchesMetric(m.metricType, metric)) && keep(m)),
-    labValues: record.labValues.filter((l) => (!metric || matchesMetric(l.metricName, metric)) && keep(l)),
-    // A question about one metric is not a question about the user's documents,
-    // and a lab PDF's row list is the biggest thing in the record.
-    documents: metric ? [] : record.documents,
-    // The rows carry a bare number, so the read says what those numbers are in.
-    units: CANONICAL_UNITS,
-  };
-  return okJson(filtered);
-}
-
-/** The plan, in the same JSON shape `get-plan.ts --json` prints (US-30 AC3). */
-export function getPlan(file: RoadmapFile, now: string): ToolOutcome {
-  try {
-    return okJson(planPayload(computePlan(file, new Date(now))));
-  } catch (error) {
-    if (error instanceof PlanError) return { status: 'rejected', text: `${error.message}. ${error.hint}` };
-    throw error;
-  }
-}
-
-/**
- * A refusal in the agent's own terms. A taken slot is the one rejection with a
- * next move, so it names the row holding the day and sends the agent to
- * `correct_value` — the same hint `tools/edit-record.ts` prints, because an
- * agent that improvises around a slot clash writes a second active row.
- */
-function rejection(result: EditRejection): ToolOutcome {
-  const held = result.existing;
-  if (result.reason === 'slot-occupied' && held) {
-    // A value no reader can read is never echoed (US-65 AC3): it may be anything.
-    const holds = readableSlotRow(held) ? oneLine(String(held.value)) : 'a value this app cannot read';
-    return {
-      status: 'rejected',
-      reason: result.reason,
-      text: `${oneLine(result.message)}. That day already holds ${holds} in row ${oneLine(held.id)}. ` +
-        'Nothing was written. To change it, call correct_value with that row id — never add a second value to the same day.',
-    };
-  }
-  // One full stop, though a person's words (a typed correction's, US-21 AC26) already end in one.
-  return { status: 'rejected', reason: result.reason, text: `${oneLine(result.message).replace(/\.$/, '')}. Nothing was written.` };
-}
+import { getPlan, readRecord } from './mcp-read-tools';
 
 /**
  * What a surface's own guard refuses with: the words the assistant reads, and
@@ -189,25 +75,32 @@ function refusalAnswer(outcome: Exclude<ToolOutcome, { status: 'ok' }>): ToolAns
   return { text: outcome.text, isError: true, reason };
 }
 
-/** A read's answer: the same payload as data, and as the JSON older clients read. */
-function okJson(data: unknown): ToolOutcome {
-  return { status: 'ok', text: JSON.stringify(data), data };
-}
+/** The agent's next move when one blood pressure half comes alone (US-02 AC16). */
+const SEND_BOTH = ' Send both in one call: metricType systolic_bp, the top number as value and the bottom number as diastolic.';
 
-/** One core metric, SI canonical, validated by health-core. */
+/** One core metric, SI canonical, validated by health-core; a blood pressure, both numbers at once (US-02 AC16). */
 export function addMeasurement(
   file: RoadmapFile,
   request: z.infer<typeof addMeasurementInput>,
   ctx: EditContext,
 ): ToolOutcome {
-  const result = appendMeasurement(file, { ...request, ...ctx });
-  if (!result.ok) return rejection(result);
-  const row = result.row;
+  const { diastolic, ...one } = request;
+  if (diastolic !== undefined && one.metricType !== 'systolic_bp') {
+    return { status: 'rejected', reason: 'invalid-value', text: 'diastolic goes with metricType systolic_bp, the top number as value. Nothing was written.' };
+  }
+  const result = diastolic === undefined
+    ? appendMeasurement(file, { ...one, ...ctx })
+    : appendPressurePair(file, { systolic: one.value, diastolic, unit: one.unit, recordedAt: one.recordedAt, ...ctx });
+  if (!result.ok) {
+    const refused = rejection(result);
+    return result.message === PRESSURE_NEEDS_BOTH ? { ...refused, text: refused.text + SEND_BOTH } : refused;
+  }
+  const [row, paired] = 'rows' in result ? result.rows : [result.row];
   return {
     status: 'ok',
     file: result.file,
-    text: describe('Added', [row]),
-    data: { id: row.id, metricType: 'metricType' in row ? row.metricType : row.metricName, ...rowValue(row) },
+    text: describe('Added', paired ? [row, paired] : [row]),
+    data: { id: row.id, metricType: 'metricType' in row ? row.metricType : row.metricName, ...rowValue(row), ...(paired ? { diastolicId: paired.id } : null) },
   };
 }
 
@@ -225,10 +118,7 @@ export function addLabValues(
   const rows: FileLabValue[] = [];
   for (const [index, value] of request.values.entries()) {
     const result = appendLabValue(next, { ...value, ...ctx });
-    if (!result.ok) {
-      const refusal = rejection(result);
-      return { ...refusal, text: `values[${index}] (${oneLine(value.metricName)}): ${refusal.text} No row from this call was written.` };
-    }
+    if (!result.ok) return batchRejection(result, index, value.metricName, rows);
     next = result.file;
     rows.push(result.row);
   }
@@ -271,17 +161,16 @@ export function correctValueTool(
     data: {
       id: row.id,
       correctsId: request.id,
-      metric: 'metricType' in row ? row.metricType : row.metricName,
+      metric: asText('metricType' in row ? row.metricType : row.metricName),
       ...rowValue(row),
     },
   };
 }
 
 /**
- * Both phases over one record: the surface reads and parks, the tool layer
- * slots and applies. The extract runs the loop's `beforeCall` like any write
- * (the hosted server charges the call there); the commit does not — its
- * surface verifies the receipt first and charges after.
+ * Both phases over one record: the surface reads and parks, the tool layer slots and applies. The extract
+ * runs the loop's `beforeCall` like any write (the hosted server charges the call there); the commit does
+ * not — its surface verifies the receipt first and charges after. Both run `onLoad`.
  */
 async function runImport(
   sync: SyncManager<RoadmapFile>,
@@ -311,6 +200,7 @@ async function runImport(
   const deadline = Date.now() + surface.budgetMs;
   const signal = deadlineSignal(deadline);
   const file = await sync.load(signal);
+  options.onLoad?.(file);
   const latestDay = options.latestDay ?? localDay(now);
 
   if (request.commit) {
@@ -345,7 +235,7 @@ async function runImport(
     const stashed = await surface.stash(prepared.payload, deadline);
     if ('refusal' in stashed) return { text: stashed.refusal, isError: true, reason: 'import' };
     data.receipt = stashed.receipt;
-    data.receiptExpiresAt = stashed.expiresAt;
+    Object.assign(data, stashed.receiptFrom ? { receiptFrom: stashed.receiptFrom } : null, { receiptExpiresAt: stashed.expiresAt });
   }
   return { text: JSON.stringify(data), isError: false, structured: data };
 }
@@ -379,7 +269,7 @@ export const OUTPUTS = {
 export type ToolName = keyof typeof INPUTS;
 
 export function isToolName(name: string): name is ToolName {
-  return name in INPUTS;
+  return Object.prototype.hasOwnProperty.call(INPUTS, name); // own keys only: `toString` is not a tool (US-32 AC1a)
 }
 
 /**
@@ -484,13 +374,14 @@ export function toolContent(answer: ToolAnswer): Record<string, unknown> {
 
 export interface RunToolOptions {
   /**
-   * A guard the surface adds of its own, run on the opened record BEFORE the
-   * tool. Return refusal text to stop the call. It comes first so that a
-   * refused write still spends what it costs the surface: the hosted server
-   * charges its write allowance here, because free guesses at a value an agent
-   * does not know ARE the falsification attack (design §3).
+   * A guard the surface adds of its own, run on the opened record BEFORE the tool. Return refusal
+   * text to stop the call. It comes first so that a refused write still spends what it costs the
+   * surface: the hosted server charges its write allowance here, because free guesses at a value
+   * an agent does not know ARE the falsification attack (design §3).
    */
   beforeCall?(file: RoadmapFile): GuardRefusal | null;
+  /** Told the record the moment its load answers, on every record call, the import commit included (US-10 AC21). */
+  onLoad?(file: RoadmapFile): void;
   /** Appended to a successful save — where the bytes landed, and the adapter's warning. */
   savedNote?(warning?: string): string;
   /**
@@ -522,15 +413,13 @@ export interface RunToolOptions {
 }
 
 /**
- * Run one tool against the user's record: read fresh (another device or the
- * app itself may have written since the last call), run the tool, and only if
- * the tool produced a new file, save it through `SyncManager` — read, migrate,
- * merge, conditional write, verify. Both MCP servers run these few lines, so
- * neither surface can lose the file in a way the other would not.
+ * Run one tool against the user's record: read fresh (another device or the app itself may have
+ * written since the last call), run the tool, and only if the tool produced a new file, save it
+ * through `SyncManager` — read, migrate, merge, conditional write, verify. Both MCP servers run
+ * these few lines, so neither surface can lose the file in a way the other would not.
  *
- * `RECORD_FREE_TOOLS` are run without opening anything: `report_feedback`
- * never touches the record, and opening it first turned "my record is missing"
- * into a failed bug report.
+ * `RECORD_FREE_TOOLS` are run without opening anything: `report_feedback` never touches the
+ * record, and opening it first turned "my record is missing" into a failed bug report.
  *
  * Storage failures are thrown, not worded here: each surface catches them and
  * says them its own way through `describeStorageFailure`.
@@ -564,6 +453,7 @@ export async function runToolOverSync(
   if (imports && options.importer) return runImport(sync, name, imports, args, now, options, options.importer);
 
   const file = await sync.load();
+  options.onLoad?.(file);
   const refusal = options.beforeCall?.(file);
   if (refusal) return { ...refusal, isError: true };
 

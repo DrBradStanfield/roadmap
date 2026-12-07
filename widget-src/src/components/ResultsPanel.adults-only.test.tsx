@@ -16,7 +16,7 @@ import { calculateHealthResults } from '@roadmap/health-core/calculations';
 vi.mock('../lib/roadmap-data', () => ({
   getReportHtml: vi.fn(), sendGuestReport: vi.fn(), getReportEmailCaptured: () => false, markReportEmailCaptured: vi.fn(), getShownErase: () => 'erase-1',
 }));
-vi.mock('../lib/server-api', () => ({ trackABConversion: vi.fn(), trackProductEvent: vi.fn() }));
+vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 import { PlanHost as ResultsPanel } from '../testing/plan-host';
 
@@ -51,9 +51,9 @@ describe('US-07 AC6: a minor\'s tiles hold values, not adult readings', () => {
 
     const tiles = Array.from(container.querySelectorAll('.stat-card'));
     const byLabel = new Map(tiles.map((t) => [t.querySelector('.stat-label')?.textContent, t]));
-    expect([...byLabel.keys()]).toEqual(['BMI', 'LDL Cholesterol', 'Lp(a)', 'HbA1c']);
+    expect([...byLabel.keys()]).toEqual(['BMI', 'LDL cholesterol', 'Lp(a)', 'HbA1c']);
     expect(byLabel.get('BMI')?.querySelector('.stat-value')?.textContent).toBe('26.7');
-    expect(byLabel.get('LDL Cholesterol')?.querySelector('.stat-value')?.textContent).toBe('4.9 mmol/L');
+    expect(byLabel.get('LDL cholesterol')?.querySelector('.stat-value')?.textContent).toBe('4.9 mmol/L');
     expect(byLabel.get('Lp(a)')?.querySelector('.stat-value')?.textContent).toBe('200 nmol/L');
     expect(byLabel.get('HbA1c')?.querySelector('.stat-value')?.textContent).toBe('50 mmol/mol');
     expect(container.querySelectorAll('.stat-status')).toHaveLength(0);
@@ -71,7 +71,7 @@ describe('US-07 AC6: a minor\'s tiles hold values, not adult readings', () => {
     });
     const { container } = render(<ResultsPanel results={results} isValid tiles={results ? statTiles(results, { unitSystem: 'si' }) : []} />);
     const labels = Array.from(container.querySelectorAll('.stat-label')).map((l) => l.textContent);
-    expect(labels).toEqual(expect.arrayContaining(['BMI', 'Ideal Body Weight', 'Protein Target', 'LDL Cholesterol', 'eGFR', 'Lp(a)', 'HbA1c']));
+    expect(labels).toEqual(expect.arrayContaining(['BMI', 'Ideal body weight', 'Protein target', 'LDL cholesterol', 'eGFR', 'Lp(a)', 'HbA1c']));
     expect(container.querySelectorAll('.stat-status').length).toBeGreaterThanOrEqual(6);
   });
 });
@@ -82,10 +82,10 @@ describe('US-07 AC6: with no birth year, one card in place of the medicines', ()
     const { container } = render(<ResultsPanel results={results} isValid tiles={results ? statTiles(results, { unitSystem: 'si' }) : []} />);
     const titles = Array.from(container.querySelectorAll('.suggestion-title')).map((t) => t.textContent);
     expect(titles.filter((t) => t === 'Add your birth year')).toHaveLength(1);
-    expect(titles).not.toContain('Consider starting a statin');
+    expect(titles).not.toContain('Consider discussing a statin with your doctor');
     expect(titles).not.toContain('Consider discussing a GLP-1 medication with your doctor');
     const card = Array.from(container.querySelectorAll('.suggestion-title')).find((t) => t.textContent === 'Add your birth year')!;
-    expect(card.parentElement?.querySelector('.suggestion-desc')?.textContent).toBe('Medicine suggestions need your age. Add your birth year to see them.');
+    expect(card.parentElement?.querySelector('.suggestion-desc')?.textContent).toBe('Suggestions about medicines to discuss with your doctor need your age. Add your birth year to see them.');
     // An info card says no status on My health (US-62 AC18): no badge, no status word.
     expect(card.closest('.suggestion-card')!.querySelector('.mh-status, .suggestion-badge')).toBeNull();
   });

@@ -27,25 +27,31 @@ Drag-and-drop lab report upload with automatic extraction. The LLM reads the rep
 The upload feature is split across two bundles to avoid bloating the initial page load:
 
 ```
-health-tool.js   — Main widget. Contains upload UI (modal, review table).
-                   Shares React instance, design tokens, existing components.
+health-plan-v2.js — The tool's entry. Holds the upload controls and the page's
+                   one load state for the upload code (lib/upload-loader.ts).
 
-health-upload.js — Processing bundle. Contains pdfjs-dist + JSZip + image resize.
-                   Loaded on-demand when the user clicks "Upload your lab results".
-                   No React, no UI — pure processing functions only.
-                   Exposes window.HealthUpload API.
+health-plan-v2-UploadModal.js — The upload window's lazy chunk: the modal, the
+                   review list, the flow (useUploadFlow) and the engine
+                   (upload-entry.ts: JSZip, image resize, .docx text, the shared
+                   Save and review). Shares the entry's React and modules.
+
+health-plan-v2-pdf-extract.js — The upload chunk's own lazy chunk: pdfjs-dist and
+                   the inlined pdf.js worker (about 1.7 MB). Fetched only when a
+                   pick holds a PDF or a ZIP (US-12 AC33).
 ```
 
-**Why two bundles?** One bundle would make every visitor pay ~400KB on initial load for a feature most won't use; putting the UI in the upload bundle would need a second copy of React, since Vite IIFE bundles can't share modules across entry points. Dynamic import isn't an option either — IIFE format has no code splitting, and Shopify theme extensions give us no control over import maps. A separate IIFE exposing `window.HealthUpload` is the simplest thing that works.
+On Pages the same chunks carry hashed names (`assets/UploadModal-<hash>.js`, `assets/pdf-extract-<hash>.js`).
 
-**Script loading**: The Shopify CDN URL for `health-upload.js` is passed via `data-upload-url` attribute on `#health-tool-root` in `app-block.liquid`. The widget reads this attribute and injects a `<script>` tag on demand. A promise cache (`loadPromiseRef`) prevents duplicate script injection if the user opens the modal multiple times.
+**Why a lazy chunk?** Most visitors never upload, so the window and its engine stay out of the entry. Until US-12 AC34 they were a separate build (`health-upload.js`, read through `window.HealthUpload`) that downloaded again about 180 KB the entry already had (zod, the lab catalogue, shared health-core). As a chunk of the tool's own ES build it shares the entry's modules: the tool page loads less and a first upload fetches less.
+
+**Loading** (US-12 AC34): a pointer, focus or touch on an upload control ("Upload labs", "Upload your lab results") starts the one load (`UPLOAD_INTENT`). A press opens the window at once once loaded; before that it opens the window's frame at once (`UploadShell`: the title, "Preparing upload..." and Cancel, as the window drew while its old bundle loaded), and the window takes its place when the code lands. Cancel, Escape or × closes the frame and gives the focus back; the load carries on, and the next press opens the window once the code has landed (the frame again while it loads). One state for the page (`lib/upload-load.ts`, a pure `transition`). A failed load a press asked for is reported once (one Sentry report, one `upload_extract_failed`), and shown in the frame (`REFUSED_TEXT.server`) if it is still open; a hover's prefetch fails silently. The next press asks again under `?retry=<n>` (`upload-import.ts`, `retryUrl`). Leaving the page closes the frame and forgets the press, so a late failure reports nothing. A pick that holds a PDF or a ZIP then fetches the PDF chunk (`loadPdfReader`) before anything is read or sent; one that will not load refuses the run then, as the server's fault (US-12 AC33). Each chunk imports only the entry, by its plain name, and the PDF chunk imports nothing, so each can load again on its own. The window's rules stay in the one stylesheet (`cssCodeSplit: false`).
 
 ### Data Flow
 
 ```
 User drops file(s) or ZIP
   ↓
-health-upload.js extracts text/images from PDF (client-side, pdfjs-dist)
+the upload chunk extracts text/images from PDF (client-side, pdfjs-dist, in its lazy PDF chunk)
   ↓
 POST extracted content through the Shopify app proxy to api.lab-import-v2
   (BYOK build: browser → api.anthropic.com direct)
@@ -133,13 +139,13 @@ Health data must never be auto-saved without explicit user confirmation. The rev
 1. **Target metrics** with aliases — e.g. LDL can appear as "LDL", "LDL-C", "LDL Cholesterol", "Low Density Lipoprotein"
 2. **Disambiguation rules** to avoid common extraction errors:
    - Extract ACTUAL measured values; a printed reference range goes in `referenceLow`/`referenceHigh`
-   - Units exactly as printed (beside the result, else the row's own range, else the column header), never converted, empty when none is printed (US-21 AC7)
+   - Units exactly as printed (beside the result, else the row's own range, else the column header), never converted, empty when none is printed (US-21 AC7); a text page that holds TABs is read as one printed row per line, a TAB between columns, a column's header above the first row or on an earlier page (US-12 AC35, its own line after the numbered rules)
    - The most recent previous-results column is extracted (older ones ignored), each value with `recordedAt`: its day when printed as a full day (US-12 AC12), else "undated" for a month only or no date, and the review asks the user its day (AC14; sent only to a widget whose request carries both `ownDates: true` and `undatedPrev: true`). The connector's `import_documents` leaves those values out until the MCP 1.0.2 review ends (US-35 AC5)
    - Use COLLECTION/SAMPLE date, not report/print date
    - For ambiguous date formats (03/04/2026): prefer DD/MM/YYYY for non-US labs, MM/DD/YYYY for US
    - Multi-page correlation: date on page 1, results on later pages
 3. **Confidence flags**: The LLM marks each value as `high`, `medium`, or `low` confidence. Low-confidence values include a `question` string explaining the ambiguity.
-4. **Unrecognized values**: Tests not in our target list are returned in an `unrecognized` array for display; catalogued extras (sodium, ferritin…) are returned as additional lab values.
+4. **Unrecognized values**: Tests not in our target list are returned in an `unrecognized` array for display; catalogued extras (sodium, ferritin…) are returned in `additionalValues`, as additional blood tests.
 5. **Non-lab documents**: in `'full'` mode (the website) the whole document comes back as markdown with title, date and metadata (`SINGLE_FILE_MAX_TOKENS = 10000` for one file, which must finish inside a 60 s call; `EXTRACTION_MAX_TOKENS = 12288` for the batch and BYOK upload, which have no such call). In `'metadata'` mode (the connector) only title, date and a one-line summary (`METADATA_MAX_TOKENS = 3072`).
 
 **Output schema** (lab report):
@@ -170,8 +176,8 @@ Health data must never be auto-saved without explicit user confirmation. The rev
 
 1. Load PDF via `pdfjsLib.getDocument()`
 2. For each page, up to `IMPORT_LIMITS.websitePdfPages` (20). A longer PDF returns `truncated: true`, and the upload names it (US-12 AC9):
-   - Extract text via `page.getTextContent()` → join text items
-   - If meaningful text found (`TEXT_THRESHOLD` = 50 chars): send as `{ type: "text" }` — cheaper LLM call
+   - Extract text runs via `page.getTextContent()`. Text or scan is decided on the runs joined by spaces, as before
+   - If meaningful text found (`TEXT_THRESHOLD` = 50 chars): send as `{ type: "text" }` — cheaper LLM call. Since US-12 AC35 the text keeps the page's rows and columns: health-core `pdf-layout.ts` (handed in through `pdf-read-rules.ts`, so the chunk imports nothing) puts each printed line on its own line with a TAB between columns. The rule that bounds it: the text is today's text (the runs joined by spaces, in the PDF's stream order) with some spaces turned into line breaks or TABs, and nothing else. Each line must be runs that sit next to each other in the stream, in stream order, and the lines come out in stream order, so what sits beside what is exactly as today. Whitespace inside and between runs collapses to one space, and blank runs carry no text. A page where any line is not, or a page that is not clean (a run leaning more than 0.3°, runs in more than one direction, a run with no width, height or position), goes as today's text. So a page stored column by column, and side-by-side panels stored one after the other, still go as today's text
    - If text layer is empty/sparse (scanned PDF): render to canvas at 1.5x scale → JPEG base64 (quality 0.8) → send as `{ type: "image" }` — vision LLM call
 3. Canvas memory cleanup: set `canvas.width = 0; canvas.height = 0` after `toDataURL()`
 
@@ -193,7 +199,7 @@ The upload modal (`UploadModal.tsx`) is a 5-state machine: `'select' | 'processi
 - Drag-and-drop zone + file browser
 - Accepts `.pdf`, `.jpg`, `.jpeg`, `.png`, `.zip`
 - `MAX_FILES = 200` per session; `MAX_FILE_SIZE` = `IMPORT_LIMITS.websiteFileMb` (10 MB), client-side; over-size files are listed by name with the limit, beside the files that were read, and never processed
-- Device-only users first see "Keep your original documents" (connect a cloud) with a "Continue without keeping my files" skip
+- Device-only users first see "Keep the original files too?" (connect a cloud) with a "Continue without keeping the files ›" skip, under the upload explainer (US-12 AC32)
 - "Extract Values" starts processing
 
 ### State 2: Processing
@@ -210,13 +216,13 @@ The upload modal (`UploadModal.tsx`) is a 5-state machine: `'select' | 'processi
 - "Save" is disabled until every new column has a full date. The button names what it will do: `Save 3 Values + 2 Additional + 1 Document + 1 Original`
 
 ### State 4: Done
-- "Saved N blood test values, M additional lab values, K documents"; skipped-duplicate and "could not be saved" notices
+- "Saved N blood test values, M additional blood test values, K documents"; skipped-duplicate and "could not be saved" notices
 - **Files to check (US-12 AC9–10, 2026-10-13):** a guest's nine lab PDFs once saved with no word about the files that vanished. Review, done and error screens now list every file not fully read, by name, inside the Clarity-masked modal: could not open (pdf.js threw, the 30 s read timed out, or no pages; `readPages` notes it; a ZIP that will not open, or holds nothing readable, is named itself), too large, only its first part read (a PDF past 20 pages, a long PDF page or a cut `.docx`), filed as a document with no values (`toUnifiedResult` discards a non-lab file's values), no values found, N values could not be read (`droppedValueCount`, rows the parse refused), server error (a failed or missing batch entry too), daily limit, declined by Claude and too long to read in one go (a refusal or a `max_tokens` stop, US-15 AC34: the website answers 422 with `errorCode` `refused` or `too_long`, a batch result carries the code, BYOK maps its own; neither says "try again"). The Pages build has no server of ours and no daily limit, so there the last two read "Anthropic could not be reached or could not read it" and "Your Anthropic key hit its rate limit. Wait a minute and try again" (`SHOPIFY_SURFACE`; the error screen too); a key Anthropic refuses (401, 403) or an account with no credit (a 400 naming credit or billing) says what to check instead, since trying again never helps; the `upload_outcome` keys are the same. A run that fails whole (batch refused, poll failed) gives every file without a verdict the server-error or daily-limit reason. Each run past the quota check, and each pick of only oversize files, fires one `upload_outcome` with integer counts only (`picked`, `withValues`, `documentOnly`, `noValues`, `openFailed`, `tooLarge`, `truncated`, `serverError`, `limitError` (the daily limit, and since US-12 AC17 also a file past the 200-file cap of one upload, named "over the 200-file limit for one upload"), `refused`, `tooLong`, `valuesDropped`, plus `docx`, a kind count, and `picturesOnly`, a `.docx` of pictures and no text, both since 2026-10-18, and `undatedPrevious`, values from an undated previous column, since 2026-10-19 (US-12 AC14); clamped to 1000; a zero is not sent, so a missing key reads as 0), and the server refuses any other key on it; `truncated` overlaps the rest and `valuesDropped` counts values, not files. It is the one event `trackProductEvent` does not throttle per tab.
 - "Done" closes the modal and triggers a store refresh
 
 ### Entry Point
 
-"Upload your lab results" button in the Blood Test Results header (`BloodTestTimeline.tsx`); the modal is titled "Upload Health Records". Off-cloud (`uploadDisabled={!isLoggedIn}`, no cloud connected) the button is disabled with a tooltip linking to login.
+"Upload your lab results" button in the Blood Test Results header (`BloodTestTimeline.tsx`); the modal is titled "Upload Health Records".
 
 ### Post-Save Behavior
 
@@ -268,7 +274,7 @@ The lipoprotein(a) PDF showed `93 mg/L`. The LLM correctly extracted `{ metric: 
 | Max files | 200 per upload session (client) | `UploadModal.tsx` |
 | Max pages | 20 per PDF (client); 100 page blocks per request (`labImportRequestSchema`) | `pdf-extract.ts`, `validation.ts` |
 | Max file size | 10 MB per file (client only); server rejects bodies over 200 MB | `lib/upload-pipeline.ts` (`MAX_FILE_SIZE`), `api.lab-import-v2.ts` |
-| Max tokens | 10000 (`'full'`, one file), 12288 (batch, BYOK), 3072 (`'metadata'`) | `anthropic.server.ts`, `lab-extraction.ts` |
+| Max tokens | 10000 (`'full'`, one file), 12288 (BYOK), 3072 (`'metadata'`) | `anthropic.server.ts`, `lab-extraction.ts` |
 | Worst-case cost | bounded by the machine cap, not the per-IP limit: about 2000 files a day per machine (`AI_DAILY_FILE_CAP`), 4x the old 500 cap and its worst-case cost, per machine and per Fly app (the figure the cap's comment in `api.lab-import-v2.ts` gives). Since the per-IP limit rose to 200, ten IPs can reach the cap in a day (three could reach the old 500). | |
 | Sentry | `feature: 'lab_import_v2'` and the error's name, never values, page count or types | `api.lab-import-v2.ts` |
 
@@ -278,11 +284,9 @@ The lipoprotein(a) PDF showed `93 mg/L`. The LLM correctly extracted `{ metric: 
 
 ### `app/routes/api.lab-import-v2.ts` — the only endpoint an upload calls
 
-- `GET ?quota` preflight (remaining per-IP files) · `GET ?batchId=` poll · `POST` single file or batch.
-- App-proxy HMAC on both methods; Zod validation (`labImportRequestSchema` `{ pages[1..100], unitSystem? }`, `batchImportRequestSchema` `{ batch: true, files: [{ pages }] }`); quota consumed before the model call. No file name reaches the server (it can hold a patient's name): a batch result comes back by request index (`custom_id` `file-N`) and the browser maps it to its file; a name an older widget sends is stripped by the schema. The widget sends `fileName: "file-N"` on each batch file, a compatibility label that names nothing, because CI ships the widget before the server and a server older than 2026-10-13 requires the field; drop it once every live server strips it.
+- `GET ?quota` preflight (remaining per-IP files) · `POST` one file. The batch path and its poll were deleted 2026-11-15 (owner ruling Q2): every upload reads file by file.
+- App-proxy HMAC on both methods; Zod validation (`labImportRequestSchema` `{ pages[1..100], unitSystem? }`); quota consumed before the model call. No file name reaches the server (it can hold a patient's name): the body carries pages, the unit system and the request flags only; the browser keeps each file's name beside its read.
 - Calls `extractOrClassify(pages)` and returns `{ success, data, remaining }`. `unitSystem` is accepted and ignored; display units are resolved from the record's profile client-side.
-- Batch state (`activeBatches`, max 200) is per machine: a poll landing on the other Fly machine 404s and the client falls back. Accepted.
-- An ended batch is deleted at Anthropic by the 10-minute sweep, never by the poll (`deleteBatch`, US-12 AC18). A poll that reads the results stamps `servedAt` and keeps answering; the first sweep at least 10 minutes later deletes it, so it normally goes 10 to 20 minutes after the first answer and a re-poll always has 10 (a served batch is judged by `servedAt` alone, the hour applies only to an unserved one). A batch nobody polled to the end goes an hour after upload: one still running is cancelled, then deleted on a later sweep, retried for up to 25 h. Sweeps never overlap (an in-flight guard) and the interval is `unref`'d. In memory: a restart, or a machine stopped while idle, forgets them, and Anthropic's 29-day retention applies.
 - The v1 `api.lab-import.ts` and the `bulkMeasurements` branch of `api.measurements.ts` were deleted in the 2026-06-12 teardown; there is no server save path.
 
 ### `app/lib/anthropic.server.ts`
@@ -307,7 +311,7 @@ Thin wrapper around the Anthropic API using direct `fetch` (no SDK). `extractOrC
 
 ### Transport + store
 
-- `widget-src/src/lib/upload-api.ts` — `labImport`, `labImportBatch`, `pollBatchStatus`, `checkLabImportQuota` against `${PROXY_PATH}/api/lab-import-v2` (swapped for `byok-upload.ts` in the Pages build)
+- `widget-src/src/lib/upload-api.ts` — `labImport` (with the upload's `AbortSignal` and request flags; failures read by health-core `uploadFailure`), `checkLabImportQuota` against `${PROXY_PATH}/api/lab-import-v2` (swapped for `byok-upload.ts` in the Pages build)
 - `widget-src/src/lib/archive-payloads.ts` — the archive policy, pure and tested (see §1 below)
 - Saving goes to `RoadmapStore` (`bulkSaveMeasurements`, `bulkSaveLabValues`, `bulkSaveDocuments`) — no network call
 
@@ -347,7 +351,7 @@ Triggered by a customer report of a wrong ApoB extraction (`0.5 g/L` misread as 
 |---|---|---|
 | **D1** | Inline-edit the value at review time | `ReviewTable.tsx` value cell is a numeric input (`type="text"`, `inputMode="decimal"`, locale-aware so `0,5` and `0.5` both parse). Edited rows save with `source: 'lab_import_edited'`; unedited rows `'lab_import'`. |
 | **D2** | FHIR `replaces` for post-save corrections | A correction flips the old row to `entered-in-error` and appends a new active row with `correctsId` and `source: 'manual_correction'`. Lives in `record-edits.ts` (`correctValue`) and is applied by `RoadmapStore`; the v1 Supabase RPC, trigger and unique index that first enforced this are gone. |
-| **D3** | Concurrency 5 LLM × 3 extractors | `LLM_CONCURRENCY = 5` + `EXTRACT_CONCURRENCY = 3` in `lib/upload-pipeline.ts`. Wall-clock for a 12-file ZIP: ~12s (down from ~50s). 3 parallel pdf.js workers keep the LLM queue fed without UI jank. |
+| **D3** | Concurrency 5 LLM × 3 extractors | 5 sends and 3 converts in flight (health-core `UPLOAD_LIMITS`, since 2026-11-15; before, `LLM_CONCURRENCY` and `EXTRACT_CONCURRENCY` in `lib/upload-pipeline.ts`). Wall-clock for a 12-file ZIP: ~12s (down from ~50s). 3 parallel pdf.js workers keep the LLM queue fed without UI jank. |
 | **D4** | No dual-OCR / second-engine consensus | Two correction surfaces (review-time edit + click-to-correct after save) give the user the verification step the customer actually wanted, without doubling LLM cost. Revisit if production correction frequency stays high. |
 
 ### Click-to-correct UX (`BloodTestTimeline.tsx`)
@@ -402,7 +406,7 @@ Key mechanics:
 - **Archiving behind a connector row** (US-35 AC8 / US-13 AC1): a live row with the hash and NO `fileRef` is the connector's metadata-only import. Uploading those bytes on the website offers Save even with nothing else selected ("Nothing new to save. Save will archive the original PDF…", button `Save 1 Original`). The store writes the blob into a NEW row and tombstones the connector's row only after the blob lands; documents are immutable under merge, so the old row is never edited. A clinic letter the name-dedup left unselected is filed the same way with its reviewed content (`connectorDocumentEntries`). Re-selecting the row saves it as a document instead, never both
 - **Tombstone deletes**: documents merge by union-by-id across devices, so a hard delete would resurrect from the cloud copy. `FileDocument.deleted` is a monotonic tombstone (merge ORs it; reads filter it)
 - **Blob writes fail gracefully** (GitHub's ~1 MB Contents cap, storage quota): the extracted values + metadata are still saved, only the original is skipped — EXCEPT behind a connector row, where a plain row beside it would list the letter twice and every later upload would offer to archive it again. There the store files nothing, keeps the connector row live and returns `errorCount`; the modal's "could not be saved" notice asks for a retry
-- Connect-first UX: device-only users see "Keep your original documents" (opens the backend picker) with an honest "Continue without keeping my files" skip; off-cloud, blobs are never attached at all
+- Connect-first UX: device-only users see "Keep the original files too?" (opens the backend picker) with an honest "Continue without keeping the files ›" skip; off-cloud, blobs are never attached at all
 
 ### 2. Server extraction endpoint (drstanfield.com only) — app-proxy HMAC since Phase 5
 
@@ -414,15 +418,14 @@ Key mechanics:
 
 **Upload transport is a build-time module swap** (same mechanism as `api.ts → roadmap-data.ts`):
 - `widget-src/src/lib/upload-api.ts` — server transport for the **Shopify production v2 build** (`vite.config.shopify-prod.ts`): Brad pays, capped.
-- `widget-src/src/lib/byok-upload.ts` — **BYOK transport** for the GitHub Pages / self-host build (`vite.config.standalone.ts` redirects upload-api → byok-upload): the browser calls api.anthropic.com directly with the user's own key (`hr_anthropic_key`, shared with the BYOK chat). No key → the modal shows a "connect your key" message via `checkLabImportQuota().message`. "Batches" are a client-side queue (concurrency 2) behind the same `labImportBatch`/`pollBatchStatus` interface — the user pays for themselves, so the Batch API's 50% discount isn't worth the async complexity.
+- `widget-src/src/lib/byok-upload.ts` — **BYOK transport** for the GitHub Pages / self-host build (`vite.config.standalone.ts` redirects upload-api → byok-upload): the browser calls api.anthropic.com directly with the user's own key (`hr_anthropic_key`, shared with the BYOK chat). No key → the shared upload state refuses the run (`runRefused`, reason `noKey`) and the modal shows the "connect your key" message (health-core `KEY_TEXT.missing`). Each file is one direct call, 5 at a time, as on the Shopify build; a 429 from the person's key fails that file only (`keyRateLimit`), never the run.
 - Prompt + response schema + unit resolution live in **`packages/health-core/src/lab-extraction.ts`**, imported by BOTH transports — single source, they can never drift. This ships the prompt in the public Pages bundle: Brad accepted that 2026-06-10 (mechanical value extraction, not clinical IP — the algorithm doc never leaves the server).
 
-The `health-upload.js` extraction bundle (pdf.js/JSZip — transport-independent) builds into the Pages site too (`PAGES_BUILD=1`, no public sourcemap).
+The upload chunk and its PDF chunk (pdf.js/JSZip — transport-independent) build into the Pages site too, as chunks of its entry.
 
 ### 3. Anthropic integration notes
 
-- Pipeline mode (< `BATCH_THRESHOLD` = 20 files): client extracts (EXTRACT_CONCURRENCY=3) feeding LLM_CONCURRENCY=5 concurrent single-file calls — extraction runs ahead so the queue stays full
-- Batch mode (≥ 20 files): Anthropic **Message Batches API** (50% cheaper; poll-based; per-machine poll state, see the route). Each result carries its request index (`custom_id` `file-N`) and the client maps it to the file it sent; an errored, expired or unparseable entry carries `errorCode`, and a missing one is a server error too (US-12 AC9)
+- Every upload reads file by file through health-core's shared upload state (`upload-flow.ts`): each file is hashed, then turned into pages 3 at a time and sent 5 at a time; a file the record already holds is never sent (US-12 AC26, AC27). The 20+ file batch path went 2026-11-15 (owner ruling Q2).
 - **Prompt caching is not used**: Haiku 4.5's 4,096-token minimum prefix ruled it out. Haiku 5.5 caches shorter prefixes (the classifier's 923 tokens, 2026-10-16), and the system prompt is ~2,500 tokens on its tokenizer, so caching is now possible; the unique document content still dominates per-call cost
 
 ### 4. Save-path performance (shipped June 2026)

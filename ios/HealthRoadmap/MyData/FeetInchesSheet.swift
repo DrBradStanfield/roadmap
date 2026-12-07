@@ -5,7 +5,13 @@ import SwiftUI
 /// `feetInchesToCm` and stores centimetres; the 50 to 250 cm range is its own.
 struct FeetInchesSheet: View {
     let current: MyData.FeetInches?
+    /// `current` as the web prints it (the engine's heightText); nil from an engine before it.
+    var currentText: String? = nil
     let save: (MyData.FeetInches) async -> RecordStore.ApplyResult
+    /// The feet and inches health-core's height range prints as, copied; pinned by
+    /// SharedConstantsTableTests (US-25 AC42).
+    static let feetRange = 1...8
+    static let inchesRange = 0...11
 
     @Environment(\.dismiss) private var dismiss
     @State private var feet = 5
@@ -18,14 +24,15 @@ struct FeetInchesSheet: View {
             Form {
                 Section {
                     HStack(spacing: 0) {
-                        wheel("Feet", selection: $feet, values: 1...8, unit: "ft")
-                        wheel("Inches", selection: $inches, values: 0...11, unit: "in")
+                        wheel("Feet", selection: $feet, values: Self.feetRange, unit: "ft")
+                        wheel("Inches", selection: $inches, values: Self.inchesRange, unit: "in")
                     }
                 } footer: {
                     if let message = state.message {
                         Text(message).foregroundStyle(.red)
                     } else if let current {
-                        Text("Now \(current.text)")
+                        // The web's 5'10" when the engine sends it (US-25 AC45); VoiceOver says feet and inches.
+                        Text("Now \(currentText ?? current.text)").accessibilityLabel("Now \(current.text)")
                     }
                 }
             }

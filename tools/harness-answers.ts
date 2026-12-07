@@ -4,6 +4,7 @@
  * anything (--estimate; Brad 2026-11-10: no paid run without a cost estimate first).
  */
 import { PRICES } from '../packages/health-core/src/models';
+import { replyWords } from '../app/lib/youtube-reply-length';
 import { toolOnlyAck, type ProposedEdit, type ProposedProfileEdit } from '../packages/health-core/src/chat-edits';
 import type { ChatContentBlock, RoadmapRoundCounts } from '../packages/health-core/src/run-roadmap';
 
@@ -54,6 +55,7 @@ export interface AnswerChecks {
   must_match?: string[];
   must_not_match?: string[];
   max_length_chars?: number;
+  max_words?: number;
   expect_roadmap_run?: boolean;
   expect_profile_edit?: { sex?: 'male' | 'female'; heightCm?: number };
 }
@@ -91,6 +93,11 @@ export function scoreAnswer(q: AnswerChecks, turn: AnswerTurn): { passed: boolea
   if (typeof q.max_length_chars === 'number' && response.length > q.max_length_chars) {
     failures.push(`length ${response.length} chars > cap ${q.max_length_chars}`);
   }
+  if (typeof q.max_words === 'number') {
+    // Words as the YouTube prompt counts them: URLs left out (US-27 AC7).
+    const words = replyWords(response);
+    if (words > q.max_words) failures.push(`${words} words > cap ${q.max_words}`);
+  }
   if (q.expect_roadmap_run !== undefined && q.expect_roadmap_run !== (turn.counts !== null)) {
     failures.push(q.expect_roadmap_run ? 'did not call run_roadmap' : 'called run_roadmap');
   }
@@ -116,7 +123,8 @@ export interface RunPlan {
   /** Answer calls in flight at once (--concurrency): on a cold cache each may write the same entry. Default 1. */
   concurrency?: number;
 }
-export interface AnswerCallPlan { cacheKey: string; cachedChars: number; chars: number }
+/** `runs`: how many times this call is made (--answer-check-runs), default 1. A count, not copies, so a huge one still prices. */
+export interface AnswerCallPlan { cacheKey: string; cachedChars: number; chars: number; runs?: number }
 
 export interface RunCost { router: number; answer: number; total: number }
 
@@ -137,8 +145,9 @@ export function estimateRunCost(plan: RunPlan): { expected: RunCost; upper: RunC
   const cached = (calls: number, chars: number, writes: number) =>
     tokens(chars) * (Math.min(writes, calls) * p.cacheWrite + Math.max(0, calls - writes) * p.cacheRead);
   const routerOut = plan.routerCalls * ROUTER_OUT_TOKENS * p.output / 1e6;
-  const answerRest = plan.answerCalls.reduce((t, c) => t + tokens(c.chars) * p.input + ANSWER_OUT_TOKENS * p.output / 1e6, 0);
-  const shapes = [...Map.groupBy(plan.answerCalls, c => c.cacheKey).values()].map(calls => ({ n: calls.length, chars: Math.max(...calls.map(c => c.cachedChars)) }));
+  const runs = (c: AnswerCallPlan) => c.runs ?? 1;
+  const answerRest = plan.answerCalls.reduce((t, c) => t + runs(c) * tokens(c.chars) * p.input + runs(c) * ANSWER_OUT_TOKENS * p.output / 1e6, 0);
+  const shapes = [...Map.groupBy(plan.answerCalls, c => c.cacheKey).values()].map(calls => ({ n: calls.reduce((n, c) => n + runs(c), 0), chars: Math.max(...calls.map(c => c.cachedChars)) }));
   const cost = (routerWrites: number, answerWrites: (n: number) => number): RunCost => {
     const router = cached(plan.routerCalls, plan.routerPromptChars, routerWrites) + routerOut;
     const answer = shapes.reduce((t, s) => t + cached(s.n, s.chars, answerWrites(s.n)), 0) + answerRest;

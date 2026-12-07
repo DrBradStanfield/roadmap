@@ -27,6 +27,7 @@ describe('US-07 AC9: SGLT2 inhibitor card (issue 473)', () => {
       'https://doi.org/10.1056/NEJMoa2024816',
       'https://doi.org/10.1016/S0140-6736(22)01429-5',
       'https://doi.org/10.1001/jama.2025.20834',
+      'https://academic.oup.com/jcem/article/100/2/342/2813109', // Endocrine Society 2015 (US-07 AC24, 2026-11-30)
     ]);
   });
 });
@@ -39,7 +40,7 @@ describe('US-07 AC9: eGFR labels (issue 474)', () => {
     [70, 'Normal', 'normal'], [69, 'Low Normal', 'info'], [60, 'Low Normal', 'info'],
     [59, 'Mildly to Moderately Decreased', 'attention'], [45, 'Mildly to Moderately Decreased', 'attention'],
     [44, 'Moderately to Severely Decreased', 'attention'], [30, 'Moderately to Severely Decreased', 'attention'],
-    [29, 'Severely Decreased', 'urgent'], [14, 'Kidney Failure', 'urgent'],
+    [29, 'Severely Decreased', 'urgent'], [14, 'eGFR below 15', 'urgent'], // tile word, US-07 AC17
   ] as const)('eGFR %i reads "%s" on the tile, in its colour', (egfr, label, tone) => {
     expect(tile(egfr)?.status).toEqual({ label, tone });
   });

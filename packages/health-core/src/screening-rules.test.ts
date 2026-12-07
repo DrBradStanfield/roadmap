@@ -6,7 +6,7 @@ import {
   type Ages, type CardText, type ScreeningId, type ScreeningRule,
 } from './screening-rules';
 import { LUNG_PACK_YEARS, POST_FOLLOWUP_INTERVALS, SCREENING_FOLLOWUP_INFO, SCREENING_INTERVALS, SCREENING_MIN_AGE, type ScreeningInputs } from './types';
-import { SCREENING_KEYS } from './validation';
+import { SCREENING_KEYS } from './upsert-schemas';
 import { REMINDER_CATEGORIES } from './reminders';
 import { SCHEDULE_LABELS, computeReminderSchedule } from './reminder-schedule';
 import { SUGGESTION_EVIDENCE } from './evidence';
@@ -225,7 +225,7 @@ describe('US-06: A2-1 step 2, the screening-rules table', () => {
     expect(JSON.parse(JSON.stringify(SCREENING_RULES))).toEqual(SCREENING_RULES);
   });
 
-  // The option labels and the fixed notes have no second copy since step 3: SCREENING_OPTIONS and
+  // The option labels and the fixed notes have no second copy since step 3: screeningForm and
   // SCREENING_TEXT read them from the table. The golden pin (screening-rules.golden.json: constants
   // and forms, every option and note) is their guard.
 
@@ -242,8 +242,12 @@ describe('US-06: A2-1 step 2, the screening-rules table', () => {
     const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const pattern = (c: CardText) => esc(`${c.title} :: ${c.description}`).replace(/\\\{due\\\}/g, '[A-Z][a-z]{2} \\d{4}').replace(/\\\{packYears\\\}/g, '\\d+');
     for (const r of SCREENING_RULES) {
+      const start = r.cards.start;
       const kinds: Array<[string, readonly CardText[]]> = [
-        ['', 'ref' in r.cards.start ? [35, 45, 55].map(SCREENING_REFS[r.cards.start.ref]) : [r.cards.start]],
+        // Every age band and both sexes, so DEXA's three start texts are all checked (US-07 AC22).
+        ['', 'ref' in start
+          ? [35, 45, 55, 65, 75].flatMap((age) => ['female', 'male'].map((sex) => SCREENING_REFS[start.ref](age, sex)))
+          : [start]],
         ['-overdue', r.cards.overdue ? withFitLine(r, r.cards.overdue) : []],
         ['-upcoming', r.cards.upToDate ? withFitLine(r, r.cards.upToDate) : []],
       ];

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The new-user flow (US-54): Apple Health, then four questions, less those Health
-/// answered, which the last step lists (AC3b), then My plan.
+/// answered, which the last step lists (AC3b), then My health.
 /// Pure, so the rules are tested without screens (OnboardingStepsTests).
 enum OnboardingStep: Int, CaseIterable, Comparable {
     case health, sex, birth, height, weight, review
@@ -140,25 +140,20 @@ enum OnboardingSteps {
         switch step {
         case .sex: profile.sex.map(MyData.sexLabel)
         case .birth: profile.birthYear.map { year in profile.birthMonth.map { "Born \(DayText.monthName($0)) \(year)" } ?? "Born \(year)" }
-        case .height: profile.feetInches?.text ?? profile.height.map { "\($0) \(profile.heightUnit)" }
+        // A US height as the web prints it, 5'10" (the engine's heightText, US-25 AC45); VoiceOver says it in words (`spoken`).
+        case .height: profile.feetInches.map { profile.heightText ?? $0.text } ?? profile.height.map { "\($0) \(profile.heightUnit)" }
         case .weight: weight.map { "\($0.value) \($0.unit)" }
         case .health, .review: nil
         }
     }
 
-    /// The unit choice to write for the phone's region (AC6): the US system for a phone
-    /// whose measurement system is the US one, or where the web's first-visit rule gives
-    /// US units (`engine`: health-core's `detectUnitSystem` for this region and time zone;
-    /// the US territories and Myanmar, US-05 AC5); metric for the rest. A measurement
-    /// system chosen in Settings wins over the region. Only for a new record: never one
-    /// with values, and never a record that came from the cloud (review R5). Nil: write nothing.
-    static func regionUnits(hasValues: Bool, onlyMissing: Bool, current: String, locale: Locale, engine: String?) -> String? {
-        guard !hasValues, !onlyMissing else { return nil }
-        var region = Locale.Components(locale: locale)
-        region.measurementSystem = nil
-        let chosen = locale.measurementSystem != Locale(components: region).measurementSystem
-        let units = TypedAnswer.system(locale.measurementSystem == .us || (!chosen && engine == "conventional"))
-        return units == current ? nil : units
+    /// The unit choice to write for the phone's region (AC6): `engine`, the units the engine
+    /// gives this phone (`HealthEngine.regionUnits`, health-core's `phoneUnitSystem`, US-05 AC8).
+    /// Only for a new record: never one with values, and never a record that came from the
+    /// cloud (review R5). Nil: write nothing.
+    static func regionUnits(hasValues: Bool, onlyMissing: Bool, current: String, engine: String?) -> String? {
+        guard !hasValues, !onlyMissing, let engine, engine != current else { return nil }
+        return engine
     }
 }
 

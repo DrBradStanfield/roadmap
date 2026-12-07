@@ -6,7 +6,7 @@ import { LAB_CATALOG, LAB_PLAUSIBLE_RANGES } from './lab-catalog';
 import { groupLabValues, labUnitRefusalLine } from './lab-series';
 import { createEmptyFile, type FileLabValue, type RoadmapFile } from './roadmap-file';
 import { createCoreRow } from './blood-tests';
-import { reportedToCanonical } from './units';
+import { reportedToCanonical } from './units-reported';
 
 const NOW = '2026-10-21T08:00:00.000Z';
 const held = (id: string, metricName: string, value: number, unit: string, day: string): FileLabValue => ({
@@ -42,6 +42,16 @@ describe('addLabValue (US-25 AC25)', () => {
     expect(addLabValue(record([]), { metricName: ' ', unit: 'µg/L', value: 1, day: '2026-10-01' }, NOW)).toMatchObject({ ok: false, reason: 'invalid-value' });
     expect(addLabValue(record([]), { metricName: 'ferritin', unit: 'mg/dL', value: 1, day: '2026-10-01' }, NOW))
       .toMatchObject({ ok: false, reason: 'unknown-unit', message: expect.stringMatching(/^Ferritin: unit not recognised \(mg\/dL\)/) });
+  });
+});
+
+// US-21 AC25a: the taken-day refusal names a converted limit below 0.1 with two significant figures,
+// where it read "That test already has < 0.1 nmol/L". Synthetic values.
+describe('addLabValue — a held converted limit (US-21 AC25a)', () => {
+  it('names a held "< 2.5 ng/dL" testosterone as < 0.087 nmol/L', () => {
+    const file = record([{ ...held('t1', 'testosterone_total', 0.08675, 'nmol/L', '2026-10-01'), comparator: '<' }]);
+    expect(addLabValue(file, { metricName: 'testosterone_total', unit: 'nmol/L', value: 0.5, day: '2026-10-01' }, NOW))
+      .toMatchObject({ ok: false, reason: 'slot-occupied', message: 'That test already has < 0.087 nmol/L for that date.' });
   });
 });
 

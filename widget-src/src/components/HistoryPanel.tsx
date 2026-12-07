@@ -1,5 +1,7 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
-import { type UnitSystem, fromCanonicalValue, getDisplayLabel, UNIT_DEFS, detectUnitSystem } from '@roadmap/health-core/units';
+import { useState, useEffect, useId, useRef, useMemo, useReducer } from 'react';
+import { type UnitSystem, fromCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
+import { getDisplayLabel } from '@roadmap/health-core/units-display';
+import { detectUnitSystem } from '@roadmap/health-core/units-locale';
 import { type ApiMeasurement, METRIC_TO_FIELD, FIELD_METRIC_MAP, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { medicationAnnotations, type ChartAnnotation } from '@roadmap/health-core/medication-annotations';
 import { formatValue } from '@roadmap/health-core/lab-limits';
@@ -17,9 +19,10 @@ import annotationPlugin from 'chartjs-plugin-annotation';
 import 'chartjs-adapter-date-fns';
 import { loadAllHistory, loadLabValues, loadMedicationHistory } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
-import type { ApiLabValue, ApiMedicationHistory } from '../lib/api-types';
+import { Sentry } from '../lib/sentry';
 import { loadUnitPreference } from '../lib/storage';
 import { groupLabHistory } from '../lib/lab-rows';
+import { initialHistoryRead, transition, type HistoryRead } from '../lib/history-read';
 import { chartTimestamp, formatShortDate } from '../lib/constants';
 import { mixedUnitsNote, savedLabText } from '@roadmap/health-core/lab-series';
 
@@ -74,9 +77,10 @@ const LAB_VALUE_PALETTE = [
 /** No chart animation when the person asks for reduced motion (US-06 AC4a); the default otherwise. */
 const chartAnimation = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? false : undefined);
 
-/** Show only the chosen event's number and redraw the kept chart, not a new one (US-06 AC4a). */
-function showSelectedEvent(labels: Record<string, { display: boolean }>, selectedId: string | null, chart: Chart | null): void {
-  for (const [id, label] of Object.entries(labels)) label.display = id === selectedId;
+/** Show only the chosen event's number and redraw the kept chart, not a new one (US-06 AC4a).
+ *  A Map, not an object: a row id of `__proto__` is a key like any other (US-06 AC4c). */
+function showSelectedEvent(labels: Map<string, { display: boolean }>, selectedId: string | null, chart: Chart | null): void {
+  for (const [id, label] of labels) label.display = id === selectedId;
   if (selectedId) chart?.update('none');
 }
 
@@ -108,7 +112,7 @@ export function TimeSeriesChart({
   // Choosing an event only moves its number (US-06 AC4a): the chart is kept, not rebuilt.
   const selectedRef = useRef(selectedEventId);
   selectedRef.current = selectedEventId;
-  const labelsRef = useRef<Record<string, { display: boolean }>>({});
+  const labelsRef = useRef(new Map<string, { display: boolean }>());
 
   useEffect(() => {
     if (!canvasRef.current || data.length === 0) return;
@@ -124,9 +128,9 @@ export function TimeSeriesChart({
     if (chartRef.current) {
       chartRef.current.destroy();
     }
-    const labels: Record<string, { display: boolean }> = {};
+    const labels = new Map<string, { display: boolean }>();
     labelsRef.current = labels;
-    const keep = <T extends { display: boolean }>(id: string, label: T) => (labels[id] = label);
+    const keep = <T extends { display: boolean }>(id: string, label: T) => (labels.set(id, label), label);
 
     chartRef.current = new Chart(canvasRef.current, {
       type: 'line',
@@ -221,14 +225,19 @@ export function TimeSeriesChart({
 
   useEffect(() => showSelectedEvent(labelsRef.current, selectedEventId, chartRef.current), [selectedEventId]);
 
+  // The title can be the person's own test name: shown as text and named from it, never copied into an attribute (US-09 AC7l).
+  const id = useId();
+  const [titleId, chartId, eventsId] = [`${id}title`, `${id}chart`, `${id}events`];
   return (
     <div className="metric-chart-container">
-      {showTitle && <h3>{title}</h3>}
+      {showTitle ? <h3 id={titleId}>{title}</h3> : <span id={titleId} hidden>{title}</span>}
       <div className="metric-chart-canvas-wrap">
-        <canvas ref={canvasRef} {...(!showTitle && { role: 'img', 'aria-label': `${title} chart` })} />
+        <canvas ref={canvasRef} {...(!showTitle && { role: 'img', 'aria-labelledby': `${titleId} ${chartId}` })} />
+        {!showTitle && <span id={chartId} hidden>chart</span>}
       </div>
+      {annotations && annotations.length > 0 && <span id={eventsId} hidden>recorded medication changes</span>}
       {annotations && annotations.length > 0 && (
-        <ol className="metric-chart-events" aria-label={`${title} recorded medication changes`}>
+        <ol className="metric-chart-events" aria-labelledby={`${titleId} ${eventsId}`}>
           {annotations.map(annotation => (
             <li key={annotation.id}>
               <button type="button" aria-pressed={annotation.id === selectedEventId}
@@ -259,64 +268,32 @@ export function MixedUnitsNote({ label, units }: { label: string; units: string[
   );
 }
 
-export function HistoryPanel({ initialMetric }: HistoryPanelProps) {
-  const [measurements, setMeasurements] = useState<ApiMeasurement[]>([]);
-  const [labVals, setLabVals] = useState<ApiLabValue[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [unitSystem] = useState<UnitSystem>(() => loadUnitPreference() ?? detectUnitSystem());
+/** What the page reads before every read is in, or after the vitals read failed. */
+const NOT_READY: Omit<Extract<HistoryRead, { phase: 'ready' }>, 'phase'> = {
+  measurements: [], labVals: [], medHistory: [], selectedMetrics: new Set(), selectedLabMetrics: new Set(),
+};
 
-  // Selected metrics (initialized after first fetch)
-  const [selectedMetrics, setSelectedMetrics] = useState<Set<string>>(new Set());
-  const [selectedLabMetrics, setSelectedLabMetrics] = useState<Set<string>>(new Set());
-  const [initialized, setInitialized] = useState(false);
-  const [medHistory, setMedHistory] = useState<ApiMedicationHistory[]>([]);
+export function HistoryPanel({ initialMetric }: HistoryPanelProps) {
+  // The three reads and the ticks taken once they are all in: one state (US-21 AC3b, AC3c).
+  const [read, send] = useReducer(transition, null, () =>
+    initialHistoryRead(initialMetric ?? new URLSearchParams(window.location.search).get('metric')));
+  const { measurements, labVals, medHistory, selectedMetrics, selectedLabMetrics } = read.phase === 'ready' ? read : NOT_READY;
+  const [unitSystem] = useState<UnitSystem>(() => loadUnitPreference() ?? detectUnitSystem());
   const [showMedAnnotations, setShowMedAnnotations] = useState(true);
 
   useEffect(() => {
     // The local store returns the complete history. There is no server page
     // to append, even when the record happens to contain exactly 50 rows.
-    loadAllHistory().then(rows => {
-      setMeasurements(rows);
-      setLoading(false);
-    });
-    loadLabValues().then(rows => { if (rows) setLabVals(rows); });
-    loadMedicationHistory().then(setMedHistory);
+    // A failed read ends the wait and claims nothing (US-21 AC3b); reported as the main form's first read is.
+    // A failed lab or medication read leaves its rows empty.
+    const report = (error: unknown) => { Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'load' } }); };
+    loadAllHistory().then(rows => send({ type: 'vitalsRead', rows }), error => { send({ type: 'vitalsFailed' }); report(error); });
+    loadLabValues().then(rows => send({ type: 'labsRead', rows: rows ?? [] }), error => { send({ type: 'labsRead', rows: [] }); report(error); });
+    loadMedicationHistory().then(rows => send({ type: 'medsRead', rows }), error => { send({ type: 'medsRead', rows: [] }); report(error); });
   }, []);
 
-  // Initialize selected metrics from URL param or default to all
-  useEffect(() => {
-    if (initialized || (measurements.length === 0 && labVals.length === 0)) return;
-    const params = new URLSearchParams(window.location.search);
-    const metricParam = initialMetric ?? params.get('metric');
-    const allTypes = [...new Set(measurements.map((m) => m.metricType))];
-
-    if (metricParam && allTypes.includes(metricParam)) {
-      setSelectedMetrics(new Set([metricParam]));
-    } else {
-      setSelectedMetrics(new Set(allTypes));
-    }
-
-    // Initialize lab value metrics — all selected by default
-    setSelectedLabMetrics(new Set(groupLabHistory(labVals).keys));
-
-    setInitialized(true);
-  }, [measurements, labVals, initialized, initialMetric]);
-
-  const toggleMetric = (metric: string) => {
-    setSelectedMetrics((prev) => {
-      const next = new Set(prev);
-      if (next.has(metric)) { next.delete(metric); } else { next.add(metric); }
-      return next;
-    });
-  };
-
-  const toggleLabMetric = (metric: string) => {
-    setSelectedLabMetrics((prev) => {
-      const next = new Set(prev);
-      if (next.has(metric)) { next.delete(metric); } else { next.add(metric); }
-      return next;
-    });
-  };
+  const toggleMetric = (metric: string) => send({ type: 'toggledMetric', metric });
+  const toggleLabMetric = (key: string) => send({ type: 'toggledLab', key });
 
   const annotationsByMetric = useMemo(
     () => showMedAnnotations ? medicationAnnotations(medHistory) : {},
@@ -371,9 +348,9 @@ export function HistoryPanel({ initialMetric }: HistoryPanelProps) {
     <div className="history-panel">
       <h2>Health History</h2>
 
-      {loading && measurements.length === 0 ? (
+      {read.phase === 'loading' ? (
         <p className="history-loading">Loading history...</p>
-      ) : metricTypes.length === 0 && labMetricNames.length === 0 ? (
+      ) : read.phase === 'failed' ? null : metricTypes.length === 0 && labMetricNames.length === 0 ? (
         <p className="history-empty">No measurements recorded yet.</p>
       ) : (
         <>
@@ -425,7 +402,7 @@ export function HistoryPanel({ initialMetric }: HistoryPanelProps) {
 
           {labMetricNames.length > 0 && (
             <>
-              <h2 className="history-section-title">Additional Lab Results</h2>
+              <h2 className="history-section-title">Additional Blood Tests</h2>
 
               <div className="metric-selector">
                 {labMetricNames.map((name) => (

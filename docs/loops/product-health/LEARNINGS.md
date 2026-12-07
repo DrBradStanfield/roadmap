@@ -5,14 +5,11 @@ how to improve it. Maintained by the weekly loop (see [LOOP.md](LOOP.md)) and by
 build sessions. Dated, tagged, newest at the bottom. Read before appending — no
 duplicates.
 
-- **2026-08-06 [usage]** First audit: a small, deeply engaged audience (23–69-min
-  sessions); blog→CTA→tool is the working funnel; the chatbot doubles as
-  customer support (~17% of queries). Detail: docs/usage-audit-2026-08.md.
+- **2026-08-06 [usage]** First audit (blog→CTA→tool funnel; chat doubles as support): docs/usage-audit-2026-08.md.
 - **2026-08-07 [bug-class]** The three defects found this week (eraseEpoch
   resurrection, reminder-optout revert, BP validation hole) share one shape:
   a mutation path that bypasses the established stamped/validated helper. When
   auditing, look for the sibling that doesn't use the shared helper.
-- **2026-08-07 [funnel]** Events live 08-06 (lab rows 08-07): earlier weeks are no-data, not zero.
 - **2026-08-10 [funnel]** A funnel event reading 0 can be dead instrumentation,
   not zero usage (`chat_opened`: unreachable emit site, then a second layer —
   side bundles with their own vite configs never define `VITE_SHOPIFY_SURFACE`,
@@ -24,7 +21,9 @@ duplicates.
 - **2026-08-10 [usage]** W32's "reminder_optin 0 ever = kill-signal" was wrong
   in a durable way: the zero measured REACH, not demand — default-on + the
   typed lane (08-13/14) brought 18 enrolments in a week. A zero on an
-  opt-in-shaped event indicts the surface before the feature.
+  opt-in-shaped event indicts the surface before the feature. Confirmed W46:
+  upload runs 31 from 9 visitors over 10-26..10-29 → 1/week, then 0 for 13 days (W47), after the US-62 redesign hid the button (deploys
+  10-31, 11-02, 11-06); per-day counts against deploy times proved it. W48: a visible "Upload labs" text button (US-73 AC14) brought 9 uploaders back in a week.
 - **2026-08-16 [tooling]** Sentry per-issue event COUNTS are not reproducible across pulls (86/24
   in W32, then 1/1 twice in W33; summed `stats` buckets read 0 for a real event). Trend on
   firstSeen/lastSeen and status; say so whenever a count drives a conclusion.
@@ -60,12 +59,10 @@ duplicates.
   end on their own; re-check shape every pull rather than carrying the gap.
 - **2026-08-16 [usage]** The typed reminder lane outdraws cloud (~10:1 all-time, W40). A partial
   first week fakes a "doubling": compare per-day rates across a series' first two weeks.
-- **2026-08-29 [tooling]** git approxidate parses `--since=8d` as "August 8"
-  (day-of-month), NOT "8 days ago" — so the charter's workflow-integrity
-  command over-scans mid-month and, in the first days of a month, resolves to
-  a FUTURE date and silently returns empty: a falsely-clean tripwire. Use
-  `--since="8 days ago"` or an explicit ISO date. (Adversarial-review catch,
-  W35; substance re-verified with explicit dates — the window was clean.)
+- **2026-08-29 [tooling]** git approxidate reads `--since=8d` as "the 8th of the month", not
+  "8 days ago": early in a month it is a FUTURE date and the workflow tripwire returns empty,
+  falsely clean. Use `--since="8 days ago"` or an ISO date; in a shallow clone, use the API (W35).
+  Confirmed W48: the cloud clone is shallow, so `git log -- <file>` names the graft commit (it put the mutation baseline at 11-25, not 10-30).
 - **2026-08-29 [usage]** The typed lane enrols already-overdue items, so real
   reminder sends happen any week (first 08-28); check live `reminder_optin_v2`
   schedules, never memory, before saying "nothing due". `reminder_sent`
@@ -84,12 +81,8 @@ duplicates.
   archaeology via the GitHub API (shallow session clones cannot see it).
   Restored + gated 2026-09-06: the HTML build now refuses a source that
   drops a published story or references an undefined one.
-- **2026-09-05 [usage]** First MCP-instrumented week (US-32/34/35 events live
-  09-02/09-04): treat the counts as Brad's verification traffic, not adoption
-  — `client` resolved to `other` on 45/50 tool calls because MCP Inspector /
-  Claude Code CLI sit outside the closed chatgpt/claude enum. Until the enum
-  widens and the ChatGPT app verdict lands, per-assistant adoption is
-  unreadable and any MCP trend line starts at W37, not W36.
+- **2026-09-05 [usage]** Connector counts are Brad's verification traffic until shown otherwise: every
+  row carries the server's one visitor id (W48), so people are uncountable. MCP trends start at W37.
 - **2026-09-19 [fleet]** The cloud fleet went silent 2026-09-11 → 09-16: no
   product-health or chat-health W37, no sentry-fix report between 09-10 and
   09-17, and sentry-fix's 09-17 report records five routines FAILED on
@@ -149,7 +142,8 @@ duplicates.
   `product_events` carry no referrer. The tempting correlate was false: the
   YouTube-bot's rise (37 → 86) came from a video first seen 09-23 (checkable via
   `router_context.videoId`). A referrer HOST on `results_viewed` (no path, no
-  query) is the missing instrument (W39 backlog #3).
+  query) is the missing instrument (W39 backlog #3). Cost it again W49: new visitors' first-step
+  share fell a third from 11-28 with no code cause, and mix vs defect stayed undecidable.
 - **2026-10-03 [usage]** The plan-ready email's button brings a guest's plan
   back only in the browser that made it, and mostly lands elsewhere: 14 of 17
   W40 clicks fired `email_landing_empty` within ~3.4 s (16 of 21 since 09-24);
@@ -167,12 +161,13 @@ duplicates.
   redesign dropped `guide_opened`'s `header` emit (40 → 9) and redefined `results_viewed` twice.
 - **2026-10-18 [feedback]** Replies to our emails are feedback the form search misses: W40's Drive
   complaint and W42's urine-creatinine defect both came that way. Search them every run.
-- **2026-10-18 [instrumentation]** `upload_started`/`upload_saved` fire once per TAB
-  (server-api.ts:164-171); only `upload_outcome` (live 10-13) counts runs. Unit refusals with no
-  nearby start/save are a tab's later runs (W41's "untraced path"); started vs saved hides those runs.
-- **2026-11-09 [instrumentation]** `upload_saved`'s `count` is the session's total since US-12 AC6c:
-  a retry after a partial save adds to what the first Save saved (documents by content hash, else file name).
-  Before, it was the last attempt's alone. The event still fires once per tab.
+- **2026-12-06 [instrumentation]** `onboarding_step` fires when a step is ANSWERED (useOnboarding.ts:193),
+  so `step=measurements` counts finished height/weight, not starts. Split tool openers into new
+  (first event that day) and returning before reading a share: almost all openers are new.
+- **2026-10-18 [instrumentation]** `upload_started`/`upload_saved` fire once per TAB; only
+  `upload_outcome` (live 10-13) counts runs, so started vs saved hides a tab's later runs. Since
+  US-12 AC6c (11-09) `upload_saved`'s `count` is the session's total, a retry included;
+  before, it was the last attempt's alone.
 - **2026-10-20 [instrumentation]** From the PR #197 deploy, `cloud_connect_*` events throttle once per
   TAB per PROVIDER (was per tab): a tab trying Dropbox then Drive now sends both starts. New
   `cloud_connect_cancelled` counts only the provider's Cancel/Deny (redirect path); browser Back and
@@ -189,6 +184,8 @@ duplicates.
   found"), and as root the US-31 AC8 unwritable-folder test passes its write, so Stryker's dry run
   aborts. Run it alone, as a non-root user, in a copy of the checkout; start it first (~1 h).
   W45: that user cannot read the proxy CA; copy it and pass the proxy env, or npm ci fails.
+  W49: a test that reads mutated source as text aborts the dry run (suggestions-order.test.ts after
+  the 12-04 split); exclude it in the copy, say so, and run in the background (~4.5 h).
 - **2026-10-31 [fleet]** A loop's ledger can silently skip a range: repo-health's had no rows from
   #263 on, so W44's pass logged 98 items at once and the median fell for a batch-merge reason.
   Check the last ledgered ref against the newest external item before computing a median.
@@ -196,3 +193,6 @@ duplicates.
   erase machine (fix 4 PR 2b-3): one count per erase, when the screen showing it commits. Fewer
   rows from that deploy (no count for an erase already shown, one overtaken, or a failed read) are
   the new rule, not a trend. Detail: US-34's usage-signal line.
+- **2026-11-22 [tooling]** A `chat_match_events` YouTube `commentId` seen more than once is the THREAD id:
+  each later row is a follow-up reply (`router_context.followUpCommentId` set), not a re-run or a
+  double post (W47: 22 of 22 ids; W46: 13 of 13, 3 with two follow-ups). Check that key before calling a repeat a duplicate.

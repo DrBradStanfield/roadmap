@@ -41,7 +41,9 @@ struct HealthSyncMemory {
     /// 2: results dated by `issued`, the MDRD eGFR and the import winning a conflict (US-72).
     /// 3: results contained in a DiagnosticReport (a US lab's panel), which every earlier
     /// build refused while still moving the anchor past them.
-    static let labResultsRulesVersion = 3
+    /// 4: a result HealthKit took out of a panel, id `DiagnosticReport/<report>#<result>`,
+    /// which every earlier build refused for its id (US-72 AC17).
+    static let labResultsRulesVersion = 4
 
     /// The rules version the lab results anchor was kept under; 0 before this was stored.
     var labResultsRules: Int {
@@ -54,6 +56,12 @@ struct HealthSyncMemory {
     var labResultsAsked: Date? {
         get { defaults.object(forKey: "appleHealth.labResultsAsked") as? Date }
         nonmutating set { defaults.set(newValue, forKey: "appleHealth.labResultsAsked") }
+    }
+
+    /// Lab results were skipped for a bad date and Settings has not yet shown it (US-72 AC18).
+    var labResultsUndated: Bool {
+        get { defaults.bool(forKey: "appleHealth.labResults.undated") }
+        nonmutating set { defaults.set(newValue, forKey: "appleHealth.labResults.undated") }
     }
 
     /// The record erase the sync last saw, with its source: one value, written in one step.

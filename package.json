@@ -5,8 +5,8 @@
   "scripts": {
     "build": "react-router build",
     "build:widget": "cd widget-src && npm run build",
-    "build:pages": "cd widget-src && vite build --config vite.config.standalone.ts && PAGES_BUILD=1 vite build --config vite.config.upload.ts --outDir dist-pages",
-    "build:shopify-prod": "cd widget-src && vite build --config vite.config.shopify-prod.ts && vite build --config vite.config.upload.ts --outDir ../extensions/health-tool-widget/assets",
+    "build:pages": "cd widget-src && vite build --config vite.config.standalone.ts",
+    "build:shopify-prod": "cd widget-src && vite build --config vite.config.shopify-prod.ts",
     "dev": "shopify app dev",
     "dev:widget": "cd widget-src && npm run dev",
     "dev:pages": "cd widget-src && vite --config vite.config.standalone.ts",
@@ -23,6 +23,7 @@
     "test": "npm run check:symlinks && npm run test:core && npm run test:server",
     "typecheck:server": "tsc --noEmit -p tsconfig.server.json",
     "typecheck:engine": "tsc --noEmit -p tsconfig.engine.json",
+    "typecheck:all": "tsc --noEmit -p widget-src/tsconfig.json && tsc --noEmit -p packages/health-core/tsconfig.json && npm run typecheck:server && npm run typecheck:engine",
     "test:all": "node scripts/test-all-locked.mjs",
     "test:core": "npm run test --workspace=@roadmap/health-core",
     "test:server": "vitest run app/lib",
@@ -39,10 +40,10 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
-    "@react-router/dev": "^7.18.4",
-    "@react-router/fs-routes": "^7.18.4",
-    "@react-router/node": "^7.18.4",
-    "@react-router/serve": "^7.18.4",
+    "@react-router/dev": "^7.18.5",
+    "@react-router/fs-routes": "^7.18.5",
+    "@react-router/node": "^7.18.5",
+    "@react-router/serve": "^7.18.5",
     "@sentry/node": "^10.76.2",
     "@sentry/react-router": "^10.76.2",
     "@shopify/app-bridge-react": "^4.2.13",
@@ -56,7 +57,7 @@
     "jszip": "^3.10.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router": "^7.18.4",
+    "react-router": "^7.18.5",
     "resend": "^6.34.1",
     "vite-tsconfig-paths": "^5.0.1",
     "zod": "^4.6.7"

@@ -25,14 +25,23 @@ final class PlanLayoutTests: XCTestCase {
         XCTAssertEqual(PlanText.workedOut(ms: 3), "Worked out on this iPhone in 3 ms.")
     }
 
+    /// US-25 AC30: the disclaimer's words, the web's, naming Dr Brad's views. A
+    /// LocalizedStringKey keeps its text in a `key` child.
+    @MainActor
+    func testTheDisclaimerIsTheApprovedSentence_US25_AC30() {
+        let key = Mirror(reflecting: PlanText.disclaimer).children.first { $0.label == "key" }?.value as? String
+        XCTAssertEqual(key, "**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. Suggestions are based on published guidelines and Dr Brad's views, and may not apply to your individual situation.")
+    }
+
     func testSampleRecordMatchesTheWebLayout() throws {
         let sections = try view().sections
         let layout = sections.map { section in (section.title, section.cards.map { $0.suggestions.map(\.id) }) }
 
         XCTAssertEqual(layout.map(\.0), ["Next Steps", "Foundation", "Skin Health", "Supplements"])
-        // US-07 AC11: the waist prompt leads Next Steps.
+        // US-07 AC11: the waist prompt leads Next Steps. US-07 AC28: BMI 25 to 29.9 with no waist shows the alcohol card.
         XCTAssertEqual(layout[0].1, [
             ["measure-waist"],
+            ["reduce-alcohol"],
             ["screening-colorectal", "screening-cervical"],
             ["weight-med-glp1", "med-ezetimibe"],
             ["bp-stage1"],
@@ -43,7 +52,7 @@ final class PlanLayoutTests: XCTestCase {
             ["exercise"],
             ["sleep"],
             ["screening-breast"],
-            ["hba1c-normal"],
+            // US-07 AC18 (Brad 2026-11-23): the sample's normal HbA1c gets no card.
         ])
     }
 
@@ -90,13 +99,20 @@ final class PlanLayoutTests: XCTestCase {
         XCTAssertEqual(EducationNote.text, "For education only, not medical advice. Talk to your doctor before you change anything about your health or medicines.")
     }
 
+    /// US-73 AC13 and US-52 AC6h (App Review 1.4.1): My health's line under its title and the chat
+    /// consent's first paragraph, each in one place. Shown on screen: ReviewPlacementUITests.
+    func testTheDoctorLinesAreTheDecidedSentences_US73_AC13_US52_AC6h() {
+        XCTAssertEqual(EducationNote.myHealth, "For education, not medical advice. Always talk to your doctor.")
+        XCTAssertEqual(EducationNote.chatConsent, "This app is educational and is not medical advice. Always discuss your health with your doctor.")
+    }
+
     /// US-25 AC22: the summary tiles reach the screen as the engine wrote them, the web's
     /// Quick Stats, each with its why. Their wording is pinned in ios/engine/stat-tiles.test.ts.
     func testSampleSummaryTilesAreTheEngines() throws {
         let tiles = try view(units: #"{"hba1c":"conventional"}"#).tiles
 
         XCTAssertEqual(tiles.map(\.key), ["bmi", "ibw", "protein", "ldl", "hba1c"])
-        XCTAssertEqual(tiles.map(\.label), ["BMI", "Ideal Body Weight", "Protein Target", "LDL Cholesterol", "HbA1c"])
+        XCTAssertEqual(tiles.map(\.label), ["BMI", "Ideal body weight", "Protein target", "LDL cholesterol", "HbA1c"], "the engine's labels, in sentence case (US-62 AC52)")
         XCTAssertNil(tiles[0].status, "BMI 25-29.9 with no waist has no label, as on the web")
         XCTAssertEqual(tiles[3].status?.label, "Borderline")
         XCTAssertEqual(tiles[3].status?.tone, "info")
@@ -142,7 +158,7 @@ final class PlanLayoutTests: XCTestCase {
 
         const realScreen = HealthEngine.screenJson;
         HealthEngine = Object.assign({}, HealthEngine, { screenJson: function (r, n, d, u) {
-          const screen = JSON.parse(realScreen(r, n, d, u)); screen.plan.tiles = [{ key: 7 }]; return JSON.stringify(screen);
+          const screen = JSON.parse(realScreen(r, n, d, u).value); screen.plan.tiles = [{ key: 7 }]; return { ok: true, value: JSON.stringify(screen) };
         } });
 
         """

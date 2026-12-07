@@ -15,6 +15,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { gisReady, GoogleDriveAdapter, isSyncPending, markSyncPending, preloadGis, SAVE_STATUS_EVENT, savePopupGrant, SYNC_PENDING_EVENT } from '../src/storage';
 import { currentRetryDue, currentSaveStatus } from '../src/lib/roadmap-data';
+import { deviceCopyReadable, driveRecordMissing, driveSignInNow } from '../src/storage/drive-reconnect-check';
 import type { SaveStatus } from '@roadmap/health-core/save-state';
 import { googleDriveConfig } from './google-config';
 import { adapterFor, connectRefusal, copySessionToDevice, flushBeforeExit, exitChoice, forgetBackend, liftLocalInto, rememberSignIn, storageState, type Backend } from './connect';
@@ -27,7 +28,7 @@ import { remindersSupported } from './reminders';
 import { openBackendPicker, openSignin, OPEN_PICKER_EVENT, PLAN_STORAGE_CTA, StorageSentence } from '../src/lib/storage-notice';
 import { healthWritesAllowed, onHealthWritesChange, ownLogOffHasBegun, safeGetItem, safeSetItem } from '../src/lib/storage';
 import { useIsMobile } from '../src/lib/useIsMobile';
-import { LOCAL_SAVE_EVENT, localSaveRefused } from '../src/storage/local-storage-adapter';
+import { FULL, LOCAL_SAVE_EVENT, localSaveRefused } from '../src/storage/local-storage-adapter';
 
 /** US-09 AC19: the picker was opened once in this browser (a side key, never the record). */
 const STORAGE_CTA_SEEN_KEY = 'hr_storage_cta_seen';
@@ -76,18 +77,30 @@ function useLocalSaveRefused(backend: Backend): boolean {
 }
 
 /** US-09 AC2i (lead C31): said while a device page's writes have stopped after another page's log-off.
- *  A cloud page's stop refuses only its device mirror, and its saves reach its cloud while its sign-in
- *  still holds, so it says nothing (lead C32). A page whose own log-off has begun reloads at once. */
+ *  A page whose own log-off has begun reloads at once. */
 const WRITES_STOPPED = 'This page has stopped saving. Reload it to carry on.';
+/** US-09 AC2i (lead C32; words Brad 2026-11-26): a cloud page's stop refuses only its device mirror, and
+ *  its saves reach its cloud while its sign-in holds, so it is said once a save fails. No reload is asked:
+ *  a reload opens this browser logged off, and the unsaved changes on this page are gone. */
+const CLOUD_STOPPED = 'This browser was logged off in another tab. Your latest changes show here but are not saved.';
 const writesStoppedHere = (): boolean => !healthWritesAllowed() && !ownLogOffHasBegun();
+
+/** What the save alert says: one state, read from the page (US-01 AC5, US-09 AC2i). */
+export type SaveAlert = 'none' | 'deviceRefused' | 'deviceStopped' | 'cloudStopped';
+export function saveAlert(backend: Backend, stopped: boolean, localRefused: boolean, status: SaveStatus): SaveAlert {
+  if (backend !== 'local') return stopped && (status === 'not-saved' || status === 'not-saved-on-device') ? 'cloudStopped' : 'none';
+  if (stopped) return 'deviceStopped';
+  return localRefused ? 'deviceRefused' : 'none';
+}
+const SAVE_ALERT_WORDS = { deviceRefused: LOCAL_SAVE_REFUSED, deviceStopped: WRITES_STOPPED, cloudStopped: CLOUD_STOPPED } as const;
 
 /** US-01 AC5: said while this device refuses the record's saves; US-09 AC2i: or will take none. Beside
  *  the storage button, and on a phone also atop My health and Chat, since the button sits in the Account tab (US-62 AC34). */
 export function LocalSaveAlert({ backend }: { backend: Backend }) {
   const localRefused = useLocalSaveRefused(backend);
   const stopped = useSyncExternalStore(onHealthWritesChange, writesStoppedHere, writesStoppedHere);
-  if (backend === 'local' && stopped) return <span className="hr-sync-error" role="alert">{WRITES_STOPPED}</span>;
-  return localRefused ? <span className="hr-sync-error" role="alert">{LOCAL_SAVE_REFUSED}</span> : null;
+  const alert = saveAlert(backend, stopped, localRefused, useSaveFacts(backend).status);
+  return alert === 'none' ? null : <span className="hr-sync-error" role="alert">{SAVE_ALERT_WORDS[alert]}</span>;
 }
 
 /** US-09 AC30: a connected record's save words (lead A1 step d, owner 2026-11-12),
@@ -106,7 +119,7 @@ const deviceHolds = ({ status, pendingSync }: SaveFacts): boolean =>
   pendingSync && status === 'not-saved-on-device';
 
 /** The page's one sign-in state (US-09 AC48), seeded at boot and raised when a sign-in ends. */
-const useSignIn = (): SignIn => useSyncExternalStore(subscribeSignIn, currentSignIn, currentSignIn);
+export const useSignIn = (): SignIn => useSyncExternalStore(subscribeSignIn, currentSignIn, currentSignIn);
 
 /** US-09 AC48: the bar's words for a Drive or Dropbox sign-in that ended. */
 const SIGN_IN_AGAIN = { 'google-drive': 'Sign in to Google again', dropbox: 'Sign in to Dropbox again' } as const;
@@ -131,6 +144,8 @@ function storageBarLabel(backend: Backend, lost: LostSignIn | undefined, facts: 
 
 /** US-09 AC30: said instead of starting a popup the browser would block. */
 export const GIS_LOADING = 'Google is loading. Tap again.';
+/** US-09 AC65 (words approved 2026-11-27): a reconnect whose sign-in cannot open this browser's record file. */
+const CANNOT_OPEN_RECORD = 'Google Drive did not connect: this sign-in cannot open the record saved in this browser. Nothing was sent. To keep working, choose Use this browser only.';
 
 /** US-09 AC13: the way back to a provider that could not be read this session,
  *  shared by the plan panel and the top bar so the two cannot drift. Drive
@@ -173,10 +188,26 @@ function useReconnect(lost?: LostSignIn) {
     // Still loading: a popup started now would outlast the click and be blocked.
     if (!gisReady()) { preloadGis(); setError(GIS_LOADING); return; }
     move({ type: 'reconnect' }, async ({ run, gen, navigating }) => {
+      // US-09 AC65: the stored sign-in this reconnect began under. If it changes during the popup or the
+      // record file lookup, the answer is set aside: nothing is kept and the page reloads onto what is stored.
+      const signIn = driveSignInNow();
+      const unchanged = () => driveSignInNow().key === signIn.key;
       const token = await new GoogleDriveAdapter(googleDriveConfig(), gen).acquireViaPopup()
-        .catch((error: unknown) => { if (isCurrentRun(run)) connectRefusal(error); throw error; });
+        .catch((error: unknown) => {
+          if (isCurrentRun(run) && !unchanged()) return null; // a refused answer is set aside too
+          if (isCurrentRun(run)) connectRefusal(error);
+          throw error;
+        });
       if (!isCurrentRun(run)) return; // a popup answer after the reconnect stopped saves nothing
-      if (rememberSignIn(savePopupGrant(token, gen), 'google-drive', gen)) {
+      const missing = !!token && !!signIn.fileId && unchanged() && await driveRecordMissing(token.accessToken, signIn.fileId);
+      if (!isCurrentRun(run)) return;
+      const current = unchanged();
+      if (current && missing) {
+        await copySessionToDevice('google-drive'); // this browser keeps the page's record; nothing is sent
+        if (!deviceCopyReadable()) throw new Error(FULL); // the way on named must find the record here
+        throw new Error(CANNOT_OPEN_RECORD);
+      }
+      if (token && current && rememberSignIn(savePopupGrant(token, gen), 'google-drive', gen)) {
         dispatch({ type: 'saved', run }); // from here it runs to the reload: Stop is gone
         markSyncPending();
         await flushBeforeExit();
@@ -212,7 +243,7 @@ export function StorageBar({ backend, problemsOnly = false }: { backend: Backend
           className="action-btn-small"
           aria-haspopup={reconnect ? undefined : 'dialog'}
           disabled={!!reconnect && !idle}
-          onClick={reconnect ? reconnectNow : () => openSignin('top_bar')}
+          onClick={reconnect ? reconnectNow : (e) => openSignin('top_bar', e)}
         >
           {reconnecting ? 'Reconnecting…' : label}
         </button>
@@ -233,7 +264,8 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
   /** The guest has their PDF (US-09 AC19): pulse the storage button until the picker first opens. */
   attention?: boolean;
 }) {
-  const [pickerOpen, setPickerOpen] = useState(false);
+  // Open, with the control that opened it (US-14 AC15), or closed.
+  const [picker, setPicker] = useState<{ opener: HTMLElement | null } | null>(null);
   // Unreadable storage counts as unseen, so the pulse lasts only this page's life.
   const [ctaSeen, setCtaSeen] = useState(() => storageCtaSeen || !!safeGetItem(STORAGE_CTA_SEEN_KEY));
   const signIn = useSignIn();
@@ -243,11 +275,11 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
 
   // Every route to the picker passes here, so any opening stops the pulse.
   useEffect(() => {
-    const open = () => {
+    const open = (e: Event) => {
       storageCtaSeen = true;
       safeSetItem(STORAGE_CTA_SEEN_KEY, '1');
       setCtaSeen(true);
-      setPickerOpen(true);
+      setPicker({ opener: (e as CustomEvent<HTMLElement | null>).detail ?? null });
     };
     window.addEventListener(OPEN_PICKER_EVENT, open);
     return () => window.removeEventListener(OPEN_PICKER_EVENT, open);
@@ -355,7 +387,7 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
       <div className="hr-sync hr-sync-local">
         <button
           className={`hr-sync-btn hr-sync-btn-full${attention && !ctaSeen ? ' hr-sync-btn-attention' : ''}`}
-          onClick={() => openSignin('plan_panel')}
+          onClick={(e) => openSignin('plan_panel', e)}
         >
           {PLAN_STORAGE_CTA}
         </button>
@@ -371,7 +403,7 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
       {/* An unreachable provider is still the CURRENT one: the picker must copy
           it down (and fail loudly if it cannot) before any switch, or the
           record is orphaned there (US-09 AC13). */}
-      {pickerOpen && <BackendPickerModal current={reconnect?.provider ?? backend} unreachable={!!reconnect} onClose={() => setPickerOpen(false)} />}
+      {picker && <BackendPickerModal opener={picker.opener} current={reconnect?.provider ?? backend} unreachable={!!reconnect} onClose={() => setPicker(null)} />}
     </>
   );
 }

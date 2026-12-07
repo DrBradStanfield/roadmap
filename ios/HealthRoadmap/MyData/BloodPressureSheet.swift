@@ -5,7 +5,8 @@ import SwiftUI
 /// A day that already holds one asks first; replacing it corrects the half that
 /// changed, the old row kept as entered in error. A replace names the rows the
 /// user saw, so one another device moved meanwhile is refused (Codex R1). The web twin is the BP cell of
-/// StartingInfoVitals.tsx, which commits the pair together.
+/// StartingInfoVitals.tsx, which commits the pair together. A typed systolic moves the focus to
+/// the diastolic by health-core's rule, as the web's boxes do (`SystolicAdvance`, US-02 AC12).
 struct BloodPressureSheet: View {
     let store: RecordStore
     /// Correcting a day's reading: the day is fixed and Save replaces it.
@@ -23,7 +24,22 @@ struct BloodPressureSheet: View {
     /// The save (US-25 AC21e): held while it lands and while the day's rows are read; asking
     /// holds the day's active rows the "replace it?" prompt is about.
     @State private var state: SheetSave.State<[String]> = .editing(message: nil)
+    /// The systolic's move to the diastolic (US-02 AC6, AC12).
+    @State private var advance: SystolicAdvance = .idle
     @FocusState private var focus: Field?
+
+    /// A correction opens on the saved pair, so one number changed is a reading to save; a new
+    /// reading opens empty (US-03 AC14, the web's AC13). The day is fixed while correcting, so a
+    /// typed number never sits beside another day's.
+    init(store: RecordStore, correcting: MetricHistory.Row? = nil, seen: RecordStore.Screen, saved: @escaping (RecordStore.ApplyResult) -> RecordStore.ApplyResult) {
+        self.store = store
+        self.correcting = correcting
+        self.seen = seen
+        self.saved = saved
+        let start = Self.start(correcting)
+        _systolic = State(initialValue: start.systolic)
+        _diastolic = State(initialValue: start.diastolic)
+    }
 
     var body: some View {
         NavigationStack {
@@ -58,9 +74,11 @@ struct BloodPressureSheet: View {
             .confirmationDialog("This day already has a blood pressure", isPresented: Binding(get: { state.held != nil }, set: { if !$0 { SheetSave.send(&state, .declined) } }), titleVisibility: .visible, presenting: state.held) { held in
                 Button("Replace it") { save(.confirmed(held), replace: true, seen: held) }
             } message: { _ in
-                Text("The old value stays in your record, marked as entered in error.")
+                Text("The old value stays in your record, kept as a mistake.")
             }
             .onAppear { focus = .systolic }
+            .onChange(of: systolic) { step(.typed(systolic: systolic, diastolic: diastolic)) }
+            .task(id: advance) { await run(advance) }
         }
         .interactiveDismissDisabled(state.busy)
         .pinsRecord()
@@ -81,10 +99,44 @@ struct BloodPressureSheet: View {
         }
     }
 
-    /// Both typed numbers, read by the web's rule, or nil until both are.
-    private var pair: (systolic: Double, diastolic: Double)? {
-        guard let s = TypedNumber.read(systolic), let d = TypedNumber.read(diastolic) else { return nil }
+    private var pair: (systolic: Double, diastolic: Double)? { Self.pair(systolic: systolic, diastolic: diastolic, opened: correcting) }
+
+    /// The boxes as the sheet opens: the saved pair when correcting, else empty.
+    static func start(_ correcting: MetricHistory.Row?) -> (systolic: String, diastolic: String) {
+        (correcting?.systolic ?? "", correcting?.diastolic ?? "")
+    }
+
+    /// Both numbers, or nil until both read: Save waits for it. A box still showing the reading
+    /// `opened` printed sends that half as stored, so 128.4 shown as "128" is never rewritten as 128
+    /// (the web's `sameAsSaved`, US-03 AC14); any other text is read by the web's rule.
+    static func pair(systolic: String, diastolic: String, opened: MetricHistory.Row? = nil) -> (systolic: Double, diastolic: Double)? {
+        func half(_ text: String, shown: String?, stored: Double?) -> Double? {
+            if let stored, text == shown { return stored }
+            return TypedNumber.read(text)
+        }
+        guard let s = half(systolic, shown: opened?.systolic, stored: opened?.systolicValue),
+              let d = half(diastolic, shown: opened?.diastolic, stored: opened?.diastolicValue) else { return nil }
         return (s, d)
+    }
+
+    private func step(_ event: SystolicAdvance.Event) {
+        let next = SystolicAdvance.transition(advance, event)
+        advance = next.state
+        if next.moves { focus = .diastolic }
+    }
+
+    /// What the advance state asks for: the engine's word, or the pause. A newer state cancels it;
+    /// a cancelled sleep returns at once, so the check keeps a retyped "65" from ending its new pause early.
+    private func run(_ state: SystolicAdvance) async {
+        switch state {
+        case .idle: return
+        case .asking(let s, let d):
+            let word = try? await store.engine.bpSysAdvance(systolic: s, diastolic: d)
+            if !Task.isCancelled { step(.judged(systolic: s, diastolic: d, word: word)) }
+        case .pausing(let s):
+            try? await Task.sleep(for: SystolicAdvance.pause)
+            if !Task.isCancelled { step(.pauseEnded(systolic: s, focused: focus == .systolic)) }
+        }
     }
 
     /// A save closes the sheet.

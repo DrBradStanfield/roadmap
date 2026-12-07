@@ -8,12 +8,14 @@ import { CHAT_MODEL, ROUTER_MODEL as PRODUCTION_ROUTER_MODEL, getArg as getArgOf
 import { loadBlogArticle, loadMatchedContent } from '../app/lib/matched-content';
 import { routerView, routerIndexBlock, ROUTER_SUMMARY_MAX_CHARS } from '../app/lib/router-view';
 import type { BlogIndexEntry } from '../app/lib/blog-index.server';
-import { loadSurfaces, youtubeTurn } from './chatbot-surfaces';
-import { chatToolsFor } from '../packages/health-core/src/run-roadmap';
+import { loadSurfaces, surfaceOf, youtubeTurn } from './chatbot-surfaces';
+import { chatToolsFor } from '../packages/health-core/src/chat-tools';
 import { estimateRunCost } from './harness-answers';
+import { positiveInt } from './search-knowledge';
 import { EMPTY_CHAT_CONTEXT, buildSystemBlocks, resolveChatContext } from '../app/lib/chat.server';
 import { healthInputSchema } from '../packages/health-core/src/validation';
 import { PRODUCTS_BLOCK_FILES } from '../app/lib/chat-products-block';
+import { flagError } from './harness-flags';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,14 +30,24 @@ if (path.resolve(process.cwd()) !== REPO_ROOT) { console.error(`Run from the rep
 const args = process.argv.slice(2);
 
 const getArg = (flag: string, defaultValue: string) => getArgOf(args, flag, defaultValue);
+// A count flag given is digits only, 1 or more and a safe integer (search_knowledge's rule and message),
+// or the run exits before any API call (US-15 AC24c). An empty or missing value is refused, not defaulted.
+const countArg = (flag: string, defaultValue: string) => {
+  try {
+    return positiveInt(flag, args.includes(flag) ? args[args.indexOf(flag) + 1] : defaultValue);
+  } catch (error) {
+    console.error(`Error: ${(error as Error).message}`);
+    process.exit(1);
+  }
+};
 
-export const runs = Math.max(1, parseInt(getArg('--runs', '3'), 10));
+export const runs = countArg('--runs', '3');
 export const varianceThreshold = parseFloat(getArg('--variance-threshold', '0.05'));
 // Default concurrency 1: the 80K-token index counts toward ITPM on cold cache.
 // Five concurrent cold requests each recreate the cache = 400K tokens/min, blows
 // the Tier 1 50K ITPM limit. Post-warmup, cache reads consume ITPM at a reduced
 // rate, so --concurrency 3 is usually safe; bump manually if runs feel slow.
-export const concurrency = Math.max(1, parseInt(getArg('--concurrency', '1'), 10));
+export const concurrency = countArg('--concurrency', '1');
 export const verbose = args.includes('--verbose');
 const categoryFilter = args.includes('--category') ? getArg('--category', '') : null;
 const sourceFilter = args.includes('--source') ? getArg('--source', '') : null;
@@ -46,9 +58,13 @@ const sourceFilter = args.includes('--source') ? getArg('--source', '') : null;
 export const fixedHandlesOnly = args.includes('--fixed-handles-only');
 const includePending = args.includes('--include-pending');
 export const answerCheckMode = args.includes('--answer-check') || fixedHandlesOnly;
-export const answerCheckRuns = Math.max(1, parseInt(getArg('--answer-check-runs', String(runs)), 10));
+export const answerCheckRuns = countArg('--answer-check-runs', String(runs));
 // --estimate: price the run and exit before any API call (Brad 2026-11-10).
 const estimateOnly = args.includes('--estimate');
+
+// A word the harness does not read, or a filter or --index with no value, stops the run here (US-15 AC24d).
+const badArgs = flagError(args);
+if (badArgs) { console.error(`Error: ${badArgs}`); process.exit(1); }
 
 // Prefer ANTHROPIC_TEST_API_KEY if set — keeps harness spend isolated from
 // production billing. Falls back to ANTHROPIC_API_KEY for backward compatibility.
@@ -130,7 +146,7 @@ export function repairHandle(h: string): string {
 
 export const ROUTER_INDEX_BLOCK = routerIndexBlock(BLOG_INDEX, SUMMARY_CAP);
 
-// {{ENTRY_COUNT}} substitution must mirror chat-router.server.ts getRouterPrompt().
+// {{ENTRY_COUNT}} substitution must mirror `transition` in app/lib/chat-system-prompt.server.ts.
 // Without it the harness would send the literal placeholder to the model and
 // stop being a faithful test of production.
 export const ROUTER_PROMPT = fs
@@ -154,6 +170,7 @@ export interface TestQuery {
   must_match?: string[];       // regexes the answer must each match (see the header)
   must_not_match?: string[];   // regexes the answer must not match (see the header)
   max_length_chars?: number;   // answer must be at most this many characters
+  max_words?: number;          // answer must be at most this many words, URLs left out (see the header)
   answer_handles?: string[];   // fixed-handle answer check, no `expected` (see the header)
   surface?: 'doctor' | 'brand' | 'youtube'; // answer check adds that surface's posture block (see the header)
   saved_chat?: 'none' | 'question-rows' | 'transcript' | 'discord' | 'youtube'; // and its SAVED-CHAT block (see the header)
@@ -200,11 +217,6 @@ export const { postures: POSTURES, videos: YOUTUBE_VIDEOS, savedChats: SAVED_CHA
 const CONTEXT_KEYS = new Set([...Object.keys(healthInputSchema.shape), 'unitSystem', 'medications', 'screenings', 'measurementHistory']);
 export const USER_CONTEXTS = new Map<TestQuery, string>();
 for (const q of ALL_QUERIES.filter(q => q.user_context !== undefined)) {
-  // Production always sends a posture with the user's data; without one the answer is not production's.
-  if (q.surface === undefined) {
-    console.error(`user_context needs a surface on: ${q.query}`);
-    process.exit(1);
-  }
   // As /api/chat. Only an explicit {} may resolve to the empty context, and only a payload
   // declared expect_no_plan to a context with no cards.
   const ctx = resolveChatContext(q.user_context);
@@ -265,7 +277,7 @@ if (suite.length === 0) {
 /** Under --answer-check, a case whose answer is also scored (when its routing passes). */
 export function hasAnswerCheck(q: TestQuery): boolean {
   return answerCheckMode && !!(q.must_mention?.length || q.must_not_mention?.length || q.must_not_claim?.length || q.must_match?.length
-    || q.must_not_match?.length || typeof q.max_length_chars === 'number' || q.expect_roadmap_run !== undefined || q.expect_profile_edit);
+    || q.must_not_match?.length || typeof q.max_length_chars === 'number' || typeof q.max_words === 'number' || q.expect_roadmap_run !== undefined || q.expect_profile_edit);
 }
 
 /** One answer call's system, messages and tools from these handles: what checkAnswer sends and --estimate prices. */
@@ -277,7 +289,7 @@ export function answerRequest(q: TestQuery, handles: string[]) {
   // widget's user data does (runPipeline); a fixture with no user_context gets production's empty context.
   const platformContext = youtube ? youtube.platformContext : USER_CONTEXTS.get(q) ?? EMPTY_CHAT_CONTEXT.userContextJson;
   const system = buildSystemBlocks(platformContext,
-    { surfaceContext: q.surface && POSTURES.get(q.surface), savedChat: SAVED_CHATS.get(q) ?? '', blogArticles: matchedContent || null });
+    { surfaceContext: POSTURES.get(surfaceOf(q)), savedChat: SAVED_CHATS.get(q) ?? '', blogArticles: matchedContent || null });
   const messages = youtube ? youtube.messages : [...q.history ?? [], { role: 'user' as const, content: q.query }];
   // As production: the tools change what the model writes. The YouTube bot has none (US-15 AC19).
   return { system, messages, tools: video ? undefined : chatToolsFor(messages) };
@@ -286,18 +298,18 @@ export function answerRequest(q: TestQuery, handles: string[]) {
 if (estimateOnly) {
   // Routed cases are priced as if routing passes and loads their expected handles. Each call's cached prefix is
   // its tools plus the cache_control blocks; each tool shape is its own cache entry (US-15 AC24b).
-  const answerCalls = suite.filter(hasAnswerCheck).flatMap(q => {
+  // One entry per case with its run count, not one per call, so any safe --answer-check-runs prices (US-15 AC24c).
+  const answerCalls = suite.filter(hasAnswerCheck).map(q => {
     const { system, messages, tools } = answerRequest(q, Array.isArray(q.expected) ? q.expected : q.answer_handles!);
     const size = (cached: boolean) => system.reduce((n, b) => n + (!!b.cache_control === cached ? b.text.length : 0), 0);
-    const call = { cacheKey: JSON.stringify(tools?.map(t => t.name) ?? []), cachedChars: JSON.stringify(tools ?? []).length + size(true),
-      chars: size(false) + JSON.stringify(messages).length };
-    return Array(answerCheckRuns).fill(call);
+    return { cacheKey: JSON.stringify(tools?.map(t => t.name) ?? []), cachedChars: JSON.stringify(tools ?? []).length + size(true),
+      chars: size(false) + JSON.stringify(messages).length, runs: answerCheckRuns };
   });
   const routerCalls = filtered.length ? filtered.length * runs + 1 : 0;
   const cost = estimateRunCost({ routerCalls, routerPromptChars: ROUTER_PROMPT.length + ROUTER_INDEX_BLOCK.length, answerCalls, concurrency });
   // Brad approves a paid run on the "up to" figure (US-15 AC24b).
   const both = (k: keyof typeof cost.upper) =>
     `expected $${cost.expected[k].toFixed(2)} with prompt caching, up to $${cost.upper[k].toFixed(2)} if the cache never hits`;
-  console.log(`ESTIMATE router calls=${routerCalls} ${both('router')}; answer calls=${answerCalls.length} ${both('answer')}; total ${both('total')}. No API call made.`);
+  console.log(`ESTIMATE router calls=${routerCalls} ${both('router')}; answer calls=${answerCalls.length * answerCheckRuns} ${both('answer')}; total ${both('total')}. No API call made.`);
   process.exit(0);
 }

@@ -23,9 +23,13 @@ function rootRegexes(roots: string[]): RegExp[] {
   });
 }
 
+// The knowledge-base raw roots (Brad 2026-09-29; supplements added later; moved to Dropbox 2026-11-18). They lived in
+// tools/codex-review-includes.json until the Codex wrapper was retired (2026-11-30).
 function defaultRawRoots(): string[] {
-  const j = JSON.parse(readFileSync(new URL("./codex-review-includes.json", import.meta.url), "utf8")) as { roots: string[] };
-  return j.roots.filter((r) => r.includes("knowledge-map-raw"));
+  return [
+    "~/Library/CloudStorage/Dropbox/YouTube/multivitamin & others/claude_business/knowledge-map-raw/refresh-*/",
+    "~/Library/CloudStorage/Dropbox/YouTube/multivitamin & others/claude_business/knowledge-map-raw/supplements/",
+  ];
 }
 
 export interface RawSet {

@@ -26,7 +26,7 @@ const MCP_SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json';
 const CATEGORIES = ['Productivity', 'Creativity', 'Developer Tools', 'Business & Operations', 'Data & Analytics',
   'Communication', 'Education & Research', 'Security', 'Finance', 'Healthcare', 'Travel', 'Entertainment', 'Other'];
 // The tool names the server publishes, read from the one list they live in.
-const TOOL_NAMES = [...fs.readFileSync(path.join(HERE, '../../packages/health-core/src/product-events.ts'), 'utf8')
+const TOOL_NAMES = [...fs.readFileSync(path.join(HERE, '../../packages/health-core/src/mcp-vocab.ts'), 'utf8')
   .match(/MCP_TOOL_NAMES = \[([^\]]*)\]/)[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
 
 const errors = [];

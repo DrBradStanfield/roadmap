@@ -2,12 +2,12 @@ import type { HealthInputs } from '@roadmap/health-core/types';
 import { type ApiMeasurement, type ApiMedication, type ApiScreening, mergeLongitudinalInputs, PREFILL_FIELDS } from '@roadmap/health-core/mappings';
 import { type ChatContextPayload, chatContextOf } from '@roadmap/health-core/chat-context';
 import { type LabEgfr, withLabEgfr, labEgfrFrom } from '@roadmap/health-core/plan';
-import { type UnitSystem, detectUnitSystem } from '@roadmap/health-core/units';
+import { type UnitSystem } from '@roadmap/health-core/units';
+import { detectUnitSystem } from '@roadmap/health-core/units-locale';
 import { sanitizeInputs } from '@roadmap/health-core/validation';
 import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { isComparator } from '@roadmap/health-core/lab-limits';
 import { isClinicalDay } from '@roadmap/health-core/measurement-history';
-import type { ApiReminderPreference } from './api-types';
 import { randomId } from './random-id';
 
 /** The mirror: HealthTool's copy of the saved record, which the chatbot embed
@@ -135,7 +135,6 @@ interface StoredData {
   previousMeasurements?: ApiMeasurement[];
   medications?: ApiMedication[];
   screenings?: ApiScreening[];
-  reminderPreferences?: ApiReminderPreference[];
   /** The saved lab eGFR candidate (US-07 AC7): the other chats hold no lab rows. */
   labEgfr?: LabEgfr | null;
   /** The newest usable saved PSA (US-06 AC14): the newest row per metric may be one the plan cannot use.
@@ -149,7 +148,6 @@ export interface LoadedData {
   previousMeasurements: ApiMeasurement[];
   medications: ApiMedication[];
   screenings: ApiScreening[];
-  reminderPreferences: ApiReminderPreference[];
   labEgfr: LabEgfr | null;
   psa: MirrorPsa | null;
 }
@@ -161,9 +159,9 @@ type MirrorPsa = ApiMeasurement & { raisedBefore?: true };
  * metric, the medications and screenings on record, and the saved lab eGFR
  * (labEgfrOf over the record's lab rows). Tells the page.
  */
-export function saveToLocalStorage(inputs: Partial<HealthInputs>, previousMeasurements?: ApiMeasurement[], medications?: ApiMedication[], screenings?: ApiScreening[], reminderPreferences?: ApiReminderPreference[], labEgfr?: LabEgfr | null, psa?: MirrorPsa | null): void {
+export function saveToLocalStorage(inputs: Partial<HealthInputs>, previousMeasurements?: ApiMeasurement[], medications?: ApiMedication[], screenings?: ApiScreening[], labEgfr?: LabEgfr | null, psa?: MirrorPsa | null): void {
   // After log-off the mirror stays gone: a cloud tab's later saves end here
-  // (patchMirror too) and would put the health copy back (US-09 AC2e).
+  // (writeMirror too) and would put the health copy back (US-09 AC2e).
   if (!healthWritesAllowed()) return;
   try {
     const data: StoredData = {
@@ -171,7 +169,6 @@ export function saveToLocalStorage(inputs: Partial<HealthInputs>, previousMeasur
       previousMeasurements,
       medications,
       screenings,
-      reminderPreferences,
       // A lab eGFR printed as a limit keeps its limit and drops the plan's
       // representative, which an older embed would read as exact (US-12 AC20).
       labEgfr: labEgfr?.labEgfrLimit ? { labEgfrDate: labEgfr.labEgfrDate, labEgfrLimit: labEgfr.labEgfrLimit } : labEgfr,
@@ -183,23 +180,6 @@ export function saveToLocalStorage(inputs: Partial<HealthInputs>, previousMeasur
   } catch (error) {
     console.warn('Failed to save to localStorage:', error);
   }
-}
-
-/**
- * Replace one part of the mirror (the saved profile, the medications or the
- * screenings) and keep the rest, so no saver can write form inputs into it.
- */
-export function patchMirror(patch: { profile?: Partial<HealthInputs> } & Partial<Pick<LoadedData, 'medications' | 'screenings' | 'labEgfr'>>): void {
-  const cached = loadFromLocalStorage();
-  saveToLocalStorage(
-    patch.profile ?? cached?.inputs ?? {},
-    cached?.previousMeasurements ?? [],
-    patch.medications ?? cached?.medications ?? [],
-    patch.screenings ?? cached?.screenings ?? [],
-    cached?.reminderPreferences ?? [],
-    patch.labEgfr !== undefined ? patch.labEgfr : cached?.labEgfr ?? null,
-    cached?.psa ?? null,
-  );
 }
 
 /**
@@ -241,7 +221,6 @@ export function loadFromLocalStorage(): LoadedData | null {
         .map(m => ({ ...m, value: Number(m.value) })),
       medications: data.medications ?? [],
       screenings: data.screenings ?? [],
-      reminderPreferences: data.reminderPreferences ?? [],
       labEgfr: lab.labEgfrDate === undefined ? null
         : limit ? labEgfrFrom(limit.bound, lab.labEgfrDate, limit.comparator)
         : lab.labEgfr !== undefined ? labEgfrFrom(lab.labEgfr, lab.labEgfrDate) : null,
@@ -284,6 +263,8 @@ export const BT_TIMELINE_DRAFT_KEY = 'health_roadmap_bt_timeline_draft';
 export const VITALS_DRAFT_KEY = 'health_roadmap_vitals_draft';
 /** The Lp(a) rows the user kept as saved when asked (US-05 AC3, lpa-unit.ts). */
 export const LPA_CHECK_KEPT_KEY = 'health_roadmap_lpa_check_kept';
+/** US-09 AC67: followed by the provider; holds the UTC day of the last cloud id count. Log-off removes them. */
+export const IDENTITY_DAY_KEY = 'hr_cloud_identity_day_';
 
 /**
  * Remove the stored document blobs, both matrices' unsaved drafts and the
@@ -368,8 +349,9 @@ export function safeGetItem(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 
-export function safeSetItem(key: string, value: string): void {
-  try { localStorage.setItem(key, value); } catch {}
+/** True when the write was taken; callers that need no answer ignore it. */
+export function safeSetItem(key: string, value: string): boolean {
+  try { localStorage.setItem(key, value); return true; } catch { return false; }
 }
 
 export function safeRemoveItem(key: string): void {
@@ -424,28 +406,39 @@ export function newLogOffId(): void {
  *  chosen provider as plain text, only while `gen` is this device's current
  *  log-off id (US-09 AC45). True when it was written. */
 export function setSignIn(key: string, value: object | string, gen: LogOffId): boolean {
-  if (ownLogOffBegun || gen !== logOffId()) return false;
+  return writeSignIn(key, value, gen) === 'saved';
+}
+/** How a sign-in write ended; `storage-full` when the browser refused it as full (US-09 AC71). */
+export type SignInWrite = 'saved' | 'refused' | 'storage-full';
+/** As setSignIn, naming a write the browser refused as full (US-09 AC71, AC72). */
+export function writeSignIn(key: string, value: object | string, gen: LogOffId): SignInWrite {
+  if (ownLogOffBegun || gen !== logOffId()) return 'refused';
   try {
     localStorage.setItem(key, signInText(value, gen));
-    return true;
-  } catch {
-    return false;
+    return 'saved';
+  } catch (error) {
+    return storageFull(error) ? 'storage-full' : 'refused';
   }
+}
+/** The browser named a refused write a full store; any other refusal, blocked storage among them, did not. */
+export function storageFull(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'QuotaExceededError';
 }
 const signInText = (value: object | string, gen: LogOffId): string =>
   (typeof value === 'string' ? value : JSON.stringify({ ...value, gen }));
 
 /** Save a sign-in kept in several entries, in order. When one is not saved,
  *  those this call saved are removed, each only while it still holds what this
- *  call wrote, so no partial sign-in is left. True when all were saved. */
-export function setSignIns(entries: Record<string, object>, gen: LogOffId): boolean {
+ *  call wrote, so no partial sign-in is left. 'saved' when all were saved. */
+export function setSignIns(entries: Record<string, object>, gen: LogOffId): SignInWrite {
   const saved: string[] = [];
   for (const [key, value] of Object.entries(entries)) {
-    if (setSignIn(key, value, gen)) { saved.push(key); continue; }
+    const write = writeSignIn(key, value, gen);
+    if (write === 'saved') { saved.push(key); continue; }
     for (const done of saved) if (safeGetItem(done) === signInText(entries[done], gen)) safeRemoveItem(done);
-    return false;
+    return write;
   }
-  return true;
+  return 'saved';
 }
 
 /** The id an entry was saved under; one with none was saved before the first log-off. */

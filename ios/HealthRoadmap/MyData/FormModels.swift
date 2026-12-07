@@ -1,7 +1,7 @@
 import Foundation
 
 /// The medication and screening questions, as the engine describes them
-/// (US-25 AC8). Each one is health-core's `input-form.ts`, the web form's own,
+/// (US-25 AC8). Each one is health-core's (`medication-form.ts`, `input-form.ts`), the web form's own,
 /// so the words, options and hints are never typed in Swift. The app renders
 /// a section, sends back the answer, and the engine decides what is written.
 struct FormSection: Decodable, Identifiable, Equatable {
@@ -34,7 +34,7 @@ enum FormField: Decodable, Identifiable, Equatable {
     /// A month, YYYY-MM, past or future; never before `min` when set (US-07 AC1j: colorectal's follow-up date).
     case month(key: String, label: String, value: String, future: Bool, min: String?)
     case number(key: String, label: String, hint: String?, value: String)
-    /// A dated value kept as a measurement (PSA).
+    /// A dated value kept as a core lab value (PSA).
     case measurement(metric: String, label: String, hint: String?)
 
     var id: String {
@@ -109,6 +109,9 @@ struct SupplementsView: Decodable, Equatable {
     let choices: [Choice]
     /// The dose units a row offers.
     let units: [String]
+    /// Names whose add would change nothing, each an active supplement's (health-core takenSupplementNames,
+    /// US-06 AC29): the add sheet hides Add for them. Nil from an engine before it: Add shows as before.
+    var takenNames: [String]?
 }
 
 /// The months a screening date may name, YYYY-MM, oldest first.
@@ -146,6 +149,10 @@ struct MetricHistory: Decodable, Equatable {
         /// line (US-12 AC20a, #922); nil for an exact half, or from an older engine.
         var systolicLimit: String? = nil
         var diastolicLimit: String? = nil
+        /// A blood pressure's halves as stored, unrounded ("128" may be 128.4), which a correction
+        /// sends for a half left as shown (US-03 AC14); nil for a missing half, or from an older engine.
+        var systolicValue: Double? = nil
+        var diastolicValue: Double? = nil
         /// A blood pressure's active row ids, sent back with a replace (AC17).
         var pairIds: [String]? = nil
         /// A lab result printed as a limit (US-12 AC20): its bound in the page's unit, where the
@@ -175,6 +182,8 @@ struct MetricHistory: Decodable, Equatable {
     /// The eGFR series only: the day and source ("lab" or "calculated") of the eGFR the plan
     /// uses now, a lab limit included; nil when the plan has none, or from an older engine.
     var plan: PlanEgfr? = nil
+    /// The waist-to-height series only: its row's trend, oldest first, in the web's window (US-62 AC43).
+    var trend: [Double]? = nil
 
     struct PlanEgfr: Decodable, Equatable {
         let day: String

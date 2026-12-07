@@ -8,17 +8,18 @@
  * checks Shopify's signature on THIS request (forwarded as signed), the
  * one-time token, every eligibility rule and its own limits, then makes one
  * Appstle call and reads it back. This route only checks the app-proxy
- * signature, that a customer is logged in, the JSON shape, and a per-customer
+ * signature, that a customer is signed in, the JSON shape, and a per-customer
  * rate limit. A JSON content type is required, so another site cannot send a
  * confirm from a plain form; and the token only ever appears in the chat's own
  * response, which another site cannot read.
  */
 import { type ActionFunctionArgs } from 'react-router';
-import * as z from '../../packages/health-core/src/zod';
+import * as z from '../../packages/health-core/src/zod-classic';
 import { authenticate } from '../shopify.server';
 import { getCustomerId } from '../lib/route-helpers.server';
 import { BODY_TOO_LARGE, parseSimpleRequestJson } from '../lib/local-first-route.server';
 import { createRateLimiter } from '../lib/rate-limiter';
+import type { PlainKey } from '../lib/ip-key.server';
 import { recordServerEvent } from '../lib/product-events.server';
 import {
   subscriptionActionsEnabled,
@@ -28,7 +29,7 @@ import {
 } from '../lib/subscription-gateway.server';
 
 // The gateway has the real limits (3 changes a day); this only stops a loop hammering it.
-const checkRateLimit = createRateLimiter(10, 60 * 60_000, 10 * 60_000, { name: 'subscription actions per customer' });
+const checkRateLimit = createRateLimiter<PlainKey>(10, 60 * 60_000, 10 * 60_000, { name: 'subscription actions per customer' });
 
 const bodySchema = z.object({
   token: z.string().min(20).max(1300),

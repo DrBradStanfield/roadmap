@@ -10,13 +10,14 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act } from 'react';
-import { renderHook } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import { buildChatContextJson, type ChatContextPayload } from '@roadmap/health-core/chat-context';
 import type { ApiMeasurement, ApiMedication, ApiScreening } from '@roadmap/health-core/mappings';
 import {
-  clearLocalStorage, loadFromLocalStorage, loadGuestInputs, patchMirror, saveToLocalStorage, saveUnitPreference,
+  clearLocalStorage, loadFromLocalStorage, loadGuestInputs, saveToLocalStorage, saveUnitPreference,
   MIRROR_CHANGED_EVENT, MIRROR_KEY,
 } from './lib/storage';
+import { writeMirror } from './lib/chat-mirror';
 import { sendMessage } from './lib/chat-api';
 import { useChatState } from './hooks/useChatState';
 
@@ -58,6 +59,8 @@ async function mountEntry(rootId: string, entry: () => Promise<unknown>) {
   root.id = rootId;
   document.body.appendChild(root);
   await act(async () => { await entry(); });
+  // The bundle's entry loads the chat's code at once on a page with the panel (US-15 AC98).
+  if (rootId === 'health-chatbot-embed-root') await waitFor(() => expect(captured.embed).toBeDefined(), { timeout: 20_000 });
 }
 
 beforeEach(() => {
@@ -115,7 +118,7 @@ describe('US-15 AC10: the chat reads the inputs the plan reads', () => {
 
   it('US-15 AC10: the chatbot embed sends the saved values and is not muted for a returning user', async () => {
     seedReturningUser();
-    await mountEntry('health-chatbot-embed-root', () => import('./chatbot-embed'));
+    await mountEntry('health-chatbot-embed-root', () => import('./chat-loader'));
     expect(captured.embed?.muted).toBe(false);
     expect(contextNow(captured.embed?.guestInputs)).toMatchObject({ weightKg: 82, ldlC: 3.1 });
   });
@@ -124,7 +127,7 @@ describe('US-15 AC10: the chat reads the inputs the plan reads', () => {
   // the widget's chat, waits for all four answers: height, weight, sex, birth.
   it('US-15 AC10: the chatbot embed stays muted for a user whose only saved values are blood tests, until the weight is saved', async () => {
     saveToLocalStorage(PROFILE, [row('ldl', 3.1)], [], []);
-    await mountEntry('health-chatbot-embed-root', () => import('./chatbot-embed'));
+    await mountEntry('health-chatbot-embed-root', () => import('./chat-loader'));
     expect(captured.embed?.muted).toBe(true);
     act(() => saveToLocalStorage(PROFILE, [row('ldl', 3.1), row('weight', 82)], [], []));
     expect(captured.embed?.muted).toBe(false);
@@ -132,14 +135,14 @@ describe('US-15 AC10: the chat reads the inputs the plan reads', () => {
 
   it('US-15 AC10 (US-62 AC13): the chatbot embed stays muted until the birth month and year are saved', async () => {
     saveToLocalStorage({ heightCm: 178, sex: 'male' }, [row('weight', 82)], [], []);
-    await mountEntry('health-chatbot-embed-root', () => import('./chatbot-embed'));
+    await mountEntry('health-chatbot-embed-root', () => import('./chat-loader'));
     expect(captured.embed?.muted).toBe(true);
     act(() => saveToLocalStorage({ heightCm: 178, sex: 'male', birthYear: 1970, birthMonth: 5 }, [row('weight', 82)], [], []));
     expect(captured.embed?.muted).toBe(false);
   });
 
   it('US-15 AC10: the chatbot embed sends the values saved after the page loaded', async () => {
-    await mountEntry('health-chatbot-embed-root', () => import('./chatbot-embed'));
+    await mountEntry('health-chatbot-embed-root', () => import('./chat-loader'));
     seedReturningUser(); // the widget on the same page saves after the embed mounted
     expect(contextNow(captured.embed?.guestInputs)).toMatchObject({ weightKg: 82, ldlC: 3.1 });
   });
@@ -150,20 +153,22 @@ describe('US-15 AC10: the chat reads the inputs the plan reads', () => {
     context = { weightKg: 82, unitSystem: 'si', medications: [], screenings: [] };
     act(() => result.current.actions.handleInputChange('What does my weight mean?'));
     await act(async () => { await result.current.actions.handleSend(); });
-    expect(vi.mocked(sendMessage)).toHaveBeenCalledWith('What does my weight mean?', null, context, [], expect.any(Function), false);
+    expect(vi.mocked(sendMessage)).toHaveBeenCalledWith('What does my weight mean?', null, context, [], expect.any(Function), false, expect.stringMatching(/^assistant-/), expect.any(Function), null);
   });
 
   it('US-15 AC10: the blog chat bubble sends the saved values', async () => {
     seedReturningUser();
-    await mountEntry('health-chat-root', () => import('./site-chat'));
+    await mountEntry('health-chat-root', () => import('./chat-loader'));
     await act(async () => { (document.querySelector('.chat-fab') as HTMLButtonElement).click(); });
+    await waitFor(() => expect(captured.section).toBeDefined(), { timeout: 20_000 }); // the chat's code loads on the press (US-15 AC98)
     expect(contextNow(captured.section?.guestInputs)).toMatchObject({ weightKg: 82, ldlC: 3.1 });
   });
 
   it('US-15 AC10: the blog chat bubble sends the values saved after the page loaded', async () => {
-    await mountEntry('health-chat-root', () => import('./site-chat'));
+    await mountEntry('health-chat-root', () => import('./chat-loader'));
     seedReturningUser(); // another tab saves after the bubble mounted
     await act(async () => { (document.querySelector('.chat-fab') as HTMLButtonElement).click(); });
+    await waitFor(() => expect(captured.section).toBeDefined(), { timeout: 20_000 }); // the chat's code loads on the press (US-15 AC98)
     expect(contextNow(captured.section?.guestInputs)).toMatchObject({ weightKg: 82, ldlC: 3.1 });
   });
 });
@@ -179,25 +184,26 @@ describe('US-15 AC10: the mirror has one meaning and one signal', () => {
     window.addEventListener(MIRROR_CHANGED_EVENT, seen);
     try {
       saveToLocalStorage(PROFILE, SAVED, [], []);
-      patchMirror({ medications: [STATIN] });
+      writeMirror({ medications: [STATIN] });
       expect(seen).toHaveBeenCalledTimes(2);
     } finally {
       window.removeEventListener(MIRROR_CHANGED_EVENT, seen);
     }
   });
 
-  it('US-15 AC10: a medication or screening write replaces its own list and keeps the saved profile and values', () => {
+  // The values and their derived fields come from the store at each write (US-34 AC11, lib/chat-mirror.test.ts).
+  it('US-15 AC10: a medication or screening write replaces its own list and keeps the saved profile', () => {
     seedReturningUser();
-    patchMirror({ medications: [STATIN] });
-    patchMirror({ screenings: [COLONOSCOPY] });
+    writeMirror({ medications: [STATIN] });
+    writeMirror({ screenings: [COLONOSCOPY] });
     expect(loadFromLocalStorage()).toMatchObject({
-      inputs: PROFILE, previousMeasurements: SAVED, medications: [STATIN], screenings: [COLONOSCOPY],
+      inputs: PROFILE, medications: [STATIN], screenings: [COLONOSCOPY],
     });
   });
 
   it('US-11: an erase tells an embed on the page, which mutes', async () => {
     seedReturningUser();
-    await mountEntry('health-chatbot-embed-root', () => import('./chatbot-embed'));
+    await mountEntry('health-chatbot-embed-root', () => import('./chat-loader'));
     expect(captured.embed?.muted).toBe(false);
     act(() => clearLocalStorage());
     expect(captured.embed?.muted).toBe(true);
@@ -227,7 +233,7 @@ describe('US-15 AC10: the mirror has one meaning and one signal', () => {
   });
 
   it('US-15 AC10: the chatbot embed hears another tab write the mirror, and no other key', async () => {
-    await mountEntry('health-chatbot-embed-root', () => import('./chatbot-embed'));
+    await mountEntry('health-chatbot-embed-root', () => import('./chat-loader'));
     expect(captured.embed?.muted).toBe(true);
     // Another tab saved: the value lands, then the browser tells this tab.
     localStorage.setItem(MIRROR_KEY, JSON.stringify({ inputs: PROFILE, previousMeasurements: SAVED }));
@@ -241,7 +247,7 @@ describe('US-15 AC10: the mirror has one meaning and one signal', () => {
 describe('US-07 AC7: every chat reads the saved lab eGFR the plan reads', () => {
   const LAB = { labEgfr: 40, labEgfrDate: '2026-09-01' };
   /** Ruth-shaped: a misread creatinine (a urine ratio) saved on the lab eGFR's day. */
-  const seedRuth = () => saveToLocalStorage(PROFILE, [...SAVED, row('creatinine', 15)], [], [], undefined, LAB);
+  const seedRuth = () => saveToLocalStorage(PROFILE, [...SAVED, row('creatinine', 15)], [], [], LAB);
   const eGFR = (payload: ChatContextPayload | null) => JSON.parse(buildChatContextJson(payload!)!).derivedValues.eGFR;
 
   it('US-07 AC7: loadGuestInputs reads the lab eGFR on the creatinine\'s day', () => {
@@ -251,27 +257,29 @@ describe('US-07 AC7: every chat reads the saved lab eGFR the plan reads', () => 
   });
 
   it('US-07 AC7: a saved creatinine from a later day outdates the lab eGFR', () => {
-    saveToLocalStorage(PROFILE, [...SAVED, row('creatinine', 80)], [], [], undefined, { labEgfr: 40, labEgfrDate: '2026-07-01' });
+    saveToLocalStorage(PROFILE, [...SAVED, row('creatinine', 80)], [], [], { labEgfr: 40, labEgfrDate: '2026-07-01' });
     expect(loadGuestInputs()).not.toHaveProperty('labEgfr');
     expect(eGFR(loadGuestInputs())).toBeGreaterThan(80);
   });
 
   it('US-07 AC7: the chatbot embed and the blog chat bubble send the lab eGFR', async () => {
     seedRuth();
-    await mountEntry('health-chatbot-embed-root', () => import('./chatbot-embed'));
+    await mountEntry('health-chatbot-embed-root', () => import('./chat-loader'));
     expect(eGFR(contextNow(captured.embed?.guestInputs) as ChatContextPayload)).toBe(40);
-    await mountEntry('health-chat-root', () => import('./site-chat'));
+    vi.resetModules(); // a later bubble root, as a page whose entry runs again finds it
+    await mountEntry('health-chat-root', () => import('./chat-loader'));
     await act(async () => { (document.querySelector('.chat-fab') as HTMLButtonElement).click(); });
+    await waitFor(() => expect(captured.section).toBeDefined(), { timeout: 20_000 }); // the chat's code loads on the press (US-15 AC98)
     expect(eGFR(contextNow(captured.section?.guestInputs) as ChatContextPayload)).toBe(40);
   });
 
-  it('US-07 AC7: the mirror keeps the lab eGFR through a patch, and drops one the schema refuses', () => {
+  // Every write works the lab eGFR out again from the store's lab rows (US-34 AC11, lib/chat-mirror.test.ts).
+  it('US-07 AC7: the mirror keeps the lab eGFR, and drops one the schema refuses', () => {
     seedRuth();
-    patchMirror({ medications: [] });
     expect(loadFromLocalStorage()?.labEgfr).toEqual(LAB);
-    saveToLocalStorage(PROFILE, SAVED, [], [], undefined, { labEgfr: 5000, labEgfrDate: '2026-09-01' });
+    saveToLocalStorage(PROFILE, SAVED, [], [], { labEgfr:5000, labEgfrDate: '2026-09-01' });
     expect(loadFromLocalStorage()?.labEgfr).toBeNull();
-    saveToLocalStorage(PROFILE, SAVED, [], [], undefined, { labEgfr: 40, labEgfrDate: 'soon' });
+    saveToLocalStorage(PROFILE, SAVED, [], [], { labEgfr:40, labEgfrDate: 'soon' });
     expect(loadFromLocalStorage()?.labEgfr).toBeNull();
   });
 });

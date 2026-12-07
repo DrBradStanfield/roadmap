@@ -2,7 +2,7 @@
  * The one screening-rules table (audit A2-1). The rules lived in five copies; each
  * PR moves one copy onto this table, with screening-rules.golden.test.ts proving
  * nothing changed. F, S and R read it (steps 3 to 5), M too (step 6), and Q's ScreeningQuestions
- * through screeningForm (step 7); BoneDensity's DEXA questions still restate F's field gates.
+ * and BoneDensity through screeningForm (step 7).
  *   S  plan cards     suggestions.ts (cancer screening and DEXA)
  *   F  form data      input-form.ts screeningForm, screeningWrites
  *   Q  web JSX        ScreeningQuestions.tsx, BoneDensity.tsx
@@ -11,8 +11,7 @@
  *
  * Rows are pure, JSON-serializable data: no functions. What a row names but cannot
  * hold as data lives once in SCREENING_REFS below: a gate that is not an age or a
- * sex (`extraGates`), and age-dependent prose (breastByAge, prostateByAge, the
- * 40-44 breast start card), which a row names with a `ref`.
+ * sex (`extraGates`), and age-dependent prose (notes, start cards), which a row names with a `ref`.
  * Rules that are logic, not data, stay as named branches in code: the lung
  * follow-up past 80 or below 20 pack-years, the raised-PSA card and its "up to
  * date" suppression, the DEXA result branches, and the endometrial bleeding card.
@@ -26,8 +25,7 @@
  * "Data present, so ask" (lungGroupShown and lungScreeningAsked show a lung
  * question past 80 or below 20 pack-years once it has an answer) stays lung's own
  * named branch in input-form.ts: as one rule for every row it would open colorectal
- * past 75, which the golden forbids. The cancer section's own gate is a named
- * carve-out too, CANCER_SECTION_MIN_AGE below.
+ * past 75, which the golden forbids.
  *
  * The three-file check, by row (evidenceKey -> roadmap_text.html section):
  *   colorectal  screening-colorectal  #cancer-screening, "Colorectal Cancer"
@@ -53,8 +51,8 @@ export type ScreeningId = 'colorectal' | 'breast' | 'cervical' | 'lung' | 'prost
 export type AgeRange = readonly [min: number, max?: number];
 export type Ages = AgeRange | { readonly female: AgeRange; readonly male: AgeRange };
 
-/** A follow-up's name and what the abnormal result means, as the follow-up card says them. */
-export interface Followup { readonly name: string; readonly abnormalMeans: string }
+/** A follow-up's name and what the abnormal result means, as the follow-up card says them; `opening` replaces the card's first sentence. */
+export interface Followup { readonly name: string; readonly abnormalMeans: string; readonly opening?: string }
 
 interface Option { readonly value: string; readonly label: string }
 /** A choice option (a method). `months` is its screening interval. */
@@ -107,7 +105,7 @@ interface RuleBase {
   readonly evidenceKey: string;
   readonly notes: readonly Note[];
   readonly cards: {
-    readonly start: CardText | { readonly ref: 'breastStart' | 'colorectalStart' };
+    readonly start: CardText | { readonly ref: 'breastStart' | 'colorectalStart' | 'prostateStart' | 'dexaStart' };
     readonly overdue?: CardText;
     readonly upToDate?: CardText;
   };
@@ -156,7 +154,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     reminder: { category: 'screening_colorectal', label: 'Colorectal screening' },
     evidenceKey: 'screening-colorectal',
     notes: [
-      { below: 45, text: 'Starting at 35 is Dr Brad\'s recommendation, because colorectal cancer has become more common in younger adults. The official guideline (American Cancer Society) starts screening at 45 for people at average risk. Discuss timing with your doctor.' },
+      { below: 45, text: 'The American Cancer Society starts screening at 45 for people at average risk. Starting at 35 is Dr Brad\'s recommendation, because colorectal cancer has become more common in younger adults. Discuss timing with your doctor.' },
       { above: 75, text: 'Screening is individualized at your age. Discuss with your doctor whether continued screening is appropriate.' },
     ],
     cards: {
@@ -244,7 +242,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     evidenceKey: 'screening-prostate',
     notes: [{ ref: 'prostateByAge' }],
     cards: {
-      start: { title: 'Discuss prostate cancer screening', description: 'PSA testing is an option after an informed discussion with your doctor. Benefits and risks vary by individual.' },
+      start: { ref: 'prostateStart' },
       overdue: { title: 'PSA test overdue', description: 'Your next PSA test was due {due}. Please schedule your test.' },
       upToDate: { title: 'PSA test up to date', description: 'Next PSA test due {due}.' },
     },
@@ -266,7 +264,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
   },
   {
     id: 'dexa', section: 'bone-density', followupBy: 'result', title: '',
-    cardAges: { female: [50], male: [70] }, askAges: { female: [50], male: [70] }, groupAges: { female: [50], male: [70] },
+    cardAges: { female: [50], male: [60] }, askAges: { female: [50], male: [60] }, groupAges: { female: [50], male: [60] },
     uploadMinAge: 50,
     choice: { key: 'dexa_screening', options: [
       { value: 'dexa_scan', label: 'Had a DEXA scan', months: 24 },
@@ -277,7 +275,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
       { value: 'normal', label: 'Normal', months: 60 },
       { value: 'osteopenia', label: 'Osteopenia', months: 24 },
       { value: 'osteoporosis', label: 'Osteoporosis', postMonths: 12,
-        followup: { name: 'treatment review', abnormalMeans: 'osteoporosis diagnosed — treatment and monitoring required' } },
+        followup: { name: 'treatment review', abnormalMeans: 'recorded result of osteoporosis', opening: 'You recorded a result of osteoporosis, which is usually treated and monitored.' } },
       { value: 'awaiting', label: 'Awaiting results' },
     ] },
     followupIgnoresUpperAge: false,
@@ -285,7 +283,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     evidenceKey: 'screening-dexa',
     notes: [],
     cards: {
-      start: { title: 'Consider a DEXA bone density scan', description: 'A DEXA scan measures bone mineral density and can detect osteoporosis before a fracture occurs. Discuss with your doctor.' },
+      start: { ref: 'dexaStart' },
       overdue: { title: 'Bone density scan overdue', description: 'Your next DEXA scan was due {due}. Please schedule your scan.' },
       upToDate: { title: 'Bone density scan up to date', description: 'Next DEXA scan due around {due}.' },
     },
@@ -307,7 +305,8 @@ export const COLORECTAL_COLONOSCOPY_FROM = 55;
 export const SCREENING_REFS: { readonly [K in GateName]: (s: ScreeningInputs) => boolean }
   & { readonly [K in NoteRef]: (age: number) => string }
   & { readonly breastStart: (age: number) => CardText & { readonly priority: 'attention' | 'info' } }
-  & { readonly colorectalStart: (age: number) => CardText }
+  & { readonly [K in 'colorectalStart' | 'prostateStart']: (age: number) => CardText }
+  & { readonly dexaStart: (age: number, sex: string | undefined) => CardText }
   & { readonly colorectalStatus: (card: CardText, age: number, method: string | undefined, result?: string) => CardText } = {
   lungSmoker: (s) => s.lungSmokingHistory === 'former_smoker' || s.lungSmokingHistory === 'current_smoker',
   lungPackYears: (s) => s.lungPackYears !== undefined && s.lungPackYears >= LUNG_PACK_YEARS,
@@ -316,9 +315,10 @@ export const SCREENING_REFS: { readonly [K in GateName]: (s: ScreeningInputs) =>
     : age < BREAST_ANNUAL_OR_BIENNIAL_FROM
       ? 'Annual mammograms are recommended at your age (45–54).'
       : 'Annual or biennial mammograms are recommended at your age (55+).',
-  prostateByAge: (age) => age < 50
-    ? 'Screening typically starts at 50, but consider at 45 if you are at higher risk (African American or family history).'
+  prostateByAge: (age) => age < 50 ? 'Screening usually starts at 50. The American Cancer Society recommends starting at 45 for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor.'
     : 'PSA testing is an option after an informed discussion with your doctor.',
+  prostateStart: (age) => ({ title: 'Discuss prostate cancer screening', description: age < 50 ? 'Prostate screening usually starts at 50. The American Cancer Society recommends starting at 45 for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor.'
+    : 'PSA testing is an option after an informed discussion with your doctor. Benefits and risks vary by individual.' }),
   breastStart: (age) => ({
     title: 'Start breast cancer screening',
     priority: age >= BREAST_RECOMMENDED_FROM ? 'attention' : 'info',
@@ -329,11 +329,16 @@ export const SCREENING_REFS: { readonly [K in GateName]: (s: ScreeningInputs) =>
   colorectalStart: (age) => ({
     title: 'Start colorectal cancer screening',
     description: age < COLORECTAL_GUIDELINE_FROM
-      ? 'Dr Brad recommends starting colorectal screening at 35, because colorectal cancer has become more common in younger adults. The official guideline (American Cancer Society) starts at 45. Dr Brad suggests a FIT test every year until 55, then a colonoscopy every 10 years. Discuss with your doctor.'
+      ? 'The American Cancer Society starts colorectal screening at 45. Dr Brad recommends starting at 35, because colorectal cancer has become more common in younger adults. He suggests a FIT test every year until 55, then a colonoscopy every 10 years. Discuss with your doctor.'
       : age < COLORECTAL_COLONOSCOPY_FROM
         ? 'Colorectal screening is recommended. Dr Brad suggests a FIT test every year until 55, then a colonoscopy every 10 years. The American Cancer Society treats these and other tests as equal options. Discuss with your doctor.'
         : 'Colorectal screening is recommended. From 55, Dr Brad suggests a colonoscopy every 10 years. A FIT test every year is also a good option (American Cancer Society). Discuss with your doctor.',
   }),
+  /** DEXA (D5, US-07 AC22): women from 50 and men from 60 is Dr Brad's; guidelines start at 65 (USPSTF 2025) and 70 (BHOF 2022). */
+  dexaStart: (age, sex) => ({ title: 'Consider a DEXA bone density scan', description: age < (sex === 'male' ? 70 : 65)
+    ? 'Dr Brad recommends a DEXA scan for all women from 50 and all men from 60. This is earlier than official guidelines, which recommend it for women from 65 and men from 70, or earlier with risk factors such as a previous fracture, smoking or certain medicines. A DEXA scan measures bone density and can find osteoporosis before a fracture. Discuss with your doctor.'
+    : sex === 'male' ? 'A DEXA scan measures bone density and can find osteoporosis before a fracture occurs. The Bone Health and Osteoporosis Foundation recommends it at your age. Discuss with your doctor.'
+    : 'A DEXA scan measures bone density and can find osteoporosis before a fracture occurs. Guidelines recommend it at your age. Discuss with your doctor.' }),
   /** The routine up-to-date and overdue cards (never the follow-up's): yearly FIT from 55 adds the colonoscopy line,
    *  never after an abnormal result (Brad 2026-11-12). */
   colorectalStatus: (card, age, method, result) => method === 'fit_annual' && age >= COLORECTAL_COLONOSCOPY_FROM
@@ -341,12 +346,6 @@ export const SCREENING_REFS: { readonly [K in GateName]: (s: ScreeningInputs) =>
     ? { ...card, description: `${card.description} From 55, Dr Brad suggests moving to a colonoscopy every 10 years. A yearly FIT test is also a good option (American Cancer Society). Discuss with your doctor.` }
     : card,
 };
-
-/** The cancer section opens from 35 for anyone, with no upper bound (input-form.ts
- *  anyScreeningEligible). The union of groupAges cannot build it: colorectal's group stops
- *  at 85, so past 85 with no sex the section shows its intro and no group. Today's behaviour,
- *  kept by name. */
-export const CANCER_SECTION_MIN_AGE = 35;
 
 /** The row with this id. */
 export const ruleOf = (id: ScreeningId): ScreeningRule => SCREENING_RULES.find((r) => r.id === id)!;
@@ -358,6 +357,19 @@ export function inAges(ages: Ages, age: number, sex: string | undefined, ignoreU
   if (!range) return false;
   const [min, max] = range;
   return age >= min && (ignoreUpper || max === undefined || age <= max);
+}
+
+type BirthYearMonth = { birthYear?: number; birthMonth?: number };
+
+/** The age every screening gate reads (US-23 AC6b, AC6c): the plan's cards and the reminders (cardAges),
+ *  the questions (askAges, groupAges, through their callers) and the upload gate (uploadMinAge). Whole
+ *  years at the UTC month, so one record at one instant gets one answer in every zone. A missing
+ *  birth month is January. The age the plan shows (calculateAge) keeps the local month. With no
+ *  birth year, `given`: a caller that passes the age itself (generateSuggestions with results only). */
+export function screeningAge(born: BirthYearMonth, now: Date): number | undefined;
+export function screeningAge(born: BirthYearMonth, now: Date, given: number): number;
+export function screeningAge({ birthYear, birthMonth }: BirthYearMonth, now: Date, given?: number): number | undefined {
+  return birthYear ? now.getUTCFullYear() - birthYear - (now.getUTCMonth() + 1 < (birthMonth ?? 1) ? 1 : 0) : given;
 }
 
 /** Whether a row's ages, with the row's own sex, take this person. */
@@ -444,9 +456,11 @@ export function postFollowupIntervals(rules: readonly ScreeningRule[] = SCREENIN
   return Object.fromEntries(rules.flatMap(followups).map(([key, f]) => [key, f.postMonths]));
 }
 
+/** A follow-up card's words: its name, what the result means, and an `opening` that replaces its first sentence. */
+export interface FollowupInfo { followupName: string; abnormalMeans: string; opening?: string }
 /** SCREENING_FOLLOWUP_INFO, keyed `${id}_${method}`, in row order. */
-export function screeningFollowupInfo(rules: readonly ScreeningRule[] = SCREENING_RULES): Record<string, { followupName: string; abnormalMeans: string }> {
-  return Object.fromEntries(rules.flatMap(followups).map(([key, f]) => [key, { followupName: f.followup.name, abnormalMeans: f.followup.abnormalMeans }]));
+export function screeningFollowupInfo(rules: readonly ScreeningRule[] = SCREENING_RULES): Record<string, FollowupInfo> {
+  return Object.fromEntries(rules.flatMap(followups).map(([key, f]) => [key, { followupName: f.followup.name, abnormalMeans: f.followup.abnormalMeans, ...(f.followup.opening ? { opening: f.followup.opening } : {}) }]));
 }
 
 /** SCREENING_MIN_AGE: the rows with an upload gate. */

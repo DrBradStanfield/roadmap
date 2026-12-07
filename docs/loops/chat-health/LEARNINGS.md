@@ -13,7 +13,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   ~150 chars optimal; blanket rewrites regress, targeted fixes
   win; uniform style). Detail the charter omits: stripping the boilerplate from
   ALL 709 pathways scored the same 96.3%, and truncating a 269-char body-derived
-  summary at 150 beats purpose-writing 150 chars (pruned 2026-10-03).
+  summary at 150 beats purpose-writing 150 chars (pruned 2026-10-03). W46, Sonnet 5.5 router: 36
+  mixed summary changes (21 masters, 8 re-sourced, 7 guides) tied the old ones, 298/322 each on a paired arm.
 - **2026-08-07 [retrieval]** The router systematically emits `guideline-diet`
   for the handle `diet` — concatenating the bracketed TYPE label onto handles
   that are single generic words. The allowlist silently dropped these, so
@@ -27,11 +28,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   scoped narrowly to read-back and correction; interpretation ("is my Lp(a) a
   concern?") deliberately still routes, because that is exactly the question
   the reference content exists to answer.
-- **2026-08-07 [latency]** Docs claimed a 250–400 ms router; 200 rows measured median
-  1,615 ms, p90 3,063 ms. Measure; never trust a pre-launch estimate.
-- **2026-08-07 [loop]** Corroboration count is not evidence: a stale estimate
-  in four places outvoted the measured figure in two. One number repeated four
-  times can be one mistake propagated; prefer one measurement to citations.
+- **2026-08-07 [loop]** Corroboration count is not evidence: a stale estimate in four places outvoted
+  the measured figure in two (a "250–400 ms" router measured 1,615 ms). Prefer one measurement.
 - **2026-08-07 [loop]** Four separate production/harness divergences were found
   in one day: the harness didn't truncate summaries, didn't substitute
   `{{ENTRY_COUNT}}`, kept its own copy of the valid classifier labels, and kept
@@ -60,8 +58,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   from web ones: the bot pre-loads the video's companion blog into the reply
   context (`findBlogByVideoId`), so an empty router result on an on-topic
   comment is usually CORRECT — the router's only job there is cross-content.
-  But `routeQuery`/`classifyMessage` get the bare comment with no video
-  context, so oblique comments ("could it cause blindness?") are unroutable.
+  The router gets no video context (a follow-up gets its parent comment from 11-25,
+  H415), so oblique comments ("could it cause blindness?") are unroutable.
   Categorise YT empties against the companion blog before calling them misses.
   On YouTube a GREETING or (from 10-29, US-15 AC41) SPAM label means NO reply
   (`SILENT_ON_YOUTUBE`), and the classifier labels many
@@ -71,20 +69,21 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   14, three replies); SPAM label from 10-29T22:01Z (AC41). Check commit times
   before reading a label count: W44's book-promo trio came 10 h before it. From
   11-02 a company speaking as itself is SPAM too. W45: empties tripled (19 → 55) when
-  the per-video cap rose 10 → 30 at an unchanged 24% YouTube empty rate: read the rate.
+  the per-video cap rose 10 → 30 at an unchanged 24% YouTube empty rate: read the rate. Dedupe YouTube turns on `followUpCommentId || commentId`: `commentId` is the thread's (W47: 22 false repeats).
 - **2026-08-10 [retrieval]** Term presence in the visible summary is necessary
   but NOT sufficient: before any summary edit, check what the router picked
   INSTEAD. On the Haiku router, steals (a theme neighbour beating the named
   entry) were immune to summary edits from both sides, and one summary line
-  could flip distant fixtures — attribute those only with paired full-suite
-  arms. A known-fail that passes after an index change is not fixed until a
-  pinned-index arm agrees. **W40, Sonnet 5.5 router (v2, 09-29): PCSK9,
+  could flip distant fixtures: attribute those only with paired full-suite arms. W49, Haiku 5.5:
+  two one-line edits each cost 2–3 distant fixtures 4/4 vs 0/4 over interleaved category arms, while
+  Sonnet rose (2026-W49.md); one Haiku arm cannot tell that from noise. A known-fail that passes
+  after an index change is not fixed until a pinned-index arm agrees. **W40, Sonnet 5.5 router (v2, 09-29): PCSK9,
   ApoB derivation, liver hypodensities, statin-cognition, tirzepatide
   company, natto and K2 disagreement pass on both full arms.** Still failing:
   Lp(a)-diet on one arm (never stolen), D3-in-product ∅ on both, a
   child-anxiety population hit on one, own-data asks ∅ 6/6. Model, rule 7,
   12 fixtures and the harness changed together: not attributable.
-  W42: index growth makes fixtures stale. 40 refresh entries won 4 fixtures
+  W42: index growth makes fixtures stale (W46: cancer-screening took a FIT ask and 2 sex-bleeding symptoms). 40 refresh entries won 4 fixtures
   whose `expected` predates them (anxiety, GORD, dysphagia); an arm on the
   pre-change index (`git show 2abe071^:docs/blog/index.json`) attributes it.
   History: [notes/router-steals-and-shapes-2026.md](notes/router-steals-and-shapes-2026.md).
@@ -112,7 +111,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   can't fail writes, so health-core's US-31 AC8 (`file-adapter.test.ts`)
   fails in this env on a CLEAN tree — verify on clean tree before blaming
   your changes. Same class: `npm install` here strips `"dev": true` flags in
-  package-lock.json (npm-version artifact) — revert it, don't commit it.
+  package-lock.json (npm-version artifact) — revert it, don't commit it. No node_modules (W49):
+  ONE worker installs before any other starts; two parallel `npm ci` runs broke each other.
 - **2026-09-05 [content]** The YouTube bot persists its skip decision as a
   literal `SKIP_NO_REPLY` 1-word assistant row (W36 3, W37 20/45, W39 8/41) —
   exclude them from reply-length stats or the median reads low (W37: 66 words
@@ -134,9 +134,9 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   the Haiku one it replaced: W40 v2 median 2,234 ms, p90 3,469 ms (n=24) vs
   v1 1,225 / 1,666 ms (n=19); v2 cache misses median 2,826 ms vs hits 1,340.
   The harness reads p50 ~1,260 ms on a warm cache, so harness latency
-  understates production. W41 (v1 retired, n=39 all v2): median 1,627 ms,
-  p90 2,989 ms: W40's v2 slowness did not repeat, but v2 stays slower than
-  v1 was (W40 v1 1,225 / 1,666). Never act on one week.
+  understates production. W41 (all v2, n=39): median 1,627, p90 2,989 ms. W48: YouTube
+  back on Haiku 5.5 from 11-26 (AC78; first Haiku reply row 09:08Z; no per-row router model) ran
+  median 617 ms (n=31) vs 1,637 on Sonnet, hit 35% vs 67%: own cache. Never act on one week.
 - **2026-09-19 [loop]** Production brownout signature (09-11 04:45–06:18Z):
   5 router timeouts at 11,006–11,013 ms — the router's 5 s call + 1 s backoff
   + 5 s retry (`callAnthropicWithUsage(body, 5_000)`, `RETRY_MAX_ATTEMPTS`
@@ -150,17 +150,14 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   They collapse the all-rows median to 134.5 ms: report latency and cache hit on
   non-error rows. YouTube retries each failed comment every tick (64 → 209 rows).
 - **2026-09-29 [content]** Weekly knowledge lint (US-43): steps, rules, schemas, cost and baseline in [notes/weekly-lint.md](notes/weekly-lint.md).
-- **2026-10-03 [loop]** A non-miss bucket needs a run against rule 7, not a
-  judgment: W40 called a blood-results paste "no defensible handle" and a
-  bare "search again" "unjudgeable"; review found both were misses. Widget
-  rows drop `first`/`recent`, but a conversation_id join recovers the turns
-  and `router_input_tokens` shows the router had them; replay through the
-  real `routeQuery` with the test key passed as ANTHROPIC_API_KEY (scratch).
-- **2026-10-18 [loop]** The own-data X3 fixture ("can you analyze my data", no
-  sex) failed upstream until US-15 AC36: production sent '{}' without sex or
-  height. It now sends the saved values and `missingInputs`, so a miss is a real
-  regression; partner fixture `us-15-ac36-2026-10-18` checks the answer asks for
-  height. Neither measured yet (answer-check arm).
+- **2026-10-03 [loop]** A non-miss bucket needs a run against rule 7, not a judgment: W40 called a
+  lab paste "no defensible handle" and "search again" "unjudgeable"; both were misses (W48 again: an
+  own-data ask in a new bucket, AFib called a gap). Widget rows drop `first`/`recent`; a conversation_id
+  join recovers them. Replay through real `routeQuery` (test key as ANTHROPIC_API_KEY, scratch). A YouTube
+  follow-up's message row is ~1 s older than its event: filter it out of history (W48: 3/3 became 1/3).
+- **2026-10-18 [loop]** Own-data X3 ("can you analyze my data") failed upstream until US-15 AC36
+  (production sent '{}'); it now sends saved values and `missingInputs`, so a miss is real. Partner
+  fixture `us-15-ac36-2026-10-18` checks the answer asks for height; neither measured yet.
 - **2026-10-18 [classifier]** A classifier model swap moves labels with no
   prompt change. Replayed with thread context, Haiku 5.5 labelled six
   mid-thread value corrections ROUTE 30/30; Haiku 4.5 said MEASUREMENT 12/12.
@@ -174,7 +171,6 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   nausea → ginger): 8 of 18 fails on the first v4 arm (250/268). Rule 1 was
   rewritten in the same change, so the cause is unattributed. Pre-v4 arms are not comparable: 42 fixtures were deleted and 146
   re-pointed to ∅ on 10-22. Baseline any v4 change against a v4 arm.
-  **Brad 11-01: no interim router fix.** A pathway replacement is due in about
-  two weeks; re-point these fixtures to its entries when it lands. Until then,
-  report the count and propose nothing for it.
+  **Brad 11-01: no interim router fix.** The replacement landed as US-70's 14 condition guides;
+  re-pointing these fixtures to them is still undone (W49). Report the count, propose nothing.
 - **2026-11-03 [loop]** YouTube assistant rows are not all replies: from US-15 AC52 a fallback or refusal stores its unposted line, and SKIP_NO_REPLY was always stored; filter them out of reply metrics (Gather step).

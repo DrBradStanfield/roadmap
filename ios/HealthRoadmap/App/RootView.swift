@@ -20,6 +20,8 @@ struct RootView: View {
     @State private var analytics = Analytics()
     /// The backup offer after the person's third save (US-57 AC8).
     @State private var cloudPrompt = CloudPrompt()
+    /// The tour after onboarding (US-57), shown on My health.
+    @State private var tour = TourGuide()
     @State private var offer = Offer.idle
     /// Each ask for the backup offer bumps it: one wait, which a newer ask restarts (S16).
     @State private var offerAsks = 0
@@ -45,8 +47,7 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planShown: { if !planShowing { planShowing = true } },
-                                         settingsClosed: settingsClosed).firmTopEdge() }
+            NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planShown: { if !planShowing { planShowing = true } }).firmTopEdge() }
                 .tabItem { Label("My health", systemImage: "heart.text.square") }
                 .tag(Tab.health)
             // ChatView keeps its own navigation stack and title.
@@ -55,24 +56,31 @@ struct RootView: View {
                 .tag(Tab.chat)
         }
         .sensoryFeedback(.selection, trigger: tab)
-        .onChange(of: tab) { offerCloud() }
-        // A tour tip shows only on its own tab (TourTips.swift).
-        .onChange(of: tab, initial: true) { Tour.showing(tab == .health ? .health : .other) }
+        // A tab change is a look at the record too: an erase from elsewhere that waited for a sheet
+        // that does not report its close rises here (S65).
+        .onChange(of: tab) { recordChanged(); offerCloud() }
         // Clarity starts only once the whole window is masked (Analytics.swift, D9).
         .background(WindowReader {
             window = $0
             analytics.start(in: $0, on: screenName)
+            // A due tip waits while anything else is presented in the window (US-57 AC12, review R2).
+            tour.presenting = { [weak window = $0] in TourGuide.presenting(over: window) }
         })
         .onChange(of: screenName, initial: true) { analytics.screen(screenName) }
         // Edit sheets pin the record they opened on (MyData/RecordPin.swift).
         .environment(store)
+        .environment(tour)
         .environment(\.analytics, analytics)
+        // Every sheet below reports its close here (SheetClosed.swift, S65).
+        .environment(\.sheetClosed, SheetClosed(run: closed))
         .onAppear {
-            Tour.finished = { offerAsks += 1 }
+            tour.analytics = analytics
+            tour.ended = { offerAsks += 1 }
             health?.analytics = analytics
         }
         // Back up closes the prompt by leaving `prompting`; Sync opens once it has gone (onDismiss).
-        .sheet(isPresented: Binding(get: { offer.prompting }, set: { if !$0 { send(.promptClosed) } }), onDismiss: { send(.promptClosed) }) {
+        // Each sheet's onDismiss looks at the record again: an erase that closed it (S48).
+        .sheet(isPresented: Binding(get: { offer.prompting }, set: { if !$0 { send(.promptClosed) } }), onDismiss: { send(.promptClosed); recordChanged() }) {
             CloudPromptView { send(.backUpTapped) }
                 .onAppear {
                     // Shown, so never again (AC8); marked only once it is on screen.
@@ -80,14 +88,14 @@ struct RootView: View {
                     analytics.event(.cloudPromptShown)
                 }
         }
-        .sheet(isPresented: Binding(get: { offer == .sync }, set: { if !$0 { send(.syncClosed) } })) { SyncView(sync: sync) }
+        .sheet(isPresented: Binding(get: { offer == .sync }, set: { if !$0 { send(.syncClosed) } }), onDismiss: recordChanged) { SyncView(sync: sync) }
         .task(id: store.ownSaves) {
             // The person's own saves after onboarding (AC9). Onboarding's answers are made
             // under its cover; finishing passes over its last one (review R1).
             guard keys.onboarded, !cover.shown else { return cloudPrompt.ignoreSaves(upTo: store.ownSaves) }
             cloudPrompt.ownSaves(store.ownSaves)
             // The third own save ends a tour still running, so it never blocks the prompt (R2b).
-            if cloudPrompt.endsTour { _ = Tour.end() }
+            if cloudPrompt.endsTour { tour.send(.ended) }
             offerAsks += 1
         }
         // The one wait before the offer, so the sheet that saved, or the tip that closed, has
@@ -103,6 +111,10 @@ struct RootView: View {
                 // The launch screen's colour, so the opening and a relaunch mid-questions never flash (US-25 AC21b).
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
+                // Up from its first frame until it has gone: a tip waits for it (a scroll asked
+                // for while it slid away did nothing, measured).
+                .onAppear { tour.coverUp(true) }
+                .onDisappear { tour.coverUp(false) }
         }
         .onAppear(perform: decideFirstRun)
         .onChange(of: eraser.startsOver) { send(.erased) }
@@ -123,6 +135,7 @@ struct RootView: View {
         .task(id: store.readable?.json) { await reminders.refresh() }
         .onChange(of: scenePhase) {
             guard scenePhase == .active else { return }
+            recordChanged() // so does a return to the app (S65)
             Task { await reminders.refresh() }
             store.redraw() // the plan reads the time (Codex R1)
         }
@@ -138,7 +151,7 @@ struct RootView: View {
             try? await Task.sleep(for: .seconds(2))
             // Never over the cloud prompt, a tour tip or any sheet (review R7): a later
             // visit asks instead, since planOpened is not used up here.
-            guard !Task.isCancelled, offer == .idle, quiet else { return }
+            guard !Task.isCancelled, offer == .idle, quiet, !tour.state.isRunning else { return }
             if reviewPrompt.planOpened() { requestReview() }
         }
     }
@@ -182,7 +195,7 @@ struct RootView: View {
     }
 
     private var shownRecord: ShownRecord {
-        ShownRecord(source: source, open: sync.recordOpen, store: store)
+        ShownRecord(source: source, shownSession: sync.connection.shownSession, store: store)
     }
 
     private var source: String { sync.provider?.rawValue ?? "" }
@@ -195,16 +208,31 @@ struct RootView: View {
     }
 
     /// The count for a record the phone has not counted yet (a cloud just connected or
-    /// switched; the questions' own state) is taken, not compared. The phone's copy of a
-    /// connected cloud never sets it: only the opened cloud record does.
+    /// switched; the questions' own state) is taken, not compared. Only an open record sets it
+    /// (ShownRecord.open): never the phone's copy of a connected cloud, only the cloud record once
+    /// drawn (S72); never the cloud's record a Disconnect still draws, only the phone's once it lands (S73).
+    /// An erase from elsewhere closes the backup prompt or Sync sheet first (S48), and waits while
+    /// any other sheet or alert is up (S65): every sheet below calls this again on close
+    /// (SheetClosed.swift); dialogs, the document preview, alerts and the tour popover rely on a
+    /// tab change or a return to the app. The questions rise once the sheet has gone.
     private func recordChanged() {
-        guard cover == .none, !eraser.holdsRemoteErases else { return }
-        if erasedElsewhere { send(.erased); return }
-        if source != onboardedSource, source.isEmpty || sync.recordOpen { takeCount() }
+        let uncounted = source != onboardedSource && countable
+        switch Cover.onRecordChange(cover: cover, offer: offer, holding: eraser.holdsRemoteErases,
+                                    sheetUp: TourGuide.presenting(over: window), erasedElsewhere: erasedElsewhere, uncounted: uncounted) {
+        case .erase?: send(.erased)
+        // From any offer, these two land idle: the prompt closes (to Sync after Back up), then Sync.
+        case .closeOffer?: send(.promptClosed); send(.syncClosed)
+        case .takeCount?: takeCount()
+        case .waitForSheets?, nil: break
+        }
     }
 
+    /// The record shown is its source's own, drawn: only it sets the erase count (S43, S72, S73).
+    private var countable: Bool { shownRecord.open }
+
+    /// finished() calls it too: a finish before the source's own record is drawn takes nothing (S43, S72, S73).
     private func takeCount() {
-        guard let data = store.myData else { return }
+        guard countable, let data = store.myData else { return }
         (onboardedEpoch, onboardedSource) = (data.eraseEpoch ?? 0, source)
     }
 
@@ -233,7 +261,7 @@ struct RootView: View {
         // Onboarding's answers, the last one included, are not the person's own saves (R1).
         cloudPrompt.ignoreSaves(upTo: store.ownSaves)
         // The tour continues on My health, once ever (US-57 AC1).
-        if Tour.start() { analytics.event(.tourStarted) }
+        if tour.start() { analytics.event(.tourStarted) }
     }
 
     /// What the review prompt's wait restarts on: the tab, and a plan coming on screen.
@@ -244,10 +272,12 @@ struct RootView: View {
     /// No sheet, popover or alert is up in the window.
     private var quiet: Bool { window?.rootViewController?.presentedViewController == nil }
 
-    /// Settings closed: any erase words left unseen show here, then a due backup offer (US-57 AC8).
-    private func settingsClosed() {
-        eraser.settingsClosed()
-        offerAsks += 1
+    /// A sheet below closed (SheetClosed.swift): an erase from elsewhere that waited for it
+    /// raises the questions (S65); then a due backup offer if the sheet asks (US-57 AC8). Settings'
+    /// close has already handed any unseen erase words to the eraser (MyDataView), which show here.
+    private func closed(asksOffer: Bool) {
+        recordChanged()
+        if asksOffer { offerAsks += 1 }
     }
 
     /// Offers the backup when it is due, at a quiet moment: no cover, no sheet up.

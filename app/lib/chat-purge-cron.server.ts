@@ -30,25 +30,23 @@
  * bot is as private as a bubble question (Brad's decision, 2026-09-10 evening).
  * YouTube stays: those transcripts are public comments, kept with no deletion
  * date, as are the replied-to rows in `youtube_bot_log` (its cleanup trims only
- * skipped rows past the latest 200). The shape of the conversation survives: id, role, timestamps,
+ * skipped rows older than 8 days). The shape of the conversation survives: id, role, timestamps,
  * model, token counts, `is_fallback`, `failure_mode`. Only the words go.
  *
- * Same shape as the other crons (trending, reminder v2): hourly setInterval, a
- * `< target hour` catch-up check so a deploy can't skip the day, and the
- * shared `cron_lock` row so only one machine runs it. It starts only on
- * health-tool-app (`RUN_SHARED_CRONS`, US-28 AC8), since both Fly apps share
- * this Supabase project and the winner would run with its own app's env.
+ * It runs on the shared daily runner (`dailyCron`, US-28 AC10), as trending and
+ * reminders do: an hourly tick, a `< target hour` catch-up check so a deploy
+ * can't skip the day, and the shared `cron_lock` row so only one machine runs
+ * it. It starts only on health-tool-app (`RUN_SHARED_CRONS`, US-28 AC8), since
+ * both Fly apps share this Supabase project and the winner would run with its
+ * own app's env.
  */
 import * as Sentry from '@sentry/react-router';
 import { supabaseAdmin } from './supabase-client.server';
-import { endCronLock, tryAcquireCronLock } from './supabase-cron-lock.server';
 import { archiveQuestions, type ArchiveCounts, type Held } from './chat-question-archive.server';
-import { MACHINE_ID, MACHINE_LABEL, reportStuckRun, sharedCronsOn } from './daily-cron.server';
-import { lockClock, stuckLimitMs, transition, type CronDay } from './cron-day';
+import { dailyCron, MACHINE_LABEL } from './daily-cron.server';
+import { utcNowParts } from './cron-helpers.server';
 import { recordServerEvent } from './product-events.server';
-import { safeErrorFields } from './safe-error-fields.server';
 
-const CRON_INTERVAL_MS = 60 * 60 * 1000;
 const TARGET_HOUR_UTC = 4;
 
 /** How long the question and the router's answer stay readable for the audit. */
@@ -85,9 +83,6 @@ export interface PurgeCounts {
   didNotBlank: number;
 }
 
-let day: CronDay = { phase: 'open' };
-let cronIntervalId: ReturnType<typeof setInterval> | null = null;
-
 /** The question keys. Everything else in `router_context` (the surface name,
  *  YouTube's video and comment ids) is not a question and stays. */
 const QUESTION_KEYS = ['first', 'recent'];
@@ -100,7 +95,8 @@ const QUESTION_KEYS = ['first', 'recent'];
  * ends, the rest of the run goes on, and the count is reported (US-15 AC61).
  */
 export async function purgeOldChatText(now: Date = new Date()): Promise<PurgeCounts> {
-  if (!supabaseAdmin) return { matchEvents: 0, messages: 0, conversations: 0, archive: null, didNotBlank: 0 };
+  const admin = supabaseAdmin;
+  if (!admin) return { matchEvents: 0, messages: 0, conversations: 0, archive: null, didNotBlank: 0 };
   const cutoff = new Date(now.getTime() - PURGE_AFTER_DAYS * 86400_000).toISOString();
   // US-15 AC44 ships off: no question text is even selected until Brad switches it on.
   const held: Held | null = process.env.CHAT_QUESTION_ARCHIVE === 'on' ? { questions: [], eligible: 0, ids: new Set() } : null;
@@ -110,7 +106,7 @@ export async function purgeOldChatText(now: Date = new Date()): Promise<PurgeCou
   let counts;
   try {
     counts = {
-      matchEvents: await purgeMatchEvents(cutoff, held, end),
+      matchEvents: await purgeMatchEvents(admin, cutoff, held, end),
       // `!inner` makes the join a filter: a message qualifies only if its own
       // conversation is on a purged platform. Without it PostgREST would return
       // every message and merely null the embed.
@@ -118,7 +114,7 @@ export async function purgeOldChatText(now: Date = new Date()): Promise<PurgeCou
         'chat message',
         (skip) =>
           skipping(
-            supabaseAdmin!
+            admin
               .from('chat_messages')
               .select('id, chat_conversations!inner(platform)')
               .in('chat_conversations.platform', PURGED_PLATFORMS)
@@ -126,7 +122,7 @@ export async function purgeOldChatText(now: Date = new Date()): Promise<PurgeCou
               .not('content', 'is', null),
             skip,
           ).limit(BATCH_SIZE),
-        (rows) => supabaseAdmin!.from('chat_messages').update({ content: null }).in('id', rows.map((r) => r.id)),
+        (rows) => admin.from('chat_messages').update({ content: null }).in('id', rows.map((r) => r.id)),
         end,
       ),
       // The title is the first words of the question, so it is question text.
@@ -136,7 +132,7 @@ export async function purgeOldChatText(now: Date = new Date()): Promise<PurgeCou
         'chat title',
         (skip) =>
           skipping(
-            supabaseAdmin!
+            admin
               .from('chat_conversations')
               .select('id')
               .in('platform', PURGED_PLATFORMS)
@@ -144,7 +140,7 @@ export async function purgeOldChatText(now: Date = new Date()): Promise<PurgeCou
               .not('title', 'is', null),
             skip,
           ).limit(BATCH_SIZE),
-        (rows) => supabaseAdmin!.from('chat_conversations').update({ title: null }).in('id', rows.map((r) => r.id)),
+        (rows) => admin.from('chat_conversations').update({ title: null }).in('id', rows.map((r) => r.id)),
         end,
       ),
     };
@@ -247,11 +243,11 @@ interface MatchEventRow {
  * field goes in the same statement, so a row can never be left half-cleared,
  * which is what makes the HOLDS_TEXT filter complete.
  */
-async function clearMatchEventRows(rows: MatchEventRow[]): Promise<Fallible> {
+async function clearMatchEventRows(admin: NonNullable<typeof supabaseAdmin>, rows: MatchEventRow[]): Promise<Fallible> {
   for (const row of rows) {
     const context = { ...row.router_context };
     for (const key of QUESTION_KEYS) delete context[key];
-    const { error } = await supabaseAdmin!
+    const { error } = await admin
       .from('chat_match_events')
       .update({
         message: null,
@@ -268,12 +264,12 @@ async function clearMatchEventRows(rows: MatchEventRow[]): Promise<Fallible> {
 /** With the archive on, the question and what decides whether it is copied. */
 const HELD_COLUMNS = 'id, router_context, created_at, message, classification, conversation_id';
 
-function purgeMatchEvents(cutoff: string, held: Held | null, mode: OnNoProgress): Promise<number> {
+function purgeMatchEvents(admin: NonNullable<typeof supabaseAdmin>, cutoff: string, held: Held | null, mode: OnNoProgress): Promise<number> {
   return purgeInBatches(
     'chat text',
     (skip) =>
       skipping(
-        supabaseAdmin!
+        admin
           .from('chat_match_events')
           .select(held ? HELD_COLUMNS : 'id, router_context')
           .lt('created_at', cutoff)
@@ -283,8 +279,8 @@ function purgeMatchEvents(cutoff: string, held: Held | null, mode: OnNoProgress)
         .returns<MatchEventRow[]>()
         .limit(BATCH_SIZE),
     async (rows: MatchEventRow[]) => {
-      const cleared = await clearMatchEventRows(rows);
-      return held && !cleared.error ? holdBlanked(rows, held) : cleared;
+      const cleared = await clearMatchEventRows(admin, rows);
+      return held && !cleared.error ? holdBlanked(admin, rows, held) : cleared;
     },
     mode,
   );
@@ -297,8 +293,8 @@ function purgeMatchEvents(cutoff: string, held: Held | null, mode: OnNoProgress)
  * still holding text is held on the day it finally blanks; a row another
  * writer deleted is never held. Only with the archive on, so an off run pays nothing.
  */
-async function holdBlanked(rows: MatchEventRow[], held: Held): Promise<Fallible> {
-  const { data, error } = await supabaseAdmin!
+async function holdBlanked(admin: NonNullable<typeof supabaseAdmin>, rows: MatchEventRow[], held: Held): Promise<Fallible> {
+  const { data, error } = await admin
     .from('chat_match_events')
     .select('id')
     .in('id', rows.map((r) => r.id))
@@ -341,18 +337,19 @@ function holdQuestions(rows: MatchEventRow[], held: Held): void {
  * Returns how many rows it cleared. Throws on a database error.
  */
 export function clearConversationMatchEvents(conversationId: string, userId: string): Promise<number> {
-  if (!supabaseAdmin) return Promise.resolve(0);
+  const admin = supabaseAdmin;
+  if (!admin) return Promise.resolve(0);
   return purgeInBatches(
     'deleted chat text',
     () =>
-      supabaseAdmin!
+      admin
         .from('chat_match_events')
         .select('id, router_context')
         .eq('conversation_id', conversationId)
         .eq('user_id', userId)
         .or(HOLDS_TEXT)
         .limit(BATCH_SIZE),
-    clearMatchEventRows,
+    (rows) => clearMatchEventRows(admin, rows),
     { onNoProgress: 'throw' },
   );
 }
@@ -364,77 +361,34 @@ function mondayOf(iso: string): string {
   return day.toISOString().slice(0, 10);
 }
 
-/** The day's work, behind the shared lock. Returns the lock's answer,
- *  'closed' or 'busy', if the day is not this machine's now. Its end, finished
- *  or failed, is written to the lock row (US-28 AC9). Exported for the test suite. */
-export async function purgeWithLock(todayStr: string, now: Date = new Date()): Promise<PurgeCounts | 'closed' | 'busy'> {
-  const lock = await tryAcquireCronLock(MACHINE_ID, todayStr, 'chat_text_purge', lockClock('chat_text_purge', now));
-  if (lock !== 'won') return lock;
-  // The acquire wrote `now` as locked_at; the end writes match it.
-  const cleared = await purgeOldChatText(now).catch(async (runError: unknown) => {
-    await endCronLock(MACHINE_ID, todayStr, 'chat_text_purge', now, 'failed', new Date());
-    throw runError;
-  });
-  await endCronLock(MACHINE_ID, todayStr, 'chat_text_purge', now, 'finished', new Date());
+/** The day's work on the shared daily runner, which holds the lock and writes its end (US-28 AC9,
+ *  AC10). Returns the summary line, logged once the day is marked: counts only, never text.
+ *  Exported for the test suite. */
+export async function purgeDay(lockedAt: Date): Promise<string> {
+  const cleared = await purgeOldChatText(lockedAt);
   const { archive } = cleared;
-  console.log(
-    `Chat text purge (older than ${PURGE_AFTER_DAYS} days): ${cleared.matchEvents} match events, ` +
-      `${cleared.messages} messages, ${cleared.conversations} conversation titles; ` +
-      (archive
-        ? `questions archived: ${archive.eligible} eligible, ${archive.kept} kept, ${archive.skipped} skipped`
-        : 'question archive off') +
-      `; ${cleared.didNotBlank} rows did not blank`,
-  );
   if (archive) await recordServerEvent('chat_question_archived', { ...archive });
-  return cleared;
+  return (
+    `Chat text purge (older than ${PURGE_AFTER_DAYS} days): ${cleared.matchEvents} match events, ` +
+    `${cleared.messages} messages, ${cleared.conversations} conversation titles; ` +
+    (archive
+      ? `questions archived: ${archive.eligible} eligible, ${archive.kept} kept, ${archive.skipped} skipped`
+      : 'question archive off') +
+    `; ${cleared.didNotBlank} rows did not blank`
+  );
 }
 
-export function startChatPurgeCron(): void {
-  if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
-    console.log(`Chat text purge cron disabled in ${process.env.NODE_ENV}`);
-    return;
-  }
-  if (!sharedCronsOn()) return;
-
-  console.log(`Chat text purge cron started (first tick ≥ ${TARGET_HOUR_UTC}:00 UTC daily, machine: ${MACHINE_LABEL})`);
-
-  cronIntervalId = setInterval(async () => {
-    try {
-      const now = new Date();
-      const todayStr = now.toISOString().slice(0, 10);
-      const step = transition(day, { type: 'tick', today: todayStr, now: now.getTime(), limitMs: stuckLimitMs('chat_text_purge') });
-      day = step.day;
-      if (step.decision === 'skip-and-report-stuck' && day.phase === 'running') {
-        reportStuckRun('Chat text purge cron', 'chat_text_purge_cron', day.startedAt, now.getTime());
-      }
-      if (step.decision !== 'try' || now.getUTCHours() < TARGET_HOUR_UTC) return;
-
-      // Running while the purge goes, so one that outlasts the hour, or
-      // midnight, is not started twice on this machine; a throw (a lock error
-      // included, US-28 AC2) opens the day, so the next tick retries. A closed
-      // lock marks the day done (US-28 AC7); a busy one reopens it (AC9).
-      day = transition(day, { type: 'started', date: todayStr, now: now.getTime() }).day;
-      const outcome = await purgeWithLock(todayStr, now).catch((runError: unknown) => {
-        day = transition(day, { type: 'failed' }).day;
-        throw runError;
-      });
-      day = transition(
-        day,
-        outcome === 'busy' ? { type: 'busy' } : outcome === 'closed' ? { type: 'held', date: todayStr } : { type: 'finished' },
-      ).day;
-    } catch (error) {
-      console.error('Chat text purge cron error:', safeErrorFields(error));
-      Sentry.captureException(error, { tags: { feature: 'chat_text_purge_cron' } });
-    }
-  }, CRON_INTERVAL_MS);
-}
-
-export function stopChatPurgeCron(): void {
-  if (cronIntervalId) {
-    clearInterval(cronIntervalId);
-    cronIntervalId = null;
-    console.log('Chat text purge cron stopped');
-  }
-}
+const cron = dailyCron({
+  label: 'Chat text purge cron',
+  feature: 'chat_text_purge_cron',
+  lockName: 'chat_text_purge',
+  shared: true,
+  targetHour: TARGET_HOUR_UTC,
+  clock: utcNowParts,
+  startLog: `Chat text purge cron started (first tick ≥ ${TARGET_HOUR_UTC}:00 UTC daily, machine: ${MACHINE_LABEL})`,
+  run: (_todayStr, lockedAt) => purgeDay(lockedAt),
+});
+export const startChatPurgeCron = cron.start;
+export const stopChatPurgeCron = cron.stop;
 
 startChatPurgeCron();

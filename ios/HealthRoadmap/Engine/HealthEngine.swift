@@ -10,25 +10,32 @@ actor HealthEngine {
     enum EngineError: LocalizedError {
         case missingBundle
         case loadFailed(String)
-        case callFailed(String)
+        /// `reason`: the failure's (I-10); invalid-record when the record is not JSON or not a record's shape.
+        case callFailed(String, reason: FailedReason = .engineError)
         /// The engine's words for the person (its `Refusal`, ios/engine/my-data.ts), shown as they are.
-        case refused(String)
+        /// `existingId`: the row holding the day, for the slot-occupied Replace.
+        case refused(String, reason: RefusalReason? = nil, existingId: String? = nil)
+        /// The cloud's failure (I-10, US-25 AC52): the app says it in its own words, by reason
+        /// (SyncProblem, RecordStore+Documents' `failure`).
+        case cloud(CloudReason)
+
+        /// A door's failure (contract.ts FAILURE, US-25 AC49) as the error the app reads.
+        init(_ failure: EngineFailure) {
+            switch failure {
+            case .refused(let reason, let message, let existingId): self = .refused(message, reason: reason, existingId: existingId)
+            case .cloud(let reason, _): self = .cloud(reason)
+            case .failed(let reason, let message): self = .callFailed(message, reason: reason)
+            }
+        }
 
         var errorDescription: String? {
             switch self {
             case .missingBundle: "The engine is missing. Run `node ios/scripts/build-engine.mjs`, then build again."
             // Plain words only: the reason is the engine's exception text, for code (SyncProblem, tests), never the person (US-25 AC6b).
             case .loadFailed: "Something went wrong as the app started. Close it and open it again."
-            case .callFailed: "Something went wrong inside the app."
-            case .refused(let words): words
+            case .callFailed, .cloud: "Something went wrong inside the app."
+            case .refused(let words, _, _): words
             }
-        }
-
-        /// A thrown JavaScript `Refusal`, whose words stay visible; nil for any other (review R8).
-        static func refusal(_ error: JSValue) -> EngineError? {
-            guard error.isObject, error.objectForKeyedSubscript("name")?.toString() == "Refusal",
-                  let words = error.objectForKeyedSubscript("message")?.toString() else { return nil }
-            return .refused(words)
         }
     }
 
@@ -37,7 +44,8 @@ actor HealthEngine {
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     private let context: JSContext
-    /// The bundle's exports (ios/engine/entry.ts): the plan, My data and the cloud doors.
+    /// The global `HealthEngine` the bundle sets (ios/engine/bundle.ts): entry.ts's doors, the
+    /// envelope doors answering `{ok, value}` or the failure (US-25 AC49).
     private let exports: JSValue
     /// HTTP, timers and the cloud calls the engine reaches Swift through.
     let natives: EngineNatives
@@ -109,11 +117,11 @@ actor HealthEngine {
         queue.async { run(self) }
     }
 
-    /// What My data and the Plan tab show for a record, from one engine call (`screenJson`):
+    /// What My health shows for a record, from one engine call (`screenJson`):
     /// one read and one plan, so the two always show the same record (US-25 AC2). The plan
     /// half carries how long the engine took to plan (D2's plan budget). A plan the engine
-    /// cannot make never blanks My data; tiles it cannot draw come back empty, never blanking
-    /// the plan. My data the engine cannot draw throws the whole call.
+    /// cannot make never blanks My health; tiles it cannot draw come back empty, never blanking
+    /// the plan. My health's rows the engine cannot draw throw the whole call.
     /// `units`: the phone's per-test units as JSON (UnitChoices, US-25 AC17e); "{}" for none.
     func screen(recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> Drawn {
         let json = try doorScreenJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units, isUS: storefrontIsUS)
@@ -121,7 +129,7 @@ actor HealthEngine {
         return Drawn(myData: answer.myData, plan: answer.plan.state, topics: answer.plan.topics, movedRecord: answer.movedRecord)
     }
 
-    /// One record as the screens show it: My data and the plan, from the same engine call.
+    /// One record as the screens show it: My health's rows and the plan, from the same engine call.
     struct Drawn: Sendable {
         let myData: MyData
         let plan: PlanState
@@ -151,7 +159,7 @@ actor HealthEngine {
             /// Read leniently: a layout Swift cannot read leaves the cards under Other, never a broken plan.
             let topics: TopicLayout?
             enum CodingKeys: CodingKey { case sections, tiles, ms, error, planError, usProducts, topics }
-            /// Sections decode strictly: sections Swift cannot read fail the plan, never My data.
+            /// Sections decode strictly: sections Swift cannot read fail the plan, never My health.
             /// A tile Swift cannot read leaves no tiles, never a blank plan.
             init(from decoder: Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -186,14 +194,31 @@ actor HealthEngine {
         try doorSectionsJson(planJson: planJSON)
     }
 
-    /// A first-launch record, as JSON. Units follow the phone's region.
+    /// A first-launch record, as JSON. Units follow the phone's region, which health-core reads
+    /// from the full BCP 47 tag, a keyword or region override included (US-05 AC7).
     func newRecord(now: Date, deviceId: String, locale: Locale = .current, timeZone: TimeZone = .current) throws -> String {
-        try doorNewRecordJson(nowIso: now.formatted(Self.iso), deviceId: deviceId, locale: Self.languageAndRegion(locale), timeZone: timeZone.identifier)
+        try doorNewRecordJson(nowIso: now.formatted(Self.iso), deviceId: deviceId, locale: locale.identifier(.bcp47), timeZone: timeZone.identifier)
+    }
+
+    /// The units a new record starts in, "si" or "conventional" (US-54 AC6, US-05 AC8): health-core's
+    /// `phoneUnitSystem` for the phone's tag, time zone, measurement system and its region's own one.
+    /// The app always runs an engine at least as new as its bundled one (EngineBoot refuses an
+    /// over-the-air version not above it), so the door is there. Only a broken engine lacks it or
+    /// throws: then `newRecordJson`'s region answer, never a Swift copy of the rule.
+    func regionUnits(locale: Locale = .current, timeZone: TimeZone = .current) throws -> String? {
+        var components = Locale.Components(locale: locale)
+        components.measurementSystem = nil
+        let region = Locale(components: components).measurementSystem.identifier
+        if let units = try? doorPhoneUnitSystem(locale: locale.identifier(.bcp47), timeZone: timeZone.identifier,
+                                                measurement: locale.measurementSystem.identifier, regionMeasurement: region) {
+            return units
+        }
+        return try newRecordUnits(locale: locale, timeZone: timeZone)
     }
 
     /// The units health-core's `detectUnitSystem` gives a region and time zone ("si" or
     /// "conventional"), the web's first-visit rule (US-05 AC5): the units of a first-launch record.
-    func regionUnits(locale: Locale = .current, timeZone: TimeZone = .current) throws -> String? {
+    func newRecordUnits(locale: Locale, timeZone: TimeZone) throws -> String? {
         let record = try newRecord(now: .now, deviceId: "region", locale: locale, timeZone: timeZone)
         let file = try JSONSerialization.jsonObject(with: Data(record.utf8)) as? [String: Any]
         return (file?["profile"] as? [String: Any])?["unitSystem"] as? String
@@ -225,6 +250,12 @@ actor HealthEngine {
         return try JSONDecoder().decode([LabSearchMatch].self, from: Data(json.utf8))
     }
 
+    /// Whether a typed systolic moves the focus on (US-02 AC12, the optional door
+    /// `bpSysAdvance`); nil from an engine without the door, or a word it does not know: no move.
+    func bpSysAdvance(systolic: String, diastolic: String) throws -> SystolicAdvance.Word? {
+        try doorBpSysAdvance(systolic: systolic, diastolic: diastolic).flatMap(SystolicAdvance.Word.init(rawValue:))
+    }
+
     /// A listed document's original from the open cloud, by the document's id (US-73 AC12,
     /// `documentOriginal`); nil from an engine without that door. Throws when no cloud is open,
     /// the record names no original, or the cloud cannot give it.
@@ -244,7 +275,7 @@ actor HealthEngine {
     }
 
     /// `optionalCall` for a door that answers a Promise: `read` makes the settled value Swift's.
-    func optionalCall<T: Sendable>(_ name: String, _ arguments: [Any], read: @escaping (JSValue) -> T) async throws -> T? {
+    func optionalCall<T: Sendable>(_ name: String, _ arguments: [Any], read: @escaping (JSValue) throws -> T) async throws -> T? {
         checkJSThread()
         guard let function = exports.objectForKeyedSubscript(name), !function.isUndefined else { return nil }
         return try await callAsync(name, arguments, read: read)
@@ -259,35 +290,57 @@ actor HealthEngine {
 
     /// Calls an engine function that returns text, turning a JavaScript exception into a Swift error.
     func call(_ name: String, _ arguments: [Any]) throws -> String {
-        let result = try callValue(name, arguments)
-        guard result.isString, let text = result.toString() else {
-            throw EngineError.callFailed("the engine returned no text")
+        try Self.text(answered(callValue(name, arguments)))
+    }
+
+    /// A door's answer read through the envelope: a door marked `envelope` (contract.ts, US-25 AC49,
+    /// AC51) answers `{ok: true, value}`, here its value, or its failure, thrown as `EngineError(failure)`;
+    /// a Promise door resolves it. Any other answer is itself.
+    private func answered(_ result: JSValue) throws -> JSValue {
+        guard result.isObject, let ok = try reading({ result.objectForKeyedSubscript("ok") }), ok.isBoolean else { return result }
+        guard !ok.toBool() else { return try reading { result.objectForKeyedSubscript("value") } ?? JSValue(undefinedIn: context) }
+        let json = try reading { context.objectForKeyedSubscript("JSON").invokeMethod("stringify", withArguments: [result]) }
+        throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: Data(try Self.text(json).utf8)))
+    }
+
+    /// `body`'s answer, or `callFailed` when reading the answer raised a JavaScript exception (a toJSON
+    /// that throws); the exception is cleared, so the next call never reads it. A getter that throws
+    /// raises none: JavaScriptCore reads it as no value, so the answer has no text.
+    private func reading<T>(_ body: () -> T) throws -> T {
+        let value = body()
+        if let exception = context.exception {
+            context.exception = nil
+            throw EngineError.callFailed(exception.toString())
         }
+        return value
+    }
+
+    /// A door's answer as text: an undefined or non-string answer throws, never reads as "" or as
+    /// "[object Object]", for a sync door and a Promise door alike (US-25 AC52).
+    static func text(_ value: JSValue?) throws -> String {
+        guard let value, value.isString, let text = value.toString() else { throw EngineError.callFailed("the engine returned no text") }
         return text
     }
 
     /// Calls an async door whose Promise settles in the same call, then reads its answer
     /// (`settledJson`) without awaiting. JavaScriptCore runs pending promise work before a
-    /// call returns, so the answer is there; "pending" would mean it was not.
+    /// call returns, so the answer is there; "pending" would mean it was not. The answer is the
+    /// envelope (US-25 AC51): its value, or its failure, thrown as `EngineError(failure)`.
     func settled<T: Decodable>(_ type: T.Type, _ name: String, _ arguments: [Any]) throws -> T {
         _ = try call(name, arguments)
-        let answer = try JSONDecoder().decode(Settled<T>.self, from: Data(doorSettledJson().utf8))
-        guard answer.ok, let value = answer.value else {
-            if answer.refused == true, let words = answer.message { throw EngineError.refused(words) }
-            throw EngineError.callFailed(answer.message ?? "no answer")
-        }
+        let json = Data(try doorSettledJson().utf8)
+        let answer = try JSONDecoder().decode(Settled<T>.self, from: json)
+        guard answer.ok else { throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: json)) }
+        guard let value = answer.value else { throw EngineError.callFailed("no answer") }
         return value
     }
 
     private struct Settled<T: Decodable>: Decodable {
         let ok: Bool
         let value: T?
-        let message: String?
-        let refused: Bool?
     }
 
     /// Calls an engine function that returns a Promise of text, and waits for it.
-    /// A rejection becomes `EngineError.callFailed` with the error's message.
     func callAsync(_ name: String, _ arguments: [Any]) async throws -> String {
         try await settle(callValue(name, arguments))
     }
@@ -295,7 +348,7 @@ actor HealthEngine {
     /// Calls an engine function that returns a Promise, and answers what `read` makes
     /// of the settled value on the engine's queue (the cloud doors' `stamped`: the
     /// answer's text and the order it resolved in).
-    func callAsync<T: Sendable>(_ name: String, _ arguments: [Any], read: @escaping (JSValue) -> T) async throws -> T {
+    func callAsync<T: Sendable>(_ name: String, _ arguments: [Any], read: @escaping (JSValue) throws -> T) async throws -> T {
         try await settle(callValue(name, arguments), read: read)
     }
 
@@ -316,19 +369,22 @@ actor HealthEngine {
         return result ?? JSValue(undefinedIn: context)
     }
 
-    /// Waits for a Promise (or takes a plain value) and answers it as text.
+    /// Waits for a Promise (or takes a plain value) and answers it as text, as strictly as `call`.
     func settle(_ value: JSValue) async throws -> String {
-        try await settle(value) { $0.isUndefined ? "" : $0.toString() }
+        try await settle(value, read: Self.text)
     }
 
-    /// Waits for a Promise (or takes a plain value) and answers what `read` makes of it.
-    func settle<T: Sendable>(_ value: JSValue, read: @escaping (JSValue) -> T) async throws -> T {
+    /// Waits for a Promise (or takes a plain value) and answers what `read` makes of it. A Promise
+    /// door marked `envelope` resolves `{ok: true, value}`, read here, or its failure, thrown as
+    /// `EngineError(failure)`, and never rejects (US-25 AC51); since AC53 every Promise door does. A
+    /// rejection is kept as a fault, `callFailed` with its message, so a door that breaks that never hangs Swift.
+    func settle<T: Sendable>(_ value: JSValue, read: @escaping (JSValue) throws -> T) async throws -> T {
         checkJSThread()
         return try await withCheckedThrowingContinuation { (done: CheckedContinuation<T, Error>) in
-            let fulfilled: @convention(block) (JSValue) -> Void = { done.resume(returning: read($0)) }
+            let fulfilled: @convention(block) (JSValue) -> Void = { answer in done.resume(with: Result { try read(try self.answered(answer)) }) }
             let rejected: @convention(block) (JSValue) -> Void = { error in
                 let message = error.isObject ? error.objectForKeyedSubscript("message")?.toString() : nil
-                done.resume(throwing: EngineError.refusal(error) ?? EngineError.callFailed(message ?? error.toString()))
+                done.resume(throwing: EngineError.callFailed(message ?? error.toString()))
             }
             let promise = context.objectForKeyedSubscript("Promise").invokeMethod("resolve", withArguments: [value])
             promise?.invokeMethod("then", withArguments: [unsafeBitCast(fulfilled, to: AnyObject.self), unsafeBitCast(rejected, to: AnyObject.self)])
@@ -343,7 +399,7 @@ actor HealthEngine {
         let result = function.call(withArguments: arguments)
         if let exception = context.exception {
             context.exception = nil
-            throw EngineError.refusal(exception) ?? EngineError.callFailed(exception.toString())
+            throw EngineError.callFailed(exception.toString())
         }
         return result ?? JSValue(undefinedIn: context)
     }
@@ -355,15 +411,6 @@ actor HealthEngine {
         dispatchPrecondition(condition: .onQueue(queue))
         dispatchPrecondition(condition: .notOnQueue(.main))
         #endif
-    }
-
-    /// "en-US": the language and region only. The full identifier can end in a keyword
-    /// (24-hour time adds `-u-hc-h23`), which health-core's `detectUnitSystem` would
-    /// read as the country, and a US phone would start in metric.
-    private static func languageAndRegion(_ locale: Locale) -> String {
-        let language = locale.language.languageCode?.identifier ?? "en"
-        guard let region = locale.region?.identifier else { return language }
-        return "\(language)-\(region)"
     }
 
     /// The instant format JavaScript's `toISOString` writes, milliseconds included.

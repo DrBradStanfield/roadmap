@@ -1,0 +1,28 @@
+/* The document viewer on a phone (US-14 AC16; `upload-modal--mobile` is set under 768px, as for the upload
+   sheet): one edge-to-edge sheet, as the upload sheet is (styles.css drops the backdrop's padding for both).
+   The header stays on top, the text fills the space down to the actions and scrolls inside it, and the
+   actions sit at the sheet's foot, clear of the home indicator. A short document's text simply ends: the
+   sheet stays full height, as the upload sheet does. 100dvh after a 100vh fallback, as UploadList.css does,
+   so Safari's toolbar never hides the actions. Two classes in each selector, so the order this sheet loads
+   in against styles.css does not matter. Desktop (the centred 800px card) is untouched. */
+.doc-lightbox.upload-modal--mobile {
+  height: 100vh; height: 100dvh;
+  max-height: 100vh; max-height: 100dvh;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.doc-lightbox.upload-modal--mobile .doc-lightbox-content { flex: 1 1 auto; min-height: 0; max-height: none; }
+/* margin-top: auto keeps the actions at the foot when the text div is gone (a theme's div:empty rule, empty text). */
+.doc-lightbox.upload-modal--mobile .doc-lightbox-footer { margin-top: auto; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+/* A file name with no spaces breaks rather than being clipped by the sheet. */
+.doc-lightbox.upload-modal--mobile .doc-lightbox-date { overflow-wrap: anywhere; }
+/* 44px targets on a phone (docs/DESIGN.md); the negative margins keep the header and footer their height. */
+.doc-lightbox.upload-modal--mobile .upload-modal-close { min-width: 44px; min-height: 44px; margin: -8px -12px -8px 0; }
+.doc-lightbox.upload-modal--mobile .doc-lightbox-footer button { min-height: 44px; }
+/* The date reads with its title, with no rule between them; the text starts at the body's own padding. */
+.doc-lightbox.upload-modal--mobile .upload-modal-header { border-bottom: 0; padding-bottom: 4px; }
+.doc-lightbox.upload-modal--mobile .doc-lightbox-content > :first-child { margin-top: 0; }
+/* The actions share the row, so the confirm step does not shift them; one action takes the row. A failed
+   read's line goes full width beneath them, never between them. */
+.doc-lightbox.upload-modal--mobile .doc-lightbox-footer button { flex: 1 1 0; }
+.doc-lightbox.upload-modal--mobile .doc-view-original-error { flex-basis: 100%; order: 1; }

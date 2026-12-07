@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { ApiScreening } from '@roadmap/health-core/mappings';
 import { InputPanel } from './InputPanel';
+import { withForms } from '../testing/panel-forms';
 import { MY_HEALTH_PROPS } from '../testing/my-health-props';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
@@ -32,15 +33,15 @@ function panel(screenings: Record<string, string>) {
   const inputs = { sex: 'male', heightCm: 178, birthYear: 1966, birthMonth: 1 };
   const props = {
     ...MY_HEALTH_PROPS,
-    inputs, effectiveInputs: inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
+    inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
-    labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), onDraftValue: vi.fn(),
+    labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
     medications: [], onMedicationChange: vi.fn(), screenings: rows(screenings), onScreeningChange,
     supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age: 60 }, grading: {},
+    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age: 60, screeningAge: 60 }, grading: {},
   };
-  const view = (s: Record<string, string>) => <InputPanel {...({ ...props, screenings: rows(s) } as unknown as Parameters<typeof InputPanel>[0])} />;
+  const view = (s: Record<string, string>) => <InputPanel {...(withForms({ ...props, screenings: rows(s) }) as unknown as Parameters<typeof InputPanel>[0])} />;
   const { container, rerender } = render(view(screenings));
   const select = container.querySelector<HTMLSelectElement>('select#colorectal-followup-interval');
   const label = container.querySelector('label[for="colorectal-followup-interval"]')?.textContent;

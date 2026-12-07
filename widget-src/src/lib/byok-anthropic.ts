@@ -9,7 +9,7 @@
  * Throw-based: `callAnthropicDirectRaw` returns the assistant content or throws a
  * `ByokAnthropicError` carrying a stable `code` + a user-facing `message`.
  * Each caller maps that into its own return shape (chat's `{error}` object /
- * upload's `ByokUploadError`).
+ * upload's `{ error, errorCode }`).
  */
 
 import { extractionStopCode, refusalLine, toRefusalCategory, type ExtractionStopCode } from '@roadmap/health-core/models';
@@ -61,10 +61,12 @@ function extractResponseText(data: unknown): string {
 export async function callAnthropicDirectRaw(
   apiKey: string,
   body: Record<string, unknown>,
+  signal?: AbortSignal, // the upload's Cancel (US-12 AC28)
 ): Promise<{ text: string; blocks: AnthropicContentBlock[]; stopReason?: string }> {
   let response: Response;
   try {
     response = await fetch(ANTHROPIC_MESSAGES_URL, {
+      signal,
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

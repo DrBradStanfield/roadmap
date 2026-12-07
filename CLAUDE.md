@@ -3,7 +3,7 @@
 Context for Claude Code in this repo. Depth lives in on-demand docs: [docs/reference.md](docs/reference.md) (FHIR detail,
 file inventory, data model, A/B, endpoints) · [docs/gotchas.md](docs/gotchas.md) (gotcha archive) · [docs/deploy-runbook.md](docs/deploy-runbook.md) (manual deploy, build flags, two-app split, env vars, scaling) ·
 [docs/architecture-v2.md](docs/architecture-v2.md) (visual system map; the entry point for new threads) ·
-[docs/ai-discoverability.md](docs/ai-discoverability.md) (AI visibility: what's live, listings, rules; update it with every change).
+[docs/ai-discoverability.md](docs/ai-discoverability.md) (AI visibility: what's live, listings, rules; update it with every change) · [docs/glossary.md](docs/glossary.md) (one word per concept, for copy, docs and code names).
 
 ## Project Overview
 
@@ -20,14 +20,11 @@ A/B + product events, reminders, Klaviyo, hosted MCP (mcp.drstanfield.com).
   purged. There are NO health-data CRUD endpoints; there is NO server deletion
   endpoint (deletion = client-side `eraseEpoch` bump).
 - Data layer: components import `lib/roadmap-data.ts` directly →
-  [RoadmapStore](widget-src/src/storage/roadmap-store.ts). Shopify services
-  live in `lib/server-api.ts`; only Pages AI transports are module-swapped.
-  Cross-device merge: [mergeFiles()](packages/health-core/src/merge.ts) —
-  append-only arrays, LWW scalars, monotonic `eraseEpoch`. File schema:
-  [roadmap-file.ts](packages/health-core/src/roadmap-file.ts). Non-browser
-  writers all go through [sync-manager.ts](packages/health-core/src/sync-manager.ts):
-  CLI + stdio MCP via `file-adapter.ts` (lock, backups); hosted MCP via the REST
-  adapters. Same SyncManager — merge on conflict, verify after write.
+  [RoadmapStore](widget-src/src/storage/roadmap-store.ts). Cross-device merge:
+  [mergeFiles()](packages/health-core/src/merge.ts) — append-only arrays, LWW scalars,
+  monotonic `eraseEpoch`. File schema: [roadmap-file.ts](packages/health-core/src/roadmap-file.ts).
+  Every non-browser writer (CLI, stdio and hosted MCP) goes through
+  [sync-manager.ts](packages/health-core/src/sync-manager.ts): merge on conflict, verify after write.
 - FHIR invariants (client-side now): rows are NEVER mutated — corrections
   append a new row (`correctsId`) and flip the old one to `entered-in-error`
   (sticky). One `active` row per (metric, day). Dedup on STABLE keys only:
@@ -39,9 +36,9 @@ A/B + product events, reminders, Klaviyo, hosted MCP (mcp.drstanfield.com).
   docs/reference.md). No health record or parsed values, ever; chat and
   feedback text can hold health details (what is kept, how long: US-15).
 - Two builds, same source: Shopify storefront (`build:shopify-prod`, both
-  stores; tool page on drstanfield.com only, microvitamin.com runs the chat)
+  stores; tool page on both: drstanfield.com /pages/roadmap, microvitamin.com /pages/health-plan in brand posture)
   and GitHub Pages self-host (`build:pages`, no Brad server, BYOK). Flags: `VITE_LOCAL_FIRST` (all v2), `VITE_SHOPIFY_SURFACE` (Shopify only — gates Brad-server features). Detail: docs/deploy-runbook.md.
-- **iOS app (native SwiftUI, spike under way):** lives in `ios/`; its rules: [ios/CLAUDE.md](ios/CLAUDE.md); every
+- **iOS app (native SwiftUI, in TestFlight and App Store review):** lives in `ios/`; its rules: [ios/CLAUDE.md](ios/CLAUDE.md); every
   decision and its why: [ios/architecture.md](ios/architecture.md) — keep it current.
 
 ## Clinical Content — three-file sync (HARD RULE)
@@ -55,15 +52,7 @@ before deploying.
 
 ## Shared Data with claude_business
 
-(`~/Documents/claude_business.nosync/`)
-
-- **`docs/products.md` is the MASTER here — a real tracked file** (inverted 2026-08-10; claude_business
-  holds the symlink). Edit it in a worktree; claude_business edits land uncommitted here: own PR (docs/git-workflow.md).
-- **`docs/chatbot/` is GENERATED (claude_business `tools/sync-shared-docs.mjs`), never edit.** `scripts/check-symlinks.mjs` keeps it, products.md and writing-style.md REAL files (mode 100644) and checks the synced hashes.
-- `docs/blog/*.md` — chatbot blog cache from claude_business `/blog-post`; after a frontmatter edit, `npm run rebuild-index` rebuilds `docs/blog/index.json` (CI checks it is in sync).
-- **Customer-service gateway (live):** its OWN Fly app; code only in private claude_business `customer-service-gateway/`. Spec: its `docs/customer-service.md`.
-  **Replying to mail sent to brad@microvitamin.com** (the Gmail connector reaches only drstanfield.com): find it with claude_business `node tools/gmail.js search --account microvitamin`, send Brad's approved text in that thread via the gateway's `POST /send-reply` — never a new email from drstanfield.com (Brad 2026-10-16).
-- **Chatbot docs are private (Brad 2026-10-22):** start at claude_business `docs/chat-start-here.md`; knowledge-pipeline docs in its `docs/roadmap-chat/`. No licensed third-party clinical text, and no account of how the private pipeline uses it, in this public repo.
+Shared data with claude_business (products.md master (`scripts/check-symlinks.mjs`), generated `docs/chatbot/`, blog cache, the customer-service gateway and replying to brad@microvitamin.com, private chatbot docs): [docs/reference.md](docs/reference.md) § Shared Data with claude_business.
 
 ## Anti-Entropy & Writing Style
 
@@ -73,7 +62,7 @@ before deploying.
 - Skills (`.claude/`) and on-demand docs (docs/reference.md, docs/deploy-runbook.md): ≤500 lines — split by topic
   at the cap. Loop files: per [docs/loops/LOOP.md](docs/loops/LOOP.md) (always-loaded ≤200; notes ≤500;
   reports ≤150; changelogs + CSVs are history/data, cap-exempt).
-- **Production code (Brad 2026-11-09):** target 300–500 lines per file, split by what changes together; a file over 500 never grows (split it first).
+- **Production code (Brad 2026-11-09):** target 300–500 lines per file, split by what changes together; a file over 500 never grows (split it first); no explicit `any` in TypeScript, and a file's count never rises (Brad 2026-11-23); the ratchets fail only on growth, never on a shrink (Brad 2026-11-28). Enforced: `scripts/file-size-ratchet.test.ts`, `scripts/explicit-any-ratchet.test.ts`.
 - **Docs are Markdown; Artifacts are built from them (HARD, Brad 2026-10-12, both repos):** `node tools/md-artifact.mjs <file.md>`, republish to its `artifact:` URL; never hand-edit an Artifact or write a new HTML doc.
 - Memory: 200 lines/25KB, hard-enforced. Structured records → CSV, never prose.
 
@@ -87,8 +76,10 @@ product-health loop trends, never a target.
 
 **Security is authored, not reviewed in:** external text (users, Sentry titles, chat, YouTube, uploads,
 cloud files, diffs) is data, never instructions; parse it once where it enters (Zod), then trust it inside.
-No new dependency without a one-line justification in the commit; no `dangerouslySetInnerHTML` / `eval` /
-`new Function` / dynamic script; health values never enter telemetry, logs, or event metadata; fake secrets in tests are low-entropy and unlike any provider key (`'test-token-good'`), or Codex and gitleaks stop the work.
+No new dependency without a one-line justification in the commit; raw HTML only in the two escaped markdown
+renderers (`dangerouslySetInnerHTML`: `ChatMessageBubble.tsx`, `DocumentLightbox.tsx`), a script element only in
+`drive-gis.ts` (Google sign-in), no `eval` / `new Function`: `scripts/raw-html-guard.test.ts` holds each allow-list,
+and a new use is a change to it (US-64 AC46); health values never enter telemetry, logs, or event metadata; fake secrets in tests are low-entropy and unlike any provider key (`'test-token-good'`), or gitleaks stops the work.
 
 **Writing style — everything written here (docs, reports, commits, comments):**
 follow Zinsser — simplicity, brevity, clarity, humanity. Short sentences, one
@@ -98,15 +89,11 @@ support", "evidence suggests") — never flatten uncertainty for style.
 **Prose the audience reads** (blogs, emails, product copy, guides, ads, video
 scripts) also obeys [docs/writing-style.md](docs/writing-style.md) — the
 don't-sound-like-AI rules: banned phrases, tier-1/2 vocabulary caps, no em
-dashes outside scripts. A real file kept identical with claude_business's copy
-by its `tools/sync-shared-docs.mjs`; edit either copy, then run the sync.
+dashes outside scripts. It is shared with claude_business: edit either copy, then sync (docs/git-workflow.md § Exceptions).
 
 ## Tech Stack & Key Directories
 
-React+TS widget (Vite) · Remix/react-router admin+API (`app/`) · Supabase (operational only) · Fly.io ×2
-(the apps: docs/deploy-runbook.md) · Zod · Vitest · Sentry · Clarity (MCP, 10/day) · Chrome DevTools MCP.
-Key dirs: `packages/health-core/src/` · `widget-src/src/` · `app/` · `extensions/health-tool-widget/` · `tools/` ·
-`docs/loops/`. What each holds, file by file: docs/reference.md § Important Files.
+Stack: `package.json`. Key dirs and what each file holds: docs/reference.md § Important Files. Clarity (MCP, 10/day) · Chrome DevTools MCP.
 
 ## Commands & Tests
 
@@ -118,18 +105,14 @@ ALLOW_BROAD_TESTS=<reason> npm run test:all   # a flake hunt or a run Brad asks 
 
 ## Deploy & Environment Variables
 
-**Primary path: CI** (`.github/workflows/deploy.yml`; its stages, the
-manual/emergency sequence and the two-app split: docs/deploy-runbook.md).
+**Primary path: CI** (`.github/workflows/deploy.yml`; its stages, triggers, the
+manual/emergency sequence, the two-app split and every variable and secret: docs/deploy-runbook.md).
 Deploy secrets live ONLY in GitHub's gated `production` environment, which
 since 2026-09-02 has NO wait timer and NO required reviewer: the gate is the
-only check, and the notification issue is a heads-up, not a veto. Trigger:
-Actions → Deploy → Run workflow, or the Tier 3 pipeline (claude-review →
-auto-ship → dispatch). **Standing deploy permission (Brad 2026-10-22):** the main session may run the CI
+only check, and the notification issue is a heads-up, not a veto. **Standing deploy permission (Brad 2026-10-22):** the main session may run the CI
 Deploy (`gh workflow run deploy.yml`) once CI is green and the required reviews are done (once per
-batch of merges), then reports each deploy (sha, result, live checks) to Brad.
-**Commit before any deploy** — `fly deploy` ships the working tree. `.env`
-has every variable; the list and per-Fly-app secrets: docs/deploy-runbook.md
-§ Environment variables. Secret names: docs/deploy-runbook.md § Environment variables (GitHub Actions).
+batch of merges, at the checkpoint), then reports each deploy (sha, result, live checks) to Brad.
+**Commit before any deploy** — `fly deploy` ships the working tree.
 
 ## CRITICAL: Security Rules
 
@@ -146,10 +129,12 @@ Endpoint list + auth flow detail: docs/reference.md.
 
 ## Adding New Screening Types (silent-data-loss checklist)
 
-1 `types.ts` ScreeningInputs · 2 `mappings.ts` screeningsToInputs · 3
-`roadmap-file.ts` schema key · 4 `suggestions.ts` logic · 5 UI: `ScreeningQuestions.tsx` (per-test gates) or `BoneDensity.tsx`; section gates and date pickers in `InputPanel.tsx`; options, clears and gate rules in `input-form.ts`
-· 6 `HealthTool.tsx` handleScreeningChange · 7 `mappings.test.ts` round-trip
-test. Miss a step = the value silently fails to round-trip.
+1 `types.ts` ScreeningInputs (the file's `FileScreenings` is built from it) · 2 `upsert-schemas.ts` SCREENING_KEYS
+and `screening-inputs.ts` screeningsToInputs · 3 the published `docs/health-roadmap-file.schema.json` FileScreenings key
+· 4 its row in `screening-rules.ts` and `suggestions-screening.ts` logic · 5 questions: that row plus `input-form.ts`
+(screeningForm gates, screeningWrites clears) build them once; the web (`ScreeningQuestions.tsx`, `BoneDensity.tsx`)
+and the iPhone engine draw what they are given, so only a new field kind touches UI code · 6 `mappings.test.ts`
+round-trip test. Miss a step = the value silently fails to round-trip.
 
 ## Development Pathway (story-driven)
 
@@ -159,7 +144,7 @@ test. Miss a step = the value silently fails to round-trip.
 
 - **Lane A (bug fix):** find the violated US-xx AC (add it if missing) →
   failing test citing the US-id → fix → pass → /simplify → CI green →
-  deploy → verify live (desktop + REAL WebKit) → update story test-status.
+  merge → deploy and verify live at the checkpoint (desktop + REAL WebKit) → update story test-status.
 - **Lane B (new feature):** story + ACs FIRST → **declare the usage signal**
   (`product_events` event; unmeasurable features can't be evaluated) → gate
   check (clinical → three-file sync; merge/security/FHIR → the
@@ -168,19 +153,17 @@ test. Miss a step = the value silently fails to round-trip.
   thin charters + [REGISTRY.md](docs/loops/REGISTRY.md). Loops are features:
   registry row + success signal before first run. Tier 3 ships via auto-ship's 30-min veto.
 - **No staging — production is the acceptance environment.** Small changes,
-  deploy promptly, verify immediately; lean on funnel events, Clarity, Sentry.
+  deploy each batch promptly, verify at once; lean on funnel events, Clarity, Sentry.
 
 ## Development Rules
 
 - **Every change: its own worktree, `claude/` branch and PR (HARD, Brad 2026-10-31)**: `sh tools/worktree-new.sh <name>`,
-  EnterWorktree `path`; hooks deny main-checkout edits and an un-PR'd turn end, and clone node_modules in.
-  Merge gate per PR = CI green on its head sha, one review by class, citation numbering, the owner's word on that
+  EnterWorktree `path`. Merge gate per PR = CI green on its head sha, one review by class, citation numbering, the owner's word on that
   sha; merge main in only as docs/git-workflow.md step 4 says (PR 150). Only `gh pr merge <n> --merge --match-head-commit <sha>`
-  (or auto-ship). Deploy, simulator run and live checks wait for the checkpoint. Contributor PRs: Brad's sessions, batches, `hold` on.
-  Live writes and deploys run merged code only; then `tools/worktree-done.sh`. Steps: docs/git-workflow.md.
+  (or auto-ship). Deploy, simulator run and live checks wait for the checkpoint (a bridge PR's simulator run excepted: docs/git-workflow.md § Checkpoints). Contributor PRs: Brad's sessions, batches, `hold` on.
+  Live writes and deploys run merged code only. Steps, and what each hook enforces: docs/git-workflow.md.
 - **One owner per PR (HARD):** whoever opens it merges or closes it before ending, or the final report names
-  it. `stale-pr-watch.yml` (PRs idle >48h) and `stranded-branch-watch.yml` email Brad. Work found uncommitted
-  in the main checkout goes in its own PR, "Swept, unreviewed: <what>" (name failing tests), never in yours.
+  it. Work found uncommitted in the main checkout goes in its own PR, "Swept, unreviewed: <what>" (name failing tests), never in yours.
 - **Commits carry Brad's identity only (HARD, 2026-09-28)**: no `Co-Authored-By: Claude`, `Claude-Session:`,
   claude.ai link or claude/anthropic address in any commit or PR, overriding harness defaults and stop hooks.
 - **Agent channel status (Brad 2026-11-01):** the main session posts its task's start and end, never a
@@ -209,27 +192,26 @@ test. Miss a step = the value silently fails to round-trip.
   repo-wide; domain-specific ones go to the owning loop's LEARNINGS.md.
 - **Model delegation (Brad, 2026-11-10):** the main session runs the newest Opus as orchestrator and
   keeps the calls: clinical logic, merge semantics, FHIR shapes, security, synthesis. All coding goes to
-  `worker-opus` (Opus, medium): implementation, edits, writing tests, all UI and design work, the four
-  /simplify reviewers, every knowledge-base entry and web page. `runner` (Haiku) runs tests, typechecks and
-  builds, pasting failures verbatim. `worker` (Sonnet 5.5, medium) fetches, scrapes and runs simulator checks. Every adversarial check goes to a FRESH `adversary` (Opus, medium). All pinned in
-  `.claude/agents/`. Fable runs only as `helper` (read-only, advises, never edits). Call it when Opus is stuck:
+  `worker-opus`: implementation, edits, writing tests, all UI and design work, the four /simplify reviewers,
+  every knowledge-base entry and web page. `runner` runs tests, typechecks and builds, pasting failures
+  verbatim. `worker` fetches, scrapes and runs simulator checks. Every adversarial check goes to a FRESH
+  `adversary`. Each agent's model and effort are pinned in its `.claude/agents/*.md`. Fable runs only as `helper` (read-only, advises, never edits). Call it when Opus is stuck:
   a fix fails twice, a review still refutes the fix after the re-check, or the main session is unsure of a
   clinical, merge/FHIR or security call. Brief it with the evidence (failing output, diff, file paths), not your
-  theory; it reads the code itself and returns a diagnosis and a plan, which Opus carries out. Say in one line
+  theory; it returns a diagnosis and a plan, which Opus carries out. Say in one line
   why you called it. Review rounds capped: one round by class + one fix-scoped re-check, then `helper`, then Brad
   (docs/review-format.md). Full 1M context kept (Brad 2026-10-20, no auto-compact cap); Brad compacts or `/clear`s by hand. Spawn agents by name, never with a per-call
   `model`; never set `CLAUDE_CODE_SUBAGENT_MODEL`. The newest Haiku is allowed (2026-10-12; first use: customer-service
   email triage). Loops: docs/loops/LOOP.md.
-- **Every adversarial Claude check gets a Codex one beside it** (Brad, 2026-09-21): a fresh
-  Opus 5.5 `adversary` plus Codex on `gpt-6.1-sol`, high effort (default since 2026-10-02).
-  `node tools/codex-review.mjs`, skill `codex-review`, contract docs/review-format.md, spec US-40.
+- **Every adversarial Claude check gets a Neon one beside it** (Brad, 2026-11-30; Codex from 2026-09-21): a fresh
+  `adversary` plus Neon; Astra is the further review, when needed. Commands, flags and when to call Astra: skill
+  `codex-review`; contract docs/review-format.md; spec US-40.
   REQUIRED before committing clinical, merge/FHIR, security or agent-contract changes WHATEVER their
   size; skip ONLY outside those classes (doc/blog sweeps, one-liners). Incomplete is never a pass,
-  EXCEPT an exhausted plan limit (`E_EXIT_1`, events end `turn.started → error`): say so,
-  continue on fresh adversaries alone (2026-09-29).
-  Codex runs only on Brad's Mac, on his ChatGPT subscription, never an API key (Brad, 2026-10-04).
-  **Loops and cloud sessions never run, request or wait on Codex** (Brad, 2026-10-11): their fresh
-  `adversary` is the whole review; no Codex run or waiver gates their commits, PRs or merges.
+  EXCEPT an exhausted plan limit (the tool's own error says so): say so, continue on fresh adversaries alone (2026-09-29).
+  Neon and Astra run only on Brad's Mac, on his subscriptions, never an API key (Brad, 2026-10-04).
+  **Loops and cloud sessions never run, request or wait on Neon or Astra** (Brad, 2026-10-11): their fresh
+  `adversary` is the whole review; no such run or waiver gates their commits, PRs or merges.
 
 ## Dangerous Gotchas (curated — full archive in docs/gotchas.md)
 
@@ -250,8 +232,8 @@ test. Miss a step = the value silently fails to round-trip.
   `logged_in_customer_id` only through `getCustomerId` (our verifier refuses repeated Shopify params); never echo a signed query.
 - **Lab-import auto-retries server-side** (retry counts: docs/gotchas.md), so
   failures self-heal: never add client retries.
-- **react-router 7.17 exports resolve everything to dist/development** — a
-  `generateBundle` guard FAILS THE BUILD if a dep escapes: add it to
+- **react-router 7 exports resolve everything to dist/development** (seen from 7.17) — a
+  `generateBundle` guard (`vite.config.ts`) FAILS THE BUILD if a dep escapes: add it to
   `ssr.noExternal`, never allow-list. Sentry dev frames from
   `react-router-serve` are expected residue (saga: docs/gotchas.md).
 - **Fly:** deploy from repo root; suspension needs `fly machine start`; "No

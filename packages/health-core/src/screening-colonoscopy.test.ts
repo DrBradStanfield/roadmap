@@ -17,7 +17,7 @@ import { mergeFiles } from './merge';
 import { computePlan, derivePlanInputs } from './plan';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import { setScreening } from './state-edits';
-import { SCREENING_KEYS } from './validation';
+import { SCREENING_KEYS } from './upsert-schemas';
 import type { HealthResults, ScreeningInputs } from './types';
 
 const ROOT = join(__dirname, '../../..');
@@ -424,7 +424,7 @@ describe('US-07 AC1j: the evidence, the algorithm doc and the page carry the app
     const between = HTML.slice(HTML.indexOf('</ul>', from), HTML.indexOf('Age 76-85:'));
     expect(between).toContain(`<li data-mce-fragment="1">${bullet}</li>`);
     const refs = HTML.slice(HTML.indexOf('<h2 id="references">'), HTML.indexOf('<h2 id="changelog">')).match(/^<li>.*$/gm) ?? [];
-    expect(refs).toHaveLength(159);
+    expect(refs).toHaveLength(166); // [161], [162] (US-07 AC22), [163] (US-07 AC24) and [164]-[166] (US-07 AC24 to AC27) were appended later
   });
 
   it('the Changelog line comes after Change 3\'s PSA line, dated 12 November 2026', () => {

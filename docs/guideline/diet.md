@@ -197,7 +197,7 @@ Target: dietary patterns adhering to all 9 features are unlikely to exceed 10% o
 **Guideline position:** Sodium intake raises blood pressure. Reducing sodium lowers BP in both nonhypertensive and hypertensive individuals [76]. Effects tend to be greater in Black individuals, middle/older-aged adults, and people with hypertension and diabetes. Potassium has an independent BP-lowering effect [79]. A combined approach of reducing sodium and increasing potassium is supported for hypertension prevention and control [80]. Potassium-enriched salt substitutes are an option but have questions about relevance when major sodium source is commercially prepared foods, and theoretical hyperkalemia risk in people with impaired renal function [82].
 
 **Brad's position:** Aligns. The algorithm has two relevant suggestions:
-- `low-salt`: triggered when systolic BP > 120 (age < 65) or > 130 (age ≥ 65). Target: <1,500 mg/day (ACC/AHA 2017). The AHA 2026 paper does not specify a single number but references the 2025 AHA/ACC BP guideline which recommends avoiding sodium for BP prevention/treatment [88].
+- `low-salt`: triggered above the blood pressure goal: systolic 120 or more (age < 65) or 130 or more (age ≥ 65), or diastolic 80 or more, either half on its own (US-07 AC28, 2026-12-04; was systolic > 120 or > 130). Target: <1,500 mg/day (ACC/AHA 2017). The AHA 2026 paper does not specify a single number but references the 2025 AHA/ACC BP guideline which recommends avoiding sodium for BP prevention/treatment [88].
 - `high-potassium`: triggered when eGFR ≥ 45 (safe kidney function). The ISH recommends 3,500-5,000 mg/day from food sources. The algorithm correctly gates this behind adequate renal function.
 
 Both the AHA and Brad's algorithm recognise the sodium-potassium interplay and the need for renal function assessment before potassium supplementation.
@@ -401,7 +401,7 @@ FODMAPs (fermentable oligosaccharides, disaccharides, monosaccharides, and polyo
 **Fibre:**
 - **Soluble fibre (recommended):** Psyllium husk is ACG-recommended for IBS — it is soluble, gel-forming, and minimally fermented, reducing gas production. Dose: 5-7g/day, titrated slowly.
 - **Insoluble fibre (caution):** Wheat bran and other insoluble fibres may worsen bloating and pain in IBS patients. Should not be the primary fibre source.
-- **Brad's product connection:** MicroVitamin+ Powder (version 9) includes acacia gum, 5g per serve, a fibre that dissolves without gelling. Version 8 used psyllium husk 2.5g.
+- **Brad's product connection:** MicroVitamin+ Powder includes psyllium husk, 2.5g per serve (version 8, every market; a version 9 with acacia gum is planned; we're aiming to move to it around late January to early February 2027, Brad, 2026-12-07).
 
 **Protein sources for IBS patients:**
 The AHA's priority foods (legumes) are high-FODMAP. IBS-safe protein alternatives that still support heart health:

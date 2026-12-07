@@ -1,9 +1,10 @@
 /**
  * BroadcastChannel sync layer for cross-instance chat state.
  * All chat widget instances (inline, FAB, embed) share this channel.
- * Works same-tab (separate React roots) and cross-tab (same origin).
+ * Works same-tab (separate React roots, in one bundle or two) and cross-tab (same origin).
  */
 
+import type { Key } from '@roadmap/health-core/chat-turn';
 import type { ChatConversation, ChatMessage } from './chat-api';
 
 const CHANNEL_NAME = 'hr_chat_sync';
@@ -15,7 +16,9 @@ export type SyncMessage =
   // flight, its own or another tab's. Read only from an older bundle's message,
   // which has no `sending`; it can go once no such bundle can still be open.
   // `loaded` false: the sender has not read its thread, so `messages` are no history (absent: they are).
-  | { instanceId: string; type: 'state'; payload: { conversations: ChatConversation[]; activeConversationId: string | null; messages: ChatMessage[]; isLoading: boolean; sending?: boolean; loaded?: boolean; error: string | null }; ts: number }
+  // `asked`: the chat-turn key of the chat the sender's own send asked in, while it waits or streams; `shown`: the
+  // key of the chat it shows (US-15 AC17d). Absent from an older bundle: its send then draws no dots elsewhere.
+  | { instanceId: string; type: 'state'; payload: { conversations: ChatConversation[]; activeConversationId: string | null; messages: ChatMessage[]; isLoading: boolean; sending?: boolean; asked?: Key; shown?: Key; loaded?: boolean; error: string | null }; ts: number }
   | { instanceId: string; type: 'thread-new'; payload: Record<string, never>; ts: number }
   | { instanceId: string; type: 'thread-deleted'; payload: { id: string }; ts: number };
 
@@ -24,6 +27,17 @@ export function generateInstanceId(): string {
 }
 
 let channel: BroadcastChannel | null = null;
+/** Each subscriber's listener, added to every channel this page opens. */
+const listeners = new Set<(e: MessageEvent) => void>();
+
+// The channel closes as the page goes (pagehide), not as a leave starts: a
+// leave the person cancels keeps the page and its sync. A page the browser
+// shows again from the back-forward cache opens a new one (US-15 AC17f).
+function closeChannel(): void {
+  channel?.close();
+  channel = null;
+  window.addEventListener('pageshow', getChannel);
+}
 
 function getChannel(): BroadcastChannel | null {
   if (typeof BroadcastChannel === 'undefined') return null;
@@ -31,27 +45,35 @@ function getChannel(): BroadcastChannel | null {
     // Firefox throws a SecurityError here when the site's storage is blocked:
     // the chat then runs without cross-tab sync (US-09 AC16a).
     try { channel = new BroadcastChannel(CHANNEL_NAME); } catch { return null; }
-    window.addEventListener('beforeunload', () => {
-      channel?.close();
-      channel = null;
-    }, { once: true });
+    for (const listener of listeners) channel.addEventListener('message', listener);
+    window.addEventListener('pagehide', closeChannel);
   }
   return channel;
 }
 
 export function postSync(msg: SyncMessage): void {
-  getChannel()?.postMessage(msg);
+  const ch = getChannel();
+  if (!ch) return;
+  ch.postMessage(msg);
+  // A channel never delivers to its own sender, and the store-wide bubble and the
+  // embedded panel share this module (one chat bundle, US-15 AC97). So this page's
+  // other chats get a copy too, a task later as the channel delivers; each ignores
+  // its own instanceId. They get the sender's own object, so a receiver never
+  // mutates a message. Nothing is handed on once the page has gone (pagehide).
+  const event = new MessageEvent('message', { data: msg });
+  setTimeout(() => {
+    if (channel !== ch) return;
+    for (const listener of [...listeners]) listener(event);
+  }, 0);
 }
-
-/** What a state message carries. */
-export type SyncState = Extract<SyncMessage, { type: 'state' }>['payload'];
 
 export function subscribeSync(handler: (msg: SyncMessage) => void): () => void {
   const ch = getChannel();
   if (!ch) return () => {};
   const listener = (e: MessageEvent) => handler(e.data as SyncMessage);
+  listeners.add(listener);
   ch.addEventListener('message', listener);
-  return () => ch.removeEventListener('message', listener);
+  return () => { listeners.delete(listener); channel?.removeEventListener('message', listener); };
 }
 
 // rAF-throttled input broadcaster — batches keystrokes to one broadcast per animation frame

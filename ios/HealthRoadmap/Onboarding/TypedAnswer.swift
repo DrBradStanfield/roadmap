@@ -2,7 +2,7 @@ import Foundation
 
 /// A typed height or weight on its onboarding screen (US-54 AC6). Its unit switch is for
 /// entry only: the box keeps its own text and units and never writes the record's, which
-/// come from the region default and change in My data's Units row. Every conversion is the
+/// come from the region default and change in the Units row in Settings. Every conversion is the
 /// engine's (`convertJson`, health-core's factors), awaited off the main thread (US-25 AC21).
 /// Pure apart from that, so OnboardingStepsTests checks it.
 struct TypedAnswer: Equatable {
@@ -59,9 +59,10 @@ struct TypedAnswer: Equatable {
     private var isHeight: Bool { metric == "height" }
 
     /// A US height as typed, nil until both read as whole numbers. Empty inches are 0:
-    /// "5 ft" is a height.
+    /// "5 ft" is a height. Arabic-Indic digits read as the boxes take them (US-25 AC39).
     var feetInches: MyData.FeetInches? {
-        guard let feet = Int(feet), let inches = inches.isEmpty ? 0 : Int(inches) else { return nil }
+        guard let feet = Int(TypedNumber.asciiDigits(feet)),
+              let inches = inches.isEmpty ? 0 : Int(TypedNumber.asciiDigits(inches)) else { return nil }
         return MyData.FeetInches(feet: feet, inches: inches)
     }
 

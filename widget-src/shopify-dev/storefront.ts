@@ -16,8 +16,6 @@ export interface BlockSettings {
   skipEmailGate: boolean;
   /** US-61: the market country (`US` shows the product blocks). */
   country: string;
-  /** Where the dev server serves the upload bundle. */
-  uploadUrl: string;
   /** The widget's entry module, served by Vite. */
   entry: string;
 }
@@ -27,7 +25,6 @@ function liquidValue(expr: string, s: BlockSettings): string | null {
   const e = expr.replace(/\s+/g, ' ').trim();
   // The widget's own stylesheet: Vite injects it from app.tsx's import instead.
   if (e === "'health-plan-v2.css' | asset_url | stylesheet_tag") return '';
-  if (e === "'health-upload.js' | asset_url") return s.uploadUrl;
   if (e === "'health-plan-v2.js' | asset_url") return s.entry;
   if (e.startsWith('shop.metafields.health_roadmap.chat_assistant_name')) return 'Brad AI';
   if (e === 'block.settings.skip_email_gate') return String(s.skipEmailGate);
@@ -160,7 +157,7 @@ export function stubResponse(method: string, path: string): { status: number; bo
   if (path.startsWith(LOCAL_BRAD_SERVER + '/')) return stubbed;
   if (!path.startsWith(PROXY + '/')) return null;
   const route = path.slice(PROXY.length);
-  if (route === '/api/events' || route === '/api/ab' || route === '/api/feedback') return { status: 200, body: { success: true } };
+  if (route === '/api/events' || route === '/api/feedback') return { status: 200, body: { success: true } };
   // The guest email box (US-18): accepted, so the captured state and Save as PDF can be checked.
   if (route === '/api/measurements' && method === 'POST') return { status: 200, body: { success: true } };
   if (route === '/api/chat' && method === 'GET') return { status: 200, body: { success: true, conversations: [], isGuest: true } };

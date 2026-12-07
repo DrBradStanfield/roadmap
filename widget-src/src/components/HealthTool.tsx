@@ -1,81 +1,57 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { calculateHealthResults, knownMinorOf } from '@roadmap/health-core/calculations';
-import { unreadableNote } from '@roadmap/health-core/readable-rows';
-import { medicinesShown, weightMedicationTrigger, lipidMarkerFor } from '@roadmap/health-core/suggestions';
-import { validateHealthInputs, getValidationErrors, convertValidationErrorsToUnits } from '@roadmap/health-core/validation';
-import { planInputsFrom, withLabEgfr, labEgfrOf } from '@roadmap/health-core/plan';
-import { type SuggestionInputs, type AlcoholAnswer, type HealthInputs, isSex } from '@roadmap/health-core/types';
+import { gradingOf } from '@roadmap/health-core/row-grade';
+import { getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
+import { withLabEgfr, labEgfrOf } from '@roadmap/health-core/plan';
+import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
+import type { AlcoholAnswer, HealthInputs } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
-import { LONGITUDINAL_FIELDS, medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs, computeFormStage, weightStepOpen, METRIC_TO_FIELD, withPsaMeasurement } from '@roadmap/health-core/mappings';
-import { chatContextOf, type ChatContextPayload } from '@roadmap/health-core/chat-context';
-import { statTiles } from '@roadmap/health-core/stat-tiles';
-import { medicationForm, screeningForm } from '@roadmap/health-core/input-form';
+import { LONGITUDINAL_FIELDS, METRIC_TO_FIELD, medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs, computeFormStage, weightStepOpen } from '@roadmap/health-core/mappings';
 import { localDay, dayOf } from '@roadmap/health-core/merge';
-import { planPsa } from '@roadmap/health-core/measurement-history';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
-import type { MoveTestApi } from './MoveTestPanel';
 import type { VitalsPrefillFn } from './StartingInfoVitals';
 import type { LatestMeasurementsResult } from '../lib/api-types';
-import { InputPanel, type PlanBasis } from './InputPanel';
+import { InputPanel } from './InputPanel';
 import { usePlanView } from './ResultsPanel';
 import { OpenEvidenceContext } from './PlanCards';
-import { PersonButton } from './SettingsSheet';
 import { MyHealth, type FormSlots } from './MyHealth';
 import { revealAndFocus } from '../lib/reveal';
-import { CHAT_BUBBLES } from './icons';
-import { ChatSection, type ChatPrefetchData } from './ChatSection';
+import { medicineInputs, planForms } from '@roadmap/health-core/plan-forms';
 import { ChatEmbed } from './ChatEmbed';
-import { listConversations } from '../lib/chat-api';
-import { UploadModal } from './UploadModal';
+import { FloatingChat } from './FloatingChat';
+import type { UploadOpen } from './UploadModal';
+import { UploadShell } from './UploadShell';
+import { closeUploadShell, pressUpload, useUploadLoad } from '../lib/upload-loader';
 import { useIsMobile, useIsWideDesktop } from '../lib/useIsMobile';
 import { BottomTabBar, panelDomId, tabDomId, type TabId } from './BottomTabBar';
-import { activeCellIn } from './NumericInputCell';
-import { inPsaRow } from './ScreeningQuestions';
 import {
-  saveToLocalStorage,
-  clearLocalStorage,
-} from '../lib/storage';
-import {
-  loadLatestMeasurements,
-  hasSavedRecord,
   getInitialInputsSync,
   getEraseIdentity,
-  clearOffFileAfterErase,
-  flushRoadmapStoreSync,
   loadLatestMeasurementsSync,
-  loadDerivedSeries,
-  moveBloodTest,
-  previewMove,
   getBackendKind,
-  getUnreadableCount,
 } from '../lib/roadmap-data';
-import { trackABImpression, trackProductEvent } from '../lib/server-api';
-import { observeVisibility } from '../lib/observe-visibility';
-import type { CorrectFn } from '../lib/matrix-save';
-import type { Grading } from '../lib/blood-test-cell';
+import { trackProductEvent } from '../lib/server-api';
 import { SHOPIFY_SURFACE } from '../lib/build-flags';
 import { useRecordState } from '../hooks/useRecordState';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { useErase } from '../hooks/useErase';
 import { useProfileSave } from '../hooks/useProfileSave';
 import { useListSaves } from '../hooks/useListSaves';
-import { useRecordReads, mirrorRecord } from '../hooks/useRecordReads';
+import { useRecordReads } from '../hooks/useRecordReads';
 import { useRecordApply } from '../hooks/useRecordApply';
 import { useTabs } from '../hooks/useTabs';
 import { useUnits } from '../hooks/useUnits';
-import { useLongitudinalSave, countedCorrection } from '../hooks/useLongitudinalSave';
+import { useLongitudinalSave } from '../hooks/useLongitudinalSave';
+import { useFirstRead, useRecordEdits, usePageHideStage, useForgetRecord } from '../hooks/usePageRecord';
+import { useChatPrefetch, useRevealCell, useChatSectionProps, type ChatPrefetch } from '../hooks/usePageChat';
+import { useUnreadable, useOpenEvents } from '../hooks/usePageEvents';
+import { usePlanRows } from '../hooks/usePlanRows';
+import { useSettingsPlace } from '../hooks/useSettingsPlace';
 import { useChatEdits } from './ChatEdits';
 
 /** The onboarding's answers (US-62 AC13): only an edit to one of them counts as a step. */
 const ONBOARDING_FIELDS: ReadonlyArray<keyof HealthInputs> = ['heightCm', 'weightKg', 'sex', 'birthMonth', 'birthYear'];
 const LANDING_FIELDS: ReadonlyArray<keyof HealthInputs> = ['weightKg', 'birthYear'];
-
-/** The chat list fetched ahead of time, and the record (`epoch`) it was listed for. */
-type ChatPrefetch = { epoch: number; data: ChatPrefetchData };
-/** That list, only for the record shown: an erase starts it again (US-11 AC2g). */
-const prefetchFor = (prefetch: ChatPrefetch | null, epoch: number): ChatPrefetchData | null =>
-  (prefetch?.epoch === epoch ? prefetch.data : null);
+const NO_ERRORS: Record<string, string> = {};
 
 export function HealthTool({ syncControl, remindersSection, storageBar, saveAlert, syncAlert }: {
   syncControl?: (ctx: { hasData: boolean; attention: boolean }) => ReactNode;
@@ -91,12 +67,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const [inputs, setInputs] = useState<Partial<HealthInputs>>(getInitialInputsSync);
   const inputsRef = useRef(inputs);
   inputsRef.current = inputs;
-  // What the matrices' drafts lend the plan and the chat, by field (US-03
-  // AC6). It is kept apart from the form, which a re-read replaces, and only
-  // handleDraftValue writes it, so each matrix knows what it lent.
-  const [lent, setLent] = useState<Partial<HealthInputs>>({});
-  // The day each lent value is dated, when its draft has one (US-07 AC7).
-  const [lentDays, setLentDays] = useState<Partial<Record<keyof HealthInputs, string>>>({});
   // The record, read once at mount, so a returning user resumes at their step
   // with no flash of step 1 (US-62 AC13); the first load reuses it.
   const mountRead = useRef<{ erase: string; result: LatestMeasurementsResult | null } | null | undefined>(undefined);
@@ -107,8 +77,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     setPreviousMeasurements, setHistory, setLabValueHistory,
     applyLists, clearForErase, patchMedication, patchScreening, patchSupplement, stopSupplement, dropDocument,
   } = useRecordState(() => mountRead.current?.result?.previousMeasurements ?? []);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [hasApiResponse, setHasApiResponse] = useState(false);
 
   // Filled by each matrix with its commit, so a lab upload commits both
   // drafts before its own save (US-03 AC5).
@@ -127,14 +95,18 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // the form holds that value. The journey redesign deletes it: it rebuilds
   // these fields on the matrices' draft model.
   const typedIn = useRef<Partial<Record<keyof HealthInputs, { value: unknown; unit: UnitSystem }>>>({});
-  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState<UploadOpen>(false);
+  // The upload window's code, a lazy chunk loaded on an upload control's intent or press (US-12 AC34).
+  const uploadLoad = useUploadLoad(useCallback((opener: HTMLElement | null) => setShowUploadModal({ opener }), []));
+  // The controls only open the window; HealthTool's own onClose hides it.
+  const openUpload = useCallback((open: UploadOpen) => { if (open) pressUpload(open.opener); }, []);
   const [floatingChatOpen, setFloatingChatOpen] = useState(false);
   const [chatPrefetch, setChatPrefetch] = useState<ChatPrefetch | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null), readyTitleRef = useRef<HTMLHeadingElement>(null); // My health's, for the landings' focus
   // The unit system and each field's own unit (hooks/useUnits, US-05); the record's, held while a field has the focus (hooks/units-machine).
-  const { unitSystem, unitOverrides, startUnitOf, metricUnitOverrides, handleToggleFieldUnit, onSwitch, record: units } = useUnits(setInputs, rootRef);
+  const { unitSystem, unitOverrides, startUnitOf, metricUnitOverrides, handleToggleFieldUnit, setFieldUnit, onSwitch, record: units } = useUnits(setInputs, rootRef);
 
   // The page's reads of the record: the values, both matrices, the lab rows (hooks/useRecordReads).
   const { reloadValues, refreshLabValues, loadHistory } = useRecordReads({ setPreviousMeasurements, setHistory, setLabValueHistory });
@@ -149,14 +121,14 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // The chat's banners (a profile proposal, a medication Undo) go when the
   // screen moves to another erase, this tab's or another device's, even with
   // post-erase rows. A re-read that brings no erase keeps them. A refused save re-reads the record the store holds (US-34 AC4).
-  const { store: eraseStore, shownErase, erasing: isDeleting, eraseUnshown, writeRefused, eraseAll } = useErase({
+  const { store: eraseStore, shownErase, loaded, firstReadFailed: readFailed, erasing: isDeleting, eraseUnshown, writeRefused, eraseAll } = useErase({
     clearDrafts: () => clearChatEdits(), forget: () => forgetRecord(), reread: reason => { void rereadRecord(reason); }, // declared below
-    shows: () => showErase(), spend: () => clearAnswered(true),
+    shows: id => showErase(id), spend: () => clearAnswered(true),
   });
   // The record shown, at load and on every whole re-read, and another writer's change held behind an edit (hooks/useRecordApply).
-  const { showRecord, signal: rereadRecord, ownSave, shows: showErase, saved: profileClean, firstReadFailed } = useRecordApply({
-    setInputs, reloadValues, applyLists, units, erase: eraseStore, loaded: hasApiResponse,
-    later: () => ({ markSaved, flushPendingSave, profileDirty, clearAnswered }), // declared below
+  const { showRecord, signal: rereadRecord, ownSave, shows: showErase, settled: profileSettled, firstReadShown, firstReadFailed } = useRecordApply({
+    setInputs, reloadValues, applyLists, units, erase: eraseStore,
+    later: () => ({ markSaved, flushPendingSave, flushListSaves, profileForm, clearAnswered, savedProfile }), // declared below
   });
   // The medication, screening and supplement saves (hooks/useListSaves).
   const {
@@ -164,52 +136,32 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     flushListSaves, dropListSaves, medicationWaiting,
   } = useListSaves({ patchMedication, patchScreening, patchSupplement, stopSupplement }, writeRefused);
 
-  // The RoadmapStore is authoritative. Never replay the retired v1 cache into it.
-  useEffect(() => {
-    async function loadData() {
-      // The mount's read, or a fresh one: the erase is read with the record. Shown even if the store moved since, not as that erase: its arrival is read at loaded.
-      const first = mountRead.current;
-      mountRead.current = null;
-      const { erase, result } = first ?? { erase: getEraseIdentity(), result: await loadLatestMeasurements() };
-      if (getEraseIdentity() === erase) eraseStore.dispatch({ type: 'read', identity: erase });
-      if (hasSavedRecord(result)) {
-        showRecord(result);
-        setPreviousMeasurements(result.previousMeasurements);
-        // Every measurement, for both matrices (fire-and-forget, so it
-        // doesn't block the first render).
-        loadHistory();
-        // Keep the legacy mirror available to the separate storefront chat embed.
-        await mirrorRecord(result);
-      } else {
-        // Nothing on record: a new visitor, or another device erased it. The
-        // bubble and the embed must not keep sending the old copy (US-11).
-        saveToLocalStorage({}, [], [], []);
-      }
-      setHasApiResponse(true);
-    }
+  useFirstRead({ mountRead, eraseStore, showRecord, setPreviousMeasurements, loadHistory, firstReadShown, firstReadFailed });
 
-    void loadData().catch(firstReadFailed);
-  }, [eraseStore, firstReadFailed]);
-
-  // Fire A/B impression once on mount
-  useEffect(() => { trackABImpression(); }, []);
-
-  // Effective inputs for results calculation: form inputs, the drafts' lent
-  // values over them, then a fallback to previousMeasurements, which the data
-  // layer has already reduced to the newest active row per metric (US-07 AC4)
-  // — so the first match here IS the latest.
+  // Effective inputs for results calculation: form inputs, then a fallback
+  // to previousMeasurements, which the data layer has already reduced to the
+  // newest active row per metric (US-07 AC4) — so the first match here IS
+  // the latest. A grid's draft is not read: a value drives the plan once it
+  // is saved (US-03 AC6, Brad 2026-11-13).
+  // A chat waist or pressure sent before the whole form opens waits in
+  // `inputs` for the grid (ChatEdits' hand-over), unconfirmed: it drives
+  // neither the plan nor the chat, which is built from the plan's inputs
+  // (US-16 AC1, H72).
+  const confirmed = useMemo((): Partial<HealthInputs> => {
+    const { waistCm: _waist, systolicBp: _sys, diastolicBp: _dia, ...rest } = inputs;
+    return rest;
+  }, [inputs]);
   const effectiveInputs = useMemo(
-    () => mergeLongitudinalInputs({ ...inputs, ...lent }, previousMeasurements),
-    [inputs, lent, previousMeasurements],
+    () => mergeLongitudinalInputs(confirmed, previousMeasurements),
+    [confirmed, previousMeasurements],
   );
 
-  // The day of the value the plan reads for a field: a draft's own; one
-  // typed with no day counts as today's (null); else the saved row's.
+  // The day of the value the plan reads for a field: one typed with no day
+  // counts as today's (null); else the saved row's.
   const inputDay = useCallback((field: keyof HealthInputs, metric: string) => {
     const saved = previousMeasurements.find((m) => m.metricType === metric);
-    return lent[field] !== undefined ? lentDays[field] ?? null
-      : inputs[field] !== undefined || !saved ? null : dayOf(saved.recordedAt);
-  }, [inputs, lent, lentDays, previousMeasurements]);
+    return confirmed[field] !== undefined || !saved ? null : dayOf(saved.recordedAt);
+  }, [confirmed, previousMeasurements]);
 
   // What the plan and the chat read: the inputs with the lab's printed eGFR
   // when it is newer than the creatinine or from its day (US-07 AC7).
@@ -218,15 +170,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     () => withLabEgfr(effectiveInputs, inputDay('creatinine', 'creatinine'), labEgfr, localDay(new Date())),
     [inputDay, effectiveInputs, labEgfr],
   );
-  // US-02 AC8: the pair is judged only when both halves are from one day. A
-  // typed half counts as today's, the day it would be saved with.
-  const pressureDays = useMemo(() => {
-    const today = localDay(new Date());
-    return {
-      systolicBp: inputDay('systolicBp', 'systolic_bp') ?? today,
-      diastolicBp: inputDay('diastolicBp', 'diastolic_bp') ?? today,
-    };
-  }, [inputDay]);
 
   // The form is the onboarding (US-62 AC13): the first answer the record
   // lacks. The chatbot embed reads the same rule. What the person has
@@ -240,11 +183,11 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   );
   const onboarding = useOnboarding(formStage, {
     saved: previousMeasurements, medications, screenings, supplements, documents: documentHistory, labValues: labValueHistory,
-  }, hasApiResponse, shownErase, () => landOnMyHealth()); // declared below
+  }, loaded, shownErase, () => landOnMyHealth()); // declared below
   // Stable callbacks: the record's re-reads above (useRecordApply's `later`) call them after the first commit.
   const {
     reached, epoch, fullForm, aboutYouLow, planReady,
-    answered, rested, left, clearAnswered, profileLeft, dismissPlanReady: leavePlanReady,
+    answered, chatWeight, rested, left, clearAnswered, profileLeft, dismissPlanReady: leavePlanReady,
   } = onboarding;
   const dismissPlanReady = useCallback(() => {
     leavePlanReady();
@@ -253,47 +196,14 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // An erase closes the floating chat: its conversation belongs to the old record.
   useEffect(() => { setFloatingChatOpen(false); }, [epoch]);
 
-  // Pre-fetch chat conversations in background once the chat unmutes,
-  // so messages are ready instantly when the user clicks the chat bubble.
-  // The list is this record's: an erase starts it again, and a list asked for
-  // before the erase is never handed to the chat after it (US-11 AC2g).
-  useEffect(() => {
-    if (reached < 4 || prefetchFor(chatPrefetch, epoch)) return;
-    listConversations().then((result) => {
-      if (!result) return;
-      setChatPrefetch({
-        epoch,
-        data: { conversations: result.conversations, messages: [], activeConversationId: null },
-      });
-    });
-  }, [reached, epoch, chatPrefetch]);
+  useChatPrefetch(reached, epoch, chatPrefetch, setChatPrefetch);
 
   // The profile's save: height, sex, the birth date, the unit system (hooks/useProfileSave).
-  const { flushProfile, profileTimer, markSaved, profileDirty, birthRefused, clearBirthRefused } = useProfileSave({
-    inputs, inputsRef, setInputs, loaded: hasApiResponse, onClean: profileClean, writeRefused, units,
+  const { flushProfile, profileTimer, markSaved, savedProfile, profileForm, birthRefused, clearBirthRefused } = useProfileSave({
+    inputs, inputsRef, setInputs, loaded, onSettled: profileSettled, writeRefused, units,
   });
 
-  // The saved-value editor's correction, core or lab (US-04, US-21 AC5),
-  // then the page re-reads the record.
-  const handleCorrectValue = useCallback<CorrectFn>(async (id, newValue, erase) => {
-    const status = await countedCorrection(id, newValue, erase);
-    if (status === 'ok') await ownSave();
-    return status;
-  }, [ownSave]);
-
-  // A saved blood test moved to the day it was drawn (US-04 AC5), counted by
-  // name only; the page re-reads the record as after a correction.
-  const moveTest = useMemo<MoveTestApi>(() => ({
-    preview: previewMove,
-    move: async (from, to, expectedIds, keep) => {
-      const outcome = await moveBloodTest(from, to, expectedIds, keep);
-      if (outcome.status === 'ok') {
-        trackProductEvent('blood_test_moved');
-        await ownSave();
-      }
-      return outcome;
-    },
-  }), [ownSave]);
+  const { handleCorrectValue, moveTest } = useRecordEdits(ownSave);
 
   // The form's vitals' and the PSA's save, queued and debounced (hooks/useLongitudinalSave).
   const {
@@ -302,42 +212,8 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   } = useLongitudinalSave({
     inputs, setInputs, history, unitOverrides, unitSystem, reread: ownSave,
     flushPendingProfileSave: flushProfile, typedIn,
-    firstSave: previousMeasurements.length === 0, // read once: a record holding a measurement at load sends no conversion (US-01 AC7)
   });
-  // Stage only queued edits, with the erase they were made against, then flush
-  // synchronously: the entrypoint's earlier listener may have flushed first.
-  // A matrix's draft stays on the device instead (US-03 AC5). A closing tab
-  // fires no blur, so focus still in the PSA row is moved out first: the
-  // row's blur commits it, with its own checks. The fields' waiting save and
-  // a committed PSA are then written at once, not on the timer or a promise,
-  // which would run after the flush (US-06 AC15; Brad 2026-11-03: weight,
-  // waist or BP save on tab close). iOS kills a hidden tab, so hiding stages
-  // the same, but leaves an unfinished PSA row alone: it waits for its date
-  // (Brad 2026-11-03, "Wait for the date").
-  useEffect(() => {
-    const stage = (closing: boolean) => {
-      const focused = document.activeElement;
-      if (closing && focused instanceof HTMLElement && inPsaRow(focused)) focused.blur();
-      profileTimer.flush();
-      stagePendingSave();
-      // The waiting medication, screening and supplement saves, each with the
-      // erase it was made against, so the write below holds them (US-06 AC13).
-      flushListSaves();
-      flushRoadmapStoreSync();
-    };
-    const onUnload = () => stage(true);
-    const onHidden = () => {
-      if (document.visibilityState === 'hidden') stage(false);
-    };
-    window.addEventListener('beforeunload', onUnload);
-    window.addEventListener('pagehide', onUnload);
-    document.addEventListener('visibilitychange', onHidden);
-    return () => {
-      window.removeEventListener('beforeunload', onUnload);
-      window.removeEventListener('pagehide', onUnload);
-      document.removeEventListener('visibilitychange', onHidden);
-    };
-  }, [stagePendingSave, profileTimer]);
+  usePageHideStage({ stagePendingSave, profileTimer, flushListSaves });
 
   // A lab upload starts: both matrices commit their drafts, then the fields
   // save (US-03 AC5), before any file is read.
@@ -349,14 +225,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     await handleSaveLongitudinal();
   }, [handleSaveLongitudinal]);
 
-  // US-65: entries this build could not read are kept unchanged and never
-  // shown; one calm line says how many, read on every render so a re-read
-  // that brings or clears them shows at once. Counted once per tab, count only.
-  const unreadable = getUnreadableCount();
-  const unreadableLine = unreadableNote(unreadable);
-  useEffect(() => {
-    if (unreadable > 0) trackProductEvent('record_unreadable_kept', { count: Math.min(unreadable, 1000) });
-  }, [unreadable]);
+  const { unreadable, unreadableLine } = useUnreadable();
 
   // Calculate results using effective inputs (form + fallback to previous)
   const { results, isValid, validationErrors, planBasis } = useMemo(() => {
@@ -365,47 +234,26 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
       return { results: null, isValid: false, validationErrors: null, planBasis: null };
     }
 
-    const validation = validateHealthInputs(planInputs, pressureDays);
+    // computePlan's own steps from inputs on (US-30 AC10): validate, strip, calculate, and the basis the form
+    // follows (US-06 AC5). One instant for the plan's cards and the screening questions (US-23 AC6c).
+    const now = new Date();
+    const plan = planFromInputs({
+      inputs: planInputs, unitSystem, medications: medicationsToInputs(medications),
+      screenings: screeningsToInputs(screenings, now), psaRows: history, unitOverrides: metricUnitOverrides, now,
+    });
     // Convert error messages to user's unit system (e.g., "20 kg" → "44 lbs")
-    const errors = validation.errors ? convertValidationErrorsToUnits(getValidationErrors(validation.errors), unitSystem) : null;
-    // health-core's one strip (US-07 AC11): refused fields left out so the rest still plans, a swapped pair marked.
-    const calcInputs: SuggestionInputs | null = planInputsFrom(planInputs, validation);
-    if (!calcInputs) {
-      return { results: null, isValid: false, validationErrors: errors, planBasis: null };
-    }
+    const { errors } = plan.validation;
+    const validationErrors = errors ? convertValidationErrorsToUnits(getValidationErrors(errors), unitSystem) : null;
+    return { results: plan.results, isValid: !!plan.results, validationErrors, planBasis: plan.basis };
+  }, [planInputs, unitSystem, medications, screenings, history, metricUnitOverrides]);
 
-    const healthResults = calculateHealthResults(
-      calcInputs,
-      unitSystem,
-      medicationsToInputs(medications),
-      // US-06 AC14: the prostate cards read the newest usable saved PSA, as computePlan does.
-      withPsaMeasurement(screeningsToInputs(screenings), planPsa(history, new Date(), screeningsToInputs(screenings))),
-      metricUnitOverrides,
-    );
-    // The form follows the plan: its recommendations, targets and cascade
-    // steps read what the plan was computed from (US-06 AC5): its age, BMI,
-    // weight target and validated height, its trigger and its lipid marker.
-    // The plan's medicine cards need a known age of 18 or over (US-07 AC6),
-    // so without one the form's medication sections are plain fields.
-    const medicines = medicinesShown(healthResults);
-    const planBasis: PlanBasis = {
-      ...healthResults,
-      weightMedTrigger: medicines ? weightMedicationTrigger(calcInputs, healthResults) : { on: false, reasons: [] },
-      lipidMarker: medicines ? lipidMarkerFor(calcInputs, healthResults) : null,
-    };
-    return { results: healthResults, isValid: true, validationErrors: errors, planBasis };
-  }, [planInputs, pressureDays, unitSystem, medications, screenings, history, metricUnitOverrides]);
-
-  useEffect(() => {
-    setErrors(validationErrors ?? {});
-  }, [validationErrors]);
+  const errors = validationErrors ?? NO_ERRORS; // the field errors, in the commit that made them
 
   // US-07 AC6: the form withholds its adult readings from a known minor by the
   // validated birth year and month alone, with or without a plan (Codex R1:
-  // with no height or sex the blood-test matrix still shows). Memoised: the
-  // review's cells are memo components.
-  const knownMinor = knownMinorOf(effectiveInputs);
-  const grading = useMemo<Grading>(() => (knownMinor ? null : { sex: inputs.sex }), [knownMinor, inputs.sex]);
+  // with no height or sex the blood-test matrix still shows). One object per
+  // answer, so the review's memo cells keep it (health-core gradingOf, US-62 AC48).
+  const grading = gradingOf(effectiveInputs, new Date());
 
   // Mobile tab state
   const isMobile = useIsMobile();
@@ -416,80 +264,20 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // The phone's three tabs, each keeping its own scroll (hooks/useTabs, US-20 AC6).
   const { activeTab, selectTab, tabIds, chatCardRef, tabBarRef } = useTabs(rootRef);
 
-  // US-62 AC4: the redesign's denominator, once per tab, with the layout chosen
-  // at mount (a later resize does not change it). Shopify only, like every event.
-  useEffect(() => {
-    trackProductEvent('tool_opened', { device: isMobile ? 'phone' : 'desktop' });
-  }, []); // at mount only
+  const sectionsRef = useOpenEvents({ isMobile, results, fullForm, activeTab });
 
-  // US-62 AC5: `results_viewed` once the plan's cards are on screen, not when
-  // they mount. They show with My health's topics, once the onboarding is done
-  // (`fullForm`, US-62 AC25), on a phone only on the My health tab. The topics'
-  // top must be in the upper three quarters of the viewport (a margin, not a
-  // ratio: a tall page never reaches 25% visible). Once per tab by the throttle.
-  const hasSuggestions = (results?.suggestions?.length ?? 0) > 0;
-  const sectionsRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!hasSuggestions || !fullForm || (isMobile && activeTab !== 'health')) return;
-    const el = sectionsRef.current;
-    if (!el) return;
-    return observeVisibility(el, (visible) => {
-      if (visible) trackProductEvent('results_viewed');
-    }, { rootMargin: '0px 0px -25% 0px' });
-  }, [hasSuggestions, isMobile, activeTab, fullForm]);
+  const { sex, tiles, series, egfrCurrent } = usePlanRows({ inputs, results, unitSystem, metricUnitOverrides, history, labValueHistory, planInputs });
 
-  // The plan's tiles, once: under the onboarding, and on their rows' pages (US-62 AC25, AC26).
-  const sex = isSex(inputs.sex) ? inputs.sex : undefined;
-  const tiles = useMemo(
-    () => (results ? statTiles(results, { unitSystem, unitOverrides: metricUnitOverrides, sex }) : []),
-    [results, unitSystem, metricUnitOverrides, sex],
-  );
-  // My health's worked-out rows (US-62 AC21), read again as the record's rows or profile change.
-  // The rows' data follows `history` and the lab rows, both read again after every save and
-  // remote change; the profile is the screen's, so a typed height counts before its save lands.
-  const series = useMemo(() => loadDerivedSeries({
-    heightCm: inputs.heightCm, sex: inputs.sex, birthYear: inputs.birthYear, birthMonth: inputs.birthMonth,
-  }), [history, labValueHistory, inputs.heightCm, inputs.sex, inputs.birthYear, inputs.birthMonth]);
-  // The day and source of the plan's eGFR, for its row (the plan's own pick, withLabEgfr).
-  const egfrFromLab = !!(results?.eGFRFromLab || results?.limits?.labEgfr);
-  const egfrDay = egfrFromLab ? planInputs.labEgfrDate : results?.eGFR !== undefined ? planInputs.creatinineDay ?? localDay(new Date()) : undefined;
-  const egfrCurrent = egfrDay ? { day: egfrDay, source: egfrFromLab ? 'lab' as const : 'calculated' as const } : null;
+  const [revealCell, setRevealCell] = useRevealCell(isMobileRef, tabIds);
 
-  // US-16 AC2 on a phone: after a chat edit switches to My data, the filled
-  // cell (a matrix's highlighted cell, or the plain field) is scrolled to the
-  // middle, clear of the tab bar, and focused. After the commit, so after the
-  // tab's own scroll restore. On desktop the chat stays where it is: the
-  // table opens (US-62 AC11) and the focus stays in the chat.
-  const [revealCell, setRevealCell] = useState<{ field: string; grid: boolean } | null>(null);
-  useEffect(() => {
-    if (!revealCell || !isMobileRef.current) return;
-    const cell = activeCellIn(document.getElementById(panelDomId(tabIds, 'health'))) ?? document.getElementById(revealCell.field);
-    cell?.scrollIntoView({ block: 'center' });
-    cell?.focus({ preventScroll: true });
-  }, [revealCell]);
+  const forgetRecord = useForgetRecord({ setInputs, clearForErase, cancelPendingSave, profileTimer, markSaved, dropListSaves, units });
 
-  // "Delete all my data": once the erase moves, the screen forgets the old
-  // record, on the device and on screen. The matrices' drafts and the Lp(a)
-  // check's answers too: a failed write's store holds the erased copy. Stored
-  // originals go by the session's rule, never by the page (US-11 AC6).
-  const forgetRecord = useCallback(() => {
-    clearLocalStorage();
-    clearOffFileAfterErase(); // the second DRAFTS_CLEARED when the write lands; kept, since on a failed write the session clears nothing
-    setInputs({});
-    clearForErase();
-    cancelPendingSave();
-    profileTimer.cancel();
-    // A save the form scheduled before the erase is pre-erase (US-16 AC2a).
-    dropListSaves();
-    markSaved({}); units.erased(); // the units shown stay (US-34 AC7a, Q3); held or unsaved ones go
-  }, [cancelPendingSave, profileTimer, markSaved, dropListSaves, units]);
-
-  // One field's new value, from the form or the chat. A weight or waist
-  // keeps the unit its caller converted it from (typedIn). One update per
-  // field, so several made at once all land (US-16 AC1). The weight and year
-  // fields report their own answers (US-62 AC25b), and the chat's weight its own (chatWeight, AC31a).
+  // One field's new value, from the form or the chat. A weight or waist keeps the unit its caller converted it from
+  // (typedIn). One update per field, so several made at once all land (US-16 AC1). The weight and year fields report
+  // their own answers (US-62 AC25b). A chat weight answers nothing here: chatWeight (ChatEdits.tsx, AC31a) is its only
+  // reporter, box and grid alike (H54), so any new fromChat weight caller must call it.
   const handleInputChange = useCallback(<K extends keyof HealthInputs>(field: K, value: HealthInputs[K] | undefined, unit?: UnitSystem, fromChat = false) => {
-    if (ONBOARDING_FIELDS.includes(field) && (fromChat ? field !== 'weightKg' : !LANDING_FIELDS.includes(field))) answered(false); // US-62 AC13: an answer given in this tab
+    if (ONBOARDING_FIELDS.includes(field) && (fromChat ? field !== 'weightKg' : !LANDING_FIELDS.includes(field))) answered(null); // US-62 AC13: an answer given in this tab
     if (unit) typedIn.current[field] = { value, unit };
     // The user's own sex or height outranks a chat proposal for it (US-16 AC2).
     if (field === 'sex' || field === 'heightCm') dropProfileProposal();
@@ -503,21 +291,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     trackProductEvent('alcohol_question_answered');
     handleInputChange('alcohol', answer);
   }, [handleInputChange]);
-  // A matrix's draft value, as the plan and the chat read it (US-03 AC6);
-  // undefined leaves the field to the record. One update per field, so
-  // several sent at once all land.
-  const handleDraftValue = useCallback((field: keyof HealthInputs, value: number | undefined, day?: string) => {
-    setLent(prev => {
-      const next = { ...prev, [field]: value };
-      if (value === undefined) delete next[field];
-      return next;
-    });
-    setLentDays(prev => {
-      const next = { ...prev, [field]: day };
-      if (value === undefined || day === undefined) delete next[field];
-      return next;
-    });
-  }, []);
 
   // Settings (US-62 AC24): the person button opens them in My health's place.
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -530,7 +303,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   }, [selectTab]);
   const { chatEditTarget, clearChatEdits, dropProfileProposal, banners: chatEditBanners } = useChatEdits({
     medications, inputs, inputsRef, unitSystem, eraseUnshown, erasing: isDeleting, handleInputChange, handleMedicationChange,
-    medicationWaiting, vitalsPrefillRef, bloodTestPrefillRef, showForm, reveal: setRevealCell, fullForm, chatWeight: () => { if (weightStepOpen(previousMeasurements)) answered(false); }, // never lands (AC25b)
+    medicationWaiting, vitalsPrefillRef, bloodTestPrefillRef, showForm, reveal: setRevealCell, fullForm, chatWeight: () => chatWeight(weightStepOpen(previousMeasurements) && (inputsRef.current.weightKg === undefined || inputRangeFault('weightKg', inputsRef.current.weightKg) !== null)), // the step: open on the saved record, no plausible box weight (a typed save may be pending, H53)
   });
 
   const emailCaptureActive = SHOPIFY_SURFACE; // email capture and US-23 reminders need the Shopify server
@@ -540,7 +313,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // Leaving the field also lets About you go to Settings (AC12). A weight lands only on the Shopify build,
   // where it used to jump to the email box (US-22), so Pages never takes the focus from a value being
   // typed; the birth year (Brad 2026-11-02) lands on both.
-  const answeredIn = useCallback((field: 'weightKg' | 'birthYear' | null) => answered(field === 'birthYear' || (field === 'weightKg' && emailCaptureActive)), [answered, emailCaptureActive]);
+  const answeredIn = useCallback((field: 'weightKg' | 'birthYear' | null) => answered(field === 'weightKg' && !emailCaptureActive ? null : field), [answered, emailCaptureActive]);
   const landOnMyHealth = useCallback(() => {
     selectTab('health');
     requestAnimationFrame(() => {
@@ -549,34 +322,14 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     });
   }, [selectTab]);
 
-  // Memoised so the UploadModal's matrix doesn't rebuild on unrelated
-  // HealthTool re-renders (typing, mobile-tab switches, etc.).
-  const uploadHistory = useMemo(
-    () => ({ measurements: history, labValues: labValueHistory, documents: documentHistory }),
-    [history, labValueHistory, documentHistory],
-  );
-
-  // The form's medicine and screening questions, as health-core builds them
-  // (the InputPanel parity test pins the two together): a suggestion sits on
-  // the question that asks it (US-62 AC20).
-  const e = effectiveInputs;
-  const hasLipidInput = e.apoB !== undefined || e.ldlC !== undefined || e.totalCholesterol !== undefined || e.hdlC !== undefined;
-  const hasWeightInput = e.hba1c !== undefined || e.triglycerides !== undefined || (e.weightKg !== undefined && e.heightCm !== undefined);
-  const forms = useMemo(() => ({
-    medications: medicationForm(medicationsToInputs(medications), {
-      lipidMarker: planBasis?.lipidMarker ?? null,
-      weightMedTrigger: planBasis?.weightMedTrigger ?? { on: false, reasons: [] },
-      bmi: planBasis?.bmi,
-      hasLipidInput,
-      hasWeightInput,
-      unitFor: (metric) => unitOverrides[METRIC_TO_FIELD[metric]] ?? unitSystem,
-    }),
-    screenings: screeningForm(planBasis?.age, inputs.sex, screeningsToInputs(screenings)),
-  }), [hasLipidInput, hasWeightInput, medications, screenings, planBasis, inputs.sex, unitOverrides, unitSystem]);
+  // The form's medicine and screening questions (health-core plan-forms.ts, the engine's too; a target in its field's chip): US-62 AC20.
+  const { hasLipidInput, hasWeightInput } = medicineInputs(effectiveInputs);
+  const forms = useMemo(() => planForms({ hasLipidInput, hasWeightInput, medications: medicationsToInputs(medications), screenings: screeningsToInputs(screenings), planBasis,
+    sex: inputs.sex, unitFor: (metric) => unitOverrides[METRIC_TO_FIELD[metric]] ?? unitSystem }), [hasLipidInput, hasWeightInput, medications, screenings, planBasis, inputs.sex, unitOverrides, unitSystem]);
 
   const plan = usePlanView({
     results, shownErase, isValid, tiles, forms, cardsShown: fullForm, // US-07 AC3: MyHealth draws the cards only then
-    hasUnsavedLongitudinal: hasApiResponse && LONGITUDINAL_FIELDS.some(f => inputs[f] !== undefined),
+    hasUnsavedLongitudinal: loaded && LONGITUDINAL_FIELDS.some(f => inputs[f] !== undefined),
     onSaveLongitudinal: handleSaveLongitudinal,
     showEmailCapture: emailCaptureActive,
     formStage: reached,
@@ -587,24 +340,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     alcoholQuestion: { answer: inputs.alcohol, onAnswer: handleAlcoholAnswer, aboutYouRow: aboutYouLow },
   });
 
-  // Desktop: Settings open in My health's place, behind the person button. A phone: they are
-  // the Account tab (US-62 AC34), so leaving them (an erase) lands on My health's title.
-  const personRef = useRef<HTMLButtonElement>(null);
-  const [accountHost, setAccountHost] = useState<HTMLFieldSetElement | null>(null);
-  const settingsShown = isMobile ? activeTab === 'account' : settingsOpen;
-  const toggleSettings = useCallback(() => setSettingsOpen(open => !open), []);
-  const closeSettings = useCallback(() => {
-    setSettingsOpen(false);
-    if (isMobileRef.current) selectTab('health');
-    requestAnimationFrame(() => (isMobileRef.current ? titleRef.current : personRef.current)?.focus());
-  }, [selectTab]);
-  // Back closes Settings, as it closes a value page (US-62 AC24).
-  useEffect(() => {
-    if (!settingsOpen) return;
-    window.addEventListener('popstate', closeSettings);
-    return () => window.removeEventListener('popstate', closeSettings);
-  }, [settingsOpen, closeSettings]);
-  const personButton = <PersonButton onClick={toggleSettings} buttonRef={personRef} open={settingsOpen}/>;
+  const { accountHost, setAccountHost, settingsShown, closeSettings, personButton } = useSettingsPlace({ settingsOpen, setSettingsOpen, isMobile, activeTab, selectTab, titleRef, isMobileRef });
   // Where the record lives (US-09): in Settings, and for a guest also at My health's foot (orchestrator
   // 2026-11-06). One place at a time: one picker. A phone's Account shows it before any data (its button
   // is the tab's one sign-in, US-62 AC34). A tab switch remounts SyncControl and shuts an open picker;
@@ -612,7 +348,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const storageCard = syncControl?.({ hasData: plan.planned || (isMobile && settingsShown), attention: plan.attention });
 
   const myHealthProps = {
-    plan, tiles, series, egfrCurrent, sectionsRef, setShowUploadModal, titleRef, readyTitleRef,
+    plan, tiles, series, egfrCurrent, sectionsRef, setShowUploadModal: openUpload, titleRef, readyTitleRef,
     // On My health's title line on desktop; on a phone, on the Account tab's (US-62 AC34).
     storageBar,
     personButton,
@@ -624,12 +360,11 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     // US-07 AC6: no reminders for a known minor, who is never enrolled and must see no mailing-list box.
     reminders: plan.planned && !results?.knownMinor ? remindersSection : null,
     storageCard,
-    onDelete: async () => { if (await eraseAll()) closeSettings(); },
-    isDeleting,
+    // A record exists, drawn as a plan or not, or the first read failed: Delete shows (MyHealth adds a stored chat; US-11 AC10, H114).
+    recordHeld: readFailed || unreadable > 0 || Object.keys(inputs).length > 0 || [previousMeasurements, medications, screenings, supplements, documentHistory, labValueHistory].some(list => list.length > 0), onDelete: async () => { if (await eraseAll()) closeSettings(); }, isDeleting,
     storageAtFoot: getBackendKind() === 'local',
     onPlanReadyDismiss: planReady ? dismissPlanReady : undefined,
-    healthDocuments: documentHistory,
-    onDocumentDeleted: dropDocument,
+    healthDocuments: documentHistory, onDocumentDeleted: dropDocument,
   };
   // The reasons open on screen are the PDF's too (US-62 AC28).
   const myHealth = (form: FormSlots) => (
@@ -638,7 +373,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
   const inputPanelProps = {
     inputs,
-    effectiveInputs,
     onChange: handleInputChange,
     errors: birthRefused ? { ...errors, birthMonth: birthRefused } : errors,
     unitSystem,
@@ -654,7 +388,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     onSaveBloodTestBatch: handleSaveLongitudinal,
     onCorrectValue: handleCorrectValue,
     moveTest,
-    onDraftValue: handleDraftValue,
     medications,
     onMedicationChange: handleMedicationChange,
     screenings,
@@ -668,35 +401,21 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     scheduleLongitudinalSave,
     flushLongitudinalSave,
     isSavingLongitudinal,
-    hasApiResponse,
+    hasApiResponse: loaded,
     bloodTestFlushRef,
     vitalsFlushRef,
     bloodTestPrefillRef,
     vitalsPrefillRef,
     onboarding: { stage: formStage, reached, fullForm, aboutYouLow, profileLeft, answered: answeredIn, rested, left },
-    setShowUploadModal,
+    setShowUploadModal: openUpload,
     planBasis,
+    forms,
     grading,
     // On a phone a chat edit opens the grids, so the filled cell shows (US-62 AC11).
     revealCell,
   };
 
-  // The chat reads its context as each message is sent (useChatState), through
-  // one reader that never changes, so the chat's send handler is not rebuilt
-  // on every keystroke. chatContextOf builds it here as it does for the blog
-  // bubble and the chatbot embed: the plan's inputs and the dated history.
-  const chatContextRef = useRef<() => ChatContextPayload | null>(() => null);
-  chatContextRef.current = () => chatContextOf(
-    planInputs, unitSystem, medications, screenings, [...bloodTestHistory, ...vitalsHistory],
-  );
-  const readChatContext = useCallback(() => chatContextRef.current(), []);
-
-  const chatSectionProps = {
-    isLoggedIn: true,
-    guestInputs: readChatContext,
-    prefetchedData: prefetchFor(chatPrefetch, epoch),
-    onProposeEdit: chatEditTarget,
-  };
+  const chatSectionProps = useChatSectionProps({ planInputs, unitSystem, medications, screenings, bloodTestHistory, vitalsHistory, chatPrefetch, epoch, chatEditTarget });
 
   // US-62 AC16, AC34: on a phone, three panels, My health, Chat and Account, and a bottom tab
   // bar. My health and Chat stay mounted (the form's drafts and the chat's conversation survive
@@ -726,7 +445,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
         </>
       ) : (
         <div className="health-tool-content">
-          {/* US-62 AC16: one My health column, centred; the chat column beside it from 1200px. */}
+          {/* US-62 AC16: one My health column, centred; from 1200px the chat beside it. */}
           <div className="health-tool-main">{healthForm}</div>
           {isWideDesktop && chat}
         </div>
@@ -734,52 +453,24 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
       {/* A new erase mounts a new modal: a review read before it, hidden or
           open, would save pre-erase values into the erased record (US-16 AC2c). */}
-      <UploadModal
+      {(uploadLoad.kind === 'loading' || uploadLoad.kind === 'failed') && uploadLoad.shell && <UploadShell mode={uploadLoad.kind} opener={uploadLoad.shell.opener} onClose={closeUploadShell}/>}
+      {uploadLoad.kind === 'ready' && <uploadLoad.code.UploadModal
         key={shownErase}
-        open={showUploadModal}
-        onOpen={() => setShowUploadModal(true)}
+        open={!!showUploadModal} opener={showUploadModal ? showUploadModal.opener : null}
+        onOpen={() => setShowUploadModal({ opener: null })}
         unitSystem={unitSystem}
         metricUnitOverrides={metricUnitOverrides}
-        onToggleFieldUnit={handleToggleFieldUnit}
-        history={uploadHistory}
-        onComplete={() => { const read = rereadRecord('upload'); answered(false); return read; }} // an upload is an answer, after a held change is taken in
+        onSetFieldUnit={setFieldUnit}
+        onComplete={() => { const read = rereadRecord('upload'); answered(null); return read; }} // an upload is an answer, after a held change is taken in
         onStart={handleUploadStart}
         onClose={() => setShowUploadModal(false)}
-        onScreeningUpdate={handleScreeningChange}
-        age={planBasis?.age}
+        age={planBasis?.screeningAge}
         sex={sex}
-        grading={grading}
-      />
+      />}
 
       {chatEditBanners}
 
-      {/* Floating chat FAB + expanded panel — portaled to body so their
-          position: fixed doesn't resolve against the transform'd .health-tool. */}
-      {/* The chat waits for the onboarding's four answers (US-62 AC13); an
-          open panel stays through an answer retyped, its wording muted. Only
-          where no chat is on screen already: the phone has its Chat tab, and
-          from 1200px the chat column shows (US-62 AC14). */}
-      {floatingChat && !floatingChatOpen && createPortal(
-        <button
-          className="chat-fab no-print"
-          onClick={() => setFloatingChatOpen(true)}
-          aria-label="Open chat"
-        >
-          <svg className="chat-fab-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8"
-               strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{CHAT_BUBBLES}</svg>
-          <span className="chat-fab-label">Ask about your health</span>
-        </button>,
-        document.body,
-      )}
-      {floatingChat && floatingChatOpen && createPortal(
-        <ChatSection
-          startExpanded
-          muted={formStage < 4}
-          onClose={() => setFloatingChatOpen(false)}
-          {...chatSectionProps}
-        />,
-        document.body,
-      )}
+      <FloatingChat floatingChat={floatingChat} floatingChatOpen={floatingChatOpen} setFloatingChatOpen={setFloatingChatOpen} formStage={formStage} chatSectionProps={chatSectionProps}/>
     </div>
   );
 }

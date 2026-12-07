@@ -1,0 +1,22 @@
+{
+ "web": {
+  "grading": {
+   "sex": null
+  },
+  "plan": {
+   "age": 51,
+   "idealBodyWeight": null,
+   "heightCm": 170
+  }
+ },
+ "engine": {
+  "grading": {
+   "sex": null
+  },
+  "plan": {
+   "age": 51,
+   "idealBodyWeight": null,
+   "heightCm": 170
+  }
+ }
+}

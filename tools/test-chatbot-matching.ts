@@ -9,9 +9,11 @@
  * server-module import chain. The prompt + index + model fully determine
  * routing behavior, so sharing those files catches any drift. The one server
  * import is app/lib/matched-content.ts, the Sentry-free loader production uses
- * for matched articles (its only dependency is blog-index.server.ts, so tsx can
- * follow it). It reads from process.cwd(): run from the repo root. The router
- * view and its index block come from app/lib/router-view.ts, as in production.
+ * for matched articles (it and the files it imports reach everything by
+ * relative path, health-core included: blog-index.server.ts deep-imports
+ * measurement-history.ts, so tsx can follow them). It reads from process.cwd():
+ * run from the repo root. The router view and its index block come from
+ * app/lib/router-view.ts, as in production.
  *
  * Each query runs N times; pass = at least one expected handle appears in
  * the intersection of all runs (consistently returned across retries).
@@ -25,6 +27,8 @@
  *                             vitamin K reference and the run still scored 299/304). Each must be
  *                             a real index handle, or the harness exits before any API call.
  *   category, source?, notes?, must_mention?, must_not_mention?, max_length_chars? (below)
+ *   max_words?: number         answer check only: at most this many words, split on whitespace, URLs left out,
+ *                             as the YouTube prompt counts its 90-word cap (US-27 AC7).
  *   answer_handles?: string[] fixed-handle answer check, on an entry with NO `expected`: under
  *                             --answer-check the answer is scored against context built from
  *                             exactly these handles (in order, via the production loader),
@@ -51,13 +55,14 @@
  *                             phrase list cannot pin down, such as whose order a first step belongs to.
  *                             A regex that does not compile exits the harness before any API call.
  *   surface?: 'doctor' | 'brand' | 'youtube'  answer check only: the posture block, or for 'youtube'
- *                             the YouTube bot's whole prompt, with youtube_video; saved_chat? (C1). See tools/chatbot-surfaces.ts.
+ *                             the YouTube bot's whole prompt, with youtube_video; saved_chat? (C1). Left out,
+ *                             'doctor', production's default (T-5b). See tools/chatbot-surfaces.ts.
  *   user_context?: object      answer check only: the raw payload a widget sends as the chat's context
  *                             (chatContextOf's shape: form fields, unitSystem, medications, screenings).
  *                             It goes through production's resolveChatContext, and the answer call
  *                             gets it in production's buildSystemBlocks (as every answer call does,
- *                             US-15 AC24a) with the fixture's posture, which it must name: the widget's is
- *                             'doctor'. An explicit {} is production's empty context ('{}', no data
+ *                             US-15 AC24a) with the fixture's posture (the widget's is 'doctor').
+ *                             An explicit {} is production's empty context ('{}', no data
  *                             entered). Any other payload that makes no plan undeclared, has a key the
  *                             widget never sends, or loses a field to its range exits the harness before
  *                             any API call.
@@ -65,9 +70,10 @@
  *                             answer gets the saved values with no cards, as production sends them
  *                             (US-15 AC36). A payload that does make a plan then exits the harness before
  *                             any API call.
- *   history?: {role, content}[]  answer check only: earlier turns of the conversation, sent before the
- *                             query as the widget sends its history: alternating user and assistant
- *                             text, from a user turn to an assistant one. Any other shape exits the
+ *   history?: {role, content}[]  earlier turns of the conversation, sent before the query as the widget
+ *                             sends its history: alternating user and assistant text, from a user turn
+ *                             to an assistant one. The router reads its user turns as production does
+ *                             (US-15 AC75). Any other shape exits the
  *                             harness before any API call.
  *   pending?: string           the reason the entry is not run yet (e.g. its content is unmerged). Listed,
  *                             never run or scored, unless --include-pending is passed.
@@ -96,6 +102,9 @@
  *   npx tsx tools/test-chatbot-matching.ts --fixed-handles-only   # only the answer_handles checks (implies --answer-check)
  *   npx tsx tools/test-chatbot-matching.ts --model <router id> [--thinking-off | --effort-low] --answer-model <answer id>
  *   npx tsx tools/test-chatbot-matching.ts <any flags above> --estimate   # price the run, make no API call
+ *
+ * A word the harness does not read, or --category, --source or --index with no value, exits 1 before the key check
+ * and before an API call (US-15 AC24d; the lists and the rule are tools/harness-flags.ts).
  *
  * Every live run costs money from the same credits as production. Brad 2026-11-10: no run without
  * his yes, and give him the --estimate figures first, the "up to ... if the cache never hits" one as
@@ -165,7 +174,7 @@ if (hiddenIn('expected') !== 'none' || hiddenIn('must_not_route') !== 'none') {
 // limit on the first real query.
 if (filtered.length > 0) {
   console.log('Warming prompt cache...');
-  const warmResult = await routeQuery('health', true, false);
+  const warmResult = await routeQuery('health', [], true, false);
   if (warmResult.rateLimited) {
     console.error('\nWarmup rate-limited. If on Anthropic Tier 1 (50K ITPM), wait 60s and retry.');
     process.exit(1);

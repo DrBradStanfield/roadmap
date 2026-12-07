@@ -41,6 +41,7 @@ vi.mock('../lib/product-events.server', async (importOriginal) => ({
 import { action } from './api.measurements';
 import { SMALL_BODY_CAP } from '../lib/capped-body.server';
 import { streamingPost } from '../lib/capped-body.test-helpers';
+import { ipKeyedLimitCases } from '../lib/ip-key.test-helpers';
 
 const SCHEDULE = [{ category: 'blood_test_lipids', label: 'Lipid panel blood test', dueAt: '2027-05-12' }];
 let emailCounter = 0;
@@ -110,6 +111,24 @@ describe('US-23 AC8 — plan-ready email fires ONLY on a new enrolment', () => {
   });
 });
 
+describe('US-17 AC8a: the 5 a day per email counts both Gmail spellings of one inbox', () => {
+  it('four sends to gmail.com and one to googlemail.com use up the day for both spellings', async () => {
+    enrolByEmail.mockResolvedValue({ token: 'tok-new', isNew: true });
+    freshEmail(); // a fresh client IP for this case
+    const send = (email: string) => action({ request: capture({ email, schedule: SCHEDULE }) } as never);
+    for (let i = 0; i < 4; i++) expect((await send('capture.inbox@gmail.com')).status).toBe(200);
+    expect((await send('capture.inbox@googlemail.com')).status).toBe(200);
+    // Only the count is shared: the row and the email keep the googlemail.com address.
+    expect(enrolByEmail).toHaveBeenLastCalledWith('capture.inbox@googlemail.com', 'typed', SCHEDULE);
+    expect(sendPlanReadyEmail).toHaveBeenLastCalledWith('capture.inbox@googlemail.com', 'guest', expect.anything());
+
+    expect((await send('capture.inbox@googlemail.com')).status).toBe(429);
+    expect((await send('capture.inbox@gmail.com')).status).toBe(429);
+    expect(enrolByEmail).toHaveBeenCalledTimes(5);
+    expect(sendPlanReadyEmail).toHaveBeenCalledTimes(5);
+  });
+});
+
 describe('no membership oracle — the response is constant', () => {
   it('returns an identical body for new and refreshed captures', async () => {
     enrolByEmail.mockResolvedValueOnce({ token: 't1', isNew: true });
@@ -154,5 +173,19 @@ describe('api.measurements body cap (US-09 AC25)', () => {
     expect(res.status).toBe(413);
     expect(pulled.bytes).toBeLessThanOrEqual(SMALL_BODY_CAP + 2 * 16 * 1024);
     expect(subscribeToKlaviyo).not.toHaveBeenCalled();
+  });
+});
+
+describe('US-52 AC4k: the email capture limit per IP keys on the one per-IP bucket', () => {
+  const SHOPIFY_EGRESS = '35.1.2.3';
+  ipKeyedLimitCases({
+    limit: 20, windowMs: 60 * 60_000, v6: '2001:db8:c1', v4: '100.74',
+    allowed: async (ip) => (await action({
+      request: new Request('https://health-tool-app.fly.dev/api/measurements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'fly-client-ip': SHOPIFY_EGRESS, 'X-Forwarded-For': `${ip}, ${SHOPIFY_EGRESS}` },
+        body: JSON.stringify({ klaviyoCapture: { email: freshEmail() } }),
+      }),
+    } as never)).status !== 429,
   });
 });

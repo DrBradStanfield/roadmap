@@ -11,7 +11,7 @@ extension RecordStore {
     /// The range a value typed for `metric` is read against: in `unit` (an Lp(a) unit or
     /// "si"/"conventional") when given, else in the units the metric is shown in (US-02 AC7);
     /// nil from an older engine.
-    func inputRange(for metric: String, in unit: String? = nil) -> ClosedRange<Double>? {
+    func inputRange(for metric: String, in unit: String? = nil) -> MyData.InputRange? {
         heldData?.inputRange(metric, unit ?? units(for: metric))
     }
 
@@ -75,12 +75,13 @@ extension RecordStore {
 
     /// A row's input range in `unit`: a core metric's; none for a lab test, whatever its name
     /// (US-25 AC25, review N1).
-    func inputRange(for row: MyData.Row, in unit: String? = nil) -> ClosedRange<Double>? {
+    func inputRange(for row: MyData.Row, in unit: String? = nil) -> MyData.InputRange? {
         row.series == nil ? inputRange(for: row.metric, in: unit) : nil
     }
 
-    /// The units the web's first-visit rule gives this phone's region and time zone, by the
-    /// engine; nil if it cannot say. Onboarding's region default (US-54 AC6, US-05 AC5).
+    /// The units a new record starts in on this phone, by the engine (health-core's
+    /// `phoneUnitSystem`: the web's region rule with the phone's measurement system, so it differs
+    /// from the web in the five cases US-05 AC8 lists); nil if it cannot say. Onboarding's region default (US-54 AC6).
     func regionUnits() async -> String? {
         try? await engine.regionUnits()
     }

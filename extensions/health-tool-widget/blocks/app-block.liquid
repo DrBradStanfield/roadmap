@@ -27,19 +27,21 @@
 </header>
 
 <!-- data-logged-in=true: the local-first store IS the data layer (no Shopify
-     login in v2); sync status renders inside the plan panel via syncControl. -->
+     sign-in in v2); sync status renders inside the plan panel via syncControl. -->
 <!-- Loading skeleton: paints before health-plan-v2.js loads so the widget box
      is reserved at ~its real above-the-fold size (near-zero layout shift). React
      replaces these children on mount. Shimmer styles live in health-plan-v2.css
      (.hr-skeleton*). NBSP inside each block dodges the storefront's
      `div:empty { display:none }` rule. -->
+{% comment %} The root's data attributes and their defaults are a contract with the
+     widget bundles, named once in widget-src/src/lib/host-page.ts; host-page.test.ts
+     fails when this block drifts from it. {% endcomment %}
 <div
   id="health-tool-root"
   data-logged-in="true"
   {%- comment -%} Clarity: mask this node and every descendant. Blood results
        render as page text and Clarity records text by default. {%- endcomment -%}
   data-clarity-mask="true"
-  data-upload-url="{{ 'health-upload.js' | asset_url }}"
   data-assistant-name="{{ shop.metafields.health_roadmap.chat_assistant_name | default: 'Brad AI' | escape }}"
   {% comment %} US-44: on a funnel page (/pages/start) the visitor already gave
        their email, so "Save as PDF" shows without the email box. Off by default;

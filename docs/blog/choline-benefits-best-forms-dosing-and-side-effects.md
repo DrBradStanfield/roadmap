@@ -92,7 +92,7 @@ The egg yolk study was funded by a company that employs two of its authors [25].
 
 **For minimizing TMAO risk:** Phosphatidylcholine and eggs did not raise fasting TMAO in the 2021 trial [18], and egg phosphatidylcholine did not raise TMAO after a single dose [106]. If you have heart disease or high cardiovascular risk, talk to your doctor before taking high doses of choline bitartrate.
 
-Dr Brad Stanfield's [MicroVitamin](https://drstanfield.com/products/microvitamin) capsules and MicroVitamin+ Powder each contain 500 mg of CDP-choline (citicoline) (US, UK and EU v9; not for use in pregnancy or breastfeeding). Researchers have suggested that citicoline may be less likely to raise TMAO than other choline sources, though this has not been tested in a human trial [20]. Citicoline is only part choline by weight, so it adds a modest amount of choline, and foods like eggs remain the main way to reach the Adequate Intake.
+Dr Brad Stanfield's [MicroVitamin](https://drstanfield.com/products/microvitamin) capsules contain 500 mg of CDP-choline (citicoline) (US, UK and EU v9). MicroVitamin+ Powder contains 181.5 mg of choline as choline bitartrate. That is lower than the doses tested in the TMAO studies above, such as 600 mg in the meal study [27]; we found no trial of lower doses. Neither product is for use in pregnancy or breastfeeding. Researchers have suggested that citicoline may be less likely to raise TMAO than other choline sources, though this has not been tested in a human trial [20]. Citicoline is only part choline by weight, so it adds a modest amount of choline, and foods like eggs remain the main way to reach the Adequate Intake.
 
 ## 3. Evidence for Health Benefits
 

@@ -16,7 +16,8 @@
  * error message repeats it. Run from the repo root: the index and bodies are
  * read through the chat server's own loaders, which resolve from the cwd.
  */
-import { pathToFileURL } from 'node:url';
+import { existsSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { loadBlogIndex } from '../app/lib/blog-index.server';
 import { loadBlogArticle, MAX_BLOG_CHARS } from '../app/lib/matched-content';
 import { bestSection, buildIndex, DEFAULT_K, MAX_K, search } from '../app/lib/search-knowledge';
@@ -74,8 +75,10 @@ interface Args {
   json: boolean;
 }
 
-function positiveInt(flag: string, raw: string): number {
+export function positiveInt(flag: string, raw: string): number {
   if (!/^\d+$/.test(raw) || Number(raw) < 1) throw new Refusal(`${flag} must be a whole number of 1 or more`);
+  // Past this, Number rounds the digits or reads Infinity (US-15 AC24c).
+  if (!Number.isSafeInteger(Number(raw))) throw new Refusal(`${flag} must be ${Number.MAX_SAFE_INTEGER} or less`);
   return Number(raw);
 }
 
@@ -155,7 +158,9 @@ export function run(argv: string[]): number {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Node gives import.meta.url as the real path and argv[1] as typed, so both are resolved (US-32 AC56a).
+const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : '';
+if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   // exitCode, not exit(): a piped stdout drains before the process ends.
   process.exitCode = run(process.argv.slice(2));
 }

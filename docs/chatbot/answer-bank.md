@@ -1,7 +1,7 @@
-<!-- generated — never edit; source hash sha256:b573f0e3ef65915c7e1f7f5f05f387f7ccfa77817b67e0b74b893efe077efc9e -->
+<!-- generated — never edit; source hash sha256:89f6831e0173b12c1febb878ba4ea277fe267263c3577e78fa9fd936c998825b -->
 <!-- Built by claude_business tools/sync-shared-docs.mjs from docs/customer-service/answer-bank.md. Edit the master there and rerun the sync. -->
 
-Approved answers to questions customers have asked by email (78 entries), written in the first person. Each entry gives the question, then the answer.
+Approved answers to questions customers have asked by email (77 entries), written in the first person. Each entry gives the question, then the answer.
 
 ### Can the glycine or glycinate mineral forms in MicroVitamin cause reactions in someone sensitive to glycine or who reacted badly to magnesium glycinate?
 
@@ -462,14 +462,6 @@ MicroVitamin doesn't megadose most vitamins, but a few are above the daily allow
 Given your history, please show the label to your doctor before starting it
 
 Please let me know if you have any other questions
-
-### Is MicroVitamin+ OK if I have IBS?
-
-Product facts here vary by market: confirm them in PRODUCTS for the user's country.
-
-Yes, the acacia fiber in MicroVitamin+ is fine to take if you have IBS
-It's a gentle fiber that most people tolerate well
-If you notice any gut symptoms when you start, you could begin with half a scoop and build up over a week or two
 
 ### Could MicroVitamin+ cause vivid dreams?
 

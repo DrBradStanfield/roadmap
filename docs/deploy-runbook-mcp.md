@@ -114,7 +114,7 @@ per client id**, and that pool is SHARED with the widget. Each MCP connection mi
 (`prompt=consent`, a stateless server has nowhere to keep a token it did not just
 receive, and Google issues one only on a first authorization or an explicit re-consent).
 Reconnecting orphans the previous one. Past 100, Google silently drops the OLDEST, which
-can be the widget's, the user's website login then quietly needs reconnecting. Nobody
+can be the widget's, the website's Drive connection then quietly needs reconnecting. Nobody
 should reach 100, and if support reports "my Drive keeps disconnecting", this is the first
 thing to check.
 
@@ -207,7 +207,8 @@ records, extract-only, never write test data, never commit their contents.
 (`brad@microvitamin.com`), plus replay, `held_different` replace, the 90-day guard and the
 Drive refusal; the full log is in `docs/user-stories.md` US-35. `tools/list` shows `import_documents` with
 `_meta["openai/fileParams"]`. With a test PDF sitting in a connected Dropbox account's
-folder root, `import_documents {}` returns candidates plus a receipt. Then
+folder root, `import_documents {}` returns candidates plus a receipt. A commit inside 10 s of the
+receipt coming back is refused, nothing written (US-35 AC19); after 10 s
 `{commit:{receipt, accept:[], replace:[], approval:"Yes, file it"}}` (since 2026-10-07 a
 commit without `approval`, the user's quoted words, is refused) writes no values but files the PDF itself as
 one metadata-only `documents[]` row (so the rev moves once); extracting the same file
@@ -218,8 +219,8 @@ upload or a ChatGPT drag as the way in.
 **8b. `file_results` (US-36) and the nudge (US-37). NOT YET VERIFIED LIVE (built
 2026-09-07).** On the scratch Dropbox: `tools/list` shows nine tools and no
 `openai/fileParams`; `file_results` with two rows answers candidates plus a receipt and
-writes nothing; `{commit:{receipt, accept:[...], replace:[], approval:"Yes, file them"}}`
-writes them (without `approval` it is refused, nothing written) and the document row carries
+writes nothing; a commit inside 10 s of the receipt coming back is refused, and after
+10 s `{commit:{receipt, accept:[...], replace:[], approval:"Yes, file them"}}` writes them (without `approval` it is refused, nothing written) and the document row carries
 `metadata.importedVia: assistant`; the same file re-sent is `already_imported`; a
 `replace` on a held value passes the 90-day guard; a row named "Lipoprotein(a)" under
 `apob` is refused; `correct_value` without `confirm` answers a proposal and writes

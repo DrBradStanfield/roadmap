@@ -14,11 +14,12 @@
  */
 import type { HealthInputs } from './types';
 import {
-  UNIT_DEFS, formatDisplayValue, formatGradedReading, fromCanonicalValue, type MetricType, type UnitSystem,
-  APOB_RISK_ENHANCING, APOB_THRESHOLDS, BP_THRESHOLDS, CREATININE_GRID_BANDS, EGFR_THRESHOLDS, HBA1C_THRESHOLDS,
-  HDL_GRID_BANDS, HDL_THRESHOLDS, LDL_THRESHOLDS, LIPID_TREATMENT_TARGETS, LPA_THRESHOLDS, PSA_THRESHOLDS,
-  TOTAL_CHOLESTEROL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS, bpTargetFor,
+  UNIT_DEFS, fromCanonicalValue, type MetricType, type UnitSystem, APOB_RISK_ENHANCING, APOB_THRESHOLDS, BP_THRESHOLDS,
+  CREATININE_GRID_BANDS, EGFR_THRESHOLDS, HBA1C_THRESHOLDS, HDL_GRID_BANDS, HDL_THRESHOLDS, LDL_THRESHOLDS,
+  LIPID_TREATMENT_TARGETS, LPA_THRESHOLDS, PSA_THRESHOLDS, TOTAL_CHOLESTEROL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS,
+  bpTargetFor,
 } from './units';
+import { formatDisplayValue, formatGradedReading } from './units-display';
 import { fieldBounds, inRange } from './validation';
 
 /** FHIR Quantity.comparator's codes, as the file stores them. */
@@ -47,7 +48,8 @@ export function comparatorOf(row: { comparator?: unknown } | null | undefined): 
  * A limit's bound as displayed, with its symbol. The metric's own decimal
  * places when they hold the bound exactly ("< 0.01" stays 0.01 at more places
  * than PSA shows); else one place more, rounded away from the band, so the
- * shown limit is still true: 60 mg/dL HDL shown in mmol/L is "> 1.55".
+ * shown limit is still true: 60 mg/dL HDL shown in mmol/L is "> 1.55". Below
+ * 0.1, at least two significant figures: 0.08675 is "< 0.087", not "< 0.1".
  */
 export function limitText(displayed: number, dp: number, comparator: Comparator): string {
   return withComparator(limitNumber(displayed, dp, comparator), comparator);
@@ -59,9 +61,13 @@ export function limitNumber(displayed: number, dp: number, comparator: Comparato
     const fixed = displayed.toFixed(places);
     if (Math.abs(Number(fixed) - displayed) <= 1e-9 * Math.max(1, Math.abs(displayed))) return fixed;
   }
-  const scale = 10 ** (dp + 1);
+  // Below 0.1, at least two significant figures, as a lab value keeps (US-21 AC25a); past dp + 1 places, trailing zeros go.
+  const size = Math.abs(displayed);
+  const places = size < 0.1 ? Math.max(dp + 1, 1 - Math.floor(Math.log10(size))) : dp + 1;
+  const scale = 10 ** places;
   const steps = Number((displayed * scale).toPrecision(12));
-  return ((comparator === '<' || comparator === '<=' ? Math.ceil(steps) : Math.floor(steps)) / scale).toFixed(dp + 1);
+  const fixed = ((comparator === '<' || comparator === '<=' ? Math.ceil(steps) : Math.floor(steps)) / scale).toFixed(places);
+  return places > dp + 1 ? fixed.replace(/0+$/, '') : fixed;
 }
 
 /** A core metric's limit in a unit system, as `formatDisplayValue` shows an exact value. */
@@ -91,6 +97,49 @@ const PRINTED: Record<string, Comparator> = { '<': '<', '>': '>', '≤': '<=', '
 export function readPrintedLimit(text: string): { comparator: Comparator; rest: string } | null {
   const m = /^\s*([<>≤≥])\s*([^<>≤≥=]*)$/.exec(text);
   return m && m[2].trim() ? { comparator: PRINTED[m[1]], rest: m[2] } : null;
+}
+
+/**
+ * A result printed before the lab's target on one line ("3.1 < 4.0", spaced or
+ * not): the result's text, so the target is never read as the result (US-12
+ * AC20b, Brad 2026-11-23). Else null. The symbol splits the two numbers either
+ * way; the first takes no exponent and the second no sign, so "1e3 < 4.0" and
+ * "3.1 < -4.0" stay unreadable.
+ */
+export function resultBeforeLimit(text: string): string | null {
+  return /^\s*([+-]?\d[\d.,]*)\s*[<>≤≥]\s*\d[\d.,]*\s*$/.exec(text)?.[1] ?? null;
+}
+
+/**
+ * A model row as the schema reads it: a value printed as a limit ("> 60",
+ * "<5") becomes its number and its code (US-12 AC20); any `comparator` the
+ * model sent itself is dropped, so only the printed symbol sets one. A result
+ * printed before its target ("3.1 < 4.0") becomes the result (AC20b).
+ */
+export function withPrintedLimit(row: unknown): unknown {
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) return row;
+  const { comparator: _sent, ...rest } = row as Record<string, unknown>;
+  const text = typeof rest.value === 'string' ? rest.value : '';
+  const limit = readPrintedLimit(text);
+  return limit ? { ...rest, value: limit.rest, comparator: limit.comparator } : { ...rest, value: resultBeforeLimit(text) ?? rest.value };
+}
+
+/** A value `withPrintedLimit` took from before a target is at most medium confidence: the reader
+ *  mixed two numbers, so the review offers it for checking (US-12 AC20b). `read`: the row as parsed. */
+export function recoveredConfidence(raw: unknown, read: unknown): { confidence?: 'medium' | 'low' } {
+  const value = (raw as { value?: unknown } | null)?.value;
+  const low = (read as { confidence?: unknown } | null)?.confidence === 'low';
+  return typeof value === 'string' && resultBeforeLimit(value) !== null ? { confidence: low ? 'low' : 'medium' } : {};
+}
+
+/**
+ * A limit equal to its own row's printed bound on the same side ("< 0.9"
+ * beside a range "< 0.9") may be that target read as the result: low
+ * confidence, so the review asks the person to check it (US-12 AC20b).
+ */
+export function limitAtItsBound(row: { value: number; comparator?: Comparator; referenceLow?: number | null; referenceHigh?: number | null }): { confidence?: 'low' } {
+  const bound = row.comparator === '<' || row.comparator === '<=' ? row.referenceHigh : row.comparator ? row.referenceLow : undefined;
+  return typeof bound === 'number' && bound === row.value ? { confidence: 'low' } : {};
 }
 
 /** The inputs a lab limit can land in: the graded blood tests and the lab's printed eGFR. */

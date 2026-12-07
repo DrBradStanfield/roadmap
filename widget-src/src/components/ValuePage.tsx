@@ -5,39 +5,43 @@
 // grids' save (`SaveTask` → HealthTool → matrix-save), and a lab test's Add
 // is the grid's own AddLabTest. No save path of its own.
 
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { type ApiMeasurement, METRIC_LABELS } from '@roadmap/health-core/mappings';
+import { Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject } from 'react';
+import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { type CellUnit, cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
 import type { MetricType } from '@roadmap/health-core/units';
-import type { StatTile } from '@roadmap/health-core/stat-tiles';
+import { RANGE_NOT_DIAGNOSIS, rangeShown, type StatTile } from '@roadmap/health-core/stat-tiles';
 import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
+import { pressureBoxText, sameAsTyped, typedText } from '@roadmap/health-core/typed-number';
 import { localDay } from '@roadmap/health-core/merge';
 import { groupLabValues, savedLabText } from '@roadmap/health-core/lab-series';
 import { limitText, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
 import { limitUngraded, pressureStatus, valueStatus } from '@roadmap/health-core/row-grade';
 import { rowTarget } from '@roadmap/health-core/row-target';
-import { blockBadNumericKeys, blockNonIntegerKeys, bpSysAdvance, readTypedValue, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
+import { creatinineLinkShows } from '@roadmap/health-core/egfr-links';
+import { LAB_EGFR, TILE_PAGES, type ValueSubject } from '@roadmap/health-core/plan-rows';
+import { blockBadNumericKeys, blockNonIntegerKeys, bpSysAdvance, mayStillFit, readTypedValue, refuseTypedPast, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
-import { pressureReadings, readingsOf, type DayReading } from '../lib/my-data-rows';
+import { pressureReadings, readingsOf, type DayReading } from '@roadmap/health-core/day-readings';
 import { chartTimestamp, formatShortDate } from '../lib/constants';
 import { getShownErase } from '../lib/roadmap-data';
+import { withClaim } from '../lib/sync-claim';
+import { focusDropped } from '../lib/dropped-focus';
+import { ADD_READY, transition } from '../lib/value-add-machine';
 import { ErrorBoundary } from './ErrorBoundary';
 import { scrollToTop } from '../lib/reveal';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
-import { ValueCell, saveErrorText, useLiveRegion } from './BloodTestTimeline';
+import { useRangeWait } from '../lib/useRangeWait';
+import { ValueCell, useLiveRegion } from './MatrixSavedCells';
 import { AddLabTest } from './AddLabTest';
-import { LAB_EGFR, isLabEgfr, pressureText, subjectKey, tintOf, type RowContext, type ValueSubject } from './MyDataRows';
+import { isLabEgfr, pressureText, subjectKey, tintOf, type RowContext } from './MyDataRows';
 import { PlanTile } from './PlanCards';
+import { historyLazy } from './history-chunk';
 import type { ApiLabValue } from '../lib/api-types';
 
 // The chart library loads with the chart, never with the form (as the history lightbox loads it).
-/** What the Add form says when the unit changed under typed text (US-05 AC2). */
-const UNIT_CHANGED = 'The unit changed, so your value was not saved. Type it again in the new unit.';
-
-const TimeSeriesChart = lazy(() => import('./HistoryPanel').then(m => ({ default: m.TimeSeriesChart })));
-const MixedUnitsNote = lazy(() => import('./HistoryPanel').then(m => ({ default: m.MixedUnitsNote })));
-
+const timeSeriesChart = historyLazy('TimeSeriesChart');
+const mixedUnitsNote = historyLazy('MixedUnitsNote');
 
 interface ValuePageProps {
   subject: ValueSubject;
@@ -60,13 +64,6 @@ interface ValuePageProps {
   onWeightAnswered?: () => void;
 }
 
-/** Each tile's explainer on its row's page, by the page's subject (US-62 AC26; TopicPlan.swift
- *  PlanTiles.pages): protein follows weight, as its target does; non-HDL is total cholesterol less HDL. */
-const TILE_PAGES: Record<string, string[]> = {
-  weight: ['bmi', 'ibw', 'protein'], waist: ['whtr'], hba1c: ['hba1c'], creatinine: ['egfr'], 'lab:egfr': ['egfr'],
-  apob: ['apoB'], ldl: ['ldl'], total_cholesterol: ['nonHdl'], lpa: ['lpa'],
-};
-
 export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onWeightAnswered }: ValuePageProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -88,7 +85,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
   const pageTiles = (TILE_PAGES[pageKey] ?? []).flatMap(key => tiles.filter(t => t.key === key));
   // A lab eGFR can always be reached and corrected, whichever eGFR the row shows (US-73 AC7).
   const labEgfrHeld = series.some(s => s.seriesKey === LAB_EGFR);
-  const label = subject.kind === 'bp' ? 'Blood Pressure' : metric ? METRIC_LABELS[metric] ?? metric : lab?.label ?? '';
+  const label = subject.kind === 'bp' ? BLOOD_PRESSURE_LABEL : metric ? METRIC_LABELS[metric] ?? metric : lab?.label ?? '';
   const latestLab = lab && labValues.find(v => v.id === lab.points[lab.points.length - 1].id);
   const target = subject.kind === 'bp' ? rowTarget('blood_pressure', 'si', ctx.grading, ctx.plan)
     : metric ? rowTarget(metric, unit, ctx.grading, ctx.plan)
@@ -114,12 +111,31 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
     if (metric) return [{ title: label, data: series(readings, r => cellFromSI(metric, r.value, unit), r => savedCellText(metric, r.value, unit, r.comparator)), unit: cellLabel(metric, unit), color: tintOf(metric) }];
     return lab && !lab.mixedUnits ? [{ title: label, data: series(readings, r => r.value, r => savedLabText(r.value, r.comparator)), unit: lab.unit, color: tintOf(null) }] : [];
   }, [history, labValues, subject, unit]);
+  // Taken once per opening: a chart that failed to load asks again on the next (US-62 AC53).
+  const [TimeSeriesChart] = useState(timeSeriesChart);
+  const [MixedUnitsNote] = useState(mixedUnitsNote);
 
   // Correct on a pressure fills the Add form with its day: a pressure is one reading, corrected whole.
   const [correcting, setCorrecting] = useState<DayReading | null>(null);
+  // Once it saves, a focus still in its form goes to the saved day's Correct button, kept by day
+  // across the record's new rows, or to the title if that day is not on the page (US-03 AC10, H302).
+  // Another day's Correct pressed meanwhile keeps its own form. This focus scrolls on purpose: the form sits
+  // above the history, so the Correct button pressed is usually off screen when the save lands, and the
+  // scroll takes the person back to it (WebKit probe 2026-12-02: oldest of 30 readings, 2482px below the view).
+  const correctButtons = useRef(new Map<string, HTMLButtonElement>());
+  const corrected = (day: string, focusInForm: boolean) => {
+    if (correcting && focusInForm) (correctButtons.current.get(day) ?? titleRef.current)?.focus();
+    setCorrecting(now => (now === correcting ? null : now));
+  };
 
   // The page leads with the latest value, the iPhone's metric page (design review 2026-11-06).
   const unitOfPoint = (id: string) => (lab?.mixedUnits ? lab.points.find(p => p.id === id)?.unit : lab?.unit);
+  // A lab result's row is kept by the time it was recorded, which a correction keeps, so the
+  // correction's new row keeps the focus (US-04 AC7a); results recorded at one moment keep their ids.
+  const labKey = (id: string) => {
+    const at = lab?.points.find(p => p.id === id)?.recordedAt;
+    return at && lab!.points.filter(p => p.recordedAt === at).length === 1 ? at : id;
+  };
   const shownUnit = (r: DayReading) => (subject.kind === 'bp' ? 'mmHg' : metric ? cellLabel(metric, unit) : unitOfPoint(r.id));
   const latest = readings[0];
   const latestText = latest && (subject.kind === 'bp' ? pressureText(latest)
@@ -142,10 +158,11 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
       )}
       {targetShown && <p className="md-page-target">{target.full}</p>}
       {pageTiles.length > 0 && <div className="stats-grid md-page-tiles">{pageTiles.map(tile => <PlanTile key={tile.key} tile={tile}/>)}</div>}
+      {pageTiles.some(rangeShown) && <p className="md-page-range">{RANGE_NOT_DIAGNOSIS}</p>}
       {pageKey === 'creatinine' && labEgfrHeld && (
         <button type="button" className="md-foot-btn md-page-link" onClick={() => onOpen({ kind: 'lab', seriesKey: LAB_EGFR })}>Lab eGFR results</button>
       )}
-      {isLabEgfr(subject) && (
+      {isLabEgfr(subject) && creatinineLinkShows([...activeRowIndex(history).values()]) && (
         <button type="button" className="md-foot-btn md-page-link" onClick={() => onOpen({ kind: 'core', metric: 'creatinine' })}>Creatinine</button>
       )}
 
@@ -166,19 +183,23 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
         ? latestLab && <AddLabTest onAdded={onLabAdded ?? (() => {})} labValues={labValues} coreValues={history} onCorrect={onCorrect}
                                    preset={{ metricName: latestLab.metricName, unit: lab!.unit }} dirtyRef={dirtyRef}/>
         : <AddValue key={correcting?.id ?? 'new'} metric={metric} history={history} unit={unit} start={correcting}
-                    onSave={onSave} say={say} onDone={() => setCorrecting(null)} dirtyRef={dirtyRef} onWeightAnswered={onWeightAnswered}/>}
+                    onSave={onSave} say={say} onDone={corrected} dirtyRef={dirtyRef} onWeightAnswered={onWeightAnswered}/>}
 
       <h4 className="md-page-subtitle">History</h4>
+      {/* A reading's day is named from the text that shows it, never an attribute (US-09 AC7l). */}
+      {subject.kind === 'bp' && <span id={`${titleId}correct`} hidden>Correct the reading of</span>}
       {readings.length === 0 ? <p className="md-page-empty">No values yet.</p> : (
         <ul className="md-history">
-          {readings.map(r => (
-            <li key={r.id} className="md-history-row">
-              <span className="md-history-day">{formatShortDate(r.day)}</span>
+          {readings.map((r, i) => (
+            // A day's row is kept by its day, so a correction's new row keeps the focus (US-04 AC7).
+            <li key={subject.kind === 'lab' ? labKey(r.id) : r.day} className="md-history-row">
+              <span id={`${titleId}day${i}`} className="md-history-day">{formatShortDate(r.day)}</span>
               {subject.kind === 'bp' ? (
                 <span className="md-history-bp">
                   <PressureValue reading={r} ctx={ctx}/>
                   <button type="button" className="md-history-correct" onClick={() => setCorrecting(r)}
-                          aria-label={`Correct the reading of ${formatShortDate(r.day)}`}>Correct</button>
+                          ref={el => { if (el) correctButtons.current.set(r.day, el); else correctButtons.current.delete(r.day); }}
+                          aria-labelledby={`${titleId}correct ${titleId}day${i}`}>Correct</button>
                 </span>
               ) : metric ? (
                 <CoreValue metric={metric} unit={unit} reading={r} ctx={ctx} onCorrect={onCorrect} say={say}/>
@@ -218,23 +239,32 @@ function PressureValue({ reading, ctx }: { reading: DayReading; ctx: RowContext 
   );
 }
 
+/** The Add form's boxes; a pressure's two by their metric. */
+type Box = 'value' | 'sys' | 'dia';
+const BOX_METRIC = { sys: 'systolic_bp', dia: 'diastolic_bp' } as const;
+
 /** Add a core value or a blood pressure. One active value per (metric, day):
  *  a day that holds one already is corrected, never given a second (US-03
  *  AC2), through the `expected` row as the grids' cells name theirs; a day
  *  changed meanwhile on another device is refused (`changed`). */
 function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef, onWeightAnswered }: {
   metric: MetricType | null; history: ApiMeasurement[]; unit: ReturnType<RowContext['unitOf']>; start: DayReading | null;
-  onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>; say: (message: string) => void; onDone: () => void;
+  onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>; say: (message: string) => void;
+  /** An ok save of `day`; `focusInForm`: the focus was in the form, or dropped (the body, or a container such as a theme's `<main>`), where a control of its own can leave it. */
+  onDone: (day: string, focusInForm: boolean) => void;
   /** True while the form holds text the person typed and has not saved. */
   dirtyRef: MutableRefObject<boolean>;
   onWeightAnswered?: () => void;
 }) {
+  const formRef = useRef<HTMLFormElement>(null);
   const today = localDay(new Date());
   const [date, setDate] = useState(start?.day ?? today);
-  const [text, setText] = useState(start ? String(Math.round(start.value)) : '');
-  const [dia, setDia] = useState(start?.dia ? String(Math.round(start.dia.value)) : '');
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  // What the person typed in each box; null: untouched, which shows the day's saved pair (US-03 AC13).
+  const [typedSys, setText] = useState<string | null>(null);
+  const [typedDia, setDia] = useState<string | null>(null);
+  // Ready (with its alert line) or saving: one named state (lib/value-add-machine).
+  const [form, send] = useReducer(transition, ADD_READY);
+  const claim = useRef(false); // seen by a second Add in the same render, as `form` is not
   // Correct on a history row brings the form to that reading.
   const firstRef = useRef<HTMLInputElement>(null);
   useEffect(() => { if (start) firstRef.current?.focus(); }, []);
@@ -259,15 +289,36 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
   // unit choice (Lp(a)'s is in the record) would read it in the new one, so
   // the form clears and says so, as the grid's editor does (US-05 AC2).
   const [typedIn, setTypedIn] = useState<CellUnit | null>(null);
-  const typed = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    freeze(date); setTypedIn(prev => prev ?? unit); set(e.target.value); setError(null);
+  // Each box's range error as it is typed, the table cell's words and wait (US-02 AC9, AC18).
+  const rangeWait = useRangeWait();
+  const errorId = useId();
+  const check = (box: Box, typedText: string) => validateTypedValue(box === 'value' ? metric! : BOX_METRIC[box], typedText, box === 'value' ? unit : 'si');
+  const boxError = (box: Box, typedText: string) => {
+    const { error } = check(box, typedText);
+    return error && !rangeWait.waits(box, typedText) ? error : null;
+  };
+  const typed = (set: (v: string) => void, box: Box) => (value: string) => {
+    const { range } = check(box, value);
+    rangeWait.typed(box, value, mayStillFit(value, range.min, range.max));
+    freeze(date); setTypedIn(prev => prev ?? unit); set(value); send({ type: 'edited' });
+  };
+  // A blood pressure half takes the pressure rule's text, or refuses the change, as the grid's halves do (US-02 AC20).
+  const typedHalf = (set: (v: string) => void, box: 'sys' | 'dia', old: string, next: string): string | null => {
+    const value = pressureBoxText(old, next);
+    if (value === old) return null;
+    typed(set, box)(value);
+    return value;
   };
   useEffect(() => {
     if (!typedIn || typedIn === unit) return;
-    setText(''); setDia(''); setTypedIn(null);
-    setError(UNIT_CHANGED);
+    setText(null); setDia(null); setTypedIn(null);
+    send({ type: 'unitChanged' });
   }, [unit]);
-  dirtyRef.current = (text !== '' || dia !== '') && (!start || text !== String(Math.round(start.value)) || dia !== String(Math.round(start.dia?.value ?? NaN)));
+  // The day's saved pair as the boxes show it, or empty: an untouched box shows its half, so a
+  // correction changes one number and keeps the other (US-03 AC13). A core value starts empty.
+  const saved = !metric && held[0] && held[1] ? held.map((r, i) => typedText(metrics[i], r!.value)) : ['', ''];
+  const [text, dia] = [typedSys ?? saved[0], typedDia ?? saved[1]];
+  dirtyRef.current = metric ? text !== '' : (text !== '' || dia !== '') && (text !== saved[0] || dia !== saved[1]);
   useEffect(() => () => { dirtyRef.current = false; }, []);
   const taken = held.some(Boolean);
   const takenText = !taken ? '' : metric ? `${savedCellText(metric, held[0]!.value, unit, held[0]!.comparator)} ${cellLabel(metric, unit)}`
@@ -286,48 +337,68 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
     return pressureInverted(values.systolic_bp, values.diastolic_bp) ? PRESSURE_ORDER : values;
   };
 
-  const add = async () => {
+  const add = () => withClaim(claim, async () => {
+    rangeWait.settle();
     const values = parse();
-    if (typeof values === 'string') { setError(values); return; }
-    setError(null);
-    setSaving(true);
-    const expected = Object.fromEntries(metrics.map((m, i) => [m, held[i]?.id ?? null]));
-    // The same number again writes nothing (matrix-save's `sameAsSaved`), so say so.
-    const unchanged = held.every((row, i) => {
-      if (!row) return false;
-      const m = metrics[i];
-      return metric ? sameAsSaved(readTypedValue(m, text, unit)!, cellText(m, row.value, unit), values[m], row.value)
-        : Math.round(row.value) === values[m];
-    });
-    // Before the save, as the weight box answers as it is typed: the step is counted when the save's
-    // re-read raises the stage, and a refused save's re-read clears the answer (Codex R1, H71).
-    if (metric === 'weight') onWeightAnswered?.();
-    const refused = await onSave([{ date, values, expected, unit }], seen?.erase ?? getShownErase());
-    setSaving(false);
+    if (typeof values === 'string') { send({ type: 'faulted', message: values }); return; }
+    send({ type: 'sent' });
+    let unchanged: boolean;
+    let refused: Refused;
+    try {
+      const expected = Object.fromEntries(metrics.map((m, i) => [m, held[i]?.id ?? null]));
+      // The same number again writes nothing (matrix-save's `sameAsSaved`), so say so.
+      unchanged = held.every((row, i) => {
+        if (!row) return false;
+        const m = metrics[i];
+        return metric ? sameAsSaved(readTypedValue(m, text, unit)!, cellText(m, row.value, unit), values[m], row.value)
+          : sameAsTyped(m, row.value, values[m]);
+      });
+      // Before the save, as the weight box answers as it is typed: the step is counted when the save's
+      // re-read raises the stage, and a refused save's re-read clears the answer (Codex R1, H71).
+      if (metric === 'weight') onWeightAnswered?.();
+      refused = await onSave([{ date, values, expected, unit }], seen?.erase ?? getShownErase());
+    } catch (e) {
+      // A throw anywhere gives the Add button back, says nothing (lead H128), and still escapes.
+      send({ type: 'threw' });
+      throw e;
+    }
     const [why] = refused.values();
+    send({ type: 'settled', why: why ?? null });
     if (why) {
-      setError(saveErrorText(why));
       // The form now shows what is there, so the next press is a deliberate correction of it.
       if (why === 'changed') setSeen({ day: date, rows: rowsOn(date), erase: seen?.erase ?? getShownErase() });
       return;
     }
     say(unchanged ? 'No change.' : taken ? 'Corrected.' : 'Added.');
-    setText(''); setDia(''); setDate(today); setSeen(null); setTypedIn(null);
-    dirtyRef.current = false;
-    onDone();
-  };
+    const focused = document.activeElement;
+    const focusInForm = !!formRef.current && (formRef.current.contains(focused) || focusDropped(formRef.current));
+    setText(null); setDia(null); setDate(today); setSeen(null); setTypedIn(null);
+    onDone(date, focusInForm);
+  });
 
+  // Read-only, not disabled, while the save runs: the focus and the keyboard stay, and the
+  // clear on ok wipes nothing typed after the press (H301, US-03 AC2b).
+  const saving = form.kind === 'saving';
+  // The refusal Add answered, then each box's own error, each said once; a box is described by its line.
+  const [valueError, sysError, diaError] = metric ? [boxError('value', text), null, null] : [null, boxError('sys', text), boxError('dia', dia)];
+  const alert = form.kind === 'ready' ? form.message : null;
+  const lines = [...new Set([alert, valueError, sysError, diaError].filter((m): m is string => !!m))];
+  const box = (error: string | null) => ({ 'aria-invalid': !!error, 'aria-describedby': error ? `${errorId}${lines.indexOf(error)}` : undefined, onBlur: rangeWait.settle });
   return (
-    <form className="md-add" noValidate onSubmit={e => { e.preventDefault(); void add(); }}>
+    <form ref={formRef} className="md-add" noValidate onSubmit={e => { e.preventDefault(); void add(); }}>
       <label className="md-add-field">
         <span>Date</span>
-        <input type="date" value={date} max={today} onChange={e => { setDate(e.target.value); freeze(e.target.value); setError(null); }}/>
+        <input type="date" value={date} max={today} readOnly={saving} onChange={e => {
+          // A typed number is never shown beside another day's: its untouched partner empties (US-03 AC13).
+          if ((typedSys === null) !== (typedDia === null)) { setText(typedSys ?? ''); setDia(typedDia ?? ''); }
+          setDate(e.target.value); freeze(e.target.value); send({ type: 'edited' });
+        }}/>
       </label>
       {metric ? (
         <label className="md-add-field">
           <span>Value</span>
           <span className="md-add-input">
-            <input type="text" inputMode="decimal" value={text} onKeyDown={blockBadNumericKeys} onChange={typed(setText)}/>
+            <input type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={e => typed(setText, 'value')(e.target.value)} {...box(valueError)}/>
             <span className="md-add-unit">{cellLabel(metric, unit)}</span>
           </span>
         </label>
@@ -335,22 +406,25 @@ function AddValue({ metric, history, unit, start, onSave, say, onDone, dirtyRef,
         <div className="md-add-field">
           <span>Reading</span>
           <span className="md-add-input">
-            <input ref={firstRef} type="text" inputMode="numeric" aria-label="Systolic (top number)" value={text} onKeyDown={blockNonIntegerKeys}
-                   onChange={e => {
-                     typed(setText)(e);
-                     const adv = bpSysAdvance(e.target.value);
-                     advanceToDia(dia === '' && adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
+            <input ref={firstRef} type="text" inputMode="numeric" aria-label="Systolic (top number)" value={text} readOnly={saving} onKeyDown={blockNonIntegerKeys} onBeforeInput={refuseTypedPast('pressure')}
+                   {...box(sysError)} onChange={e => {
+                     const v = typedHalf(setText, 'sys', text, e.target.value);
+                     if (v === null) return;
+                     const adv = bpSysAdvance(v, dia);
+                     advanceToDia(adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
                    }}/>
             <span aria-hidden="true">/</span>
-            <input ref={diaRef} type="text" inputMode="numeric" aria-label="Diastolic (bottom number)" value={dia} onKeyDown={blockNonIntegerKeys}
-                   onChange={typed(setDia)}/>
+            <input ref={diaRef} type="text" inputMode="numeric" aria-label="Diastolic (bottom number)" value={dia} readOnly={saving} onKeyDown={blockNonIntegerKeys} onBeforeInput={refuseTypedPast('pressure')}
+                   onChange={e => typedHalf(setDia, 'dia', dia, e.target.value)} {...box(diaError)}/>
             <span className="md-add-unit">mmHg</span>
           </span>
         </div>
       )}
       {taken && <p className="md-add-note">This day has {takenText} already. Saving corrects it.</p>}
-      {error && <p className="error-message" role="alert">{error}</p>}
-      <button type="submit" className="md-add-save" disabled={saving}>{taken ? 'Save correction' : 'Add'}</button>
+      {/* Keyed by its role, so a box's line that Add then answers is announced as a new alert. */}
+      {lines.map((m, i) => <p key={`${m === alert}${m}`} id={`${errorId}${i}`} className="error-message" role={m === alert ? 'alert' : undefined}>{m}</p>)}
+      {/* Busy, not disabled, while the save runs: a disabled button drops the focus (US-03 AC11); the claim refuses a second press. */}
+      <button type="submit" className="md-add-save" aria-disabled={saving}>{taken ? 'Save correction' : 'Add'}</button>
     </form>
   );
 }

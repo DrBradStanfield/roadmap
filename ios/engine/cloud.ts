@@ -12,13 +12,13 @@ import { ChatSession } from '../../packages/health-core/src/chat-session';
 import { LiveRefresh } from '../../packages/health-core/src/live-refresh';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import type { RecordHost } from '../../packages/health-core/src/record-host';
+import type { RefreshReason } from '../../packages/health-core/src/refresh-pause';
 import { ERASE_UNREACHABLE, RecordSession, saveRecordInto } from '../../packages/health-core/src/record-session';
 import { copyCloudDown, liftDeviceCopy } from '../../packages/health-core/src/record-transfer';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { failed, PhoneCloudAdapter, PhoneFileAdapter, type CloudNatives, type Provider } from './cloud-adapters';
+import { cloudFailure, eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter, type CloudNatives, type Provider } from './cloud-adapters';
 import { eraseChatText } from './app-doors';
-import { labRows, labSaveSummary, type Extraction } from './lab-review';
-import { movedBloodTests, parseEdit, type Edit } from './my-data';
+import { movedBloodTests, parseEdit, refused } from './my-data';
 import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-edit';
 import { checkArgs } from './contract';
 
@@ -49,6 +49,7 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
         // verified: the one moment the record is in sync (re-check R3), and only
         // the generation it holds.
         clear: () => {
+          if (open?.id === id) open.held = null; // a verified save carries any erase made here (S50b)
           if (__native.pending(`clear-if:${held}`) === 0) __native.notify('synced', '', id);
         },
       },
@@ -73,7 +74,10 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
     },
     failureCause: () => 'other',
     report(error, at) {
-      if (at.op === 'persist') __native.notify('failed', failed(provider, error), id);
+      if (at.op !== 'persist') return;
+      // session.flush throws a bare SAVE_FAILED: the kind is read here, from the real error.
+      if (open?.id === id && open.held) open.held.failure = eraseFailure(error);
+      __native.notify('failed', failed(cloudFailure(provider, error)), id);
     },
   };
 }
@@ -91,6 +95,12 @@ export interface Open {
    *  session's own save runs on its debounce, and its pending marker keeps
    *  anything unsaved for the next session. */
   unflushed: number;
+  /** Set while an erase made here waits for a verified save (S50b, US-25 AC16i): how the last
+   *  save of it failed, and `since`, the engine clock's time of its first failed send, which a
+   *  later failure never moves. `writesOut`, the store's count of record writes that reached or may have
+   *  reached the cloud before this erase: a higher count now means the erase may be there (US-25 AC34).
+   *  Read by cloudEraseHeld. Null once any save lands (pending.clear). */
+  held: null | { failure?: 'transient' | 'definite' | 'unknown'; since: number; writesOut: number };
 }
 
 export let open: Open | null = null; // read by entry.ts documentOriginal (US-73 AC12); written only here
@@ -99,9 +109,11 @@ export let open: Open | null = null; // read by entry.ts documentOriginal (US-73
  *  opens racing never leave one session orphaned and the other shown. */
 let latest = 0;
 
-/** The record, the erase it is at and the session, as Swift keeps them. */
+/** The record, the erase it is at and the session, as Swift keeps them; eraseEpoch is the
+ *  record's own, so the app can tell a new session's record at another erase (lead H200). */
 function view(at: { id: number; session: RecordSession }): string {
-  return JSON.stringify({ record: JSON.stringify(at.session.file), erase: at.session.eraseIdentity, session: at.id });
+  const file = at.session.file;
+  return JSON.stringify({ record: JSON.stringify(file), erase: at.session.eraseIdentity, session: at.id, eraseEpoch: file.meta.eraseEpoch ?? 0 });
 }
 
 /** A re-read or a save brought something in: Swift shows it, and the phone's
@@ -124,7 +136,7 @@ function keepPhoneCopy(at: Open): void {
  * cloud refused marks the phone copy pending, and the session merges it in.
  * `mergePhone`: the phone took edits while an earlier open ran; the session
  * merges the phone's file in whatever the marker says (Swift's reopen).
- * Rejects when the cloud cannot be read; the app then stays on the phone.
+ * A cloud that cannot be read is its cloud failure (the envelope, US-25 AC52); the app then stays on the phone.
  */
 export async function cloudOpen(provider: Provider, deviceId: string, firstConnect: boolean, mergePhone: boolean): Promise<string> {
   checkArgs('cloudOpen', arguments);
@@ -154,10 +166,10 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   try {
     session = await RecordSession.open(host);
   } catch (error) {
-    // Swift reads the kind from the message (CloudSync.swift).
-    throw new Error(failed(provider, error));
+    // The envelope answers it as cloud, its reason the kind (SyncProblem.swift, US-25 AC52).
+    throw cloudFailure(provider, error);
   }
-  const at: Open = { id, provider, host, phone, session, live: null!, visible: true, unflushed: waiting ? 1 : 0 };
+  const at: Open = { id, provider, host, phone, session, live: null!, visible: true, unflushed: waiting ? 1 : 0, held: null };
   at.live = new LiveRefresh(session, host, { reread: () => reread(at), isVisible: () => at.visible });
   if (superseded()) {
     // A newer open or a close began while this one read: this one gives way.
@@ -195,17 +207,22 @@ export function commit(at: Open, next: RoadmapFile, erase: string, nowIso: strin
 }
 
 /**
- * One My data edit, through the session (D4): the engine's write rule on the
+ * One edit, through the session (D4): the engine's write rule on the
  * working copy, then `RecordSession.edit` with the erase the screen showed, so
  * it is saved by the save loop, merged on a conflict, and refused if an erase
  * from another device has arrived since. The phone's copy and its pending
  * marker are written first, so an edit that has not reached the cloud yet
- * survives the app being closed (US-09 AC4).
+ * survives the app being closed (US-09 AC4). A refusal is thrown.
  */
 export function cloudEdit(editJson: string, erase: string, shownUnits: string, nowIso: string, unitsJson?: string, shownLpaUnit?: string): string {
   checkArgs('cloudEdit', arguments);
   const read = parseEdit(editJson);
-  return JSON.stringify(read.ok ? editSession(read.edit, erase, shownUnits, nowIso, unitsJson, shownLpaUnit) : read);
+  if (!read.ok) refused(read);
+  const at = open;
+  if (!at) refused(refuse('not-open', NOT_OPEN));
+  const outcome = guardedEdit(cloudTarget(at, erase, nowIso), read.edit, { units: shownUnits, lpaUnit: shownLpaUnit, choicesJson: unitsJson }, nowIso);
+  if (!outcome.ok) refused(outcome);
+  return JSON.stringify(outcome);
 }
 
 /** The open session as an edit's target (guarded-edit.ts), at the erase the screen showed. */
@@ -216,31 +233,6 @@ function cloudTarget(at: Open, erase: string, nowIso: string): EditTarget {
     commit: (next) => commit(at, next, erase, nowIso),
     answer: () => ({ record: JSON.stringify(at.session.file), erase: at.session.eraseIdentity }),
   };
-}
-
-/** cloudEdit's work, answering an object, so cloudLabImport adds its summary without a JSON round trip of the record. */
-function editSession(edit: Edit, erase: string, shownUnits: string, nowIso: string, unitsJson?: string, shownLpaUnit?: string) {
-  const at = open;
-  if (!at) return refuse('not-open', NOT_OPEN);
-  return guardedEdit(cloudTarget(at, erase, nowIso), edit, { units: shownUnits, lpaUnit: shownLpaUnit, choicesJson: unitsJson }, nowIso);
-}
-
-/**
- * A lab report's ticked values through the session (US-52 AC8), and what saving
- * them did, in one synchronous step: the summary is taken against the working copy
- * the import lands on, so a value another device brought in is never counted as
- * saved. Answers cloudEdit's outcome with `summary` when it was taken.
- */
-export function cloudLabImport(extractionJson: string, refsJson: string, reportDay: string, erase: string, shownUnits: string, nowIso: string, unitsJson: string): string {
-  checkArgs('cloudLabImport', arguments);
-  const at = open;
-  if (!at) return JSON.stringify(refuse('not-open', NOT_OPEN));
-  const refs = JSON.parse(refsJson) as string[];
-  const rows = labRows(JSON.parse(extractionJson) as Extraction, refs, reportDay, nowIso);
-  if (!rows.ok) return JSON.stringify(rows);
-  const summary = labSaveSummary(at.session.file, rows.rows, nowIso);
-  const outcome = editSession({ kind: 'labImport', extractionJson, refs, reportDay }, erase, shownUnits, nowIso, unitsJson);
-  return JSON.stringify(outcome.ok ? { ...outcome, summary } : outcome);
 }
 
 /**
@@ -258,14 +250,18 @@ export function cloudLabImport(extractionJson: string, refsJson: string, reportD
  * `erased`: the working copy is now the erased record, written or not. When
  * the write failed, the session mirrored it onto the phone, marked pending,
  * and the next flush or open sends it: the screen shows it, and the app says
- * the cloud still has to take it. On success the session wiped the pre-erase
- * mirror; the erased record goes in its place, so an offline launch opens on it.
+ * the cloud still has to take it. When the cloud refused the write outright
+ * and that mirror write failed too, the session put its copy back: `erased` is false and nothing changed but the
+ * chat step (lead S57). On success the session wiped the pre-erase
+ * mirror; the erased record goes in its place, so an offline launch opens on it
+ * (keepErasedOnPhone: when that write fails, it tries again to remove this phone's copy).
  */
 export async function cloudErase(historyText: string | null, nowIso: string, keepChat?: (text: string) => string): Promise<string> {
   checkArgs('cloudErase', arguments);
   const at = open;
   if (!at) return JSON.stringify({ success: false, error: ERASE_UNREACHABLE, chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null, erased: false, view: null });
   const before = at.session.eraseIdentity;
+  const writesOut = at.host.store.writesOut;
   let chatHistory: string | null = null;
   let cloudChatErased = false;
   let cloudChatProblem: 'unreachable' | 'unreadable' | null = null;
@@ -292,12 +288,22 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
   });
   const erased = at.session.eraseIdentity !== before;
   if (result.success) {
-    await saveRecordInto(at.phone, at.session.file, { deviceId: at.host.deviceId(), now: nowIso }).catch(() => {});
+    await keepErasedOnPhone(at, nowIso);
     at.unflushed = 0;
   } else if (erased) {
     at.unflushed += 1; // the background flush retries it
+    at.held = { since: at.held?.since ?? at.host.clock.now(), writesOut: at.held?.writesOut ?? writesOut };
   }
   return JSON.stringify({ ...result, cloudChatErased, cloudChatProblem, chatHistory, erased, view: erased ? JSON.parse(view(at)) : null });
+}
+
+/** The erased record onto the phone, in place of the mirror the session removed
+ *  (lead S54). One retry; when both writes fail, remove the phone's file again,
+ *  so a relaunch never opens on a pre-erase copy a first remove left behind.
+ *  A copy that outlives both removes is the S54 residual (its words: lead S61). */
+async function keepErasedOnPhone(at: Open, now: string): Promise<void> {
+  const write = () => saveRecordInto(at.phone, at.session.file, { deviceId: at.host.deviceId(), now });
+  await write().catch(write).catch(() => __native.phoneRemove());
 }
 
 /** A file read but not understood: not JSON, or a newer schema than this engine's. */
@@ -324,31 +330,31 @@ export function cloudHidden(): string {
   return '';
 }
 
-/** Re-read now ("Sync now"): answers 'changed' or 'same'. A failure rejects
- *  with its kind, as an open does. */
+/** Re-read now ("Sync now"): answers 'changed' or 'same'. A pressed read skips the five-second
+ *  pause (lead H31). A failure throws its kind, as an open does: the envelope's cloud failure. */
 export async function cloudRefresh(): Promise<string> {
   checkArgs('cloudRefresh', arguments);
   if (!open) return 'same';
-  return (await reread(open)) ? 'changed' : 'same';
+  return (await reread(open, 'pressed')) ? 'changed' : 'same';
 }
 
 /** Every re-read, asked for or on the minute, tells Swift how it went: a
  *  revoked grant must show "Sign in again" even when no save is waiting, and a
  *  re-read that works clears a passing failure. */
-async function reread(at: Open): Promise<boolean> {
+async function reread(at: Open, reason: RefreshReason = 'automatic'): Promise<boolean> {
   // A save that failed is retried first; while it waits the session does not
   // re-read (its working copy is ahead of the cloud).
   at.session.flushSync();
   try {
-    const changed = await at.session.refreshFromRemote();
+    const changed = await at.session.refreshFromRemote(reason); // Sync now skips the pause (H31)
     // "Synced" only when nothing waits on the phone: the session clears the
     // pending marker when a save lands, and never before (review F1).
     if (!__native.pending('get')) __native.notify('synced', '', at.id);
     return changed;
   } catch (error) {
-    const why = failed(at.provider, error);
-    __native.notify('failed', why, at.id);
-    throw new Error(why);
+    const failure = cloudFailure(at.provider, error);
+    __native.notify('failed', failed(failure), at.id);
+    throw failure;
   }
 }
 
@@ -356,6 +362,42 @@ async function reread(at: Open): Promise<boolean> {
 export async function cloudFlush(): Promise<string> {
   checkArgs('cloudFlush', arguments);
   return open ? flush(open) : 'saved';
+}
+
+/**
+ * Is an erase made here still unsent over a failure that may pass (S50b, US-25 AC16i)? It
+ * flushes first, as a close does, so a retry that lands answers 'none'. Otherwise how the last
+ * save of it failed (eraseFailure), or 'unknown' when no report said why. The failure is
+ * cleared before the flush, so a stale one is never read. Unlike `flush`, it always waits on the
+ * session, so a save already in flight (a background flush, Sync now, a first Disconnect tap) is
+ * joined and its failure is the answer (review R1). A transient failure 24 hours or more after the
+ * first failed send answers 'expired' (holdsStill), and the Disconnect goes ahead as today.
+ */
+export async function eraseHeld(): Promise<'none' | 'transient' | 'definite' | 'unknown' | 'expired'> {
+  const at = open;
+  if (!at?.held) return 'none';
+  delete at.held.failure;
+  const edits = at.unflushed;
+  at.unflushed = 0;
+  try {
+    await at.session.flush();
+  } catch {
+    at.unflushed += edits; // still unflushed, as flush keeps it
+  }
+  const held: Open['held'] = at.held; // as the flush's report left it
+  if (!held) return 'none';
+  // A refusal once the erase reached or may have reached the cloud cannot say it is not there.
+  const failure = held.failure === 'definite' && at.host.store.writesOut > held.writesOut ? 'unknown' : held.failure ?? 'unknown';
+  return failure === 'transient' && !holdsStill(held.since, at.host.clock.now()) ? 'expired' : failure;
+}
+
+/** How long an unsent erase holds Disconnect, from its first failed send (owner, 2026-11-14). */
+export const HOLD_MS = 24 * 60 * 60 * 1000;
+
+/** The bound, by time only: true while `now` is under 24 hours after `since`. Exactly 24 hours no
+ *  longer holds. A clock set backwards (a negative age) counts as within the bound. */
+export function holdsStill(since: number, now: number): boolean {
+  return now - since < HOLD_MS;
 }
 
 async function flush(at: Open): Promise<'saved' | 'failed'> {

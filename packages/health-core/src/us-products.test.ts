@@ -38,6 +38,9 @@ const minor: HealthInputs = { sex: 'female', heightCm: 160, weightKg: 55, birthY
 const noAge: HealthInputs = { sex: 'male', heightCm: 178, weightKg: 80 };
 const PRODUCT_TEXT = /microvitamin|sleep by|drstanfield|dr brad/i;
 const PRODUCT_NAMES = /microvitamin|sleep by|drstanfield/i;
+/** US-07 AC27 (Brad 2026-11-28, 2026-11-30): the omega-3 and multivitamin sentences label Dr Brad's own view; no
+ *  other supplement line names him, and the US product card names no one. */
+const DR_BRAD_VIEWS = /Dr Brad thinks it is reasonable for adults to consider|Taking one is Dr Brad's view\./g;
 
 describe('US-61 AC1: the two new supplement cards, in every market', () => {
   it('US-61 AC1: an adult gets lutein and zeaxanthin and TMG, beside the other supplement cards, with the final text', () => {
@@ -45,7 +48,7 @@ describe('US-61 AC1: the two new supplement cards, in every market', () => {
     expect(suggestions.filter((s) => s.category === 'supplements').map((s) => s.id)).toEqual(SUPPLEMENT_IDS);
     const lutein = suggestions.find((s) => s.id === 'supplement-lutein-zeaxanthin')!;
     expect(lutein).toMatchObject({ category: 'supplements', priority: 'info', title: 'Lutein and zeaxanthin' });
-    expect(lutein.description).toBe('Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density. In the AREDS trial, a formula containing beta-carotene slowed the progression of macular degeneration. In AREDS2, lutein and zeaxanthin worked as well as beta-carotene, without beta-carotene\'s lung cancer signal in former smokers.');
+    expect(lutein.description).toBe('Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density. In the AREDS trial, a formula containing beta-carotene slowed the progression of macular degeneration. In AREDS2, lutein and zeaxanthin worked as well as beta-carotene, without beta-carotene\'s lung cancer signal in former smokers. Whether it suits you is worth discussing with your doctor or pharmacist.');
     expect(lutein.references!.map((r) => r.url)).toEqual([
       'https://doi.org/10.1093/advances/nmab071',
       'https://doi.org/10.1001/archopht.119.10.1417',
@@ -54,7 +57,7 @@ describe('US-61 AC1: the two new supplement cards, in every market', () => {
     ]);
     const tmg = suggestions.find((s) => s.id === 'supplement-tmg')!;
     expect(tmg).toMatchObject({ category: 'supplements', priority: 'info', title: 'TMG (trimethylglycine)' });
-    expect(tmg.description).toBe('TMG lowers blood homocysteine, according to a meta-analysis of randomized trials. Small trials suggest it may improve strength and power.');
+    expect(tmg.description).toBe('TMG lowers blood homocysteine, according to a meta-analysis of randomized trials. Small trials suggest it may improve strength and power. Whether it suits you is worth discussing with your doctor or pharmacist.');
     expect(tmg.references!.map((r) => r.label.split(' ')[0])).toEqual(['McRae', 'Lee', 'Pryor', 'Nobari']);
     expect(tmg.references!.at(-1)!.url).toBe('https://doi.org/10.1186/s12970-021-00464-y');
   });
@@ -66,8 +69,8 @@ describe('US-61 AC1: the two new supplement cards, in every market', () => {
     // Brad 2026-11-01: no cholesterol line and no dose caveat for TMG.
     expect(SUGGESTION_EVIDENCE['supplement-tmg'].reason).not.toMatch(/cholesterol/i);
     expect(US_PRODUCT_LINES['supplement-tmg'].line).toBe('MicroVitamin+ contains 500 mg of TMG.');
-    // The v9 powder's dose (Brad 2026-11-02: the US block moves to v9).
-    expect(US_PRODUCT_LINES['supplement-collagen'].line).toBe('MicroVitamin+ contains 10 g of collagen peptides.');
+    // The powder is still v8 in every market (Brad 2026-12-07; the 2026-11-02 move to 10 g was for the planned v9 powder, not shipping).
+    expect(US_PRODUCT_LINES['supplement-collagen'].line).toBe('MicroVitamin+ contains 12.5 g of collagen peptides.');
     expect(SUGGESTION_EVIDENCE['supplement-lutein-zeaxanthin'].reason).toContain('slowed progression in people with intermediate macular degeneration, or advanced disease in one eye');
   });
 
@@ -83,7 +86,7 @@ describe('US-61 AC2-AC3: engine output never carries a product or a US variant, 
       const { suggestions } = plan(record, 'conventional');
       expect(suggestions.map((s) => s.description)).not.toContain(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine']);
       const supplements = suggestions.filter((s) => s.category === 'supplements');
-      expect(supplements.map((s) => `${s.title} ${s.description} ${JSON.stringify(s.references)}`).join(' ')).not.toMatch(PRODUCT_TEXT);
+      expect(supplements.map((s) => `${s.title} ${s.description} ${JSON.stringify(s.references)}`).join(' ').replace(DR_BRAD_VIEWS, '')).not.toMatch(PRODUCT_TEXT);
       // The base card keeps the WHO sentences: the variant is the overlay's alone.
       expect(supplements.find((s) => s.id === 'supplement-micronutrient-base')!.description).toContain('WHO');
     }
@@ -123,10 +126,11 @@ describe('US-61 AC2-AC3: engine output never carries a product or a US variant, 
     const base = US_SUPPLEMENT_DESCRIPTIONS['supplement-micronutrient-base']!;
     expect(base).not.toMatch(/WHO|dementia/);
     expect(base).toContain('COSMOS');
-    expect(base).toContain('warfarin');
-    expect(card('supplement-micronutrient-base').description.startsWith(base.split(' If you take')[0])).toBe(true);
-    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine']!).toBe('One of the most-studied supplements: a meta-analysis found creatine (3–5 g/day) significantly increases muscle strength and lean mass with resistance training.');
-    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-lutein-zeaxanthin']!).toBe('Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density.');
+    expect(base).toContain('Warfarin');
+    // The US card says "This suggestion is not from a guideline." in place of the general card's Dr Brad line (US-07 AC27).
+    expect(card('supplement-micronutrient-base').description.startsWith(base.split(' This suggestion is not from a guideline.')[0])).toBe(true);
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine']!).toBe('One of the most-studied supplements: a meta-analysis found creatine (3–5 g/day) significantly increases muscle strength and lean mass with resistance training. Whether it suits you is worth discussing with your doctor or pharmacist.');
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-lutein-zeaxanthin']!).toBe('Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density. Whether it suits you is worth discussing with your doctor or pharmacist.');
     expect(Object.values(US_SUPPLEMENT_DESCRIPTIONS).join(' ')).not.toMatch(PRODUCT_TEXT);
     expect(US_SUPPLEMENT_REFERENCES['supplement-micronutrient-base']!.map((r) => r.label)).not.toContainEqual(expect.stringMatching(/WHO/));
     expect(US_SUPPLEMENT_REFERENCES['supplement-creatine']!.map((r) => r.label.split(' ')[0])).toEqual(['Kreider']);

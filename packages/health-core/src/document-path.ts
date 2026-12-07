@@ -18,7 +18,7 @@ import { localDay, stampInstant } from './merge';
 
 /**
  * Title of the row the website's upload writes for a lab PDF it archives
- * (`synthesizeLabArchiveEntries`), which its Documents list hides: the values
+ * (`labArchiveFields`, document-rows.ts), which its Documents list hides: the values
  * are the record, the row is the file. The connector writes the same row
  * without the blob, and the widget's `isLabArchiveDocument` recognises it.
  */
@@ -76,15 +76,15 @@ const MAX_NAME_LENGTH = 80;
 /**
  * Make a title safe as a file name on every backend: strip path separators
  * and characters Windows/Drive/Dropbox reject, collapse whitespace, trim
- * trailing dots (Windows). Falls back to 'Document' when nothing survives.
+ * trailing dots and spaces, mixed too (Windows). Falls back to 'Document'
+ * when nothing survives.
  */
 export function sanitizeTitle(title: string): string {
   const cleaned = title
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/\.+$/, '')
-    .trim();
+    .replace(/[.\s]+$/, '');
   return cleaned || 'Document';
 }
 
@@ -128,7 +128,8 @@ export function buildDocumentRef(opts: {
   if (base.length + ext.length > MAX_NAME_LENGTH) {
     // A cut between the two halves of an emoji keeps half a character, which
     // no URL can carry: drop the half (US-14 AC6).
-    base = base.slice(0, MAX_NAME_LENGTH - ext.length).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
+    // Then no dot or space at the end, as sanitizeTitle leaves none (US-14 AC6a).
+    base = base.slice(0, MAX_NAME_LENGTH - ext.length).replace(/[\uD800-\uDBFF]$/, '').replace(/[.\s]+$/, '');
   }
 
   const taken = new Set<string>();

@@ -48,7 +48,7 @@ const PHASES: Record<Turn['phase'], ChatState> = {
 const SEND: ChatEvent = { type: 'send', text: ' hi ', online: true, othersBusy: false, now: T0, nonce: 'n1' };
 const SEND_FX: Effect[] = [
   { type: 'set-input', text: '' }, { type: 'edits-ask' }, { type: 'post-state' },
-  { type: 'request', turn: 1, question: 'hi', convId: 'A', history: [m1] },
+  { type: 'request', turn: 1, question: 'hi', convId: 'A', history: [m1], replyId: 'assistant-n1' },
 ];
 const ENDED: Effect[] = [{ type: 'own-ended' }, { type: 'post-state' }];
 const step = (s: ChatState, ...events: ChatEvent[]) => events.reduce((acc, e) => transition(acc.state, e), { state: s, effects: [] as Effect[] });
@@ -358,8 +358,23 @@ describe('§3 Shown chat, list and load', () => {
     const sending: Prep = (s) => withTurn(s, SENDING);
     const left: Prep = (s) => withTurn(s, SENDING_NEW);
     const refused: Prep = (s) => withTurn(s, ORPHANED);
-    listCells('done landed', sending, DONE, all4(ENDED));
-    listCells('done left', left, DONE, all4(ENDED));
+    // US-15 AC84: a turn that got through proves the history answers, so a failed list is read again; no other column reads.
+    const relisted = (fx: Effect[]): Record<ListCol, [List | typeof SAME, Effect[]]> => ({ ...all4(fx), failed: [reading(4), [...fx, { type: 'read-list', read: 4 }]] });
+    listCells('done landed', sending, DONE, relisted(ENDED));
+    listCells('done left', left, DONE, relisted(ENDED));
+    it('done landed × List failed, an erase moving | waits, then reads when it ends (US-15 AC84)', () => {
+      const s0 = withTurn({ ...S, list: LISTS.failed, erase: { ...S.erase, moving: 'own' } }, SENDING);
+      const { state, effects } = transition(s0, DONE);
+      expect(state.list).toEqual({ phase: 'waiting', autoOpen: false });
+      expect(effects).toEqual(ENDED);
+      expect(transition(state, { type: 'erase-state', moving: 'none' }).effects).toEqual([{ type: 'read-list', read: 4 }]);
+    });
+    it('done landed × List failed, the re-read fails again | stays failed, nothing reads again by itself (US-15 AC84)', () => {
+      const s1 = transition(withTurn({ ...S, list: LISTS.failed }, SENDING), DONE).state;
+      const { state, effects } = transition(s1, { type: 'list-landed', read: 4, conversations: null });
+      expect(state.list).toEqual(LISTS.failed);
+      expect(effects).toEqual([]);
+    });
     listCells('done refused', refused, DONE, all4(ENDED));
     loadCells('done landed', sending, DONE, { none: [NONE, ENDED], loading: [NONE, ENDED], failed: [NONE, ENDED] });
     loadCells('done left', left, DONE, both(ENDED));
@@ -458,7 +473,7 @@ describe('§3 Shown chat, list and load', () => {
       const opened = transition(S, UNREAD).state;
       expect(transition(opened, SEND).effects).toEqual([]);
       const read = transition(opened, { type: 'load-landed', opening: 3, id: 'B', turns: [m1, m2] }).state;
-      expect(transition(read, SEND).effects).toContainEqual({ type: 'request', turn: 1, question: 'hi', convId: 'B', history: [m1, m2] });
+      expect(transition(read, SEND).effects).toContainEqual({ type: 'request', turn: 1, question: 'hi', convId: 'B', history: [m1, m2], replyId: 'assistant-n1' });
     });
     const B3: Load = { phase: 'loading', opening: 3, id: 'B' };
     loadCells('mirror-state loaded false, a new id', id, UNREAD, { none: [B3, READ_OUT(3)], loading: [B3, READ_OUT(3)], failed: [B3, READ_OUT(3)] });
@@ -649,7 +664,8 @@ describe('§3 Shown chat, list and load', () => {
       expect(effects).toEqual([{ type: 'edits-leave' }]);
     });
     loadCells('load-landed null, shown, current', id, { ...E, turns: null }, { none: [NONE, [{ type: 'edits-leave' }]], loading: [NONE, [{ type: 'edits-leave' }]], failed: [NONE, [{ type: 'edits-leave' }]] });
-    listCells('load-landed current', loading, E, all4([{ type: 'post-state' }]));
+    listCells('load-landed current', loading, E, { ...all4([{ type: 'post-state' }]), failed: [reading(4), [{ type: 'post-state' }, { type: 'read-list', read: 4 }]] }); // US-15 AC84
+    listCells('load-landed stale', id, { ...E, opening: 1 }, all4([])); // US-15 AC84: a stale read proves nothing
     loadCells('load-landed', id, E, { none: [SAME, []], loading: [NONE, [{ type: 'post-state' }]], failed: [SAME, []] });
     loadCells('load-landed stale', id, { ...E, opening: 1 }, both([]));
     loadCells('load-landed null, shown', id, { ...E, opening: 1, turns: null }, { none: [NONE, [{ type: 'edits-leave' }]], loading: [NONE, [{ type: 'edits-leave' }]], failed: [NONE, [{ type: 'edits-leave' }]] });
@@ -699,7 +715,7 @@ describe('§1 initial state and the derived view', () => {
     expect(initialChatState({ erase: 'E5', moving: 'remote' })).toEqual({
       shown: { key: 'new:0', id: null, opening: 0 }, messages: [], conversations: [],
       turn: { phase: 'idle' }, list: { phase: 'unread' }, load: { phase: 'none' },
-      erase: { shown: 'E5', moving: 'remote' }, notice: 'none', error: null, seq: { key: 0, opening: 0, turn: 0, read: 0 },
+      erase: { shown: 'E5', moving: 'remote' }, notice: 'none', error: null, saves: {}, seq: { key: 0, opening: 0, turn: 0, read: 0 },
     });
   });
   it('initialChatState with a prefetched thread: that thread shown at opening 0, its turns, the list read', () => {
@@ -887,7 +903,7 @@ describe('PR 1349 review round', () => {
     s = transition(s, { type: 'load-landed', opening: 3, id: 'B', turns: [m2] }).state;
     expect(busy(s, false)).toBe(false);
     const sent = transition(s, send);
-    expect(sent.effects).toContainEqual({ type: 'request', turn: 1, question: 'hi', convId: 'B', history: [m2] });
+    expect(sent.effects).toContainEqual({ type: 'request', turn: 1, question: 'hi', convId: 'B', history: [m2], replyId: 'assistant-n1' });
     const done = transition(sent.state, { type: 'done', turn: 1, now: T1, result: { ...RES, conversationId: 'B' } });
     expect(done.state.messages).toEqual([m2, q, ans]);
   });

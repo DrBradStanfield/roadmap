@@ -45,9 +45,9 @@ describe('ApoB target attribution (US-07 AC1)', () => {
 describe('treatment reasons carry the doctor line (US-25 AC28)', () => {
   it.each([
     ['apob-very-high', 'A very high ApoB indicates significantly elevated cardiovascular risk, and statin therapy is typically recommended. Discuss it with your doctor.\n\n'],
-    ['bp-stage2', 'At this level, medication is typically recommended alongside lifestyle measures. Discuss it with your doctor.\n\n'],
+    ['bp-stage2', 'At this level, guidelines typically recommend medication alongside lifestyle measures. Discuss it with your doctor.\n\n'],
     ['ldl-very-high', 'The AHA/ACC and ESC/EAS guidelines recommend statin therapy at this level. Discuss it with your doctor. A causal'],
-    ['non-hdl-very-high', 'Treatment with statins and lifestyle modification is typically recommended. Discuss it with your doctor.\n\n'],
+    ['non-hdl-very-high', 'Guidelines typically recommend treatment with statins and lifestyle modification. Discuss it with your doctor.\n\n'],
   ])('%s follows its treatment sentence with "Discuss it with your doctor."', (id, sentence) => {
     expect(SUGGESTION_EVIDENCE[id].reason).toContain(sentence);
   });
@@ -77,7 +77,20 @@ describe('VO2 max bands evidence (US-56 AC8)', () => {
 describe('metformin cites the Diabetes Prevention Program trial (US-07 AC1)', () => {
   it('cites Knowler 2002 beside Lee 2021 and says about a third, less than lifestyle', () => {
     const e = SUGGESTION_EVIDENCE['weight-med-metformin'];
-    expect(e.references.map(r => r.url)).toEqual(['https://doi.org/10.1056/NEJMoa012512', 'https://doi.org/10.2337/dc21-1046']);
+    // US-07 AC24 (2026-11-30): the ADA Standards and the Endocrine Society guideline come first.
+    expect(e.references.map(r => r.url)).toEqual(['https://diabetesjournals.org/care/issue/47/Supplement_1', 'https://academic.oup.com/jcem/article/100/2/342/2813109',
+      'https://doi.org/10.1056/NEJMoa012512', 'https://doi.org/10.2337/dc21-1046']);
     expect(e.reason).toContain('reduced the move from prediabetes to diabetes by about a third versus placebo; lifestyle change did more');
+  });
+});
+
+// US-07 AC20 (Brad 2026-11-28): Bagatin 2018 (Eur J Dermatol 28(3):343-350) reports a similar
+// safety profile for adapalene 0.3% and tretinoin 0.05%, not better tolerability.
+describe('retinoid reason says what the cited trial found (US-07 AC20)', () => {
+  it('skin-retinoid claims a similar safety profile, not better tolerability, citing Bagatin 2018', () => {
+    const e = SUGGESTION_EVIDENCE['skin-retinoid'];
+    expect(e.reason).toContain('A randomised trial found Adapalene 0.3% comparable in efficacy to Tretinoin 0.05% for treating photoaging, with a similar safety profile.');
+    expect(e.reason).not.toContain('better tolerability');
+    expect(e.references.map(r => r.url)).toContain('https://doi.org/10.1684/ejd.2018.3320');
   });
 });

@@ -11,6 +11,7 @@
  *
  * Usage:
  *   npx tsx tools/edit-record.ts add <file> --metric ldl --value 2.1 [--unit mg/dL] [--date 2026-08-14]
+ *   npx tsx tools/edit-record.ts add <file> --metric systolic_bp --value 120 --diastolic 80 [--date …]
  *   npx tsx tools/edit-record.ts add <file> --test ferritin --value 210 --unit "µg/L" [--date …]
  *   npx tsx tools/edit-record.ts correct <file> --id <rowId> --value 2.3
  *
@@ -25,6 +26,8 @@ import { fileURLToPath } from 'node:url';
 import { isCoreRow } from '../packages/health-core/src/core-rows';
 import { BACKUPS_KEPT, FileAdapter } from '../packages/health-core/src/file-adapter';
 import { comparatorOf, formatGradedOrLimit } from '../packages/health-core/src/lab-limits';
+import { readableSlotRow } from '../packages/health-core/src/mcp-tool-contract';
+import { asText } from '../packages/health-core/src/readable-rows';
 import { oneLine, PlanError } from '../packages/health-core/src/plan';
 import {
   appendLabValue,
@@ -32,15 +35,19 @@ import {
   correctValue,
   type EditResult,
 } from '../packages/health-core/src/record-edits';
+import { appendPressurePair } from '../packages/health-core/src/record-edits-pressure';
+import { PRESSURE_NEEDS_BOTH } from '../packages/health-core/src/pressure-halves';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from '../packages/health-core/src/roadmap-file';
 import { recordSync } from '../packages/health-core/src/roadmap-doc';
 import { describeStorageFailure, isStorageFailure } from '../packages/health-core/src/sync-manager';
-import { formatDisplayValue, UNIT_DEFS, type MetricType } from '../packages/health-core/src/units';
+import { UNIT_DEFS, type MetricType } from '../packages/health-core/src/units';
+import { formatDisplayValue } from '../packages/health-core/src/units-display';
 
 export const HELP = `edit_record — add and correct values in your own record file.
 
   npx tsx tools/edit-record.ts add <file> --metric ldl --value 2.1
   npx tsx tools/edit-record.ts add <file> --metric ldl --value 81 --unit mg/dL --date 2026-08-14
+  npx tsx tools/edit-record.ts add <file> --metric systolic_bp --value 120 --diastolic 80
   npx tsx tools/edit-record.ts add <file> --test ferritin --value 210 --unit "µg/L"
   npx tsx tools/edit-record.ts correct <file> --id <rowId> --value 2.3
 
@@ -49,6 +56,9 @@ add        --metric  one of the app's core metrics (ldl, hba1c, weight, …), st
                      A blood test is stored in labValues as a core row
                      (core: true); weight, waist and blood pressure in
                      measurements.
+           --diastolic  a blood pressure is both numbers: --metric systolic_bp,
+                     the top number as --value, the bottom as --diastolic. One
+                     half alone is refused unless that day holds the other.
            --test    any blood test, by name (ferritin, tsh, "LDL Cholesterol", …);
                      --unit is required and is the unit the LAB printed. A core
                      blood test's name writes its core row, as --metric does; a
@@ -79,7 +89,7 @@ The file format and the rules this enforces: docs/agent-access.md
 // Arguments
 // ---------------------------------------------------------------------------
 
-const FLAGS = ['--metric', '--test', '--value', '--unit', '--date', '--id', '--expect'] as const;
+const FLAGS = ['--metric', '--test', '--value', '--diastolic', '--unit', '--date', '--id', '--expect'] as const;
 type Flag = typeof FLAGS[number];
 
 interface Args {
@@ -118,15 +128,18 @@ export function parseArgs(argv: string[]): Args {
  * A number the user typed, or a refusal naming the flag. Matched against a
  * plain decimal rather than handed to `Number`, which reads '' as 0, '0x10'
  * as 16 and ' ' as 0 — none of them a value anybody typed on purpose, and the
- * first of them lands a zero on a clinical row.
+ * first of them lands a zero on a clinical row. A decimal too large for a
+ * JavaScript number reads as Infinity, and an `--expect` of Infinity matches
+ * every row holding a finite value.
  */
 const DECIMAL = /^-?(\d+(\.\d*)?|\.\d+)$/;
 
 function numberFlag(args: Args, flag: Flag): number {
   const raw = args.flags[flag];
   if (raw === undefined) throw new PlanError(`${flag} is required`, 'Run with --help for the options.');
-  if (!DECIMAL.test(raw.trim())) throw new PlanError(`${flag} must be a number, not "${raw}"`, 'Try `--value 2.1`.');
-  return Number(raw.trim());
+  const value = Number(raw.trim());
+  if (!DECIMAL.test(raw.trim()) || !Number.isFinite(value)) throw new PlanError(`${flag} must be a number, not "${raw}"`, 'Try `--value 2.1`.');
+  return value;
 }
 
 // ---------------------------------------------------------------------------
@@ -145,12 +158,17 @@ function coreMetricOf(row: Row): MetricType | undefined {
   return 'metricType' in row || isCoreRow(row) ? (rowName(row) as MetricType) : undefined;
 }
 
+/** What stands in for a value no reader can read: the MCP tools' words. */
+const UNREADABLE = 'a value this app cannot read';
+
 /**
  * What to echo back. A core value is STORED unrounded — converting 81 mg/dL
  * gives 2.094647… and the app stores the same — but a confirmation line reads
- * as a value, so it is rounded the way the app displays it.
+ * as a value, so it is rounded the way the app displays it. A value no reader
+ * can read is never echoed (US-65 AC3a), as the MCP tools do: it may be anything.
  */
 function shownValue(row: Row): string {
+  if (!readableSlotRow(row)) return UNREADABLE;
   const metric = coreMetricOf(row);
   // A PSA prints on its side of 4.0, as the app shows it (US-06 AC18).
   if (metric === 'psa') return formatGradedOrLimit('psa', row.value, 'si', comparatorOf(row).comparator);
@@ -163,17 +181,24 @@ function refuse(result: Extract<EditResult<Row>, { ok: false }>, path: string): 
   if (result.reason === 'slot-occupied' && held) {
     throw new PlanError(
       result.message,
-      `That day holds ${held.value} (row ${oneLine(held.id)}, ${oneLine(String(held.recordedAt).slice(0, 10))}). ` +
+      `That day holds ${readableSlotRow(held) ? held.value : UNREADABLE} (row ${oneLine(held.id)}, ${oneLine(String(held.recordedAt).slice(0, 10))}). ` +
         `Correct it instead: npx tsx tools/edit-record.ts correct ${path} --id ${oneLine(held.id)} --value <new value>`,
     );
   }
+  // US-02 AC16: half a blood pressure is no reading; say how to send both.
+  if (result.message === PRESSURE_NEEDS_BOTH) throw new PlanError(result.message, `Nothing was written. ${BOTH_FLAGS}`);
   throw new PlanError(result.message, 'Nothing was written. Run with --help for the options.');
 }
+
+/** How a blood pressure is given here: both numbers in one add (US-02 AC16). */
+const BOTH_FLAGS = 'Give both numbers: --metric systolic_bp --value <top> --diastolic <bottom>.';
 
 /** What one command did: the new file, the row written, and how to say it. */
 interface Change {
   file: RoadmapFile;
   row: Row;
+  /** A blood pressure's diastolic, written with its systolic `row`. */
+  paired?: Row;
   unit: string;
   /** The row this one corrects, so the echo can show old → new. */
   previous?: Row;
@@ -187,9 +212,14 @@ function runAdd(args: Args, record: RoadmapFile, now: string): Change {
   const value = numberFlag(args, '--value');
 
   if (metric) {
-    const result = appendMeasurement(record, { metricType: metric, value, unit, recordedAt: date, now });
+    const diastolic = args.flags['--diastolic'] === undefined ? undefined : numberFlag(args, '--diastolic');
+    if (diastolic !== undefined && metric !== 'systolic_bp') throw new PlanError('--diastolic goes with --metric systolic_bp', BOTH_FLAGS);
+    const result = diastolic === undefined
+      ? appendMeasurement(record, { metricType: metric, value, unit, recordedAt: date, now })
+      : appendPressurePair(record, { systolic: value, diastolic, unit, recordedAt: date, now });
     if (!result.ok) refuse(result, args.path);
-    return { file: result.file, row: result.row, unit: UNIT_DEFS[metric as MetricType]?.canonical ?? '' };
+    const [row, paired] = 'rows' in result ? result.rows : [result.row];
+    return { file: result.file, row, paired, unit: UNIT_DEFS[metric as MetricType]?.canonical ?? '' };
   }
   if (!unit) throw new PlanError('--test needs --unit', 'Give the unit the lab reported, e.g. `--unit "µg/L"`.');
   const result = appendLabValue(record, { metricName: test as string, value, unit, recordedAt: date, now });
@@ -242,12 +272,13 @@ export async function run(argv: string[]): Promise<number> {
     const change = args.command === 'add' ? runAdd(args, file, now) : runCorrect(args, file, now);
     const saved = await sync.save(change.file);
 
-    const { row, unit, previous } = change;
+    const { row, paired, unit, previous } = change;
     const verb = args.command === 'add' ? 'Added' : 'Corrected';
     const was = previous ? `${shownValue(previous)} → ` : '';
+    const line = (written: Row, before: string) => `${verb} ${oneLine(asText(rowName(written)))} ${before}${shownValue(written)}${unit ? ` ${oneLine(asText(unit))}` : ''}` +
+      ` on ${oneLine(String(written.recordedAt).slice(0, 10))} — new row ${oneLine(written.id)}\n`;
     process.stdout.write(
-      `${verb} ${oneLine(rowName(row))} ${was}${shownValue(row)}${unit ? ` ${oneLine(unit)}` : ''}` +
-      ` on ${oneLine(String(row.recordedAt).slice(0, 10))} — new row ${oneLine(row.id)}\n` +
+      line(row, was) + (paired ? line(paired, '') : '') +
       (adapter.lastBackup
         ? `Wrote ${oneLine(adapter.path)} (backup: ${oneLine(adapter.lastBackup)})\n`
         : `Wrote ${oneLine(adapter.path)}. No backup kept (erase).\n`),

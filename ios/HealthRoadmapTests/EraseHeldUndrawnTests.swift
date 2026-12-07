@@ -61,9 +61,11 @@ final class EraseHeldUndrawnTests: XCTestCase {
         XCTAssertNotEqual(erased, filled)
         _ = try engine.blocking { try $0.evaluate("__screenFails = true") }
         let erasures = store.erasures
+        XCTAssertNotEqual(store.hold, .heldUndrawn, "a drawn record is not held (S67)")
         await store.showErased(HealthEngine.CloudView(record: erased, erase: "e1", session: 1, order: 1)).value
         _ = try engine.blocking { try $0.evaluate("__screenFails = false") }
         XCTAssertEqual(store.erasures, erasures + 1, "the store took the erase in")
+        XCTAssertEqual(store.hold, .heldUndrawn, "the erase is held with no drawing (S67)")
         return Erased(store: store, engine: engine, record: erased)
     }
 
@@ -100,7 +102,7 @@ final class EraseHeldUndrawnTests: XCTestCase {
     func testRemindersComeFromTheErasedRecord_US25_AC16f() async throws {
         var scheduler: ReminderScheduler?
         let erased = try await erasedUndrawn { store, engine in
-            let made = ReminderScheduler(center: FakeNotificationCenter(), folder: self.folder) { firstSeen in
+            let made = ReminderScheduler(center: FakeNotificationCenter(), folder: self.folder, erasures: { store.erasures }) { firstSeen in
                 try await engine.reminders(recordJSON: store.recordJSON, now: .now, deviceId: store.deviceId, firstSeen: firstSeen)
             }
             await made.refresh()

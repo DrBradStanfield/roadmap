@@ -7,7 +7,8 @@
  * plan then strips the field as invalid.
  */
 import { describe, expect, it } from 'vitest';
-import { getDisplayRange, toCanonicalValue, type MetricType } from './units';
+import { toCanonicalValue, type MetricType } from './units';
+import { getDisplayRange } from './units-display';
 import { healthInputSchema } from './validation';
 
 const CASES: Array<[MetricType, keyof typeof healthInputSchema.shape]> = [

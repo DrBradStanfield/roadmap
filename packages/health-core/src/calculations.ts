@@ -1,9 +1,10 @@
 import type { HealthInputs, HealthResults, MedicationInputs, SuggestionInputs, ScreeningInputs } from './types';
 import type { UnitSystem, MetricType } from './units';
-import { EGFR_THRESHOLDS, LPA_THRESHOLDS, HBA1C_THRESHOLDS, waistToHeightRatio, isWaistToHeightElevated } from './units';
+import { CREATININE_FACTOR, EGFR_THRESHOLDS, LPA_THRESHOLDS, HBA1C_THRESHOLDS, waistToHeightRatio, isWaistToHeightElevated } from './units';
 import { generateSuggestions } from './suggestions';
 import { validateInputValue } from './validation';
 import { limitOf } from './lab-limits';
+import { BMI_THRESHOLDS } from './bmi-thresholds';
 
 /**
  * Calculate Ideal Body Weight using the Peterson Formula (2016)
@@ -68,7 +69,7 @@ export function ageOnDay(birthYear: number, birthMonth: number | undefined, day:
  * they turn 18 (birthYear + 19), and the date is judged at UTC-12, the zone
  * furthest behind, whatever zone this runs in (Fly runs in UTC). So no one
  * anywhere counts as 18 early. Every other age keeps the January default and
- * the local date.
+ * the local date, except the screening gates (`screeningAge`, UTC month).
  */
 export function isKnownMinor(birthYear: number | undefined, birthMonth: number | undefined, now = new Date()): boolean {
   if (!birthYear) return false;
@@ -83,13 +84,17 @@ export function isKnownMinorOnDay(birthYear: number | undefined, birthMonth: num
   return isKnownMinor(birthYear, birthMonth, new Date(`${day}T12:00:00Z`));
 }
 
+/** The birth info the plan keeps: a birth year or month outside the plan's bounds is dropped, as `computePlan` drops it. */
+export const birthInBounds = (birth: { birthYear?: number; birthMonth?: number }) =>
+  ({ birthYear: validateInputValue('birthYear', birth.birthYear), birthMonth: validateInputValue('birthMonth', birth.birthMonth) });
+
 /**
- * The gate over the birth info the plan keeps: a birth year or month outside
- * the plan's bounds is dropped first, as `computePlan` drops it. Every surface
+ * The gate over the birth info the plan keeps (`birthInBounds`). Every surface
  * asks this one, so none calls someone a minor while the plan says unknown age.
  */
 export function knownMinorOf(birth: { birthYear?: number; birthMonth?: number }, now = new Date()): boolean {
-  return isKnownMinor(validateInputValue('birthYear', birth.birthYear), validateInputValue('birthMonth', birth.birthMonth), now);
+  const { birthYear, birthMonth } = birthInBounds(birth);
+  return isKnownMinor(birthYear, birthMonth, now);
 }
 
 /**
@@ -98,7 +103,7 @@ export function knownMinorOf(birth: { birthYear?: number; birthMonth?: number },
  * Returns eGFR in mL/min/1.73m².
  */
 export function calculateEGFR(creatinineUmolL: number, age: number, sex: 'male' | 'female'): number {
-  const cr = creatinineUmolL / 88.4; // convert to mg/dL
+  const cr = creatinineUmolL / CREATININE_FACTOR; // convert to mg/dL
 
   if (sex === 'female') {
     const kappa = 0.7;
@@ -117,14 +122,14 @@ export function calculateEGFR(creatinineUmolL: number, age: number, sex: 'male' 
  * is reclassified as "Normal" since central adiposity is absent.
  */
 export function getBMICategory(bmi: number, waistToHeightRatio?: number): string {
-  if (bmi < 18.5) return 'Underweight';
-  if (bmi < 25) return 'Normal';
-  if (bmi < 30) {
+  if (bmi < BMI_THRESHOLDS.normal) return 'Underweight';
+  if (bmi < BMI_THRESHOLDS.overweight) return 'Normal';
+  if (bmi < BMI_THRESHOLDS.obese) {
     if (waistToHeightRatio !== undefined && !isWaistToHeightElevated(waistToHeightRatio)) return 'Normal';
     return 'Overweight';
   }
-  if (bmi < 35) return 'Obese (Class I)';
-  if (bmi < 40) return 'Obese (Class II)';
+  if (bmi < BMI_THRESHOLDS.obeseClass2) return 'Obese (Class I)';
+  if (bmi < BMI_THRESHOLDS.obeseClass3) return 'Obese (Class II)';
   return 'Obese (Class III)';
 }
 
@@ -134,10 +139,13 @@ export function getBMICategory(bmi: number, waistToHeightRatio?: number): string
  * (algorithm §3): Mildly to Moderately Decreased (45-59, G3a), Moderately to Severely
  * Decreased (30-44, G3b), Severely Decreased (15-29), Kidney Failure (<15).
  */
+/** The eGFR word for 45 to 59 (G3a). The protein card's middle text reads it, for an exact eGFR only, so the
+ *  plan never grades a limit against 60, a label line (US-07 AC26, US-12 AC20). */
+export const EGFR_G3A = 'Mildly to Moderately Decreased';
 export function getEgfrStatus(egfr: number): string {
   if (egfr >= EGFR_THRESHOLDS.normal) return 'Normal';
   if (egfr >= EGFR_THRESHOLDS.lowNormal) return 'Low Normal';
-  if (egfr >= EGFR_THRESHOLDS.mildlyDecreased) return 'Mildly to Moderately Decreased';
+  if (egfr >= EGFR_THRESHOLDS.mildlyDecreased) return EGFR_G3A;
   if (egfr >= EGFR_THRESHOLDS.moderatelyDecreased) return 'Moderately to Severely Decreased';
   if (egfr >= EGFR_THRESHOLDS.severelyDecreased) return 'Severely Decreased';
   return 'Kidney Failure';

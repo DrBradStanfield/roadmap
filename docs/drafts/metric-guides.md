@@ -1,6 +1,6 @@
 # Metric guides (DRAFT for Brad)
 
-Status: wired into the app as US-58, 2026-10-26 (`packages/health-core/src/metric-guides.ts` holds the shipped text; this draft is history). Brad asked for short "about this measure" sections on each metric page in the iOS app, like Apple Health's. This file holds the proposed text for review.
+Status: wired into the app as US-58, 2026-10-26 (`packages/health-core/src/metric-guides.ts` holds the shipped text; this draft is history; since 2026-11-20, US-07 AC17, each medicine list ends "Whether it suits you is worth discussing with your doctor, as is any side effect you notice." and the GLP-1 entry says "so they are usually taken long term"). Brad asked for short "about this measure" sections on each metric page in the iOS app, like Apple Health's. This file holds the proposed text for review.
 
 
 ## Brad's decisions (2026-10-25)
@@ -31,7 +31,7 @@ Brad, on the lines left out until he confirmed them: "do it". On the standard ti
 - **Keys.** Vitals and blood tests use their metric type from `mappings.ts` (`weight`, `waist`, `hba1c` and so on). Blood pressure gets one entry under `blood_pressure`, the key the iOS row already uses (`MyData.bloodPressure`), not one each for systolic and diastolic. Medications use their `MEDICATION_KEYS` key (`statin`, `glp1` and so on), leaving out the two escalation keys, which are answers, not medicines.
 - **How the app gets it.** The iOS engine serves it beside the chart data (`ios/engine/my-data.ts`), and `MetricDetailView` draws it as sections below Show All Data. Because the text ships in the engine bundle, a correction goes out over the air under D3 (ios/architecture.md), with no App Store release. The web could later show the same entries in `HistoryPanel.tsx` or behind an info button in `InputPanel.tsx`.
 - **Medications have no metric page today.** They are form questions in `MedicationsSection.swift`. One option: an info button on each medication question that opens its guide in a sheet. That is a design call for Brad.
-- **Overlap.** `MEDICATION_TEXT` in `input-form.ts` already holds a one-line hint per drug. If the guides ship, the hints and the guides' "What it is" lines should not drift apart: either the hint is drawn from the guide, or both are reviewed together.
+- **Overlap.** `MEDICATION_TEXT` in `medication-form.ts` already holds a one-line hint per drug. If the guides ship, the hints and the guides' "What it is" lines should not drift apart: either the hint is drawn from the guide, or both are reviewed together.
 - **Clinical sync.** This is user-facing clinical text. Whether it joins the three-file rule (algorithm, evidence.ts, roadmap_text.html) is the orchestrator's call; see "Notes for the orchestrator" at the end.
 
 The text below gives no personal advice and no thresholds beyond those the three clinical files already state. Entry word counts exclude the heading and the source line.
@@ -225,7 +225,7 @@ Source list: `BLOOD_TEST_METRICS` (`hba1c`, `creatinine`, `psa`, `apob`, `ldl`, 
 
 ## Medication classes
 
-Source list: `MEDICATION_KEYS` in `validation.ts` without the two escalation keys (`statin`, `ezetimibe`, `pcsk9i`, `bempedoic_acid`, `glp1`, `sglt2i`, `metformin`); drug names from `types.ts` (`STATIN_NAMES`, `GLP1_NAMES`, `SGLT2I_NAMES`, `BEMPEDOIC_ACID_OPTIONS`, `METFORMIN_OPTIONS`); questions from `input-form.ts`, as shown by `MedicationsSection.swift`.
+Source list: `MEDICATION_KEYS` in `upsert-schemas.ts` without the two escalation keys (`statin`, `ezetimibe`, `pcsk9i`, `bempedoic_acid`, `glp1`, `sglt2i`, `metformin`); drug names from `types.ts` (`STATIN_NAMES`, `GLP1_NAMES`, `SGLT2I_NAMES`, `BEMPEDOIC_ACID_OPTIONS`, `METFORMIN_OPTIONS`); questions from `input-form.ts`, as shown by `MedicationsSection.swift`.
 
 **NEEDS BRAD (applies to every medication entry):** the side effects listed below are standard prescribing facts, but most are not in the three clinical files. roadmap_text.html covers side effects only for GLP-1 medications (stomach upset, gallstones), metformin (stomach upset, the exercise effect) and, in the algorithm, simvastatin 80 mg (muscle risk). Do you want side effects on these pages at all, and if so, which ones? Each one flagged below is new text.
 

@@ -13,16 +13,18 @@
 // --live (required) is the article's CURRENT body on the same store. Theme
 // markers in it are not in the master and the site still uses them, so they
 // carry over. A marker is any element whose class list holds `roadmap-embed`,
-// `cta-roadmap` or `cta-pf` (claude_business docs/blog-callout-cards.md; any
-// attribute order or quoting). Each is placed at the end of the master section
+// `cta-roadmap`, `cta-pf` or one of the eight US-only product markers (`cta-mv`,
+// `cta-mvplus[-creatine|-collagen]`, `cta-sleep[-melatonin|-magnesium|-glycine]`;
+// claude_business docs/blog-callout-cards.md; any attribute order or quoting). Each is placed at the end of the master section
 // whose heading path (parent headings, the heading, its level) matches the one
 // it sat under in the live body (tags read quote-aware, so a quoted ">" cannot
-// hide one). Edu carries all three; commerce carries
-// `cta-pf` and drops the other two, which its theme renders as nothing. The
+// hide one). Edu carries all of them; commerce carries
+// `cta-pf` and drops the rest, which its theme renders as nothing. The
 // build refuses to write when a marker cannot be placed, when the path matches
 // no master heading or more than one, or when a marker sits where it cannot be
 // read (inside a heading, or on the heading element itself), so nothing is
-// dropped silently.
+// dropped silently. A US product marker is also refused when its master section has
+// no body block (the card would sit next to a heading); that check applies to them only.
 // One exception: `roadmap-embed` renders nothing on the current drstanfield.com
 // theme and is kept only as a position hint. When its exact path is gone it
 // goes to the end of the deepest master section matching a prefix of the path,
@@ -47,10 +49,10 @@
 //
 // Commerce links: a master's drstanfield.com/products/<h> link becomes the
 // on-store /products/<h'> link, as the current commerce copies do.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { basename, dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { escapeHtml as esc } from '../tools/escape-html.mjs';
 import { headingKey, pushPath, textOf, extractCarried, placeCarried, pathText } from './build-master-carry.mjs';
 export { headingKey, tokenizeTags, extractCarried, placeCarried } from './build-master-carry.mjs';
@@ -79,8 +81,10 @@ export function splitMaster(md) {
 /** Anchor id: the live bodies use "Forms-and-Bioavailability"; keep that shape so old #links still land. */
 const anchorId = (s) => s.replace(/^\s*\d+\.\s+/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-// A site-relative path, never a protocol-relative //host.
-const safeHref = (url) => /^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(url);
+// A site-relative path, never a protocol-relative //host: the character after the first / is not a
+// slash, a backslash, whitespace or a control character (the URL standard reads /\host as //host and
+// drops a tab or newline, so /<tab>/host is one too). The guide builder uses it too.
+export const safeHref = (url) => /^(https?:\/\/|mailto:|\/(?![\/\\\s\x00-\x1f\x7f-\x9f])|#)/i.test(url);
 
 // [1], [3][5], [3,5], [51-54]: each number, or a range's start, links its reference. A run of
 // adjacent brackets, [1][48][49], renders as one small group, [1, 48, 49], styled by MASTER_CSS.
@@ -416,4 +420,6 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main(process.argv.slice(2));
+// Node gives import.meta.url as the real path and argv[1] as typed, so both are resolved (US-32 AC56a).
+const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : '';
+if (entry === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2));

@@ -23,6 +23,7 @@ export const ALLOWED_ORIGINS = new Set([
 
 import crypto from 'node:crypto';
 import { cappedBody, SMALL_BODY_CAP } from './capped-body.server';
+import { countForwardedShape } from './forwarded-shape.server';
 
 /** Proxied requests older than this are rejected as replay (Shopify standard). */
 const PROXY_TIMESTAMP_WINDOW_SECONDS = 10 * 60;
@@ -146,11 +147,17 @@ export function refuseAppProxyRequest(request: Request): void {
  * the caller, and the hop read as the shopper (one left of the caller's own
  * address, where Fly appended it) is one the caller typed, so a direct hit can
  * steer its bucket. `Fly-Client-IP` cannot be the key instead: behind the proxy it is
- * Shopify's egress, every shopper's (docs/reference.md, the Fly-Client-IP
+ * Shopify's egress, every shopper's (docs/gotchas.md, the Fly-Client-IP
  * gotcha). The mitigation is closing the leaks that hand out signed queries
  * (the index and admin routes refuse `signature`, `refuseAppProxyRequest`).
  */
 export function getClientIp(request: Request, trust: 'fly' | 'shopify'): string {
+  const ip = readClientIp(request, trust);
+  if (trust === 'shopify') countForwardedShape(request, ip); // numbers only (US-52 AC4h)
+  return ip;
+}
+
+function readClientIp(request: Request, trust: 'fly' | 'shopify'): string {
   const flyIp = request.headers.get('fly-client-ip')?.trim() || '';
   if (trust === 'shopify') {
     const hops = (request.headers.get('x-forwarded-for') ?? '')

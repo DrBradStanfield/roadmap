@@ -13,7 +13,7 @@ import { flushRoadmapStore, initRoadmapStore } from '../lib/roadmap-data';
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/server-api', async original => ({
   ...(await original<typeof import('../lib/server-api')>()),
-  trackProductEvent: vi.fn(), trackABImpression: vi.fn(), trackABConversion: vi.fn(),
+  trackProductEvent: vi.fn(),
 }));
 vi.mock('../lib/chat-api', async original => ({
   ...(await original<typeof import('../lib/chat-api')>()),
@@ -61,6 +61,13 @@ async function unitsShown(view: RenderResult): Promise<{ pill: string | null; we
 describe('US-05: a first visit with no saved preference shows the detected units (#935)', () => {
   it('US English in a US time zone shows US units: lbs and mg/dL', async () => {
     visitorIn('en-US', 'America/New_York');
+    const view = render(<HealthTool />);
+    expect(await unitsShown(view)).toEqual({ pill: 'Switch units. Current: US', weight: 'lbs' });
+    expect(view.container.querySelector('.basic-info-units')!.textContent).toContain('mg/dL');
+  });
+
+  it.each(['America/Indianapolis', 'America/Louisville'])('US-05 AC5a: US English in %s, as the browser names it, shows US units', async (zone) => {
+    visitorIn('en-US', zone);
     const view = render(<HealthTool />);
     expect(await unitsShown(view)).toEqual({ pill: 'Switch units. Current: US', weight: 'lbs' });
     expect(view.container.querySelector('.basic-info-units')!.textContent).toContain('mg/dL');

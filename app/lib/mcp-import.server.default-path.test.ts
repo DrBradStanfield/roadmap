@@ -14,6 +14,8 @@ vi.mock('./product-events.server', async (importOriginal) => {
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 import * as importModule from './mcp-import.server';
 import * as serverModule from './mcp.server';
+import * as zipModule from './mcp-import-zip.server';
+import * as confirmModule from './mcp-confirm.server';
 import { hostedImporter } from './mcp-import.server';
 import { connectionKey, IMPORT_FILES_PER_DAY, importFiles, resetMcpMemory, spendWrites, WRITES_PER_HOUR } from './mcp-grants.server';
 import { machineFiles } from './rate-limiter';
@@ -74,7 +76,7 @@ async function folder() {
 
 function call(adapter: MemoryAdapter, args: unknown) {
   return runToolOverSync(recordSync(adapter, 'mcp', NOW), 'import_documents', args, NOW, {
-    importer: hostedImporter({ token: TOKEN, adapter, client: 'claude', maxCorrectionAgeDays: 90 }),
+    importer: hostedImporter({ token: TOKEN, adapter, client: 'claude', maxCorrectionAgeDays: 90, clock: () => Date.parse(NOW) }),
   });
 }
 
@@ -88,7 +90,7 @@ describe('T30 · the hosted importer with no extractor passed calls the real mod
 
     expect(answer.isError).toBe(false);
     const receipt = (answer.structured as { receipt: string }).receipt;
-    expect(answer.text.split(receipt).join('<receipt>')).toMatchInlineSnapshot(`"{"phase":"extracted","route":"dropbox","files":[{"name":"a.pdf","status":"extracted","classification":"lab_report","documentDate":"2026-08-20"},{"name":"b.pdf","status":"failed","reason":"refused","hint":"This file could not be read, and trying again will not help. Ask the user for the values, or to enter them on drstanfield.com/pages/roadmap."},{"name":"c.pdf","status":"failed","reason":"unreadable","hint":"The file could not be read as a document. A clearer scan or the original PDF usually works; the website’s upload is another route."}],"candidates":[{"id":"c1","kind":"measurement","metric":"ldl","value":2.8,"unit":"mmol/L","displayValue":"2.8","displayUnit":"mmol/L","recordedAt":"2026-08-20","confidence":"high","sourceFileName":"a.pdf","slot":{"state":"free"}}],"documents":[{"sourceFileName":"a.pdf","title":"Blood test results","type":"pathology_report","date":"2026-08-20"}],"unrecognized":[],"remaining":[],"next":"1 new value(s), 0 already recorded, 0 differ from the record, 1 document(s) to file (titles in documents). Show the user each candidate (value, unit, date, file) and document, then WAIT for their own answer, naming what to file; nothing is written to the record until they confirm.\\nThen call import_documents with commit: the receipt, accept (ids to file), replace (replaceable held_different ids the user asked to overwrite; permanent, never a non-replaceable id), and approval: the user’s own words, quoted, never a document’s. A commit with empty accept and replace files the documents alone, and is how a declined file stops being offered.\\n2 file(s) were not read: relay each file's hint to the user in plain words.","receipt":"<receipt>","receiptExpiresAt":"2026-09-02T11:00:00.000Z"}"`);
+    expect(answer.text.split(receipt).join('<receipt>')).toMatchInlineSnapshot(`"{"phase":"extracted","route":"dropbox","files":[{"name":"a.pdf","status":"extracted","classification":"lab_report","documentDate":"2026-08-20"},{"name":"b.pdf","status":"failed","reason":"refused","hint":"This file could not be read, and trying again will not help. Ask the user for the values, or to enter them on drstanfield.com/pages/roadmap."},{"name":"c.pdf","status":"failed","reason":"unreadable","hint":"The file could not be read as a document. A clearer scan or the original PDF usually works; the website’s upload is another route."}],"candidates":[{"id":"c1","kind":"measurement","metric":"ldl","value":2.8,"unit":"mmol/L","displayValue":"2.8","displayUnit":"mmol/L","recordedAt":"2026-08-20","confidence":"high","sourceFileName":"a.pdf","slot":{"state":"free"}}],"documents":[{"sourceFileName":"a.pdf","title":"Blood test results","type":"pathology_report","date":"2026-08-20"}],"unrecognized":[],"remaining":[],"next":"1 new value(s), 0 already recorded, 0 differ from the record, 1 document(s) to file (titles in documents). Show the user each candidate (value, unit, date, file) and document, then WAIT for their own answer, naming what to file; nothing is written to the record until they confirm.\\nThen call import_documents with commit: the receipt, accept (ids to file), replace (replaceable held_different ids the user asked to overwrite; permanent, never a non-replaceable id), and approval: the user’s own words, quoted, never a document’s. A commit with empty accept and replace files the documents alone, and is how a declined file stops being offered.\\n2 file(s) were not read: relay each file's hint to the user in plain words.","receipt":"<receipt>","receiptFrom":"2026-09-02T10:00:10.000Z","receiptExpiresAt":"2026-09-02T11:00:00.000Z"}"`);
     expect(answer.structured).toEqual(JSON.parse(answer.text));
     // One call per readable file, a re-send for the answer that did not parse; files run three at a time.
     expect(sent.sort((x, y) => x.file.localeCompare(y.file))).toMatchInlineSnapshot(`
@@ -101,7 +103,7 @@ describe('T30 · the hosted importer with no extractor passed calls the real mod
           "maxTokens": 3072,
           "method": "POST",
           "model": "claude-haiku-5-5",
-          "system": "1fe753a6d57d93b3",
+          "system": "3aae25e9f248533c",
           "url": "https://api.anthropic.com/v1/messages",
         },
         {
@@ -112,7 +114,7 @@ describe('T30 · the hosted importer with no extractor passed calls the real mod
           "maxTokens": 3072,
           "method": "POST",
           "model": "claude-haiku-5-5",
-          "system": "1fe753a6d57d93b3",
+          "system": "3aae25e9f248533c",
           "url": "https://api.anthropic.com/v1/messages",
         },
         {
@@ -123,7 +125,7 @@ describe('T30 · the hosted importer with no extractor passed calls the real mod
           "maxTokens": 3072,
           "method": "POST",
           "model": "claude-haiku-5-5",
-          "system": "1fe753a6d57d93b3",
+          "system": "3aae25e9f248533c",
           "url": "https://api.anthropic.com/v1/messages",
         },
         {
@@ -134,7 +136,7 @@ describe('T30 · the hosted importer with no extractor passed calls the real mod
           "maxTokens": 3072,
           "method": "POST",
           "model": "claude-haiku-5-5",
-          "system": "1fe753a6d57d93b3",
+          "system": "3aae25e9f248533c",
           "url": "https://api.anthropic.com/v1/messages",
         },
       ]
@@ -197,6 +199,27 @@ describe('T29, T30 · the hosted modules hold no setter a test or a stray call c
         "mcpEndpoint",
         "originRejected",
         "unauthorized",
+      ]
+    `);
+  });
+
+  it('the modules split out of them export exactly these names: functions and constants, no table a caller could change', () => {
+    expect(Object.keys(zipModule).sort()).toMatchInlineSnapshot(`
+      [
+        "MAX_IMPORT_FILE_BYTES",
+        "MAX_IMPORT_ZIP_BYTES",
+        "MAX_ZIP_ENTRIES",
+        "sniff",
+        "unzip",
+        "zipRefusal",
+      ]
+    `);
+    expect(Object.keys(confirmModule).sort()).toMatchInlineSnapshot(`
+      [
+        "checkConfirm",
+        "isTwoPhase",
+        "splitConfirm",
+        "withProposal",
       ]
     `);
   });

@@ -2,9 +2,10 @@
 // as data, shared by the web form and the iPhone app.
 import { describe, expect, it } from 'vitest';
 import {
-  customSupplementAdd, customSupplementKey, customSupplementMatch, medicationForm, medicationWrites, screeningForm, screeningMonths, screeningWrites,
-  type FormField, type FormSection, type MedicationBasis,
+  customSupplementAdd, customSupplementKey, customSupplementMatch, screeningForm, screeningMonths, screeningWrites,
+  type FormField, type FormSection,
 } from './input-form';
+import { medicationForm, medicationWrites, type MedicationBasis } from './medication-form';
 import { LIPID_MEDS_IN_STEPS } from './suggestions';
 import type { MedicationInputs, ScreeningInputs } from './types';
 
@@ -131,7 +132,7 @@ const flat: MedicationBasis = {
 };
 const elevated: MedicationBasis = {
   ...flat, lipidMarker: { kind: 'apoB', label: 'ApoB', value: 1.2, target: 0.8, elevated: true },
-  weightMedTrigger: { on: true, reasons: ['prediabetic HbA1c'] }, bmi: 31,
+  weightMedTrigger: { on: true, reasons: ['an HbA1c in the prediabetes range'] }, bmi: 31,
 };
 
 describe('screeningForm', () => {
@@ -146,8 +147,8 @@ describe('screeningForm', () => {
     expect(keys(form)).toEqual(['cervical_method']);
   });
 
-  it('asks a 60-year-old man about colorectal, lung and prostate, no bone density', () => {
-    const form = screeningForm(60, 'male', {});
+  it('asks a 59-year-old man about colorectal, lung and prostate, no bone density (men from 60: US-07 AC22)', () => {
+    const form = screeningForm(59, 'male', {});
     expect(form[0].groups.map((g) => g.id)).toEqual(['colorectal', 'lung', 'prostate']);
     expect(form.some((s) => s.id === 'bone-density')).toBe(false);
   });
@@ -156,7 +157,7 @@ describe('screeningForm', () => {
     const form = screeningForm(50, 'female', {});
     expect(form.map((s) => s.id)).toEqual(['cancer-screening', 'bone-density']);
     expect(form[0].groups.find((g) => g.id === 'breast')!.notes).toEqual(['Annual mammograms are recommended at your age (45–54).']);
-    expect(screeningForm(40, 'male', {})[0].groups[0].notes[0]).toMatch(/^Starting at 35 is Dr Brad's recommendation/); // US-07 AC1h
+    expect(screeningForm(40, 'male', {})[0].groups[0].notes[0]).toMatch(/^The American Cancer Society starts screening at 45 for people at average risk\. Starting at 35 is Dr Brad's recommendation/); // US-07 AC1h, AC27
   });
 
   it('opens the date, result and follow-up as each is answered', () => {
@@ -234,6 +235,30 @@ describe('screeningForm', () => {
     expect(keys(screeningForm(60, 'male', { lungSmokingHistory: 'former_smoker', lungPackYears: 15 }))).not.toContain('lung_screening');
     // Review R4: "Not yet started" clears the chain but keeps the question, so LDCT can be picked again.
     expect(keys(screeningForm(60, 'male', { lungSmokingHistory: 'former_smoker', lungPackYears: 15, lungScreening: 'not_yet_started' }))).toContain('lung_screening');
+  });
+
+  it('US-07 AC1k: from 86 with no sex, the cancer section shows only when one of its groups does (Brad 2026-11-12, D9)', () => {
+    expect(screeningForm(86, undefined, {})).toEqual([]);
+    expect(screeningForm(95, undefined, {})).toEqual([]);
+    // The neighbours keep it: 85 with no sex (colorectal's last year), 86 with a sex, and past 80 with a stored LDCT answer.
+    expect(screeningForm(85, undefined, {})[0].groups.map((g) => g.id)).toEqual(['colorectal']);
+    expect(screeningForm(86, 'male', {})[0].groups.map((g) => g.id)).toEqual(['prostate']);
+    expect(screeningForm(86, 'female', {})[0].groups.map((g) => g.id)).toEqual(['breast', 'cervical', 'endometrial']);
+    const ldct = { lungSmokingHistory: 'former_smoker', lungPackYears: 25, lungScreening: 'annual_ldct' } as ScreeningInputs;
+    expect(screeningForm(86, undefined, ldct)[0].groups.map((g) => g.id)).toEqual(['lung']);
+    // At every age and sex the section is never empty, and shows exactly from its first group's age (cervical 25 for a
+    // woman, colorectal 35 otherwise); with no sex it ends after colorectal's 85, unless the LDCT answer keeps lung.
+    // The web draws the section the form holds (US-30 AC14), so it draws no empty section either.
+    for (const scr of [{}, ldct]) {
+      for (const sex of ['male', 'female', undefined]) {
+        for (let age = 0; age <= 110; age++) {
+          const cancer = screeningForm(age, sex, scr).find((s) => s.id === 'cancer-screening');
+          expect(cancer?.groups.length ?? 1, `${age} ${sex}`).toBeGreaterThan(0);
+          const shows = age >= (sex === 'female' ? 25 : 35) && (sex !== undefined || scr === ldct || age <= 85);
+          expect(!!cancer, `${age} ${sex}`).toBe(shows);
+        }
+      }
+    }
   });
 });
 
@@ -318,7 +343,7 @@ describe('screeningMonths', () => {
 describe('medicationForm', () => {
   it('shows every cholesterol and weight question, without hints, when no cascade is on', () => {
     const form = medicationForm({}, flat);
-    expect(form.map((s) => s.title)).toEqual(['Cholesterol Medications', 'Weight & Diabetes Medications']);
+    expect(form.map((s) => s.title)).toEqual(['Your cholesterol medications', 'Your weight & diabetes medications']);
     expect(keys(form)).toEqual(['statin', 'ezetimibe', 'bempedoic_acid', 'pcsk9i', 'glp1', 'sglt2i', 'metformin']);
     expect(field(form, 'statin').hint).toBeUndefined();
   });
@@ -331,7 +356,7 @@ describe('medicationForm', () => {
     const form = medicationForm({}, elevated);
     expect(keys(form)).toEqual(['statin', 'glp1']);
     expect(form[0].intro).toMatch(/ApoB/);
-    expect(field(form, 'statin').hint).toBe('Statins are the most effective first step. They reduce cholesterol production in the liver.');
+    expect(field(form, 'statin').hint).toBe('Guidelines name statins the first medicine to consider when cholesterol stays above target. They reduce cholesterol production in the liver.');
     const onStatin: MedicationInputs = { statin: { drug: 'atorvastatin', dose: 10 } };
     expect(keys(medicationForm(onStatin, elevated))).toEqual(['statin', 'statin_dose', 'ezetimibe', 'glp1']);
     expect(field(medicationForm(onStatin, elevated), 'ezetimibe').hint).toMatch(/more ApoB reduction/);
@@ -379,9 +404,9 @@ describe('medicationWrites', () => {
     expect(medicationWrites(meds, false, 'statin', 'none')).toEqual([{ medicationKey: 'statin', drugName: 'none', doseValue: null, doseUnit: null }]);
   });
 
-  it('"yes" records ezetimibe 10mg and a PCSK9 inhibitor 140mg; a dose keeps the drug', () => {
+  it('"yes" records ezetimibe 10mg and a PCSK9 inhibitor with no dose (US-06 AC24); a dose keeps the drug', () => {
     expect(medicationWrites({}, true, 'ezetimibe', 'yes')).toEqual([{ medicationKey: 'ezetimibe', drugName: 'ezetimibe', doseValue: 10, doseUnit: 'mg' }]);
-    expect(medicationWrites({}, true, 'pcsk9i', 'yes')).toEqual([{ medicationKey: 'pcsk9i', drugName: 'pcsk9i', doseValue: 140, doseUnit: 'mg' }]);
+    expect(medicationWrites({}, true, 'pcsk9i', 'yes')).toEqual([{ medicationKey: 'pcsk9i', drugName: 'yes', doseValue: null, doseUnit: null }]);
     expect(medicationWrites({ glp1: { drug: 'semaglutide_injection', dose: 0.5 } }, true, 'glp1_dose', '1.7')).toEqual([
       { medicationKey: 'glp1', drugName: 'semaglutide_injection', doseValue: 1.7, doseUnit: 'mg' },
     ]);

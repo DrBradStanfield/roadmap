@@ -1,11 +1,14 @@
 import * as Sentry from '@sentry/react-router';
-import * as z from '../../packages/health-core/src/zod';
+import * as z from '../../packages/health-core/src/zod-classic';
 // Deep relative import (not '@roadmap/health-core'): the Docker build runs
 // `npm ci` before COPY, so the workspace symlink never exists in the image —
 // same reason chat.server.ts / email.server.ts import health-core this way.
-import { CHAT_PROFILE_CHOICES, CHAT_PROFILE_FIELDS, EVENT_REASONS, GUIDE_PLACEMENTS, isLabKeyWord, LPA_CHECK_ANSWERS, isLabUnitWord, MEASURES, LAB_UNIT_BLANK, MCP_IMPORT_FILE_BUCKETS, MCP_OAUTH_DETAILS, MEASUREMENT_REFUSAL_REASONS, MEASUREMENT_REFUSALS_WITH_METRIC, MCP_IMPORT_PHASES, MCP_IMPORT_ROUTES, MCP_KNOWLEDGE_TOOL_NAMES, MCP_TOOL_NAMES, ONBOARDING_STEPS, PRODUCT_EVENT_NAMES, REMOTE_CHANGE_BACKENDS, SERVER_ONLY_EVENT_NAMES, SIGNIN_PLACEMENTS, TOOL_DEVICES, UPLOAD_OUTCOME_KEYS, UPLOAD_OUTCOME_MAX, type McpOAuthDetail, type McpOAuthReason, type McpRefusalReason, type ProductEventName, type UploadOutcomeKey } from '../../packages/health-core/src/product-events';
+import { CHAT_PROFILE_CHOICES, CHAT_PROFILE_FIELDS, EVENT_REASONS, GUIDE_PLACEMENTS, isLabKeyWord, LPA_CHECK_ANSWERS, isLabUnitWord, MEASURES, LAB_UNIT_BLANK, MCP_IMPORT_FILE_BUCKETS, MCP_OAUTH_DETAILS, MEASUREMENT_REFUSAL_REASONS, MEASUREMENT_REFUSALS_WITH_METRIC, MCP_IMPORT_PHASES, MCP_IMPORT_ROUTES, ONBOARDING_STEPS, PRODUCT_EVENT_NAMES, REMOTE_CHANGE_BACKENDS, SERVER_ONLY_EVENT_NAMES, SIGNIN_PLACEMENTS, TOOL_DEVICES, UPLOAD_LABS_PLACEMENTS, UPLOAD_OUTCOME_KEYS, UPLOAD_OUTCOME_MAX, UPLOAD_REVIEW_FLAGS, UPLOAD_REVIEW_KEYS, type McpOAuthDetail, type McpOAuthReason, type ProductEventName, type UploadOutcomeKey, type UploadReviewKey } from '../../packages/health-core/src/product-events';
+import { MCP_KNOWLEDGE_TOOL_NAMES, MCP_TOOL_NAMES, type McpRefusalReason } from '../../packages/health-core/src/mcp-vocab';
 import { LPA_UNITS } from '../../packages/health-core/src/units';
+import { REMINDER_PROVIDERS } from '../../packages/health-core/src/roadmap-file';
 import { SAVE_RETRY_OUTCOMES, SAVE_RETRY_TRIGGERS } from '../../packages/health-core/src/save-retry-words';
+import { COPIES_OUTCOMES, COPY_BUCKETS, IDENTITY_GRANTS, IDENTITY_GRANTS_BY_PROVIDER, IDENTITY_OUTCOMES, IDENTITY_PROVIDERS, TOKEN_REPLY_WORDS, type IdentityProvider } from '../../packages/health-core/src/cloud-identity';
 import { US_PRODUCTS, type UsProduct } from '../../packages/health-core/src/us-products';
 import { METRIC_TYPES } from '../../packages/health-core/src/validation';
 import { LIMIT_TEST_WORDS } from '../../packages/health-core/src/lab-extraction';
@@ -17,6 +20,8 @@ const MCP_TOOL_OUTCOMES = ['ok', 'refused', 'error'] as const;
 
 /** US-12 AC10: one upload run's counts. A whole number in range, never text. */
 const uploadOutcomeCount = z.number().int().min(0).max(UPLOAD_OUTCOME_MAX).optional();
+/** US-13 AC13: one import review's counts, its flags 0 or 1. */
+const uploadReviewField = (k: UploadReviewKey) => ((UPLOAD_REVIEW_FLAGS as readonly string[]).includes(k) ? z.number().int().min(0).max(1).optional() : uploadOutcomeCount);
 
 // Metadata is a closed allow-list: no free text, no health values, everything
 // else rejected by .strict(). Enforced at recordProductEvent, the single door
@@ -29,8 +34,15 @@ const metadataSchema = z
     count: z.number().int().min(0).max(1000).optional(),
     tool: z.enum([...MCP_TOOL_NAMES, ...MCP_KNOWLEDGE_TOOL_NAMES]).optional(),
     client: z.enum(MCP_CLIENT_LABELS).optional(),
-    /** mcp_tool_call's words, or save_retry's (US-09 AC30): judged against the event in checkEventKeys. */
-    outcome: z.enum([...MCP_TOOL_OUTCOMES, ...SAVE_RETRY_OUTCOMES]).optional(),
+    /** mcp_tool_call's words, save_retry's (US-09 AC30), or US-09 AC67's two counters': judged against the event in checkEventKeys. */
+    outcome: z.enum([...new Set([...MCP_TOOL_OUTCOMES, ...SAVE_RETRY_OUTCOMES, ...IDENTITY_OUTCOMES, ...COPIES_OUTCOMES])]).optional(),
+    /** US-09 AC67: how the page's cloud token was granted. Owned by `cloud_identity_read`. */
+    grant: z.enum(IDENTITY_GRANTS).optional(),
+    /** US-09 AC67: whether Dropbox's redirect token reply carried an account id. Owned by `cloud_identity_read`; Dropbox only (checkEventKeys). */
+    tokenReply: z.enum(TOKEN_REPLY_WORDS).optional(),
+    /** US-09 AC67: record copies Drive listed, owned and not, as buckets. Owned by `drive_record_copies`. */
+    owned: z.enum(COPY_BUCKETS).optional(),
+    notOwned: z.enum(COPY_BUCKETS).optional(),
     /** US-09 AC30: what started a retry of a failed cloud save. Owned by `save_retry`. */
     trigger: z.enum(SAVE_RETRY_TRIGGERS).optional(),
     route: z.enum(MCP_IMPORT_ROUTES).optional(),
@@ -38,8 +50,8 @@ const metadataSchema = z
     files: z.enum(MCP_IMPORT_FILE_BUCKETS).optional(),
     /** US-37: this extract followed a read's folder nudge — the retirement query. */
     fromNudge: z.literal(true).optional(),
-    /** US-38, US-62 AC1: which guide-link or sign-in surface was clicked, judged against its event in checkEventKeys. */
-    placement: z.enum([...GUIDE_PLACEMENTS, ...SIGNIN_PLACEMENTS]).optional(),
+    /** US-38, US-62 AC1, US-73 AC14: which guide-link, sign-in or Upload labs surface was clicked, judged against its event in checkEventKeys. */
+    placement: z.enum([...GUIDE_PLACEMENTS, ...SIGNIN_PLACEMENTS, ...UPLOAD_LABS_PLACEMENTS]).optional(),
     /** US-62 AC1: the device a tool tab opened on. Owned by `tool_opened`. */
     device: z.enum(TOOL_DEVICES).optional(),
     /** US-62 AC1: which onboarding question was answered, never the answer. Owned by `onboarding_step`. */
@@ -75,6 +87,7 @@ const metadataSchema = z
     /** US-07 AC11: which prompted measure was saved, waist or blood pressure. Never its value. */
     measure: z.enum(MEASURES).optional(),
     ...(Object.fromEntries(UPLOAD_OUTCOME_KEYS.map(k => [k, uploadOutcomeCount])) as Record<UploadOutcomeKey, typeof uploadOutcomeCount>),
+    ...(Object.fromEntries(UPLOAD_REVIEW_KEYS.map(k => [k, uploadReviewField(k)])) as Record<UploadReviewKey, typeof uploadOutcomeCount>),
     /**
      * US-12 AC20 (Brad 2026-11-02, "yes"): the tests behind `valuesLimitUngraded`,
      * each once, sorted. A closed list of keys (LIMIT_TEST_WORDS), so never free
@@ -146,17 +159,22 @@ const EVENT_KEY_OWNERS: Record<string, readonly string[]> = {
   device: ['tool_opened'],
   measure: ['measurement_added'],
   trigger: ['save_retry'],
+  grant: ['cloud_identity_read'],
+  tokenReply: ['cloud_identity_read'],
+  owned: ['drive_record_copies'],
+  notOwned: ['drive_record_copies'],
   ...Object.fromEntries(UPLOAD_OUTCOME_KEYS.map(k => [k, ['upload_outcome']])),
   limitUngradedTests: ['upload_outcome'],
+  ...Object.fromEntries(UPLOAD_REVIEW_KEYS.map(k => [k, ['upload_review']])),
 };
 
 /** Keys whose words depend on the event that carries them: a sign-in
  *  placement on a guide row, or a connector step on an onboarding row, would
  *  split both counts. The key is owned by exactly the events listed. */
 const EVENT_WORDS: Record<string, Partial<Record<string, readonly string[]>>> = {
-  placement: { guide_opened: GUIDE_PLACEMENTS, signin_opened: SIGNIN_PLACEMENTS },
+  placement: { guide_opened: GUIDE_PLACEMENTS, signin_opened: SIGNIN_PLACEMENTS, upload_labs_opened: UPLOAD_LABS_PLACEMENTS },
   step: { mcp_tool_call: MCP_TOOL_STEPS, onboarding_step: ONBOARDING_STEPS },
-  outcome: { mcp_tool_call: MCP_TOOL_OUTCOMES, save_retry: SAVE_RETRY_OUTCOMES },
+  outcome: { mcp_tool_call: MCP_TOOL_OUTCOMES, save_retry: SAVE_RETRY_OUTCOMES, cloud_identity_read: IDENTITY_OUTCOMES, drive_record_copies: COPIES_OUTCOMES },
 };
 
 /** Events that mean nothing without their key: a tool tab with no device, or
@@ -165,16 +183,22 @@ const EVENT_REQUIRED_KEY: Partial<Record<string, string | readonly string[]>> = 
   tool_opened: 'device',
   onboarding_step: 'step',
   signin_opened: 'placement',
+  upload_labs_opened: 'placement', // US-73 AC14: which heading's button
   us_product_shown: 'product', // US-61 AC8: a row without its product counts nothing
   us_product_link_clicked: 'product',
   measurement_added: 'measure', // US-07 AC11
   save_retry: ['trigger', 'outcome'], // US-09 AC30: how it started and how it ended
+  upload_review: 'saved', // US-13 AC13: a review that ended neither way counts nothing
+  reminder_cancel_many: ['provider', 'count'], // US-17 AC19
+  cloud_identity_read: ['provider', 'grant', 'outcome'], // US-09 AC67
+  drive_record_copies: 'outcome',
 };
 
 /** Events whose metadata is ONLY their own keys: a shared key such as
  *  `provider` or `count` would make a counts-only row carry something else. */
 const EVENT_ONLY_KEYS: Partial<Record<string, readonly string[]>> = {
   upload_outcome: [...UPLOAD_OUTCOME_KEYS, 'limitUngradedTests'],
+  upload_review: UPLOAD_REVIEW_KEYS, // US-13 AC13: counts only
   lpa_unit_selected: ['unit', 'from'],
   lpa_check_answered: ['answer'],
   measurement_refused: ['metric', 'refusal'],
@@ -182,7 +206,9 @@ const EVENT_ONLY_KEYS: Partial<Record<string, readonly string[]>> = {
   chat_question_archived: ['eligible', 'kept', 'skipped'],
   chat_profile_edit: ['field', 'choice'],
   cloud_connect_cancelled: ['provider'],
+  reminder_cancel_many: ['provider', 'count'], // US-17 AC19: counts only, never a token or address
   blood_test_moved: [], // US-04 AC5: the name alone
+  chat_panel_shown: [], // US-15 AC77: the name alone
   alcohol_question_answered: [], // US-60: the name alone, never the answer
   us_product_shown: ['product'], // US-61 AC8: the product alone, never the card
   us_product_link_clicked: ['product'],
@@ -193,10 +219,17 @@ const EVENT_ONLY_KEYS: Partial<Record<string, readonly string[]>> = {
   plan_ready_dismissed: [],
   signin_opened: ['placement'],
   guide_opened: ['placement'],
+  upload_labs_opened: ['placement'], // US-73 AC14: the heading alone, never a value
   record_unreadable_kept: ['count'], // US-65 AC6: how many entries, nothing else
   blood_tests_unified: ['moved', 'folded', 'keptApart'], // US-66 AC13: counts only
   measurement_added: ['measure'], // US-07 AC11: the measure alone, never the value
   save_retry: ['trigger', 'outcome'], // US-09 AC30: how a retry started and ended, never a value
+  waist_widget_viewed: [], // US-74: the names alone, never a value, grade or unit
+  waist_widget_saved: [],
+  bp_widget_viewed: [], // US-75: as US-74's
+  bp_widget_saved: [],
+  cloud_identity_read: ['provider', 'grant', 'outcome', 'tokenReply'], // US-09 AC67: closed words, never an id or a body
+  drive_record_copies: ['owned', 'notOwned', 'outcome'],
 };
 
 /**
@@ -234,6 +267,25 @@ function checkEventKeys(
   // A metric beside an out-of-range refusal would say this visitor's value is past a bound.
   if (metadata.metric !== undefined && !(MEASUREMENT_REFUSALS_WITH_METRIC as readonly unknown[]).includes(metadata.refusal)) {
     ctx.addIssue({ code: 'custom', path: ['metadata', 'metric'], message: 'key is not one this event may carry' });
+  }
+  // US-17 AC19: more than one cancel posted, by a provider the reminders write.
+  if (event.eventName === 'reminder_cancel_many') {
+    if (!(typeof metadata.count === 'number' && metadata.count >= 2)) ctx.addIssue({ code: 'custom', path: ['metadata', 'count'], message: 'count is not one this event may carry' });
+    if (!(REMINDER_PROVIDERS as readonly unknown[]).includes(metadata.provider)) ctx.addIssue({ code: 'custom', path: ['metadata', 'provider'], message: 'provider is not one this event may carry' });
+  }
+  // US-09 AC67: only a provider whose account id is read, with a grant that provider's page can hold.
+  // The client alone knows a load completed a redirect, so the server holds tokenReply to Dropbox.
+  if (event.eventName === 'cloud_identity_read') {
+    const provider = (IDENTITY_PROVIDERS as readonly unknown[]).includes(metadata.provider) ? metadata.provider as IdentityProvider : null;
+    if (!provider) ctx.addIssue({ code: 'custom', path: ['metadata', 'provider'], message: 'provider is not one this event may carry' });
+    else if (!(IDENTITY_GRANTS_BY_PROVIDER[provider] as readonly unknown[]).includes(metadata.grant)) ctx.addIssue({ code: 'custom', path: ['metadata', 'grant'], message: 'grant is not one this provider may carry' });
+    if (metadata.tokenReply !== undefined && provider !== 'dropbox') ctx.addIssue({ code: 'custom', path: ['metadata', 'tokenReply'], message: 'tokenReply is only Dropbox\'s' });
+  }
+  // US-09 AC67: the copy buckets come as a pair, always on `ok`, maybe on `incomplete` (the page seen), never on a failure.
+  if (event.eventName === 'drive_record_copies') {
+    const counted = [metadata.owned, metadata.notOwned].filter((b) => b !== undefined).length;
+    const fits = metadata.outcome === 'ok' ? counted === 2 : metadata.outcome === 'incomplete' ? counted !== 1 : counted === 0;
+    if (!fits) ctx.addIssue({ code: 'custom', path: ['metadata', 'owned'], message: 'counts are not ones this outcome may carry' });
   }
   // `unit` is any lab spelling on `lab_unit_refused`; here, only an Lp(a) unit.
   if (event.eventName === 'lpa_unit_selected' && metadata.unit !== undefined && !(LPA_UNITS as readonly unknown[]).includes(metadata.unit)) {

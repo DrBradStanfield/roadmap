@@ -1,0 +1,327 @@
+{
+ "decade": {
+  "screeningAge": 61,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "sparseWoman": {
+  "screeningAge": 46,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "noSexNoHeight": {
+  "screeningAge": null,
+  "drawn": "none",
+  "note": "Screening questions appear once your sex, birth year and height are in About you."
+ },
+ "minor": {
+  "screeningAge": 13,
+  "drawn": "none",
+  "note": "No screening questions apply at your age and sex yet."
+ },
+ "empty": {
+  "screeningAge": null,
+  "drawn": "none",
+  "note": "Screening questions appear once your sex, birth year and height are in About you."
+ },
+ "noSexWithHeight": {
+  "screeningAge": 51,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "noHeight": {
+  "screeningAge": null,
+  "drawn": "none",
+  "note": "Screening questions appear once your sex, birth year and height are in About you."
+ },
+ "eighteenThisMonth": {
+  "screeningAge": 18,
+  "drawn": "none",
+  "note": "No screening questions apply at your age and sex yet."
+ },
+ "seventeenTurningNextMonth": {
+  "screeningAge": 17,
+  "drawn": "none",
+  "note": "No screening questions apply at your age and sex yet."
+ },
+ "apoBMarker": {
+  "screeningAge": 58,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "nonHdlMarker": {
+  "screeningAge": 60,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "ldlOnlyUs": {
+  "screeningAge": 56,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "diabetesRange": {
+  "screeningAge": 64,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "prediabetesRange": {
+  "screeningAge": 51,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "raisedPsa": {
+  "screeningAge": 62,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "woman30": {
+  "screeningAge": 30,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "woman45Screened": {
+  "screeningAge": 45,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "woman52Screened": {
+  "screeningAge": 52,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "woman66Dexa": {
+  "screeningAge": 66,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "manSmoker58": {
+  "screeningAge": 58,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "man77": {
+  "screeningAge": 77,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "lipidNoMeds": {
+  "screeningAge": 60,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "lipidStatin": {
+  "screeningAge": 60,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "lipidStatinEzetimibe": {
+  "screeningAge": 60,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "lipidPcsk9": {
+  "screeningAge": 60,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "weightNoMeds": {
+  "screeningAge": 56,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "weightGlp1": {
+  "screeningAge": 56,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "weightSglt2": {
+  "screeningAge": 56,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "weightGlp1Sglt2Doses": {
+  "screeningAge": 56,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "outOfRange": {
+  "screeningAge": 56,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "handEditedSex": {
+  "screeningAge": 60,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "birthYear1893": {
+  "screeningAge": null,
+  "drawn": "none",
+  "note": "Screening questions appear once your sex, birth year and height are in About you."
+ },
+ "birthMonth13": {
+  "screeningAge": 50,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "labEgfrNewer": {
+  "screeningAge": 68,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "creatinineNewer": {
+  "screeningAge": 68,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "alcoholDrinks": {
+  "screeningAge": 56,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "swappedPressure": {
+  "screeningAge": 56,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "woman25ThisMonth": {
+  "screeningAge": 25,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "woman24TurningNextMonth": {
+  "screeningAge": 24,
+  "drawn": "none",
+  "note": "No screening questions apply at your age and sex yet."
+ },
+ "man35ThisMonth": {
+  "screeningAge": 35,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "man34TurningNextMonth": {
+  "screeningAge": 34,
+  "drawn": "none",
+  "note": "No screening questions apply at your age and sex yet."
+ },
+ "woman40ThisMonth": {
+  "screeningAge": 40,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "woman39TurningNextMonth": {
+  "screeningAge": 39,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "woman45ThisMonth": {
+  "screeningAge": 45,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "woman44TurningNextMonth": {
+  "screeningAge": 44,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "man45ThisMonth": {
+  "screeningAge": 45,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "man44TurningNextMonth": {
+  "screeningAge": 44,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "woman50ThisMonth": {
+  "screeningAge": 50,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "woman49TurningNextMonth": {
+  "screeningAge": 49,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "man50ThisMonth": {
+  "screeningAge": 50,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "man49TurningNextMonth": {
+  "screeningAge": 49,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "man60ThisMonth": {
+  "screeningAge": 60,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "man59TurningNextMonth": {
+  "screeningAge": 59,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "man81ThisMonth": {
+  "screeningAge": 81,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "man80TurningNextMonth": {
+  "screeningAge": 80,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "man81ThisMonthLdct": {
+  "screeningAge": 81,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "man81ThisMonthAbnormalCt": {
+  "screeningAge": 81,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "woman86ThisMonth": {
+  "screeningAge": 86,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "woman85TurningNextMonth": {
+  "screeningAge": 85,
+  "drawn": "cancer-screening + bone-density",
+  "note": null
+ },
+ "noSexAge86": {
+  "screeningAge": 86,
+  "drawn": "none",
+  "note": "Some screening questions depend on your sex. Add it in About you."
+ },
+ "noSexAge86Ldct": {
+  "screeningAge": 86,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "noSexAge66": {
+  "screeningAge": 66,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "noSexAge66Dexa": {
+  "screeningAge": 66,
+  "drawn": "cancer-screening",
+  "note": null
+ },
+ "noBirthYear": {
+  "screeningAge": null,
+  "drawn": "none",
+  "note": "Screening questions appear once your sex, birth year and height are in About you."
+ },
+ "birthYearOnly45": {
+  "screeningAge": 45,
+  "drawn": "cancer-screening",
+  "note": null
+ }
+}

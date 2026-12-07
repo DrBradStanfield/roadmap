@@ -1,6 +1,6 @@
 // US-25 AC22: the plan's summary tiles, one source for the web's Quick Stats and the phone's tiles.
 import { describe, expect, it } from 'vitest';
-import { STAT_TILE_ABOUT, STAT_TILE_ABOUT_MINOR_BMI, statTiles, statTileText, type StatTile, type StatTileKey, type StatTileOptions } from './stat-tiles';
+import { RANGE_NOT_DIAGNOSIS, STAT_TILE_ABOUT, STAT_TILE_ABOUT_MINOR_BMI, rangeShown, statTiles, statTileText, type StatTile, type StatTileKey, type StatTileOptions } from './stat-tiles';
 import { calculateHealthResults } from './calculations';
 import { STAT_CARD_EVIDENCE, getBmiEvidence, getIbwEvidence, getProteinEvidence } from './evidence';
 import type { HealthResults } from './types';
@@ -29,11 +29,11 @@ describe('statTiles order and selection', () => {
 
 describe('BMI tile', () => {
   it.each([
-    ['Underweight', 0.4, { label: 'Underweight', tone: 'attention' }],
+    ['Underweight', 0.4, { label: 'Underweight range', tone: 'attention' }],
     ['Normal', 0.45, { label: 'Normal', tone: 'normal' }],
-    ['Overweight', 0.55, { label: 'Overweight', tone: 'info' }],
-    ['Obese (Class I)', 0.6, { label: 'Obese', tone: 'attention' }],
-    ['Obese (Class III)', undefined, { label: 'Obese', tone: 'attention' }],
+    ['Overweight', 0.55, { label: 'Overweight range', tone: 'info' }],
+    ['Obese (Class I)', 0.6, { label: 'Obesity range', tone: 'attention' }],
+    ['Obese (Class III)', undefined, { label: 'Obesity range', tone: 'attention' }],
   ])('%s with WHtR %s', (bmiCategory, waistToHeightRatio, status) => {
     expect(tile({ bmi: 27, bmiCategory, waistToHeightRatio }, 'bmi').status).toEqual(status);
   });
@@ -53,14 +53,14 @@ describe('BMI tile', () => {
 describe('waist-to-height tile', () => {
   it.each([[0.49, 'Healthy', 'normal'], [0.5, 'Elevated', 'attention'], [0.62, 'Elevated', 'attention']])('%s is %s', (ratio, label, tone) => {
     const t = tile({ waistToHeightRatio: ratio }, 'whtr');
-    expect(t).toMatchObject({ label: 'Waist-to-Height', value: String(ratio), unit: '', status: { label, tone } });
+    expect(t).toMatchObject({ label: 'Waist-to-height', value: String(ratio), unit: '', status: { label, tone } });
     expect(t.evidence).toEqual(STAT_CARD_EVIDENCE['whtr']);
   });
 });
 
 describe('IBW and protein tiles', () => {
   it('reads IBW in the weight unit and height in the plan units', () => {
-    expect(tile({}, 'ibw')).toMatchObject({ label: 'Ideal Body Weight', value: '70.5', unit: 'kg', status: { label: 'for 175 cm height' } });
+    expect(tile({}, 'ibw')).toMatchObject({ label: 'Ideal body weight', value: '70.5', unit: 'kg', status: { label: 'for 175 cm height' } });
     expect(tile({}, 'ibw')?.status?.tone).toBeUndefined(); // neutral gray (Brad 2026-10-31)
     expect(tile({}, 'ibw').evidence).toEqual(getIbwEvidence('male'));
     const us = tile({}, 'ibw', { unitSystem: 'conventional', sex: 'male' });
@@ -73,7 +73,7 @@ describe('IBW and protein tiles', () => {
   });
 
   it('lowers the protein rate below eGFR 45', () => {
-    expect(tile({}, 'protein')).toMatchObject({ label: 'Protein Target', value: '85', unit: 'g/day', status: { label: '1.2 g/kg ideal weight' } });
+    expect(tile({}, 'protein')).toMatchObject({ label: 'Protein target', value: '85', unit: 'g/day', status: { label: '1.2 g/kg ideal weight' } });
     expect(tile({}, 'protein')?.status?.tone).toBeUndefined();
     expect(tile({}, 'protein').evidence).toEqual(getProteinEvidence(70.5, 1.2, undefined));
     expect(tile({ eGFR: 40 }, 'protein').status?.label).toBe('1.0 g/kg ideal weight');
@@ -85,11 +85,11 @@ describe('lipid tile', () => {
     const all = { apoB: 0.8, nonHdlCholesterol: 4, ldlC: 3 };
     expect(byKey(statTiles(results(all), SI)).apoB).toMatchObject({ label: 'ApoB', unit: 'g/L', status: { label: 'High', tone: 'attention' } });
     const noApoB = byKey(statTiles(results({ nonHdlCholesterol: 4, ldlC: 3 }), SI));
-    expect(noApoB.nonHdl).toMatchObject({ label: 'Non-HDL Cholesterol', unit: 'mmol/L' });
+    expect(noApoB.nonHdl).toMatchObject({ label: 'Non-HDL cholesterol', unit: 'mmol/L' });
     expect(noApoB.nonHdl.evidence).toEqual(STAT_CARD_EVIDENCE['non-hdl']);
     expect(noApoB.ldl).toBeUndefined();
     const ldl = tile({ ldlC: 3.6 }, 'ldl');
-    expect(ldl).toMatchObject({ label: 'LDL Cholesterol', value: '3.6', unit: 'mmol/L', status: { label: 'Borderline', tone: 'info' } });
+    expect(ldl).toMatchObject({ label: 'LDL cholesterol', value: '3.6', unit: 'mmol/L', status: { label: 'Borderline', tone: 'info' } });
     expect(ldl.evidence).toEqual(STAT_CARD_EVIDENCE['ldl']);
   });
 
@@ -102,7 +102,7 @@ describe('lipid tile', () => {
 describe('eGFR, Lp(a) and HbA1c tiles', () => {
   it.each([
     [75, 'Normal', 'normal'], [65, 'Low Normal', 'info'], [50, 'Mildly to Moderately Decreased', 'attention'],
-    [35, 'Moderately to Severely Decreased', 'attention'], [20, 'Severely Decreased', 'urgent'], [10, 'Kidney Failure', 'urgent'],
+    [35, 'Moderately to Severely Decreased', 'attention'], [20, 'Severely Decreased', 'urgent'], [10, 'eGFR below 15', 'urgent'],
   ])('eGFR %s is %s', (eGFR, label, tone) => {
     expect(tile({ eGFR }, 'egfr')).toMatchObject({ label: 'eGFR', value: String(eGFR), unit: 'mL/min/1.73m²', status: { label, tone } });
   });
@@ -113,7 +113,7 @@ describe('eGFR, Lp(a) and HbA1c tiles', () => {
     expect(t.evidence).toEqual(STAT_CARD_EVIDENCE['lpa']);
   });
 
-  it.each([[36, 'Normal', 'normal'], [42, 'Prediabetic', 'attention'], [50, 'Diabetic', 'urgent']])('HbA1c %s mmol/mol', (hba1c, label, tone) => {
+  it.each([[36, 'Normal', 'normal'], [42, 'Prediabetes range', 'attention'], [50, 'Diabetes range', 'urgent']])('HbA1c %s mmol/mol', (hba1c, label, tone) => {
     expect(tile({ hba1c }, 'hba1c')).toMatchObject({ label: 'HbA1c', value: String(hba1c), unit: 'mmol/mol', status: { label, tone } });
   });
 
@@ -168,7 +168,8 @@ describe('what each tile is (US-57 AC5, Brad 2026-10-25)', () => {
     const r = calculateHealthResults({
       heightCm: 175, weightKg: 80, waistCm: 90, sex: 'male', ldlC: 3, apoB: 0.8, creatinine: 80, lpa: 60, hba1c: 36, birthYear: 1980,
     });
-    for (const t of statTiles(r, SI)) expect(t.about, t.key).toBe(STAT_TILE_ABOUT[t.key]);
+    // A graded BMI, HbA1c or eGFR tile adds the range line (US-07 AC17).
+    for (const t of statTiles(r, SI)) expect(t.about, t.key).toBe(rangeShown(t) ? `${STAT_TILE_ABOUT[t.key]} ${RANGE_NOT_DIAGNOSIS}` : STAT_TILE_ABOUT[t.key]);
     const noApoB = byKey(statTiles(results({ nonHdlCholesterol: 4, ldlC: 3 }), SI));
     expect(noApoB.nonHdl.about).toBe(STAT_TILE_ABOUT.nonHdl);
   });

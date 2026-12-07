@@ -18,28 +18,30 @@ import { latestDayOnEarth } from '../../packages/health-core/src/merge';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
 import { recordSync } from '../../packages/health-core/src/roadmap-doc';
-
 import { StorageError, type StorageAdapter, type StoredFile } from '../../packages/health-core/src/adapter';
-import { describeStorageFailure, isStorageFailure } from '../../packages/health-core/src/sync-manager';
+import { accessRefused, describeStorageFailure, isStorageFailure, untouched } from '../../packages/health-core/src/sync-manager';
+import { mayHaveLanded } from '../../packages/health-core/src/write-refusal';
 import { type GuardRefusal, isToolName, RECORD_FREE_TOOLS, runToolOverSync, type ToolAnswer } from '../../packages/health-core/src/mcp-tools';
-import { DOCUMENT_TEXT_NOTE, MAX_APPROVAL_LENGTH, OPEN_SOURCE_NOTE, SI_NOTE } from '../../packages/health-core/src/mcp-tool-contract';
+import { DOCUMENT_TEXT_NOTE, OPEN_SOURCE_NOTE, SI_NOTE } from '../../packages/health-core/src/mcp-tool-contract';
 import { folderNudge } from '../../packages/health-core/src/mcp-import';
 import { MCP_TOOLS } from '../../packages/health-core/src/mcp-tool-catalogue';
 import { dispatchRpc, INVALID_REQUEST, PROTOCOL_VERSION, rpcFailure, SERVER_INFO, type RpcToolOutcome } from '../../packages/health-core/src/mcp-rpc';
-import { importFilesBucket, isRefusalReason, MCP_KNOWLEDGE_TOOL_NAMES, MCP_TOOL_NAMES, type McpRefusalReason, type McpToolName } from '../../packages/health-core/src/product-events';
+import { importFilesBucket } from '../../packages/health-core/src/product-events';
+import { isRefusalReason, MCP_KNOWLEDGE_TOOL_NAMES, MCP_TOOL_NAMES, type McpRefusalReason, type McpToolName } from '../../packages/health-core/src/mcp-vocab';
 import { KNOWN_CLIENTS, type McpClientLabel } from './mcp-clients.server';
 import { cappedBody } from './capped-body.server';
 import { hostedImporter, type HostedWiring } from './mcp-import.server';
 import { callKnowledgeTool, isKnowledgeTool, KNOWLEDGE_NOTE, KNOWLEDGE_TOOLS, knowledgeToolsEnabled, NOTICE } from './mcp-knowledge.server';
 import { type McpConfirmReason, recordServerEvent } from './product-events.server';
-import { type RoadmapFile, stableStringify } from '../../packages/health-core/src/roadmap-file';
+import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { githubFiler } from './github-issues.server';
 import { isMcpEnabled, issuer } from './mcp-config.server';
-import { type AccessPayload, allowKnowledgeCall, allowToolCall, chargeWrites, claimProposal, connectionKey, grantLive, grantRefreshToken, WRITE_COST } from './mcp-grants.server';
+import { type AccessPayload, allowKnowledgeCall, allowToolCall, chargeWrites, connectionKey, grantLive, grantRefreshToken, WRITE_COST } from './mcp-grants.server';
 import { type McpProvider, providerAccessToken, providerLabel } from './mcp-providers.server';
 import { checkCorrection, checkProfileUpdate, MAX_CORRECTION_AGE_DAYS } from './mcp-corrections.server';
-import { audienceFor, hash, unpackSealed } from './mcp-seal.server';
-import { issueProposal, openProposal, STEP_WINDOWS, UUID } from './mcp-step.server';
+import { unpackSealed } from './mcp-seal.server';
+import { clockFrom } from './mcp-step.server';
+import { checkConfirm, isTwoPhase, splitConfirm, withProposal } from './mcp-confirm.server';
 
 /** One JSON-RPC message. A lab panel of 50 rows is a few KB; this is slack. */
 const RPC_BODY_CAP = 1024 * 1024;
@@ -89,8 +91,9 @@ export type AdapterFactory = (provider: McpProvider, accessToken: string) => Sto
 const REAL_ADAPTER: AdapterFactory = (provider, token) =>
   provider === 'google' ? new DriveAdapter(token) : new DropboxAdapter(token);
 
-/** What the endpoint takes from tests: their own folder and model call. The routes pass none. */
-type EndpointWiring = HostedWiring & { makeAdapter?: AdapterFactory };
+/** What the endpoint takes from tests: their own folder, model call and clock (the routes pass none). Inside a call the clock is always set. */
+type EndpointWiring = HostedWiring & { makeAdapter?: AdapterFactory; clock?: () => number };
+type CallWiring = EndpointWiring & { clock: () => number };
 
 // ---------------------------------------------------------------------------
 // One tool call
@@ -106,8 +109,6 @@ function refuse(text: string, reason: McpRefusalReason = 'other'): ToolAnswer {
 const WRITE_COSTS = new Map(
   MCP_TOOLS.flatMap((tool) => (tool.cost === 'none' ? [] : [[tool.name, WRITE_COST[tool.cost]] as const])),
 );
-/** The tools that take two calls here (US-36 AC9), and how each names its arguments for the receipt — off their own declarations. */
-const TWO_PHASE = new Map(MCP_TOOLS.flatMap((tool) => (tool.twoPhase ? [[tool.name, tool.canonicalArgs ?? ((args: unknown) => args)] as const] : [])));
 /** The reads that visit the folder (US-37), by declaration; a function narrows by arguments. */
 const NUDGED = new Map(MCP_TOOLS.flatMap((tool) => (tool.nudge ? [[tool.name, tool.nudge === true ? () => true : tool.nudge] as const] : [])));
 
@@ -152,12 +153,12 @@ function chargeTool(token: AccessPayload, name: string): GuardRefusal | null {
  * resurrecting a record the user erased (design §7).
  */
 async function callHostedTool(
-  token: AccessPayload, name: string, args: unknown, now: string, wiring: EndpointWiring,
+  token: AccessPayload, name: string, args: unknown, now: string, wiring: CallWiring,
 ): Promise<ToolAnswer & { confirmReason?: McpConfirmReason }> {
   if (!isToolName(name)) return refuse(`No tool named ${name}.`, 'malformed');
-  /** The record as the loop opened it, kept for the nudge so the folder check costs no second read. */
+  /** The record as the loop loaded it: the nudge reads it (no second read), and a refusal knows a read answered (AC21). */
   let opened: RoadmapFile | undefined;
-  const twoPhase = TWO_PHASE.has(name) ? splitConfirm(args) : null;
+  const twoPhase = isTwoPhase(name) ? splitConfirm(args) : null;
   /** A verified confirm receipt: this is the second call, and the write runs uncharged. */
   let confirmed = false;
   if (twoPhase) {
@@ -200,10 +201,8 @@ async function callHostedTool(
     : null;
   try {
     const answer = await runToolOverSync(recordSync(adapter, 'mcp', now), name, args, now, {
-      beforeCall: (file) => {
-        opened = file;
-        return beforeHostedCall(token, name, file, args, now, charge);
-      },
+      onLoad: (file) => { opened = file; },
+      beforeCall: (file) => beforeHostedCall(token, name, file, args, now, charge),
       // The first call of a two-phase write runs every guard, is charged, and saves nothing.
       dryRun: twoPhase !== null && !confirmed,
       // This server runs in UTC and cannot know the user's timezone, so the
@@ -216,9 +215,9 @@ async function callHostedTool(
       // The import reads files through the user's own folder and parks its
       // candidates there (US-35). Built per call and holding nothing, so it
       // is built for every call; which tool uses it is the tool's declaration.
-      importer: hostedImporter({ token, adapter, client: mcpClientLabel(token.clientId), maxCorrectionAgeDays: MAX_CORRECTION_AGE_DAYS, extract: wiring.extract }),
+      importer: hostedImporter({ token, adapter, client: mcpClientLabel(token.clientId), maxCorrectionAgeDays: MAX_CORRECTION_AGE_DAYS, extract: wiring.extract, clock: wiring.clock }),
     });
-    if (twoPhase && !confirmed) return withProposal(token, name, twoPhase.args, answer, now);
+    if (twoPhase && !confirmed) return withProposal(token, name, twoPhase.args, answer, wiring.clock());
     const listed = listing && !answer.isError ? await listing : null;
     return listed && opened ? withFolderNudge(answer, listed, opened) : answer;
   } catch (error) {
@@ -230,12 +229,12 @@ async function callHostedTool(
     // failure is counted there, as `outcome: 'error'`; nothing is logged,
     // because health data never enters a log.
     if (!isStorageFailure(error)) throw error;
-    // A rejected access token is not an unreachable folder: the refresh
-    // worked, so the grant is alive, but this token buys nothing — a scope
-    // change, or the app folder removed. Read off the status the adapter kept,
-    // never the message text.
-    if (error instanceof StorageError && (error.status === 401 || error.status === 403)) {
-      return refuse(accessRefusedText(error, provider), 'no-record');
+    // A rejected access token is not an unreachable folder: the refresh worked,
+    // so the grant is alive, but this token buys nothing. Read off the typed
+    // reason, never the words: a rate limit passes, so it is not refused access.
+    // A full Drive (a 403) keeps this text until it has words of its own.
+    if (error instanceof StorageError && (accessRefused(error.reason) || (error.reason === 'storage-full' && error.status === 403))) {
+      return refuse(accessRefusedText(error, provider, opened !== undefined), 'no-record');
     }
     const failed = describeStorageFailure(error, `The record in ${provider}`);
     return refuse(`${failed.message}. ${failed.hint}`, 'no-record');
@@ -246,111 +245,18 @@ async function callHostedTool(
  * What a refused access token (401/403) tells the assistant. A refusal on the
  * save's verify read comes after the upload stored the change, and SyncManager
  * marks it may-have-landed: the shared wording then says both, reconnect and
- * read the record before retrying (US-10 AC4a). Before any upload, nothing was
- * read or written.
+ * read the record before retrying (US-10 AC4a). Before any upload, nothing was written, and
+ * nothing read unless the save's own read (AC20) or the call's load (`loaded`, AC21) answered.
  */
-function accessRefusedText(error: StorageError, provider: string): string {
-  if (error.hint?.includes('landed')) {
+function accessRefusedText(error: StorageError, provider: string, loaded: boolean): string {
+  if (mayHaveLanded(error)) {
     const failed = describeStorageFailure(error, `The record in ${provider}`);
     return `${failed.message}. ${failed.hint}`;
   }
   return (
-    `${provider} refused this connection’s access to the record. Nothing was read and nothing was written. ` +
+    `${provider} refused this connection’s access to the record. ${loaded ? 'Nothing was written' : untouched(error)}. ` +
     'Ask the user to reconnect the connector, which grants it again.'
   );
-}
-
-// ---------------------------------------------------------------------------
-// Two-phase for the permanent tools (US-36 AC9)
-// ---------------------------------------------------------------------------
-
-/**
- * `confirm` and `approval` apart from the rest, which is what the tool sees and
- * what the receipt binds: the user's words may differ between two honest
- * calls, and they are never hashed, stored or logged.
- */
-function splitConfirm(args: unknown): { args: Record<string, unknown>; confirm: string | undefined; approval: string | undefined } {
-  const { confirm, approval, ...rest } = (args && typeof args === 'object' ? args : {}) as Record<string, unknown>;
-  return { args: rest, confirm: typeof confirm === 'string' ? confirm : undefined, approval: typeof approval === 'string' ? approval : undefined };
-}
-
-/**
- * The identity of a call, for the receipt: the tool and its arguments as the
- * tool declares them canonical (`report_feedback`: the PREPARED text, so a
- * small model that re-emits its report with different spacing still
- * confirms, review 2.2), keys sorted at every depth.
- */
-function callIdentity(name: string, args: Record<string, unknown>): string {
-  return hash(`${name}\n${stableStringify(TWO_PHASE.get(name)!(args))}`);
-}
-
-/**
- * The first call's answer: what the tool would have done, and the receipt to
- * do it with. Only a call that would have WRITTEN gets one — a refusal is a
- * refusal, and `update_profile` that changes nothing has nothing to confirm.
- *
- * What the server can see is time and argument identity, so that is what it
- * enforces: a permanent write takes two calls, identical arguments, the same
- * connection, at least `STEP_WINDOWS.proposal.nbfSeconds` apart (a chained
- * call lands in under two; a person's yes takes longer) and inside its
- * `ttlSeconds`. It cannot see the user's yes, stop an assistant with a code
- * tool from sleeping, or a receipt held into the next turn; what it buys is a
- * proposal in the transcript before the write, the client's approval prompt
- * twice, and a second call an injected model has to emit.
- */
-function withProposal(token: AccessPayload, name: string, args: Record<string, unknown>, answer: ToolAnswer, now: string): ToolAnswer {
-  if (answer.isError || !answer.pendingWrite) return answer;
-  const { receipt: confirm, notBefore: confirmFrom } = issueProposal(callIdentity(name, args), hash(connectionKey(token)), audienceFor(token.clientId), Date.parse(now));
-  const text =
-    `PROPOSAL — nothing written yet. ${answer.text}\n\n` +
-    `Show this to the user and WAIT for their own yes, in their own words; ask them to answer with a short sentence, not a bare “yes”, for example: Reply “Yes, apply this change” to go ahead (a client’s safety check may block a write approved by a bare “yes”); a client setting that skips its approval prompt is not their yes. ` +
-    `Then call ${name} again with the same arguments, confirm set to the receipt below, and approval set to the user’s own words approving it, quoted exactly; ` +
-    `it is valid from ${confirmFrom} for ${STEP_WINDOWS.proposal.ttlSeconds / 60} minutes and works once.\nconfirm: ${confirm}`;
-  return { text, isError: false, structured: { ...(answer.structured as Record<string, unknown>), proposal: true, confirm, confirmFrom } };
-}
-
-/**
- * The second call's gate: the receipt — ours, for this tool, these arguments
- * and this connection, inside its window — then the user's quoted approval,
- * then the receipt unused. Every failure is worded; an early call is told when
- * to come back and not to spin.
- */
-async function checkConfirm(token: AccessPayload, name: string, args: Record<string, unknown>, confirm: string, approval: string | undefined, now: string): Promise<{ text: string; confirmReason: McpConfirmReason } | null> {
-  const nowMs = Date.parse(now);
-  const conn = hash(connectionKey(token));
-  const { ttlSeconds } = STEP_WINDOWS.proposal;
-  // One answer for a receipt that is not ours, for other arguments, another tool or another connection:
-  // the MAC covers all of them, and telling them apart would tell a forger which input to change.
-  const invalid = { confirmReason: 'confirm-invalid', text: `That confirm receipt does not match these arguments on this connection, or is not ours. Nothing was written. Call ${name} again without confirm, with exactly what the user approved, to propose afresh.` } as const;
-  // The receipt's shape first: arguments are only canonicalised for a receipt that could be ours,
-  // and arguments too deep to canonicalise are refused in words, never thrown.
-  if (!UUID.test(confirm)) return invalid;
-  let subject: string;
-  try {
-    subject = callIdentity(name, args);
-  } catch {
-    return invalid;
-  }
-  const opened = openProposal(confirm, subject, conn, audienceFor(token.clientId), nowMs);
-  if (opened.status === 'invalid') return invalid;
-  if (opened.status === 'expired') {
-    return { confirmReason: 'confirm-expired', text: `That confirm receipt has expired (${ttlSeconds / 60} minutes). Nothing was written. Call ${name} again without confirm to propose afresh.` };
-  }
-  if (opened.status === 'early') {
-    return { confirmReason: 'confirm-early', text: `That confirm receipt is not valid yet: it can be used from ${opened.notBefore}, after the user has answered. Do not retry before then; end your turn. Nothing was written.` };
-  }
-  // ChatGPT's safety layer judges the call, not the chat (2026-10-07), so the call carries the user's words.
-  // After the window checks, so a chained call is told to wait rather than to quote; before the claim, so a
-  // missing quote spends no receipt and, like every refusal here, costs nothing.
-  if (!approval?.trim()) {
-    return { confirmReason: 'confirm-approval', text: `If the user has not yet answered the proposal in their own words, show it to them and end your turn. Otherwise quote the user’s approval: call ${name} again with the same arguments, confirm set to the same receipt, and approval set to the user’s own words approving this change, quoted from their message. Nothing was written.` };
-  }
-  if (approval.length > MAX_APPROVAL_LENGTH) {
-    return { confirmReason: 'confirm-approval', text: `approval is at most ${MAX_APPROVAL_LENGTH} characters: quote only the user’s own words approving this change. Nothing was written.` };
-  }
-  const claim = await claimProposal(confirm, conn, ttlSeconds * 1000, nowMs);
-  if (claim === 'spent') return { confirmReason: 'confirm-spent', text: `That confirm receipt has already been used. Nothing was written. If the user wants another change, call ${name} again without confirm.` };
-  return claim === 'unavailable' ? { confirmReason: 'confirm-unavailable', text: 'The confirm could not be checked just now, so nothing was written. Try the same call once more in a minute. If it is then refused as already used, propose the change again.' } : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -407,7 +313,7 @@ function countToolCall(
  * client blocked, the failure ChatGPT's safety layer produced on 2026-10-07.
  */
 function stepOf(name: string, args: unknown): 'propose' | 'confirm' | undefined {
-  if (!TWO_PHASE.has(name)) return undefined;
+  if (!isTwoPhase(name)) return undefined;
   return splitConfirm(args).confirm === undefined ? 'propose' : 'confirm';
 }
 
@@ -422,7 +328,7 @@ function stepOf(name: string, args: unknown): 'propose' | 'confirm' | undefined 
  * switch, the envelopes, the error codes — is the same code the stdio server
  * runs, so the two cannot answer differently.
  */
-function hostedSurface(token: AccessPayload, now: string, wiring: EndpointWiring) {
+function hostedSurface(token: AccessPayload, now: string, wiring: CallWiring) {
   // Off, the surface is exactly what it was before the knowledge tools (US-41 AC6).
   const knowledge = knowledgeToolsEnabled();
   return {
@@ -500,6 +406,7 @@ function bearer(request: Request): string | null {
  * one, like `Last-Event-ID`, is ignored. `wiring` is for tests: the routes pass none.
  */
 export async function mcpEndpoint(request: Request, now = new Date().toISOString(), wiring: EndpointWiring = {}): Promise<Response> {
+  const clock = wiring.clock ?? clockFrom(now);
   if (!isMcpEnabled()) return new Response('Not found', { status: 404 });
   if (originRejected(request)) return new Response('Forbidden', { status: 403 });
   if (request.method !== 'POST') {
@@ -526,8 +433,7 @@ export async function mcpEndpoint(request: Request, now = new Date().toISOString
     return Response.json(rpcFailure(null, INVALID_REQUEST, 'Not valid JSON'), { status: 400 });
   }
 
-  const answer = await dispatchRpc(body, hostedSurface(token, now, wiring));
+  const answer = await dispatchRpc(body, hostedSurface(token, now, { ...wiring, clock }));
   if (!answer) return new Response(null, { status: 202 });
   return Response.json(answer);
 }
-

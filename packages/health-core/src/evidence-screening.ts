@@ -48,7 +48,7 @@ export const SCREENING_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'screening-prostate': {
-    reason: 'Prostate cancer screening via PSA testing is a shared decision between patient and doctor. The benefits (early detection) must be weighed against the risks (overdiagnosis and overtreatment of slow-growing cancers). Long-term follow-up of the Prostate Cancer Prevention Trial showed that 5-alpha reductase inhibitors can reduce prostate cancer incidence. If you choose to be tested, Dr Brad suggests retesting every 2 years if your PSA is below 2.5 ng/mL, and every year if it is 2.5 or higher. These intervals are his suggestion, based on earlier American Cancer Society guidance. The Society\'s November 2026 guideline sets the interval by age and risk instead.',
+    reason: 'Prostate cancer screening via PSA testing is a shared decision between patient and doctor. The American Cancer Society (November 2026) recommends screening from 50 to 69 for men at average risk, and from 45 to 69 for Black men and men with a close relative (father, brother or son) who has had prostate cancer. Within those ages, it recommends a PSA test every year for Black men. For other men with a family history, it recommends every year if a close relative was diagnosed before 65 or more than one has had prostate cancer, and every 2 years if one close relative was diagnosed at 65 or older. The tool does not ask about these risks, so its suggestions do not depend on them. The benefits (early detection) must be weighed against the risks (overdiagnosis and overtreatment of slow-growing cancers). Long-term follow-up of the Prostate Cancer Prevention Trial showed that 5-alpha reductase inhibitors can reduce prostate cancer incidence. If you choose to be tested, Dr Brad suggests retesting every 2 years if your PSA is below 2.5 ng/mL, and every year if it is 2.5 or higher. These intervals are his suggestion, based on earlier American Cancer Society guidance. The Society\'s November 2026 guideline sets the interval by age and risk instead.',
     guidelines: [],
     references: [
       ...REFS_SCREENING_ACS,
@@ -84,10 +84,12 @@ export const SCREENING_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'screening-dexa': {
-    reason: 'A DEXA scan measures bone mineral density and can detect osteoporosis before a fracture occurs. Early detection allows treatment with medications that reduce fracture risk. The USPSTF recommends screening for women aged 65+ and postmenopausal women under 65 with risk factors.',
-    guidelines: ['USPSTF'],
+    reason: 'A DEXA scan measures bone mineral density and can detect osteoporosis before a fracture occurs. Early detection allows treatment with medicines that reduce fracture risk. Dr Brad recommends a scan for all women from 50 and all men from 60. This is earlier than the official guidelines. The USPSTF (2025) recommends screening women 65 and older, and postmenopausal women under 65 at increased risk; for men it found the evidence insufficient to judge. The Bone Health and Osteoporosis Foundation (2022) recommends testing women 65 and older and men 70 and older, and younger postmenopausal women and men aged 50 to 69 with risk factors.',
+    guidelines: ['USPSTF 2025', 'BHOF 2022'],
     references: [
+      { label: 'USPSTF 2025 – Screening for osteoporosis to prevent fractures: recommendation statement (JAMA)', url: 'https://doi.org/10.1001/jama.2024.27154' },
       { label: 'USPSTF – Osteoporosis Screening Recommendation', url: 'https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/osteoporosis-screening' },
+      { label: 'LeBoff 2022 – The clinician\'s guide to prevention and treatment of osteoporosis (Osteoporos Int)', url: 'https://doi.org/10.1007/s00198-021-05900-y' },
     ],
   },
 };

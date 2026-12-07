@@ -13,17 +13,20 @@ import {
   LocalStorageAdapter,
   markSyncPending,
   signalLogOff,
-  StorageError,
   type GitHubAdapter,
+  type SignInAdapter,
   type StorageAdapter,
   type WebDavAdapter,
 } from '../src/storage';
 import { beginRoadmapLogOff } from '../src/storage/roadmap-store';
 import { currentSignIn, lostSignIn, type LostSignIn, type SignIn } from '../src/storage/sign-in-state';
-import { BACKEND_KEY, webRecordHost } from '../src/storage/web-record-host';
+import { BACKEND_KEY, LIFTED_REVISION_KEY, webRecordHost } from '../src/storage/web-record-host';
+import { clearGuestSessionToken } from '../src/lib/chat-request';
+import { getChatGate } from '../src/lib/chat-api'; // byok-chat on Pages; null on Shopify
 import { clearAutoEnrolBlock } from './reminders';
+import { didNotConnect, signInRefused, switchStopCause, switchStopMessage } from './switch-stop';
 import { PROVIDERS, SIGN_IN_KEYS, providerOf, type CloudBackend } from './providers';
-import { clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, safeGetItem, safeRemoveItem, setSignIn, type LogOffId } from '../src/lib/storage';
+import { clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, IDENTITY_DAY_KEY, removeByPrefix, safeGetItem, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../src/lib/storage';
 import { CLEARED_ERASE_KEY } from '../src/lib/cleared-erase';
 import { failureTags, recordFailure } from '../src/lib/error-diagnostics';
 import { deviceRecordStored, FULL } from '../src/storage/local-storage-adapter';
@@ -54,12 +57,11 @@ export function signInAtBoot({ backend, reconnect }: ResolvedBackend): SignIn {
 }
 
 /** Why the remembered cloud is unusable at load (US-09 AC48). Google Drive's panel always offers its
- *  sign-in, as before; Dropbox's only when Dropbox refused the sign-in or its token, named by the error
- *  itself (a 401, or a sign-in only a new one mends). Any other failure, and every GitHub and WebDAV one,
- *  is retried by a reload (AC13). */
+ *  sign-in, as before; Dropbox's only when Dropbox refused the sign-in or its token, named by the error's
+ *  typed reason (`auth`, a refused token; `reconnect`, a sign-in only a new one mends; US-10 AC18). Any
+ *  other failure, and every GitHub and WebDAV one, is retried by a reload (AC13). */
 function lostAtLoad(provider: CloudBackend, error?: unknown): LostSignIn {
-  const refused = error instanceof StorageError && (error.status === 401 || error.reason === 'reconnect');
-  if (provider === 'google-drive' || (provider === 'dropbox' && refused)) return { kind: 'signedOut', provider };
+  if (provider === 'google-drive' || (provider === 'dropbox' && signInRefused(error))) return { kind: 'signedOut', provider };
   return { kind: 'unreachable', provider };
 }
 
@@ -166,7 +168,7 @@ export function reportConnectFailure(error: unknown, backend: 'dropbox' | 'googl
   Sentry.captureException(recordFailure(error, 'Cloud connect failed'), {
     tags: { area: 'cloud-connect', backend, ...failureTags(error) },
   });
-  return `${PROVIDERS[backend].label} did not connect, so nothing changed. Please try again.`;
+  return didNotConnect(PROVIDERS[backend].label);
 }
 
 /**
@@ -191,12 +193,12 @@ export async function finishFormConnect(adapter: GitHubAdapter | WebDavAdapter, 
  *  only then is the device copy lifted into the cloud, marked pending first
  *  so a page that stops mid-lift lifts it on the next load. */
 export function rememberSignIn(saved: boolean, backend: CloudBackend, gen: LogOffId): boolean {
-  return saved && rememberBackend(backend, gen);
+  return saved && rememberBackend(backend, gen) === 'saved';
 }
 
 /** The adapter for a connected cloud backend (null for the on-device tier);
  *  `gen` as in Provider.adapter. */
-export function adapterFor(backend: Backend, gen?: LogOffId): StorageAdapter | null {
+export function adapterFor(backend: Backend, gen?: LogOffId): SignInAdapter | null {
   return providerOf(backend)?.adapter(gen) ?? null;
 }
 
@@ -205,9 +207,9 @@ export function adapterFor(backend: Backend, gen?: LogOffId): StorageAdapter | n
 export function rememberedBackend(): Backend | null {
   return safeGetItem(BACKEND_KEY) as Backend | null;
 }
-/** Saved only while `gen` is the current log-off id (US-09 AC45); true when saved. */
-export function rememberBackend(backend: Backend, gen: LogOffId): boolean {
-  return setSignIn(BACKEND_KEY, backend, gen);
+/** Saved only while `gen` is the current log-off id (US-09 AC45); a refusal names a full store (AC72). */
+export function rememberBackend(backend: Backend, gen: LogOffId): SignInWrite {
+  return writeSignIn(BACKEND_KEY, backend, gen);
 }
 export function forgetBackend(): void {
   safeRemoveItem(BACKEND_KEY);
@@ -254,6 +256,7 @@ export async function resolveRemembered(): Promise<ResolvedBackend> {
  *    (clearOffFileHealthData(); documents are already cleared above)
  *  - the legacy v1 health blob + the authenticated flag (clearLocalStorage())
  *  - the remembered-backend selection (BACKEND_KEY)
+ *  - the chat's guest session, the lift record and a pasted Anthropic key
  *
  * The page then reloads; resolveBackend() finds no remembered backend and no
  * local data, so the widget returns to the connect/onboarding screen. The
@@ -287,6 +290,11 @@ export async function logOff(backend: Backend): Promise<void> {
   clearLocalStorage();
   clearOffFileHealthData();
   safeRemoveItem(CLEARED_ERASE_KEY); // the next sign-in's record adopts its own erase (US-11 AC6)
+  removeByPrefix(IDENTITY_DAY_KEY); // a sign-in after this log-off is measured the same day (US-09 AC67)
+  // The chat's guest session, a connect's lift record and the Anthropic key (US-09 AC68).
+  clearGuestSessionToken();
+  getChatGate()?.clearKey();
+  safeRemoveItem(LIFTED_REVISION_KEY);
   forgetBackend();
   // Again, now the wipe has freed space for it (Codex re-check R1).
   signalLogOff();
@@ -313,11 +321,13 @@ export async function prepareSwitch(current: Backend): Promise<void> {
     // saves, and any still waiting (US-09 AC2g).
     await copyRecordToDevice();
   } catch (error) {
-    console.warn('Copy-down before switch failed');
-    Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'copy-down', backend: current } });
-    throw new Error(
-      `${PROVIDERS[current].label} could not be reached, so your record there could not be copied to this browser. Try again once it answers.`,
-    );
+    const stop = switchStopCause(error, healthWritesAllowed());
+    // A log-off elsewhere is not a defect, so it is not reported (as US-09 AC58, AC59 keep it out).
+    if (stop.kind !== 'writesRefused') {
+      console.warn('Copy-down before switch failed');
+      Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'copy-down', backend: current } });
+    }
+    throw new Error(switchStopMessage(stop, PROVIDERS[current].label));
   }
   await adapter.disconnect();
   preparedFrom = current;

@@ -2,7 +2,7 @@
  * The profile write (US-34, US-54 AC5b/AC5c): who the record is about. Every
  * writer calls this one function: the MCP tool `update_profile` (hosted and
  * stdio, through `callTool`), the CLI (`get-plan --from-values`) and the
- * iPhone engine (My data's profile edit, the chat's profile part). Beside
+ * iPhone engine (the Settings sheet's profile edit, the chat's profile part). Beside
  * `record-edits.ts` (rows) and `state-edits.ts` (current state), whose
  * `stampProfile` it writes through. Lead I-7 moved it out of mcp-tools.ts.
  *
@@ -17,7 +17,8 @@ import { oneLine } from './plan';
 import { readableView } from './readable-rows';
 import type { RoadmapFile, RoadmapProfile } from './roadmap-file';
 import { stampProfile } from './state-edits';
-import { BIRTH_IN_FUTURE, birthInFuture, healthInputSchema, zod3Message } from './validation';
+import { BIRTH_IN_FUTURE, birthInFuture, healthInputSchema } from './validation';
+import { zod3Message } from './zod-message';
 import type * as z from './zod';
 
 /**

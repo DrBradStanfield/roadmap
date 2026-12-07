@@ -36,19 +36,18 @@ export const PLAN_STORAGE_NOTICE = sentence('plan');
 export const PLAN_STORAGE_CTA = 'Keep my record in Dropbox or Google Drive';
 /** The picker's own title: the question the button opens. */
 export const PICKER_TITLE = 'Where do you want to keep your health record?';
-/** The upload modal's own paragraph (plain prose; the CTA button beneath it is
- *  the affordance there). */
-export const UPLOAD_STORAGE_NOTICE =
-  'Keep the files themselves in your own Dropbox or Google Drive, sorted into Lab results, Clinic letters and Scans. Our server never stores them.';
 
-export function openBackendPicker(): void {
-  window.dispatchEvent(new Event(OPEN_PICKER_EVENT));
+/** `from`: the click that opens it (a React onClick passes its event), so the picker gives the focus back to
+ *  that control; with none, the focus is left alone on close (US-14 AC15). */
+export function openBackendPicker(from?: { currentTarget: EventTarget | null }): void {
+  const opener = from?.currentTarget instanceof HTMLElement ? from.currentTarget : null;
+  window.dispatchEvent(new CustomEvent<HTMLElement | null>(OPEN_PICKER_EVENT, { detail: opener }));
 }
 
 /** US-62 AC3: a guest opens the picker from a sign-in prompt, counted by where. */
-export function openSignin(placement: (typeof SIGNIN_PLACEMENTS)[number]): void {
+export function openSignin(placement: (typeof SIGNIN_PLACEMENTS)[number], from?: { currentTarget: EventTarget | null }): void {
   trackProductEvent('signin_opened', { placement });
-  openBackendPicker();
+  openBackendPicker(from);
 }
 
 /** One storage sentence, with the provider names as a keyboard-focusable link. */
@@ -60,7 +59,7 @@ export function StorageSentence({ surface, className = '' }: {
   return (
     <p className={`hr-storage-notice ${className}`.trim()}>
       {before}
-      <button type="button" className="hr-storage-link" onClick={() => openSignin('plan_panel')}>
+      <button type="button" className="hr-storage-link" onClick={(e) => openSignin('plan_panel', e)}>
         {LINK_TEXT}
       </button>
       {after}

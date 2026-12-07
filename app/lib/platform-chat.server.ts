@@ -11,16 +11,13 @@ import {
   buildSystemBlocks,
   buildConversationMessages,
   getChatCompletion,
-  loadMatchedArticlesFromHandles,
-  DOCTOR_POSTURE,
+  surfacePosture,
 } from './chat.server';
-import type { ChatFailureMode } from './chat.server';
+import type { ChatFailureMode } from './chat-completion-result.server';
 import { DISCORD_SAVED_CHAT, savedChatBlock } from './chat-save-answers';
-import { routeQuery, sanitizeForRouter, type RouterResult } from './chat-router.server';
-import { classifyMessage, shouldFireRouter } from './chat-classifier.server';
-import { loadBlogIndex } from './blog-index.server';
-import { preferMasters } from './router-view';
-import type { AnthropicUsage } from './anthropic.server';
+import { reportRouterFailure, type RouterResult } from './chat-router.server';
+import { classifyTurn, routeTurn, type RouterTurn } from './chat-router-stage.server';
+import type { AnthropicUsage, ChatPurpose } from './anthropic.server';
 import { Classification, type RefusalCategory } from '../../packages/health-core/src/models';
 
 export interface PlatformCompletionResult {
@@ -38,6 +35,8 @@ export interface PlatformCompletionResult {
   stopReason?: string;
   failureMode?: ChatFailureMode;
   errorDetail?: string;
+  /** What the classifier and router read (US-15 AC75), for the stored match row. */
+  turn: RouterTurn;
   /** Router-call result. null when the classifier said SKIP (router never ran). */
   routerResult: RouterResult | null;
   /** US-50 AC14: router picks replaced by their masters, and masters loaded reduced. */
@@ -75,17 +74,14 @@ Override the following default system prompt behaviours:
 export async function platformChatCompletion(params: {
   message: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
+  /** What the classifier and router read, when it differs from the answer's: a thread's opener and asker turns (US-15 AC91). */
+  routerHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  purpose: ChatPurpose;
 }): Promise<PlatformCompletionResult> {
-  const { message, history } = params;
-
-  const sanitizedCurrent = sanitizeForRouter(message);
-  const firstUserMsg = history.find(m => m.role === 'user')?.content;
-  const recentUserMsgs = history.filter(m => m.role === 'user').slice(-3).map(m => m.content);
-  const sanitizedFirst = firstUserMsg ? sanitizeForRouter(firstUserMsg) : undefined;
-  const sanitizedRecent = recentUserMsgs.map(sanitizeForRouter);
+  const { message, history, routerHistory = history, purpose } = params;
 
   // Stage 1: classifier (Discord has no per-user data fetch to parallelize with).
-  const classifierResult = await classifyMessage(sanitizedCurrent, sanitizedFirst, sanitizedRecent);
+  const { turn, classifier: classifierResult } = await classifyTurn(message, routerHistory, purpose);
   const classifier = {
     classification: classifierResult.classification,
     routerSkipped: classifierResult.routerSkipped,
@@ -95,25 +91,18 @@ export async function platformChatCompletion(params: {
 
   // US-15 AC48: spam gets no reply on Discord, so no router or answer call either.
   if (classifierResult.classification === Classification.SPAM) {
-    return { silent: true, content: '', usage: classifierResult.usage, isFallback: false, routerResult: null, replaced: [], classifier };
+    return { silent: true, content: '', usage: classifierResult.usage, isFallback: false, turn, routerResult: null, replaced: [], classifier };
   }
 
-  // Stage 2: router fires only when the classifier didn't bypass it (ROUTE/ERROR → fire).
-  const routerResult: RouterResult | null = shouldFireRouter(classifierResult)
-    ? await routeQuery(sanitizedCurrent, sanitizedFirst, sanitizedRecent)
-    : null;
-
-  // US-50 AC14: an older post gives way to its topic masters unless the message gives its URL or handle.
-  const index = loadBlogIndex();
-  const routed = routerResult ? preferMasters(routerResult.handles, index, message) : { handles: [], replaced: [] };
-  const matched = loadMatchedArticlesFromHandles(routed.handles);
+  // Stage 2: the shared router stage (US-15 AC83): router, masters, content.
+  const { routerResult, replaced, matched } = await routeTurn(turn, classifierResult, message, purpose, (r) => reportRouterFailure(r, 'discord'));
   const blogArticles = matched?.content ?? null;
 
   // Discord is a doctor-family surface (Brad's community) → strict doctor posture.
-  const systemBlocks = buildSystemBlocks(DISCORD_PLATFORM_CONTEXT, { surfaceContext: DOCTOR_POSTURE, savedChat: savedChatBlock(DISCORD_SAVED_CHAT), blogArticles });
+  const systemBlocks = buildSystemBlocks(DISCORD_PLATFORM_CONTEXT, { surfaceContext: surfacePosture('doctor'), savedChat: savedChatBlock(DISCORD_SAVED_CHAT), blogArticles });
   const conversationMessages = buildConversationMessages(history, message);
   // No form here to apply an edit to, so no tools (US-15 AC19).
-  const completion = await getChatCompletion(systemBlocks, conversationMessages, false);
+  const completion = await getChatCompletion(systemBlocks, conversationMessages, false, undefined, { purpose });
 
   return {
     content: completion.content,
@@ -124,8 +113,9 @@ export async function platformChatCompletion(params: {
     stopReason: completion.stopReason,
     failureMode: completion.failureMode,
     errorDetail: completion.errorDetail,
+    turn,
     routerResult,
-    replaced: routed.replaced,
+    replaced,
     reduced: matched?.reduced,
     classifier,
   };

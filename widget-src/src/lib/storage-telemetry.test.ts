@@ -4,13 +4,15 @@ import { eventFiltersIntegration, linkedErrorsIntegration, type Client, type Eve
 import { webcrypto } from 'node:crypto';
 import { Blob as NodeBlob } from 'node:buffer';
 import { ConflictError, StorageError } from '@roadmap/health-core/adapter';
+import { DriveAdapter } from '@roadmap/health-core/drive-rest';
+import { ROADMAP_DOC } from '@roadmap/health-core/roadmap-doc';
 import { MemoryAdapter } from '@roadmap/health-core/memory-adapter';
 import { RoadmapStore } from '../storage/roadmap-store';
 import { LocalStorageAdapter } from '../storage';
-import { stopRoadmapLocalWrites } from '../storage/local-storage-adapter';
 import { Sentry, scrubEvent } from './sentry';
 import { EXPECTED_NETWORK_ERRORS, recordFailure, storageCauseClass, storageFailureClass } from './error-diagnostics';
 import { numberPaths } from '@roadmap/health-core/number-leak.test-helpers';
+import { uploadThrough } from '../testing/upload-save-kit';
 
 // US-09 AC6: provider errors and request breadcrumbs may contain document
 // titles or results. Inspect complete outgoing SDK envelopes, not just extras.
@@ -45,13 +47,13 @@ describe('cloud-storage telemetry boundary', () => {
   it('does not expose a rejected archive reference in console or Sentry', async () => {
     class FailingArchive extends MemoryAdapter {
       async writeDocument(): Promise<void> {
-        throw new StorageError(`Clinic letters/${marker} synthetic result.pdf`, undefined, new Error(marker), 503);
+        throw new StorageError(`Clinic letters/${marker} synthetic result.pdf`, undefined, new Error(marker), 503, undefined, 'may-have-landed');
       }
     }
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const store = await RoadmapStore.create(new FailingArchive());
     Sentry.addBreadcrumb({ category: 'fetch', data: { url: `https://storage.example/${marker}.pdf` } });
-    await store.bulkSaveDocuments([{
+    await uploadThrough(store, [{
       documentType: 'clinic_letter', title: marker, documentDate: '2026-01-01',
       contentMd: marker, metadata: {}, sourceFileName: `${marker}.pdf`,
       file: new NodeBlob(['synthetic pdf'], { type: 'application/pdf' }) as unknown as Blob,
@@ -87,12 +89,12 @@ describe('cloud-storage telemetry boundary', () => {
     });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const store = await RoadmapStore.create(new LocalStorageAdapter());
-    store.addMeasurement('ldl', 4.5, '2024-06-01T09:00:00.000Z');
+    store.addMeasurement('ldl', 4.5, '2024-06-01T09:00:00.000Z', store.shownErase);
     await expect(store.flush()).rejects.toThrow('still on this device');
     await Sentry.flush();
     const [, items] = envelopes[0] as [unknown, Array<[unknown, { tags: Record<string, string> }]>];
     expect(items[0][1].tags).toEqual({
-      area: 'cloud-sync', op: 'persist', backend: 'local', cause: 'QuotaExceededError', errorClass: 'StorageError', causeClass: 'DOMException',
+      area: 'cloud-sync', op: 'persist', backend: 'local', cause: 'QuotaExceededError', errorClass: 'StorageError', causeClass: 'DOMException', httpStatus: 'none',
     });
     expect(JSON.stringify(envelopes)).not.toContain(marker);
   });
@@ -103,18 +105,18 @@ describe('cloud-storage telemetry boundary', () => {
     }
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const store = await RoadmapStore.create(new DeadCloud());
-    store.addMeasurement('ldl', 4.5, '2024-06-01T09:00:00.000Z');
+    store.addMeasurement('ldl', 4.5, '2024-06-01T09:00:00.000Z', store.shownErase);
     await expect(store.flush()).rejects.toThrow('still on this device');
     await Sentry.flush();
     const [, items] = envelopes[0] as [unknown, Array<[unknown, { tags: Record<string, string> }]>];
-    expect(items[0][1].tags).toEqual({ area: 'cloud-sync', op: 'persist', backend: 'memory', errorClass: 'other', causeClass: 'none' });
+    expect(items[0][1].tags).toEqual({ area: 'cloud-sync', op: 'persist', backend: 'memory', errorClass: 'other', causeClass: 'none', httpStatus: 'none' });
   });
 
   it.each([
-    [new StorageError(marker, undefined, new DOMException(marker, 'SecurityError')), 'SecurityError'],
-    [new StorageError(marker, undefined, new TypeError(marker)), 'TypeError'],
-    [new StorageError(marker, undefined, new ReferenceError(marker)), 'ReferenceError'],
-    [new StorageError(marker, undefined, new Error(marker)), 'other'],
+    [new StorageError(marker, undefined, new DOMException(marker, 'SecurityError'), undefined, undefined, 'no-answer'), 'SecurityError'],
+    [new StorageError(marker, undefined, new TypeError(marker), undefined, undefined, 'no-answer'), 'TypeError'],
+    [new StorageError(marker, undefined, new ReferenceError(marker), undefined, undefined, 'no-answer'), 'ReferenceError'],
+    [new StorageError(marker, undefined, new Error(marker), undefined, undefined, 'no-answer'), 'other'],
     [new TypeError('Failed to fetch'), 'other'], // a bare transport error is not a storage class
     [marker, 'other'],
   ])('names the failure class from a closed list: %s → %s', (error, expected) => {
@@ -126,37 +128,37 @@ describe('cloud-storage telemetry boundary', () => {
   // class of error it was and what a StorageError wrapped, each from a
   // closed list, so a corrupt read, a conflict and an odd refusal read apart.
   it.each([
-    [new StorageError(marker, undefined, new SyntaxError(marker)), 'SyntaxError'],
-    [new StorageError(marker, undefined, new ConflictError(marker)), 'ConflictError'],
-    [new StorageError(marker), 'none'],
-    [new StorageError(marker, undefined, new DOMException(marker, 'NS_ERROR_FILE_CORRUPTED')), 'DOMException'],
-    [new StorageError(marker, undefined, new DOMException(marker, 'QuotaExceededError')), 'DOMException'],
-    [new StorageError(marker, undefined, new DOMException(marker, 'SyntaxError')), 'DOMException'], // not instanceof SyntaxError
-    [new StorageError(marker, undefined, new StorageError(marker)), 'StorageError'], // AC29: a failure after the write landed
-    [new StorageError(marker, undefined, new Error(marker)), 'Error'],
-    [new StorageError(marker, undefined, marker), 'other'],
-    [new StorageError(marker, undefined, { name: 'NS_ERROR_FILE_CORRUPTED', result: 0x8052000b }), 'other'], // Gecko's XPCOM Exception is not an Error
+    [new StorageError(marker, undefined, new SyntaxError(marker), undefined, undefined, 'no-answer'), 'SyntaxError'],
+    [new StorageError(marker, undefined, new ConflictError(marker), undefined, undefined, 'no-answer'), 'ConflictError'],
+    [new StorageError(marker, undefined, undefined, undefined, undefined, 'no-answer'), 'none'],
+    [new StorageError(marker, undefined, new DOMException(marker, 'NS_ERROR_FILE_CORRUPTED'), undefined, undefined, 'no-answer'), 'DOMException'],
+    [new StorageError(marker, undefined, new DOMException(marker, 'QuotaExceededError'), undefined, undefined, 'no-answer'), 'DOMException'],
+    [new StorageError(marker, undefined, new DOMException(marker, 'SyntaxError'), undefined, undefined, 'no-answer'), 'DOMException'], // not instanceof SyntaxError
+    [new StorageError(marker, undefined, new StorageError(marker, undefined, undefined, undefined, undefined, 'no-answer'), undefined, undefined, 'no-answer'), 'StorageError'], // AC29: a failure after the write landed
+    [new StorageError(marker, undefined, new Error(marker), undefined, undefined, 'no-answer'), 'Error'],
+    [new StorageError(marker, undefined, marker, undefined, undefined, 'no-answer'), 'other'],
+    [new StorageError(marker, undefined, { name: 'NS_ERROR_FILE_CORRUPTED', result: 0x8052000b }, undefined, undefined, 'no-answer'), 'other'], // Gecko's XPCOM Exception is not an Error
     [new SyntaxError(marker), 'none'], // only a StorageError's own cause is read
   ])('names the cause class from a closed list (US-09 AC28): %s → %s', (error, expected) => {
     expect(storageCauseClass(error)).toBe(expected);
   });
 
   it.each([
-    [new StorageError(marker, undefined, new SyntaxError(marker)), 'SyntaxError'],
-    [new StorageError(marker, undefined, new ConflictError(marker)), 'ConflictError'],
-    [new StorageError(marker), 'none'],
-    [new StorageError(marker, undefined, new RangeError(marker)), 'Error'],
+    [new StorageError(marker, undefined, new SyntaxError(marker), undefined, undefined, 'no-answer'), 'SyntaxError'],
+    [new StorageError(marker, undefined, new ConflictError(marker), undefined, undefined, 'no-answer'), 'ConflictError'],
+    [new StorageError(marker, undefined, undefined, undefined, undefined, 'no-answer'), 'none'],
+    [new StorageError(marker, undefined, new RangeError(marker), undefined, undefined, 'no-answer'), 'Error'],
   ])('tags a persist failure with its error and cause class, never its text (US-09 AC28): %s → %s', async (error, causeClass) => {
     class RefusingCloud extends MemoryAdapter {
       async write(): Promise<never> { throw error; }
     }
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const store = await RoadmapStore.create(new RefusingCloud());
-    store.addMeasurement('ldl', 4.5, '2024-06-01T09:00:00.000Z');
+    store.addMeasurement('ldl', 4.5, '2024-06-01T09:00:00.000Z', store.shownErase);
     await expect(store.flush()).rejects.toThrow('still on this device');
     await Sentry.flush();
     const [, items] = envelopes[0] as [unknown, Array<[unknown, { tags: Record<string, string> }]>];
-    expect(items[0][1].tags).toEqual({ area: 'cloud-sync', op: 'persist', backend: 'memory', errorClass: 'StorageError', causeClass });
+    expect(items[0][1].tags).toEqual({ area: 'cloud-sync', op: 'persist', backend: 'memory', errorClass: 'StorageError', causeClass, httpStatus: 'none' });
     expect(JSON.stringify(envelopes)).not.toContain(marker);
   });
 
@@ -173,17 +175,17 @@ describe('cloud-storage telemetry boundary', () => {
       localStorage.clear();
       vi.spyOn(console, 'warn').mockImplementation(() => {});
       const store = await RoadmapStore.create(new LocalStorageAdapter());
-      store.addMeasurement('weight', 82, '2024-06-01T09:00:00.000Z');
+      store.addMeasurement('weight', 82, '2024-06-01T09:00:00.000Z', store.shownErase);
       await store.flush();
       await arrange(store);
-      store.addMeasurement('ldl', 4.5, '2024-06-02T09:00:00.000Z');
+      store.addMeasurement('ldl', 4.5, '2024-06-02T09:00:00.000Z', store.shownErase);
       await expect(store.flush()).rejects.toThrow();
       await Sentry.flush();
       expect(envelopes).toHaveLength(1);
       const [, items] = envelopes[0] as [unknown, Array<[unknown, { tags: Record<string, string> }]>];
       return items[0][1].tags;
     }
-    const local = { area: 'cloud-sync', op: 'persist', backend: 'local', cause: 'other', errorClass: 'StorageError' };
+    const local = { area: 'cloud-sync', op: 'persist', backend: 'local', cause: 'other', errorClass: 'StorageError', httpStatus: 'none' };
 
     it('a corrupt file read before the write reads SyntaxError', async () => {
       expect(await persistTags(() => { localStorage.setItem(FILE_KEY, `{${marker}`); })).toEqual({ ...local, causeClass: 'SyntaxError' });
@@ -224,27 +226,88 @@ describe('cloud-storage telemetry boundary', () => {
       let armed = false;
       const writeSync = LocalStorageAdapter.prototype.writeSync;
       vi.spyOn(LocalStorageAdapter.prototype, 'writeSync').mockImplementation(function (this: LocalStorageAdapter, ...args) {
-        if (armed) throw new StorageError('Synthetic storage full');
+        if (armed) throw new StorageError('Synthetic storage full', undefined, undefined, undefined, undefined, 'refused');
         return writeSync.apply(this, args);
       });
       expect(await persistTags(() => { armed = true; })).toEqual({ ...local, causeClass: 'none' });
     });
 
-    // Last on purpose: the logout latch is page-lifetime module state with no
-    // reset, so no device-tier save in this file may run after it.
+    // The logout latch is page-lifetime module state with no reset, so this test
+    // latches its own module graph and the file's other device-tier saves stay open.
     it('A15: a device save after logout never reaches the write, sends no Cloud sync failed report, and still fails', async () => {
       localStorage.clear();
       vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.resetModules();
+      const { RoadmapStore } = await import('../storage/roadmap-store');
+      const { LocalStorageAdapter } = await import('../storage');
+      const { stopRoadmapLocalWrites } = await import('../storage/local-storage-adapter');
+      expect((await import('./sentry')).Sentry.getClient()).toBe(Sentry.getClient()); // its reports reach this file's transport
       const store = await RoadmapStore.create(new LocalStorageAdapter());
-      store.addMeasurement('weight', 82, '2024-06-01T09:00:00.000Z');
+      store.addMeasurement('weight', 82, '2024-06-01T09:00:00.000Z', store.shownErase);
       await store.flush();
       stopRoadmapLocalWrites();
       const writeSync = vi.spyOn(LocalStorageAdapter.prototype, 'writeSync');
-      store.addMeasurement('ldl', 4.5, '2024-06-02T09:00:00.000Z');
+      store.addMeasurement('ldl', 4.5, '2024-06-02T09:00:00.000Z', store.shownErase);
       await expect(store.flush()).rejects.toThrow();
       expect(writeSync).not.toHaveBeenCalled(); // the page is closed: the save stops before the write (US-09 AC2c)
       await Sentry.flush();
       expect(envelopes).toHaveLength(0);
+    });
+  });
+
+  // US-09 AC66 (Sentry JAVASCRIPT-REMIX-77, 2026-11-27): Drive persist failures
+  // arrived as errorClass=StorageError causeClass=StorageError with no status,
+  // so a 403, a 5xx and no answer read alike. As Drive really fails: the real
+  // DriveAdapter, its record write's own wrap, SyncManager, the web host's capture.
+  describe('a Google Drive record save, end to end (US-09 AC66)', () => {
+    type Fail = number | 'drop';
+    function driveFailing(step: 'update' | 'verify', failure: Fail) {
+      // A record already on Drive, so the save is the update PATCH.
+      let json = JSON.stringify(ROADMAP_DOC.migrate(null, { deviceId: 'laptop', now: '2024-06-01T08:00:00.000Z' }));
+      let uploaded = false;
+      let armed = false;
+      const answer = (): Response => {
+        if (failure === 'drop') throw new TypeError('terminated');
+        return new Response(`{"error":{"message":"${marker}"}}`, { status: failure });
+      };
+      vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init: RequestInit = {}) => {
+        const url = String(input);
+        if (url.includes('/upload/')) {
+          if (armed && step === 'update') return answer();
+          json = String(init.body);
+          uploaded = true;
+          return Response.json({ id: 'r1', version: '4' });
+        }
+        if (url.includes('mimeType')) return Response.json({ files: [{ id: 'folder1', name: 'Health Roadmap' }] });
+        if (url.includes('/files?q=')) return Response.json({ files: [{ id: 'r1', createdTime: '2026-01-01T00:00:00.000Z' }] });
+        if (url.includes('fields=version')) return Response.json({ version: uploaded ? '4' : '3' });
+        if (url.includes('alt=media')) return armed && uploaded && step === 'verify' ? answer() : new Response(json);
+        throw new Error(`unexpected request ${url}`);
+      }));
+      return { arm: () => { armed = true; uploaded = false; } };
+    }
+
+    it.each([
+      ['403', 'a 403 answer to the update PATCH', 'update', 403],
+      ['5xx', 'a 503 answer to the update PATCH', 'update', 503],
+      ['5xx', 'a 503 on the read-back after the PATCH', 'verify', 503],
+      ['429', 'a 429 answer to the update PATCH', 'update', 429],
+      ['none', 'a PATCH that got no answer', 'update', 'drop'],
+    ] as const)('tags httpStatus=%s for %s', async (httpStatus, _label, step, failure) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const drive = driveFailing(step, failure);
+      const store = await RoadmapStore.create(new DriveAdapter('test-token-good'));
+      store.addMeasurement('weight', 82, '2024-06-01T09:00:00.000Z', store.shownErase);
+      await store.flush();
+      drive.arm();
+      store.addMeasurement('ldl', 4.5, '2024-06-02T09:00:00.000Z', store.shownErase);
+      await expect(store.flush()).rejects.toThrow();
+      await Sentry.flush();
+      expect(envelopes).toHaveLength(1);
+      const [, items] = envelopes[0] as [unknown, Array<[unknown, { tags: Record<string, string> }]>];
+      // What left the browser, after the real scrub (beforeSend).
+      expect(items[0][1].tags).toEqual({ area: 'cloud-sync', op: 'persist', backend: 'google-drive', errorClass: 'StorageError', causeClass: 'StorageError', httpStatus });
+      expect(JSON.stringify(envelopes)).not.toContain(marker);
     });
   });
 

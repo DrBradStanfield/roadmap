@@ -9,7 +9,7 @@ import { groupLabValues, type LabRowsIcon, type LabValueGroup } from '@roadmap/h
 import { countLabValuePoints, labGroupMatrix } from '../lib/lab-rows';
 import { AddLabTest } from './AddLabTest';
 import { UnitChip } from './UnitChip';
-import { BatchDateCell, ValueCell, useLiveRegion } from './BloodTestTimeline';
+import { BatchDateCell, ValueCell, useLiveRegion } from './MatrixSavedCells';
 import type { MoveHeaders } from './MoveTestPanel';
 import { useScrollToRightOnMount } from '../lib/useScrollToRightOnMount';
 import { trackProductEvent } from '../lib/server-api';
@@ -199,7 +199,7 @@ export function AdditionalLabRows({ labValues, coreValues, onAdded, onCorrect, m
 
   return (
     <div className="alr-wrap">
-      <div className="alr-title">Additional lab results</div>
+      <div className="alr-title">Additional blood tests</div>
       {groups.map(g => (
         <LabGroupSection key={g.id} group={g} expanded={expandedIds.has(g.id)} onToggle={() => toggle(g.id)} onCorrect={onCorrect} move={move}/>
       ))}

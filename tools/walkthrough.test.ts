@@ -53,7 +53,7 @@ describe('US-33 AC1/AC2 — the guide runs as written', () => {
     const text = guideRun(`npx tsx tools/get-plan.ts ${GUIDE_PATH}`, record, html);
     expect(text.code).toBe(0);
     expect(text.stdout).toContain('YOUR HEALTH PLAN');
-    expect(text.stdout).toContain('LDL Cholesterol');
+    expect(text.stdout).toContain('LDL cholesterol');
 
     const json = guideRun(`npx tsx tools/get-plan.ts ${GUIDE_PATH} --json`, record, html);
     expect(json.code).toBe(0);

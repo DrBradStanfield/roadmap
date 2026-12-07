@@ -33,7 +33,7 @@ enum DayText {
         date(day)?.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt)) ?? day
     }
 
-    /// "Oct 2026" from YYYY-MM-DD, a My data row's date as the web's rows print it (US-62 AC8);
+    /// "Oct 2026" from YYYY-MM-DD, a My health row's date as the web's rows print it (US-62 AC8);
     /// the text as given if it is not a day.
     static func monthYear(_ day: String) -> String {
         date(day)?.formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).year()) ?? day
@@ -106,6 +106,9 @@ enum DayText {
 
     /// Birth years a picker offers, newest first.
     static func birthYears(now: Date) -> [Int] {
-        Array((1900...gregorian.component(.year, from: now)).reversed())
+        Array((earliestBirthYear...gregorian.component(.year, from: now)).reversed())
     }
+
+    /// health-core's BIRTH_YEAR_MIN, copied; pinned by SharedConstantsTableTests (US-25 AC42).
+    static let earliestBirthYear = 1900
 }

@@ -7,7 +7,7 @@
  * `renderJson` is the agent-facing shape, and both surfaces return it.
  */
 import { currentValueRows, isActive, isCoreRow } from './blood-tests';
-import { ageOnDay, calculateEGFR, calculateHealthResults, isKnownMinorOnDay, knownMinorOf, missingPlanInputs } from './calculations';
+import { isKnownMinorOnDay, missingPlanInputs } from './calculations';
 import { fileProfileToApi, fileScreeningRows } from './file-inputs';
 import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from './lab-catalog';
 import {
@@ -17,29 +17,28 @@ import {
   measurementsToInputs,
   medicationsToInputs,
   screeningsToInputs,
-  withPsaMeasurement,
   type ApiMeasurement,
 } from './mappings';
-import { compareReadings, latestActivePerMetric, planPsa } from './measurement-history';
+import { latestActivePerMetric } from './measurement-history';
+import { planCurrentRows } from './day-readings';
 import { cmpStr, dayOf, localDay } from './merge';
+import { planFromInputs } from './plan-from-inputs';
+import type { PlanBasis } from './plan-basis';
 import { refLineFor } from './reference-hints';
 import { computeReminderSchedule, type ReminderScheduleItem } from './reminder-schedule';
+import { REPO_URL, SCHEMA_URL } from './repo-links';
 import { BASE_SCHEMA_VERSION, type FileLabValue, type RoadmapFile } from './roadmap-file';
 import {
   LIMIT_NOT_GRADED, comparatorOf, egfrAsPrinted, formatValue, limitOf, limitSIText, withComparator, withoutLimit, withRowValue,
   type Comparator, type InputLimit, type LimitField,
 } from './lab-limits';
-import type { CreatinineDay, HealthInputs, HealthResults, MedicationInputs, ScreeningInputs, SuggestionInputs } from './types';
-import {
-  UNIT_DEFS, formatGradedReading, formatGradedValue, getDisplayLabel, unitSystemOf, waistToHeightRatio, type MetricType, type UnitSystem,
-} from './units';
-import { getValidationErrors, PRESSURE_ORDER, sanitizeInputs, validateHealthInputs } from './validation';
+import type { CreatinineDay, HealthInputs, HealthResults, MedicationInputs, ScreeningInputs } from './types';
+import { UNIT_DEFS, unitSystemOf, type MetricType, type UnitSystem } from './units';
+import { formatGradedReading, formatGradedValue, getDisplayLabel } from './units-display';
+import { getValidationErrors, sanitizeInputs } from './validation';
 
-/** This project, named once. Every URL that points at the code derives from it. */
-export const REPO_SLUG = 'DrBradStanfield/roadmap';
-
-/** Where an assistant reads the code, and where report_feedback files an issue. */
-export const REPO_URL = `https://github.com/${REPO_SLUG}`;
+// The strip every plan caller shares lives beside the plan from inputs; its importers read it here too.
+export { planInputsFrom } from './plan-from-inputs';
 
 /**
  * Whether the repository is public, so agent-facing text may link to it.
@@ -50,9 +49,6 @@ export const REPO_URL = `https://github.com/${REPO_SLUG}`;
  * meet as a 404 (US-32 AC39). Both settings are tested.
  */
 export const REPO_PUBLIC = true;
-
-export const SCHEMA_URL =
-  `https://raw.githubusercontent.com/${REPO_SLUG}/main/docs/health-roadmap-file.schema.json`;
 
 /**
  * What a model presenting this plan must not do: sand the hedging off a
@@ -118,15 +114,15 @@ export interface PlanInputs {
 
 /**
  * File → inputs, exactly as the widget derives them: the newest active row per
- * metric (US-07 AC4) mapped through `measurementsToInputs` over the file's
- * profile, medications and screenings converted by health-core. Per-field
- * display-unit overrides are deliberately absent — those live in the browser's
- * localStorage, never in the record, so the CLI renders in `profile.unitSystem`.
+ * metric (US-07 AC4), blood pressure the newest complete reading (AC30),
+ * mapped through `measurementsToInputs` over the file's profile, medications
+ * and screenings converted by health-core. Per-field display-unit overrides
+ * are deliberately absent — those live in the browser's localStorage, never in the record, so the CLI renders in `profile.unitSystem`.
  */
 export function derivePlanInputs(file: RoadmapFile, now = new Date()): PlanInputs {
   // Vitals from `measurements`, blood tests from their core rows (US-66 AC7).
   const active = currentValueRows(file) as ApiMeasurement[];
-  const currentRows = latestActivePerMetric(active);
+  const currentRows = planCurrentRows(active);
   const creatinine = currentRows.find((r) => r.metricType === 'creatinine');
   return {
     inputs: withLabEgfr(
@@ -162,67 +158,8 @@ export function labEgfrOf(labValues: readonly LabRowLike[]): LabEgfr | null {
 }
 
 /** A lab's creatinine eGFR the plan reads: in the catalogue's unit and the schema's range. */
-function isLabEgfrRow(l: LabRowLike): boolean {
+export function isLabEgfrRow(l: LabRowLike): boolean {
   return labSlotKey(l.metricName) === 'egfr' && l.unit === resolveLabCatalogEntry(l.metricName)?.unit && 'labEgfr' in sanitizeInputs({ labEgfr: l.value });
-}
-
-/** One day of the eGFR history: the lab's printed number, or ours from that day's creatinine. */
-export interface EgfrPoint { id: string; day: string; value: number; source: 'lab' | 'calculated' }
-
-/**
- * Every day's eGFR, newest first (US-73 AC7, US-07 AC7 and AC8). A day's lab
- * eGFR (labEgfrOf's rows) wins it, as withLabEgfr lets it win the plan's day.
- * Else the core creatinine's (never a kept-apart row, which may be urine,
- * US-12 AC11), calculated as the plan does, with the age on that day: only
- * with a sex and a birth year, and never by the plan's minor gate: a known
- * minor today (`now`) or on the creatinine's day, over the birth info the plan
- * keeps. A value printed as a limit gives no point (US-12 AC20); a lab limit
- * holds its day, so no number is worked out under it. A row with no status is
- * active (US-65 AC1).
- */
-export function egfrSeries(file: Pick<RoadmapFile, 'measurements' | 'labValues' | 'profile'>, now = new Date()): EgfrPoint[] {
-  const days = new Map<string, EgfrPoint | null>();
-  for (const l of file.labValues) {
-    const day = dayOf(l.recordedAt);
-    if (!isActive(l) || isCoreRow(l) || !isLabEgfrRow(l) || days.has(day)) continue;
-    days.set(day, comparatorOf(l).comparator ? null : { id: l.id, day, value: Math.round(l.value), source: 'lab' });
-  }
-  const { sex, birthYear, birthMonth } = sanitizeInputs({
-    sex: file.profile.sex ?? undefined, birthYear: file.profile.birthYear ?? undefined, birthMonth: file.profile.birthMonth ?? undefined,
-  });
-  const minorToday = knownMinorOf({ birthYear, birthMonth }, now);
-  for (const row of currentValueRows(file)) {
-    const day = dayOf(row.recordedAt);
-    if (row.metricType !== 'creatinine' || days.has(day)) continue;
-    const { creatinine } = sanitizeInputs({ creatinine: row.value });
-    // calculateHealthResults's gate exactly (US-07 AC7).
-    const adult = birthYear !== undefined && !minorToday && !isKnownMinorOnDay(birthYear, birthMonth, day);
-    days.set(day, !comparatorOf(row).comparator && creatinine !== undefined && sex && adult
-      ? { id: row.id, day, value: Math.round(calculateEGFR(creatinine, ageOnDay(birthYear, birthMonth, day), sex)), source: 'calculated' }
-      : null);
-  }
-  return [...days.values()].filter((p): p is EgfrPoint => p !== null).sort((a, b) => b.day.localeCompare(a.day));
-}
-
-/** One day of the waist-to-height history. */
-export interface WhtrPoint { id: string; day: string; ratio: number }
-
-/**
- * Every day's waist over the CURRENT height (the record holds one), to two
- * places, newest first (US-73 AC7): past ratios move if the height is edited.
- * The day's newest active waist decides it; one printed as a limit holds its
- * day with no ratio, as a lab eGFR limit does (US-12 AC20). None without a height.
- */
-export function whtrSeries(file: Pick<RoadmapFile, 'measurements' | 'labValues' | 'profile'>): WhtrPoint[] {
-  const height = file.profile.heightCm;
-  if (typeof height !== 'number' || height <= 0) return [];
-  const days = new Map<string, WhtrPoint | null>();
-  const waists = currentValueRows(file).filter((m) => m.metricType === 'waist').sort((a, b) => compareReadings(b, a));
-  for (const waist of waists) {
-    const day = dayOf(waist.recordedAt);
-    if (!days.has(day)) days.set(day, comparatorOf(waist).comparator ? null : { id: waist.id, day, ratio: waistToHeightRatio(waist.value, height) });
-  }
-  return [...days.values()].filter((p): p is WhtrPoint => p !== null);
 }
 
 /** A lab eGFR candidate from its printed number, day and code: a limit graded by
@@ -320,63 +257,45 @@ export interface Plan extends PlanInputs {
 export const PRESSURE_EXCLUDED = 'the top number is not above the bottom one, so the plan ignores this day’s blood pressure';
 
 /**
- * What the plan computes from (US-07 AC11): the inputs with every field
- * validation refused left out, so the rest still plans. A pair left out as
- * swapped is marked `pressureOrder`, which turns the blood pressure prompt
- * into "check your reading". Null when the height itself is refused: no plan.
- * The plan, the web form and the iPhone all strip through this one rule.
- */
-export function planInputsFrom(inputs: Partial<HealthInputs>, validation: ReturnType<typeof validateHealthInputs>): SuggestionInputs | null {
-  const issues = validation.errors?.issues ?? [];
-  const invalid = new Set(issues.map((i) => String(i.path[0])));
-  if (invalid.has('heightCm')) return null;
-  const stripped: Record<string, unknown> = { ...inputs };
-  let limits = inputs.limits;
-  // A field left out goes with its limit (US-12 AC20): an inverted pressure printed as a limit too.
-  for (const field of invalid) { stripped[field] = undefined; limits = withoutLimit(limits, field).limits; }
-  if (limits) stripped.limits = limits; else delete stripped.limits;
-  if (issues.some((i) => i.message === PRESSURE_ORDER)) stripped.pressureOrder = true;
-  return stripped as unknown as SuggestionInputs;
-}
-
-/**
  * The whole plan. Invalid fields are stripped before calculating (the widget
  * does the same), so one bad number costs its own suggestion, not the report.
  * `unitOverrides`: per-metric display units, the web's per-field toggles (US-05), so a
  * target reads in the unit the person chose for that test; absent, `unitSystem` throughout.
+ * From inputs on, the web page's own steps (planFromInputs, US-30 AC10).
  */
 export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): Plan {
-  const derived = derivePlanInputs(file, now);
-  const day = (metric: string) => {
-    const row = derived.currentRows.find((r) => r.metricType === metric);
-    return row ? dayOf(row.recordedAt) : null;
-  };
+  return planAndBasis(file, now, unitOverrides).plan;
+}
 
-  const validation = validateHealthInputs(derived.inputs, { systolicBp: day('systolic_bp'), diastolicBp: day('diastolic_bp') }, now);
-  // Sex is not required (US-07 AC8): a bad one is stripped like any field, and `needsSex` says what it costs.
-  const planInputs = planInputsFrom(derived.inputs, validation);
-  if (!planInputs) {
+/** computePlan's plan, and the basis the form reads that its planFromInputs computed (US-30 AC11): the iPhone
+ *  engine's questions read it, so it is not computed twice. The basis stays out of the Plan, whose JSON is the bridge's. */
+export function planAndBasis(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): { plan: Plan; basis: PlanBasis } {
+  const derived = derivePlanInputs(file, now);
+  // `needsSex` says what a missing sex costs. US-06 AC14: the prostate cards read the newest usable saved PSA; `screenings` stays the record's answers.
+  const plan = planFromInputs({
+    inputs: derived.inputs, unitSystem: derived.unitSystem, medications: derived.medications, screenings: derived.screenings,
+    psaRows: currentValueRows(file) as ApiMeasurement[], unitOverrides, now,
+  });
+  const { validation } = plan;
+  if (!plan.kept) {
     throw new PlanError(
       `This record has no usable height (${getValidationErrors(validation.errors!).heightCm})`,
       'The plan needs it. Ask the user for their height and set it on the record — with `update_profile` if you ' +
         'have it, otherwise in the app — then run this again.',
     );
   }
-  const { pressureOrder, ...inputs } = planInputs;
-  return {
+  const { pressureOrder, ...inputs } = plan.kept;
+  return { basis: plan.basis, plan: {
     ...derived,
     inputs,
     excluded: [...new Set(validation.errors?.issues.map((i) => String(i.path[0])) ?? [])],
     ...(pressureOrder ? { pressureOrder } : {}),
     generatedAt: now.toISOString(),
     today: localDay(now),
-    // US-06 AC14: the prostate cards read the newest usable saved PSA; `screenings` above stays the record's answers.
-    results: calculateHealthResults(planInputs, derived.unitSystem, derived.medications,
-      withPsaMeasurement(derived.screenings, planPsa(currentValueRows(file) as ApiMeasurement[], now, derived.screenings)),
-      unitOverrides, now),
+    results: plan.results,
     due: computeReminderSchedule(file, now),
     labs: derivePlanLabs(file),
-  };
+  } };
 }
 
 // ---------------------------------------------------------------------------

@@ -1,8 +1,9 @@
 /**
  * US-72: what a Health Records lab record says, read from the provider's FHIR JSON
  * (DSTU2 or R4) before health-records-import decides what lands. A record is a
- * top-level Observation, or a DiagnosticReport whose results are contained
- * Observations (AC15); each comes out as an identity and the Observation fields
+ * top-level Observation (one HealthKit took out of a panel included, AC17), or a
+ * DiagnosticReport whose results are contained Observations (AC15); each comes out
+ * as an identity and the Observation fields
  * the import reads, or null when it is not one this reads.
  */
 import * as z from './zod';
@@ -12,25 +13,31 @@ import type { ClinicalRecordInput } from './health-records-import';
 const FHIR_VERSIONS = /^(1\.0|4\.0)\.\d+$/;
 /** FHIR's id type: no `#`, so the first `#` in an `externalId` ends the identity. */
 const FHIR_ID = /^[A-Za-z0-9\-.]{1,64}$/;
+/**
+ * The id HealthKit gives a result it took out of a lab's panel (AC17): Apple hands each
+ * contained Observation over as its own record, its id `DiagnosticReport/<report id>#<result id>`,
+ * both parts FHIR ids. Seen on a US Labcorp account, 2026-11-13.
+ */
+const FROM_PANEL = /^DiagnosticReport\/([A-Za-z0-9\-.]{1,64})#([A-Za-z0-9\-.]{1,64})$/;
 /** A provider's JSON is external text: bounded before it is parsed. */
 const MAX_JSON = 1_000_000;
 
 const input = z.object({
-  sourceId: z.string().min(1).max(512).refine((s) => !s.includes('#')),
+  sourceId: z.string().check(z.minLength(1), z.maxLength(512), z.refine((s) => !s.includes('#'))),
   // A US lab can file a panel as one DiagnosticReport whose results are contained Observations.
   resourceType: z.enum(['Observation', 'DiagnosticReport']),
-  fhirVersion: z.string().regex(FHIR_VERSIONS),
-  json: z.string().max(MAX_JSON),
+  fhirVersion: z.string().check(z.regex(FHIR_VERSIONS)),
+  json: z.string().check(z.maxLength(MAX_JSON)),
 });
 
 /** The parts of a Quantity this reads; DSTU2 and R4 spell it the same way. */
 export const quantity = z.object({
-  value: z.number().finite().optional(),
-  unit: z.string().max(100).optional(),
-  code: z.string().max(100).optional(),
-  system: z.string().max(500).optional(),
+  value: z.optional(z.number()),
+  unit: z.optional(z.string().check(z.maxLength(100))),
+  code: z.optional(z.string().check(z.maxLength(100))),
+  system: z.optional(z.string().check(z.maxLength(500))),
   // DSTU2: < <= >= >. R4 adds 'ad' (sufficient to achieve), which is no bound.
-  comparator: z.string().max(4).optional(),
+  comparator: z.optional(z.string().check(z.maxLength(4))),
 });
 
 /**
@@ -40,22 +47,28 @@ export const quantity = z.object({
  * not listed is dropped; a reference range in a shape this cannot read is
  * dropped too, never the result.
  */
-const meta = z.object({ versionId: z.string().max(64).optional(), lastUpdated: z.string().max(64).optional() });
+const meta = z.object({ versionId: z.optional(z.string().check(z.maxLength(64))), lastUpdated: z.optional(z.string().check(z.maxLength(64))) });
+/** A date that is there but cannot be read is kept as '' (AC18): present, so the date chosen
+ *  before it is still the one judged, and unreadable, so the result is undated, never re-dated.
+ *  JSON null is absent, not malformed: the next date is used. */
+const absentIfNull = <T extends z.ZodMiniType>(schema: T) =>
+  z.pipe(z.transform<unknown, unknown>((v) => v ?? undefined), z.optional(schema));
+const date = absentIfNull(z.catch(z.string().check(z.maxLength(64)), ''));
 // effective[x] as a period: its start is the draw (the collection began then).
-const period = z.object({ start: z.string().max(64).optional() });
+const period = absentIfNull(z.catch(z.object({ start: date }), { start: '' }));
 
 const observation = z.object({
   resourceType: z.literal('Observation'),
-  id: z.string().regex(FHIR_ID),
-  meta: meta.optional().catch(undefined),
-  status: z.string().max(32),
-  code: z.object({ coding: z.array(z.object({ system: z.string().optional(), code: z.string().optional() })).optional() }),
-  valueQuantity: quantity.optional(),
-  effectiveDateTime: z.string().max(64).optional(),
-  effectivePeriod: period.optional().catch(undefined),
+  id: z.string().check(z.regex(FHIR_ID)),
+  meta: z.catch(z.optional(meta), undefined),
+  status: z.string().check(z.maxLength(32)),
+  code: z.object({ coding: z.optional(z.array(z.object({ system: z.optional(z.string()), code: z.optional(z.string()) }))) }),
+  valueQuantity: z.optional(quantity),
+  effectiveDateTime: date,
+  effectivePeriod: period,
   // The release, close to the draw: Apple's sample DSTU2 results carry only this (AC3).
-  issued: z.string().max(64).optional(),
-  referenceRange: z.array(z.object({ low: quantity.optional(), high: quantity.optional() })).optional().catch(undefined),
+  issued: date,
+  referenceRange: z.catch(z.optional(z.array(z.object({ low: z.optional(quantity), high: z.optional(quantity) }))), undefined),
 });
 export type Observation = z.infer<typeof observation>;
 
@@ -67,16 +80,16 @@ export type Observation = z.infer<typeof observation>;
  */
 const report = z.object({
   resourceType: z.literal('DiagnosticReport'),
-  id: z.string().regex(FHIR_ID),
-  // Strict, no `.catch`: a result takes these from its report, so a malformed one dropped
-  // would date it by the report's release or lose its version. The whole report is not read.
-  meta: meta.optional(),
-  status: z.string().max(32),
-  effectiveDateTime: z.string().max(64).optional(),
-  effectivePeriod: period.optional(),
-  issued: z.string().max(64).optional(),
-  contained: z.array(z.unknown()).max(10_000).optional().catch(undefined),
-  result: z.array(z.object({ reference: z.string().max(200).optional() }).catch({})).max(10_000).optional().catch(undefined),
+  id: z.string().check(z.regex(FHIR_ID)),
+  // Strict, no `.catch`: a result takes its version from its report, so a malformed one dropped
+  // would lose it. The whole report is not read. A bad date is kept as '' (`date`, AC18).
+  meta: z.optional(meta),
+  status: z.string().check(z.maxLength(32)),
+  effectiveDateTime: date,
+  effectivePeriod: period,
+  issued: date,
+  contained: z.catch(z.optional(z.array(z.unknown()).check(z.maxLength(10_000))), undefined),
+  result: z.catch(z.optional(z.array(z.catch(z.object({ reference: z.optional(z.string().check(z.maxLength(200))) }), {})).check(z.maxLength(10_000))), undefined),
 });
 type Report = z.infer<typeof report>;
 
@@ -104,7 +117,7 @@ function asReported(obs: Observation, rep: Report): Observation {
 /** A result with no draw of its own (AC3) takes the report's draw, and the report's
  *  release when it has none of its own either; a result with its own draw keeps its day. */
 function reportDay(obs: Observation, rep: Report): Partial<Observation> {
-  if (obs.effectiveDateTime ?? obs.effectivePeriod?.start) return {};
+  if ((obs.effectiveDateTime ?? obs.effectivePeriod?.start) !== undefined) return {};
   return { effectiveDateTime: rep.effectiveDateTime, effectivePeriod: rep.effectivePeriod, issued: obs.issued ?? rep.issued };
 }
 
@@ -146,6 +159,16 @@ export function recordResults(raw: ClinicalRecordInput): Array<{ identity: strin
   try { json = JSON.parse(record.data.json); } catch { return [unread]; }
   const { sourceId, resourceType } = record.data;
   if (resourceType === 'DiagnosticReport') return reportResults(sourceId, json);
-  const obs = observation.safeParse(json);
-  return obs.success ? [{ identity: `${sourceId}|Observation|${obs.data.id}`, obs: obs.data }] : [unread];
+  return [observationResult(sourceId, json)];
+}
+
+/** A top-level Observation. One Apple took out of a panel (`FROM_PANEL`) is read under its
+ *  result id and keeps AC15's identity for that result, so it is one result however it arrives. */
+function observationResult(sourceId: string, json: unknown): { identity: string; obs: Observation } | { identity: null; obs: null } {
+  const id = (json as { id?: unknown } | null)?.id;
+  const split = typeof id === 'string' ? FROM_PANEL.exec(id) : null;
+  const obs = observation.safeParse(split ? { ...(json as object), id: split[2] } : json);
+  if (!obs.success) return { identity: null, obs: null };
+  const identity = split ? `${sourceId}|DiagnosticReport|${split[1]}|${split[2]}` : `${sourceId}|Observation|${obs.data.id}`;
+  return { identity, obs: obs.data };
 }

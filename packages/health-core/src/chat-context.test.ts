@@ -12,7 +12,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { buildChatContextJson, chatContextOf, NO_SEX_CHAT_RULE } from './chat-context';
 import { NEEDS_SEX, withLabEgfr } from './plan';
 import { calculateHealthResults } from './calculations';
-import { medicationsToInputs, METRIC_TO_FIELD } from './mappings';
+import { medicationsToInputs, METRIC_TO_FIELD, screeningsToInputs } from './mappings';
 import { HISTORY_CAP_PER_METRIC } from './measurement-history';
 import type { HealthInputs } from './types';
 import type { ApiMedication, ApiScreening } from './mappings';
@@ -124,7 +124,9 @@ describe('US-15 AC11: nothing reaches the prompt unless it is allowlisted or bou
     const { json, context } = contextFor([], [
       scr('colorectal_last_date', INJECTION),
       scr('breast_last_date', '2025-03'),
-      scr('lung_pack_years', '9999'),
+      // Out of the range the plan checks (pack-years over 200 counts in both: AC90).
+      scr('colorectal_followup_interval_years', '11'),
+      scr('lung_pack_years', INJECTION),
       scr('prostate_psa_value', '1.2abc'),
       scr('dexa_result', INJECTION),
       scr('free_text', INJECTION),
@@ -190,6 +192,36 @@ describe('US-15 AC11: nothing reaches the prompt unless it is allowlisted or bou
     expect(contextFor([], [scr('lung_pack_years', '1e1')]).context.screenings).toEqual({});
   });
 
+  // H87: the plan counts a pack-years answer over the form's 200 (from an assistant or an older
+  // file); the chat's copy dropped it, so the chat's plan had no lung card the plan showed.
+  it('US-15 AC90: the chat counts a pack-years answer over 200 as the plan does', () => {
+    const rows = [scr('lung_smoking_history', 'current_smoker'), scr('lung_pack_years', '250')];
+    expect(screeningsToInputs(rows).lungPackYears).toBe(250);
+    const { context } = contextFor([], rows);
+    expect(context.screenings).toEqual({ lungSmokingHistory: 'current_smoker', lungPackYears: 250 });
+    const lung = ids(context).filter(id => id.startsWith('screening-lung'));
+    expect(lung).toEqual(ids(contextFor([], [rows[0], scr('lung_pack_years', '30')]).context).filter(id => id.startsWith('screening-lung')));
+    expect(lung).not.toEqual([]);
+  });
+
+  it('US-15 AC90: a pack-years answer too large to be a finite number counts in neither the plan nor the chat', () => {
+    const huge = '1' + ',000'.repeat(103);
+    for (const value of [huge, `-${huge}`]) {
+      const rows = [scr('lung_smoking_history', 'current_smoker'), scr('lung_pack_years', value)];
+      expect(screeningsToInputs(rows).lungPackYears).toBeUndefined();
+      const { json, context } = contextFor([], rows);
+      expect(context.screenings).toEqual({ lungSmokingHistory: 'current_smoker' });
+      expect(ids(context).filter(id => id.startsWith('screening-lung'))).toEqual([]);
+      expect(json).not.toContain('Infinity');
+    }
+  });
+
+  it('US-15 AC90: an unreadable screening number is still left out, as the plan leaves it out', () => {
+    const rows = [scr('lung_pack_years', '-5x'), scr('prostate_psa_value', '20000'), scr('colorectal_followup_interval_years', '11')];
+    expect(contextFor([], rows).context.screenings).toEqual({});
+    expect(JSON.parse(JSON.stringify(screeningsToInputs(rows)))).toEqual({});
+  });
+
   it('US-15 AC11: drops history under a metric not on the list, and points out of range', () => {
     const { json, context } = contextFor([], [], {
       measurementHistory: {
@@ -212,7 +244,7 @@ describe('US-15 AC11: nothing reaches the prompt unless it is allowlisted or bou
   it('US-15 AC11: only allowlisted keys reach the prompt, at the top level too', () => {
     const { context } = contextFor([], [], { notes: INJECTION, unitSystem: INJECTION });
     expect(Object.keys(context).sort()).toEqual(
-      ['currentSuggestions', 'derivedValues', 'latestValues', 'medications', 'missingInputs', 'profile', 'screenings', 'units', 'uploadedDocuments'],
+      ['currentSuggestions', 'derivedValues', 'latestValues', 'medications', 'missingInputs', 'profile', 'screenings', 'units'],
     );
     expect(context.profile.unitSystem).toBe('si');
   });
@@ -280,8 +312,9 @@ describe('US-07 AC6: the chat context marks a known minor', () => {
   it('US-07 AC6, US-15 AC36: an adult or an unknown age with no height gets the no-plan context, not the minor one', () => {
     expect(contextWithout({ ...MINOR, birthYear: 1970, heightCm: undefined }).profile).not.toHaveProperty('knownMinor');
     expect(contextWithout({ ...MINOR, birthYear: undefined, heightCm: undefined }).profile).not.toHaveProperty('knownMinor');
-    // A birth year outside the plan's bounds is no age, as knownMinorOf reads it.
-    expect(contextWithout({ ...MINOR, birthYear: new Date().getFullYear() + 1, heightCm: undefined }).profile).not.toHaveProperty('knownMinor');
+    // A birth year outside the plan's bounds is no age, as knownMinorOf reads it. Two years on: the cap is the
+    // year at UTC+14, so next year is in bounds from 10:00Z on 31 December.
+    expect(contextWithout({ ...MINOR, birthYear: new Date().getFullYear() + 2, heightCm: undefined }).profile).not.toHaveProperty('knownMinor');
   });
 });
 
@@ -323,7 +356,7 @@ describe('US-15 AC36: no plan still sends what is saved', () => {
   it('US-15 AC36: no plan, so no cards and no derived values (no verdicts for the model to report)', () => {
     const context = build(SAVED);
     expect(Object.keys(context).sort()).toEqual(
-      ['latestValues', 'measurementHistory', 'medications', 'missingInputs', 'profile', 'screenings', 'units', 'uploadedDocuments'],
+      ['latestValues', 'measurementHistory', 'medications', 'missingInputs', 'profile', 'screenings', 'units'],
     );
   });
 
@@ -606,7 +639,7 @@ describe('US-15 AC31: the context carries the plan\'s own verdicts', () => {
     const context = build(INPUTS);
     const widget = calculateHealthResults(INPUTS as HealthInputs, 'si', medicationsToInputs([]), {}).suggestions;
     expect(context.currentSuggestions).toEqual(widget.map(s => ({ id: s.id, category: s.category, priority: s.priority, title: s.title, description: s.description })));
-    expect(context.currentSuggestions.find((s: { id: string }) => s.id === 'bp-stage1').description).toMatch(/136\/86 mmHg indicates stage 1 hypertension/);
+    expect(context.currentSuggestions.find((s: { id: string }) => s.id === 'bp-stage1').description).toMatch(/136\/86 mmHg is in the range the ACC\/AHA guideline calls stage 1 hypertension/);
   });
 
   it('US-15 AC31: derivedValues and missingInputs are the plan\'s own', () => {
@@ -664,7 +697,7 @@ describe('US-15 AC31: the context carries the plan\'s own verdicts', () => {
     const context = build(INPUTS, rows);
     expect(context.currentSuggestions.map((s: { id: string }) => s.id)).toEqual(results.suggestions.map(s => s.id));
     const card = context.currentSuggestions.find((s: { id: string }) => s.id === 'weight-med-glp1-switch');
-    expect(card).toEqual({ id: 'weight-med-glp1-switch', category: 'medication', priority: 'attention', title: 'Consider switching to Tirzepatide' });
+    expect(card).toEqual({ id: 'weight-med-glp1-switch', category: 'medication', priority: 'attention', title: 'Consider discussing Tirzepatide with your doctor' });
     expect(JSON.stringify(context)).not.toContain('2400');
   });
 });

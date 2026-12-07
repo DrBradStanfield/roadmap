@@ -1,6 +1,6 @@
 {
   "about": "Generated from ios/engine/contract.ts (npx tsx ios/scripts/gen-contract.ts): the bridge, neutral, for each platform's generator.",
-  "bridge": "40fc97db4ca12547",
+  "bridge": "3b90ccc3e0a1b1ec",
   "natives": [
     "http",
     "cancelHttp",
@@ -29,6 +29,7 @@
   "doors": {
     "applyEditJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -59,6 +60,7 @@
     },
     "chatContextJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -76,6 +78,7 @@
     },
     "chatEditsJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -106,6 +109,7 @@
     },
     "chatDeleteJson": {
       "kind": "settle",
+      "envelope": true,
       "args": [
         {
           "name": "historyText",
@@ -128,6 +132,7 @@
     },
     "chatListJson": {
       "kind": "settle",
+      "envelope": true,
       "args": [
         {
           "name": "historyText",
@@ -146,6 +151,7 @@
     },
     "chatMessagesJson": {
       "kind": "settle",
+      "envelope": true,
       "args": [
         {
           "name": "historyText",
@@ -168,6 +174,7 @@
     },
     "chatRecordExchangeJson": {
       "kind": "settle",
+      "envelope": true,
       "args": [
         {
           "name": "historyText",
@@ -190,6 +197,7 @@
     },
     "cloudClose": {
       "kind": "promise",
+      "envelope": true,
       "args": [
         {
           "name": "copyDown",
@@ -199,6 +207,7 @@
     },
     "cloudEdit": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "editJson",
@@ -234,6 +243,7 @@
     },
     "cloudErase": {
       "kind": "promise",
+      "envelope": true,
       "args": [
         {
           "name": "historyText",
@@ -253,47 +263,17 @@
     },
     "cloudFlush": {
       "kind": "promise",
+      "envelope": true,
       "args": []
     },
     "cloudHidden": {
       "kind": "sync",
+      "envelope": true,
       "args": []
-    },
-    "cloudLabImport": {
-      "kind": "sync",
-      "args": [
-        {
-          "name": "extractionJson",
-          "type": "string"
-        },
-        {
-          "name": "refsJson",
-          "type": "string"
-        },
-        {
-          "name": "reportDay",
-          "type": "string"
-        },
-        {
-          "name": "erase",
-          "type": "string"
-        },
-        {
-          "name": "shownUnits",
-          "type": "string"
-        },
-        {
-          "name": "nowIso",
-          "type": "string"
-        },
-        {
-          "name": "unitsJson",
-          "type": "string"
-        }
-      ]
     },
     "cloudOpen": {
       "kind": "promise",
+      "envelope": true,
       "args": [
         {
           "name": "provider",
@@ -319,14 +299,17 @@
     },
     "cloudRefresh": {
       "kind": "promise",
+      "envelope": true,
       "args": []
     },
     "cloudVisible": {
       "kind": "sync",
+      "envelope": true,
       "args": []
     },
     "documentSave": {
       "kind": "promise",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -361,6 +344,7 @@
     },
     "erasePhoneJson": {
       "kind": "settle",
+      "envelope": true,
       "args": [
         {
           "name": "recordText",
@@ -383,6 +367,7 @@
     },
     "healthWritesJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -400,6 +385,7 @@
     },
     "historyJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -431,66 +417,9 @@
         }
       ]
     },
-    "labReviewJson": {
-      "kind": "sync",
-      "args": [
-        {
-          "name": "extractionJson",
-          "type": "string"
-        },
-        {
-          "name": "nowIso",
-          "type": "string"
-        },
-        {
-          "name": "recordJson",
-          "type": "string"
-        },
-        {
-          "name": "sourceFileName",
-          "type": "string"
-        },
-        {
-          "name": "contentHash",
-          "type": "string"
-        },
-        {
-          "name": "deviceId",
-          "type": "string"
-        }
-      ]
-    },
-    "labSaveSummaryJson": {
-      "kind": "sync",
-      "args": [
-        {
-          "name": "recordJson",
-          "type": "string"
-        },
-        {
-          "name": "extractionJson",
-          "type": "string"
-        },
-        {
-          "name": "refsJson",
-          "type": "string"
-        },
-        {
-          "name": "reportDay",
-          "type": "string"
-        },
-        {
-          "name": "nowIso",
-          "type": "string"
-        },
-        {
-          "name": "deviceId",
-          "type": "string"
-        }
-      ]
-    },
     "mergeJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "localJson",
@@ -512,6 +441,7 @@
     },
     "newRecordJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "nowIso",
@@ -533,6 +463,7 @@
     },
     "numberJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "text",
@@ -542,6 +473,7 @@
     },
     "convertJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "metric",
@@ -567,6 +499,7 @@
     },
     "planJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -589,6 +522,7 @@
     },
     "remindersJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -613,6 +547,7 @@
     },
     "screenJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "recordJson",
@@ -642,6 +577,7 @@
     },
     "sectionsJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "planJson",
@@ -651,6 +587,7 @@
     },
     "fileNamesJson": {
       "kind": "sync",
+      "envelope": true,
       "args": [
         {
           "name": "filesJson",
@@ -664,6 +601,7 @@
     },
     "labSearchJson": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {
@@ -672,9 +610,26 @@
         }
       ]
     },
+    "bpSysAdvance": {
+      "kind": "sync",
+      "envelope": true,
+      "optionalDoor": true,
+      "args": [
+        {
+          "name": "systolic",
+          "type": "string"
+        },
+        {
+          "name": "diastolic",
+          "type": "string"
+        }
+      ]
+    },
     "documentOriginal": {
       "kind": "promise",
+      "envelope": true,
       "optionalDoor": true,
+      "bytes": true,
       "args": [
         {
           "name": "id",
@@ -684,6 +639,7 @@
     },
     "uploadVerdictsJson": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": [
         {
@@ -694,8 +650,172 @@
     },
     "cloudOnline": {
       "kind": "sync",
+      "envelope": true,
       "optionalDoor": true,
       "args": []
+    },
+    "cloudEraseHeld": {
+      "kind": "promise",
+      "envelope": true,
+      "optionalDoor": true,
+      "args": []
+    },
+    "uploadStartJson": {
+      "kind": "sync",
+      "envelope": true,
+      "optionalDoor": true,
+      "args": [
+        {
+          "name": "platform",
+          "type": "string"
+        }
+      ]
+    },
+    "uploadStepJson": {
+      "kind": "sync",
+      "envelope": true,
+      "optionalDoor": true,
+      "args": [
+        {
+          "name": "stateJson",
+          "type": "string"
+        },
+        {
+          "name": "eventJson",
+          "type": "string"
+        },
+        {
+          "name": "recordJson",
+          "type": "string"
+        },
+        {
+          "name": "deviceId",
+          "type": "string"
+        }
+      ]
+    },
+    "uploadViewJson": {
+      "kind": "sync",
+      "envelope": true,
+      "optionalDoor": true,
+      "args": [
+        {
+          "name": "stateJson",
+          "type": "string"
+        },
+        {
+          "name": "recordJson",
+          "type": "string"
+        },
+        {
+          "name": "nowIso",
+          "type": "string"
+        },
+        {
+          "name": "cloudConnected",
+          "type": "bool"
+        },
+        {
+          "name": "deviceId",
+          "type": "string"
+        }
+      ]
+    },
+    "uploadSavePlanJson": {
+      "kind": "sync",
+      "envelope": true,
+      "optionalDoor": true,
+      "args": [
+        {
+          "name": "stateJson",
+          "type": "string"
+        },
+        {
+          "name": "recordJson",
+          "type": "string"
+        },
+        {
+          "name": "nowIso",
+          "type": "string"
+        },
+        {
+          "name": "cloudConnected",
+          "type": "bool"
+        },
+        {
+          "name": "deviceId",
+          "type": "string"
+        }
+      ]
+    },
+    "uploadUsageJson": {
+      "kind": "sync",
+      "envelope": true,
+      "optionalDoor": true,
+      "args": [
+        {
+          "name": "stateJson",
+          "type": "string"
+        }
+      ]
+    },
+    "uploadSaveJson": {
+      "kind": "promise",
+      "envelope": true,
+      "optionalDoor": true,
+      "args": [
+        {
+          "name": "stateJson",
+          "type": "string"
+        },
+        {
+          "name": "recordJson",
+          "type": "string"
+        },
+        {
+          "name": "erase",
+          "type": "string"
+        },
+        {
+          "name": "nowIso",
+          "type": "string"
+        },
+        {
+          "name": "deviceId",
+          "type": "string"
+        },
+        {
+          "name": "originalsJson",
+          "type": "string"
+        },
+        {
+          "name": "readOriginal",
+          "type": "callback"
+        }
+      ]
+    },
+    "phoneUnitSystem": {
+      "kind": "sync",
+      "envelope": true,
+      "optionalDoor": true,
+      "args": [
+        {
+          "name": "locale",
+          "type": "string"
+        },
+        {
+          "name": "timeZone",
+          "type": "string"
+        },
+        {
+          "name": "measurement",
+          "type": "string"
+        },
+        {
+          "name": "regionMeasurement",
+          "type": "string"
+        }
+      ]
     }
   },
   "types": {
@@ -724,6 +844,18 @@
         }
       ]
     },
+    "CloudReason": {
+      "type": "enum",
+      "values": [
+        "sign-in",
+        "too-new",
+        "storage-full",
+        "unreachable",
+        "not-open",
+        "no-original"
+      ],
+      "open": true
+    },
     "EditOutcome": {
       "type": "object",
       "fields": [
@@ -733,21 +865,6 @@
         },
         {
           "name": "record",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "reason",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "message",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "existingId",
           "type": "string",
           "optional": true
         },
@@ -1017,26 +1134,6 @@
           ]
         },
         {
-          "tag": "labImport",
-          "fields": [
-            {
-              "name": "extractionJson",
-              "type": "string"
-            },
-            {
-              "name": "refs",
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            {
-              "name": "reportDay",
-              "type": "string"
-            }
-          ]
-        },
-        {
           "tag": "labAdd",
           "fields": [
             {
@@ -1118,6 +1215,82 @@
         }
       ]
     },
+    "EngineFailure": {
+      "type": "union",
+      "discriminator": "kind",
+      "cases": [
+        {
+          "tag": "refused",
+          "fields": [
+            {
+              "name": "ok",
+              "type": "bool",
+              "const": false
+            },
+            {
+              "name": "reason",
+              "type": "ref",
+              "ref": "RefusalReason"
+            },
+            {
+              "name": "message",
+              "type": "string"
+            },
+            {
+              "name": "existingId",
+              "type": "string",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "tag": "cloud",
+          "fields": [
+            {
+              "name": "ok",
+              "type": "bool",
+              "const": false
+            },
+            {
+              "name": "reason",
+              "type": "ref",
+              "ref": "CloudReason"
+            },
+            {
+              "name": "message",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "tag": "failed",
+          "fields": [
+            {
+              "name": "ok",
+              "type": "bool",
+              "const": false
+            },
+            {
+              "name": "reason",
+              "type": "ref",
+              "ref": "FailedReason"
+            },
+            {
+              "name": "message",
+              "type": "string"
+            }
+          ]
+        }
+      ]
+    },
+    "FailedReason": {
+      "type": "enum",
+      "values": [
+        "engine-error",
+        "invalid-record"
+      ],
+      "open": true
+    },
     "HealthRecord": {
       "type": "object",
       "fields": [
@@ -1161,6 +1334,11 @@
         {
           "name": "notRead",
           "type": "int"
+        },
+        {
+          "name": "undated",
+          "type": "int",
+          "optional": true
         }
       ]
     },
@@ -1202,6 +1380,40 @@
           "type": "int"
         }
       ]
+    },
+    "RefusalReason": {
+      "type": "enum",
+      "values": [
+        "invalid-edit",
+        "invalid-value",
+        "out-of-range",
+        "slot-occupied",
+        "record-changed",
+        "chat-refused",
+        "units-changed",
+        "not-open",
+        "erased",
+        "phone-write",
+        "not-found",
+        "invalid-date",
+        "core-name",
+        "unknown-metric",
+        "core-metric",
+        "unknown-unit",
+        "future-date",
+        "not-active",
+        "value-changed",
+        "invalid-platform",
+        "invalid-state",
+        "invalid-event",
+        "invalid-record",
+        "record-too-new",
+        "engine-error",
+        "invalid-originals",
+        "not-saving",
+        "not-ready"
+      ],
+      "open": true
     },
     "UnitConversion": {
       "type": "object",

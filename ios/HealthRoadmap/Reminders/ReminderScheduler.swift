@@ -6,13 +6,14 @@ import UserNotifications
 /// (US-25 AC12, ios/architecture.md D7). No server and no email: iOS delivers them.
 ///
 /// Every refresh rebuilds from scratch: remove our pending ones, add the engine's
-/// soonest batch (iOS holds 64). The app refreshes on launch, on return to the
+/// soonest batch (the engine cuts it to iOS's 64). The app refreshes on launch, on return to the
 /// foreground and on every change to the record, so the batch refills itself.
 ///
 /// The opt-in is this phone's: a small file beside the record, in the folder backups
 /// leave out (D5), holding the record's erase epoch at the time. A restored phone
-/// starts a new record, so it starts with reminders off. An erase moves the epoch,
-/// which ends the opt-in and cancels every reminder, so an erased record never
+/// starts a new record, so it starts with reminders off. An erase moves the epoch, or the
+/// store's erase count, made here or taken in (`ReminderEvent.erased`, even when its record
+/// cannot be read, S52, S63), which ends the opt-in and cancels every reminder, so an erased record never
 /// notifies (US-11). It is not written to the
 /// record: the record's `reminderOptIn` is the web's email enrolment, with a server
 /// token and an address, and a phone's notification permission is not one (D7).
@@ -35,13 +36,17 @@ final class ReminderScheduler {
     var optedIn: Bool { if case .on = mode { true } else { false } }
     /// Mints each ask's attempt, so a late answer to an older one is known: a token, not a mode.
     private var attempts = 0
+    /// The store's erase count at the last refresh, or at a tap made while reminders are off,
+    /// taken afresh by the transition's resnapshotAndAsk effect: a move means an erase here, even
+    /// one held with no record to read (S52). A token, not a mode.
+    private var seenErasures: Int
 
     /// Our notifications, and only ours, start with this.
     nonisolated static let prefix = "reminder."
-    /// iOS keeps at most 64 pending notifications per app.
-    static let limit = 64
-    /// The hour, on the phone's clock, a reminder shows on its day.
-    static let hour = 9
+    /// Insurance, never the normal path: the hour for a notification the engine sent without
+    /// one, as a stale bundled engine would (an archive made without build-engine.mjs). The
+    /// engine's `hour` always wins; a Node test keeps this equal to NOTIFY_HOUR (US-25 AC32).
+    static let fallbackHour = 9
 
     private let center: NotificationScheduling
     private let optInFile: URL
@@ -49,13 +54,18 @@ final class ReminderScheduler {
     /// Never sent anywhere; kept only while reminders are scheduled.
     private let firstSeenFile: URL
     private let compute: @MainActor (_ firstSeen: [String: String]) async throws -> PhoneReminders
+    /// The store's erase count (RecordStore.erasures).
+    private let erasures: @MainActor () -> Int
     /// Refreshes run one after another, so two never interleave their removes and adds.
     private var last: Task<Void, Never>?
 
     /// `folder` is the record's (RecordStore.appFolder), left out of backups.
-    init(center: NotificationScheduling, folder: URL, compute: @escaping @MainActor (_ firstSeen: [String: String]) async throws -> PhoneReminders) {
+    init(center: NotificationScheduling, folder: URL, erasures: @escaping @MainActor () -> Int,
+         compute: @escaping @MainActor (_ firstSeen: [String: String]) async throws -> PhoneReminders) {
         self.center = center
         self.compute = compute
+        self.erasures = erasures
+        seenErasures = erasures()
         optInFile = folder.appending(path: "reminders-opt-in")
         firstSeenFile = folder.appending(path: "reminders-first-seen")
         mode = (try? String(contentsOf: optInFile, encoding: .utf8)).flatMap { Int($0) }.map { .on(epoch: $0) } ?? .off
@@ -124,6 +134,7 @@ final class ReminderScheduler {
             let same = generation == captured
             await run(send(.asked(attempt: attempt, granted: granted, epoch: epoch,
                                   askedAt: same ? askedAt : nil, lastRead: same ? lastRead : nil)))
+        case .resnapshotAndAsk(let attempt): seenErasures = erasures(); await run(.askPermission(attempt: attempt))
         case .refresh: await refresh()
         case nil: break
         }
@@ -136,7 +147,10 @@ final class ReminderScheduler {
         // A read begun before a switch is the old record's: it never becomes the fallback (S41).
         if let next, generation == started { lastEpoch = next.eraseEpoch }
         // An erase since the opt-in ends it. A failed read is not an erase: it only
-        // cancels this round, and the next good read schedules again.
+        // cancels this round, and the next good read schedules again. An erase here ends it
+        // even when its record could not be read (S52).
+        let count = erasures()
+        if count != seenErasures { seenErasures = count; _ = send(.erased) }
         _ = send(.read(epoch: next?.eraseEpoch))
         permission = await center.permission()
         // Off, refused or erased: the first-seen days go whatever the engine answered (or if it
@@ -146,16 +160,19 @@ final class ReminderScheduler {
         let ours = await center.pendingIdentifiers().filter { $0.hasPrefix(Self.prefix) }
         center.removePending(ours)
         guard let next, optedIn, permission == .allowed else { return }
-        for notification in next.notifications.prefix(Self.limit) {
+        // The engine's list is already cut to iOS's 64, soonest first, each with its hour (US-25 AC32).
+        for notification in next.notifications {
             try? await center.add(Self.request(for: notification))
         }
     }
 
     /// The notification for one day. The lock screen can be read by anyone holding
     /// the phone, so it says only that a check-up is due; which one is inside the app (D7).
+    /// At the engine's hour, or `fallbackHour` when it sent none, so no reminder is dropped.
     static func request(for notification: PhoneReminders.Notification) -> UNNotificationRequest {
+        let hour = notification.hour ?? fallbackHour
         let content = UNMutableNotificationContent()
-        content.title = "Health Roadmap"
+        content.title = "Dr Brad"
         content.body = "A check-up is due. Open the app to see which."
         content.sound = .default
         let parts = notification.fireDay.split(separator: "-").compactMap { Int($0) }
@@ -173,15 +190,24 @@ final class ReminderScheduler {
 }
 
 /// Which record is on screen (RootView) and its drawn erase count. The phone's copy shows until a
-/// connected cloud opens and its record is drawn, so "open" and the epoch are part of it. RootView
-/// bumps the reminders' token on any change to it (S41): a read between the open and the draw is
-/// the phone's copy, and the draw moving the epoch ends it.
+/// connected cloud opens and its record is drawn, so "open" and the epoch are part of it. "Open"
+/// is the source's own record drawn: a connected cloud's once its shown session's record is drawn,
+/// not when the session opens (S72); the phone's once the store is on it, not while a Disconnect
+/// still draws the cloud's (S73). So each draw changes the key even at an equal epoch. RootView
+/// bumps the reminders' token on any change to it (S41), and only an open record is counted.
 struct ShownRecord: Equatable {
     let source: String, open: Bool, epoch: Int?
 
     /// RootView's key: the drawn record's erase epoch, nil while none is drawn. The only way to
-    /// build one, so no caller can leave the epoch out (as PR 1608's key did).
-    @MainActor init(source: String, open: Bool, store: RecordStore) {
-        (self.source, self.open, epoch) = (source, open, store.myData?.eraseEpoch)
+    /// build one, so no caller can leave the epoch out (as PR 1608's key did). `shownSession`:
+    /// CloudConnection's, nil while no cloud session is open.
+    @MainActor init(source: String, shownSession: Int?, store: RecordStore) {
+        (self.source, epoch) = (source, store.myData?.eraseEpoch)
+        open = Self.open(source: source, shown: shownSession, drawn: store.source.session, phoneDrawn: store.source.erase == nil)
     }
+
+    /// The source's own record is drawn. Local (`source` empty): the store is on the phone's record
+    /// (`phoneDrawn`). Connected: the shown session's record is drawn; nil on both sides is a cloud
+    /// with no session open and the phone's copy drawn: not open.
+    static func open(source: String, shown: Int?, drawn: Int?, phoneDrawn: Bool) -> Bool { source.isEmpty ? phoneDrawn : shown != nil && shown == drawn }
 }

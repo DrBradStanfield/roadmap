@@ -1,8 +1,11 @@
 // US-20: exercise real WebKit against the storefront, using disposable synthetic data.
-// A new probe is advisory (advisory() below) until it has passed on one production deploy.
+// A new probe is advisory until it has passed on one production deploy.
 import assert from 'node:assert/strict';
-import { pathToFileURL } from 'node:url';
+import { existsSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { webkit, devices } from 'playwright';
+import { probeDateCellRing, probeFocusRing, probeLabFocusRing } from './webkit-focus-probes.mjs';
+export { assertFocusRing, collectFocus, probeDateCellRing, probeFocusRing, probeLabFocusRing } from './webkit-focus-probes.mjs';
 
 export function assertMatrixLayout(data) {
   assert(!data.error, data.error);
@@ -16,8 +19,8 @@ export function assertMatrixLayout(data) {
   }
 }
 
-// The blood table behind "All results as a table". The vitals rows above it are a .bt-timeline too (H71).
-export const BLOOD_TABLE = '.bt-timeline:not(.bt-vitals-card)';
+// The blood table behind "All results as a table". The vitals rows (H71) and the additional labs (.alr-matrix, H89) are .bt-timelines too.
+export const BLOOD_TABLE = '.bt-timeline:not(.bt-vitals-card):not(.alr-matrix)';
 
 // Passed directly to Playwright's evaluate; keep this function self-contained.
 export function collectMatrixLayout(root) {
@@ -111,28 +114,6 @@ export function assertValuePage(data) {
   assert(data.dayFont < data.valueFont, `the date is not quieter than the value (${data.dayFont} vs ${data.valueFont})`);
 }
 
-// US-62 AC10b (H78): a box reached by keyboard draws the Value box's ring, a visible outline
-// or box-shadow. WebKit never matches :focus-visible on a date input, so it drew none.
-export function assertFocusRing({ date, value }) {
-  const ring = (s) => (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none';
-  assert(value.active && ring(value), `the Value box shows no focus ring (${JSON.stringify(value)})`);
-  assert(date.active, `Shift+Tab from Value did not reach the date box (${JSON.stringify(date)})`);
-  assert(ring(date), `the date box shows no focus ring on keyboard focus (${JSON.stringify(date)})`);
-  assert.equal(`${date.outlineStyle} ${date.outlineWidth} ${date.outlineColor} ${date.outlineOffset}`,
-    `${value.outlineStyle} ${value.outlineWidth} ${value.outlineColor} ${value.outlineOffset}`, 'the date box ring differs from the Value box ring');
-}
-
-// A probe not yet passed on a production deploy: its result is printed, a failure never fails the run.
-export async function advisory(check, { passed, failed }, log = console.log) {
-  try { log(passed(await check())); } catch (error) { log(`${failed} FAILED (advisory): ${error.message}`); }
-}
-
-// Passed directly to Playwright's evaluate: the focus styles of one box.
-export function collectFocus(el) {
-  const s = getComputedStyle(el);
-  return { active: document.activeElement === el, outlineStyle: s.outlineStyle, outlineWidth: s.outlineWidth, outlineColor: s.outlineColor, outlineOffset: s.outlineOffset, boxShadow: s.boxShadow };
-}
-
 // Passed directly to Playwright's evaluate; keep this function self-contained.
 export function collectValuePage() {
   const page = document.querySelector('.md-page:not(.mh-settings)');
@@ -195,7 +176,7 @@ export function assertDesktopLayout(data) {
   assert.equal(data.nav.position, 'sticky', 'section list is not sticky');
   assert(data.scrolled > 0, `the page did not scroll (no overflow to test; before the wheel: ${JSON.stringify(data.scrollState)})`);
   // Only a page scrolled past the topics' start shows the list sticks (a broken sticky would have left the screen).
-  assert(data.topicsTop < 0, `the page scrolled too little to test the sticky list (topics top ${data.topicsTop})`);
+  assert(data.topicsTop < 0, `the page scrolled too little to test the sticky list (topics top ${data.topicsTop}; ${data.scrolled}px in ${data.wheels} wheels; before the wheel: ${JSON.stringify(data.scrollState)})`);
   assert(data.nav.topAfter >= 0 && data.nav.topAfter < data.viewportHeight, 'section list left the screen when the page scrolled');
   assert.equal(data.nav.current, 1, 'not exactly one current section');
   assert(data.nav.right <= data.topicsLeft, 'section list overlaps the topics');
@@ -260,8 +241,10 @@ export async function settleTop({ readTop, sleep }) {
 // a wrapper that ignores scrollTop in WebKit, so it is a wheel, read by the topics' top.
 // atRest runs just before the wheel. A wheel's effect may start late (it returns before
 // the page scrolls), so the topics get 3s to start moving; 0 if they never do.
-export async function wheelDistance({ readTop, wheel, sleep, atRest }) {
+// With onScreenOnly, no wheel goes when the settled top is already above the screen.
+export async function wheelDistance({ readTop, wheel, sleep, atRest, onScreenOnly = false }) {
   const before = await settleTop({ readTop, sleep });
+  if (onScreenOnly && before < 0) return 0;
   await atRest?.();
   await wheel();
   let top = before;
@@ -270,6 +253,25 @@ export async function wheelDistance({ readTop, wheel, sleep, atRest }) {
     top = await readTop();
   }
   return top === before ? 0 : before - await settleTop({ readTop, sleep });
+}
+
+// US-62 AC27: wheel until the topics' top has passed the screen's top, at most `wheels` times.
+// One wheel does it on a ready page; a live run's wheel stopped 120px in (deploys of 28 and
+// 30 Nov), so another goes until the page has the room. Returns the total distance and the
+// wheels sent; a page that never gets there leaves the topics on screen and the gate fails.
+// Before a further wheel the page settles three times (about 900ms still) and no wheel goes
+// once a settle finds the topics past the top, so a scroll that paused and resumed gets no
+// second wheel. A pause longer than that reads as a stop and gets another wheel: it cannot
+// be told from a real stop. The distance is first rest to final rest.
+export async function scrollPastTop({ readTop, wheel, sleep, atRest, wheels = 3 }) {
+  const start = await settleTop({ readTop, sleep });
+  let top = start, sent = 0;
+  const counted = async () => { sent += 1; await wheel(); };
+  for (let i = 0; i < wheels && top >= 0; i += 1) {
+    await wheelDistance({ readTop, wheel: counted, sleep, atRest: i === 0 ? atRest : undefined, onScreenOnly: true });
+    top = await settleTop({ readTop, sleep });
+  }
+  return { scrolled: start - top, wheels: sent };
 }
 
 // Passed directly to Playwright's evaluate: an element's rounded top; a missing one is named.
@@ -353,8 +355,10 @@ async function inspect(browser, deviceName, viewport) {
           ['hba1c', 35, 'mmol/mol', '2025-01-01T00:00:00.000Z'],
           ['hba1c', 36, 'mmol/mol', '2025-07-01T00:00:00.000Z'],
           ['ldl', 2.4, 'mmol/L', '2025-01-01T00:00:00.000Z'],
-        ].map(([metricName, value, unit, recordedAt], i) => ({
-          id: `webkit-${i}`, metricName, value, unit, referenceLow: null, referenceHigh: null, core: true,
+          // H89: one test outside the core set, for a lab test's page.
+          ['ferritin', 120, 'ug/L', '2025-01-01T00:00:00.000Z', false],
+        ].map(([metricName, value, unit, recordedAt, core = true], i) => ({
+          id: `webkit-${i}`, metricName, value, unit, referenceLow: null, referenceHigh: null, core,
           recordedAt, createdAt: recordedAt, source: 'manual', status: 'active', correctsId: null, externalId: null,
         })),
         screenings: { updatedAt: now, lamport: 0 }, documents: [],
@@ -380,13 +384,13 @@ async function inspect(browser, deviceName, viewport) {
       const loaded = await page.waitForLoadState('load', { timeout: 15000 }).then(() => true, () => false);
       await page.mouse.move(viewport.width / 2, MOUSE_Y);
       let scrollState;
-      const scrolled = await wheelDistance({
+      const { scrolled, wheels } = await scrollPastTop({
         readTop: () => page.evaluate(topOf, '.mh-topics'),
         wheel: () => page.mouse.wheel(0, 2000), // a person's scroll, down the topics
         sleep,
         atRest: async () => { scrollState = { loaded, ...await page.evaluate(collectScrollState, MOUSE_Y) }; },
       });
-      const layout = { ...await page.evaluate(collectDesktopLayout), scrolled, scrollState };
+      const layout = { ...await page.evaluate(collectDesktopLayout), scrolled, wheels, scrollState };
       assertDesktopLayout(layout);
       console.log(`desktop ${viewport.width}: My health verified`, JSON.stringify(layout));
     }
@@ -403,21 +407,12 @@ async function inspect(browser, deviceName, viewport) {
     const valuePage = await page.evaluate(collectValuePage);
     assertValuePage(valuePage);
     console.log(`${deviceName ?? `desktop ${viewport.width}`}: value page verified`, JSON.stringify(valuePage));
-    // The Value box by keyboard, then Shift+Tab back into the date box (US-62 AC10b).
-    // TODO(H90): enforcing (no advisory wrapper) after one green production deploy.
-    const where = deviceName ?? `desktop ${viewport.width}`;
-    await advisory(async () => {
-      const valueBox = page.locator('.md-page:not(.mh-settings) .md-add input[inputmode]').first();
-      await valueBox.focus({ timeout: 5000 });
-      const value = await valueBox.evaluate(collectFocus);
-      await page.keyboard.press('Shift+Tab');
-      const date = await page.locator('.md-page:not(.mh-settings) .md-add input[type="date"]').first().evaluate(collectFocus, null, { timeout: 5000 });
-      assertFocusRing({ date, value });
-      return date;
-    }, { passed: (date) => `${where}: focus rings verified ${JSON.stringify(date)}`, failed: `${where}: focus ring probe` });
+    await probeFocusRing(page, deviceName ?? `desktop ${viewport.width}`);
     const back = page.locator('.md-page .md-back').first();
     await (deviceName ? back.tap() : back.click());
     await page.locator('.md-page:not(.mh-settings)').waitFor({ state: 'detached' });
+    // TODO(H110): advisory; make it enforcing after one green production deploy.
+    await probeLabFocusRing(page, deviceName ?? `desktop ${viewport.width}`, console.log, (l) => (deviceName ? l.tap() : l.click()));
     const tableButton = page.getByRole('button', { name: 'All results as a table' });
     await (deviceName ? tableButton.tap() : tableButton.click());
     const matrix = page.locator(BLOOD_TABLE).first();
@@ -426,6 +421,8 @@ async function inspect(browser, deviceName, viewport) {
     const data = await matrix.evaluate(collectMatrixLayout);
     assertMatrixLayout(data);
     console.log(`${deviceName ?? 'desktop'}: matrix verified`, JSON.stringify(data));
+    // TODO(H110): advisory; make it enforcing after one green production deploy.
+    await probeDateCellRing(matrix, deviceName ?? `desktop ${viewport.width}`);
     await page.screenshot({ path: `/tmp/webkit-${deviceName ?? `desktop-${viewport.width}`}.png` });
     if (deviceName) {
       const bar = page.locator('.hr-tabbar');
@@ -460,7 +457,9 @@ async function inspect(browser, deviceName, viewport) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Node gives import.meta.url as the real path and argv[1] as typed, so both are resolved (US-32 AC56a).
+const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : '';
+if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   const browser = await webkit.launch();
   try {
     await inspect(browser, 'iPhone 13');

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The Reminders section of My data (US-25 AC12): one switch, then what is due and
+/// The Reminders section of Settings (US-25 AC12): one switch, then what is due and
 /// when. Turning it on asks iOS's permission at once, with no message of ours first
 /// (App Review 5.1.1(iv), Brad 2026-11-09). The web has no in-app switch: its reminders
 /// are the email box beside the plan (PlanPdf.tsx, which guards a double submit), turned
@@ -20,12 +20,10 @@ struct RemindersSection: View {
                     Task { if on { await ask() } else { await scheduler.optOut() } }
                 }
             ))
-            if scheduler.optedIn {
-                switch scheduler.permission {
-                case .denied: Button("Notifications are off in Settings. Turn them on") { openSettings() }
-                case .notAsked: Button("Allow notifications") { Task { await ask() } }
-                case .allowed, nil: EmptyView()
-                }
+            switch Self.permissionRow(optedIn: scheduler.optedIn, permission: scheduler.permission) {
+            case .openSettings: Button("Notifications are off in Settings. Turn them on") { openSettings() }
+            case .allow: Button("Allow notifications") { Task { await ask() } }
+            case nil: EmptyView()
             }
             ForEach(scheduler.reminders?.upcoming ?? [], id: \.category) { item in
                 HStack(alignment: .firstTextBaseline) {
@@ -45,7 +43,19 @@ struct RemindersSection: View {
             Button("Open Settings") { openSettings() }
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Allow notifications for Health Roadmap in Settings to get reminders.")
+            Text("Allow notifications for Dr Brad in Settings to get reminders.")
+        }
+    }
+
+    enum PermissionRow: Equatable { case openSettings, allow }
+
+    /// The row under the switch. A refusal shows the Settings row with reminders off too (S33,
+    /// US-25 AC40): once iOS has its answer, the switch asks again with no sheet, so only Settings can change it.
+    nonisolated static func permissionRow(optedIn: Bool, permission: NotificationPermission?) -> PermissionRow? {
+        switch permission {
+        case .denied: .openSettings
+        case .notAsked: optedIn ? .allow : nil
+        case .allowed, nil: nil
         }
     }
 

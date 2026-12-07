@@ -288,7 +288,7 @@
    "openai/toolInvocation/invoked": "Added your measurement"
   },
   "title": "Add a core measurement",
-  "description": "Append one core-metric value (weight, waist, hba1c, ldl, total_cholesterol, hdl, triglycerides, systolic_bp, diastolic_bp, apob, creatinine, psa, lpa). Give the value in SI units, or pass `unit` with the unit it was reported in and it is converted. One value per metric per day: if that day already holds a value the call is refused and you should use correct_value instead. Only when the user asked to add a value; a failed correction is never turned into an add.",
+  "description": "Append one core-metric value (weight, waist, hba1c, ldl, total_cholesterol, hdl, triglycerides, systolic_bp, diastolic_bp, apob, creatinine, psa, lpa). Give the value in SI units, or pass `unit` with the unit it was reported in and it is converted. One value per metric per day: if that day already holds a value the call is refused and you should use correct_value instead. Blood pressure: send systolic_bp with `diastolic` too; a half alone is refused unless its day holds the other. Only when the user asked to add a value; a failed correction is never turned into an add.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -320,6 +320,10 @@
      "type": "string",
      "maxLength": 120,
      "description": "The unit `value` is in, e.g. \"mg/dL\". Omit if it is already SI."
+    },
+    "diastolic": {
+     "type": "number",
+     "description": "Blood pressure only: the bottom number."
     },
     "recordedAt": {
      "type": "string",
@@ -360,6 +364,10 @@
       "null"
      ],
      "description": "The SI unit the value is stored in."
+    },
+    "diastolicId": {
+     "type": "string",
+     "description": "With `diastolic`: the diastolic row written beside the systolic one."
     }
    },
    "required": [
@@ -1199,6 +1207,10 @@
     "receiptExpiresAt": {
      "type": "string"
     },
+    "receiptFrom": {
+     "type": "string",
+     "description": "When the receipt becomes usable. Do not call commit before it."
+    },
     "next": {
      "type": "string",
      "description": "What to do now. Follow it."
@@ -1684,6 +1696,10 @@
     },
     "receiptExpiresAt": {
      "type": "string"
+    },
+    "receiptFrom": {
+     "type": "string",
+     "description": "When the receipt becomes usable. Do not call commit before it."
     },
     "next": {
      "type": "string",

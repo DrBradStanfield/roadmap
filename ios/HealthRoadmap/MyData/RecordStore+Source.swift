@@ -175,14 +175,16 @@ extension RecordStore {
         }.value
     }
 
-    /// What the session made of a cloud edit, onto the screen.
+    /// What the session made of a cloud edit, onto the screen (a refusal is thrown, US-25 AC49). The session has taken it, so one
+    /// the engine cannot draw is held undrawn (lead H17, US-25 AC16f), never the old record shown as current.
     func shown(_ outcome: EditOutcome, order: Int, of edit: RecordEdit) async -> ApplyResult {
-        guard outcome.ok, let next = outcome.record, let nextErase = outcome.erase else {
-            return .refused(message: outcome.message ?? "That could not be saved.", existingId: outcome.existingId)
+        guard let next = outcome.record, let nextErase = outcome.erase else {
+            return .refused(message: "That could not be saved.", existingId: nil)
         }
-        if next == recordJSON { return .saved() }
+        // A batch that changed nothing still says what it did (US-72 AC18: results skipped for a bad date).
+        if next == recordJSON { return .saved(healthRecords: outcome.healthRecords) }
         // The session has taken the edit: the choices follow it, once it is drawn (adversary R4).
-        await draw(next, order: order, as: .cloudEdited(erase: nextErase), in: Self.clearsChoices(edit) ? UnitChoices() : nil)
+        await draw(next, order: order, as: .cloudEdited(erase: nextErase), in: Self.clearsChoices(edit) ? UnitChoices() : nil, holdUndrawn: true)
         onEdit?()
         return .saved(healthRecords: outcome.healthRecords)
     }

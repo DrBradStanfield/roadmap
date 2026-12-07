@@ -4,6 +4,11 @@ History is NOT operative instruction (Brad 2026-08-11): charters never
 contain their own changelog. Dated entries newest first, keep ~10 (git is
 the archive). Exempt from the 200-line operative cap.
 
+- 2026-12-07 (build session, issue 2565 decision 3, option b): Verify gates a
+  summary edit on both routers, web and YouTube, four arms each, through one
+  command, `tools/router-gate.ts` (US-15 AC101). W49 reverted two edits that
+  rose on Sonnet and fell on Haiku; the old single-router command could not
+  see that.
 - 2026-10-22 (orchestrator): masters cleanup batches 2-4 and deploy. Batch 4
   (collagen, NAD boosters, nitric oxide, potassium, multivitamins) merged at
   5d902ce7. The Kim 2022 and Myung 2025 skin claims are gone per
@@ -100,3 +105,7 @@ the archive). Exempt from the 200-line operative cap.
 - 2026-08-07: v1, authored in-session with Brad. Encodes the
   measure-then-revert rule, the six ground truths, and the empty-handle
   category baseline.
+- 2026-11-22 (Brad): Delivery lands by PR, per the constitution's new landing rule (W46 and W47 pushes to main
+  refused). Same day, Brad's first `lint-allowlist.json` entry: ApoB 0.5 g/L, no conflict (the aim is below 0.5).
+- 2026-11-22, later (Brad): by-PR delivery reversed; the loop commits straight to main again (standing permission,
+  constitution Repo rules). Psyllium dose line: Brad said leave it; allow-listed.

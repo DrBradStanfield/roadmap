@@ -1,13 +1,14 @@
 // The unit a core value is shown and typed in (US-05 AC2): one of its metric's
 // two systems, or, for Lp(a), one of the three units its field takes, read
 // through the unit table (mg/L is a tenth of mg/dL). The website's matrices and
-// the iPhone app's My data both read and write through these.
+// the iPhone app's My health both read and write through these.
 
 import {
-  LPA_UNITS, UNIT_DEFS, canonicalToReported, formatDisplayValue, fromCanonicalValue, getDisplayLabel, getDisplayRange,
-  lookupUnit, reportedToCanonical, toCanonicalValue, unitDecimalPlaces,
-  type LpaUnit, type MetricType, type UnitSystem, type ValidationRange,
+  LPA_UNITS, UNIT_DEFS, fromCanonicalValue, rangeFault, toCanonicalValue, type LpaUnit, type MetricType, type UnitSystem,
+  type ValidationRange,
 } from './units';
+import { formatDisplayValue, getDisplayLabel, getDisplayRange, unitDecimalPlaces } from './units-display';
+import { canonicalToReported, lookupUnit, reportedToCanonical } from './units-reported';
 import { limitNumber, withComparator, type Comparator } from './lab-limits';
 
 /** The unit a core cell is typed and shown in: one of its metric's two
@@ -25,6 +26,13 @@ export function recordLpaUnit(saved: unknown, unitSystem: UnitSystem | undefined
 }
 
 const isSystem = (unit: CellUnit): unit is UnitSystem => unit === 'si' || unit === 'conventional';
+
+/** A core metric the units table holds. A read value may name any other (the extraction's schema takes any text): it has
+ *  no range, unit or step here, and the write refuses it alone (`unknown-metric`). */
+export const isCellMetric = (metric: string): metric is MetricType => Object.prototype.hasOwnProperty.call(UNIT_DEFS, metric);
+
+/** A unit a value of `metric` is typed in: one of its two systems, or one of Lp(a)'s three for Lp(a) alone. */
+export const unitFits = (metric: MetricType, unit: CellUnit): boolean => isSystem(unit) || (metric === 'lpa' && isLpaUnit(unit));
 
 /** A number typed in `unit`, as the record stores it. */
 export function cellToSI(metric: MetricType, typed: number, unit: CellUnit): number {
@@ -80,6 +88,13 @@ export function rangeMessage(metric: MetricType, display: CellUnit, fault: 'abov
   const range = cellRange(metric, display);
   const unit = cellLabel(metric, display);
   return fault === 'below' ? `${range.minExclusive ? 'Must be above' : 'Min'} ${range.min} ${unit}` : `Max ${range.max} ${unit}`;
+}
+
+/** `rangeMessage` for a number typed in `display` past an end of its range, else null: the web's
+ *  typed cells and the iPhone's adds and corrections say the same (US-25 AC44). */
+export function typedRangeError(metric: MetricType, typed: number, display: CellUnit): string | null {
+  const fault = rangeFault(cellRange(metric, display), typed);
+  return fault ? rangeMessage(metric, display, fault) : null;
 }
 
 /** `rangeMessage` for a value typed in a printed unit (a lab add by name): the range in that

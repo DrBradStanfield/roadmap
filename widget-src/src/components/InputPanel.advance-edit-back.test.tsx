@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { InputPanel } from './InputPanel';
+import { withForms } from '../testing/panel-forms';
 import { StartingInfoVitals } from './StartingInfoVitals';
 import { myHealth } from '../testing/my-health-props';
 import type { HealthInputs } from '@roadmap/health-core/types';
@@ -19,16 +20,16 @@ const DONE = { sex: 'male' as const, heightCm: 180, weightKg: 80, birthYear: 196
 /** The onboarding's boxes, the panel holding its own inputs as HealthTool does. */
 function Panel({ start, stage, us = false, rested }: { start: Partial<HealthInputs>; stage: 1 | 4; us?: boolean; rested?: () => void }) {
   const [inputs, setInputs] = useState(start);
-  const props = {
+  const props = withForms({
     ...myHealth({ settingsOpen: false }),
-    inputs, effectiveInputs: inputs, onChange: (f: keyof HealthInputs, v: unknown) => setInputs(p => ({ ...p, [f]: v })),
+    inputs, onChange: (f: keyof HealthInputs, v: unknown) => setInputs(p => ({ ...p, [f]: v })),
     errors: {}, unitSystem: us ? 'conventional' : 'si', unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [],
-    bloodTestHistory: [], vitalsHistory: [], labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), onDraftValue: vi.fn(),
+    bloodTestHistory: [], vitalsHistory: [], labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
     medications: [], onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), screenings: [],
     onSupplementDelete: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: true, planBasis: { age: 66 }, grading: {},
     onboarding: { stage, reached: stage, fullForm: stage === 4, aboutYouLow: stage === 4, rested, left: rested && vi.fn() },
-  } as unknown as Parameters<typeof InputPanel>[0];
+  }) as unknown as Parameters<typeof InputPanel>[0];
   return <InputPanel {...props}/>;
 }
 const $ = (s: string) => document.querySelector<HTMLInputElement>(s)!;
@@ -40,7 +41,7 @@ const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 const at = () => document.activeElement?.id;
 const usHeight = () => { render(<Panel start={{}} stage={1} us/>); typeAll($('#heightFeet'), ['5']); wait(20); };
 const vitals = (rested?: () => void) => render(<StartingInfoVitals vitalsHistory={[]} unitSystem="si" onSave={vi.fn()} onCorrectValue={vi.fn()}
-  onDraftValue={() => {}} formStage={4} plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}} rested={rested}/>);
+  formStage={4} plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}} rested={rested}/>);
 
 describe('US-02 AC6c: a value edited back during the wait to one that does not move on cancels the move', () => {
   it.each([

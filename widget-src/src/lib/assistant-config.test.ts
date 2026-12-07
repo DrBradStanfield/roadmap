@@ -1,13 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import {
-  resolveAssistantName,
-  getAssistantName,
-  setAssistantName,
-  DEFAULT_ASSISTANT_NAME,
-  resolveChatSurface,
-  resolveSkipEmailGate,
-  resolveChatArticle,
-} from './assistant-config';
+import { getAssistantName, setAssistantName, resolveChatArticle } from './assistant-config';
+import { resolveAssistantName, DEFAULT_ASSISTANT_NAME, resolveChatSurface, resolveSkipEmailGate } from './host-page';
 
 // US-50 AC14: the site chat names the blog post it is open on, by the last
 // segment of /blogs/<blog>/<handle>; any other page names none.

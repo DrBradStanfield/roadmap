@@ -11,7 +11,8 @@ import { generateSuggestions } from './suggestions';
 import { SUGGESTION_EVIDENCE } from './evidence';
 import { computePlan, planPayload } from './plan';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
-import { HBA1C_THRESHOLDS, LPA_THRESHOLDS, formatGradedReading } from './units';
+import { HBA1C_THRESHOLDS, LPA_THRESHOLDS } from './units';
+import { formatGradedReading } from './units-display';
 import { bandDecides, LIMIT_CUTOFFS, limitLabelValue, limitRepresentative, type Comparator } from './lab-limits';
 import { savedStatus } from './row-grade';
 import type { HealthResults, ScreeningInputs } from './types';
@@ -209,8 +210,8 @@ describe('US-07 AC1i: roadmap_text.html (spec lines 108-109)', () => {
     expect(log).toContain(`\n<li>12<sup>th</sup> November 2026: ${line}</li>\n`);
   });
 
-  it('no new reference: the list still ends at [159], Siegel 2019', () => {
-    expect(REF_LIST).toHaveLength(159);
+  it('no new reference: [159] is still Siegel 2019 ([160] came later, US-07 AC21)', () => {
+    expect(REF_LIST).toHaveLength(166); // [161], [162] (US-07 AC22), [163] (US-07 AC24) and [164]-[166] (US-07 AC24 to AC27) were appended later
     expect(REF_LIST[158]).toContain('Global patterns and trends in colorectal cancer incidence in young adults');
   });
 });

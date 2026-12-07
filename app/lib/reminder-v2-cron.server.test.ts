@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { ReminderV2Optin } from './reminder-v2.server';
 
 // US-28 AC2 at the caller: a lock-acquire REJECTION leaves the day unmarked
 // so the machine retries on the next hourly tick; a 'closed' answer (the day
@@ -163,6 +164,48 @@ describe('reminder v2 cron tick — US-28 AC2: lock errors retry same day, losse
     await vi.advanceTimersByTimeAsync(HOUR_MS); // tick 2: skips, the day is done
     expect(lockMock).toHaveBeenCalledTimes(1);
     expect(optinsMock).not.toHaveBeenCalled();
+  });
+});
+
+// US-23 AC15: the fence before each send re-reads the row this cron's tick
+// took. Both names come from REMINDER_LOCK; as two literals, a swap to another
+// valid lock name compiled, and the fence would read another cron's row.
+describe('reminder v2 cron tick — US-23 AC15: the fence reads the lock the tick took', () => {
+  let stop: (() => void) | null = null;
+  const dueRow = {
+    id: 'row-fence', email: 'fence@example.com', provider: 'typed' as const, token: 'tok', created_at: '2026-08-01T00:00:00Z',
+    schedule: [{ category: 'blood_test_lipids', label: 'Lipid panel', dueAt: '2026-08-01' }], last_sent: {},
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-08-28T09:30:00Z'));
+  });
+
+  afterEach(() => {
+    stop?.();
+    stop = null;
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
+
+  it('asks stillHoldsLock about the same lock name tryAcquireCronLock won', async () => {
+    const { cron, lockMock, optinsMock } = await loadCron();
+    stop = cron.stopReminderV2Cron;
+    const { stillHoldsLock } = await import('./supabase-cron-lock.server');
+    const { sendReminderEmail } = await import('./email.server');
+    vi.mocked(stillHoldsLock).mockClear();
+    vi.mocked(sendReminderEmail).mockResolvedValue(true);
+    lockMock.mockResolvedValue('won');
+    optinsMock.mockResolvedValueOnce([dueRow]).mockResolvedValue([]);
+
+    cron.startReminderV2Cron();
+    await vi.advanceTimersByTimeAsync(HOUR_MS); // 10:30: lock won, one due row, one fencing read
+    expect(lockMock).toHaveBeenCalledTimes(1);
+    expect(stillHoldsLock).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(stillHoldsLock).mock.calls[0][0]).toBe(lockMock.mock.calls[0][2]);
+    expect(lockMock.mock.calls[0][2]).toBe(cron.REMINDER_LOCK);
+    expect(cron.REMINDER_LOCK).toBe('reminder_v2_cron'); // the row rls-policies.sql seeds
   });
 });
 
@@ -365,6 +408,21 @@ describe('reminder v2 cron tick — US-28 AC3: a failed pass leaves the day open
     const before = sendMock.mock.calls.length;
     await cron.processV2Reminders('2026-08-29', held);
     expect(sendMock).toHaveBeenCalledTimes(before);
+  });
+});
+
+// US-23 AC6b: "today" is the day what is due is measured against, so an
+// item due today goes in today's pass, not tomorrow's.
+describe('reminder v2 cron — US-23 AC6b: an item is due on its own due date', () => {
+  const optin: ReminderV2Optin = {
+    id: 'o1', email: 'synthetic@example.com', provider: 'typed', token: 't', created_at: '2026-01-01T00:00:00Z',
+    schedule: [{ category: 'blood_test_lipids', label: 'Lipid panel', dueAt: '2026-12-01' }], last_sent: {},
+  };
+
+  it('is not due the day before, and is due that day', async () => {
+    const { dueItemsFor } = await import('./reminder-v2-cron.server');
+    expect(dueItemsFor(optin, '2026-11-30').due).toEqual([]);
+    expect(dueItemsFor(optin, '2026-12-01').due).toEqual(optin.schedule);
   });
 });
 

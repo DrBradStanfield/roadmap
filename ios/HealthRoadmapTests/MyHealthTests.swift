@@ -106,6 +106,14 @@ final class MyHealthTests: XCTestCase {
         }
     }
 
+    /// "Upload labs" sits on Weight & diabetes, Cholesterol and Blood tests only, each naming its
+    /// heading, the same three the web's `UPLOAD_LABS_PLACEMENTS` names.
+    func testUploadLabsSitsOnThreeHeadingsEachNamingItself_US73_AC14() {
+        let carried = HealthTopic.allCases.compactMap { topic in topic.uploadLabsEvent.map { (topic, $0) } }
+        XCTAssertEqual(carried.map { $0.0 }, [.weight, .cholesterol, .bloodTests])
+        XCTAssertEqual(carried.map { $0.1.rawValue }, ["Upload labs weight", "Upload labs cholesterol", "Upload labs blood tests"])
+    }
+
     func testWithinASectionUrgentLeadsAndAResultLeadsAdvice_US73_AC4() throws {
         let rank = ["urgent": 0, "attention": 1, "info": 2]
         for (name, json) in try records() {
@@ -125,6 +133,23 @@ final class MyHealthTests: XCTestCase {
         XCTAssertEqual(banner.anchor, card.anchor)
         XCTAssertEqual(banner.title, card.suggestions.first { $0.priority == "urgent" }?.title)
         XCTAssertNil(try self.page(try text(sample())).urgent, "no urgent card, no banner")
+    }
+
+    /// US-57 AC2: each tour tip's anchor is one the page draws: the waist row, the first
+    /// Weight & diabetes card (the one `cardSection` hangs tip 2 on) and the Blood tests heading,
+    /// which every page has. A record without one names no target, so that step passes.
+    func testEveryTourTargetIsAnAnchorThePageDraws_US57_AC2() throws {
+        var full = 0
+        for (name, json) in try records() {
+            let page = try page(json)
+            let targets = MyDataView.tourTargets(page)
+            XCTAssertEqual(targets[.bloodTests], TourTarget(id: HealthTopic.bloodTests.anchor, atTop: true), "\(name): Blood tests' heading, scrolled to the top")
+            XCTAssertEqual(targets[.snapshot], page.waist == nil ? nil : TourTarget(id: MyDataView.firstRow, atTop: false), "\(name): the first row, when the waist row draws")
+            XCTAssertEqual(targets[.foundation]?.id, (page[.weight].urgent + page[.weight].cards).first?.anchor, "\(name): the first weight card")
+            if targets.count == 3 { full += 1 }
+        }
+        XCTAssertGreaterThan(full, 0, "some record has all three anchors")
+        XCTAssertNil(HealthPage(data: nil, plan: .needsDetails, layout: nil, whtr: nil, egfr: nil).firstWeightCard, "no plan, no card: tip 2 passes")
     }
 
     // MARK: AC3
@@ -189,6 +214,14 @@ final class MyHealthTests: XCTestCase {
         XCTAssertEqual(whtr.latest.value, page.tiles["whtr"]?.value, "the row's value is the tile's")
         XCTAssertNotNil(whtr.previous)
         XCTAssertEqual(whtr.trend.count, 2)
+    }
+
+    /// US-62 AC43: the row draws the engine's trend, the web's window, not the newest seven rows.
+    func testTheWaistToHeightTrendIsTheEnginesWindow_US62_AC43() throws {
+        let rows = (1...9).map { #"{"id":"whtr:w\#($0)","value":"0.50","day":"2026-0\#($0)-01","status":"active","current":false,"correction":false,"number":0.5}"# }
+        let json = #"{"metric":"whtr","label":"Waist-to-height","unit":"","excluded":false,"markers":[],"rows":[\#(rows.joined(separator: ","))],"trend":[0.51,0.52]}"#
+        let history = try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8))
+        XCTAssertEqual(DerivedRow(history)?.trend, [0.51, 0.52], "the engine's window, not the newest seven rows")
     }
 
     /// The eGFR row is the plan's current eGFR: the tile's value and status on the day and from
@@ -311,6 +344,23 @@ final class MyHealthTests: XCTestCase {
         XCTAssertNil(MetricDetailView.otherEgfr(try XCTUnwrap(plain.bloodTests.first { $0.metric == "creatinine" }), in: plain), "no lab eGFR, no link")
     }
 
+    /// The lab eGFR's page links to creatinine as the engine says (health-core creatinineLinkShows),
+    /// and not at all from an engine that says nothing (US-73 AC15).
+    func testTheCreatinineLinkFollowsTheEngine_US73_AC15() throws {
+        let noCreatinine = try drawn(try record(labs: [Self.lab("e1", "egfr", 72, Self.egfrUnit, "2026-07-01")])).myData
+        let lone = try XCTUnwrap(noCreatinine.labTests?.first(where: HealthPage.isLabEgfr))
+        XCTAssertEqual(noCreatinine.creatinineLink, false)
+        XCTAssertNil(MetricDetailView.otherEgfr(lone, in: noCreatinine), "no creatinine value, no link")
+        var data = try drawn(try kidneysAndWaist()).myData
+        let lab = try XCTUnwrap(data.labTests?.first(where: HealthPage.isLabEgfr))
+        XCTAssertEqual(data.creatinineLink, true)
+        XCTAssertEqual(MetricDetailView.otherEgfr(lab, in: data)?.title, "Creatinine")
+        data.creatinineLink = false
+        XCTAssertNil(MetricDetailView.otherEgfr(lab, in: data), "the engine's word, not the app's")
+        data.creatinineLink = nil
+        XCTAssertNil(MetricDetailView.otherEgfr(lab, in: data), "an older engine sends none: no link")
+    }
+
     /// Waist's own value sets the column when there is no ratio (no height).
     func testTheWaistRowSetsTheColumnWithoutARatio_US73_AC7() throws {
         // No height, so no ratio; no weight or HbA1c, so only waist can set the column.
@@ -408,6 +458,9 @@ enum MyHealthHost {
     static func view(store: RecordStore, engine: HealthEngine) -> some View {
         let tokens = TokenStore(service: "test.\(UUID().uuidString)")
         let sync = CloudSync(engine: engine, store: store, oauth: OAuthClient(tokens: tokens, session: StubHTTP.session()))
-        return NavigationStack { MyDataView(engine: engine, store: store, sync: sync) }.environment(store)
+        // RootView's environment holds the app's one eraser; Settings' close reports to it (S65).
+        let chat = ChatHistoryStore(engine: engine, folder: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), deviceId: "ios-test")
+        let eraser = DataEraser(store: store, sync: sync, chat: chat, reminders: nil, health: nil, live: nil)
+        return NavigationStack { MyDataView(engine: engine, store: store, sync: sync) }.environment(store).environment(eraser)
     }
 }

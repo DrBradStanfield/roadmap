@@ -10,7 +10,7 @@ import SwiftUI
 struct WelcomeStory: View {
     /// The story in words: what VoiceOver reads, and what the welcome screen shows in its
     /// place wherever the scenes cannot fit (larger text, a narrow phone).
-    static let summary = "Add your numbers: Apple Health and lab reports can fill them in. Get your plan, built from published guidelines. Your data stays yours: on this iPhone or in your own Dropbox or Google Drive, never on our servers."
+    static let summary = "Add your numbers: Apple Health and lab reports can fill them in. Get your plan, built from published guidelines and Dr Brad's views. Your data stays yours: on this iPhone or in your own Dropbox or Google Drive, never on our servers."
     /// The card's height: every scene must fit it whole (US-54 AC8b).
     static let height = 236.0
     /// All three scenes at once, fully shown: the size the card needs. WelcomeView shows

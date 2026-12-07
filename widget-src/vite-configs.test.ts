@@ -15,25 +15,24 @@ import { describe, expect, it } from 'vitest';
 import shopifyProd from './vite.config.shopify-prod';
 import siteChat from './vite.config.site-chat';
 import shopifyDev from './vite.config.shopify-dev';
-import chatbot from './vite.config.chatbot';
-import upload from './vite.config.upload';
 import standaloneFactory from './vite.config.standalone';
+import widgets from './vite.config.widgets';
 
 const SURFACE_KEY = 'import.meta.env.VITE_SHOPIFY_SURFACE';
 
 const SHOPIFY_SURFACE_BUNDLES = {
   'vite.config.shopify-prod.ts': shopifyProd,
+  // Also the embedded chatbot (US-15 AC2a, AC97): one chat bundle for both chat blocks.
   'vite.config.site-chat.ts': siteChat,
   // The Shopify-like localhost: the storefront widget against a stubbed proxy.
   'vite.config.shopify-dev.ts': shopifyDev,
+  // US-74 AC5/AC8: the single-topic widgets, whose usage events need the flag.
+  'vite.config.widgets.ts': widgets,
 };
 
 // Bundles that must NEVER declare the flag. Every vite.config.*.ts must
 // appear in exactly one of the two lists, so a new bundle cannot skip triage.
 const NON_SURFACE_BUNDLES = {
-  // microvitamin embed — no trackProductEvent call sites today; whether it
-  // should count toward chat_opened is an open product decision (2026-W32).
-  'vite.config.chatbot.ts': chatbot,
   // GitHub Pages self-host build — "no Brad server": must never be a
   // Shopify surface, or events would post the user's traffic to the one
   // backend that build promises to avoid.
@@ -41,8 +40,6 @@ const NON_SURFACE_BUNDLES = {
     command: 'build',
     mode: 'production',
   }),
-  // Extraction worker bundle — no React, no event emit sites.
-  'vite.config.upload.ts': upload,
 };
 
 describe('vite bundle surface-flag triage (US-15 AC2)', () => {
@@ -86,7 +83,7 @@ describe('every vite bundle defines __SENTRY_RELEASE__ (US-49 AC4)', () => {
   const DEV_ONLY = new Set(['vite.config.shopify-dev.ts']);
   const ALL = Object.entries({ ...SHOPIFY_SURFACE_BUNDLES, ...NON_SURFACE_BUNDLES })
     .filter(([name]) => !DEV_ONLY.has(name));
-  it('checks the five built configs', () => expect(ALL).toHaveLength(5));
+  it('checks the four built configs', () => expect(ALL).toHaveLength(4));
   for (const [name, config] of ALL) {
     it(`${name} sets the release health-tool-widget@<git hash>`, () => {
       expect(config.define?.__SENTRY_RELEASE__).toBe(JSON.stringify(`health-tool-widget@${gitHash}`));

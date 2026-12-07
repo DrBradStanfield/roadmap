@@ -19,10 +19,9 @@
 # Settings: HR_SIM_WAIT_MIN (30), HR_SIM_IDLE_MIN (20; 0 keeps it booted), HR_SIM_RUN_LIMIT_SECONDS
 # (1800), HR_SIM_DEVICE_TYPE (iPhone-18-Pro, the 6.3-inch size App Store Connect takes), HR_SIM_HOME.
 # Load guard: before the lock, and once more after taking it, a run waits while the 1-minute load is at
-# least HR_SIM_MAX_LOAD (1.5 x CPUs, else 8) or two Codex reviews run (node tools/codex-review.mjs, not --codex fakes),
-# polling every HR_SIM_GUARD_POLL_SECONDS (30, at least 1), never holding the device; HR_SIM_IGNORE_LOAD=1
+# least HR_SIM_MAX_LOAD (1.5 x CPUs, else 8), polling every HR_SIM_GUARD_POLL_SECONDS (30, at least 1), never holding the device; HR_SIM_IGNORE_LOAD=1
 # skips it. Guard and lock waits share HR_SIM_WAIT_MIN; giving up on the guard exits 75. status and lease
-# calls skip it; an unreadable load fails open; a non-numeric HR_SIM_MAX_LOAD skips the load check only
+# calls skip it; an unreadable load fails open; a non-numeric HR_SIM_MAX_LOAD skips the guard
 # (US-71 AC8).
 # One booted simulator (US-71 AC7): ios/scripts/sim-guard.sh, sourced below.
 # Tests: ios/scripts/sim-run.test.ts (macOS only: lockf).
@@ -78,35 +77,25 @@ default_limit() {
   fi
 }
 
-# True when the load guard trips, with REASON saying why. A Codex review is a process whose argv[0] is
-# node and whose first argument after node's leading flags (not -c/--check) is the script, ending in
-# codex-review.mjs (so vitest related on it does not count), with no --codex (the test suite's fake) after it.
-# Fails open: an unreadable sysctl or ps never makes a run wait; a non-numeric HR_SIM_MAX_LOAD skips
-# only the load check, and the Codex count stays on.
+# True when the load guard trips, with REASON saying why.
+# Fails open: an unreadable sysctl never makes a run wait; a non-numeric HR_SIM_MAX_LOAD skips the load check.
 guard_tripped() {
-  local load="" out codex check_load=1
+  local load=""
   [ "${HR_SIM_IGNORE_LOAD:-}" = 1 ] && return 1
   [ -n "$MAX_LOAD" ] || default_limit
   if ! [[ "$MAX_LOAD" =~ $NUM ]]; then
-    [ "$BADMAX" = 1 ] || echo "sim-run: load guard: HR_SIM_MAX_LOAD=$MAX_LOAD is not a number; checking Codex reviews only" >&2
-    BADMAX=1 check_load=0
-  else
-    load=$(sysctl -n vm.loadavg 2>/dev/null | awk '{ print $2 }')
+    [ "$BADMAX" = 1 ] || echo "sim-run: load guard: HR_SIM_MAX_LOAD=$MAX_LOAD is not a number; skipping the load check" >&2
+    BADMAX=1
+    return 1
   fi
-  if { [ "$check_load" = 1 ] && ! [[ "$load" =~ $NUM ]]; } || ! out=$(ps -axo pid=,command= 2>/dev/null) || [ -z "$out" ]; then
+  load=$(sysctl -n vm.loadavg 2>/dev/null | awk '{ print $2 }')
+  if ! [[ "$load" =~ $NUM ]]; then
     [ "$WARNED" = 1 ] || echo "sim-run: load guard could not read the load; not waiting" >&2
     WARNED=1
     return 1
   fi
-  codex=$(printf '%s\n' "$out" | awk -v me=$$ '$1 != me { a = $2; sub(/.*\//, "", a); if (a != "node") next
-      i = 3; while (i <= NF && $i ~ /^-/) i++
-      if (i > NF || $i !~ /(^|\/)codex-review\.mjs$/) next
-      for (j = 3; j < i; j++) if ($j ~ /^(-c|--check)$/) next
-      for (; i <= NF; i++) if ($i ~ /^--codex(=|$)/) next
-      n++ } END { print n + 0 }')
   REASON=""
-  [ "$check_load" = 1 ] && awk -v l="$load" -v m="$MAX_LOAD" 'BEGIN { exit !(l + 0 >= m + 0) }' && REASON="1-minute load $load is over $MAX_LOAD"
-  [ "$codex" -ge 2 ] && REASON="${REASON:+$REASON; }$codex Codex reviews running"
+  awk -v l="$load" -v m="$MAX_LOAD" 'BEGIN { exit !(l + 0 >= m + 0) }' && REASON="1-minute load $load is over $MAX_LOAD"
   [ -n "$REASON" ]
 }
 

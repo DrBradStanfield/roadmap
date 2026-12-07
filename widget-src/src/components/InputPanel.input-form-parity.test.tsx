@@ -10,11 +10,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { LIPID_MEDS_IN_STEPS, type LipidMarker } from '@roadmap/health-core/suggestions';
-import { medicationForm, screeningForm, screeningMonths, type FormSection } from '@roadmap/health-core/input-form';
+import { screeningForm, screeningMonths, type FormSection } from '@roadmap/health-core/input-form';
+import { medicationForm } from '@roadmap/health-core/medication-form';
 import { localDay } from '@roadmap/health-core/merge';
 import { medicationsToInputs, screeningsToInputs, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
 import type { HealthInputs } from '@roadmap/health-core/types';
-import { InputPanel, type PlanBasis } from './InputPanel';
+import { InputPanel } from './InputPanel';
+import { withForms } from '../testing/panel-forms';
+import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import { MY_HEALTH_PROPS } from '../testing/my-health-props';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
@@ -43,16 +46,16 @@ function renderPanel(state: State): HTMLElement {
   const inputs = { sex: state.sex, heightCm: 178, birthYear: 1970, birthMonth: 1, ...state.inputs };
   const props = {
     ...MY_HEALTH_PROPS,
-    inputs, effectiveInputs: inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
+    inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
-    labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), onDraftValue: vi.fn(),
+    labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
     medications: medicationRows(state.medications), onMedicationChange: vi.fn(),
     screenings: screeningRows(state.screenings), onScreeningChange: vi.fn(),
     supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: state.basis, grading: {},
+    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { screeningAge: state.basis.age, ...state.basis }, grading: {},
   };
-  return render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])} />).container;
+  return render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />).container;
 }
 
 /** The web's select id for a field key. */
@@ -89,9 +92,11 @@ function expectParity(container: HTMLElement, sections: FormSection[]) {
       if (field.kind !== 'choice') continue;
       const select = card!.querySelector<HTMLSelectElement>(`#${selectId(field.key)}`);
       expect(select, field.key).not.toBeNull();
-      expect([...select!.options].map(o => ({ value: o.value, label: o.textContent, ...(o.disabled ? { disabled: true } : null) })), field.key)
+      // An answer off the list sits under a fixed key on the web, never its own text (US-09 AC7l): it stands for the field's value.
+      const answer = (key: string) => (key === 'recorded-off-list' ? field.value : key);
+      expect([...select!.options].map(o => ({ value: answer(o.value), label: o.textContent, ...(o.disabled ? { disabled: true } : null) })), field.key)
         .toEqual(field.options);
-      expect(select!.value, field.key).toBe(field.value);
+      expect(answer(select!.value), field.key).toBe(field.value);
     }
   }
 }
@@ -149,6 +154,16 @@ describe('US-25 AC8, US-06 — the web screening cards are screeningForm', () =>
     const notYet = renderPanel({ sex: 'male', basis: { age: 60 }, screenings: { lung_smoking_history: 'former_smoker', lung_pack_years: '15', lung_screening: 'not_yet_started' } });
     expect(notYet.querySelector('#lung-screening')).not.toBeNull();
   });
+
+  it('US-07 AC1k: with no sex at 86, the web draws the cancer card only while a group shows, as screeningForm does', () => {
+    const lung = { lung_smoking_history: 'former_smoker', lung_pack_years: '25', lung_screening: 'annual_ldct' };
+    expectParity(renderPanel({ basis: { age: 86 }, screenings: lung }), screeningForm(86, undefined, screeningsToInputs(screeningRows(lung))));
+    cleanup();
+    const intro = screeningForm(85, undefined, {})[0].intro;
+    expect(renderPanel({ basis: { age: 85 } }).textContent).toContain(intro);
+    cleanup();
+    expect(renderPanel({ basis: { age: 86 } }).textContent).not.toContain(intro);
+  });
 });
 
 describe('US-25 AC8, US-06 — the web medication cards are medicationForm', () => {
@@ -189,7 +204,7 @@ describe('US-25 AC8, US-06 — the web medication cards are medicationForm', () 
 it('the cholesterol medicines intro ends with the medicines sentence on the web', () => {
   const ldl: LipidMarker = { kind: 'ldl', label: 'LDL-c', value: 3.5, target: 2.6, elevated: true };
   const container = renderPanel({ sex: 'male', inputs: { ldlC: 3.5 }, basis: { age: 56, lipidMarker: ldl, weightMedTrigger: { on: false, reasons: [] } } });
-  const card = [...container.querySelectorAll('.section-card')].find(c => c.querySelector('.mh-group-label')?.textContent === 'Cholesterol Medications');
+  const card = [...container.querySelectorAll('.section-card')].find(c => c.querySelector('.mh-group-label')?.textContent === 'Your cholesterol medications');
   const intro = card!.querySelector('.health-section-desc')!.textContent!.trim();
   expect(intro.endsWith(`. ${LIPID_MEDS_IN_STEPS}`)).toBe(true);
   expect(intro).not.toMatch(/oats|walnuts|psyllium/i);

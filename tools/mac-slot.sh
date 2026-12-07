@@ -1,7 +1,7 @@
 #!/bin/sh
 # A machine-wide queue for heavy work on this Mac (US-71 AC9, Brad 2026-11-12): sessions each polled the load
 # and started Codex reviews or test runs at the same moment (seven Codex runs at once; load 7-16 for hours).
-#   tools/mac-slot.sh codex -- node tools/codex-review.mjs ...   at most 2 at once
+#   tools/mac-slot.sh codex -- <codex exec or agy command>       at most 2 at once
 #   tools/mac-slot.sh tests -- npx vitest run ...                 at most 3 at once
 #   tools/mac-slot.sh status                                      holders and waiters per kind, and the load
 # A kind has N slots, files <kind>.1 .. <kind>.N in ~/Library/Caches/health-roadmap-slots (MAC_SLOT_HOME), one
