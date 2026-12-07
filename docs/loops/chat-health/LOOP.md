@@ -125,10 +125,12 @@ this loop on reasoning alone: if you cannot measure it, you propose it.
 
 ## Verify — mandatory, no exceptions
 
-- Before any edit: `npx tsx tools/test-chatbot-matching.ts --category <cat>
-  --runs 3 --concurrency 5`. Record the number. Apply edits, `npm run
-  rebuild-index`, re-run the SAME command. **Lower OR unchanged after-number →
-  revert**, and report the attempt with its numbers anyway.
+- A summary edit is gated on BOTH routers, web (Sonnet) and YouTube (Haiku), 4 arms
+  each (Brad 2026-12, issue 2565; US-15 AC101). Price it first (`--estimate`), then
+  before any edit: `npx tsx tools/router-gate.ts --category <cat> --save <file>`.
+  Apply edits, `npm run rebuild-index`, then the same with `--baseline <file>`.
+  **Either router's mean lower, or neither higher → revert** (exit 1), and report
+  the attempt with both routers' numbers anyway.
 - Before drafting a summary edit, check what the router picked INSTEAD
   (verbose single-query run): a wrong pick despite correct terms is
   selection-side, and no summary edit fixes it (W33: two reverted edits).

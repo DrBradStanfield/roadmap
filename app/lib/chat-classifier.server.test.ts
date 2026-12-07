@@ -5,6 +5,7 @@
  * silently fires the router. The cap leaves room; unused tokens are not billed.
  */
 import path from 'path';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 
 const call = vi.hoisted(() => vi.fn());
@@ -130,5 +131,17 @@ describe('US-15 AC81: the classifier prompt is a chat doc, read once with the ot
     }
     expect(call).not.toHaveBeenCalled();
     expect(captureMessage.mock.calls).toEqual([[`Chat knowledge file missing: ${PROMPT_FILE}`, { level: 'error', tags: { feature: 'chat', subsystem: 'system-prompt' } }]]);
+  });
+});
+
+describe('US-15 AC100: ACCOUNT names discount codes', () => {
+  const read = (file: string) => readFileSync(path.join(process.cwd(), file), 'utf-8');
+
+  it('the ACCOUNT label lists discount codes, and a synthetic discount ask expects ACCOUNT', () => {
+    const account = read('app/lib/chat-classifier-prompt.md').split('\n').find(l => l.trim().startsWith('ACCOUNT'));
+    expect(account).toMatch(/billing, discount codes, account access$/);
+    const fixtures = JSON.parse(read('tools/test-queries.json')) as { query: string; expected_classification?: string; source?: string }[];
+    const discount = fixtures.filter(f => /introductory 10% off/.test(f.query));
+    expect(discount.map(f => f.expected_classification)).toEqual(['ACCOUNT']);
   });
 });

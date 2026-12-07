@@ -30,7 +30,7 @@ import fs from 'fs';
 import path from 'path';
 import { escapeHtml } from './escape-html.mjs';
 import { styles, script } from './chat-audit-pull-page';
-import { type Message, type RoutingEvent, days, fallbackLabel, fromExisting, outputDir, pullMessages, pullRouting, renderConversations, routingKey, routingOnlyTurns, servedFallback, skipHtml } from './chat-audit-pull-rows';
+import { type Message, type RoutingEvent, assistantBadge, days, fromExisting, outputDir, pullMessages, pullRouting, renderConversations, routingKey, routingOnlyTurns, servedFallback, skipHtml } from './chat-audit-pull-rows';
 
 
 // ---------------------------------------------------------------------------
@@ -236,9 +236,10 @@ function renderHtml(messages: Message[], routingById: Map<string, RoutingEvent>)
         modelLine = `<div class="model-meta muted">${escapeHtml(msg.model)} · ${msg.input_tokens ?? '?'}in / ${msg.output_tokens ?? '?'}out tokens</div>`;
       }
 
-      const fallbackBadge = isFallback
-        ? `<span class="fallback-badge" title="Main LLM failed, returned empty or declined — this is the substituted line${msg.platform === 'youtube' ? ', never posted on YouTube' : ''}">${fallbackLabel(msg)}</span>`
-        : '';
+      const badge = isUser ? null : assistantBadge(msg, routingById.get(msg.message_id));
+      const fallbackBadge = !badge ? ''
+        : isFallback ? `<span class="fallback-badge" title="Main LLM failed, returned empty or declined — this is the substituted line${msg.platform === 'youtube' ? ', never posted on YouTube' : ''}">${badge}</span>`
+        : `<span class="fallback-badge" title="Never posted on YouTube">${escapeHtml(badge)}</span>`;
 
       // Surface the captured cause so the reason is visible in the audit email
       // without cross-referencing Sentry.

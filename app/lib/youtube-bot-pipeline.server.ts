@@ -22,6 +22,7 @@ import {
   surfacePosture,
 } from './chat.server';
 import type { ChatCompletionResult } from './chat-completion-result.server';
+import { capYouTubeReply, logTickReplyLength } from './youtube-reply-shorten.server';
 import {
   CHANNEL_ID,
   COMMENT_MAX_AGE_DAYS,
@@ -269,6 +270,7 @@ function countTickRouterFailure(result: RouterResult): void {
  * comment, a reply or an error text.
  */
 export function reportTickFallbacks(): void {
+  logTickReplyLength(); // US-27 AC8: the tick's reply-length outcomes, counts only
   if (tickRouterFailures > 0) {
     Sentry.captureMessage('Router: request or output failure', {
       level: 'warning', tags: { feature: 'chat', subsystem: 'router', platform: 'youtube' }, extra: { count: tickRouterFailures },
@@ -330,7 +332,11 @@ export async function runPipeline(
   const conversationMessages = buildConversationMessages(history, thread.text);
   const tBeforeLlm = Date.now();
   // No form here to apply an edit to, so no tools (US-15 AC19). Haiku answers, as it routes (AC78).
-  const completion = await getChatCompletion(systemBlocks, conversationMessages, false, undefined, { purpose: 'YOUTUBE', model: YOUTUBE_MODEL });
+  const ask = (messages: typeof conversationMessages) => getChatCompletion(systemBlocks, messages, false, undefined, { purpose: 'YOUTUBE', model: YOUTUBE_MODEL });
+  const completion = await ask(conversationMessages);
+  const answered = completionOutcome(completion, Date.now() - tBeforeLlm);
+  // Over 90 words: one shorten call on the same ask, before the reply can be posted or kept (US-27 AC8).
+  const capped = answered.posted ? await capYouTubeReply(thread.topLevelCommentId, answered.replyText!, completion, conversationMessages, ask) : {};
 
   return {
     classification: classifierResult.classification,
@@ -340,6 +346,7 @@ export async function runPipeline(
     routerResult,
     routerSkipped,
     completion,
-    ...completionOutcome(completion, Date.now() - tBeforeLlm),
+    ...answered,
+    ...capped,
   };
 }

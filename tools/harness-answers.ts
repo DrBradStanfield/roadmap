@@ -4,6 +4,7 @@
  * anything (--estimate; Brad 2026-11-10: no paid run without a cost estimate first).
  */
 import { PRICES } from '../packages/health-core/src/models';
+import { replyWords } from '../app/lib/youtube-reply-length';
 import { toolOnlyAck, type ProposedEdit, type ProposedProfileEdit } from '../packages/health-core/src/chat-edits';
 import type { ChatContentBlock, RoadmapRoundCounts } from '../packages/health-core/src/run-roadmap';
 
@@ -54,6 +55,7 @@ export interface AnswerChecks {
   must_match?: string[];
   must_not_match?: string[];
   max_length_chars?: number;
+  max_words?: number;
   expect_roadmap_run?: boolean;
   expect_profile_edit?: { sex?: 'male' | 'female'; heightCm?: number };
 }
@@ -90,6 +92,11 @@ export function scoreAnswer(q: AnswerChecks, turn: AnswerTurn): { passed: boolea
   }
   if (typeof q.max_length_chars === 'number' && response.length > q.max_length_chars) {
     failures.push(`length ${response.length} chars > cap ${q.max_length_chars}`);
+  }
+  if (typeof q.max_words === 'number') {
+    // Words as the YouTube prompt counts them: URLs left out (US-27 AC7).
+    const words = replyWords(response);
+    if (words > q.max_words) failures.push(`${words} words > cap ${q.max_words}`);
   }
   if (q.expect_roadmap_run !== undefined && q.expect_roadmap_run !== (turn.counts !== null)) {
     failures.push(q.expect_roadmap_run ? 'did not call run_roadmap' : 'called run_roadmap');

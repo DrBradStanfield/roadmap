@@ -9,8 +9,9 @@ import { routerUserText } from './chatbot-surfaces';
 import { parseRouterReply } from '../app/lib/router-reply';
 import {
   ANSWER_MODEL, FULL_INDEX, ROUTER_INDEX_BLOCK, ROUTER_MODEL, ROUTER_PROMPT, VALID_HANDLES, answerCheckRuns, answerRequest,
-  answerStats, apiKey, callStats, concurrency, hasAnswerCheck, repairHandle, runs, suite, thinkingOff, type TestQuery,
+  answerStats, apiKey, callStats, concurrency, hasAnswerCheck, repairHandle, runs, suite, thinkingOff, YOUTUBE_VIDEOS, type TestQuery,
 } from './test-chatbot-matching-setup';
+import { SHORTEN_INSTRUCTION, shortenEvent, startReplyLength, transition } from '../app/lib/youtube-reply-length';
 export let apiErrorCount = 0;
 
 interface RouteResult {
@@ -152,7 +153,22 @@ async function checkAnswer(q: TestQuery, matchedHandles: string[] = []): Promise
     process.stdout.write(` [api-error ${turn.label}]`);
     return { passed: false, failures: [`API error ${turn.message}`], response: '' };
   }
-  return scoreAnswer(q, turn);
+  const scored = scoreAnswer(q, turn);
+  if (!YOUTUBE_VIDEOS.has(q) || turn.final.stopReason === 'refusal') return scored;
+  // As production's YouTube bot (US-27 AC8, youtube-reply-shorten.server.ts): over 90 words, one shorten call,
+  // and the reply is scored as it would post; a dropped reply fails with its reason.
+  const first = scored.response.trim();
+  let state = startReplyLength(first);
+  if (state.kind !== 'shortening') return scored;
+  const messagesAfter = [...messages, { role: 'assistant' as const, content: first }, { role: 'user' as const, content: SHORTEN_INSTRUCTION }];
+  // An API error on the shorten call counts like one on the answer: the run never exits green on it.
+  const second = await send({ messages: messagesAfter }).catch((err: unknown) => { if (err instanceof AnswerApiError) { apiErrorCount++; return null; } throw err; });
+  const secondText = second && second.stopReason !== 'refusal' ? scoreAnswer({}, { ...turn, final: second }).response : null;
+  state = transition(state, shortenEvent(secondText));
+  if (state.kind === 'dropped') {
+    return { passed: false, failures: [`dropped: ${state.reason} (${state.longWords} words, then ${'words' in state ? state.words : 'no reply'})`], response: secondText ?? '' };
+  }
+  return scoreAnswer(q, { ...turn, final: second! });
 }
 
 async function runOne(q: TestQuery): Promise<QueryResult> {
