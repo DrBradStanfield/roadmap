@@ -37,6 +37,9 @@ beforeAll(() => {
     row('y6', 'yt-dropped', 'youtube', 'assistant'),
     row('y7', 'yt-posted', 'youtube', 'user'),
     row('y8', 'yt-posted', 'youtube', 'assistant'),
+    // US-27 AC6: a kept answer withdrawn later has its routing row set back to posted false.
+    row('y9', 'yt-withdrawn', 'youtube', 'user'),
+    row('y10', 'yt-withdrawn', 'youtube', 'assistant'),
   ];
   const routed = (id: string, conv: string, context: Record<string, unknown>) => ({
     created_at: '2026-11-03T10:00:00Z', message_id: id, conversation_id: conv, user_id: 'bot', message: null, router_context: { platform: 'youtube', ...context },
@@ -46,6 +49,7 @@ beforeAll(() => {
   writeFileSync(join(dir, 'routing.json'), JSON.stringify([
     routed('y6', 'yt-dropped', { posted: false, skipReason: 'REPLY_OVER_CAP' }),
     routed('y8', 'yt-posted', { posted: true, skipReason: null }),
+    routed('y10', 'yt-withdrawn', { posted: false, skipReason: 'kept answer withdrawn: expired' }),
   ]));
   const r = spawnSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'tools/chat-audit-pull.ts', '--from-existing', dir], {
     cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', TZ: 'UTC' },
@@ -63,13 +67,18 @@ describe('US-15 AC52: chat-audit-pull labels a YouTube fallback or refusal as no
     expect(md).toContain('⚠️ REFUSAL · not posted');
     // Discord posted its fallback line: one plain FALLBACK, no "not posted".
     expect(md.match(/⚠️ FALLBACK$/gm)?.length).toBe(1);
-    expect(md.match(/not posted/gi)?.length).toBe(3);
+    expect(md.match(/not posted/gi)?.length).toBe(4);
   });
 
   it('labels a reply the length step dropped as not posted, with its reason, and a posted one plainly (US-27 AC8)', () => {
     expect(md).toContain('**Assistant** · ⚠️ NOT POSTED · REPLY_OVER_CAP');
     expect(html).toContain('>NOT POSTED · REPLY_OVER_CAP</span>');
-    expect(md.match(/NOT POSTED/g)?.length).toBe(1);
+    expect(md.match(/NOT POSTED/g)?.length).toBe(2);
+  });
+
+  it('labels a withdrawn kept answer as not posted, with its reason (US-27 AC6)', () => {
+    expect(md).toContain('**Assistant** · ⚠️ NOT POSTED · kept answer withdrawn: expired');
+    expect(html).toContain('>NOT POSTED · kept answer withdrawn: expired</span>');
   });
 
   it('in conversations.html', () => {

@@ -26,9 +26,9 @@ function safetyMatches(text: string): Set<string> {
 
 /**
  * The one shorten request, sent after the long reply on the same model and prompt.
- * Model-facing wording, approved by the owner 2026-12-07 (PR 2590).
+ * Model-facing wording: revised wording approved by the owner 2026-12-07 (PR 2590).
  */
-export const SHORTEN_INSTRUCTION = 'Your reply above is over the 90-word limit for a YouTube reply. Rewrite it in 90 words or fewer; URLs do not count. Keep any emergency or crisis line word for word, and keep the closing educational line. Change no fact and add nothing. Output only the rewritten reply.';
+export const SHORTEN_INSTRUCTION = 'Your reply above is over the 90-word limit for a YouTube reply. Rewrite it in 90 words or fewer; URLs do not count. Keep every emergency number and crisis line exactly as written. If the reply says I own the company, keep that sentence; it does not count toward the 90 words. Change no fact and add nothing. Output only the rewritten reply.';
 
 export type ReplyLength =
   | { kind: 'within'; text: string; words: number }
@@ -57,7 +57,8 @@ export function transition(state: ReplyLength, event: ReplyLengthEvent): ReplyLe
   const words = replyWords(event.text);
   const kept = safetyMatches(event.text);
   if ([...safetyMatches(state.long)].some(m => !kept.has(m))) return { kind: 'dropped', reason: 'REPLY_LOST_SAFETY_LINE', longWords: state.words, words };
-  if (state.long.includes(OWNERSHIP_DISCLOSURE) && !event.text.includes(OWNERSHIP_DISCLOSURE)) {
+  // The long reply is read loosely (a reworded sentence still owes one); the short one must hold it exactly.
+  if (/i own the company that sells it/i.test(state.long) && !event.text.includes(OWNERSHIP_DISCLOSURE)) {
     return { kind: 'dropped', reason: 'REPLY_LOST_DISCLOSURE', longWords: state.words, words };
   }
   if (words > YOUTUBE_MAX_WORDS) return { kind: 'dropped', reason: 'REPLY_OVER_CAP', longWords: state.words, words };

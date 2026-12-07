@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EMERGENCY_LINE, OWNERSHIP_DISCLOSURE, YOUTUBE_MAX_WORDS, replyWords, shortenEvent, startReplyLength, transition, type ReplyLength, type ReplyLengthEvent } from './youtube-reply-length';
+import { EMERGENCY_LINE, OWNERSHIP_DISCLOSURE, SHORTEN_INSTRUCTION, YOUTUBE_MAX_WORDS, replyWords, shortenEvent, startReplyLength, transition, type ReplyLength, type ReplyLengthEvent } from './youtube-reply-length';
 
 const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
 const EMERGENCY = 'Call your local emergency number now: 111 in NZ.'; // 9 words
@@ -75,6 +75,12 @@ describe('every safety number and the disclosure must survive (US-27 AC8, review
     ['case and spacing do not matter', `Call  111 NOW, ambulance. ${words(100)}`, `call 111, AMBULANCE. ${words(20)}`, 'shortened'],
     ['"80,000" is no emergency line, so it need not survive', `Stop the 80,000 IU dose. ${words(100)}`, words(40), 'shortened'],
     ['the drink disclosure lost: dropped', `${DRINK} ${words(100)}`, `Each scoop has 500 mg of potassium. ${words(20)}`, 'dropped', 'REPLY_LOST_DISCLOSURE'],
+    ['a reworded ownership sentence (no full stop, other case) in the long reply, lost: dropped',
+      `Each scoop has 8 g of fiber. i own the company that sells it and profit from its sale ${words(100)}`, `Each scoop has 8 g of fiber. ${words(20)}`, 'dropped', 'REPLY_LOST_DISCLOSURE'],
+    ['a reworded ownership sentence in the long reply, the exact one in the short: goes',
+      `I OWN THE COMPANY THAT SELLS IT, and profit. ${words(100)}`, `${OWNERSHIP_DISCLOSURE} ${words(20)}`, 'shortened'],
+    ['the short reply needs the exact sentence, not a reworded one: dropped',
+      `${DRINK} ${words(100)}`, `I own the company that sells it. ${words(20)}`, 'dropped', 'REPLY_LOST_DISCLOSURE'],
     ['the drink disclosure kept: goes', `${DRINK} ${words(100)}`, `${OWNERSHIP_DISCLOSURE} ${words(20)}`, 'shortened'],
   ])('%s', (_label, long, short, kind, reason) => {
     const next = transition(shortening(long), { type: 'shortened', text: short });
@@ -89,6 +95,14 @@ describe('every safety number and the disclosure must survive (US-27 AC8, review
 
   it('the YouTube prompt holds the disclosure sentence verbatim', () => {
     expect(readFileSync(join(process.cwd(), 'app/lib/chat-youtube-prompt.md'), 'utf-8')).toContain(`"${OWNERSHIP_DISCLOSURE}"`);
+  });
+});
+
+describe('the shorten instruction (US-27 AC8)', () => {
+  it('is the owner-approved revised wording, word for word (2026-12-07)', () => {
+    expect(SHORTEN_INSTRUCTION).toBe('Your reply above is over the 90-word limit for a YouTube reply. Rewrite it in 90 words or fewer; URLs do not count. '
+      + 'Keep every emergency number and crisis line exactly as written. If the reply says I own the company, keep that sentence; '
+      + 'it does not count toward the 90 words. Change no fact and add nothing. Output only the rewritten reply.');
   });
 });
 
