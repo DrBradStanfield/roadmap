@@ -40,7 +40,7 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   "regression" (and ∅ scores as PASS on expected-empty fixtures). Fixed:
   errors now print, count, and fail the exit code. A sudden collapse across
   unrelated categories at once is the API, not your edit. Sixth, 2026-10-11:
-  a router reply that fails JSON.parse still scores as a silent ∅.
+  a router reply that failed JSON.parse scored as a silent ∅ (fixed 10-12, US-15 AC28: now an error).
 - **2026-08-07 [content]** Drug-centric queries miss condition-centric
   summaries. "Which statin has the mildest side effects" failed against
   `hyperlipidaemia` whose summary described the *condition*; the answer was in
@@ -51,9 +51,10 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   W41 (Sonnet 5.5): a reply of two JSON objects with "Wait, correction"
   between them failed `extractJsonObject` (first `{` to last `}`); real
   handles in both. Replays: 0 of 16 as typed, but 1 of 6 on a long
-  list-shaped paraphrase (harness L3), scored a silent ∅. Proposed: parse the last object.
+  list-shaped paraphrase (harness L3), scored a silent ∅. Fixed 10-12 (US-15 AC28,
+  `app/lib/router-reply.ts`): router and harness take the last object that parses.
   W43: a third shape, prose reasoning ("per rule 7 …") that hit the 200-token cap
-  before any JSON; replay 10/10 clean. Parsing the last object would not save it.
+  before any JSON; replay 10/10 clean. Parsing the last object does not save it.
 - **2026-08-10 [retrieval]** YouTube empty-handles are structurally different
   from web ones: the bot pre-loads the video's companion blog into the reply
   context (`findBlogByVideoId`), so an empty router result on an on-topic
@@ -139,7 +140,7 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   median 617 ms (n=31) vs 1,637 on Sonnet, hit 35% vs 67%: own cache. Never act on one week.
 - **2026-09-19 [loop]** Production brownout signature (09-11 04:45–06:18Z):
   5 router timeouts at 11,006–11,013 ms — the router's 5 s call + 1 s backoff
-  + 5 s retry (`callAnthropicWithUsage(body, 5_000)`, `RETRY_MAX_ATTEMPTS`
+  + 5 s retry (`ROUTER_TIMEOUT_MS` in `chat-router.server.ts`, `RETRY_MAX_ATTEMPTS`
   2) — with 5 classifier `ERROR` labels in the same window, all one YouTube
   thread, recovered by 06:45Z. The timeouts ARE the week's p90 — report p90
   with and without error rows (nearest-rank from W37 on). Classifier ERROR
@@ -153,7 +154,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
 - **2026-10-03 [loop]** A non-miss bucket needs a run against rule 7, not a judgment: W40 called a
   lab paste "no defensible handle" and "search again" "unjudgeable"; both were misses (W48 again: an
   own-data ask in a new bucket, AFib called a gap). Widget rows drop `first`/`recent`; a conversation_id
-  join recovers them. Replay through real `routeQuery` (test key as ANTHROPIC_API_KEY, scratch). A YouTube
+  join recovers them. Replay through real `routeQuery` in scratch: it reads `ANTHROPIC_API_KEY_<PURPOSE>`
+  first, so set `ANTHROPIC_API_KEY_CHAT` (or `_YOUTUBE`) from `ANTHROPIC_TEST_API_KEY`; never `ANTHROPIC_API_KEY` (charter). A YouTube
   follow-up's message row is ~1 s older than its event: filter it out of history (W48: 3/3 became 1/3).
 - **2026-10-18 [loop]** Own-data X3 ("can you analyze my data") failed upstream until US-15 AC36
   (production sent '{}'); it now sends saved values and `missingInputs`, so a miss is real. Partner
@@ -162,7 +164,7 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   prompt change. Replayed with thread context, Haiku 5.5 labelled six
   mid-thread value corrections ROUTE 30/30; Haiku 4.5 said MEASUREMENT 12/12.
   `test-classifier.ts` sends no prior turns, so it cannot see this. Replays:
-  production classifies the RAW text (`api.chat.ts:437`); widget rows store
+  production classifies the RAW text (`classifyTurn`, `chat-router-stage.server.ts`); widget rows store
   digits as `#` (US-15 AC33), so substitute values (a masked replay flipped
   1 label in 11). No column records the classifier model per turn.
 - **2026-10-25 [retrieval]** Router v4 (pathways removed, US-15 AC39, 10-22):
@@ -172,5 +174,6 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   rewritten in the same change, so the cause is unattributed. Pre-v4 arms are not comparable: 42 fixtures were deleted and 146
   re-pointed to ∅ on 10-22. Baseline any v4 change against a v4 arm.
   **Brad 11-01: no interim router fix.** The replacement landed as US-70's 14 condition guides;
-  re-pointing these fixtures to them is still undone (W49). Report the count, propose nothing.
+  re-pointing these fixtures to them is still undone (W49). Re-pointing these fixtures to them is
+  now due: report the count and propose the re-point each run until it is done.
 - **2026-11-03 [loop]** YouTube assistant rows are not all replies: from US-15 AC52 a fallback or refusal stores its unposted line, and SKIP_NO_REPLY was always stored; filter them out of reply metrics (Gather step).

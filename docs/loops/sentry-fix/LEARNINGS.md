@@ -6,7 +6,7 @@
 
 - `[noise][server]` Dev-mode react-router frames in server stacks are EXPECTED
   residue, not a bug signal — react-router-serve runs the dev build in prod
-  (see memory/project_react_router_serve_dev_build.md). Don't chase.
+  (docs/gotchas.md, react-router exports entry). Don't chase.
 - `[noise][widget]` Foreign-origin errors: drstanfield.com runs Horizon —
   errors with frames only in theme assets are not ours; same for injected
   scripts (in-app-browser/TV-browser overlays) in either shape:
@@ -18,7 +18,7 @@
   An AbortError's stack names who ABORTED, not who leaked: re-run the
   watch-loop Chromium repro before ledgering one not-ours (11-11, 7K).
 - `[prior][widget]` iOS WebKit-only layout/interaction bugs are a known class
-  (CLAUDE.md list: content-box flex default, 280px input min-content, sticky
+  (docs/gotchas.md: content-box flex default, 280px input min-content, sticky
   in max-content parents). If a fix touches layout, the escape analysis should
   ask "would tools/webkit-verify have caught this?"
 - `[prior][process]` Blanket rewrites regressed (08-07): fix ONE issue, measure.
@@ -33,7 +33,7 @@
   defects: a retry can duplicate the user row or cost one extra LLM spend.
 - `[expected][sentry]` 2026-08-12 — "Chat transient upstream 5xx, retrying once"
   (info) is PR #11's retry trend: `wontfix` on sight, read, never fix. Same for
-  self-probes (`level=info`, non-production `environment`; ids: docs/sentry-filter-verification-2026-09-07.md).
+  self-probes (`level=info`, non-production `environment`; ids: [2026-09-07-bundle-filter-probe.md](2026-09-07-bundle-filter-probe.md)).
 - `[process][review]` 2026-08-12 — Verify a safety claim at the CALL SITE that enforces
   it, not the helper (round-1 REJECT: sound dedup helper, gated by `if (conversationId)`).
 - `[gotcha][sentry-api]` 2026-08-12 — Issues-list `count` is LIFETIME and
@@ -66,14 +66,16 @@
   Brad's authorization (`connect-migrate.test.ts`); both tsconfigs burned down
   36→0 and gated in ci.yml, which surfaced a second latent crash (Object.hasOwn
   on iOS WebKit <15.4 → hasOwnProperty.call, floors kept at ES2020). app/ is
-  still ungated — a standing task.
+  gated too now (`typecheck:server` in `typecheck:all`, run by ci.yml).
 - `[noise][server]` 2026-08-23, sharpened 12-01 — Probe errors: OAuth `exitIframe=javascript:`
   → "Refusing to redirect"; misses → "No route matches URL" (7X since 12-03, 72 before; chunk renames re-home it: read each new event),
   POST / → 76, OPTIONS → 7F. Sentry keeps only host/UA/content-type/length/accept
   (instrument-scrub KEPT_HEADERS): no Origin, no ACRM, no body. Wontfix ONLY if unsigned AND
-  a named tool UA (curl, Go-http-client, fasthttp, l9scan) or a secret/config/GraphQL guess
-  path; never a `/.well-known/*` miss on mcp (7V: a 405 POST to the served doc, MCP Accept). Ours: proxy path + browser UA (73: a real Chrome admin
-  action read as a probe), or POST / or OPTIONS from one non-scanner UA repeating over days.
+  either a named tool UA (curl, Go-http-client, fasthttp, l9scan) on `*.fly.dev` or a secret-file
+  path (`/.env`); never a `/.well-known/*` miss on mcp (7V: a 405 POST to the served doc, MCP Accept). Ours: proxy path + browser UA (73: a real Chrome admin
+  action read as a probe), a non-GET route miss off our own probes from a non-tool UA, or POST / or
+  OPTIONS from one non-scanner UA repeating over days. A possibly real client (a token or auth route,
+  an MCP Accept header, a UA also seen on real traffic) is never wontfix by this rule: open a decision issue.
 - `[gap][sentry]` 2026-09-07 — Widget no-op days before 09-08 are lower bounds (PR #73); a `release` tag = side bundle, none = health-plan-v2; adapters put document titles in thrown messages: READ before quoting.
 - `[gotcha][chat]` 2026-11-06 — A chat fallback's raw `err.message` is in `chat_messages.error_detail` (+ `is_fallback`, `failure_mode`): read it before calling a Sentry `errorKind` indeterminate. Fast path: a rule-bearing `lastSeen` that moved is never a no-op (11-02 and 11-05 both missed 72's events). Every-run Supabase rules (test each, list each in the report): 7791728518 router (chat_match_events, a full 7-day window), 7768377301 openFailed (upload_outcome) and no_files (upload_extract_failed: no_files is not an upload_outcome key) (dropped 11-06..11-16 and 11-22). Sentry event lists truncate silently: follow the Link `results="true"` cursor to the end before counting (11-13 and 11-17 both under-counted 72).
 - `[base-rate][server]` 2026-10-14, met 10-16 — Router (Sonnet 5.5): 5 s a try, one
@@ -134,13 +136,11 @@
   epoch the whole file, so the next good load of a once-erased record silently
   dropped every fallback edit, and the marker cleared on that same save. Drive
   had it already; the fix widened it to every provider. Fixed outside the
-  loop's grant (merge.ts is health-core): the pending marker holds the last
-  in-step moment and never advances while pending; `mergeFiles` takes
-  `keepNewerThan`, pruning the device file to rows at or after it and
-  re-merging those as ordinary rows, as copy-down on a provider switch now does
-  too; Dropbox/GitHub/WebDAV get "could not be reached, Retry", not the guest
-  pitch (US-09 AC14). Residual: no `erasedAt`, so a faster clock's row can
-  outlive a later erase. Lesson: a fix changing WHICH FILE a session runs on
+  loop's grant (merge.ts is health-core); Dropbox/GitHub/WebDAV get "could not
+  be reached", not the guest pitch (US-09 AC14). Since 10-20 the merge decides
+  by the row ids an erase lists (`erasedRows`, US-09 AC23); past an erase that
+  listed none, the losing copy keeps only rows created at or after
+  `meta.erasedAt` (AC20). Lesson: a fix changing WHICH FILE a session runs on
   must be checked against the merge that brings it back (eraseEpoch, LWW,
   marker timing); a guest view for a signed-in user is a fork, not a fallback,
   and our tests proved only the fallback.

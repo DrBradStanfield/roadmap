@@ -81,8 +81,9 @@ duplicates.
   archaeology via the GitHub API (shallow session clones cannot see it).
   Restored + gated 2026-09-06: the HTML build now refuses a source that
   drops a published story or references an undefined one.
-- **2026-09-05 [usage]** Connector counts are Brad's verification traffic until shown otherwise: every
-  row carries the server's one visitor id (W48), so people are uncountable. MCP trends start at W37.
+- **2026-09-05 [usage]** Connector counts cannot tell Brad's tests from real users. Report them as counted; never discount them as Brad's.
+  Treat a connector failure as a real user's until evidence says otherwise. Every row carries the server's one visitor id (W48), so
+  people are uncountable; `client` names only pinned assistants (`mcp-clients.server.ts`), else `other`. MCP trends start at W37.
 - **2026-09-19 [fleet]** The cloud fleet went silent 2026-09-11 → 09-16: no
   product-health or chat-health W37, no sentry-fix report between 09-10 and
   09-17, and sentry-fix's 09-17 report records five routines FAILED on
@@ -108,7 +109,7 @@ duplicates.
   by a range filter on the column (PostgREST answers 22P02). Server-side
   `product_events` carry the nil-UUID `visitor_id`, so burst detection groups
   on `metadata.client`. The email unsubscribe TOMBSTONES the row (empty
-  schedule, `reminder-v2.server.ts:379-393`); a verified Drive cancel, a bounce
+  schedule, `unsubscribeByToken` in `reminder-v2.server.ts`); a verified Drive cancel, a bounce
   or complaint DELETES it, and the cron purges tombstones after 90 days. Count
   live rows apart (W40: 214 rows, 210 live).
 - **2026-09-19 [usage]** An `mcp_authorize_shown` burst marks the REFUSAL
@@ -161,9 +162,6 @@ duplicates.
   redesign dropped `guide_opened`'s `header` emit (40 → 9) and redefined `results_viewed` twice.
 - **2026-10-18 [feedback]** Replies to our emails are feedback the form search misses: W40's Drive
   complaint and W42's urine-creatinine defect both came that way. Search them every run.
-- **2026-12-06 [instrumentation]** `onboarding_step` fires when a step is ANSWERED (useOnboarding.ts:193),
-  so `step=measurements` counts finished height/weight, not starts. Split tool openers into new
-  (first event that day) and returning before reading a share: almost all openers are new.
 - **2026-10-18 [instrumentation]** `upload_started`/`upload_saved` fire once per TAB; only
   `upload_outcome` (live 10-13) counts runs, so started vs saved hides a tab's later runs. Since
   US-12 AC6c (11-09) `upload_saved`'s `count` is the session's total, a retry included;
@@ -175,7 +173,7 @@ duplicates.
   Baseline before the break: 29 of 86 Drive visitors reached no outcome (07-22..10-18). Refused
   share of Drive visitors: W42 41%, W43 33%, W44 52%, W45 47% (no reason key on the row).
 - **2026-10-25 [instrumentation]** `lab_unit_refused` omits any unit `isLabUnitWord` distrusts
-  (roadmap-data.ts:206) and fires only when `labUnitTaken` is false. Since be7b1b58 reached the
+  (`labUnitForEvent`, health-core `product-events.ts`) and fires only when `labUnitTaken` is false. Since be7b1b58 reached the
   widget (first `(blank)` row 10-28T21:48Z), an absent unit means an untrusted spelling and
   `(blank)` means a blank one. W43's guess, bracketed exponents, scored 0 in W44 while unit-less
   blood counts kept coming (20 rows, 5 visitors): probe real CBC spellings, never assume.
@@ -196,3 +194,6 @@ duplicates.
 - **2026-11-22 [tooling]** A `chat_match_events` YouTube `commentId` seen more than once is the THREAD id:
   each later row is a follow-up reply (`router_context.followUpCommentId` set), not a re-run or a
   double post (W47: 22 of 22 ids; W46: 13 of 13, 3 with two follow-ups). Check that key before calling a repeat a duplicate.
+- **2026-12-06 [instrumentation]** `onboarding_step` fires when a step is ANSWERED (`useOnboarding.ts`),
+  so `step=measurements` counts finished height/weight, not starts. Split tool openers into new
+  (first event that day) and returning before reading a share: almost all openers are new.
