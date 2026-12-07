@@ -18,9 +18,10 @@
  * - the push is plain, never forced: the client sends a plain fast-forward push (pushArgs); GitHub ruleset
  *   26809362 (no force-push, no deletion, no bypass actors) is the server guarantee.
  *
- * Scope: `docs/loops/**` except Brad's files (docs/loops/REGISTRY.md, _TEMPLATE.md, any LOOP.md, RULES.md and
- * lint-allowlist.json at any depth, case ignored), plus exactly docs/user-stories.md. Never a gitlink or a
- * symlink. Checked on the net change, on every non-merge commit since main against its parent, and on every
+ * Scope: `docs/loops/**` except Brad's files (docs/loops/REGISTRY.md, _TEMPLATE.md, and any path with a segment
+ * LOOP.md, RULES.md or lint-allowlist.json at any depth, file or folder, case ignored), plus exactly
+ * docs/user-stories.md. Loop paths are plain ASCII: a docs/loops path holding any other byte refuses.
+ * Never a gitlink or a symlink. Checked on the net change, on every non-merge commit since main against its parent, and on every
  * merge by its combined diff (what the merge itself made, never what it brought from main). Anything else goes
  * by a `claude/` branch and PR (docs/loops/LOOP.md § Repo rules). Cloud copies are shallow clones: the shallow
  * boundary can only hide commits from the per-commit walk, and the net-diff and ancestry checks bound what lands.
@@ -129,6 +130,7 @@ function scopeProblems(entries) {
   for (const { mode, path } of entries) {
     if (mode === '160000') bad.push(`${path} (a gitlink)`);
     else if (mode === '120000') bad.push(`${path} (a symlink)`);
+    else if (path.startsWith('docs/loops/') && /[^\x00-\x7f]/.test(path)) bad.push(`${path} (not plain ASCII)`);
     else if (isBrads(path)) bad.push(`${path} (Brad's file: only Brad edits it)`);
     else if (!inScope(path)) bad.push(path);
   }
@@ -138,7 +140,7 @@ function scopeProblems(entries) {
 function isBrads(path) {
   const p = path.toLowerCase();
   return p === 'docs/loops/registry.md' || p === 'docs/loops/_template.md'
-    || /^docs\/loops\/(.+\/)?(loop\.md|rules\.md|lint-allowlist\.json)$/.test(p);
+    || /^docs\/loops\/(.+\/)?(loop\.md|rules\.md|lint-allowlist\.json)(\/|$)/.test(p);
 }
 
 function inScope(path) {
@@ -247,7 +249,7 @@ function main() {
   if (bad.size) {
     const list = [...bad];
     refuse(`outside a loop's scope: ${list.slice(0, 5).join(', ')}${list.length > 5 ? ` and ${list.length - 5} more` : ''}. `
-      + 'Loops push only docs/loops/ (not REGISTRY.md, _TEMPLATE.md, any LOOP.md, RULES.md or lint-allowlist.json) and docs/user-stories.md; '
+      + 'Loops push only docs/loops/ in plain ASCII (not REGISTRY.md, _TEMPLATE.md, any LOOP.md, RULES.md or lint-allowlist.json) and docs/user-stories.md; '
       + 'land the rest by a claude/ branch and PR.');
   }
 

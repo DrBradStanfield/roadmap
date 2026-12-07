@@ -347,6 +347,27 @@ describe("loop-push: a loop's RULES.md is Brad's (US-64 AC47)", () => {
     });
   }
 
+  for (const p of ['docs/loops/y/RULES.md/a.md', 'docs/loops/y/LOOP.md/a.md', 'docs/loops/y/rules.md/notes/a.md']) {
+    it(`refuses a folder named after Brad's file (${p}); main does not move`, () => {
+      const before = remoteMain();
+      commit(work, { [p]: 'x\n' });
+      expectRefused(run(work), before, new RegExp(`${p.replace(/[./]/g, '\\$&')} \\(Brad's file: only Brad edits it\\)`));
+    });
+  }
+
+  it('refuses a loop path that is not plain ASCII; main does not move', () => {
+    const before = remoteMain();
+    commit(work, { 'docs/loops/x/notes/café.md': 'n\n' });
+    expectRefused(run(work), before, /docs\/loops\/x\/notes\/café\.md \(not plain ASCII\)/);
+  });
+
+  it('still pushes a plain ASCII loop path alone', () => {
+    const sha = commit(work, { 'docs/loops/x/notes/cafe.md': 'n\n' });
+    const r = run(work);
+    expect(r.status, r.out).toBe(0);
+    expect(remoteMain()).toBe(sha);
+  });
+
   it('still pushes a LEARNINGS.md edit alone beside an untouched RULES.md', () => {
     const sha = commit(work, loopFile);
     const r = run(work);
