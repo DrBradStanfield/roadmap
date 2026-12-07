@@ -173,7 +173,6 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   nausea → ginger): 8 of 18 fails on the first v4 arm (250/268). Rule 1 was
   rewritten in the same change, so the cause is unattributed. Pre-v4 arms are not comparable: 42 fixtures were deleted and 146
   re-pointed to ∅ on 10-22. Baseline any v4 change against a v4 arm.
-  **Brad 11-01: no interim router fix.** The replacement landed as US-70's 14 condition guides;
-  re-pointing these fixtures to them is still undone (W49). Re-pointing these fixtures to them is
-  now due: report the count and propose the re-point each run until it is done.
+  **Brad 11-01: no interim router fix.** The replacement landed as US-70's 14 condition guides.
+  Re-pointing these fixtures to them is now due: report the count and propose the re-point each run until it is done.
 - **2026-11-03 [loop]** YouTube assistant rows are not all replies: from US-15 AC52 a fallback or refusal stores its unposted line, and SKIP_NO_REPLY was always stored; filter them out of reply metrics (Gather step).

@@ -71,8 +71,8 @@
   → "Refusing to redirect"; misses → "No route matches URL" (7X since 12-03, 72 before; chunk renames re-home it: read each new event),
   POST / → 76, OPTIONS → 7F. Sentry keeps only host/UA/content-type/length/accept
   (instrument-scrub KEPT_HEADERS): no Origin, no ACRM, no body. Wontfix ONLY if unsigned AND
-  either a named tool UA (curl, Go-http-client, fasthttp, l9scan) on `*.fly.dev` or a secret-file
-  path (`/.env`); never a `/.well-known/*` miss on mcp (7V: a 405 POST to the served doc, MCP Accept). Ours: proxy path + browser UA (73: a real Chrome admin
+  either a named tool UA (curl, Go-http-client, fasthttp, l9scan) on mcp or `*.fly.dev`, or a GET for a secret
+  or config file path (`/.env`, `.git/*`, `package.json` and the like); never a `/.well-known/*` miss on mcp (7V: a 405 POST to the served doc, MCP Accept). Ours: proxy path + browser UA (73: a real Chrome admin
   action read as a probe), a non-GET route miss off our own probes from a non-tool UA, or POST / or
   OPTIONS from one non-scanner UA repeating over days. A possibly real client (a token or auth route,
   an MCP Accept header, a UA also seen on real traffic) is never wontfix by this rule: open a decision issue.
