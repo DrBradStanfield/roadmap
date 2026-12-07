@@ -16,13 +16,7 @@
   "$schema": "https://github.com/IBM/audit-ci/raw/main/docs/schema.json",
   "high": true,
   "skip-dev": true,
-  // GHSA-fc5q-39xc-vjpf (picomatch, high, no patched version yet), allowed until
-  // 2026-12-16 (Brad 2026-11-18). Reason: picomatch arrives only through build
-  // tooling (vite > fdir, tinyglobby, vite-tsconfig-paths, @react-router/dev); it
-  // matches file paths this repo writes while building, never visitor input, and
-  // ships in no browser bundle. Removal trigger: a patched picomatch release, or the
-  // expiry date, whichever comes first; audit-ci fails again on expiry by design.
-  "allowlist": [
-    { "GHSA-fc5q-39xc-vjpf": { "active": true, "expiry": "2026-12-16", "notes": "picomatch via build tooling only; remove when a patched release ships (Brad 2026-11-18)" } }
-  ]
+  // Emptied 2026-12-07: the picomatch entry added 2026-11-18 was stale (audit-ci said
+  // "Consider not allowlisting"); the audit passes without it.
+  "allowlist": []
 }
