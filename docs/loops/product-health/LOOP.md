@@ -21,7 +21,7 @@ unacted for a quarter, say so in the retro and propose the fleet review.
    finding (2026-09-01: 17 stories lost to a truncated read written back
    whole, invisible for 4 days). The build gate
    (`scripts/build-user-stories-html.ts --check-against`) refuses such a source in CI now.
-2. The two most recent reports here + `LEARNINGS.md` + `metrics.csv`.
+2. The two most recent reports here + `RULES.md` + `LEARNINGS.md` + `metrics.csv`.
 3. `docs/usage-audit-2026-08.md` §6 — the baseline backlog.
 4. The week's sibling-loop reports (`docs/loops/*/` files changed in the last
    8 days, sentry-fix and chat-health first): they often already hold the

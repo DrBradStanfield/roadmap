@@ -53,7 +53,7 @@ this loop on reasoning alone: if you cannot measure it, you propose it.
 
 ## Orient (read yourself, not via workers)
 
-1. This charter + `LEARNINGS.md` + `metrics.csv` here.
+1. This charter + `RULES.md` + `LEARNINGS.md` + `metrics.csv` here.
 2. The two most recent reports in this folder.
 3. `docs/chat-overview.md` "Current state at a glance" (claude_business):
    build sessions only; from the cloud runner it is a standing named gap.

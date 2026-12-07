@@ -45,11 +45,10 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   notes as a WHOLE — merge duplicates, correct what later evidence overtook,
   prune the least-earning entries. Charter dead weight: name it in the
   report, Brad prunes (charters are frozen — see Self-improvement).
-- **Size is a vital sign**: every retro pastes MACHINE output, never a retyped
-  number (three fleet retros mis-stated counts they claimed to measure; one
-  charter published three different ones): `fleet-doctor.js --root docs/loops`
-  from the business repo (REGISTRY drift check) when it is on disk, else raw
-  `wc -l -c` for your charter and LEARNINGS.md. 25KB binds before lines.
+- **Size is a vital sign**: every retro pastes MACHINE output, never a retyped number (three fleet retros
+  mis-stated counts they claimed to measure; one charter published three different ones):
+  `fleet-doctor.js --root docs/loops` from the business repo (REGISTRY drift check) when it is on disk, else raw
+  `wc -l -c` for your charter, RULES.md and LEARNINGS.md. 25KB binds before lines.
 
 ## Learnings & metrics (how knowledge compounds without rotting)
 - **Structured records live in CSV, never prose — machine-readable by default (Brad, 2026-08-10).** Anything a
@@ -68,7 +67,8 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   matures, not pure chronology.
 - **LEARNINGS.md holds facts, never rules.** A rule (anything that closes, skips, discounts or gates work, or
   records a ruling of Brad's) lives in `docs/loops/<name>/RULES.md`, Brad's file, which every run reads right after
-  its charter. Pruning and compaction may delete or merge LEARNINGS entries but never reword a rule or a ruling.
+  its charter. Pruning and compaction may delete or merge LEARNINGS facts but never reword, merge or delete a rule
+  or a ruling: one still in LEARNINGS.md stays as written until Brad moves it to RULES.md.
 - **Mechanical dedup rule**: before appending, search existing entries for the
   same tag + subsystem. On a match, UPDATE that entry in place ("confirmed
   again <date>", sharpen the wording) — never append a paraphrase.
