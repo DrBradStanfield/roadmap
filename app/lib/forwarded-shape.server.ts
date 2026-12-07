@@ -1,14 +1,15 @@
 /**
  * Counts the shape of the forwarded header on app-proxy requests, numbers
  * only (US-52 AC4h, untangle S-21; removal is lead S-21b). It changes no key:
- * `getClientIp` resolves the address as before and hands it here.
+ * it counts the address `getClientIp` resolves under US-52 AC4j, which hands
+ * it here.
  *
- * Shape, under the rule PR 1b proposes: where Fly's entry (`Fly-Client-IP`)
- * sits in `X-Forwarded-For` — second to last (checked first), last, earlier,
- * absent — or no header at all; the hop count, 1 to 5+; and the family of the
- * address resolved today. Once an hour per process, and only when something
- * was counted, one fixed-format line of words and integers is logged. Never
- * an address, a header value, a customer id or a URL.
+ * Shape: where Fly's entry (`Fly-Client-IP`) sits in `X-Forwarded-For` —
+ * second to last (checked first), last, earlier, absent — or no header at
+ * all; the hop count, 1 to 5+; and the family of that resolved address, so
+ * the split includes the `Fly-Client-IP` fallback. Once an hour per process,
+ * and only when something was counted, one fixed-format line of words and
+ * integers is logged. Never an address, a header value, a customer id or a URL.
  */
 import { isIP } from 'node:net';
 
