@@ -71,11 +71,9 @@
   → "Refusing to redirect"; misses → "No route matches URL" (7X since 12-03, 72 before; chunk renames re-home it: read each new event),
   POST / → 76, OPTIONS → 7F. Sentry keeps only host/UA/content-type/length/accept
   (instrument-scrub KEPT_HEADERS): no Origin, no ACRM, no body. Wontfix ONLY if unsigned AND
-  either a named tool UA (curl, Go-http-client, fasthttp, l9scan) on mcp or `*.fly.dev`, or a GET for a secret
-  or config file path (`/.env`, `.git/*`, `package.json` and the like); never a `/.well-known/*` miss on mcp (7V: a 405 POST to the served doc, MCP Accept). Ours: proxy path + browser UA (73: a real Chrome admin
-  action read as a probe), a non-GET route miss off our own probes from a non-tool UA, or POST / or
-  OPTIONS from one non-scanner UA repeating over days. A possibly real client (a token or auth route,
-  an MCP Accept header, a UA also seen on real traffic) is never wontfix by this rule: open a decision issue.
+  a named tool UA (curl, Go-http-client, fasthttp, l9scan) or a secret/config/GraphQL guess
+  path; never a `/.well-known/*` miss on mcp (7V: a 405 POST to the served doc, MCP Accept). Ours: proxy path + browser UA (73: a real Chrome admin
+  action read as a probe), or POST / or OPTIONS from one non-scanner UA repeating over days.
 - `[gap][sentry]` 2026-09-07 — Widget no-op days before 09-08 are lower bounds (PR #73); a `release` tag = side bundle, none = health-plan-v2; adapters put document titles in thrown messages: READ before quoting.
 - `[gotcha][chat]` 2026-11-06 — A chat fallback's raw `err.message` is in `chat_messages.error_detail` (+ `is_fallback`, `failure_mode`): read it before calling a Sentry `errorKind` indeterminate. Fast path: a rule-bearing `lastSeen` that moved is never a no-op (11-02 and 11-05 both missed 72's events). Every-run Supabase rules (test each, list each in the report): 7791728518 router (chat_match_events, a full 7-day window), 7768377301 openFailed (upload_outcome) and no_files (upload_extract_failed: no_files is not an upload_outcome key) (dropped 11-06..11-16 and 11-22). Sentry event lists truncate silently: follow the Link `results="true"` cursor to the end before counting (11-13 and 11-17 both under-counted 72).
 - `[base-rate][server]` 2026-10-14, met 10-16 — Router (Sonnet 5.5): 5 s a try, one

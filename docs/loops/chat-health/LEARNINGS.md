@@ -52,7 +52,7 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   between them failed `extractJsonObject` (first `{` to last `}`); real
   handles in both. Replays: 0 of 16 as typed, but 1 of 6 on a long
   list-shaped paraphrase (harness L3), scored a silent ∅. Fixed 10-12 (US-15 AC28,
-  `app/lib/router-reply.ts`): router and harness take the last object that parses.
+  `app/lib/router-reply.ts`): router and harness take the last object that parses and holds a `handles` list.
   W43: a third shape, prose reasoning ("per rule 7 …") that hit the 200-token cap
   before any JSON; replay 10/10 clean. Parsing the last object does not save it.
 - **2026-08-10 [retrieval]** YouTube empty-handles are structurally different
@@ -155,7 +155,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   lab paste "no defensible handle" and "search again" "unjudgeable"; both were misses (W48 again: an
   own-data ask in a new bucket, AFib called a gap). Widget rows drop `first`/`recent`; a conversation_id
   join recovers them. Replay through real `routeQuery` in scratch: it reads `ANTHROPIC_API_KEY_<PURPOSE>`
-  first, so set `ANTHROPIC_API_KEY_CHAT` (or `_YOUTUBE`) from `ANTHROPIC_TEST_API_KEY`; never `ANTHROPIC_API_KEY` (charter). A YouTube
+  first, so set `ANTHROPIC_API_KEY_CHAT` (or `_YOUTUBE`) from `ANTHROPIC_TEST_API_KEY` and unset
+  `ANTHROPIC_API_KEY` for that command (`env -u`); if the test key is empty, stop and report a data gap (charter). A YouTube
   follow-up's message row is ~1 s older than its event: filter it out of history (W48: 3/3 became 1/3).
 - **2026-10-18 [loop]** Own-data X3 ("can you analyze my data") failed upstream until US-15 AC36
   (production sent '{}'); it now sends saved values and `missingInputs`, so a miss is real. Partner
@@ -173,6 +174,6 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   nausea → ginger): 8 of 18 fails on the first v4 arm (250/268). Rule 1 was
   rewritten in the same change, so the cause is unattributed. Pre-v4 arms are not comparable: 42 fixtures were deleted and 146
   re-pointed to ∅ on 10-22. Baseline any v4 change against a v4 arm.
-  **Brad 11-01: no interim router fix.** The replacement landed as US-70's 14 condition guides.
+  **Brad 11-01: no interim router fix.** The replacement landed as US-70's 11 condition guides.
   Re-pointing these fixtures to them is now due: report the count and propose the re-point each run until it is done.
 - **2026-11-03 [loop]** YouTube assistant rows are not all replies: from US-15 AC52 a fallback or refusal stores its unposted line, and SKIP_NO_REPLY was always stored; filter them out of reply metrics (Gather step).

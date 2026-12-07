@@ -81,9 +81,8 @@ duplicates.
   archaeology via the GitHub API (shallow session clones cannot see it).
   Restored + gated 2026-09-06: the HTML build now refuses a source that
   drops a published story or references an undefined one.
-- **2026-09-05 [usage]** Connector counts cannot tell Brad's tests from real users. Report them as counted; never discount them as Brad's.
-  Treat a connector failure as a real user's until evidence says otherwise. Every row carries the server's one visitor id (W48), so
-  people are uncountable; `client` names only pinned assistants (`mcp-clients.server.ts`), else `other`. MCP trends start at W37.
+- **2026-09-05 [usage]** Connector counts cannot tell Brad's tests from real users: every row carries the server's one visitor id (W48), and `client` names only pinned assistants (`mcp-clients.server.ts`), else `other`.
+  The charter reads small counts as Brad's verification, not adoption; that covers adoption only. Treat a connector FAILURE as a real user's until evidence says otherwise. MCP trends start at W37.
 - **2026-09-19 [fleet]** The cloud fleet went silent 2026-09-11 → 09-16: no
   product-health or chat-health W37, no sentry-fix report between 09-10 and
   09-17, and sentry-fix's 09-17 report records five routines FAILED on
