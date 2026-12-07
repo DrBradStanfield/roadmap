@@ -214,11 +214,34 @@ describe('getClientIp (US-32 M-6)', () => {
       expect(ip({ 'x-forwarded-for': '198.51.100.4' }, 'shopify')).toBe('198.51.100.4');
     });
 
-    it('uses the last hop when Fly did not append its peer to XFF', () => {
-      // Fly is not documented to append; if its address is absent from the
-      // list, the final hop is the one SHOPIFY appended — the shopper.
-      expect(ip({ 'x-forwarded-for': '6.6.6.6, 203.0.113.9', 'fly-client-ip': '35.1.2.3' }, 'shopify')).toBe('203.0.113.9');
-      expect(ip({ 'x-forwarded-for': '203.0.113.9', 'fly-client-ip': '35.1.2.3' }, 'shopify')).toBe('203.0.113.9');
+    it('falls back to the Fly header when the Fly hop is not in XFF (US-52 AC4j)', () => {
+      // No hop a trusted proxy wrote can be told apart: one shared key.
+      expect(ip({ 'x-forwarded-for': '6.6.6.6, 203.0.113.9', 'fly-client-ip': '35.1.2.3' }, 'shopify')).toBe('35.1.2.3');
+      expect(ip({ 'x-forwarded-for': '203.0.113.9', 'fly-client-ip': '35.1.2.3' }, 'shopify')).toBe('35.1.2.3');
+      expect(ip({ 'x-forwarded-for': '6.6.6.6, 203.0.113.9, 66.241.124.56', 'fly-client-ip': '35.1.2.3' }, 'shopify')).toBe('35.1.2.3');
+    });
+
+    it('reads the Fly hop only where Fly writes it: last, or second to last (US-52 AC4j)', () => {
+      const f = '35.1.2.3';
+      // The Fly hop earlier in the list is not an anchor, wherever it sits.
+      for (const xff of [
+        `6.6.6.6, ${f}, 203.0.113.9, 66.241.124.56`,
+        `6.6.6.6, ${f}, 7.7.7.7, 203.0.113.9, 66.241.124.56`,
+        `${f}, 203.0.113.9, 66.241.124.56`,
+        `6.6.6.6, ${f}, 7.7.7.7, 203.0.113.9`,
+      ]) {
+        const got = ip({ 'x-forwarded-for': xff, 'fly-client-ip': f }, 'shopify');
+        expect(got, xff).toBe(f);
+        expect(['6.6.6.6', '7.7.7.7'], xff).not.toContain(got);
+      }
+      // The legitimate shapes still give the shopper, whatever leads the list.
+      expect(ip({ 'x-forwarded-for': `6.6.6.6, ${f}, 203.0.113.9, ${f}, 66.241.124.56`, 'fly-client-ip': f }, 'shopify')).toBe('203.0.113.9');
+      expect(ip({ 'x-forwarded-for': `6.6.6.6, ${f}, 203.0.113.9, ${f}`, 'fly-client-ip': f }, 'shopify')).toBe('203.0.113.9');
+      expect(ip({ 'x-forwarded-for': `2001:db8:1:2::9, ${f}, 66.241.124.56`, 'fly-client-ip': f }, 'shopify')).toBe('2001:db8:1:2::9');
+    });
+
+    it('falls back to the Fly header when nothing sits before the Fly hop (US-52 AC4j)', () => {
+      expect(ip({ 'x-forwarded-for': '35.1.2.3, 66.241.124.56', 'fly-client-ip': '35.1.2.3' }, 'shopify')).toBe('35.1.2.3');
     });
 
     it('falls back to the Fly header when XFF is missing, unparseable, or holds only the Fly hop', () => {
@@ -231,5 +254,52 @@ describe('getClientIp (US-32 M-6)', () => {
       expect(ip({ 'x-forwarded-for': '6.6.6.6, 198.51.100.4' }, 'shopify')).toBe('unknown');
       expect(ip({}, 'shopify')).toBe('unknown');
     });
+  });
+
+  // US-52 AC4j as one table: the hop before Fly's entry counts only where Fly
+  // writes that entry (second to last, or last); any other shape uses
+  // Fly-Client-IP. F is Fly's peer (Shopify's egress), S the shopper, A the
+  // app address Fly appends, and 6.6.6.6 / 7.7.7.7 hops a caller typed.
+  const F = '35.1.2.3';
+  const S = '203.0.113.9';
+  const A = '66.241.124.56';
+  const F6 = '2600:1f18:aa::1';
+  const S6 = '2001:db8:1:2::9';
+  const A6 = '2a09:8280:1::56';
+  it.each<[string, string | undefined, string | undefined, 'fly' | 'shopify', string]>([
+    ['Fly entry second to last: the hop before it', `${S}, ${F}, ${A}`, F, 'shopify', S],
+    ['Fly entry last: the hop before it', `${S}, ${F}`, F, 'shopify', S],
+    ['Fly entry earlier: fallback', `${S}, ${F}, 7.7.7.7, ${A}`, F, 'shopify', F],
+    ['Fly entry first of four: fallback', `${F}, 6.6.6.6, 7.7.7.7, ${A}`, F, 'shopify', F],
+    ['no Fly entry, several hops: fallback', `6.6.6.6, ${S}, ${A}`, F, 'shopify', F],
+    ['no Fly entry, one hop: fallback', S, F, 'shopify', F],
+    ['Fly entry repeated, the copy second to last counts', `6.6.6.6, ${F}, ${S}, ${F}, ${A}`, F, 'shopify', S],
+    ['Fly entry repeated, the copy last counts', `6.6.6.6, ${F}, ${S}, ${F}`, F, 'shopify', S],
+    ['Fly entry repeated at the end: the hop before the second-to-last copy', `${S}, ${F}, ${F}`, F, 'shopify', S],
+    ['spoofed leading hop is ignored', `6.6.6.6, ${S}, ${F}, ${A}`, F, 'shopify', S],
+    ['spoofed copy of the Fly entry early, real one second to last', `${F}, 6.6.6.6, ${S}, ${F}, ${A}`, F, 'shopify', S],
+    ['nothing before the Fly entry: fallback', `${F}, ${A}`, F, 'shopify', F],
+    ['empty header: fallback', '', F, 'shopify', F],
+    ['blank hops only: fallback', ' , ,', F, 'shopify', F],
+    ['missing header: fallback', undefined, F, 'shopify', F],
+    ['IPv6 throughout, Fly entry second to last', `${S6}, ${F6}, ${A6}`, F6, 'shopify', S6],
+    ['IPv6 Fly entry earlier: fallback', `${S6}, ${F6}, 7.7.7.7, ${A6}`, F6, 'shopify', F6],
+    ['IPv6 shopper, IPv4 Fly entry last', `6.6.6.6, ${S6}, ${F}`, F, 'shopify', S6],
+    ['spacing: no spaces after commas', `6.6.6.6,${S},${F},${A}`, F, 'shopify', S],
+    ['spacing: padded hops and padded Fly header', `  6.6.6.6 ,  ${S}  ,${F} ,  ${A}  `, `  ${F} `, 'shopify', S],
+    ['Fly entry twice and nothing else: fallback', `${F}, ${F}`, F, 'shopify', F],
+    ['Fly header holding a list: no hop matches it, the header is returned as is', `${S}, ${F}, ${A}`, `${F}, 10.0.0.1`, 'shopify', `${F}, 10.0.0.1`],
+    ['IPv6 hop in upper case, Fly header in lower case: fallback', `${S6}, ${F6.toUpperCase()}, ${A6}`, F6, 'shopify', F6],
+    ['IPv4-mapped IPv6 hop, plain IPv4 Fly header: fallback', `${S}, ::ffff:${F}, ${A}`, F, 'shopify', F],
+    ["Fly's value second to last: the hop before it", `198.51.100.4, ${F}, ${S}`, F, 'shopify', '198.51.100.4'],
+    ["Fly's value second to last and last: the hop before the first", `198.51.100.4, ${F}, ${F}`, F, 'shopify', '198.51.100.4'],
+    ["'fly' caller: Fly-Client-IP whatever the list holds", `${S}, ${F}, ${A}`, F, 'fly', F],
+    ["'fly' caller: Fly entry earlier, still Fly-Client-IP", `${S}, ${F}, 7.7.7.7, ${A}`, F, 'fly', F],
+    ["'fly' caller: no Fly header never reads the list, even one hop", S, undefined, 'fly', 'unknown'],
+  ])('US-52 AC4j: %s', (_name, xff, fly, trust, expected) => {
+    const headers: Record<string, string> = {};
+    if (xff !== undefined) headers['x-forwarded-for'] = xff;
+    if (fly !== undefined) headers['fly-client-ip'] = fly;
+    expect(ip(headers, trust)).toBe(expected);
   });
 });
