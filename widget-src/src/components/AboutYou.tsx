@@ -134,7 +134,8 @@ export function BirthFields(props: BirthFieldsProps) {
               value={inputs.birthYear || ''}
               onChange={(e) => {
                 const num = parseLocalisedNumber(e.target.value);
-                if (num !== undefined && isBirthYearClearlyInvalid(num)) return;
+                // A pasted fraction ("1980.5") is refused as a typed "." is: the box keeps its year (US-02 AC22).
+                if (num !== undefined && (!Number.isInteger(num) || isBirthYearClearlyInvalid(num))) return;
                 typeIn('birthYear', e.target.value);
                 updateField('birthYear', num);
                 onYearAnswered?.();
