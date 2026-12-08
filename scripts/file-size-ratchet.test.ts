@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { LIMIT, ROOT, generatedFiles, grown, overLimit, readBaseline } from './file-size-baseline.mjs';
 
 // Data tables only. A new exemption is a change to this list.
-const ALLOWED_EXEMPT = ['packages/health-core/src/evidence.ts', 'packages/health-core/src/mcp-tool-catalogue.ts'];
+const ALLOWED_EXEMPT = ['packages/health-core/src/mcp-tool-catalogue.ts'];
 // Generated files, exempt by their first-line GENERATED marker. Each has a
 // freshness test that fails when it is not what its generator writes.
 const GENERATED_FILES: Record<string, string> = { 'instrument-scrub.mjs': 'tools/generate-instrument-scrub.test.ts' };

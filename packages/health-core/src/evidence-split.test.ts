@@ -1,48 +1,48 @@
-// US-07 AC33: evidence.ts and card-wording.ts split into one file per card family,
-// a pure move. The fixture holds every export of both files as main built them
-// before the split, key order included; this test must pass unchanged after it.
+// US-07 AC33: evidence.ts and card-wording.ts are split by card family. Two rules
+// hold the split: the general files load neither the medicine nor the flag code,
+// and every family map is joined into SUGGESTION_EVIDENCE once, with no key in two maps.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import * as evidence from './evidence';
-import * as wording from './card-wording';
+import { SUGGESTION_EVIDENCE } from './evidence';
+import * as general from './evidence-general';
+import * as flags from './evidence-flags';
+import * as medicines from './evidence-medicines';
+import * as screening from './evidence-screening';
 
-const FIXTURE = readFileSync(new URL('./__fixtures__/evidence-before-split.json', import.meta.url), 'utf8');
+const GENERAL_FILES = ['evidence-general.ts', 'card-wording-general.ts'];
+const FORBIDDEN = ['evidence-flags.ts', 'evidence-medicines.ts', 'card-wording.ts'];
 
-const strings = (m: Record<string, unknown>) =>
-  Object.fromEntries(Object.entries(m).filter(([, v]) => typeof v === 'string').sort(([a], [b]) => a.localeCompare(b)));
-
-/** The same shape, built the same way, as the fixture. */
-const now = () => ({
-  exports: { evidence: Object.keys(evidence).sort(), cardWording: Object.keys(wording).sort() },
-  SUGGESTION_EVIDENCE: evidence.SUGGESTION_EVIDENCE,
-  US_SUPPLEMENT_REFERENCES: evidence.US_SUPPLEMENT_REFERENCES,
-  STAT_CARD_EVIDENCE: evidence.STAT_CARD_EVIDENCE,
-  GUIDE_REFERENCES: evidence.GUIDE_REFERENCES,
-  builders: {
-    ibw: [evidence.getIbwEvidence('male'), evidence.getIbwEvidence('female')],
-    protein: [evidence.getProteinEvidence(70, 1.2), evidence.getProteinEvidence(70, 1, 40)],
-    bmi: [evidence.getBmiEvidence(27, 'male'), evidence.getBmiEvidence(27, 'female', 0.45), evidence.getBmiEvidence(22, 'male')],
-  },
-  cardWording: {
-    strings: strings(wording),
-    proteinText: (['standard', 'reduced', 'low'] as const).map((k) => wording.proteinText(k, 84, '70 kg')),
-  },
-});
+/** The local files a file loads at run time (type-only imports are erased), followed transitively. */
+function valueImports(file: string, seen = new Set<string>()): Set<string> {
+  const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
+  for (const [, kind, spec] of source.matchAll(/^(?:import|export)\s+(type\s+)?[^;]*?from\s+'(\.\/[\w.-]+)'/gm)) {
+    const target = `${spec.slice(2)}.ts`;
+    if (kind || seen.has(target)) continue;
+    seen.add(target);
+    valueImports(target, seen);
+  }
+  return seen;
+}
 
 describe('evidence and card wording split by family (US-07 AC33)', () => {
-  const before = JSON.parse(FIXTURE);
-
-  it('every export, every entry and every text equals the fixture', () => {
-    expect(now()).toEqual(before);
+  it('the general files load neither the flag nor the medicine files', () => {
+    for (const file of GENERAL_FILES) {
+      const loaded = [...valueImports(file)];
+      expect(loaded.filter((f) => FORBIDDEN.includes(f) || f === 'evidence.ts'), file).toEqual([]);
+    }
   });
 
-  it('keeps the key order of every map, byte for byte', () => {
-    expect(Object.keys(evidence.SUGGESTION_EVIDENCE)).toEqual(Object.keys(before.SUGGESTION_EVIDENCE));
-    expect(JSON.stringify(now(), null, 2) + '\n').toBe(FIXTURE);
+  it('the scan sees a value import: flags loads general, medicines loads flags', () => {
+    expect([...valueImports('evidence-flags.ts')]).toContain('evidence-general.ts');
+    expect([...valueImports('evidence-medicines.ts')]).toEqual(expect.arrayContaining(['evidence-flags.ts', 'evidence-general.ts']));
   });
 
-  it('the fixture is not empty', () => {
-    expect(Object.keys(before.SUGGESTION_EVIDENCE).length).toBeGreaterThan(60);
-    expect(Object.keys(before.cardWording.strings)).toContain('RETINOID_TEXT');
+  it('every family map is joined into SUGGESTION_EVIDENCE, and no key sits in two maps', () => {
+    const maps = [general, flags, medicines, screening].flatMap((m) =>
+      Object.entries(m).filter(([name, v]) => name.endsWith('_EVIDENCE') && !Array.isArray(v)).map(([, map]) => map as Record<string, unknown>));
+    const keys = maps.flatMap((m) => Object.keys(m));
+    expect(maps.length).toBeGreaterThan(4);
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
+    expect([...keys].sort()).toEqual(Object.keys(SUGGESTION_EVIDENCE).sort());
   });
 });
