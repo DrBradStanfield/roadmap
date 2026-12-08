@@ -1,6 +1,6 @@
 import type { HealthResults, SuggestionInputs, Suggestion, MedicationInputs, ScreeningInputs } from './types';
 import { SUGGESTION_EVIDENCE } from './evidence';
-import { fmtMetric, medicinesShown, type SuggestionContext } from './suggestions-context';
+import { adultsOnlyCard, attachEvidence, fmtMetric, medicinesShown, type SuggestionContext } from './suggestions-context';
 import { buildLifestyleSuggestions } from './suggestions-lifestyle';
 import { buildMetabolicSuggestions, weightMedicationTrigger } from './suggestions-metabolic';
 import { buildLipidSuggestions, lipidMarkerFor } from './suggestions-lipids';
@@ -36,13 +36,7 @@ export function generateSuggestions(
   // Who the plan is for (US-07 AC6): its suggestions, medicines among them,
   // are built for adults. A known age under 18 gets this one card instead.
   if (results.knownMinor) {
-    return withEvidence([{
-      id: 'adults-only',
-      category: 'general',
-      priority: 'info',
-      title: 'This plan is built for adults',
-      description: 'The suggestions here, including medicines to discuss with a doctor, are designed for people aged 18 and over. For anyone younger, talk with their doctor.',
-    }]);
+    return withEvidence([adultsOnlyCard()]);
   }
 
   /** Resolve effective unit system for a given metric (per-field override or global default) */
@@ -111,24 +105,7 @@ function applyUnknownAgeMedicineGate(suggestions: Suggestion[], results: HealthR
   return kept;
 }
 
-/** Attach clinical evidence (reason, guidelines, references) from evidence.ts. */
+/** attachEvidence over the whole map. */
 function withEvidence(suggestions: Suggestion[]): Suggestion[] {
-  for (const s of suggestions) {
-    // Direct match first, then prefix match for screening variants (-overdue, -upcoming, -followup); -repeat reads -elevated's (US-06 AC21)
-    const evidence = SUGGESTION_EVIDENCE[s.id]
-      || SUGGESTION_EVIDENCE[s.id.replace(/-(?:overdue|upcoming|followup)$/, '').replace(/-repeat$/, '-elevated')];
-    if (evidence) {
-      // Supplement cards already surface the trial summary in their visible
-      // `description`, so the "Why this suggestion?" expansion shows only the
-      // study citations (references) — no duplicated reason prose. Clinical
-      // cards keep the full reason + guidelines + references.
-      if (s.category !== 'supplements') {
-        s.reason = evidence.reason;
-        s.guidelines = evidence.guidelines;
-      }
-      s.references = evidence.references;
-    }
-  }
-
-  return suggestions;
+  return attachEvidence(suggestions, SUGGESTION_EVIDENCE);
 }

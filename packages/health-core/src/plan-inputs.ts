@@ -1,19 +1,20 @@
 // A record file's plan inputs, and the lab eGFR the plan may read (US-30 AC2, US-07 AC7). Moved verbatim out of
 // plan.ts, which re-exports those its importers read (all but PlanInputs and isLabEgfrRow), so a caller can derive
-// inputs without the plan engine plan.ts pulls in.
-import { currentValueRows } from './blood-tests';
+// inputs without the plan engine plan.ts pulls in. So are the plan's lab rows (out of plan.ts) and the strip every
+// plan caller shares (out of plan-from-inputs.ts; plan.ts re-exports it).
+import { currentValueRows, isActive, isCoreRow } from './blood-tests';
 import { isKnownMinorOnDay } from './calc-basic';
 import { planCurrentRows } from './day-readings';
 import { fileProfileToApi, fileScreeningRows } from './file-inputs';
-import { labSlotKey, resolveLabCatalogEntry } from './lab-catalog';
-import { withRowValue, withoutLimit, type Comparator, type InputLimit } from './lab-limits';
+import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from './lab-catalog';
+import { comparatorOf, withRowValue, withoutLimit, type Comparator, type InputLimit } from './lab-limits';
 import { measurementsToInputs, medicationsToInputs, screeningsToInputs, type ApiMeasurement } from './mappings';
 import { latestActivePerMetric } from './measurement-history';
-import { dayOf, localDay } from './merge';
+import { cmpStr, dayOf, localDay } from './merge';
 import type { FileLabValue, RoadmapFile } from './roadmap-file';
-import type { CreatinineDay, HealthInputs, MedicationInputs, ScreeningInputs } from './types';
+import type { CreatinineDay, HealthInputs, MedicationInputs, ScreeningInputs, SuggestionInputs } from './types';
 import { unitSystemOf, type UnitSystem } from './units';
-import { sanitizeInputs } from './validation';
+import { PRESSURE_ORDER, sanitizeInputs, type validateHealthInputs } from './validation';
 
 // ---------------------------------------------------------------------------
 // Derive — the same path the widget takes (US-30 AC2)
@@ -126,4 +127,61 @@ export function withLabEgfr<T extends Partial<HealthInputs>>(
     ...(labEgfrLimit ? { limits: { ...kept, labEgfr: labEgfrLimit } } : others),
   };
   return { ...out, ...(creatinineDay || inputs.creatinine !== undefined ? { creatinineDay: day } : {}) } as T & CreatinineDay;
+}
+
+export interface PlanLab {
+  /** The row id — what `edit-record.ts correct --id` takes. */
+  id: string;
+  key: string;
+  label: string;
+  value: number;
+  unit: string;
+  date: string;
+  /** Printed as a limit: `value` is its bound (US-12 AC20). */
+  comparator?: Comparator;
+}
+
+/** Latest active row per lab test, named and unit-labelled from the catalogue. A core value is a current value, never listed here (US-66 AC8). */
+export function derivePlanLabs(file: RoadmapFile): PlanLab[] {
+  const active = file.labValues.filter((l) => isActive(l) && !isCoreRow(l));
+  const rows = latestActivePerMetric(active.map((l) => ({ ...l, metricType: labSlotKey(l.metricName) }))) as FileLabValue[];
+  return rows
+    .map((l) => {
+      const entry = resolveLabCatalogEntry(l.metricName);
+      return {
+        id: l.id,
+        key: labSlotKey(l.metricName),
+        label: entry?.label ?? l.metricName,
+        value: l.value,
+        unit: displayLabUnit(l.unit, entry),
+        date: String(l.recordedAt ?? '').slice(0, 10),
+        ...comparatorOf(l),
+      };
+    })
+    .sort((a, b) => cmpStr(a.label, b.label));
+}
+
+/**
+ * What the plan computes from (US-07 AC11): the inputs with every field
+ * validation refused left out, so the rest still plans. A pair left out as
+ * swapped is marked `pressureOrder`, which turns the blood pressure prompt
+ * into "check your reading". Null when the height itself is refused: no plan.
+ * The plan, the web form and the iPhone all strip through this one rule.
+ */
+export function planInputsFrom(inputs: Partial<HealthInputs>, validation: ReturnType<typeof validateHealthInputs>): SuggestionInputs | null {
+  const issues = validation.errors?.issues ?? [];
+  const invalid = new Set(issues.map((i) => String(i.path[0])));
+  if (invalid.has('heightCm')) return null;
+  const stripped: Record<string, unknown> = { ...inputs };
+  let limits = inputs.limits;
+  // A field left out goes with its limit (US-12 AC20): an inverted pressure printed as a limit too.
+  for (const field of invalid) { stripped[field] = undefined; limits = withoutLimit(limits, field).limits; }
+  if (limits) stripped.limits = limits; else delete stripped.limits;
+  if (issues.some((i) => i.message === PRESSURE_ORDER)) stripped.pressureOrder = true;
+  return stripped as unknown as SuggestionInputs;
+}
+
+/** The input fields validation refused, each once: the plan's `excluded`, as the full and record plans list it. */
+export function excludedFields(validation: ReturnType<typeof validateHealthInputs>): string[] {
+  return [...new Set(validation.errors?.issues.map((i) => String(i.path[0])) ?? [])];
 }

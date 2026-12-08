@@ -9,7 +9,7 @@
  */
 import { LAB_GROUPS, LAB_PLAUSIBLE_RANGES, labSlotKey, labUnitRefusalNote, labUnitTaken, resolveLabCatalogEntry, displayLabUnit, type CountFault, type LabGroup, type LabGroupId } from './lab-catalog';
 import { trendWindow } from './recent-trend';
-import { rowTarget } from './row-target';
+import { printedRange } from './printed-range';
 import { comparatorOf, limitText, type Comparator } from './lab-limits';
 import { compareReadings } from './measurement-history';
 import { isCoreRow } from './core-rows';
@@ -224,7 +224,7 @@ export function labSeriesRows(rows: (LabValueRow & { referenceLow?: number | nul
       unit: s.unit,
       latest: { id: latest.id, value: savedLabText(latest.value, latest.comparator), day: latest.recordedAt.slice(0, 10) },
       previous: previous && sameUnit ? savedLabText(previous.value, previous.comparator) : null,
-      target: rowTarget({ referenceLow: printed?.referenceLow, referenceHigh: printed?.referenceHigh }, 'si', null, null)?.bare ?? null,
+      target: printedRange(printed?.referenceLow ?? null, printed?.referenceHigh ?? null)?.bare ?? null,
       ...(sameUnit ? trendOf(s.points) : { trend: [] }),
     };
   });

@@ -6,19 +6,17 @@
  * terminal. The CLI keeps reading the file and rendering text and HTML;
  * `renderJson` is the agent-facing shape, and both surfaces return it.
  */
-import { currentValueRows, isActive, isCoreRow } from './blood-tests';
+import { currentValueRows } from './blood-tests';
 import { missingPlanInputs } from './calculations';
-import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from './lab-catalog';
 import { FIELD_UNITS, METRIC_LABELS, METRIC_TO_FIELD, type ApiMeasurement } from './mappings';
-import { latestActivePerMetric } from './measurement-history';
 import { cmpStr, localDay } from './merge';
 import { planFromInputs } from './plan-from-inputs';
-import { derivePlanInputs, type PlanInputs } from './plan-inputs';
+import { derivePlanInputs, derivePlanLabs, excludedFields, type PlanInputs, type PlanLab } from './plan-inputs';
 import type { PlanBasis } from './plan-basis';
 import { refLineFor } from './reference-hints';
 import { computeReminderSchedule, type ReminderScheduleItem } from './reminder-schedule';
 import { REPO_URL, SCHEMA_URL } from './repo-links';
-import { BASE_SCHEMA_VERSION, type FileLabValue, type RoadmapFile } from './roadmap-file';
+import { BASE_SCHEMA_VERSION, type RoadmapFile } from './roadmap-file';
 import {
   LIMIT_NOT_GRADED, comparatorOf, egfrAsPrinted, formatValue, limitOf, limitSIText, withComparator,
   type Comparator, type LimitField,
@@ -28,11 +26,9 @@ import { UNIT_DEFS, type MetricType, type UnitSystem } from './units';
 import { formatGradedReading, formatGradedValue, getDisplayLabel } from './units-display';
 import { getValidationErrors } from './validation';
 
-// The strip every plan caller shares lives beside the plan from inputs; its importers read it here too.
-export { planInputsFrom } from './plan-from-inputs';
 // A record's plan inputs and its lab eGFR live in their own file, so a caller can derive them without the plan
 // engine; their importers read them here too.
-export { derivePlanInputs, labEgfrFrom, labEgfrOf, withLabEgfr, type LabEgfr } from './plan-inputs';
+export { derivePlanInputs, labEgfrFrom, labEgfrOf, planInputsFrom, withLabEgfr, type LabEgfr, type PlanLab } from './plan-inputs';
 
 /**
  * Whether the repository is public, so agent-facing text may link to it.
@@ -89,38 +85,6 @@ export function oneLine(text: string): string {
   return printable(text).replace(/[\n\u2028\u2029]+/g, ' ');
 }
 
-export interface PlanLab {
-  /** The row id — what `edit-record.ts correct --id` takes. */
-  id: string;
-  key: string;
-  label: string;
-  value: number;
-  unit: string;
-  date: string;
-  /** Printed as a limit: `value` is its bound (US-12 AC20). */
-  comparator?: Comparator;
-}
-
-/** Latest active row per lab test, named and unit-labelled from the catalogue. A core value is a current value, never listed here (US-66 AC8). */
-function derivePlanLabs(file: RoadmapFile): PlanLab[] {
-  const active = file.labValues.filter((l) => isActive(l) && !isCoreRow(l));
-  const rows = latestActivePerMetric(active.map((l) => ({ ...l, metricType: labSlotKey(l.metricName) }))) as FileLabValue[];
-  return rows
-    .map((l) => {
-      const entry = resolveLabCatalogEntry(l.metricName);
-      return {
-        id: l.id,
-        key: labSlotKey(l.metricName),
-        label: entry?.label ?? l.metricName,
-        value: l.value,
-        unit: displayLabUnit(l.unit, entry),
-        date: String(l.recordedAt ?? '').slice(0, 10),
-        ...comparatorOf(l),
-      };
-    })
-    .sort((a, b) => cmpStr(a.label, b.label));
-}
-
 export interface Plan extends PlanInputs {
   generatedAt: string;
   /** The user's local calendar day at `generatedAt` — the plan's ONE "today". */
@@ -169,7 +133,7 @@ export function planAndBasis(file: RoadmapFile, now = new Date(), unitOverrides?
   return { basis: plan.basis, plan: {
     ...derived,
     inputs,
-    excluded: [...new Set(validation.errors?.issues.map((i) => String(i.path[0])) ?? [])],
+    excluded: excludedFields(validation),
     ...(pressureOrder ? { pressureOrder } : {}),
     generatedAt: now.toISOString(),
     today: localDay(now),

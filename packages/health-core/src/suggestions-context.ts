@@ -2,7 +2,8 @@
 // (suggestions.ts) builds it once per plan, and each suggestions-<domain>.ts
 // builder takes it and returns its own cards. Builders never write to it.
 // The small helpers more than one builder reads live here too.
-import type { HealthResults, MedicationInputs, ScreeningInputs, SuggestionInputs } from './types';
+import type { HealthResults, MedicationInputs, ScreeningInputs, Suggestion, SuggestionInputs } from './types';
+import type { SuggestionEvidence } from './evidence';
 import { formatValue, type Comparator, type LimitField } from './lab-limits';
 import type { UnitSystem, MetricType } from './units';
 import { getDisplayLabel } from './units-display';
@@ -60,4 +61,35 @@ export function isBmiElevated(category: string | undefined): boolean {
  */
 export function medicinesShown(results: Pick<HealthResults, 'age' | 'knownMinor'>): boolean {
   return results.age !== undefined && !results.knownMinor;
+}
+
+/** Who the plan is for (US-07 AC6): a known age under 18 gets this one card instead of the plan. */
+export const adultsOnlyCard = (): Suggestion => ({
+  id: 'adults-only',
+  category: 'general',
+  priority: 'info',
+  title: 'This plan is built for adults',
+  description: 'The suggestions here, including medicines to discuss with a doctor, are designed for people aged 18 and over. For anyone younger, talk with their doctor.',
+});
+
+/** Attach clinical evidence (reason, guidelines, references) from `evidence`, a map of evidence.ts's shape. */
+export function attachEvidence(suggestions: Suggestion[], evidence: Readonly<Record<string, SuggestionEvidence>>): Suggestion[] {
+  for (const s of suggestions) {
+    // Direct match first, then prefix match for screening variants (-overdue, -upcoming, -followup); -repeat reads -elevated's (US-06 AC21)
+    const found = evidence[s.id]
+      || evidence[s.id.replace(/-(?:overdue|upcoming|followup)$/, '').replace(/-repeat$/, '-elevated')];
+    if (found) {
+      // Supplement cards already surface the trial summary in their visible
+      // `description`, so the "Why this suggestion?" expansion shows only the
+      // study citations (references) — no duplicated reason prose. Clinical
+      // cards keep the full reason + guidelines + references.
+      if (s.category !== 'supplements') {
+        s.reason = found.reason;
+        s.guidelines = found.guidelines;
+      }
+      s.references = found.references;
+    }
+  }
+
+  return suggestions;
 }

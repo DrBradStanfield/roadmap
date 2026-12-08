@@ -3,7 +3,7 @@
 // order, so a caller can build them without the value-triggered cards and the calculators.
 import type { Suggestion } from './types';
 import { EGFR_G3A, getEgfrStatus } from './kidney';
-import { proteinText } from './card-wording';
+import { proteinText } from './card-wording-general';
 import { limitOf } from './lab-limits';
 import { type UnitSystem, EGFR_THRESHOLDS } from './units';
 import { fmtMetric, type SuggestionContext } from './suggestions-context';
@@ -12,7 +12,7 @@ import { fmtMetric, type SuggestionContext } from './suggestions-context';
 const fmtWeight = (v: number, us: UnitSystem) => fmtMetric('weight', v, us);
 
 /** The missing-measurement prompts, waist then blood pressure, that open the plan. */
-export function measurementPrompts({ inputs, results }: Pick<SuggestionContext, 'inputs' | 'results'>): Suggestion[] {
+export function measurementPrompts({ inputs, results }: Pick<SuggestionContext, 'inputs'> & { results: Pick<SuggestionContext['results'], 'waistToHeightRatio'> }): Suggestion[] {
   const suggestions: Suggestion[] = [];
 
   // === Missing measurements first (US-07 AC11, Brad 2026-11-02): waist, then blood pressure ===
