@@ -1,17 +1,19 @@
 /**
  * The derived histories a record's rows give, day by day: eGFR (the lab's or
- * ours from creatinine) and waist-to-height (US-73 AC7). Split out of plan.ts;
- * the lab eGFR row rule stays there, beside labEgfrOf.
+ * ours from creatinine) and waist-to-height (US-73 AC7, whtr-series.ts). Split
+ * out of plan.ts; the lab eGFR row rule stays beside labEgfrOf (plan-inputs.ts).
  */
 import { currentValueRows, isActive, isCoreRow } from './blood-tests';
 import { ageOnDay, calculateEGFR, isKnownMinorOnDay, knownMinorOf } from './calculations';
 import { comparatorOf } from './lab-limits';
-import { compareReadings } from './measurement-history';
 import { dayOf } from './merge';
 import { isLabEgfrRow } from './plan';
 import type { RoadmapFile } from './roadmap-file';
-import { waistToHeightRatio } from './units';
 import { sanitizeInputs } from './validation';
+
+// The waist-to-height history lives in its own file, so a caller can import it without plan.ts and the calculators; its
+// importers read it here too.
+export { whtrSeries, type WhtrPoint } from './whtr-series';
 
 /** One day of the eGFR history: the lab's printed number, or ours from that day's creatinine. */
 export interface EgfrPoint { id: string; day: string; value: number; source: 'lab' | 'calculated' }
@@ -49,25 +51,4 @@ export function egfrSeries(file: Pick<RoadmapFile, 'measurements' | 'labValues' 
       : null);
   }
   return [...days.values()].filter((p): p is EgfrPoint => p !== null).sort((a, b) => b.day.localeCompare(a.day));
-}
-
-/** One day of the waist-to-height history. */
-export interface WhtrPoint { id: string; day: string; ratio: number }
-
-/**
- * Every day's waist over the CURRENT height (the record holds one), to two
- * places, newest first (US-73 AC7): past ratios move if the height is edited.
- * The day's newest active waist decides it; one printed as a limit holds its
- * day with no ratio, as a lab eGFR limit does (US-12 AC20). None without a height the plan takes (US-62 AC21a).
- */
-export function whtrSeries(file: Pick<RoadmapFile, 'measurements' | 'labValues' | 'profile'>, rows = currentValueRows(file)): WhtrPoint[] {
-  const { heightCm: height } = sanitizeInputs({ heightCm: file.profile.heightCm });
-  if (height === undefined) return [];
-  const days = new Map<string, WhtrPoint | null>();
-  const waists = rows.filter((m) => m.metricType === 'waist').sort((a, b) => compareReadings(b, a));
-  for (const waist of waists) {
-    const day = dayOf(waist.recordedAt);
-    if (!days.has(day)) days.set(day, comparatorOf(waist).comparator ? null : { id: waist.id, day, ratio: waistToHeightRatio(waist.value, height) });
-  }
-  return [...days.values()].filter((p): p is WhtrPoint => p !== null);
 }

@@ -414,6 +414,9 @@ describe('US-32 — nothing that could reach the network is imported', () => {
     join(here, '..', 'packages', 'health-core', 'src', 'plan.ts'),
     // Split out of plan.ts: the same guarantee covers the moved code.
     join(here, '..', 'packages', 'health-core', 'src', 'plan-series.ts'),
+    // Moved out of plan.ts and plan-series.ts so a caller can import them alone: the same guarantee covers them.
+    join(here, '..', 'packages', 'health-core', 'src', 'plan-inputs.ts'),
+    join(here, '..', 'packages', 'health-core', 'src', 'whtr-series.ts'),
   ];
 
   it('imports only health-core sources, siblings, zod and node builtins', async () => {
