@@ -1,6 +1,6 @@
-// The status words for Lp(a), HbA1c and the lipids. Moved verbatim out of
-// calculations.ts, which re-exports them.
-import { LPA_THRESHOLDS, HBA1C_THRESHOLDS } from './units';
+// The status words for Lp(a), HbA1c, the lipids and eGFR. Moved verbatim out of
+// calculations.ts (eGFR's by way of kidney.ts), which re-exports them.
+import { EGFR_THRESHOLDS, LPA_THRESHOLDS, HBA1C_THRESHOLDS } from './units';
 
 /**
  * Get Lp(a) status label.
@@ -34,4 +34,19 @@ export function getLipidStatus(value: number, thresholds: { optimal?: number; bo
   if (value >= thresholds.borderline) return 'Borderline';
   if (thresholds.optimal !== undefined && value >= thresholds.optimal) return 'Above optimal';
   return 'Optimal';
+}
+
+/**
+ * Get eGFR status label.
+ * KDIGO 2024 names from 60 down; Normal (≥70) and Low Normal (60-69) are the tool's own
+ * (algorithm §3): Mildly to Moderately Decreased (45-59, G3a), Moderately to Severely
+ * Decreased (30-44, G3b), Severely Decreased (15-29), Kidney Failure (<15).
+ */
+export function getEgfrStatus(egfr: number): string {
+  if (egfr >= EGFR_THRESHOLDS.normal) return 'Normal';
+  if (egfr >= EGFR_THRESHOLDS.lowNormal) return 'Low Normal';
+  if (egfr >= EGFR_THRESHOLDS.mildlyDecreased) return 'Mildly to Moderately Decreased';
+  if (egfr >= EGFR_THRESHOLDS.moderatelyDecreased) return 'Moderately to Severely Decreased';
+  if (egfr >= EGFR_THRESHOLDS.severelyDecreased) return 'Severely Decreased';
+  return 'Kidney Failure';
 }

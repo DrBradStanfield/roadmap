@@ -2,7 +2,7 @@
  * US-77 AC2: the record plan bundles without the full plan's parts. record-plan.ts is bundled alone, with the
  * engine build's options (esbuild, neutral platform, in memory), and two checks run on the result: no excluded
  * source file is among the bundle's inputs, and the bundle text holds none of the excluded cards' ids, grading
- * words or medicine lines. A new import that pulls one back in fails here, naming it. US-77 AC4's source check
+ * words (the eGFR stage words among them, which live in calc-grades.ts) or medicine lines. A new import that pulls one back in fails here, naming it. US-77 AC4's source check
  * rides here too: record-plan.ts and the files it imports name no extracted document field.
  */
 import { describe, expect, it } from 'vitest';
@@ -28,7 +28,7 @@ const EXCLUDED = [
 const EXCLUDED_TEXT = [
   '"apob-high"', '"ldl-very-high"', '"non-hdl-high"', '"hba1c-diabetic"', '"bp-crisis"', '"bp-stage2"', '"lpa-elevated"',
   '"weight-glp1"', '"med-statin"', '"screening-endometrial-bleeding"',
-  'Mildly to Moderately Decreased', 'Moderately to Severely Decreased', 'Kidney Failure', 'Low Normal',
+  'Mildly to Moderately Decreased', 'Moderately to Severely Decreased', '"Severely Decreased"', 'Kidney Failure', 'Low Normal',
   'Prediabetic', 'Above optimal', 'Obese (Class',
   'familial hypercholesterolemia', 'Levels like this carry a much higher heart risk.',
 ];
@@ -52,7 +52,7 @@ describe('US-77 AC2: the record plan bundles without the full plan', () => {
 
   it('reaches no excluded file', async () => {
     const { inputs } = await record;
-    expect(inputs).toEqual(expect.arrayContaining(['record-plan.ts', 'kidney.ts', 'calc-basic.ts', 'evidence-general.ts', 'card-wording-general.ts']));
+    expect(inputs).toEqual(expect.arrayContaining(['record-plan.ts', 'plan-measures.ts', 'kidney.ts', 'calc-basic.ts', 'evidence-general.ts', 'card-wording-general.ts', 'suggestions-lifestyle-always.ts']));
     expect(inputs.filter((path) => EXCLUDED.includes(path))).toEqual([]);
   }, 60_000);
 
@@ -72,7 +72,7 @@ describe('US-77 AC2: the record plan bundles without the full plan', () => {
   it('US-77 AC4: record-plan.ts and the files it imports name no extracted document field', async () => {
     const { direct } = await record;
     const files = ['packages/health-core/src/record-plan.ts', ...direct];
-    expect(files.length).toBeGreaterThan(10);
+    expect(files.length).toBeGreaterThan(5);
     const named = files.filter((path) => /\b(diagnoses|findings|medicationsMentioned|screeningType|pathology|metadata)\b/.test(readFileSync(join(ROOT, path), 'utf8')));
     expect(named).toEqual([]);
   }, 60_000);

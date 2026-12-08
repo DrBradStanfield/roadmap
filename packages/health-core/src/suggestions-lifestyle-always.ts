@@ -2,10 +2,10 @@
 // pressure), protein, fiber, exercise and sleep. Moved verbatim out of suggestions-lifestyle.ts, whose builder places them in the plan's
 // order, so a caller can build them without the value-triggered cards and the calculators.
 import type { Suggestion } from './types';
-import { EGFR_G3A, getEgfrStatus } from './kidney';
+import { getProteinKidneyStatus } from './kidney';
 import { proteinText } from './card-wording-general';
 import { limitOf } from './lab-limits';
-import { type UnitSystem, EGFR_THRESHOLDS } from './units';
+import type { UnitSystem } from './units';
 import { fmtMetric, type SuggestionContext } from './suggestions-context';
 
 // Metric-specific aliases for readability
@@ -39,18 +39,17 @@ export function measurementPrompts({ inputs, results }: Pick<SuggestionContext, 
   return suggestions;
 }
 
-/** The protein-target card, when the plan has an ideal body weight. */
-export function proteinTargetCards({ inputs, results, us }: Pick<SuggestionContext, 'inputs' | 'results' | 'us'>): Suggestion[] {
+/** The protein-target card, when the plan has an ideal body weight. The full and record plans both build it here. */
+export function proteinTargetCards({ inputs, results, us }: Pick<SuggestionContext, 'inputs' | 'us'> & { results: Pick<SuggestionContext['results'], 'eGFR' | 'idealBodyWeight' | 'proteinTarget'> }): Suggestion[] {
   const suggestions: Suggestion[] = [];
   // Protein target (core recommendation, adjusted for CKD). Needs sex, as ideal body weight does (US-07 AC8).
-  const isCkd = results.eGFR !== undefined && results.eGFR < EGFR_THRESHOLDS.mildlyDecreased;
   if (results.idealBodyWeight !== undefined && results.proteinTarget !== undefined) {
     suggestions.push({
       id: 'protein-target',
       category: 'nutrition',
       priority: 'info',
       title: `Daily protein target: ${results.proteinTarget}g`,
-      description: proteinText(isCkd ? 'low' : results.eGFR !== undefined && !limitOf(inputs, 'labEgfr') && getEgfrStatus(results.eGFR) === EGFR_G3A ? 'reduced' : 'standard', results.proteinTarget, fmtWeight(results.idealBodyWeight, us('weight'))),
+      description: proteinText(getProteinKidneyStatus(results.eGFR, !!limitOf(inputs, 'labEgfr')), results.proteinTarget, fmtWeight(results.idealBodyWeight, us('weight'))),
     });
   }
   return suggestions;

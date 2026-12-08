@@ -1572,8 +1572,6 @@
     "excluded": [],
     "measures": {
       "heightCm": 165,
-      "idealBodyWeight": 60,
-      "proteinTarget": 72,
       "bmi": 25.2,
       "age": 14,
       "knownMinor": true

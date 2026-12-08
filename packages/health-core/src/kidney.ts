@@ -1,7 +1,9 @@
-// The kidney step: the eGFR calculator, its status words, the protein rate it
-// sets, and the plan's choice between the lab's printed eGFR and ours. The
-// first three moved verbatim out of calculations.ts, which re-exports them;
-// egfrResult is calculateHealthResults's eGFR lines, lifted unchanged.
+// The kidney step: the eGFR calculator, the protein rate it sets, and the
+// plan's choice between the lab's printed eGFR and ours. The first two moved
+// verbatim out of calculations.ts, which re-exports them; egfrResult is
+// calculateHealthResults's eGFR lines, lifted unchanged. getProteinKidneyStatus picks
+// the protein card's text by the threshold constants. The eGFR status words live
+// in calc-grades.ts, so a caller of the kidney step carries no grade.
 import type { HealthResults, SuggestionInputs } from './types';
 import { CREATININE_FACTOR, EGFR_THRESHOLDS } from './units';
 import { limitOf } from './lab-limits';
@@ -27,21 +29,16 @@ export function calculateEGFR(creatinineUmolL: number, age: number, sex: 'male' 
 }
 
 /**
- * Get eGFR status label.
- * KDIGO 2024 names from 60 down; Normal (≥70) and Low Normal (60-69) are the tool's own
- * (algorithm §3): Mildly to Moderately Decreased (45-59, G3a), Moderately to Severely
- * Decreased (30-44, G3b), Severely Decreased (15-29), Kidney Failure (<15).
+ * The protein card's kidney text (proteinText): 'low' below 45, where the target drops to 1.0 g per kg; 'reduced'
+ * for an exact eGFR of 45 to 59, the same target with the kidney caution; else 'standard'. The 60 line is a label
+ * line, so an eGFR read from a lab limit never picks 'reduced' (US-07 AC26, US-12 AC20). Kept as a backstop: no
+ * limit reaches 45 to 59 today, since a deciding limit's representative (limitRepresentative) is the midpoint to the
+ * field's bound, 122.5 or more for "> 45" and up, under 45 for "< 45" and down.
  */
-/** The eGFR word for 45 to 59 (G3a). The protein card's middle text reads it, for an exact eGFR only, so the
- *  plan never grades a limit against 60, a label line (US-07 AC26, US-12 AC20). */
-export const EGFR_G3A = 'Mildly to Moderately Decreased';
-export function getEgfrStatus(egfr: number): string {
-  if (egfr >= EGFR_THRESHOLDS.normal) return 'Normal';
-  if (egfr >= EGFR_THRESHOLDS.lowNormal) return 'Low Normal';
-  if (egfr >= EGFR_THRESHOLDS.mildlyDecreased) return EGFR_G3A;
-  if (egfr >= EGFR_THRESHOLDS.moderatelyDecreased) return 'Moderately to Severely Decreased';
-  if (egfr >= EGFR_THRESHOLDS.severelyDecreased) return 'Severely Decreased';
-  return 'Kidney Failure';
+export function getProteinKidneyStatus(eGFR: number | undefined, fromLimit: boolean): 'standard' | 'reduced' | 'low' {
+  if (eGFR === undefined) return 'standard';
+  if (eGFR < EGFR_THRESHOLDS.mildlyDecreased) return 'low';
+  return eGFR < EGFR_THRESHOLDS.lowNormal && !fromLimit ? 'reduced' : 'standard';
 }
 
 /**

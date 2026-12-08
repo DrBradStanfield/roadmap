@@ -160,7 +160,7 @@ describe('US-12 AC20 — the cutoff set holds every threshold', () => {
     diastolicBp: 'diastolicBp', dia: 'diastolicBp', eGFR: 'labEgfr', egfr: 'labEgfr', labEgfr: 'labEgfr',
   };
   /** The plan's own files: what they compare an input against must be a grading line (adversary R7). */
-  const PLAN_FILES = ['suggestions.ts', 'suggestions-screening.ts', 'suggestions-lipids.ts', 'suggestions-lifestyle.ts', 'suggestions-metabolic.ts', 'suggestions-supplements.ts', 'suggestions-context.ts', 'bp-tier.ts', 'medication-cascades.ts', 'calculations.ts', 'calc-basic.ts', 'kidney.ts', 'calc-grades.ts', 'suggestions-lifestyle-always.ts', 'evidence.ts', 'evidence-general.ts', 'evidence-flags.ts', 'evidence-medicines.ts', 'evidence-screening.ts', 'plan.ts', 'plan-inputs.ts', 'plan-series.ts', 'whtr-series.ts', 'reminders.ts', 'reminder-schedule.ts'];
+  const PLAN_FILES = ['suggestions.ts', 'suggestions-screening.ts', 'suggestions-lipids.ts', 'suggestions-lifestyle.ts', 'suggestions-metabolic.ts', 'suggestions-supplements.ts', 'suggestions-context.ts', 'bp-tier.ts', 'medication-cascades.ts', 'calculations.ts', 'calc-basic.ts', 'kidney.ts', 'calc-grades.ts', 'suggestions-lifestyle-always.ts', 'plan-measures.ts', 'record-plan.ts', 'evidence.ts', 'evidence-general.ts', 'evidence-flags.ts', 'evidence-medicines.ts', 'evidence-screening.ts', 'plan.ts', 'plan-inputs.ts', 'plan-series.ts', 'whtr-series.ts', 'reminders.ts', 'reminder-schedule.ts'];
   /** The tiles and grids: their comparisons must be label lines. The grids' grades moved from the
    *  widget's blood-test-cell.ts into row-grade.ts (US-62 AC8), which both apps read. */
   const LABEL_FILES = ['stat-tiles.ts', 'row-grade.ts'];

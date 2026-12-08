@@ -11,6 +11,7 @@
     "packages/health-core/src/calc-basic.ts",
     "packages/health-core/src/kidney.ts",
     "packages/health-core/src/calc-grades.ts",
+    "packages/health-core/src/plan-measures.ts",
     "packages/health-core/src/suggestions.ts",
     "packages/health-core/src/suggestions-screening.ts",
     "packages/health-core/src/suggestions-lipids.ts",

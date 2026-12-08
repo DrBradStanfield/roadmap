@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   calculateIBW,
-  calculateProteinTarget,
   calculateBMI,
   calculateAge,
   isKnownMinor,
@@ -53,16 +52,18 @@ describe('calculateIBW (Ideal Body Weight — Peterson 2016)', () => {
   });
 });
 
-describe('calculateProteinTarget', () => {
+// The protein target is ideal body weight × getProteinRate, rounded (plan-measures.ts).
+describe('protein target', () => {
+  const target = (ibwKg: number, eGFR?: number) => Math.round(ibwKg * getProteinRate(eGFR));
   it('calculates 1.2g per kg of IBW', () => {
-    expect(calculateProteinTarget(70)).toBe(84);
-    expect(calculateProteinTarget(60)).toBe(72);
-    expect(calculateProteinTarget(80)).toBe(96);
+    expect(target(70)).toBe(84);
+    expect(target(60)).toBe(72);
+    expect(target(80)).toBe(96);
   });
 
   it('rounds to nearest whole number', () => {
     // 65.5 * 1.2 = 78.6 -> 79
-    expect(calculateProteinTarget(65.5)).toBe(79);
+    expect(target(65.5)).toBe(79);
   });
 });
 

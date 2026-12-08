@@ -1,4 +1,4 @@
-// The plain calculators: ideal body weight, protein target, BMI and its
+// The plain calculators: ideal body weight, BMI and its
 // category, age and the adults-only gate. Moved verbatim out of
 // calculations.ts, which re-exports them, so a caller can import one without
 // the suggestion engine calculations.ts pulls in.
@@ -19,14 +19,6 @@ export function calculateIBW(heightCm: number, sex: 'male' | 'female'): number {
   const ibw = 2.2 * bmiTarget + 3.5 * bmiTarget * (heightM - 1.5);
   // Ensure IBW is at least a reasonable minimum
   return Math.max(ibw, 30);
-}
-
-/**
- * Calculate daily protein target
- * 1.2g per kg of ideal body weight
- */
-export function calculateProteinTarget(ibwKg: number): number {
-  return Math.round(ibwKg * 1.2);
 }
 
 /**

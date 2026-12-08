@@ -1,19 +1,18 @@
 import type { HealthInputs, HealthResults, MedicationInputs, SuggestionInputs, ScreeningInputs } from './types';
 import type { UnitSystem, MetricType } from './units';
-import { EGFR_THRESHOLDS, waistToHeightRatio } from './units';
 import { generateSuggestions } from './suggestions';
 import { limitOf } from './lab-limits';
-import { calculateAge, calculateBMI, calculateIBW, calculateProteinTarget, getBMICategory, knownMinorOf } from './calc-basic';
-import { egfrResult } from './kidney';
+import { getBMICategory } from './calc-basic';
+import { planMeasures } from './plan-measures';
 
 // The light helpers live in their own files, so a caller can import one without the suggestion engine; their
 // importers read them here too.
 export {
-  ageOnDay, birthInBounds, calculateAge, calculateBMI, calculateIBW, calculateProteinTarget, getBMICategory, isKnownMinor,
+  ageOnDay, birthInBounds, calculateAge, calculateBMI, calculateIBW, getBMICategory, isKnownMinor,
   isKnownMinorOnDay, knownMinorOf,
 } from './calc-basic';
-export { calculateEGFR, getEgfrStatus, getProteinRate } from './kidney';
-export { getHba1cStatus, getLipidStatus, getLpaStatus } from './calc-grades';
+export { calculateEGFR, getProteinRate } from './kidney';
+export { getEgfrStatus, getHba1cStatus, getLipidStatus, getLpaStatus } from './calc-grades';
 
 /**
  * The inputs whose absence silently removes plan content: the four the whole
@@ -37,26 +36,13 @@ export function missingPlanInputs(inputs: Partial<HealthInputs>): Array<(typeof 
  * Main calculation function - takes all inputs and returns all results
  */
 export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: UnitSystem, medications?: MedicationInputs, screenings?: ScreeningInputs, unitOverrides?: Partial<Record<MetricType, UnitSystem>>, now = new Date()): HealthResults {
-  // Ideal body weight and protein target need sex: no female or male default (US-07 AC8)
-  const ibw = inputs.sex ? calculateIBW(inputs.heightCm, inputs.sex) : undefined;
-
+  // The simple measures, the protein target's kidney step among them (plan-measures.ts).
   const results: HealthResults = {
     heightCm: inputs.heightCm,
     ...(inputs.limits && Object.keys(inputs.limits).length ? { limits: inputs.limits } : {}),
-    ...(ibw !== undefined ? { idealBodyWeight: Math.round(ibw * 10) / 10, proteinTarget: calculateProteinTarget(ibw) } : {}),
+    ...planMeasures(inputs, now),
     suggestions: [],
   };
-
-  // Calculate BMI if weight is provided
-  if (inputs.weightKg) {
-    const bmi = calculateBMI(inputs.weightKg, inputs.heightCm);
-    results.bmi = Math.round(bmi * 10) / 10;
-  }
-
-  // Calculate waist-to-height ratio if waist is provided
-  if (inputs.waistCm) {
-    results.waistToHeightRatio = waistToHeightRatio(inputs.waistCm, inputs.heightCm);
-  }
 
   // Classify BMI (accounts for WHtR reclassification of BMI 25-29.9)
   if (results.bmi !== undefined) {
@@ -88,20 +74,6 @@ export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: Un
   }
   if (inputs.hba1c !== undefined) {
     results.hba1c = inputs.hba1c;
-  }
-
-  // Calculate age if birth year is provided (default to January if month not set)
-  if (inputs.birthYear) {
-    results.age = calculateAge(inputs.birthYear, inputs.birthMonth ?? 1, now);
-  }
-  if (knownMinorOf(inputs, now)) results.knownMinor = true;
-
-  // US-07 AC7: the lab's printed eGFR or ours (kidney.ts egfrResult).
-  Object.assign(results, egfrResult(inputs, results.age, now));
-
-  // Adjust protein target for CKD Stage 3b+ (eGFR < 45): 1.0g/kg instead of 1.2g/kg
-  if (ibw !== undefined && results.eGFR !== undefined && results.eGFR < EGFR_THRESHOLDS.mildlyDecreased) {
-    results.proteinTarget = Math.round(ibw * 1.0);
   }
 
   // Generate personalized suggestions based on all inputs and results

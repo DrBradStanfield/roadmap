@@ -6,7 +6,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GOLDEN_NOW } from './blood-table.fixtures';
 import { migrateFile } from './migrate';
-import { computePlan, type Plan } from './plan';
+import { getEgfrStatus } from './calc-grades';
+import { getProteinKidneyStatus } from './kidney';
+import { computePlan, planPayload, type Plan } from './plan';
 import { computeRecordPlan, type RecordPlan } from './record-plan';
 import { baseRecord, recordGoldenRecords, recordGrid, withDocumentFields, addLabEgfr } from './record-plan.fixtures';
 import type { RoadmapFile } from './roadmap-file';
@@ -37,7 +39,9 @@ function fullPlan(file: RoadmapFile, now = GOLDEN_NOW, overrides?: Parameters<ty
 /** What the record plan must equal in the full plan: its kept cards in order, its numbers, rows and dates. */
 function fullCounterpart(plan: Plan): RecordPlan {
   const { heightCm, idealBodyWeight, proteinTarget, bmi, waistToHeightRatio, age, knownMinor } = plan.results;
-  const measures = Object.fromEntries(Object.entries({ heightCm, idealBodyWeight, proteinTarget, bmi, waistToHeightRatio, age, knownMinor }).filter(([, v]) => v !== undefined));
+  // A known minor's adult readings: null in the full plan's payload, absent here (US-07 AC6).
+  const adult = knownMinor ? {} : { idealBodyWeight, proteinTarget };
+  const measures = Object.fromEntries(Object.entries({ heightCm, ...adult, bmi, waistToHeightRatio, age, knownMinor }).filter(([, v]) => v !== undefined));
   return {
     generatedAt: plan.generatedAt, today: plan.today, unitSystem: plan.unitSystem, currentRows: plan.currentRows, labs: plan.labs,
     excluded: plan.excluded, ...(plan.pressureOrder ? { pressureOrder: true } : {}),
@@ -116,6 +120,38 @@ describe('US-77 AC3: every kept card and number equals the full plan\'s', () => 
       const egfrRows = record?.labs.filter((lab) => lab.key === 'egfr') ?? [];
       expect(egfrRows.length, name).toBe(name.includes('lab eGFR') ? 1 : 0);
     }
+  });
+});
+
+describe('US-77 AC3: one protein card for both plans', () => {
+  // The rule it replaced, kept here as the oracle: 'low' below 45, else 'reduced' when the eGFR's status word is
+  // the 45-59 one and the eGFR is not from a lab limit.
+  const stageWordRule = (eGFR: number | undefined, fromLimit: boolean) =>
+    eGFR !== undefined && eGFR < 45 ? 'low'
+      : eGFR !== undefined && !fromLimit && getEgfrStatus(eGFR) === 'Mildly to Moderately Decreased' ? 'reduced' : 'standard';
+
+  it('the threshold pick equals the stage-word pick at every eGFR from 0 to 200 by 0.25, exact and from a limit', () => {
+    const cases = [undefined, Number.NaN, ...Array.from({ length: 801 }, (_, i) => i / 4)].flatMap((e) => [[e, false], [e, true]] as const);
+    expect(cases.filter(([e, limit]) => getProteinKidneyStatus(e, limit) !== stageWordRule(e, limit))).toEqual([]);
+    expect(new Set(cases.map(([e, limit]) => getProteinKidneyStatus(e, limit)))).toEqual(new Set(['standard', 'reduced', 'low']));
+  });
+});
+
+describe('US-77 AC3: a known minor sees no adult reading', () => {
+  it.each(GRID.filter(([name]) => name.startsWith('known minor')))('%s', (_name, file) => {
+    const record = computeRecordPlan(file, GOLDEN_NOW)!;
+    const payload = planPayload(computePlan(file, GOLDEN_NOW));
+    expect(payload.profile.idealBodyWeightKg).toBeNull();
+    expect(payload.profile.proteinTargetG).toBeNull();
+    expect(record.measures).not.toHaveProperty('idealBodyWeight');
+    expect(record.measures).not.toHaveProperty('proteinTarget');
+    expect(record.measures.knownMinor).toBe(true);
+    expect(record.suggestions.map((s) => s.id)).toEqual(['adults-only']);
+  });
+
+  it('an adult in the same grid does see them (the control)', () => {
+    const record = computeRecordPlan(GRID.find(([name]) => name === 'man 56, no eGFR')![1], GOLDEN_NOW)!;
+    expect(record.measures).toEqual(expect.objectContaining({ idealBodyWeight: expect.any(Number), proteinTarget: expect.any(Number) }));
   });
 });
 
