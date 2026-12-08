@@ -1,10 +1,7 @@
-// The plain calculators: ideal body weight, BMI and its
-// category, age and the adults-only gate. Moved verbatim out of
+// The plain calculators: ideal body weight, BMI, age and the adults-only gate. Moved verbatim out of
 // calculations.ts, which re-exports them, so a caller can import one without
 // the suggestion engine calculations.ts pulls in.
-import { isWaistToHeightElevated } from './units';
 import { validateInputValue } from './validation';
-import { BMI_THRESHOLDS } from './bmi-thresholds';
 
 /**
  * Calculate Ideal Body Weight using the Peterson Formula (2016)
@@ -87,21 +84,4 @@ export const birthInBounds = (birth: { birthYear?: number; birthMonth?: number }
 export function knownMinorOf(birth: { birthYear?: number; birthMonth?: number }, now = new Date()): boolean {
   const { birthYear, birthMonth } = birthInBounds(birth);
   return isKnownMinor(birthYear, birthMonth, now);
-}
-
-/**
- * Get BMI category, optionally adjusted by waist-to-height ratio.
- * Per AACE 2025 / NICE guidelines, BMI 25-29.9 with healthy WHtR (< 0.5)
- * is reclassified as "Normal" since central adiposity is absent.
- */
-export function getBMICategory(bmi: number, waistToHeightRatio?: number): string {
-  if (bmi < BMI_THRESHOLDS.normal) return 'Underweight';
-  if (bmi < BMI_THRESHOLDS.overweight) return 'Normal';
-  if (bmi < BMI_THRESHOLDS.obese) {
-    if (waistToHeightRatio !== undefined && !isWaistToHeightElevated(waistToHeightRatio)) return 'Normal';
-    return 'Overweight';
-  }
-  if (bmi < BMI_THRESHOLDS.obeseClass2) return 'Obese (Class I)';
-  if (bmi < BMI_THRESHOLDS.obeseClass3) return 'Obese (Class II)';
-  return 'Obese (Class III)';
 }

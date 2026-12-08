@@ -1,6 +1,7 @@
-// The status words for Lp(a), HbA1c, the lipids and eGFR. Moved verbatim out of
-// calculations.ts (eGFR's by way of kidney.ts), which re-exports them.
-import { EGFR_THRESHOLDS, LPA_THRESHOLDS, HBA1C_THRESHOLDS } from './units';
+// The status words for Lp(a), HbA1c, the lipids, eGFR and the BMI category. Moved verbatim out of
+// calculations.ts (eGFR's by way of kidney.ts, BMI's by way of calc-basic.ts), which re-exports them.
+import { EGFR_THRESHOLDS, LPA_THRESHOLDS, HBA1C_THRESHOLDS, isWaistToHeightElevated } from './units';
+import { BMI_THRESHOLDS } from './bmi-thresholds';
 
 /**
  * Get Lp(a) status label.
@@ -49,4 +50,21 @@ export function getEgfrStatus(egfr: number): string {
   if (egfr >= EGFR_THRESHOLDS.moderatelyDecreased) return 'Moderately to Severely Decreased';
   if (egfr >= EGFR_THRESHOLDS.severelyDecreased) return 'Severely Decreased';
   return 'Kidney Failure';
+}
+
+/**
+ * Get BMI category, optionally adjusted by waist-to-height ratio.
+ * Per AACE 2025 / NICE guidelines, BMI 25-29.9 with healthy WHtR (< 0.5)
+ * is reclassified as "Normal" since central adiposity is absent.
+ */
+export function getBMICategory(bmi: number, waistToHeightRatio?: number): string {
+  if (bmi < BMI_THRESHOLDS.normal) return 'Underweight';
+  if (bmi < BMI_THRESHOLDS.overweight) return 'Normal';
+  if (bmi < BMI_THRESHOLDS.obese) {
+    if (waistToHeightRatio !== undefined && !isWaistToHeightElevated(waistToHeightRatio)) return 'Normal';
+    return 'Overweight';
+  }
+  if (bmi < BMI_THRESHOLDS.obeseClass2) return 'Obese (Class I)';
+  if (bmi < BMI_THRESHOLDS.obeseClass3) return 'Obese (Class II)';
+  return 'Obese (Class III)';
 }

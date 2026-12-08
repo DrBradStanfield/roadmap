@@ -2,17 +2,17 @@ import type { HealthInputs, HealthResults, MedicationInputs, SuggestionInputs, S
 import type { UnitSystem, MetricType } from './units';
 import { generateSuggestions } from './suggestions';
 import { limitOf } from './lab-limits';
-import { getBMICategory } from './calc-basic';
+import { getBMICategory } from './calc-grades';
 import { planMeasures } from './plan-measures';
 
 // The light helpers live in their own files, so a caller can import one without the suggestion engine; their
 // importers read them here too.
 export {
-  ageOnDay, birthInBounds, calculateAge, calculateBMI, calculateIBW, getBMICategory, isKnownMinor,
+  ageOnDay, birthInBounds, calculateAge, calculateBMI, calculateIBW, isKnownMinor,
   isKnownMinorOnDay, knownMinorOf,
 } from './calc-basic';
 export { calculateEGFR, getProteinRate } from './kidney';
-export { getEgfrStatus, getHba1cStatus, getLipidStatus, getLpaStatus } from './calc-grades';
+export { getBMICategory, getEgfrStatus, getHba1cStatus, getLipidStatus, getLpaStatus } from './calc-grades';
 
 /**
  * The inputs whose absence silently removes plan content: the four the whole
