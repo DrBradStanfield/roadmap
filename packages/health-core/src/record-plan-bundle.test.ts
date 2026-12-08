@@ -18,11 +18,12 @@ const SRC = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(SRC, '../../..');
 const HC = 'packages/health-core/src/';
 
-/** Every health-core file the record plan's bundle may read, sorted. The screening files are here by import, not
- *  by use: types.ts imports screening-rules.ts and screening-followup-info.ts, validation.ts re-exports
- *  upsert-schemas.ts, and mappings.ts re-exports screening-inputs.ts, which reads colonoscopy-schedule.ts. One of
- *  them runs: derivePlanInputs reads the record's screening answers (screeningsToInputs), and the record plan
- *  discards them; no card or number it shows reads a screening rule. */
+/** Every health-core file the record plan's bundle may read, sorted. Five carry screening rules, here by import,
+ *  not by use: mappings.ts re-exports screening-inputs.ts, which reads colonoscopy-schedule.ts and through it
+ *  followup-due.ts and screening-rules.ts; validation.ts re-exports upsert-schemas.ts. derivePlanInputs runs
+ *  screeningsToInputs over the record's answers and the record plan discards the result. Their result-driven
+ *  strings stay in the bundle, so no text check can see them: the output tests hold that no screening or medicine
+ *  card, and no id outside the kept set, ever shows (record-plan.test.ts). */
 const ALLOWED = [
   'blood-tests.ts',
   'bulk-row-target.ts',
@@ -33,6 +34,7 @@ const ALLOWED = [
   'day-readings.ts',
   'evidence-general.ts',
   'file-inputs.ts',
+  'followup-due.ts',
   'import-hints.ts',
   'kidney.ts',
   'lab-catalog-shares.ts',
@@ -42,7 +44,6 @@ const ALLOWED = [
   'lab-series.ts',
   'mappings.ts',
   'measurement-history.ts',
-  'medication-options.ts',
   'merge-fields.ts',
   'merge-rows.ts',
   'merge.ts',
@@ -51,6 +52,7 @@ const ALLOWED = [
   'plan-measures.ts',
   'pressure-halves.ts',
   'printed-range.ts',
+  'profile-codes.ts',
   'readable-rows.ts',
   'recent-trend.ts',
   'record-edits.ts',
@@ -58,13 +60,11 @@ const ALLOWED = [
   'record-time.ts',
   'reminder-rows.ts',
   'roadmap-file.ts',
-  'screening-followup-info.ts',
   'screening-inputs.ts',
   'screening-rules.ts',
   'suggestions-context.ts',
   'suggestions-lifestyle-always.ts',
   'suggestions-supplements.ts',
-  'types.ts',
   'units-display.ts',
   'units-locale.ts',
   'units-reported.ts',
@@ -86,7 +86,8 @@ const EXCLUDED = [
 ];
 
 /** Text only an excluded part writes: flag and medicine card ids, the grade, eGFR stage and BMI category words,
- *  medicine lines. The value-triggered lifestyle ids are not here: their reasons share a map with the kept cards'
+ *  medicine lines, and medication-options.ts's drug names (that file has left the bundle). screening-followup-info.ts
+ *  has left it too, but each of its words is also in screening-rules.ts, which stays. The value-triggered lifestyle ids are not here: their reasons share a map with the kept cards'
  *  (evidence-general.ts), so they ride in the bundle as keys. */
 const EXCLUDED_TEXT = [
   '"apob-high"', '"ldl-very-high"', '"non-hdl-high"', '"hba1c-diabetic"', '"bp-crisis"', '"bp-stage2"', '"lpa-elevated"',
@@ -94,14 +95,17 @@ const EXCLUDED_TEXT = [
   'Mildly to Moderately Decreased', 'Moderately to Severely Decreased', '"Severely Decreased"', 'Kidney Failure', 'Low Normal',
   'Prediabetic', 'Above optimal', 'Obese (Class',
   'familial hypercholesterolemia', 'Levels like this carry a much higher heart risk.',
+  'pitavastatin', 'dulaglutide',
 ];
 
 /** Files in the bundle that name a document field, and why that is no read of one: roadmap-file.ts declares the
- *  document's `metadata`; readable-rows.ts checks only that it is an object; types.ts and screening-followup-info.ts
- *  use `screeningType` for a screening rule's id, not the extracted field. */
+ *  document's `metadata` and `extractedText`; readable-rows.ts checks only their shape (an object, a string);
+ *  followup-due.ts uses `screeningType` for a screening rule's id in a comment. The documents array itself is not
+ *  sought: merge.ts, mappings.ts and record-edits.ts name it for merging, counting and dating rows, and the
+ *  record plan's output test covers what it reads. */
 /** Each with its count of mentions, so a new mention in one of them fails too. */
-const NAMES_A_DOCUMENT_FIELD: Record<string, number> = { 'readable-rows.ts': 2, 'roadmap-file.ts': 3, 'screening-followup-info.ts': 1, 'types.ts': 3 };
-const DOCUMENT_FIELD = /\b(diagnoses|findings|medicationsMentioned|screeningType|pathology|metadata)\b/g;
+const NAMES_A_DOCUMENT_FIELD: Record<string, number> = { 'followup-due.ts': 1, 'readable-rows.ts': 3, 'roadmap-file.ts': 4 };
+const DOCUMENT_FIELD = /\b(diagnoses|findings|medicationsMentioned|screeningType|pathology|metadata|extractedText)\b/g;
 const mentions = (file: string) => readFileSync(join(SRC, file), 'utf8').match(DOCUMENT_FIELD)?.length ?? 0;
 
 /** The options that differ between the two bundles. */

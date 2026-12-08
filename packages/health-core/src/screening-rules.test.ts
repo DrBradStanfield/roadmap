@@ -47,7 +47,7 @@ describe('US-06, US-23: the table\'s upload gate and reminder labels keep today\
     expect(SCREENING_MIN_AGE).toEqual(today);
     expect(Object.keys(SCREENING_MIN_AGE)).toEqual(Object.keys(today));
   });
-  // Change 2b made POST_FOLLOWUP_INTERVALS (types.ts) a view of the table too. Colorectal's 36 is now the
+  // Change 2b made POST_FOLLOWUP_INTERVALS (followup-due.ts) a view of the table too. Colorectal's 36 is now the
   // months used when the colonoscopy report gave no follow-up time (US-07 AC1j).
   it('POST_FOLLOWUP_INTERVALS, in key order', () => {
     const today = {

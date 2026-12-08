@@ -8,7 +8,8 @@
  * shared follow-up path in suggestions.ts and reminder-schedule.ts.
  * The words are frozen in CARDS below.
  */
-import { getPostFollowupDueDate, type ScreeningInputs, type Suggestion } from './types';
+import type { ScreeningInputs, Suggestion } from './types';
+import { getPostFollowupDueDate } from './followup-due';
 import { chainKeys, opensFollowup, ruleOf } from './screening-rules';
 import { SHORT_MONTHS } from './record-time';
 
