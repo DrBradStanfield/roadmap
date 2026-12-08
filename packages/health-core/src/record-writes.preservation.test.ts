@@ -5,8 +5,10 @@
  * follow-up saves (record-writes.ts), updateProfile, appendMeasurement,
  * correctValue and the chat edit's apply path. Every path of the file that
  * changed must be one the write names; everything else comes out deeply
- * equal. The chat edit's escalation reset (chat-edits-apply.ts) is the one
- * change beyond the written field, and it is named below.
+ * equal. The escalation reset on a new statin or GLP-1 drug or dose
+ * (`chatMedicationChange`, medication-change.ts), on the record save and the
+ * chat edit alike, is the one change beyond the written field, and it is
+ * named below.
  *
  * Each case also computes the full plan before and after, and pins the
  * difference, so a write that moves the plan is listed here, not hidden.
@@ -53,17 +55,19 @@ const medicationPaths = (file: RoadmapFile, key: string) => {
   return ['meta.updatedAt', ...row, `medicationHistory[${file.medicationHistory.length}]`];
 };
 /**
- * The one allowed change beyond the written field: a chat edit that changes a
- * drug resets its held escalation answer to 'not_yet' (chat-edits-apply.ts,
- * `chatMedicationChange`). Writes no history row (US-06 AC11).
+ * The one allowed change beyond the written field: a record save or a chat
+ * edit that changes a statin or GLP-1 drug or dose resets that drug's held
+ * escalation answer to 'not_yet' (`chatMedicationChange`). Writes no history
+ * row (US-06 AC11).
  */
-const chatEditEscalationReset = (file: RoadmapFile, escalationKey: string) =>
+const escalationReset = (file: RoadmapFile, escalationKey: string) =>
   ['drugName', 'updatedAt', 'lamport'].map((f) => `medications[${at(file, escalationKey)}].${f}`);
 
 /**
  * One chat medication edit, applied as both clients apply it: health-core's rule (`chatMedicationChange`), then the
  * reset when an answer is held, then the edit, each through `upsertMedication` (the iPhone engine's medicationPart,
  * ios/engine/chat-edits.ts, which health-core's typecheck cannot import; the web's ChatEdits.tsx writes the same rows).
+ * Known limit: this is a copy of the clients' sequence, so a client that drifts from it is not caught here.
  */
 function applyChatMedication(file: RoadmapFile, edit: ProposedMedicationEdit): RoadmapFile {
   const { reset } = chatMedicationChange(edit, file.medications, new Set([edit.medicationKey]));
@@ -120,27 +124,40 @@ const ok = <T extends { ok: true; file: RoadmapFile } | { ok: false }>(r: T): Ro
   return r.file;
 };
 
+const STATIN_SWITCH = { medicationKey: 'statin', drugName: 'rosuvastatin', doseValue: 20, doseUnit: 'mg' } as const;
+
 const CASES: Case[] = [
   {
-    name: 'medicine: statin switched, escalation answer kept',
+    name: 'medicine: statin switched resets its escalation answer (the named change)',
     record: 'male',
-    write: (f) => saveRecordMedication(f, { medicationKey: 'statin', drugName: 'rosuvastatin', doseValue: 20, doseUnit: 'mg' }, NOW).file,
-    allowed: (f) => medicationPaths(f, 'statin'),
+    write: (f) => saveRecordMedication(f, STATIN_SWITCH, NOW).file,
+    allowed: (f) => [...medicationPaths(f, 'statin'), ...escalationReset(f, 'statin_escalation')],
     reads: (a) => {
       expect(a.medications.find((m) => m.medicationKey === 'statin')).toMatchObject({ drugName: 'rosuvastatin', doseValue: 20 });
-      expect(a.medications.find((m) => m.medicationKey === 'statin_escalation')?.drugName).toBe('not_tolerated');
+      expect(a.medications.find((m) => m.medicationKey === 'statin_escalation')?.drugName).toBe('not_yet');
       expect(a.medicationHistory.at(-1)).toMatchObject({ medicationKey: 'statin', changeType: 'switched' });
     },
-    plan: [],
+    plan: ['suggestion removed: med-pcsk9i', 'suggestion added: med-statin-increase'],
   },
   {
-    name: 'medicine: GLP-1 dose changed, escalation answer kept',
+    name: 'medicine: GLP-1 dose changed resets its escalation answer (the named change)',
     record: 'female',
     write: (f) => saveRecordMedication(f, { medicationKey: 'glp1', drugName: 'semaglutide_injection', doseValue: 2.4, doseUnit: 'mg' }, NOW).file,
-    allowed: (f) => medicationPaths(f, 'glp1'),
+    allowed: (f) => [...medicationPaths(f, 'glp1'), ...escalationReset(f, 'glp1_escalation')],
     reads: (a) => {
       expect(a.medications.find((m) => m.medicationKey === 'glp1')?.doseValue).toBe(2.4);
-      expect(a.medications.find((m) => m.medicationKey === 'glp1_escalation')?.drugName).toBe('not_tolerated');
+      expect(a.medications.find((m) => m.medicationKey === 'glp1_escalation')?.drugName).toBe('not_yet');
+    },
+    plan: ['suggestion removed: weight-med-sglt2i', 'suggestion added: weight-med-glp1-switch'],
+  },
+  {
+    name: 'medicine: statin saved unchanged keeps its escalation answer',
+    record: 'male',
+    write: (f) => saveRecordMedication(f, { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 40, doseUnit: 'mg' }, NOW).file,
+    allowed: (f) => ['meta.updatedAt', `medications[${at(f, 'statin')}].updatedAt`, `medications[${at(f, 'statin')}].lamport`],
+    reads: (a, b) => {
+      expect(a.medications.find((m) => m.medicationKey === 'statin_escalation')).toEqual(b.medications.find((m) => m.medicationKey === 'statin_escalation'));
+      expect(a.medicationHistory).toEqual(b.medicationHistory);
     },
     plan: [],
   },
@@ -281,8 +298,8 @@ const CASES: Case[] = [
   {
     name: 'chat edit: statin switched resets its escalation answer (the named change)',
     record: 'male',
-    write: (f) => applyChatMedication(f, { kind: 'medication', medicationKey: 'statin', drugName: 'rosuvastatin', doseValue: 20, doseUnit: 'mg' }),
-    allowed: (f) => [...medicationPaths(f, 'statin'), ...chatEditEscalationReset(f, 'statin_escalation')],
+    write: (f) => applyChatMedication(f, { kind: 'medication', ...STATIN_SWITCH }),
+    allowed: (f) => [...medicationPaths(f, 'statin'), ...escalationReset(f, 'statin_escalation')],
     reads: (a) => {
       expect(a.medications.find((m) => m.medicationKey === 'statin')?.drugName).toBe('rosuvastatin');
       expect(a.medications.find((m) => m.medicationKey === 'statin_escalation')?.drugName).toBe('not_yet');
@@ -316,6 +333,12 @@ describe('US-77 AC1: record writes keep every field they do not write', () => {
     const vsWeb = planChanges(computePlan(web, now), afterPlan);
     if (vsWeb.length) console.info(`[US-77 AC1] plan after the web form's write vs after the record write, ${c.record}, ${c.name}:\n  ${vsWeb.join('\n  ')}`);
     expect(vsWeb).toEqual(c.web.plan);
+  });
+
+  it('a statin switch gives the same full plan through the record save and the chat edit', () => {
+    const f = RECORDS.male();
+    const now = new Date(NOW);
+    expect(computePlan(saveRecordMedication(f, STATIN_SWITCH, NOW).file, now)).toEqual(computePlan(applyChatMedication(f, { kind: 'medication', ...STATIN_SWITCH }), now));
   });
 
   it('the record form lists the seven drugs', () => {
