@@ -32,7 +32,7 @@ import { getValidationErrors } from './validation';
 export { planInputsFrom } from './plan-from-inputs';
 // A record's plan inputs and its lab eGFR live in their own file, so a caller can derive them without the plan
 // engine; their importers read them here too.
-export { derivePlanInputs, isLabEgfrRow, labEgfrFrom, labEgfrOf, withLabEgfr, type LabEgfr } from './plan-inputs';
+export { derivePlanInputs, labEgfrFrom, labEgfrOf, withLabEgfr, type LabEgfr } from './plan-inputs';
 
 /**
  * Whether the repository is public, so agent-facing text may link to it.

@@ -4,14 +4,15 @@
  * out of plan.ts; the lab eGFR row rule stays beside labEgfrOf (plan-inputs.ts).
  */
 import { currentValueRows, isActive, isCoreRow } from './blood-tests';
-import { ageOnDay, calculateEGFR, isKnownMinorOnDay, knownMinorOf } from './calculations';
+import { ageOnDay, isKnownMinorOnDay, knownMinorOf } from './calc-basic';
+import { calculateEGFR } from './kidney';
 import { comparatorOf } from './lab-limits';
 import { dayOf } from './merge';
-import { isLabEgfrRow } from './plan';
+import { isLabEgfrRow } from './plan-inputs';
 import type { RoadmapFile } from './roadmap-file';
 import { sanitizeInputs } from './validation';
 
-// The waist-to-height history lives in its own file, so a caller can import it without plan.ts and the calculators; its
+// The waist-to-height history lives in its own file, so a caller can import it without the eGFR calculator; its
 // importers read it here too.
 export { whtrSeries, type WhtrPoint } from './whtr-series';
 

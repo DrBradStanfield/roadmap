@@ -1,5 +1,5 @@
 // The waist-to-height history a record's rows give, day by day (US-73 AC7). Moved verbatim out of plan-series.ts,
-// which re-exports it, so a caller can import it without plan.ts and the calculators.
+// which re-exports it, so a caller can import it without the eGFR calculator.
 import { currentValueRows } from './blood-tests';
 import { comparatorOf } from './lab-limits';
 import { compareReadings } from './measurement-history';

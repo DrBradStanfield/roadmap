@@ -16,7 +16,7 @@ const ROOT = resolve(SRC, '../../..');
 const LIGHT = ['calc-basic.ts', 'kidney.ts', 'calc-grades.ts', 'plan-inputs.ts', 'chat-payload.ts', 'escalation-options.ts',
   'whtr-series.ts', 'printed-range.ts', 'suggestions-lifestyle-always.ts',
   // The importers this change pointed at the light files: they stay light too.
-  'row-target.ts', 'chat-edits.ts', 'us-products.ts'];
+  'row-target.ts', 'chat-edits.ts', 'us-products.ts', 'plan-series.ts'];
 const HEAVY = ['suggestions.ts', 'medication-cascades.ts', 'medication-form.ts', 'plan.ts', 'calculations.ts'];
 
 /** Every source file the bundle of `file` reads, relative to health-core's src. */
@@ -28,7 +28,7 @@ async function inputsOf(file: string): Promise<string[]> {
   return Object.keys(result.metafile.inputs).map((path) => path.replace(/^packages\/health-core\/src\//, ''));
 }
 
-describe('light helpers bundle without the heavy modules', () => {
+describe('US-07 AC34: light helpers bundle without the heavy modules', () => {
   it.each(LIGHT)('%s reaches none of them', async (file) => {
     const inputs = await inputsOf(file);
     expect(inputs, `${file} bundles itself`).toContain(file);
