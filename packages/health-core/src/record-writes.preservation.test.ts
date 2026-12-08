@@ -1,28 +1,33 @@
 /**
- * US-77 AC1: the record profile's writes keep every field they do not write.
- * Two full records (record-preservation.fixtures.ts) go through each write the
- * record profile makes: the plain medicine save, the answer-only screening and
- * follow-up saves (record-writes.ts), updateProfile, appendMeasurement,
- * correctValue and the chat edit's apply path. Every path of the file that
- * changed must be one the write names; everything else comes out deeply
- * equal. The escalation reset on a new statin or GLP-1 drug or dose
- * (`chatMedicationChange`, medication-change.ts), on the record save and the
- * chat edit alike, is the one change beyond the written field, and it is
- * named below.
+ * US-77 AC1: a record write changes only the field it answers and the fields
+ * the full form's own rules reset or clear with it; every other field comes
+ * out deeply equal. Two full records (record-preservation.fixtures.ts) go
+ * through each write the record profile makes: the medicine save and the
+ * screening save (record-writes.ts), updateProfile, appendMeasurement,
+ * correctValue and the chat edit's apply path.
  *
- * Each case also computes the full plan before and after, and pins the
- * difference, so a write that moves the plan is listed here, not hidden.
+ * The rules a write may apply beyond its field, each named below:
+ *  - a new statin or GLP-1 drug or dose resets that drug's held escalation
+ *    answer to 'not_yet' (`chatMedicationChange`), on the record save and the
+ *    chat edit alike;
+ *  - a screening answer clears what the full form's `screeningWrites` clears
+ *    with it. Each screening case, single answers and chains alike, runs the
+ *    full form's own path too and expects the same file, the same full plan,
+ *    the same reminder schedule and the same follow-up kinds.
+ *
+ * Each case also pins the full plan's difference before and after.
  */
 import { describe, expect, it } from 'vitest';
 import type { ProposedMedicationEdit } from './chat-edits';
 import { chatMedicationChange } from './chat-edits-apply';
+import { screeningFieldName } from './file-inputs';
 import { screeningWrites } from './input-form';
-import { computePlan, type Plan } from './plan';
+import { computePlan, derivePlanInputs, type Plan } from './plan';
 import { updateProfile } from './profile-edits';
 import { appendMeasurement, correctValue } from './record-edits';
-import { screeningFieldName } from './file-inputs';
 import { NOW, RECORDS } from './record-preservation.fixtures';
-import { RECORD_DRUG_KEYS, saveRecordFollowup, saveRecordMedication, saveRecordScreening } from './record-writes';
+import { RECORD_DRUG_KEYS, saveRecordMedication, saveRecordScreening } from './record-writes';
+import { computeReminderSchedule, followupKinds } from './reminder-schedule';
 import type { RoadmapFile } from './roadmap-file';
 import { setScreening, upsertMedication } from './state-edits';
 
@@ -41,9 +46,10 @@ function changedPaths(a: unknown, b: unknown, path = ''): string[] {
 }
 
 const at = (file: RoadmapFile, key: string) => file.medications.findIndex((m) => m.medicationKey === key);
+const now = new Date(NOW);
 
-/** The paths one screening answer may change: the answer, its stamp and the singleton's clock. */
-const screeningPaths = (...keys: string[]) => [
+/** The paths screening answers may change: each answer, its stamp and the singleton's clock. */
+const screeningPaths = (keys: string[]) => [
   'meta.updatedAt', 'screenings.updatedAt', 'screenings.lamport',
   ...keys.map(screeningFieldName).flatMap((k) => [`screenings.${k}`, `screenings.fieldStamps.${k}.updatedAt`, `screenings.fieldStamps.${k}.lamport`]),
 ];
@@ -55,8 +61,8 @@ const medicationPaths = (file: RoadmapFile, key: string) => {
   return ['meta.updatedAt', ...row, `medicationHistory[${file.medicationHistory.length}]`];
 };
 /**
- * The one allowed change beyond the written field: a record save or a chat
- * edit that changes a statin or GLP-1 drug or dose resets that drug's held
+ * The named change beyond the written field: a record save or a chat edit
+ * that changes a statin or GLP-1 drug or dose resets that drug's held
  * escalation answer to 'not_yet' (`chatMedicationChange`). Writes no history
  * row (US-06 AC11).
  */
@@ -77,10 +83,23 @@ function applyChatMedication(file: RoadmapFile, edit: ProposedMedicationEdit): R
 }
 
 /**
- * The full plan's difference, by suggestion id and reminder category, then any other leaf path. Left out: the
- * record's own values the plan carries back (`inputs`, `currentRows`, `medications`, `screenings`), which move
- * with the written field; the record's diff above already holds every other field still.
+ * The full form's path for screening answers, as the iPhone engine's screening door takes it
+ * (ios/engine/my-data-forms.ts): `screeningWrites` over the plan's answers, each write through `setScreening`.
+ * `keys`: every key it wrote, the answers and their clears.
  */
+function fullFormPath(file: RoadmapFile, answers: Array<[string, string]>): { file: RoadmapFile; keys: string[] } {
+  const keys: string[] = [];
+  const out = answers.reduce((f, [key, value]) => {
+    const writes = screeningWrites(derivePlanInputs(f, now).screenings, key, value);
+    keys.push(...writes.map(([k]) => k));
+    return writes.reduce((g, [k, v]) => setScreening(g, k, v, NOW), f);
+  }, file);
+  return { file: out, keys };
+}
+
+/** The full plan's difference, by suggestion id and reminder category, then any other leaf path. Left out: the
+ *  record's own values the plan carries back (`inputs`, `currentRows`, `medications`), which move with the written
+ *  field. The plan's `screenings` stay in, so every answer a write changes or clears is listed. */
 function planChanges(before: Plan, after: Plan): string[] {
   const keyed = <T>(label: string, a: T[], b: T[], key: (r: T) => string) => {
     const [x, y] = [new Map(a.map((r) => [key(r), r])), new Map(b.map((r) => [key(r), r]))];
@@ -91,7 +110,7 @@ function planChanges(before: Plan, after: Plan): string[] {
       return paths.length ? [`${label} changed: ${k} (${paths.join(', ')})`] : [];
     });
   };
-  const strip = (p: Plan) => ({ ...p, results: { ...p.results, suggestions: [] }, due: [], inputs: {}, currentRows: [], medications: {}, screenings: {} });
+  const strip = (p: Plan) => ({ ...p, results: { ...p.results, suggestions: [] }, due: [], inputs: {}, currentRows: [], medications: {} });
   return [
     ...keyed('suggestion', before.results.suggestions, after.results.suggestions, (s) => s.id),
     ...keyed('due', before.due, after.due, (d) => d.category),
@@ -103,26 +122,27 @@ interface Case {
   name: string;
   record: keyof typeof RECORDS;
   write: (file: RoadmapFile) => RoadmapFile;
-  /** Every path the write may change. */
-  allowed: (file: RoadmapFile) => string[];
-  /** What the caller reads back: the written fields hold the new values. */
+  /** Every path the write may change. A screening case's are the keys the full form's path writes. */
+  allowed?: (file: RoadmapFile) => string[];
+  /** What the caller reads back. */
   reads: (after: RoadmapFile, before: RoadmapFile) => void;
   /** The full plan's difference, pinned. */
   plan: string[];
-  /** A screening answer through the web form's own path (screeningWrites, with its clears), and how the full
-   *  plan after it differs from the plan after the record write, pinned: a stale answer the plan reads shows here.
-   *  `kept`: the answers the web form clears and the record write keeps. */
-  web?: { write: (file: RoadmapFile) => RoadmapFile; kept: string[]; plan: string[] };
+  /** Screening answers in order: the full form's path must give the same file. */
+  answers?: Array<[string, string]>;
 }
 
-/** The web form's write of each answer in turn, with the clears screeningWrites adds. */
-const webWrites = (...answers: Array<[string, string]>) => (file: RoadmapFile) => answers.reduce(
-  (f, [key, value]) => screeningWrites(f.screenings, key, value).reduce((g, [k, v]) => setScreening(g, k, v, NOW), f), file);
+/** A screening case: the answers through the record save, one after another. */
+const screening = (name: string, record: Case['record'], answers: Array<[string, string]>, reads: Case['reads'], plan: string[]): Case => ({
+  name, record, answers, reads, plan,
+  write: (f) => answers.reduce((g, [k, v]) => saveRecordScreening(g, k, v, NOW), f),
+});
 
 const ok = <T extends { ok: true; file: RoadmapFile } | { ok: false }>(r: T): RoadmapFile => {
   if (!r.ok) throw new Error(`write refused: ${JSON.stringify(r)}`);
   return r.file;
 };
+const cleared = (v: unknown) => v === '' || v === null || v === undefined;
 
 const STATIN_SWITCH = { medicationKey: 'statin', drugName: 'rosuvastatin', doseValue: 20, doseUnit: 'mg' } as const;
 
@@ -151,17 +171,6 @@ const CASES: Case[] = [
     plan: ['suggestion removed: weight-med-sglt2i', 'suggestion added: weight-med-glp1-switch'],
   },
   {
-    name: 'medicine: statin saved unchanged keeps its escalation answer',
-    record: 'male',
-    write: (f) => saveRecordMedication(f, { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 40, doseUnit: 'mg' }, NOW).file,
-    allowed: (f) => ['meta.updatedAt', `medications[${at(f, 'statin')}].updatedAt`, `medications[${at(f, 'statin')}].lamport`],
-    reads: (a, b) => {
-      expect(a.medications.find((m) => m.medicationKey === 'statin_escalation')).toEqual(b.medications.find((m) => m.medicationKey === 'statin_escalation'));
-      expect(a.medicationHistory).toEqual(b.medicationHistory);
-    },
-    plan: [],
-  },
-  {
     name: 'medicine: a new drug row',
     record: 'male',
     write: (f) => saveRecordMedication(f, { medicationKey: 'sglt2i', drugName: 'empagliflozin', doseValue: 10, doseUnit: 'mg' }, NOW).file,
@@ -169,93 +178,163 @@ const CASES: Case[] = [
     reads: (a) => expect(a.medications.at(-1)).toMatchObject({ medicationKey: 'sglt2i', drugName: 'empagliflozin', lamport: 0 }),
     plan: ['suggestion removed: weight-med-sglt2i'],
   },
-  {
-    name: 'screening: colorectal "not yet started" keeps the date and the follow-up chain',
-    record: 'male',
-    write: (f) => saveRecordScreening(f, 'colorectal_method', 'not_yet_started', NOW),
-    web: { write: webWrites(['colorectal_method', 'not_yet_started']), kept: ['colorectalLastDate', 'colorectalResult', 'colorectalFollowupStatus', 'colorectalFollowupDate', 'colorectalFollowupIntervalYears'], plan: [] },
-    allowed: () => screeningPaths('colorectal_method'),
-    reads: (a, b) => {
-      expect(a.screenings.colorectalMethod).toBe('not_yet_started');
-      expect(a.screenings.colorectalFollowupIntervalYears).toBe(b.screenings.colorectalFollowupIntervalYears);
-    },
-    plan: [
+  screening('screening: colorectal "not yet started" clears the date and the follow-up chain', 'male',
+    [['colorectal_method', 'not_yet_started']],
+    (a) => expect([a.screenings.colorectalLastDate, a.screenings.colorectalResult, a.screenings.colorectalFollowupIntervalYears].every(cleared)).toBe(true),
+    [
       'suggestion removed: screening-colorectal-followup',
       'suggestion added: screening-colorectal',
       'due removed: screening_colorectal',
-    ],
-  },
-  {
-    name: 'screening: "never smoked" keeps pack-years and the lung chain',
-    record: 'male',
-    write: (f) => saveRecordScreening(f, 'lung_smoking_history', 'never_smoked', NOW),
-    web: { write: webWrites(['lung_smoking_history', 'never_smoked']), kept: ['lungPackYears', 'lungScreening', 'lungLastDate', 'lungResult', 'lungFollowupStatus', 'lungFollowupDate'], plan: [] },
-    allowed: () => screeningPaths('lung_smoking_history'),
-    reads: (a) => expect(a.screenings).toMatchObject({ lungSmokingHistory: 'never_smoked', lungPackYears: 30, lungFollowupStatus: 'scheduled' }),
-    plan: ['suggestion removed: screening-lung-followup', 'due removed: screening_lung'],
-  },
-  {
-    name: 'screening: a result that opens no follow-up keeps the follow-up',
-    record: 'female',
-    write: (f) => saveRecordScreening(f, 'breast_result', 'normal', NOW),
-    web: { write: webWrites(['breast_result', 'normal']), kept: ['breastFollowupStatus', 'breastFollowupDate'], plan: [] },
-    allowed: () => screeningPaths('breast_result'),
-    reads: (a) => expect(a.screenings).toMatchObject({ breastResult: 'normal', breastFollowupStatus: 'scheduled', breastFollowupDate: '2027-02' }),
-    plan: [
+      'screenings.colorectalMethod',
+      'screenings.colorectalLastDate',
+      'screenings.colorectalResult',
+      'screenings.colorectalFollowupStatus',
+      'screenings.colorectalFollowupDate',
+      'screenings.colorectalFollowupIntervalYears',
+    ]),
+  screening('screening: "never smoked" clears pack-years and the lung chain', 'male',
+    [['lung_smoking_history', 'never_smoked']],
+    (a) => expect([a.screenings.lungPackYears, a.screenings.lungResult, a.screenings.lungFollowupStatus].every(cleared)).toBe(true),
+    [
+      'suggestion removed: screening-lung-followup',
+      'due removed: screening_lung',
+      'screenings.lungSmokingHistory',
+      'screenings.lungPackYears',
+      'screenings.lungScreening',
+      'screenings.lungLastDate',
+      'screenings.lungResult',
+      'screenings.lungFollowupStatus',
+      'screenings.lungFollowupDate',
+    ]),
+  screening('screening: a result that opens no follow-up clears the follow-up', 'female',
+    [['breast_result', 'normal']],
+    (a) => expect([a.screenings.breastFollowupStatus, a.screenings.breastFollowupDate].every(cleared)).toBe(true),
+    [
       'suggestion removed: screening-breast-followup',
       'suggestion added: screening-breast-upcoming',
       'due changed: screening_breast (dueAt)',
-    ],
-  },
-  {
-    name: 'screening: DEXA answered "not yet started" keeps its chain',
-    record: 'male',
-    write: (f) => saveRecordScreening(f, 'dexa_screening', 'not_yet_started', NOW),
-    web: { write: webWrites(['dexa_screening', 'not_yet_started']), kept: ['dexaLastDate', 'dexaResult', 'dexaFollowupStatus'], plan: [] },
-    allowed: () => screeningPaths('dexa_screening'),
-    reads: (a) => expect(a.screenings).toMatchObject({ dexaScreening: 'not_yet_started', dexaResult: 'osteoporosis' }),
-    plan: [
+      'screenings.breastResult',
+      'screenings.breastFollowupStatus',
+      'screenings.breastFollowupDate',
+    ]),
+  screening('screening: DEXA answered "not yet started" clears its chain', 'male',
+    [['dexa_screening', 'not_yet_started']],
+    (a) => expect([a.screenings.dexaLastDate, a.screenings.dexaResult, a.screenings.dexaFollowupStatus].every(cleared)).toBe(true),
+    [
       'suggestion removed: screening-dexa-followup',
       'suggestion added: screening-dexa',
       'due removed: screening_dexa',
-    ],
-  },
-  {
-    name: 'screening: PSA discussion answer keeps the PSA history',
-    record: 'male',
-    write: (f) => saveRecordScreening(f, 'prostate_discussion', 'elected_not_to', NOW),
-    web: { write: webWrites(['prostate_discussion', 'elected_not_to']), kept: [], plan: [] },
-    allowed: () => screeningPaths('prostate_discussion'),
-    reads: (a, b) => {
+      'screenings.dexaScreening',
+      'screenings.dexaLastDate',
+      'screenings.dexaResult',
+      'screenings.dexaFollowupStatus',
+    ]),
+  screening('screening: PSA discussion answer keeps the PSA history', 'male',
+    [['prostate_discussion', 'elected_not_to']],
+    (a, b) => {
       expect(a.screenings.prostateDiscussion).toBe('elected_not_to');
       expect(a.labValues).toEqual(b.labValues);
     },
-    plan: ['suggestion removed: screening-prostate-overdue', 'suggestion added: screening-prostate-repeat'],
-  },
-  {
-    name: 'follow-up: "not organised" keeps the stored date',
-    record: 'male',
-    write: (f) => saveRecordFollowup(f, 'colorectal', { status: 'not_organized' }, NOW),
-    web: { write: webWrites(['colorectal_followup_status', 'not_organized']), kept: ['colorectalFollowupDate', 'colorectalFollowupIntervalYears'], plan: [] },
-    allowed: () => screeningPaths('colorectal_followup_status'),
-    reads: (a) => expect(a.screenings).toMatchObject({ colorectalFollowupStatus: 'not_organized', colorectalFollowupDate: '2022-01' }),
-    plan: [
+    [
+      'suggestion removed: screening-prostate-overdue',
+      'suggestion added: screening-prostate-repeat',
+      'screenings.prostateDiscussion',
+    ]),
+  screening('follow-up: "not organised" clears the date and the interval', 'male',
+    [['colorectal_followup_status', 'not_organized']],
+    (a) => expect([a.screenings.colorectalFollowupDate, a.screenings.colorectalFollowupIntervalYears].every(cleared)).toBe(true),
+    [
       'suggestion changed: screening-colorectal-followup (priority, title, description)',
       'due changed: screening_colorectal (dueAt)',
-    ],
-  },
-  {
-    name: 'follow-up: completed writes the status, then the date',
-    record: 'female',
-    write: (f) => saveRecordFollowup(f, 'breast', { status: 'completed', date: '2026-11' }, NOW),
-    web: { write: webWrites(['breast_followup_status', 'completed'], ['breast_followup_date', '2026-11']), kept: [], plan: [] },
-    allowed: () => screeningPaths('breast_followup_status', 'breast_followup_date'),
-    reads: (a) => expect(a.screenings).toMatchObject({ breastFollowupStatus: 'completed', breastFollowupDate: '2026-11' }),
-    plan: [
+      'screenings.colorectalFollowupStatus',
+      'screenings.colorectalFollowupDate',
+      'screenings.colorectalFollowupIntervalYears',
+    ]),
+  screening('follow-up: completed, then its date', 'female',
+    [['breast_followup_status', 'completed'], ['breast_followup_date', '2026-11']],
+    (a) => expect(a.screenings).toMatchObject({ breastFollowupStatus: 'completed', breastFollowupDate: '2026-11' }),
+    [
       'suggestion changed: screening-breast-followup (title, description)',
       'due changed: screening_breast (dueAt)',
-    ],
-  },
+      'screenings.breastFollowupStatus',
+      'screenings.breastFollowupDate',
+    ]),
+  // Chains: answers given one after another, each read against the record the last one left.
+  screening('chain: breast normal, a new mammogram, then abnormal opens a fresh follow-up', 'female',
+    [['breast_result', 'normal'], ['breast_last_date', '2026-10'], ['breast_result', 'abnormal']],
+    (a) => {
+      expect(a.screenings.breastResult).toBe('abnormal');
+      expect([a.screenings.breastFollowupStatus, a.screenings.breastFollowupDate].every(cleared)).toBe(true);
+    },
+    [
+      'suggestion changed: screening-breast-followup (priority, title, description)',
+      'due changed: screening_breast (dueAt)',
+      'screenings.breastLastDate',
+      'screenings.breastFollowupStatus',
+      'screenings.breastFollowupDate',
+    ]),
+  screening('chain: colorectal reopened by a new abnormal colonoscopy', 'male',
+    [['colorectal_last_date', '2026-11'], ['colorectal_result', 'abnormal']],
+    (a) => expect([a.screenings.colorectalFollowupStatus, a.screenings.colorectalFollowupDate, a.screenings.colorectalFollowupIntervalYears].every(cleared)).toBe(true),
+    [
+      'suggestion changed: screening-colorectal-followup (priority, title, description)',
+      'due changed: screening_colorectal (dueAt)',
+      'screenings.colorectalLastDate',
+      'screenings.colorectalFollowupStatus',
+      'screenings.colorectalFollowupDate',
+      'screenings.colorectalFollowupIntervalYears',
+    ]),
+  screening('chain: colorectal method switched clears the report\'s interval', 'male',
+    [['colorectal_method', 'fit_annual']],
+    (a) => expect(cleared(a.screenings.colorectalFollowupIntervalYears)).toBe(true),
+    [
+      'due changed: screening_colorectal (label)',
+      'screenings.colorectalMethod',
+      'screenings.colorectalFollowupIntervalYears',
+    ]),
+  screening('chain: follow-up not organised, then completed with a new date', 'male',
+    [['colorectal_followup_status', 'not_organized'], ['colorectal_followup_status', 'completed'], ['colorectal_followup_date', '2026-11']],
+    (a) => {
+      expect(a.screenings).toMatchObject({ colorectalFollowupStatus: 'completed', colorectalFollowupDate: '2026-11' });
+      expect(cleared(a.screenings.colorectalFollowupIntervalYears)).toBe(true);
+    },
+    [
+      'suggestion changed: screening-colorectal-followup (priority, title, description)',
+      'due changed: screening_colorectal (dueAt)',
+      'screenings.colorectalFollowupDate',
+      'screenings.colorectalFollowupIntervalYears',
+    ]),
+  screening('chain: never smoked, then former smoker brings back no lung chain', 'male',
+    [['lung_smoking_history', 'never_smoked'], ['lung_smoking_history', 'former_smoker']],
+    (a) => expect([a.screenings.lungPackYears, a.screenings.lungScreening, a.screenings.lungResult, a.screenings.lungFollowupDate].every(cleared)).toBe(true),
+    [
+      'suggestion removed: screening-lung-followup',
+      'due removed: screening_lung',
+      'screenings.lungPackYears',
+      'screenings.lungScreening',
+      'screenings.lungLastDate',
+      'screenings.lungResult',
+      'screenings.lungFollowupStatus',
+      'screenings.lungFollowupDate',
+    ]),
+  screening('chain: DEXA not started, then the scan chosen again brings back no result', 'male',
+    [['dexa_screening', 'not_yet_started'], ['dexa_screening', 'dexa_scan']],
+    (a) => expect([a.screenings.dexaResult, a.screenings.dexaFollowupStatus].every(cleared)).toBe(true),
+    [
+      'suggestion removed: screening-dexa-followup',
+      'due removed: screening_dexa',
+      'screenings.dexaLastDate',
+      'screenings.dexaResult',
+      'screenings.dexaFollowupStatus',
+    ]),
+  screening('chain: a result with its last date cleared', 'female',
+    [['breast_last_date', '']],
+    (a) => expect(cleared(a.screenings.breastLastDate)).toBe(true),
+    [
+      'suggestion removed: screening-breast-followup',
+      'due removed: screening_breast',
+      'screenings.breastLastDate',
+    ]),
   {
     name: 'profile: height changed',
     record: 'female',
@@ -308,7 +387,7 @@ const CASES: Case[] = [
   },
 ];
 
-describe('US-77 AC1: record writes keep every field they do not write', () => {
+describe('US-77 AC1: a record write changes only its field and what the full form\'s rules change with it', () => {
   it.each(CASES)('$name', (c) => {
     const before = RECORDS[c.record]();
     const frozen = structuredClone(before);
@@ -316,29 +395,34 @@ describe('US-77 AC1: record writes keep every field they do not write', () => {
 
     expect(before, 'the file passed in is never mutated').toEqual(frozen);
     c.reads(after, before);
-    const allowed = new Set(c.allowed(before));
+    const full = c.answers && fullFormPath(before, c.answers);
+    const allowed = new Set(full ? screeningPaths(full.keys) : c.allowed!(before));
     const changed = changedPaths(before, after);
-    expect(changed.filter((p) => !allowed.has(p)), 'changed beyond the write').toEqual([]);
+    expect(changed.filter((p) => !allowed.has(p)), 'changed beyond the write and its rules').toEqual([]);
     expect(changed.length, 'the write changed the record').toBeGreaterThan(0);
 
-    const now = new Date(NOW);
     const afterPlan = computePlan(after, now);
     const plan = planChanges(computePlan(before, now), afterPlan);
     if (plan.length) console.info(`[US-77 AC1] plan difference, ${c.record}, ${c.name}:\n  ${plan.join('\n  ')}`);
     expect(plan).toEqual(c.plan);
 
-    if (!c.web) return;
-    const web = c.web.write(before);
-    expect(changedPaths(web.screenings, after.screenings).filter((p) => !/^(fieldStamps|updatedAt|lamport)/.test(p))).toEqual(c.web.kept);
-    const vsWeb = planChanges(computePlan(web, now), afterPlan);
-    if (vsWeb.length) console.info(`[US-77 AC1] plan after the web form's write vs after the record write, ${c.record}, ${c.name}:\n  ${vsWeb.join('\n  ')}`);
-    expect(vsWeb).toEqual(c.web.plan);
+    if (!full) return;
+    expect(after, 'the same file as the full form\'s path').toEqual(full.file);
+    expect(afterPlan).toEqual(computePlan(full.file, now));
+    expect(computeReminderSchedule(after, now)).toEqual(computeReminderSchedule(full.file, now));
+    expect(followupKinds(after, now)).toEqual(followupKinds(full.file, now));
   });
 
   it('a statin switch gives the same full plan through the record save and the chat edit', () => {
     const f = RECORDS.male();
-    const now = new Date(NOW);
     expect(computePlan(saveRecordMedication(f, STATIN_SWITCH, NOW).file, now)).toEqual(computePlan(applyChatMedication(f, { kind: 'medication', ...STATIN_SWITCH }), now));
+  });
+
+  it('a medicine save that matches the held row writes nothing', () => {
+    const f = RECORDS.male();
+    expect(saveRecordMedication(f, { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 40, doseUnit: 'mg' }, NOW)).toEqual({ file: f, changeType: null });
+    // A unit change alone is a change.
+    expect(saveRecordMedication(f, { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 40, doseUnit: 'g' }, NOW).file).not.toBe(f);
   });
 
   it('the record form lists the seven drugs', () => {
@@ -349,10 +433,5 @@ describe('US-77 AC1: record writes keep every field they do not write', () => {
     const f = RECORDS.male();
     const out = saveRecordMedication(f, { medicationKey: 'statin_escalation' as 'statin', drugName: 'not_yet', doseValue: null, doseUnit: null }, NOW);
     expect(out).toEqual({ file: f, changeType: null });
-  });
-
-  it('a screening with no follow-up writes nothing', () => {
-    const f = RECORDS.female();
-    expect(saveRecordFollowup(f, 'endometrial', { status: 'scheduled', date: '2027-01' }, NOW)).toBe(f);
   });
 });

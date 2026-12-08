@@ -41,6 +41,7 @@ import {
   addLabValue, appendLabValue, appendMeasurement, bulkAppendValues, correctValue, moveBloodTest, placeMeasurement, planBloodTestMove,
 } from './record-edits';
 import { recordSync } from './roadmap-doc';
+import { saveRecordMedication, saveRecordScreening } from './record-writes';
 import { createMeasurement, stableStringify, type RoadmapFile } from './roadmap-file';
 import { setReminderRow, setScreening, stampProfile, upsertMedication, upsertSupplement } from './state-edits';
 import { stampCount, stampedRecord, stampsAheadOfMeta } from './stamp-anchor.test-helpers';
@@ -127,6 +128,9 @@ const WRITERS: Record<string, (file: RoadmapFile, now: string) => RoadmapFile> =
   'stampProfile (Lp(a) unit)': (file, now) => stampProfile(file, { lpaUnit: 'mg/dL' }, now),
   'stampProfile (report email)': (file, now) => stampProfile(file, { reportEmailCaptured: true }, now),
   setScreening: (file, now) => setScreening(file, 'colorectal_last_date', '2025-03', now),
+  // The record profile's saves (US-77 AC1).
+  'saveRecordMedication (switch)': (file, now) => saveRecordMedication(file, { medicationKey: 'statin', drugName: 'rosuvastatin', doseValue: 10, doseUnit: 'mg' }, now).file,
+  'saveRecordScreening (with clears)': (file, now) => saveRecordScreening(file, 'colorectal_method', 'not_yet_started', now),
   'setReminderRow (cancel)': (file, now) => setReminderRow(file, { status: 'cancelled', token: 'test-token-good', email: 'a@example.com', provider: 'dropbox' }, now),
   // update_profile on both MCP servers, the engine's profile edit.
   updateProfile: (file, now) => {

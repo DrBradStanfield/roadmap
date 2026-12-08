@@ -1,7 +1,8 @@
 /**
  * Two full records for record-writes.preservation.test.ts (US-77 AC1): every
- * part of the file filled, with escalation answers, screening follow-up
- * chains, a PSA history with a correction, and document metadata. Synthetic:
+ * top-level part of the file holds data (erased rows and an older reminder
+ * token included), with escalation answers, screening follow-up chains, a PSA
+ * history with a correction, and document metadata. Synthetic:
  * plain ids, round numbers, an example.com address and a test token.
  */
 import { createCoreRow } from './blood-tests';
@@ -84,7 +85,11 @@ function base(profile: RoadmapProfile, screenings: FileScreenings, extraLabs: Fi
       { category: 'blood_test_lipids', enabled: false, updatedAt: BEFORE, lamport: 1 },
     ],
     recommendationSnapshots: [{ date: '2026-05-01', suggestions: [] }],
-    reminderOptIn: { status: 'active', token: 'test-token-good', email: 'person@example.com', provider: 'google-drive', updatedAt: BEFORE, lamport: 1 },
+    reminderOptIn: {
+      status: 'active', token: 'test-token-good', email: 'person@example.com', provider: 'google-drive', updatedAt: BEFORE, lamport: 1,
+      tokens: [{ status: 'cancelled', token: 'test-token-old', email: 'person@example.com', provider: 'dropbox', updatedAt: '2025-06-01T00:00:00.000Z', lamport: 0 }],
+    },
+    erasedRows: { fromEpoch: 1, ids: ['erased-row-1', 'erased-row-2'] },
   };
 }
 
