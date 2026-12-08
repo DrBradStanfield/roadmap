@@ -1,5 +1,6 @@
 // A record file's plan inputs, and the lab eGFR the plan may read (US-30 AC2, US-07 AC7). Moved verbatim out of
-// plan.ts, which re-exports them, so a caller can derive inputs without the plan engine plan.ts pulls in.
+// plan.ts, which re-exports those its importers read (all but PlanInputs and isLabEgfrRow), so a caller can derive
+// inputs without the plan engine plan.ts pulls in.
 import { currentValueRows } from './blood-tests';
 import { isKnownMinorOnDay } from './calc-basic';
 import { planCurrentRows } from './day-readings';

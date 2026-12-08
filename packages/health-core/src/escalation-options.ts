@@ -1,6 +1,6 @@
 // The escalation answers' options (US-06 AC5, AC7). Moved verbatim out of
-// medication-form.ts, which re-exports them, so a caller can import them
-// without the medicine cascades and the suggestion engine.
+// medication-form.ts, which imports them from here, so a caller can import
+// them without the medicine cascades and the suggestion engine.
 import type { FormOption } from './input-form';
 
 /**
