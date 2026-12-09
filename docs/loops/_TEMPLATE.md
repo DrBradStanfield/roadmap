@@ -3,6 +3,7 @@
 Inherits everything in [../LOOP.md](../LOOP.md) (the constitution). This file
 holds only this loop's deltas. Schedule: <human schedule> (cron `<expr>` UTC).
 Registry: [../REGISTRY.md](../REGISTRY.md).
+Standing rules: [RULES.md](RULES.md), Brad's file; create it with the charter, its header copied from another loop's.
 
 ## Mission
 <One paragraph. What compounds if this loop runs for a year?>

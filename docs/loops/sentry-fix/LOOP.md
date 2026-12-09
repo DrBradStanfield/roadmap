@@ -34,7 +34,7 @@ beyond the metrics line. Most days should end here.
 
 1. `ledger.csv` here — what's already triaged/claimed (NEVER re-chase a
    ledgered issue unless Sentry shows it regressed).
-2. `LEARNINGS.md` here + the two most recent fix reports.
+2. `RULES.md` + `LEARNINGS.md` here + the two most recent fix reports.
 3. `docs/user-stories.md` — every fix anchors to a violated AC (add the AC if
    the spec was incomplete — that's Lane A rule 1).
 

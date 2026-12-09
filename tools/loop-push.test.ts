@@ -4,7 +4,7 @@
  * in a temp folder whose main holds this script, runs `node tools/loop-push.mjs` there with a temp HOME, and checks
  * the remote's main afterwards, not just the exit code.
  */
-import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, readFileSync, chmodSync, symlinkSync, copyFileSync, appendFileSync,
@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gitEnv, pushArgs, configProblems } from './loop-push.mjs';
+import { gitEnv, pushArgs, configProblems, parseRaw } from './loop-push.mjs';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'loop-push.mjs');
 const ID = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', '-c', 'commit.gpgsign=false'];
@@ -67,7 +67,8 @@ beforeEach(() => {
   execFileSync('git', [...ID, 'init', '-q', '-b', 'main', seed], { env: env() });
   commit(seed, {
     'docs/loops/LOOP.md': 'constitution\n', 'docs/loops/REGISTRY.md': 'registry\n', 'docs/loops/_TEMPLATE.md': 't\n',
-    'docs/loops/x/LOOP.md': 'charter\n', 'docs/loops/x/ledger.csv': 'id,v\n1,a\n', 'docs/user-stories.md': '# stories\n',
+    'docs/loops/x/LOOP.md': 'charter\n', 'docs/loops/x/RULES.md': 'rules\n', 'docs/loops/x/ledger.csv': 'id,v\n1,a\n',
+    'docs/user-stories.md': '# stories\n',
     'app/a.ts': 'export const a = 1;\n', 'tools/loop-push.mjs': readFileSync(SCRIPT, 'utf8'),
   }, 'seed');
   g(seed, 'remote', 'add', 'origin', remote);
@@ -320,6 +321,92 @@ describe('loop-push: scope (US-64 AC39)', () => {
     g(work, 'replace', evil, clean);
     expect(g(work, 'log', '-1', '--format=%s%n', '--name-only')).toContain('LEARNINGS');
     expectRefused(run(work), before, /app\/x\.ts/);
+  });
+});
+
+describe("loop-push: a loop's RULES.md is Brad's (US-64 AC47)", () => {
+  const cases: [string, () => void][] = [
+    ['adds a new docs/loops/y/RULES.md', () => { commit(work, { 'docs/loops/y/RULES.md': 'new rule\n' }); }],
+    ['edits docs/loops/x/RULES.md', () => { commit(work, { 'docs/loops/x/RULES.md': 'reworded\n' }); }],
+    ['deletes docs/loops/x/RULES.md', () => { commit(work, { 'docs/loops/x/RULES.md': null }); }],
+    ['renames docs/loops/x/RULES.md away', () => {
+      mkdirSync(join(work, 'docs/loops/x/notes'), { recursive: true });
+      g(work, 'mv', 'docs/loops/x/RULES.md', 'docs/loops/x/notes/old-rules.md');
+      g(work, 'commit', '-q', '-m', 'rename');
+    }],
+    ['adds a lowercase docs/loops/y/rules.md', () => { commit(work, { 'docs/loops/y/rules.md': 'new rule\n' }); }],
+    ['edits RULES.md beside a LEARNINGS.md edit', () => { commit(work, { ...loopFile, 'docs/loops/x/RULES.md': 'reworded\n' }); }],
+  ];
+  for (const [label, act] of cases) {
+    it(`refuses a commit that ${label}; main does not move`, () => {
+      const before = remoteMain();
+      act();
+      const r = run(work);
+      expectRefused(r, before, /docs\/loops\/[xy]\/(RULES|rules)\.md \(Brad's file: only Brad edits it\)/);
+      expect(r.out).toContain('RULES.md or lint-allowlist.json');
+    });
+  }
+
+  for (const p of ['docs/loops/y/RULES.md/a.md', 'docs/loops/y/LOOP.md/a.md', 'docs/loops/y/rules.md/notes/a.md',
+    'docs/loops/registry.md/a.md', 'docs/loops/_Template.md/a.md']) {
+    it(`refuses a folder named after Brad's file (${p}); main does not move`, () => {
+      const before = remoteMain();
+      commit(work, { [p]: 'x\n' });
+      expectRefused(run(work), before, new RegExp(`${p.replace(/[./]/g, '\\$&')} \\(Brad's file: only Brad edits it\\)`));
+    });
+  }
+
+  for (const [label, p] of [['a non-ASCII letter', 'docs/loops/x/notes/café.md'], ['a tab', 'docs/loops/x/notes/a\tb.md']]) {
+    it(`refuses a loop path holding ${label} (loop paths are printable ASCII); main does not move`, () => {
+      const before = remoteMain();
+      commit(work, { [p]: 'n\n' });
+      const r = run(work);
+      expectRefused(r, before, /\(not plain ASCII\)/);
+      expect(r.out).toContain(`${p} (not plain ASCII)`);
+    });
+  }
+
+  for (const p of ['docs/loops/x/.gitattributes', 'docs/loops/.gitignore', 'docs/loops/x/notes/.GitModules',
+    'docs/loops/x/.gitkeep', 'docs/loops/x/.git-notes/a.md']) {
+    it(`refuses a loop path with a segment starting .git (${p}); main does not move`, () => {
+      const before = remoteMain();
+      commit(work, { [p]: 'n\n' });
+      const r = run(work);
+      expectRefused(r, before, /\(a git control file\)/);
+      expect(r.out).toContain(`${p} (a git control file)`);
+    });
+  }
+
+  it('still pushes a plain ASCII loop path alone', () => {
+    const sha = commit(work, { 'docs/loops/x/notes/cafe.md': 'n\n' });
+    const r = run(work);
+    expect(r.status, r.out).toBe(0);
+    expect(remoteMain()).toBe(sha);
+  });
+
+  it('still pushes a LEARNINGS.md edit alone beside an untouched RULES.md', () => {
+    const sha = commit(work, loopFile);
+    const r = run(work);
+    expect(r.status, r.out).toBe(0);
+    expect(remoteMain()).toBe(sha);
+    expect(g(remote, 'show', 'refs/heads/main:docs/loops/x/RULES.md')).toBe('rules');
+  });
+});
+
+describe('loop-push: parseRaw (US-64 AC47)', () => {
+  it('reads terminated diff-tree output, and refuses output whose last entry is unterminated', () => {
+    const z = '0'.repeat(40);
+    expect(parseRaw('')).toEqual([]);
+    expect(parseRaw(`:000000 100644 ${z} ${z} A\0docs/loops/x/a.md\0`)).toEqual([{ mode: '100644', path: 'docs/loops/x/a.md' }]);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new Error(`exit ${code}`); }) as never);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() => parseRaw(`:000000 100644 ${z} ${z} A\0docs/loops/x/a.md`)).toThrow('exit 1');
+      expect(err.mock.calls.flat().join(' ')).toContain('unterminated');
+    } finally {
+      exit.mockRestore();
+      err.mockRestore();
+    }
   });
 });
 

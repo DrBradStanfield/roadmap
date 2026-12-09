@@ -52,7 +52,7 @@ burns the day's budget on Brad's own robots.
 
 ## Orient (read yourself, not via workers)
 
-1. This charter + `LEARNINGS.md` + `ledger.csv` — never re-chase a ledgered
+1. This charter + `RULES.md` + `LEARNINGS.md` + `ledger.csv` — never re-chase a ledgered
    item unless it has new activity.
 2. The two most recent reports here.
 3. `docs/loops/sentry-fix/ledger.csv` — a crash a user reports and a Sentry
