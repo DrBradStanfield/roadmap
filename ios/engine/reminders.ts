@@ -8,6 +8,7 @@ import { computeReminderSchedule, followupKinds, type FollowupKind, type Reminde
 import { birthInBounds } from '../../packages/health-core/src/calc-basic';
 import { fileScreeningRows } from '../../packages/health-core/src/file-inputs';
 import { RECORD_SCREENING_ROWS, recordScreeningApplies } from '../../packages/health-core/src/record-screening';
+import { computeRecordPlan } from '../../packages/health-core/src/record-plan';
 import { screeningsToInputs } from '../../packages/health-core/src/screening-inputs';
 import { screeningAge } from '../../packages/health-core/src/screening-rules';
 import { GROUP_COOLDOWNS, formatReminderDate } from '../../packages/health-core/src/reminders';
@@ -65,18 +66,22 @@ export interface PhoneReminders {
 type Followups = Partial<Record<ReminderScheduleItem['category'], { kind: FollowupKind; name: string }>>;
 
 /**
- * The iPhone's schedule (US-77, Brad 2026-12-10): health-core's, with a routine screening reminder only where the
- * record shows that screening's card, by its named authority's age and sex (record-screening.ts). A follow-up
- * reminder (after a result that opens a follow-up, or a raised PSA's repeat) stays as the schedule has it.
+ * The iPhone's schedule (US-77, Brad 2026-12-10): health-core's, but a screening reminder is kept only when it is a
+ * follow-up (followupKinds), or the record plan shows a card for that screening (its routine, follow-up or raised-PSA
+ * card: the record plan's own cards for the same file and moment), or the screening is inside the record's ages by its
+ * named authority (record-screening.ts). Every other reminder is untouched.
  */
 export function recordSchedule(file: RoadmapFile, now: Date): ReminderScheduleItem[] {
   const followups = followupKinds(file, now);
+  const cards = (computeRecordPlan(file, now)?.suggestions ?? []).map((s) => s.id);
   const age = screeningAge(birthInBounds(file.profile), now);
   const sex = file.profile.sex ?? undefined;
   const answers = screeningsToInputs(fileScreeningRows(file.screenings), now);
   return computeReminderSchedule(file, now, (item) => {
     if (!item.category.startsWith('screening_') || followups[item.category]) return true;
-    const row = RECORD_SCREENING_ROWS.find((r) => `screening_${r.id}` === item.category);
+    const id = item.category.slice('screening_'.length);
+    if (cards.some((c) => c === `screening-${id}` || c.startsWith(`screening-${id}-`))) return true;
+    const row = RECORD_SCREENING_ROWS.find((r) => r.id === id);
     return !!row && age !== undefined && recordScreeningApplies(row, age, sex, answers);
   });
 }

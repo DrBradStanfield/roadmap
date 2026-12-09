@@ -1550,9 +1550,10 @@ cannot part:
 - The raised-PSA cards (`screening-prostate-repeat`, `screening-prostate-elevated`): section 8's cards for a PSA of
   4.0 or more (`psa-schedule.ts`); the prostate start card is withheld while the PSA is raised, as in the full plan.
 - Reminders: the full schedule, routine and follow-up (`reminder-schedule.ts`), as the iPhone sent them before the
-  record build, but a routine screening reminder goes only where the record shows that screening's card, by its named
-  authority's age and sex (14.2; `ios/engine/reminders.ts` `recordSchedule`). A follow-up reminder (after a result that
-  opens a follow-up, or a raised PSA's repeat) is not gated. The web's schedule is unchanged.
+  record build, but a screening reminder is kept only when it is a follow-up, or the record plan shows a card for that
+  screening (routine, follow-up or raised-PSA), or the screening is inside its named authority's age and sex (14.2;
+  `ios/engine/reminders.ts` `recordSchedule`). A reminder after an abnormal result or a raised PSA follows the full
+  plan's ages. The web's schedule is unchanged.
 
 The cards that follow an abnormal result, and the repeat after a raised PSA, carry the same text and reasons as the full
 plan, including Dr Brad's own view where it differs.
