@@ -202,13 +202,13 @@ struct SnapshotTip: TourTip {
 /// Tip 2 (AC6): the first card in Weight & diabetes (words Brad's, 2026-11-05).
 struct FoundationTip: TourTip {
     static let step = TourStep.foundation
-    static let line = "Each step comes with the reason and the evidence. Tap a card to read it."
+    static let line = "Each card comes with the reason and the evidence. Tap a card to read it."
 }
 
 /// Tip 3 (AC7): the Blood tests heading, with the lab upload on it.
 struct BloodTestsTip: TourTip {
     static let step = TourStep.bloodTests
-    static let line = "The more data you add, the more personal your plan. You can upload lab reports to fill these in for you."
+    static let line = "The more data you add, the fuller your record. You can upload lab reports to fill these in for you."
     static let actionTitle: String? = "Add a lab report"
 }
 

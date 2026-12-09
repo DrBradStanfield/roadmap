@@ -212,6 +212,9 @@ struct MetricHistory: Decodable, Equatable {
 /// supplement edit in ios/engine/my-data.ts).
 enum FormEdit: Equatable {
     case medicationField(field: String, value: String)
+    /// A medicine sheet's answer (Brad 2026-12-09): the class key, notTaking | taking | notTolerated, the medicine
+    /// when taking, and the dose in mg or nil for "not sure".
+    case medicine(key: String, status: String, drug: String?, dose: Double?)
     /// '' clears the answer.
     case screening(key: String, value: String)
     /// A supplement's current state; `stopped` is the soft stop, never a removal.
@@ -223,6 +226,7 @@ enum FormEdit: Equatable {
     var wire: EngineEdit {
         switch self {
         case .medicationField(let field, let value): .medicationField(field: field, value: value)
+        case .medicine(let key, let status, let drug, let dose): .medicine(key: key, status: status, drug: drug, dose: dose)
         case .screening(let key, let value): .screening(key: key, value: value)
         case .supplement(let key, let name, let dose, let unit, let stopped):
             .supplement(supplementKey: key, supplementName: name, doseValue: dose, doseUnit: unit, status: stopped ? "stopped" : "active")

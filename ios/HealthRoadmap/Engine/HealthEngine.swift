@@ -126,7 +126,8 @@ actor HealthEngine {
     func screen(recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> Drawn {
         let json = try doorScreenJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units, isUS: storefrontIsUS)
         let answer = try JSONDecoder().decode(Drawn.Answer.self, from: Data(json.utf8))
-        return Drawn(myData: answer.myData, plan: answer.plan.state, topics: answer.plan.topics, movedRecord: answer.movedRecord)
+        return Drawn(myData: answer.myData, plan: answer.plan.state, topics: answer.plan.topics, movedRecord: answer.movedRecord,
+                     screeningViews: answer.plan.screeningViews)
     }
 
     /// One record as the screens show it: My health's rows and the plan, from the same engine call.
@@ -139,6 +140,9 @@ actor HealthEngine {
         /// The record as text when reading it moved its blood tests into one table (US-66 AC14):
         /// opening the phone's file writes it once. nil when nothing moved, and from an engine before it.
         let movedRecord: String?
+        /// Dr Brad's screening views (US-77, `plan.screeningViews`): the same fixed notes for every record; none
+        /// from an engine before them.
+        var screeningViews: [ScreeningView] = []
 
         fileprivate struct Answer: Decodable {
             let myData: MyData
@@ -146,39 +150,39 @@ actor HealthEngine {
             let movedRecord: String?
         }
 
-        /// `{sections, tiles, ms}`, or `{error, planError}` when the record cannot be planned.
+        /// `{sections, tiles}` (the engine's `ms` is no longer read), or `{error, planError}` when the record cannot be planned.
         fileprivate struct Plan: Decodable {
             let sections: [PlanSection]?
             let tiles: [StatTile]
-            /// The engine's milliseconds from computePlan through the tiles and the layout.
-            let ms: Double
             let error: String?
             let planError: Bool
             /// US-61's sections ready to draw, with the blocks; ones Swift cannot read show none, never a broken plan.
             let usProducts: [PlanSection]?
             /// Read leniently: a layout Swift cannot read leaves the cards under Other, never a broken plan.
             let topics: TopicLayout?
-            enum CodingKeys: CodingKey { case sections, tiles, ms, error, planError, usProducts, topics }
+            /// Read leniently: views Swift cannot read show none, never a broken plan.
+            let screeningViews: [ScreeningView]
+            enum CodingKeys: CodingKey { case sections, tiles, error, planError, usProducts, topics, screeningViews }
             /// Sections decode strictly: sections Swift cannot read fail the plan, never My health.
             /// A tile Swift cannot read leaves no tiles, never a blank plan.
             init(from decoder: Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
                 tiles = (try? c.decode([StatTile].self, forKey: .tiles)) ?? []
-                ms = (try? c.decodeIfPresent(Double.self, forKey: .ms)) ?? 0
                 planError = (try? c.decodeIfPresent(Bool.self, forKey: .planError)) == true
                 usProducts = (try? c.decodeIfPresent([PlanSection].self, forKey: .usProducts)) ?? nil
                 topics = (try? c.decodeIfPresent(TopicLayout.self, forKey: .topics)) ?? nil
+                screeningViews = (try? c.decodeIfPresent([ScreeningView].self, forKey: .screeningViews)) ?? []
                 do {
                     (sections, error) = (try c.decodeIfPresent([PlanSection].self, forKey: .sections), try c.decodeIfPresent(String.self, forKey: .error))
                 } catch {
-                    (sections, self.error) = (nil, "the plan could not be read: \(error)")
+                    (sections, self.error) = (nil, "the cards could not be read: \(error)")
                 }
             }
 
             var state: PlanState {
-                if let sections { return .planned(tiles: tiles, sections: usProducts ?? sections, ms: ms) }
+                if let sections { return .planned(tiles: tiles, sections: usProducts ?? sections) }
                 if planError { return .needsDetails }
-                return .failed(EngineError.callFailed(error ?? "no plan").localizedDescription)
+                return .failed(EngineError.callFailed(error ?? "no cards").localizedDescription)
             }
         }
     }

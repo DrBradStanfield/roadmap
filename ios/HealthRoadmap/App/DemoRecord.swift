@@ -10,12 +10,35 @@ import UserNotifications
 /// so the phone's own are never written. TipKit keeps its store in the Demo folder.
 enum DemoRecord {
     static let argument = "--demo-record"
-    /// Read once per launch; a test sets it.
-    nonisolated(unsafe) static var isOn = ProcessInfo.processInfo.arguments.contains(argument)
+    /// Read once per launch; a test sets it. In the simulator, a launch with the flag also keeps demo mode for later
+    /// launches from the home screen (Brad 2026-12-09), until the app is reinstalled or its settings are cleared;
+    /// never under XCTest, never on a device.
+    nonisolated(unsafe) static var isOn: Bool = {
+        let flagged = ProcessInfo.processInfo.arguments.contains(argument)
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return flagged }
+        if flagged { UserDefaults.standard.set(true, forKey: stickyKey) }
+        return flagged || UserDefaults.standard.bool(forKey: stickyKey)
+        #else
+        return flagged
+        #endif
+    }()
+    /// The simulator's note that demo mode was started with the flag.
+    static let stickyKey = "demo-record-sticky"
     /// With `--demo-live-health` too, US-56's cards read the simulator's Health store (seeded by
     /// `--seed-live-health`), so a demo record shows them. The record itself still never touches Health.
     static let liveHealthArgument = "--demo-live-health"
-    static var keepsLiveHealth: Bool { ProcessInfo.processInfo.arguments.contains(liveHealthArgument) }
+    /// In the simulator it is kept for later launches from the home screen too, as the demo flag is.
+    static let keepsLiveHealth: Bool = {
+        let flagged = ProcessInfo.processInfo.arguments.contains(liveHealthArgument)
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return flagged }
+        if flagged { UserDefaults.standard.set(true, forKey: "demo-live-health-sticky") }
+        return flagged || UserDefaults.standard.bool(forKey: "demo-live-health-sticky")
+        #else
+        return flagged
+        #endif
+    }()
 
     /// Application Support/Demo in demo mode, else the record's own folder.
     nonisolated static func recordFolder(in base: URL = .applicationSupportDirectory) throws -> URL {
@@ -28,6 +51,15 @@ enum DemoRecord {
     nonisolated static func writeUnreadable(in folder: URL) throws {
         guard isOn, unreadable else { return }
         try Data(#"{"schemaVersion": 999, "measurements": []}"#.utf8).write(to: RecordStore.file(in: folder))
+    }
+
+    /// With `--demo-sample` too, an empty Demo folder gets the synthetic record (DemoSample.swift), so the
+    /// screens are filled. A record already there is kept: the sample is written once.
+    nonisolated static func writeSample(in folder: URL) throws {
+        guard isOn, !unreadable, ProcessInfo.processInfo.arguments.contains(DemoSample.argument) else { return }
+        let file = RecordStore.file(in: folder)
+        guard !FileManager.default.fileExists(atPath: file.path) else { return }
+        try Data(DemoSample.json.utf8).write(to: file)
     }
 
     static let suite = "demo-record"

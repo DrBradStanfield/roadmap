@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 4688839abf1704c5
+// contractHash: fbd2c476abac2b90
 
 import Foundation
 import JavaScriptCore
@@ -157,6 +157,21 @@ extension HealthEngine {
     /// `planJson`: answers at once.
     func doorPlanJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String) throws -> String {
         try call("planJson", [recordJson, nowIso, deviceId, unitsJson])
+    }
+
+    /// `libraryIndexJson`: answers at once.
+    func doorLibraryIndexJson() throws -> String {
+        try call("libraryIndexJson", [])
+    }
+
+    /// `libraryPageJson`: answers at once.
+    func doorLibraryPageJson(id: String) throws -> String {
+        try call("libraryPageJson", [id])
+    }
+
+    /// `aboutPageFor`: answers at once.
+    func doorAboutPageFor(metricKey: String) throws -> String {
+        try call("aboutPageFor", [metricKey])
     }
 
     /// `remindersJson`: answers at once.

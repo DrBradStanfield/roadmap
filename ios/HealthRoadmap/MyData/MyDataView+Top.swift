@@ -17,18 +17,11 @@ extension MyDataView {
             .font(.title3)
             // The buttons go under the title when both do not fit: beside them at the largest
             // sizes, the title broke mid-word ("heal th", TextSizeLayoutTests, US-25 AC26).
-            VStack(alignment: .leading, spacing: 2) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 14) { title.fixedSize(); Spacer(); buttons }
-                    VStack(alignment: .leading, spacing: 8) { title; buttons }
-                }
-                // App Review 1.4.1 (US-73 AC13): one line on an SE at the default size, shrunk a
-                // little rather than cut; it wraps at larger sizes. The foot's disclaimer stays.
-                Text(EducationNote.myHealth)
-                    .font(.footnote)
-                    .foregroundStyle(Color.status(nil))
-                    .lineLimit(typeSize <= .large ? 1 : nil)
-                    .minimumScaleFactor(0.85)
+            // No education line under the title (Brad 2026-12-09): the foot's disclaimer, the welcome screen
+            // and Chat say it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { title.fixedSize(); Spacer(); buttons }
+                VStack(alignment: .leading, spacing: 8) { title; buttons }
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
@@ -42,12 +35,9 @@ extension MyDataView {
                         withAnimation { proxy.scrollTo(topic.anchor, anchor: .top) }
                     } label: {
                         // One line, shrunk at the largest sizes rather than cut to "Blood te…" (TextSizeLayoutTests).
-                        Text(topic.title.title).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                        Text(topic.pillLabel).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.small)
-                    .tint(.primary)
+                    .buttonStyle(JumpPillStyle(tint: .accentColor))
                 }
             }
             .listRowBackground(Color.clear)
@@ -85,5 +75,22 @@ extension MyDataView {
         Button { showSync = true } label: {
             Label("Sync", systemImage: SyncStatusText.symbol(sync.status, provider: sync.provider))
         }
+    }
+}
+
+/// A jump pill (Brad 2026-12-09, option A): a light fill of the accent, the label in it, a hairline in it, so the top of
+/// My health is not grey.
+struct JumpPillStyle: ButtonStyle {
+    let tint: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(tint)
+            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .background(tint.opacity(configuration.isPressed ? 0.2 : 0.11), in: Capsule())
+            .overlay(Capsule().strokeBorder(tint.opacity(0.18), lineWidth: 1))
+            .contentShape(Capsule())
     }
 }

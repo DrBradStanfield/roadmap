@@ -180,6 +180,10 @@ struct FormFieldRow: View {
                 Text(describes ? suggestion.description : suggestion.title)
                     .font(.footnote)
                     .foregroundStyle(suggestion.priority == "urgent" ? Color.status("urgent") : .primary)
+                // The authority the card follows, on its face (US-77).
+                if let authority = suggestion.authority {
+                    Text(authority).font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
         .contentShape(Rectangle())

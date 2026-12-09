@@ -75,15 +75,16 @@ struct LiveCardsSection<Header: View, Footer: View>: View {
 
     var body: some View {
         let shown = LiveShown.shown(metrics, keepsReconnect: keepsReconnect, live: live, health: health)
-        if hasCards || shown != .nothing {
+        let connect = HealthConnectCard.mode(shown: shown, live: live, health: health)
+        if hasCards || shown != .nothing || connect != nil {
             header
             if let live {
                 switch shown {
-                case .nothing:
-                    EmptyView()
-                case .turnOn, .reconnect:
-                    Section { LiveReconnectRow(live: live, turnOn: shown == .turnOn) }
-                        .listSectionSpacing(.compact)
+                case .nothing, .turnOn, .reconnect:
+                    if let connect {
+                        Section { HealthConnectCard(live: live, mode: connect, sleep: metrics.contains(.sleep)) }
+                            .listSectionSpacing(.compact)
+                    }
                 case .cards(let shown):
                     ForEach(shown) { metric in
                         if let card = live.cards[metric] {

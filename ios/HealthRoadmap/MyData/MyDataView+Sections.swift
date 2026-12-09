@@ -54,13 +54,13 @@ extension MyDataView {
         switch store.plan {
         case .needsDetails:
             Section {
-                Label("Your plan needs a few details", systemImage: "person.text.rectangle").font(.headline)
+                Label("Your record needs a few details", systemImage: "person.text.rectangle").font(.headline)
                 Text(PlanText.needsDetails).foregroundStyle(.secondary)
                 Button("Add your details") { showSettings = true }
             }
         case .failed(let reason):
             Section {
-                Label("Your plan could not be worked out", systemImage: "exclamationmark.triangle").font(.headline)
+                Label("Some of My health could not be shown", systemImage: "exclamationmark.triangle").font(.headline)
                 Text(reason).foregroundStyle(.secondary)
             }
         case .planned, nil:
@@ -76,11 +76,13 @@ extension MyDataView {
             Section {
                 ForEach(cards, id: \.anchor) { card in
                     let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion))
+                        .onAppear(perform: planShown)
+                    // The row's insets and clear ground outermost, over the tip's popover, which hid them: the
+                    // first Weight card sat 20 pt in, on a white row, lower than the rest (seen 2026-12-09).
+                    Group { if card.anchor == page.firstWeightCard { view.tourTip(FoundationTip()) } else { view } }
                         .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
-                        .onAppear(perform: planShown)
-                    if card.anchor == page.firstWeightCard { view.tourTip(FoundationTip()) } else { view }
                 }
             } footer: {
                 if let footer { Text(footer).accessibilityIdentifier("plan.ownershipLine") }
@@ -97,8 +99,7 @@ extension MyDataView {
             Group {
                 if let ratio = page.whtr, let waist = page.waist {
                     metric(waist, label: ValueRow(label: ratio.history.label, value: ratio.latest.value, unit: "", day: ratio.latest.day,
-                                                  target: ratio.history.target, previous: ratio.previous, grade: PlanTiles.grade(page.tiles["whtr"]),
-                                                  trend: ratio.trend, tint: MetricChart.colors(for: "waist")[0], column: page.weightColumn))
+                                                  previous: ratio.previous, trend: ratio.trend, tint: MetricChart.colors(for: "waist")[0], column: page.weightColumn))
                 } else if let waist = page.waist {
                     metric(waist, column: page.weightColumn)
                 }
@@ -107,15 +108,14 @@ extension MyDataView {
             .id(Self.firstRow)
             if let weight = page.weight {
                 metric(weight, label: ValueRow(label: weight.label, value: weight.latest?.value, unit: weight.unit, day: weight.latest?.day,
-                                               target: page.weightTarget, previous: weight.previous, grade: weight.grade, gradeWords: weight.gradeWords,
-                                               note: weight.note, trend: weight.trend ?? [], tint: MetricChart.colors(for: weight.metric)[0], column: page.weightColumn))
+                                               target: page.weightTarget, previous: weight.previous, trend: weight.trend ?? [], tint: MetricChart.colors(for: weight.metric)[0], column: page.weightColumn))
             }
             if let hba1c = page.hba1c { metric(hba1c, column: page.weightColumn) }
         }
         .listSectionSpacing(.compact)
     }
 
-    /// ApoB, LDL, total cholesterol, HDL, non-HDL when the plan works it out, triglycerides and Lp(a).
+    /// ApoB, LDL, total cholesterol, HDL, triglycerides and Lp(a), as the lab printed them.
     func cholesterolRows(_ page: HealthPage) -> some View {
         Section {
             ForEach(page.lipids) { row in
@@ -123,7 +123,6 @@ extension MyDataView {
                 // Non-HDL is total cholesterol less HDL: its row opens total cholesterol's page, which explains it.
                 if row.metric == "hdl", let nonHdl = page.nonHdl {
                     metric(nonHdl.total, label: ValueRow(label: nonHdl.tile.label, value: nonHdl.tile.value, unit: nonHdl.tile.unit, day: nonHdl.total.latest?.day,
-                                                         target: nonHdl.tile.status?.label, grade: PlanTiles.grade(nonHdl.tile),
                                                          tint: MetricChart.colors(for: "total_cholesterol")[0], column: page.lipidColumn))
                 }
             }
@@ -131,11 +130,13 @@ extension MyDataView {
         .listSectionSpacing(.compact)
     }
 
-    /// Every blood test, eGFR's one row under creatinine (it stands for the lab's eGFR), then
-    /// "Add blood test".
+    /// Every blood test, the lab's eGFR under creatinine, then the other lab tests, then "Add blood test".
     func bloodTestRows(_ page: HealthPage) -> some View {
         Section {
-            ForEach(page.bloodTests) { bloodTest($0, column: page.bloodColumn, page: page) }
+            ForEach(page.bloodTests) { row in
+                metric(row, column: page.bloodColumn)
+                if row.metric == "creatinine", let egfr = page.egfr { egfrRow(egfr, column: page.bloodColumn) }
+            }
             ForEach(page.labs) { lab in
                 metric(lab, label: Self.valueRow(lab, tint: MetricChart.labTint, column: page.bloodColumn))
             }
@@ -145,17 +146,12 @@ extension MyDataView {
         .listSectionSpacing(.compact)
     }
 
-    /// A blood test's row; creatinine's has eGFR's one row under it (US-73 AC7): the plan's
-    /// current eGFR, with the series' previous value and trend. It opens the page of its
-    /// source, the lab eGFR's or creatinine's, each linking to the other.
-    @ViewBuilder
-    func bloodTest(_ row: MyData.Row, column: ValueRow.Column, page: HealthPage) -> some View {
-        metric(row, column: column)
-        if row.metric == "creatinine", let egfr = page.egfr {
-            metric(egfr.page, label: ValueRow(label: egfr.label, value: egfr.value, unit: egfr.unit, day: egfr.day, target: egfr.target,
-                                              previous: egfr.previous, grade: egfr.grade, trend: egfr.trend,
-                                              tint: MetricChart.colors(for: row.metric)[0], column: column))
-        }
+    /// The eGFR row under creatinine, as main draws it: label "eGFR", "Lab result" or "Calculated" before the date, the
+    /// previous value and trend, in creatinine's tint; no stage word, colour or range (Brad 2026-12-09).
+    func egfrRow(_ egfr: (data: EgfrRow, page: MyData.Row), column: ValueRow.Column) -> some View {
+        metric(egfr.page, label: ValueRow(label: "eGFR", value: egfr.data.value, unit: egfr.data.unit, day: egfr.data.day,
+                                          target: egfr.data.source == "lab" ? "Lab result" : "Calculated", previous: egfr.data.previous,
+                                          trend: egfr.data.trend, tint: MetricChart.colors(for: "creatinine")[0], column: column))
     }
 
     /// The reduce-alcohol card's question (US-60), as the plan cards ask it: offered unanswered and

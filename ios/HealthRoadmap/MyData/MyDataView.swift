@@ -84,9 +84,9 @@ struct MyDataView: View {
                 MetricDetailView(store: store, row: row, saved: saved)
             }
             .navigationDestination(item: $liveDetail) { metric in
-                if let live { LiveHealthPage(live: live, metric: metric, bands: metric == .vo2Max ? store.myData?.vo2Bands?.value : nil,
-                                              guide: store.myData?.guides?[metric.guideKey]) }
+                if let live { LiveHealthPage(live: live, metric: metric, bands: metric == .vo2Max ? store.myData?.vo2Bands?.value : nil) }
             }
+            .libraryPages(engine: engine)
             // Read from Health each time My health shows and on return to the app; nothing is kept (US-56 AC2).
             .task { await live?.refresh() }
             .onChange(of: scenePhase) { if scenePhase == .active { live?.wake() } }
@@ -162,7 +162,8 @@ struct MyDataView: View {
             top(page, proxy: proxy)
             planNotice
             topicSection(.weight, page, rows: { weightRows(page) }, after: {
-                MedicationsSection(store: store, sections: page.weightMedications, data: data, saved: saved, placed: page.medicines)
+                MedicationsSection(store: store, rows: data.medicineRows("weight"), saved: saved)
+                QuestionCardButton(cards: [.weightAndSugar, .protein], tint: HealthTopic.weight.title.tint)
             })
             liveTopic(.sleep, page)
             liveTopic(.fitness, page, bands: data.vo2Bands?.value.map { [.vo2Max: $0] } ?? [:])
@@ -172,12 +173,16 @@ struct MyDataView: View {
                         .listSectionSpacing(.compact)
                 }
                 if let creatinine = page.creatinine {
-                    Section { bloodTest(creatinine, column: page.pressureColumn, page: page) }
-                        .listSectionSpacing(.compact)
+                    Section {
+                        metric(creatinine, column: page.pressureColumn)
+                        if let egfr = page.egfr { egfrRow(egfr, column: page.pressureColumn) }
+                    }
+                    .listSectionSpacing(.compact)
                 }
             })
             topicSection(.cholesterol, page, rows: { cholesterolRows(page) }, after: {
-                MedicationsSection(store: store, sections: page.lipidMedications, data: data, saved: saved, placed: page.medicines)
+                MedicationsSection(store: store, rows: data.medicineRows("cholesterol"), saved: saved)
+                QuestionCardButton(cards: [.apoB], tint: HealthTopic.cholesterol.title.tint)
             })
             if page.showsScreening {
                 topicSection(.screening, page, rows: {
@@ -193,14 +198,7 @@ struct MyDataView: View {
             if let documents = data.documents?.value { DocumentSections(store: store, documents: documents) }
             Section {
             } footer: {
-                VStack(spacing: 12) {
-                    Text(PlanText.disclaimer)
-                    // Chat and lab upload send data (US-52 AC9, D9), so the line claims only where the
-                    // plan was worked out, and in the engine's own whole milliseconds (D2's plan budget).
-                    if case .planned(_, _, let ms) = store.plan {
-                        Label(PlanText.workedOut(ms: ms), systemImage: "lock.shield").frame(maxWidth: .infinity)
-                    }
-                }
+                Text(PlanText.disclaimer)
             }
         }
         .listStyle(.insetGrouped)
@@ -253,11 +251,10 @@ struct MyDataView: View {
             .disabled(store.unitSwitches > 0)
     }
 
-    /// The engine's row as a `ValueRow`: its value, target, previous value, trend and grade.
+    /// The engine's row as a `ValueRow`: its value, previous value and trend, plain (US-77); a lab test's printed range.
     static func valueRow(_ row: MyData.Row, tint: Color, card: Bool = false, column: ValueRow.Column? = nil) -> ValueRow {
         ValueRow(label: row.label, value: row.latest?.value, unit: row.unit, day: row.latest?.day,
-                 target: row.target, previous: row.previous, grade: row.grade, gradeWords: row.gradeWords, note: row.note,
-                 trend: row.trend ?? [], tint: tint, card: card, column: column)
+                 target: row.target, previous: row.previous, trend: row.trend ?? [], tint: tint, card: card, column: column)
     }
 
     /// Every value opens its page (US-25 AC9, US-58 AC4b): every metric has a guide, and a page

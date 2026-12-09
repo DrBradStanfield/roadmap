@@ -53,6 +53,8 @@ extension RecordStore {
     var plan: PlanState? { readable?.drawn?.plan }
     /// The plan's cards by topic, from the same call (US-73 AC3).
     var topics: TopicLayout? { readable?.drawn?.topics }
+    /// Dr Brad's screening views, from the same call (US-77).
+    var screeningViews: [ScreeningView] { readable?.drawn?.screeningViews ?? [] }
     /// The rows the store holds, read or not: its own sheet pins, marks and units keep reading them.
     var heldData: MyData? { drawn?.myData }
 }
