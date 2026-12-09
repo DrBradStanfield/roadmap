@@ -1,6 +1,6 @@
 /**
- * Library pages: when to seek urgent care, and questions to ask your doctor. DRAFT
- * clinical text, unapproved. Built from the plan's urgent cards, the chat's
+ * Library pages: when to seek urgent care, and questions to ask your doctor. Published
+ * (Brad, 2026-12-10). Built from the plan's urgent cards, the chat's
  * emergency rule and the guides' "Get help now" and "Common questions" sections.
  */
 import { bullets, note, p, type LibraryPage } from './types';

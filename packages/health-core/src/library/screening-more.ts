@@ -1,6 +1,6 @@
 /**
- * Library pages: lung, prostate and bone density screening. DRAFT clinical text,
- * unapproved. Authorities named as evidence-screening.ts and roadmap_text.html
+ * Library pages: lung, prostate and bone density screening. Published (Brad,
+ * 2026-12-10). Authorities named as evidence-screening.ts and roadmap_text.html
  * record them; library.test.ts pins each age and interval to the engine.
  */
 import { bullets, note, p, view, type LibraryPage } from './types';
