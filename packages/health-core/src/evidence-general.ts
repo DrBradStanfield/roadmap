@@ -2,6 +2,12 @@
  * Evidence for the general cards: who the plan is for, nutrition, exercise, sleep,
  * waist and blood pressure measuring, supplements and skin. evidence.ts joins these
  * maps into SUGGESTION_EVIDENCE in its key order. This file imports no other family.
+ *
+ * iPhone record build (US-77, health_roadmap_algorithm.md section 14, roadmap_text.html "On the iPhone App"): the
+ * record plan reads these maps and adds its own, built from the entries here and the references the repo records:
+ * RECORD_ALCOHOL_EVIDENCE, RECORD_SLEEP_FITNESS_EVIDENCE and RECORD_LOW_SALT_EVIDENCE in
+ * suggestions-lifestyle-always.ts, and each screening authority's statement and references in record-screening.ts.
+ * The cool-room, dark-room and light-evening sleep cards carry no reason.
  */
 import type { UsProductCardId } from './types';
 import type { SuggestionEvidence, SuggestionReference } from './evidence';

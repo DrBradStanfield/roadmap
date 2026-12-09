@@ -23,6 +23,7 @@ All values are stored and compared in **SI canonical units**. Conversion to disp
 11. [Reminder System](#11-reminder-system)
 12. [Validation Ranges](#12-validation-ranges)
 13. [FHIR Medication Storage](#13-fhir-medication-storage)
+14. [iPhone record build](#14-iphone-record-build)
 
 ---
 
@@ -1482,3 +1483,54 @@ Automatic from `drug_name`:
 ### Unit System Detection
 
 Auto-detected from browser locale. Countries using conventional: US, LR (Liberia), MM (Myanmar), and the US territories PR (Puerto Rico), VI (US Virgin Islands), GU (Guam), MP (Northern Mariana Islands) and AS (American Samoa) (US-05 AC5). Special en-US cross-check: if timezone is non-US (e.g. Pacific/Auckland), defaults to SI; the territories' own zones count as US.
+
+---
+
+## 14. iPhone record build
+
+The iPhone app shows the **record plan** (`computeRecordPlan`, `record-plan.ts`, US-77): a second composition of the
+same engine beside the full plan above. Sections 1 to 13 are unchanged and still govern the web, the CLI, the
+connector and the chat. The record plan shows no card, grade, status, target or colour chosen by a result. Its rules,
+as built:
+
+### 14.1 Cards for every adult (no result trigger)
+
+| Card | Text (as shown) | Evidence |
+|---|---|---|
+| `measure-waist` | Section 4's prompt, unchanged. | Section 4's. |
+| `measure-bp` | Section 4's prompt without its last sentence ("Dr Brad aims for below 120/80 (130/80 if you're frail)."). | Section 4's. |
+| `protein-target` | Title "Daily protein: {n}g". Same grams and kidney step as section 1 (1.2 g/kg of ideal body weight; 1.0 g/kg below an eGFR of 45). eGFR 60 or more: "About 1.2 g of protein per kg of ideal body weight a day supports muscle. For an ideal body weight of {w}, that is about {n}g a day." eGFR 45 to 59: "About {n}g of protein a day (based on {w}). With lower kidney function, protein needs are often lower. Ask your doctor what amount is right for you." Below 45: "A lower amount for {w} is about {n}g of protein a day. With lower kidney function, guidelines often suggest less protein. Ask your doctor what amount is right for you." | The full plan's. |
+| `low-salt` | Section 4's text without the salt-substitute sentence. | The full plan's reason without the clause "and shows the suggestion only with a current eGFR of 45 or more". |
+| `fiber` | Unchanged. | Unchanged. |
+| `high-potassium` | Section 4's card and text, under the full plan's own gate: a current eGFR of 45 or more, withheld when the eGFR is unknown. The one result-dependent card the record keeps, as a safety withhold. | The full plan's. |
+| `lipid-diet` | Section 4b's text, for every adult. | The full plan's. |
+| `reduce-alcohol` | "Reduce and ideally completely stop alcohol intake." Left out when the record says the person does not drink. | The full plan's guideline sentence only: the ISH recommends reducing or eliminating alcohol intake for blood pressure and metabolic health. |
+| `exercise-cardio`, `exercise-strength`, `exercise-movement` | In place of the one exercise card: weekly cardio (150 minutes moderate, or 75 vigorous, or a mix), 2 to 3 resistance sessions a week, and daily steps and movement. | Cardio and strength: the exercise card's. Movement: Paluch 2022 (steps and mortality) with the WHO 2020 guideline. |
+| `sleep-schedule`, `sleep-cool-room`, `sleep-dark-room`, `sleep-light-evening` | In place of the one sleep card: 7 to 9 hours on a steady schedule; a cool room (18 to 20 °C, or 64 to 68 °F); a dark room; morning light, calm evenings, no caffeine 3 to 4 hours after waking. | Schedule: the sleep card's reason plus Watson 2015 (AASM and SRS, at least 7 hours). The other three carry no reason. |
+| Skin and supplements | Section 9's cards, unchanged. | Unchanged. |
+
+A known minor gets only the adults-only card, as in the full plan. The record plan shows no medicine card.
+
+### 14.2 Screening by a named authority
+
+Each screening row follows one authority's rule by age and sex (`record-screening.ts` `RECORD_SCREENING_ROWS`); its
+card names the authority. Colorectal: American Cancer Society, 45 to 75 (FIT every year or colonoscopy every 10 years
+as equal options). Breast: ACS, from 40. Cervical: ACS, 25 to 65. Lung: ACS 2023, 50 to 80 with 20 pack-years or more.
+Prostate: ACS 2026, 45 to 69. Endometrial: ACS, information at menopause. Bone density: USPSTF 2025 for women from 65;
+Bone Health and Osteoporosis Foundation 2022 for men from 70. Dr Brad's view, where his rule differs (colorectal,
+bone density), is shown to everyone as a fixed note, never chosen by age, sex or a value
+(`RECORD_SCREENING_VIEWS`). Recorded tests are kept in `screeningHistory` (schema version 4).
+
+### 14.3 Plain rows and numbers
+
+My health's rows show each value, its day and its previous value, with no grade, status, target or range line; a lab
+test keeps the range its report printed. eGFR shows as a plain number (the lab's, else worked out from creatinine),
+with no stage word. The tiles show waist-to-height, BMI, ideal body weight, daily protein and non-HDL cholesterol as
+plain numbers, each with a "what it is" line (`ios/engine/record-tiles.ts`).
+
+### 14.4 Question cards and library pages
+
+Question cards on the iPhone (weight and blood sugar, protein, ApoB, and a prepared blood pressure card) and the
+library pages (`packages/health-core/src/library/`) restate this document's rules and sources as static text, the same
+for every reader. Library pages are marked as drafts.
+
