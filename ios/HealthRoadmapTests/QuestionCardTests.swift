@@ -1,0 +1,61 @@
+import XCTest
+@testable import HealthRoadmap
+
+/// The question cards are short static education (Brad 2026-12-09): a lead, 3 to 5 headed sections of short
+/// lines, the medicines in the plan's order, no Metformin, nothing about the reader's own record, sources at the end.
+final class QuestionCardTests: XCTestCase {
+    private static func lines(_ block: LibraryPage.Block) -> [String] {
+        switch block {
+        case .paragraph(let text), .note(let text): [text]
+        case .bullets(let items), .steps(let items): items
+        case .view(_, let paragraphs): paragraphs
+        }
+    }
+
+    private static func steps(_ card: QuestionCard, _ heading: String) -> [String] {
+        card.sections.first { $0.heading == heading }?.blocks.compactMap { if case .steps(let items) = $0 { items } else { nil } }.first ?? []
+    }
+
+    func testEveryCardIsShortSpecificAndStatic() {
+        XCTAssertEqual(QuestionCard.all.map(\.id), ["weight-sugar", "protein", "apob", "blood-pressure"], "no eGFR or Lp(a) card")
+        for card in QuestionCard.all {
+            XCTAssertTrue((3...5).contains(card.sections.count), "\(card.id): \(card.sections.count) sections")
+            XCTAssertFalse(card.sources.isEmpty, card.id)
+            XCTAssertTrue(card.sources.allSatisfy { $0.link != nil }, card.id)
+            let text = [card.lead] + card.sections.flatMap(\.blocks).flatMap(Self.lines)
+            for line in text {
+                let lower = line.lowercased()
+                for banned in ["metformin", "the plan", "your result", "your hba1c", "you should", "eat less", "move more", "\u{2014}"] {
+                    XCTAssertFalse(lower.contains(banned), "\(card.id): \"\(banned)\" in \(line)")
+                }
+                XCTAssertLessThanOrEqual(line.count, 180, "\(card.id): too long for two lines: \(line)")
+            }
+            for section in card.sections {
+                XCTAssertTrue(section.blocks.contains { if case .bullets = $0 { true } else if case .steps = $0 { true } else { false } }, "\(card.id): \(section.heading) has no list")
+            }
+        }
+    }
+
+    func testWeightCardIsFoodExerciseThenTheMedicineOrder() {
+        let card = QuestionCard.weightAndSugar
+        XCTAssertEqual(Array(card.sections.map(\.heading).prefix(3)), ["Food", "Exercise", "Medicines"])
+        let food = card.sections[0].blocks.flatMap(Self.lines).joined(separator: " ")
+        for fact in ["1.2 g per kg of ideal body weight", "25 to 35 g", "whole, unprocessed"] { XCTAssertTrue(food.contains(fact), fact) }
+        let exercise = card.sections[1].blocks.flatMap(Self.lines).joined(separator: " ")
+        for fact in ["150 minutes", "2 to 3 resistance"] { XCTAssertTrue(exercise.contains(fact), fact) }
+        let medicines = Self.steps(card, "Medicines")
+        XCTAssertEqual(medicines.count, 3)
+        XCTAssertTrue(medicines[0].hasPrefix("A GLP-1 medicine"))
+        XCTAssertTrue(medicines[1].contains("switch to Tirzepatide"))
+        XCTAssertTrue(medicines[2].hasPrefix("An SGLT2 inhibitor"))
+    }
+
+    func testApoBCardKeepsTheStatinOrder() {
+        let order = Self.steps(.apoB, "Medicines")
+        XCTAssertEqual(order.count, 4)
+        for (step, start) in zip(order, ["A low-dose statin", "Ezetimibe", "A higher statin dose", "A PCSK9 inhibitor"]) {
+            XCTAssertTrue(step.hasPrefix(start), step)
+        }
+        XCTAssertEqual(Self.steps(.apoB, "If a statin is not tolerated").map { String($0.prefix(8)) }, ["A PCSK9 ", "Ezetimib", "Bempedoi"])
+    }
+}
