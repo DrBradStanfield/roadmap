@@ -97,6 +97,8 @@ struct MyData: Decodable {
     var egfr: Lenient<EgfrRow>? = nil
     /// Each screening's tests, newest first (health-core screening-history.ts); nil from an older engine. Read leniently.
     var screeningHistory: Lenient<[String: [ScreeningHistoryEntry]]>? = nil
+    /// Each screening's result answers (health-core screening-rules.ts), so a new test is written once, on Save. Read leniently.
+    var screeningResults: Lenient<[String: [FormOption]]>? = nil
     let screenings: [FormSection]
     /// Why there are no screening questions; nil when there are.
     let screeningNote: String?

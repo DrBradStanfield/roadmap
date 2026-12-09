@@ -14,6 +14,8 @@ import { migrateFile } from './migrate';
 import { readableView } from './readable-rows';
 import { saveRecordScreening } from './record-writes';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
+import { computePlan } from './plan';
+import { computeRecordPlan } from './record-plan';
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest, screeningHistory } from './screening-history';
 
 const ctx = { deviceId: 'd', now: '2026-01-01T00:00:00.000Z' };
@@ -103,11 +105,13 @@ describe('correctScreeningTest', () => {
     expect(scalars(after)).toEqual(want);
   });
 
-  it('a derived entry (null id): the form path plus one new row', () => {
+  it('a derived entry (null id): adopted as a row, then corrected; the scalars follow (US-77 AC10)', () => {
     const old = formOnly([['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2025-09'], ['colorectal_result', 'normal']]);
     const after = correctScreeningTest(old, null, fit('2025-08', 'abnormal'), T2);
     expect(scalars(after)).toEqual(['fit_annual', '2025-08', 'abnormal']);
-    expect(after.screeningHistory).toEqual([expect.objectContaining({ date: '2025-08', result: 'abnormal', correctsId: null, status: 'active' })]);
+    const [adopted, corrected] = after.screeningHistory;
+    expect(adopted).toMatchObject({ date: '2025-09', result: 'normal', status: 'entered-in-error', correctsId: null });
+    expect(corrected).toMatchObject({ date: '2025-08', result: 'abnormal', status: 'active', correctsId: adopted.id });
   });
 
   it.each([
@@ -273,3 +277,84 @@ describe('screening history on disk', () => {
     expect(roundTrip(odd).screeningHistory).toHaveLength(2);
   });
 });
+
+// US-77 AC10, the one rule: after any history write the scalars hold the newest active test by (date desc,
+// createdAt desc), rewritten only where they differ; an older test never touches them or a follow-up answer.
+describe('the one rule: the scalars follow the newest active test (US-77 AC10)', () => {
+  const colonoscopy = (date: string, result: string | null = 'normal') => ({ screening: 'colorectal' as const, method: 'colonoscopy_10yr', date, result });
+
+  it('(i) a record from before the rows keeps its colonoscopy when an older FIT is added; history lists both', () => {
+    const legacy = formOnly([['colorectal_method', 'colonoscopy_10yr'], ['colorectal_last_date', '2024-05'], ['colorectal_result', 'normal']]);
+    const after = recordScreeningTest(legacy, fit('2019-03'), T2);
+    expect(scalars(after)).toEqual(['colonoscopy_10yr', '2024-05', 'normal']);
+    expect(shown(after)).toEqual([['May 2024', 'Colonoscopy (every 10 years)', 'Normal', false], ['Mar 2019', 'FIT test (annual)', 'Normal', false]]);
+  });
+
+  it('(ii) an older FIT leaves every follow-up answer and both plans as they were', () => {
+    let f = formOnly([['colorectal_method', 'colonoscopy_10yr'], ['colorectal_last_date', '2025-06'], ['colorectal_result', 'abnormal']]);
+    f = { ...f, profile: { ...f.profile, sex: 'male', birthYear: 1970, birthMonth: 4, heightCm: 178 } };
+    f = saveRecordScreening(f, 'colorectal_followup_status', 'completed', T1);
+    f = saveRecordScreening(f, 'colorectal_followup_date', '2025-08', T1);
+    f = saveRecordScreening(f, 'colorectal_followup_interval_years', '3', T1);
+    const after = recordScreeningTest(f, fit('2020-02'), T2);
+    expect(after.screenings).toEqual(f.screenings);
+    const now = new Date(T3);
+    expect(computePlan({ ...after, screeningHistory: [] }, now).results.suggestions).toEqual(computePlan(f, now).results.suggestions);
+    expect(computeRecordPlan({ ...after, screeningHistory: [] }, now)?.suggestions).toEqual(computeRecordPlan(f, now)?.suggestions);
+    expect(shown(after).map((e) => e[0])).toEqual(['Jun 2025', 'Feb 2020']);
+  });
+
+  it('(c) an edit is judged against the test as shown: back to the row\'s own result after a form edit is applied', () => {
+    const once = recordScreeningTest(empty(), fit('2025-09'), T1);
+    const webEdited = saveRecordScreening(once, 'colorectal_result', 'abnormal', T2);
+    const after = correctScreeningTest(webEdited, rowAt(once, '2025-09').id, fit('2025-09', 'normal'), T3);
+    expect(scalars(after)).toEqual(['fit_annual', '2025-09', 'normal']);
+    expect(shown(after)).toEqual([['Sep 2025', 'FIT test (annual)', 'Normal', false]]);
+  });
+
+  it('(c) moving an older test past the current one makes it current; moving it back restores the other', () => {
+    const start = two();
+    const later = correctScreeningTest(start, rowAt(start, '2024-09').id, fit('2026-03'), T3);
+    expect(scalars(later)).toEqual(['fit_annual', '2026-03', 'normal']);
+    const back = correctScreeningTest(later, rowAt(later, '2026-03').id, fit('2023-09'), '2026-05-01T10:00:00.000Z');
+    expect(scalars(back)).toEqual(['fit_annual', '2025-09', 'normal']);
+  });
+
+  it('property: random record, correct and retract with web form edits keep the rule, never mutate a row, and merge commutes', () => {
+    let seed = 7;
+    const rand = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    const dates = ['2019-03', '2021-06', '2023-09', '2024-05', '2025-09'];
+    const results = ['normal', 'abnormal', null];
+    for (let run = 0; run < 40; run++) {
+      let f = empty();
+      const seen = new Map<string, string>();
+      for (let step = 0; step < 12; step++) {
+        const at = new Date(Date.UTC(2026, 1, 1, 0, run, step)).toISOString();
+        const test = (rand(2) ? fit : colonoscopy)(dates[rand(dates.length)], results[rand(results.length)]);
+        const act = active(f);
+        const pick = act[rand(Math.max(act.length, 1))];
+        const op = rand(4);
+        if (op === 0) f = recordScreeningTest(f, test, at);
+        else if (op === 1 && pick) f = correctScreeningTest(f, pick.id, test, at);
+        else if (op === 2 && pick) f = retractScreeningTest(f, 'colorectal', pick.id, at);
+        else { f = saveRecordScreening(f, 'colorectal_result', results[rand(2)]!, at); continue; }
+        // Rows are never mutated but for the one flip to entered-in-error.
+        for (const r of f.screeningHistory) {
+          const was = seen.get(r.id);
+          if (was) expect(JSON.stringify({ ...r, status: 'x' })).toBe(was);
+          else seen.set(r.id, JSON.stringify({ ...r, status: 'x' }));
+        }
+        const slots = active(f).map((r) => `${r.method}|${r.date}`);
+        expect(new Set(slots).size, 'one active row per slot').toBe(slots.length);
+        const newest = [...active(f)].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.createdAt < b.createdAt ? 1 : -1))[0];
+        const held = scalars(f).map((v) => v ?? '');
+        if (newest) expect(held).toEqual([newest.method, newest.date, newest.result ?? '']);
+        else expect(held.slice(0, 2)).toEqual(['', '']);
+      }
+      const g = recordScreeningTest(empty(), fit(dates[rand(dates.length)]), '2026-01-15T00:00:00.000Z');
+      const m = { deviceId: 'm', now: T3 };
+      expect(JSON.stringify(mergeFiles(f, g, m).screeningHistory.map((r) => r.id).sort())).toBe(JSON.stringify(mergeFiles(g, f, m).screeningHistory.map((r) => r.id).sort()));
+    }
+  });
+});
+

@@ -1,375 +1,145 @@
 {
- "differ": {
-  "bempedoic_acid=bempedoic_acid": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "bempedoic_acid=bempedoic_acid 180mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "bempedoic_acid=bempedoic_acid 180mg"
-    ]
-   }
-  },
-  "bempedoic_acid=bempedoic_acid_ezetimibe": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "bempedoic_acid=bempedoic_acid_ezetimibe 180mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "bempedoic_acid=bempedoic_acid_ezetimibe 180mg"
-    ]
-   }
-  },
-  "bempedoic_acid=none": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "bempedoic_acid=none"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "bempedoic_acid=none"
-    ]
-   }
-  },
-  "bempedoic_acid=not_yet": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "bempedoic_acid=not_yet"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "bempedoic_acid=not_yet"
-    ]
-   }
-  },
-  "ezetimibe=no": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "ezetimibe=no"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "ezetimibe=no"
-    ]
-   }
-  },
-  "ezetimibe=not_yet": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "ezetimibe=not_yet"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "ezetimibe=not_yet"
-    ]
-   }
-  },
-  "ezetimibe=yes": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "ezetimibe=ezetimibe 10mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "ezetimibe=ezetimibe 10mg"
-    ]
-   }
-  },
-  "glp1=dulaglutide": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=dulaglutide 0.75mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=dulaglutide 0.75mg"
-    ]
-   }
-  },
-  "glp1=no": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=no"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=no"
-    ]
-   }
-  },
-  "glp1=not_tolerated": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=not_tolerated"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=not_tolerated"
-    ]
-   }
-  },
-  "glp1=other": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=other"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=other"
-    ]
-   }
-  },
-  "glp1=semaglutide_injection": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=semaglutide_injection 0.25mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=semaglutide_injection 0.25mg"
-    ]
-   }
-  },
-  "glp1=semaglutide_oral": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=semaglutide_oral 3mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=semaglutide_oral 3mg"
-    ]
-   }
-  },
-  "glp1=tirzepatide": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=tirzepatide 2.5mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=tirzepatide 2.5mg"
-    ]
-   }
-  },
-  "pcsk9i=no": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "pcsk9i=no"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "pcsk9i=no"
-    ]
-   }
-  },
-  "pcsk9i=not_tolerated": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "pcsk9i=not_tolerated"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "pcsk9i=not_tolerated"
-    ]
-   }
-  },
-  "pcsk9i=not_yet": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "pcsk9i=not_yet"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "pcsk9i=not_yet"
-    ]
-   }
-  },
-  "sglt2i=canagliflozin": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "sglt2i=canagliflozin 100mg"
-    ]
-   }
-  },
-  "sglt2i=dapagliflozin": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "sglt2i=dapagliflozin 5mg"
-    ]
-   }
-  },
-  "sglt2i=empagliflozin": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "sglt2i=empagliflozin 10mg"
-    ]
-   }
-  },
-  "sglt2i=no": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "sglt2i=no"
-    ]
-   }
-  },
-  "sglt2i=not_tolerated": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "sglt2i=not_tolerated"
-    ]
-   }
+ "introDiffer": {},
+ "web": {
+  "statin=none": {
+   "cascade": true,
+   "writes": [
+    "statin=none"
+   ]
   },
   "statin=atorvastatin": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "statin=atorvastatin 10mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "statin=atorvastatin 10mg"
-    ]
-   }
-  },
-  "statin=none": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "statin=none"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "statin=none"
-    ]
-   }
+   "cascade": true,
+   "writes": [
+    "statin=atorvastatin 10mg"
+   ]
   },
   "statin=pitavastatin": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "statin=pitavastatin 1mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "statin=pitavastatin 1mg"
-    ]
-   }
+   "cascade": true,
+   "writes": [
+    "statin=pitavastatin 1mg"
+   ]
   },
   "statin=pravastatin": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "statin=pravastatin 20mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "statin=pravastatin 20mg"
-    ]
-   }
+   "cascade": true,
+   "writes": [
+    "statin=pravastatin 20mg"
+   ]
   },
   "statin=rosuvastatin": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "statin=rosuvastatin 5mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "statin=rosuvastatin 5mg"
-    ]
-   }
+   "cascade": true,
+   "writes": [
+    "statin=rosuvastatin 5mg"
+   ]
   },
   "statin=simvastatin": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "statin=simvastatin 10mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "statin=simvastatin 10mg"
-    ]
-   }
+   "cascade": true,
+   "writes": [
+    "statin=simvastatin 10mg"
+   ]
+  },
+  "pcsk9i=not_yet": {
+   "cascade": true,
+   "writes": [
+    "pcsk9i=not_yet"
+   ]
+  },
+  "pcsk9i=no": {
+   "cascade": true,
+   "writes": [
+    "pcsk9i=no"
+   ]
+  },
+  "pcsk9i=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "pcsk9i=not_tolerated"
+   ]
+  },
+  "ezetimibe=not_yet": {
+   "cascade": true,
+   "writes": [
+    "ezetimibe=not_yet"
+   ]
+  },
+  "ezetimibe=yes": {
+   "cascade": true,
+   "writes": [
+    "ezetimibe=ezetimibe 10mg"
+   ]
+  },
+  "ezetimibe=no": {
+   "cascade": true,
+   "writes": [
+    "ezetimibe=no"
+   ]
+  },
+  "bempedoic_acid=not_yet": {
+   "cascade": true,
+   "writes": [
+    "bempedoic_acid=not_yet"
+   ]
+  },
+  "bempedoic_acid=bempedoic_acid": {
+   "cascade": true,
+   "writes": [
+    "bempedoic_acid=bempedoic_acid 180mg"
+   ]
+  },
+  "bempedoic_acid=bempedoic_acid_ezetimibe": {
+   "cascade": true,
+   "writes": [
+    "bempedoic_acid=bempedoic_acid_ezetimibe 180mg"
+   ]
+  },
+  "bempedoic_acid=none": {
+   "cascade": true,
+   "writes": [
+    "bempedoic_acid=none"
+   ]
+  },
+  "glp1=tirzepatide": {
+   "cascade": true,
+   "writes": [
+    "glp1=tirzepatide 2.5mg"
+   ]
+  },
+  "glp1=semaglutide_injection": {
+   "cascade": true,
+   "writes": [
+    "glp1=semaglutide_injection 0.25mg"
+   ]
+  },
+  "glp1=semaglutide_oral": {
+   "cascade": true,
+   "writes": [
+    "glp1=semaglutide_oral 3mg"
+   ]
+  },
+  "glp1=dulaglutide": {
+   "cascade": true,
+   "writes": [
+    "glp1=dulaglutide 0.75mg"
+   ]
+  },
+  "glp1=other": {
+   "cascade": true,
+   "writes": [
+    "glp1=other"
+   ]
+  },
+  "glp1=no": {
+   "cascade": true,
+   "writes": [
+    "glp1=no"
+   ]
+  },
+  "glp1=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "glp1=not_tolerated"
+   ]
   }
  },
- "introDiffer": {},
- "answers": {},
  "intros": {
   "lipid-medications": "Are you currently taking any cholesterol medications? Recording these helps track your health over time. Discuss any you take with your doctor.",
   "weight-medications": "At a BMI of 26.5 and elevated LDL cholesterol, Dr Brad raises weight medicines earlier than guidelines do. Ask your doctor."

@@ -1,8 +1,12 @@
 // The record's screening test history: one append-only row per test (roadmap-file.ts FileScreeningTest), beside
-// the scalar answers in `screenings` that the plan reads. Recording a test writes both: the scalars through the
-// form's own writer (saveRecordScreening, so the plan, its clears and resets behave as the form's), then one row.
-// The plan never reads the rows. A reader of the history also shows the current scalar test when no row matches
-// it (a file from before the rows, or an edit by the form or an older build), so nothing the user saw disappears.
+// the scalar answers in `screenings` that the plan reads. The one rule (US-77 AC10): after any history write
+// (record, correct, retract) the scalars hold the NEWEST ACTIVE test by (date desc, createdAt desc), and they are
+// rewritten only when that test's (method, date, result) differs from what they hold, field by field through the
+// form's own writer (saveRecordScreening). So adding or editing an older test never touches the scalars or any
+// follow-up answer. When the newest test changes to a DIFFERENT test, the form path's clears apply: follow-up
+// answers belong to the test they were given for. Before any write, the scalars' own test is adopted into the
+// history when no active row represents it exactly (a file from before the rows, or a test or result edited on the
+// web's form), so it is never lost. The plan never reads the rows.
 import { monthLabel } from './colonoscopy-schedule';
 import { fileScreeningRows } from './file-inputs';
 import { readScreening } from './input-form';
@@ -36,74 +40,105 @@ export function isScreeningTest(test: ScreeningTest): boolean {
 }
 
 /**
- * Record one screening test at `now`. The scalars are written as the form writes the same answers, in its order:
- * the method, the month, then the result (a missing result clears the held one, as a new test has none yet).
- * Then the history: the same (screening, method, date) with the same result adds nothing; with another result it
- * is a correction (a new row with `correctsId`, the old one flipped to entered-in-error); otherwise a new row.
- * A test the screening does not offer returns the file unchanged.
+ * Record one screening test at `now`: the scalars' test is adopted first, then the row is appended (the same slot
+ * with the same result adds nothing; with another result it is a correction), then the scalars follow the newest
+ * active test. A test the screening does not offer returns the file unchanged.
  */
 export function recordScreeningTest(file: RoadmapFile, test: ScreeningTest, now: string): RoadmapFile {
   if (!isScreeningTest(test)) return file;
-  const next = writeScalars(file, test, now);
+  const next = adopt(file, test.screening, now);
   const held = activeIn(next, test);
-  if (held && held.result === (test.result || null)) return next;
-  return appendRow(next, test, held ? [held] : [], now);
+  const written = held && held.result === (test.result || null) ? next : appendRow(next, test, held ? [held] : [], now);
+  return reconcile(written, test.screening, now);
 }
 
 /**
- * Correct one test by id: a new row with `correctsId`, the old one flipped to entered-in-error. An active row
- * already in the corrected test's slot is flipped too, as the new row supersedes it. When the old row is the test
- * the scalars show, they are rewritten to the corrected test through the form path. A null id corrects the
- * scalars' own test that no row holds (a derived entry): the form path plus one new row, as recordScreeningTest.
- * An unknown id, a row already corrected, an unchanged test, or a test the screening does not offer returns the
- * file unchanged.
+ * Correct one test by id: a new row with `correctsId`, the old one flipped to entered-in-error; an active row
+ * already in the corrected test's slot is flipped too. "Unchanged" is judged against the test as shown (the
+ * scalars' result on the current row, by adopting it first). A null id corrects the scalars' own test that no row
+ * held. Then the scalars follow the newest active test. An unknown id, a row already corrected, an unchanged test,
+ * or a test the screening does not offer returns the file unchanged.
  */
 export function correctScreeningTest(file: RoadmapFile, id: string | null, test: ScreeningTest, now: string): RoadmapFile {
   if (!isScreeningTest(test)) return file;
-  if (id === null) return recordScreeningTest(file, test, now);
-  const old = file.screeningHistory.find((r) => r.id === id && r.status === 'active');
-  if (!old || old.screening !== test.screening) return file;
-  if (old.method === test.method && old.date === test.date && old.result === (test.result || null)) return file;
-  const taken = activeIn(file, test);
-  // The scalars follow when they show the corrected row, or the row its new slot replaces.
-  const next = isCurrent(file, old) || (taken && isCurrent(file, taken)) ? writeScalars(file, test, now) : file;
-  return appendRow(next, test, taken && taken.id !== old.id ? [old, taken] : [old], now);
+  const adopted = adopt(file, test.screening, now);
+  const old = rowFor(adopted, file, test.screening, id);
+  if (!old) return file;
+  if (old.method === test.method && old.date === test.date && old.result === (test.result || null)) return adopted === file ? file : reconcile(adopted, test.screening, now);
+  const taken = activeIn(adopted, test);
+  const written = appendRow(adopted, test, taken && taken.id !== old.id ? [old, taken] : [old], now);
+  return reconcile(written, test.screening, now);
 }
 
 /**
- * Retract one test by id: the row is flipped to entered-in-error, nothing appended. When it is the test the
- * scalars show, they move to the newest remaining active test, or are cleared through the form path when none
- * is left. A null id retracts the scalars' own test that no row holds (a derived entry) the same way.
- * An unknown id, a row already flipped, or a null id with no derived entry returns the file unchanged.
+ * Retract one test by id: the row is flipped to entered-in-error, nothing appended. A null id retracts the scalars'
+ * own test that no row held (adopted first, then flipped). Then the scalars follow the newest active test, or are
+ * cleared through the form path when none is left. An unknown id, a row already flipped, or a null id with no
+ * scalar test returns the file unchanged.
  */
 export function retractScreeningTest(file: RoadmapFile, screening: ScreeningTestId, id: string | null, now: string): RoadmapFile {
-  const row = id === null ? undefined : file.screeningHistory.find((r) => r.id === id && r.status === 'active' && r.screening === screening);
-  if (id !== null && !row) return file;
-  const current = currentTest(file, screening);
-  if (id === null && (!current || activeIn(file, { screening, ...current }))) return file;
-  if (row && !isCurrent(file, row)) return flip(file, [row], now);
-  const next = row ? flip(file, [row], now) : file;
-  const newest = next.screeningHistory.filter((r) => r.screening === screening && r.status === 'active')
-    .sort((a, b) => cmpDesc(a.date, b.date) || cmpDesc(a.createdAt, b.createdAt))[0];
-  if (newest) return writeScalars(next, newest, now);
+  const adopted = adopt(file, screening, now);
+  const row = rowFor(adopted, file, screening, id);
+  if (!row) return file;
+  return reconcile(flip(adopted, [row], now), screening, now);
+}
+
+/**
+ * The active row `id` names, in the adopted copy. Adopting can correct that row (the form changed its result): its
+ * correction stands for it. A null id names the scalars' own test, which adopting has written as a row.
+ */
+function rowFor(adopted: RoadmapFile, original: RoadmapFile, screening: ScreeningTestId, id: string | null): FileScreeningTest | undefined {
+  if (id === null) {
+    const derived = scalarTest(original, screening);
+    const held = derived && original.screeningHistory.some((r) => r.status === 'active' && sameTest(r, derived));
+    return derived && !held ? activeIn(adopted, derived) : undefined;
+  }
+  const row = adopted.screeningHistory.find((r) => r.id === id && r.screening === screening);
+  if (row?.status === 'active') return row;
+  const wasActive = original.screeningHistory.some((r) => r.id === id && r.status === 'active' && r.screening === screening);
+  return wasActive ? adopted.screeningHistory.find((r) => r.correctsId === id && r.status === 'active') : undefined;
+}
+
+/** The scalars' own test into the history when no active row represents it exactly. */
+function adopt(file: RoadmapFile, screening: ScreeningTestId, now: string): RoadmapFile {
+  const test = scalarTest(file, screening);
+  if (!test || !isScreeningTest(test)) return file;
+  const held = activeIn(file, test);
+  if (held && held.result === test.result) return file;
+  return appendRow(file, test, held ? [held] : [], now);
+}
+
+/** The one rule: the scalars hold the newest active test, rewritten only where they differ; none left clears them. */
+function reconcile(file: RoadmapFile, screening: ScreeningTestId, now: string): RoadmapFile {
+  const newest = newestActive(file, screening);
+  if (newest) return writeScalars(file, newest, now);
+  if (!scalarTest(file, screening)) return file;
   const rule = ruleOf(screening);
-  const cleared = saveRecordScreening(next, rule.choice.key, '', now);
+  const cleared = saveRecordScreening(file, rule.choice.key, '', now);
   // Prostate's choice clears no date: clear any date still held.
   return readScreening(answersOf(cleared), rule.dateKey!) ? saveRecordScreening(cleared, rule.dateKey!, '', now) : cleared;
 }
 
-/** The scalars of one test, written as the form writes method, month and result in turn; a missing result clears the held one. */
-function writeScalars(file: RoadmapFile, test: ScreeningTest, now: string): RoadmapFile {
+function newestActive(file: RoadmapFile, screening: ScreeningTestId): FileScreeningTest | undefined {
+  return file.screeningHistory.filter((r) => r.screening === screening && r.status === 'active')
+    .sort((a, b) => cmpDesc(a.date, b.date) || cmpDesc(a.createdAt, b.createdAt))[0];
+}
+
+/** One test's scalars, each written through the form's writer only where it differs from what is held, in the
+ *  form's order (method, month, result), read again after each write as a write can clear the next answer. */
+function writeScalars(file: RoadmapFile, test: Pick<ScreeningTest, 'screening' | 'method' | 'date' | 'result'>, now: string): RoadmapFile {
   const rule = ruleOf(test.screening);
-  let next = saveRecordScreening(file, rule.choice.key, test.method, now);
-  next = saveRecordScreening(next, rule.dateKey!, test.date, now);
-  return rule.result ? saveRecordScreening(next, rule.result.key, test.result || '', now) : next;
+  const fields: Array<[string, string]> = [[rule.choice.key, test.method], [rule.dateKey!, test.date]];
+  if (rule.result) fields.push([rule.result.key, test.result || '']);
+  return fields.reduce((next, [key, value]) => ((readScreening(answersOf(next), key) || '') === value ? next : saveRecordScreening(next, key, value, now)), file);
 }
 
 /** The active row in a test's slot (screening, method, date), if any. */
 function activeIn(file: RoadmapFile, test: Pick<ScreeningTest, 'screening' | 'method' | 'date'>): FileScreeningTest | undefined {
   return file.screeningHistory.find((r) => r.status === 'active' && r.screening === test.screening && r.method === test.method && r.date === test.date);
 }
+
+const sameTest = (row: FileScreeningTest, test: ScreeningTest) => row.screening === test.screening && row.method === test.method && row.date === test.date && row.result === test.result;
 
 function flip(file: RoadmapFile, rows: readonly FileScreeningTest[], now: string): RoadmapFile {
   const ids = new Set(rows.map((r) => r.id));
@@ -125,6 +160,14 @@ function appendRow(file: RoadmapFile, test: ScreeningTest, replaced: readonly Fi
 const answersOf = (file: RoadmapFile) => screeningsToInputs(fileScreeningRows(file.screenings), new Date(file.meta.updatedAt));
 const cmpDesc = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
 
+/** The test the scalars show (method, month and result), or null when they hold none. */
+function scalarTest(file: RoadmapFile, screening: ScreeningTestId): ScreeningTest | null {
+  const current = currentTest(file, screening);
+  if (!current) return null;
+  const rule = ruleOf(screening);
+  return { screening, ...current, result: (rule.result && readScreening(answersOf(file), rule.result.key)) || null };
+}
+
 /** The test the scalars show (method and month), or null when they hold none. */
 function currentTest(file: RoadmapFile, screening: ScreeningTestId): { method: string; date: string } | null {
   const rule = ruleOf(screening);
@@ -132,11 +175,6 @@ function currentTest(file: RoadmapFile, screening: ScreeningTestId): { method: s
   const method = readScreening(answers, rule.choice.key);
   const date = rule.dateKey ? readScreening(answers, rule.dateKey) : '';
   return method && method !== rule.notStarted && MONTH.test(date) ? { method, date } : null;
-}
-
-function isCurrent(file: RoadmapFile, row: FileScreeningTest): boolean {
-  const current = currentTest(file, row.screening);
-  return current !== null && current.method === row.method && current.date === row.date;
 }
 
 export interface ScreeningHistoryEntry {

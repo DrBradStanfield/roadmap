@@ -5,6 +5,7 @@
 import { localDay } from '../../packages/health-core/src/merge';
 import { screeningMonths } from '../../packages/health-core/src/input-form';
 import { SCREENING_TEST_IDS, type RoadmapFile, type ScreeningTestId } from '../../packages/health-core/src/roadmap-file';
+import { ruleOf } from '../../packages/health-core/src/screening-rules';
 import {
   correctScreeningTest, isScreeningTest, recordScreeningTest, retractScreeningTest, screeningHistory,
   type ScreeningHistoryEntry, type ScreeningTest,
@@ -45,4 +46,11 @@ export function applyScreeningTestEdit(file: RoadmapFile, edit: ScreeningTestEdi
 /** Every screening's tests, newest first, as screenJson's myData.screeningHistory. */
 export function screeningHistories(file: RoadmapFile): Record<ScreeningTestId, ScreeningHistoryEntry[]> {
   return Object.fromEntries(SCREENING_TEST_IDS.map((id) => [id, screeningHistory(file, id)])) as Record<ScreeningTestId, ScreeningHistoryEntry[]>;
+}
+
+/** Each screening's result answers, as its result question offers them, so the add sheet asks for a result
+ *  without writing the method and month first: a new test is written once, on Save (US-77 AC10). */
+export function screeningResults(): Record<ScreeningTestId, Array<{ value: string; label: string }>> {
+  return Object.fromEntries(SCREENING_TEST_IDS.map((id) => [id, ((ruleOf(id).result?.options ?? []) as ReadonlyArray<{ value: string; label: string }>)
+    .filter((o) => o.value !== '').map(({ value, label }) => ({ value, label }))])) as Record<ScreeningTestId, Array<{ value: string; label: string }>>;
 }

@@ -165,16 +165,10 @@ function chipSettings(system: UnitSystem): Array<[string, Record<string, UnitSys
   return [['none', {}], ['all', Object.fromEntries(fields.map((f) => [f, other]))], ...fields.map((f): [string, Record<string, UnitSystem>] => [f, { [f]: other }])];
 }
 
-describe('the medicine answers, web page and iPhone engine, as built on main (SH-PLAN-3)', () => {
+describe('the medicine answers on the web page, as built on main (SH-PLAN-3)', () => {
   it.each(Object.keys(RECORDS))('%s', async (name) => {
     const file = RECORDS[name]();
     const web = await webSide(file);
-    const w = webAnswers(web), e = engineAnswers(file);
-    const answers: Record<string, unknown> = {}, differ: Record<string, { web: Answer | null; engine: Answer | null }> = {};
-    for (const key of [...new Set([...Object.keys(w), ...Object.keys(e)])].sort()) {
-      if (JSON.stringify(w[key]) === JSON.stringify(e[key])) answers[key] = w[key];
-      else differ[key] = { web: w[key] ?? null, engine: e[key] ?? null };
-    }
     const introDiffer: Record<string, unknown> = {};
     let shown: Record<string, string> = {};
     for (const [setting, chips] of chipSettings(web.unitSystem)) {
@@ -184,7 +178,30 @@ describe('the medicine answers, web page and iPhone engine, as built on main (SH
         if (drawn[id] !== built[id]) introDiffer[`${setting}:${id}`] = { drawn: drawn[id] ?? null, built: built[id] ?? null };
       }
     }
-    const printed = { differ, introDiffer, answers, intros: shown };
+    // The web's gating and cascades as on main: which questions show for this record, and what each answer writes.
+    const printed = { introDiffer, web: webAnswers(web), intros: shown };
     await expect(JSON.stringify(printed, null, 1)).toMatchFileSnapshot(`./__snapshots__/medicine-answers.${name}.json`);
+  });
+});
+
+// US-77 AC11: the iPhone's record form asks every medicine class of every person, whatever the record's values,
+// and an answer writes that class's own row and nothing of another class (no cascade).
+const RECORD_CLASSES = ['statin', 'ezetimibe', 'bempedoic_acid', 'pcsk9i', 'glp1', 'sglt2i'];
+describe('the medicine answers on the iPhone: every class for every person, one row per answer (US-77 AC11)', () => {
+  it.each(Object.keys(RECORDS))('%s', (name) => {
+    const file = RECORDS[name]();
+    const answers = engineAnswers(file);
+    const fields = new Set(Object.keys(answers).map((k) => k.split('=')[0]));
+    // Each class's question, and a dose question for a class with a drug recorded.
+    const classOf = (field: string) => RECORD_CLASSES.find((c) => field === c || field.startsWith(`${c}_`));
+    expect(RECORD_CLASSES.filter((c) => fields.has(c))).toEqual(RECORD_CLASSES);
+    for (const [key, answer] of Object.entries(answers)) {
+      const cls = classOf(key.split('=')[0]);
+      expect(cls, key).toBeDefined();
+      expect(answer.cascade, key).toBeNull();
+      // Its own class's row, and the reset of that class's step-up answer the form's rule clears with it (AC1).
+      for (const w of answer.writes) expect(w.startsWith(`${cls}=`) || w.startsWith(`${cls}_escalation=`), `${key}: ${w}`).toBe(true);
+      expect(answer.writes.filter((w) => w.startsWith(`${cls}=`)).length, key).toBeLessThanOrEqual(1);
+    }
   });
 });

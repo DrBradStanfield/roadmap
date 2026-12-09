@@ -3,6 +3,9 @@
 // myData.screeningHistory in screenJson. Synthetic records only.
 import { describe, expect, it } from 'vitest';
 import type { Edit } from './contract';
+import { screeningResults } from './screening-tests';
+import { ruleOf } from '../../packages/health-core/src/screening-rules';
+import { SCREENING_TEST_IDS, createEmptyFile } from '../../packages/health-core/src/roadmap-file';
 import { applyEditJson, newRecordJson, screenJson } from './entry';
 import type { Refusal } from './my-data';
 
@@ -72,5 +75,23 @@ describe('screening test edits through applyEditJson', () => {
     ['a retract of an unknown id', { kind: 'screeningTestRetract', screening: 'colorectal', id: 'nope' }, 'not-found'],
   ])('refuses %s', (_name, e, reason) => {
     expect(edit(start(), e)).toMatchObject({ ok: false, reason });
+  });
+});
+
+// US-77 AC10: the add sheet asks for a result from these lists, so it writes nothing before Save.
+describe('screeningResults: each screening\'s result answers, for the add sheet', () => {
+  it('lists the result question\'s answers for every screening that has one, in its order; prostate has none', () => {
+    const lists = screeningResults();
+    for (const id of SCREENING_TEST_IDS) {
+      const options = ((ruleOf(id).result?.options ?? []) as ReadonlyArray<{ value: string; label: string }>).filter((o) => o.value !== '');
+      expect(lists[id], id).toEqual(options.map(({ value, label }) => ({ value, label })));
+    }
+    expect(lists.colorectal.map((o) => o.value)).toEqual(expect.arrayContaining(['normal', 'abnormal']));
+    expect(lists.prostate).toEqual([]);
+  });
+
+  it('reaches the screen JSON beside the history', () => {
+    const screen = JSON.parse(screenJson(JSON.stringify(createEmptyFile({ deviceId: 'd', now: '2026-12-10T00:00:00.000Z' })), '2026-12-10T09:00:00.000Z', 'd', '{}'));
+    expect(screen.myData.screeningResults).toEqual(screeningResults());
   });
 });

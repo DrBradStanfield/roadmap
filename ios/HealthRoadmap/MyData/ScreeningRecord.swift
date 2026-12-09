@@ -47,8 +47,6 @@ struct ScreeningRecord: Identifiable, Equatable {
 
     /// The methods a new test can name, as the engine offers them; "Not yet started" is no test.
     var methods: [FormOption] { Self.pickable(methodField).filter { $0.value != Self.notStarted } }
-    /// Every method answer the engine offers, "Not yet started" included: an edit of the latest test offers them all.
-    var methodAnswers: [FormOption] { Self.pickable(methodField) }
     /// The results a test can have, once the engine asks for one (after a date is recorded).
     var results: [FormOption]? { resultField.map { Self.pickable($0) } }
 
@@ -185,26 +183,5 @@ struct ScreeningTests {
             retract: { screening, test in
                 saved(await store.apply(.screeningTestRetract(screening: screening.id, id: entry(screening, test)?.id)))
             })
-    }
-
-    /// The form's own answers: the method, the month, then the result, each only where it changes. A refusal
-    /// stops there, in the engine's words. A correction is the same answers: the record holds one test. The
-    /// history is the current test alone: the record keeps no other.
-    @MainActor static func formAnswers(store: RecordStore, saved: @escaping (RecordStore.ApplyResult) -> RecordStore.ApplyResult) -> Self {
-        let answers: @MainActor (ScreeningRecord, ScreeningTest) async -> RecordStore.ApplyResult = { screening, test in
-            guard let methodKey = screening.methodKey else { return .refused(message: "There is no such screening question.", existingId: nil) }
-            var result = RecordStore.ApplyResult.saved()
-            for (key, value) in [(methodKey, test.method), (screening.dateKey, test.date), (screening.resultKey, test.result)] {
-                // Read again before each answer: the one before may have opened or cleared this question.
-                let now = ScreeningRecord.find(screening.id, in: store.myData)
-                guard now?.value(now?.fields.first { $0.key == key }) != value else { continue }
-                result = saved(await store.apply(.form(.screening(key: key, value: value))))
-                if case .refused = result { return result }
-            }
-            return result
-        }
-        return Self(record: answers, correct: { screening, _, new in await answers(screening, new) }, history: { screening in
-            screening.current.map { [$0] } ?? []
-        })
     }
 }
