@@ -2,7 +2,7 @@
 // pinned so CI, which runs in UTC, reads the same `today` (a forks child picks the zone up; see vitest.config.ts).
 process.env.TZ = 'Pacific/Auckland';
 
-import { RECORD_LOW_SALT_EVIDENCE, recordLipidDietCard, recordLowSaltCard } from './suggestions-lifestyle-always';
+import { RECORD_SHORTER_REASONS, recordLipidDietCard, recordLowSaltCard } from './suggestions-lifestyle-always';
 import { SCOPE_AND_LIFESTYLE_EVIDENCE } from './evidence-general';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -62,7 +62,7 @@ function withRecordAlcohol(cards: Suggestion[], alcohol: string | undefined): Su
   // Low salt before fiber and the lipid diet after it (after the full plan's own potassium card, where it shows), every
   // adult, as the record plan places them (Brad 2026-12-09, 2026-12-10).
   const after = cards[at + 1]?.id === 'high-potassium' ? at + 2 : at + 1;
-  return [...cards.slice(0, at), ...attachEvidence([recordLowSaltCard()], RECORD_LOW_SALT_EVIDENCE), ...cards.slice(at, after),
+  return [...cards.slice(0, at), ...attachEvidence([recordLowSaltCard()], RECORD_SHORTER_REASONS), ...cards.slice(at, after),
     ...attachEvidence([recordLipidDietCard()], SCOPE_AND_LIFESTYLE_EVIDENCE),
     ...attachEvidence(recordAlcoholCards(alcohol), RECORD_ALCOHOL_EVIDENCE), ...cards.slice(after)];
 }
@@ -83,7 +83,7 @@ function fullCounterpart(plan: Plan): RecordPlan {
     suggestions: withRecordAlcohol(plan.results.suggestions.filter((s: Suggestion) => KEPT(s.id)), plan.inputs.alcohol)
       .flatMap((s) => recordSwap(s, plan.unitSystem))
       // The record's blood pressure prompt has no goal sentence (Brad 2026-12-10).
-      .map((s) => (s.id === 'measure-bp' ? { ...s, description: s.description.replace(' Dr Brad aims for below 120/80 (130/80 if you\'re frail).', '') } : s)),
+      .map((s) => (s.id === 'measure-bp' ? { ...s, description: s.description.replace(' Dr Brad aims for below 120/80 (130/80 if you\'re frail).', ''), reason: s.reason?.split('\n\n')[0] } : s)),
     screeningViews: RECORD_SCREENING_VIEWS,
   };
 }
@@ -235,12 +235,21 @@ describe('US-77 AC3: every kept card and number equals the full plan\'s', () => 
     expect(pick(computeRecordPlan(man, GOLDEN_NOW)?.suggestions)).toBeUndefined();
   });
 
-  it('the record low-salt reason drops only the eGFR clause; the full plan\'s stays', () => {
+  it('the record low-salt reason keeps only the sodium paragraph: the card shows no salt-substitute line (US-77 AC8)', () => {
     const full = SCOPE_AND_LIFESTYLE_EVIDENCE['low-salt'].reason;
     const record = computeRecordPlan(baseRecord(), GOLDEN_NOW)?.suggestions.find((s) => s.id === 'low-salt')?.reason;
-    expect(full).toContain('unless your doctor agrees, and shows the suggestion only with a current eGFR of 45 or more.');
-    expect(record).toBe(full.replace(', and shows the suggestion only with a current eGFR of 45 or more.', '.'));
-    expect(record).not.toMatch(/eGFR/);
+    expect(full).toContain('salt substitute');
+    expect(record).toBe(full.split('\n\n')[0]);
+    expect(record).not.toMatch(/eGFR|substitute|plan/i);
+  });
+
+  it('the record blood pressure prompt\'s reason carries no target: the goal paragraph is left out (US-77 AC8)', () => {
+    const file = { ...baseRecord(), measurements: baseRecord().measurements.filter((m) => m.metricType === 'weight') };
+    const record = computeRecordPlan(file, GOLDEN_NOW)?.suggestions.find((s) => s.id === 'measure-bp')?.reason;
+    const full = fullPlan(file)?.results.suggestions.find((s) => s.id === 'measure-bp')?.reason;
+    expect(full).toContain('This plan aims for <120/80 mmHg');
+    expect(record).toBe(full!.split('\n\n')[0]);
+    expect(record).not.toMatch(/aims for|plan/i);
   });
 
   it('the record blood pressure prompt has no goal sentence; the full plan\'s keeps it', () => {

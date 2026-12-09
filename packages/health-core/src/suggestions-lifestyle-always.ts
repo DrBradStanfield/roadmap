@@ -3,7 +3,7 @@
 // order, so a caller can build them without the value-triggered cards and the calculators.
 import type { Suggestion } from './types';
 import type { SuggestionEvidence } from './evidence';
-import { GUIDELINES_BP, REFS_BP_LIFESTYLE, SCOPE_AND_LIFESTYLE_EVIDENCE } from './evidence-general';
+import { BP_MEASURE_EVIDENCE, GUIDELINES_BP, REFS_BP_LIFESTYLE, SCOPE_AND_LIFESTYLE_EVIDENCE } from './evidence-general';
 import { getProteinKidneyStatus } from './kidney';
 import { proteinText, recordProteinText } from './card-wording-general';
 import { limitOf } from './lab-limits';
@@ -97,11 +97,13 @@ export const recordPotassiumCards = (eGFR: number | undefined, labEgfrOutdated: 
     : [];
 export const recordLipidDietCard = (): Suggestion => ({ id: 'lipid-diet', category: 'nutrition', priority: 'info', title: 'Foods that lower cholesterol', description: LIPID_DIET_ADVICE });
 
-/** The full plan's low-salt reason less the clause about the eGFR its salt-substitute line needs: the record's card has
- *  no such line and shows for every adult (Brad 2026-12-10). */
-const LOW_SALT_EGFR_CLAUSE = ', and shows the suggestion only with a current eGFR of 45 or more.';
-export const RECORD_LOW_SALT_EVIDENCE: Record<string, SuggestionEvidence> = {
-  'low-salt': { ...SCOPE_AND_LIFESTYLE_EVIDENCE['low-salt'], reason: SCOPE_AND_LIFESTYLE_EVIDENCE['low-salt'].reason.replace(LOW_SALT_EGFR_CLAUSE, '.') },
+/** The record's reasons where its card says less than the full plan's (Brad 2026-12-10): each the full plan's first
+ *  paragraph only. Low salt: the record's card shows no salt-substitute line, so its paragraph goes. The blood
+ *  pressure prompt: the record shows no target, so the goal paragraph goes. Tags and references stay as they are. */
+const firstParagraph = (e: SuggestionEvidence): SuggestionEvidence => ({ ...e, reason: e.reason.split('\n\n')[0] });
+export const RECORD_SHORTER_REASONS: Record<string, SuggestionEvidence> = {
+  'low-salt': firstParagraph(SCOPE_AND_LIFESTYLE_EVIDENCE['low-salt']),
+  'measure-bp': firstParagraph(BP_MEASURE_EVIDENCE['measure-bp']),
 };
 
 /** The card whose Dismiss asks "Do you drink alcohol?" (US-60), in both plans. */

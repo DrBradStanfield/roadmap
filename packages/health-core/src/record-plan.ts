@@ -17,7 +17,7 @@ import { RECORD_SCREENING_VIEWS, recordBleedingCards, recordScreeningCards, type
 import { ENDOMETRIAL_BLEEDING_EVIDENCE, ENDOMETRIAL_BLEEDING_ID } from './screening-bleeding';
 import { adultsOnlyCard, attachEvidence } from './suggestions-context';
 import {
-  RECORD_ALCOHOL_EVIDENCE, RECORD_LOW_SALT_EVIDENCE, RECORD_SLEEP_FITNESS_EVIDENCE, fiberCard, measurementPrompts, recordAlcoholCards, recordFitnessCards, recordLipidDietCard, recordLowSaltCard, recordPotassiumCards, recordProteinCards, recordSleepCards,
+  RECORD_ALCOHOL_EVIDENCE, RECORD_SHORTER_REASONS, RECORD_SLEEP_FITNESS_EVIDENCE, fiberCard, measurementPrompts, recordAlcoholCards, recordFitnessCards, recordLipidDietCard, recordLowSaltCard, recordPotassiumCards, recordProteinCards, recordSleepCards,
 } from './suggestions-lifestyle-always';
 import { buildSupplementSuggestions } from './suggestions-supplements';
 import type { HealthResults, Suggestion } from './types';
@@ -25,7 +25,7 @@ import type { MetricType, UnitSystem } from './units';
 import { validateHealthInputs } from './validation';
 
 /** The reasons of the cards the record plan shows: the general families only. */
-const RECORD_EVIDENCE = { ...SCOPE_AND_LIFESTYLE_EVIDENCE, ...WAIST_EVIDENCE, ...BP_MEASURE_EVIDENCE, ...SUPPLEMENT_AND_SKIN_EVIDENCE, ...RECORD_ALCOHOL_EVIDENCE, ...RECORD_SLEEP_FITNESS_EVIDENCE, ...RECORD_LOW_SALT_EVIDENCE,
+const RECORD_EVIDENCE = { ...SCOPE_AND_LIFESTYLE_EVIDENCE, ...WAIST_EVIDENCE, ...BP_MEASURE_EVIDENCE, ...SUPPLEMENT_AND_SKIN_EVIDENCE, ...RECORD_ALCOHOL_EVIDENCE, ...RECORD_SLEEP_FITNESS_EVIDENCE, ...RECORD_SHORTER_REASONS,
   [ENDOMETRIAL_BLEEDING_ID]: ENDOMETRIAL_BLEEDING_EVIDENCE };
 
 /** The plain numbers the record plan shows, each equal to the full plan's result of the same name. A known minor's
