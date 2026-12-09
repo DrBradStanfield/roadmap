@@ -13,10 +13,11 @@ import { localDay } from './merge';
 import { derivePlanInputs, derivePlanLabs, excludedFields, planInputsFrom, type PlanLab } from './plan-inputs';
 import { planMeasures } from './plan-measures';
 import type { RoadmapFile } from './roadmap-file';
-import { RECORD_SCREENING_VIEWS, recordScreeningCards, type ScreeningView } from './record-screening';
+import { RECORD_SCREENING_VIEWS, recordBleedingCards, recordScreeningCards, type ScreeningView } from './record-screening';
+import { ENDOMETRIAL_BLEEDING_EVIDENCE, ENDOMETRIAL_BLEEDING_ID } from './screening-bleeding';
 import { adultsOnlyCard, attachEvidence } from './suggestions-context';
 import {
-  RECORD_ALCOHOL_EVIDENCE, RECORD_LOW_SALT_EVIDENCE, RECORD_SLEEP_FITNESS_EVIDENCE, fiberCard, measurementPrompts, recordAlcoholCards, recordFitnessCards, recordLipidDietCard, recordLowSaltCard, recordPotassiumCards, recordProteinCards, recordSleepCards,
+  RECORD_ALCOHOL_EVIDENCE, RECORD_SHORTER_REASONS, RECORD_SLEEP_FITNESS_EVIDENCE, fiberCard, measurementPrompts, recordAlcoholCards, recordFitnessCards, recordLipidDietCard, recordLowSaltCard, recordPotassiumCards, recordProteinCards, recordSleepCards,
 } from './suggestions-lifestyle-always';
 import { buildSupplementSuggestions } from './suggestions-supplements';
 import type { HealthResults, ScreeningInputs, Suggestion, SuggestionInputs } from './types';
@@ -24,7 +25,8 @@ import type { MetricType, UnitSystem } from './units';
 import { validateHealthInputs } from './validation';
 
 /** The reasons of the cards the record plan shows: the general families only. */
-const RECORD_EVIDENCE = { ...SCOPE_AND_LIFESTYLE_EVIDENCE, ...WAIST_EVIDENCE, ...BP_MEASURE_EVIDENCE, ...SUPPLEMENT_AND_SKIN_EVIDENCE, ...RECORD_ALCOHOL_EVIDENCE, ...RECORD_SLEEP_FITNESS_EVIDENCE, ...RECORD_LOW_SALT_EVIDENCE };
+const RECORD_EVIDENCE = { ...SCOPE_AND_LIFESTYLE_EVIDENCE, ...WAIST_EVIDENCE, ...BP_MEASURE_EVIDENCE, ...SUPPLEMENT_AND_SKIN_EVIDENCE, ...RECORD_ALCOHOL_EVIDENCE, ...RECORD_SLEEP_FITNESS_EVIDENCE, ...RECORD_SHORTER_REASONS,
+  [ENDOMETRIAL_BLEEDING_ID]: ENDOMETRIAL_BLEEDING_EVIDENCE };
 
 /** The plain numbers the record plan shows, each equal to the full plan's result of the same name. A known minor's
  *  ideal body weight and protein target are withheld, as the full plan's payload withholds them (US-07 AC6). */
@@ -99,6 +101,7 @@ export function recordComposition(
     ...recordFitnessCards(),
     ...recordSleepCards(unitSystem),
     // Screening cards stand here, in the full plan's order: by the named authority's rule (record-screening.ts).
+    ...recordBleedingCards(inputs, inputs.sex, screenings, now),
     ...recordScreeningCards(inputs, inputs.sex, screenings, now),
     ...buildSupplementSuggestions({ unitSystem }),
   ];

@@ -7,6 +7,7 @@ import type { FollowupKind, ReminderScheduleItem } from '../../packages/health-c
 import { GROUP_COOLDOWNS, formatReminderDate } from '../../packages/health-core/src/reminders';
 import { localDay } from '../../packages/health-core/src/merge';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { isCalendarDay } from '../../packages/health-core/src/measurement-history';
 
 /** iOS keeps at most 64 pending notifications per app. The engine cuts the list to it;
  *  Swift schedules what it is handed and keeps no copy (US-25 AC32). */
@@ -54,6 +55,9 @@ export interface PhoneReminders {
   firstSeen?: Record<string, string>;
 }
 
+/** Each category's open follow-up, by kind and name: none for the record profile yet (see the file's head). */
+type Followups = Partial<Record<ReminderScheduleItem['category'], { kind: FollowupKind; name: string }>>;
+
 /** What falls due for the record profile: nothing yet (see the file's head). */
 export function recordSchedule(_file: RoadmapFile, _now: Date): ReminderScheduleItem[] {
   return [];
@@ -75,9 +79,10 @@ export function phoneReminders(
   limit = PHONE_REMINDER_LIMIT,
   seenBefore?: Record<string, string>,
   schedule: (file: RoadmapFile, now: Date) => ReminderScheduleItem[] = recordSchedule,
+  followupsOf: (file: RoadmapFile, now: Date) => Followups = () => ({}),
 ): PhoneReminders {
   const today = localDay(now);
-  const followups: Partial<Record<ReminderScheduleItem['category'], { kind: FollowupKind; name: string }>> = {};
+  const followups = followupsOf(file, now);
   // A follow-up's due day is already past (US-17 AC15), so counting from it would
   // wait up to 90 days. With the app's first-seen days it fires the first morning
   // the phone sees it (this one, or tomorrow's after the hour), then every step
@@ -129,4 +134,12 @@ function addDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+/** The first-seen days the app keeps, read defensively: anything but an object of calendar days counts as none. */
+export function readFirstSeen(text: string): Record<string, string> {
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { return {}; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  return Object.fromEntries(Object.entries(parsed).filter(([, day]) => typeof day === 'string' && isCalendarDay(day)));
 }

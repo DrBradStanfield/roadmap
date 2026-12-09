@@ -65,6 +65,7 @@ const ALLOWED = [
   'record-time.ts',
   'reminder-rows.ts',
   'roadmap-file.ts',
+  'screening-bleeding.ts',
   'screening-inputs.ts',
   'screening-rules.ts',
   'suggestions-context.ts',
@@ -96,7 +97,8 @@ const EXCLUDED = [
  *  (evidence-general.ts), so they ride in the bundle as keys. */
 const EXCLUDED_TEXT = [
   '"apob-high"', '"ldl-very-high"', '"non-hdl-high"', '"hba1c-diabetic"', '"bp-crisis"', '"bp-stage2"', '"lpa-elevated"',
-  '"weight-glp1"', '"med-statin"', '"screening-endometrial-bleeding"',
+  // "screening-endometrial-bleeding" is a kept exception: the person's own answer raises it (US-77 AC9).
+  '"weight-glp1"', '"med-statin"',
   'Mildly to Moderately Decreased', 'Moderately to Severely Decreased', '"Severely Decreased"', 'Kidney Failure', 'Low Normal',
   'Prediabetic', 'Above optimal', 'Obese (Class',
   'familial hypercholesterolemia', 'Levels like this carry a much higher heart risk.',

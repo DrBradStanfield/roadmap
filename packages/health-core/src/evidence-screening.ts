@@ -7,10 +7,7 @@
  * and roadmap_text.html.
  */
 import type { SuggestionEvidence, SuggestionReference } from './evidence';
-
-const REFS_SCREENING_ACS: SuggestionReference[] = [
-  { label: 'American Cancer Society – Screening Guidelines', url: 'https://www.cancer.org/cancer/screening/american-cancer-society-guidelines-for-the-early-detection-of-cancer.html' },
-];
+import { ENDOMETRIAL_BLEEDING_EVIDENCE, REFS_SCREENING_ACS } from './screening-bleeding';
 // What the ACS now says about PSA screening (guideline revised 2026-11-12).
 const REF_ACS_PROSTATE: SuggestionReference = { label: 'American Cancer Society – Recommendations for Prostate Cancer Early Detection', url: 'https://www.cancer.org/cancer/types/prostate-cancer/detection-diagnosis-staging/acs-recommendations.html' };
 
@@ -71,11 +68,7 @@ export const SCREENING_EVIDENCE: Record<string, SuggestionEvidence> = {
     ],
   },
 
-  'screening-endometrial-bleeding': {
-    reason: 'Abnormal uterine bleeding — especially after menopause — can be an early sign of endometrial cancer. Prompt evaluation is important because endometrial cancer detected early has a very high cure rate.',
-    guidelines: ['ACS'],
-    references: REFS_SCREENING_ACS,
-  },
+  'screening-endometrial-bleeding': ENDOMETRIAL_BLEEDING_EVIDENCE,
 
   'screening-endometrial': {
     reason: 'Women at menopause should be aware of the symptoms of endometrial cancer, particularly unexpected vaginal bleeding. The ACS recommends that women be informed about risks and symptoms at the onset of menopause.',

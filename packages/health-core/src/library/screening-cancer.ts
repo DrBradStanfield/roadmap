@@ -1,6 +1,6 @@
 /**
- * Library pages: colorectal, breast and cervical screening. DRAFT clinical text,
- * unapproved. Authorities named as evidence-screening.ts and roadmap_text.html
+ * Library pages: colorectal, breast and cervical screening. Published (Brad,
+ * 2026-12-10). Authorities named as evidence-screening.ts and roadmap_text.html
  * record them; library.test.ts pins each age and interval to the screening table.
  */
 import { bullets, note, p, view, type LibraryPage } from './types';

@@ -1498,9 +1498,9 @@ as built:
 | Card | Text (as shown) | Evidence |
 |---|---|---|
 | `measure-waist` | Section 4's prompt, unchanged. | Section 4's. |
-| `measure-bp` | Section 4's prompt without its last sentence ("Dr Brad aims for below 120/80 (130/80 if you're frail)."). | Section 4's. |
-| `protein-target` | Title "Daily protein: {n}g". Same grams and kidney step as section 1 (1.2 g/kg of ideal body weight; 1.0 g/kg below an eGFR of 45). eGFR 60 or more: "About 1.2 g of protein per kg of ideal body weight a day supports muscle. For an ideal body weight of {w}, that is about {n}g a day." eGFR 45 to 59: "About {n}g of protein a day (based on {w}). With lower kidney function, protein needs are often lower. Ask your doctor what amount is right for you." Below 45: "A lower amount for {w} is about {n}g of protein a day. With lower kidney function, guidelines often suggest less protein. Ask your doctor what amount is right for you." | The full plan's. |
-| `low-salt` | Section 4's text without the salt-substitute sentence. | The full plan's reason without the clause "and shows the suggestion only with a current eGFR of 45 or more". |
+| `measure-bp` | Section 4's prompt without its last sentence ("Dr Brad aims for below 120/80 (130/80 if you're frail)."). | Section 4's first paragraph only: the goal paragraph ("This plan aims for <120/80 mmHg…") is left out. |
+| `protein-target` | Title "Daily protein: {n}g". Same grams and kidney step as section 1 (1.2 g/kg of ideal body weight; 1.0 g/kg below an eGFR of 45). eGFR 60 or more, an unknown eGFR, or a lab limit above 45: "About 1.2 g of protein per kg of ideal body weight a day supports muscle. For an ideal body weight of {w}, that is about {n}g a day." eGFR 45 to 59: "About {n}g of protein a day (based on {w}). With lower kidney function, protein needs are often lower. Ask your doctor what amount is right for you." Below 45: "A lower amount for {w} is about {n}g of protein a day. With lower kidney function, guidelines often suggest less protein. Ask your doctor what amount is right for you." | The full plan's. |
+| `low-salt` | Section 4's text without the salt-substitute sentence. | The full plan's first paragraph (sodium) only: the salt-substitute paragraph is left out. |
 | `fiber` | Unchanged. | Unchanged. |
 | `high-potassium` | Section 4's card and text, under the full plan's own gate: a current eGFR of 45 or more, withheld when the eGFR is unknown. The one result-dependent card the record keeps, as a safety withhold. | The full plan's. |
 | `lipid-diet` | Section 4b's text, for every adult. | The full plan's. |
@@ -1517,7 +1517,9 @@ Each screening row follows one authority's rule by age and sex (`record-screenin
 card names the authority. Colorectal: American Cancer Society, 45 to 75 (FIT every year or colonoscopy every 10 years
 as equal options). Breast: ACS, from 40. Cervical: ACS, 25 to 65. Lung: ACS 2023, 50 to 80 with 20 pack-years or more.
 Prostate: ACS 2026, 45 to 69. Endometrial: ACS, information at menopause. Bone density: USPSTF 2025 for women from 65;
-Bone Health and Osteoporosis Foundation 2022 for men from 70. Dr Brad's view, where his rule differs (colorectal,
+Bone Health and Osteoporosis Foundation 2022 for men from 70. One answer-raised card is kept: the full plan's
+`screening-endometrial-bleeding` card, its words and evidence, under its trigger (a woman the endometrial row takes
+whose answer says there is bleeding to report). Dr Brad's view, where his rule differs (colorectal,
 bone density), is shown to everyone as a fixed note, never chosen by age, sex or a value
 (`RECORD_SCREENING_VIEWS`). Recorded tests are kept in `screeningHistory` (schema version 4).
 
@@ -1530,7 +1532,8 @@ plain numbers, each with a "what it is" line (`ios/engine/record-tiles.ts`).
 
 ### 14.4 Question cards and library pages
 
-Question cards on the iPhone (weight and blood sugar, protein, ApoB, and a prepared blood pressure card) and the
-library pages (`packages/health-core/src/library/`) restate this document's rules and sources as static text, the same
-for every reader. The library pages are published (Brad, 2026-12-10).
+Question cards on the iPhone (weight and blood sugar, protein, ApoB, and a prepared blood pressure card) are static
+text, the same for every reader. They draw on this document and on the library pages
+(`packages/health-core/src/library/`), whose figures and sources are their own: some figures on the cards come from
+the library pages, not from this document. The library pages are published (Brad, 2026-12-10).
 

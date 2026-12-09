@@ -32,6 +32,17 @@ type Screen = {
  *  more, as the protein card's kidney step lowers its grams. Nothing else may be chosen by a value. */
 const KEPT_SAFETY_WITHHOLDS = ['high-potassium'] as const;
 
+/** Cards a person's own answer raises, never a result (Brad's standing ruling, US-77 AC9): the full plan's
+ *  abnormal-uterine-bleeding card, shown only when the endometrial answer says there is bleeding to report. */
+const KEPT_ANSWER_CARDS = ['screening-endometrial-bleeding'] as const;
+
+/** Every key a record row, its latest value, a tile and a tile's status may carry: a new key fails here, so a grade,
+ *  tone or word cannot come back unseen (US-77 AC7). `target` is a lab test's printed range; a core row's is null. */
+const ROW_KEYS = ['label', 'latest', 'metric', 'previous', 'series', 'switchable', 'target', 'trend', 'unit'];
+const LATEST_KEYS = ['day', 'id', 'value'];
+const TILE_KEYS = ['about', 'key', 'label', 'status', 'unit', 'value'];
+const TILE_STATUS_KEYS = ['label'];
+
 const records: Array<[string, string]> = [['demo sample', demo], ...recordGrid().map(([name, file]): [string, string] => [name, JSON.stringify(file)])];
 
 describe('US-77: no result-driven label reaches the record screen', () => {
@@ -107,6 +118,32 @@ describe('US-77: no result-driven label reaches the record screen', () => {
     }
     expect(seen).toBeGreaterThan(20);
     expect(STAT_TILE_ABOUT.bmi).toContain('your waist measurement can change how the plan reads it.');
+  });
+
+  it.each(records)('%s: every row, value and tile carries only the allowed keys', (_name, json) => {
+    const screen = JSON.parse(screenJson(json, NOW, 'demo', '{}'));
+    const rows = [...screen.myData.vitals, ...screen.myData.bloodTests, screen.myData.psa, ...(screen.myData.labTests ?? [])];
+    for (const row of rows) {
+      expect(Object.keys(row).filter((k) => !ROW_KEYS.includes(k)), row.metric).toEqual([]);
+      if (row.latest) expect(Object.keys(row.latest).filter((k) => !LATEST_KEYS.includes(k)), row.metric).toEqual([]);
+    }
+    for (const tile of screen.plan.tiles ?? []) {
+      expect(Object.keys(tile).filter((k) => !TILE_KEYS.includes(k)), tile.key).toEqual([]);
+      if (tile.status) expect(Object.keys(tile.status).filter((k) => !TILE_STATUS_KEYS.includes(k)), tile.key).toEqual([]);
+    }
+  });
+
+  it('kept answer card: the bleeding card shows only where the person\'s answer says there is bleeding to report', () => {
+    for (const [name, json] of records) {
+      const file = JSON.parse(json);
+      const screen: Screen = JSON.parse(screenJson(json, NOW, 'demo', '{}'));
+      const ids = (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
+      if (file.screenings?.endometrialAbnormalBleeding !== 'yes_need_to_report') expect(ids, name).not.toContain(KEPT_ANSWER_CARDS[0]);
+    }
+    const woman = { ...baseRecord({ sex: 'female', birthYear: 1975 }) };
+    woman.screenings = { ...woman.screenings, endometrialAbnormalBleeding: 'yes_need_to_report' };
+    const screen: Screen = JSON.parse(screenJson(JSON.stringify(woman), NOW, 'demo', '{}'));
+    expect((screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)))).toContain(KEPT_ANSWER_CARDS[0]);
   });
 
   it('the grid is not empty, so the checks above are not vacuous', () => {
