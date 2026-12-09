@@ -76,7 +76,9 @@ export function recordScreeningTest(file: RoadmapFile, test: ScreeningTest, now:
  *  test, valid only when no active row held it. An edit of the current test writes the keys the person changed
  *  (editCurrent); any other correction leaves the scalars to follow. An unknown id, a row
  *  already corrected, or a test the screening does not offer returns the file unchanged; an unchanged test returns
- *  the adopted copy (the scalars' test written as a row, when none held it). */
+ *  the adopted copy (the scalars' test written as a row, when none held it). A re-save of what the sheet now shows is
+ *  a no-op; the same payload sent again after an edit moved the month past a follow-up (so the row now shows no
+ *  result) is a new edit of the result, since the app sends what it shows. */
 export function correctScreeningTest(file: RoadmapFile, id: string | null, test: ScreeningTest, now: string): RoadmapFile {
   if (!isScreeningTest(test, now)) return file;
   const adopted = adopt(file, test.screening, now);

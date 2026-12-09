@@ -153,3 +153,20 @@ describe('the list marks the current test, the one the plan uses (US-77 AC10)', 
     expect(screeningHistory(none, 'colorectal').filter((e) => e.current)).toEqual([]);
   });
 });
+
+describe('a re-save of what the sheet now shows is a no-op (US-77 AC10)', () => {
+  it('after a month moved past the follow-up, the row shows no result; re-saving that changes nothing, re-sending the old payload is a new edit', () => {
+    let f = recordScreeningTest(woman(), fit('2023-01', 'abnormal'), T(1));
+    f = form(f, [['colorectal_followup_status', 'completed'], ['colorectal_followup_date', '2023-03']], T(2));
+    const row = active(f, 'colorectal').find((r) => r.date === '2023-01')!;
+    const moved = correctScreeningTest(f, row.id, fit('2025-06', 'abnormal'), T(3));
+    const minted = active(moved, 'colorectal').find((r) => r.date === '2025-06')!;
+    expect(minted.result).toBeNull(); // the form now shows the result blank: the month is past the follow-up
+    // The app sends what it shows: that re-save writes nothing.
+    expect(correctScreeningTest(moved, minted.id, fit('2025-06', null), T(4))).toBe(moved);
+    // The first payload sent again is the person setting the result: the form's result edit, its clears included.
+    const again = correctScreeningTest(moved, minted.id, fit('2025-06', 'abnormal'), T(4));
+    expect(again).not.toBe(moved);
+    expect(again.screenings).toEqual(saveRecordScreening(moved, 'colorectal_result', 'abnormal', T(4)).screenings);
+  });
+});
