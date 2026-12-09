@@ -3,15 +3,20 @@
 // for the current test; the rows are a log (US-77 AC10). The one invariant: after a history write, the scalars' test
 // has an active row. Every writer runs: adopt (the scalars' test into the log when no active row holds it exactly, a
 // correction when a row holds its slot under another result; a row in another slot is never flipped), the row change,
-// then follow. follow moves the scalars only when the write concerns the current test: the current row is no longer
-// active (or there is no current test), so the newest active row becomes current, or none and the scalars clear; or
-// the write recorded a later test, or one in the current month by another method, which becomes current. Anything
-// else writes nothing to the scalars. A target is written as the form writes it: method and month where they differ,
-// then the result always, so the form's clears run. Consequences, by ruling: after a web date correction or a merge
-// the scalars may be older than an active row (rows never overrule them); falling back to an older abnormal test
-// after a retract cannot restore follow-up answers a later result cleared, so the plan asks again. Known race: one
-// device adopting and retracting while another adopts the same legacy test can leave the scalars cleared beside an
-// active row (screening-history.test.ts pins it). The plan never reads the rows.
+// then follow. follow moves the scalars only when the write concerns the current test:
+//  - the written row takes the current row's place (it corrects it, or takes its slot): an edit of the current test
+//    is the person's word about it, so the written row becomes current wherever its month falls, written as the form
+//    writes the fields that changed (a month typo keeps its follow-up answers, as the form's date edit does);
+//  - the current row is retracted, or there is no current test (the form says "Not yet started", say): the newest
+//    active row becomes current, or none and the scalars clear;
+//  - the write recorded a new test that is later, or in the current month by another method: it becomes current.
+// Anything else writes nothing to the scalars. A new test (the last two cases) is written as the form writes a new
+// answer: method and month where they differ, then the result always, so the form's clears run. Only a screening
+// whose test has a result keeps a history; prostate records a discussion. Consequences, by ruling: after a web date
+// correction or a merge the scalars may be older than an active row (rows never overrule them); falling back to an
+// older abnormal test after a retract cannot restore follow-up answers a later result cleared, so the plan asks again.
+// Known race: one device adopting and retracting while another adopts the same legacy test can leave the scalars
+// cleared beside an active row (screening-history.test.ts pins it). The plan never reads the rows.
 import { monthLabel, shownColorectalResult } from './colonoscopy-schedule';
 import { fileScreeningRows } from './file-inputs';
 import { readScreening } from './input-form';
@@ -28,7 +33,7 @@ export interface ScreeningTest {
   method: string;
   /** YYYY-MM. */
   date: string;
-  /** A result option value; null or '' when none was given. Prostate has no result question. */
+  /** A result option value; null or '' when none was given. */
   result: string | null;
 }
 
@@ -38,17 +43,24 @@ type Option = { value: string; label: string; months?: number };
 const methodsOf = (s: ScreeningTestId) => (ruleOf(s).choice.options as readonly Option[]).filter((o) => o.months !== undefined);
 const resultsOf = (s: ScreeningTestId) => (ruleOf(s).result?.options ?? []) as readonly Option[];
 
-/** Whether `test` names a method, a month and a result the screening offers. */
-export function isScreeningTest(test: ScreeningTest): boolean {
-  const rule = ruleOf(test.screening);
-  if (!rule?.dateKey || !methodsOf(test.screening).some((o) => o.value === test.method) || !MONTH.test(test.date)) return false;
+/** A screening that keeps a test history: its test has a method, a month and a result. Prostate records a discussion. */
+const keepsHistory = (s: ScreeningTestId) => !!ruleOf(s)?.dateKey && !!ruleOf(s).result;
+
+/** The latest month a test can be in at `now`: today's month in the furthest-ahead zone (UTC+14), as screeningDate
+ *  reads a "last done" date, so no phone's picker offers a month this refuses. */
+const latestMonth = (now: string) => new Date(Date.parse(now) + 14 * 3600_000).toISOString().slice(0, 7);
+
+/** Whether `test` names a method, a month no later than `now`'s and a result the screening offers. */
+export function isScreeningTest(test: ScreeningTest, now: string): boolean {
+  if (!keepsHistory(test.screening) || !methodsOf(test.screening).some((o) => o.value === test.method)) return false;
+  if (!MONTH.test(test.date) || test.date > latestMonth(now)) return false;
   return !test.result || resultsOf(test.screening).some((o) => o.value === test.result);
 }
 
 /** Record one test at `now`: adopt, the row (the same slot with the same result adds nothing; another result is a
  *  correction), then follow. A test the screening does not offer returns the file unchanged. */
 export function recordScreeningTest(file: RoadmapFile, test: ScreeningTest, now: string): RoadmapFile {
-  if (!isScreeningTest(test)) return file;
+  if (!isScreeningTest(test, now)) return file;
   const adopted = adopt(file, test.screening, now);
   const held = activeIn(adopted, test);
   if (held && held.result === (test.result || null)) return follow(adopted, adopted, test.screening, null, now);
@@ -59,9 +71,10 @@ export function recordScreeningTest(file: RoadmapFile, test: ScreeningTest, now:
 /** Correct one test by id: a new row with `correctsId`, the old one flipped; an active row already in the corrected
  *  test's slot is flipped too. Judged against the test as shown (adopting first). A null id names the scalars' own
  *  test, valid only when no active row held it. No scalar write of its own: follow decides. An unknown id, a row
- *  already corrected, an unchanged test, or a test the screening does not offer returns the file unchanged. */
+ *  already corrected, or a test the screening does not offer returns the file unchanged; an unchanged test returns
+ *  the adopted copy (the scalars' test written as a row, when none held it). */
 export function correctScreeningTest(file: RoadmapFile, id: string | null, test: ScreeningTest, now: string): RoadmapFile {
-  if (!isScreeningTest(test)) return file;
+  if (!isScreeningTest(test, now)) return file;
   const adopted = adopt(file, test.screening, now);
   const old = rowFor(adopted, file, test.screening, id);
   if (!old) return file;
@@ -75,6 +88,7 @@ export function correctScreeningTest(file: RoadmapFile, id: string | null, test:
  *  own test, valid only when no active row held it. Then follow. An unknown id, a row already flipped, or a null id
  *  that is not valid returns the file unchanged. */
 export function retractScreeningTest(file: RoadmapFile, screening: ScreeningTestId, id: string | null, now: string): RoadmapFile {
+  if (!keepsHistory(screening)) return file;
   const adopted = adopt(file, screening, now);
   const row = rowFor(adopted, file, screening, id);
   if (!row) return file;
@@ -99,7 +113,7 @@ function rowFor(adopted: RoadmapFile, original: RoadmapFile, screening: Screenin
  *  slot under another result. A row in another slot is never flipped. */
 function adopt(file: RoadmapFile, screening: ScreeningTestId, now: string): RoadmapFile {
   const test = scalarTest(file, screening);
-  if (!test || !isScreeningTest(test)) return file;
+  if (!test || !isScreeningTest(test, now)) return file;
   const held = activeIn(file, test);
   if (held && held.result === test.result) return file;
   return appendRow(file, test, held ? [held] : [], now);
@@ -113,15 +127,17 @@ function follow(before: RoadmapFile, after: RoadmapFile, screening: ScreeningTes
   const current = scalarTest(before, screening);
   const cur = current ? activeIn(before, current) : undefined;
   const stillCurrent = cur !== undefined && after.screeningHistory.some((r) => r.id === cur.id && r.status === 'active');
+  // A write that flips the current row and appends one corrects it or takes its slot: the written row takes its place.
+  if (cur && !stillCurrent && written) return writeTarget(after, written, now, 'changed');
   let target: FileScreeningTest | undefined;
   if (!current || !stillCurrent) target = newest(after, screening, written);
   else if (written && (written.date > current.date || (written.date === current.date && written.method !== current.method))) target = written;
   else return after;
-  if (target) return writeTarget(after, target, now);
+  if (target) return writeTarget(after, target, now, 'new');
   if (!current) return after;
   const rule = ruleOf(screening);
   const cleared = saveRecordScreening(after, rule.choice.key, '', now);
-  // Prostate's choice clears no date: clear any date still held.
+  // A choice that clears no date: clear any date still held.
   return readScreening(answersOf(cleared), rule.dateKey!) ? saveRecordScreening(cleared, rule.dateKey!, '', now) : cleared;
 }
 
@@ -135,15 +151,17 @@ function newest(file: RoadmapFile, screening: ScreeningTestId, written: FileScre
   }, undefined);
 }
 
-/** A target written as the form writes it: method and month where they differ, then the result always (a blank for
- *  none), so the form's clears run with the new month in place. */
-function writeTarget(file: RoadmapFile, test: FileScreeningTest, now: string): RoadmapFile {
+/** A target written as the form writes it: method and month where they differ, then the result (a blank for none).
+ *  A new test writes its result always, so the form's clears run with the new month in place; an edit of the
+ *  current test ('changed') writes it only where it differs from the result shown, as the form's own edit would. */
+function writeTarget(file: RoadmapFile, test: FileScreeningTest, now: string, as: 'new' | 'changed'): RoadmapFile {
   const rule = ruleOf(test.screening);
   let next = file;
   for (const [key, value] of [[rule.choice.key, test.method], [rule.dateKey!, test.date]] as const) {
     if ((readScreening(answersOf(next), key) || '') !== value) next = saveRecordScreening(next, key, value, now);
   }
-  return rule.result ? saveRecordScreening(next, rule.result.key, test.result || '', now) : next;
+  if (!rule.result || (as === 'changed' && shownResult(next, test.screening) === test.result)) return next;
+  return saveRecordScreening(next, rule.result.key, test.result || '', now);
 }
 
 /** The active row in a test's slot (screening, method, date), if any. */
@@ -190,12 +208,13 @@ function scalarTest(file: RoadmapFile, screening: ScreeningTestId): ScreeningTes
 
 /** The test the scalars show (method and month), or null when they hold none. */
 function currentTest(file: RoadmapFile, screening: ScreeningTestId): { method: string; date: string } | null {
+  if (!keepsHistory(screening)) return null;
   const rule = ruleOf(screening);
   const answers = answersOf(file);
   const method = readScreening(answers, rule.choice.key);
   // An upload may write a day (YYYY-MM-DD); the test is its month.
-  const date = (rule.dateKey ? readScreening(answers, rule.dateKey) : '').replace(/^(\d{4}-\d{2})-\d{2}$/, '$1');
-  return method && method !== rule.notStarted && MONTH.test(date) ? { method, date } : null;
+  const date = readScreening(answers, rule.dateKey!).replace(/^(\d{4}-\d{2})-\d{2}$/, '$1');
+  return methodsOf(screening).some((o) => o.value === method) && MONTH.test(date) ? { method, date } : null;
 }
 
 export interface ScreeningHistoryEntry {
@@ -218,6 +237,7 @@ export interface ScreeningHistoryEntry {
  * scalars are the current answer, and the form or an older build may have changed the result since the row.
  */
 export function screeningHistory(file: RoadmapFile, screening: ScreeningTestId): ScreeningHistoryEntry[] {
+  if (!keepsHistory(screening)) return [];
   const scalarResult = shownResult(file, screening);
   const current = currentTest(file, screening);
 

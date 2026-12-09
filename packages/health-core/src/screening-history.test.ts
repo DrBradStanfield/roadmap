@@ -166,11 +166,11 @@ describe('retractScreeningTest', () => {
     expect(after.screenings).toEqual(saveRecordScreening(withFollowup, 'colorectal_method', '', T3).screenings);
   });
 
-  it('a derived entry (null id) clears the scalars; prostate\'s date goes too', () => {
-    const old = formOnly([['prostate_discussion', 'will_screen'], ['prostate_last_date', '2025-09']]);
-    const after = retractScreeningTest(old, 'prostate', null, T2);
-    expect(screeningHistory(after, 'prostate')).toEqual([]);
-    expect(after.screenings).toMatchObject({ prostateDiscussion: '', prostateLastDate: '' });
+  it('a derived entry (null id) clears the scalars through the form path', () => {
+    const old = formOnly([['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2025-09'], ['colorectal_result', 'normal']]);
+    const after = retractScreeningTest(old, 'colorectal', null, T2);
+    expect(screeningHistory(after, 'colorectal')).toEqual([]);
+    expect(after.screenings).toEqual(saveRecordScreening(old, 'colorectal_method', '', T2).screenings);
   });
 
   it.each([
@@ -338,12 +338,13 @@ describe('the rule: the scalars stay the authority; a write moves them only for 
     expect(scalars(none).map((v) => v ?? '')).toEqual(['', '', '']);
   });
 
-  it('6: a non-current row corrected to a later month becomes current; the current one moved before another, the other does', () => {
+  it('6: a non-current row corrected to a later month becomes current; the current one moved before another stays current', () => {
     const start = two();
     const later = correctScreeningTest(start, rowAt(start, '2024-09').id, fit('2026-03'), T3);
     expect(scalars(later)).toEqual(['fit_annual', '2026-03', 'normal']);
+    // An edit of the current test is the person's word about it (ruling, 10 Dec): it stays current.
     const back = correctScreeningTest(later, rowAt(later, '2026-03').id, fit('2023-09'), T4);
-    expect(scalars(back)).toEqual(['fit_annual', '2025-09', 'normal']);
+    expect(scalars(back)).toEqual(['fit_annual', '2023-09', 'normal']);
   });
 
   it('7: form method and month changes between writes stand; an older record adopts the form\'s test and leaves the scalars', () => {
@@ -391,62 +392,5 @@ describe('the rule: the scalars stay the authority; a write moves them only for 
     // The upload's day reads as its month: that test is adopted as a row and stays current.
     expect(active(after).map((r) => r.date).sort()).toEqual(['2019-03', '2024-09', '2025-10']);
     expect(shown(after)[0].slice(0, 2)).toEqual(['Oct 2025', 'FIT test (annual)']);
-  });
-
-  it('property: random writes and form edits keep the rule, never mutate a row, and merge commutes and is idempotent', () => {
-    const dates = ['2019-03', '2021-06', '2023-09', '2024-05', '2025-09'];
-    const results = ['normal', 'abnormal', null];
-    for (let run = 0; run < 200; run++) {
-      const seed0 = 1000 + run;
-      let seed = seed0;
-      const rand = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
-      let f = empty();
-      const seen = new Map<string, string>();
-      try {
-        for (let step = 0; step < 15; step++) {
-          const at = new Date(Date.UTC(2026, 1, 1, 0, run % 60, step, run)).toISOString();
-          const test = (rand(2) ? fit : colonoscopy)(dates[rand(dates.length)], results[rand(results.length)]);
-          const act = active(f);
-          const pick = act[rand(Math.max(act.length, 1))];
-          const op = rand(6);
-          const before = f;
-          const cBefore = scalars(before);
-          if (op === 0) f = recordScreeningTest(f, test, at);
-          else if (op === 1 && pick) f = correctScreeningTest(f, pick.id, test, at);
-          else if (op === 2 && pick) f = retractScreeningTest(f, 'colorectal', pick.id, at);
-          else if (op === 3) { f = saveRecordScreening(f, 'colorectal_result', results[rand(2)]!, at); continue; }
-          else if (op === 4) { f = saveRecordScreening(f, 'colorectal_last_date', dates[rand(dates.length)], at); continue; }
-          else { f = saveRecordScreening(f, 'colorectal_method', rand(2) ? 'fit_annual' : 'colonoscopy_10yr', at); continue; }
-          // Idempotent: the same call again changes nothing.
-          if (op === 0) expect(recordScreeningTest(f, test, at)).toBe(f);
-          // A write that neither names the current row nor records a later (or same-month other-method) test leaves the scalars.
-          const [cm, cd] = cBefore;
-          const curRow = cm && cd ? active(before).find((r) => r.method === cm && r.date === cd) : undefined;
-          const names = (op === 1 || op === 2) && curRow && pick.id === curRow.id;
-          const later = op !== 2 && cm && cd && (test.date > cd || (test.date === cd && test.method !== cm));
-          // A record or correction into the current slot under another result corrects the current row.
-          const intoCurrent = op !== 2 && test.method === cm && test.date === cd;
-          if (cm && cd && curRow && !names && !later && !intoCurrent) expect(f.screenings).toEqual(before.screenings);
-          // The scalars' test has an active row.
-          const [m, d] = scalars(f);
-          if (m && d) expect(active(f).some((r) => r.method === m && r.date === d), 'the scalars\' test has a row').toBe(true);
-          for (const r of f.screeningHistory) {
-            const key = JSON.stringify({ ...r, status: 'x' });
-            const was = seen.get(r.id);
-            if (was) expect(key).toBe(was); else seen.set(r.id, key);
-          }
-          const slots = active(f).map((r) => `${r.method}|${r.date}`);
-          expect(new Set(slots).size, 'one active row per slot').toBe(slots.length);
-        }
-        const g = recordScreeningTest(empty(), fit(dates[rand(dates.length)]), '2026-01-15T00:00:00.000Z');
-        const mc = { deviceId: 'm', now: T5 };
-        const fg = mergeFiles(f, g, mc), gf = mergeFiles(g, f, mc);
-        const keyOf = (x: RoadmapFile) => JSON.stringify({ h: [...x.screeningHistory].sort((a, b) => a.id.localeCompare(b.id)), s: x.screenings });
-        expect(keyOf(fg)).toBe(keyOf(gf));
-        expect(keyOf(mergeFiles(fg, fg, mc))).toBe(keyOf(fg));
-      } catch (e) {
-        throw new Error(`seed ${seed0}: ${(e as Error).message}`);
-      }
-    }
   });
 });

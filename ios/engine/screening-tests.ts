@@ -24,7 +24,7 @@ const NO_SUCH_TEST: Outcome = { ok: false, reason: 'not-found', message: 'There 
 function checked(edit: { screening: string; method: string; date: string; result: string | null }, now: string): ScreeningTest | null {
   if (!isId(edit.screening)) return null;
   const test: ScreeningTest = { screening: edit.screening, method: edit.method, date: edit.date, result: edit.result };
-  return isScreeningTest(test) && screeningMonths('past', localDay(new Date(now))).includes(edit.date) ? test : null;
+  return isScreeningTest(test, now) && screeningMonths('past', localDay(new Date(now))).includes(edit.date) ? test : null;
 }
 
 /** An id that names an active row of this screening; null (a derived entry) passes. */
