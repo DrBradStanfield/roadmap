@@ -300,10 +300,11 @@ export function computeNextDueDates(
  * The one exception is a known minor (US-07 AC6): the plan is built for
  * adults, so nothing is due, not even the floor.
  */
-export function computeReminderSchedule(file: RoadmapFile, now: Date): ReminderScheduleItem[] {
+export function computeReminderSchedule(file: RoadmapFile, now: Date, keep: (item: ReminderScheduleItem) => boolean = () => true): ReminderScheduleItem[] {
   if (knownMinorOf(file.profile, now)) return [];
   const disabled = disabledCategories(file);
-  const items = computeItemsFromFile(file, now).filter((item) => !disabled.has(item.category));
+  // `keep`: a caller's own gate, before the floor (the iPhone's record ages, US-77); the web keeps every item.
+  const items = computeItemsFromFile(file, now).filter((item) => !disabled.has(item.category) && keep(item));
   // Last gate before the server: an unparseable date anywhere upstream (a
   // medication's updatedAt, a screening date) reaches here as 'NaN-NaN-NaN',
   // and scheduleSchema rejects the whole push. One bad row costs its own item.
