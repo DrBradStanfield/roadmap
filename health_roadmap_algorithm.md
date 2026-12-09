@@ -1532,5 +1532,5 @@ plain numbers, each with a "what it is" line (`ios/engine/record-tiles.ts`).
 
 Question cards on the iPhone (weight and blood sugar, protein, ApoB, and a prepared blood pressure card) and the
 library pages (`packages/health-core/src/library/`) restate this document's rules and sources as static text, the same
-for every reader. Library pages are marked as drafts.
+for every reader. The library pages are published (Brad, 2026-12-10).
 

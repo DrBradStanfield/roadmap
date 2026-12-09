@@ -12,7 +12,6 @@ export const COLORECTAL_PAGE: LibraryPage = {
   title: 'Colorectal (bowel) cancer screening',
   summary: 'Stool tests and colonoscopy: who guidelines screen, how often, and where Dr Brad starts earlier.',
   group: 'Screening',
-  draft: true,
   sections: [
     { heading: 'What it is', blocks: [
       p('Screening looks for bowel cancer, or polyps that can become cancer, in people who feel well. Stool tests and sigmoidoscopy have lowered deaths from bowel cancer in trials.'),
@@ -55,7 +54,6 @@ export const BREAST_PAGE: LibraryPage = {
   title: 'Breast cancer screening',
   summary: 'Mammograms: when they start, how often, and their benefits and harms.',
   group: 'Screening',
-  draft: true,
   sections: [
     { heading: 'What it is', blocks: [
       p('A mammogram is an X-ray of the breast that can find cancer before it causes symptoms. In invited women, mammograms lowered breast cancer deaths by about 20%.'),
@@ -90,7 +88,6 @@ export const CERVICAL_PAGE: LibraryPage = {
   title: 'Cervical cancer screening',
   summary: 'HPV tests and Pap smears: the ages, the intervals, and why HPV testing is preferred.',
   group: 'Screening',
-  draft: true,
   sections: [
     { heading: 'What it is', blocks: [
       p('Cervical screening, by an HPV test or a Pap smear, finds precancerous changes caused by human papillomavirus. Treating these changes early prevents cervical cancer from developing.'),

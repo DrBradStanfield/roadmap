@@ -14,7 +14,6 @@ struct LibraryIndex: Decodable, Equatable, Sendable {
         let id: String
         let title: String
         let summary: String
-        let draft: Bool
     }
 
     let groups: [Group]
@@ -83,8 +82,6 @@ struct LibraryPage: Decodable, Equatable, Sendable {
     let title: String
     let summary: String
     let group: String
-    /// Text not yet approved: the page shows a "Draft for review" tag.
-    let draft: Bool
     let sections: [Section]
     let sources: [Source]
 }

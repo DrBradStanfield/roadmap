@@ -10,7 +10,6 @@ export const WEIGHT_PAGE: LibraryPage = {
   title: 'Weight and waist',
   summary: 'BMI, waist-to-height ratio and ideal body weight, what helps with fat loss, and the classes of weight medicine.',
   group: 'Everyday',
-  draft: true,
   sections: [
     { heading: 'What it is', blocks: [
       p('BMI, the body mass index, is weight in kilograms divided by height in metres squared. It is a quick screen, not a verdict, and it can overstate fat in people with a lot of muscle.'),
@@ -75,7 +74,6 @@ export const PROTEIN_PAGE: LibraryPage = {
   title: 'Protein',
   summary: 'Why protein matters more with age, where to find it, and the daily amount the plan uses.',
   group: 'Everyday',
-  draft: true,
   sections: [
     { heading: 'Why it matters', blocks: [
       p('Protein repairs tissue, builds muscle, and makes enzymes and hormones. As we age, eating enough helps guard against muscle loss (sarcopenia).'),

@@ -24,7 +24,6 @@ final class LibraryModelsTests: XCTestCase {
         for summary in index.groups.flatMap(\.pages) {
             let page = try XCTUnwrap(try engine.blocking { try $0.libraryPage(id: summary.id) }, summary.id)
             XCTAssertEqual(page.title, summary.title)
-            XCTAssertEqual(page.draft, summary.draft)
             XCTAssertFalse(page.sections.isEmpty, summary.id)
             XCTAssertTrue(page.sections.allSatisfy { !$0.blocks.isEmpty }, "\(summary.id): no block dropped")
         }

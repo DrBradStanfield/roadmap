@@ -1,6 +1,6 @@
 {
   "about": "Generated from ios/engine/contract.ts (npx tsx ios/scripts/gen-contract.ts): the bridge, neutral, for each platform's generator.",
-  "bridge": "2167e587af8ef18c",
+  "bridge": "7f19eeb6cad4bb11",
   "natives": [
     "http",
     "cancelHttp",

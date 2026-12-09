@@ -38,8 +38,6 @@ export interface LibraryPage {
   /** One or two lines for the list. */
   readonly summary: string;
   readonly group: LibraryGroup;
-  /** Unapproved text: the screens show a "Draft for review" tag. */
-  readonly draft: true;
   readonly sections: readonly LibrarySection[];
   readonly sources: readonly LibrarySource[];
 }

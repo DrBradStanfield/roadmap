@@ -1,5 +1,5 @@
 /**
- * The reference library (draft): static, the same for every reader, with sources,
+ * The reference library: static, the same for every reader, with sources,
  * no product or supplement mention, no dose, no wording about the reader's own
  * values, and no engine import. Each threshold a page quotes is pinned to the
  * engine constant it came from, the way app/lib/condition-guides.test.ts pins the
@@ -41,11 +41,11 @@ const ages = (id: string): Ages => SCREENING_RULES.find((r) => r.id === id)!.car
 const years = (months: number): number => months / 12;
 
 describe('library pages: shape', () => {
-  it('ids are unique, every page is a draft in a listed group, and every group has a page', () => {
+  it('ids are unique, every page is in a listed group and carries no draft flag, and every group has a page', () => {
     const ids = LIBRARY_PAGES.map((pg) => pg.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const pg of LIBRARY_PAGES) {
-      expect(pg.draft, pg.id).toBe(true);
+      expect(Object.keys(pg), pg.id).not.toContain('draft');
       expect(LIBRARY_GROUPS, pg.id).toContain(pg.group);
       expect(pg.sections.length, pg.id).toBeGreaterThan(0);
     }

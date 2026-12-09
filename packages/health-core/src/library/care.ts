@@ -12,7 +12,6 @@ export const URGENT_CARE_PAGE: LibraryPage = {
   title: 'When to seek urgent care',
   summary: 'Signs that need an emergency number now, and signs that need a doctor the same day.',
   group: 'Getting care',
-  draft: true,
   sections: [
     { heading: 'Call your emergency number now', blocks: [
       p(`Call your local emergency number ${EMERGENCY_NUMBERS}, or go to the nearest emergency department, for signs like these. The list is not complete.`),
@@ -82,7 +81,6 @@ export const QUESTIONS_PAGE: LibraryPage = {
   title: 'Questions to ask your doctor',
   summary: 'Questions to take to an appointment, by topic.',
   group: 'Getting care',
-  draft: true,
   sections: [
     { heading: 'Before you go', blocks: [
       p('Bring a list of everything you take, including medicines bought without a prescription. Your doctor knows your history and can weigh the questions below against it.'),

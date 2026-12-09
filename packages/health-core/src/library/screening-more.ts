@@ -12,7 +12,6 @@ export const LUNG_PAGE: LibraryPage = {
   title: 'Lung cancer screening',
   summary: 'Low-dose CT for people with a heavy smoking history: who qualifies and what it can find.',
   group: 'Screening',
-  draft: true,
   sections: [
     { heading: 'What it is', blocks: [
       p('A low-dose CT scan of the chest can find lung cancer at an early, treatable stage. In the main US trial of 53,454 heavy smokers, low-dose CT lowered lung cancer deaths by 20%, and deaths from any cause by 6.7%, compared with chest X-ray.'),
@@ -47,7 +46,6 @@ export const PROSTATE_PAGE: LibraryPage = {
   title: 'Prostate cancer screening (PSA)',
   summary: 'The PSA blood test: a personal decision that weighs a small benefit against real harms.',
   group: 'Screening',
-  draft: true,
   sections: [
     { heading: 'What it is', blocks: [
       p('PSA (prostate-specific antigen) is a blood test. Screening with it is a shared decision between a man and his doctor, because the benefit is small and the harms are real. A rectal exam is no longer recommended as a screening test.'),
@@ -89,7 +87,6 @@ export const BONE_DENSITY_PAGE: LibraryPage = {
   title: 'Bone density (DEXA) scans',
   summary: 'What a bone density scan measures, who guidelines scan, and how to protect your bones.',
   group: 'Screening',
-  draft: true,
   sections: [
     { heading: 'What it is', blocks: [
       p('Osteoporosis means bones thin enough to break easily. It usually causes no symptoms until a bone breaks. A DEXA (or DXA) scan measures bone mineral density and can find osteoporosis before a fracture.'),

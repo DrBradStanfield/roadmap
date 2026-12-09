@@ -36,7 +36,7 @@ struct ScreeningInfoCard: View {
             }
             return blocks.isEmpty ? nil : LibraryPage.Section(heading: section.heading, blocks: blocks)
         }
-        return LibraryPage(id: page.id, title: page.title, summary: page.summary, group: page.group, draft: page.draft,
+        return LibraryPage(id: page.id, title: page.title, summary: page.summary, group: page.group,
                            sections: sections, sources: page.sources)
     }
 }

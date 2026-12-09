@@ -9,12 +9,12 @@ import { aboutPageFor, libraryIndexJson, libraryPageJson } from './entry';
 import { DOORS } from './contract';
 
 describe('US-77: library doors', () => {
-  it('the index lists every page once, grouped in the library order, with title, summary and draft', () => {
+  it('the index lists every page once, grouped in the library order, with title and summary', () => {
     const index = JSON.parse(libraryIndexJson());
     expect(index.groups.map((g: { title: string }) => g.title)).toEqual([...LIBRARY_GROUPS]);
     const listed = index.groups.flatMap((g: { pages: Array<{ id: string }> }) => g.pages);
     expect(listed.map((p: { id: string }) => p.id)).toEqual(LIBRARY_PAGES.map((p) => p.id));
-    expect(listed[0]).toEqual({ id: LIBRARY_PAGES[0].id, title: LIBRARY_PAGES[0].title, summary: LIBRARY_PAGES[0].summary, draft: true });
+    expect(listed[0]).toEqual({ id: LIBRARY_PAGES[0].id, title: LIBRARY_PAGES[0].title, summary: LIBRARY_PAGES[0].summary });
     for (const group of index.groups) {
       for (const page of group.pages) expect(LIBRARY_PAGES.find((p) => p.id === page.id)!.group).toBe(group.title);
     }

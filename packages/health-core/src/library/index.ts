@@ -1,7 +1,7 @@
 /**
  * The reference library: static pages of general health education, the same
- * for every reader and opened by the reader's choice. DRAFT, unapproved clinical
- * text: every page carries `draft: true`.
+ * for every reader and opened by the reader's choice. Approved for publishing by
+ * Brad (2026-12-10).
  *
  * Pure data. Nothing here takes or reads a person's record, and no page is chosen,
  * ordered or highlighted by a value. ABOUT_PAGE_FOR_METRIC links a measure to its
