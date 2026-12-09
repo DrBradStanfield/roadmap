@@ -83,7 +83,7 @@ function fullCounterpart(plan: Plan): RecordPlan {
     suggestions: withRecordAlcohol(plan.results.suggestions.filter((s: Suggestion) => KEPT(s.id)), plan.inputs.alcohol)
       .flatMap((s) => recordSwap(s, plan.unitSystem))
       // The record's blood pressure prompt has no goal sentence (Brad 2026-12-10).
-      .map((s) => (s.id === 'measure-bp' ? { ...s, description: s.description.replace(' Dr Brad aims for below 120/80 (130/80 if you\'re frail).', ''), reason: s.reason?.split('\n\n')[0] } : s)),
+      .map((s) => (s.id === 'measure-bp' ? { ...s, description: s.description.replace(' Dr Brad aims for below 120/80 (130/80 if you\'re frail).', ''), ...RECORD_SHORTER_REASONS['measure-bp'] } : s)),
     screeningViews: RECORD_SCREENING_VIEWS,
   };
 }

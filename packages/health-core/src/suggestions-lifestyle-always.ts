@@ -97,14 +97,21 @@ export const recordPotassiumCards = (eGFR: number | undefined, labEgfrOutdated: 
     : [];
 export const recordLipidDietCard = (): Suggestion => ({ id: 'lipid-diet', category: 'nutrition', priority: 'info', title: 'Foods that lower cholesterol', description: LIPID_DIET_ADVICE });
 
-/** The record's reasons where its card says less than the full plan's (Brad 2026-12-10): each the full plan's first
- *  paragraph only. Low salt: the record's card shows no salt-substitute line, so its paragraph goes. The blood
- *  pressure prompt: the record shows no target, so the goal paragraph goes. Tags and references stay as they are. */
-const firstParagraph = (e: SuggestionEvidence): SuggestionEvidence => ({ ...e, reason: e.reason.split('\n\n')[0] });
-export const RECORD_SHORTER_REASONS: Record<string, SuggestionEvidence> = {
-  'low-salt': firstParagraph(SCOPE_AND_LIFESTYLE_EVIDENCE['low-salt']),
-  'measure-bp': firstParagraph(BP_MEASURE_EVIDENCE['measure-bp']),
-};
+/** The record's reasons where its card says less than the full plan's (Brad 2026-12-10): each drops one named
+ *  paragraph of the full plan's reason, with the tags and references (by label start) only that paragraph cited. Low
+ *  salt: the record's card shows no salt-substitute line. The blood pressure prompt: the record shows no target.
+ *  record-shorter-reasons.test.ts pins each source's paragraph count and the dropped words. */
+export const RECORD_DROPPED_PARAGRAPHS = {
+  'low-salt': { source: SCOPE_AND_LIFESTYLE_EVIDENCE['low-salt'], paragraph: 1, guidelines: [], references: ['Neal 2021', 'Gulati 2025', 'NICE NG136'] },
+  'measure-bp': { source: BP_MEASURE_EVIDENCE['measure-bp'], paragraph: 1, guidelines: ['SPRINT 2015', 'ESPRIT 2024'], references: ['SPRINT 2015', 'Liu 2024'] },
+} satisfies Record<string, { source: SuggestionEvidence; paragraph: number; guidelines: string[]; references: string[] }>;
+export const RECORD_SHORTER_REASONS: Record<string, SuggestionEvidence> = Object.fromEntries(
+  Object.entries(RECORD_DROPPED_PARAGRAPHS).map(([id, { source, paragraph, guidelines, references }]) => [id, {
+    reason: source.reason.split('\n\n').filter((_, i) => i !== paragraph).join('\n\n'),
+    guidelines: source.guidelines.filter((g) => !(guidelines as string[]).includes(g)),
+    references: source.references.filter((r) => !references.some((start) => r.label.startsWith(start))),
+  }]),
+);
 
 /** The card whose Dismiss asks "Do you drink alcohol?" (US-60), in both plans. */
 export const REDUCE_ALCOHOL_ID = 'reduce-alcohol';

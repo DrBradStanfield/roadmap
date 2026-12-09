@@ -184,18 +184,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
@@ -888,18 +876,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
@@ -1592,18 +1568,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
@@ -2379,22 +2343,12 @@
         "description": "High blood pressure usually causes no symptoms, yet it raises the risk of stroke, heart attack and kidney disease. A simple automated upper-arm cuff at home is all you need. Sit quietly for a few minutes, then add your reading.",
         "reason": "High blood pressure usually causes no symptoms, so a reading is the only way to know. Home readings with an automated upper-arm cuff, taken seated after a few minutes of rest, are a practical way to track it; every 2–4 weeks is enough to see a trend.",
         "guidelines": [
-          "ACC/AHA 2017",
-          "SPRINT 2015",
-          "ESPRIT 2024"
+          "ACC/AHA 2017"
         ],
         "references": [
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "SPRINT 2015 – Intensive BP lowering <120 mmHg (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa1511939"
-          },
-          {
-            "label": "Liu 2024 – ESPRIT: intensive BP lowering incl. diabetes (Lancet)",
-            "url": "https://doi.org/10.1016/S0140-6736(24)01028-6"
           }
         ]
       },
@@ -2459,18 +2413,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
@@ -3262,18 +3204,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
@@ -3943,18 +3873,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
@@ -4624,18 +4542,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
@@ -5289,18 +5195,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
@@ -5977,18 +5871,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
@@ -6632,18 +6514,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
@@ -7251,18 +7121,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
@@ -7883,18 +7741,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
@@ -8494,18 +8340,6 @@
           {
             "label": "Whelton 2017 – ACC/AHA Blood Pressure Guideline (Hypertension)",
             "url": "https://doi.org/10.1161/HYP.0000000000000065"
-          },
-          {
-            "label": "Neal 2021 – Salt substitution and cardiovascular events: SSaSS trial (NEJM)",
-            "url": "https://doi.org/10.1056/NEJMoa2105675"
-          },
-          {
-            "label": "Gulati 2025 – 2025 AHA/ACC High Blood Pressure Guideline-at-a-Glance (JACC)",
-            "url": "https://doi.org/10.1016/j.jacc.2025.07.010"
-          },
-          {
-            "label": "NICE NG136 – Hypertension in adults: diagnosis and management",
-            "url": "https://www.nice.org.uk/guidance/ng136/chapter/Recommendations"
           }
         ]
       },
