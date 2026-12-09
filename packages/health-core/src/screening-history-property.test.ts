@@ -59,7 +59,8 @@ const newestOf = (rows: FileScreeningTest[], writtenId: string | null) => rows.r
   return (r.createdAt !== b.createdAt ? r.createdAt > b.createdAt : r.id > b.id) ? r : b;
 }, undefined);
 
-type Expect = { kind: 'refused' } | { kind: 'stays' } | { kind: 'edit' | 'new'; t: Test } | { kind: 'clear' } | { kind: 'newest' };
+/** An edit is judged against `shown`: the current test as the form shows it, or the row moved onto its slot. */
+type Expect = { kind: 'refused' } | { kind: 'stays' } | { kind: 'edit'; t: Test; shown?: Test } | { kind: 'new'; t: Test } | { kind: 'clear' } | { kind: 'newest' };
 function apply(before: RoadmapFile, s: ScreeningTestId, e: Expect, after: RoadmapFile, at: string): RoadmapFile {
   const r = ruleOf(s), a = answers(before), c = shownTest(before, s);
   const write = (g: RoadmapFile, pairs: Array<[string, string]>) => pairs.reduce((h, [k, v]) => saveRecordScreening(h, k, v, at), g);
@@ -74,9 +75,11 @@ function apply(before: RoadmapFile, s: ScreeningTestId, e: Expect, after: Roadma
   }
   const t = e.t, pairs: Array<[string, string]> = [];
   if (e.kind === 'edit') {
-    if (t.method !== c!.method) pairs.push([r.choice.key, t.method]);
-    if (t.date !== c!.date) pairs.push([r.dateKey!, t.date]);
-    if ((t.result || null) !== c!.result) pairs.push([r.result!.key, t.result || '']);
+    // The keys the person changed; a method or month the form already holds is not written again.
+    const shown = e.shown ?? c!;
+    if (t.method !== shown.method && readScreening(a, r.choice.key) !== t.method) pairs.push([r.choice.key, t.method]);
+    if (t.date !== shown.date && readScreening(a, r.dateKey!) !== t.date) pairs.push([r.dateKey!, t.date]);
+    if ((t.result || null) !== shown.result) pairs.push([r.result!.key, t.result || '']);
   } else {
     if (readScreening(a, r.choice.key) !== t.method) pairs.push([r.choice.key, t.method]);
     if (readScreening(a, r.dateKey!) !== t.date) pairs.push([r.dateKey!, t.date]);
@@ -104,7 +107,9 @@ function expected(before: RoadmapFile, s: ScreeningTestId, op: 'record' | 'corre
   if (op === 'retract') return named.isCur ? { kind: 'newest' } : c ? { kind: 'stays' } : { kind: 'newest' };
   if (!offered) return { kind: 'refused' };
   if (named.method === t.method && named.date === t.date && named.result === (t.result || null)) return c ? { kind: 'stays' } : { kind: 'newest' };
-  if (named.isCur || sameSlot(t, c)) return { kind: 'edit', t };
+  if (named.isCur) return { kind: 'edit', t };
+  // A non-current row moved onto the current test's slot: judged against that row as shown.
+  if (sameSlot(t, c)) return { kind: 'edit', t, shown: { method: named.method, date: named.date, result: named.result } };
   if (!c) return { kind: 'newest' };
   return later(t, c) ? { kind: 'new', t } : { kind: 'stays' };
 }
@@ -142,6 +147,8 @@ describe('property: every history write lands where the form model says (US-77 A
           const k = rand(6);
           const pick = k <= 2 ? act[rand(Math.max(1, act.length))] : k === 3 ? rows[rand(Math.max(1, rows.length))] : k === 4 ? curRow : undefined;
           const id = pick ? pick.id : rand(3) ? null : 'unknown';
+          // One correction in two moves another row onto the current test's slot, its result as shown.
+          if (c && pick && pick.status === 'active' && !sameSlot(pick, c) && rand(2) === 0) Object.assign(t, { method: c.method, date: c.date, result: pick.result });
           const op = rand(12);
           const test: ScreeningTest = { screening: s, ...t };
           let f = before, kind: 'record' | 'correct' | 'retract' | null = null;
@@ -161,7 +168,7 @@ describe('property: every history write lands where the form model says (US-77 A
           log.push(`d${d} ${kind ?? `op${op}`} ${s} ${JSON.stringify(t)} id=${pick ? `${pick.method} ${pick.date} ${pick.result} ${pick.status}` : id}`);
           if (!kind) continue;
           const e = expected(before, s, kind, t, id === 'unknown' ? 'unknown' : id, pick);
-          hits[e.kind] = (hits[e.kind] ?? 0) + 1;
+          hits[e.kind === 'edit' && e.shown ? 'onto' : e.kind] = (hits[e.kind === 'edit' && e.shown ? 'onto' : e.kind] ?? 0) + 1;
           if (e.kind === 'refused') { expect(f, 'a refused write leaves the file').toBe(before); continue; }
           const want = apply(before, s, e, f, at);
           expect(allAnswers(f), `the answers (${e.kind})`).toEqual(allAnswers(want));
@@ -186,6 +193,6 @@ describe('property: every history write lands where the form model says (US-77 A
       }
     }
     // Every kind of write is exercised, so the model is not vacuous.
-    for (const kind of ['refused', 'stays', 'edit', 'new', 'newest']) expect(hits[kind] ?? 0, `${kind} ${JSON.stringify(hits)}`).toBeGreaterThan(40);
+    for (const kind of ['refused', 'stays', 'edit', 'onto', 'new', 'newest']) expect(hits[kind] ?? 0, `${kind} ${JSON.stringify(hits)}`).toBeGreaterThan(kind === 'onto' ? 3 : 40);
   });
 });

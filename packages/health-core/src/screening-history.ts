@@ -65,7 +65,8 @@ export function recordScreeningTest(file: RoadmapFile, test: ScreeningTest, now:
   if (!isScreeningTest(test, now)) return file;
   const adopted = adopt(file, test.screening, now);
   const held = activeIn(adopted, test);
-  if (held && held.result === (test.result || null)) return follow(adopted, adopted, test.screening, null, now);
+  // The same test already held: nothing to append, but a non-current row recorded again may now be the newer test.
+  if (held && held.result === (test.result || null)) return follow(adopted, adopted, test.screening, held, now);
   if (held && held.id === currentRow(adopted, test.screening)?.id) return editCurrent(adopted, test, [held], now);
   const written = appendRow(adopted, test, held ? [held] : [], now);
   return follow(adopted, written, test.screening, lastRow(written), now);
@@ -88,7 +89,9 @@ export function correctScreeningTest(file: RoadmapFile, id: string | null, test:
   const taken = activeIn(adopted, test);
   const replaced = taken && taken.id !== old.id ? [old, taken] : [old];
   const cur = currentRow(adopted, test.screening);
-  if (cur && (old.id === cur.id || taken?.id === cur.id)) return editCurrent(adopted, test, replaced, now);
+  if (cur && old.id === cur.id) return editCurrent(adopted, test, replaced, now);
+  // Another row moved onto the current test's slot: what the person changed is judged against that row as shown.
+  if (cur && taken?.id === cur.id) return editCurrent(adopted, test, replaced, now, old);
   const written = appendRow(adopted, test, replaced, now);
   return follow(adopted, written, test.screening, lastRow(written), now);
 }
@@ -136,14 +139,16 @@ function currentRow(file: RoadmapFile, screening: ScreeningTestId): FileScreenin
 
 /**
  * An edit of the current test (see the file's head): the keys the person changed, judged against the test as shown
- * before the edit, written in the form's order; then the row, as the scalars now show it, in place of `replaced`.
+ * before the edit (`shown`: the current test, or the row moved onto its slot), written in the form's order, a method
+ * or month the scalars already hold left unwritten; then the row, as the scalars now show it, in place of `replaced`.
  */
-function editCurrent(adopted: RoadmapFile, test: ScreeningTest, replaced: readonly FileScreeningTest[], now: string): RoadmapFile {
+function editCurrent(adopted: RoadmapFile, test: ScreeningTest, replaced: readonly FileScreeningTest[], now: string,
+  shown: Pick<ScreeningTest, 'method' | 'date' | 'result'> = scalarTest(adopted, test.screening)!): RoadmapFile {
   const rule = ruleOf(test.screening);
-  const shown = scalarTest(adopted, test.screening)!;
+  const held = answersOf(adopted);
   let next = adopted;
-  if (test.method !== shown.method) next = saveRecordScreening(next, rule.choice.key, test.method, now);
-  if (test.date !== shown.date) next = saveRecordScreening(next, rule.dateKey!, test.date, now);
+  if (test.method !== shown.method && readScreening(held, rule.choice.key) !== test.method) next = saveRecordScreening(next, rule.choice.key, test.method, now);
+  if (test.date !== shown.date && readScreening(held, rule.dateKey!) !== test.date) next = saveRecordScreening(next, rule.dateKey!, test.date, now);
   if ((test.result || null) !== shown.result) next = saveRecordScreening(next, rule.result!.key, test.result || '', now);
   return appendRow(next, { ...test, result: shownResult(next, test.screening) }, replaced, now);
 }

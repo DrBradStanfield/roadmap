@@ -170,3 +170,35 @@ describe('a re-save of what the sheet now shows is a no-op (US-77 AC10)', () => 
     expect(again.screenings).toEqual(saveRecordScreening(moved, 'colorectal_result', 'abnormal', T(4)).screenings);
   });
 });
+
+describe('a non-current row moved onto the current test\'s slot is judged against its own values (US-77 AC10)', () => {
+  it.each([
+    ['colorectal', 'fit_annual', 'normal', 'abnormal'],
+    ['dexa', 'dexa_scan', 'normal', 'osteoporosis'],
+  ] as const)('%s: a month-only fix onto the current month keeps the current result and its follow-up', (s, method, older, current) => {
+    let f = recordScreeningTest(woman(), { screening: s, method, date: '2021-06', result: older }, T(1));
+    f = recordScreeningTest(f, { screening: s, method, date: '2023-09', result: current }, T(2));
+    f = form(f, [[`${s}_followup_status`, 'completed'], [`${s}_followup_date`, '2023-11']], T(3));
+    const row = active(f, s).find((r) => r.date === '2021-06')!;
+    const after = correctScreeningTest(f, row.id, { screening: s, method, date: '2023-09', result: older }, T(4));
+    expect(after.screenings).toEqual(f.screenings);
+    expect(plans(after)).toEqual(plans(f));
+    expect(active(after, s).map((r) => [r.date, r.result])).toEqual([['2023-09', current]]);
+  });
+
+  it('a result the person changed as well is written as the form writes it', () => {
+    let f = recordScreeningTest(woman(), fit('2021-06', 'normal'), T(1));
+    f = recordScreeningTest(f, fit('2023-09', 'abnormal'), T(2));
+    const row = active(f, 'colorectal').find((r) => r.date === '2021-06')!;
+    const after = correctScreeningTest(f, row.id, fit('2023-09', 'abnormal'), T(3));
+    asForm(after, saveRecordScreening(f, 'colorectal_result', 'abnormal', T(3)));
+  });
+
+  it('recording the same month by another method, held as a non-current row, makes it current as a new test', () => {
+    let f = recordScreeningTest(woman(), { screening: 'breast', method: 'annual', date: '2023-09', result: 'normal' }, T(1));
+    f = form(f, [['breast_frequency', 'biennial'], ['breast_result', 'abnormal']], T(2));
+    const before = f;
+    const after = recordScreeningTest(before, { screening: 'breast', method: 'annual', date: '2023-09', result: 'normal' }, T(3));
+    asForm(after, form(before, [['breast_frequency', 'annual'], ['breast_result', 'normal']], T(3)));
+  });
+});
