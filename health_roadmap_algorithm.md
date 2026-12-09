@@ -1551,3 +1551,6 @@ cannot part:
   4.0 or more (`psa-schedule.ts`); the prostate start card is withheld while the PSA is raised, as in the full plan.
 - Reminders: the full schedule, routine and follow-up (`reminder-schedule.ts`), as the iPhone sent them before the
   record build.
+
+The cards that follow an abnormal result, and the repeat after a raised PSA, carry the same text and reasons as the full
+plan, including Dr Brad's own view where it differs.
