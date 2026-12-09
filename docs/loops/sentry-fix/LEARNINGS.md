@@ -6,7 +6,7 @@
 
 - `[noise][server]` Dev-mode react-router frames in server stacks are EXPECTED
   residue, not a bug signal — react-router-serve runs the dev build in prod
-  (see memory/project_react_router_serve_dev_build.md). Don't chase.
+  (docs/gotchas.md, react-router exports entry). Don't chase.
 - `[noise][widget]` Foreign-origin errors: drstanfield.com runs Horizon —
   errors with frames only in theme assets are not ours; same for injected
   scripts (in-app-browser/TV-browser overlays) in either shape:
@@ -18,7 +18,7 @@
   An AbortError's stack names who ABORTED, not who leaked: re-run the
   watch-loop Chromium repro before ledgering one not-ours (11-11, 7K).
 - `[prior][widget]` iOS WebKit-only layout/interaction bugs are a known class
-  (CLAUDE.md list: content-box flex default, 280px input min-content, sticky
+  (docs/gotchas.md: content-box flex default, 280px input min-content, sticky
   in max-content parents). If a fix touches layout, the escape analysis should
   ask "would tools/webkit-verify have caught this?"
 - `[prior][process]` Blanket rewrites regressed (08-07): fix ONE issue, measure.
@@ -33,7 +33,7 @@
   defects: a retry can duplicate the user row or cost one extra LLM spend.
 - `[expected][sentry]` 2026-08-12 — "Chat transient upstream 5xx, retrying once"
   (info) is PR #11's retry trend: `wontfix` on sight, read, never fix. Same for
-  self-probes (`level=info`, non-production `environment`; ids: docs/sentry-filter-verification-2026-09-07.md).
+  self-probes (`level=info`, non-production `environment`; ids: [2026-09-07-bundle-filter-probe.md](2026-09-07-bundle-filter-probe.md)).
 - `[process][review]` 2026-08-12 — Verify a safety claim at the CALL SITE that enforces
   it, not the helper (round-1 REJECT: sound dedup helper, gated by `if (conversationId)`).
 - `[gotcha][sentry-api]` 2026-08-12 — Issues-list `count` is LIFETIME and
@@ -66,7 +66,7 @@
   Brad's authorization (`connect-migrate.test.ts`); both tsconfigs burned down
   36→0 and gated in ci.yml, which surfaced a second latent crash (Object.hasOwn
   on iOS WebKit <15.4 → hasOwnProperty.call, floors kept at ES2020). app/ is
-  still ungated — a standing task.
+  gated too now (`typecheck:server` in `typecheck:all`, run by ci.yml).
 - `[noise][server]` 2026-08-23, sharpened 12-01 — Probe errors: OAuth `exitIframe=javascript:`
   → "Refusing to redirect"; misses → "No route matches URL" (7X since 12-03, 72 before; chunk renames re-home it: read each new event),
   POST / → 76, OPTIONS → 7F. Sentry keeps only host/UA/content-type/length/accept
@@ -134,13 +134,11 @@
   epoch the whole file, so the next good load of a once-erased record silently
   dropped every fallback edit, and the marker cleared on that same save. Drive
   had it already; the fix widened it to every provider. Fixed outside the
-  loop's grant (merge.ts is health-core): the pending marker holds the last
-  in-step moment and never advances while pending; `mergeFiles` takes
-  `keepNewerThan`, pruning the device file to rows at or after it and
-  re-merging those as ordinary rows, as copy-down on a provider switch now does
-  too; Dropbox/GitHub/WebDAV get "could not be reached, Retry", not the guest
-  pitch (US-09 AC14). Residual: no `erasedAt`, so a faster clock's row can
-  outlive a later erase. Lesson: a fix changing WHICH FILE a session runs on
+  loop's grant (merge.ts is health-core); Dropbox/GitHub/WebDAV get "could not
+  be reached", not the guest pitch (US-09 AC14). Since 10-20 the merge decides
+  by the row ids an erase lists (`erasedRows`, US-09 AC23); past an erase that
+  listed none, the losing copy keeps only rows created at or after
+  `meta.erasedAt` (AC20). Lesson: a fix changing WHICH FILE a session runs on
   must be checked against the merge that brings it back (eraseEpoch, LWW,
   marker timing); a guest view for a signed-in user is a fork, not a fallback,
   and our tests proved only the fallback.
