@@ -2,19 +2,23 @@
 // by age and sex, as the repo records it (evidence-screening.ts, the rule book's section 8, the library pages). The
 // cards reuse today's words (screening-rules.ts) wherever they are true under that rule, and carry the authority as
 // their reason, tag and sources. Dr Brad's own view, where his rule differs, is a fixed note every user gets
-// (RECORD_SCREENING_VIEWS), never a card picked by age or sex. Nothing here reads a result value: a recorded result
-// that opens a follow-up only withholds the routine due card, since the app works out no date after it.
-// Imports: the screening table, the month label and the library's static pages; never suggestions-screening.ts,
-// psa-schedule.ts or the evidence map (record-plan-bundle.test.ts holds that).
+// (RECORD_SCREENING_VIEWS), never a card picked by age or sex. The one result-driven part is a kept exception (Brad
+// 2026-12-10, "restore all"): a result that opens a follow-up shows the full plan's follow-up card in place of the
+// routine card, and a raised PSA its repeat and elevated cards, under the full plan's own gates and with its own
+// evidence (screening-followups.ts). Imports: the screening table, the month label, the library's static pages and
+// that shared file; never suggestions-screening.ts (record-plan-bundle.test.ts holds that).
 import { monthLabel } from './colonoscopy-schedule';
 import { COLORECTAL_PAGE } from './library/screening-cancer';
 import { BONE_DENSITY_PAGE, LUNG_PAGE, PROSTATE_PAGE } from './library/screening-more';
 import { VIEW_LABEL, type LibraryPage } from './library/types';
 import {
-  COLORECTAL_GUIDELINE_FROM, SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge,
+  COLORECTAL_GUIDELINE_FROM, SCREENING_REFS, inAges, ruleOf, ruleTakes, screeningAge,
   type Ages, type CardText, type ScreeningId,
 } from './screening-rules';
 import { endometrialBleedingCard } from './screening-bleeding';
+import { psaWithholdsStart, resultCards } from './screening-followups';
+import { SCREENING_EVIDENCE } from './evidence-screening';
+import { attachEvidence } from './suggestions-context';
 import type { ScreeningInputs, Suggestion, SuggestionReference } from './types';
 
 /** A named authority: its name, its guideline tag, its rule in its own words, and where it says so. */
@@ -164,36 +168,43 @@ export function methodMonths(row: RecordScreeningRow): Record<string, number> {
   return Object.fromEntries(row.methods.map((m) => [m, options.find((o) => o.value === m)!.months!]));
 }
 
-/** The screening cards for one person at `now`: none for an unknown age. In the table's order. */
-export function recordScreeningCards(born: { birthYear?: number; birthMonth?: number }, sex: string | undefined, s: ScreeningInputs, now: Date): RecordScreeningCard[] {
+/** The screening cards for one person at `now`: none for an unknown age. In the table's order. A row's result cards
+ *  (screening-followups.ts, the full plan's gates and evidence) stand in its place: a follow-up card in place of the
+ *  routine card; a raised PSA's cards after the row, its start card withheld while the PSA is raised. */
+export function recordScreeningCards(born: { birthYear?: number; birthMonth?: number }, sex: string | undefined, s: ScreeningInputs, now: Date): Array<Suggestion & { authority?: string }> {
   const age = screeningAge(born, now);
   if (age === undefined) return [];
-  const cards: RecordScreeningCard[] = [];
+  const cards: Array<Suggestion & { authority?: string }> = [];
   for (const row of RECORD_SCREENING_ROWS) {
+    const raised = attachEvidence(resultCards(row.id, age, sex, s, now), SCREENING_EVIDENCE);
+    const followup = raised.some((c) => c.id.endsWith('-followup'));
     const authority = authorityFor(row, sex);
-    if (!authority || !recordScreeningApplies(row, age, sex, s)) continue;
-    const rule = ruleOf(row.id);
-    const named = { reason: authority.statement, guidelines: [authority.tag], references: [...authority.references], authority: authority.name };
-    const method = answer(s, rule.choice.key);
-    if (!method || method === rule.notStarted) {
-      const { priority, ...text } = startCard(row, age, sex, s);
-      cards.push({ id: `screening-${row.id}`, category: 'screening', priority, ...text, ...named });
-      continue;
-    }
-    const months = methodMonths(row)[method];
-    const last = rule.dateKey ? answer(s, rule.dateKey) : '';
-    // A result that opens a follow-up: the app works out no date after it, so no routine card.
-    if (months === undefined || !last || opensFollowup(rule, rule.result ? answer(s, rule.result.key) : undefined)) continue;
-    const due = recordNextDue(last, months);
-    if (!due) continue;
-    const overdue = now > due;
-    const text = overdue ? rule.cards.overdue! : rule.cards.upToDate!;
-    cards.push({
-      id: `screening-${row.id}-${overdue ? 'overdue' : 'upcoming'}`, category: 'screening', priority: overdue ? 'attention' : 'info',
-      title: text.title, description: text.description.replace('{due}', () => monthLabel(due)), ...named,
-    });
+    if (authority && !followup && recordScreeningApplies(row, age, sex, s)) cards.push(...routineCards(row, authority, age, sex, s, now));
+    cards.push(...raised);
   }
   return cards;
+}
+
+/** A row's own card under its authority: the start card, else overdue or up to date by the authority's interval. */
+function routineCards(row: RecordScreeningRow, authority: Authority, age: number, sex: string | undefined, s: ScreeningInputs, now: Date): RecordScreeningCard[] {
+  const rule = ruleOf(row.id);
+  const named = { reason: authority.statement, guidelines: [authority.tag], references: [...authority.references], authority: authority.name };
+  const method = answer(s, rule.choice.key);
+  if (!method || method === rule.notStarted) {
+    if (row.id === 'prostate' && psaWithholdsStart(s)) return [];
+    const { priority, ...text } = startCard(row, age, sex, s);
+    return [{ id: `screening-${row.id}`, category: 'screening', priority, ...text, ...named }];
+  }
+  const months = methodMonths(row)[method];
+  const last = rule.dateKey ? answer(s, rule.dateKey) : '';
+  const due = months === undefined || !last ? null : recordNextDue(last, months);
+  if (!due) return [];
+  const overdue = now > due;
+  const text = overdue ? rule.cards.overdue! : rule.cards.upToDate!;
+  return [{
+    id: `screening-${row.id}-${overdue ? 'overdue' : 'upcoming'}`, category: 'screening', priority: overdue ? 'attention' : 'info',
+    title: text.title, description: text.description.replace('{due}', () => monthLabel(due)), ...named,
+  }];
 }
 
 /** The full plan's abnormal-uterine-bleeding card, under its own trigger (suggestions-screening.ts): a woman the

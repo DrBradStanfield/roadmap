@@ -5,6 +5,7 @@
  */
 import type { SuggestionEvidence, SuggestionReference } from './evidence';
 import { GUIDELINES_BP, REFS_BP_LIFESTYLE, REFS_BP_TRIALS, REFS_SODIUM } from './evidence-general';
+import { BP_CRISIS_EVIDENCE } from './bp-crisis';
 
 export const REF_ESC_EAS_2019: SuggestionReference = { label: 'Mach 2020 – ESC/EAS Dyslipidaemia Guidelines (Eur Heart J)', url: 'https://doi.org/10.1093/eurheartj/ehz455' };
 
@@ -155,14 +156,7 @@ export const BLOOD_RESULT_EVIDENCE: Record<string, SuggestionEvidence> = {
 };
 
 export const BP_RESULT_EVIDENCE: Record<string, SuggestionEvidence> = {
-  'bp-crisis': {
-    reason: 'A blood pressure reading this high (180/120 mmHg or more, on either number) is classified as a hypertensive crisis. The US National Heart, Lung, and Blood Institute advises: with no symptoms, wait 5 minutes and check again, and if it is still this high, call your doctor, who may start or change a medicine. With symptoms such as chest, back or belly pain, shortness of breath, numbness or weakness, a change in vision, trouble speaking or a sudden severe headache, it is an emergency: call your local emergency number. Do not wait to see if it comes down on its own.',
-    guidelines: [...GUIDELINES_BP],
-    references: [
-      { label: 'NHLBI – High blood pressure: symptoms (what to do at 180/120)', url: 'https://www.nhlbi.nih.gov/health/high-blood-pressure/symptoms' },
-      ...REFS_BP_LIFESTYLE, ...REFS_BP_TRIALS,
-    ],
-  },
+  'bp-crisis': BP_CRISIS_EVIDENCE,
 
   'bp-stage2': {
     reason: 'Blood pressure in the stage 2 range (≥140/90 mmHg) significantly increases the risk of heart attack, stroke, kidney disease, and heart failure. At this level, guidelines typically recommend medication alongside lifestyle measures. Discuss it with your doctor.\n\nSome doctors target <120/80 mmHg for adults under 65, based on the SPRINT trial (9,300 participants), which showed that intensive blood pressure lowering to <120 mmHg significantly reduced cardiovascular events and mortality compared to the standard <140 mmHg target. The ESPRIT trial (11,255 participants) confirmed these benefits extend to patients with diabetes and prior stroke.',

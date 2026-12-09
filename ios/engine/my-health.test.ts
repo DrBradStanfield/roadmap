@@ -182,24 +182,25 @@ describe('screenJson plan.topics (US-73 AC3)', () => {
     }
   });
 
-  // US-77: the record plan holds no flag or medicine card, so nothing is urgent and no medicine row holds a card,
-  // whatever the values (a crisis blood pressure, a diabetic HbA1c, very high lipids, an abnormal colonoscopy).
-  // Screening cards sit on their question rows by age and sex (record-screening.ts).
-  it('the records above reach no medicine row and no urgent suggestion', () => {
-    const seen = { medicine: 0, screening: 0, urgent: 0, urgentInRow: 0 };
+  // US-77: the record plan holds no medicine card, so no medicine row holds a card, whatever the values. Its urgent
+  // cards are the kept result cards (Brad 2026-12-10): the crisis blood pressure card, and the abnormal
+  // colonoscopy's follow-up card, which sits on its screening row as on main's iPhone.
+  it('the records above reach no medicine row; their urgent suggestions are the kept crisis and follow-up cards, one in a row', () => {
+    const seen = { medicine: 0, urgent: new Set<string>(), urgentInRow: 0 };
     for (const name of Object.keys(records)) {
       for (const isUS of [false, true]) {
         const { topics, all, inRows } = layout(name, isUS);
         seen.medicine += topics.medicines.length;
-        seen.screening += topics.screenings.length;
         for (const [id, suggestion] of all) {
           if (suggestion.priority !== 'urgent') continue;
-          seen.urgent++;
+          seen.urgent.add(id);
           if (inRows.includes(id)) seen.urgentInRow++;
         }
       }
     }
-    expect({ ...seen, screening: 0 }).toEqual({ medicine: 0, screening: 0, urgent: 0, urgentInRow: 0 });
+    expect(seen.medicine).toBe(0);
+    expect([...seen.urgent].sort()).toEqual(['bp-crisis', 'screening-colorectal-followup']);
+    expect(seen.urgentInRow).toBeGreaterThan(0);
   });
 
   it('a record that cannot be planned has no topics', () => {

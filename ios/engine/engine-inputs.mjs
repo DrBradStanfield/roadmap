@@ -2,7 +2,7 @@
 // allow-list. build-engine.mjs (every build and release) fails on a health-core input outside it or on an
 // EXCLUDED part of the full plan; record-bundle-guard.test.ts checks the list is exact (a file the bundle no
 // longer reads must leave it too), the text check and a control. Its first part is the record plan's own
-// allow-list (health-core record-plan-bundle.test.ts ALLOWED, the same 53 files, so record-bundle-guard.test.ts
+// allow-list (health-core record-plan-bundle.test.ts ALLOWED, the same 57 files, so record-bundle-guard.test.ts
 // checks the two agree); the rest is what the iPhone's other doors need, grouped by why.
 
 const HEALTH_CORE = 'packages/health-core/src/';
@@ -10,6 +10,7 @@ const HEALTH_CORE = 'packages/health-core/src/';
 /** The record plan's own files: record-plan-bundle.test.ts ALLOWED. */
 export const RECORD_PLAN_INPUTS = [
   'blood-tests.ts',
+  'bp-crisis.ts',
   'bulk-row-target.ts',
   'calc-basic.ts',
   'card-wording-general.ts',
@@ -17,6 +18,7 @@ export const RECORD_PLAN_INPUTS = [
   'core-rows.ts',
   'day-readings.ts',
   'evidence-general.ts',
+  'evidence-screening.ts',
   'file-inputs.ts',
   'followup-due.ts',
   'import-hints.ts',
@@ -40,6 +42,7 @@ export const RECORD_PLAN_INPUTS = [
   'pressure-halves.ts',
   'printed-range.ts',
   'profile-codes.ts',
+  'psa-schedule.ts',
   'readable-rows.ts',
   'recent-trend.ts',
   'record-edits.ts',
@@ -49,6 +52,7 @@ export const RECORD_PLAN_INPUTS = [
   'reminder-rows.ts',
   'roadmap-file.ts',
   'screening-bleeding.ts',
+  'screening-followups.ts',
   'screening-inputs.ts',
   'screening-rules.ts',
   'suggestions-context.ts',
@@ -118,16 +122,17 @@ export const ALLOWED_INPUTS = [...RECORD_PLAN_INPUTS, ...Object.values(IPHONE_IN
  *  not here: types.ts and screening-inputs.ts import them, as data the engine never runs for a card. */
 export const EXCLUDED_INPUTS = [
   'suggestions.ts', 'suggestions-lipids.ts', 'suggestions-metabolic.ts', 'suggestions-lifestyle.ts', 'suggestions-screening.ts',
-  'medication-cascades.ts', 'medication-form.ts', 'row-grade.ts', 'row-target.ts', 'psa-schedule.ts',
+  'medication-cascades.ts', 'medication-form.ts', 'row-grade.ts', 'row-target.ts',
   'plan.ts', 'plan-from-inputs.ts', 'plan-basis.ts', 'plan-forms.ts', 'stat-tiles.ts', 'calculations.ts', 'calc-grades.ts',
   'reminder-schedule.ts', 'chat-context.ts', 'metric-guides.ts', 'egfr-links.ts',
-  'evidence.ts', 'evidence-flags.ts', 'evidence-medicines.ts', 'evidence-screening.ts', 'card-wording.ts',
+  'evidence.ts', 'evidence-flags.ts', 'evidence-medicines.ts', 'card-wording.ts',
   'medication-hints.ts',
 ];
 
 /** Text only an excluded part writes: flag and medicine card ids, the grade and eGFR stage words, medicine lines. */
 export const EXCLUDED_TEXT = [
-  '"apob-high"', '"ldl-very-high"', '"non-hdl-high"', '"hba1c-diabetic"', '"bp-crisis"', '"bp-stage2"', '"lpa-elevated"',
+  '"apob-high"', '"ldl-very-high"', '"non-hdl-high"', '"hba1c-diabetic"', '"bp-stage2"', '"lpa-elevated"',
+  // "bp-crisis" is a kept exception: the crisis card (bp-crisis.ts, Brad 2026-12-10).
   '"weight-glp1"', '"med-statin"',
   'Mildly to Moderately Decreased', 'Moderately to Severely Decreased', '"Severely Decreased"', 'Kidney Failure', 'Low Normal',
   'Prediabetic', 'Above optimal', 'Obese (Class',

@@ -4,6 +4,7 @@
 import type { HealthInputs, HealthResults, Suggestion } from './types';
 import { MAX_GLP1_DRUG } from './types';
 import { BP_TIER_LABEL, bpTier, isBpRaised } from './bp-tier';
+import { bpCrisisCard } from './bp-crisis';
 import { BMI_THRESHOLDS, BMI_WEIGHT_MEDICINE_ALONE } from './bmi-thresholds';
 import { weightCascade, type WeightStep } from './medication-cascades';
 import { GLP1_INCREASE_TEXT, GLP1_SWITCH_TEXT, HBA1C_DIABETES_REASON, HBA1C_PREDIABETES_REASON, bpStage1Goal,
@@ -146,13 +147,7 @@ function bloodPressureCards({ inputs, results, potassiumSafe, weightMeds, bare }
 
     const tier = bpTier(sys, dia);
     if (tier === 'crisis') {
-      suggestions.push({
-        id: 'bp-crisis',
-        category: 'blood_pressure',
-        priority: 'urgent',
-        title: BP_TIER_LABEL.crisis,
-        description: `Your BP of ${bare('systolicBp', sys)}/${bare('diastolicBp', dia)} mmHg is dangerously high. If you have no symptoms, rest and recheck it after 5 minutes; if it is still ${BP_THRESHOLDS.crisisSys}/${BP_THRESHOLDS.crisisDia} or higher (either number), call your doctor. If you have chest, back or belly pain, shortness of breath, numbness or weakness, a change in vision, difficulty speaking or a sudden severe headache, call your local emergency number (111 in NZ, 000 in Australia, 911 in the US, 999 in the UK).`,
-      });
+      suggestions.push(bpCrisisCard(sys, dia, bare));
     } else if (tier === 'stage2') {
       suggestions.push({
         id: 'bp-stage2',

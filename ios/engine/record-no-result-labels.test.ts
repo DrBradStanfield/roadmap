@@ -36,6 +36,18 @@ const KEPT_SAFETY_WITHHOLDS = ['high-potassium'] as const;
  *  abnormal-uterine-bleeding card, shown only when the endometrial answer says there is bleeding to report. */
 const KEPT_ANSWER_CARDS = ['screening-endometrial-bleeding'] as const;
 
+/** Cards a result raises in the record, named here on purpose (Brad 2026-12-10, "restore all, including the PSA"),
+ *  each the full plan's own card, trigger, words and evidence (health-core record-plan-restored.test.ts):
+ *  - bp-crisis: a reading of 180/120 or more needs action today;
+ *  - screening-<id>-followup: a result that opens a follow-up keeps it in view until it is done;
+ *  - screening-prostate-repeat and screening-prostate-elevated: a PSA of 4.0 or more is repeated every 3 months.
+ *  No other flag card may show. */
+const KEPT_RESULT_CARDS = [
+  'bp-crisis', 'screening-colorectal-followup', 'screening-breast-followup', 'screening-cervical-followup', 'screening-lung-followup',
+  'screening-dexa-followup', 'screening-prostate-repeat', 'screening-prostate-elevated',
+] as const;
+const kept = new Set<string>(KEPT_RESULT_CARDS);
+
 /** Every key a record row, its latest value, a tile and a tile's status may carry: a new key fails here, so a grade,
  *  tone or word cannot come back unseen (US-77 AC7). `target` is a lab test's printed range; a core row's is null. */
 const ROW_KEYS = ['label', 'latest', 'metric', 'previous', 'series', 'switchable', 'target', 'trend', 'unit'];
@@ -49,7 +61,8 @@ describe('US-77: no result-driven label reaches the record screen', () => {
   it.each(records)('%s', (_name, json) => {
     const screen: Screen = JSON.parse(screenJson(json, NOW, 'demo', '{}'));
     const ids = (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
-    expect(ids.filter((id) => FLAG_IDS.has(id))).toEqual([]);
+    expect(ids.filter((id) => FLAG_IDS.has(id) && !kept.has(id))).toEqual([]);
+    expect(ids.filter((id) => /followup|prostate-(repeat|elevated)/.test(id) && !kept.has(id))).toEqual([]);
     for (const tile of screen.plan.tiles ?? []) {
       expect(tile.status?.tone ?? null, tile.key).toBeNull();
       expect(STATUS_WORDS.test(tile.status?.label ?? ''), `${tile.key}: ${tile.status?.label}`).toBe(false);
@@ -148,5 +161,17 @@ describe('US-77: no result-driven label reaches the record screen', () => {
 
   it('the grid is not empty, so the checks above are not vacuous', () => {
     expect(records.length).toBeGreaterThan(5);
+  });
+
+  it('kept result cards: the crisis card at 180/120 or more, never below; every kept id is the full plan\'s', () => {
+    const at = (sys: number, dia: number) => {
+      const file = baseRecord();
+      file.measurements = file.measurements.map((m) => (m.metricType === 'systolic_bp' ? { ...m, value: sys } : m.metricType === 'diastolic_bp' ? { ...m, value: dia } : m));
+      const screen: Screen = JSON.parse(screenJson(JSON.stringify(file), NOW, 'demo', '{}'));
+      return (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
+    };
+    expect(at(185, 100)).toContain(KEPT_RESULT_CARDS[0]);
+    expect(at(179, 119)).not.toContain(KEPT_RESULT_CARDS[0]);
+    expect(KEPT_RESULT_CARDS.filter((id) => id === 'bp-crisis' && !FLAG_IDS.has(id))).toEqual([]);
   });
 });
