@@ -6,58 +6,17 @@
 import * as z from './zod';
 import { type UnitSystem } from './units';
 import { formatHeightDisplay } from './units-display';
-import { ESCALATION_KEY_OF, MEDICATION_KEYS, UNANSWERED_OF } from './validation';
+import { MEDICATION_KEYS } from './validation';
 import { isCalendarDay } from './measurement-history';
 import { FIELD_TO_METRIC } from './mappings';
 import { asTyped } from './typed-number';
-import { EDITABLE_FIELDS, type EditableField, type ProposedEdit, type ProposedMedicationEdit, type ProposedProfileEdit } from './chat-edits';
+import { EDITABLE_FIELDS, type EditableField, type ProposedEdit, type ProposedProfileEdit } from './chat-edits';
 
 // ---------------------------------------------------------------------------
 // Applying a reply's edits: the rules the web widget and the iPhone engine share
 // ---------------------------------------------------------------------------
 
-/** A medication row as the chat's change and its Undo read it. */
-export interface ChatMedicationRow {
-  medicationKey: string;
-  drugName: string;
-  doseValue: number | null;
-  doseUnit: string | null;
-}
-
-/**
- * One chat medication edit against the saved rows (US-06 AC12). `undo`: every
- * row the change writes, as it was before, in the order Undo writes them; a
- * key with no row goes back to its unanswered value ('none' would read as an
- * answer for a step such as ezetimibe or an escalation). `reset`: the drug's
- * escalation key when a new drug or dose resets its answer, as the form does,
- * else null. The answer is about the old drug, so it is reset unless the same
- * reply states it (`stated`: every key the reply names). The web also passes
- * `onForm`, the form's unsaved row for the key; the caller writes the reset
- * ('not_yet') when `undo` holds the saved answer, the web form holds one
- * not yet saved, or the record holds one this build cannot read (US-67 N3:
- * both clients then save the same record, with no Undo).
- */
-export function chatMedicationChange(
-  edit: ProposedMedicationEdit,
-  saved: readonly ChatMedicationRow[],
-  stated: ReadonlySet<string>,
-  onForm?: { drugName: string; doseValue: number | null },
-): { undo: ChatMedicationRow[]; reset: string | null } {
-  const prior = saved.find(m => m.medicationKey === edit.medicationKey);
-  const undo: ChatMedicationRow[] = [{
-    medicationKey: edit.medicationKey,
-    drugName: prior?.drugName ?? UNANSWERED_OF[edit.medicationKey],
-    doseValue: prior?.doseValue ?? null,
-    doseUnit: prior?.doseUnit ?? null,
-  }];
-  const escalationKey = (ESCALATION_KEY_OF as Partial<Record<string, string>>)[edit.medicationKey];
-  const changes = (row: { drugName: string; doseValue: number | null } | undefined) =>
-    !!row && (edit.drugName !== row.drugName || edit.doseValue !== row.doseValue);
-  if (!escalationKey || stated.has(escalationKey) || !(changes(undo[0]) || changes(onForm))) return { undo, reset: null };
-  const answer = saved.find(m => m.medicationKey === escalationKey && m.drugName !== 'not_yet');
-  if (answer) undo.unshift({ medicationKey: answer.medicationKey, drugName: answer.drugName, doseValue: answer.doseValue, doseUnit: answer.doseUnit });
-  return { undo, reset: escalationKey };
-}
+export { chatMedicationChange, type ChatMedicationRow } from './medication-change';
 
 /** The fields of a profile proposal the profile does not already hold, as the
  *  user sees them in `units`; null when none, so no banner (US-16 AC2). */
