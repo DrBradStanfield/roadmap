@@ -8,7 +8,7 @@ import { bullets, note, p, view, type LibraryPage } from './types';
 export const CHOLESTEROL_PAGE: LibraryPage = {
   id: 'cholesterol-apob',
   title: 'Cholesterol and ApoB',
-  summary: 'What LDL, non-HDL cholesterol and ApoB measure, the targets the plan uses, and the usual order of cholesterol medicines.',
+  summary: 'What LDL, non-HDL cholesterol and ApoB measure, Dr Brad\'s targets, and the usual order of cholesterol medicines.',
   group: 'Heart and metabolism',
   sections: [
     { heading: 'What it is', blocks: [
@@ -16,21 +16,21 @@ export const CHOLESTEROL_PAGE: LibraryPage = {
       p('LDL, VLDL, remnant particles and Lp(a) each carry one ApoB protein. These particles can enter the artery wall and get stuck there, which starts plaque (atherosclerosis). HDL carries no ApoB. High cholesterol causes no symptoms, and plaque can grow for decades unnoticed.'),
     ] },
     { heading: 'The numbers', blocks: [
-      p('ApoB counts the particles directly. Non-HDL cholesterol is total cholesterol minus HDL, so it captures the cholesterol in all of them. LDL cholesterol measures only the cholesterol in LDL. Evidence suggests ApoB is the best single marker, then non-HDL cholesterol, then LDL cholesterol, so the plan reads the best one on record.'),
+      p('ApoB counts the particles directly. Non-HDL cholesterol is total cholesterol minus HDL, so it captures the cholesterol in all of them. LDL cholesterol measures only the cholesterol in LDL. Evidence suggests ApoB is the best single marker, then non-HDL cholesterol, then LDL cholesterol, so the best one on record is the one to go by.'),
       p('Guidelines set goals by heart risk. The 2026 ACC/AHA guideline sets LDL below 100 mg/dL at borderline or intermediate risk, below 70 mg/dL at high risk and below 55 mg/dL at very high risk, with ApoB goals of below 90, 70 and 55 mg/dL. The 2019 European guideline sets ApoB below 65 mg/dL at very high risk.'),
-      p('How the plan labels LDL cholesterol:'),
+      p('Guideline ranges for LDL cholesterol:'),
       bullets(
-        'Below 1.4 mmol/L (55 mg/dL): optimal, the plan\'s target.',
+        'Below 1.4 mmol/L (55 mg/dL): optimal, Dr Brad\'s target.',
         'From 1.4 mmol/L up to 3.36 mmol/L (130 mg/dL): above optimal.',
         'From 3.36 mmol/L (130 mg/dL): borderline. From 4.14 mmol/L (160 mg/dL): high. From 4.91 mmol/L (190 mg/dL): very high.',
       ),
       p('LDL levels in the very high range can be inherited (familial hypercholesterolaemia). A doctor can check for it.'),
     ] },
-    { heading: 'The plan\'s targets', blocks: [
+    { heading: 'Dr Brad\'s targets', blocks: [
       view(
-        'The plan uses one set of targets for every adult on treatment: ApoB below 0.5 g/L (50 mg/dL), non-HDL cholesterol below 1.6 mmol/L (62 mg/dL) and LDL cholesterol below 1.4 mmol/L (55 mg/dL). The LDL target is the guideline goal for very high risk. The ApoB and non-HDL targets are lower than guideline goals.',
+        'Dr Brad uses one set of targets for every adult on treatment: ApoB below 0.5 g/L (50 mg/dL), non-HDL cholesterol below 1.6 mmol/L (62 mg/dL) and LDL cholesterol below 1.4 mmol/L (55 mg/dL). The LDL target is the guideline goal for very high risk. The ApoB and non-HDL targets are lower than guideline goals.',
         'He sets them low because of two studies. In PESA, middle-aged adults with no symptoms built plaque even at LDL levels near 60 mg/dL. In the Ez-PAVE trial, people with heart disease who aimed for an LDL below 55 mg/dL rather than below 70 had fewer major cardiovascular events over three years (6.6% against 9.7%).',
-        'The plan uses no risk calculator and no coronary calcium score. It treats each risk factor to its own target.',
+        'Dr Brad uses no risk calculator and no coronary calcium score. He treats each risk factor to its own target.',
       ),
     ] },
     { heading: 'Lifestyle first', blocks: [
@@ -79,7 +79,7 @@ export const LPA_PAGE: LibraryPage = {
     ] },
     { heading: 'Testing', blocks: [
       p('The 2026 ACC/AHA guideline recommends measuring Lp(a) at least once in all adults (a Class I recommendation). Because the level is inherited, a single lifetime measurement is usually enough.'),
-      p('How the plan labels Lp(a):'),
+      p('Guideline ranges for Lp(a):'),
       bullets(
         'Below 75 nmol/L (about 30 mg/dL): normal.',
         '75 to 125 nmol/L: borderline.',
@@ -91,7 +91,7 @@ export const LPA_PAGE: LibraryPage = {
       p('Diet and exercise do not lower Lp(a), and no medicine is yet licensed to lower it. So the approach is to lower every other risk factor you can change: cholesterol (ApoB), blood pressure, blood sugar and weight.'),
       p('PCSK9 inhibitors, a cholesterol medicine, also lower Lp(a) by about 25 to 30%, though they are not licensed for that.'),
       view(
-        'The plan holds a raised Lp(a) to the same targets it uses for everyone: ApoB below 0.5 g/L, blood pressure below 120/80 under 65 and below 130/80 from 65, a BMI below 25 or a waist under half your height, and an HbA1c below 5.7%. Where Lp(a) is high, Dr Brad aims for ApoB below 0.5 g/L and is quicker to add a PCSK9 inhibitor.',
+        'Dr Brad holds a raised Lp(a) to the same targets he uses for everyone: ApoB below 0.5 g/L, blood pressure below 120/80 under 65 and below 130/80 from 65, a BMI below 25 or a waist under half your height, and an HbA1c below 5.7%. Where Lp(a) is high, Dr Brad aims for ApoB below 0.5 g/L and is quicker to add a PCSK9 inhibitor.',
       ),
     ] },
   ],

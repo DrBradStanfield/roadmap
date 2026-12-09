@@ -16,7 +16,7 @@ export const BLOOD_PRESSURE_PAGE: LibraryPage = {
       p('High blood pressure usually causes no symptoms, so measuring it is the only way to know. Over time it raises the risk of stroke, heart attack, vascular dementia and kidney damage.'),
     ] },
     { heading: 'The ranges', blocks: [
-      p('The plan uses the categories of the 2017 ACC/AHA guideline. Either number on its own can place a reading in a range.'),
+      p('These are the categories of the 2017 ACC/AHA guideline. Either number on its own can place a reading in a range.'),
       bullets(
         'Elevated: systolic 120 to 129, with diastolic below 80.',
         'Stage 1: systolic 130 or more, or diastolic 80 or more.',
@@ -32,7 +32,7 @@ export const BLOOD_PRESSURE_PAGE: LibraryPage = {
         'A reading every 2 to 4 weeks is enough to see a trend. That interval is the plan\'s own rule, not a guideline\'s.',
       ),
     ] },
-    { heading: 'The plan\'s target', blocks: [
+    { heading: 'Dr Brad\'s target', blocks: [
       view(
         'Dr Brad aims for below 120/80 under 65 and below 130/80 from 65, based on the SPRINT and ESPRIT trials. In SPRINT, aiming for a systolic below 120 rather than below 140 lowered cardiovascular events by 25% and deaths by 27%, with more fainting and low blood pressure. ESPRIT found the same direction in a broader group that included people with diabetes. The higher target from 65 weighs the benefit of lower pressure against dizziness and falls.',
         'Both trials enrolled adults at raised heart risk, so a target below 120/80 for every adult under 65 goes beyond the people they tested. Ask your doctor what goal is right for you.',
@@ -84,7 +84,7 @@ export const BLOOD_SUGAR_PAGE: LibraryPage = {
       p('HbA1c can be unreliable in people with a haemoglobin variant or a condition that changes red blood cell turnover. Their doctor may order a fasting glucose test instead.'),
     ] },
     { heading: 'The ranges', blocks: [
-      p('The plan uses the American Diabetes Association (ADA) ranges:'),
+      p('The American Diabetes Association (ADA) ranges:'),
       bullets(
         'Below 5.7% (38.8 mmol/mol): normal.',
         '5.7% to 6.4% (38.8 to 47.4 mmol/mol): the prediabetes range.',
@@ -116,17 +116,17 @@ export const BLOOD_SUGAR_PAGE: LibraryPage = {
 export const KIDNEY_PAGE: LibraryPage = {
   id: 'kidney-function',
   title: 'Kidney function',
-  summary: 'What eGFR and creatinine measure, how the plan labels them, and why protein advice changes as kidney function falls.',
+  summary: 'What eGFR and creatinine measure, the guideline ranges for them, and why protein advice changes as kidney function falls.',
   group: 'Heart and metabolism',
   sections: [
     { heading: 'What it is', blocks: [
       p('The kidneys filter waste from the blood, balance salt, potassium and water, and help control blood pressure. Labs estimate the filtering rate (eGFR) from blood creatinine, a waste product of muscle, using an equation that includes age and sex.'),
       p('The plan calculates eGFR with the race-free CKD-EPI 2021 equation. When the lab prints an eGFR from the same day or later, the plan uses the lab\'s value instead. A urine test for albumin (the albumin-to-creatinine ratio, ACR) is the other kidney test; the plan records it but does not grade it.'),
     ] },
-    { heading: 'The labels', blocks: [
+    { heading: 'The ranges', blocks: [
       bullets(
-        '70 or more: normal (the plan\'s own band).',
-        '60 to 69: low normal (the plan\'s own band; KDIGO calls 60 to 89 mildly decreased).',
+        '70 or more: normal (Dr Brad\'s own band).',
+        '60 to 69: low normal (Dr Brad\'s own band; KDIGO calls 60 to 89 mildly decreased).',
         '45 to 59: mildly to moderately decreased (KDIGO G3a).',
         '30 to 44: moderately to severely decreased (G3b).',
         '15 to 29: severely decreased (G4).',
@@ -140,7 +140,7 @@ export const KIDNEY_PAGE: LibraryPage = {
     { heading: 'Protein and potassium', blocks: [
       p('Kidney guidelines suggest less protein when kidney function is reduced. KDIGO 2024 suggests 0.8 g of protein per kg of body weight a day for adults with chronic kidney disease, stages 3 to 5, who are not on dialysis. NICE advises against low-protein diets below 0.6 to 0.8 g per kg.'),
       view(
-        'The plan aims for 1.2 g of protein per kg of ideal body weight a day. When eGFR is below 45, Dr Brad lowers that to 1.0 g per kg. Potassium-rich food advice shows only with an eGFR of 45 or more, because impaired kidneys may not clear extra potassium. Ask your doctor what amount of protein is safe for your kidneys.',
+        'Dr Brad uses 1.2 g of protein per kg of ideal body weight a day. When eGFR is below 45, Dr Brad lowers that to 1.0 g per kg. Potassium-rich food advice shows only with an eGFR of 45 or more, because impaired kidneys may not clear extra potassium. Ask your doctor what amount of protein is safe for your kidneys.',
       ),
     ] },
   ],
