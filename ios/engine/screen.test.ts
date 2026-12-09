@@ -11,7 +11,7 @@ import { planSections, topicSections } from '../../packages/health-core/src/plan
 import { myData, newRecord, readRecord } from './my-data';
 import { screenJson } from './entry';
 import { documentShelf } from './documents';
-import { screeningHistories } from './screening-tests';
+import { screeningHistories, screeningResults } from './screening-tests';
 import { recordTiles } from './record-tiles';
 
 vi.mock('../../packages/health-core/src/record-plan', async (original) => {
@@ -59,7 +59,7 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     const choices = JSON.parse(units);
     const plan = recordPlanModule.computeRecordPlan(file, new Date(NOW), choices)!;
     const tiles = recordTiles(plan, choices);
-    const data = { ...myData(file, NOW, choices), documents: documentShelf(file), screeningHistory: screeningHistories(file) };
+    const data = { ...myData(file, NOW, choices), documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults() };
     const sections = planSections(withAppAlcoholQuestion(plan.suggestions, file.profile.alcohol ?? undefined, false));
     const sent = JSON.parse(screenJson(record, NOW, 'phone', units));
     // US-77: the record plan's general alcohol card, left out only after "I don't drink" (Brad 2026-12-09).

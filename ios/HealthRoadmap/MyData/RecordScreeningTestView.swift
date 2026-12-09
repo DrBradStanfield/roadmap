@@ -1,8 +1,10 @@
 import SwiftUI
 
 /// Recording a new screening test: the method, the month, then the result, each with the engine's own
-/// question and options (`ScreeningRecord`), saved together through `ScreeningTests.record` at the end.
-/// One step shows at a time, the answers above it kept in view and open to change.
+/// question and options (`ScreeningRecord`, the engine's `screeningResults`), held in this sheet and written
+/// once on Save through `ScreeningTests.record` (US-77 AC10): a cancel leaves the record as it was. One step
+/// shows at a time, the answers above it kept in view and open to change. An edit offers the methods a test can
+/// name; "Remove this test" is how a test is taken back.
 struct RecordScreeningTestView: View {
     let store: RecordStore
     let screeningId: String
@@ -58,19 +60,19 @@ struct RecordScreeningTestView: View {
         .onChange(of: entry?.step) { _, step in if step == .done { dismiss() } }
     }
 
-    /// The methods offered: a new test names one; an edit may also say "Not yet started", as the form does.
-    private func methods(_ screening: ScreeningRecord) -> [FormOption] {
-        editing == nil ? screening.methods : screening.methodAnswers
+    /// The results a test can have: the engine's list for this screening, else the form's question once it asks.
+    private func results(_ screening: ScreeningRecord) -> [FormOption]? {
+        store.myData?.screeningResults?.value?[screening.id] ?? screening.results
     }
 
     @ViewBuilder
     private func steps(_ screening: ScreeningRecord, _ entry: TestEntry) -> some View {
-        if methods(screening).count > 1 {
+        if screening.methods.count > 1 {
             Section(ScreeningRecord.question(screening.methodField)) {
-                options(methods(screening), picked: entry.draft.method) { send(.method($0)) }
+                options(screening.methods, picked: entry.draft.method) { send(.method($0)) }
             }
         }
-        if entry.step != .method, !entry.noTest {
+        if entry.step != .method {
             Section(screening.dateField.map(ScreeningRecord.question) ?? ScreeningText.when) {
                 Picker(ScreeningText.when, selection: Binding(get: { entry.draft.month }, set: { send(.month($0)) })) {
                     ForEach(months, id: \.self) { Text(DayText.month($0)).tag($0) }
@@ -79,7 +81,7 @@ struct RecordScreeningTestView: View {
                 .labelsHidden()
                 .disabled(entry.busy)
                 if entry.step == .month {
-                    Button { next(screening) } label: { Text(ScreeningText.next).frame(maxWidth: .infinity) }
+                    Button { send(.monthDone) } label: { Text(ScreeningText.next).frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                         .listRowBackground(Color.clear)
@@ -87,10 +89,7 @@ struct RecordScreeningTestView: View {
                 }
             }
         }
-        if entry.step == .preparing {
-            Section { ProgressView().frame(maxWidth: .infinity) }
-        }
-        if entry.step == .result || entry.step == .saving, !entry.noTest, let results = screening.results {
+        if entry.step == .result || entry.step == .saving, let results = results(screening) {
             Section(ScreeningRecord.question(screening.resultField)) {
                 options(results, picked: entry.draft.result) { send(.result($0)) }
                     .disabled(entry.busy)
@@ -122,19 +121,6 @@ struct RecordScreeningTestView: View {
         self.entry = TestEntry.transition(entry, event)
     }
 
-    /// After the month: straight to the result where the engine already asks one; else the method and month
-    /// are answered first (each through applyFormEdit), so the engine opens its result question.
-    private func next(_ screening: ScreeningRecord) {
-        send(.monthDone(resultsAsked: screening.results != nil))
-        guard entry?.step == .preparing, let draft = entry?.draft else { return }
-        Task {
-            // The form's own answers, never the test record: this is not the test yet, only its first two answers.
-            let prepare = ScreeningTests.formAnswers(store: store, saved: saved)
-            let result = await prepare.record(screening, ScreeningTest(method: draft.method, date: draft.month, result: ""))
-            send(.landed(result))
-        }
-    }
-
     private func save() {
         guard let screening, let before = entry else { return }
         send(.save)
@@ -160,9 +146,9 @@ struct TestDraft: Equatable {
 /// The new test's one named state: the step it is at, the answers it carries, and the engine's words after a
 /// refusal. Changed only by `transition`.
 struct TestEntry: Equatable {
-    enum Step: Equatable { case method, month, preparing, result, saving, done }
+    enum Step: Equatable { case method, month, result, saving, done }
     enum Event: Equatable {
-        case method(String), month(String), monthDone(resultsAsked: Bool), result(String), save
+        case method(String), month(String), monthDone, result(String), save
         case landed(RecordStore.ApplyResult)
     }
 
@@ -170,15 +156,11 @@ struct TestEntry: Equatable {
     var draft: TestDraft
     var message: String?
 
-    var busy: Bool { step == .preparing || step == .saving }
-    /// "Not yet started": no month or result to ask.
-    var noTest: Bool { draft.method == ScreeningRecord.notStarted }
-    /// At the last step with a result picked, or with no test to record.
-    var canSave: Bool { step == .result && (noTest || !draft.result.isEmpty) }
-    /// What Save sends: no month or result with "Not yet started".
-    var test: ScreeningTest {
-        noTest ? ScreeningTest(method: draft.method, date: "", result: "") : ScreeningTest(method: draft.method, date: draft.month, result: draft.result)
-    }
+    var busy: Bool { step == .saving }
+    /// At the last step with a result picked.
+    var canSave: Bool { step == .result && !draft.result.isEmpty }
+    /// What Save sends: the whole test, written once.
+    var test: ScreeningTest { ScreeningTest(method: draft.method, date: draft.month, result: draft.result) }
 
     /// A one-method screening (lung's CT, DEXA's scan) starts at the month, its method taken.
     static func start(methods: [String], month: String) -> Self {
@@ -194,24 +176,23 @@ struct TestEntry: Equatable {
     static func transition(_ s: Self, _ event: Event) -> Self {
         var next = s
         switch (s.step, event) {
-        case (.preparing, _), (.done, _): // busy or closed: only a landing counts
-            guard s.step == .preparing, case .landed(let result) = event else { return s }
-            if case .refused(let words, _) = result { next.step = .month; next.message = words } else { next.step = .result; next.message = nil }
+        case (.done, _):
+            return s
         case (.saving, .landed(let result)):
             if case .refused(let words, _) = result { next.step = .result; next.message = words } else { next.step = .done }
         case (.saving, _):
             return s
         case (_, .method(let method)):
-            // A changed method asks the month and the result again; "Not yet started" asks neither.
+            // A changed method asks the month and the result again.
             next.draft = TestDraft(method: method, month: s.draft.month, result: "")
-            next.step = method == ScreeningRecord.notStarted ? .result : .month
+            next.step = .month
             next.message = nil
         case (_, .month(let month)):
             next.draft.month = month
             next.message = nil
-        case (.month, .monthDone(let asked)):
+        case (.month, .monthDone):
             guard !s.draft.method.isEmpty, !s.draft.month.isEmpty else { return s }
-            next.step = asked ? .result : .preparing
+            next.step = .result
         case (.result, .result(let result)):
             next.draft.result = result
             next.message = nil

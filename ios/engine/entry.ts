@@ -21,7 +21,7 @@ import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
 import { applyEdit, movedRecord, myData, newRecord, parseEdit, readRecord, readView, refused } from './my-data';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
-import { screeningHistories } from './screening-tests';
+import { screeningHistories, screeningResults } from './screening-tests';
 import { recordTiles } from './record-tiles';
 import { aboutPage, libraryIndex, libraryPageOf } from './library';
 import { chatEditsPreview } from './chat-edits';
@@ -156,7 +156,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
   // And each screening's tests, newest first (screening-tests.ts).
-  const data = { ...myData(file, nowIso, choices), documents: documentShelf(file), screeningHistory: screeningHistories(file) };
+  const data = { ...myData(file, nowIso, choices), documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults() };
   if ('sections' in view) {
     try {
       view.topics = topicSections(view.usProducts ?? view.sections, data);

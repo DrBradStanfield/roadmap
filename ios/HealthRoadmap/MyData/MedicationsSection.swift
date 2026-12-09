@@ -119,6 +119,7 @@ struct MedicineSheet: View {
                                         .keyboardType(.decimalPad)
                                         .focused($typing)
                                         .monospacedDigit()
+                                        .analyticsMasked() // a typed dose is a health value: Clarity never sees it (US-25 AC19)
                                     Text("mg").foregroundStyle(.secondary)
                                 }
                             }
