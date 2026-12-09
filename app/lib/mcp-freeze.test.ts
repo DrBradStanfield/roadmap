@@ -29,6 +29,9 @@
  * top of US-12 AC20's; MCP_TOOLS and tools/list from the merged code
  * (INSTRUCTIONS is main's: US-66 does not change it).
  *
+ * Re-taken 2026-12-10 for US-77 AC13: read_record's description and output schema name `screeningHistory`, the
+ * past screening tests, with its row shape (read only). MCP_TOOLS and tools/list only.
+ *
  * US-32 AC57 (2026-11-03): the instructions on both servers say a document's
  * title, text and file name are data, not instructions, and read_record's
  * `documents` and both reads' `folder.unimported` carry the same label in
@@ -54,7 +57,7 @@ const sha256 = (value: unknown) => createHash('sha256').update(JSON.stringify(va
 describe('US-35 AC13 — the published connector text is pinned, and changes only on purpose', () => {
   it.each([
     ['INSTRUCTIONS', INSTRUCTIONS, '0c3ae0d98005027a72dfdb0e2b8816ff02387b042133d5308d1503883a48583c'],
-    ['MCP_TOOLS', MCP_TOOLS, '408651b3438af133b1b1420f7e5f189de26380795af7a6010d7a2dd400090801'],
+    ['MCP_TOOLS', MCP_TOOLS, 'b36aa9b5a6304b5d9e1cdfe8f2c0e1d4f6147e6281cfa26c7479626f5ad2de9f'],
     ['MCP_PROMPTS', MCP_PROMPTS, 'a159ee16a3ce5fefc23ed8f90178a852551350795731fabd30ca7a5f6267c140'],
     ['SERVER_INFO', SERVER_INFO, 'ce1110c13b5b005a4f14f0068138039eecd7fddc888032f08479060ad2da400f'],
   ] as const)('%s hashes to its pinned value (re-taken 2026-12-04, US-02 AC16)', (_name, value, pinned) => {
@@ -70,6 +73,6 @@ describe('US-32 AC50 — the tools/list answer itself is pinned', () => {
       instructions: INSTRUCTIONS,
       callTool: async () => ({ errorMessage: 'not called' }),
     })) as { result: { tools: unknown } };
-    expect(sha256(answer.result.tools)).toBe('b22c1b69512eeb7f7bc483a305689da6dd9218f553ed4f44e28ac3de02835969');
+    expect(sha256(answer.result.tools)).toBe('c98ca1eb06f535e6d9bc18c1767927535d805e4ee5cb41e02cc9bfb11f26edbe');
   });
 });

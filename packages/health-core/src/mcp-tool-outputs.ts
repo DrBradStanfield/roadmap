@@ -47,6 +47,7 @@ export const readRecordOutput = z.looseObject({
   supplements: ROWS,
   supplementHistory: ROWS,
   screenings: LOOSE,
+  screeningHistory: ROWS,
   labValues: VALUE_ROWS,
   documents: ROWS,
   folder: folderNudgeOutput.optional(),

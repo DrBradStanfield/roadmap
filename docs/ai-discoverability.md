@@ -45,6 +45,8 @@ change below. The original plan and its reasoning:
   The pins in `app/lib/mcp-freeze.test.ts` now guard the open Claude directory review.
   file_results says to send a limit's bound with `comparator` (it said not to file
   one); its privacy wording is unchanged.
+- Hosted MCP tool text re-taken 2026-12-10 (US-77 AC13): `read_record` names
+  `screeningHistory`, the past screening tests, with its row shape; no tool writes it.
 - `/pages/start` and `/pages/health` are hidden (page metafield `seo.hidden`=1):
   noindex and out of the sitemap. `/pages/health-plan` is still indexable.
 - Google Search Console: all three sites verified by DNS record (potassiumfiber.com
