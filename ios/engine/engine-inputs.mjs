@@ -2,7 +2,7 @@
 // allow-list. build-engine.mjs (every build and release) fails on a health-core input outside it or on an
 // EXCLUDED part of the full plan; record-bundle-guard.test.ts checks the list is exact (a file the bundle no
 // longer reads must leave it too), the text check and a control. Its first part is the record plan's own
-// allow-list (health-core record-plan-bundle.test.ts ALLOWED, the same 57 files, so record-bundle-guard.test.ts
+// allow-list (health-core record-plan-bundle.test.ts ALLOWED, the same 58 files, so record-bundle-guard.test.ts
 // checks the two agree); the rest is what the iPhone's other doors need, grouped by why.
 
 const HEALTH_CORE = 'packages/health-core/src/';

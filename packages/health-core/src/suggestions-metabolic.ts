@@ -10,7 +10,7 @@ import { weightCascade, type WeightStep } from './medication-cascades';
 import { GLP1_INCREASE_TEXT, GLP1_SWITCH_TEXT, HBA1C_DIABETES_REASON, HBA1C_PREDIABETES_REASON, bpStage1Goal,
   doseCardText, glp1CardText, metforminText, sglt2iText, weightIntroText } from './card-wording';
 import {
-  HBA1C_THRESHOLDS, LDL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS, NON_HDL_THRESHOLDS, BP_THRESHOLDS, APOB_RISK_ENHANCING, isWaistToHeightElevated,
+  HBA1C_THRESHOLDS, LDL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS, NON_HDL_THRESHOLDS, APOB_RISK_ENHANCING, isWaistToHeightElevated,
 } from './units';
 import { isBmiElevated, joinWithAnd, medicinesShown, type SuggestionContext } from './suggestions-context';
 import { lipidMarkerFor, type LipidMarker } from './suggestions-lipids';
