@@ -8,7 +8,8 @@ import { computePlan } from '../../../packages/health-core/src/plan';
 import { redactRecord } from '../../../packages/health-core/src/mcp-read-tools';
 import { currentValueRows } from '../../../packages/health-core/src/blood-tests';
 import { myData } from '../../../ios/engine/my-data';
-import { gradeContextOf, metricHistory, planOf } from '../../../ios/engine/my-data-forms';
+import { metricHistory } from '../../../ios/engine/my-data-forms';
+import { gradingOf, rowGradeContext } from '../../../packages/health-core/src/row-grade';
 import { valueView } from '../storage/store-value-saves';
 import { pressureRow } from './MyDataRows';
 
@@ -36,13 +37,15 @@ describe('a duplicate slot is one reading everywhere (US-07 AC30)', () => {
     expect(plan.inputs).toMatchObject({ systolicBp: 150, diastolicBp: 95 });
     expect(plan.currentRows.filter((r) => r.metricType.endsWith('_bp')).map((r) => r.id).sort()).toEqual(['b-dia', 'b-sys']);
 
-    const graded = gradeContextOf(file, NOW, planOf(file, NOW, {})?.plan ?? null);
+    // The web grades its row in the full plan's context, as HealthTool builds it.
+    const graded = rowGradeContext(gradingOf(file.profile, new Date(NOW)), plan.results);
     const web = pressureRow(currentValueRows(file).map(valueView) as ApiMeasurement[], { ...graded, unitOf: () => 'si' });
     expect(web).toMatchObject({ day: '2026-10-02', latest: '150/95' });
 
     const phone = myData(file, NOW).vitals.find((r) => r.metric === 'blood_pressure')!;
     expect(phone.latest).toMatchObject({ value: '150/95', day: '2026-10-02' });
-    expect(phone.status).toBe(web.status);
+    // The iPhone's record rows carry no grade (US-77).
+    expect('status' in phone).toBe(false);
 
     const page = metricHistory(file, 'blood_pressure', NOW).rows.filter((r) => r.status === 'active');
     expect(page.map((r) => [r.value, r.current])).toEqual([['150/95', true]]);

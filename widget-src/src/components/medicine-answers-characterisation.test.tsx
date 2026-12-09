@@ -29,7 +29,7 @@ import { MEDICATION_TEXT } from '@roadmap/health-core/medication-form';
 import { ROADMAP_FILE_NAME } from '../../../packages/health-core/src/adapter';
 import type { RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
 import { readView } from '../../../ios/engine/my-data';
-import { applyFormEdit, formsOf, planOf } from '../../../ios/engine/my-data-forms';
+import { applyFormEdit, formsOf } from '../../../ios/engine/my-data-forms';
 import { RoadmapStore } from '../storage/roadmap-store';
 import { InputPanel } from './InputPanel';
 import type { FormSlots, Placement } from './MyHealth';
@@ -123,22 +123,22 @@ function webAnswers(web: Web): Record<string, Answer> {
   return out;
 }
 
-/** (A) in the engine: every medicine question's every pickable option but the recorded one, through applyFormEdit. */
+/** (A) in the engine: every choice the iPhone's record medicine form offers but the recorded one, through applyFormEdit
+ *  and health-core's record write (US-77). It runs no cascade; its writes are the medicine rows the answer changed. */
 function engineAnswers(file: RoadmapFile): Record<string, Answer> {
   const view = readView(JSON.stringify(file), NOW, 'test-device');
-  const forms = formsOf(view, NOW, {}, planOf(view, NOW, {}));
+  const forms = formsOf(view, NOW);
   const out: Record<string, Answer> = {};
+  const rowText = (m: RoadmapFile['medications'][number]) => write(m.medicationKey, m.drugName, m.doseValue ?? null, m.doseUnit ?? null);
+  const before = new Set(view.medications.map(rowText));
   for (const field of forms.medications.flatMap((s) => s.groups.flatMap((g) => g.fields))) {
     if (field.kind !== 'choice') continue;
     for (const option of field.options) {
       if (option.disabled || option.value === field.value) continue;
-      calls.length = 0;
-      const writes: string[] = [];
-      const outcome = applyFormEdit(view, { kind: 'medicationField', field: field.key, value: option.value }, NOW, (next, save) => {
-        writes.push(write(save.medicationKey, save.drugName, save.doseValue, save.doseUnit));
-        return { ok: true, file: next };
-      });
-      out[`${field.key}=${option.value}`] = outcome.ok ? { cascade: calls[0]?.cascade ?? null, writes } : { cascade: null, writes: [`refused: ${outcome.reason}`] };
+      const outcome = applyFormEdit(view, { kind: 'medicationField', field: field.key, value: option.value }, NOW);
+      out[`${field.key}=${option.value}`] = outcome.ok
+        ? { cascade: null, writes: outcome.file.medications.map(rowText).filter((w) => !before.has(w)) }
+        : { cascade: null, writes: [`refused: ${outcome.reason}`] };
     }
   }
   return out;

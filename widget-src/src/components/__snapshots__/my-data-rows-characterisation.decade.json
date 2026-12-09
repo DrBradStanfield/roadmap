@@ -210,7 +210,7 @@
  "engine": {
   "weight": {
    "label": "Weight",
-   "target": "Target 78.0",
+   "target": null,
    "day": "2026-11-16",
    "latest": "78.0",
    "previous": "79.2",
@@ -221,12 +221,12 @@
     81.5,
     79.2
    ],
-   "status": "ok",
+   "status": null,
    "note": null
   },
   "waist": {
    "label": "Waist",
-   "target": "Target <90",
+   "target": null,
    "day": "2026-11-07",
    "latest": "93",
    "previous": "95",
@@ -235,12 +235,12 @@
     95,
     93
    ],
-   "status": "warn",
+   "status": null,
    "note": null
   },
   "blood_pressure": {
    "label": "Blood pressure",
-   "target": "Target <120/80",
+   "target": null,
    "day": "2026-11-10",
    "latest": "131/84",
    "previous": "127/80",
@@ -249,12 +249,12 @@
     127,
     131
    ],
-   "status": "bad",
+   "status": null,
    "note": null
   },
   "hba1c": {
    "label": "HbA1c",
-   "target": "Normal <39",
+   "target": null,
    "day": "2026-08-14",
    "latest": "39",
    "previous": "36",
@@ -268,12 +268,12 @@
     36,
     39
    ],
-   "status": "warn",
+   "status": null,
    "note": null
   },
   "creatinine": {
    "label": "Creatinine",
-   "target": "Normal 60–110 µmol/L",
+   "target": null,
    "day": null,
    "latest": null,
    "previous": null,
@@ -284,7 +284,7 @@
   },
   "apob": {
    "label": "ApoB",
-   "target": "Optimal <0.50 g/L",
+   "target": null,
    "day": null,
    "latest": null,
    "previous": null,
@@ -295,7 +295,7 @@
   },
   "ldl": {
    "label": "LDL cholesterol",
-   "target": "Optimal <1.4",
+   "target": null,
    "day": "2026-11-05",
    "latest": "< 1.5",
    "previous": "2.3",
@@ -310,11 +310,11 @@
     2.3
    ],
    "status": null,
-   "note": "Printed as a limit, so the plan cannot grade it against its cutoff."
+   "note": null
   },
   "total_cholesterol": {
    "label": "Total cholesterol",
-   "target": "Optimal <3.5 mmol/L",
+   "target": null,
    "day": null,
    "latest": null,
    "previous": null,
@@ -325,7 +325,7 @@
   },
   "hdl": {
    "label": "HDL cholesterol",
-   "target": "Optimal >1.0 mmol/L",
+   "target": null,
    "day": null,
    "latest": null,
    "previous": null,
@@ -336,7 +336,7 @@
   },
   "triglycerides": {
    "label": "Triglycerides",
-   "target": "Normal <1.7 mmol/L",
+   "target": null,
    "day": null,
    "latest": null,
    "previous": null,
@@ -347,7 +347,7 @@
   },
   "lpa": {
    "label": "Lp(a)",
-   "target": "Normal <75 nmol/L",
+   "target": null,
    "day": null,
    "latest": null,
    "previous": null,

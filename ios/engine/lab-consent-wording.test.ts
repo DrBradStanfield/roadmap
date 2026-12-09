@@ -11,8 +11,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const swift = readFileSync(join(__dirname, '../HealthRoadmap/Chat/AIConsent.swift'), 'utf8');
-const keptWhere = swift.slice(swift.indexOf('private var keptWhere'), swift.indexOf('private func agree'));
-const labLine = /case \.labUpload: "([^"]*)"/.exec(keptWhere)?.[1] ?? '';
+// The lab-upload screen's own sentences sit in the view's lab branch (the chat screen's words are AIConsent.chatSharing).
+const labBranch = swift.slice(swift.indexOf('} else {'), swift.indexOf('Button(action: agree)'));
+const labLine = /Text\("(The values you confirm[^"]*)"\)/.exec(labBranch)?.[1] ?? '';
 
 describe('US-52 AC13e: the lab-upload consent says where the report is kept', () => {
   it('finds the lab-upload line', () => {

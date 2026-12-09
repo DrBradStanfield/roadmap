@@ -1,176 +1,440 @@
 {
- "differ": {},
- "introDiffer": {},
- "answers": {
+ "differ": {
+  "bempedoic_acid=bempedoic_acid": {
+   "web": null,
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "bempedoic_acid=bempedoic_acid 180mg"
+    ]
+   }
+  },
+  "bempedoic_acid=bempedoic_acid_ezetimibe": {
+   "web": null,
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "bempedoic_acid=bempedoic_acid_ezetimibe 180mg"
+    ]
+   }
+  },
+  "bempedoic_acid=none": {
+   "web": null,
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "bempedoic_acid=none"
+    ]
+   }
+  },
+  "bempedoic_acid=not_tolerated": {
+   "web": null,
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "bempedoic_acid=not_tolerated"
+    ]
+   }
+  },
+  "ezetimibe=no": {
+   "web": null,
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "ezetimibe=no"
+    ]
+   }
+  },
+  "ezetimibe=not_tolerated": {
+   "web": null,
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "ezetimibe=not_tolerated"
+    ]
+   }
+  },
+  "ezetimibe=yes": {
+   "web": null,
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "ezetimibe=ezetimibe 10mg"
+    ]
+   }
+  },
   "glp1=dulaglutide": {
-   "cascade": false,
-   "writes": [
-    "glp1=dulaglutide 0.75mg"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "glp1=dulaglutide 0.75mg"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "glp1=dulaglutide 0.75mg"
+    ]
+   }
   },
   "glp1=no": {
-   "cascade": false,
-   "writes": [
-    "glp1=no"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "glp1=no"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "glp1=no"
+    ]
+   }
   },
   "glp1=not_tolerated": {
-   "cascade": false,
-   "writes": [
-    "glp1=not_tolerated"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "glp1=not_tolerated"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "glp1=not_tolerated"
+    ]
+   }
   },
   "glp1=other": {
-   "cascade": false,
-   "writes": [
-    "glp1=other"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "glp1=other"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "glp1=other"
+    ]
+   }
   },
   "glp1=semaglutide_injection": {
-   "cascade": false,
-   "writes": [
-    "glp1=semaglutide_injection 0.25mg"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "glp1=semaglutide_injection 0.25mg"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "glp1=semaglutide_injection 0.25mg"
+    ]
+   }
   },
   "glp1=semaglutide_oral": {
-   "cascade": false,
-   "writes": [
-    "glp1=semaglutide_oral 3mg"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "glp1=semaglutide_oral 3mg"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "glp1=semaglutide_oral 3mg"
+    ]
+   }
   },
   "glp1=tirzepatide": {
-   "cascade": false,
-   "writes": [
-    "glp1=tirzepatide 2.5mg"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "glp1=tirzepatide 2.5mg"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "glp1=tirzepatide 2.5mg"
+    ]
+   }
   },
   "metformin=ir_1000": {
-   "cascade": false,
-   "writes": [
-    "metformin=ir_1000"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "metformin=ir_1000"
+    ]
+   },
+   "engine": null
   },
   "metformin=ir_1500": {
-   "cascade": false,
-   "writes": [
-    "metformin=ir_1500"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "metformin=ir_1500"
+    ]
+   },
+   "engine": null
   },
   "metformin=ir_2000": {
-   "cascade": false,
-   "writes": [
-    "metformin=ir_2000"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "metformin=ir_2000"
+    ]
+   },
+   "engine": null
   },
   "metformin=ir_500": {
-   "cascade": false,
-   "writes": [
-    "metformin=ir_500"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "metformin=ir_500"
+    ]
+   },
+   "engine": null
   },
   "metformin=no": {
-   "cascade": false,
-   "writes": [
-    "metformin=no"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "metformin=no"
+    ]
+   },
+   "engine": null
   },
   "metformin=not_tolerated": {
-   "cascade": false,
-   "writes": [
-    "metformin=not_tolerated"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "metformin=not_tolerated"
+    ]
+   },
+   "engine": null
   },
   "metformin=xr_1000": {
-   "cascade": false,
-   "writes": [
-    "metformin=xr_1000"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "metformin=xr_1000"
+    ]
+   },
+   "engine": null
   },
   "metformin=xr_1500": {
-   "cascade": false,
-   "writes": [
-    "metformin=xr_1500"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "metformin=xr_1500"
+    ]
+   },
+   "engine": null
   },
   "metformin=xr_2000": {
-   "cascade": false,
-   "writes": [
-    "metformin=xr_2000"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "metformin=xr_2000"
+    ]
+   },
+   "engine": null
   },
   "metformin=xr_500": {
-   "cascade": false,
-   "writes": [
-    "metformin=xr_500"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "metformin=xr_500"
+    ]
+   },
+   "engine": null
+  },
+  "pcsk9i=no": {
+   "web": null,
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "pcsk9i=no"
+    ]
+   }
+  },
+  "pcsk9i=not_tolerated": {
+   "web": null,
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "pcsk9i=not_tolerated"
+    ]
+   }
+  },
+  "pcsk9i=yes": {
+   "web": null,
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "pcsk9i=yes"
+    ]
+   }
   },
   "sglt2i=canagliflozin": {
-   "cascade": false,
-   "writes": [
-    "sglt2i=canagliflozin 100mg"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "sglt2i=canagliflozin 100mg"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "sglt2i=canagliflozin 100mg"
+    ]
+   }
   },
   "sglt2i=dapagliflozin": {
-   "cascade": false,
-   "writes": [
-    "sglt2i=dapagliflozin 5mg"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "sglt2i=dapagliflozin 5mg"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "sglt2i=dapagliflozin 5mg"
+    ]
+   }
   },
   "sglt2i=empagliflozin": {
-   "cascade": false,
-   "writes": [
-    "sglt2i=empagliflozin 10mg"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "sglt2i=empagliflozin 10mg"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "sglt2i=empagliflozin 10mg"
+    ]
+   }
   },
   "sglt2i=no": {
-   "cascade": false,
-   "writes": [
-    "sglt2i=no"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "sglt2i=no"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "sglt2i=no"
+    ]
+   }
   },
   "sglt2i=not_tolerated": {
-   "cascade": false,
-   "writes": [
-    "sglt2i=not_tolerated"
-   ]
+   "web": {
+    "cascade": false,
+    "writes": [
+     "sglt2i=not_tolerated"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "sglt2i=not_tolerated"
+    ]
+   }
   },
   "statin=atorvastatin": {
-   "cascade": true,
-   "writes": [
-    "statin=atorvastatin 10mg"
-   ]
+   "web": {
+    "cascade": true,
+    "writes": [
+     "statin=atorvastatin 10mg"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "statin=atorvastatin 10mg"
+    ]
+   }
   },
   "statin=not_tolerated": {
-   "cascade": true,
-   "writes": [
-    "statin=not_tolerated"
-   ]
+   "web": {
+    "cascade": true,
+    "writes": [
+     "statin=not_tolerated"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "statin=not_tolerated"
+    ]
+   }
   },
   "statin=pitavastatin": {
-   "cascade": true,
-   "writes": [
-    "statin=pitavastatin 1mg"
-   ]
+   "web": {
+    "cascade": true,
+    "writes": [
+     "statin=pitavastatin 1mg"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "statin=pitavastatin 1mg"
+    ]
+   }
   },
   "statin=pravastatin": {
-   "cascade": true,
-   "writes": [
-    "statin=pravastatin 20mg"
-   ]
+   "web": {
+    "cascade": true,
+    "writes": [
+     "statin=pravastatin 20mg"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "statin=pravastatin 20mg"
+    ]
+   }
   },
   "statin=rosuvastatin": {
-   "cascade": true,
-   "writes": [
-    "statin=rosuvastatin 5mg"
-   ]
+   "web": {
+    "cascade": true,
+    "writes": [
+     "statin=rosuvastatin 5mg"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "statin=rosuvastatin 5mg"
+    ]
+   }
   },
   "statin=simvastatin": {
-   "cascade": true,
-   "writes": [
-    "statin=simvastatin 10mg"
-   ]
+   "web": {
+    "cascade": true,
+    "writes": [
+     "statin=simvastatin 10mg"
+    ]
+   },
+   "engine": {
+    "cascade": null,
+    "writes": [
+     "statin=simvastatin 10mg"
+    ]
+   }
   }
  },
+ "introDiffer": {},
+ "answers": {},
  "intros": {
   "lipid-medications": "Your non-HDL cholesterol is 5.1 mmol/L. Guidelines set goals by heart risk. Dr Brad aims for below 1.6 mmol/L, lower than guideline goals. In addition to a great diet, cholesterol-lowering medications can be added in steps, each one to discuss with your doctor.",
   "weight-medications": "Are you currently taking any weight or diabetes medications? Recording these helps track your health over time. Discuss any you take with your doctor."
