@@ -2,6 +2,8 @@
 // pinned so CI, which runs in UTC, reads the same `today` (a forks child picks the zone up; see vitest.config.ts).
 process.env.TZ = 'Pacific/Auckland';
 
+import { RECORD_LOW_SALT_EVIDENCE, recordLipidDietCard, recordLowSaltCard } from './suggestions-lifestyle-always';
+import { SCOPE_AND_LIFESTYLE_EVIDENCE } from './evidence-general';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GOLDEN_NOW } from './blood-table.fixtures';
@@ -10,15 +12,32 @@ import { getEgfrStatus } from './calc-grades';
 import { getProteinKidneyStatus } from './kidney';
 import { computePlan, planPayload, type Plan } from './plan';
 import { computeRecordPlan, type RecordPlan } from './record-plan';
-import { baseRecord, recordGoldenRecords, recordGrid, withDocumentFields, addLabEgfr } from './record-plan.fixtures';
+import { RECORD_SCREENING_VIEWS } from './record-screening';
+import { baseRecord, recordGoldenRecords, recordGrid, withDocumentFields, addCreatinine, addLabEgfr } from './record-plan.fixtures';
 import type { RoadmapFile } from './roadmap-file';
 import type { Suggestion } from './types';
+import { RECORD_ALCOHOL_EVIDENCE, RECORD_SLEEP_FITNESS_EVIDENCE, recordAlcoholCards, recordFitnessCards, recordSleepCards } from './suggestions-lifestyle-always';
+import { attachEvidence } from './suggestions-context';
+import type { UnitSystem } from './units';
 
 const GOLDEN = `${__dirname}/record-plan.golden.json`;
 
-/** The full plan's cards the record plan keeps, by id. */
-const KEPT = (id: string) => ['adults-only', 'measure-waist', 'measure-bp', 'protein-target', 'fiber', 'exercise', 'sleep'].includes(id)
+/** The full plan's cards the record plan keeps, by id; it shows its own sleep and fitness cards in place of
+ *  'exercise' and 'sleep'. */
+const KEPT = (id: string) => ['adults-only', 'measure-waist', 'measure-bp', 'protein-target', 'fiber', 'high-potassium', 'exercise', 'sleep'].includes(id)
   || id.startsWith('supplement-') || id.startsWith('skin-');
+const RECORD_FITNESS = ['exercise-cardio', 'exercise-strength', 'exercise-movement'];
+const RECORD_SLEEP = ['sleep-schedule', 'sleep-cool-room', 'sleep-dark-room', 'sleep-light-evening'];
+const RECORD_OWN = [...RECORD_FITNESS, ...RECORD_SLEEP, 'reduce-alcohol', 'low-salt', 'lipid-diet'];
+
+/** The record's own cards for the full plan's one exercise and one sleep card. */
+const recordSwap = (s: Suggestion, unitSystem: UnitSystem): Suggestion[] =>
+  s.id === 'exercise' ? attachEvidence(recordFitnessCards(), RECORD_SLEEP_FITNESS_EVIDENCE)
+    : s.id === 'sleep' ? attachEvidence(recordSleepCards(unitSystem), RECORD_SLEEP_FITNESS_EVIDENCE) : [s];
+/** The protein card without its words, which the record plan writes its own way (same grams, same kidney step). */
+const proteinWordsOut = (plan: RecordPlan | null) => plan && {
+  ...plan, suggestions: plan.suggestions.map((s) => (s.id === 'protein-target' ? { ...s, title: undefined, description: undefined } : s)),
+};
 
 const migrate = (raw: unknown) => migrateFile(raw, { deviceId: 'golden', now: GOLDEN_NOW.toISOString() });
 
@@ -36,6 +55,21 @@ function fullPlan(file: RoadmapFile, now = GOLDEN_NOW, overrides?: Parameters<ty
   }
 }
 
+/** The record plan's own alcohol card (Brad 2026-12-09): right after fiber, for every adult but one who does not drink. */
+function withRecordAlcohol(cards: Suggestion[], alcohol: string | undefined): Suggestion[] {
+  const at = cards.findIndex((s) => s.id === 'fiber');
+  if (at < 0) return cards;
+  // Low salt before fiber and the lipid diet after it (after the full plan's own potassium card, where it shows), every
+  // adult, as the record plan places them (Brad 2026-12-09, 2026-12-10).
+  const after = cards[at + 1]?.id === 'high-potassium' ? at + 2 : at + 1;
+  return [...cards.slice(0, at), ...attachEvidence([recordLowSaltCard()], RECORD_LOW_SALT_EVIDENCE), ...cards.slice(at, after),
+    ...attachEvidence([recordLipidDietCard()], SCOPE_AND_LIFESTYLE_EVIDENCE),
+    ...attachEvidence(recordAlcoholCards(alcohol), RECORD_ALCOHOL_EVIDENCE), ...cards.slice(after)];
+}
+/** The record plan without its screening cards, which follow a named authority's table, not the full plan's
+ *  (record-screening.test.ts). Everything else must equal the full plan. */
+const withoutScreening = (plan: RecordPlan | null) => plan && { ...plan, suggestions: plan.suggestions.filter((s) => s.category !== 'screening') };
+
 /** What the record plan must equal in the full plan: its kept cards in order, its numbers, rows and dates. */
 function fullCounterpart(plan: Plan): RecordPlan {
   const { heightCm, idealBodyWeight, proteinTarget, bmi, waistToHeightRatio, age, knownMinor } = plan.results;
@@ -46,7 +80,11 @@ function fullCounterpart(plan: Plan): RecordPlan {
     generatedAt: plan.generatedAt, today: plan.today, unitSystem: plan.unitSystem, currentRows: plan.currentRows, labs: plan.labs,
     excluded: plan.excluded, ...(plan.pressureOrder ? { pressureOrder: true } : {}),
     measures: measures as RecordPlan['measures'],
-    suggestions: plan.results.suggestions.filter((s: Suggestion) => KEPT(s.id)),
+    suggestions: withRecordAlcohol(plan.results.suggestions.filter((s: Suggestion) => KEPT(s.id)), plan.inputs.alcohol)
+      .flatMap((s) => recordSwap(s, plan.unitSystem))
+      // The record's blood pressure prompt has no goal sentence (Brad 2026-12-10).
+      .map((s) => (s.id === 'measure-bp' ? { ...s, description: s.description.replace(' Dr Brad aims for below 120/80 (130/80 if you\'re frail).', '') } : s)),
+    screeningViews: RECORD_SCREENING_VIEWS,
   };
 }
 
@@ -65,10 +103,25 @@ describe('US-77 AC3: the record plan\'s goldens', () => {
     expect(JSON.parse(JSON.stringify(computeRecordPlan(migrate(raw), GOLDEN_NOW)))).toEqual(golden[name]);
   });
 
-  it('shows no screening or medicine card: screening is not composed yet', () => {
+  it('low salt, fiber, the lipid diet, then alcohol, for every adult whatever the values; a "does not drink" answer leaves alcohol out', () => {
+    for (const [name, file] of [...MIGRATED, ...GRID]) {
+      const ids = computeRecordPlan(file, GOLDEN_NOW)?.suggestions.map((s) => s.id) ?? [];
+      if (!ids.includes('fiber')) continue;
+      const none = file.profile.alcohol === 'none';
+      const after = ids.indexOf('lipid-diet');
+      expect(ids.slice(ids.indexOf('fiber') - 1, after + 1).filter((id) => id !== 'high-potassium'), name).toEqual(['low-salt', 'fiber', 'lipid-diet']);
+      expect(ids[after + 1] === 'reduce-alcohol', name).toBe(!none);
+    }
+    const sober = baseRecord({ alcohol: 'none' });
+    expect(computeRecordPlan(sober, GOLDEN_NOW)?.suggestions.map((s) => s.id)).not.toContain('reduce-alcohol');
+    const card = computeRecordPlan(baseRecord(), GOLDEN_NOW)?.suggestions.find((s) => s.id === 'reduce-alcohol');
+    expect(card?.description).not.toMatch(/triglycer|weight|blood pressure/i);
+  });
+
+  it('shows no medicine card, and no card but a kept one, the record alcohol card or a record screening card', () => {
     for (const raw of Object.values(records)) {
       const plan = computeRecordPlan(migrate(raw), GOLDEN_NOW);
-      expect(plan?.suggestions.filter((s) => s.category === 'screening' || s.category === 'medication' || !KEPT(s.id)) ?? []).toEqual([]);
+      expect(plan?.suggestions.filter((s) => s.category === 'medication' || (s.category !== 'screening' && !(KEPT(s.id) || RECORD_OWN.includes(s.id)))) ?? []).toEqual([]);
     }
   });
 
@@ -88,29 +141,103 @@ describe('US-77 AC3: every kept card and number equals the full plan\'s', () => 
   it.each(cases)('%s', (_name, file) => {
     const full = fullPlan(file);
     const record = computeRecordPlan(file, GOLDEN_NOW);
-    expect(record).toEqual(full && fullCounterpart(full));
+    expect(proteinWordsOut(withoutScreening(record))).toEqual(full && proteinWordsOut(fullCounterpart(full)));
   });
 
   it('with per-field units, the protein card names the weight in the unit chosen for weight', () => {
     const file = addLabEgfr(baseRecord(), 50);
     const overrides = { weight: 'conventional' as const };
     const record = computeRecordPlan(file, GOLDEN_NOW, overrides);
-    expect(record).toEqual(fullCounterpart(fullPlan(file, GOLDEN_NOW, overrides)!));
+    expect(proteinWordsOut(withoutScreening(record))).toEqual(proteinWordsOut(fullCounterpart(fullPlan(file, GOLDEN_NOW, overrides)!)));
     expect(record?.suggestions.find((s) => s.id === 'protein-target')?.description).toMatch(/lb/);
   });
 
-  it('the grid reaches each protein text and both targets (so the equality above is not vacuous)', () => {
+  it('the grid reaches each protein text (so the equality above is not vacuous)', () => {
     const protein = GRID.map(([, file]) => computeRecordPlan(file, GOLDEN_NOW)?.suggestions.find((s) => s.id === 'protein-target')?.description ?? '');
-    expect(protein.some((d) => d.startsWith('Dr Brad suggests'))).toBe(true);
-    expect(protein.some((d) => d.includes('Dr Brad\'s plan suggests'))).toBe(true);
-    expect(protein.some((d) => d.includes('Dr Brad lowers his target to'))).toBe(true);
+    expect(protein.some((d) => d.startsWith('About 1.2 g of protein per kg'))).toBe(true);
+    expect(protein.some((d) => d.includes('protein needs are often lower'))).toBe(true);
+    expect(protein.some((d) => d.startsWith('A lower amount for'))).toBe(true);
   });
 
-  it('an exact eGFR of 50 reads the kidney caution; a lab limit of > 45 reads the standard text', () => {
-    const text = (file: RoadmapFile) => computeRecordPlan(file, GOLDEN_NOW)?.suggestions.find((s) => s.id === 'protein-target')?.description;
-    expect(text(addLabEgfr(baseRecord(), 50))).toMatch(/^If you have chronic kidney disease, kidney guidelines suggest less protein\. Dr Brad's plan suggests/);
-    expect(text(addLabEgfr(baseRecord(), 45, '>'))).toMatch(/^Dr Brad suggests/);
-    expect(text(addLabEgfr(baseRecord(), 40))).toMatch(/Dr Brad lowers his target to/);
+  it('the record protein card per kidney band: same grams as the full plan, its own words; the full plan\'s words stay', () => {
+    const card = (file: RoadmapFile) => computeRecordPlan(file, GOLDEN_NOW)?.suggestions.find((s) => s.id === 'protein-target');
+    const fullCard = (file: RoadmapFile) => fullPlan(file)?.results.suggestions.find((s) => s.id === 'protein-target');
+    const cases: Array<[RoadmapFile, RegExp, RegExp]> = [
+      [baseRecord(), /^About 1\.2 g of protein per kg of ideal body weight a day supports muscle\. For an ideal body weight of [\d.]+ ?kg, that is about (\d+)g a day\.$/, /^Dr Brad suggests/],
+      [addLabEgfr(baseRecord(), 45, '>'), /^About 1\.2 g of protein per kg of ideal body weight a day supports muscle\. For an ideal body weight of [\d.]+ ?kg, that is about (\d+)g a day\.$/, /^Dr Brad suggests/],
+      [addLabEgfr(baseRecord(), 50), /^About (\d+)g of protein a day \(based on [\d.]+ ?kg\)\. With lower kidney function, protein needs are often lower\. Ask your doctor what amount is right for you\.$/, /Dr Brad's plan suggests/],
+      [addLabEgfr(baseRecord(), 40), /^A lower amount for [\d.]+ ?kg is about (\d+)g of protein a day\. With lower kidney function, guidelines often suggest less protein\. Ask your doctor what amount is right for you\.$/, /Dr Brad lowers his target to/],
+    ];
+    for (const [file, recordText, fullText] of cases) {
+      const record = card(file)!;
+      const full = fullCard(file)!;
+      const grams = Number(record.description.match(recordText)?.[1]);
+      expect(record.title).toBe(`Daily protein: ${grams}g`);
+      expect(full.title).toBe(`Daily protein target: ${grams}g`);
+      expect(full.description).toMatch(fullText);
+      expect(`${record.title} ${record.description}`).not.toMatch(/Dr Brad|target|reference/);
+    }
+    // The grams step down below 45 only: 1.0 g/kg there, 1.2 g/kg at 45 to 59 and above.
+    const grams = (file: RoadmapFile) => Number(card(file)!.title.match(/(\d+)g$/)?.[1]);
+    expect(grams(addLabEgfr(baseRecord(), 50))).toBe(grams(baseRecord()));
+    expect(grams(addLabEgfr(baseRecord(), 40))).toBeLessThan(grams(baseRecord()));
+  });
+
+  it('every adult gets the same sleep and fitness cards, in order, whatever the values; the room temperature follows the units', () => {
+    let adults = 0;
+    for (const [name, file] of [...MIGRATED, ...GRID]) {
+      const plan = computeRecordPlan(file, GOLDEN_NOW);
+      if (!plan || plan.measures.knownMinor) continue;
+      adults++;
+      const own = plan.suggestions.filter((s) => s.category === 'sleep' || s.category === 'exercise');
+      expect(own.map((s) => s.id), name).toEqual([...RECORD_FITNESS, ...RECORD_SLEEP]);
+      expect(own, name).toEqual(attachEvidence([...recordFitnessCards(), ...recordSleepCards(plan.unitSystem)], RECORD_SLEEP_FITNESS_EVIDENCE));
+      const cool = own.find((s) => s.id === 'sleep-cool-room')!.description;
+      expect(cool, name).toMatch(plan.unitSystem === 'conventional' ? /64 to 68 °F/ : /18 to 20 °C/);
+    }
+    expect(adults).toBeGreaterThan(10);
+    const us = computeRecordPlan(baseRecord({ unitSystem: 'conventional' }), GOLDEN_NOW)!;
+    expect(us.suggestions.find((s) => s.id === 'sleep-cool-room')?.description).toBe('Keep your bedroom cool, around 64 to 68 °F.');
+    const si = computeRecordPlan(baseRecord(), GOLDEN_NOW)!;
+    expect(si.suggestions.find((s) => s.id === 'sleep-cool-room')?.description).toBe('Keep your bedroom cool, around 18 to 20 °C.');
+  });
+
+  // A safety withhold kept in the record (Brad 2026-12-10, pending his confirmation): potassium advice only with a
+  // current eGFR of 45 or more, exactly as the full plan gates it; unknown or outdated, withheld in both.
+  it.each([
+    ['lab eGFR 46', addLabEgfr(baseRecord(), 46), true],
+    ['lab eGFR 45', addLabEgfr(baseRecord(), 45), true],
+    ['lab eGFR 44', addLabEgfr(baseRecord(), 44), false],
+    ['eGFR unknown', baseRecord(), false],
+    // A newer creatinine outdates the lab's eGFR: both plans read the one worked out from it (104 here).
+    ['lab eGFR 40 outdated by a newer creatinine', addCreatinine(addLabEgfr(baseRecord(), 40), 70), true],
+    ['a creatinine alone, eGFR worked out below 45', addCreatinine(baseRecord(), 200), false],
+  ] as const)('the potassium card follows the full plan\'s gate: %s', (_name, file, shown) => {
+    const has = (ids: string[] | undefined) => ids?.includes('high-potassium');
+    expect(has(computeRecordPlan(file, GOLDEN_NOW)?.suggestions.map((s) => s.id))).toBe(shown);
+    expect(has(fullPlan(file)?.results.suggestions.map((s) => s.id))).toBe(shown);
+  });
+
+  it('the record low-salt reason drops only the eGFR clause; the full plan\'s stays', () => {
+    const full = SCOPE_AND_LIFESTYLE_EVIDENCE['low-salt'].reason;
+    const record = computeRecordPlan(baseRecord(), GOLDEN_NOW)?.suggestions.find((s) => s.id === 'low-salt')?.reason;
+    expect(full).toContain('unless your doctor agrees, and shows the suggestion only with a current eGFR of 45 or more.');
+    expect(record).toBe(full.replace(', and shows the suggestion only with a current eGFR of 45 or more.', '.'));
+    expect(record).not.toMatch(/eGFR/);
+  });
+
+  it('the record blood pressure prompt has no goal sentence; the full plan\'s keeps it', () => {
+    const file = { ...baseRecord(), measurements: baseRecord().measurements.filter((m) => m.metricType === 'weight') };
+    const record = computeRecordPlan(file, GOLDEN_NOW)?.suggestions.find((s) => s.id === 'measure-bp')?.description;
+    const full = fullPlan(file)?.results.suggestions.find((s) => s.id === 'measure-bp')?.description;
+    expect(full).toBe(`${record} Dr Brad aims for below 120/80 (130/80 if you're frail).`);
+    expect(record).toMatch(/then add your reading\.$/);
+  });
+
+  it('the full plan still shows its one exercise and one sleep card, and none of the record\'s', () => {
+    const ids = fullPlan(baseRecord())!.results.suggestions.map((s) => s.id);
+    expect(ids).toEqual(expect.arrayContaining(['exercise', 'sleep']));
+    expect(ids.filter((id) => RECORD_FITNESS.includes(id) || RECORD_SLEEP.includes(id))).toEqual([]);
   });
 
   it('never shows an eGFR it worked out: only a lab-printed one, as a plain lab row', () => {

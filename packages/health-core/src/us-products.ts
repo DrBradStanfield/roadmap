@@ -14,7 +14,7 @@ import type { HealthResults, Suggestion, UsProductCardId } from './types';
 import type { PlanCard, PlanSection } from './plan-sections';
 import { medicinesShown } from './suggestions-context';
 import { US_SUPPLEMENT_DESCRIPTIONS } from './suggestions-supplements';
-import { US_SUPPLEMENT_REFERENCES } from './evidence';
+import { US_SUPPLEMENT_REFERENCES } from './evidence-general';
 
 export type UsProduct = 'microvitamin_plus' | 'sleep';
 export type UsProductMedium = 'web' | 'ios';

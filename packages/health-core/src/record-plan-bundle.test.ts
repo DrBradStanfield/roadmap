@@ -18,12 +18,13 @@ const SRC = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(SRC, '../../..');
 const HC = 'packages/health-core/src/';
 
-/** Every health-core file the record plan's bundle may read, sorted. Five carry screening rules, here by import,
- *  not by use: mappings.ts re-exports screening-inputs.ts, which reads colonoscopy-schedule.ts and through it
- *  followup-due.ts and screening-rules.ts; validation.ts re-exports upsert-schemas.ts. derivePlanInputs runs
- *  screeningsToInputs over the record's answers and the record plan discards the result. Their result-driven
- *  strings stay in the bundle, so no text check can see them: the output tests hold that no screening or medicine
- *  card, and no id outside the kept set, ever shows (record-plan.test.ts). */
+/** Every health-core file the record plan's bundle may read, sorted. record-screening.ts builds the screening cards
+ *  from the screening table (screening-rules.ts), the month label (colonoscopy-schedule.ts) and the library's
+ *  screening pages (their sources and Dr Brad's view). Some screening files also come by import, not by use:
+ *  mappings.ts re-exports screening-inputs.ts, which reads colonoscopy-schedule.ts and through it followup-due.ts;
+ *  validation.ts re-exports upsert-schemas.ts. Their result-driven strings stay in the bundle, so no text check can
+ *  see them: the output tests hold that no card is driven by a result value and no medicine card, and no id outside
+ *  the kept and record screening sets, ever shows (record-plan.test.ts, record-screening.test.ts). */
 const ALLOWED = [
   'blood-tests.ts',
   'bulk-row-target.ts',
@@ -42,6 +43,9 @@ const ALLOWED = [
   'lab-extraction-units.ts',
   'lab-limits.ts',
   'lab-series.ts',
+  'library/screening-cancer.ts',
+  'library/screening-more.ts',
+  'library/types.ts',
   'mappings.ts',
   'measurement-history.ts',
   'merge-fields.ts',
@@ -57,6 +61,7 @@ const ALLOWED = [
   'recent-trend.ts',
   'record-edits.ts',
   'record-plan.ts',
+  'record-screening.ts',
   'record-time.ts',
   'reminder-rows.ts',
   'roadmap-file.ts',

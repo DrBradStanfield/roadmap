@@ -13,6 +13,14 @@ export function proteinText(kidney: 'standard' | 'reduced' | 'low', grams: numbe
   return `If you have chronic kidney disease, kidney guidelines suggest less protein. ${target} ${grams}g a day here, based on your ideal weight of ${weight}. Ask your doctor what amount is safe for your kidneys.`;
 }
 
+/** The record plan's protein card (draft, 9 Dec 2026): the same bands and grams as proteinText, without "Dr Brad
+ *  suggests" or "target". 'reduced' keeps the 1.2 g/kg grams; 'low' is the 1.0 g/kg step. */
+export function recordProteinText(kidney: 'standard' | 'reduced' | 'low', grams: number, weight: string): string {
+  if (kidney === 'standard') return `About 1.2 g of protein per kg of ideal body weight a day supports muscle. For an ideal body weight of ${weight}, that is about ${grams}g a day.`;
+  if (kidney === 'reduced') return `About ${grams}g of protein a day (based on ${weight}). With lower kidney function, protein needs are often lower. Ask your doctor what amount is right for you.`;
+  return `A lower amount for ${weight} is about ${grams}g of protein a day. With lower kidney function, guidelines often suggest less protein. Ask your doctor what amount is right for you.`;
+}
+
 // ---------------------------------------------------------------- Multivitamin (K4)
 
 export const MULTIVITAMIN_VIEW = 'Guidelines do not recommend a daily multivitamin for everyone. Taking one is Dr Brad\'s view.';

@@ -17,7 +17,7 @@ import { MEDICATION_KEYS } from './upsert-schemas';
 import { LPA_UNITS, UNIT_SYSTEMS } from './units';
 import { ALCOHOL_ANSWERS, isSex } from './profile-codes';
 import { isComparator } from './lab-limits';
-import { ROW_ARRAYS, type RoadmapFile, type RowArray } from './roadmap-file';
+import { ROW_ARRAYS, SCREENING_TEST_IDS, type RoadmapFile, type RowArray } from './roadmap-file';
 
 type Row = Record<string, unknown>;
 
@@ -55,6 +55,9 @@ const ROWS = {
   // Every field a reader renders: a number or an object in any of them reached React as a child.
   documents: (r: Row) => strings(r, ['title', 'type', 'date', 'fileRef', 'contentHash', 'mimeType', 'extractedText', 'addedAt', 'sourceFileName'])
     && opt(isObject)(r.metadata) && opt((v) => typeof v === 'boolean')(r.deleted),
+  // A screening this build does not know, or a date that is not YYYY-MM, would be drawn wrong.
+  screeningHistory: (r: Row) => (SCREENING_TEST_IDS as readonly unknown[]).includes(r.screening) && typeof r.method === 'string'
+    && typeof r.date === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.date) && strings(r, ['result', 'createdAt', 'status', 'correctsId']),
 } as const satisfies Record<RowArray, (r: Row) => boolean>;
 
 export type { RowArray } from './roadmap-file';

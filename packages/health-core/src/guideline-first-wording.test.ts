@@ -291,7 +291,7 @@ describe('US-07 AC27: colorectal order, skin, supplements, form', () => {
 
   it('F1, F3: form titles and step-up hints; the Ezetimibe question keeps its dose (a plain Yes records 10 mg)', () => {
     const T = MEDICATION_TEXT;
-    expect([T.lipidTitle, T.weightTitle, T.ezetimibeLabel]).toEqual(['Your cholesterol medications', 'Your weight & diabetes medications', 'On Ezetimibe 10mg?']);
+    expect([T.lipidTitle, T.weightTitle, T.ezetimibeLabel]).toEqual(['Your cholesterol medications', 'Your weight & blood sugar medications', 'On Ezetimibe 10mg?']);
     for (const hint of [T.statinEscalationHint.increase('LDL-c'), T.statinEscalationHint.switch('ApoB'), T.glp1EscalationHint.increase, T.glp1EscalationHint.switch]) {
       expect(hint.endsWith(' An option to discuss with your doctor.')).toBe(true);
     }

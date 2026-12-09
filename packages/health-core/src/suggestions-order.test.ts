@@ -168,7 +168,9 @@ describe('US-07 AC29: the plan\'s card order, record by record', () => {
   it('every card id the code can emit shows in at least one record, and no record shows an id outside that list', () => {
     const emittable = emittableIds();
     const shown = new Set(Object.values(plans).flatMap((s) => s.map((c) => c.id)));
-    expect(emittable.filter((id) => !shown.has(id)), 'ids no record reaches').toEqual([]);
+    // The record plan's own split sleep and exercise cards (suggestions-lifestyle-always.ts) live beside the full plan's.
+    const recordOnly = new Set(['exercise-cardio', 'exercise-strength', 'exercise-movement', 'sleep-cool-room', 'sleep-dark-room', 'sleep-light-evening', 'sleep-schedule']);
+    expect(emittable.filter((id) => !shown.has(id) && !recordOnly.has(id)), 'ids no record reaches').toEqual([]);
     expect([...shown].filter((id) => !emittable.includes(id)).sort(), 'ids missing from the list read from the code').toEqual([]);
     expect(emittable.length, "the list read from the code is not empty").toBeGreaterThan(80);
   });

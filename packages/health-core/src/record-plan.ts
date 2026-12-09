@@ -3,22 +3,28 @@
 // cards with the protein target and its kidney step, and the supplement and skin cards. It imports the light
 // files only, never the suggestion engine, the medicine cascades, the grades or the plan pipeline
 // (record-plan-bundle.test.ts holds that). Every card and number equals the full plan's for the same record,
-// built by the same functions (record-plan.test.ts). Screening cards and reminders are not composed here yet: they wait on their own table.
+// built by the same functions (record-plan.test.ts), but for screening: its cards follow a named authority's rule
+// by age and sex (record-screening.ts), and Dr Brad's view, where his rule differs, rides on every plan as fixed
+// notes. Its own too: short sleep and fitness cards in place of the one sleep and one exercise card, and the
+// protein card's words (same grams). Reminders are not composed here.
 import { BP_MEASURE_EVIDENCE, SCOPE_AND_LIFESTYLE_EVIDENCE, SUPPLEMENT_AND_SKIN_EVIDENCE, WAIST_EVIDENCE } from './evidence-general';
 import type { ApiMeasurement } from './mappings';
 import { localDay } from './merge';
 import { derivePlanInputs, derivePlanLabs, excludedFields, planInputsFrom, type PlanLab } from './plan-inputs';
 import { planMeasures } from './plan-measures';
 import type { RoadmapFile } from './roadmap-file';
+import { RECORD_SCREENING_VIEWS, recordScreeningCards, type ScreeningView } from './record-screening';
 import { adultsOnlyCard, attachEvidence } from './suggestions-context';
-import { exerciseCard, fiberCard, measurementPrompts, proteinTargetCards, sleepCard } from './suggestions-lifestyle-always';
+import {
+  RECORD_ALCOHOL_EVIDENCE, RECORD_LOW_SALT_EVIDENCE, RECORD_SLEEP_FITNESS_EVIDENCE, fiberCard, measurementPrompts, recordAlcoholCards, recordFitnessCards, recordLipidDietCard, recordLowSaltCard, recordPotassiumCards, recordProteinCards, recordSleepCards,
+} from './suggestions-lifestyle-always';
 import { buildSupplementSuggestions } from './suggestions-supplements';
 import type { HealthResults, Suggestion } from './types';
 import type { MetricType, UnitSystem } from './units';
 import { validateHealthInputs } from './validation';
 
 /** The reasons of the cards the record plan shows: the general families only. */
-const RECORD_EVIDENCE = { ...SCOPE_AND_LIFESTYLE_EVIDENCE, ...WAIST_EVIDENCE, ...BP_MEASURE_EVIDENCE, ...SUPPLEMENT_AND_SKIN_EVIDENCE };
+const RECORD_EVIDENCE = { ...SCOPE_AND_LIFESTYLE_EVIDENCE, ...WAIST_EVIDENCE, ...BP_MEASURE_EVIDENCE, ...SUPPLEMENT_AND_SKIN_EVIDENCE, ...RECORD_ALCOHOL_EVIDENCE, ...RECORD_SLEEP_FITNESS_EVIDENCE, ...RECORD_LOW_SALT_EVIDENCE };
 
 /** The plain numbers the record plan shows, each equal to the full plan's result of the same name. A known minor's
  *  ideal body weight and protein target are withheld, as the full plan's payload withholds them (US-07 AC6). */
@@ -39,6 +45,9 @@ export interface RecordPlan {
   pressureOrder?: boolean;
   measures: RecordMeasures;
   suggestions: Suggestion[];
+  /** Dr Brad's view where his screening rule differs from the authority's: the same notes on every plan, whatever
+   *  the person's age, sex or values. The app shows them in the screening section, beside the cards. */
+  screeningViews: readonly ScreeningView[];
 }
 
 /**
@@ -55,15 +64,22 @@ export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverr
   const measures = planMeasures(inputs, now);
   // A known age under 18 gets the one adults-only card, as in the full plan (US-07 AC6).
   const cards: Suggestion[] = measures.knownMinor ? [adultsOnlyCard()] : [
-    ...measurementPrompts({ inputs, results: measures }),
-    ...proteinTargetCards({ inputs, results: measures, us }),
+    ...measurementPrompts({ inputs, results: measures }, true),
+    ...recordProteinCards({ inputs, results: measures, us }),
+    // Main's order around fiber: low salt, fiber, potassium, the lipid diet, then alcohol; low salt and the lipid diet
+    // for every adult here, with no trigger (Brad 2026-12-09); potassium under main's own eGFR gate (Brad 2026-12-10).
+    recordLowSaltCard(),
     fiberCard(),
-    exerciseCard(),
-    sleepCard(),
-    // Screening cards would stand here, in the full plan's order; none until their table exists.
+    ...recordPotassiumCards(measures.eGFR, inputs.labEgfrOutdated),
+    recordLipidDietCard(),
+    ...recordAlcoholCards(inputs.alcohol),
+    ...recordFitnessCards(),
+    ...recordSleepCards(derived.unitSystem),
+    // Screening cards stand here, in the full plan's order: by the named authority's rule (record-screening.ts).
+    ...recordScreeningCards(inputs, inputs.sex, derived.screenings, now),
     ...buildSupplementSuggestions({ unitSystem: derived.unitSystem }),
   ];
-  // The eGFR the protein step read is never shown.
+  // The eGFR the protein step and the potassium gate read is never shown.
   const { eGFR: _eGFR, eGFRFromLab: _fromLab, idealBodyWeight, proteinTarget, ...shown } = measures;
   // planMeasures sets both or neither.
   const adult = measures.knownMinor || idealBodyWeight === undefined ? {} : { idealBodyWeight, proteinTarget };
@@ -76,6 +92,8 @@ export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverr
     excluded: excludedFields(validation),
     ...(inputs.pressureOrder ? { pressureOrder: true } : {}),
     measures: { heightCm: inputs.heightCm, ...adult, ...shown },
+    // A screening card carries its authority's reason; it has no entry in RECORD_EVIDENCE, so attachEvidence keeps it.
     suggestions: attachEvidence(cards, RECORD_EVIDENCE),
+    screeningViews: RECORD_SCREENING_VIEWS,
   };
 }

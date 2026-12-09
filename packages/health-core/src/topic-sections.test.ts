@@ -97,7 +97,7 @@ describe('topicSections (US-73 AC3, AC4)', () => {
 
   it('lists the topics in the tab\'s order, empty ones left out', () => {
     expect(layout.sections.map((section) => [section.topic, section.title])).toEqual([
-      ['weight', 'Weight & diabetes'], ['bloodPressure', 'Blood pressure'], ['cholesterol', 'Cholesterol'],
+      ['weight', 'Weight & blood sugar'], ['bloodPressure', 'Blood pressure'], ['cholesterol', 'Cholesterol'],
       ['screening', 'Cancer screening'], ['skin', 'Skin'], ['supplements', 'Supplements'], ['other', 'Other'],
     ]);
   });

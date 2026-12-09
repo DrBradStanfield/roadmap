@@ -98,7 +98,7 @@ export function planSections(suggestions: Suggestion[]): PlanSection[] {
 export type TopicId = 'weight' | 'sleep' | 'fitness' | 'bloodPressure' | 'cholesterol' | 'screening' | 'skin' | 'bloodTests' | 'supplements' | 'other';
 
 export const TOPICS: ReadonlyArray<{ topic: TopicId; title: string }> = [
-  { topic: 'weight', title: 'Weight & diabetes' },
+  { topic: 'weight', title: 'Weight & blood sugar' },
   { topic: 'sleep', title: 'Sleep' },
   { topic: 'fitness', title: 'Fitness' },
   { topic: 'bloodPressure', title: 'Blood pressure' },
