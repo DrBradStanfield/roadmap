@@ -85,6 +85,19 @@ describe('US-77 AC15: the composition comes from the attestation marker alone', 
     expect((mocks.blocks.mock.calls[0] as unknown[])[1]).toMatchObject({ record: true });
   });
 
+  it("the attested turn with edits: 1 gets the app's tools and run_roadmap words (opts.app); without it, no tools", async () => {
+    await post({ edits: 1 }, { context: APP });
+    const [, , edits, , opts] = mocks.complete.mock.calls[0] as unknown as [unknown, unknown, boolean, unknown, { app?: boolean }];
+    expect(edits).toBe(true);
+    expect(opts.app).toBe(true);
+    mocks.complete.mockClear();
+    await post({}, { context: APP });
+    const [, , noEdits, , bare] = mocks.complete.mock.calls[0] as unknown as [unknown, unknown, boolean, unknown, { app?: boolean; subscriptionTool?: boolean }];
+    expect(noEdits).toBe(false);
+    expect(bare.app).toBeUndefined();
+    expect(bare.subscriptionTool).toBeUndefined();
+  });
+
   it("the widget's turn reads the full plan", async () => {
     expect((await post({ localFirst: true, sessionToken: 'tok' })).status).toBe(200);
     expect(composed().composition).toBe('full');

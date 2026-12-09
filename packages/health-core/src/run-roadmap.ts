@@ -292,6 +292,8 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
   if (!lostEgfr) return { contextJson: record ?? contextJson, applied, rejected };
   const shown = record ? JSON.parse(record) : plan;
   shown.currentSuggestions = shown.currentSuggestions?.filter((s: { id?: string }) => s.id !== 'protein-target');
+  // The record's numbers carry the protein target too (US-77 AC15): it goes with its card. Ideal body weight stays.
+  if (record && shown.derivedValues) delete shown.derivedValues.proteinTarget;
   // A creatinine the run used with no age to read it by: the gap is the age, not a refused value.
   if (plan.latestValues?.creatinine !== undefined && plan.profile?.age === undefined) reject('age', REASONS.proteinAge);
   // US-07 AC8: so is one with no sex to read it by.

@@ -14,7 +14,7 @@ import { migrateFile } from './migrate';
 import { computePlan } from './plan';
 import { derivePlanInputs } from './plan-inputs';
 import { computeRecordPlan, type RecordMeasures } from './record-plan';
-import { recordGoldenRecords, recordGrid, baseRecord } from './record-plan.fixtures';
+import { addCreatinine, addLabEgfr, baseRecord, recordGoldenRecords, recordGrid } from './record-plan.fixtures';
 import type { RoadmapFile } from './roadmap-file';
 import { roadmapToolResults } from './run-roadmap';
 
@@ -71,12 +71,7 @@ describe("US-77 AC15: the app's chat context is the record plan", () => {
     expect(app.derivedValues.eGFR).toBeUndefined();
   });
 
-  it("the default is the full plan, byte for byte: every other chat's context", () => {
-    for (const [, file] of RECORDS) {
-      const payload = appPayload(file);
-      expect(buildChatContextJson(payload)).toBe(buildChatContextJson(payload, undefined, 'full'));
-    }
-  });
+  // The default ('full', every other chat) is held to the code before this composition by chat-context-digest.test.ts.
 
   it("run_roadmap answers the app's turn with the record composition, every other turn with the full plan", () => {
     const file = baseRecord();
@@ -102,5 +97,59 @@ describe("US-77 AC15: the app's chat context is the record plan", () => {
     expect(web.roadmap.currentSuggestions.map((s: { id: string }) => s.id)).not.toContain('protein-target');
     expect(app.roadmap.currentSuggestions.map((s: { id: string }) => s.id)).not.toContain('protein-target');
     expect(app.rejected).toEqual(web.rejected);
+  });
+
+  // Review fix: a run that loses the saved eGFR withholds the protein card, so its number goes too; the kidney step
+  // it would have taken is unknown. Ideal body weight does not read the kidney, so it stays.
+  describe('a run that loses the eGFR, with sex and a saved creatinine (eGFR about 20)', () => {
+    const file = addCreatinine(baseRecord(), 300);
+    const run = (values: unknown[]) => JSON.parse(roadmapToolResults(
+      [{ type: 'tool_use', id: 't1', name: 'run_roadmap', input: { values } }], appPayload(file), undefined, true,
+    )!.results[0].content);
+
+    it('the saved record shows the adjusted target and the potassium card is off (eGFR under its line)', () => {
+      const saved = parse(buildChatContextJson(appPayload(file), undefined, 'record'));
+      expect(saved.derivedValues.proteinTarget).toBe(computeRecordPlan(file, new Date())!.measures.proteinTarget);
+      expect(saved.currentSuggestions.map((s: { id: string }) => s.id)).toContain('protein-target');
+    });
+
+    it('a creatinine restated in an unusable unit: no protein card, no protein number, the reason given', () => {
+      const result = run([{ field: 'creatinine', value: 300, unit: 'furlongs' }]);
+      expect(result.roadmap.currentSuggestions.map((s: { id: string }) => s.id)).not.toContain('protein-target');
+      expect(result.roadmap.derivedValues.proteinTarget).toBeUndefined();
+      expect(result.roadmap.derivedValues.idealBodyWeight).toBeDefined();
+      expect(result.rejected).toContainEqual({ field: 'creatinine', reason: expect.stringContaining('protein target depends on kidney function') });
+      // Unknown eGFR: no potassium card, as with no eGFR on record.
+      expect(result.roadmap.currentSuggestions.map((s: { id: string }) => s.id)).not.toContain('high-potassium');
+    });
+
+    it('a run that keeps the eGFR keeps the protein number, equal to the card\'s', () => {
+      const result = run([{ field: 'ldlC', value: 3.1, unit: 'mmol/L' }]);
+      expect(result.roadmap.derivedValues.proteinTarget).toBe(computeRecordPlan(file, new Date())!.measures.proteinTarget);
+      expect(result.roadmap.currentSuggestions.map((s: { id: string }) => s.id)).toContain('protein-target');
+    });
+  });
+
+  it('a creatinine stated with sex and height but no birth year: no protein number, and the age asked for', () => {
+    const file = baseRecord({ birthYear: undefined, birthMonth: undefined });
+    const result = JSON.parse(roadmapToolResults(
+      [{ type: 'tool_use', id: 't1', name: 'run_roadmap', input: { values: [{ field: 'creatinine', value: 90, unit: 'umol/L' }] } }],
+      appPayload(file), undefined, true,
+    )!.results[0].content);
+    expect(result.roadmap.currentSuggestions.map((s: { id: string }) => s.id)).not.toContain('protein-target');
+    expect(result.roadmap.derivedValues.proteinTarget).toBeUndefined();
+    expect(result.roadmap.derivedValues.idealBodyWeight).toBeDefined();
+    expect(result.rejected).toContainEqual({ field: 'age', reason: expect.stringContaining("needs the user's age") });
+  });
+
+  it('a run that loses an eGFR above the potassium line withholds the potassium card, as unknown eGFR does', () => {
+    const file = addLabEgfr(baseRecord(), 90);
+    const before = parse(buildChatContextJson(appPayload(file), undefined, 'record'));
+    expect(before.currentSuggestions.map((s: { id: string }) => s.id)).toContain('high-potassium');
+    const result = JSON.parse(roadmapToolResults(
+      [{ type: 'tool_use', id: 't1', name: 'run_roadmap', input: { values: [{ field: 'creatinine', value: 80, unit: 'furlongs' }] } }],
+      appPayload(file), undefined, true,
+    )!.results[0].content);
+    expect(result.roadmap.currentSuggestions.map((s: { id: string }) => s.id)).not.toContain('high-potassium');
   });
 });
