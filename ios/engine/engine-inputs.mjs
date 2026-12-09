@@ -48,6 +48,7 @@ export const RECORD_PLAN_INPUTS = [
   'record-time.ts',
   'reminder-rows.ts',
   'roadmap-file.ts',
+  'screening-bleeding.ts',
   'screening-inputs.ts',
   'screening-rules.ts',
   'suggestions-context.ts',
@@ -127,7 +128,7 @@ export const EXCLUDED_INPUTS = [
 /** Text only an excluded part writes: flag and medicine card ids, the grade and eGFR stage words, medicine lines. */
 export const EXCLUDED_TEXT = [
   '"apob-high"', '"ldl-very-high"', '"non-hdl-high"', '"hba1c-diabetic"', '"bp-crisis"', '"bp-stage2"', '"lpa-elevated"',
-  '"weight-glp1"', '"med-statin"', '"screening-endometrial-bleeding"',
+  '"weight-glp1"', '"med-statin"',
   'Mildly to Moderately Decreased', 'Moderately to Severely Decreased', '"Severely Decreased"', 'Kidney Failure', 'Low Normal',
   'Prediabetic', 'Above optimal', 'Obese (Class',
   'familial hypercholesterolemia', 'Levels like this carry a much higher heart risk.',

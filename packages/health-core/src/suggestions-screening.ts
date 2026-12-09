@@ -2,6 +2,7 @@
 // generateSuggestions (suggestions.ts), which places them after the lipid medicine cascade.
 import type { Suggestion } from './types';
 import { getPostFollowupDueDate, getScreeningNextDueDate } from './types';
+import { endometrialBleedingCard } from './screening-bleeding';
 import { SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge, screeningFollowupInfo, type CardText, type FollowupInfo, type ScreeningRule } from './screening-rules';
 import { colonoscopyCard, monthLabel } from './colonoscopy-schedule';
 import { psaNextDue, psaRaised, psaRuleHolds, raisedPsaCards } from './psa-schedule';
@@ -173,15 +174,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
 
     if (ruleTakes(ENDOMETRIAL, ENDOMETRIAL.cardAges, age, sex)) {
       // Endometrial — abnormal bleeding (urgent)
-      if (screenings.endometrialAbnormalBleeding === 'yes_need_to_report') {
-        suggestions.push({
-          id: 'screening-endometrial-bleeding',
-          category: 'screening',
-          priority: 'urgent',
-          title: 'Report abnormal uterine bleeding',
-          description: 'Abnormal uterine bleeding should be evaluated by your doctor promptly, especially after menopause.',
-        });
-      }
+      if (screenings.endometrialAbnormalBleeding === 'yes_need_to_report') suggestions.push(endometrialBleedingCard());
       // Endometrial — discussion reminder
       if (notStarted(ENDOMETRIAL, screenings.endometrialDiscussion)) pushStart(ENDOMETRIAL, 'info');
     }

@@ -147,6 +147,7 @@ function emittableIds(): string[] {
       ...(r.result?.options.some((o) => 'followup' in o && o.followup) ? [`screening-${r.id}-followup`] : []),
     ]),
     ...literalIds('./psa-schedule.ts'),
+    ...[...SRC('./screening-bleeding.ts').matchAll(/_ID = '([a-z0-9-]+)'/g)].map((m) => m[1]),
     ...literalIds('./colonoscopy-schedule.ts'),
   ];
   // The templates the code fills in, so the list cannot miss a family by reading only literals.

@@ -11,9 +11,10 @@ import { COLORECTAL_PAGE } from './library/screening-cancer';
 import { BONE_DENSITY_PAGE, LUNG_PAGE, PROSTATE_PAGE } from './library/screening-more';
 import { VIEW_LABEL, type LibraryPage } from './library/types';
 import {
-  COLORECTAL_GUIDELINE_FROM, SCREENING_REFS, inAges, opensFollowup, ruleOf, screeningAge,
+  COLORECTAL_GUIDELINE_FROM, SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge,
   type Ages, type CardText, type ScreeningId,
 } from './screening-rules';
+import { endometrialBleedingCard } from './screening-bleeding';
 import type { ScreeningInputs, Suggestion, SuggestionReference } from './types';
 
 /** A named authority: its name, its guideline tag, its rule in its own words, and where it says so. */
@@ -194,3 +195,13 @@ export function recordScreeningCards(born: { birthYear?: number; birthMonth?: nu
   }
   return cards;
 }
+
+/** The full plan's abnormal-uterine-bleeding card, under its own trigger (suggestions-screening.ts): a woman the
+ *  endometrial row takes who says there is bleeding to report. A kept exception: the person's answer raises it,
+ *  never a result (Brad's standing ruling, US-77 AC9). Its evidence attaches in record-plan.ts. */
+export function recordBleedingCards(born: { birthYear?: number; birthMonth?: number }, sex: string | undefined, s: ScreeningInputs, now: Date): Suggestion[] {
+  const age = screeningAge(born, now);
+  const rule = ruleOf('endometrial');
+  return age !== undefined && ruleTakes(rule, rule.cardAges, age, sex) && s.endometrialAbnormalBleeding === 'yes_need_to_report' ? [endometrialBleedingCard()] : [];
+}
+

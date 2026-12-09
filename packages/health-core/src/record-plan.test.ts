@@ -218,6 +218,23 @@ describe('US-77 AC3: every kept card and number equals the full plan\'s', () => 
     expect(has(fullPlan(file)?.results.suggestions.map((s) => s.id))).toBe(shown);
   });
 
+  // A kept exception, driven by the person's own answer, not a result (Brad's standing ruling): the full plan's
+  // abnormal-uterine-bleeding card, its id, words and evidence, under the full plan's own trigger.
+  it('the bleeding card shows as the full plan shows it, when the person says there is bleeding to report (US-77 AC9)', () => {
+    const woman = (answer: string) => ({ ...baseRecord({ sex: 'female', birthYear: 1975 }), screenings: { ...baseRecord().screenings, endometrialAbnormalBleeding: answer } }) as RoadmapFile;
+    const pick = (ss: Suggestion[] | undefined) => ss?.find((x) => x.id === 'screening-endometrial-bleeding');
+    const record = pick(computeRecordPlan(woman('yes_need_to_report'), GOLDEN_NOW)?.suggestions);
+    expect(record).toEqual(pick(fullPlan(woman('yes_need_to_report'))!.results.suggestions));
+    expect(record).toMatchObject({ priority: 'urgent', title: 'Report abnormal uterine bleeding' });
+    expect(record?.reason).toBeTruthy();
+    for (const answer of ['no', 'yes_reported']) {
+      expect(pick(computeRecordPlan(woman(answer), GOLDEN_NOW)?.suggestions), answer).toBeUndefined();
+      expect(pick(fullPlan(woman(answer))!.results.suggestions), answer).toBeUndefined();
+    }
+    const man = { ...baseRecord(), screenings: { ...baseRecord().screenings, endometrialAbnormalBleeding: 'yes_need_to_report' } } as RoadmapFile;
+    expect(pick(computeRecordPlan(man, GOLDEN_NOW)?.suggestions)).toBeUndefined();
+  });
+
   it('the record low-salt reason drops only the eGFR clause; the full plan\'s stays', () => {
     const full = SCOPE_AND_LIFESTYLE_EVIDENCE['low-salt'].reason;
     const record = computeRecordPlan(baseRecord(), GOLDEN_NOW)?.suggestions.find((s) => s.id === 'low-salt')?.reason;
