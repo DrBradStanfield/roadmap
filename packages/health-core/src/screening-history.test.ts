@@ -16,6 +16,7 @@ import { saveRecordScreening } from './record-writes';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import { computePlan } from './plan';
 import { computeRecordPlan } from './record-plan';
+import { writeScreeningDates } from './upload-screening';
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest, screeningHistory } from './screening-history';
 
 const ctx = { deviceId: 'd', now: '2026-01-01T00:00:00.000Z' };
@@ -278,83 +279,174 @@ describe('screening history on disk', () => {
   });
 });
 
-// US-77 AC10, the one rule: after any history write the scalars hold the newest active test by (date desc,
-// createdAt desc), rewritten only where they differ; an older test never touches them or a follow-up answer.
-describe('the one rule: the scalars follow the newest active test (US-77 AC10)', () => {
+// US-77 AC10, the rule (2026-12-10 redesign): the scalars are the only authority for the current test; the rows are a
+// log. After a history write the scalars' test has an active row, and a write moves the scalars only when it concerns
+// the current test: the current row is gone, or the write records a later test, or one in the same month by another
+// method. A target is written as the form writes it: method and month where they differ, then the result always.
+describe('the rule: the scalars stay the authority; a write moves them only for the current test (US-77 AC10)', () => {
   const colonoscopy = (date: string, result: string | null = 'normal') => ({ screening: 'colorectal' as const, method: 'colonoscopy_10yr', date, result });
+  const person = (f: RoadmapFile): RoadmapFile => ({ ...f, profile: { ...f.profile, sex: 'male', birthYear: 1970, birthMonth: 4, heightCm: 178 } });
+  const T4 = '2026-05-01T10:00:00.000Z';
+  const T5 = '2026-06-01T10:00:00.000Z';
+  const now = new Date('2026-07-01T00:00:00.000Z');
 
-  it('(i) a record from before the rows keeps its colonoscopy when an older FIT is added; history lists both', () => {
-    const legacy = formOnly([['colorectal_method', 'colonoscopy_10yr'], ['colorectal_last_date', '2024-05'], ['colorectal_result', 'normal']]);
-    const after = recordScreeningTest(legacy, fit('2019-03'), T2);
-    expect(scalars(after)).toEqual(['colonoscopy_10yr', '2024-05', 'normal']);
-    expect(shown(after)).toEqual([['May 2024', 'Colonoscopy (every 10 years)', 'Normal', false], ['Mar 2019', 'FIT test (annual)', 'Normal', false]]);
+  it('1 (R1): a newer abnormal FIT after a completed follow-up clears the follow-up, as the form does', () => {
+    let f = person(recordScreeningTest(empty(), fit('2023-01', 'abnormal'), T1));
+    f = saveRecordScreening(f, 'colorectal_followup_status', 'completed', T2);
+    f = saveRecordScreening(f, 'colorectal_followup_date', '2023-03', T2);
+    f = saveRecordScreening(f, 'colorectal_followup_interval_years', '3', T2);
+    const after = recordScreeningTest(f, fit('2025-06', 'abnormal'), T3);
+    // The method is unchanged, so the form writes only the month and the result.
+    const viaForm = [['colorectal_last_date', '2025-06'], ['colorectal_result', 'abnormal']]
+      .reduce((g, [k, v]) => saveRecordScreening(g, k, v, T3), f);
+    expect(after.screenings).toEqual(viaForm.screenings);
+    expect(after.screenings.colorectalFollowupStatus || null).toBeNull();
+    expect(computePlan({ ...after, screeningHistory: [] }, now).results.suggestions).toEqual(computePlan(viaForm, now).results.suggestions);
+    expect(computeRecordPlan({ ...after, screeningHistory: [] }, now)?.suggestions).toEqual(computeRecordPlan(viaForm, now)?.suggestions);
   });
 
-  it('(ii) an older FIT leaves every follow-up answer and both plans as they were', () => {
-    let f = formOnly([['colorectal_method', 'colonoscopy_10yr'], ['colorectal_last_date', '2025-06'], ['colorectal_result', 'abnormal']]);
-    f = { ...f, profile: { ...f.profile, sex: 'male', birthYear: 1970, birthMonth: 4, heightCm: 178 } };
-    f = saveRecordScreening(f, 'colorectal_followup_status', 'completed', T1);
-    f = saveRecordScreening(f, 'colorectal_followup_date', '2025-08', T1);
-    f = saveRecordScreening(f, 'colorectal_followup_interval_years', '3', T1);
-    const after = recordScreeningTest(f, fit('2020-02'), T2);
+  it('2 (R2): after the form moves the current test to an earlier month, an older record leaves the scalars alone', () => {
+    let f = recordScreeningTest(empty(), colonoscopy('2024-01'), T1);
+    f = saveRecordScreening(f, 'colorectal_last_date', '2021-05', T2);
+    const after = recordScreeningTest(f, fit('2019-03'), T3);
     expect(after.screenings).toEqual(f.screenings);
-    const now = new Date(T3);
-    expect(computePlan({ ...after, screeningHistory: [] }, now).results.suggestions).toEqual(computePlan(f, now).results.suggestions);
-    expect(computeRecordPlan({ ...after, screeningHistory: [] }, now)?.suggestions).toEqual(computeRecordPlan(f, now)?.suggestions);
-    expect(shown(after).map((e) => e[0])).toEqual(['Jun 2025', 'Feb 2020']);
+    expect(scalars(after)).toEqual(['colonoscopy_10yr', '2021-05', 'normal']);
   });
 
-  it('(c) an edit is judged against the test as shown: back to the row\'s own result after a form edit is applied', () => {
+  it('3 (tie): a test recorded in the scalars\' month by another method becomes current, and stays so through merges', () => {
+    const legacy = formOnly([['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2025-05'], ['colorectal_result', 'abnormal']]);
+    const after = recordScreeningTest(legacy, colonoscopy('2025-05'), T2);
+    expect(scalars(after)).toEqual(['colonoscopy_10yr', '2025-05', 'normal']);
+    for (const merged of [mergeFiles(after, legacy, { deviceId: 'm', now: T3 }), mergeFiles(legacy, after, { deviceId: 'm', now: T3 })]) {
+      const then = recordScreeningTest(merged, fit('2019-03'), T4);
+      expect(scalars(then)).toEqual(['colonoscopy_10yr', '2025-05', 'normal']);
+    }
+  });
+
+  it('4: a null id is refused where a row holds the scalars\' month and method under another result', () => {
     const once = recordScreeningTest(empty(), fit('2025-09'), T1);
     const webEdited = saveRecordScreening(once, 'colorectal_result', 'abnormal', T2);
-    const after = correctScreeningTest(webEdited, rowAt(once, '2025-09').id, fit('2025-09', 'normal'), T3);
-    expect(scalars(after)).toEqual(['fit_annual', '2025-09', 'normal']);
-    expect(shown(after)).toEqual([['Sep 2025', 'FIT test (annual)', 'Normal', false]]);
+    expect(correctScreeningTest(webEdited, null, fit('2025-08'), T3)).toBe(webEdited);
+    expect(retractScreeningTest(webEdited, 'colorectal', null, T3)).toBe(webEdited);
   });
 
-  it('(c) moving an older test past the current one makes it current; moving it back restores the other', () => {
+  it('5: retracting the current test falls back to the newest left, its result written; the only test clears', () => {
+    const start = recordScreeningTest(recordScreeningTest(empty(), fit('2024-09', 'abnormal'), T1), fit('2025-09'), T2);
+    const back = retractScreeningTest(start, 'colorectal', rowAt(start, '2025-09').id, T3);
+    expect(scalars(back)).toEqual(['fit_annual', '2024-09', 'abnormal']);
+    const none = retractScreeningTest(back, 'colorectal', rowAt(back, '2024-09').id, T4);
+    expect(scalars(none).map((v) => v ?? '')).toEqual(['', '', '']);
+  });
+
+  it('6: a non-current row corrected to a later month becomes current; the current one moved before another, the other does', () => {
     const start = two();
     const later = correctScreeningTest(start, rowAt(start, '2024-09').id, fit('2026-03'), T3);
     expect(scalars(later)).toEqual(['fit_annual', '2026-03', 'normal']);
-    const back = correctScreeningTest(later, rowAt(later, '2026-03').id, fit('2023-09'), '2026-05-01T10:00:00.000Z');
+    const back = correctScreeningTest(later, rowAt(later, '2026-03').id, fit('2023-09'), T4);
     expect(scalars(back)).toEqual(['fit_annual', '2025-09', 'normal']);
   });
 
-  it('property: random record, correct and retract with web form edits keep the rule, never mutate a row, and merge commutes', () => {
-    let seed = 7;
-    const rand = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  it('7: form method and month changes between writes stand; an older record adopts the form\'s test and leaves the scalars', () => {
+    let f = recordScreeningTest(empty(), fit('2025-09'), T1);
+    f = saveRecordScreening(f, 'colorectal_method', 'colonoscopy_10yr', T2);
+    f = saveRecordScreening(f, 'colorectal_last_date', '2025-11', T2);
+    f = saveRecordScreening(f, 'colorectal_result', 'normal', T2);
+    const after = recordScreeningTest(f, fit('2019-03'), T3);
+    expect(after.screenings).toEqual(f.screenings);
+    expect(shown(after).map((e) => e.slice(0, 2))).toEqual([['Nov 2025', 'Colonoscopy (every 10 years)'], ['Sep 2025', 'FIT test (annual)'], ['Mar 2019', 'FIT test (annual)']]);
+    expect(active(after).every((r) => r.status === 'active')).toBe(true);
+  });
+
+  it('8: a newer test with no result writes the scalars the form would for the same answers', () => {
+    const start = recordScreeningTest(empty(), fit('2024-09', 'abnormal'), T1);
+    const after = recordScreeningTest(start, fit('2025-09', null), T2);
+    const viaForm = [['colorectal_last_date', '2025-09'], ['colorectal_result', '']]
+      .reduce((g, [k, v]) => saveRecordScreening(g, k, v, T2), start);
+    expect(after.screenings).toEqual(viaForm.screenings);
+  });
+
+  it('9: as built, one device adopting and retracting while another adopts can leave the scalars cleared beside an active row', () => {
+    const legacy = formOnly([['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2025-05'], ['colorectal_result', 'normal']]);
+    const a = retractScreeningTest(legacy, 'colorectal', null, T2);
+    const b = recordScreeningTest(legacy, fit('2019-03'), T3);
+    const merged = mergeFiles(a, b, { deviceId: 'm', now: T4 });
+    expect(scalars(merged).slice(0, 2).map((v) => v ?? '')).toEqual(['', '']);
+    expect(active(merged).map((r) => r.date).sort()).toEqual(['2019-03', '2025-05']);
+  });
+
+  it('adopting reads the colorectal result the form shows: a result reopened by a newer test is not minted for it', () => {
+    let f = formOnly([['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2023-01'], ['colorectal_result', 'abnormal']]);
+    f = saveRecordScreening(f, 'colorectal_followup_status', 'completed', T1);
+    f = saveRecordScreening(f, 'colorectal_followup_date', '2023-03', T1);
+    f = saveRecordScreening(f, 'colorectal_last_date', '2025-06', T2); // the form now shows the result blank
+    const after = recordScreeningTest(f, fit('2019-03'), T3);
+    expect(after.screeningHistory.find((r) => r.date === '2025-06')?.result).toBeNull();
+  });
+
+  it('an upload that moves the screening date forward leaves a state the rule handles', () => {
+    const start = recordScreeningTest(empty(), fit('2024-09'), T1);
+    const uploaded = writeScreeningDates(start, [['colorectal_last_date', '2025-10-15']], T2).file;
+    const after = recordScreeningTest(uploaded, fit('2019-03'), T3);
+    expect(after.screenings).toEqual(uploaded.screenings);
+    // The upload's day reads as its month: that test is adopted as a row and stays current.
+    expect(active(after).map((r) => r.date).sort()).toEqual(['2019-03', '2024-09', '2025-10']);
+    expect(shown(after)[0].slice(0, 2)).toEqual(['Oct 2025', 'FIT test (annual)']);
+  });
+
+  it('property: random writes and form edits keep the rule, never mutate a row, and merge commutes and is idempotent', () => {
     const dates = ['2019-03', '2021-06', '2023-09', '2024-05', '2025-09'];
     const results = ['normal', 'abnormal', null];
-    for (let run = 0; run < 40; run++) {
+    for (let run = 0; run < 200; run++) {
+      const seed0 = 1000 + run;
+      let seed = seed0;
+      const rand = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
       let f = empty();
       const seen = new Map<string, string>();
-      for (let step = 0; step < 12; step++) {
-        const at = new Date(Date.UTC(2026, 1, 1, 0, run, step)).toISOString();
-        const test = (rand(2) ? fit : colonoscopy)(dates[rand(dates.length)], results[rand(results.length)]);
-        const act = active(f);
-        const pick = act[rand(Math.max(act.length, 1))];
-        const op = rand(4);
-        if (op === 0) f = recordScreeningTest(f, test, at);
-        else if (op === 1 && pick) f = correctScreeningTest(f, pick.id, test, at);
-        else if (op === 2 && pick) f = retractScreeningTest(f, 'colorectal', pick.id, at);
-        else { f = saveRecordScreening(f, 'colorectal_result', results[rand(2)]!, at); continue; }
-        // Rows are never mutated but for the one flip to entered-in-error.
-        for (const r of f.screeningHistory) {
-          const was = seen.get(r.id);
-          if (was) expect(JSON.stringify({ ...r, status: 'x' })).toBe(was);
-          else seen.set(r.id, JSON.stringify({ ...r, status: 'x' }));
+      try {
+        for (let step = 0; step < 15; step++) {
+          const at = new Date(Date.UTC(2026, 1, 1, 0, run % 60, step, run)).toISOString();
+          const test = (rand(2) ? fit : colonoscopy)(dates[rand(dates.length)], results[rand(results.length)]);
+          const act = active(f);
+          const pick = act[rand(Math.max(act.length, 1))];
+          const op = rand(6);
+          const before = f;
+          const cBefore = scalars(before);
+          if (op === 0) f = recordScreeningTest(f, test, at);
+          else if (op === 1 && pick) f = correctScreeningTest(f, pick.id, test, at);
+          else if (op === 2 && pick) f = retractScreeningTest(f, 'colorectal', pick.id, at);
+          else if (op === 3) { f = saveRecordScreening(f, 'colorectal_result', results[rand(2)]!, at); continue; }
+          else if (op === 4) { f = saveRecordScreening(f, 'colorectal_last_date', dates[rand(dates.length)], at); continue; }
+          else { f = saveRecordScreening(f, 'colorectal_method', rand(2) ? 'fit_annual' : 'colonoscopy_10yr', at); continue; }
+          // Idempotent: the same call again changes nothing.
+          if (op === 0) expect(recordScreeningTest(f, test, at)).toBe(f);
+          // A write that neither names the current row nor records a later (or same-month other-method) test leaves the scalars.
+          const [cm, cd] = cBefore;
+          const curRow = cm && cd ? active(before).find((r) => r.method === cm && r.date === cd) : undefined;
+          const names = (op === 1 || op === 2) && curRow && pick.id === curRow.id;
+          const later = op !== 2 && cm && cd && (test.date > cd || (test.date === cd && test.method !== cm));
+          // A record or correction into the current slot under another result corrects the current row.
+          const intoCurrent = op !== 2 && test.method === cm && test.date === cd;
+          if (cm && cd && curRow && !names && !later && !intoCurrent) expect(f.screenings).toEqual(before.screenings);
+          // The scalars' test has an active row.
+          const [m, d] = scalars(f);
+          if (m && d) expect(active(f).some((r) => r.method === m && r.date === d), 'the scalars\' test has a row').toBe(true);
+          for (const r of f.screeningHistory) {
+            const key = JSON.stringify({ ...r, status: 'x' });
+            const was = seen.get(r.id);
+            if (was) expect(key).toBe(was); else seen.set(r.id, key);
+          }
+          const slots = active(f).map((r) => `${r.method}|${r.date}`);
+          expect(new Set(slots).size, 'one active row per slot').toBe(slots.length);
         }
-        const slots = active(f).map((r) => `${r.method}|${r.date}`);
-        expect(new Set(slots).size, 'one active row per slot').toBe(slots.length);
-        const newest = [...active(f)].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.createdAt < b.createdAt ? 1 : -1))[0];
-        const held = scalars(f).map((v) => v ?? '');
-        if (newest) expect(held).toEqual([newest.method, newest.date, newest.result ?? '']);
-        else expect(held.slice(0, 2)).toEqual(['', '']);
+        const g = recordScreeningTest(empty(), fit(dates[rand(dates.length)]), '2026-01-15T00:00:00.000Z');
+        const mc = { deviceId: 'm', now: T5 };
+        const fg = mergeFiles(f, g, mc), gf = mergeFiles(g, f, mc);
+        const keyOf = (x: RoadmapFile) => JSON.stringify({ h: [...x.screeningHistory].sort((a, b) => a.id.localeCompare(b.id)), s: x.screenings });
+        expect(keyOf(fg)).toBe(keyOf(gf));
+        expect(keyOf(mergeFiles(fg, fg, mc))).toBe(keyOf(fg));
+      } catch (e) {
+        throw new Error(`seed ${seed0}: ${(e as Error).message}`);
       }
-      const g = recordScreeningTest(empty(), fit(dates[rand(dates.length)]), '2026-01-15T00:00:00.000Z');
-      const m = { deviceId: 'm', now: T3 };
-      expect(JSON.stringify(mergeFiles(f, g, m).screeningHistory.map((r) => r.id).sort())).toBe(JSON.stringify(mergeFiles(g, f, m).screeningHistory.map((r) => r.id).sort()));
     }
   });
 });
-
