@@ -58,4 +58,13 @@ final class QuestionCardTests: XCTestCase {
         }
         XCTAssertEqual(Self.steps(.apoB, "If a statin is not tolerated").map { String($0.prefix(8)) }, ["A PCSK9 ", "Ezetimib", "Bempedoi"])
     }
+
+    /// US-07 AC14, US-77: the ApoB card keeps the ruled pregnancy words of the medicine cards, word for word
+    /// (suggestions-lipids.ts, card-wording.ts).
+    func testApoBCardKeepsThePregnancyWords_US07_AC14() {
+        let good = QuestionCard.apoB.sections.first { $0.heading == "Good to know" }?.blocks.flatMap(Self.lines) ?? []
+        XCTAssertTrue(good.contains("The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor."))
+        XCTAssertTrue(good.contains("Bempedoic acid: Not recommended in pregnancy; talk to your doctor if you are pregnant or planning to be."))
+        XCTAssertTrue(good.contains("Ezetimibe and PCSK9 inhibitors: Not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be."))
+    }
 }
