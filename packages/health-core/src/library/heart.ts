@@ -18,7 +18,7 @@ export const CHOLESTEROL_PAGE: LibraryPage = {
     { heading: 'The numbers', blocks: [
       p('ApoB counts the particles directly. Non-HDL cholesterol is total cholesterol minus HDL, so it captures the cholesterol in all of them. LDL cholesterol measures only the cholesterol in LDL. Evidence suggests ApoB is the best single marker, then non-HDL cholesterol, then LDL cholesterol, so the best one on record is the one to go by.'),
       p('Guidelines set goals by heart risk. The 2026 ACC/AHA guideline sets LDL below 100 mg/dL at borderline or intermediate risk, below 70 mg/dL at high risk and below 55 mg/dL at very high risk, with ApoB goals of below 90, 70 and 55 mg/dL. The 2019 European guideline sets ApoB below 65 mg/dL at very high risk.'),
-      p('Guideline ranges for LDL cholesterol:'),
+      p('Ranges for LDL cholesterol:'),
       bullets(
         'Below 1.4 mmol/L (55 mg/dL): optimal, Dr Brad\'s target.',
         'From 1.4 mmol/L up to 3.36 mmol/L (130 mg/dL): above optimal.',
@@ -79,7 +79,7 @@ export const LPA_PAGE: LibraryPage = {
     ] },
     { heading: 'Testing', blocks: [
       p('The 2026 ACC/AHA guideline recommends measuring Lp(a) at least once in all adults (a Class I recommendation). Because the level is inherited, a single lifetime measurement is usually enough.'),
-      p('Guideline ranges for Lp(a):'),
+      p('Ranges for Lp(a):'),
       bullets(
         'Below 75 nmol/L (about 30 mg/dL): normal.',
         '75 to 125 nmol/L: borderline.',

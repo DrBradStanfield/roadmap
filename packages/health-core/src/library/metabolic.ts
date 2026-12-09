@@ -116,7 +116,7 @@ export const BLOOD_SUGAR_PAGE: LibraryPage = {
 export const KIDNEY_PAGE: LibraryPage = {
   id: 'kidney-function',
   title: 'Kidney function',
-  summary: 'What eGFR and creatinine measure, the guideline ranges for them, and why protein advice changes as kidney function falls.',
+  summary: 'What eGFR and creatinine measure, the ranges for them, and why protein advice changes as kidney function falls.',
   group: 'Heart and metabolism',
   sections: [
     { heading: 'What it is', blocks: [

@@ -15,7 +15,7 @@ export const WEIGHT_PAGE: LibraryPage = {
       p('BMI, the body mass index, is weight in kilograms divided by height in metres squared. It is a quick screen, not a verdict, and it can overstate fat in people with a lot of muscle.'),
       p('Where fat sits matters as much as how much there is. Fat around the middle is linked to heart and metabolic risk, even at a healthy weight. Waist-to-height ratio can flag risk that a healthy BMI misses. A ratio of 0.5 or more, a waist of half your height or more, means more risk, whatever your sex, age or ethnicity.'),
     ] },
-    { heading: 'Guideline ranges for BMI', blocks: [
+    { heading: 'Ranges for BMI', blocks: [
       bullets(
         'Below 18.5: underweight range.',
         '18.5 to 24.9: normal.',
