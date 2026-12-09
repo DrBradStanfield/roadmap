@@ -41,7 +41,7 @@ import { addPressure, openAboutYou, showTables } from '../testing/health-tool-ha
 import { bmiOnRow, planTitles, suggestionText } from '../testing/plan-on-page';
 import { openSettings } from '../testing/settings';
 
-const NEUTRAL = 'Are you currently taking any weight or diabetes medications? Recording these helps track your health over time. Discuss any you take with your doctor.';
+const NEUTRAL = 'Are you currently taking any weight or blood sugar medications? Recording these helps track your health over time. Discuss any you take with your doctor.';
 // US-07 AC24 (Brad 2026-11-30): the intro and card words go by BMI band; these tests use BMI 26 (25 to under 27) and 32 (30 or more).
 const recommends = (bmi: string, reasons?: string) => {
   const who = `a BMI of ${bmi}${reasons ? ` and ${reasons}` : ''}`;

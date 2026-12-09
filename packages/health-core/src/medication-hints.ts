@@ -6,7 +6,7 @@
  */
 export const MEDICATION_HINTS = {
   lipidNeutral: 'Are you currently taking any cholesterol medications? Recording these helps track your health over time. Discuss any you take with your doctor.',
-  weightNeutral: 'Are you currently taking any weight or diabetes medications? Recording these helps track your health over time. Discuss any you take with your doctor.',
+  weightNeutral: 'Are you currently taking any weight or blood sugar medications? Recording these helps track your health over time. Discuss any you take with your doctor.',
   /** A drug field's hint while the plan asks for its dose (US-06 AC8). */
   doseHint: 'Add your dose: what to discuss with your doctor next depends on it.',
   statinHint: 'Guidelines name statins the first medicine to consider when cholesterol stays above target. They reduce cholesterol production in the liver.',

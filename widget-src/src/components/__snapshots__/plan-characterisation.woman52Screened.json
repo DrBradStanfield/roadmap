@@ -14,7 +14,7 @@
    {
     "id": "weight-medications",
     "title": "Your weight & blood sugar medications",
-    "intro": "Are you currently taking any weight or diabetes medications? Recording these helps track your health over time. Discuss any you take with your doctor.",
+    "intro": "Are you currently taking any weight or blood sugar medications? Recording these helps track your health over time. Discuss any you take with your doctor.",
     "groups": [
      {
       "id": "glp1",
