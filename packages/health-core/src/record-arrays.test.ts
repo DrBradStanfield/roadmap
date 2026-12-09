@@ -21,8 +21,8 @@ const withRow = (key: (typeof ROW_ARRAYS)[number], row: object): RoadmapFile =>
 
 describe('the record\'s row arrays, kept once (lead A1-3)', () => {
   it('keeps the shape gate\'s order, and the append-only ones in rowIds\' former order', () => {
-    expect(ROW_ARRAYS).toEqual(['measurements', 'labValues', 'medications', 'supplements', 'documents', 'medicationHistory', 'supplementHistory']);
-    expect(APPEND_ONLY_ARRAYS).toEqual(['measurements', 'labValues', 'documents', 'medicationHistory', 'supplementHistory']);
+    expect(ROW_ARRAYS).toEqual(['measurements', 'labValues', 'medications', 'supplements', 'documents', 'medicationHistory', 'supplementHistory', 'screeningHistory']);
+    expect(APPEND_ONLY_ARRAYS).toEqual(['measurements', 'labValues', 'documents', 'medicationHistory', 'supplementHistory', 'screeningHistory']);
   });
 
   it('every row array is an array in a new record', () => {

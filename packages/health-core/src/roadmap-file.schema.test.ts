@@ -358,7 +358,8 @@ describe('docs/health-roadmap-file.schema.json (US-29)', () => {
 
   it('rejects each individual invariant break', () => {
     const cases: Array<[string, (f: RoadmapFile) => void]> = [
-      ['schemaVersion 4', (f) => { (f as { schemaVersion: number }).schemaVersion = 4; }],
+      ['schemaVersion 5', (f) => { (f as { schemaVersion: number }).schemaVersion = 5; }],
+      ['a screening history row on a version-3 file', (f) => { f.schemaVersion = 3; f.screeningHistory = [{ id: 'st-1', screening: 'colorectal', method: 'fit_annual', date: '2025-09', result: 'normal', createdAt: '2025-09-15T08:00:00.000Z', status: 'active', correctsId: null }]; }],
       ['a core row on a version-2 file (US-66 AC15)', (f) => { f.schemaVersion = 2; }],
       ['an erase list on a version-1 file', (f) => { f.schemaVersion = 1; f.labValues = f.labValues.filter((row) => row.core !== true); f.erasedRows = { fromEpoch: 1, ids: ['m1'] }; }],
       ['an erase list without ids', (f) => { (f as unknown as Record<string, unknown>).erasedRows = { fromEpoch: 1 }; }],

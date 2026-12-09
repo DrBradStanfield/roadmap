@@ -138,6 +138,7 @@ function recoveredClock(raw: Record<string, unknown>): string {
     ['measurements', 'createdAt'], ['labValues', 'createdAt'], ['documents', 'addedAt'],
     ['medications', 'updatedAt'], ['medicationHistory', 'updatedAt'],
     ['supplements', 'updatedAt'], ['supplementHistory', 'updatedAt'], ['reminderPreferences', 'updatedAt'],
+    ['screeningHistory', 'createdAt'],
   ]) {
     for (const row of asArray(raw[key])) {
       if (isObject(row)) stamps.push(row[clock]);
@@ -375,6 +376,8 @@ export function migrateFile(
     supplements: stamped(idRowsOf(raw.supplements)),
     supplementHistory: stamped(idRowsOf(raw.supplementHistory)),
     screenings: singleton(raw.screenings),
+    // Immutable rows: createdAt is content identity, never clamped (as documents' addedAt).
+    screeningHistory: idRowsOf(raw.screeningHistory),
     labValues: foldLegacyCoreRows(withSiCorrections(withUniqueIds(blood.labValues))),
     documents: idRowsOf(raw.documents),
     reminderPreferences: stamped(raw.reminderPreferences),

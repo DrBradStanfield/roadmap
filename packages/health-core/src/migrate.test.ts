@@ -118,7 +118,7 @@ describe('migrateFile — the erase list (US-09 AC23)', () => {
     expect(f.erasedRows).toEqual(LIST);
     expect(f.schemaVersion).toBe(ERASED_ROWS_SCHEMA_VERSION);
     expect(ERASED_ROWS_SCHEMA_VERSION).toBe(2);
-    expect(CURRENT_SCHEMA_VERSION).toBe(3);
+    expect(CURRENT_SCHEMA_VERSION).toBe(4);
     // Through the document spec too: what read_record and the CLI read.
     expect(ROADMAP_DOC.migrate(raw(LIST), OPTS).measurements.map((m) => m.id)).toEqual(['keep']);
   });

@@ -61,6 +61,7 @@ function base(profile: RoadmapProfile, screenings: FileScreenings, extraLabs: Fi
     supplements: [{ id: 'sup-1', supplementKey: 'omega3', supplementName: 'Omega-3', doseValue: 1000, doseUnit: 'mg', status: 'active', startedAt: '2025-04-01T00:00:00.000Z', updatedAt: BEFORE, lamport: 1 }],
     supplementHistory: [{ id: 'sh-1', supplementKey: 'omega3', supplementName: 'Omega-3', doseValue: 1000, doseUnit: 'mg', status: 'active', startedAt: '2025-04-01T00:00:00.000Z', changeType: 'started', updatedAt: '2025-04-01T00:00:00.000Z' }],
     screenings,
+    screeningHistory: [{ id: 'st-1', screening: 'colorectal', method: 'fit_annual', date: '2025-09', result: 'normal', createdAt: '2025-09-15T08:00:00.000Z', status: 'active', correctsId: null }],
     labValues: [
       lab('l-ldl-1', 'ldl', 3.4, '2026-04-01'),
       lab('l-apob-1', 'apob', 1.1, '2026-04-01'),

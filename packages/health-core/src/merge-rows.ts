@@ -131,7 +131,7 @@ function unionRows<T extends { id: string }>(
  * arrived already flipped, and nothing here un-flips a monotonic status. The
  * values are still in the file; only the "current value" reads skip them.
  */
-export function unionSlotRows<T extends SlottableRow>(rows: T[]): T[] {
+export function unionSlotRows<T extends Pick<SlottableRow, 'id' | 'status'>>(rows: T[]): T[] {
   return unionRows(rows, ['status'], (target, source) => {
     if (source.status === 'entered-in-error') target.status = 'entered-in-error';
   });
@@ -178,6 +178,30 @@ export function mergeSlotted<T extends SlottableRow>(
 
   out.sort((a, b) => cmpStr(a.id, b.id));
   return out;
+}
+
+/**
+ * Screening test rows: the slot rule of `mergeSlotted`, slotted by
+ * (screening, method, date) instead of (metric, day). Same union, same
+ * monotonic status, same newest-createdAt winner.
+ */
+export function mergeScreeningHistory<T extends Pick<SlottableRow, 'id' | 'createdAt' | 'status'> & { screening: string; method: string; date: string }>(
+  local: T[],
+  remote: T[],
+): T[] {
+  const bySlot = new Map<string, T[]>();
+  for (const row of unionSlotRows([...remote, ...local])) {
+    const slot = `${row.screening}\u0000${row.method}\u0000${row.date}`;
+    const arr = bySlot.get(slot);
+    if (arr) arr.push(row);
+    else bySlot.set(slot, [row]);
+  }
+  for (const rows of bySlot.values()) {
+    let winner: T | undefined;
+    for (const r of rows) if (r.status === 'active' && (!winner || rowIsNewer(r, winner))) winner = r;
+    for (const r of rows) if (r.status === 'active' && r !== winner) r.status = 'entered-in-error';
+  }
+  return [...bySlot.values()].flat().sort((a, b) => cmpStr(a.id, b.id));
 }
 
 /**
