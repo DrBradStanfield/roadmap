@@ -3,7 +3,7 @@
 // myData.screeningHistory in screenJson. Synthetic records only.
 import { describe, expect, it } from 'vitest';
 import type { Edit } from './contract';
-import { screeningResults } from './screening-tests';
+import { screeningResultQuestions, screeningResults } from './screening-tests';
 import { ruleOf } from '../../packages/health-core/src/screening-rules';
 import { SCREENING_TEST_IDS, createEmptyFile } from '../../packages/health-core/src/roadmap-file';
 import { applyEditJson, newRecordJson, screenJson } from './entry';
@@ -93,5 +93,10 @@ describe('screeningResults: each screening\'s result answers, for the add sheet'
   it('reaches the screen JSON beside the history', () => {
     const screen = JSON.parse(screenJson(JSON.stringify(createEmptyFile({ deviceId: 'd', now: '2026-12-10T00:00:00.000Z' })), '2026-12-10T09:00:00.000Z', 'd', '{}'));
     expect(screen.myData.screeningResults).toEqual(screeningResults());
+    expect(screen.myData.screeningResultQuestions).toEqual(screeningResultQuestions());
+  });
+
+  it('names the result question, the form\'s own words, for every screening that has one, so the step has a heading before the form asks', () => {
+    expect(screeningResultQuestions()).toEqual({ colorectal: 'Result', breast: 'Result', cervical: 'Result', lung: 'Result', dexa: 'Result' });
   });
 });

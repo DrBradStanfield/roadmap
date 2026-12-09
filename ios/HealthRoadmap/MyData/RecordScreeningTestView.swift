@@ -90,7 +90,7 @@ struct RecordScreeningTestView: View {
             }
         }
         if entry.step == .result || entry.step == .saving, let results = results(screening) {
-            Section(ScreeningRecord.question(screening.resultField)) {
+            Section(screening.resultQuestion(store.myData?.screeningResultQuestions?.value)) {
                 options(results, picked: entry.draft.result) { send(.result($0)) }
                     .disabled(entry.busy)
             }

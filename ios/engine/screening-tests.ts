@@ -3,7 +3,7 @@
 // applyEditJson), and the per-screening history screenJson's myData carries. Swift draws the entries and sends
 // the edits; it decides nothing clinical.
 import { localDay } from '../../packages/health-core/src/merge';
-import { screeningMonths } from '../../packages/health-core/src/input-form';
+import { SCREENING_LABELS, screeningMonths } from '../../packages/health-core/src/input-form';
 import { SCREENING_TEST_IDS, type RoadmapFile, type ScreeningTestId } from '../../packages/health-core/src/roadmap-file';
 import { ruleOf } from '../../packages/health-core/src/screening-rules';
 import {
@@ -53,4 +53,10 @@ export function screeningHistories(file: RoadmapFile): Record<ScreeningTestId, S
 export function screeningResults(): Record<ScreeningTestId, Array<{ value: string; label: string }>> {
   return Object.fromEntries(SCREENING_TEST_IDS.map((id) => [id, ((ruleOf(id).result?.options ?? []) as ReadonlyArray<{ value: string; label: string }>)
     .filter((o) => o.value !== '').map(({ value, label }) => ({ value, label }))])) as Record<ScreeningTestId, Array<{ value: string; label: string }>>;
+}
+
+/** Each result question's words, the form's own, for every screening that has one: the add sheet's result step
+ *  heads its list with them before the form asks the question (US-77 AC10). */
+export function screeningResultQuestions(): Partial<Record<ScreeningTestId, string>> {
+  return Object.fromEntries(SCREENING_TEST_IDS.filter((id) => ruleOf(id).result).map((id) => [id, SCREENING_LABELS.result]));
 }

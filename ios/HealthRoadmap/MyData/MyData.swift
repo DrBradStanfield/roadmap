@@ -99,6 +99,8 @@ struct MyData: Decodable {
     var screeningHistory: Lenient<[String: [ScreeningHistoryEntry]]>? = nil
     /// Each screening's result answers (health-core screening-rules.ts), so a new test is written once, on Save. Read leniently.
     var screeningResults: Lenient<[String: [FormOption]]>? = nil
+    /// Each result question's words (health-core input-form.ts), the result step's heading before the form asks it. Read leniently.
+    var screeningResultQuestions: Lenient<[String: String]>? = nil
     let screenings: [FormSection]
     /// Why there are no screening questions; nil when there are.
     let screeningNote: String?
