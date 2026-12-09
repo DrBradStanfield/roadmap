@@ -15,7 +15,7 @@ import { BLOOD_TEST_METRICS } from './mappings';
 import { METRIC_TYPES } from './validation';
 import { MEDICATION_KEYS } from './upsert-schemas';
 import { LPA_UNITS, UNIT_SYSTEMS } from './units';
-import { ALCOHOL_ANSWERS, isSex } from './types';
+import { ALCOHOL_ANSWERS, isSex } from './profile-codes';
 import { isComparator } from './lab-limits';
 import { ROW_ARRAYS, type RoadmapFile, type RowArray } from './roadmap-file';
 

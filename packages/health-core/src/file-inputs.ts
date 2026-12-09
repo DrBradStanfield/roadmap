@@ -12,7 +12,7 @@
 import type { ApiProfile, ApiScreening } from './mappings';
 import type { FileScreenings, RoadmapProfile } from './roadmap-file';
 import type { ScreeningInputs } from './types';
-import { encodeSex, encodeUnitSystem, isSex } from './types';
+import { encodeSex, encodeUnitSystem, isSex } from './profile-codes';
 import { SCREENING_KEYS } from './upsert-schemas';
 
 /** A screening key as stored (`colorectal_last_date`) → its ScreeningInputs field. */

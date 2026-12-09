@@ -10,7 +10,7 @@
  * Design: docs/drafts/one-blood-test-table.md §3 to §8.
  */
 import { CORE_SUFFIX, isBloodTestKey, isCoreRow, isFoldRow, labRowSlot, v2FormOf } from './core-rows';
-import { resolveCoreMetricName } from './lab-extraction';
+import { resolveCoreMetricName } from './lab-extraction-units';
 import { dayOf } from './merge';
 import { rowIsNewer } from './merge-rows';
 import { measurementValueFault } from './record-edits';

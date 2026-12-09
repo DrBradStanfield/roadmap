@@ -27,7 +27,7 @@ import { type MetricType, type UnitSystem } from './units';
 import { lookupUnit, reportedToCanonical } from './units-reported';
 import { FIELD_TO_METRIC, LONGITUDINAL_FIELDS } from './mappings';
 import { MEDICATION_KEYS, sanitizeInputs } from './validation';
-import { escalationOptions } from './medication-form';
+import { escalationOptions } from './escalation-options';
 import { isCalendarDay } from './measurement-history';
 import { asTyped } from './typed-number';
 import {

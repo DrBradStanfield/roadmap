@@ -1,7 +1,7 @@
 // The plan's supplement and skin cards (untangle lead A2-2), moved verbatim from generateSuggestions
 // (suggestions.ts), where they close the plan, with the US variants of three supplement cards' text.
 import type { Suggestion, UsProductCardId } from './types';
-import { MULTIVITAMIN_VIEW, MULTIVITAMIN_VIEW_US, RETINOID_TEXT } from './card-wording';
+import { MULTIVITAMIN_VIEW, MULTIVITAMIN_VIEW_US, RETINOID_TEXT } from './card-wording-general';
 import type { SuggestionContext } from './suggestions-context';
 
 // Supplement card text, in pieces, so each US variant below is the card's own
@@ -30,7 +30,7 @@ export const US_SUPPLEMENT_DESCRIPTIONS: Readonly<Partial<Record<UsProductCardId
 };
 
 /** The supplement cards, then the skin cards. */
-export function buildSupplementSuggestions({ unitSystem }: SuggestionContext): Suggestion[] {
+export function buildSupplementSuggestions({ unitSystem }: Pick<SuggestionContext, 'unitSystem'>): Suggestion[] {
   const suggestions: Suggestion[] = [];
 
   // === Supplement suggestions (always shown) ===

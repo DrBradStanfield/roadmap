@@ -10,6 +10,7 @@ import {
   type MetricType, type UnitSystem, bpTargetFor, elevatedWaistFromCm, isWaistToHeightElevated, waistToHeightRatio,
 } from './units';
 import { formatDisplayValue, formatTargetLine, getDisplayLabel } from './units-display';
+import { printedRange } from './printed-range';
 
 /** Whom a value is graded for against adult thresholds: their sex (some lines
  *  differ by it), or null to grade nothing, as for a known minor (US-07 AC6). */
@@ -80,14 +81,4 @@ export function rowTarget(metric: RowSubject, unit: CellUnit, grading: Grading, 
   if (!hint) return null;
   const system = unit === 'si' ? 'si' : 'conv';
   return rowLine(hint[system], hint.bare[system], getDisplayLabel(metric, unit as UnitSystem));
-}
-
-/** A lab's printed range: "Ref: 135–145" in the grid, as the upload review
- *  prints it, and "Ref 135–145", "Ref <5" or "Ref >40" in a row, as labs
- *  mostly print a one-sided range (a printed "<5" is stored as referenceHigh 5). */
-function printedRange(low: number | null, high: number | null): RowTarget | null {
-  if (low == null && high == null) return null;
-  const bare = low != null && high != null ? `${low}–${high}` : high != null ? `<${high}` : `>${low}`;
-  // The range comes without its unit, and a lab test's row always has a value: `alone` is `bare`.
-  return { full: `Ref: ${low ?? '–'}–${high ?? '–'}`, bare: `Ref ${bare}`, alone: `Ref ${bare}` };
 }

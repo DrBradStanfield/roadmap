@@ -6,31 +6,11 @@
 import { calculateHealthResults } from './calculations';
 import { withPsaMeasurement, type ApiMeasurement } from './mappings';
 import { planPsa } from './measurement-history';
-import { withoutLimit } from './lab-limits';
 import { planBasisOf, type PlanBasis } from './plan-basis';
 import type { HealthInputs, HealthResults, MedicationInputs, ScreeningInputs, SuggestionInputs } from './types';
 import type { MetricType, UnitSystem } from './units';
-import { PRESSURE_ORDER, validateHealthInputs } from './validation';
-
-/**
- * What the plan computes from (US-07 AC11): the inputs with every field
- * validation refused left out, so the rest still plans. A pair left out as
- * swapped is marked `pressureOrder`, which turns the blood pressure prompt
- * into "check your reading". Null when the height itself is refused: no plan.
- * The plan, the web form and the iPhone all strip through this one rule.
- */
-export function planInputsFrom(inputs: Partial<HealthInputs>, validation: ReturnType<typeof validateHealthInputs>): SuggestionInputs | null {
-  const issues = validation.errors?.issues ?? [];
-  const invalid = new Set(issues.map((i) => String(i.path[0])));
-  if (invalid.has('heightCm')) return null;
-  const stripped: Record<string, unknown> = { ...inputs };
-  let limits = inputs.limits;
-  // A field left out goes with its limit (US-12 AC20): an inverted pressure printed as a limit too.
-  for (const field of invalid) { stripped[field] = undefined; limits = withoutLimit(limits, field).limits; }
-  if (limits) stripped.limits = limits; else delete stripped.limits;
-  if (issues.some((i) => i.message === PRESSURE_ORDER)) stripped.pressureOrder = true;
-  return stripped as unknown as SuggestionInputs;
-}
+import { planInputsFrom } from './plan-inputs';
+import { validateHealthInputs } from './validation';
 
 export interface PlanFromInputs {
   /** The inputs the plan reads, the lab's eGFR already chosen (withLabEgfr). */

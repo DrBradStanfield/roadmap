@@ -1,6 +1,7 @@
 import * as z from './zod';
 import { type MetricType, rangeFault, UNIT_DEFS } from './units';
-import { ALCOHOL_ANSWERS, SEXES, type HealthInputs } from './types';
+import type { HealthInputs } from './types';
+import { ALCOHOL_ANSWERS, SEXES } from './profile-codes';
 import { IMPORT_LIMITS } from './import-hints';
 import { latestDayOnEarth } from './merge';
 import { zod3Message } from './zod-message';

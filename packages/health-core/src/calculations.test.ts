@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   calculateIBW,
-  calculateProteinTarget,
   calculateBMI,
   calculateAge,
   isKnownMinor,
@@ -15,6 +14,8 @@ import {
   getProteinRate,
 } from './calculations';
 import { generateSuggestions } from './suggestions';
+import { planMeasures } from './plan-measures';
+import type { SuggestionInputs } from './types';
 import { getBmiEvidence } from './evidence';
 import { LDL_THRESHOLDS, NON_HDL_THRESHOLDS, waistToHeightRatio, isWaistToHeightElevated, elevatedWaistFromCm } from './units';
 
@@ -53,16 +54,28 @@ describe('calculateIBW (Ideal Body Weight — Peterson 2016)', () => {
   });
 });
 
-describe('calculateProteinTarget', () => {
+// The protein target, on the production path: planMeasures, which calculateHealthResults builds on.
+describe('protein target', () => {
+  const NOW = new Date('2026-06-01T12:00:00Z');
+  /** A man whose ideal body weight is `ibwKg` (Peterson, target BMI 24: 52.8 + 84 × (height m − 1.5)). */
+  const man = (ibwKg: number): SuggestionInputs => ({ sex: 'male', heightCm: (1.5 + (ibwKg - 52.8) / 84) * 100 });
+  const target = (ibwKg: number, extra: Partial<SuggestionInputs> = {}) => planMeasures({ ...man(ibwKg), ...extra }, NOW).proteinTarget;
+
   it('calculates 1.2g per kg of IBW', () => {
-    expect(calculateProteinTarget(70)).toBe(84);
-    expect(calculateProteinTarget(60)).toBe(72);
-    expect(calculateProteinTarget(80)).toBe(96);
+    expect(target(70)).toBe(84);
+    expect(target(60)).toBe(72);
+    expect(target(80)).toBe(96);
+    expect(calculateHealthResults(man(70), 'si', undefined, undefined, undefined, NOW).proteinTarget).toBe(84);
   });
 
   it('rounds to nearest whole number', () => {
     // 65.5 * 1.2 = 78.6 -> 79
-    expect(calculateProteinTarget(65.5)).toBe(79);
+    expect(target(65.5)).toBe(79);
+  });
+
+  it('drops to 1.0g per kg below an eGFR of 45', () => {
+    expect(target(70, { labEgfr: 44 })).toBe(70);
+    expect(target(70, { labEgfr: 45 })).toBe(84);
   });
 });
 

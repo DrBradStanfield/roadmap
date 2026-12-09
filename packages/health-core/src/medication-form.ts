@@ -13,6 +13,7 @@ import {
   type MedicationInputs,
 } from './types';
 import type { MetricType, UnitSystem } from './units';
+import { escalationOptions } from './escalation-options';
 
 // ---------------------------------------------------------------------------
 // Medications (US-06): the cascades' questions, in the plan's own steps
@@ -68,18 +69,6 @@ function optionsShowing(options: ReadonlyArray<{ value: string; label: string }>
   if (options.some((opt) => opt.value === recorded)) return list;
   const blank = recorded === '';
   return [{ value: recorded, label: blank ? unrecorded : OFF_LIST_LABEL, ...(blank ? { disabled: true } : null) }, ...list];
-}
-
-/**
- * An escalation answer's options: the plan's words while it asks the question
- * (`step`); neutral when it does not, so a recorded answer never pitches a
- * step up the plan is not suggesting (US-06 AC5, AC7).
- */
-export function escalationOptions(step: 'increase' | 'switch' | null): FormOption[] {
-  return [
-    { value: 'not_yet', label: step ? 'Not yet' : 'Not tried' },
-    { value: 'not_tolerated', label: step === 'increase' ? "Didn't tolerate a higher dose" : step === 'switch' ? "Didn't tolerate switching" : "Didn't tolerate" },
-  ];
 }
 
 /** A dose select's options, in mg. */

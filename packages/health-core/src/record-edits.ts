@@ -35,7 +35,7 @@ import { canonicalLabRow, canonicalLabValue, correctionOffScale, type CountFault
 import { bloodTestKeyOf, coreStored, createCoreRow, isActive, isBloodTestKey, isCoreRow, labRowSlot } from './blood-tests';
 import { bulkRowTarget, outcomeLog, type BulkRowOutcome } from './bulk-row-target';
 import { METRIC_TO_FIELD } from './mappings';
-import { resolveCoreMetricName } from './lab-extraction';
+import { resolveCoreMetricName } from './lab-extraction-units';
 import { dayOf, latestStamp, localDay, rootIdOf } from './merge';
 import { slotKeeps } from './merge-rows';
 import { isCalendarDay, isClinicalDay } from './measurement-history';

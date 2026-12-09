@@ -1,5 +1,6 @@
 import type { InputLimits } from './lab-limits';
-import { LUNG_PACK_YEARS, opensFollowup, postFollowupIntervals, ruleOf, screeningMinAge, type ScreeningId } from './screening-rules';
+import { LUNG_PACK_YEARS, screeningMinAge } from './screening-rules';
+import type { AlcoholAnswer } from './profile-codes';
 
 /**
  * Health input data from user.
@@ -62,10 +63,12 @@ export type CreatinineDay = { creatinineDay?: string };
  *  blood pressure prompt then asks to check the reading. Never stored or sent. */
 export type SuggestionInputs = HealthInputs & CreatinineDay & { pressureOrder?: true };
 
-/** US-60: the two answers to "Do you drink alcohol?". */
-export const ALCOHOL_ANSWERS = ['none', 'drinks'] as const;
-export type AlcoholAnswer = typeof ALCOHOL_ANSWERS[number];
-export const isAlcoholAnswer = (v: unknown): v is AlcoholAnswer => (ALCOHOL_ANSWERS as readonly unknown[]).includes(v);
+// The alcohol answers and the sex and unit-system codes live in profile-codes.ts, so a caller can read them without
+// this file's screening tables; importers keep this path.
+export {
+  ALCOHOL_ANSWERS, isAlcoholAnswer, SEX_DB, UNIT_SYSTEM_DB, SEXES, isSex, encodeSex, decodeSex, encodeUnitSystem, decodeUnitSystem,
+  type AlcoholAnswer,
+} from './profile-codes';
 
 /**
  * Calculated health results
@@ -257,36 +260,8 @@ export function getScreeningNextDueDate(lastDate: string | undefined, method: st
   return new Date(year, month - 1 + intervalMonths);
 }
 
-/**
- * Post-follow-up repeat intervals in months, keyed by "{screeningType}_{method}": after an abnormal
- * result + completed follow-up, use these instead of SCREENING_INTERVALS. A view of the rules table
- * (each method's or result's `postMonths`, screening-rules.ts); colorectal's 36 applies when the
- * colonoscopy report gave no follow-up time (US-07 AC1j).
- */
-export const POST_FOLLOWUP_INTERVALS: Record<string, number> = postFollowupIntervals();
-
-/**
- * The repeat due date after the result that opens the follow-up + its completion, or null
- * when the post-follow-up pattern doesn't apply. Single home for the interval
- * resolution — used by v1 reminders (overdue = now > due) and the v2 schedule
- * (emits the date itself). `intervalYears`, the colonoscopy report's follow-up
- * time, replaces the table's months (colorectal only, US-07 AC1j).
- */
-export function getPostFollowupDueDate(
-  type: ScreeningId,
-  method: string | undefined,
-  result: string | undefined,
-  followupStatus: string | undefined,
-  followupDate: string | undefined,
-  intervalYears?: number,
-): Date | null {
-  if (!opensFollowup(ruleOf(type), result) || followupStatus !== 'completed' || !followupDate) return null;
-  const methodKey = method ? `${type}_${method}` : `${type}_other`;
-  const months = intervalYears ? intervalYears * 12 : POST_FOLLOWUP_INTERVALS[methodKey] ?? POST_FOLLOWUP_INTERVALS[`${type}_other`] ?? 12;
-  const [year, month] = followupDate.split('-').map(Number);
-  if (!year || !month) return null;
-  return new Date(year, month - 1 + months);
-}
+// The repeat due date after a follow-up lives in followup-due.ts; importers keep this path.
+export { POST_FOLLOWUP_INTERVALS, getPostFollowupDueDate } from './followup-due';
 
 // Moved byte-pure to screening-followup-info.ts (keeps types.ts from growing); importers keep this path.
 export { SCREENING_FOLLOWUP_INFO } from './screening-followup-info';
@@ -345,42 +320,4 @@ export interface Measurement {
   value: number; // SI canonical unit
   recordedAt: string; // ISO 8601
   createdAt: string;  // ISO 8601
-}
-
-/**
- * Database encoding for sex field (profiles table).
- * 1 = male, 2 = female
- */
-export const SEX_DB = { MALE: 1, FEMALE: 2 } as const;
-
-/**
- * Database encoding for unit_system field (profiles table).
- * 1 = SI, 2 = conventional (US)
- */
-export const UNIT_SYSTEM_DB = { SI: 1, CONVENTIONAL: 2 } as const;
-
-/** The two sexes the plan reads (US-07 AC8): anything else is no sex. */
-export const SEXES = ['male', 'female'] as const;
-export function isSex(value: unknown): value is (typeof SEXES)[number] {
-  return (SEXES as readonly unknown[]).includes(value);
-}
-
-/** Encode sex string to database integer */
-export function encodeSex(sex: 'male' | 'female'): number {
-  return sex === 'male' ? SEX_DB.MALE : SEX_DB.FEMALE;
-}
-
-/** Decode database integer to sex string */
-export function decodeSex(encoded: number): 'male' | 'female' {
-  return encoded === SEX_DB.MALE ? 'male' : 'female';
-}
-
-/** Encode unit system string to database integer */
-export function encodeUnitSystem(unitSystem: 'si' | 'conventional'): number {
-  return unitSystem === 'si' ? UNIT_SYSTEM_DB.SI : UNIT_SYSTEM_DB.CONVENTIONAL;
-}
-
-/** Decode database integer to unit system string */
-export function decodeUnitSystem(encoded: number): 'si' | 'conventional' {
-  return encoded === UNIT_SYSTEM_DB.SI ? 'si' : 'conventional';
 }
