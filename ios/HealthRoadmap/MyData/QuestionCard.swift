@@ -150,10 +150,11 @@ extension QuestionCard {
                 "Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L).",
                 "Guidelines name a statin first. Adding ezetimibe before a higher statin dose is Dr Brad's order.",
                 "In blinded trials, muscle pain was about as common on placebo (26.6%) as on a statin (27.1%).",
-                // The medicine cards' ruled pregnancy words, word for word (US-07 AC14: suggestions-lipids.ts, card-wording.ts).
+                // The medicine cards' ruled pregnancy words (US-07 AC14: suggestions-lipids.ts, card-wording.ts), lower case
+                // after the colon here (Brad's approved wording, 2026-12-10).
                 "The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor.",
-                "Bempedoic acid: Not recommended in pregnancy; talk to your doctor if you are pregnant or planning to be.",
-                "Ezetimibe and PCSK9 inhibitors: Not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be.",
+                "Bempedoic acid: not recommended in pregnancy; talk to your doctor if you are pregnant or planning to be.",
+                "Ezetimibe and PCSK9 inhibitors: not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be.",
             ], note: noDoses),
         ],
         sources: [
