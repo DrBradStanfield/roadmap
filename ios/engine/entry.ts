@@ -5,7 +5,6 @@
 // bundle.ts is what the app loads: these doors, those the contract marks `envelope`
 // answering the failure envelope (I-10). The engine's tests call them here, plain.
 import { mergeFiles } from '../../packages/health-core/src/merge';
-import { isCalendarDay } from '../../packages/health-core/src/measurement-history';
 import { computeRecordPlan, type RecordPlan } from '../../packages/health-core/src/record-plan';
 import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-file';
 import { planSections, topicSections, type PlanSection, type TopicLayout } from '../../packages/health-core/src/plan-sections';
@@ -26,7 +25,7 @@ import { recordTiles } from './record-tiles';
 import { aboutPage, libraryIndex, libraryPageOf } from './library';
 import { chatEditsPreview } from './chat-edits';
 import { readUnitChoices } from './unit-choices';
-import { phoneReminders } from './reminders';
+import { phoneReminders, readFirstSeen } from './reminders';
 import { installShim, type Natives } from './shim';
 import { eraseHeld, NOT_OPEN, open } from './cloud';
 import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
@@ -442,9 +441,3 @@ export function remindersJson(recordJson: string, nowIso: string, deviceId: stri
     firstSeenJson === undefined ? undefined : readFirstSeen(firstSeenJson)));
 }
 
-function readFirstSeen(text: string): Record<string, string> {
-  let parsed: unknown;
-  try { parsed = JSON.parse(text); } catch { return {}; }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-  return Object.fromEntries(Object.entries(parsed).filter(([, day]) => typeof day === 'string' && isCalendarDay(day)));
-}
