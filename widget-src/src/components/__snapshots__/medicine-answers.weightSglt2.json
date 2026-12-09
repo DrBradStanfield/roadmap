@@ -1,410 +1,139 @@
 {
- "differ": {
-  "bempedoic_acid=bempedoic_acid": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "bempedoic_acid=bempedoic_acid 180mg"
-    ]
-   }
-  },
-  "bempedoic_acid=bempedoic_acid_ezetimibe": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "bempedoic_acid=bempedoic_acid_ezetimibe 180mg"
-    ]
-   }
-  },
-  "bempedoic_acid=none": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "bempedoic_acid=none"
-    ]
-   }
-  },
-  "bempedoic_acid=not_tolerated": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "bempedoic_acid=not_tolerated"
-    ]
-   }
-  },
-  "ezetimibe=no": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "ezetimibe=no"
-    ]
-   }
-  },
-  "ezetimibe=not_tolerated": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "ezetimibe=not_tolerated"
-    ]
-   }
-  },
-  "ezetimibe=yes": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "ezetimibe=ezetimibe 10mg"
-    ]
-   }
-  },
-  "glp1=dulaglutide": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=dulaglutide 0.75mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=dulaglutide 0.75mg"
-    ]
-   }
-  },
+ "introDiffer": {},
+ "web": {
   "glp1=none": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=none"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=none"
-    ]
-   }
-  },
-  "glp1=not_tolerated": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=not_tolerated"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=not_tolerated"
-    ]
-   }
-  },
-  "glp1=other": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=other"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=other"
-    ]
-   }
-  },
-  "glp1=semaglutide_injection": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=semaglutide_injection 0.25mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=semaglutide_injection 0.25mg"
-    ]
-   }
-  },
-  "glp1=semaglutide_oral": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=semaglutide_oral 3mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=semaglutide_oral 3mg"
-    ]
-   }
+   "cascade": true,
+   "writes": [
+    "glp1=none"
+   ]
   },
   "glp1=tirzepatide": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "glp1=tirzepatide 2.5mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "glp1=tirzepatide 2.5mg"
-    ]
-   }
+   "cascade": true,
+   "writes": [
+    "glp1=tirzepatide 2.5mg"
+   ]
   },
-  "metformin=ir_1000": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "metformin=ir_1000"
-    ]
-   },
-   "engine": null
+  "glp1=semaglutide_injection": {
+   "cascade": true,
+   "writes": [
+    "glp1=semaglutide_injection 0.25mg"
+   ]
   },
-  "metformin=ir_1500": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "metformin=ir_1500"
-    ]
-   },
-   "engine": null
+  "glp1=semaglutide_oral": {
+   "cascade": true,
+   "writes": [
+    "glp1=semaglutide_oral 3mg"
+   ]
   },
-  "metformin=ir_2000": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "metformin=ir_2000"
-    ]
-   },
-   "engine": null
+  "glp1=dulaglutide": {
+   "cascade": true,
+   "writes": [
+    "glp1=dulaglutide 0.75mg"
+   ]
   },
-  "metformin=ir_500": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "metformin=ir_500"
-    ]
-   },
-   "engine": null
+  "glp1=other": {
+   "cascade": true,
+   "writes": [
+    "glp1=other"
+   ]
   },
-  "metformin=no": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "metformin=no"
-    ]
-   },
-   "engine": null
-  },
-  "metformin=not_tolerated": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "metformin=not_tolerated"
-    ]
-   },
-   "engine": null
-  },
-  "metformin=xr_1000": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "metformin=xr_1000"
-    ]
-   },
-   "engine": null
-  },
-  "metformin=xr_1500": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "metformin=xr_1500"
-    ]
-   },
-   "engine": null
-  },
-  "metformin=xr_2000": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "metformin=xr_2000"
-    ]
-   },
-   "engine": null
-  },
-  "metformin=xr_500": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "metformin=xr_500"
-    ]
-   },
-   "engine": null
-  },
-  "pcsk9i=no": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "pcsk9i=no"
-    ]
-   }
-  },
-  "pcsk9i=not_tolerated": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "pcsk9i=not_tolerated"
-    ]
-   }
-  },
-  "pcsk9i=yes": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "pcsk9i=yes"
-    ]
-   }
-  },
-  "sglt2i=canagliflozin": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "sglt2i=canagliflozin 100mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "sglt2i=canagliflozin 100mg"
-    ]
-   }
-  },
-  "sglt2i=dapagliflozin": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "sglt2i=dapagliflozin 5mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "sglt2i=dapagliflozin 5mg"
-    ]
-   }
-  },
-  "sglt2i=empagliflozin": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "sglt2i=empagliflozin 10mg"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "sglt2i=empagliflozin 10mg"
-    ]
-   }
-  },
-  "sglt2i=no": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "sglt2i=no"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "sglt2i=no"
-    ]
-   }
+  "glp1=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "glp1=not_tolerated"
+   ]
   },
   "sglt2i=none": {
-   "web": {
-    "cascade": true,
-    "writes": [
-     "sglt2i=none"
-    ]
-   },
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "sglt2i=none"
-    ]
-   }
+   "cascade": true,
+   "writes": [
+    "sglt2i=none"
+   ]
   },
-  "statin=atorvastatin": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "statin=atorvastatin 10mg"
-    ]
-   }
+  "sglt2i=empagliflozin": {
+   "cascade": true,
+   "writes": [
+    "sglt2i=empagliflozin 10mg"
+   ]
   },
-  "statin=not_tolerated": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "statin=not_tolerated"
-    ]
-   }
+  "sglt2i=dapagliflozin": {
+   "cascade": true,
+   "writes": [
+    "sglt2i=dapagliflozin 5mg"
+   ]
   },
-  "statin=pitavastatin": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "statin=pitavastatin 1mg"
-    ]
-   }
+  "sglt2i=canagliflozin": {
+   "cascade": true,
+   "writes": [
+    "sglt2i=canagliflozin 100mg"
+   ]
   },
-  "statin=pravastatin": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "statin=pravastatin 20mg"
-    ]
-   }
+  "sglt2i=no": {
+   "cascade": true,
+   "writes": [
+    "sglt2i=no"
+   ]
   },
-  "statin=rosuvastatin": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "statin=rosuvastatin 5mg"
-    ]
-   }
+  "metformin=ir_500": {
+   "cascade": true,
+   "writes": [
+    "metformin=ir_500"
+   ]
   },
-  "statin=simvastatin": {
-   "web": null,
-   "engine": {
-    "cascade": null,
-    "writes": [
-     "statin=simvastatin 10mg"
-    ]
-   }
+  "metformin=ir_1000": {
+   "cascade": true,
+   "writes": [
+    "metformin=ir_1000"
+   ]
+  },
+  "metformin=ir_1500": {
+   "cascade": true,
+   "writes": [
+    "metformin=ir_1500"
+   ]
+  },
+  "metformin=ir_2000": {
+   "cascade": true,
+   "writes": [
+    "metformin=ir_2000"
+   ]
+  },
+  "metformin=xr_500": {
+   "cascade": true,
+   "writes": [
+    "metformin=xr_500"
+   ]
+  },
+  "metformin=xr_1000": {
+   "cascade": true,
+   "writes": [
+    "metformin=xr_1000"
+   ]
+  },
+  "metformin=xr_1500": {
+   "cascade": true,
+   "writes": [
+    "metformin=xr_1500"
+   ]
+  },
+  "metformin=xr_2000": {
+   "cascade": true,
+   "writes": [
+    "metformin=xr_2000"
+   ]
+  },
+  "metformin=no": {
+   "cascade": true,
+   "writes": [
+    "metformin=no"
+   ]
+  },
+  "metformin=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "metformin=not_tolerated"
+   ]
   }
  },
- "introDiffer": {},
- "answers": {},
  "intros": {
   "weight-medications": "At a BMI of 36 and an HbA1c in the prediabetes range, elevated triglycerides and elevated waist-to-height ratio, guidelines consider weight medicines. Ask your doctor."
  }
