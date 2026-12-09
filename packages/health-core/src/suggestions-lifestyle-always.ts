@@ -102,13 +102,13 @@ export const recordLipidDietCard = (): Suggestion => ({ id: 'lipid-diet', catego
  *  salt: the record's card shows no salt-substitute line. The blood pressure prompt: the record shows no target.
  *  record-shorter-reasons.test.ts pins each source's paragraph count and the dropped words. */
 export const RECORD_DROPPED_PARAGRAPHS = {
-  'low-salt': { source: SCOPE_AND_LIFESTYLE_EVIDENCE['low-salt'], paragraph: 1, guidelines: [], references: ['Neal 2021', 'Gulati 2025', 'NICE NG136'] },
+  'low-salt': { source: SCOPE_AND_LIFESTYLE_EVIDENCE['low-salt'], paragraph: 1, guidelines: [] as string[], references: ['Neal 2021', 'Gulati 2025', 'NICE NG136'] },
   'measure-bp': { source: BP_MEASURE_EVIDENCE['measure-bp'], paragraph: 1, guidelines: ['SPRINT 2015', 'ESPRIT 2024'], references: ['SPRINT 2015', 'Liu 2024'] },
 } satisfies Record<string, { source: SuggestionEvidence; paragraph: number; guidelines: string[]; references: string[] }>;
 export const RECORD_SHORTER_REASONS: Record<string, SuggestionEvidence> = Object.fromEntries(
   Object.entries(RECORD_DROPPED_PARAGRAPHS).map(([id, { source, paragraph, guidelines, references }]) => [id, {
     reason: source.reason.split('\n\n').filter((_, i) => i !== paragraph).join('\n\n'),
-    guidelines: source.guidelines.filter((g) => !(guidelines as string[]).includes(g)),
+    guidelines: source.guidelines.filter((g) => !guidelines.includes(g)),
     references: source.references.filter((r) => !references.some((start) => r.label.startsWith(start))),
   }]),
 );
