@@ -302,11 +302,13 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
 
 const NOT_SAVED = 'The stated values are used for this answer only; nothing was saved.';
 const NO_PLAN = 'No plan: the roadmap needs at least the user\'s height. Ask for it; do not assess the values yourself.';
+/** The iPhone app's (US-77 AC16): the record composition's words. */
+const NO_RECORD_VIEW = 'No record view: the roadmap needs at least the user\'s height. Ask for it; do not assess the values yourself.';
 
-/** The tool_result text: buildChatContextJson's output, verbatim, beside the applied and rejected fields. */
-export function roadmapResultText(run: RoadmapRun): string {
+/** The tool_result text: buildChatContextJson's output, verbatim, beside the applied and rejected fields. `app`: the iPhone app's note. */
+export function roadmapResultText(run: RoadmapRun, app = false): string {
   return `{"applied":${JSON.stringify(run.applied)},"rejected":${JSON.stringify(run.rejected)},` +
-    `"note":${JSON.stringify(run.contextJson ? NOT_SAVED : `${NOT_SAVED} ${NO_PLAN}`)},"roadmap":${run.contextJson ?? 'null'}}`;
+    `"note":${JSON.stringify(run.contextJson ? NOT_SAVED : `${NOT_SAVED} ${app ? NO_RECORD_VIEW : NO_PLAN}`)},"roadmap":${run.contextJson ?? 'null'}}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -401,7 +403,7 @@ export function roadmapToolResults(
   const results = uses.map((b): ToolResultBlock => ({
     type: 'tool_result',
     tool_use_id: b.id,
-    content: run && b === runs[0] ? roadmapResultText(run) : b.name === RUN_ROADMAP_TOOL.name ? NOT_RUN
+    content: run && b === runs[0] ? roadmapResultText(run, app) : b.name === RUN_ROADMAP_TOOL.name ? NOT_RUN
       : askFirst(b) ?? otherResult?.(b, blocks) ?? formToolStub(b, app),
   }));
   return { results, counts: run ? { applied: run.applied.length, rejected: run.rejected.length } : null };

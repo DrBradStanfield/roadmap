@@ -49,3 +49,15 @@ export const RUN_ROADMAP_TOOL = {
     required: ['values'],
   },
 } as const;
+
+/** The iPhone app's run_roadmap (US-77 AC16): the record composition's words in two places, the same input. */
+export const APP_RUN_ROADMAP_TOOL = {
+  ...RUN_ROADMAP_TOOL,
+  description: RUN_ROADMAP_TOOL.description
+    .replace('get back the plan it computes', 'get back the record it composes')
+    .replace(
+      'Call it when the user states values that are not in their saved data and wants them assessed or analysed ' +
+        '(e.g. "analyse my data: LDL 4.1 mmol/L, BP 132/84").',
+      'Use when they state values to add to the record view; it does not grade them.',
+    ),
+};

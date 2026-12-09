@@ -1,12 +1,12 @@
 /** Which tools the chat offers the model on a turn (US-15 AC33, US-67). Moved out of run-roadmap.ts (A2-9). */
 import { APP_CHAT_EDIT_TOOLS, CHAT_EDIT_TOOLS, PROPOSE_PROFILE_EDIT_TOOL } from './chat-edits';
-import { RUN_ROADMAP_TOOL } from './run-roadmap-tool';
+import { APP_RUN_ROADMAP_TOOL, RUN_ROADMAP_TOOL } from './run-roadmap-tool';
 import type { ChatTurnMessage } from './run-roadmap';
 
 /** The website widget's and the Pages chat's tools: the form tools plus run_roadmap. */
 export const CHAT_TOOLS = [...CHAT_EDIT_TOOLS, RUN_ROADMAP_TOOL];
-/** The iPhone app's (US-67 AC1): its own words for the form tools, the same run_roadmap. */
-const APP_CHAT_TOOLS = [...APP_CHAT_EDIT_TOOLS, RUN_ROADMAP_TOOL];
+/** The iPhone app's (US-67 AC1): its own words for the form tools and run_roadmap (US-77 AC16). */
+const APP_CHAT_TOOLS = [...APP_CHAT_EDIT_TOOLS, APP_RUN_ROADMAP_TOOL];
 
 /**
  * The website widget's and the Pages chat's tools for one turn: run_roadmap

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     isFallback: false, stopReason: 'end_turn',
   })),
   sentry: vi.fn(),
+  blocks: vi.fn(() => []),
 }));
 vi.mock('@sentry/react-router', async (o) => ({ ...await o<object>(), captureMessage: mocks.sentry, captureException: mocks.sentry, withScope: mocks.sentry, setExtra: mocks.sentry }));
 vi.mock('../lib/route-helpers.server', async (original) => ({
@@ -32,7 +33,7 @@ vi.mock('../lib/supabase-client.server', () => ({ supabaseAdmin: null, createUse
 vi.mock('../lib/chat.server', async (original) => {
   const real = await original<typeof import('../lib/chat.server')>();
   mocks.resolve.mockImplementation(real.resolveChatContext);
-  return (await import('../lib/chat-server.test-helpers')).chatServerStub(real, { resolveChatContext: mocks.resolve, getChatCompletion: mocks.complete });
+  return (await import('../lib/chat-server.test-helpers')).chatServerStub(real, { resolveChatContext: mocks.resolve, getChatCompletion: mocks.complete, buildSystemBlocks: mocks.blocks });
 });
 vi.mock('../lib/chat-router.server', async (original) => ({
   ...await original<typeof import('../lib/chat-router.server')>(),
@@ -80,6 +81,8 @@ describe('US-77 AC15: the composition comes from the attestation marker alone', 
     expect(composition).toBe('record');
     expect(derived).not.toContain('bmiCategory');
     expect(derived).not.toContain('nonHdlCholesterol');
+    // US-77 AC16: and the record's words.
+    expect((mocks.blocks.mock.calls[0] as unknown[])[1]).toMatchObject({ record: true });
   });
 
   it("the widget's turn reads the full plan", async () => {
@@ -101,6 +104,8 @@ describe('US-77 AC15: the composition comes from the attestation marker alone', 
     expect(composed().composition).toBe('full');
     const opts = (mocks.complete.mock.calls[0] as unknown[])[4] as { app?: boolean };
     expect(opts.app).toBeUndefined();
+    // US-77 AC16: the prompt's own words.
+    expect(((mocks.blocks.mock.calls[0] as unknown[])[1] as { record?: boolean }).record).toBeUndefined();
   });
 
   it('no health value reaches a log line or Sentry on either turn', async () => {

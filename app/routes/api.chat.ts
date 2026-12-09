@@ -270,7 +270,7 @@ async function chatAction(request: Request, app: boolean) {
       // posture — a config slip can never silently produce a selling bot.
       const surfaceContext = surfacePosture(process.env.CHAT_SURFACE === 'brand' ? 'brand' : 'doctor');
       const systemBlocks = buildSystemBlocks(context.userContextJson, {
-        surfaceContext, savedChat: savedChatOf(retention), orderSummary, blogArticles: articles?.content ?? null,
+        surfaceContext, savedChat: savedChatOf(retention), orderSummary, blogArticles: articles?.content ?? null, ...(app ? { record: true } : {}),
         subscriptionBlock: subscriptions ? formatSubscriptionBlock(subscriptions) : null,
       });
       const conversationMessages = buildConversationMessages(history, message);

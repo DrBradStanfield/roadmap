@@ -8,7 +8,7 @@
  */
 import * as Sentry from '@sentry/react-router';
 import { loadBlogArticle, loadMatchedContent } from './matched-content';
-import { buildChatContextJson, type ChatComposition } from '../../packages/health-core/src/chat-context';
+import { buildChatContextJson, recordWording, type ChatComposition } from '../../packages/health-core/src/chat-context';
 import { toolOnlyAck } from '../../packages/health-core/src/chat-edits';
 import { chatToolsFor } from '../../packages/health-core/src/chat-tools';
 import { withRoadmapRound, type ChatTurnMessage, type RoadmapRoundCounts, type ToolResultFor } from '../../packages/health-core/src/run-roadmap';
@@ -115,7 +115,7 @@ interface SystemBlock {
 
 export function buildSystemBlocks(
   userContextJson: string,
-  opts?: { surfaceContext?: string; savedChat: string; orderSummary?: string; subscriptionBlock?: string | null; blogArticles?: string | null },
+  opts?: { surfaceContext?: string; savedChat: string; orderSummary?: string; subscriptionBlock?: string | null; blogArticles?: string | null; record?: boolean },
 ): SystemBlock[] {
   // Cached blocks first (shared across all users AND all surfaces — keep
   // byte-identical so the prompt cache is shared), then the per-surface posture
@@ -126,7 +126,7 @@ export function buildSystemBlocks(
   const blocks: SystemBlock[] = [
     {
       type: 'text',
-      text: docs.systemPrompt,
+      text: opts?.record ? recordWording(docs.systemPrompt) : docs.systemPrompt, // the app's turn: the record's words (US-77 AC16)
       cache_control: PROMPT_CACHE,
     },
     {
