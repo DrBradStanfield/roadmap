@@ -52,7 +52,7 @@ describe('US-77 AC2: the iPhone engine bundles the record plan, not the full pla
 
   it('sees a full-plan part when one is reached (the control)', async () => {
     const { metafile, text } = await bundle('packages/health-core/src/plan.ts');
-    expect(excludedReached(metafile)).toEqual(expect.arrayContaining(['plan.ts', 'calculations.ts', 'suggestions.ts', 'reminder-schedule.ts']));
+    expect(excludedReached(metafile)).toEqual(expect.arrayContaining(['plan.ts', 'calculations.ts', 'suggestions.ts']));
     expect(unlistedInputs(metafile)).toEqual(expect.arrayContaining(['plan.ts', 'calculations.ts']));
     expect(EXCLUDED_TEXT.filter((needle) => text.includes(needle)).length).toBeGreaterThan(0);
   }, 120_000);

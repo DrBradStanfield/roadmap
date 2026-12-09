@@ -77,6 +77,9 @@ export const IPHONE_INPUTS = {
     'library/care.ts', 'library/everyday.ts', 'library/heart.ts', 'library/index.ts',
     'library/metabolic.ts',
   ],
+  /** Reminders, a kept exception (Brad 2026-12-10, "restore all"): main's schedule, both kinds, routine and
+   *  follow-up, read by ios/engine/reminders.ts as on main's iPhone. */
+  reminders: ['reminder-schedule.ts'],
   /** Chat with record access: the payload builder the chat door sends (not chat-context.ts, the server half), the saved conversations, and the chat's proposed edits with their escalation answer lists. */
   chat: [
     'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',
@@ -124,7 +127,7 @@ export const EXCLUDED_INPUTS = [
   'suggestions.ts', 'suggestions-lipids.ts', 'suggestions-metabolic.ts', 'suggestions-lifestyle.ts', 'suggestions-screening.ts',
   'medication-cascades.ts', 'medication-form.ts', 'row-grade.ts', 'row-target.ts',
   'plan.ts', 'plan-from-inputs.ts', 'plan-basis.ts', 'plan-forms.ts', 'stat-tiles.ts', 'calculations.ts', 'calc-grades.ts',
-  'reminder-schedule.ts', 'chat-context.ts', 'metric-guides.ts', 'egfr-links.ts',
+  'chat-context.ts', 'metric-guides.ts', 'egfr-links.ts',
   'evidence.ts', 'evidence-flags.ts', 'evidence-medicines.ts', 'card-wording.ts',
   'medication-hints.ts',
 ];

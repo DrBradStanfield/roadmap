@@ -2,7 +2,7 @@
 // what hour. Swift schedules what it is handed: each notification carries its hour, and
 // the list is already cut to iOS's 64, soonest first; Swift's one hour literal is a fallback
 // for an engine that sends no hour, pinned equal below. The schedule is passed in here so
-// each row makes an exact number of notification days (the record profile's own is empty, US-77).
+// each row makes an exact number of notification days.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';

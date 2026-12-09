@@ -32,7 +32,7 @@ import {
   getCategoryGroup,
   isDeclinedMedicine,
 } from './reminders';
-import { birthInBounds, knownMinorOf } from './calculations';
+import { birthInBounds, knownMinorOf } from './calc-basic';
 import { dayOf, localDay } from './merge';
 import { ISO_DATE, isCalendarDay, planPsa } from './measurement-history';
 import type { RoadmapFile } from './roadmap-file';

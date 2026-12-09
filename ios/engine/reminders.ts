@@ -1,9 +1,10 @@
 // The iPhone app's on-device reminders (US-25 AC12, ios/architecture.md D7).
-// The record profile (US-77) sets no reminders yet: which ones it sets, and by
-// whose schedule, waits on a decision, so `recordSchedule` is empty and the full
-// schedule (reminder-schedule.ts) stays out of the engine. This file adds only the
+// What is due, and when, is health-core's computeReminderSchedule: the same
+// schedule the web pushes for its reminder emails, with the record's own
+// per-category preferences and the annual floor; the record profile keeps it
+// (US-77, Brad 2026-12-10, "restore all"). This file adds only the
 // phone's notification days, so Swift schedules and never decides.
-import type { FollowupKind, ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
+import { computeReminderSchedule, followupKinds, type FollowupKind, type ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
 import { GROUP_COOLDOWNS, formatReminderDate } from '../../packages/health-core/src/reminders';
 import { localDay } from '../../packages/health-core/src/merge';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -55,13 +56,8 @@ export interface PhoneReminders {
   firstSeen?: Record<string, string>;
 }
 
-/** Each category's open follow-up, by kind and name: none for the record profile yet (see the file's head). */
+/** Each category's open follow-up, by kind and name. */
 type Followups = Partial<Record<ReminderScheduleItem['category'], { kind: FollowupKind; name: string }>>;
-
-/** What falls due for the record profile: nothing yet (see the file's head). */
-export function recordSchedule(_file: RoadmapFile, _now: Date): ReminderScheduleItem[] {
-  return [];
-}
 
 /**
  * The phone's reminders for a record at `now`. Each item notifies on its due
@@ -78,8 +74,8 @@ export function phoneReminders(
   now: Date,
   limit = PHONE_REMINDER_LIMIT,
   seenBefore?: Record<string, string>,
-  schedule: (file: RoadmapFile, now: Date) => ReminderScheduleItem[] = recordSchedule,
-  followupsOf: (file: RoadmapFile, now: Date) => Followups = () => ({}),
+  schedule: (file: RoadmapFile, now: Date) => ReminderScheduleItem[] = computeReminderSchedule,
+  followupsOf: (file: RoadmapFile, now: Date) => Followups = followupKinds,
 ): PhoneReminders {
   const today = localDay(now);
   const followups = followupsOf(file, now);
