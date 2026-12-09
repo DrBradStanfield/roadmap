@@ -31,9 +31,14 @@ export function withBp(file: RoadmapFile, sys: number, dia: number): RoadmapFile
 }
 
 const withScreenings = (file: RoadmapFile, s: Record<string, unknown>): RoadmapFile => ({ ...file, screenings: { ...file.screenings, ...s } as RoadmapFile['screenings'] });
-const withPsa = (file: RoadmapFile, value: number, day: string): RoadmapFile => ({
-  ...file, measurements: [...file.measurements, createMeasurement({ id: `psa${value}${day}`, metricType: 'psa', value, recordedAt: day, createdAt: `${day}T08:00:00Z` })],
+const withPsa = (file: RoadmapFile, value: number, day: string, comparator?: '<' | '>'): RoadmapFile => ({
+  ...file, measurements: [...file.measurements, createMeasurement({ id: `psa${comparator ?? ''}${value}${day}`, metricType: 'psa', value, recordedAt: day, createdAt: `${day}T08:00:00Z`, ...(comparator ? { comparator } : {}) })],
 });
+/** A blood pressure half printed as a limit (US-12 AC20). */
+const withBpLimit = (file: RoadmapFile, sys: number, dia: number, comparator: '>' | '<'): RoadmapFile => {
+  const f = withBp(file, sys, dia);
+  return { ...f, measurements: f.measurements.map((m) => (m.metricType === 'systolic_bp' ? { ...m, comparator } : m)) };
+};
 
 const PEOPLE: Array<[string, Partial<RoadmapFile['profile']>]> = [
   ['man 56', {}], ['man 40', { birthYear: 1986 }], ['man 82', { birthYear: 1944 }],
@@ -69,11 +74,17 @@ function restoreGrid(): Array<[string, RoadmapFile]> {
       }
     }
     for (const discussion of [undefined, 'will_screen', 'elected_not_to', 'not_yet']) {
-      for (const [value, day] of [[1.5, '2025-01-10'], [3, '2025-01-10'], [4.5, '2026-03-10'], [9, '2025-01-10'], [9, '2026-09-10']] as const) {
-        out.push([`${who}, PSA ${value} ${day} ${discussion ?? '-'}`, withPsa(withScreenings(base, discussion ? { prostateDiscussion: discussion } : {}), value, day)]);
+      const answered = withScreenings(base, discussion ? { prostateDiscussion: discussion } : {});
+      for (const [value, day] of [[1.5, '2025-01-10'], [3, '2025-01-10'], [3.9, '2025-01-10'], [4.0, '2025-01-10'], [4.0, '2026-09-10'], [4.5, '2026-03-10'], [9, '2025-01-10'], [9, '2026-09-10']] as const) {
+        out.push([`${who}, PSA ${value} ${day} ${discussion ?? '-'}`, withPsa(answered, value, day)]);
       }
+      // A limit: "< 5" after a raised PSA (it does not decide), and "> 10" alone.
+      out.push([`${who}, PSA 9 then < 5 ${discussion ?? '-'}`, withPsa(withPsa(answered, 9, '2025-01-10'), 5, '2026-03-10', '<')]);
+      out.push([`${who}, PSA > 10 ${discussion ?? '-'}`, withPsa(answered, 10, '2026-03-10', '>')]);
     }
     for (const [sys, dia] of [[182, 95], [150, 121], [180, 119], [179, 120], [179, 119], [200, 130]]) out.push([`${who}, BP ${sys}/${dia}`, withBp(base, sys, dia)]);
+    // A systolic printed as a limit: "> 180" is in the crisis range and prints as printed; "< 120" is not.
+    out.push([`${who}, BP > 180/95`, withBpLimit(base, 180, 95, '>')], [`${who}, BP < 120/80`, withBpLimit(base, 120, 80, '<')]);
   }
   return out;
 }
@@ -128,5 +139,29 @@ describe('US-77: an abnormal result shows its follow-up card in the record', () 
     const ids = computeRecordPlan(file, GOLDEN_NOW)!.suggestions.map((s) => s.id);
     expect(ids).toContain('screening-prostate-elevated');
     expect(ids).not.toContain('screening-prostate');
+  });
+});
+
+describe('US-77: the restored cards on their boundaries and limits', () => {
+  const ids = (file: RoadmapFile) => record(file).map((c) => c.id);
+  it('a PSA of 3.9 raises nothing; 4.0 raises "Elevated PSA", as in the full plan', () => {
+    expect(ids(withPsa(baseRecord(), 3.9, '2026-09-10'))).toEqual([]);
+    expect(ids(withPsa(baseRecord(), 4.0, '2026-09-10'))).toEqual(['screening-prostate-elevated']);
+    expect(record(withPsa(baseRecord(), 4.0, '2026-09-10'))).toEqual(full(withPsa(baseRecord(), 4.0, '2026-09-10')));
+  });
+
+  it('"< 5" after a raised PSA keeps the repeat once due, with no "Elevated PSA"; "> 10" is raised and prints as printed', () => {
+    const vague = withPsa(withPsa(baseRecord(), 9, '2025-01-10'), 5, '2026-03-10', '<');
+    expect(ids(vague)).toEqual(['screening-prostate-repeat']);
+    expect(record(vague)).toEqual(full(vague));
+    const over = record(withPsa(baseRecord(), 10, '2026-03-10', '>')).find((c) => c.id === 'screening-prostate-elevated');
+    expect(over?.description).toContain('> 10.0 ng/mL');
+  });
+
+  it('a systolic printed as "> 180" shows the crisis card with the limit as printed; "< 120" does not', () => {
+    const crisis = record(withBpLimit(baseRecord(), 180, 95, '>')).find((c) => c.id === 'bp-crisis');
+    expect(crisis?.description).toMatch(/^Your BP of > ?180\/95 mmHg/);
+    expect(record(withBpLimit(baseRecord(), 180, 95, '>'))).toEqual(full(withBpLimit(baseRecord(), 180, 95, '>')));
+    expect(ids(withBpLimit(baseRecord(), 120, 80, '<'))).toEqual([]);
   });
 });
