@@ -1,0 +1,115 @@
+/**
+ * The record demo shows no label, card, colour or status chosen by a result (Brad, 9 Dec 2026, US-77):
+ * across the record plan's grid and the demo sample, the record screen carries no result-flag card
+ * (evidence-flags ids), no tile status word or tone, and no grade, target or note on a core row. A lab
+ * test keeps the range its report printed. The full plan is untouched.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { BLOOD_RESULT_EVIDENCE, BP_RESULT_EVIDENCE } from '../../packages/health-core/src/evidence-flags';
+import { addCreatinine, addLabEgfr, baseRecord, recordGrid } from '../../packages/health-core/src/record-plan.fixtures';
+import { screenJson } from './entry';
+import { RECORD_TILE_ABOUT } from './record-tiles';
+import { STAT_TILE_ABOUT } from '../../packages/health-core/src/stat-tile-about';
+
+const NOW = '2026-12-09T09:00:00.000Z';
+const FLAG_IDS = new Set([...Object.keys(BLOOD_RESULT_EVIDENCE), ...Object.keys(BP_RESULT_EVIDENCE)]);
+const STATUS_WORDS = /prediabet|diabetes range|optimal|borderline|elevated|normal|stage|overweight|obes|high|low/i;
+
+const swift = readFileSync(join(__dirname, '../HealthRoadmap/App/DemoSample.swift'), 'utf8');
+const demo = swift.slice(swift.indexOf('#"""\n') + 5, swift.indexOf('\n"""#'));
+
+type Row = { metric: string; series?: string | null; target?: string | null; status?: string; note?: string };
+type Field = { kind: string; hint?: string };
+type Screen = {
+  myData: { vitals: Row[]; bloodTests: Row[]; labTests?: Row[]; psa: Row; screenings: Array<{ groups: Array<{ fields: Field[] }> }> };
+  plan: { tiles?: Array<{ key: string; status?: { label?: string; tone?: string } | null }>; sections?: Array<{ cards: Array<{ suggestions: Array<{ id: string; title: string }> }> }> };
+};
+
+/** Cards a result may show or withhold in the record, named here on purpose: safety withholds the record keeps from
+ *  the full plan (Brad 2026-12-10, pending his confirmation). Potassium-rich food advice needs a current eGFR of 45 or
+ *  more, as the protein card's kidney step lowers its grams. Nothing else may be chosen by a value. */
+const KEPT_SAFETY_WITHHOLDS = ['high-potassium'] as const;
+
+const records: Array<[string, string]> = [['demo sample', demo], ...recordGrid().map(([name, file]): [string, string] => [name, JSON.stringify(file)])];
+
+describe('US-77: no result-driven label reaches the record screen', () => {
+  it.each(records)('%s', (_name, json) => {
+    const screen: Screen = JSON.parse(screenJson(json, NOW, 'demo', '{}'));
+    const ids = (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
+    expect(ids.filter((id) => FLAG_IDS.has(id))).toEqual([]);
+    for (const tile of screen.plan.tiles ?? []) {
+      expect(tile.status?.tone ?? null, tile.key).toBeNull();
+      expect(STATUS_WORDS.test(tile.status?.label ?? ''), `${tile.key}: ${tile.status?.label}`).toBe(false);
+    }
+    const core = [...screen.myData.vitals, ...screen.myData.bloodTests, screen.myData.psa];
+    for (const row of [...core, ...(screen.myData.labTests ?? [])]) {
+      expect(row.status ?? null, row.metric).toBeNull();
+      expect(row.note ?? null, row.metric).toBeNull();
+    }
+    // A core row has no target line; a lab test's line is only the range its report printed.
+    for (const row of core) expect(row.target ?? null, row.metric).toBeNull();
+    // A recorded value in the screening questions (PSA) has no reference line beside it either.
+    const measured = screen.myData.screenings.flatMap((s) => s.groups.flatMap((g) => g.fields)).filter((f) => f.kind === 'measurement');
+    expect(measured.map((f) => f.hint ?? null).filter(Boolean)).toEqual([]);
+  });
+
+  it('low salt and the lipid diet show for every adult with the same words, whatever the values (Brad 2026-12-09)', () => {
+    const seen = new Map<string, Set<string>>();
+    for (const [, json] of records) {
+      const screen: Screen = JSON.parse(screenJson(json, NOW, 'demo', '{}'));
+      const cards = (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions)) as Array<{ id: string; title: string; description?: string }>;
+      if (!cards.some((c) => c.id === 'fiber')) continue; // a known minor
+      for (const id of ['low-salt', 'lipid-diet']) {
+        const card = cards.find((c) => c.id === id);
+        expect(card, id).toBeDefined();
+        seen.set(id, (seen.get(id) ?? new Set()).add(`${card?.title}|${card?.description}`));
+      }
+    }
+    expect([...seen.values()].map((v) => v.size)).toEqual([1, 1]);
+  });
+
+  it.each([95, 59, 44, 29])('an eGFR of %d shows as a plain number: no stage word, status or range', (value) => {
+    const lab: Screen & { myData: { egfr: Record<string, unknown> | null } } = JSON.parse(screenJson(JSON.stringify(addLabEgfr(baseRecord(), value)), NOW, 'demo', '{}'));
+    expect(lab.myData.egfr).toMatchObject({ value: String(value), source: 'lab' });
+    expect(Object.keys(lab.myData.egfr ?? {}).sort()).toEqual(['day', 'previous', 'source', 'trend', 'unit', 'value']);
+    expect(JSON.stringify(lab.myData.egfr)).not.toMatch(STATUS_WORDS);
+  });
+
+  it('a calculated eGFR is a plain number with its source', () => {
+    const calc: { myData: { egfr: Record<string, unknown> | null } } = JSON.parse(screenJson(JSON.stringify(addCreatinine(baseRecord(), 160)), NOW, 'demo', '{}'));
+    expect(calc.myData.egfr).toMatchObject({ source: 'calculated' });
+    expect(JSON.stringify(calc.myData.egfr)).not.toMatch(STATUS_WORDS);
+  });
+
+  it.each([[46, true], [45, true], [44, false], [undefined, false]] as const)(
+    'kept safety withhold: the potassium card at an eGFR of %s shows: %s', (egfr, shown) => {
+      const file = egfr === undefined ? baseRecord() : addLabEgfr(baseRecord(), egfr);
+      const screen: Screen = JSON.parse(screenJson(JSON.stringify(file), NOW, 'demo', '{}'));
+      const ids = (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
+      expect(ids.includes(KEPT_SAFETY_WITHHOLDS[0])).toBe(shown);
+      // Its words are the same whenever it shows: no value in them.
+      const card = (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions)).find((x) => x.id === 'high-potassium') as { description?: string } | undefined;
+      if (card) expect(card.description).not.toMatch(/\d+(\.\d+)? ?mL|eGFR|kidney/i);
+    });
+
+  it('the record tiles say what the record does: no "plan" or "target" in a label or line; the full plan keeps its own', () => {
+    for (const line of Object.values(RECORD_TILE_ABOUT)) expect(line).not.toMatch(/plan|target/i);
+    let seen = 0;
+    for (const [name, json] of records) {
+      const screen: Screen = JSON.parse(screenJson(json, NOW, 'demo', '{}'));
+      for (const tile of (screen.plan.tiles ?? []) as Array<{ key: string; label: string; about: string }>) {
+        seen++;
+        expect(`${tile.label} ${tile.about}`, `${name}: ${tile.key}`).not.toMatch(/plan|target/i);
+        expect(Object.values(RECORD_TILE_ABOUT), `${name}: ${tile.key}`).toContain(tile.about);
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+    expect(STAT_TILE_ABOUT.bmi).toContain('your waist measurement can change how the plan reads it.');
+  });
+
+  it('the grid is not empty, so the checks above are not vacuous', () => {
+    expect(records.length).toBeGreaterThan(5);
+  });
+});

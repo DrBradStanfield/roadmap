@@ -1,38 +1,39 @@
-// The My data tab's medications, screenings, supplements and value history
-// (US-25 AC8, AC9). Every question, option and hint is health-core's
-// input-form.ts, the web form's own; every write is the web's own function
-// (setScreening, upsertMedication, upsertSupplement) behind the API's own
-// schema. Swift renders what comes out and sends answers back; it decides
-// nothing clinical.
+// The My data tab's medications, supplements and value history (US-25 AC8, AC9; the record
+// profile, US-77). The medicine questions are health-core's plain record form
+// (record-medication-form.ts); every write is the shared one (record-writes.ts for medicines
+// and screening answers, upsertSupplement) behind the API's own schema. Swift renders what
+// comes out and sends answers back; it decides nothing clinical. Nothing here grades a value.
 import { CORE_BLOOD_UNITS, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { isActive, isCoreRow } from '../../packages/health-core/src/blood-tests';
-import { derivePlanInputs, planAndBasis, type Plan } from '../../packages/health-core/src/plan';
-import { egfrSeries, whtrSeries } from '../../packages/health-core/src/plan-series';
+import { derivePlanInputs } from '../../packages/health-core/src/plan-inputs';
+import { computeRecordPlan, type RecordPlan } from '../../packages/health-core/src/record-plan';
+import { recordMedicationForm, recordMedicationWrite } from '../../packages/health-core/src/record-medication-form';
+import { recordMedicineRows, recordMedicineWrite, type MedicineRow, type MedicineStatus } from '../../packages/health-core/src/record-medicine-rows';
+import { saveRecordMedication, saveRecordScreening } from '../../packages/health-core/src/record-writes';
+import { whtrSeries } from '../../packages/health-core/src/whtr-series';
+import { egfrSeries } from '../../packages/health-core/src/plan-series';
 import {
   SUPPLEMENT_DOSE_UNITS, SUPPLEMENT_TEXT, takenSupplementNames,
-  screeningMonths, screeningWrites, type FormField, type FormSection,
+  screeningMonths, type FormField, type FormSection,
 } from '../../packages/health-core/src/input-form';
-import { answerCascadeOn, medicationWrites } from '../../packages/health-core/src/medication-form';
-import { medicineInputs, planForms, type PlanFormsInput } from '../../packages/health-core/src/plan-forms';
-import { SUPPLEMENT_OPTIONS } from '../../packages/health-core/src/types';
+import { recordScreeningForms } from '../../packages/health-core/src/record-screening-form';
+import { SUPPLEMENT_OPTIONS, type MedicationInputs } from '../../packages/health-core/src/types';
 import * as z from '../../packages/health-core/src/zod';
-import { SCREENING_KEYS, screeningSchema, supplementSchema } from '../../packages/health-core/src/upsert-schemas';
-import { setScreening } from '../../packages/health-core/src/state-edits';
+import { SCREENING_KEYS, medicationSchema, screeningSchema, supplementSchema } from '../../packages/health-core/src/upsert-schemas';
 import { localDay } from '../../packages/health-core/src/merge';
 import { recentTrend } from '../../packages/health-core/src/recent-trend';
 import { METRIC_LABELS, METRIC_TO_FIELD } from '../../packages/health-core/src/mappings';
 import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
 import { isVersionMarker } from '../../packages/health-core/src/health-records-import';
-import { WHTR_TARGET, type MetricType } from '../../packages/health-core/src/units';
+import type { MetricType } from '../../packages/health-core/src/units';
 import { BLOOD_PRESSURE, pressureHistory } from './blood-pressure';
-import { cellUnitFor, systemFor, type UnitChoices } from './unit-choices';
+import { cellUnitFor, type UnitChoices } from './unit-choices';
 import type { EditOutcome } from './my-data';
 import type { FormEdit } from './contract';
 import { cellFromSI, cellLabel, limitCellText, type CellUnit } from '../../packages/health-core/src/cell-unit';
-import { LIMIT_NOT_GRADED, comparatorOf, formatGradedOrLimit, isComparator, type Comparator } from '../../packages/health-core/src/lab-limits';
+import { comparatorOf, formatGradedOrLimit, isComparator, type Comparator } from '../../packages/health-core/src/lab-limits';
 import { groupLabValues, labValueLabel, mixedUnitsNote, savedLabText } from '../../packages/health-core/src/lab-series';
 import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from '../../packages/health-core/src/lab-catalog';
-import { gradingOf, limitUngraded, pressureStatus, rowGradeContext, valueStatus, type GradeContext, type PressureReading } from '../../packages/health-core/src/row-grade';
 import { medicationAnnotations, medicationChanges } from '../../packages/health-core/src/medication-annotations';
 
 /** A supplement as the tab lists it. */
@@ -61,6 +62,12 @@ export interface SupplementsView {
 
 export interface FormsView {
   medications: FormSection[];
+  /** The record's medicines as class rows, one sheet each (record-medicine-rows.ts, Brad 2026-12-09). */
+  medicines: MedicineRow[];
+  /** The eGFR row as main draws it under creatinine (Brad 2026-12-09): the newest point of health-core egfrSeries, the
+   *  lab's eGFR or ours from the core creatinine as main's plan picks it, a plain number with its source, previous value
+   *  and trend; no stage word, colour or range. Null without a point. */
+  egfr: EgfrRow | null;
   screenings: FormSection[];
   /** Why there are no screening questions, in plain words; null when there are. */
   screeningNote: string | null;
@@ -95,14 +102,10 @@ export interface HistoryRow {
   /** A lab result printed as a limit (US-12 AC20): its bound in the row's unit, where the
    *  chart plots it, hollow and out of the line. `value` then reads "> 60". Absent otherwise. */
   bound?: number;
-  /** The plan's word on the current value when it says more than "used": a limit it cannot grade. */
-  note?: string;
   /** A lab test's row: the unit it was reported in, as displayed (US-25 AC25). */
   unit?: string;
   /** A lab test's exact value, unrounded, for the chart (`value` is for reading). */
   number?: number;
-  /** An eGFR row's: the lab printed it, or the app worked it out from that day's creatinine (US-73 AC7). */
-  source?: 'lab' | 'calculated';
 }
 
 export interface MetricHistory {
@@ -115,11 +118,6 @@ export interface MetricHistory {
   /** A lab test reported in more than one unit: why the page draws no chart, in the web's words
    *  (`mixedUnitsNote`, US-21 AC3a). Absent otherwise. */
   unitsNote?: string;
-  /** A worked-out series' target, as a row prints it under the name: waist-to-height's "Normal <0.5". */
-  target?: string;
-  /** The eGFR series only: the day and source of the eGFR the plan uses now, which a lab limit
-   *  (no point in the series) can be. Absent when the plan has none. */
-  plan?: { day: string; source: 'lab' | 'calculated' };
   /** The waist-to-height series only: the row's trend, oldest first, health-core's recentTrend as the web draws it (US-62 AC43). */
   trend?: number[];
 }
@@ -136,27 +134,21 @@ export interface MedicationMarker {
 /** The edits this file answers: contract.ts's FORM_EDIT, part of its EDIT (I-2). */
 export type { FormEdit } from './contract';
 
-/** The record's plan, and the basis its pipeline computed for the form. */
-export type Planned = ReturnType<typeof planAndBasis>;
+/** The record plan (health-core computeRecordPlan, US-77). */
+export type Planned = RecordPlan;
 
-/** The record's plan for `now` and `choices`, with its basis; null when it cannot be made (no usable height; US-07 AC8). */
+/** The record plan for `now` and `choices`; null when it cannot be made (no usable height; US-07 AC8). */
 export function planOf(file: RoadmapFile, now: string, choices: UnitChoices): Planned | null {
   try {
-    return planAndBasis(file, new Date(now), choices);
+    return computeRecordPlan(file, new Date(now), choices);
   } catch {
     return null;
   }
 }
 
-/** What the medication and screening questions read (health-core planForms, the web's too): the record's answers and
- *  inputs, the plan's basis as its pipeline computed it (the age the screening cards read, US-23 AC6c; BMI, trigger and
- *  lipid marker), and the phone's unit choices. `planned`: the record's plan (`planOf`); null gives no age and no cascades. */
-function basisOf(file: RoadmapFile, choices: UnitChoices, planned: Planned | null): PlanFormsInput {
-  const { inputs, medications, screenings } = derivePlanInputs(file);
-  return {
-    ...medicineInputs(inputs), medications, screenings, planBasis: planned?.basis ?? null, sex: inputs.sex,
-    unitFor: (metric) => systemFor(file, metric, choices),
-  };
+/** What the medicine questions read: the record's answers, as the plan reads them. */
+function basisOf(file: RoadmapFile): MedicationInputs {
+  return derivePlanInputs(file).medications;
 }
 
 /**
@@ -193,21 +185,20 @@ function listable(file: RoadmapFile, status: 'active' | 'stopped') {
  * row this code did not foresee) gets no questions and a plain note, so the
  * rest of My data still opens and saves (adversary R2).
  */
-export function formsOf(file: RoadmapFile, now: string, choices: UnitChoices, planned: Planned | null): FormsView {
-  return formsAndBasis(file, now, choices, planned).forms;
+export function formsOf(file: RoadmapFile, now: string): FormsView {
+  return formsAndBasis(file, now).forms;
 }
 
-/** The forms, and the basis they were built on (null when they could not be): an
- *  answer is checked against the forms and written from the same basis, so the plan
- *  behind them is computed once per call. */
-function formsAndBasis(file: RoadmapFile, now: string, choices: UnitChoices, planned: Planned | null): { forms: FormsView; basis: PlanFormsInput | null } {
+/** The forms, and the answers they were built on (null when they could not be): an
+ *  answer is checked against the forms and written from the same answers. */
+function formsAndBasis(file: RoadmapFile, now: string): { forms: FormsView; basis: MedicationInputs | null } {
   try {
-    const basis = basisOf(file, choices, planned);
+    const basis = basisOf(file);
     return { forms: buildForms(file, now, basis), basis };
   } catch {
     return {
       forms: {
-        medications: [], screenings: [],
+        medications: [], medicines: [], egfr: null, screenings: [],
         screeningNote: 'Your medication, screening and supplement answers could not be read from this record.',
         supplements: { intro: SUPPLEMENT_TEXT.intro, active: [], stopped: [], choices: [], units: [...SUPPLEMENT_DOSE_UNITS], takenNames: [] },
         months: { past: [], future: [] },
@@ -217,12 +208,16 @@ function formsAndBasis(file: RoadmapFile, now: string, choices: UnitChoices, pla
   }
 }
 
-function buildForms(file: RoadmapFile, now: string, basis: PlanFormsInput): FormsView {
+function buildForms(file: RoadmapFile, now: string, meds: MedicationInputs): FormsView {
   const taking = new Set(file.supplements.filter((s) => s.status === 'active').map((s) => s.supplementKey));
   const featuredFirst = [...SUPPLEMENT_OPTIONS].sort((a, b) => Number(b.category === 'featured') - Number(a.category === 'featured'));
   const today = localDay(new Date(now));
   return {
-    ...planForms(basis), // the web's own questions and note (US-62 AC42)
+    // The plain medicine form, then the record's screening questions by age and sex (record-screening-form.ts).
+    medications: recordMedicationForm(meds),
+    medicines: recordMedicineRows(file.medications),
+    egfr: egfrRow(file, now),
+    ...recordScreeningForms(file, new Date(now)),
     supplements: {
       intro: SUPPLEMENT_TEXT.intro,
       active: listable(file, 'active').map((s) => supplementRow(s, file.supplementHistory)),
@@ -259,7 +254,6 @@ function offered(field: FormField, value: string, months: FormsView['months']): 
 }
 
 type Outcome = { ok: true; file: RoadmapFile } | Extract<EditOutcome, { ok: false }>;
-type Save = (file: RoadmapFile, edit: { kind: 'medication'; medicationKey: string; drugName: string; doseValue: number | null; doseUnit: string | null }) => Outcome;
 
 /**
  * The check a supplement edit passes. A key the record holds passes as it is: older browser records hold
@@ -273,26 +267,30 @@ export function supplementCheck(held: { supplementName: string } | undefined, na
 }
 
 /**
- * One form answer. Only a question the form shows now can be answered, and
- * only with an answer it offers, so the app can write nothing the web form
- * could not. The answer's dependent writes follow, as on the web.
+ * One form answer. A medicine answer must be one the plain form shows now and
+ * offers; its row is written by health-core's record write (saveRecordMedication,
+ * with the full form's reset). A screening answer passes the API's own key and
+ * value checks and the full form's own question and range check, then the record
+ * write applies the full form's clears (saveRecordScreening).
  */
-export function applyFormEdit(file: RoadmapFile, edit: Exclude<FormEdit, { kind: 'customSupplement' }>, now: string, saveMedication: Save): Outcome {
-  const { forms, basis } = formsAndBasis(file, now, {}, planOf(file, now, {}));
+export function applyFormEdit(file: RoadmapFile, edit: Extract<FormEdit, { kind: 'medicationField' | 'screening' | 'medicine' }>, now: string): Outcome {
+  // A medicine sheet's answer: only one the sheet offers, written through the record write.
+  if (edit.kind === 'medicine') {
+    const save = recordMedicineWrite({ key: edit.key, status: edit.status as MedicineStatus, drug: edit.drug, dose: edit.dose });
+    if (!save || !['notTaking', 'taking', 'notTolerated'].includes(edit.status) || !medicationSchema.safeParse(save).success) {
+      return { ok: false, reason: 'invalid-value', message: 'That is not an answer this medicine offers.' };
+    }
+    return { ok: true, file: saveRecordMedication(file, save, now).file };
+  }
   if (edit.kind === 'medicationField') {
+    const { forms, basis } = formsAndBasis(file, now);
     const field = fieldsByKey(forms.medications).get(edit.field);
+    const save = basis && field && offered(field, edit.value, forms.months) ? recordMedicationWrite(basis, edit.field, edit.value) : null;
     // No basis, no forms: every answer is refused here.
-    if (!basis || !field || !offered(field, edit.value, forms.months)) {
+    if (!save || !medicationSchema.safeParse(save).success) {
       return { ok: false, reason: 'invalid-value', message: 'That is not an answer this question offers.' };
     }
-    // The web resets an escalation answer only while that drug's cascade runs (US-06 AC7).
-    let next = file;
-    for (const save of medicationWrites(basis.medications, answerCascadeOn(edit.field, basis.planBasis), edit.field, edit.value)) {
-      const outcome = saveMedication(next, { kind: 'medication', ...save });
-      if (!outcome.ok) return outcome;
-      next = outcome.file;
-    }
-    return { ok: true, file: next };
+    return { ok: true, file: saveRecordMedication(file, save, now).file };
   }
   // A screening answer, behind the API's own key check.
   if (!(SCREENING_KEYS as readonly string[]).includes(edit.key)) {
@@ -301,12 +299,14 @@ export function applyFormEdit(file: RoadmapFile, edit: Exclude<FormEdit, { kind:
   if (edit.value !== '' && !screeningSchema.safeParse({ screeningKey: edit.key, value: edit.value }).success) {
     return { ok: false, reason: 'invalid-value', message: 'That is not a screening answer.' };
   }
-  const field = fieldsByKey(forms.screenings).get(edit.key);
-  if (!basis || !field || !offered(field, edit.value, forms.months)) {
+  // Only an answer the record's form offers: its question applies at the record's age and sex, and the
+  // answer is one it offers (a month in its range).
+  const field = fieldsByKey(recordScreeningForms(file, new Date(now)).screenings).get(edit.key);
+  const today = localDay(new Date(now));
+  if (!field || !offered(field, edit.value, { past: screeningMonths('past', today), future: screeningMonths('future', today) })) {
     return { ok: false, reason: 'invalid-value', message: 'That is not an answer this question offers.' };
   }
-  const writes = screeningWrites(basis.screenings, edit.key, edit.value);
-  return { ok: true, file: writes.reduce((next, [key, value]) => setScreening(next, key, value, now), file) };
+  return { ok: true, file: saveRecordScreening(file, edit.key, edit.value, now) };
 }
 
 /**
@@ -320,11 +320,6 @@ export function applyFormEdit(file: RoadmapFile, edit: Exclude<FormEdit, { kind:
 export function rowText(metric: MetricType, row: { value: number; comparator?: Comparator }, unit: CellUnit): string {
   const { comparator } = comparatorOf(row);
   return metric === 'psa' ? formatGradedOrLimit('psa', row.value, 'si', comparator) : limitCellText(metric, row.value, unit, comparator);
-}
-
-/** Whom and against what plan My data's values are graded: health-core's one rule, the web's too (US-62 AC48). */
-export function gradeContextOf(file: RoadmapFile, now: string, plan: Plan | null): GradeContext {
-  return rowGradeContext(gradingOf(file.profile, new Date(now)), plan?.results ?? null);
 }
 
 /**
@@ -366,32 +361,32 @@ export function labHistory(file: RoadmapFile, seriesKey: string): MetricHistory 
 }
 
 /**
- * A worked-out series (US-73 AC7), one row a day, newest first, in a history's shape: `egfr`, the
- * lab's eGFR or ours from the core creatinine (health-core egfrSeries), each row saying which; or
- * `whtr`, each day's waist over the current height (health-core whtrSeries). Read only: a row's
- * id is the series' own (`egfr:<row id>`), so no correction can reach the creatinine or waist
- * behind it; those are corrected on their own pages.
+ * The waist-to-height series (US-73 AC7), one row a day, newest first, in a history's shape:
+ * each day's waist over the current height (health-core whtrSeries), as a plain number. Read
+ * only: a row's id is the series' own (`whtr:<row id>`), so no correction can reach the waist
+ * behind it; that is corrected on its own page.
  */
-export function derivedHistory(file: RoadmapFile, series: 'egfr' | 'whtr', now: string): MetricHistory {
-  const row = (id: string, day: string, value: number, text: string, i: number) => ({
-    id: `${series}:${id}`, value: text, day, status: 'active' as const, current: i === 0, correction: false, number: value,
-  });
-  if (series === 'egfr') {
-    const entry = resolveLabCatalogEntry('egfr')!;
-    // The plan's own pick (withLabEgfr): the lab's, a limit included, or ours from the creatinine.
-    const plan = planOf(file, now, {})?.plan;
-    const fromLab = !!(plan?.results.eGFRFromLab || plan?.results.limits?.labEgfr);
-    const day = fromLab ? plan?.inputs.labEgfrDate : plan?.results.eGFR !== undefined ? plan?.inputs.creatinineDay : undefined;
-    return {
-      metric: 'egfr', label: entry.label, unit: entry.unit, excluded: false, markers: [],
-      rows: egfrSeries(file, new Date(now)).map((p, i) => ({ ...row(p.id, p.day, p.value, String(p.value), i), source: p.source })),
-      ...(day ? { plan: { day, source: fromLab ? 'lab' as const : 'calculated' as const } } : null),
-    };
-  }
+/** The eGFR row's data: value, unit, day, source ("lab" or "calculated"), the previous point's value and the trend. */
+export interface EgfrRow { value: string; unit: string; day: string; source: 'lab' | 'calculated'; previous: string | null; trend: number[] }
+
+/** The eGFR row from health-core egfrSeries: one point a day, the lab's where it printed one, else ours. */
+function egfrRow(file: RoadmapFile, now: string): EgfrRow | null {
+  const points = egfrSeries(file, new Date(now));
+  const [latest, before] = points;
+  if (!latest) return null;
+  return {
+    value: String(latest.value), unit: resolveLabCatalogEntry('egfr')?.unit ?? 'mL/min/1.73m²', day: latest.day, source: latest.source,
+    previous: before ? String(before.value) : null, trend: recentTrend(points, new Date(now)).map((p) => p.value),
+  };
+}
+
+export function derivedHistory(file: RoadmapFile, now: string): MetricHistory {
   const points = whtrSeries(file);
   return {
-    metric: 'whtr', label: 'Waist-to-height', unit: '', excluded: false, markers: [], target: WHTR_TARGET,
-    rows: points.map((p, i) => row(p.id, p.day, p.ratio, p.ratio.toFixed(2), i)),
+    metric: 'whtr', label: 'Waist-to-height', unit: '', excluded: false, markers: [],
+    rows: points.map((p, i) => ({
+      id: `whtr:${p.id}`, value: p.ratio.toFixed(2), day: p.day, status: 'active' as const, current: i === 0, correction: false, number: p.ratio,
+    })),
     trend: recentTrend(points, new Date(now)).map((p) => p.ratio),
   };
 }
@@ -406,30 +401,13 @@ function newestFirst(a: { recordedAt: string; createdAt?: string | null; status?
 /** A row's status as a page shows it: a legacy row with none is active (c71d283c). */
 const shownStatus = (row: { status?: string }): HistoryRow['status'] => (isActive(row) ? 'active' : 'entered-in-error');
 
-/** A stored value printed as a limit the shared rule leaves ungraded (`limitUngraded`). */
-export function ungradedLimit(metric: MetricType, row: { value: number; comparator?: unknown }, ctx: GradeContext): boolean {
-  const { comparator } = comparatorOf(row);
-  return limitUngraded(metric, valueStatus(metric, row.value, ctx, comparator), ctx, { value: row.value, comparator });
-}
-
 export function metricHistory(file: RoadmapFile, metric: string, now = new Date().toISOString(), choices: UnitChoices = {}): MetricHistory {
   // No plan yet (no usable height): nothing is excluded, and nothing used.
-  const plan = planOf(file, now, {})?.plan ?? null;
-  const excludedFields = plan?.excluded ?? [];
-  // An active value printed as a limit says the plan cannot grade it by the web's rule (US-12 AC20, AC21).
-  const ctx = gradeContextOf(file, now, plan);
+  const excludedFields = planOf(file, now, {})?.excluded ?? [];
   // The web's own pins (US-25 AC9b): none for a metric no medication affects.
   const markers = (medicationAnnotations(medicationChanges(file.medicationHistory))[metric] ?? [])
     .map(({ id, date, label }) => ({ id, day: localDay(new Date(date)), label }));
-  if (metric === BLOOD_PRESSURE) {
-    const pairs = new Map<string, PressureReading>();
-    const history = pressureHistory(file, excludedFields, pairs);
-    const rows = history.rows.map((row) => {
-      const reading = pairs.get(row.id);
-      return reading && limitUngraded(BLOOD_PRESSURE, pressureStatus(reading, ctx), ctx, reading) ? { ...row, note: LIMIT_NOT_GRADED } : row;
-    });
-    return { ...history, rows, markers };
-  }
+  if (metric === BLOOD_PRESSURE) return { ...pressureHistory(file, excludedFields), markers };
   const shown = cellUnitFor(file, metric, choices);
   // A blood test's rows are its core lab rows in the core unit (US-66 AC7); a vital's, its measurements.
   // A version marker only carries a version the record has seen (US-72 AC5): not a value.
@@ -458,7 +436,6 @@ export function metricHistory(file: RoadmapFile, metric: string, now = new Date(
         // A legacy row may lack the key: only a named row is a correction.
         correction: !!row.correctsId,
         ...(isComparator(row.comparator) ? { bound: cellFromSI(metric as MetricType, row.value, shown) } : null),
-        ...(isActive(row) && ungradedLimit(metric as MetricType, row, ctx) ? { note: LIMIT_NOT_GRADED } : null),
       })),
   };
 }

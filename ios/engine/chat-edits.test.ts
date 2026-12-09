@@ -12,6 +12,7 @@ import type { ChatEditsPreview } from './chat-edits';
 import { chatContextJson } from './app-doors';
 import { runRoadmap } from '../../packages/health-core/src/run-roadmap';
 import { currentValueRows } from '../../packages/health-core/src/blood-tests';
+import { upsertMedication } from '../../packages/health-core/src/state-edits';
 
 const NOW = '2026-11-02T08:00:00.000Z';
 const TODAY = localDay(NOW);
@@ -202,18 +203,12 @@ describe('US-67 AC4: height and sex', () => {
 });
 
 describe('US-67 AC3: medications save at once, with Undo', () => {
-  /** A record holding a statin and an escalation answer about it. */
+  /** A record holding a statin and an escalation answer about it. The record app's medication edit takes no
+   *  escalation answer (US-77), so the answer is written as another client (the web form) would write it. */
   function onStatin(): RoadmapFile {
-    let file = metric();
-    for (const edit of [
-      { kind: 'medication', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg' },
-      { kind: 'medication', medicationKey: 'statin_escalation', drugName: 'not_tolerated' },
-    ] as const) {
-      const outcome = applyEdit(file, edit, NOW);
-      if (!outcome.ok) throw new Error(outcome.message);
-      file = outcome.file;
-    }
-    return file;
+    const outcome = applyEdit(metric(), { kind: 'medication', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg' }, NOW);
+    if (!outcome.ok) throw new Error(outcome.message);
+    return upsertMedication(outcome.file, { medicationKey: 'statin_escalation', drugName: 'not_tolerated', doseValue: null, doseUnit: null }, NOW).file;
   }
 
   it('US-67 AC4: a new dose writes, resets the escalation answer, and Undo restores both', () => {

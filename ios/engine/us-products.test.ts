@@ -1,14 +1,14 @@
 // US-61 AC4, AC5, AC7, AC8 on the iPhone: screenJson carries health-core's own US overlay
 // (us-products.ts) beside the plan, for a known adult on a US App Store storefront only:
 // the sections ready to draw. The plain sections stay the web's planSections, product-free.
+import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { US_SUPPLEMENT_DESCRIPTIONS } from '../../packages/health-core/src/suggestions';
-import { US_SUPPLEMENT_REFERENCES } from '../../packages/health-core/src/evidence';
+import { US_SUPPLEMENT_REFERENCES } from '../../packages/health-core/src/evidence-general';
 import { planSections } from '../../packages/health-core/src/plan-sections';
-import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
-import { computePlan } from '../../packages/health-core/src/plan';
+import { computeRecordPlan } from '../../packages/health-core/src/record-plan';
 import { US_OWNERSHIP_LINE, usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { applyEdit, newRecord, readRecord } from './my-data';
@@ -59,11 +59,10 @@ describe('screenJson usProducts (US-61)', () => {
   // Placement is us-products.ts's alone: the engine ships exactly what it returns.
   it('ships usProductSections\' own answer, ready to draw', () => {
     const plan = planOf(sample, true);
-    const computed = computePlan(readRecord(sample, NOW, 'phone'), new Date(NOW));
-    // The engine places the products in the sections it draws, the alcohol question on its card (US-60 AC7;
-    // the sample has that card since US-07 AC28).
-    const sections = planSections(withAppAlcoholQuestion(computed.results.suggestions, computed.inputs.alcohol, false));
-    expect(plan.usProducts).toEqual(JSON.parse(JSON.stringify(usProductSections(sections, computed.results, true, 'ios'))));
+    // The engine places the products in the record plan's sections (US-77).
+    const computed = computeRecordPlan(readRecord(sample, NOW, 'phone'), new Date(NOW))!;
+    const sections = planSections(withAppAlcoholQuestion(computed.suggestions, undefined, false));
+    expect(plan.usProducts).toEqual(JSON.parse(JSON.stringify(usProductSections(sections, computed.measures, true, 'ios'))));
   });
 
   it('gives no overlay outside the US, or for anything but a true isUS (an older app sends none)', () => {

@@ -1,9 +1,9 @@
 // The iPhone app's on-device reminders (US-25 AC12, ios/architecture.md D7).
-// What is due, and when, is health-core's computeReminderSchedule: the same
-// schedule the web pushes for its reminder emails, with the record's own
-// per-category preferences and the annual floor. This file adds only the
+// The record profile (US-77) sets no reminders yet: which ones it sets, and by
+// whose schedule, waits on a decision, so `recordSchedule` is empty and the full
+// schedule (reminder-schedule.ts) stays out of the engine. This file adds only the
 // phone's notification days, so Swift schedules and never decides.
-import { computeReminderSchedule, followupKinds, type FollowupKind, type ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
+import type { FollowupKind, ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
 import { GROUP_COOLDOWNS, formatReminderDate } from '../../packages/health-core/src/reminders';
 import { localDay } from '../../packages/health-core/src/merge';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -54,6 +54,11 @@ export interface PhoneReminders {
   firstSeen?: Record<string, string>;
 }
 
+/** What falls due for the record profile: nothing yet (see the file's head). */
+export function recordSchedule(_file: RoadmapFile, _now: Date): ReminderScheduleItem[] {
+  return [];
+}
+
 /**
  * The phone's reminders for a record at `now`. Each item notifies on its due
  * day, then again every cooldown of its group (the email cron's GROUP_COOLDOWNS:
@@ -69,9 +74,10 @@ export function phoneReminders(
   now: Date,
   limit = PHONE_REMINDER_LIMIT,
   seenBefore?: Record<string, string>,
+  schedule: (file: RoadmapFile, now: Date) => ReminderScheduleItem[] = recordSchedule,
 ): PhoneReminders {
   const today = localDay(now);
-  const followups = followupKinds(file, now);
+  const followups: Partial<Record<ReminderScheduleItem['category'], { kind: FollowupKind; name: string }>> = {};
   // A follow-up's due day is already past (US-17 AC15), so counting from it would
   // wait up to 90 days. With the app's first-seen days it fires the first morning
   // the phone sees it (this one, or tomorrow's after the hour), then every step
@@ -90,7 +96,7 @@ export function phoneReminders(
     const seen = firstSeen[key] = kept && kept <= slot ? kept : slot;
     return seen > item.dueAt ? seen : item.dueAt;
   };
-  const upcoming = computeReminderSchedule(file, now)
+  const upcoming = schedule(file, now)
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.category.localeCompare(b.category))
     .map((item) => {
       const followup = followups[item.category];

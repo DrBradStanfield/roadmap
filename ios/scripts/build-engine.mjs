@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { parityFixtures } from '../engine/fixtures.mjs';
+import { excludedReached, unlistedInputs } from '../engine/engine-inputs.mjs';
 
 const ios = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = join(ios, '..');
@@ -46,11 +47,15 @@ export function commitVersion() {
   return Number(text);
 }
 
-/** Bundles the engine into `outfile`, stamped with `version`. */
+/** Bundles the engine into `outfile`, stamped with `version`. Fails when the bundle reads a health-core file
+ *  outside the engine's allow-list or a part of the full plan the record profile leaves out (engine-inputs.mjs,
+ *  US-77 AC2), naming them. */
 export async function bundleEngine(outfile, version) {
   if (!Number.isSafeInteger(version) || version <= 0) throw new Error(`Not an engine version: ${version}`);
   mkdirSync(dirname(outfile), { recursive: true });
-  await build({
+  const { metafile } = await build({
+    metafile: true,
+    absWorkingDir: repo, // the metafile names inputs from the repo root
     // bundle.ts sets the global HealthEngine the app reads: the doors answering the failure envelope (I-10).
     entryPoints: [join(ios, 'engine/bundle.ts')],
     bundle: true,
@@ -67,6 +72,8 @@ export async function bundleEngine(outfile, version) {
     legalComments: 'none',
     logLevel: 'warning',
   });
+  const reached = [...new Set([...unlistedInputs(metafile), ...excludedReached(metafile)])];
+  if (reached.length > 0) throw new Error(`The engine bundle reads health-core files outside its allow-list (ios/engine/engine-inputs.mjs): ${reached.join(', ')}`);
 }
 
 /** What a bundle says about itself, read as the app reads it: global HealthEngine. */
@@ -143,8 +150,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/typed-number-cases.json'), join(fixtures, 'typed-number-cases.json'));
   // The iPhone's copied constants (picker bounds, pause, palette), generated from health-core (SharedConstantsTableTests.swift; US-25 AC42).
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/shared-constants.json'), join(fixtures, 'shared-constants.json'));
-  // The rows built from the plan, generated from health-core planRows (PlanRowsPinTests.swift; US-62 AC49).
-  copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/plan-rows-cases.json'), join(fixtures, 'plan-rows-cases.json'));
   // The small trend line's range cases, generated from recent-trend.ts (MyDataLayoutTests.swift; US-62 AC8a, US-25 AC43).
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/trend-range-cases.json'), join(fixtures, 'trend-range-cases.json'));
   // The document key's cases, generated from document-rows.ts (DocumentKeyTableTests.swift; US-35 AC6, US-25 AC43).

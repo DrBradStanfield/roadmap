@@ -1,0 +1,47 @@
+/**
+ * US-77: the library's doors. Static data only: the index lists every page once, by group in the library's
+ * order, with each page's summary; a page comes back whole, as the data gives it; an "About" link depends on
+ * the measure's key alone. No door takes a record.
+ */
+import { describe, expect, it } from 'vitest';
+import { ABOUT_PAGE_FOR_METRIC, LIBRARY_GROUPS, LIBRARY_PAGES } from '../../packages/health-core/src/library';
+import { aboutPageFor, libraryIndexJson, libraryPageJson } from './entry';
+import { DOORS } from './contract';
+
+describe('US-77: library doors', () => {
+  it('the index lists every page once, grouped in the library order, with title, summary and draft', () => {
+    const index = JSON.parse(libraryIndexJson());
+    expect(index.groups.map((g: { title: string }) => g.title)).toEqual([...LIBRARY_GROUPS]);
+    const listed = index.groups.flatMap((g: { pages: Array<{ id: string }> }) => g.pages);
+    expect(listed.map((p: { id: string }) => p.id)).toEqual(LIBRARY_PAGES.map((p) => p.id));
+    expect(listed[0]).toEqual({ id: LIBRARY_PAGES[0].id, title: LIBRARY_PAGES[0].title, summary: LIBRARY_PAGES[0].summary, draft: true });
+    for (const group of index.groups) {
+      for (const page of group.pages) expect(LIBRARY_PAGES.find((p) => p.id === page.id)!.group).toBe(group.title);
+    }
+  });
+
+  it('the screening group holds the screening pages', () => {
+    const screening = JSON.parse(libraryIndexJson()).groups.find((g: { title: string }) => g.title === 'Screening');
+    expect(screening.pages.map((p: { id: string }) => p.id)).toEqual(LIBRARY_PAGES.filter((p) => p.group === 'Screening').map((p) => p.id));
+    expect(screening.pages.length).toBeGreaterThan(0);
+  });
+
+  it('a page comes back whole, exactly as the data gives it; an unknown id is null', () => {
+    for (const page of LIBRARY_PAGES) expect(JSON.parse(libraryPageJson(page.id))).toEqual(JSON.parse(JSON.stringify(page)));
+    expect(JSON.parse(libraryPageJson('no-such-page'))).toBeNull();
+    expect(JSON.parse(libraryPageJson('__proto__'))).toBeNull();
+  });
+
+  it('an About link names its page by the measure key alone; a measure with no page, or an inherited key, gives null', () => {
+    expect(JSON.parse(aboutPageFor('apob'))).toEqual({ id: 'cholesterol-apob', title: 'Cholesterol and ApoB' });
+    for (const [key, id] of Object.entries(ABOUT_PAGE_FOR_METRIC)) expect(JSON.parse(aboutPageFor(key)).id).toBe(id);
+    expect(JSON.parse(aboutPageFor('steps'))).toBeNull();
+    expect(JSON.parse(aboutPageFor('toString'))).toBeNull();
+  });
+
+  it('the doors take no record: their contract arguments are an id or a key, or none', () => {
+    expect(DOORS.libraryIndexJson.args).toEqual([]);
+    expect(DOORS.libraryPageJson.args.map(([name]) => name)).toEqual(['id']);
+    expect(DOORS.aboutPageFor.args.map(([name]) => name)).toEqual(['metricKey']);
+  });
+});

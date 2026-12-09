@@ -9,21 +9,20 @@ import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import { appendMeasurement, correctValue, validDay } from '../../packages/health-core/src/record-edits';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
-import { stampProfile, upsertMedication, upsertSupplement } from '../../packages/health-core/src/state-edits';
+import { stampProfile, upsertSupplement } from '../../packages/health-core/src/state-edits';
 import { medicationSchema, zod3Message } from '../../packages/health-core/src/validation';
 import { customSupplementAdd, supplementTaken } from '../../packages/health-core/src/input-form';
 import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
 import { bloodTableReport, currentValueRows, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { importDeviceSamples } from '../../packages/health-core/src/device-import';
 import { importHealthRecords, type HealthRecordsCounts } from '../../packages/health-core/src/health-records-import';
-import { applyFormEdit, formsOf, gradeContextOf, planOf, rowText, supplementCheck, ungradedLimit, type FormsView, type Planned } from './my-data-forms';
+import { applyFormEdit, formsOf, rowText, supplementCheck, type FormsView } from './my-data-forms';
+import { applyScreeningTestEdit } from './screening-tests';
 import { BLOOD_TEST_METRICS, METRIC_LABELS, VITAL_METRICS } from '../../packages/health-core/src/mappings';
-import { METRIC_GUIDES, type MetricGuide } from '../../packages/health-core/src/metric-guides';
 import { vo2MaxBandsFor, type Vo2MaxBandsRow } from '../../packages/health-core/src/vo2max-bands';
-import { calculateAge } from '../../packages/health-core/src/calculations';
-import { creatinineLinkShows } from '../../packages/health-core/src/egfr-links';
-import { type RowTarget, rowTarget } from '../../packages/health-core/src/row-target';
-import { gradeWords, limitUngraded, pressureStatus, valueStatus, type GradeContext, type GradeStatus } from '../../packages/health-core/src/row-grade';
+import { calculateAge } from '../../packages/health-core/src/calc-basic';
+import { saveRecordMedication, type RecordDrugKey } from '../../packages/health-core/src/record-writes';
+import { isEscalationKey } from '../../packages/health-core/src/upsert-schemas';
 import { labTestSeries } from '../../packages/health-core/src/lab-series';
 import { addByName, addSeriesValue } from './lab-adds';
 import { dayReadings, pressureReadings, trendReadings, type DayReading } from '../../packages/health-core/src/day-readings';
@@ -39,9 +38,10 @@ import { applyChatEdit } from './chat-edits';
 import { EDIT, type Edit, type RefusalReason } from './contract';
 import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from './unit-choices';
 import { cellFromSI, cellLabel, cellRange, isCellMetric, isLpaUnit, rangeMessage, typedRangeError, type CellUnit } from '../../packages/health-core/src/cell-unit';
-import { LIMIT_NOT_GRADED, comparatorOf, formatValue } from '../../packages/health-core/src/lab-limits';
+import { formatValue } from '../../packages/health-core/src/lab-limits';
 
-/** One row of Vitals or Blood tests: the plan's current value, if any, in the user's units. */
+/** One row of Vitals or Blood tests: the current value, if any, in the user's units, plain: no grade,
+ *  colour or target (the record profile, US-77). */
 export interface MyDataRow {
   metric: string;
   label: string;
@@ -54,21 +54,11 @@ export interface MyDataRow {
   trend: number[];
   /** Whether this test has its own Metric/US choice, as the web's unit chip (not Lp(a), height or blood pressure). */
   switchable: boolean;
-  /** The target the value is read against, as the web's row prints it under the name (US-62 AC9):
-   *  health-core's `rowTarget(...).bare`, such as "Optimal <2.6", or `.alone` with no value, "Optimal <2.6 mmol/L"; null when none. */
-  target: string | null;
+  /** A lab test's printed range ("Ref 3.5-5.0"), as the report gave it; absent on a core row. */
+  target?: string | null;
   /** The value before the latest, in the same units: the newest earlier day's active value, the
    *  web's "(74)" (US-62 AC8); null with fewer than two days. */
   previous: string | null;
-  /** The value's grade, as the web's row colours it (health-core `valueStatus`, US-62 AC8): "warn"
-   *  amber, "bad" red, "ok" plain; null when ungraded (no value, no line, a known minor, PSA, a lab test). */
-  status: GradeStatus;
-  /** The grade as a screen reader hears it after the value, off target only: "above optimal"
-   *  (health-core `gradeWords`); null on target or ungraded. */
-  gradeWords: string | null;
-  /** "Printed as a limit, so the plan cannot grade it against its cutoff.": a latest value printed as a
-   *  limit the shared rule leaves ungraded, though there is a plan to grade it by (US-12 AC21); else null. */
-  note: string | null;
   /** "lab" on a lab test's row (US-25 AC25): the page, its history and its adds are the lab test's,
    *  whatever its name. Absent on a core metric's row. */
   series?: 'lab';
@@ -104,15 +94,10 @@ export interface MyData {
    *  (MyDataRows.tsx labRows, US-62 AC8): catalogue label, the printed "Ref …" range, the newest value
    *  as reported and the one before it, unless the series mixes units. `metric` is the series key. */
   labTests: MyDataRow[];
-  /** The "about this measure" guides (US-58), by metric or medication key: served here so a
-   *  correction ships over the air (D3). */
-  guides: Record<string, MetricGuide>;
   /** The VO2 max bands' row for the person's sex and age today (US-56 AC8, FRIEND 2022); null
    *  without both, under 20 or at 90 and over. `p20` is the Low line: from 60, Apple's
    *  (APPLE_LOW_FROM_60), with the bands, labels and note the app draws (AC16). No VO2 max goes in (AC1). */
   vo2Bands: Vo2MaxBandsRow | null;
-  /** Whether the lab eGFR's page links to creatinine (US-73 AC15): health-core `creatinineLinkShows`. */
-  creatinineLink: boolean;
   /** Each metric's input range (`cellRange`) by unit: "si", "conventional", and Lp(a)'s own
    *  three. What a typed "1,234" is read against (US-02 AC7); input bounds, not targets. With the
    *  words a number past each end is refused with, where `add` and `correct` refuse it (US-02 AC19). */
@@ -239,9 +224,8 @@ export function newRecord(now: string, deviceId: string, locale: string, timeZon
   return { ...file, profile: { ...file.profile, unitSystem: detectUnitSystem(locale, timeZone) } };
 }
 
-/** `planned`: the record's plan for `now` and `choices` with its basis (null: it could not be made); a
- *  caller that has it passes it, so the forms are not planned twice (entry.ts screenJson). */
-export function myData(file: RoadmapFile, now = new Date().toISOString(), choices: UnitChoices = {}, planned: Planned | null = planOf(file, now, choices)): MyData & FormsView {
+/** My health's rows and forms for `file` at `now`, in the phone's units. */
+export function myData(file: RoadmapFile, now = new Date().toISOString(), choices: UnitChoices = {}): MyData & FormsView {
   const system = unitsOf(file);
   const values = currentValueRows(file);
   const current = new Map(latestActivePerMetric(values).map((row) => [row.metricType, row]));
@@ -249,10 +233,6 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
   // As Apple Health, the recent days' exact values (US-25 AC17f), in the user's units; a limit is no point (US-12 AC20).
   const trendOf = (metric: string) => trendReadings(days.get(metric) ?? [], new Date(now), true)
     .map((reading) => cellFromSI(metric as MetricType, reading.value, cellUnitFor(file, metric, choices)));
-  // What the web's rows grade against (InputPanel.tsx rowCtx): none for a known minor (US-07 AC6),
-  // and the plan's age, weight target and height once there is a plan.
-  const graded = gradeContextOf(file, now, planned?.plan ?? null);
-  const { grading, plan: basis } = graded;
   const row = (metric: string): MyDataRow => {
     const latest = current.get(metric);
     const shown = cellUnitFor(file, metric, choices);
@@ -267,10 +247,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
         : null,
       trend: trendOf(metric),
       switchable: SWITCHABLE.has(metric),
-      target: rowTarget(metric as MetricType, shown, grading, basis)?.[latest ? 'bare' : 'alone'] ?? null,
       previous: before ? rowText(metric as MetricType, before, shown) : null,
-      ...gradeOf(latest ? valueStatus(metric as MetricType, latest.value, graded, comparatorOf(latest).comparator) : null, metric),
-      note: latest && ungradedLimit(metric as MetricType, latest, graded) ? LIMIT_NOT_GRADED : null,
     };
   };
   const { sex, birthYear, birthMonth, heightCm } = file.profile;
@@ -291,19 +268,16 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
       alcohol: isAlcoholAnswer(file.profile.alcohol) ? file.profile.alcohol : null,
     },
     // Blood pressure is one row, as the web's shows it: the newest complete reading (US-07 AC30).
-    vitals: [...VITAL_METRICS.filter((metric) => metric !== 'systolic_bp' && metric !== 'diastolic_bp').map(row), pressureRow(file, now, rowTarget('blood_pressure', 'si', grading, basis), graded)],
+    vitals: [...VITAL_METRICS.filter((metric) => metric !== 'systolic_bp' && metric !== 'diastolic_bp').map(row), pressureRow(file, now)],
     // PSA is asked for under prostate screening on the web, not with the blood tests.
     bloodTests: BLOOD_TEST_METRICS.filter((metric) => metric !== 'psa').map(row),
-    // The web asks for PSA under screening and never colours it.
-    psa: { ...row('psa'), ...gradeOf(null, 'psa'), note: null },
+    psa: row('psa'),
     labTests: labTestRows(file, now),
-    guides: METRIC_GUIDES,
     vo2Bands: sex && birthYear !== undefined ? vo2MaxBandsFor(sex, calculateAge(birthYear, birthMonth ?? 1, new Date(now))) : null,
-    creatinineLink: creatinineLinkShows([...current.values()]),
     inputRanges: Object.fromEntries((Object.keys(UNIT_DEFS) as MetricType[]).map((metric) => [metric, Object.fromEntries(
       [...(['si', 'conventional'] as const), ...(metric === 'lpa' ? LPA_UNITS : [])].map((unit) => [unit, { ...cellRange(metric, unit), ...typedRangeWords(metric, unit) }]),
     )])),
-    ...formsOf(file, now, choices, planned),
+    ...formsOf(file, now),
   };
 }
 
@@ -377,13 +351,14 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
       if (result.ok) return { ok: true, file: result.file };
       return { ok: false, reason: result.reason, message: result.message };
     }
-    // The web's own writes (state-edits.ts), behind the API's own schemas:
-    // the app's input is checked the way a request to the server was.
+    // The shared writes, behind the API's own schemas: the app's input is checked the way a
+    // request to the server was. A medicine goes through the record write (record-writes.ts).
     case 'medication': {
       const checked = medicationSchema.safeParse(edit, { error: zod3Message });
       if (!checked.success) return { ok: false, reason: 'invalid-value', message: checked.error.issues[0]?.message ?? 'Not a medication.' };
       const { medicationKey, drugName, doseValue = null, doseUnit = null } = checked.data;
-      return { ok: true, file: upsertMedication(file, { medicationKey, drugName, doseValue, doseUnit }, now).file };
+      if (isEscalationKey(medicationKey)) return { ok: false, reason: 'invalid-value', message: 'Not a medication.' };
+      return { ok: true, file: saveRecordMedication(file, { medicationKey: medicationKey as RecordDrugKey, drugName, doseValue, doseUnit }, now).file };
     }
     case 'supplement': {
       // A key the record holds passes as it is, and so does the name stored
@@ -419,8 +394,13 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
       if (supplementTaken(edit.name, file.supplements)) return { ok: true, file };
       return applyEdit(file, { kind: 'supplement', ...customSupplementAdd(edit.name, file.supplements), status: 'active' }, now);
     case 'medicationField':
+    case 'medicine':
     case 'screening':
-      return applyFormEdit(file, edit, now, (next, save) => applyEdit(next, save, now));
+      return applyFormEdit(file, edit, now);
+    case 'screeningTest':
+    case 'screeningTestCorrect':
+    case 'screeningTestRetract':
+      return applyScreeningTestEdit(file, edit, now);
     case 'labAdd':
       return addSeriesValue(file, edit, now);
     case 'labAddName':
@@ -450,13 +430,11 @@ function typedRangeWords(metric: MetricType, unit: CellUnit): { above: string; b
 
 /** The Vitals row for blood pressure: the newest complete reading and the one before it, the plan's and
  *  the web's (`pressureReadings`, US-07 AC30); a half day is no reading. As read: "< 125/78" (US-12 AC20). */
-function pressureRow(file: RoadmapFile, now: string, target: RowTarget | null, graded: GradeContext): MyDataRow {
+function pressureRow(file: RoadmapFile, now: string): MyDataRow {
   const { label, unit, rows } = pressureHistory(file, []);
   const readings = pressureReadings(file.measurements);
   const [newest, previous] = readings;
   const text = (r: DayReading) => `${formatValue('systolic_bp', r.value, 'si', r.comparator)}/${formatValue('diastolic_bp', r.dia!.value, 'si', r.dia!.comparator)}`;
-  // Graded on its stored halves, a half printed as a limit only when certain (US-12 AC21).
-  const status = newest ? pressureStatus(newest, graded) : null;
   // Its id: the value page's row for that day.
   const id = newest && (rows.find((row) => row.status === 'active' && row.day === newest.day)?.id ?? `${newest.day}:${newest.id}+${newest.dia!.id}`);
   return {
@@ -465,22 +443,14 @@ function pressureRow(file: RoadmapFile, now: string, target: RowTarget | null, g
     // As Apple Health, the recent days' exact values; a limit is no point (US-25 AC17f, US-12 AC20).
     trend: trendReadings(readings, new Date(now), true).map((reading) => reading.value),
     switchable: false,
-    target: target?.[newest ? 'bare' : 'alone'] ?? null,
     previous: previous ? text(previous) : null,
-    ...gradeOf(status, BLOOD_PRESSURE),
-    note: newest && limitUngraded(BLOOD_PRESSURE, status, graded, newest) ? LIMIT_NOT_GRADED : null,
   };
 }
 
-/** A row's grade and its spoken words. */
-function gradeOf(status: GradeStatus, metric: string): Pick<MyDataRow, 'status' | 'gradeWords'> {
-  return { status, gradeWords: gradeWords(status, metric) };
-}
-
-/** The lab tests beyond the core ones: health-core's `labTestSeries`, in this row's shape; never
- *  graded. A limit reads with its symbol. */
+/** The lab tests beyond the core ones: health-core's `labTestSeries`, in this row's shape, with the
+ *  report's printed range; never graded. A limit reads with its symbol. */
 function labTestRows(file: RoadmapFile, now: string): MyDataRow[] {
   return labTestSeries(file.labValues, new Date(now)).map(({ seriesKey, label, unit, latest, previous, target, trend }) => ({
-    metric: seriesKey, series: 'lab', label, unit, latest, trend, switchable: false, target, previous, ...gradeOf(null, seriesKey), note: null,
+    metric: seriesKey, series: 'lab', label, unit, latest, trend, switchable: false, target, previous,
   }));
 }

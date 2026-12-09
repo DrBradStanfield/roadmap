@@ -6,7 +6,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createCoreRow } from '../../packages/health-core/src/blood-tests';
-import { calculateEGFR } from '../../packages/health-core/src/calculations';
 import type { FormField, FormSection } from '../../packages/health-core/src/input-form';
 import { whtrSeries } from '../../packages/health-core/src/plan-series';
 import { recentTrend } from '../../packages/health-core/src/recent-trend';
@@ -37,64 +36,26 @@ function record(fields: Partial<RoadmapFile> = {}, profile: Partial<RoadmapFile[
 }
 const history = (file: RoadmapFile, series: string) => JSON.parse(historyJson(JSON.stringify(file), '', NOW, 'phone', '{}', series));
 
-describe('the eGFR row\'s history (US-73 AC7)', () => {
-  it('is one value a day, the lab\'s on its day, ours from the core creatinine at the age on that day, each saying which', () => {
-    const file = record({ labValues: [core('c1', 'creatinine', 80, '2024-01-10'), core('c2', 'creatinine', 90, '2026-05-01'), lab('e1', 'eGFR', 77, EGFR, '2026-05-01')] });
-    expect(history(file, 'egfr')).toEqual({
-      metric: 'egfr', label: 'eGFR', unit: EGFR, excluded: false, markers: [],
-      rows: [
-        { id: 'egfr:e1', value: '77', day: '2026-05-01', status: 'active', current: true, correction: false, number: 77, source: 'lab' },
-        { id: 'egfr:c1', value: String(Math.round(calculateEGFR(80, 53, 'male'))), day: '2024-01-10', status: 'active', current: false, correction: false,
-          number: Math.round(calculateEGFR(80, 53, 'male')), source: 'calculated' },
-      ],
-      plan: { day: '2026-05-01', source: 'lab' },
-    });
-  });
-
-  // The row draws the plan's eGFR, never the series' newest point (Codex R1, R3; adversary R2).
-  describe('names the plan\'s own eGFR, its day and its source', () => {
-    it('a lab ">90" newer than a calculated value: the lab\'s, though the series has no point for a limit', () => {
-      const file = record({ labValues: [core('c1', 'creatinine', 80, '2026-03-01'), lab('e1', 'eGFR', 90, EGFR, '2026-07-01', { comparator: '>' } as Partial<FileLabValue>)] });
-      const egfr = history(file, 'egfr');
-      expect(egfr.rows.map((r: { day: string }) => r.day)).toEqual(['2026-03-01']);
-      expect(egfr.plan).toEqual({ day: '2026-07-01', source: 'lab' });
-    });
-    it('a calculated value newer than a lab one: ours, on the creatinine\'s day', () => {
-      const file = record({ labValues: [lab('e1', 'eGFR', 72, EGFR, '2026-03-01'), core('c1', 'creatinine', 85, '2026-06-01')] });
-      expect(history(file, 'egfr').plan).toEqual({ day: '2026-06-01', source: 'calculated' });
-    });
-    it('a lab value only', () => {
-      expect(history(record({ labValues: [lab('e1', 'eGFR', 72, EGFR, '2026-07-01')] }), 'egfr').plan).toEqual({ day: '2026-07-01', source: 'lab' });
-    });
-    it('a calculated value only', () => {
-      expect(history(record({ labValues: [core('c1', 'creatinine', 85, '2026-06-01')] }), 'egfr').plan).toEqual({ day: '2026-06-01', source: 'calculated' });
-    });
-    it('none when the plan has no eGFR: a known minor, or no plan at all', () => {
-      expect(history(record({ labValues: [core('c1', 'creatinine', 60, '2026-06-01')] }, { birthYear: 2015 }), 'egfr').plan).toBeUndefined();
-      expect(history(record({ labValues: [lab('e1', 'eGFR', 72, EGFR, '2026-07-01')] }, { heightCm: undefined }), 'egfr').plan).toBeUndefined();
-    });
-  });
-
-  it('has no calculated row while a known minor today, by the plan\'s gate at the phone\'s clock (US-07 AC7)', () => {
-    const file = record({ labValues: [core('c1', 'creatinine', 60, '2026-06-01')] }, { birthYear: 2008, birthMonth: undefined });
-    expect(history(file, 'egfr').rows).toEqual([]);
-  });
-
-  it('a row id reaches no row, so a correction from this page cannot write an eGFR into a creatinine', () => {
-    const file = record({ labValues: [core('c1', 'creatinine', 80, '2024-01-10')] });
-    const [row] = history(file, 'egfr').rows;
-    expect(applyEdit(file, { kind: 'correct', id: row.id, value: 60 }, NOW)).toMatchObject({ ok: false, reason: 'not-found' });
+describe('no worked-out eGFR series on the record profile (US-77)', () => {
+  it('a lab eGFR is a lab test of its own, and the history door works out no eGFR from creatinine', () => {
+    const file = record({ labValues: [core('c1', 'creatinine', 80, '2024-01-10'), lab('e1', 'eGFR', 77, EGFR, '2026-05-01')] });
+    const screen = JSON.parse(screenJson(JSON.stringify(file), NOW, 'phone', '{}'));
+    expect(screen.myData.labTests.find((r: { metric: string }) => r.metric === 'egfr')).toMatchObject({ series: 'lab', latest: { value: '77' } });
+    expect(screen.plan.tiles.map((t: { key: string }) => t.key)).not.toContain('egfr');
+    // "egfr" is no series of its own: read as a core metric with no name, the door refuses it.
+    expect(() => history(file, 'egfr')).toThrow();
   });
 });
 
 describe('the waist-to-height row\'s history (US-73 AC7)', () => {
-  it('is each day\'s waist over the current height, to two places, newest first, with the target the engine grades by', () => {
+  it('is each day\'s waist over the current height, to two places, newest first, as a plain number with no target (US-77)', () => {
     const file = record({ measurements: [
       measurement('w1', 'waist', 88, '2026-01-01'), measurement('w2', 'waist', 92.7, '2026-06-01'),
       measurement('w3', 'waist', 120, '2026-07-01', { status: 'entered-in-error' }), measurement('w4', 'waist', 95, '2026-08-01', { comparator: '>' } as Partial<FileMeasurement>),
     ] });
     const whtr = history(file, 'whtr');
-    expect(whtr).toMatchObject({ metric: 'whtr', label: 'Waist-to-height', unit: '', target: 'Normal <0.5', excluded: false, markers: [] });
+    expect(whtr).toMatchObject({ metric: 'whtr', label: 'Waist-to-height', unit: '', excluded: false, markers: [] });
+    expect(whtr).not.toHaveProperty('target');
     expect(whtr.rows.map((r: { id: string; value: string; day: string; number: number; current: boolean }) => [r.id, r.value, r.day, r.number, r.current])).toEqual([
       ['whtr:w2', '0.52', '2026-06-01', 0.52, true],
       ['whtr:w1', '0.49', '2026-01-01', 0.49, false],
@@ -221,7 +182,10 @@ describe('screenJson plan.topics (US-73 AC3)', () => {
     }
   });
 
-  it('the records above reach medicine rows, screening rows, an urgent suggestion and an urgent one in a row', () => {
+  // US-77: the record plan holds no flag or medicine card, so nothing is urgent and no medicine row holds a card,
+  // whatever the values (a crisis blood pressure, a diabetic HbA1c, very high lipids, an abnormal colonoscopy).
+  // Screening cards sit on their question rows by age and sex (record-screening.ts).
+  it('the records above reach no medicine row and no urgent suggestion', () => {
     const seen = { medicine: 0, screening: 0, urgent: 0, urgentInRow: 0 };
     for (const name of Object.keys(records)) {
       for (const isUS of [false, true]) {
@@ -235,10 +199,7 @@ describe('screenJson plan.topics (US-73 AC3)', () => {
         }
       }
     }
-    expect(seen.medicine).toBeGreaterThan(0);
-    expect(seen.screening).toBeGreaterThan(0);
-    expect(seen.urgent).toBeGreaterThan(0);
-    expect(seen.urgentInRow).toBeGreaterThan(0);
+    expect({ ...seen, screening: 0 }).toEqual({ medicine: 0, screening: 0, urgent: 0, urgentInRow: 0 });
   });
 
   it('a record that cannot be planned has no topics', () => {

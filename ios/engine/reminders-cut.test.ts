@@ -1,21 +1,20 @@
 // US-25 AC32: the engine alone decides how many reminders the phone schedules and at
 // what hour. Swift schedules what it is handed: each notification carries its hour, and
 // the list is already cut to iOS's 64, soonest first; Swift's one hour literal is a fallback
-// for an engine that sends no hour, pinned equal below. The schedule is stubbed here so
-// each row makes an exact number of notification days.
+// for an engine that sends no hour, pinned equal below. The schedule is passed in here so
+// each row makes an exact number of notification days (the record profile's own is empty, US-77).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
 import { localDay } from '../../packages/health-core/src/merge';
 import { newRecord } from './my-data';
 
+import { NOTIFY_HOUR, phoneReminders as remindersFor, PHONE_REMINDER_LIMIT } from './reminders';
+
 let schedule: ReminderScheduleItem[] = [];
-vi.mock('../../packages/health-core/src/reminder-schedule', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../packages/health-core/src/reminder-schedule')>(),
-  computeReminderSchedule: () => schedule.map((item) => ({ ...item })),
-}));
-const { NOTIFY_HOUR, phoneReminders, PHONE_REMINDER_LIMIT } = await import('./reminders');
+const phoneReminders = (file: Parameters<typeof remindersFor>[0], now: Date) =>
+  remindersFor(file, now, undefined, undefined, () => schedule.map((item) => ({ ...item })));
 
 const savedTz = process.env.TZ;
 afterEach(() => { process.env.TZ = savedTz; });
