@@ -1490,8 +1490,8 @@ Auto-detected from browser locale. Countries using conventional: US, LR (Liberia
 
 The iPhone app shows the **record plan** (`computeRecordPlan`, `record-plan.ts`, US-77): a second composition of the
 same engine beside the full plan above. Sections 1 to 13 are unchanged and still govern the web, the CLI, the
-connector and the chat. The record plan shows no card, grade, status, target or colour chosen by a result. Its rules,
-as built:
+connector and the chat. The record plan shows no card, grade, status, target or colour chosen by a result, but the
+cards and reminders it keeps from the full plan (14.5). Its rules, as built:
 
 ### 14.1 Cards for every adult (no result trigger)
 
@@ -1502,7 +1502,7 @@ as built:
 | `protein-target` | Title "Daily protein: {n}g". Same grams and kidney step as section 1 (1.2 g/kg of ideal body weight; 1.0 g/kg below an eGFR of 45). eGFR 60 or more, an unknown eGFR, or a lab limit above 45: "About 1.2 g of protein per kg of ideal body weight a day supports muscle. For an ideal body weight of {w}, that is about {n}g a day." eGFR 45 to 59: "About {n}g of protein a day (based on {w}). With lower kidney function, protein needs are often lower. Ask your doctor what amount is right for you." Below 45: "A lower amount for {w} is about {n}g of protein a day. With lower kidney function, guidelines often suggest less protein. Ask your doctor what amount is right for you." | The full plan's. |
 | `low-salt` | Section 4's text without the salt-substitute sentence. | The full plan's first paragraph (sodium) only: the salt-substitute paragraph is left out. |
 | `fiber` | Unchanged. | Unchanged. |
-| `high-potassium` | Section 4's card and text, under the full plan's own gate: a current eGFR of 45 or more, withheld when the eGFR is unknown. The one result-dependent card the record keeps, as a safety withhold. | The full plan's. |
+| `high-potassium` | Section 4's card and text, under the full plan's own gate: a current eGFR of 45 or more, withheld when the eGFR is unknown. A result-dependent card the record keeps, as a safety withhold (and see 14.5). | The full plan's. |
 | `lipid-diet` | Section 4b's text, for every adult. | The full plan's. |
 | `reduce-alcohol` | "Reduce and ideally completely stop alcohol intake." Left out when the record says the person does not drink. | The full plan's guideline sentence only: the ISH recommends reducing or eliminating alcohol intake for blood pressure and metabolic health. |
 | `exercise-cardio`, `exercise-strength`, `exercise-movement` | In place of the one exercise card: weekly cardio (150 minutes moderate, or 75 vigorous, or a mix), 2 to 3 resistance sessions a week, and daily steps and movement. | Cardio and strength: the exercise card's. Movement: Paluch 2022 (steps and mortality) with the WHO 2020 guideline. |
@@ -1537,3 +1537,17 @@ text, the same for every reader. They draw on this document and on the library p
 (`packages/health-core/src/library/`), whose figures and sources are their own: some figures on the cards come from
 the library pages, not from this document. The library pages are published (Brad, 2026-12-10).
 
+### 14.5 Kept from the full plan (Brad, 2026-12-10)
+
+The record plan keeps these, each the full plan's own trigger, id, words and evidence, shared from one file so the two
+cannot part:
+
+- The blood pressure crisis card (`bp-crisis`): section 4's card at 180/120 mmHg or more, either number
+  (`bp-crisis.ts`).
+- The screening follow-up cards (`screening-<id>-followup`): section 8's card after a result that opens a follow-up
+  (colorectal, breast, cervical, lung, bone density), by the follow-up's status, under the full plan's own age gates,
+  in place of the routine card (`screening-followups.ts`).
+- The raised-PSA cards (`screening-prostate-repeat`, `screening-prostate-elevated`): section 8's cards for a PSA of
+  4.0 or more (`psa-schedule.ts`); the prostate start card is withheld while the PSA is raised, as in the full plan.
+- Reminders: the full schedule, routine and follow-up (`reminder-schedule.ts`), as the iPhone sent them before the
+  record build.
