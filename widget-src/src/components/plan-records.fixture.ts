@@ -6,6 +6,8 @@
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import type { FileScreenings, RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
 import { newRecord } from '../../../ios/engine/my-data';
+import { upsertMedication } from '../../../packages/health-core/src/state-edits';
+import { isEscalationKey } from '../../../packages/health-core/src/upsert-schemas';
 import { NOW, apply, at, decade, sparseWoman, type EditIn } from './my-data-records.fixture';
 
 export { NOW, at };
@@ -28,9 +30,12 @@ function person(profile: Profile, values: ReadonlyArray<readonly [string, number
 }
 const pressure = (file: RoadmapFile, systolic: number, diastolic: number, ago: number) =>
   apply(file, { kind: 'bloodPressure', systolic, diastolic, day: at(ago), replace: false } as EditIn);
+// A step-up answer is the web's own question: the iPhone's record form does not ask it (US-77), so it is written
+// with the web's shared write.
 const meds = (file: RoadmapFile, rows: ReadonlyArray<readonly [string, string, number | null]>) =>
-  rows.reduce((f, [medicationKey, drugName, doseValue]) =>
-    apply(f, { kind: 'medication', medicationKey, drugName, doseValue, doseUnit: doseValue === null ? null : 'mg' } as EditIn), file);
+  rows.reduce((f, [medicationKey, drugName, doseValue]) => (isEscalationKey(medicationKey)
+    ? upsertMedication(f, { medicationKey, drugName, doseValue, doseUnit: doseValue === null ? null : 'mg' }, NOW).file
+    : apply(f, { kind: 'medication', medicationKey, drugName, doseValue, doseUnit: doseValue === null ? null : 'mg' } as EditIn)), file);
 const screened = (file: RoadmapFile, answers: Partial<FileScreenings>): RoadmapFile => ({ ...file, screenings: { ...file.screenings, ...answers } });
 
 const man = (birthYear: number, values: ReadonlyArray<readonly [string, number, number]> = []) => person({ sex: 'male', birthYear, height: 178 }, values);

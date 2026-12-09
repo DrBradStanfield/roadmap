@@ -10,24 +10,19 @@ struct PlanCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if card.suggestions.count > 1 {
-                HStack(spacing: 12) {
-                    CategoryIcon(category: card.category)
-                    Text(card.category.replacingOccurrences(of: "_", with: " ").capitalized)
-                        .font(.headline)
-                    Spacer()
-                    PriorityBadge(priority: card.priority)
+                if !card.hidesHeading {
+                    CardHeading(category: card.category, title: card.category.replacingOccurrences(of: "_", with: " ").capitalized) {
+                        PriorityBadge(priority: card.priority)
+                    }
                 }
-                .padding([.horizontal, .top], 16)
-                .padding(.bottom, 4)
-                ForEach(card.suggestions) { suggestion in
-                    Divider().padding(.leading, 16)
+                CardRows(card.suggestions) { suggestion in
                     SuggestionRow(suggestion: suggestion, showsIcon: false, dismiss: dismiss(for: suggestion))
                 }
             } else if let suggestion = card.suggestions.first {
                 SuggestionRow(suggestion: suggestion, showsIcon: true, dismiss: dismiss(for: suggestion))
             }
         }
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .cardGround()
     }
 
     /// The Dismiss action and the words the engine sent for it, on the reduce-alcohol suggestion
@@ -35,6 +30,49 @@ struct PlanCardView: View {
     func dismiss(for suggestion: Suggestion) -> AlcoholDismiss? {
         guard suggestion.id == Suggestion.reduceAlcohol, let askAboutAlcohol, let words = suggestion.alcoholQuestion?.value else { return nil }
         return AlcoholDismiss(question: askAboutAlcohol, words: words)
+    }
+}
+
+/// A grouped card's heading row: the category's icon square, the title, anything trailing (the priority badge).
+/// Nutrition, Medications and every other grouped card draw it here.
+struct CardHeading<Trailing: View>: View {
+    let category: String
+    let title: String
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 12) {
+            CategoryIcon(category: category)
+            Text(title).font(.headline)
+            Spacer()
+            trailing
+        }
+        .accessibilityAddTraits(.isHeader)
+        .padding([.horizontal, .top], 16)
+        .padding(.bottom, 4)
+    }
+}
+
+extension View {
+    /// A plan card's ground: the grouped background in the cards' rounded shape.
+    func cardGround() -> some View {
+        background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+/// A grouped card's rows (Brad 2026-12-09): no line under the card's heading, one hairline between each pair of
+/// rows, the same inset everywhere, none after the last. Every grouped card draws its rows through this.
+struct CardRows<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    @ViewBuilder let row: (Item) -> Row
+
+    init(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) { (self.items, self.row) = (items, row) }
+
+    var body: some View {
+        ForEach(items) { item in
+            if item.id != items.first?.id { Divider().padding(.leading, 16) }
+            row(item)
+        }
     }
 }
 
@@ -108,15 +146,17 @@ private struct SuggestionRow: View {
                                 .foregroundStyle(.primary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if !typeSize.isAccessibilitySize { sourcesMark }
-                            Image(systemName: "chevron.down")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                                .rotationEffect(.degrees(expanded ? 180 : 0))
+                            if suggestion.hasDetails {
+                                Image(systemName: "chevron.down")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                                    .rotationEffect(.degrees(expanded ? 180 : 0))
+                            }
                         }
                         Text(suggestion.description)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .lineLimit(expanded ? nil : 2)
+                            .lineLimit(expanded || !suggestion.hasDetails ? nil : 2)
                             // Snaps to its full length on this row's own toggle: reflowing text
                             // inside the spring drew half-wrapped lines (Brad, 2026-10-23). Scoped to
                             // `expanded`, so rows below still slide whole when another opens.
@@ -129,6 +169,8 @@ private struct SuggestionRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())
+            // Nothing more to open: the whole text shows and the row is not a button.
+            .disabled(!suggestion.hasDetails)
             .sensoryFeedback(.selection, trigger: expanded)
             .accessibilityHint(expanded ? "Collapses the details" : "Shows the details")
             .accessibilityIdentifier("plan.suggestion")
@@ -224,7 +266,7 @@ struct SuggestionDetails: View {
                 .font(.subheadline)
             }
             EvidenceDetails(reason: suggestion.reason, guidelines: suggestion.guidelines ?? [], references: suggestion.references ?? [],
-                            heading: "Why this suggestion?")
+                            heading: "Why is this here?")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

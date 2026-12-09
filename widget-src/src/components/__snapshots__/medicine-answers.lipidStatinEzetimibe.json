@@ -1,92 +1,6 @@
 {
- "differ": {},
  "introDiffer": {},
- "answers": {
-  "ezetimibe=no": {
-   "cascade": true,
-   "writes": [
-    "ezetimibe=no"
-   ]
-  },
-  "ezetimibe=not_tolerated": {
-   "cascade": true,
-   "writes": [
-    "ezetimibe=not_tolerated"
-   ]
-  },
-  "ezetimibe=not_yet": {
-   "cascade": true,
-   "writes": [
-    "ezetimibe=not_yet"
-   ]
-  },
-  "glp1=dulaglutide": {
-   "cascade": true,
-   "writes": [
-    "glp1=dulaglutide 0.75mg"
-   ]
-  },
-  "glp1=no": {
-   "cascade": true,
-   "writes": [
-    "glp1=no"
-   ]
-  },
-  "glp1=not_tolerated": {
-   "cascade": true,
-   "writes": [
-    "glp1=not_tolerated"
-   ]
-  },
-  "glp1=other": {
-   "cascade": true,
-   "writes": [
-    "glp1=other"
-   ]
-  },
-  "glp1=semaglutide_injection": {
-   "cascade": true,
-   "writes": [
-    "glp1=semaglutide_injection 0.25mg"
-   ]
-  },
-  "glp1=semaglutide_oral": {
-   "cascade": true,
-   "writes": [
-    "glp1=semaglutide_oral 3mg"
-   ]
-  },
-  "glp1=tirzepatide": {
-   "cascade": true,
-   "writes": [
-    "glp1=tirzepatide 2.5mg"
-   ]
-  },
-  "pcsk9i=no": {
-   "cascade": true,
-   "writes": [
-    "pcsk9i=no"
-   ]
-  },
-  "pcsk9i=not_tolerated": {
-   "cascade": true,
-   "writes": [
-    "pcsk9i=not_tolerated"
-   ]
-  },
-  "pcsk9i=yes": {
-   "cascade": true,
-   "writes": [
-    "pcsk9i=yes"
-   ]
-  },
-  "statin=atorvastatin": {
-   "cascade": true,
-   "writes": [
-    "statin_escalation=not_yet",
-    "statin=atorvastatin 10mg"
-   ]
-  },
+ "web": {
   "statin=none": {
    "cascade": true,
    "writes": [
@@ -94,11 +8,11 @@
     "statin=none"
    ]
   },
-  "statin=not_tolerated": {
+  "statin=atorvastatin": {
    "cascade": true,
    "writes": [
     "statin_escalation=not_yet",
-    "statin=not_tolerated"
+    "statin=atorvastatin 10mg"
    ]
   },
   "statin=pitavastatin": {
@@ -122,6 +36,20 @@
     "statin=simvastatin 10mg"
    ]
   },
+  "statin=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "statin_escalation=not_yet",
+    "statin=not_tolerated"
+   ]
+  },
+  "statin_dose=5": {
+   "cascade": true,
+   "writes": [
+    "statin_escalation=not_yet",
+    "statin=rosuvastatin 5mg"
+   ]
+  },
   "statin_dose=10": {
    "cascade": true,
    "writes": [
@@ -136,17 +64,88 @@
     "statin=rosuvastatin 20mg"
    ]
   },
-  "statin_dose=5": {
+  "ezetimibe=not_yet": {
    "cascade": true,
    "writes": [
-    "statin_escalation=not_yet",
-    "statin=rosuvastatin 5mg"
+    "ezetimibe=not_yet"
+   ]
+  },
+  "ezetimibe=no": {
+   "cascade": true,
+   "writes": [
+    "ezetimibe=no"
+   ]
+  },
+  "ezetimibe=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "ezetimibe=not_tolerated"
    ]
   },
   "statin_escalation=not_yet": {
    "cascade": true,
    "writes": [
     "statin_escalation=not_yet"
+   ]
+  },
+  "pcsk9i=yes": {
+   "cascade": true,
+   "writes": [
+    "pcsk9i=yes"
+   ]
+  },
+  "pcsk9i=no": {
+   "cascade": true,
+   "writes": [
+    "pcsk9i=no"
+   ]
+  },
+  "pcsk9i=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "pcsk9i=not_tolerated"
+   ]
+  },
+  "glp1=tirzepatide": {
+   "cascade": true,
+   "writes": [
+    "glp1=tirzepatide 2.5mg"
+   ]
+  },
+  "glp1=semaglutide_injection": {
+   "cascade": true,
+   "writes": [
+    "glp1=semaglutide_injection 0.25mg"
+   ]
+  },
+  "glp1=semaglutide_oral": {
+   "cascade": true,
+   "writes": [
+    "glp1=semaglutide_oral 3mg"
+   ]
+  },
+  "glp1=dulaglutide": {
+   "cascade": true,
+   "writes": [
+    "glp1=dulaglutide 0.75mg"
+   ]
+  },
+  "glp1=other": {
+   "cascade": true,
+   "writes": [
+    "glp1=other"
+   ]
+  },
+  "glp1=no": {
+   "cascade": true,
+   "writes": [
+    "glp1=no"
+   ]
+  },
+  "glp1=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "glp1=not_tolerated"
    ]
   }
  },

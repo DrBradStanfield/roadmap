@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// US-12 AC21 (Brad 2026-11-02, "grade only when certain"): a value printed as a limit gets the same
-// grade, and the same note, on the web's phone rows and the iPhone's My data rows. One synthetic
+// US-12 AC21 (Brad 2026-11-02, "grade only when certain"): a value printed as a limit gets a grade only
+// when certain, with its note, on the web's phone rows; the iPhone's record rows grade nothing (US-77). One synthetic
 // person goes to the web's rows (rendered, their context built as HealthTool builds it:
 // calculateHealthResults and knownMinorOf on the inputs) and, as a record, to the engine the
 // iPhone runs (ios/engine/my-data.ts).
@@ -78,12 +78,13 @@ function both(person: Person, values: Array<[string, number, Comparator | undefi
   cleanup();
   const data = myData(file, NOW);
   const engine = [...data.vitals, ...data.bloodTests].find((r) => r.metric === metric)!;
-  return { web: { grade: webGrade === 'none' ? null : webGrade, note: webNote }, engine: { grade: engine.status, note: engine.note === LIMIT_NOT_GRADED } };
+  // The iPhone's record rows carry neither (US-77): a limit reads as printed, with no grade and no note.
+  return { web: { grade: webGrade === 'none' ? null : webGrade, note: webNote }, engine: { grade: 'status' in engine, note: 'note' in engine } };
 }
 
 type Case = [string, Person, Array<[string, number, Comparator | undefined]>, string, string, string | null, boolean];
 
-describe('web and iPhone grade a limit alike, with the same note (US-12 AC21)', () => {
+describe('the web grades a limit only when certain, with its note; the iPhone record grades none (US-12 AC21, US-77)', () => {
   it.each<Case>([
     ['LDL "< 3": open', ADULT_MAN, [['ldl', 3, '<']], 'ldl', 'LDL cholesterol', null, true],
     ['LDL "> 5": certainly high', ADULT_MAN, [['ldl', 5, '>']], 'ldl', 'LDL cholesterol', 'bad', false],
@@ -102,6 +103,6 @@ describe('web and iPhone grade a limit alike, with the same note (US-12 AC21)', 
   ])('%s', (_name, person, values, metric, label, grade, note) => {
     const { web, engine } = both(person, values, metric, label);
     expect(web).toEqual({ grade, note });
-    expect(engine).toEqual({ grade, note });
+    expect(engine).toEqual({ grade: false, note: false });
   });
 });

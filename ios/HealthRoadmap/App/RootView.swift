@@ -2,8 +2,9 @@ import StoreKit
 import UIKit
 import SwiftUI
 
-/// The two tabs (US-73 AC1): My health, which the app opens on, then Chat (US-52). The web
-/// twin is widget-src/src/components/BottomTabBar.tsx. Each tab sits in a navigation stack;
+/// The two tabs (US-73 AC1): My health, which the app opens on, then Chat (US-52). No Library tab (Brad
+/// 2026-12-09): library text opens from question buttons in context. The web twin is
+/// widget-src/src/components/BottomTabBar.tsx. Each tab sits in a navigation stack;
 /// My health has no bar (Brad 2026-10-22, US-25 AC17), and a strip of its background keeps
 /// rows from the clock.
 struct RootView: View {
@@ -18,6 +19,8 @@ struct RootView: View {
     /// A plan card has come on screen on My health: the review prompt waits for it (US-25 AC10).
     @State private var planShowing = false
     @State private var analytics = Analytics()
+    /// Library pages on screen, from any tab: Clarity then names the screen "Library" (US-77).
+    @State private var libraryPresence = LibraryPresence()
     /// The backup offer after the person's third save (US-57 AC8).
     @State private var cloudPrompt = CloudPrompt()
     /// The tour after onboarding (US-57), shown on My health.
@@ -47,7 +50,10 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planShown: { if !planShowing { planShowing = true } }).firmTopEdge() }
+            NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planShown: {
+                // US-77's usage signal, once a session: the first plan card on screen.
+                if !planShowing { planShowing = true; analytics.event(.recordPlanShown) }
+            }).firmTopEdge() }
                 .tabItem { Label("My health", systemImage: "heart.text.square") }
                 .tag(Tab.health)
             // ChatView keeps its own navigation stack and title.
@@ -55,6 +61,7 @@ struct RootView: View {
                 .tabItem { Label("Chat", systemImage: "bubble.left.and.text.bubble.right") }
                 .tag(Tab.chat)
         }
+        .environment(libraryPresence)
         .sensoryFeedback(.selection, trigger: tab)
         // A tab change is a look at the record too: an erase from elsewhere that waited for a sheet
         // that does not report its close rises here (S65).
@@ -190,7 +197,11 @@ struct RootView: View {
         case .welcome: .welcome
         case .questions: .onboarding
         // A US-56 page names only the screen, never the metric (its usage signal). D9's words (Brad 2026-11-05).
-        case .deciding, .none: switch tab { case .health: (live?.pagesOpen ?? 0) > 0 ? .appleHealthMetric : .myHealth; case .chat: .chat }
+        // Any library page, from any tab, is the one screen name "Library", never which page (US-77).
+        case .deciding, .none:
+            if libraryPresence.pagesOpen > 0 { .library } else {
+                switch tab { case .health: (live?.pagesOpen ?? 0) > 0 ? .appleHealthMetric : .myHealth; case .chat: .chat }
+            }
         }
     }
 
@@ -295,9 +306,9 @@ struct RootView: View {
     }
 }
 
-private extension View {
+extension View {
     /// iOS 26 fades scrolled content softly under the bar, which leaves faint rows
-    /// behind the clock. The hard edge hides them. Earlier versions draw a solid bar.
+    /// behind the clock and the bar's buttons. The hard edge hides them. Earlier versions draw a solid bar.
     @ViewBuilder func firmTopEdge() -> some View {
         if #available(iOS 26, *) {
             scrollEdgeEffectStyle(.hard, for: .top)

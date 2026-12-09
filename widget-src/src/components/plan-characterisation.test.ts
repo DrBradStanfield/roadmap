@@ -22,7 +22,7 @@ import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter'
 import { ROADMAP_FILE_NAME } from '../../../packages/health-core/src/adapter';
 import type { RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
 import { readView } from '../../../ios/engine/my-data';
-import { formsOf } from '../../../ios/engine/my-data-forms';
+import { derivePlanInputs } from '../../../packages/health-core/src/plan-inputs';
 import { RoadmapStore } from '../storage/roadmap-store';
 import { medicineInputs, planForms } from '@roadmap/health-core/plan-forms';
 import { NOW, RECORDS } from './plan-records.fixture';
@@ -105,14 +105,17 @@ async function webPlan(file: RoadmapFile, switchUnits = false) {
   return { parts: parts(kept, dropped, results, basis, forms), fieldErrors };
 }
 
-/** The engine's plan: the record read as entry.ts reads it (readView), computePlan's plan and the basis its
- *  pipeline computed (planAndBasis, as screenJson calls it), and the forms beside them. */
+/** The full plan as the CLI, the hosted MCP and the chat build it from a record: read as entry.ts reads a record
+ *  (readView), computePlan's plan and the basis its pipeline computed (planAndBasis), and planForms over that
+ *  basis. The iPhone engine shows the record plan instead (US-77, record-plan.test.ts). */
 function enginePlan(file: RoadmapFile, now = NOW, switchUnits = false) {
   const view = readView(JSON.stringify(file), now, 'test-device');
   const choices = switchUnits ? switched(unitSystemOf(view.profile)).metric : {};
   let planned: ReturnType<typeof planAndBasis> | null = null, error: string | null = null;
   try { planned = planAndBasis(view, new Date(now), choices); } catch (e) { if (!(e instanceof PlanError)) throw e; error = e.message; }
-  const forms = formsOf(view, now, choices, planned);
+  const { inputs, medications, screenings } = derivePlanInputs(view, new Date(now));
+  const forms = planForms({ ...medicineInputs(inputs), medications, screenings, planBasis: planned?.basis ?? null, sex: inputs.sex,
+    unitFor: (metric) => choices[metric] ?? unitSystemOf(view.profile) });
   if (!planned) return { parts: parts(null, [], null, null, forms), error };
   const { plan, basis } = planned;
   const kept = { ...plan.inputs, ...(plan.pressureOrder ? { pressureOrder: true } : {}) } as SuggestionInputs;

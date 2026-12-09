@@ -79,6 +79,10 @@ final class Analytics {
         /// A metric page's About section shown, or a medicine's guide opened from its info
         /// button (US-58); never which one.
         case guideSeen = "Guide seen", guideOpened = "Guide opened"
+        /// A library page or question card opened, never which one (US-77).
+        case libraryPageOpened = "Library page opened"
+        /// US-77's usage signal: My health showed the record plan's cards, once a session. Nothing with it.
+        case recordPlanShown = "Record plan shown"
         /// "Do you drink alcohol?" answered from the plan card's Dismiss (US-60); never the answer.
         case alcoholAnswered = "Alcohol answered"
         /// A chat reply showed an edit banner; a chat edit was written (US-67 AC6). Never a
@@ -121,6 +125,8 @@ final class Analytics {
         case welcome = "Welcome", onboarding = "Onboarding", myHealth = "My health", chat = "Chat"
         /// A US-56 metric page: the screen only, never which metric or a value.
         case appleHealthMetric = "Apple Health metric"
+        /// The Library tab and every library page, from any tab: one name, never which page (US-77).
+        case library = "Library"
     }
 
     /// Under XCTest, or launched by the UI tests (a separate process without XCTest's variable).

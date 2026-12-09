@@ -47,8 +47,8 @@ function file(version: number, opts: { measurements?: RoadmapFile['measurements'
 const raw = (f: RoadmapFile): unknown => JSON.parse(JSON.stringify(f));
 
 describe('US-66 AC15: the version constants', () => {
-  it('names 2 for the erase list and 3 for core rows; the app reads 3', () => {
-    expect([BASE_SCHEMA_VERSION, ERASED_ROWS_SCHEMA_VERSION, CORE_ROWS_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION]).toEqual([1, 2, 3, 3]);
+  it('names 2 for the erase list and 3 for core rows; the app reads 4 (history rows: schema-version-history.test.ts)', () => {
+    expect([BASE_SCHEMA_VERSION, ERASED_ROWS_SCHEMA_VERSION, CORE_ROWS_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION]).toEqual([1, 2, 3, 4]);
   });
 });
 
@@ -61,7 +61,7 @@ describe('US-66 AC15: recordSchemaVersion', () => {
     expect(recordSchemaVersion(file(2, { erased: true, labValues: [coreLdl('c')] }))).toBe(3);
   });
 
-  it('never lowers a stated version, and normalises it to an integer in [1, 3]', () => {
+  it('never lowers a stated version, and normalises it to an integer in [1, 4]', () => {
     expect(recordSchemaVersion(file(2))).toBe(2);
     expect(recordSchemaVersion(file(3))).toBe(3);
     expect(recordSchemaVersion({ schemaVersion: 2.5 })).toBe(2);
@@ -99,9 +99,9 @@ describe('US-66 AC15: migrateFile stamps after the move and fold', () => {
     expect(migrateFile(raw(file(2, { erased: true, measurements: [weight('w1')] })), CTX).schemaVersion).toBe(2);
   });
 
-  it('a v3 file reads; a v4 file still throws SchemaTooNewError', () => {
+  it('a v3 file reads; a v5 file still throws SchemaTooNewError', () => {
     expect(migrateFile(raw(file(3, { labValues: [coreLdl('c')] })), CTX).schemaVersion).toBe(3);
-    expect(() => migrateFile({ ...(raw(file(1)) as object), schemaVersion: 4 }, CTX)).toThrow(SchemaTooNewError);
+    expect(() => migrateFile({ ...(raw(file(1)) as object), schemaVersion: 5 }, CTX)).toThrow(SchemaTooNewError);
   });
 
   it('a reader of version 2 refuses a migrated record holding a core row, and still reads a vitals-only one', async () => {

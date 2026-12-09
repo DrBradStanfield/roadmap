@@ -65,10 +65,11 @@ struct ChatView: View {
     /// Questions to start from, for someone who does not know what to ask. A tap
     /// sends one as typed; nothing is sent until then.
     private static let starterQuestions = [
-        "What should I talk to my doctor about first?",
-        "Explain my cholesterol results",
-        "Which screening tests are due for me?",
-        "What does my blood pressure mean?",
+        // Brad's words (2026-12-10): what a test measures, a guideline, or a lookup in the record.
+        "What does ApoB measure?",
+        "When was my last cholesterol test?",
+        "What do guidelines say about blood pressure checks at home?",
+        "What is a FIT test?",
     ]
 
     private var starters: some View {
@@ -106,7 +107,7 @@ struct ChatView: View {
                             .font(.footnote)
                             .buttonStyle(.bordered)
                         } else if transcript.lines.isEmpty {
-                            Text("Ask about your plan, a test result, or a guideline. The answer uses your saved values.")
+                            Text("Ask about your record, a test result, or a guideline. The answer uses your saved values.")
                                 .foregroundStyle(.secondary)
                                 .padding(.top, 24)
                             starters

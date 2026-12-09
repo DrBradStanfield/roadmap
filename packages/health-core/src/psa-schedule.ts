@@ -8,7 +8,8 @@
  */
 import { bandDecides, formatGradedOrLimit } from './lab-limits';
 import { PSA_THRESHOLDS } from './units';
-import { getScreeningNextDueDate, type ScreeningInputs, type Suggestion } from './types';
+import { getScreeningNextDueDate } from './followup-due';
+import type { ScreeningInputs, Suggestion } from './types';
 
 /** Below this, a man who will screen is retested every 2 years (Dr Brad, after earlier ACS guidance); from it, every year. */
 export const PSA_BIENNIAL_BELOW = 2.5;

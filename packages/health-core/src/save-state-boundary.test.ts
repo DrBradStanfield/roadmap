@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 const REPO = resolve(fileURLToPath(import.meta.url), '../../../..');
 const CLIENT_DIRS = ['widget-src', 'app', 'tools', 'ios/engine'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build']);
+// The iPhone bundle's list of health-core files it may read (US-77 AC2): file names as data, not code that reaches them.
+const SKIP_FILES = new Set(['ios/engine/engine-inputs.mjs']);
 const SOURCE = /\.(?:[cm]?[jt]s|tsx|jsx)$/;
 
 const ALLOWED = new Set(['saveStatus', 'writePending', 'unsaved', 'SaveStatus']);
@@ -53,7 +55,7 @@ function clientFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return SKIP_DIRS.has(entry.name) || entry.name.startsWith('.') ? [] : clientFiles(path);
-    return SOURCE.test(entry.name) ? [path] : [];
+    return SOURCE.test(entry.name) && !SKIP_FILES.has(relative(REPO, path)) ? [path] : [];
   });
 }
 

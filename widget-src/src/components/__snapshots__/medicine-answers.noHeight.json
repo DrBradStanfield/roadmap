@@ -1,77 +1,10 @@
 {
- "differ": {},
  "introDiffer": {},
- "answers": {
-  "bempedoic_acid=bempedoic_acid": {
-   "cascade": false,
-   "writes": [
-    "bempedoic_acid=bempedoic_acid 180mg"
-   ]
-  },
-  "bempedoic_acid=bempedoic_acid_ezetimibe": {
-   "cascade": false,
-   "writes": [
-    "bempedoic_acid=bempedoic_acid_ezetimibe 180mg"
-   ]
-  },
-  "bempedoic_acid=none": {
-   "cascade": false,
-   "writes": [
-    "bempedoic_acid=none"
-   ]
-  },
-  "bempedoic_acid=not_tolerated": {
-   "cascade": false,
-   "writes": [
-    "bempedoic_acid=not_tolerated"
-   ]
-  },
-  "ezetimibe=no": {
-   "cascade": false,
-   "writes": [
-    "ezetimibe=no"
-   ]
-  },
-  "ezetimibe=not_tolerated": {
-   "cascade": false,
-   "writes": [
-    "ezetimibe=not_tolerated"
-   ]
-  },
-  "ezetimibe=yes": {
-   "cascade": false,
-   "writes": [
-    "ezetimibe=ezetimibe 10mg"
-   ]
-  },
-  "pcsk9i=no": {
-   "cascade": false,
-   "writes": [
-    "pcsk9i=no"
-   ]
-  },
-  "pcsk9i=not_tolerated": {
-   "cascade": false,
-   "writes": [
-    "pcsk9i=not_tolerated"
-   ]
-  },
-  "pcsk9i=yes": {
-   "cascade": false,
-   "writes": [
-    "pcsk9i=yes"
-   ]
-  },
+ "web": {
   "statin=atorvastatin": {
    "cascade": false,
    "writes": [
     "statin=atorvastatin 10mg"
-   ]
-  },
-  "statin=not_tolerated": {
-   "cascade": false,
-   "writes": [
-    "statin=not_tolerated"
    ]
   },
   "statin=pitavastatin": {
@@ -96,6 +29,72 @@
    "cascade": false,
    "writes": [
     "statin=simvastatin 10mg"
+   ]
+  },
+  "statin=not_tolerated": {
+   "cascade": false,
+   "writes": [
+    "statin=not_tolerated"
+   ]
+  },
+  "ezetimibe=yes": {
+   "cascade": false,
+   "writes": [
+    "ezetimibe=ezetimibe 10mg"
+   ]
+  },
+  "ezetimibe=no": {
+   "cascade": false,
+   "writes": [
+    "ezetimibe=no"
+   ]
+  },
+  "ezetimibe=not_tolerated": {
+   "cascade": false,
+   "writes": [
+    "ezetimibe=not_tolerated"
+   ]
+  },
+  "bempedoic_acid=bempedoic_acid": {
+   "cascade": false,
+   "writes": [
+    "bempedoic_acid=bempedoic_acid 180mg"
+   ]
+  },
+  "bempedoic_acid=bempedoic_acid_ezetimibe": {
+   "cascade": false,
+   "writes": [
+    "bempedoic_acid=bempedoic_acid_ezetimibe 180mg"
+   ]
+  },
+  "bempedoic_acid=none": {
+   "cascade": false,
+   "writes": [
+    "bempedoic_acid=none"
+   ]
+  },
+  "bempedoic_acid=not_tolerated": {
+   "cascade": false,
+   "writes": [
+    "bempedoic_acid=not_tolerated"
+   ]
+  },
+  "pcsk9i=yes": {
+   "cascade": false,
+   "writes": [
+    "pcsk9i=yes"
+   ]
+  },
+  "pcsk9i=no": {
+   "cascade": false,
+   "writes": [
+    "pcsk9i=no"
+   ]
+  },
+  "pcsk9i=not_tolerated": {
+   "cascade": false,
+   "writes": [
+    "pcsk9i=not_tolerated"
    ]
   }
  },

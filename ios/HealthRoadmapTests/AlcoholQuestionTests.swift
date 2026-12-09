@@ -26,7 +26,7 @@ final class AlcoholQuestionTests: XCTestCase {
 
     private func suggestionIds(_ engine: HealthEngine, _ record: String) throws -> [String] {
         let drawn = try engine.blocking { [now] in try $0.screen(recordJSON: record, now: now, deviceId: "test") }
-        guard case .planned(_, let sections, _) = drawn.plan else { XCTFail("no plan"); return [] }
+        guard case .planned(_, let sections) = drawn.plan else { XCTFail("no plan"); return [] }
         return sections.flatMap { $0.cards.flatMap { $0.suggestions.map(\.id) } }
     }
 
@@ -120,7 +120,7 @@ final class AlcoholQuestionTests: XCTestCase {
         let engine = try HealthEngine()
         func words(_ record: String) throws -> AlcoholWords? {
             let drawn = try engine.blocking { [now] in try $0.screen(recordJSON: record, now: now, deviceId: "test") }
-            guard case .planned(_, let sections, _) = drawn.plan else { XCTFail("no plan"); return nil }
+            guard case .planned(_, let sections) = drawn.plan else { XCTFail("no plan"); return nil }
             return sections.flatMap { $0.cards.flatMap(\.suggestions) }.first { $0.id == Suggestion.reduceAlcohol }?.alcoholQuestion?.value
         }
         let stays = "This stays on your plan because the advice applies to anyone who drinks. You can change your answer in About you."

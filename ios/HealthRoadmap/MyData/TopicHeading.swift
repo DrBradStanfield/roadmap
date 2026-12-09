@@ -40,12 +40,13 @@ struct TopicHeading<Controls: View>: View {
             .buttonStyle(.borderless)
             .font(.body)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: Self.rowTop, leading: 4, bottom: 0, trailing: 4))
-            // The scroll id outermost, over the tip's modifiers, so no wrapper can hide it from the
-            // list: under TipKit's popoverTip it did, and scrolls to it did nothing (docs/gotchas.md
-            // 2026-11-27, second entry).
+            // The scroll id and the row's clear background and insets outermost, over the tip's
+            // modifiers, so no wrapper can hide them from the list: under the tip's popover the
+            // scroll id was lost (docs/gotchas.md 2026-11-27, second entry), and so was the clear
+            // background, which drew Blood tests' heading on a white card (seen 2026-12-09).
             Group { if tourTip { row.tourTip(BloodTestsTip(), rowTop: Self.rowTop) } else { row } }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: Self.rowTop, leading: 4, bottom: 0, trailing: 4))
                 .id(anchor)
         }
         .listSectionSpacing(.compact)

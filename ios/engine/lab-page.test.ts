@@ -43,7 +43,7 @@ describe('the history door for a lab test (US-25 AC25)', () => {
     expect(history.rows[0].bound).toBe(20);
     expect(history.rows[1].bound).toBeUndefined();
     // The web's lab rows are never graded, so no limit note there either.
-    expect(history.rows.every((r) => r.note === undefined)).toBe(true);
+    expect(history.rows.every((r) => !('note' in r))).toBe(true);
   });
 
   it('a series in more than one unit says the web\'s note, units oldest first, so the page draws no chart (US-21 AC3a)', () => {

@@ -41,7 +41,7 @@ import { addPressure, openAboutYou, showTables } from '../testing/health-tool-ha
 import { bmiOnRow, planTitles, suggestionText } from '../testing/plan-on-page';
 import { openSettings } from '../testing/settings';
 
-const NEUTRAL = 'Are you currently taking any weight or diabetes medications? Recording these helps track your health over time. Discuss any you take with your doctor.';
+const NEUTRAL = 'Are you currently taking any weight or blood sugar medications? Recording these helps track your health over time. Discuss any you take with your doctor.';
 // US-07 AC24 (Brad 2026-11-30): the intro and card words go by BMI band; these tests use BMI 26 (25 to under 27) and 32 (30 or more).
 const recommends = (bmi: string, reasons?: string) => {
   const who = `a BMI of ${bmi}${reasons ? ` and ${reasons}` : ''}`;
@@ -133,7 +133,7 @@ function sectionIntro(container: HTMLElement, section: string): Promise<string> 
     return title.parentElement!.querySelector('.health-section-desc')!.textContent!;
   });
 }
-const weightMedsIntro = (container: HTMLElement) => sectionIntro(container, 'Your weight & diabetes medications');
+const weightMedsIntro = (container: HTMLElement) => sectionIntro(container, 'Your weight & blood sugar medications');
 const cholesterolIntro = (container: HTMLElement) => sectionIntro(container, 'Your cholesterol medications');
 /** The local mirror as the widget writes it: a saved weight row in
  *  `previousMeasurements`, which opens the vitals matrix at mount. */

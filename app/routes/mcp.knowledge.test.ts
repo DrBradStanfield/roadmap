@@ -44,9 +44,10 @@ const NOW = '2026-10-21T10:00:00.000Z';
  * (read_record, get_plan and file_results say a `comparator` marks a lab limit; file_results takes one; 2026-11-02), and for US-66 AC11 (blood tests named as labValues rows; 2026-11-02), and for US-32 AC57 (read_record's documents and both reads'
  * folder.unimported labelled as data, not instructions, in their output schemas; 2026-11-03), and for US-35 AC20 (the import
  * answer's receiptFrom; 2026-12-03), and for US-02 AC16 (add_measurement's blood pressure sentence, `diastolic` in and
- * `diastolicId` out; 2026-12-04).
+ * `diastolicId` out; 2026-12-04), and for US-77 AC13 (read_record's output schema names the screeningHistory rows;
+ * 2026-12-10).
  */
-const TOOLS_LIST_SHA256_BEFORE = 'e2b377b46d83d57fba40f803c3988e566b06d98e84c5c1b9cbe6f45800663f79';
+const TOOLS_LIST_SHA256_BEFORE = '231b313d760ecde160e1676fc29c6ecc7435a5a627376518c2e5008c304d9f7c';
 
 const NINE_TOOLS = [
   'read_record', 'get_plan', 'add_measurement', 'add_lab_values',

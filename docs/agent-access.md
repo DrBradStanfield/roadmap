@@ -80,6 +80,10 @@ document has `fileRef: ""`.
      is "> 60", never 60. Say it with its symbol. No `comparator` means an exact value.
 4. `medications`, `supplements`, `reminderPreferences` hold current state, one row per
    key. `medicationHistory` and `supplementHistory` are the append-only logs behind them.
+   `screeningHistory` (US-77) is the append-only log of past screening tests, one row each:
+   `{ id, screening, method, date (YYYY-MM), result, status, correctsId }`, one active row per
+   (screening, method, date); a corrected row stays `entered-in-error`. A record that holds a
+   row is schema version 4. Agents read it; no tool writes it.
    `profile` and `screenings` are singletons. `screenings.colorectalFollowupIntervalYears` (whole years, 1 to 10) is the repeat interval the colonoscopy report gave after an abnormal colorectal result; absent means the report gave none, and the plan then uses 3 years.
    Each may carry `fieldStamps`, the merge's
    clock for each field; it is not part of what the record says, so skip it when reading.

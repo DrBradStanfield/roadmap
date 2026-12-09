@@ -12,7 +12,8 @@ import type { RoadmapFile } from '../../../packages/health-core/src/roadmap-file
 import { currentValueRows, isCoreRow } from '../../../packages/health-core/src/blood-tests';
 import { myData } from '../../../ios/engine/my-data';
 import { derivePlanInputs } from '../../../packages/health-core/src/plan';
-import { gradeContextOf, planOf } from '../../../ios/engine/my-data-forms';
+import { gradingOf, rowGradeContext } from '../../../packages/health-core/src/row-grade';
+import { computePlan } from '../../../packages/health-core/src/plan';
 import { cellUnitFor } from '../../../ios/engine/unit-choices';
 import { valueView } from '../storage/store-value-saves';
 import { rowModels, type RowModel } from './MyDataRows';
@@ -29,7 +30,10 @@ const CORE = [...VITAL_METRICS.filter((m) => !m.endsWith('_bp')), ...BLOOD_TEST_
 
 function webRows(file: RoadmapFile): Record<string, Printed> {
   const history = currentValueRows(file).map(valueView) as ApiMeasurement[];
-  const ctx = { ...gradeContextOf(file, NOW, planOf(file, NOW, {})?.plan ?? null), unitOf: (m: MetricType) => cellUnitFor(file, m, {}) };
+  // The web's grading context, as HealthTool builds it from the full plan (null where it refuses: no usable height).
+  let results = null;
+  try { results = computePlan(file, new Date(NOW)).results; } catch { /* no plan */ }
+  const ctx = { ...rowGradeContext(gradingOf(file.profile, new Date(NOW)), results), unitOf: (m: MetricType) => cellUnitFor(file, m, {}) };
   const labs = file.labValues.filter((r) => (r.status ?? 'active') === 'active' && !isCoreRow(r)) as unknown as ApiLabValue[];
   const row = rowModels({
     ctx, labs, tiles: [], series: { egfr: [], whtr: [] }, egfrCurrent: null,
@@ -50,8 +54,9 @@ function webRows(file: RoadmapFile): Record<string, Printed> {
 function engineRows(file: RoadmapFile): Record<string, Printed> {
   const data = myData(file, NOW);
   return Object.fromEntries([...data.vitals, ...data.bloodTests, ...data.labTests].map((r) => [r.series ? `lab:${r.metric}` : r.metric, {
-    label: r.label, target: r.target, day: r.latest?.day ?? null, latest: r.latest?.value ?? null, previous: r.previous, unit: r.unit,
-    trend: r.trend, status: r.status, note: r.note,
+    label: r.label, target: r.target ?? null, day: r.latest?.day ?? null, latest: r.latest?.value ?? null, previous: r.previous, unit: r.unit,
+    // The record rows carry no grade or note (US-77): printed as null.
+    trend: r.trend, status: null, note: null,
   }]));
 }
 
@@ -68,7 +73,7 @@ describe('the Blood pressure row is the plan\'s reading, on both clients (US-07 
   it.each(Object.keys(RECORDS))('%s', (name) => {
     const file = RECORDS[name]();
     const web = webRows(file).blood_pressure, engine = engineRows(file).blood_pressure;
-    expect(engine).toMatchObject({ day: web.day, previous: web.previous, status: web.status });
+    expect(engine).toMatchObject({ day: web.day, previous: web.previous });
     const plan = derivePlanInputs(file, new Date(NOW)).currentRows.filter((r) => r.metricType.endsWith('_bp'));
     const sys = plan.find((r) => r.metricType === 'systolic_bp'), dia = plan.find((r) => r.metricType === 'diastolic_bp');
     expect(web.day).toBe(sys ? sys.recordedAt.slice(0, 10) : null);

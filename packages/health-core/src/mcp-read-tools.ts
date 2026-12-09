@@ -40,7 +40,7 @@ function plain<T extends object>(row: T): Plain<T> {
 export function redactRecord(file: RoadmapFile) {
   const {
     meta: _meta, reminderOptIn: _optIn, reminderPreferences: _prefs, recommendationSnapshots: _snapshots, erasedRows: _erased,
-    profile, screenings, measurements, labValues, medications, medicationHistory, supplements, supplementHistory, documents, ...rest
+    profile, screenings, screeningHistory, measurements, labValues, medications, medicationHistory, supplements, supplementHistory, documents, ...rest
   } = file;
   const { reportEmailCaptured: _emailFlag, ...shownProfile } = plain(profile);
   // By position, never by id: a reused id must not make a second row current.
@@ -53,6 +53,8 @@ export function redactRecord(file: RoadmapFile) {
     ...rest,
     profile: shownProfile,
     screenings: plain(screenings),
+    // Past screening tests (US-77): read only here; agents have no writer for them.
+    screeningHistory: (screeningHistory ?? []).map(plain),
     measurements: measurements.map((row, at) => ({ ...plain(row), current: currentMeasurements.has(at) })),
     labValues: labValues.map((row, at) => ({ ...plain(row), current: currentLabs.has(at) })),
     medications: medications.map(plain),

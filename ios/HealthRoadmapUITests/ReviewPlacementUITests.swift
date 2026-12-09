@@ -23,29 +23,11 @@ final class ReviewPlacementUITests: XCTestCase {
         keepScreenshot(app.screenshot(), named: "chat empty")
     }
 
-    /// US-73 AC13 (App Review 1.4.1): My health shows its doctor line under the title, above the pills.
-    @MainActor
-    func testMyHealthShowsTheDoctorLineUnderItsTitle_US73_AC13() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "-welcomed", "YES", "-onboarded", "YES"]
-        app.launch()
-        let tab = app.tabBars.buttons["My health"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 15), "the tabs, not onboarding")
-        tab.tap()
-        let line = app.staticTexts["For education, not medical advice. Always talk to your doctor."]
-        XCTAssertTrue(line.waitForExistence(timeout: 5), "the doctor line on My health")
-        XCTAssertTrue(line.isHittable, "at the top, not scrolled away")
-        let title = app.staticTexts["My health"].firstMatch
-        XCTAssertLessThanOrEqual(title.frame.maxY, line.frame.minY + 1, "under the title")
-        let pill = app.buttons["Blood tests"].firstMatch
-        if pill.exists { XCTAssertLessThanOrEqual(line.frame.maxY, pill.frame.minY + 1, "above the pills") }
-    }
-
     /// US-52 AC6h (App Review 1.4.1): the chat consent screen's first paragraph is the doctor line.
     @MainActor
     func testChatConsentLeadsWithTheDoctorLine_US52_AC6h() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "-welcomed", "YES", "-onboarded", "YES", "-consent.chat.v1", "NO"]
+        app.launchArguments = ["--ui-testing", "-welcomed", "YES", "-onboarded", "YES", "-consent.chat.v2", "NO"]
         app.launch()
         let chat = app.tabBars.buttons["Chat"]
         XCTAssertTrue(chat.waitForExistence(timeout: 15), "the tabs, not onboarding")

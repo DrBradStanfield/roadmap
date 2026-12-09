@@ -134,7 +134,7 @@ struct WelcomeView: View {
                             }
                         }
                     } footer: {
-                        Text("Choose the cloud you connected on the website. Your record comes in from there, and your plan is ready.")
+                        Text("Choose the cloud you connected on the website. Your record comes in from there, ready to use.")
                     }
                 }
                 switch phase {

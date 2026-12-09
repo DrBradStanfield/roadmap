@@ -29,7 +29,7 @@ final class EngineThreadTests: XCTestCase {
         let before = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" }?.unit)
         await store.switchUnits(for: weight, to: other).value // My data, drawn again
         await store.showPhone().value // the phone's file, read and drawn
-        guard case .planned(let tiles, let sections, _) = store.plan else { return XCTFail("the store keeps the plan with My data") }
+        guard case .planned(let tiles, let sections) = store.plan else { return XCTFail("the store keeps the plan with My data") }
         XCTAssertFalse(sections.isEmpty)
         // Adversary R6: the plan moved with the units, not only My data.
         let shown = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" }?.unit)

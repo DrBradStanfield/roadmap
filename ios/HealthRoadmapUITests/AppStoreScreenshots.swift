@@ -23,7 +23,7 @@ final class AppStoreScreenshots: XCTestCase {
         XCTAssertTrue(tabs.buttons["My health"].waitForExistence(timeout: 15), "the seeded record opens on the tabs, not onboarding")
 
         // My health at the top (US-73): the topics, Weight & diabetes first, its values then its steps.
-        let weightTopic = app.staticTexts["Weight & diabetes"]
+        let weightTopic = app.staticTexts["Weight & blood sugar"]
         XCTAssertTrue(weightTopic.waitForExistence(timeout: 10), "the Weight & diabetes heading")
         sleep(2) // the page is built once its series are read
         shoot(app, "1 my health")
@@ -49,7 +49,7 @@ final class AppStoreScreenshots: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5), "the protein step")
         scrollUntil(app, card, isAbove: 0.25)
         card.tap()
-        let why = app.staticTexts["Why this suggestion?"].firstMatch
+        let why = app.staticTexts["Why is this here?"].firstMatch
         XCTAssertTrue(why.waitForExistence(timeout: 5), "the opened step's reason")
         scrollUntil(app, why, isAbove: 0.36) // so the step's title stays in view above it
         shoot(app, "3 card opened")

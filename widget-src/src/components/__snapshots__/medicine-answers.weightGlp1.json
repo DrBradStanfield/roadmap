@@ -1,21 +1,6 @@
 {
- "differ": {},
  "introDiffer": {},
- "answers": {
-  "glp1=dulaglutide": {
-   "cascade": true,
-   "writes": [
-    "glp1_escalation=not_yet",
-    "glp1=dulaglutide 0.75mg"
-   ]
-  },
-  "glp1=no": {
-   "cascade": true,
-   "writes": [
-    "glp1_escalation=not_yet",
-    "glp1=no"
-   ]
-  },
+ "web": {
   "glp1=none": {
    "cascade": true,
    "writes": [
@@ -23,18 +8,11 @@
     "glp1=none"
    ]
   },
-  "glp1=not_tolerated": {
+  "glp1=tirzepatide": {
    "cascade": true,
    "writes": [
     "glp1_escalation=not_yet",
-    "glp1=not_tolerated"
-   ]
-  },
-  "glp1=other": {
-   "cascade": true,
-   "writes": [
-    "glp1_escalation=not_yet",
-    "glp1=other"
+    "glp1=tirzepatide 2.5mg"
    ]
   },
   "glp1=semaglutide_injection": {
@@ -51,11 +29,32 @@
     "glp1=semaglutide_oral 3mg"
    ]
   },
-  "glp1=tirzepatide": {
+  "glp1=dulaglutide": {
    "cascade": true,
    "writes": [
     "glp1_escalation=not_yet",
-    "glp1=tirzepatide 2.5mg"
+    "glp1=dulaglutide 0.75mg"
+   ]
+  },
+  "glp1=other": {
+   "cascade": true,
+   "writes": [
+    "glp1_escalation=not_yet",
+    "glp1=other"
+   ]
+  },
+  "glp1=no": {
+   "cascade": true,
+   "writes": [
+    "glp1_escalation=not_yet",
+    "glp1=no"
+   ]
+  },
+  "glp1=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "glp1_escalation=not_yet",
+    "glp1=not_tolerated"
    ]
   },
   "glp1_escalation=not_tolerated": {

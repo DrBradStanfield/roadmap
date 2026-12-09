@@ -7,7 +7,7 @@ retires, and the distinctions that stay on purpose. Use it when you write copy, 
 **Status.** Each entry is **Agreed** (the word to use from now on) or **Proposed, pending Brad**. A pending entry
 covers a choice only Brad can make (his name, clinical wording, house spelling, the product's name). Until he decides,
 leave existing text as it is and do not move it either way. All 30 entries are agreed: Brad answered the last eight
-(G1, G4, G11, G12, G17, G26, G27, G28) on 2026-11-26, and each of those records his answer.
+(G1, G4, G11, G12, G17, G26, G27, G28) on 2026-11-26; each records his answer. G31 on: glossary-record.md.
 
 **Lines that change only with Brad's yes.** Some text is fixed on purpose even where an entry retires its word:
 clinical text (the three-file sync in CLAUDE.md), wording Brad approved or froze, strings a test pins, and the

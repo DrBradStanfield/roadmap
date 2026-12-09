@@ -2,11 +2,11 @@
 // and out like entry.ts's. Each is health-core's own function: the chat
 // context the web widget sends (chatContextOf) and the chat history file
 // (ChatSession, over an in-memory device host the app's file fills).
-import { chatContextOf } from '../../packages/health-core/src/chat-context';
+import { chatContextOf } from '../../packages/health-core/src/chat-payload';
 import { ChatSession } from '../../packages/health-core/src/chat-session';
 import { fileScreeningRows } from '../../packages/health-core/src/file-inputs';
 import type { ApiMedication } from '../../packages/health-core/src/mappings';
-import { derivePlanInputs } from '../../packages/health-core/src/plan';
+import { derivePlanInputs } from '../../packages/health-core/src/plan-inputs';
 import { currentValueRows } from '../../packages/health-core/src/blood-tests';
 import type { RecordHost } from '../../packages/health-core/src/record-host';
 import { readView } from './my-data';

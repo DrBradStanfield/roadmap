@@ -85,7 +85,7 @@ final class AppStoreVideo: XCTestCase {
         pause(2.5)
 
         // The plan's cards sit in My health's sections (US-73): back to the top, Weight & diabetes.
-        let weightTopic = app.staticTexts["Weight & diabetes"]
+        let weightTopic = app.staticTexts["Weight & blood sugar"]
         for _ in 0..<12 where !(weightTopic.exists && weightTopic.isHittable) { scroll(app, -0.6, velocity: 600) }
         for _ in 0..<2 { scroll(app, -0.6, velocity: 600) }
         mark("plan")

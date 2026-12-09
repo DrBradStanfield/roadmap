@@ -395,7 +395,7 @@ final class RecordStoreTests: XCTestCase {
         await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: 1975, birthMonth: 6, height: 178)))
         // One reading, both halves in one edit, as BloodPressureSheet saves it: a lone half is refused (US-02 AC16).
         await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 150, diastolic: 95, day: "2026-10-20", replace: false)))
-        guard case .planned(_, let sections, _) = store.plan else { return XCTFail("the store keeps the plan for the record it shows") }
+        guard case .planned(_, let sections) = store.plan else { return XCTFail("the store keeps the plan for the record it shows") }
         let ids = sections.flatMap(\.cards).flatMap(\.suggestions).map(\.id)
         XCTAssertTrue(ids.contains { $0.hasPrefix("bp-") }, "a 150/95 reading must reach the plan: \(ids)")
     }
@@ -465,7 +465,7 @@ final class RecordStoreTests: XCTestCase {
     }
 
     private func suggestionIds(_ plan: PlanState?) -> [String] {
-        guard case .planned(_, let sections, _) = plan else { return [] }
+        guard case .planned(_, let sections) = plan else { return [] }
         return sections.flatMap(\.cards).flatMap(\.suggestions).map(\.id)
     }
 

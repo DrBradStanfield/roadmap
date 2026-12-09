@@ -5,24 +5,19 @@ import SwiftUI
 /// shared with the plan's summary tiles, `LabelValue` with the metric page. The web
 /// twin of the row is MyDataRows.tsx's MetricRow (US-62 AC8).
 
-/// One row, as the web's phone rows (MyDataRows.tsx, US-62 AC8): the label with "target · date"
-/// under it, the trend, then the value with the previous one in brackets over its unit, or "Add".
+/// One row, as the web's phone rows (MyDataRows.tsx, US-62 AC8): the label with its date (and a lab
+/// test's printed range) under it, the trend, then the value with the previous one in brackets over its
+/// unit, or "Add". Plain: the record profile grades no value (US-77).
 struct ValueRow: View {
     let label: String
     let value: String?
     let unit: String
     /// YYYY-MM-DD, shown under the label as "Oct 2026".
     let day: String?
-    /// The engine's target line ("Optimal <1.4"), shown under the label before the date.
+    /// A line shown under the label before the date: a lab test's printed range, or the BMI under weight.
     var target: String?
     /// The value before this one, in the same units, shown after it in brackets: "81 (74)".
     var previous: String?
-    /// The engine's grade: an off-target value is drawn in its colour, as the web's row (US-62 AC8).
-    var grade: MyData.Grade?
-    /// The grade as VoiceOver says it after the value, off target only ("above optimal").
-    var gradeWords: String?
-    /// Why a value printed as a limit has no grade, said in the grade's place, as the web's row says it.
-    var note: String?
     /// A US height, shown in place of the value (AC17): as `heightText` when given, else feet and inches side by side.
     var feetInches: MyData.FeetInches?
     /// That height as the web prints it, 5'10" (the engine's heightText, US-25 AC45); nil from an engine before it.
@@ -64,7 +59,7 @@ struct ValueRow: View {
     /// The card's day as Apple Health's cards write it: Today, Yesterday, then the date (AC17).
     private func cardBody(_ value: String) -> some View {
         CardShell(label: label, when: day.map { DayText.when(day: $0, now: .now, calendar: .autoupdatingCurrent) }, trend: trend, tint: tint) {
-            CardValue(value: value, unit: unit, bounces: bounces, color: Self.gradeColor(grade), spoken: spokenLabel(value, previous: nil))
+            CardValue(value: value, unit: unit, bounces: bounces, color: nil, spoken: spokenLabel(value, previous: nil))
         }
     }
 
@@ -176,7 +171,7 @@ struct ValueRow: View {
                         HStack(alignment: .firstTextBaseline, spacing: 0) {
                             Text(parts[index].0)
                                 .font(.body.weight(.semibold))
-                                .foregroundStyle(Self.gradeColor(grade) ?? .primary)
+                                .foregroundStyle(.primary)
                                 .monospacedDigit()
                                 .contentTransition(.numericText())
                                 .modifier(Bounce(trigger: bounces, anchor: .trailing))
@@ -186,8 +181,7 @@ struct ValueRow: View {
                         }
                         // A reading never breaks: at accessibility sizes "92.4 (94.1)" split as "92." over "4".
                         .fixedSize()
-                        // VoiceOver: "3.4, above optimal, previous 2.9"; brackets and colour alone say
-                        // nothing out loud (the web's rule).
+                        // VoiceOver: "3.4, previous 2.9"; brackets alone say nothing out loud (the web's rule).
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(spokenLabel(parts[index].2, previous: previous))
                         if feetInches == nil || !parts[index].1.isEmpty {
@@ -255,17 +249,6 @@ extension ValueRow {
         var height: CGFloat = 0, firstBaseline: CGFloat = 0, lastBaseline: CGFloat = 0
     }
 
-    /// A grade's colour, the web's row colours (styles.css `.md-status-warn` amber #b45309,
-    /// `.md-status-bad` red #b91c1c) in the app's status tones: amber is `info` (the tiles'
-    /// Borderline and Above optimal), red is `urgent` (#B91C1C, the web's own). Nil: plain.
-    nonisolated static func gradeColor(_ grade: MyData.Grade?) -> Color? {
-        switch grade {
-        case .warn: Color.status("info")
-        case .bad: Color.status("urgent")
-        case .ok, nil: nil
-        }
-    }
-
     /// A US height's parts as the row draws them, (shown, unit, what VoiceOver says): the web's 5'10"
     /// whole when `text` is given (US-25 AC45), said as "5 ft 10 in"; else feet and inches side by
     /// side, each said as its number, as before.
@@ -274,10 +257,9 @@ extension ValueRow {
         return [(String(height.feet), "ft", String(height.feet)), (String(height.inches), "in", String(height.inches))]
     }
 
-    /// What VoiceOver says for this row's value, its grade words included (the hidden column's
-    /// copies say it too, unheard).
+    /// What VoiceOver says for this row's value (the hidden column's copies say it too, unheard).
     func spokenLabel(_ value: String, previous: String?) -> String {
-        Self.spoken(value, grade: gradeWords ?? note, previous: previous)
+        Self.spoken(value, grade: nil, previous: previous)
     }
 
     /// What VoiceOver says for a value: "3.4, above optimal, previous 2.9" (MyDataRows.tsx MetricRow).

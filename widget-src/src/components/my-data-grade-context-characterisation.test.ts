@@ -17,7 +17,7 @@ import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter'
 import { ROADMAP_FILE_NAME } from '../../../packages/health-core/src/adapter';
 import type { RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
 import { readableView } from '../../../packages/health-core/src/readable-rows';
-import { gradeContextOf, planOf } from '../../../ios/engine/my-data-forms';
+import { computePlan } from '../../../packages/health-core/src/plan';
 import { RoadmapStore } from '../storage/roadmap-store';
 import { NOW, RECORDS } from './my-data-records.fixture';
 
@@ -90,9 +90,13 @@ async function webContext(file: RoadmapFile) {
   return rowGradeContext(gradingOf(effective, new Date()), planBasis);
 }
 
+/** The same context from the record as read for a reader of the file (readableView), over computePlan's results:
+ *  what the iPhone engine built before the record build (US-77), whose rows now carry no grade. */
 function engineContext(file: RoadmapFile) {
   const view = readableView(file).file;
-  return gradeContextOf(view, NOW, planOf(view, NOW, {})?.plan ?? null);
+  let results = null;
+  try { results = computePlan(view, new Date(NOW)).results; } catch { /* no usable height */ }
+  return rowGradeContext(gradingOf(view.profile, new Date(NOW)), results);
 }
 
 describe('My data grading context, web and iPhone engine, as built on main (US-62 AC48)', () => {

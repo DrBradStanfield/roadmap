@@ -6,7 +6,6 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-// @ts-expect-error: a plain .mjs module shared with the iPhone engine's parity tests.
 import { parityFixtures } from '../../../ios/engine/fixtures.mjs';
 import { migrateFile } from './migrate';
 import { computePlan, planPayload } from './plan';

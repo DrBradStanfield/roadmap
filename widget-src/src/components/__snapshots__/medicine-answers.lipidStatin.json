@@ -1,77 +1,10 @@
 {
- "differ": {},
  "introDiffer": {},
- "answers": {
-  "ezetimibe=no": {
-   "cascade": true,
-   "writes": [
-    "ezetimibe=no"
-   ]
-  },
-  "ezetimibe=not_tolerated": {
-   "cascade": true,
-   "writes": [
-    "ezetimibe=not_tolerated"
-   ]
-  },
-  "ezetimibe=yes": {
-   "cascade": true,
-   "writes": [
-    "ezetimibe=ezetimibe 10mg"
-   ]
-  },
-  "glp1=dulaglutide": {
-   "cascade": true,
-   "writes": [
-    "glp1=dulaglutide 0.75mg"
-   ]
-  },
-  "glp1=no": {
-   "cascade": true,
-   "writes": [
-    "glp1=no"
-   ]
-  },
-  "glp1=not_tolerated": {
-   "cascade": true,
-   "writes": [
-    "glp1=not_tolerated"
-   ]
-  },
-  "glp1=other": {
-   "cascade": true,
-   "writes": [
-    "glp1=other"
-   ]
-  },
-  "glp1=semaglutide_injection": {
-   "cascade": true,
-   "writes": [
-    "glp1=semaglutide_injection 0.25mg"
-   ]
-  },
-  "glp1=semaglutide_oral": {
-   "cascade": true,
-   "writes": [
-    "glp1=semaglutide_oral 3mg"
-   ]
-  },
-  "glp1=tirzepatide": {
-   "cascade": true,
-   "writes": [
-    "glp1=tirzepatide 2.5mg"
-   ]
-  },
+ "web": {
   "statin=none": {
    "cascade": true,
    "writes": [
     "statin=none"
-   ]
-  },
-  "statin=not_tolerated": {
-   "cascade": true,
-   "writes": [
-    "statin=not_tolerated"
    ]
   },
   "statin=pitavastatin": {
@@ -98,6 +31,12 @@
     "statin=simvastatin 10mg"
    ]
   },
+  "statin=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "statin=not_tolerated"
+   ]
+  },
   "statin_dose=10": {
    "cascade": true,
    "writes": [
@@ -114,6 +53,66 @@
    "cascade": true,
    "writes": [
     "statin=atorvastatin 80mg"
+   ]
+  },
+  "ezetimibe=yes": {
+   "cascade": true,
+   "writes": [
+    "ezetimibe=ezetimibe 10mg"
+   ]
+  },
+  "ezetimibe=no": {
+   "cascade": true,
+   "writes": [
+    "ezetimibe=no"
+   ]
+  },
+  "ezetimibe=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "ezetimibe=not_tolerated"
+   ]
+  },
+  "glp1=tirzepatide": {
+   "cascade": true,
+   "writes": [
+    "glp1=tirzepatide 2.5mg"
+   ]
+  },
+  "glp1=semaglutide_injection": {
+   "cascade": true,
+   "writes": [
+    "glp1=semaglutide_injection 0.25mg"
+   ]
+  },
+  "glp1=semaglutide_oral": {
+   "cascade": true,
+   "writes": [
+    "glp1=semaglutide_oral 3mg"
+   ]
+  },
+  "glp1=dulaglutide": {
+   "cascade": true,
+   "writes": [
+    "glp1=dulaglutide 0.75mg"
+   ]
+  },
+  "glp1=other": {
+   "cascade": true,
+   "writes": [
+    "glp1=other"
+   ]
+  },
+  "glp1=no": {
+   "cascade": true,
+   "writes": [
+    "glp1=no"
+   ]
+  },
+  "glp1=not_tolerated": {
+   "cascade": true,
+   "writes": [
+    "glp1=not_tolerated"
    ]
   }
  },

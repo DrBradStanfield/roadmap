@@ -396,8 +396,8 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual([SnapshotTip.step, FoundationTip.step, BloodTestsTip.step], [.snapshot, .foundation, .bloodTests],
                        "each tip carries its own step")
         XCTAssertEqual(SnapshotTip.line, "Your numbers, grouped by topic. Tap any row for its history and what it means.")
-        XCTAssertEqual(FoundationTip.line, "Each step comes with the reason and the evidence. Tap a card to read it.")
-        XCTAssertEqual(BloodTestsTip.line, "The more data you add, the more personal your plan. You can upload lab reports to fill these in for you.")
+        XCTAssertEqual(FoundationTip.line, "Each card comes with the reason and the evidence. Tap a card to read it.")
+        XCTAssertEqual(BloodTestsTip.line, "The more data you add, the fuller your record. You can upload lab reports to fill these in for you.")
         XCTAssertEqual(BloodTestsTip.actionTitle, "Add a lab report")
     }
 

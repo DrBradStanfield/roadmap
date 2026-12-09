@@ -106,7 +106,7 @@ struct OnboardingView: View {
         case .sex:
             // A tap is the answer: it saves and moves on, so the step has no Continue (Brad 2026-10-23).
             OnboardingPage(symbol: "person.fill", tint: .accentColor, title: "What is your sex?",
-                 detail: "Your plan's targets and screenings depend on it.", progress: step, fromHealth: fromHealth.contains(.sex), message: message) {
+                 detail: "Screening and your protein amount depend on it.", progress: step, fromHealth: fromHealth.contains(.sex), message: message) {
                 HStack(spacing: 12) {
                     choice(MyData.sexLabel("female"), value: "female")
                     choice(MyData.sexLabel("male"), value: "male")
@@ -151,7 +151,7 @@ struct OnboardingView: View {
         case .weight:
             // Required (Brad 2026-10-23): weight shapes much of the plan, so there is no Skip.
             OnboardingPage(symbol: "scalemass.fill", tint: .indigo, title: "What do you weigh?",
-                 detail: "Weight shapes much of your plan.", progress: step, fromHealth: fromHealth.contains(.weight), message: message ?? answers.weight.question) {
+                 detail: "Weight gives your BMI.", progress: step, fromHealth: fromHealth.contains(.weight), message: message ?? answers.weight.question) {
                 withUnits(.weight) {
                     numberField(.weight)
                 }

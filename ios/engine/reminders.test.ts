@@ -2,10 +2,10 @@
 // due comes from health-core's computeReminderSchedule, the schedule the web
 // pushes for its emails; this file pins the phone's notification days on top.
 import { describe, expect, it } from 'vitest';
-import { phoneReminders, PHONE_REMINDER_LIMIT } from './reminders';
+import { phoneReminders, PHONE_REMINDER_LIMIT, readFirstSeen } from './reminders';
 import { remindersJson } from './entry';
 import { newRecord } from './my-data';
-import { computeReminderSchedule } from '../../packages/health-core/src/reminder-schedule';
+import { computeReminderSchedule, followupKinds } from '../../packages/health-core/src/reminder-schedule';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { localDay } from '../../packages/health-core/src/merge';
 
@@ -213,7 +213,7 @@ describe('follow-up reminders on the phone (US-17 AC15)', () => {
   });
 
   it('reads what the app keeps defensively: an unreadable entry counts as none kept', () => {
-    const seen = (kept: string) => JSON.parse(remindersJson(JSON.stringify(abnormal()), '2026-11-05T08:00:00.000', 'phone', kept)).firstSeen;
+    const seen = (kept: string) => phoneReminders(abnormal(), new Date('2026-11-05T08:00:00.000'), undefined, readFirstSeen(kept)).firstSeen;
     const fresh = { [ORGANIZE]: '2026-11-05' };
     expect(seen('not json')).toEqual(fresh);
     expect(seen('[]')).toEqual(fresh);
@@ -232,6 +232,13 @@ describe('follow-up reminders on the phone (US-17 AC15)', () => {
 
   it('puts no words in the notifications: the lock screen\'s text is Swift\'s generic one', () => {
     expect(JSON.stringify(phoneReminders(abnormal(), new Date(NOW), undefined, {}).notifications)).not.toContain('ollow-up');
+  });
+
+  // US-77 (Brad 2026-12-10): the record build's door answers follow-ups as main's iPhone did.
+  it('the door answers a follow-up with its first-seen day, as main\'s iPhone did (US-17 AC15)', () => {
+    const out = JSON.parse(remindersJson(JSON.stringify(abnormal()), '2026-11-05T08:00:00.000', 'phone', '{}'));
+    expect(Object.keys(followupKinds(abnormal(), new Date('2026-11-05T08:00:00.000'))).length).toBeGreaterThan(0);
+    expect(out.firstSeen).toEqual({ [ORGANIZE]: '2026-11-05' });
   });
 });
 
@@ -360,4 +367,19 @@ describe('a raised PSA\'s repeat on the phone (US-06 AC21, screening Change 4)',
     expect(computeReminderSchedule(psa(4.5, 'elected_not_to'), new Date(NOW)).find((i) => i.category === 'screening_prostate'))
       .toEqual({ category: 'screening_prostate', group: 'screening', label: 'PSA test', dueAt: '2026-07-01' });
   });
+});
+
+// US-77 (Brad 2026-12-10, "restore all"): the record build keeps main's reminders, both kinds. The door the app calls
+// answers exactly health-core's schedule with its follow-ups, as main's iPhone did.
+describe('the record build\'s reminders door keeps main\'s reminders', () => {
+  it('answers health-core\'s schedule, routine items included, with the phone\'s notification days', () => {
+    const out = JSON.parse(remindersJson(JSON.stringify(record()), NOW, 'phone', '{}'));
+    const due = computeReminderSchedule(record(), new Date(NOW));
+    expect(due.length).toBeGreaterThan(0);
+    expect(out.upcoming.map((i: { category: string; dueAt: string }) => [i.category, i.dueAt]).sort())
+      .toEqual(due.map((i) => [i.category, i.dueAt]).sort());
+    expect(out.notifications.length).toBeGreaterThan(0);
+    expect(out).toEqual(JSON.parse(JSON.stringify(phoneReminders(record(), new Date(NOW), PHONE_REMINDER_LIMIT, {}))));
+  });
+
 });

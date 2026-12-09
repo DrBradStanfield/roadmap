@@ -1,14 +1,13 @@
 // The plan's cancer screening and bone density (DEXA) cards (untangle lead A2-2), moved verbatim from
 // generateSuggestions (suggestions.ts), which places them after the lipid medicine cascade.
 import type { Suggestion } from './types';
-import { getPostFollowupDueDate, getScreeningNextDueDate } from './types';
-import { SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge, screeningFollowupInfo, type CardText, type FollowupInfo, type ScreeningRule } from './screening-rules';
-import { colonoscopyCard, monthLabel } from './colonoscopy-schedule';
+import { getScreeningNextDueDate } from './types';
+import { endometrialBleedingCard } from './screening-bleeding';
+import { SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge, type CardText, type ScreeningRule } from './screening-rules';
+import { monthLabel } from './colonoscopy-schedule';
+import { screeningFollowupCard } from './screening-followups';
 import { psaNextDue, psaRaised, psaRuleHolds, raisedPsaCards } from './psa-schedule';
 import type { SuggestionContext } from './suggestions-context';
-
-/** Each screening's follow-up name and what its abnormal result means, from the table. */
-const FOLLOWUP_INFO = screeningFollowupInfo();
 
 /** The screening and DEXA cards, in the plan's order: none without screening answers or a known age. */
 export function buildScreeningSuggestions({ inputs, results, screenings, now }: SuggestionContext): Suggestion[] {
@@ -56,66 +55,9 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
     const pushDue = (r: ScreeningRule, lastDate: string, intervalKey: string) =>
       pushScreeningStatus(r, screeningStatus(lastDate, intervalKey), nextDueStr(lastDate, intervalKey), intervalKey);
 
-    /**
-     * Check if a screening has the result that opens its follow-up (abnormal; DEXA's osteoporosis).
-     * Returns a suggestion if follow-up logic applies, or null to fall through to normal overdue/upcoming logic.
-     */
-    function screeningFollowup(
-      r: ScreeningRule,
-      method: string,
-      result: string | undefined,
-      followupStatus: string | undefined,
-      followupDate: string | undefined,
-    ): Suggestion | null {
-      if (!opensFollowup(r, result)) return null;
-      const type = r.id;
-      const name = r === DEXA ? 'DEXA' : type.charAt(0).toUpperCase() + type.slice(1); // an acronym (US-07 AC31)
-      const info: FollowupInfo = FOLLOWUP_INFO[`${type}_${method}`] ?? { followupName: 'follow-up', abnormalMeans: 'abnormal result' };
-
-      if (!followupStatus || followupStatus === 'not_organized') {
-        return {
-          id: `screening-${type}-followup`,
-          category: 'screening',
-          priority: 'urgent',
-          title: `Organize ${info.followupName}`,
-          description: `${info.opening ?? `Your screening showed a ${info.abnormalMeans}.`} Please organize a ${info.followupName} with your doctor.`,
-        };
-      }
-
-      if (followupStatus === 'scheduled') {
-        return {
-          id: `screening-${type}-followup`,
-          category: 'screening',
-          priority: 'info',
-          title: `${name} follow-up scheduled`,
-          description: `Your ${info.followupName} is scheduled. Keep your appointment.`,
-        };
-      }
-
-      if (r === COLORECTAL) return colonoscopyCard(screenings!, now); // completed: its own schedule, never the routine card (US-07 AC1j)
-      const nextDue = getPostFollowupDueDate(type, method, result, followupStatus, followupDate);
-      if (nextDue) {
-        const nextDueLabel = monthLabel(nextDue);
-        if (now > nextDue) {
-          return {
-            id: `screening-${type}-followup`,
-            category: 'screening',
-            priority: 'attention',
-            title: `${name} screening overdue`,
-            description: `Following your ${info.abnormalMeans}, your next screening was due ${nextDueLabel}. Please schedule your screening.`,
-          };
-        }
-        return {
-          id: `screening-${type}-followup`,
-          category: 'screening',
-          priority: 'info',
-          title: `${name} screening up to date`,
-          description: `Following your ${info.abnormalMeans}, next screening due ${nextDueLabel}.`,
-        };
-      }
-
-      return null; // Fall through to default logic
-    }
+    /** The follow-up card for a result that opens the row's follow-up, or null for the routine card (screening-followups.ts). */
+    const screeningFollowup = (r: ScreeningRule, method: string, result: string | undefined, followupStatus: string | undefined, followupDate: string | undefined) =>
+      screeningFollowupCard(r, method, result, followupStatus, followupDate, screenings, now);
 
     /** A started screening with a date: its follow-up card, else overdue or up to date. */
     function pushStarted(r: ScreeningRule, method: string, lastDate: string, result: string | undefined,
@@ -173,15 +115,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
 
     if (ruleTakes(ENDOMETRIAL, ENDOMETRIAL.cardAges, age, sex)) {
       // Endometrial — abnormal bleeding (urgent)
-      if (screenings.endometrialAbnormalBleeding === 'yes_need_to_report') {
-        suggestions.push({
-          id: 'screening-endometrial-bleeding',
-          category: 'screening',
-          priority: 'urgent',
-          title: 'Report abnormal uterine bleeding',
-          description: 'Abnormal uterine bleeding should be evaluated by your doctor promptly, especially after menopause.',
-        });
-      }
+      if (screenings.endometrialAbnormalBleeding === 'yes_need_to_report') suggestions.push(endometrialBleedingCard());
       // Endometrial — discussion reminder
       if (notStarted(ENDOMETRIAL, screenings.endometrialDiscussion)) pushStart(ENDOMETRIAL, 'info');
     }

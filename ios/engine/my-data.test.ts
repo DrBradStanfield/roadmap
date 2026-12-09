@@ -13,9 +13,9 @@ import { applyEditJson, healthWritesJson, planJson, schemaVersion as engineSchem
 import { answered } from './bundle.test-helpers';
 import { createLabValue, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { supplementSchema } from '../../packages/health-core/src/upsert-schemas';
-import { stampProfile, upsertSupplement } from '../../packages/health-core/src/state-edits';
+import { stampProfile, upsertMedication, upsertSupplement } from '../../packages/health-core/src/state-edits';
 import { mergeFiles } from '../../packages/health-core/src/merge';
-import { gradeWords, savedStatus } from '../../packages/health-core/src/row-grade';
+import { SCREENING_TEXT } from '../../packages/health-core/src/input-form';
 
 const NOW = '2026-10-21T08:00:00.000Z';
 /** Every value row, any status, read by metric: the vitals, and the blood tests as core lab rows (US-66 AC1). */
@@ -138,16 +138,16 @@ describe('myData (AC5)', () => {
     expect(readUnitChoices('[1]')).toEqual({});
   });
 
-  it('gives the plan the per-test units, and nothing changes without them (US-25 AC17e)', () => {
+  it('gives the plan the per-test units, and nothing changes without them (US-25 AC17e, US-77)', () => {
     const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
       { kind: 'profile', sex: 'male', birthYear: 1970, height: 180 }, { kind: 'add', metric: 'weight', value: 80, day: '2026-09-01' },
       { kind: 'add', metric: 'ldl', value: 3.5, day: '2026-09-01' });
     const record = JSON.stringify(file);
     const plain = JSON.parse(planJson(record, NOW, 'phone'));
     expect(JSON.parse(planJson(record, NOW, 'phone', '{}'))).toEqual(plain);
-    const switched = JSON.stringify(JSON.parse(planJson(record, NOW, 'phone', '{"ldl":"conventional"}')).results.suggestions);
-    expect(JSON.stringify(plain.results.suggestions)).toContain('mmol/L');
-    expect(switched).toContain('mg/dL');
+    const ibw = (units: string) => JSON.parse(screenJson(record, NOW, 'phone', units)).plan.tiles.find((t: { key: string }) => t.key === 'ibw');
+    expect(ibw('{}').unit).toBe('kg');
+    expect(ibw('{"weight":"conventional"}').unit).toBe('lbs');
   });
 
   it('shows the profile, height in the user\'s units', () => {
@@ -178,26 +178,6 @@ describe('myData rows: target and previous value (US-62 AC8, AC9)', () => {
     expect(us.get('ldl')).toMatchObject({ unit: 'mg/dL', latest: { value: '131' }, previous: '112' });
   });
 
-  it('prints health-core\'s rowTarget under each name, in the row\'s unit', () => {
-    const shown = rows(myData(adult(), NOW));
-    expect(shown.get('ldl')?.target).toBe('Optimal <1.4');
-    expect(shown.get('hba1c')?.target).toBe('Normal <39');
-    expect(shown.get('blood_pressure')?.target).toBe('Target <120/80');
-    expect(shown.get('weight')?.target).toBe('Target 78.0 kg');
-    expect(shown.get('waist')?.target).toBe('Target <90 cm');
-    expect(rows(myData(adult(), NOW, { ldl: 'conventional' })).get('ldl')?.target).toBe('Optimal <55');
-  });
-
-  it('prints no adult target for a known minor, and no plan target without a height (US-07 AC6, US-62 AC13)', () => {
-    const minor = rows(myData(edited(adult(), { kind: 'profile', birthYear: 2015 }), NOW));
-    expect(minor.get('ldl')?.target).toBeNull();
-    expect(minor.get('blood_pressure')?.target).toBeNull();
-    expect(minor.get('waist')?.target).toBe('Target <90 cm');
-    const noHeight = rows(myData(edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1970 }), NOW));
-    expect(noHeight.get('weight')?.target).toBeNull();
-    expect(noHeight.get('ldl')?.target).toBe('Optimal <1.4 mmol/L');
-  });
-
   const idOf = (file: RoadmapFile, metric: string, day: string) =>
     valueRows(file).find((row) => row.metricType === metric && row.status === 'active' && row.recordedAt.startsWith(day))!.id;
 
@@ -226,19 +206,19 @@ describe('myData rows: target and previous value (US-62 AC8, AC9)', () => {
     const file = edited(adult(), { kind: 'add', metric: 'lpa', value: 100, day: '2026-09-01' }, { kind: 'add', metric: 'lpa', value: 150, day: '2026-10-01' });
     expect(rows(myData(file, NOW)).get('lpa')).toMatchObject({ unit: 'nmol/L', latest: { value: '150' }, previous: '100' });
     const mg = rows(myData(edited(file, { kind: 'lpaUnit', unit: 'mg/dL' }), NOW)).get('lpa');
-    expect(mg).toMatchObject({ unit: 'mg/dL', latest: { value: '60.0' }, previous: '40.0', target: 'Normal <30' });
+    expect(mg).toMatchObject({ unit: 'mg/dL', latest: { value: '60.0' }, previous: '40.0' });
   });
 
-  it('still gives a known minor\'s blood pressure its previous pair, with no adult target (US-07 AC6)', () => {
+  it('still gives a known minor\'s blood pressure its previous pair (US-07 AC6)', () => {
     const minor = rows(myData(edited(adult(), { kind: 'profile', birthYear: 2015 }), NOW)).get('blood_pressure');
-    expect(minor).toMatchObject({ latest: { value: '121/79' }, previous: '128/82', target: null });
+    expect(minor).toMatchObject({ latest: { value: '121/79' }, previous: '128/82' });
   });
 
-  it('shows the newest complete reading over a newer lone half, graded, with the complete one before it (US-07 AC30)', () => {
+  it('shows the newest complete reading over a newer lone half, with the complete one before it (US-07 AC30)', () => {
     const file = adult();
     const sys = file.measurements.find((row) => row.id === idOf(file, 'systolic_bp', '2026-10-02'))!;
     const lone = { ...file, measurements: [...file.measurements, { ...sys, id: 'lone-sys', value: 135, recordedAt: '2026-10-20', createdAt: NOW }] };
-    expect(rows(myData(lone, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '121/79', day: '2026-10-02' }, previous: '128/82', status: 'warn' });
+    expect(rows(myData(lone, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '121/79', day: '2026-10-02' }, previous: '128/82' });
     expect(rows(myData(lone, NOW)).get('blood_pressure')?.trend).toEqual([128, 121]);
     // A full pair after it takes the last complete pair before it, skipping the half-pair day.
     const fixed = edited(lone, { kind: 'bloodPressure', systolic: 118, diastolic: 76, day: '2026-10-21', replace: false });
@@ -246,126 +226,37 @@ describe('myData rows: target and previous value (US-62 AC8, AC9)', () => {
   });
 });
 
-// US-62 AC8, US-25 AC17: the web's grade on each row, from health-core (row-grade.ts), the
-// functions the web's MyDataRows.tsx calls: the colour (status) and the words a screen reader
-// says after the value, off target only.
-describe('myData rows: grade and spoken grade (US-62 AC8, US-25 AC17)', () => {
-  const rows = (data: ReturnType<typeof myData>) => new Map([...data.vitals, ...data.bloodTests, data.psa].map((row) => [row.metric, row]));
-  const adult = () => edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
-    { kind: 'profile', sex: 'male', birthYear: 1970, height: 180 },
-    { kind: 'add', metric: 'ldl', value: 3.4, day: '2026-10-01' },
-    { kind: 'add', metric: 'hba1c', value: 50, day: '2026-10-01' },
-    { kind: 'add', metric: 'hdl', value: 1.3, day: '2026-10-01' },
-    { kind: 'add', metric: 'weight', value: 90, day: '2026-10-01' },
-    { kind: 'add', metric: 'waist', value: 92, day: '2026-10-01' },
-    { kind: 'add', metric: 'psa', value: 5, day: '2026-10-01' },
-    { kind: 'bloodPressure', systolic: 125, diastolic: 82, day: '2026-10-02', replace: false });
+// US-77: the record profile's rows are plain: the value, its day, the one before it and the trend. No grade,
+// colour, spoken grade, target line or "cannot grade" note, whatever the value, the person's age or the units.
+describe('myData rows: plain values, no grade (US-77)', () => {
+  const adult = (birthYear = 1970) => edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
+    { kind: 'profile', sex: 'male', birthYear, height: 180 },
+    { kind: 'add', metric: 'ldl', value: 6.4, day: '2026-10-01' },
+    { kind: 'add', metric: 'hba1c', value: 70, day: '2026-10-01' },
+    { kind: 'add', metric: 'weight', value: 130, day: '2026-10-01' },
+    { kind: 'add', metric: 'waist', value: 130, day: '2026-10-01' },
+    { kind: 'add', metric: 'psa', value: 9, day: '2026-10-01' },
+    { kind: 'bloodPressure', systolic: 185, diastolic: 121, day: '2026-10-02', replace: false });
+  const graded = ['status', 'gradeWords', 'note', 'target'];
 
-  it('grades each row as the web does: amber, red or plain, with the words only off target', () => {
-    const shown = rows(myData(adult(), NOW));
-    expect(shown.get('ldl')).toMatchObject({ status: 'warn', gradeWords: 'above optimal' });
-    expect(shown.get('hba1c')).toMatchObject({ status: 'bad', gradeWords: 'high' });
-    expect(shown.get('hdl')).toMatchObject({ status: 'ok', gradeWords: null });
-    expect(shown.get('weight')).toMatchObject({ status: 'bad', gradeWords: 'above target' });
-    expect(shown.get('waist')).toMatchObject({ status: 'warn', gradeWords: 'above target' });
-    expect(shown.get('blood_pressure')).toMatchObject({ status: 'warn', gradeWords: 'above target' });
-    expect(shown.get('apob')).toMatchObject({ latest: null, status: null, gradeWords: null });
-  });
-
-  it('grades a value printed as a limit by the web\'s rule: only when its bound decides (US-12 AC20)', () => {
-    for (const [value, comparator] of [[5, '>'], [1, '<'], [3, '<']] as const) {
-      const file = adult();
-      // LDL is a core lab row (US-66 AC1); the limit is one too.
-      const ldl = file.labValues.find((row) => row.core && row.metricName === 'ldl')!;
-      file.labValues.push({ ...ldl, id: `limit-${value}${comparator}`, value, comparator, recordedAt: '2026-10-15' });
-      const row = rows(myData(file, NOW)).get('ldl')!;
-      const web = savedStatus('ldl', value, comparator, { sex: 'male' });
-      expect(row).toMatchObject({ status: web, gradeWords: gradeWords(web, 'ldl') });
+  it('no row carries a grade, spoken grade, note or target, high values and a known minor alike', () => {
+    for (const file of [adult(), adult(2015)]) {
+      for (const units of [{}, { ldl: 'conventional', hba1c: 'conventional' } as const]) {
+        const data = myData(file, NOW, units);
+        for (const row of [...data.vitals, ...data.bloodTests, data.psa]) {
+          for (const key of graded) expect(row, `${row.metric}.${key}`).not.toHaveProperty(key);
+        }
+      }
     }
+    const rows = myData(adult(), NOW);
+    expect(rows.bloodTests.find((r) => r.metric === 'ldl')!.latest).toMatchObject({ value: '6.4' });
+    expect(rows.vitals.find((r) => r.metric === 'blood_pressure')!.latest).toMatchObject({ value: '185/121' });
   });
 
-  it('grades a weight printed as a limit only when certain, with the web\'s note on the row and the history page (US-12 AC21)', () => {
-    // A 180 cm man's ideal weight is 78.0 kg (its row target).
-    const withWeight = (value: number, comparator: '<' | '>', file = adult()) => {
-      const row = file.measurements.find((r) => r.metricType === 'weight')!;
-      file.measurements.push({ ...row, id: `w-${comparator}${value}`, value, comparator, recordedAt: '2026-10-15' });
-      return file;
-    };
-    const weightRow = (file: RoadmapFile) => rows(myData(file, NOW)).get('weight')!;
-    expect(weightRow(withWeight(100, '>'))).toMatchObject({ latest: { value: '> 100.0' }, status: 'bad', gradeWords: 'above target', note: null });
-    expect(weightRow(withWeight(78, '>'))).toMatchObject({ status: null, gradeWords: null, note: 'Printed as a limit, so the plan cannot grade it against its cutoff.' });
-    const history = metricHistory(withWeight(78, '>'), 'weight', NOW).rows;
-    expect(history.find((r) => r.id === 'w->78')?.note).toBe('Printed as a limit, so the plan cannot grade it against its cutoff.');
-    expect(history.find((r) => r.id !== 'w->78')?.note).toBeUndefined();
-    // A known minor's weight has no adult line: no grade, and no note, as an exact weight there.
-    expect(weightRow(withWeight(78, '>', edited(adult(), { kind: 'profile', birthYear: 2015 })))).toMatchObject({ status: null, note: null });
-  });
-
-  it('the blood pressure row and history page say the note for a pair the rule leaves open (US-12 AC21)', () => {
-    const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
-      { kind: 'profile', sex: 'male', birthYear: 1970, height: 180 },
-      { kind: 'bloodPressure', systolic: 125, diastolic: 78, day: '2026-10-02', replace: false });
-    file.measurements.find((row) => row.metricType === 'systolic_bp')!.comparator = '<';
-    const pressure = myData(file, NOW).vitals.find((row) => row.metric === 'blood_pressure')!;
-    expect(pressure).toMatchObject({ latest: { value: '< 125/78' }, status: null, note: 'Printed as a limit, so the plan cannot grade it against its cutoff.' });
-    const [current] = metricHistory(file, 'blood_pressure', NOW).rows;
-    expect(current).toMatchObject({ value: '< 125/78', systolic: '125', note: 'Printed as a limit, so the plan cannot grade it against its cutoff.' });
-  });
-
-  it('grades no PSA, which the web asks for under screening and never colours', () => {
-    expect(rows(myData(adult(), NOW)).get('psa')).toMatchObject({ latest: { value: '5.0' }, status: null, gradeWords: null });
-  });
-
-  it('grades on the stored value, in any display unit', () => {
-    expect(rows(myData(adult(), NOW, { ldl: 'conventional' })).get('ldl')).toMatchObject({ unit: 'mg/dL', status: 'warn', gradeWords: 'above optimal' });
-  });
-
-  it('grades no adult line for a known minor, but still the waist (US-07 AC6)', () => {
-    const minor = rows(myData(edited(adult(), { kind: 'profile', birthYear: 2015 }), NOW));
-    expect(['ldl', 'hba1c', 'weight', 'blood_pressure'].map((metric) => minor.get(metric)?.status)).toEqual([null, null, null, null]);
-    expect(minor.get('waist')?.status).not.toBeNull();
-  });
-
-  it('grades the blood pressure it shows when a merge left two active rows per half on one day (adversary R1): the one merge keeps, the plan\'s and the web\'s pick too (US-07 AC30)', () => {
-    const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
-      { kind: 'profile', sex: 'male', birthYear: 1970, height: 180 },
-      { kind: 'bloodPressure', systolic: 118, diastolic: 76, day: '2026-10-02', replace: false });
-    // Another device's pair for the same day, written later, merged in: both stay active.
-    for (const [metricType, value] of [['systolic_bp', 150], ['diastolic_bp', 95]] as const) {
-      file.measurements.push({ ...file.measurements.find((row) => row.metricType === metricType)!, id: `other-${metricType}`, value, createdAt: '2026-10-21T09:00:00.000Z' });
-    }
-    const pressure = myData(file, NOW).vitals.find((row) => row.metric === 'blood_pressure')!;
-    expect(pressure).toMatchObject({ latest: { value: '150/95' }, status: 'bad', gradeWords: 'high' });
-    expect(planOf(file, NOW, {})?.plan.inputs).toMatchObject({ systolicBp: 150, diastolicBp: 95 });
-  });
-
-  it('grades a blood pressure with a half saved as a limit only when certain, and an exact pair as before (US-25 AC17, US-12 AC21)', () => {
-    const exact = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
-      { kind: 'profile', sex: 'male', birthYear: 1970, height: 180 },
-      { kind: 'bloodPressure', systolic: 125, diastolic: 78, day: '2026-10-02', replace: false });
-    const pressure = (file: RoadmapFile) => myData(file, NOW).vitals.find((row) => row.metric === 'blood_pressure')!;
-    expect(pressure(exact)).toMatchObject({ latest: { value: '125/78' }, status: 'warn', gradeWords: 'above target' });
-    // "<125/78": the systolic half printed as a limit, so the iPhone says no grade for it.
-    const limit = structuredClone(exact);
-    const sys = limit.measurements.find((row) => row.metricType === 'systolic_bp')!;
-    sys.comparator = '<';
-    expect(pressure(limit)).toMatchObject({ status: null, gradeWords: null });
-    expect(pressure(limit).latest?.value).toContain('125');
-    // "<110/<70": every pair both bounds allow is under 120/80, so certainly on target.
-    const low = structuredClone(exact);
-    for (const [metricType, value] of [['systolic_bp', 110], ['diastolic_bp', 70]] as const) {
-      Object.assign(low.measurements.find((row) => row.metricType === metricType)!, { value, comparator: '<' });
-    }
-    expect(pressure(low)).toMatchObject({ status: 'ok', gradeWords: null });
-  });
-
-  it('grades no HDL without sex, and no half-entered blood pressure (US-62 AC13, US-25 AC17)', () => {
-    const noSex = rows(myData(edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'add', metric: 'hdl', value: 0.8, day: '2026-10-01' }), NOW));
-    expect(noSex.get('hdl')).toMatchObject({ status: null, gradeWords: null });
-    // A newer half day is no reading (US-07 AC30): the row grades the complete one before it.
-    const half = adult();
-    half.measurements.push({ ...half.measurements.find((row) => row.metricType === 'systolic_bp')!, id: 'half', recordedAt: '2026-10-10', value: 150 });
-    expect(rows(myData(half, NOW)).get('blood_pressure')).toMatchObject({ latest: { value: '125/82' }, status: 'warn', gradeWords: 'above target' });
+  it('the history page carries no grading note on a limit', () => {
+    const limit = { ...adult(), measurements: adult().measurements.map((m) => (m.metricType === 'weight' ? { ...m, comparator: '>' } : m)) } as RoadmapFile;
+    for (const row of metricHistory(limit, 'weight', NOW).rows) expect(row).not.toHaveProperty('note');
+    for (const row of metricHistory(adult(), 'blood_pressure', NOW).rows) expect(row).not.toHaveProperty('note');
   });
 });
 
@@ -399,7 +290,7 @@ describe('myData lab test rows (US-62 AC8, US-25 AC17)', () => {
   it('gives a series in more than one unit no previous value and no trend (US-21 AC3a), and grades none', () => {
     const tests = myData(withLabs(), NOW).labTests;
     expect(tests[2]).toMatchObject({ metric: 'zinc custom', unit: 'µg/dL', latest: { value: '80' }, previous: null, trend: [], target: null });
-    expect(tests.every((row) => row.status === null && row.gradeWords === null)).toBe(true);
+    expect(tests.every((row) => !('status' in row) && !('gradeWords' in row))).toBe(true);
   });
 
   it('reads a lab limit with its symbol and draws it on no trend, as the core rows (US-12 AC20)', () => {
@@ -756,61 +647,65 @@ describe('forms (AC8)', () => {
       { kind: 'add', metric: 'apob', value: 1.3, day: '2026-10-01' }, ...extra);
   }
 
-  it('shows no screening questions, and says why, until About you is complete', () => {
-    const data = myData(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), NOW);
-    expect(data.screenings).toEqual([]);
-    expect(data.screeningNote).toMatch(/sex, birth year and height/);
-    expect(data.medications).toEqual([]);
+  // US-77: the record's screening questions by age and sex (record-screening-form.ts), as main asks them.
+  it('sends the record screening questions by age and sex', () => {
+    const man = myData(man60(), NOW);
+    expect(man.screenings.flatMap((s) => s.groups.map((g) => g.id))).toEqual(expect.arrayContaining(['colorectal', 'prostate']));
+    expect(man.screeningNote).toBeNull();
+    expect(myData(man60(), NOW).months.past.at(-1)).toBe('2026-10');
   });
 
-  // US-07 AC8: an age and no sex is a plan; the note must not say "at your age and sex".
-  it('with an age and no sex and no question that applies, says the sexed questions wait for sex', () => {
-    const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
-      { kind: 'profile', birthYear: 2004, birthMonth: 1, height: 170 });
-    const data = myData(file, NOW);
-    expect(data.screenings).toEqual([]);
-    expect(data.screeningNote).toBe('Some screening questions depend on your sex. Add it in About you.');
+  it('the record screening footer names where schedules come from; the web form keeps its own (Brad 2026-12-10)', () => {
+    expect(myData(man60(), NOW).screenings.find((s) => s.id === 'cancer-screening')?.intro)
+      .toBe('Schedules follow published guidelines, named on each test. Discuss all screening decisions with your doctor.');
+    expect(SCREENING_TEXT.intro).toBe('Screening recommendations based on your age and sex. Discuss all screening decisions with your doctor.');
   });
 
-  // US-62 AC42: the engine's note is health-core's screeningNote, the web's own words.
-  it('with an age and sex and no question that applies, says none applies yet; with a question, no note', () => {
-    const young = myData(edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
-      { kind: 'profile', sex: 'male', birthYear: 2006, birthMonth: 1, height: 175 }), NOW);
-    expect(young.screenings).toEqual([]);
-    expect(young.screeningNote).toBe('No screening questions apply at your age and sex yet.');
-    const asked = myData(man60(), NOW);
-    expect(asked.screenings.length).toBeGreaterThan(0);
-    expect(asked.screeningNote).toBeNull();
+  // US-77: the plain medicine form, the same for everyone: both sections, every drug, no hint, no escalation question.
+  it('asks the plain medicine form: both sections for everyone, no intro, hint or step question; GLP-1 and SGLT2 only', () => {
+    for (const file of [newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), man60()]) {
+      const data = myData(file, NOW);
+      expect(data.medications.map((s) => s.id)).toEqual(['lipid-medications', 'weight-medications']);
+      expect(data.medications.map((s) => s.title)).toEqual(['Your cholesterol medications', 'Weight & blood sugar medications']);
+      expect(data.medications.map((s) => s.intro)).toEqual(['', '']);
+      expect(data.medications.map((s) => s.groups.map((g) => g.id))).toEqual([['statin', 'ezetimibe', 'bempedoic_acid', 'pcsk9i'], ['glp1', 'sglt2i']]);
+      const fields = data.medications.flatMap((s) => s.groups.flatMap((g) => g.fields));
+      expect(fields.some((f) => 'hint' in f)).toBe(false);
+      expect(fields.map((f) => ('key' in f ? f.key : ''))).not.toContain('statin_escalation');
+      expect(data.medications[0].groups[0].fields[0]).toMatchObject({ key: 'statin', label: 'Statin' });
+    }
   });
 
-  // US-07 AC1k: from 86 with no sex no cancer group applies, so the app draws no empty cancer section and says why.
-  it('from 86 with no sex, shows no empty cancer section and says the sexed questions wait for sex', () => {
-    const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
-      { kind: 'profile', birthYear: 1940, birthMonth: 1, height: 170 });
-    const data = myData(file, NOW);
-    expect(data.screenings).toEqual([]);
-    expect(data.screeningNote).toBe('Some screening questions depend on your sex. Add it in About you.');
+  it('a metformin row already in the record is not drawn, and saving another medicine leaves it byte-identical (Brad 2026-12-09)', () => {
+    const held = upsertMedication(man60(), { medicationKey: 'metformin', drugName: 'ir_500', doseValue: null, doseUnit: null }, NOW).file;
+    const data = myData(held, NOW);
+    expect(JSON.stringify([data.medications, data.medicines])).not.toMatch(/metformin/i);
+    const before = JSON.stringify(held.medications.find((m) => m.medicationKey === 'metformin'));
+    const after = edited(held, { kind: 'medicine', key: 'glp1', status: 'taking', drug: 'tirzepatide', dose: 5 });
+    expect(JSON.stringify(after.medications.find((m) => m.medicationKey === 'metformin'))).toBe(before);
+    expect(() => edited(held, { kind: 'medicationField', field: 'metformin', value: 'none' })).toThrow();
   });
 
-  it('asks the web\'s questions for the plan\'s age and sex, and the cascade\'s first step', () => {
-    const data = myData(man60(), NOW);
-    expect(data.screenings[0].groups.map((g) => g.id)).toEqual(['colorectal', 'lung', 'prostate']);
-    expect(data.medications.map((s) => s.id)).toEqual(['lipid-medications']);
-    expect(data.medications[0].groups[0].fields[0]).toMatchObject({ key: 'statin', label: 'Statin' });
-    expect(data.months.past.at(-1)).toBe('2026-10');
-  });
-
-  it('a medication answer writes the web\'s rows: a statin with its first dose', () => {
+  it('a medication answer writes the web\'s rows: a statin with its first dose, then its dose question', () => {
     const file = man60({ kind: 'medicationField', field: 'statin', value: 'atorvastatin' });
     expect(file.medications).toEqual([expect.objectContaining({ medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg' })]);
-    expect(myData(file, NOW).medications[0].groups.map((g) => g.id)).toEqual(['statin', 'ezetimibe']);
+    expect(myData(file, NOW).medications[0].groups[0].fields.map((f) => ('key' in f ? f.key : ''))).toEqual(['statin', 'statin_dose']);
   });
 
-  it('refuses a medication question the form does not show, or an answer it does not offer', () => {
+  it('a new statin dose resets a held escalation answer, the full form\'s rule (record-writes.ts)', () => {
+    const on = man60({ kind: 'medicationField', field: 'statin', value: 'atorvastatin' });
+    const held = upsertMedication(on, { medicationKey: 'statin_escalation', drugName: 'not_tolerated', doseValue: null, doseUnit: null }, NOW).file;
+    const after = edited(held, { kind: 'medicationField', field: 'statin_dose', value: '20' });
+    expect(after.medications.find((m) => m.medicationKey === 'statin')).toMatchObject({ doseValue: 20 });
+    expect(after.medications.find((m) => m.medicationKey === 'statin_escalation')!.drugName).toBe('not_yet');
+  });
+
+  it('refuses a medication question the form does not ask, or an answer it does not offer', () => {
     const file = man60();
-    expect(applyEdit(file, { kind: 'medicationField', field: 'pcsk9i', value: 'yes' }, NOW)).toMatchObject({ ok: false, reason: 'invalid-value' });
+    expect(applyEdit(file, { kind: 'medicationField', field: 'statin_escalation', value: 'not_yet' }, NOW)).toMatchObject({ ok: false, reason: 'invalid-value' });
     expect(applyEdit(file, { kind: 'medicationField', field: 'statin', value: 'aspirin' }, NOW)).toMatchObject({ ok: false, reason: 'invalid-value' });
     expect(applyEdit(file, { kind: 'medicationField', field: 'statin_dose', value: '10' }, NOW)).toMatchObject({ ok: false });
+    expect(applyEdit(file, { kind: 'medication', medicationKey: 'statin_escalation', drugName: 'not_yet' }, NOW)).toMatchObject({ ok: false, reason: 'invalid-value' });
   });
 
   it('a screening answer is setScreening, and "not yet started" clears what it closes', () => {
@@ -821,30 +716,22 @@ describe('forms (AC8)', () => {
     expect(file.screenings.colorectalLastDate ?? '').toBe('');
   });
 
-  it('US-07 AC1j: a newer last screening shows the result blank; abnormal is offered and clears the old follow-up', () => {
+  it('US-07 AC1j: after a newer last screening, abnormal is taken and clears the old follow-up', () => {
     let file = man60(
       { kind: 'screening', key: 'colorectal_method', value: 'fit_annual' }, { kind: 'screening', key: 'colorectal_last_date', value: '2019-06' },
       { kind: 'screening', key: 'colorectal_result', value: 'abnormal' }, { kind: 'screening', key: 'colorectal_followup_status', value: 'completed' },
       { kind: 'screening', key: 'colorectal_followup_date', value: '2020-01' }, { kind: 'screening', key: 'colorectal_last_date', value: '2026-07' });
     expect(file.screenings).toMatchObject({ colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed', colorectalFollowupDate: '2020-01' });
-    const colorectal = myData(file, NOW).screenings[0].groups.find((g) => g.id === 'colorectal')!.fields;
-    expect(colorectal.map((f) => ('key' in f ? [f.key, 'value' in f ? f.value : null] : null))).toEqual([
-      ['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2026-07'], ['colorectal_result', '']]);
     file = edited(file, { kind: 'screening', key: 'colorectal_result', value: 'abnormal' });
     expect(file.screenings.colorectalResult).toBe('abnormal');
     expect([file.screenings.colorectalFollowupStatus ?? '', file.screenings.colorectalFollowupDate ?? ''])
       .toEqual(['', '']);
   });
 
-  it('US-07 AC1j: the colorectal follow-up date carries the last screening month as its min across the bridge, and the form takes nothing earlier', () => {
+  it('US-07 AC1j: the colorectal follow-up date takes nothing before the last screening month', () => {
     const file = man60(
       { kind: 'screening', key: 'colorectal_method', value: 'fit_annual' }, { kind: 'screening', key: 'colorectal_last_date', value: '2025-09' },
       { kind: 'screening', key: 'colorectal_result', value: 'abnormal' }, { kind: 'screening', key: 'colorectal_followup_status', value: 'completed' });
-    type Field = { key?: string; kind: string; min?: string };
-    const fields = (JSON.parse(screenJson(JSON.stringify(file), NOW, 'phone', '{}')) as { myData: { screenings: { groups: { fields: Field[] }[] }[] } })
-      .myData.screenings.flatMap((s) => s.groups.flatMap((g) => g.fields));
-    expect(fields.find((f) => f.key === 'colorectal_followup_date')).toMatchObject({ kind: 'month', when: 'past', min: '2025-09' });
-    expect(fields.filter((f) => f.kind === 'month' && f.key !== 'colorectal_followup_date').every((f) => !('min' in f))).toBe(true);
     expect(applyEdit(file, { kind: 'screening', key: 'colorectal_followup_date', value: '2025-08' }, NOW)).toMatchObject({ ok: false, reason: 'invalid-value' });
     expect(edited(file, { kind: 'screening', key: 'colorectal_followup_date', value: '2025-09' }).screenings.colorectalFollowupDate).toBe('2025-09');
   });
@@ -863,10 +750,9 @@ describe('forms (AC8)', () => {
     expect(applyEdit(dated, { kind: 'screening', key: 'colorectal_last_date', value: '2026-13' }, NOW)).toMatchObject({ ok: false });
   });
 
-  it('shows PSA as a row once a man will screen; it saves as a measurement', () => {
+  it('a PSA saves as a measurement and shows on the PSA row', () => {
     const file = man60({ kind: 'screening', key: 'prostate_discussion', value: 'will_screen' }, { kind: 'add', metric: 'psa', value: 1.2, day: '2026-10-02' });
     const data = myData(file, NOW);
-    expect(data.screenings[0].groups.find((g) => g.id === 'prostate')!.fields[1]).toMatchObject({ kind: 'measurement', metric: 'psa' });
     expect(data.psa.latest).toMatchObject({ value: '1.2', day: '2026-10-02' });
   });
 
@@ -1138,13 +1024,6 @@ describe('Lp(a) unit (US-05 AC2, US-25 AC20)', () => {
     expect(mergeFiles(chosen.file, webLater, { deviceId: 'phone', now: LATER }).profile.lpaUnit).toBe('mg/dL');
   });
 
-  it('leaves the plan\'s Lp(a) text in nmol/L, as the web\'s plan prints it (US-05 AC2 out of scope)', () => {
-    const file = edited(withLpa('en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1970, height: 180 },
-      { kind: 'add', metric: 'weight', value: 80, day: '2026-09-01' });
-    const text = (f: RoadmapFile) => JSON.stringify(JSON.parse(planJson(JSON.stringify(f), NOW, 'phone')).results.suggestions);
-    expect(text(file)).toContain('Lp(a): 124 nmol/L');
-    expect(text(inUnit(file, 'mg/dL'))).toEqual(text(file));
-  });
 });
 
 // US-60: "Do you drink alcohol?", asked from the reduce-alcohol card and in About you.
@@ -1195,13 +1074,11 @@ describe('alcohol (US-60)', () => {
     expect(readRecord(JSON.stringify(later), LATER, 'phone').profile.alcohol).toBe('none');
   });
 
-  it('the engine drops the reduce-alcohol card for "I don\'t drink" and keeps it for "I drink"', () => {
+  it('the record plan shows its general alcohol card whatever the weight, and none after "I don\'t drink" (Brad 2026-12-09)', () => {
     const heavy = edited(base(), { kind: 'add', metric: 'weight', value: 100, day: '2026-10-01' });
-    const ids = (f: RoadmapFile) => (JSON.parse(planJson(JSON.stringify(f), NOW, 'phone')).results.suggestions as { id: string }[]).map((s) => s.id);
-    expect(ids(heavy)).toContain('reduce-alcohol');
-    expect(ids(answer(heavy, 'drinks'))).toContain('reduce-alcohol');
+    const ids = (f: RoadmapFile) => (JSON.parse(planJson(JSON.stringify(f), NOW, 'phone')).suggestions as { id: string }[]).map((s) => s.id);
+    for (const f of [heavy, answer(heavy, 'drinks')]) expect(ids(f)).toContain('reduce-alcohol');
     expect(ids(answer(heavy, 'none'))).not.toContain('reduce-alcohol');
-    expect(ids(answer(answer(heavy, 'none'), null, '2026-10-21T10:00:00.000Z'))).toContain('reduce-alcohol');
   });
 });
 
@@ -1273,7 +1150,7 @@ describe('one blood-test table (US-66)', () => {
       expect(base().schemaVersion).toBe(1);
       expect(edited(base(), { kind: 'add', metric: 'ldl', value: 3.1, day: '2026-09-01' }).schemaVersion).toBe(3);
       expect(edited(base(), { kind: 'add', metric: 'weight', value: 80, day: '2026-09-01' }).schemaVersion).toBe(1);
-      expect(engineSchemaVersion).toBe(3);
+      expect(engineSchemaVersion).toBe(4);
     });
 
     it('a write the phone refused is asked for again: the same old text gives it on the next open', () => {

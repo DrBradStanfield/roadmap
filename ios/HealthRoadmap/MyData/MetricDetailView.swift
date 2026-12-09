@@ -3,10 +3,9 @@ import SwiftUI
 /// One metric's page, pushed from My health (US-25 AC9, AC17), laid out as Apple
 /// Health's (Brad 2026-10-23: "just copy what Apple Health have done"): "+" at
 /// the top, the range picker, the latest value large with its day, a chart that
-/// opens on the newest value and scrolls back, then Show All Data and Unit, then
-/// "About" the metric and its sources (US-58). A metric with no readings says "No data yet",
-/// offers "Add your first value", then shows its guide (AC4b); a failed read always offers Try
-/// again (AC4c).
+/// opens on the newest value and scrolls back, then Show All Data and Unit, then a link to the
+/// library page about the metric, the same for every reader (US-77). A metric with no readings says
+/// "No data yet" and offers "Add your first value" (AC4b); a failed read always offers Try again (AC4c).
 /// Tapping an active value in Show All Data corrects it: a new row, the old one
 /// kept and struck through as entered in error. There is no delete: the record
 /// is append-only (Brad 2026-09-24). The web twin is
@@ -28,6 +27,8 @@ struct MetricDetailView: View {
     @State private var chartRead: MetricRead.Read
     /// Why the Lp(a) unit menu's choice was not saved.
     @State private var lpaRefusal: String?
+    /// The library page about this metric, by its key alone (US-77); nil when the library has none.
+    @State private var about: LibraryLink?
 
     /// What a tap opened: the row as this page showed it and the screen it was read
     /// on, so the sheet's unit label and its save agree (Codex R2).
@@ -96,8 +97,8 @@ struct MetricDetailView: View {
                     NavigationLink(other.title) { MetricDetailView(store: store, row: other.row, saved: saved) }
                 }
             }
-            // The plan tiles' explainers on their row's page (US-73 AC9, `PlanTiles.pages`): the
-            // value, its status, what it is and the evidence, as the plan's tiles opened them.
+            // The plan's plain numbers on their row's page (US-73 AC9, `PlanTiles.pages`): the value,
+            // the height it is for, and what it is.
             let tiles = PlanTiles(store.plan)
             ForEach(PlanTiles.pages[row.id, default: []].compactMap { tiles[$0] }) { tile in
                 Section {
@@ -108,20 +109,14 @@ struct MetricDetailView: View {
                         if let status = tile.status { Text(status.label) }
                     }
                     Text(tile.about)
-                    if let evidence = tile.evidence {
-                        EvidenceDetails(reason: evidence.reason, guidelines: evidence.guidelines, references: evidence.references,
-                                        heading: "The evidence")
-                    }
                 }
             }
-            // Apple Health's About section, then its sources (US-58 AC4).
-            if let guide = Self.guide(for: row, in: store.myData?.guides) {
-                GuideSections(guide: guide)
-            }
+            if let about { AboutLibraryLink(engine: store.engine, link: about) }
         }
         // A chart kept for this revision draws at once; the engine reads the rest off the
         // main thread, again whenever the record or its units move.
         .task(id: store.revision) { await readChart() }
+        .task(id: row.metric) { about = try? await store.engine.aboutPage(for: row.metric) }
         .metricPageList(title: row.label)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -174,17 +169,11 @@ struct MetricDetailView: View {
             ?? (data.psa.id == row.id ? data.psa : nil) ?? data.labTests?.first { $0.id == row.id }
     }
 
-    /// The other eGFR history, when it exists: creatinine's page links to the lab's eGFR results,
-    /// the lab eGFR's page to creatinine when the engine says so (US-73 AC7, AC15).
+    /// Creatinine's page links to the lab's printed eGFR results, when the record holds them (US-73 AC7).
     static func otherEgfr(_ row: MyData.Row, in data: MyData?) -> (title: String, row: MyData.Row)? {
-        guard let data else { return nil }
-        if row.metric == "creatinine", row.series == nil, let lab = data.labTests?.first(where: HealthPage.isLabEgfr) {
-            return ("Lab eGFR results", lab)
-        }
-        if HealthPage.isLabEgfr(row), data.creatinineLink == true, let creatinine = data.bloodTests.first(where: { $0.metric == "creatinine" }) {
-            return ("Creatinine", creatinine)
-        }
-        return nil
+        guard let data, row.metric == "creatinine", row.series == nil,
+              let lab = data.labTests?.first(where: { $0.series == "lab" && $0.metric == "egfr" }) else { return nil }
+        return ("Lab eGFR results", lab)
     }
 
     /// Why a page with values draws no line: units that vary between reports, as the web says it
@@ -205,11 +194,6 @@ struct MetricDetailView: View {
         guard let rows = history?.rows else { return nil }
         if rows.contains(where: { $0.id == value.id && $0.isActive }) { return value.id }
         return rows.first { $0.isActive && $0.day == value.day }?.id
-    }
-
-    /// A core metric's "About" guide (US-58); none for a lab test, whatever its name (review N1).
-    static func guide(for row: MyData.Row, in guides: MetricGuides?) -> MetricGuide? {
-        row.series == nil ? guides?[row.metric] : nil
     }
 
     // MARK: Chart
@@ -420,11 +404,11 @@ private struct HistoryRow: View {
                 if !row.isActive {
                     Text("Kept as a mistake").font(.caption).foregroundStyle(.secondary)
                 } else if row.current && excluded {
-                    Text("Not used: outside the range your plan accepts").font(.caption).foregroundStyle(.orange)
+                    Text("Not used: outside the range the app accepts").font(.caption).foregroundStyle(.orange)
                 } else if let note = row.note {
                     Text(note).font(.caption).foregroundStyle(.secondary)
                 } else if row.current {
-                    Text("Used in your plan").font(.caption).foregroundStyle(.tint)
+                    Text("Shown on My health").font(.caption).foregroundStyle(.tint)
                 } else if row.correction {
                     Text("Corrected").font(.caption).foregroundStyle(.secondary)
                 }

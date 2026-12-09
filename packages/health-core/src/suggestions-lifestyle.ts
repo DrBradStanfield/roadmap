@@ -5,13 +5,10 @@ import type { Suggestion } from './types';
 import { isBpAboveGoal } from './bp-tier';
 import { TRIGLYCERIDES_THRESHOLDS } from './units';
 import { isBmiElevated, type SuggestionContext } from './suggestions-context';
-import { exerciseCard, fiberCard, measurementPrompts, proteinTargetCards, sleepCard } from './suggestions-lifestyle-always';
+import { HIGH_POTASSIUM_TEXT, LIPID_DIET_ADVICE, LOW_SALT_TEXT, REDUCE_ALCOHOL_ID, exerciseCard, fiberCard, measurementPrompts, proteinTargetCards, sleepCard } from './suggestions-lifestyle-always';
 
-/** The card whose Dismiss asks "Do you drink alcohol?" (US-60). */
-export const REDUCE_ALCOHOL_ID = 'reduce-alcohol';
+export { REDUCE_ALCOHOL_ID };
 
-/** Dietary advice for elevated lipids: the lipid-diet card's text. */
-const LIPID_DIET_ADVICE = 'Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don\'t have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fibre that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.';
 
 /** The missing-measurement prompts, then the lifestyle cards, in the plan's order. The always-shown ones are
  *  suggestions-lifestyle-always.ts's. */
@@ -32,7 +29,7 @@ export function buildLifestyleSuggestions(ctx: SuggestionContext): Suggestion[] 
       category: 'nutrition',
       priority: 'info',
       title: 'Reduce sodium intake',
-      description: 'Aim for less than 1,500mg of sodium daily. Most excess sodium comes from processed foods. Reducing sodium can help lower blood pressure.'
+      description: LOW_SALT_TEXT
         + (potassiumSafe ? ' A potassium-enriched salt substitute can also help cut sodium, but not if you are pregnant, have kidney disease or diabetes, have been told to limit potassium, or take a potassium-sparing diuretic, a potassium supplement, an ACE inhibitor or an ARB, unless your doctor agrees.' : ''),
     });
   }
@@ -47,7 +44,7 @@ export function buildLifestyleSuggestions(ctx: SuggestionContext): Suggestion[] 
       category: 'nutrition',
       priority: 'info',
       title: 'Increase potassium-rich foods',
-      description: 'Aim for 3,500–5,000mg of potassium daily from fruits, vegetables, and legumes. High potassium intake supports healthy blood pressure and cardiovascular function.',
+      description: HIGH_POTASSIUM_TEXT,
     });
   }
 

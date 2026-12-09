@@ -15,7 +15,7 @@
   "forms.medications": [
    {
     "id": "weight-medications",
-    "title": "Your weight & diabetes medications",
+    "title": "Your weight & blood sugar medications",
     "intro": "With a BMI of 29 and an HbA1c in the diabetes range, GLP-1 medicines are approved for type 2 diabetes. Ask your doctor.",
     "groups": [
      {

@@ -13,7 +13,7 @@
  */
 import type { ToolOutcome, updateProfileInput } from './mcp-tool-contract';
 import { PROFILE_FIELDS } from './profile-fields';
-import { oneLine } from './plan';
+import { oneLine } from './one-line';
 import { readableView } from './readable-rows';
 import type { RoadmapFile, RoadmapProfile } from './roadmap-file';
 import { stampProfile } from './state-edits';

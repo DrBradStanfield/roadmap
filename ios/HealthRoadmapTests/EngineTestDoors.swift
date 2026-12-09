@@ -53,7 +53,7 @@ extension HealthEngine {
     /// Throws unless the engine planned it.
     func planView(record: String, units: String, now: Date, deviceId: String) throws -> (sections: [PlanSection], tiles: [StatTile]) {
         let plan = try screen(recordJSON: record, now: now, deviceId: deviceId, units: units).plan
-        guard case .planned(let tiles, let sections, _) = plan else { throw EngineError.callFailed("not planned: \(plan)") }
+        guard case .planned(let tiles, let sections) = plan else { throw EngineError.callFailed("not planned: \(plan)") }
         return (sections, tiles)
     }
 

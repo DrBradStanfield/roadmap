@@ -89,7 +89,7 @@ final class MyHealthTests: XCTestCase {
         let engine = try HealthEngine()
         let shown = try drawn(json)
         let series = { (name: String) in try? engine.blocking { try $0.history(recordJSON: json, metric: name, now: .now, deviceId: "test", series: name) } }
-        return HealthPage(data: shown.myData, plan: shown.plan, layout: shown.topics, whtr: series("whtr"), egfr: series("egfr"))
+        return HealthPage(data: shown.myData, plan: shown.plan, layout: shown.topics, whtr: series("whtr"))
     }
 
     private func ids(_ cards: [PlanCard]) -> [String] { cards.flatMap(\.suggestions).map(\.id) }
@@ -99,7 +99,7 @@ final class MyHealthTests: XCTestCase {
     func testTheSectionsAreInBradsOrder_US73_AC2() throws {
         let order = ["weight", "sleep", "fitness", "bloodPressure", "cholesterol", "screening", "skin", "bloodTests", "supplements", "other"]
         XCTAssertEqual(HealthTopic.allCases.map(\.rawValue), order)
-        XCTAssertEqual(HealthTopic.pills, [.bloodTests, .cholesterol, .supplements])
+        XCTAssertEqual(HealthTopic.pills, [.bloodTests, .screening, .supplements])
         for (name, json) in try records() {
             let topics = try drawn(json).topics?.sections.map(\.topic) ?? []
             XCTAssertEqual(topics, order.filter(topics.contains), "\(name): the engine's sections follow the tab's order")
@@ -149,7 +149,7 @@ final class MyHealthTests: XCTestCase {
             if targets.count == 3 { full += 1 }
         }
         XCTAssertGreaterThan(full, 0, "some record has all three anchors")
-        XCTAssertNil(HealthPage(data: nil, plan: .needsDetails, layout: nil, whtr: nil, egfr: nil).firstWeightCard, "no plan, no card: tip 2 passes")
+        XCTAssertNil(HealthPage(data: nil, plan: .needsDetails, layout: nil, whtr: nil).firstWeightCard, "no plan, no card: tip 2 passes")
     }
 
     // MARK: AC3
@@ -162,7 +162,7 @@ final class MyHealthTests: XCTestCase {
         var checked = 0
         for (name, json) in try records() {
             let shown = try drawn(json)
-            guard case .planned(_, let sections, _) = shown.plan else { continue }
+            guard case .planned(_, let sections) = shown.plan else { continue }
             let drawn = try page(json).drawn
             let planned = sections.flatMap(\.cards).flatMap(\.suggestions)
             for suggestion in planned {
@@ -187,8 +187,8 @@ final class MyHealthTests: XCTestCase {
         let card = #"{"category":"general","priority":"info","suggestions":[{"id":"new-thing","category":"general","priority":"info","title":"New","description":"A newer engine's"}]}"#
         let layout = try JSONDecoder().decode(TopicLayout.self, from: Data(#"{"sections":[{"topic":"hearing","cards":[\#(card)]}],"medicines":[],"screenings":[]}"#.utf8))
         let section = try JSONDecoder().decode(PlanSection.self, from: Data(#"{"key":"info","title":"Foundation","cards":[\#(card)]}"#.utf8))
-        let planned = PlanState.planned(tiles: [], sections: [section], ms: 1)
-        let page = { (layout: TopicLayout?, plan: PlanState) in HealthPage(data: nil, plan: plan, layout: layout, whtr: nil, egfr: nil) }
+        let planned = PlanState.planned(tiles: [], sections: [section])
+        let page = { (layout: TopicLayout?, plan: PlanState) in HealthPage(data: nil, plan: plan, layout: layout, whtr: nil) }
         XCTAssertEqual(ids(page(layout, planned)[.other].cards), ["new-thing"])
         XCTAssertEqual(ids(page(nil, planned)[.other].cards), ["new-thing"], "no layout: every card under Other, none dropped")
         XCTAssertTrue(HealthTopic.allCases.allSatisfy { page(nil, .needsDetails)[$0].isEmpty }, "no plan, no cards")
@@ -224,59 +224,7 @@ final class MyHealthTests: XCTestCase {
         XCTAssertEqual(DerivedRow(history)?.trend, [0.51, 0.52], "the engine's window, not the newest seven rows")
     }
 
-    /// The eGFR row is the plan's current eGFR: the tile's value and status on the day and from
-    /// the source the engine names; the series gives only the bracketed value and the trend
-    /// (Codex R1, R3; adversary R2). Its tap opens that source's page; the lab's own row leaves
-    /// Blood tests only while the eGFR row stands for it.
-    func testTheEgfrRowIsThePlansCurrentEgfr_US73_AC7() throws {
-        let creatinine = { (id: String, value: Double, day: String) in Self.lab(id, "creatinine", value, "µmol/L", day, core: true) }
-        let cases: [(name: String, labs: [[String: Any]], day: String, source: String, opens: String, previous: Bool)] = [
-            ("a lab >90 newer than a calculated value", [creatinine("c1", 80, "2026-03-01"), Self.lab("e1", "egfr", 90, Self.egfrUnit, "2026-07-01", comparator: ">")],
-             "2026-07-01", "Lab result", "lab:egfr", true),
-            ("a calculated value newer than a lab one", [Self.lab("e1", "egfr", 72, Self.egfrUnit, "2026-03-01"), creatinine("c1", 85, "2026-06-01")],
-             "2026-06-01", "Calculated", "creatinine", true),
-            ("a lab value only", [Self.lab("e1", "egfr", 72, Self.egfrUnit, "2026-07-01")], "2026-07-01", "Lab result", "lab:egfr", false),
-            ("a calculated value only", [creatinine("c1", 85, "2026-06-01")], "2026-06-01", "Calculated", "creatinine", false),
-        ]
-        for item in cases {
-            let page = try page(try record(labs: item.labs))
-            let tile = try XCTUnwrap(page.tiles["egfr"], item.name)
-            let egfr = try XCTUnwrap(page.egfr, item.name)
-            XCTAssertEqual(egfr.value, tile.value, "\(item.name): the plan's value, its comparator included")
-            XCTAssertEqual(egfr.day, item.day, item.name)
-            XCTAssertTrue(egfr.target.hasSuffix(item.source), "\(item.name): \(egfr.target)")
-            if let status = tile.status?.label { XCTAssertTrue(egfr.target.hasPrefix(status), item.name) }
-            XCTAssertEqual(egfr.grade, PlanTiles.grade(tile), item.name)
-            XCTAssertEqual(egfr.page.id, item.opens, "\(item.name): opens its source's page")
-            XCTAssertEqual(egfr.previous != nil, item.previous, item.name)
-            XCTAssertFalse(page.labs.contains(where: HealthPage.isLabEgfr), "\(item.name): one eGFR row")
-        }
-        XCTAssertEqual(try page(try record(labs: cases[0].labs)).egfr?.value.first, ">", "the limit shows as printed")
 
-        // No plan eGFR (a known minor): no eGFR row, so the lab's own row stays in Blood tests.
-        let year = Calendar.current.component(.year, from: .now)
-        let minor = try page(try record(labs: [Self.lab("e1", "egfr", 72, Self.egfrUnit, "2026-07-01")]) { $0["birthYear"] = year - 15 })
-        XCTAssertNil(minor.egfr)
-        XCTAssertTrue(minor.labs.contains(where: HealthPage.isLabEgfr))
-    }
-
-    /// Review round 2: the bracketed value and the trend come strictly before the plan's day. A
-    /// series point on that day the plan did not use (a lab one, the plan's calculated) is neither.
-    func testTheEgfrRowsOlderValuesAreBeforeThePlansDay_US73_AC7() throws {
-        let point = { (id: String, value: Int, day: String, source: String) in
-            #"{"id":"egfr:\#(id)","value":"\#(value)","day":"\#(day)","status":"active","current":false,"correction":false,"number":\#(value),"source":"\#(source)"}"#
-        }
-        let series = #"{"metric":"egfr","label":"eGFR","unit":"mL/min/1.73m²","excluded":false,"plan":{"day":"2026-06-01","source":"calculated"},"rows":["#
-            + [point("l1", 150, "2026-06-01", "lab"), point("c1", 80, "2026-03-01", "calculated"), point("c0", 76, "2026-01-01", "calculated")].joined(separator: ",") + "]}"
-        let history = try JSONDecoder().decode(MetricHistory.self, from: Data(series.utf8))
-        let tile = try JSONDecoder().decode(StatTile.self, from: Data(#"{"key":"egfr","label":"eGFR","value":"78","unit":"mL/min","about":"eGFR"}"#.utf8))
-        let creatinine = try XCTUnwrap(try drawn(try text(sample())).myData.bloodTests.first { $0.metric == "creatinine" })
-        let egfr = try XCTUnwrap(HealthPage.egfr(history, tile: tile, creatinine: creatinine, labs: []))
-        XCTAssertEqual(egfr.value, "78")
-        XCTAssertEqual(egfr.day, "2026-06-01")
-        XCTAssertEqual(egfr.previous, "80", "the value before the plan's day, never the one it set aside")
-        XCTAssertEqual(egfr.trend, [76, 80])
-    }
 
     /// Review round 2: a redraw of the same record (at a later time, or for another storefront)
     /// moves what the page is built for, so My health never keeps the earlier screen's cards.
@@ -307,10 +255,9 @@ final class MyHealthTests: XCTestCase {
         XCTAssertEqual(store.revision, revision, "a redraw moves no revision")
         for series in HealthPage.series { XCTAssertNil(store.shownHistory(for: series, series: series), "\(series) trails the redraw") }
         XCTAssertNotNil(store.shownHistory(for: "waist"), "a record's own history needs no second read")
-        XCTAssertNotNil(store.shownChart(for: "egfr", series: "egfr"), "until it is read again, the page draws the last one")
+        XCTAssertNotNil(store.shownChart(for: "whtr", series: "whtr"), "until it is read again, the page draws the last one")
         for series in HealthPage.series { _ = await store.chart(for: series, series: series) }
         for series in HealthPage.series { XCTAssertNotNil(store.shownHistory(for: series, series: series), "\(series) read again for the redraw") }
-        XCTAssertNotNil(HealthPage(store).egfr, "the page built after the read has its eGFR row")
     }
 
     /// Review round 2: the core creatinine and a kept-apart lab "creatinine" series share a name,
@@ -330,36 +277,19 @@ final class MyHealthTests: XCTestCase {
         }
     }
 
-    /// Each eGFR history's page links to the other, so a lab eGFR can always be reached for
-    /// correction (US-25 AC9).
-    func testEachEgfrPageLinksToTheOther_US73_AC7() throws {
+    /// Creatinine's page links to the lab's printed eGFR results, so a lab eGFR can always be reached for
+    /// correction (US-25 AC9); the record profile works out no eGFR of its own (US-77).
+    func testCreatininesPageLinksToTheLabEgfr_US73_AC7() throws {
         let data = try drawn(try kidneysAndWaist()).myData
         let creatinine = try XCTUnwrap(data.bloodTests.first { $0.metric == "creatinine" })
-        let lab = try XCTUnwrap(data.labTests?.first(where: HealthPage.isLabEgfr))
+        let lab = try XCTUnwrap(data.labTests?.first { $0.series == "lab" && $0.metric == "egfr" })
         XCTAssertEqual(MetricDetailView.otherEgfr(creatinine, in: data)?.row.id, lab.id)
         XCTAssertEqual(MetricDetailView.otherEgfr(creatinine, in: data)?.title, "Lab eGFR results")
-        XCTAssertEqual(MetricDetailView.otherEgfr(lab, in: data)?.row.id, creatinine.id)
-        XCTAssertEqual(MetricDetailView.otherEgfr(lab, in: data)?.title, "Creatinine")
+        XCTAssertNil(MetricDetailView.otherEgfr(lab, in: data))
         let plain = try drawn(try text(sample())).myData
         XCTAssertNil(MetricDetailView.otherEgfr(try XCTUnwrap(plain.bloodTests.first { $0.metric == "creatinine" }), in: plain), "no lab eGFR, no link")
     }
 
-    /// The lab eGFR's page links to creatinine as the engine says (health-core creatinineLinkShows),
-    /// and not at all from an engine that says nothing (US-73 AC15).
-    func testTheCreatinineLinkFollowsTheEngine_US73_AC15() throws {
-        let noCreatinine = try drawn(try record(labs: [Self.lab("e1", "egfr", 72, Self.egfrUnit, "2026-07-01")])).myData
-        let lone = try XCTUnwrap(noCreatinine.labTests?.first(where: HealthPage.isLabEgfr))
-        XCTAssertEqual(noCreatinine.creatinineLink, false)
-        XCTAssertNil(MetricDetailView.otherEgfr(lone, in: noCreatinine), "no creatinine value, no link")
-        var data = try drawn(try kidneysAndWaist()).myData
-        let lab = try XCTUnwrap(data.labTests?.first(where: HealthPage.isLabEgfr))
-        XCTAssertEqual(data.creatinineLink, true)
-        XCTAssertEqual(MetricDetailView.otherEgfr(lab, in: data)?.title, "Creatinine")
-        data.creatinineLink = false
-        XCTAssertNil(MetricDetailView.otherEgfr(lab, in: data), "the engine's word, not the app's")
-        data.creatinineLink = nil
-        XCTAssertNil(MetricDetailView.otherEgfr(lab, in: data), "an older engine sends none: no link")
-    }
 
     /// Waist's own value sets the column when there is no ratio (no height).
     func testTheWaistRowSetsTheColumnWithoutARatio_US73_AC7() throws {
@@ -381,17 +311,17 @@ final class MyHealthTests: XCTestCase {
 
     // MARK: AC9
 
-    /// Every tile the engine draws has a home on a row's page (US-57 AC5's explainers live on).
+    /// Every tile the engine draws has a home on a row's page; the record profile's are plain numbers (US-77).
     func testEveryTileExplainerHasARowPage_US73_AC9() throws {
         let homed = Set(PlanTiles.pages.values.joined())
         var lipids = try sample()
         lipids["labValues"] = (lipids["labValues"] as? [[String: Any]] ?? []).filter { !["apob", "ldl"].contains($0["metricName"] as? String) }
         for (name, json) in try records() + [("non-HDL", try text(lipids))] {
-            guard case .planned(let tiles, _, _) = try drawn(json).plan else { continue }
+            guard case .planned(let tiles, _) = try drawn(json).plan else { continue }
             for tile in tiles { XCTAssertTrue(homed.contains(tile.key), "\(name): \(tile.key) has no page") }
         }
-        // The keys health-core's statTiles can give (stat-tiles.ts StatTileKey).
-        XCTAssertEqual(homed, ["whtr", "bmi", "ibw", "protein", "apoB", "nonHdl", "ldl", "egfr", "lpa", "hba1c"])
+        // The keys the record profile's tiles can give (ios/engine/record-tiles.ts).
+        XCTAssertEqual(homed, ["whtr", "bmi", "ibw", "protein"])
     }
 
     // MARK: AC8
@@ -449,6 +379,27 @@ final class MyHealthTests: XCTestCase {
         for card in HealthTopic.allCases.flatMap({ page[$0].urgent + page[$0].cards }) {
             XCTAssertEqual(card.asking(question) != nil, card.suggestions.contains { $0.id == Suggestion.reduceAlcohol }, card.id)
         }
+    }
+
+    /// A recorded PSA is a plain Blood tests row like any lab value, now that the prostate screening question
+    /// it sat under is gone (US-77); no value, no row. Its page links to the prostate screening page.
+    func testARecordedPsaIsAPlainBloodTestRow_US77() throws {
+        let valued = try page(try record(labs: [Self.lab("p1", "psa", 1.1, "ng/mL", "2026-05-01", core: true)]) { $0["sex"] = "male" })
+        let psa = try XCTUnwrap(valued.bloodTests.first { $0.metric == "psa" }, "a PSA value: its row")
+        XCTAssertEqual(psa.latest?.value, "1.1")
+        XCTAssertEqual(valued.bloodTests.last?.metric, "psa", "after the core blood tests")
+        XCTAssertFalse(try page(try record { $0["sex"] = "male" }).bloodTests.contains { $0.metric == "psa" }, "no PSA value, no row")
+        XCTAssertEqual(try HealthEngine().blocking { try $0.aboutPage(for: psa.metric) }?.id, "screening-prostate")
+    }
+
+    /// The lab's eGFR sits under creatinine, in Blood pressure and Blood tests, as main draws its eGFR row, and
+    /// is not drawn again among the lab tests (US-73 AC7; regression found 2026-12-09 against main).
+    func testTheLabEgfrSitsUnderCreatinine_US73_AC7() throws {
+        let page = try page(try kidneysAndWaist())
+        XCTAssertEqual(page.egfr?.data.value, "72")
+        XCTAssertEqual(page.egfr?.data.source, "lab", "the lab's eGFR, newer than the creatinine, as main picks it")
+        XCTAssertEqual(page.egfr?.page.series, "lab", "a tap opens the lab eGFR's page")
+        XCTAssertFalse(page.labs.contains(where: HealthPage.isLabEgfr), "not again among the lab tests")
     }
 }
 

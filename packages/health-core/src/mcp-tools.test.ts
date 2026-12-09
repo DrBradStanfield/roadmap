@@ -20,6 +20,7 @@ import {
   OUTPUTS,
 } from './mcp-tools';
 import { getPlan, readRecord, redactRecord } from './mcp-read-tools';
+import { recordScreeningTest, retractScreeningTest } from './screening-history';
 import { readRecordOutput } from './mcp-tool-outputs';
 import { updateProfile } from './profile-edits';
 import {
@@ -1729,6 +1730,23 @@ describe('US-32 — every tool answers with structured content that fits its out
       expect(tool.outputSchema.additionalProperties, tool.name)
         .toBe(tool.name === 'read_record' ? undefined : false);
     }
+  });
+
+  // US-77 AC13: past screening tests reach an assistant with their row shape and no sync stamp; a retracted row
+  // stays, entered-in-error, as agent-access.md says.
+  it('returns screeningHistory rows without createdAt, a retracted one entered-in-error (US-77 AC13)', () => {
+    const T = '2026-02-01T10:00:00.000Z';
+    let file = recordScreeningTest(base(), { screening: 'colorectal', method: 'fit_annual', date: '2024-09', result: 'normal' }, T);
+    file = recordScreeningTest(file, { screening: 'colorectal', method: 'fit_annual', date: '2025-09', result: null }, T);
+    file = retractScreeningTest(file, 'colorectal', file.screeningHistory[0].id, T);
+    const read = redactRecord(file);
+    expect(read.screeningHistory).toHaveLength(2);
+    for (const row of read.screeningHistory) {
+      expect(Object.keys(row).sort()).toEqual(['correctsId', 'date', 'id', 'method', 'result', 'screening', 'status']);
+    }
+    expect(read.screeningHistory.map((r) => [r.date, r.status, r.result])).toEqual([['2024-09', 'entered-in-error', 'normal'], ['2025-09', 'active', null]]);
+    const out = callTool('read_record', {}, { file, now: NOW });
+    expect(JSON.stringify(out)).not.toContain('createdAt');
   });
 
   it('publishes the record’s own keys, so a new section cannot go unannounced', () => {

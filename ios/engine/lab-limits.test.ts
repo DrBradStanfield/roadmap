@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import { applyEdit, myData, newRecord } from './my-data';
 import { metricHistory } from './my-data-forms';
 import { historyJson, screenJson } from './entry';
-import { LIMIT_NOT_GRADED } from '../../packages/health-core/src/lab-limits';
 import { classifyImportValues, reportImportFile, type ImportFile } from '../../packages/health-core/src/import-review';
 import { bulkAppendValues } from '../../packages/health-core/src/record-edits';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -77,10 +76,11 @@ describe('US-12 AC20 — lab limits on the phone', () => {
     expect(myData(us, NOW).bloodTests.find((row) => row.metric === 'ldl')!.latest?.value).toBe('< 77.34');
   });
 
-  it('the history row says the limit, carries its bound for the chart, and the plan\'s word when it cannot grade it', () => {
+  it('the history row says the limit and carries its bound for the chart; the record profile adds no grading note (US-77)', () => {
     const history = metricHistory(withReport(), 'ldl', NOW);
     const [limit, ...exact] = history.rows;
-    expect(limit).toMatchObject({ value: '< 2.0', bound: 2, current: true, note: LIMIT_NOT_GRADED });
+    expect(limit).toMatchObject({ value: '< 2.0', bound: 2, current: true });
+    expect(limit).not.toHaveProperty('note');
     expect(exact.map((row) => row.value)).toEqual(['2.9', '3.1']);
     for (const row of exact) {
       expect(row).not.toHaveProperty('bound');
@@ -88,7 +88,7 @@ describe('US-12 AC20 — lab limits on the phone', () => {
     }
     // What Swift decodes: the same row through the door.
     const door = JSON.parse(historyJson(JSON.stringify(withReport()), 'ldl', NOW, 'phone', '{}'));
-    expect(door.rows[0]).toMatchObject({ value: '< 2.0', bound: 2, note: LIMIT_NOT_GRADED });
+    expect(door.rows[0]).toMatchObject({ value: '< 2.0', bound: 2 });
   });
 
   it('a limit the bound decides is used in the plan, so it carries no note', () => {

@@ -47,7 +47,8 @@ struct FormSectionsList: View {
     @ViewBuilder
     private func full(_ section: FormSection) -> some View {
         Section {
-            Text(section.intro).font(.subheadline).foregroundStyle(.secondary)
+            // The record's medicine sections have no intro (Brad 2026-12-09): no empty row for it.
+            if !section.intro.isEmpty { Text(section.intro).font(.subheadline).foregroundStyle(.secondary) }
             ForEach(section.groups.filter(\.title.isEmpty)) { group in
                 rows(group)
             }

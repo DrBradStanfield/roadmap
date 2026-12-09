@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The welcome screen's story (Brad 2026-10-23), in place of the words it used to
-/// list: numbers arrive, a plan is built from them, then the record settles on
+/// list: numbers arrive, the record fills in from them, then it settles on
 /// this iPhone or the person's own Dropbox or Google Drive, never our servers.
 /// Three scenes, looping, each under its own heading. Under Reduce Motion the
 /// scenes cross-fade and their rows appear at once. VoiceOver reads one sentence
@@ -10,7 +10,7 @@ import SwiftUI
 struct WelcomeStory: View {
     /// The story in words: what VoiceOver reads, and what the welcome screen shows in its
     /// place wherever the scenes cannot fit (larger text, a narrow phone).
-    static let summary = "Add your numbers: Apple Health and lab reports can fill them in. Get your plan, built from published guidelines and Dr Brad's views. Your data stays yours: on this iPhone or in your own Dropbox or Google Drive, never on our servers."
+    static let summary = "Add your numbers: Apple Health and lab reports can fill them in. Keep your health record in one place, with general information from published guidelines. Your data stays yours: on this iPhone or in your own Dropbox or Google Drive, never on our servers."
     /// The card's height: every scene must fit it whole (US-54 AC8b).
     static let height = 236.0
     /// All three scenes at once, fully shown: the size the card needs. WelcomeView shows
@@ -104,7 +104,7 @@ private struct NumbersScene: View {
     }
 }
 
-/// The plan builds itself: one step per area, each ticked as it lands.
+/// The record fills in: one row per area, each ticked as it lands (draft words, Brad 2026-12-10).
 private struct PlanScene: View {
     /// Every step at once, without the reveal: the size the scene needs.
     var still = false
@@ -116,7 +116,7 @@ private struct PlanScene: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Heading(title: "Get your plan", symbol: "sparkles", bounce: shown)
+            Heading(title: "Keep your record", symbol: "sparkles", bounce: shown)
             ForEach(steps.indices, id: \.self) { index in
                 if still || index < shown {
                     let step = steps[index]
@@ -124,7 +124,7 @@ private struct PlanScene: View {
                         Image(systemName: step.0).foregroundStyle(step.1.softInDark).frame(width: iconWidth)
                         Text(step.2).font(.subheadline.weight(.medium))
                         Spacer()
-                        Text("Next step").font(.caption).foregroundStyle(.secondary)
+                        Text("Recorded").font(.caption).foregroundStyle(.secondary)
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                     }
                     .padding(.horizontal, 14)

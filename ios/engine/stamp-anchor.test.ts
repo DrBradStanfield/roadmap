@@ -60,8 +60,18 @@ const EDITS: Record<Edit['kind'], Array<{ edit: Edit; before?: Edit }>> = {
   }],
   labAddName: [{ edit: { kind: 'labAddName', name: 'TSH', value: 2.1, unit: 'mIU/L', day: NEW_DAY } }],
   medicationField: [{ edit: { kind: 'medicationField', field: 'statin', value: 'rosuvastatin' } }],
+  medicine: [{ edit: { kind: 'medicine', key: 'glp1', status: 'taking', drug: 'tirzepatide', dose: 5 } }],
   screening: [{ edit: { kind: 'screening', key: 'colorectal_last_date', value: '2025-03' } }],
   customSupplement: [{ edit: { kind: 'customSupplement', name: 'Taurine' } }],
+  screeningTest: [{ edit: { kind: 'screeningTest', screening: 'colorectal', method: 'fit_annual', date: '2025-03', result: 'normal' } }],
+  screeningTestCorrect: [{
+    before: { kind: 'screening', key: 'colorectal_last_date', value: '2025-03' },
+    edit: { kind: 'screeningTestCorrect', id: null, screening: 'colorectal', method: 'fit_annual', date: '2025-04', result: null },
+  }],
+  screeningTestRetract: [{
+    before: { kind: 'screening', key: 'colorectal_last_date', value: '2025-03' },
+    edit: { kind: 'screeningTestRetract', screening: 'colorectal', id: null },
+  }],
   chatEdits: [
     { edit: { kind: 'chatEdits', part: 'review', today: TODAY, edits: [parseProposedEdit('propose_field_edit', { field: 'ldlC', value: 3.1, unit: 'mmol/L', date: NEW_DAY })] } },
     { edit: { kind: 'chatEdits', part: 'medications', today: TODAY, edits: [parseProposedEdit('propose_medication_edit', { medicationKey: 'statin', drugName: 'rosuvastatin', doseValue: 10, doseUnit: 'mg' })] } },

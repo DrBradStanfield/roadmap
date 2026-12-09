@@ -4,7 +4,7 @@
  * writes. Split out of input-form.ts (pure move); the shapes stay there.
  */
 import { lipidCascade, weightCascade, type LipidStep, type WeightStep } from './medication-cascades';
-import type { FormField, FormGroup, FormOption, FormSection } from './input-form';
+import type { FormField, FormGroup, FormSection } from './input-form';
 import type { MedicationSave } from './state-edits';
 import { LIPID_MEDS_IN_STEPS, lipidTargetSentence, weightMedIntro, type LipidMarker, type WeightMedicationTrigger } from './suggestions';
 import {
@@ -15,64 +15,13 @@ import {
 import type { MetricType, UnitSystem } from './units';
 import { escalationOptions } from './escalation-options';
 
-// ---------------------------------------------------------------------------
-// Medications (US-06): the cascades' questions, in the plan's own steps
-// ---------------------------------------------------------------------------
+// The words and option helpers live in medication-fields.ts, which the record form shares.
+import { doseOptions, MEDICATION_TEXT as LABELS, optionsShowing } from './medication-fields';
+import { MEDICATION_HINTS } from './medication-hints';
+export { OFF_LIST_LABEL } from './medication-fields';
 
-export const MEDICATION_TEXT = {
-  lipidTitle: 'Your cholesterol medications',
-  lipidNeutral: 'Are you currently taking any cholesterol medications? Recording these helps track your health over time. Discuss any you take with your doctor.',
-  weightTitle: 'Your weight & diabetes medications',
-  weightNeutral: 'Are you currently taking any weight or diabetes medications? Recording these helps track your health over time. Discuss any you take with your doctor.',
-  /** A drug field's hint while the plan asks for its dose (US-06 AC8). */
-  doseHint: 'Add your dose: what to discuss with your doctor next depends on it.',
-  /** An escalation field's label when the plan asks no step-up question. */
-  escalationRecorded: 'Higher dose or switch (recorded answer)',
-  statinLabel: 'Statin',
-  statinHint: 'Guidelines name statins the first medicine to consider when cholesterol stays above target. They reduce cholesterol production in the liver.',
-  ezetimibeLabel: 'On Ezetimibe 10mg?',
-  ezetimibeHint: (lipid: string) => `Ezetimibe works differently — it blocks cholesterol absorption in the intestine, adding ~20% more ${lipid} reduction.`,
-  bempedoicAcidLabel: 'Bempedoic acid',
-  bempedoicAcidHint: 'Bempedoic acid lowers cholesterol production via a different pathway than statins. It is an option when a statin is not tolerated.',
-  pcsk9iLabel: 'On a PCSK9 inhibitor?',
-  pcsk9iHint: (lipid: string) => `PCSK9 inhibitors help your body clear ${lipid} from the blood. They can reduce ${lipid} by ~50%.`,
-  statinEscalationLabel: { increase: 'Tried increasing statin dose?', switch: 'Tried switching to a more potent statin?' },
-  statinEscalationHint: {
-    increase: (lipid: string) => `A higher dose may lower your ${lipid} further. An option to discuss with your doctor.`,
-    switch: (lipid: string) => `A more potent statin can provide greater ${lipid} reduction at the same or lower dose. An option to discuss with your doctor.`,
-  },
-  glp1Label: 'GLP-1 Medication',
-  glp1Hint: 'GLP-1 medications reduce appetite and improve blood sugar control.',
-  glp1EscalationLabel: { increase: 'Tried increasing GLP-1 dose?', switch: 'Tried switching to Tirzepatide?' },
-  glp1EscalationHint: {
-    increase: 'A higher dose may improve results. An option to discuss with your doctor.',
-    switch: 'Tirzepatide targets two hormones (GIP + GLP-1) and may be more effective for weight loss. An option to discuss with your doctor.',
-  },
-  sglt2iLabel: 'SGLT2 Inhibitor',
-  sglt2iHint: 'SGLT2 inhibitors help your kidneys remove excess glucose and offer additional heart and kidney protection.',
-  metforminLabel: 'Metformin',
-  metforminHint: 'Metformin improves insulin sensitivity. It is well-studied and inexpensive.',
-  doseLabel: 'Dose',
-} as const;
-
-/** The option a recorded answer the list lacks reads as; optionsShowing puts it first. */
-export const OFF_LIST_LABEL = 'Other (recorded)';
-
-/**
- * A medication select's options, showing what the record holds (US-06 AC5):
- * an empty value reads `unrecorded` ("Not recorded"), and a value the list
- * lacks (a legacy 'tier_1', an agent's 'yes') reads "Other (recorded)", never
- * the first option. Either is shown, not pickable.
- */
-function optionsShowing(options: ReadonlyArray<{ value: string; label: string }>, recorded: string, unrecorded = 'Not recorded'): FormOption[] {
-  const list = options.map(({ value, label }) => ({ value, label }));
-  if (options.some((opt) => opt.value === recorded)) return list;
-  const blank = recorded === '';
-  return [{ value: recorded, label: blank ? unrecorded : OFF_LIST_LABEL, ...(blank ? { disabled: true } : null) }, ...list];
-}
-
-/** A dose select's options, in mg. */
-const doseOptions = (doses: number[]): FormOption[] => doses.map((dose) => ({ value: String(dose), label: `${dose}mg` }));
+/** The full form's words: the shared titles and labels, then its own intros and hints. */
+export const MEDICATION_TEXT = { ...LABELS, ...MEDICATION_HINTS };
 
 /** What the medication questions read from the plan (the web's PlanBasis). */
 export interface MedicationBasis {

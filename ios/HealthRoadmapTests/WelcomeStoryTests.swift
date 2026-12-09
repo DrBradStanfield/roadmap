@@ -10,8 +10,9 @@ final class WelcomeStoryTests: XCTestCase {
         XCTAssertTrue(WelcomeStory.summary.contains("Apple Health"))
     }
 
-    /// US-25 AC30: the plan sentence names Dr Brad's views (Brad 2026-11-30).
+    /// US-25 AC30: the approved sentence. Record demo draft (2026-12-10): the record sentence in place of the plan one,
+    /// waiting on Brad, as it no longer names Dr Brad's views.
     func testTheSummaryIsTheApprovedSentence_US25_AC30() {
-        XCTAssertEqual(WelcomeStory.summary, "Add your numbers: Apple Health and lab reports can fill them in. Get your plan, built from published guidelines and Dr Brad's views. Your data stays yours: on this iPhone or in your own Dropbox or Google Drive, never on our servers.")
+        XCTAssertEqual(WelcomeStory.summary, "Add your numbers: Apple Health and lab reports can fill them in. Keep your health record in one place, with general information from published guidelines. Your data stays yours: on this iPhone or in your own Dropbox or Google Drive, never on our servers.")
     }
 }

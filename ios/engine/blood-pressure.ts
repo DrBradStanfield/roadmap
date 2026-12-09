@@ -14,7 +14,6 @@ import { formatDisplayValue } from '../../packages/health-core/src/units-display
 import { formatValue } from '../../packages/health-core/src/lab-limits';
 import { comparatorOf } from '../../packages/health-core/src/lab-limits';
 import { typedRangeError } from '../../packages/health-core/src/cell-unit';
-import type { PressureReading } from '../../packages/health-core/src/row-grade';
 import type { HistoryRow, MetricHistory } from './my-data-forms';
 import type { PressureEdit, RefusalReason } from './contract';
 
@@ -103,7 +102,7 @@ function sameIds(seen: unknown, held: string[]): boolean {
  * it) shows over the pair as it stood but never changes it, so a lost write
  * cannot leak into the pair later writes build on. A half not yet written is a dash.
  */
-export function pressureHistory(file: RoadmapFile, excludedFields: readonly string[], shown?: Map<string, PressureReading>): Omit<MetricHistory, 'markers'> {
+export function pressureHistory(file: RoadmapFile, excludedFields: readonly string[]): Omit<MetricHistory, 'markers'> {
   const rows = file.measurements.filter((row) => (HALVES as readonly string[]).includes(row.metricType));
   // The reading the plan counts (US-07 AC30): the newest complete day's two rows.
   const reading = currentPressure(rows);
@@ -146,11 +145,6 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
     const shownRow = (index: number): HistoryRow => {
       const now = held.length > 0 && index === stateAt;
       const snapshot = snapshots[index];
-      // `shown`: each active pair's stored halves, so My health grades the pair it shows (adversary R1).
-      // Both halves present, each with its limit if it was printed as one (US-12 AC20).
-      if (now && snapshot.sys && snapshot.dia) {
-        shown?.set(`${day}:${snapshot.id}`, { value: snapshot.sys.value, ...comparatorOf(snapshot.sys), dia: { value: snapshot.dia.value, ...comparatorOf(snapshot.dia) } });
-      }
       return {
         ...pair(snapshot.sys, snapshot.dia, now ? 'active' : 'entered-in-error', now && [snapshot.sys, snapshot.dia].some((row) => !!row && current.has(row.id))),
         id: `${day}:${snapshot.id}`, day, correction: snapshot.rows.some((row) => !!row.correctsId),

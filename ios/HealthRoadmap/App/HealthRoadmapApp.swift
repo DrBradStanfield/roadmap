@@ -206,6 +206,7 @@ private struct LaunchFiles: Sendable {
         #if DEBUG
         let record = try DemoRecord.recordFolder()
         try DemoRecord.writeUnreadable(in: record)
+        try DemoRecord.writeSample(in: record)
         // A demo record runs the bundled engine only: the phone's downloaded engines and their watermark stay as they are.
         let engineFolder = DemoRecord.isOn ? nil : try? EngineFolder.live()
         #else

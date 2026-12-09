@@ -21,6 +21,8 @@
  *    (`mergeFields`).
  *  - medicationHistory / supplementHistory / documents → append-only logs, union
  *    by (id, content); documents also OR the `deleted` tombstone.
+ *  - screeningHistory → append-only, slot-keyed by (screening, method, date),
+ *    one active row per slot, as the slotted arrays.
  *  - recommendationSnapshots → deduped by date.
  *  - erasedRows → ids union; every listed row goes from both sides first.
  *  - meta.lamport → max(local, remote) + 1, capped at MAX_COUNTER (US-10 AC8b).
@@ -34,9 +36,9 @@
  *
  *  - `migrate.ts` enforces type/range sanity on the clocks and timestamps.
  *  - Row immutability is enforced HERE, by `unionRows`, on every append-only
- *    array: measurements, labValues, medicationHistory, supplementHistory and
- *    documents. An id reused with DIFFERENT content is not an in-place edit of
- *    a clinical row, it is two rows.
+ *    array: measurements, labValues, medicationHistory, supplementHistory,
+ *    screeningHistory and documents. An id reused with DIFFERENT content is
+ *    not an in-place edit of a clinical row, it is two rows.
  *
  * What is still ASSUMED, because the data model says so: the current-state
  * lists (medications, supplements, reminderPreferences) and the singletons
@@ -57,11 +59,12 @@ import {
   type FileDocument,
   type RoadmapProfile,
   type FileScreenings,
+  type FileScreeningTest,
 } from './roadmap-file';
 import { isFoldRow, labRowSlot } from './core-rows';
 import { cmpStr, latestStamp, mergeByKey, stampInstant } from './record-time';
 import { mergeOptIn } from './reminder-rows';
-import { mergeDocuments, mergeSlotted, mergeSnapshots, unionLog } from './merge-rows';
+import { mergeDocuments, mergeScreeningHistory, mergeSlotted, mergeSnapshots, unionLog } from './merge-rows';
 import { mergeFields } from './merge-fields';
 // The time and stamp primitives live in record-time.ts; these keep the old import paths working.
 export { cmpStr, dayOf, daysBetween, laterStamp, latestDayOnEarth, latestStamp, localDay, stampInstant } from './record-time';
@@ -114,6 +117,7 @@ const ROW_STAMPS = {
   medicationHistory: (r: FileMedication) => r.updatedAt,
   supplements: (r: FileSupplement) => r.updatedAt,
   supplementHistory: (r: FileSupplement) => r.updatedAt,
+  screeningHistory: (r: FileScreeningTest) => r.createdAt,
 } as const satisfies Record<RowArray, (r: never) => string>; // every row array, from roadmap-file.ts (lead A1-3)
 
 type StampedArray = keyof typeof ROW_STAMPS;
@@ -125,7 +129,7 @@ type StampedArray = keyof typeof ROW_STAMPS;
  * erase (a removed supplement, a statin cascade), so their stamp is no proof
  * the row was created after it.
  */
-const CREATED_STAMPS: readonly StampedArray[] = ['measurements', 'labValues', 'documents'];
+const CREATED_STAMPS: readonly StampedArray[] = ['measurements', 'labValues', 'documents', 'screeningHistory'];
 
 /** The root an app from before US-04 AC5a gives a row: only `#dup-…`, `#si`
  *  and `#core` stripped, so a moved row's is its own id. */
@@ -353,6 +357,7 @@ export function mergeFiles(
     medicationHistory: unionLog<FileMedication>(local.medicationHistory, remote.medicationHistory),
     supplementHistory: unionLog<FileSupplement>(local.supplementHistory, remote.supplementHistory),
     documents: mergeDocuments(local.documents, remote.documents),
+    screeningHistory: mergeScreeningHistory<FileScreeningTest>(local.screeningHistory, remote.screeningHistory),
   } as RoadmapFile;
   return { ...merged, schemaVersion: recordSchemaVersion(merged) }; // the merge that first writes opt-in `tokens` lifts it (US-17 AC19)
 }

@@ -32,18 +32,13 @@ struct MyData: Decodable {
     /// A US height, whole feet and inches: generated (HeightFeetInches, Engine/Generated).
     typealias FeetInches = HeightFeetInches
 
-    /// A value's grade, as the engine words it (health-core's GradeStatus).
-    enum Grade: String, Decodable, Sendable {
-        case ok, warn, bad
-    }
-
     /// "female" or "male" as the screens write it.
     static func sexLabel(_ sex: String) -> String { sex == "female" ? "Female" : "Male" }
 
     /// The Vitals row that pairs systolic and diastolic (ios/engine/blood-pressure.ts).
     static let bloodPressure = "blood_pressure"
 
-    /// One metric's row: the plan's current value, if there is one.
+    /// One metric's row: the current value, if there is one, plain: no grade or target (the record profile, US-77).
     struct Row: Decodable, Identifiable, Hashable {
         struct Latest: Decodable, Hashable {
             /// The row id a correction names.
@@ -61,24 +56,11 @@ struct MyData: Decodable {
         let trend: [Double]?
         /// Whether this test has its own Metric/US choice (AC17e); nil from an older engine.
         let switchable: Bool?
-        /// The target the value is read against, as the web's row prints it under the name
-        /// ("Optimal <1.4"; health-core's rowTarget, US-62 AC9); nil when none, or from an older engine.
+        /// A lab test's printed range ("Ref 3.5–5.0"), as the report gave it; nil on a core row.
         var target: String? = nil
         /// The value before the latest, in the same units, shown in brackets (US-62 AC8); nil
         /// with one reading, or from an older engine.
         var previous: String? = nil
-        /// The value's grade, as the web's row colours it (health-core's valueStatus, US-62 AC8):
-        /// "warn" amber, "bad" red, "ok" plain; nil when ungraded, or from an older engine.
-        var status: String? = nil
-        /// `status` as a grade; nil for an unknown word from a newer engine, so it never blanks My health.
-        var grade: Grade? { status.flatMap(Grade.init(rawValue:)) }
-        /// The grade as VoiceOver says it after an off-target value ("above optimal", health-core's
-        /// gradeWords); nil on target, ungraded, or from an older engine.
-        var gradeWords: String? = nil
-        /// "Printed as a limit, so the plan cannot grade it against its cutoff.": a latest value printed
-        /// as a limit the rule leaves ungraded (US-12 AC21), said where the grade would be; nil otherwise,
-        /// or from an older engine.
-        var note: String? = nil
 
         /// "lab" on a lab test's row (US-25 AC25): its page, history and adds are the lab test's,
         /// whatever its name ("Weight" filed as a lab test is no core weight). Nil on a core row.
@@ -107,19 +89,26 @@ struct MyData: Decodable {
     /// them (US-62 AC8): `metric` is the series key; nil from an older engine.
     var labTests: [Row]? = nil
     let medications: [FormSection]
+    /// The record's medicines as class rows, one sheet each (health-core record-medicine-rows.ts, Brad 2026-12-09);
+    /// nil from an older engine. Read leniently: rows Swift cannot read show none, never a blank My health.
+    var medicines: Lenient<[MedicineRow]>? = nil
+    /// The eGFR row as main draws it under creatinine: the engine's newest eGFR, lab or calculated, plain; nil without
+    /// one, or from an older engine. Read leniently.
+    var egfr: Lenient<EgfrRow>? = nil
+    /// Each screening's tests, newest first (health-core screening-history.ts); nil from an older engine. Read leniently.
+    var screeningHistory: Lenient<[String: [ScreeningHistoryEntry]]>? = nil
+    /// Each screening's result answers (health-core screening-rules.ts), so a new test is written once, on Save. Read leniently.
+    var screeningResults: Lenient<[String: [FormOption]]>? = nil
+    /// Each result question's words (health-core input-form.ts), the result step's heading before the form asks it. Read leniently.
+    var screeningResultQuestions: Lenient<[String: String]>? = nil
     let screenings: [FormSection]
     /// Why there are no screening questions; nil when there are.
     let screeningNote: String?
     let supplements: SupplementsView
     let months: ScreeningMonths
-    /// The "about this measure" guides (US-58), by metric or medication key; nil from an older engine.
-    let guides: MetricGuides?
     /// The VO2 max bands' row for the person's sex and age today (US-56 AC8); nil from an older
     /// engine, without sex or birth year, or outside 20 to 89. Read leniently.
     let vo2Bands: Lenient<Vo2MaxBands>?
-    /// Whether the lab eGFR's page links to creatinine (US-73 AC15, health-core `creatinineLinkShows`);
-    /// nil from an older engine, which shows no link.
-    var creatinineLink: Bool? = nil
     /// Each metric's input range by unit ("si", "conventional", Lp(a)'s own), what a typed
     /// "1,234" is read against (US-02 AC7); nil from an older engine. Read leniently.
     let inputRanges: Lenient<[String: [String: InputRange]]>?
@@ -196,6 +185,86 @@ struct MyData: Decodable {
     func inputRange(_ metric: String, _ unit: String) -> InputRange? {
         inputRanges?.value?[metric]?[unit].flatMap { $0.min <= $0.max ? $0 : nil }
     }
+}
+
+/// The eGFR row's data (my-data-forms.ts EgfrRow): a plain number, its source ("lab" or "calculated"), no stage word.
+struct EgfrRow: Decodable, Hashable, Sendable {
+    let value: String
+    let unit: String
+    let day: String
+    let source: String
+    let previous: String?
+    let trend: [Double]
+}
+
+/// One screening test as the engine's history gives it; `derived` is the record's current answers no history row holds.
+struct ScreeningHistoryEntry: Decodable, Hashable, Sendable {
+    let id: String?
+    let method: String
+    let methodLabel: String
+    let date: String
+    let dateLabel: String
+    let result: String?
+    let resultLabel: String?
+    let derived: Bool
+    /// True on the record's current test, the one the plan uses; nil from an engine before the mark.
+    var current: Bool? = nil
+
+    var test: ScreeningTest { ScreeningTest(method: method, date: date, result: result ?? "") }
+}
+
+extension Array where Element == ScreeningHistoryEntry {
+    /// The sheet's "Latest test" (the entry the engine marks current; with no mark at all, an older engine, the first)
+    /// and its "Past tests" (the others, newest first) (US-77 AC10).
+    var latestAndPast: (latest: ScreeningTest?, past: [ScreeningTest]) {
+        let marked = contains { $0.current != nil }
+        let latest = marked ? first { $0.current == true } : first
+        return (latest?.test, filter { $0 != latest }.map(\.test))
+    }
+}
+
+extension MyData {
+    /// A medicine sheet's status, as the engine names it.
+    enum MedicineStatus: String, Decodable, Sendable, CaseIterable {
+        case notTaking, taking, notTolerated
+
+        /// The status picker's words (Brad 2026-12-09).
+        var label: String {
+            switch self {
+            case .notTaking: "Not taking"
+            case .taking: "Taking"
+            case .notTolerated: "Not tolerated"
+            }
+        }
+    }
+
+    /// One medicine a class can hold: its stored value, its name as the repo lists it, its doses in mg.
+    struct MedicineChoice: Decodable, Hashable, Sendable, Identifiable {
+        let value: String
+        let label: String
+        let doses: [Double]
+        var id: String { value }
+    }
+
+    /// One medicine class row (record-medicine-rows.ts MedicineRow).
+    struct MedicineRow: Decodable, Hashable, Sendable, Identifiable {
+        let key: String
+        /// "cholesterol" or "weight".
+        let topic: String
+        let label: String
+        let status: MedicineStatus?
+        /// What the row shows at its end; nil reads "Add".
+        let summary: String?
+        let drug: String?
+        let dose: Double?
+        let choices: [MedicineChoice]
+        /// Whether a typed ("Other") dose can be saved.
+        let typedDose: Bool
+        var id: String { key }
+    }
+
+    /// The medicine rows for one topic.
+    func medicineRows(_ topic: String) -> [MedicineRow] { (medicines?.value ?? []).filter { $0.topic == topic } }
 }
 
 /// The guides by key, read leniently (US-58 AC3): a malformed guide is left out, and a
@@ -281,6 +350,10 @@ enum RecordEdit: Encodable, Equatable {
     case healthRecords([HealthRecord])
     /// A medication, screening or supplement answer (FormModels.swift).
     case form(FormEdit)
+    /// A screening test recorded, corrected (nil id for a derived entry) or retracted (health-core screening-history.ts).
+    case screeningTest(screening: String, method: String, date: String, result: String?)
+    case screeningTestCorrect(id: String?, screening: String, method: String, date: String, result: String?)
+    case screeningTestRetract(screening: String, id: String?)
     /// A chat reply's edits (US-67): the server's proposals as received, never read here, and
     /// the phone's local day. The engine parses, converts and writes `part` of them. `seen`:
     /// the review preview's own token, passed back on Save as it came (nil: none).
@@ -326,6 +399,12 @@ enum RecordEdit: Encodable, Equatable {
         case .appleHealth(let samples): try EngineEdit.appleHealth(samples: samples).encode(to: encoder)
         case .healthRecords(let records): try EngineEdit.healthRecords(records: records).encode(to: encoder)
         case .form(let edit): try edit.wire.encode(to: encoder)
+        case .screeningTest(let screening, let method, let date, let result):
+            try EngineEdit.screeningTest(screening: screening, method: method, date: date, result: result).encode(to: encoder)
+        case .screeningTestCorrect(let id, let screening, let method, let date, let result):
+            try EngineEdit.screeningTestCorrect(id: id, screening: screening, method: method, date: date, result: result).encode(to: encoder)
+        case .screeningTestRetract(let screening, let id):
+            try EngineEdit.screeningTestRetract(screening: screening, id: id).encode(to: encoder)
         case .chatEdits(let part, let edits, let today, let seen):
             try EngineEdit.chatEdits(part: part.rawValue, edits: edits, today: today, seen: seen).encode(to: encoder)
         }

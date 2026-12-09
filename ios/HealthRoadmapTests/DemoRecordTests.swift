@@ -75,7 +75,7 @@ final class DemoRecordTests: XCTestCase {
     /// AI consent included, stay as they were (review: Codex high, adversary R1).
     func testDemoSettingsNeverReachThePhonesDefaults() {
         XCTAssertTrue(UserDefaults.app === UserDefaults.standard)
-        let keys = ["consent.chat.v1", "consent.labUpload.v1", "unitChoices.v1", "backup.saves",
+        let keys = ["consent.chat.v2", "consent.labUpload.v1", "unitChoices.v1", "backup.saves",
                     "backup.promptShown", "review.daysWithSaves", "review.askedVersion", "appleHealth.connected"]
         let phone = { keys.map { UserDefaults.standard.object(forKey: $0) as? NSObject } }
         let before = phone()
@@ -91,7 +91,7 @@ final class DemoRecordTests: XCTestCase {
         HealthSyncMemory().connected = true
         let demo = DemoRecord.defaults
         XCTAssertTrue(AIConsent.chat.given)
-        XCTAssertTrue(demo.bool(forKey: "consent.chat.v1"))
+        XCTAssertTrue(demo.bool(forKey: "consent.chat.v2"))
         XCTAssertTrue(demo.bool(forKey: "consent.labUpload.v1"))
         XCTAssertEqual(UnitChoices.saved().system(for: "hba1c", record: "si"), "us")
         XCTAssertNotNil(demo.dictionary(forKey: "unitChoices.v1"))
@@ -101,7 +101,7 @@ final class DemoRecordTests: XCTestCase {
         XCTAssertTrue(demo.bool(forKey: "appleHealth.connected"))
         // "Stop sharing" in demo mode withdraws the demo's consent, not the phone's.
         AIConsent.chat.withdraw()
-        XCTAssertFalse(demo.bool(forKey: "consent.chat.v1"))
+        XCTAssertFalse(demo.bool(forKey: "consent.chat.v2"))
         XCTAssertEqual(phone(), before)
     }
 }

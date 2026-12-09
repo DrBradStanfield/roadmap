@@ -30,6 +30,15 @@ struct Suggestion: Decodable, Identifiable {
     /// `appAlcoholQuestion`); nil from an older engine, which shows no Dismiss. Read leniently.
     let alcoholQuestion: Lenient<AlcoholWords>?
 
+    /// The named authority a screening card follows (US-77, the record plan's screening cards), shown on its face.
+    let authority: String?
+
+    /// Whether opening the card shows anything beyond its text: a reason, guideline tags, sources, ingredients, a link
+    /// or a product. A card with none draws its whole text and no chevron (the record's general sleep cards).
+    var hasDetails: Bool {
+        reason != nil || !(guidelines ?? []).isEmpty || hasSources || !(ingredients ?? []).isEmpty || link != nil || usProduct != nil
+    }
+
     /// Whether the card marks, before it is opened, that it cites sources (App Review 1.4.1).
     var hasSources: Bool { !(references ?? []).isEmpty }
 
@@ -47,8 +56,8 @@ struct AlcoholWords: Decodable, Sendable, Equatable {
 
 /// The plan for one record, as the engine's `screenJson` gave it with My health's rows (US-25 AC2).
 enum PlanState: Sendable {
-    /// The plan, and how long the engine took to plan it (D2's plan budget).
-    case planned(tiles: [StatTile], sections: [PlanSection], ms: Double)
+    /// The plan: its tiles and sections.
+    case planned(tiles: [StatTile], sections: [PlanSection])
     /// health-core's one PlanError: no usable height (plan.ts). No sex is a plan without
     /// the parts that need it (US-07 AC8). The engine worked.
     case needsDetails
@@ -81,8 +90,25 @@ struct PlanCard: Decodable, Identifiable {
     /// The card's badge: the highest priority among its suggestions.
     let priority: String
     let suggestions: [Suggestion]
+    /// A grouped card under a heading that already names it (Sleep, Fitness) draws no heading row of its own.
+    var hidesHeading = false
+
+    private enum CodingKeys: String, CodingKey { case category, priority, suggestions }
 
     var id: String { suggestions.map(\.id).joined(separator: "+") }
+
+    /// Runs of cards of one category and the same priority joined into one grouped card, in order: several cards
+    /// with one icon each draw as one card with a heading row, as Nutrition does.
+    static func grouped(_ cards: [PlanCard]) -> [PlanCard] {
+        cards.reduce(into: [PlanCard]()) { out, card in
+            if let last = out.last, last.category == card.category, last.priority == card.priority {
+                out[out.count - 1] = PlanCard(category: last.category, priority: last.priority, suggestions: last.suggestions + card.suggestions,
+                                              hidesHeading: true)
+            } else {
+                out.append(card)
+            }
+        }
+    }
 }
 
 /// Dr Brad's product on one supplement card (US-61). The engine's `screenJson` gives the
@@ -145,6 +171,15 @@ struct StatTile: Decodable, Identifiable {
 /// The plan's cards by topic for My health (health-core `topicSections`, `plan.topics`, US-73 AC3):
 /// every suggestion is a card in a topic, or sits on a row (a medicine question by its key, a
 /// screening group by its id); an urgent one is both. The engine decides every placement.
+/// Dr Brad's view on one screening where his rule differs from the authority's (US-77): the same note for every
+/// record, drawn after that screening's question in Cancer screening.
+struct ScreeningView: Decodable, Sendable, Hashable {
+    /// The screening's group id: "colorectal" or "dexa".
+    let screening: String
+    let label: String
+    let paragraphs: [String]
+}
+
 struct TopicLayout: Decodable {
     struct Section: Decodable {
         /// weight, sleep, fitness, bloodPressure, cholesterol, screening, skin, bloodTests,
@@ -169,16 +204,9 @@ struct TopicLayout: Decodable {
 
 /// The plan's own lines on My health.
 enum PlanText {
-    /// Same words as the web's disclaimer (ResultsPanel.tsx, `health-disclaimer`).
-    @MainActor static let disclaimer: LocalizedStringKey = "**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. Suggestions are based on published guidelines and Dr Brad's views, and may not apply to your individual situation."
+    /// The web's disclaimer (ResultsPanel.tsx, `health-disclaimer`) with the record's last sentences (draft, Brad 2026-12-10).
+    @MainActor static let disclaimer: LocalizedStringKey = "**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. General information based on published guidelines and Dr Brad's views. It may not apply to your individual situation."
 
     /// health-core's PlanError in a plain sentence: its own words are written for connectors.
-    static let needsDetails = "Add your sex and height in Settings, and your plan appears here."
-
-    /// The privacy line's words, with the engine's own whole milliseconds: a plan faster
-    /// than its clock's tick reads 0, so "under 1 ms" (adversary R4).
-    static func workedOut(ms: Double) -> String {
-        ms < 1 ? "Worked out on this iPhone in under 1 ms."
-            : "Worked out on this iPhone in \(ms.formatted(.number.precision(.fractionLength(0)))) ms."
-    }
+    static let needsDetails = "Add your sex and height in Settings, and your cards appear here."
 }

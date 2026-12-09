@@ -1,6 +1,6 @@
 {
   "about": "Generated from ios/engine/contract.ts (npx tsx ios/scripts/gen-contract.ts): the bridge, neutral, for each platform's generator.",
-  "bridge": "3b90ccc3e0a1b1ec",
+  "bridge": "7f19eeb6cad4bb11",
   "natives": [
     "http",
     "cancelHttp",
@@ -517,6 +517,31 @@
           "name": "unitsJson",
           "type": "string",
           "optional": true
+        }
+      ]
+    },
+    "libraryIndexJson": {
+      "kind": "sync",
+      "envelope": true,
+      "args": []
+    },
+    "libraryPageJson": {
+      "kind": "sync",
+      "envelope": true,
+      "args": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "aboutPageFor": {
+      "kind": "sync",
+      "envelope": true,
+      "args": [
+        {
+          "name": "metricKey",
+          "type": "string"
         }
       ]
     },
@@ -1112,6 +1137,29 @@
           ]
         },
         {
+          "tag": "medicine",
+          "fields": [
+            {
+              "name": "key",
+              "type": "string"
+            },
+            {
+              "name": "status",
+              "type": "string"
+            },
+            {
+              "name": "drug",
+              "type": "string",
+              "nullable": true
+            },
+            {
+              "name": "dose",
+              "type": "number",
+              "nullable": true
+            }
+          ]
+        },
+        {
           "tag": "screening",
           "fields": [
             {
@@ -1130,6 +1178,69 @@
             {
               "name": "name",
               "type": "string"
+            }
+          ]
+        },
+        {
+          "tag": "screeningTest",
+          "fields": [
+            {
+              "name": "screening",
+              "type": "string"
+            },
+            {
+              "name": "method",
+              "type": "string"
+            },
+            {
+              "name": "date",
+              "type": "string"
+            },
+            {
+              "name": "result",
+              "type": "string",
+              "nullable": true
+            }
+          ]
+        },
+        {
+          "tag": "screeningTestCorrect",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "nullable": true
+            },
+            {
+              "name": "screening",
+              "type": "string"
+            },
+            {
+              "name": "method",
+              "type": "string"
+            },
+            {
+              "name": "date",
+              "type": "string"
+            },
+            {
+              "name": "result",
+              "type": "string",
+              "nullable": true
+            }
+          ]
+        },
+        {
+          "tag": "screeningTestRetract",
+          "fields": [
+            {
+              "name": "screening",
+              "type": "string"
+            },
+            {
+              "name": "id",
+              "type": "string",
+              "nullable": true
             }
           ]
         },

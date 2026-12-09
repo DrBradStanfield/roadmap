@@ -1,6 +1,6 @@
 // The words of the "Reduce alcohol intake" card's Dismiss question (US-60 AC3, AC4), one copy for
 // both apps. The iPhone app draws what the engine sends from appAlcoholQuestion (US-60 AC7).
-import { REDUCE_ALCOHOL_ID } from './suggestions';
+import { REDUCE_ALCOHOL_ID } from './suggestions-lifestyle-always';
 import type { AlcoholAnswer } from './types';
 
 /** The question: a drinker is asked whether they still drink. */

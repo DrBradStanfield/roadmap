@@ -201,23 +201,9 @@ export interface ScreeningInputs {
   dexaFollowupDate?: string; // YYYY-MM
 }
 
-/**
- * Screening interval in months, keyed by screening method value.
- */
-export const SCREENING_INTERVALS: Record<string, number> = {
-  fit_annual: 12,
-  colonoscopy_10yr: 120,
-  annual: 12,       // breast annual
-  biennial: 24,     // breast biennial
-  hpv_every_5yr: 60,
-  pap_every_3yr: 36,
-  annual_ldct: 12,
-  will_screen: 12,  // prostate PSA default
-  other: 12,        // fallback for "other" methods
-  dexa_normal: 60,      // DEXA: 5 years for normal result
-  dexa_osteopenia: 24,  // DEXA: 2 years for osteopenia
-  dexa_scan: 24,        // DEXA: default 2 years if no result yet
-};
+// The screening intervals and the next-due date live in followup-due.ts, so the plans read them without the rest of
+// this file; importers keep this path.
+export { SCREENING_INTERVALS, getScreeningNextDueDate } from './followup-due';
 
 /**
  * Minimum age (and required sex) for the user to be offered a "save this
@@ -247,18 +233,6 @@ export function isScreeningEligible(
   return true;
 }
 
-/**
- * Calculate the next-due date for a screening based on last date and method interval (or months: PSA's, psa-schedule.ts).
- * Shared by suggestions-screening.ts (screeningStatus) and reminder-schedule.ts.
- * Returns null if inputs are invalid or missing.
- */
-export function getScreeningNextDueDate(lastDate: string | undefined, method: string | number | undefined): Date | null {
-  if (!lastDate || !method) return null;
-  const intervalMonths = typeof method === 'number' ? method : SCREENING_INTERVALS[method] ?? 12;
-  const [year, month] = lastDate.split('-').map(Number);
-  if (!year || !month) return null;
-  return new Date(year, month - 1 + intervalMonths);
-}
 
 // The repeat due date after a follow-up lives in followup-due.ts; importers keep this path.
 export { POST_FOLLOWUP_INTERVALS, getPostFollowupDueDate } from './followup-due';

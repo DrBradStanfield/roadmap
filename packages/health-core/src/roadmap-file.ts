@@ -40,14 +40,20 @@ export const ERASED_ROWS_SCHEMA_VERSION = 2;
  *  row together and flips one for good, so it must refuse the file (US-66 AC15). */
 export const CORE_ROWS_SCHEMA_VERSION = 3;
 
+/** A file holding a `screeningHistory` row (any status). A reader from before
+ *  the array keeps it as an unknown key, and its save can put back a stale
+ *  copy over newer rows, so it must refuse the file. */
+export const SCREENING_HISTORY_SCHEMA_VERSION = 4;
+
 /** The highest version this app reads. Bump only when the on-disk shape
  *  changes in a way an older reader would damage. */
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 /**
  * The version a file is stamped with (US-66 AC15): its stated version as an
  * integer in [1, CURRENT], raised to 2 when it carries `erasedRows` or opt-in
- * `tokens` rows, and to 3 when it holds a core row. Never lowers a version.
+ * `tokens` rows, to 3 when it holds a core row, and to 4 when it holds a
+ * `screeningHistory` row. Never lowers a version.
  * Every migrate, merge, erase and edit stamps through it, so no writer saves a
  * core row below 3. The `tokens` floor (US-17 AC19): readers from before
  * 2 Oct 2026 strip only the opt-in's own `token` from what an agent sees;
@@ -56,13 +62,16 @@ export const CURRENT_SCHEMA_VERSION = 3;
  */
 export function recordSchemaVersion(file: {
   schemaVersion?: unknown; erasedRows?: unknown; labValues?: readonly unknown[]; reminderOptIn?: { tokens?: readonly unknown[] };
+  screeningHistory?: readonly unknown[];
 }): number {
   const stated = file.schemaVersion;
   const base = typeof stated === 'number' && stated >= BASE_SCHEMA_VERSION ? Math.min(CURRENT_SCHEMA_VERSION, Math.floor(stated)) : BASE_SCHEMA_VERSION;
   const core = (file.labValues ?? []).some((row) => typeof row === 'object' && row !== null && (row as { core?: unknown }).core === true);
   const tokens = file.reminderOptIn?.tokens;
   const listed = file.erasedRows || (Array.isArray(tokens) && tokens.length > 0);
-  return Math.max(base, listed ? ERASED_ROWS_SCHEMA_VERSION : BASE_SCHEMA_VERSION, core ? CORE_ROWS_SCHEMA_VERSION : BASE_SCHEMA_VERSION);
+  const history = (file.screeningHistory?.length ?? 0) > 0;
+  return Math.max(base, listed ? ERASED_ROWS_SCHEMA_VERSION : BASE_SCHEMA_VERSION, core ? CORE_ROWS_SCHEMA_VERSION : BASE_SCHEMA_VERSION,
+    history ? SCREENING_HISTORY_SCHEMA_VERSION : BASE_SCHEMA_VERSION);
 }
 
 /** Sync bookkeeping carried on every mutable record so merge can pick a winner. */
@@ -227,6 +236,28 @@ export interface FileSupplement extends SyncStamp {
 /** Flat screening workflow object (the `screenings` table flattened) + sync stamps. */
 export type FileScreenings = ScreeningInputs & FieldStamped;
 
+/** The screenings a test history is kept for: the ones with a method and a date (screening-rules.ts ids). */
+export const SCREENING_TEST_IDS = ['colorectal', 'breast', 'cervical', 'lung', 'prostate', 'dexa'] as const;
+export type ScreeningTestId = (typeof SCREENING_TEST_IDS)[number];
+
+/**
+ * One screening test, append-only (screening-history.ts). The scalars in
+ * `screenings` stay the current answer the plan reads; these rows are the
+ * list of tests over time. Slot key: (screening, method, date), at most one
+ * active row per slot. A changed result is a correction: a new row with
+ * `correctsId`, the old one flipped to `entered-in-error` (sticky).
+ */
+export interface FileScreeningTest {
+  id: string;
+  screening: ScreeningTestId;
+  method: string;           // the screening's choice option value, e.g. 'fit_annual'
+  date: string;             // YYYY-MM, as the `*_last_date` scalars hold it
+  result: string | null;    // the screening's result option value; null when none was given
+  createdAt: string;        // ISO 8601 write time: within-slot recency, and the erase gate's stamp
+  status: MeasurementStatus;
+  correctsId: string | null;
+}
+
 /** One reminder-category preference (keyed by category). */
 export interface FileReminderPreference extends SyncStamp {
   category: string;         // ReminderCategory
@@ -310,6 +341,7 @@ export interface RoadmapFile {
   supplements: FileSupplement[];            // current state, keyed by supplementKey
   supplementHistory: FileSupplement[];      // append-only log
   screenings: FileScreenings;               // current state (singleton)
+  screeningHistory: FileScreeningTest[];    // append-only; one row per screening test recorded
   labValues: FileLabValue[];                // append-only; every blood test, core ones flagged (US-66)
   documents: FileDocument[];                // metadata; bytes in documents/
   reminderPreferences: FileReminderPreference[]; // current state, keyed by category
@@ -338,6 +370,7 @@ const RECORD_ARRAYS = {
   documents: 'appended',
   medicationHistory: 'appended',
   supplementHistory: 'appended',
+  screeningHistory: 'appended',
   reminderPreferences: 'whole',
   recommendationSnapshots: 'whole',
 } as const satisfies Record<RecordArray, 'appended' | 'current' | 'whole'>;
@@ -367,6 +400,7 @@ export function createEmptyFile(opts: { deviceId: string; now: string }): Roadma
     supplements: [],
     supplementHistory: [],
     screenings: { updatedAt: opts.now, lamport: 0 },
+    screeningHistory: [],
     labValues: [],
     documents: [],
     reminderPreferences: [],
