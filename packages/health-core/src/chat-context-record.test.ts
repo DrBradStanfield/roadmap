@@ -1,5 +1,5 @@
 /**
- * US-77 AC15: the iPhone app's chat turn reads the record plan the phone shows. buildChatContextJson's 'record'
+ * US-77 AC15: the iPhone app's chat turn reads the record plan the phone shows. buildChatContextJson with the record
  * composition, over the payload the app sends (ios/engine/app-doors.ts chatContextJson), carries exactly the record
  * plan's cards and shown numbers (computeRecordPlan's), no full-plan card, grade, eGFR or non-HDL, and missingInputs
  * only the fields the record plan reads. The default ('full', every other chat) is unchanged. run_roadmap answers
@@ -13,7 +13,7 @@ import type { ApiMedication } from './mappings';
 import { migrateFile } from './migrate';
 import { computePlan } from './plan';
 import { derivePlanInputs } from './plan-inputs';
-import { computeRecordPlan, type RecordMeasures } from './record-plan';
+import { computeRecordPlan, recordComposition, type RecordMeasures } from './record-plan';
 import { addCreatinine, addLabEgfr, baseRecord, recordGoldenRecords, recordGrid } from './record-plan.fixtures';
 import type { RoadmapFile } from './roadmap-file';
 import { roadmapToolResults } from './run-roadmap';
@@ -36,7 +36,7 @@ describe("US-77 AC15: the app's chat context is the record plan", () => {
   it.each(RECORDS)('%s: its cards are the record plan\'s, with none of the full plan\'s own', (_name, file) => {
     const now = new Date();
     const record = computeRecordPlan(file, now);
-    const app = parse(buildChatContextJson(appPayload(file), undefined, 'record'));
+    const app = parse(buildChatContextJson(appPayload(file), undefined, recordComposition));
     if (!record) {
       expect(app?.currentSuggestions).toBeUndefined();
       return;
@@ -52,7 +52,7 @@ describe("US-77 AC15: the app's chat context is the record plan", () => {
 
   it.each(RECORDS)('%s: its numbers are the record plan\'s shown measures, with no grade, eGFR or non-HDL', (_name, file) => {
     const record = computeRecordPlan(file, new Date());
-    const app = parse(buildChatContextJson(appPayload(file), undefined, 'record'));
+    const app = parse(buildChatContextJson(appPayload(file), undefined, recordComposition));
     if (!record) return expect(app?.derivedValues).toBeUndefined();
     for (const key of Object.keys(app.derivedValues)) expect(RECORD_MEASURE_KEYS).toContain(key);
     for (const [key, value] of Object.entries(app.derivedValues)) expect(value).toEqual(record.measures[key as keyof RecordMeasures]);
@@ -64,7 +64,7 @@ describe("US-77 AC15: the app's chat context is the record plan", () => {
   it('the rows on record are the same for both compositions; only the plan parts differ', () => {
     const file = RECORDS.find(([name]) => name === 'man 56, creatinine 160')![1];
     const full = parse(buildChatContextJson(appPayload(file)));
-    const app = parse(buildChatContextJson(appPayload(file), undefined, 'record'));
+    const app = parse(buildChatContextJson(appPayload(file), undefined, recordComposition));
     for (const key of ['profile', 'latestValues', 'units', 'measurementHistory', 'medications', 'screenings']) expect(app[key]).toEqual(full[key]);
     expect(Object.keys(app).sort()).toEqual(Object.keys(full).sort());
     expect(full.derivedValues.eGFR).toBeDefined();
@@ -76,7 +76,7 @@ describe("US-77 AC15: the app's chat context is the record plan", () => {
   it("run_roadmap answers the app's turn with the record composition, every other turn with the full plan", () => {
     const file = baseRecord();
     const blocks = [{ type: 'tool_use', id: 't1', name: 'run_roadmap', input: { values: [{ field: 'ldlC', value: 6.5, unit: 'mmol/L' }] } }];
-    const roadmapOf = (app: boolean) => JSON.parse(roadmapToolResults(blocks, appPayload(file), undefined, app)!.results[0].content).roadmap;
+    const roadmapOf = (app: boolean) => JSON.parse(roadmapToolResults(blocks, appPayload(file), undefined, app, app ? recordComposition : undefined)!.results[0].content).roadmap;
     const recordIds = new Set(computeRecordPlan(file, new Date())!.suggestions.map((s) => s.id));
     const app = roadmapOf(true);
     const web = roadmapOf(false);
@@ -90,7 +90,7 @@ describe("US-77 AC15: the app's chat context is the record plan", () => {
     const file = baseRecord();
     // A creatinine stated with no usable unit: the run uses none, so a saved eGFR would be lost; here a stated one is refused.
     const blocks = [{ type: 'tool_use', id: 't1', name: 'run_roadmap', input: { values: [{ field: 'creatinine', value: 90, unit: 'umol/L' }], age: 56 } }];
-    const roadmapOf = (app: boolean) => JSON.parse(roadmapToolResults(blocks, { ...appPayload(file), sex: undefined }, undefined, app)!.results[0].content);
+    const roadmapOf = (app: boolean) => JSON.parse(roadmapToolResults(blocks, { ...appPayload(file), sex: undefined }, undefined, app, app ? recordComposition : undefined)!.results[0].content);
     const app = roadmapOf(true);
     const web = roadmapOf(false);
     // Both withhold it, and both say why, with the same refusals.
@@ -104,11 +104,11 @@ describe("US-77 AC15: the app's chat context is the record plan", () => {
   describe('a run that loses the eGFR, with sex and a saved creatinine (eGFR about 20)', () => {
     const file = addCreatinine(baseRecord(), 300);
     const run = (values: unknown[]) => JSON.parse(roadmapToolResults(
-      [{ type: 'tool_use', id: 't1', name: 'run_roadmap', input: { values } }], appPayload(file), undefined, true,
+      [{ type: 'tool_use', id: 't1', name: 'run_roadmap', input: { values } }], appPayload(file), undefined, true, recordComposition,
     )!.results[0].content);
 
     it('the saved record shows the adjusted target and the potassium card is off (eGFR under its line)', () => {
-      const saved = parse(buildChatContextJson(appPayload(file), undefined, 'record'));
+      const saved = parse(buildChatContextJson(appPayload(file), undefined, recordComposition));
       expect(saved.derivedValues.proteinTarget).toBe(computeRecordPlan(file, new Date())!.measures.proteinTarget);
       expect(saved.currentSuggestions.map((s: { id: string }) => s.id)).toContain('protein-target');
     });
@@ -134,7 +134,7 @@ describe("US-77 AC15: the app's chat context is the record plan", () => {
     const file = baseRecord({ birthYear: undefined, birthMonth: undefined });
     const result = JSON.parse(roadmapToolResults(
       [{ type: 'tool_use', id: 't1', name: 'run_roadmap', input: { values: [{ field: 'creatinine', value: 90, unit: 'umol/L' }] } }],
-      appPayload(file), undefined, true,
+      appPayload(file), undefined, true, recordComposition,
     )!.results[0].content);
     expect(result.roadmap.currentSuggestions.map((s: { id: string }) => s.id)).not.toContain('protein-target');
     expect(result.roadmap.derivedValues.proteinTarget).toBeUndefined();
@@ -144,11 +144,11 @@ describe("US-77 AC15: the app's chat context is the record plan", () => {
 
   it('a run that loses an eGFR above the potassium line withholds the potassium card, as unknown eGFR does', () => {
     const file = addLabEgfr(baseRecord(), 90);
-    const before = parse(buildChatContextJson(appPayload(file), undefined, 'record'));
+    const before = parse(buildChatContextJson(appPayload(file), undefined, recordComposition));
     expect(before.currentSuggestions.map((s: { id: string }) => s.id)).toContain('high-potassium');
     const result = JSON.parse(roadmapToolResults(
       [{ type: 'tool_use', id: 't1', name: 'run_roadmap', input: { values: [{ field: 'creatinine', value: 80, unit: 'furlongs' }] } }],
-      appPayload(file), undefined, true,
+      appPayload(file), undefined, true, recordComposition,
     )!.results[0].content);
     expect(result.roadmap.currentSuggestions.map((s: { id: string }) => s.id)).not.toContain('high-potassium');
   });

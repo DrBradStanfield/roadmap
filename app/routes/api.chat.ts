@@ -33,6 +33,8 @@ import { openTurnRows, writeTurnRows } from '../lib/chat-web-turn-rows.server';
 import { recordServerEvent } from '../lib/product-events.server';
 import { subscriptionActionsEnabled, getCachedSubscriptions, formatSubscriptionBlock, subscriptionCard, SUBSCRIPTION_HELP_LINE } from '../lib/subscription-gateway.server';
 import { chatDocs } from '../lib/chat-system-prompt.server';
+import { recordComposition } from '../../packages/health-core/src/record-plan';
+import { recordWording } from '../../packages/health-core/src/chat-record-wording';
 
 // ---------------------------------------------------------------------------
 // Unified auth: handles both authenticated users and guests
@@ -234,7 +236,7 @@ async function chatAction(request: Request, app: boolean) {
         : Promise.resolve(null);
       const classifierPromise = classifyTurn(message, history, 'CHAT');
       // US-77: the app's turn reads the record plan the phone shows; `app` is the attestation marker's, never the body's.
-      const context = resolveChatContext(body.guestInputs, app ? 'record' : 'full');
+      const context = resolveChatContext(body.guestInputs, app ? recordComposition : undefined);
       const [orderSummary, classified, subscriptions] = await Promise.all([ordersPromise, classifierPromise, subscriptionsPromise]);
       const { turn: routerInput, classifier: classifierResult } = classified;
 
@@ -270,7 +272,7 @@ async function chatAction(request: Request, app: boolean) {
       // posture — a config slip can never silently produce a selling bot.
       const surfaceContext = surfacePosture(process.env.CHAT_SURFACE === 'brand' ? 'brand' : 'doctor');
       const systemBlocks = buildSystemBlocks(context.userContextJson, {
-        surfaceContext, savedChat: savedChatOf(retention), orderSummary, blogArticles: articles?.content ?? null, ...(app ? { record: true } : {}),
+        surfaceContext, savedChat: savedChatOf(retention), orderSummary, blogArticles: articles?.content ?? null, ...(app ? { wording: recordWording } : {}),
         subscriptionBlock: subscriptions ? formatSubscriptionBlock(subscriptions) : null,
       });
       const conversationMessages = buildConversationMessages(history, message);
@@ -289,7 +291,7 @@ async function chatAction(request: Request, app: boolean) {
       // replacing a health answer. run_roadmap reads the widget's own record (US-15 AC33).
       const subscriptionTool = subscriptionsOn && !appOrToolPage;
       const completion = await getChatCompletion(systemBlocks, conversationMessages, canApplyEdits, onEvent,
-        { purpose: 'CHAT', ...(subscriptionTool || canApplyEdits ? { subscriptionTool, guestInputs: body.guestInputs, ...(canApplyProfileEdits ? { profileEdits: true } : {}), ...(appEdits ? { app: true } : {}) } : {}) });
+        { purpose: 'CHAT', ...(subscriptionTool || canApplyEdits ? { subscriptionTool, guestInputs: body.guestInputs, ...(canApplyProfileEdits ? { profileEdits: true } : {}), ...(appEdits ? { app: true, compose: recordComposition } : {}) } : {}) });
       const tAfterLlm = Date.now();
       // US-15 AC33 usage signal: one counter per run_roadmap round, the numbers of
       // stated values used and rejected and nothing else. Fire-and-forget. It is a

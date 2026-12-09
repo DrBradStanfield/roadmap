@@ -87,7 +87,7 @@ import {
 } from './measurement-history';
 import { calculateAge, calculateHealthResults, knownMinorOf, missingPlanInputs } from './calculations';
 import { fields, screeningRows } from './chat-payload';
-import { recordComposition } from './record-plan';
+import type { recordComposition } from './record-plan';
 import { comparatorOf, egfrAsPrinted, isComparator, isLimitField, limitOf, limitSIText, withoutLimit, withRowValue, type Comparator, type LimitField } from './lab-limits';
 
 /** What a client sends as the chat's context. A row carries only the fields
@@ -153,44 +153,13 @@ export const LIMIT_CHAT_RULE =
   'grade it yourself. When no card grades it, the roadmap could not grade it against its cutoff: say so plainly.';
 
 /**
- * The record composition's words for the rules above and the server prompt's lines that say "plan" (US-77 AC16,
- * Brad 2026-12-10): each pair is the sentence every other chat reads and the one the iPhone app's turn reads in its
- * place. `recordWording` swaps them in the server prompt for that turn alone; the Pages chat never reads them.
+ * The record plan's composer (record-plan.ts recordComposition). Without it the context carries the full plan
+ * (computePlan's), for every chat but one. With it, the record plan the iPhone app shows, for its chat turn alone
+ * (US-77): the same rows, the record's shown numbers and its cards, with no grade, eGFR, non-HDL or full-plan card,
+ * and missingInputs only the fields the record plan reads. The server passes it, chosen by its own attestation
+ * marker, never by the payload; a type here, so no browser build ships the record plan.
  */
-export const RECORD_PROMPT_SWAPS: ReadonlyArray<readonly [string, string]> = [
-  ["**Explain the user's Health Roadmap suggestions** — the clinical guidelines behind each one, how their specific " +
-    'numbers relate to thresholds, and what the plan suggests discussing with their doctor.',
-  '**Explain the cards in their record**: the guidelines behind each, citing tags and DOIs.'],
-  ['report what their roadmap already says: what needs work and their plan, urgent and attention cards first and the ' +
-    'info cards in one sentence;',
-  "report what their record holds: their values as recorded, and the record's cards (attention cards first) and the " +
-    'info cards in one sentence;'],
-  ['Take every verdict from the user data block (the cards and `derivedValues`); never judge',
-    'The record gives no verdicts, so grade nothing; never judge'],
-  ['the roadmap needs height to work out the plan (BMI and waist-to-height ratio)',
-    'the record needs height to work out its numbers (BMI and waist-to-height ratio)'],
-  ['the plan has no ideal body weight, protein target, calculated eGFR (it needs sex, age and creatinine), HDL ' +
-    'verdict or sex-specific screening:',
-  'the record has no ideal body weight or protein target, and its screening rows that depend on sex are left out:'],
-  ['in `latestValues`, in `derivedValues.eGFR`, or a `measurementHistory` point', 'in `latestValues` or a `measurementHistory` point'],
-  ['When no card grades it, the roadmap could not grade it against its cutoff: say so plainly.',
-    'The record does not grade values: say it as printed, and leave its meaning to their doctor.'],
-  ['Say plainly that the plan is built for adults', 'Say plainly that the record is built for adults'],
-  ['a supplement the plan raises', 'a supplement the record raises'],
-];
-
-/** `prompt` with the record composition's words in place of each sentence above that it holds (US-77 AC16). */
-export function recordWording(prompt: string): string {
-  return RECORD_PROMPT_SWAPS.reduce((text, [full, record]) => text.split(full).join(record), prompt);
-}
-
-/**
- * Which plan the context carries. 'full': the full plan (computePlan's), for every chat but one. 'record': the
- * record plan (record-plan.ts) the iPhone app shows, for its chat turn alone (US-77): the same rows, the record's
- * shown numbers and its cards, with no grade, eGFR, non-HDL or full-plan card, and missingInputs only the fields
- * the record plan reads. The server picks it from its own attestation marker, never from the payload.
- */
-export type ChatComposition = 'full' | 'record';
+export type RecordComposer = typeof recordComposition;
 
 /** The gating fields the record plan reads: height for any plan, sex and birth year for its cards. */
 const RECORD_GATES: readonly string[] = ['sex', 'birthYear', 'heightCm'];
@@ -199,7 +168,7 @@ const RECORD_GATES: readonly string[] = ['sex', 'birthYear', 'heightCm'];
  * The JSON the model reads for a payload, or null when it holds nothing:
  * no plan and nothing saved (an empty form). See the header for what reaches it.
  */
-export function buildChatContextJson(payload: unknown, statedCreatinineDay?: string, composition: ChatComposition = 'full'): string | null {
+export function buildChatContextJson(payload: unknown, statedCreatinineDay?: string, compose?: RecordComposer): string | null {
   const raw = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
   // Sanitize per field first: one out-of-range number must cost its own field,
   // not collapse the whole context to "no data entered". The snapshot is read
@@ -258,8 +227,8 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   const planInputs = parsed.success ? {
     ...inputs, ...(pressure ? { pressureOrder: true as const } : {}), ...(creatinineDay ? { creatinineDay } : {}),
   } as SuggestionInputs : null;
-  const record = planInputs && composition === 'record' ? recordComposition(planInputs, unitSystem, screenings, new Date()) : null;
-  const results = planInputs && composition === 'full'
+  const record = planInputs && compose ? compose(planInputs, unitSystem, screenings, new Date()) : null;
+  const results = planInputs && !compose
     ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(medicationRowsOnRecord), planScreenings)
     : null;
   // An unlisted drug name must never reach the prompt, so it reads UNLISTED
@@ -337,7 +306,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
     // US-15 AC36: with no plan too, so the model asks for what the plan needs.
     // Not for a known minor with no plan: their plan is withheld whatever they add.
     ...(results || record || !knownMinor ? {
-      missingInputs: composition === 'record' ? missingPlanInputs(inputs).filter(f => RECORD_GATES.includes(f)) : missingPlanInputs(inputs),
+      missingInputs: compose ? missingPlanInputs(inputs).filter(f => RECORD_GATES.includes(f)) : missingPlanInputs(inputs),
     } : {}),
     // Field names only: the user HAS a value here, but it was out of range,
     // or was a blood pressure the wrong way up (US-02 AC8).

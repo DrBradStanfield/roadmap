@@ -8,7 +8,7 @@
  */
 import * as Sentry from '@sentry/react-router';
 import { loadBlogArticle, loadMatchedContent } from './matched-content';
-import { buildChatContextJson, recordWording, type ChatComposition } from '../../packages/health-core/src/chat-context';
+import { buildChatContextJson, type RecordComposer } from '../../packages/health-core/src/chat-context';
 import { toolOnlyAck } from '../../packages/health-core/src/chat-edits';
 import { chatToolsFor } from '../../packages/health-core/src/chat-tools';
 import { withRoadmapRound, type ChatTurnMessage, type RoadmapRoundCounts, type ToolResultFor } from '../../packages/health-core/src/run-roadmap';
@@ -85,8 +85,8 @@ export const EMPTY_CHAT_CONTEXT: ChatContext = Object.freeze({
  * BYOK chat builds the same JSON with the same function, which is also the
  * anti-injection boundary: see health-core chat-context.ts (US-15 AC11; its `composition`, US-77).
  */
-export function resolveChatContext(guestInputs: unknown, composition: ChatComposition = 'full'): ChatContext {
-  const userContextJson = guestInputs ? buildChatContextJson(guestInputs, undefined, composition) : null;
+export function resolveChatContext(guestInputs: unknown, compose?: RecordComposer): ChatContext {
+  const userContextJson = guestInputs ? buildChatContextJson(guestInputs, undefined, compose) : null;
   return userContextJson === null ? EMPTY_CHAT_CONTEXT : { userContextJson };
 }
 
@@ -115,7 +115,7 @@ interface SystemBlock {
 
 export function buildSystemBlocks(
   userContextJson: string,
-  opts?: { surfaceContext?: string; savedChat: string; orderSummary?: string; subscriptionBlock?: string | null; blogArticles?: string | null; record?: boolean },
+  opts?: { surfaceContext?: string; savedChat: string; orderSummary?: string; subscriptionBlock?: string | null; blogArticles?: string | null; wording?: (prompt: string) => string },
 ): SystemBlock[] {
   // Cached blocks first (shared across all users AND all surfaces — keep
   // byte-identical so the prompt cache is shared), then the per-surface posture
@@ -126,7 +126,7 @@ export function buildSystemBlocks(
   const blocks: SystemBlock[] = [
     {
       type: 'text',
-      text: opts?.record ? recordWording(docs.systemPrompt) : docs.systemPrompt, // the app's turn: the record's words (US-77 AC16)
+      text: opts?.wording ? opts.wording(docs.systemPrompt) : docs.systemPrompt, // the app's turn: the record's words (US-77 AC16)
       cache_control: PROMPT_CACHE,
     },
     {
@@ -315,7 +315,7 @@ export async function getChatCompletion(
   messages: ChatTurnMessage[],
   canApplyEdits: boolean,
   onEvent: ((event: ChatStreamEvent) => void) | undefined,
-  opts: { purpose: ChatPurpose; subscriptionTool?: boolean; guestInputs?: unknown; profileEdits?: boolean; app?: boolean; model?: string },
+  opts: { purpose: ChatPurpose; subscriptionTool?: boolean; guestInputs?: unknown; profileEdits?: boolean; app?: boolean; compose?: RecordComposer; model?: string },
 ): Promise<ChatCompletionResult> {
   requireChatDocs(); // backstop for blocks built without the docs (US-15 AC65)
   const profileEdits = opts?.profileEdits === true;
@@ -343,7 +343,7 @@ export async function getChatCompletion(
       ? await withRoadmapRound(messages, send, opts?.guestInputs, (counts) => {
         roadmapRun = { roadmapRun: counts };
         onEvent?.({ type: 'status', text: ROADMAP_STATUS });
-      }, subscriptionToolResult, app)
+      }, subscriptionToolResult, app, opts.compose)
       : null;
     const result = turn ? turn.final : await send({ messages });
     const { stopReason } = result;

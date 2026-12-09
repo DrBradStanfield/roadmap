@@ -60,6 +60,7 @@ import { ipBucket } from './ip-key.server';
 import { fakeDevice } from './app-attest.test-helpers';
 import { requestClientData } from './app-attest.server';
 import { MAX_TRACKED_KEYS, machineFiles } from './rate-limiter';
+import { recordComposition } from '../../packages/health-core/src/record-plan';
 
 const APP_ID = 'TEAM123456.com.drstanfield.healthroadmap';
 const device = fakeDevice(APP_ID);
@@ -639,7 +640,7 @@ describe('US-67 AC1: the app asks for the form tools with edits: 1', () => {
     expect(out.at(-1)).toMatchObject({ type: 'done', success: true, proposedEdits: [proposal] });
     const [, , canApplyEdits, , opts] = mocks.getChatCompletion.mock.calls[0];
     expect(canApplyEdits).toBe(true);
-    expect(opts).toEqual({ purpose: 'CHAT', subscriptionTool: false, guestInputs: chatBody.guestInputs, profileEdits: true, app: true });
+    expect(opts).toEqual({ purpose: 'CHAT', subscriptionTool: false, guestInputs: chatBody.guestInputs, profileEdits: true, app: true, compose: recordComposition }); // US-77 AC15: the record composition
     // D9: no guest session, no row, no audit, and no run_roadmap usage row (product_events).
     expect(mocks.guest).not.toHaveBeenCalled();
     expect(mocks.from).not.toHaveBeenCalled();

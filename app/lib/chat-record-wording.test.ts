@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { buildSystemBlocks } from './chat.server';
 import { requireChatDocs } from './chat-system-prompt.server';
 import { savedChatBlock, SAVED_CHAT_BY_RETENTION } from './chat-save-answers';
-import {
-  LIMIT_CHAT_RULE, MINOR_CHAT_RULE, NO_PLAN_CHAT_RULE, NO_SEX_CHAT_RULE, RECORD_PROMPT_SWAPS, recordWording,
-} from '../../packages/health-core/src/chat-context';
+import { LIMIT_CHAT_RULE, MINOR_CHAT_RULE, NO_PLAN_CHAT_RULE, NO_SEX_CHAT_RULE } from '../../packages/health-core/src/chat-context';
+import { RECORD_PROMPT_SWAPS, recordWording } from '../../packages/health-core/src/chat-record-wording';
 import { chatToolsFor } from '../../packages/health-core/src/chat-tools';
 import { roadmapResultText } from '../../packages/health-core/src/run-roadmap';
 import { APP_RUN_ROADMAP_TOOL, RUN_ROADMAP_TOOL } from '../../packages/health-core/src/run-roadmap-tool';
@@ -55,14 +54,14 @@ describe('US-77 AC16: the record wording, for the app turn alone', () => {
 
   it("the web turn's prompt is the file, byte for byte (same hash); the app's differs only in the first block", () => {
     const web = buildSystemBlocks('{}', { surfaceContext: 'DOCTOR', savedChat });
-    const app = buildSystemBlocks('{}', { surfaceContext: 'DOCTOR', savedChat, record: true });
+    const app = buildSystemBlocks('{}', { surfaceContext: 'DOCTOR', savedChat, wording: recordWording });
     expect(sha(web[0].text)).toBe(sha(requireChatDocs().systemPrompt));
     // The file's own sentences, untouched on the web turn.
     for (const [full] of RECORD_PROMPT_SWAPS) expect(web[0].text).toContain(full);
     expect(app[0].text).toBe(recordWording(web[0].text));
     expect(app[0].cache_control).toEqual(web[0].cache_control);
     expect(app.slice(1)).toEqual(web.slice(1));
-    // Discord and YouTube pass no `record`: the file's words (platform-chat.server.ts, youtube-bot-pipeline.server.ts).
+    // Discord and YouTube pass no `wording`: the file's words (platform-chat.server.ts, youtube-bot-pipeline.server.ts).
     expect(buildSystemBlocks('{}', { savedChat })[0].text).toBe(web[0].text);
   });
 

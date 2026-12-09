@@ -45,6 +45,8 @@ vi.mock('../lib/chat-classifier.server', () => ({
 }));
 
 import { action } from './api.chat';
+import { recordComposition } from '../../packages/health-core/src/record-plan';
+import { recordWording } from '../../packages/health-core/src/chat-record-wording';
 
 const logs: unknown[][] = [];
 beforeEach(() => {
@@ -69,7 +71,7 @@ async function post(body: Record<string, unknown>, opts: { context?: Record<symb
 const APP = { [Symbol.for('roadmap.us52.app-attested')]: true };
 /** The composition the route asked for, and the ids of the cards the model was given. */
 const composed = () => {
-  const [, composition] = mocks.resolve.mock.calls[0] as [unknown, string];
+  const [, composition] = mocks.resolve.mock.calls[0] as [unknown, unknown];
   const json = JSON.parse((mocks.resolve.mock.results[0].value as { userContextJson: string }).userContextJson);
   return { composition, ids: (json.currentSuggestions as Array<{ id: string }>).map((s) => s.id), derived: Object.keys(json.derivedValues) };
 };
@@ -78,18 +80,19 @@ describe('US-77 AC15: the composition comes from the attestation marker alone', 
   it("the app's attested turn reads the record plan", async () => {
     expect((await post({}, { context: APP })).status).toBe(200);
     const { composition, derived } = composed();
-    expect(composition).toBe('record');
+    expect(composition).toBe(recordComposition);
     expect(derived).not.toContain('bmiCategory');
     expect(derived).not.toContain('nonHdlCholesterol');
     // US-77 AC16: and the record's words.
-    expect((mocks.blocks.mock.calls[0] as unknown[])[1]).toMatchObject({ record: true });
+    expect((mocks.blocks.mock.calls[0] as unknown[])[1]).toMatchObject({ wording: recordWording });
   });
 
   it("the attested turn with edits: 1 gets the app's tools and run_roadmap words (opts.app); without it, no tools", async () => {
     await post({ edits: 1 }, { context: APP });
-    const [, , edits, , opts] = mocks.complete.mock.calls[0] as unknown as [unknown, unknown, boolean, unknown, { app?: boolean }];
+    const [, , edits, , opts] = mocks.complete.mock.calls[0] as unknown as [unknown, unknown, boolean, unknown, { app?: boolean; compose?: unknown }];
     expect(edits).toBe(true);
     expect(opts.app).toBe(true);
+    expect(opts.compose).toBe(recordComposition);
     mocks.complete.mockClear();
     await post({}, { context: APP });
     const [, , noEdits, , bare] = mocks.complete.mock.calls[0] as unknown as [unknown, unknown, boolean, unknown, { app?: boolean; subscriptionTool?: boolean }];
@@ -100,7 +103,7 @@ describe('US-77 AC15: the composition comes from the attestation marker alone', 
 
   it("the widget's turn reads the full plan", async () => {
     expect((await post({ localFirst: true, sessionToken: 'tok' })).status).toBe(200);
-    expect(composed().composition).toBe('full');
+    expect(composed().composition).toBeUndefined();
     expect(composed().derived).toContain('bmiCategory');
   });
 
@@ -114,11 +117,12 @@ describe('US-77 AC15: the composition comes from the attestation marker alone', 
   ];
   it.each(SPOOFS)('a web request carrying %s still reads the full plan', async (_label, body, headers) => {
     expect((await post({ localFirst: true, sessionToken: 'tok', ...body }, { headers })).status).toBe(200);
-    expect(composed().composition).toBe('full');
+    expect(composed().composition).toBeUndefined();
     const opts = (mocks.complete.mock.calls[0] as unknown[])[4] as { app?: boolean };
     expect(opts.app).toBeUndefined();
+    expect((opts as { compose?: unknown }).compose).toBeUndefined();
     // US-77 AC16: the prompt's own words.
-    expect(((mocks.blocks.mock.calls[0] as unknown[])[1] as { record?: boolean }).record).toBeUndefined();
+    expect(((mocks.blocks.mock.calls[0] as unknown[])[1] as { wording?: unknown }).wording).toBeUndefined();
   });
 
   it('no health value reaches a log line or Sentry on either turn', async () => {
