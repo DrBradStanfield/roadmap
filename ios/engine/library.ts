@@ -7,7 +7,7 @@ import { ABOUT_PAGE_FOR_METRIC, LIBRARY_GROUPS, LIBRARY_PAGES, libraryPage, type
 export interface LibraryIndex {
   groups: Array<{
     title: LibraryGroup;
-    pages: Array<{ id: LibraryPageId; title: string; summary: string; draft: boolean }>;
+    pages: Array<{ id: LibraryPageId; title: string; summary: string }>;
   }>;
 }
 
@@ -17,7 +17,7 @@ export function libraryIndex(): LibraryIndex {
     groups: LIBRARY_GROUPS.map((title) => ({
       title,
       pages: LIBRARY_PAGES.filter((page) => page.group === title)
-        .map(({ id, title: pageTitle, summary, draft }) => ({ id, title: pageTitle, summary, draft })),
+        .map(({ id, title: pageTitle, summary }) => ({ id, title: pageTitle, summary })),
     })),
   };
 }

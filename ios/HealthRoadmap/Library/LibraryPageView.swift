@@ -3,7 +3,7 @@ import SwiftUI
 /// One library page for reading (US-77): its group, title and summary, then each section with its heading
 /// and blocks (paragraphs, bullets, numbered steps, Dr Brad's view, a note), then its sources as links. The
 /// text is the data's, drawn as given. A comfortable measure on wide screens, Dynamic Type throughout, a
-/// heading trait on every heading for VoiceOver. A draft page carries a small "Draft for review" tag.
+/// heading trait on every heading for VoiceOver.
 struct LibraryPageView: View {
     let engine: HealthEngine
     let id: String
@@ -67,20 +67,9 @@ struct LibraryReader: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // The group and the draft tag side by side while both fit on one line each; else stacked, so
-            // neither wraps mid-word at large text sizes ("me-/tabolism", seen 2026-12-09).
-            let group = LibraryGroupStyle(page.group).title
+            LibraryGroupStyle(page.group).title
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
-            let tag = page.draft ? StatusCapsule(label: "Draft for review", tone: nil) : nil
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 8) {
-                    group.fixedSize()
-                    Spacer(minLength: 8)
-                    tag.fixedSize()
-                }
-                VStack(alignment: .leading, spacing: 8) { group; tag }
-            }
             Text(page.title)
                 .font(.largeTitle.weight(.bold))
                 .accessibilityAddTraits(.isHeader)

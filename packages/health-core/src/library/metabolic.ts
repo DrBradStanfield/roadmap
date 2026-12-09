@@ -10,7 +10,6 @@ export const BLOOD_PRESSURE_PAGE: LibraryPage = {
   title: 'Blood pressure',
   summary: 'What the two numbers mean, how to measure at home, the ranges guidelines use, and what lowers blood pressure.',
   group: 'Heart and metabolism',
-  draft: true,
   sections: [
     { heading: 'What it is', blocks: [
       p('Blood pressure is written as two numbers in mmHg: systolic, the pressure as the heart beats, over diastolic, the pressure between beats.'),
@@ -79,7 +78,6 @@ export const BLOOD_SUGAR_PAGE: LibraryPage = {
   title: 'Blood sugar and HbA1c',
   summary: 'What HbA1c shows, the prediabetes and diabetes ranges, and how lifestyle and medicines lower blood sugar.',
   group: 'Heart and metabolism',
-  draft: true,
   sections: [
     { heading: 'What it is', blocks: [
       p('HbA1c (glycated haemoglobin) reflects average blood sugar over the past 2 to 3 months. The plan uses HbA1c rather than fasting glucose because it shows long-term control instead of a single snapshot, so it varies less from day to day.'),
@@ -120,7 +118,6 @@ export const KIDNEY_PAGE: LibraryPage = {
   title: 'Kidney function',
   summary: 'What eGFR and creatinine measure, how the plan labels them, and why protein advice changes as kidney function falls.',
   group: 'Heart and metabolism',
-  draft: true,
   sections: [
     { heading: 'What it is', blocks: [
       p('The kidneys filter waste from the blood, balance salt, potassium and water, and help control blood pressure. Labs estimate the filtering rate (eGFR) from blood creatinine, a waste product of muscle, using an equation that includes age and sex.'),

@@ -378,13 +378,13 @@ export const DOORS = {
     kind: 'sync',
     envelope: true,
     args: [],
-    returns: "{groups: [{title, pages: [{id, title, summary, draft}]}]} JSON: the reference library's index in its fixed order, the same for every reader (US-77); takes no record",
+    returns: "{groups: [{title, pages: [{id, title, summary}]}]} JSON: the reference library's index in its fixed order, the same for every reader (US-77); takes no record",
   },
   libraryPageJson: {
     kind: 'sync',
     envelope: true,
     args: [['id', text]],
-    returns: "LibraryPage JSON {id, title, summary, group, draft, sections: [{heading, blocks}], sources: [{label, url}]}, or null for an id the library does not hold; blocks are paragraph {text}, bullets {items}, steps {items}, view {label, paragraphs} or note {text} (US-77); takes no record",
+    returns: "LibraryPage JSON {id, title, summary, group, sections: [{heading, blocks}], sources: [{label, url}]}, or null for an id the library does not hold; blocks are paragraph {text}, bullets {items}, steps {items}, view {label, paragraphs} or note {text} (US-77); takes no record",
   },
   aboutPageFor: {
     kind: 'sync',

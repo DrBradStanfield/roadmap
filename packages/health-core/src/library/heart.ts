@@ -10,7 +10,6 @@ export const CHOLESTEROL_PAGE: LibraryPage = {
   title: 'Cholesterol and ApoB',
   summary: 'What LDL, non-HDL cholesterol and ApoB measure, the targets the plan uses, and the usual order of cholesterol medicines.',
   group: 'Heart and metabolism',
-  draft: true,
   sections: [
     { heading: 'What it is', blocks: [
       p('Cholesterol is a fat the body needs for cell walls and hormones, and every cell can make its own. In the blood it travels inside particles called lipoproteins.'),
@@ -73,7 +72,6 @@ export const LPA_PAGE: LibraryPage = {
   title: 'Lp(a)',
   summary: 'A mostly inherited cholesterol particle: why one test is usually enough, and what can be done when it is high.',
   group: 'Heart and metabolism',
-  draft: true,
   sections: [
     { heading: 'What it is', blocks: [
       p('Lipoprotein(a), or Lp(a), is a particle like LDL. It carries one ApoB protein, so it can lodge in the artery wall and add to plaque.'),

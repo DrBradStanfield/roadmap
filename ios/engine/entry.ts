@@ -412,7 +412,7 @@ function originalGone(error: unknown): boolean {
 }
 // The reference library (library.ts, US-77): static pages, the same for every reader; no door takes a record.
 
-/** The library's groups and each page's title, summary and draft flag, in its fixed order, as JSON. */
+/** The library's groups and each page's title and summary, in its fixed order, as JSON. */
 export function libraryIndexJson(): string {
   checkArgs('libraryIndexJson', arguments);
   return JSON.stringify(libraryIndex());
