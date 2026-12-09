@@ -50,7 +50,10 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planShown: { if !planShowing { planShowing = true } }).firmTopEdge() }
+            NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planShown: {
+                // US-77's usage signal, once a session: the first plan card on screen.
+                if !planShowing { planShowing = true; analytics.event(.recordPlanShown) }
+            }).firmTopEdge() }
                 .tabItem { Label("My health", systemImage: "heart.text.square") }
                 .tag(Tab.health)
             // ChatView keeps its own navigation stack and title.
