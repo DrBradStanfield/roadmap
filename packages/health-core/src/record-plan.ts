@@ -19,7 +19,7 @@ import {
   RECORD_ALCOHOL_EVIDENCE, RECORD_LOW_SALT_EVIDENCE, RECORD_SLEEP_FITNESS_EVIDENCE, fiberCard, measurementPrompts, recordAlcoholCards, recordFitnessCards, recordLipidDietCard, recordLowSaltCard, recordPotassiumCards, recordProteinCards, recordSleepCards,
 } from './suggestions-lifestyle-always';
 import { buildSupplementSuggestions } from './suggestions-supplements';
-import type { HealthResults, Suggestion } from './types';
+import type { HealthResults, ScreeningInputs, Suggestion, SuggestionInputs } from './types';
 import type { MetricType, UnitSystem } from './units';
 import { validateHealthInputs } from './validation';
 
@@ -60,7 +60,30 @@ export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverr
   const validation = validateHealthInputs(derived.inputs, now);
   const inputs = planInputsFrom(derived.inputs, validation);
   if (!inputs) return null;
-  const us = (metric: MetricType): UnitSystem => unitOverrides?.[metric] ?? derived.unitSystem;
+  const { measures, suggestions } = recordComposition(inputs, derived.unitSystem, derived.screenings, now, unitOverrides);
+  return {
+    generatedAt: now.toISOString(),
+    today: localDay(now),
+    unitSystem: derived.unitSystem,
+    currentRows: derived.currentRows,
+    labs: derivePlanLabs(file),
+    excluded: excludedFields(validation),
+    ...(inputs.pressureOrder ? { pressureOrder: true } : {}),
+    measures,
+    suggestions,
+    screeningViews: RECORD_SCREENING_VIEWS,
+  };
+}
+
+/**
+ * The record plan's shown numbers and cards for inputs already derived and validated (planInputsFrom): the part
+ * of computeRecordPlan the iPhone app's chat turn also reads, from the payload it sends (chat-context.ts).
+ */
+export function recordComposition(
+  inputs: SuggestionInputs, unitSystem: UnitSystem, screenings: ScreeningInputs, now: Date,
+  unitOverrides?: Partial<Record<MetricType, UnitSystem>>,
+): { measures: RecordMeasures; suggestions: Suggestion[] } {
+  const us = (metric: MetricType): UnitSystem => unitOverrides?.[metric] ?? unitSystem;
   const measures = planMeasures(inputs, now);
   // A known age under 18 gets the one adults-only card, as in the full plan (US-07 AC6).
   const cards: Suggestion[] = measures.knownMinor ? [adultsOnlyCard()] : [
@@ -74,26 +97,18 @@ export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverr
     recordLipidDietCard(),
     ...recordAlcoholCards(inputs.alcohol),
     ...recordFitnessCards(),
-    ...recordSleepCards(derived.unitSystem),
+    ...recordSleepCards(unitSystem),
     // Screening cards stand here, in the full plan's order: by the named authority's rule (record-screening.ts).
-    ...recordScreeningCards(inputs, inputs.sex, derived.screenings, now),
-    ...buildSupplementSuggestions({ unitSystem: derived.unitSystem }),
+    ...recordScreeningCards(inputs, inputs.sex, screenings, now),
+    ...buildSupplementSuggestions({ unitSystem }),
   ];
   // The eGFR the protein step and the potassium gate read is never shown.
   const { eGFR: _eGFR, eGFRFromLab: _fromLab, idealBodyWeight, proteinTarget, ...shown } = measures;
   // planMeasures sets both or neither.
   const adult = measures.knownMinor || idealBodyWeight === undefined ? {} : { idealBodyWeight, proteinTarget };
   return {
-    generatedAt: now.toISOString(),
-    today: localDay(now),
-    unitSystem: derived.unitSystem,
-    currentRows: derived.currentRows,
-    labs: derivePlanLabs(file),
-    excluded: excludedFields(validation),
-    ...(inputs.pressureOrder ? { pressureOrder: true } : {}),
     measures: { heightCm: inputs.heightCm, ...adult, ...shown },
     // A screening card carries its authority's reason; it has no entry in RECORD_EVIDENCE, so attachEvidence keeps it.
     suggestions: attachEvidence(cards, RECORD_EVIDENCE),
-    screeningViews: RECORD_SCREENING_VIEWS,
   };
 }

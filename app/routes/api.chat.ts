@@ -233,7 +233,8 @@ async function chatAction(request: Request, app: boolean) {
         ? getCachedSubscriptions(request, auth.customerId)
         : Promise.resolve(null);
       const classifierPromise = classifyTurn(message, history, 'CHAT');
-      const context = resolveChatContext(body.guestInputs);
+      // US-77: the app's turn reads the record plan the phone shows; `app` is the attestation marker's, never the body's.
+      const context = resolveChatContext(body.guestInputs, app ? 'record' : 'full');
       const [orderSummary, classified, subscriptions] = await Promise.all([ordersPromise, classifierPromise, subscriptionsPromise]);
       const { turn: routerInput, classifier: classifierResult } = classified;
 

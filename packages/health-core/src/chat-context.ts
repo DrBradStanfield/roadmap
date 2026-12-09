@@ -87,6 +87,7 @@ import {
 } from './measurement-history';
 import { calculateAge, calculateHealthResults, knownMinorOf, missingPlanInputs } from './calculations';
 import { fields, screeningRows } from './chat-payload';
+import { recordComposition } from './record-plan';
 import { comparatorOf, egfrAsPrinted, isComparator, isLimitField, limitOf, limitSIText, withoutLimit, withRowValue, type Comparator, type LimitField } from './lab-limits';
 
 /** What a client sends as the chat's context. A row carries only the fields
@@ -152,10 +153,21 @@ export const LIMIT_CHAT_RULE =
   'grade it yourself. When no card grades it, the roadmap could not grade it against its cutoff: say so plainly.';
 
 /**
+ * Which plan the context carries. 'full': the full plan (computePlan's), for every chat but one. 'record': the
+ * record plan (record-plan.ts) the iPhone app shows, for its chat turn alone (US-77): the same rows, the record's
+ * shown numbers and its cards, with no grade, eGFR, non-HDL or full-plan card, and missingInputs only the fields
+ * the record plan reads. The server picks it from its own attestation marker, never from the payload.
+ */
+export type ChatComposition = 'full' | 'record';
+
+/** The gating fields the record plan reads: height for any plan, sex and birth year for its cards. */
+const RECORD_GATES: readonly string[] = ['sex', 'birthYear', 'heightCm'];
+
+/**
  * The JSON the model reads for a payload, or null when it holds nothing:
  * no plan and nothing saved (an empty form). See the header for what reaches it.
  */
-export function buildChatContextJson(payload: unknown, statedCreatinineDay?: string): string | null {
+export function buildChatContextJson(payload: unknown, statedCreatinineDay?: string, composition: ChatComposition = 'full'): string | null {
   const raw = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
   // Sanitize per field first: one out-of-range number must cost its own field,
   // not collapse the whole context to "no data entered". The snapshot is read
@@ -214,7 +226,8 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   const planInputs = parsed.success ? {
     ...inputs, ...(pressure ? { pressureOrder: true as const } : {}), ...(creatinineDay ? { creatinineDay } : {}),
   } as SuggestionInputs : null;
-  const results = planInputs
+  const record = planInputs && composition === 'record' ? recordComposition(planInputs, unitSystem, screenings, new Date()) : null;
+  const results = planInputs && composition === 'full'
     ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(medicationRowsOnRecord), planScreenings)
     : null;
   // An unlisted drug name must never reach the prompt, so it reads UNLISTED
@@ -230,8 +243,8 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   }
   // US-15 AC31: each card's description, from the plan over the medications
   // above, so no unlisted name or out-of-range dose reaches the prompt.
-  const descriptions = new Map(planInputs
-    ? calculateHealthResults(planInputs, unitSystem, medications, planScreenings).suggestions.map(s => [s.id, s.description])
+  const descriptions = new Map(results && planInputs
+    ?calculateHealthResults(planInputs, unitSystem, medications, planScreenings).suggestions.map(s => [s.id, s.description])
     : []);
   // As plan.ts: a known minor's raw numbers stay; the adult readings go (US-07 AC6).
   const adult = results?.knownMinor ? undefined : results;
@@ -251,7 +264,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   // snapshot lacks, and is sent beside it.
   const hasHistory = Object.keys(measurementHistory).length > 0;
   // US-15 AC36: no plan and nothing saved is the empty form, which the callers send as '{}'.
-  if (!results && !knownMinor && !hasHistory && excludedFields.length === 0
+  if (!results && !record && !knownMinor && !hasHistory && excludedFields.length === 0
     && [inputs, medications, screenings].every(o => Object.values(o).every(v => v === undefined))) return null;
   // A field the plan left out (out of range, or a pressure the wrong way up)
   // gets no older value either: the plan reads as if none was entered (US-03 AC7).
@@ -264,7 +277,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   return JSON.stringify({
     // US-07 AC6: the plan's adults-only gate applies, so every surface's model knows.
     profile: {
-      sex: inputs.sex, age: results ? results.age : knownMinor ? undefined : ageOf(inputs), heightCm: inputs.heightCm, unitSystem,
+      sex: inputs.sex, age: results ? results.age : record ? record.measures.age : knownMinor ? undefined : ageOf(inputs), heightCm: inputs.heightCm, unitSystem,
       ...(knownMinor ? { knownMinor: true } : {}),
       ...(inputs.alcohol ? { alcohol: inputs.alcohol === 'none' ? 'does not drink' : 'drinks' } : {}),
     },
@@ -280,10 +293,20 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
         nonHdlCholesterol: results.nonHdlCholesterol,
         eGFR: egfrAsPrinted(inputs, adult),
       },
+    } : record ? {
+      // The record plan's shown numbers only (US-77): no grade, eGFR or non-HDL.
+      derivedValues: {
+        bmi: record.measures.bmi,
+        waistToHeightRatio: record.measures.waistToHeightRatio,
+        idealBodyWeight: record.measures.idealBodyWeight,
+        proteinTarget: record.measures.proteinTarget,
+      },
     } : {}),
     // US-15 AC36: with no plan too, so the model asks for what the plan needs.
     // Not for a known minor with no plan: their plan is withheld whatever they add.
-    ...(results || !knownMinor ? { missingInputs: missingPlanInputs(inputs) } : {}),
+    ...(results || record || !knownMinor ? {
+      missingInputs: composition === 'record' ? missingPlanInputs(inputs).filter(f => RECORD_GATES.includes(f)) : missingPlanInputs(inputs),
+    } : {}),
     // Field names only: the user HAS a value here, but it was out of range,
     // or was a blood pressure the wrong way up (US-02 AC8).
     // Without it the model reads the gap as "never entered".
@@ -300,6 +323,8 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
         title: s.title,
         description: descriptions.get(s.id),
       })),
+    } : record ? {
+      currentSuggestions: record.suggestions.map(s => ({ id: s.id, category: s.category, priority: s.priority, title: s.title, description: s.description })),
     } : {}),
   }, null, 2);
 }

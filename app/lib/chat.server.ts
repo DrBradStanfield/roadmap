@@ -8,7 +8,7 @@
  */
 import * as Sentry from '@sentry/react-router';
 import { loadBlogArticle, loadMatchedContent } from './matched-content';
-import { buildChatContextJson } from '../../packages/health-core/src/chat-context';
+import { buildChatContextJson, type ChatComposition } from '../../packages/health-core/src/chat-context';
 import { toolOnlyAck } from '../../packages/health-core/src/chat-edits';
 import { chatToolsFor } from '../../packages/health-core/src/chat-tools';
 import { withRoadmapRound, type ChatTurnMessage, type RoadmapRoundCounts, type ToolResultFor } from '../../packages/health-core/src/run-roadmap';
@@ -83,10 +83,10 @@ export const EMPTY_CHAT_CONTEXT: ChatContext = Object.freeze({
  * model, with no plan (US-15 AC36). (Regression: Sentry 7563968375 — the signed-in
  * path used to read the purged tables and 500 on every message.) The Pages
  * BYOK chat builds the same JSON with the same function, which is also the
- * anti-injection boundary: see health-core chat-context.ts (US-15 AC11).
+ * anti-injection boundary: see health-core chat-context.ts (US-15 AC11; its `composition`, US-77).
  */
-export function resolveChatContext(guestInputs: unknown): ChatContext {
-  const userContextJson = guestInputs ? buildChatContextJson(guestInputs) : null;
+export function resolveChatContext(guestInputs: unknown, composition: ChatComposition = 'full'): ChatContext {
+  const userContextJson = guestInputs ? buildChatContextJson(guestInputs, undefined, composition) : null;
   return userContextJson === null ? EMPTY_CHAT_CONTEXT : { userContextJson };
 }
 

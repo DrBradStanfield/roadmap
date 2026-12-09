@@ -25,7 +25,7 @@ import { ISO_DATE, isDraftPoint } from './measurement-history';
 import { latestDayOnEarth } from './merge';
 import { resolveRecordedAt } from './record-edits';
 import { isKnownMinorOnDay, knownMinorOf } from './calculations';
-import { buildChatContextJson, creatinineDayOf } from './chat-context';
+import { buildChatContextJson, creatinineDayOf, type ChatComposition } from './chat-context';
 import { withoutLimit, type InputLimits } from './lab-limits';
 import {
   EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL, medicationAnswerMisfit, parseProposedEdit, parseProposedEdits,
@@ -120,8 +120,10 @@ function savedLatestDay(history: Record<string, unknown>, metric: string, today:
  * A stated age sets the birth year from `now`, in January, so the plan's age
  * is the stated one and the minor gate is exactly under 18. A stated birth
  * year (when no usable age is given) is used as stated, without a month.
+ * `composition` 'record' (the iPhone app's turn, US-77) answers with the record plan's context; the checks below
+ * still read the full plan's, which holds the eGFR they weigh.
  */
-export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Date()): RoadmapRun {
+export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Date(), composition: ChatComposition = 'full'): RoadmapRun {
   const base = obj(guestInputs);
   const input = obj(rawInput);
   const history = obj(base.measurementHistory);
@@ -286,14 +288,16 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
   const lostEgfr = plan.derivedValues?.eGFR === undefined && !plan.profile?.knownMinor && !statedAtMinor
     && (items.some(raw => obj(raw).field === 'creatinine')
       || JSON.parse(buildChatContextJson(base) ?? '{}').derivedValues?.eGFR !== undefined);
-  if (!lostEgfr) return { contextJson, applied, rejected };
-  plan.currentSuggestions = plan.currentSuggestions?.filter((s: { id?: string }) => s.id !== 'protein-target');
+  const record = composition === 'record' ? buildChatContextJson(payload, stated.get('creatinine')?.date, 'record') : null;
+  if (!lostEgfr) return { contextJson: record ?? contextJson, applied, rejected };
+  const shown = record ? JSON.parse(record) : plan;
+  shown.currentSuggestions = shown.currentSuggestions?.filter((s: { id?: string }) => s.id !== 'protein-target');
   // A creatinine the run used with no age to read it by: the gap is the age, not a refused value.
   if (plan.latestValues?.creatinine !== undefined && plan.profile?.age === undefined) reject('age', REASONS.proteinAge);
   // US-07 AC8: so is one with no sex to read it by.
   else if (plan.latestValues?.creatinine !== undefined && plan.profile?.sex === undefined) reject('sex', REASONS.egfrSex);
   else reject('creatinine', REASONS.protein);
-  return { contextJson: JSON.stringify(plan), applied, rejected };
+  return { contextJson: JSON.stringify(shown), applied, rejected };
 }
 
 const NOT_SAVED = 'The stated values are used for this answer only; nothing was saved.';
@@ -382,7 +386,7 @@ function mergedRunInput(inputs: unknown[]): Record<string, unknown> {
  * the reply holds, the plan runs once, on all their values under one cap, and
  * answers the first; the others get a fixed stub. A suspect value gets
  * UNIT_SUSPECT, a misfit medication answer the ask. Any other tool gets `otherResult`'s text when it gives one,
- * else the form tools' stub.
+ * else the form tools' stub. `app` (the iPhone app's turn) also answers with the record plan (US-77).
  */
 export function roadmapToolResults(
   blocks: ChatContentBlock[],
@@ -393,7 +397,7 @@ export function roadmapToolResults(
   const uses = blocks.filter(b => b.type === 'tool_use');
   const runs = uses.filter(b => b.name === RUN_ROADMAP_TOOL.name);
   if (runs.length === 0 && !uses.some(b => askFirst(b) !== null)) return null;
-  const run = runs.length > 0 ? runRoadmap(guestInputs, mergedRunInput(runs.map(b => b.input))) : null;
+  const run = runs.length > 0 ? runRoadmap(guestInputs, mergedRunInput(runs.map(b => b.input)), new Date(), app ? 'record' : 'full') : null;
   const results = uses.map((b): ToolResultBlock => ({
     type: 'tool_result',
     tool_use_id: b.id,
@@ -412,7 +416,7 @@ export function roadmapToolResults(
  * reply is the answer. A failed second call throws, as a failed first one does;
  * `onRound` has a run_roadmap round's counts before that call, so a caller keeps them.
  * `otherResult` answers a tool only the transport knows (roadmapToolResults).
- * `app`: the iPhone app's stub words (US-67 AC3). `refused`: the medication
+ * `app`: the iPhone app's stub words (US-67 AC3) and its record plan (US-77). `refused`: the medication
  * answers the round asked about rather than saved (US-16 AC3), for toolOnlyAck.
  */
 export async function withRoadmapRound<R extends { contentBlocks: ChatContentBlock[] }>(
