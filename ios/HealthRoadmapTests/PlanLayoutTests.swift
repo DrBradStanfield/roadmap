@@ -89,7 +89,7 @@ final class PlanLayoutTests: XCTestCase {
         XCTAssertEqual(EducationNote.text, "For education only, not medical advice. Talk to your doctor before you change anything about your health or medicines.")
     }
 
-    /// US-52 AC6h (App Review 1.4.1): the chat consent's first paragraph, in one place. Shown on screen:
+    /// US-52 AC6h: the chat consent's first paragraph, in one place. Shown on screen:
     /// ReviewPlacementUITests. My health's line under its title is gone (Brad 2026-12-09).
     func testTheDoctorLinesAreTheDecidedSentences_US73_AC13_US52_AC6h() {
         XCTAssertEqual(EducationNote.chatConsent, "This app is educational and is not medical advice. Always discuss your health with your doctor.")

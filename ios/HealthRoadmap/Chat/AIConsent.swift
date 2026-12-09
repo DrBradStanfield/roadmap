@@ -27,7 +27,7 @@ struct AIConsentView: View {
                 Text(consent == .chat ? "Before you chat" : "Before you upload")
                     .font(.title2.bold())
                 if consent == .chat {
-                    // Brad's approved words (2026-12-10), asked again under consent.chat.v2. App Review 1.4.1 (US-52 AC6h).
+                    // Brad's approved words (2026-12-10), asked again under consent.chat.v2 (US-52 AC6h).
                     Text(EducationNote.chatConsent)
                     Text(Self.chatSharing)
                 } else {
