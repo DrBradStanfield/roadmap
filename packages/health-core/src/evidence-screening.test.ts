@@ -40,8 +40,8 @@ describe('screening evidence split (US-07 AC1)', () => {
     ]);
   });
 
-  it('evidence.ts itself declares no screening- key', () => {
-    const source = readFileSync(new URL('./evidence.ts', import.meta.url), 'utf8');
+  it('evidence.ts and its family files declare no screening- key', () => {
+    const source = ['', '-general', '-flags', '-medicines'].map((f) => readFileSync(new URL(`./evidence${f}.ts`, import.meta.url), 'utf8')).join('');
     expect(source).not.toMatch(/['"]screening-/);
   });
 });

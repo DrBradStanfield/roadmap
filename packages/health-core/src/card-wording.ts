@@ -8,6 +8,7 @@
 import type { LipidStep } from './medication-cascades';
 import { BMI_THRESHOLDS } from './bmi-thresholds';
 import { bpTargetFor } from './units';
+export { MULTIVITAMIN_VIEW, MULTIVITAMIN_VIEW_US, RETINOID_TEXT, proteinText } from './card-wording-general';
 
 // ---------------------------------------------------------------- Lipids (L1, L10, L11)
 
@@ -123,16 +124,6 @@ export const metforminText = (reasons: string[]) => reasons.includes(HBA1C_DIABE
     ? 'Guidelines consider Metformin for some people with prediabetes to help prevent type 2 diabetes, and it is also a standard diabetes medicine. Consider discussing Metformin with your doctor.'
     : 'Metformin is a diabetes medicine. For weight alone, including it here is Dr Brad\'s view. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.';
 
-// ---------------------------------------------------------------- Protein (P1 to P3)
-
-/** The protein card: `kidney` is 'reduced' for an exact eGFR of 45 to 59 (a limit cannot
- *  pick that band), 'low' below 45, where the target drops to 1.0 g per kg. */
-export function proteinText(kidney: 'standard' | 'reduced' | 'low', grams: number, weight: string): string {
-  if (kidney === 'standard') return `Dr Brad suggests ${grams}g of protein a day, based on your ideal body weight of ${weight}, to support muscle.`;
-  const target = kidney === 'low' ? 'Dr Brad lowers his target to' : 'Dr Brad\'s plan suggests';
-  return `If you have chronic kidney disease, kidney guidelines suggest less protein. ${target} ${grams}g a day here, based on your ideal weight of ${weight}. Ask your doctor what amount is safe for your kidneys.`;
-}
-
 // ---------------------------------------------------------------- Blood pressure (B1)
 
 /** B1: the stage 1 card's goal sentence. */
@@ -140,19 +131,9 @@ export const bpStage1Goal = (age: number | undefined) => age === undefined
   ? 'Dr Brad aims for below 120/80 under 65 and below 130/80 from 65. Add your birth year to see yours.'
   : `Dr Brad aims for below ${bpTargetFor(age)}/80. Ask your doctor what blood pressure goal is right for you.`;
 
-// ---------------------------------------------------------------- Multivitamin (K4)
-
-export const MULTIVITAMIN_VIEW = 'Guidelines do not recommend a daily multivitamin for everyone. Taking one is Dr Brad\'s view.';
-/** The US product card names neither Dr Brad nor a disease (US-61). */
-export const MULTIVITAMIN_VIEW_US = 'This suggestion is not from a guideline.';
-
 // ---------------------------------------------------------------- Weight medicines (W3, W4)
 
 /** W4: the GLP-1 increase card. */
 export const GLP1_INCREASE_TEXT = 'Consider discussing a higher dose of your GLP-1 medicine with your doctor, including its pros and cons.';
 /** W3: the switch card (SURMOUNT-5 tested Tirzepatide against Semaglutide only). */
 export const GLP1_SWITCH_TEXT = 'In a head-to-head trial, people lost more weight on Tirzepatide than on Semaglutide. Consider discussing switching to Tirzepatide with your doctor.';
-
-// ---------------------------------------------------------------- Skin (K1)
-
-export const RETINOID_TEXT = 'Consider discussing a topical retinoid, such as Adapalene or Tretinoin, with your doctor or pharmacist. Retinoids are well studied for skin texture and collagen, and are used at night with daily sunscreen. They must not be used during pregnancy. Tretinoin needs a prescription.';
