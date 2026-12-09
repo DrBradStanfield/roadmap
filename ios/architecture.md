@@ -2353,6 +2353,31 @@ records) open "This app …" instead (Brad 2026-11-23); the rest of each sentenc
 app" (Brad 2026-11-23). Pinned by
 `ios/engine/home-screen-name.test.ts`.
 
+### D18 · The record build: the record plan on the phone (Brad, 2026-12-10, US-77)
+
+- **What:** the engine's screen and plan doors run health-core's `computeRecordPlan`, not the full plan. My health
+  shows the record plainly (no grade, status, target or colour chosen by a result), plain-number tiles with their own
+  "what it is" lines, the always-shown lifestyle cards, screening by a named authority with Dr Brad's view as fixed
+  notes, and past screening tests. The web, the command line, the connector and the chat keep the full plan.
+- **Why:** one record, shown plainly, with general information beside it; the full plan's grading and medicine
+  cascades stay where a doctor-facing view belongs. Rules as built: `health_roadmap_algorithm.md` section 14.
+- **Named parts:** `ios/engine/engine-inputs.mjs` lists every health-core file the bundle may read;
+  `record-bundle-guard.test.ts` keeps the full plan's parts and words out of it.
+- **Question cards:** static guides opened from question rows (`QuestionCard.swift`), the same words for everyone,
+  with sources. No value picks a card or its text.
+- **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
+  its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
+  divider under the heading, one hairline between rows, none after the last.
+- **One Medications card:** both topics draw `MedicationsSection` from health-core's medicine rows
+  (`record-medicine-rows.ts`) and edit in one sheet. An answer the record build does not ask (a held metformin row, a
+  step-up answer) stays in the file untouched.
+- **Screening history and schema version 4:** recorded tests live in `screeningHistory`, append-only, one active row
+  per (screening, method, date). A record that holds a row is written as version 4; one without keeps its version, so
+  older readers still open it. **Release order:** the readers (web, connector, command line) deploy before the phone
+  build that writes the array; an older reader refuses a version-4 file rather than drop its rows.
+- **Demo:** the sample record and its launch flags (`--demo-record`, `--demo-sample`, `--demo-live-health`) are DEBUG
+  and simulator only (`DemoRecord.swift`).
+
 ## Phases
 
 0. **Readiness (Brad, in progress 2026-10-21):** macOS upgrade, Xcode 26, Apple Developer
