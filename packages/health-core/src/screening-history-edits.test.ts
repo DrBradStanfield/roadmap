@@ -1,0 +1,155 @@
+/**
+ * US-77 AC10, edits (2026-12-10 ruling, round 5): an edit writes only the keys the person changed, judged against
+ * what they were shown before the edit, in the form's order (method, month, result; a cleared result writes ''). The
+ * corrected row carries what the scalars then show. A new test still writes method and month where they differ and
+ * its result always. Each case is compared with the form's own writes (saveRecordScreening) and both plans.
+ * Synthetic records only.
+ */
+import { describe, expect, it } from 'vitest';
+import { saveRecordScreening } from './record-writes';
+import { createEmptyFile, type RoadmapFile, type ScreeningTestId } from './roadmap-file';
+import { computePlan } from './plan';
+import { computeRecordPlan } from './record-plan';
+import { writeScreeningDates } from './upload-screening';
+import { followupTrigger, ruleOf } from './screening-rules';
+import { correctScreeningTest, recordScreeningTest, screeningHistory, type ScreeningTest } from './screening-history';
+
+const ctx = { deviceId: 'd', now: '2026-01-01T00:00:00.000Z' };
+const T = (n: number) => new Date(Date.UTC(2026, 1, n, 10)).toISOString();
+const NOW = new Date('2026-07-01T00:00:00.000Z');
+/** A woman of 66 who used to smoke 30 pack-years: every screening that keeps history takes her. */
+const woman = (): RoadmapFile => {
+  const f = createEmptyFile(ctx);
+  const g = { ...f, profile: { ...f.profile, sex: 'female' as const, birthYear: 1960, birthMonth: 4, heightCm: 165 } };
+  return form(g, [['lung_smoking_history', 'former_smoker'], ['lung_pack_years', '30']], ctx.now);
+};
+const form = (f: RoadmapFile, pairs: string[][], at: string) => pairs.reduce((g, [k, v]) => saveRecordScreening(g, k, v, at), f);
+const plans = (f: RoadmapFile) => {
+  const bare = { ...f, screeningHistory: [] };
+  return { full: computePlan(bare, NOW).results.suggestions, record: computeRecordPlan(bare, NOW)?.suggestions };
+};
+const asForm = (after: RoadmapFile, viaForm: RoadmapFile) => {
+  expect(after.screenings).toEqual(viaForm.screenings);
+  expect(plans(after)).toEqual(plans(viaForm));
+};
+const active = (f: RoadmapFile, s: ScreeningTestId) => f.screeningHistory.filter((r) => r.status === 'active' && r.screening === s);
+const fit = (date: string, result: string | null = 'normal'): ScreeningTest => ({ screening: 'colorectal', method: 'fit_annual', date, result });
+
+type Shown = { method: string; date: string; result: string | null };
+/** The form, writing only the keys that differ from what the person was shown, in its order. */
+function changedKeys(f: RoadmapFile, s: ScreeningTestId, before: Shown, wanted: Shown, at: string): RoadmapFile {
+  const r = ruleOf(s);
+  const pairs: string[][] = [];
+  if (wanted.method !== before.method) pairs.push([r.choice.key, wanted.method]);
+  if (wanted.date !== before.date) pairs.push([r.dateKey!, wanted.date]);
+  if (wanted.result !== before.result) pairs.push([r.result!.key, wanted.result ?? '']);
+  return form(f, pairs, at);
+}
+/** The form writing a new test: method and month where they differ from the scalars, then the result always. */
+function newTest(f: RoadmapFile, s: ScreeningTestId, current: Shown, wanted: Shown, at: string): RoadmapFile {
+  const r = ruleOf(s);
+  const pairs: string[][] = [];
+  if (wanted.method !== current.method) pairs.push([r.choice.key, wanted.method]);
+  if (wanted.date !== current.date) pairs.push([r.dateKey!, wanted.date]);
+  pairs.push([r.result!.key, wanted.result ?? '']);
+  return form(f, pairs, at);
+}
+
+describe('an edit writes only what the person changed, judged against what they were shown (US-77 AC10)', () => {
+  it('F1(a): fixing the month back under a later upload keeps the abnormal result and its follow-up, as the form\'s date edit does', () => {
+    let f = recordScreeningTest(woman(), fit('2024-01', 'abnormal'), T(1));
+    f = form(f, [['colorectal_followup_status', 'completed'], ['colorectal_followup_date', '2024-03']], T(2));
+    f = writeScreeningDates(f, [['colorectal_last_date', '2025-10-03']], T(3)).file;
+    const shown = screeningHistory(f, 'colorectal').find((e) => e.date === '2025-10')!;
+    expect(shown).toMatchObject({ id: null, result: null });
+    const after = correctScreeningTest(f, shown.id, fit('2024-01', shown.result), T(4));
+    asForm(after, saveRecordScreening(f, 'colorectal_last_date', '2024-01', T(4)));
+    expect(after.screenings).toMatchObject({ colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed', colorectalFollowupDate: '2024-03' });
+    expect(active(after, 'colorectal').find((r) => r.date === '2024-01')?.result).toBe('abnormal');
+  });
+
+  it('F1(b): clearing the result while moving the month clears the follow-up, as the form does', () => {
+    let f = recordScreeningTest(woman(), fit('2023-01', 'abnormal'), T(1));
+    f = form(f, [['colorectal_followup_status', 'completed'], ['colorectal_followup_date', '2023-03'], ['colorectal_followup_interval_years', '3']], T(2));
+    const row = active(f, 'colorectal').find((r) => r.date === '2023-01')!;
+    const after = correctScreeningTest(f, row.id, fit('2025-06', null), T(3));
+    asForm(after, form(f, [['colorectal_last_date', '2025-06'], ['colorectal_result', '']], T(3)));
+    expect(after.screenings.colorectalFollowupStatus || null).toBeNull();
+  });
+});
+
+const SCREENINGS: ScreeningTestId[] = ['colorectal', 'breast', 'cervical', 'lung', 'dexa'];
+const methodsOf = (s: ScreeningTestId) => (ruleOf(s).choice.options as ReadonlyArray<{ value: string; months?: number }>).filter((o) => o.months !== undefined).map((o) => o.value);
+const opening = (s: ScreeningTestId) => followupTrigger(ruleOf(s))!;
+/** A result that does not open the follow-up. */
+const plain = (s: ScreeningTestId) => (s === 'dexa' ? 'normal' : 'normal');
+
+/** The current test, recorded through the history, with its follow-up completed where it opened one. */
+function withCurrent(s: ScreeningTestId, t: Shown): RoadmapFile {
+  let f = recordScreeningTest(woman(), { screening: s, ...t }, T(1));
+  if (t.result === opening(s)) f = form(f, [[`${s}_followup_status`, 'completed'], [`${s}_followup_date`, '2024-03']], T(2));
+  return f;
+}
+
+describe.each(SCREENINGS)('%s: every edit kind of the current test writes the form\'s changed keys only (US-77 AC10)', (s) => {
+  const [m0, m1] = methodsOf(s);
+  const abnormal: Shown = { method: m0, date: '2024-01', result: opening(s) };
+  const normal: Shown = { method: m0, date: '2024-01', result: plain(s) };
+  const cases: Array<[string, Shown, Shown]> = [
+    ['month later, past the follow-up', abnormal, { ...abnormal, date: '2025-10' }],
+    ['month earlier', abnormal, { ...abnormal, date: '2022-05' }],
+    ...(m1 ? [['method only', abnormal, { ...abnormal, method: m1 }] as [string, Shown, Shown]] : []),
+    ['result abnormal to normal', abnormal, { ...abnormal, result: plain(s) }],
+    ['result normal to abnormal', normal, { ...normal, result: opening(s) }],
+    ['result to none', abnormal, { ...abnormal, result: null }],
+    ['all three', abnormal, { method: m1 ?? m0, date: '2025-02', result: plain(s) }],
+  ];
+  it.each(cases)('%s', (_name, before, wanted) => {
+    const f = withCurrent(s, before);
+    const row = active(f, s)[0];
+    const after = correctScreeningTest(f, row.id, { screening: s, ...wanted }, T(3));
+    asForm(after, changedKeys(f, s, before, wanted, T(3)));
+  });
+});
+
+describe.each(SCREENINGS)('%s: an edit of a non-current row leaves the scalars, unless it makes a new test (US-77 AC10)', (s) => {
+  const [m0, m1] = methodsOf(s);
+  const current: Shown = { method: m0, date: '2025-06', result: plain(s) };
+  const older: Shown = { method: m0, date: '2023-02', result: opening(s) };
+  const cases: Array<[string, Shown, 'stays' | 'new']> = [
+    ['to an older month', { ...older, date: '2022-01' }, 'stays'],
+    ['result only', { ...older, result: plain(s) }, 'stays'],
+    ['result to none', { ...older, result: null }, 'stays'],
+    ...(m1 ? [['method only', { ...older, method: m1 }, 'stays'] as [string, Shown, 'stays' | 'new']] : []),
+    ['to a later month: a new test', { ...older, date: '2026-01' }, 'new'],
+    ...(m1 ? [['to the current month by another method: a new test', { ...older, method: m1, date: '2025-06' }, 'new'] as [string, Shown, 'stays' | 'new']] : []),
+  ];
+  it.each(cases)('%s', (_name, wanted, kind) => {
+    const f = recordScreeningTest(recordScreeningTest(woman(), { screening: s, ...older }, T(1)), { screening: s, ...current }, T(2));
+    const row = active(f, s).find((r) => r.date === older.date)!;
+    const after = correctScreeningTest(f, row.id, { screening: s, ...wanted }, T(3));
+    if (kind === 'stays') expect(after.screenings).toEqual(f.screenings);
+    else asForm(after, newTest(f, s, current, wanted, T(3)));
+  });
+});
+
+describe('the list marks the current test, the one the plan uses (US-77 AC10)', () => {
+  it('a year typo fixed to an older month than another listed test: the edited test stays current and is marked so', () => {
+    let f = recordScreeningTest(woman(), { screening: 'colorectal', method: 'colonoscopy_10yr', date: '2021-06', result: 'normal' }, T(1));
+    f = recordScreeningTest(f, fit('2025-09'), T(2));
+    const row = active(f, 'colorectal').find((r) => r.date === '2025-09')!;
+    const after = correctScreeningTest(f, row.id, fit('2019-03'), T(3));
+    expect([after.screenings.colorectalMethod, after.screenings.colorectalLastDate]).toEqual(['fit_annual', '2019-03']);
+    expect(screeningHistory(after, 'colorectal').map((e) => [e.date, e.method, e.current])).toEqual([
+      ['2021-06', 'colonoscopy_10yr', false],
+      ['2019-03', 'fit_annual', true],
+    ]);
+  });
+
+  it('marks exactly one entry when the scalars hold a test, none when they hold none', () => {
+    const f = recordScreeningTest(recordScreeningTest(woman(), fit('2024-09'), T(1)), fit('2025-09'), T(2));
+    expect(screeningHistory(f, 'colorectal').filter((e) => e.current).map((e) => e.date)).toEqual(['2025-09']);
+    const none = saveRecordScreening(f, 'colorectal_method', 'not_yet_started', T(3));
+    expect(screeningHistory(none, 'colorectal').filter((e) => e.current)).toEqual([]);
+  });
+});

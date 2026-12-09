@@ -36,6 +36,15 @@ const lines = (record: string, screening = 'colorectal') =>
 const fit = (date: string, result: string | null = 'normal'): Edit => ({ kind: 'screeningTest', screening: 'colorectal', method: 'fit_annual', date, result });
 
 describe('screening test edits through applyEditJson', () => {
+  it('marks the current test, the one the plan uses, after a year typo fixed to an older month (US-77 AC10)', () => {
+    let record = ok(start(), { kind: 'screeningTest', screening: 'colorectal', method: 'colonoscopy_10yr', date: '2021-06', result: 'normal' });
+    record = ok(record, fit('2025-09'));
+    const fitRow = history(record).find((e) => e.dateLabel === 'Sep 2025')!.id;
+    record = ok(record, { kind: 'screeningTestCorrect', id: fitRow, screening: 'colorectal', method: 'fit_annual', date: '2019-03', result: 'normal' });
+    const entries = JSON.parse(screenJson(record, NOW, DEVICE)).myData.screeningHistory.colorectal as Array<Entry & { current: boolean }>;
+    expect(entries.map((e) => [e.dateLabel, e.current])).toEqual([['Jun 2021', false], ['Mar 2019', true]]);
+  });
+
   it('records two tests, then lists both newest first in screenJson', () => {
     const record = ok(ok(start(), fit('2025-09')), fit('2026-08', 'abnormal'));
     expect(lines(record)).toEqual(['Aug 2026 · FIT test (annual) · Abnormal', 'Sep 2025 · FIT test (annual) · Normal']);

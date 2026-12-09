@@ -170,6 +170,8 @@ struct ScreeningTests {
     let history: @MainActor (_ screening: ScreeningRecord) -> [ScreeningTest]
     /// Removes a test (`test`); nil where this seam keeps no history.
     var retract: (@MainActor (_ screening: ScreeningRecord, _ test: ScreeningTest) async -> RecordStore.ApplyResult)? = nil
+    /// The sheet's latest test and past tests (`latestAndPast`); nil where this seam keeps no history.
+    var latestAndPast: (@MainActor (_ screening: ScreeningRecord) -> (latest: ScreeningTest?, past: [ScreeningTest]))? = nil
 
     /// The engine's test history (screening-history.ts): a test is recorded, corrected and retracted as its own row,
     /// and read back newest first. A correction or removal names the entry's id (nil for the derived entry).
@@ -187,6 +189,7 @@ struct ScreeningTests {
             history: { screening in entries(screening).map(\.test) },
             retract: { screening, test in
                 saved(await store.apply(.screeningTestRetract(screening: screening.id, id: entry(screening, test)?.id)))
-            })
+            },
+            latestAndPast: { screening in entries(screening).latestAndPast })
     }
 }

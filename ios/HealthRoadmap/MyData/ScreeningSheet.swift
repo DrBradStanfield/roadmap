@@ -53,9 +53,11 @@ struct ScreeningSheet: View {
                     ForEach(suggestions) { ScreeningPlanLine(suggestion: $0, full: true) }
                 }
             }
-            // The latest test is the history's first entry; with no history, the record's current answers.
+            // The latest test is the record's current test, the one the plan uses (the engine marks it), not the newest
+            // month; with no history, the record's current answers. Past tests are the others, newest first.
             let history = tests.history(screening)
-            if let current = history.first ?? screening.current {
+            let (latest, past) = tests.latestAndPast?(screening) ?? (history.first, Array(history.dropFirst()))
+            if let current = latest ?? (history.isEmpty ? screening.current : nil) {
                 Section(ScreeningText.latest) {
                     plain(screening.methodField, current.method, shown: screening.methods.count > 1)
                     plain(screening.dateField, current.date)
@@ -78,8 +80,7 @@ struct ScreeningSheet: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             }
-            // Earlier tests only: the latest sits under "Latest test" above (Brad 2026-12-09). Each opens Edit.
-            let past = Array(history.dropFirst())
+            // The other tests: the latest sits under "Latest test" above (Brad 2026-12-09). Each opens Edit.
             if !past.isEmpty {
                 Section(ScreeningText.pastTests) {
                     ForEach(past, id: \.self) { test in

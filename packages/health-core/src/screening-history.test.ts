@@ -201,7 +201,7 @@ describe('screeningHistory reader', () => {
     expect(file.screeningHistory).toEqual([]);
     expect(screeningHistory(file, 'colorectal')).toEqual([{
       id: null, method: 'fit_annual', methodLabel: 'FIT test (annual)', date: '2025-09', dateLabel: 'Sep 2025',
-      result: 'normal', resultLabel: 'Normal', derived: true,
+      result: 'normal', resultLabel: 'Normal', derived: true, current: true,
     }]);
   });
 

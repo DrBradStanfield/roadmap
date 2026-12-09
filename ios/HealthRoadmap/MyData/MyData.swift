@@ -207,8 +207,20 @@ struct ScreeningHistoryEntry: Decodable, Hashable, Sendable {
     let result: String?
     let resultLabel: String?
     let derived: Bool
+    /// True on the record's current test, the one the plan uses; nil from an engine before the mark.
+    var current: Bool? = nil
 
     var test: ScreeningTest { ScreeningTest(method: method, date: date, result: result ?? "") }
+}
+
+extension Array where Element == ScreeningHistoryEntry {
+    /// The sheet's "Latest test" (the entry the engine marks current; with no mark at all, an older engine, the first)
+    /// and its "Past tests" (the others, newest first) (US-77 AC10).
+    var latestAndPast: (latest: ScreeningTest?, past: [ScreeningTest]) {
+        let marked = contains { $0.current != nil }
+        let latest = marked ? first { $0.current == true } : first
+        return (latest?.test, filter { $0 != latest }.map(\.test))
+    }
 }
 
 extension MyData {
