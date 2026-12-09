@@ -133,7 +133,7 @@ function sectionIntro(container: HTMLElement, section: string): Promise<string> 
     return title.parentElement!.querySelector('.health-section-desc')!.textContent!;
   });
 }
-const weightMedsIntro = (container: HTMLElement) => sectionIntro(container, 'Your weight & diabetes medications');
+const weightMedsIntro = (container: HTMLElement) => sectionIntro(container, 'Your weight & blood sugar medications');
 const cholesterolIntro = (container: HTMLElement) => sectionIntro(container, 'Your cholesterol medications');
 /** The local mirror as the widget writes it: a saved weight row in
  *  `previousMeasurements`, which opens the vitals matrix at mount. */

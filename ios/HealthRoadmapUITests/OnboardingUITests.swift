@@ -259,7 +259,7 @@ final class OnboardingUITests: XCTestCase {
 
         XCTAssertTrue(app.tabBars.buttons["My health"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.tabBars.buttons["My health"].isSelected, "onboarding ends on My health")
-        let heading = app.staticTexts["Weight & diabetes"]
+        let heading = app.staticTexts["Weight & blood sugar"]
         XCTAssertTrue(heading.waitForExistence(timeout: 10), "the first section's heading")
         XCTAssertFalse(app.navigationBars.firstMatch.exists, "no title bar")
         XCTAssertTrue(app.buttons["Settings"].exists, "the person button")
@@ -274,8 +274,8 @@ final class OnboardingUITests: XCTestCase {
     /// US-57's three tips, word for word (Brad 2026-10-25).
     static let tourLines = [
         "Your numbers, grouped by topic. Tap any row for its history and what it means.",
-        "Each step comes with the reason and the evidence. Tap a card to read it.",
-        "The more data you add, the more personal your plan. You can upload lab reports to fill these in for you.",
+        "Each card comes with the reason and the evidence. Tap a card to read it.",
+        "The more data you add, the fuller your record. You can upload lab reports to fill these in for you.",
     ]
 
     /// US-57 (US-73 AC11): after onboarding, the three tips in order on My health, one at a
@@ -330,7 +330,7 @@ final class OnboardingUITests: XCTestCase {
 
         // A tile's explainer is on its row's page, for good (US-57 AC5, US-73 AC9).
         // At the largest text size the page is several times longer: up to 30 swipes back.
-        for _ in 0..<30 where !app.staticTexts["Weight & diabetes"].isHittable { app.swipeDown() }
+        for _ in 0..<30 where !app.staticTexts["Weight & blood sugar"].isHittable { app.swipeDown() }
         let weight = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Weight,'")).firstMatch
         XCTAssertTrue(weight.waitForExistence(timeout: 5), "the weight row")
         weight.tap()
@@ -384,7 +384,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(snapshot.waitForExistence(timeout: 10))
         app.buttons["Skip tour"].tap()
         XCTAssertTrue(snapshot.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Weight & diabetes"].exists, "Weight & diabetes, where tip 2 anchors, is on screen")
+        XCTAssertTrue(app.staticTexts["Weight & blood sugar"].exists, "Weight & diabetes, where tip 2 anchors, is on screen")
         XCTAssertFalse(app.staticTexts[Self.tourLines[1]].waitForExistence(timeout: 3), "no tip 2")
         XCTAssertTrue(scrollTo(app.staticTexts["Blood tests"].firstMatch, in: app), "the Blood tests header is on screen")
         XCTAssertFalse(app.staticTexts[Self.tourLines[2]].waitForExistence(timeout: 3), "no tip 3")
@@ -625,7 +625,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(male.waitForExistence(timeout: 5))
         male.tap()
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Cancer screening"].waitForExistence(timeout: 10) || app.staticTexts["Weight & diabetes"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Screening"].waitForExistence(timeout: 10) || app.staticTexts["Weight & blood sugar"].waitForExistence(timeout: 5))
         XCTAssertFalse(cervical.waitForExistence(timeout: 3), "the plan was worked out again for a man")
         snap(app, "8 plan after edit")
     }

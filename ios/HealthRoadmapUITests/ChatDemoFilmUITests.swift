@@ -21,7 +21,7 @@ final class ChatDemoFilmUITests: XCTestCase {
         let agree = app.buttons["Agree and continue"]
         if agree.waitForExistence(timeout: 3) { agree.tap() }
 
-        let question = "Explain my cholesterol results"
+        let question = "What does ApoB measure?"
         let starter = app.buttons[question]
         XCTAssertTrue(starter.waitForExistence(timeout: 5), "the starter question")
         starter.tap()

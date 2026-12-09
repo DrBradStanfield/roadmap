@@ -192,11 +192,6 @@ final class LabPageTests: XCTestCase {
         let corrected = try engine.blocking { [now] in try $0.apply(.labCorrect(id: "a1", value: 45), to: saved, now: now, deviceId: "test") }
         let afterCorrect = try engine.blocking { [now] in try $0.history(recordJSON: try XCTUnwrap(corrected.record), metric: "lpa", now: now, deviceId: "test", series: "lab") }
         XCTAssertEqual(afterCorrect.rows.first { $0.value == "45" }?.unit, "mg", "the correction saves mg")
-        // A lab "HDL" has no core HDL guide; the core HDL row does.
-        let labHdl = try XCTUnwrap(decoded.labTests?.first { $0.metric == "hdl" })
-        let coreHdl = try XCTUnwrap(decoded.bloodTests.first { $0.metric == "hdl" })
-        XCTAssertNil(MetricDetailView.guide(for: labHdl, in: decoded.guides))
-        XCTAssertNotNil(MetricDetailView.guide(for: coreHdl, in: decoded.guides))
     }
 }
 

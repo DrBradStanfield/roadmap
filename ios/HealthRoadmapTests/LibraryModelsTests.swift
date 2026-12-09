@@ -1,0 +1,57 @@
+import XCTest
+@testable import HealthRoadmap
+
+/// US-77: the library's data as the app reads it from the engine's doors: every page in the library's
+/// order, each page whole, an unknown block left out rather than the page, https-only source links, and
+/// the About link by a measure's key alone.
+final class LibraryModelsTests: XCTestCase {
+    func testTheIndexListsTheGroupsInOrderWithEachPagesSummary_US77() throws {
+        let engine = try HealthEngine()
+        let index = try engine.blocking { try $0.libraryIndex() }
+        XCTAssertEqual(index.groups.map(\.title), ["Heart and metabolism", "Everyday", "Screening", "Getting care"])
+        let screening = try XCTUnwrap(index.group(LibraryIndex.screening))
+        XCTAssertFalse(screening.pages.isEmpty)
+        for page in index.groups.flatMap(\.pages) {
+            XCTAssertFalse(page.title.isEmpty, page.id)
+            XCTAssertFalse(page.summary.isEmpty, page.id)
+        }
+        XCTAssertEqual(Set(index.groups.flatMap(\.pages).map(\.id)).count, index.groups.flatMap(\.pages).count, "each page once")
+    }
+
+    func testEveryPageReadsWholeAndAnUnknownIdIsNone_US77() throws {
+        let engine = try HealthEngine()
+        let index = try engine.blocking { try $0.libraryIndex() }
+        for summary in index.groups.flatMap(\.pages) {
+            let page = try XCTUnwrap(try engine.blocking { try $0.libraryPage(id: summary.id) }, summary.id)
+            XCTAssertEqual(page.title, summary.title)
+            XCTAssertEqual(page.draft, summary.draft)
+            XCTAssertFalse(page.sections.isEmpty, summary.id)
+            XCTAssertTrue(page.sections.allSatisfy { !$0.blocks.isEmpty }, "\(summary.id): no block dropped")
+        }
+        XCTAssertNil(try engine.blocking { try $0.libraryPage(id: "no-such-page") })
+    }
+
+    func testABlockOfAnUnknownKindIsLeftOutNotThePage_US77() throws {
+        let json = #"{"heading":"H","blocks":[{"kind":"paragraph","text":"A"},{"kind":"table","rows":[]},{"kind":"view","label":"Dr Brad's view","paragraphs":["B"]},{"kind":"steps","items":["one","two"]},{"kind":"note","text":"N"},{"kind":"bullets","items":["x"]}]}"#
+        let section = try JSONDecoder().decode(LibraryPage.Section.self, from: Data(json.utf8))
+        XCTAssertEqual(section.blocks, [.paragraph("A"), .view(label: "Dr Brad's view", paragraphs: ["B"]), .steps(["one", "two"]), .note("N"), .bullets(["x"])])
+    }
+
+    func testOnlyAnHttpsSourceIsALink_US77() {
+        XCTAssertEqual(LibraryPage.Source(label: "A", url: "https://doi.org/10.1/x").link?.host(), "doi.org")
+        XCTAssertNil(LibraryPage.Source(label: "A", url: "http://example.org").link)
+        XCTAssertNil(LibraryPage.Source(label: "A", url: "javascript:alert(1)").link)
+    }
+
+    func testAnAboutLinkDependsOnTheMeasureAlone_US77() throws {
+        let engine = try HealthEngine()
+        XCTAssertEqual(try engine.blocking { try $0.aboutPage(for: "ldl") }?.id, "cholesterol-apob")
+        XCTAssertEqual(try engine.blocking { try $0.aboutPage(for: "egfr") }?.id, "kidney-function")
+        XCTAssertNil(try engine.blocking { try $0.aboutPage(for: "steps") })
+    }
+
+    func testTheLoadIsFailedWithoutAnAnswer_US77() {
+        XCTAssertEqual(LibraryLoad<Int>(nil), .failed)
+        XCTAssertEqual(LibraryLoad<Int>(3), .loaded(3))
+    }
+}

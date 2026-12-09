@@ -17,7 +17,7 @@
   "forms.medications": [
    {
     "id": "weight-medications",
-    "title": "Your weight & diabetes medications",
+    "title": "Your weight & blood sugar medications",
     "intro": "At a BMI of 36 and an HbA1c in the prediabetes range, elevated triglycerides and elevated waist-to-height ratio, guidelines consider weight medicines. Ask your doctor.",
     "groups": [
      {

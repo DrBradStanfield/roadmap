@@ -166,7 +166,7 @@ describe('US-62 AC15: the iPhone\'s symbols', () => {
     await seed();
     const view = await renderTool();
     const panel = view.container.querySelector<HTMLElement>('.health-input-panel')!;
-    const symbols = [['Weight & diabetes', 'scale'], ['Blood pressure', 'heart'], ['Cholesterol', 'drop'], ['Blood tests', 'drop'], ['Supplements', 'leaf'], [/^About you/, 'person']] as const;
+    const symbols = [['Weight & blood sugar', 'scale'], ['Blood pressure', 'heart'], ['Cholesterol', 'drop'], ['Blood tests', 'drop'], ['Supplements', 'leaf'], [/^About you/, 'person']] as const;
     for (const [title, icon] of symbols) {
       // About you sits in Settings (US-62 AC24), a phone's Account tab (AC34): opened for it alone.
       if (icon === 'person') openSettings(view.container);

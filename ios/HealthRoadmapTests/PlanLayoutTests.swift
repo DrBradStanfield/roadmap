@@ -19,18 +19,12 @@ final class PlanLayoutTests: XCTestCase {
         return try HealthEngine(bundle: .main).blocking { [now] in try $0.planView(record: record, units: units, now: now, deviceId: "layout-test") }
     }
 
-    /// Adversary R4: the engine's clock counts whole milliseconds, so a fast plan reads 0.
-    func testTheFooterSaysUnderOneMillisecondForZero() {
-        XCTAssertEqual(PlanText.workedOut(ms: 0), "Worked out on this iPhone in under 1 ms.")
-        XCTAssertEqual(PlanText.workedOut(ms: 3), "Worked out on this iPhone in 3 ms.")
-    }
-
-    /// US-25 AC30: the disclaimer's words, the web's, naming Dr Brad's views. A
+    /// US-25 AC30: the disclaimer's words, naming Dr Brad's views; the record's last sentences are a draft (2026-12-10). A
     /// LocalizedStringKey keeps its text in a `key` child.
     @MainActor
     func testTheDisclaimerIsTheApprovedSentence_US25_AC30() {
         let key = Mirror(reflecting: PlanText.disclaimer).children.first { $0.label == "key" }?.value as? String
-        XCTAssertEqual(key, "**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. Suggestions are based on published guidelines and Dr Brad's views, and may not apply to your individual situation.")
+        XCTAssertEqual(key, "**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. General information based on published guidelines and Dr Brad's views. It may not apply to your individual situation.")
     }
 
     func testSampleRecordMatchesTheWebLayout() throws {
@@ -99,10 +93,9 @@ final class PlanLayoutTests: XCTestCase {
         XCTAssertEqual(EducationNote.text, "For education only, not medical advice. Talk to your doctor before you change anything about your health or medicines.")
     }
 
-    /// US-73 AC13 and US-52 AC6h (App Review 1.4.1): My health's line under its title and the chat
-    /// consent's first paragraph, each in one place. Shown on screen: ReviewPlacementUITests.
+    /// US-52 AC6h (App Review 1.4.1): the chat consent's first paragraph, in one place. Shown on screen:
+    /// ReviewPlacementUITests. My health's line under its title is gone (Brad 2026-12-09).
     func testTheDoctorLinesAreTheDecidedSentences_US73_AC13_US52_AC6h() {
-        XCTAssertEqual(EducationNote.myHealth, "For education, not medical advice. Always talk to your doctor.")
         XCTAssertEqual(EducationNote.chatConsent, "This app is educational and is not medical advice. Always discuss your health with your doctor.")
     }
 

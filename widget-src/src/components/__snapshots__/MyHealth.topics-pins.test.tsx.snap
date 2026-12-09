@@ -3,7 +3,7 @@
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 1: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | HbA1c Add",
     "card mh-card-0: weight-glp1",
     "card mh-card-1: fiber",
@@ -40,7 +40,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 2: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: hba1c-prediabetic",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-1: fiber",
@@ -81,7 +81,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 3: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | HbA1c Add",
     "card mh-card-0: hba1c-prediabetic",
     "card mh-card-1: fiber",
@@ -124,7 +124,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 5: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1c Add",
     "card mh-card-0: measure-waist",
     "card mh-card-1: reduce-alcohol",
@@ -170,7 +170,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 7: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-0: measure-bp",
     "card mh-card-1: protein-target",
@@ -217,7 +217,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 9: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1c Add",
     "card mh-card-0: measure-bp",
     "card mh-card-1: protein-target",
@@ -261,7 +261,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 12: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: protein-target",
     "card mh-card-1: weight-med-sglt2i",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
@@ -305,7 +305,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 13: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: fiber",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-1: measure-waist",
@@ -351,7 +351,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 14: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: reduce-alcohol",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-1: hba1c-prediabetic",
@@ -395,7 +395,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 16: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: fiber",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
     "card mh-card-1: reduce-alcohol",
@@ -439,7 +439,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 17: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-0: fiber",
     "card mh-card-1: measure-bp",
@@ -481,7 +481,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 18: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
     "card mh-card-0: protein-target",
     "card mh-card-1: weight-med-sglt2i",
@@ -521,7 +521,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 19: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: measure-waist",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-1: weight-med-sglt2i",
@@ -565,7 +565,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 20: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
     "card mh-card-0: hba1c-prediabetic",
     "card mh-card-1: measure-bp",
@@ -610,7 +610,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 22: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: hba1c-prediabetic",
     "card mh-card-1: reduce-alcohol",
     "rows: Waist Add | Weight Add | HbA1c Add",
@@ -658,7 +658,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 23: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1c Add",
     "card mh-card-0: reduce-alcohol",
     "card mh-card-1: measure-bp",
@@ -705,7 +705,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 24: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: protein-target",
     "rows: Waist Add | HbA1c Add",
     "questions weight-medications: metformin=[]",
@@ -752,7 +752,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 25: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: reduce-alcohol",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
     "card mh-card-1: measure-waist",
@@ -792,7 +792,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 26: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: measure-bp",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "questions weight-medications: glp1_dose=[]; sglt2i=[]; metformin=[]",
@@ -828,7 +828,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 27: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
     "card mh-card-0: fiber",
     "card mh-card-1: weight-med-sglt2i",
@@ -881,7 +881,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 30: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | HbA1c Add",
     "card mh-card-0: reduce-alcohol",
     "questions weight-medications: glp1=[]; glp1_dose=[]; sglt2i=[]",
@@ -926,7 +926,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 31: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-0: hba1c-prediabetic",
     "card mh-card-1: measure-bp",
@@ -961,7 +961,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 32: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | HbA1c Add",
     "card mh-card-0: measure-waist",
     "card mh-card-1: protein-target",
@@ -1007,7 +1007,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 34: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-0: hba1c-prediabetic",
     "card mh-card-1: reduce-alcohol",
@@ -1056,7 +1056,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 35: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
     "card mh-card-0: protein-target",
     "card mh-card-1: weight-med-sglt2i",
@@ -1106,7 +1106,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 36: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: weight-glp1",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "questions weight-medications: glp1_dose=[]",
@@ -1157,7 +1157,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 37: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: hba1c-prediabetic",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
     "card mh-card-1: measure-bp",
@@ -1196,7 +1196,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 38: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-0: measure-waist",
     "questions weight-medications: glp1=[weight-glp1About:i]; glp1_dose=[]; metformin=[]",
@@ -1240,7 +1240,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 39: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: hba1c-prediabetic",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1c Add",
     "card mh-card-1: protein-target",
@@ -1278,7 +1278,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 40: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1c Add",
     "card mh-card-0: reduce-alcohol",
     "card mh-card-1: measure-waist",
@@ -1321,7 +1321,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 42: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
     "card mh-card-0: reduce-alcohol",
     "card mh-card-1: measure-bp",
@@ -1364,7 +1364,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 45: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: measure-bp",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
     "card mh-card-1: protein-target",
@@ -1403,7 +1403,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 46: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: reduce-alcohol",
     "rows: Waist Add | HbA1c Add",
     "card mh-card-1: measure-bp",
@@ -1441,7 +1441,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 47: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: weight-glp1",
     "rows: Waist Add | HbA1c Add",
     "card mh-card-1: measure-waist",
@@ -1488,7 +1488,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 48: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "questions weight-medications: glp1=[weight-glp1About:i]; sglt2i=[weight-med-sglt2iAbout:i]; metformin=[]",
   ],
@@ -1528,7 +1528,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 49: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1c Add",
     "card mh-card-0: measure-waist",
     "card mh-card-1: measure-bp",
@@ -1571,7 +1571,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 50: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: reduce-alcohol",
     "card mh-card-1: weight-glp1",
     "rows: Waist Add | HbA1c Add",
@@ -1616,7 +1616,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 51: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-0: measure-waist",
     "card mh-card-1: reduce-alcohol",
@@ -1662,7 +1662,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 53: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-0: protein-target",
     "card mh-card-1: reduce-alcohol",
@@ -1706,7 +1706,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 55: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: measure-waist",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
     "card mh-card-1: hba1c-prediabetic",
@@ -1752,7 +1752,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 56: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | HbA1c Add",
     "card mh-card-0: measure-bp",
     "card mh-card-1: weight-glp1",
@@ -1794,7 +1794,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 57: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "card mh-card-0: weight-glp1",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
     "card mh-card-1: hba1c-prediabetic",
@@ -1834,7 +1834,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 58: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-0: hba1c-prediabetic",
     "questions weight-medications: glp1=[]; sglt2i=[]; metformin=[]",
@@ -1877,7 +1877,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 59: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add",
     "card mh-card-0: protein-target",
     "card mh-card-1: hba1c-prediabetic",
@@ -1928,7 +1928,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 60: topics, their order, rows, cards, questions and placements 1`] = `
 [
   [
-    "weight: Weight & diabetes",
+    "weight: Weight & blood sugar",
     "rows: Waist Add | Weight Add | HbA1c Add",
     "card mh-card-0: measure-bp",
     "card mh-card-1: protein-target",
@@ -1971,7 +1971,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 61 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"conventional","values":true,"tableShown":false,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202637.0 (37.8)37.0, previous 37.8in | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: weight-glp1
 card mh-card-1: reduce-alcohol
@@ -2002,7 +2002,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 62 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"si","values":false,"tableShown":false,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: weight-med-sglt2i
 rows: Waist Add | Weight Add | HbA1c Add
 card mh-card-1: hba1c-prediabetic
@@ -2034,7 +2034,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 63 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":false,"tableShown":false,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: reduce-alcohol
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add
 card mh-card-1: measure-waist
@@ -2063,7 +2063,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 64 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":true,"tableShown":false,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202637.0 (37.8)37.0, previous 37.8in | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: weight-med-sglt2i",
   "sleep: Sleep
@@ -2097,7 +2097,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 65 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":false,"tableShown":false,"bone":false,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: reduce-alcohol
 card mh-card-1: weight-glp1
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add
@@ -2134,7 +2134,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 66 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"si","values":true,"tableShown":true,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-1: fiber
 rows: WaistJan 202694 (96)94, previous 96cm | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-0: protein-target
@@ -2164,7 +2164,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 67 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"conventional","values":true,"tableShown":false,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: hba1c-prediabetic
 card mh-card-1: weight-glp1
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
@@ -2202,7 +2202,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 68 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"conventional","values":true,"tableShown":false,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: reduce-alcohol
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-1: measure-bp
@@ -2234,7 +2234,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 69 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":false,"tableShown":false,"bone":false,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist Add | Weight Add | HbA1c Add
 card mh-card-0: fiber
 card mh-card-1: hba1c-prediabetic
@@ -2272,7 +2272,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 70 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":false,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: hba1c-prediabetic
 card mh-card-1: measure-bp
 card mh-card-2: fiber
@@ -2308,7 +2308,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 71 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":false,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202694 (96)94, previous 96cm | WeightJan 202682.0 (84.0)82.0, previous 84.0kg | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-0: fiber
 questions weight-medications: glp1=[]; glp1_dose=[]; metformin=[]",
@@ -2342,7 +2342,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 73 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":true,"tableShown":false,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202637.0 (37.8)37.0, previous 37.8in | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: hba1c-prediabetic
 card mh-card-1: measure-waist
@@ -2370,7 +2370,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 74 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"si","values":true,"tableShown":false,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-0: hba1c-prediabetic
 card mh-card-1: protein-target
@@ -2403,7 +2403,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 75 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":true,"tableShown":true,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202637.0 (37.8)37.0, previous 37.8in | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: weight-glp1
 card mh-card-1: hba1c-prediabetic
@@ -2434,7 +2434,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 76 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"conventional","values":true,"tableShown":false,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: measure-bp
 card mh-card-1: weight-med-sglt2i
@@ -2472,7 +2472,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 77 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":true,"tableShown":false,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: hba1c-prediabetic
 rows: WaistJan 202637.0 (37.8)37.0, previous 37.8in | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-1: reduce-alcohol
@@ -2508,7 +2508,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 78 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":true,"tableShown":false,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: fiber",
   "sleep: Sleep
@@ -2538,7 +2538,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 79 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":true,"tableShown":false,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202637.0 (37.8)37.0, previous 37.8in | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: protein-target
 card mh-card-1: hba1c-prediabetic
@@ -2571,7 +2571,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 80 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":false,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: weight-med-sglt2i
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | WeightJan 202682.0 (84.0)82.0, previous 84.0kg | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-1: hba1c-prediabetic
@@ -2604,7 +2604,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 81 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"si","values":true,"tableShown":true,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | WeightJan 202682.0 (84.0)82.0, previous 84.0kg | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-0: measure-bp
 card mh-card-1: reduce-alcohol
@@ -2635,7 +2635,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 82 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"si","values":true,"tableShown":false,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202694 (96)94, previous 96cm | WeightJan 202682.0 (84.0)82.0, previous 84.0kg | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol",
   "sleep: Sleep
 card mh-card-0: sleep",
@@ -2678,7 +2678,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 85 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":false,"bone":false,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202694 (96)94, previous 96cm | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-0: fiber
 card mh-card-1: weight-glp1
@@ -2708,7 +2708,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 86 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"conventional","values":true,"tableShown":false,"bone":false,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: protein-target
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-1: weight-med-sglt2i
@@ -2745,7 +2745,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 87 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"si","values":false,"tableShown":false,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1c Add
 card mh-card-0: measure-bp
 card mh-card-1: reduce-alcohol
@@ -2779,7 +2779,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 89 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":true,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: fiber
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | WeightJan 202682.0 (84.0)82.0, previous 84.0kg | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-1: measure-waist
@@ -2814,7 +2814,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 90 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":true,"tableShown":false,"bone":false,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-3: fiber
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: measure-waist
@@ -2854,7 +2854,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 91 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"conventional","values":true,"tableShown":false,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: measure-waist
 card mh-card-1: fiber
@@ -2885,7 +2885,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 92 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":false,"bone":false,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202694 (96)94, previous 96cm | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-0: reduce-alcohol
 card mh-card-1: weight-glp1
@@ -2918,7 +2918,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 93 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":false,"tableShown":true,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist Add | Weight Add | HbA1c Add
 card mh-card-0: protein-target
 card mh-card-1: measure-waist
@@ -2946,7 +2946,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 94 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":true,"tableShown":true,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202637.0 (37.8)37.0, previous 37.8in | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: measure-waist
 card mh-card-1: protein-target
@@ -2985,7 +2985,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 95 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"si","values":true,"tableShown":true,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-0: hba1c-prediabetic
 card mh-card-1: measure-waist
@@ -3016,7 +3016,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 96 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":false,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: measure-bp
 rows: WaistJan 202694 (96)94, previous 96cm | WeightJan 202682.0 (84.0)82.0, previous 84.0kg | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-1: weight-glp1
@@ -3050,7 +3050,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 97 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":false,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: fiber
 rows: WaistJan 202694 (96)94, previous 96cm | WeightJan 202682.0 (84.0)82.0, previous 84.0kg | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-1: fiber
@@ -3090,7 +3090,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 98 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":true,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202694 (96)94, previous 96cm | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-0: reduce-alcohol
 card mh-card-1: hba1c-prediabetic
@@ -3125,7 +3125,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 99 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":true,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: reduce-alcohol
 rows: WaistJan 202694 (96)94, previous 96cm | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-1: hba1c-prediabetic
@@ -3165,7 +3165,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 100 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":false,"tableShown":false,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add
 card mh-card-0: measure-waist
 card mh-card-1: measure-bp
@@ -3193,7 +3193,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 101 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":false,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202694 (96)94, previous 96cm | WeightJan 202682.0 (84.0)82.0, previous 84.0kg | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-0: measure-waist
 card mh-card-1: reduce-alcohol
@@ -3235,7 +3235,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 102 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":true,"bone":false,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202694 (96)94, previous 96cm | WeightJan 202682.0 (84.0)82.0, previous 84.0kg | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol",
   "sleep: Sleep
 card mh-card-0: screening-lung-overdue
@@ -3273,7 +3273,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 104 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"si","values":false,"tableShown":false,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist Add | HbA1c Add
 card mh-card-0: measure-bp
 card mh-card-1: measure-waist
@@ -3308,7 +3308,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 105 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"conventional","values":false,"tableShown":false,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: weight-glp1
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | Weight Add | HbA1c Add
 card mh-card-1: measure-waist
@@ -3339,7 +3339,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 106 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"conventional","values":true,"tableShown":false,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: reduce-alcohol
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-1: measure-waist
@@ -3366,7 +3366,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 107 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"si","values":false,"tableShown":true,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist Add | Weight Add | HbA1c Add
 card mh-card-0: fiber
 card mh-card-1: hba1c-prediabetic
@@ -3400,7 +3400,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 108 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"si","values":true,"tableShown":false,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: hba1c-prediabetic
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | WeightJan 202682.0 (84.0)82.0, previous 84.0kg | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-1: hba1c-prediabetic
@@ -3438,7 +3438,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 109 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"conventional","values":true,"tableShown":false,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: reduce-alcohol
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-1: measure-bp",
@@ -3472,7 +3472,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 110 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":false,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: reduce-alcohol
 rows: WaistJan 202694 (96)94, previous 96cm | WeightJan 202682.0 (84.0)82.0, previous 84.0kg | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-1: hba1c-prediabetic
@@ -3505,7 +3505,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 111 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"conventional","values":true,"tableShown":false,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: hba1c-prediabetic
 card mh-card-1: measure-waist
@@ -3536,7 +3536,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 112 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"conventional","values":true,"tableShown":true,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: measure-waist
 card mh-card-1: measure-bp
@@ -3571,7 +3571,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 113 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":true,"tableShown":false,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202637.0 (37.8)37.0, previous 37.8in | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%",
   "bloodPressure: Blood pressure
 rows: Blood pressureJan 2026132/84 (138/86)132/84, previous 138/86mmHg | CreatinineNormal 0.5–1.0 · Jan 20261.00 (1.02)1.00, previous 1.02mg/dL | eGFRCalculated · Jan 2026 8282mL/min
@@ -3597,7 +3597,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 114 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"conventional","values":true,"tableShown":true,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202637.0 (37.8)37.0, previous 37.8in | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: weight-glp1
 questions weight-medications: sglt2i=[weight-med-sglt2iAbout:i]; metformin=[]",
@@ -3634,7 +3634,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 116 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"si","values":false,"tableShown":false,"bone":false,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: Waist Add | Weight Add | HbA1c Add
 card mh-card-0: hba1c-prediabetic",
   "sleep: Sleep
@@ -3665,7 +3665,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 117 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":true,"tableShown":false,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: hba1c-prediabetic
 rows: Waist-to-heightNormal <0.5 · Jan 2026 0.520.52 | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-1: measure-bp
@@ -3697,7 +3697,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 118 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":true,"tableShown":false,"bone":true,"repeated":true}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 card mh-card-0: protein-target
 rows: WaistJan 202637.0 (37.8)37.0, previous 37.8in | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-1: reduce-alcohol
@@ -3735,7 +3735,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 119 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":true,"units":"si","values":true,"tableShown":false,"bone":true,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202694 (96)94, previous 96cm | WeightJan 202682.0 (84.0)82.0, previous 84.0kg | HbA1cNormal <39 · Jan 202639 (41)39, above normal, previous 41mmol/mol
 card mh-card-0: measure-waist
 card mh-card-1: reduce-alcohol
@@ -3764,7 +3764,7 @@ questions supplements: ",
 exports[`US-62 AC40: the web's My health, pinned before and after it draws planTopics > seed 120 varied: topics, rows, cards, questions and placements 1`] = `
 [
   "{"shopify":false,"units":"conventional","values":true,"tableShown":false,"bone":false,"repeated":false}",
-  "weight: Weight & diabetes
+  "weight: Weight & blood sugar
 rows: WaistJan 202637.0 (37.8)37.0, previous 37.8in | WeightJan 2026181 (185)181, previous 185lbs | HbA1cNormal <5.7 · Jan 20265.7 (5.9)5.7, above normal, previous 5.9%
 card mh-card-0: measure-waist
 card mh-card-1: fiber
@@ -3804,7 +3804,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
         <li>
           <a href="#mh-topic-bloodPressure" class="mh-nav-link">
             <span class="mh-nav-title">
@@ -3841,7 +3841,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div class="section-card mh-rows-card">
@@ -4275,7 +4275,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
         <li>
           <a href="#mh-topic-fitness" class="mh-nav-link">
             <span class="mh-nav-title">
@@ -4334,7 +4334,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div class="section-card mh-rows-card">
@@ -4775,7 +4775,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
         <li>
           <a href="#mh-topic-bloodPressure" class="mh-nav-link">
             <span class="mh-nav-title">
@@ -4817,7 +4817,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div class="section-card mh-rows-card">
@@ -5198,7 +5198,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
             <span class="mh-nav-dot">
               <span class="hr-sr-only">
                 ", needs attention"
@@ -5257,7 +5257,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div id="mh-card-0" tabindex="-1" class="mh-card">
@@ -5684,7 +5684,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
         <li>
           <a href="#mh-topic-bloodPressure" class="mh-nav-link">
             <span class="mh-nav-title">
@@ -5736,7 +5736,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div class="section-card mh-rows-card">
@@ -6101,7 +6101,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
         <li>
           <a href="#mh-topic-bloodPressure" class="mh-nav-link">
             <span class="mh-nav-title">
@@ -6143,7 +6143,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div class="section-card mh-rows-card">
@@ -6526,7 +6526,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
             <span class="mh-nav-dot">
               <span class="hr-sr-only">
                 ", needs attention"
@@ -6589,7 +6589,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div id="mh-card-0" tabindex="-1" class="mh-card">
@@ -7047,7 +7047,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
         <li>
           <a href="#mh-topic-bloodPressure" class="mh-nav-link">
             <span class="mh-nav-title">
@@ -7099,7 +7099,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div class="section-card mh-rows-card">
@@ -7464,7 +7464,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
         <li>
           <a href="#mh-topic-fitness" class="mh-nav-link">
             <span class="mh-nav-title">
@@ -7524,7 +7524,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div class="section-card mh-rows-card">
@@ -7931,7 +7931,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
             <span class="mh-nav-dot">
               <span class="hr-sr-only">
                 ", needs attention"
@@ -7990,7 +7990,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div id="mh-card-0" tabindex="-1" class="mh-card">
@@ -8814,7 +8814,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
             <span class="mh-nav-dot">
               <span class="hr-sr-only">
                 ", needs attention"
@@ -8873,7 +8873,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div id="mh-card-0" tabindex="-1" class="mh-card">
@@ -9697,7 +9697,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
         <li>
           <a href="#mh-topic-bloodPressure" class="mh-nav-link">
             <span class="mh-nav-title">
@@ -9739,7 +9739,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div class="section-card mh-rows-card">
@@ -10236,7 +10236,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
             <span class="mh-nav-dot">
               <span class="hr-sr-only">
                 ", needs attention"
@@ -10290,7 +10290,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div id="mh-card-0" tabindex="-1" class="mh-card">
@@ -10754,7 +10754,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
         <li>
           <a href="#mh-topic-weight" class="mh-nav-link">
             <span class="mh-nav-title">
-              "Weight & diabetes"
+              "Weight & blood sugar"
             <span class="mh-nav-dot">
               <span class="hr-sr-only">
                 ", needs attention"
@@ -10814,7 +10814,7 @@ exports[`US-62 AC40: the web's My health, pinned before and after it draws planT
                 <g>
                   <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z">
                   <path fill="#fff" d="M8 9.5a4 4 0 0 1 8 0Z">
-            "Weight & diabetes"
+            "Weight & blood sugar"
           <button type="button" class="mh-head-text-btn">
             "Upload labs"
         <div id="mh-card-0" tabindex="-1" class="mh-card">

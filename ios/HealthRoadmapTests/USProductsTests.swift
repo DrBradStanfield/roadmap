@@ -85,7 +85,7 @@ final class USProductsTests: XCTestCase {
         let store = try RecordStore(folder: folder, engine: HealthEngine(), deviceId: "test")
         await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: 1970, birthMonth: 6, height: 178)))
         func shownProducts() -> Int {
-            guard case .planned(_, let sections, _) = store.plan else { return -1 }
+            guard case .planned(_, let sections) = store.plan else { return -1 }
             return suggestions(sections).compactMap(\.usProduct).count
         }
         /// Whether `body` drew the record again (RecordStore.follow's guard skips a repeat).

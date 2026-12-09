@@ -195,7 +195,7 @@ final class FormEditTests: XCTestCase {
         let history = try engine.blocking { [now] in try $0.history(recordJSON: record, metric: "ldl", now: now, deviceId: "test") }
         XCTAssertEqual(history.rows.map(\.value), ["< 2.0", "2.9", "3.1"])
         XCTAssertEqual(history.rows.map(\.bound), [2, nil, nil])
-        XCTAssertEqual(history.rows.first?.note, "Printed as a limit, so the plan cannot grade it against its cutoff.")
+        XCTAssertNil(history.rows.first?.note, "the record profile adds no grading note (US-77)")
 
         let points = ChartData(history).points
         XCTAssertEqual(points.map(\.value), [2, 2.9, 3.1], "the limit is plotted at its bound")

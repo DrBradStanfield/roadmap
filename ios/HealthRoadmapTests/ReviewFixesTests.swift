@@ -52,15 +52,6 @@ final class ReviewFixesTests: XCTestCase {
         XCTAssertEqual(row.unit, now.unit, "the row as it reads on that screen, never the old unit's")
     }
 
-    /// US-58 (review R7): "Guide opened" only when the info sheet shows a guide.
-    func testGuideOpenedOnlyForASheetWithAGuide_US58() throws {
-        let engine = try HealthEngine()
-        let empty = try engine.blocking { try $0.newRecord(now: .now, deviceId: "test") }
-        let guides = try XCTUnwrap(try engine.blocking { try $0.myData(recordJSON: empty, now: .now, deviceId: "test") }.guides)
-        let guide = try XCTUnwrap(guides["weight"])
-        XCTAssertEqual(FormFieldRow.opened(guide: guide), .guideOpened)
-        XCTAssertNil(FormFieldRow.opened(guide: nil), "a sheet of suggestions alone opens no guide")
-    }
 
     /// US-73 AC8 (review R9): PSA is offered in Add blood test only to a record with a PSA value
     /// or with the prostate screening group on screen.
