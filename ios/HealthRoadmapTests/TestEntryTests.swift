@@ -47,6 +47,30 @@ final class TestEntryTests: XCTestCase {
         XCTAssertFalse(entry.canSave)
     }
 
+    /// US-77 AC10a: one action at a time on a test. Remove is a step of the same state, so while the retract is in
+    /// flight Save, Remove and every answer wait, and the sheet is busy (no Back, no swipe-down).
+    func testRemoveIsAStepOfTheEntry_US77_AC10a() {
+        let edit = TestEntry.editing(ScreeningTest(method: "fit_annual", date: "2025-09", result: "normal"))
+        let removing = TestEntry.transition(edit, .remove)
+        let rows: [(String, TestEntry, TestEntry.Event, TestEntry.Step, String?)] = [
+            ("result + remove", edit, .remove, .removing, nil),
+            ("removing + save is ignored", removing, .save, .removing, nil),
+            ("removing + remove is ignored", removing, .remove, .removing, nil),
+            ("removing + an answer waits", removing, .result("abnormal"), .removing, nil),
+            ("removing + removed(refused)", removing, .removed(.refused(message: "No.", existingId: nil)), .result, "No."),
+            ("removing + removed(saved)", removing, .removed(.saved()), .done, nil),
+            ("saving + remove is ignored", TestEntry.transition(edit, .save), .remove, .saving, nil),
+        ]
+        for (name, from, event, step, message) in rows {
+            let next = TestEntry.transition(from, event)
+            XCTAssertEqual(next.step, step, name)
+            XCTAssertEqual(next.message, message, name)
+            XCTAssertEqual(next.draft, edit.draft, "\(name): the answers are kept")
+        }
+        XCTAssertTrue(removing.busy, "Back, swipe-down and Remove are held while the retract runs")
+        XCTAssertFalse(removing.canSave)
+    }
+
     /// The result step's heading: the form's question once it asks, else the engine's words for it, never empty.
     func testTheResultStepHasAHeadingBeforeTheFormAsks_US77_AC10() {
         let method = FormField.choice(key: "colorectal_method", label: "Screening method", hint: nil, options: [], value: "")
