@@ -169,10 +169,12 @@ Brad 2026-11-13. Each PR gets one review round, chosen by what it touches:
 
 | Class | Review |
 |---|---|
-| Clinical, record save/merge/FHIR, security, privacy, agent contract | A fresh `adversary` and Neon together, once; Astra only as the further review (US-40 AC22) |
+| Clinical, record save/merge/FHIR, security, privacy, agent contract | A fresh `adversary` and Neon together, once; Astra only as the further review (US-40 AC22, AC23) |
 | Visible UI | Its class's review, plus a design review from real-WebKit screenshots |
-| Tooling | One fresh `adversary`, with Neon beside it in a local session (loops and cloud sessions: the `adversary` alone) |
+| Tooling | One fresh `adversary` alone, no Neon (US-40 AC23) |
 | Byte-pure splits, docs | None; a byte-identity proof instead (docs: the diff itself) |
+
+Hooks, guards and merge or ship tooling (`.claude/hooks/`, `tools/merge-gated.sh`, `tools/merge-batch.mjs`, `.github/workflows/auto-ship.yml`) count as agent contract and get the adversary plus Neon; "tooling" means other local scripts and docs tooling.
 
 Only findings that risk data loss, security, privacy or clinical correctness are fixed before merge. The rest
 become leads in the untangle ledger (`docs/untangle/`). Rounds, re-checks and the finding format:
