@@ -195,7 +195,7 @@ round-trip test. Miss a step = the value silently fails to round-trip.
   pieces that can run in parallel, wide reading the main context should not hold, or a change large enough to want its
   own context. Then `worker-opus` codes, `worker` fetches, scrapes and runs simulator checks, `runner` runs long test,
   typecheck and build runs. Small edits (a few lines, one or two files) and the touched test files the main session
-  runs itself. Every adversarial check goes to a FRESH `adversary`. Each agent's model and effort are pinned in its `.claude/agents/*.md`. Fable runs only as `helper` (read-only, advises, never edits). Call it when Opus is stuck:
+  runs itself, but the four /simplify reviewers stay separate `worker-opus` agents (no author reviews its own edit). Every adversarial check goes to a FRESH `adversary`. Each agent's model and effort are pinned in its `.claude/agents/*.md`. Fable runs only as `helper` (read-only, advises, never edits). Call it when Opus is stuck:
   a fix fails twice, a review still refutes the fix after the re-check, or the main session is unsure of a
   clinical, merge/FHIR or security call. Brief it with the evidence (failing output, diff, file paths), not your
   theory; it returns a diagnosis and a plan, which Opus carries out. Say in one line

@@ -157,10 +157,11 @@ classes above that name it, and at checkpoints (US-40 AC23); loops and cloud ses
 that risk data loss, security, privacy or clinical correctness are fixed before merge, and so is code the PR
 orphans (it dies in the same PR, CLAUDE.md); the rest become leads in the untangle
 ledger (`docs/untangle/`). A fix for such a finding gets at most ONE re-check scoped to the fix diff and the
-findings it answers (Brad, 2026-10-19). On privacy, record-save, merge and security PRs that one re-check is run by
-both the fresh adversary and Neon, on the FINAL head after the last fix: the two find different defects, and a
-re-check by one does not cover the other's ground (2026-11-26). Anything still unresolved after the re-check goes to
-`helper`, then to Brad with both positions; never a third round or a fresh full re-review, with the evidence.
+findings it answers (Brad, 2026-10-19). On the classes that get Neon, that one re-check is run by both the fresh
+adversary and Neon. On privacy, record-save, merge and security PRs, Neon also reads the whole FINAL head after the
+last fix of any kind: each reviewer finds defects the other misses, and a fix-scoped re-check by one does not cover
+the other's ground (2026-11-26). That read belongs to the round, not a new one. Anything still unresolved after the
+re-check goes to `helper`, then to Brad with both positions; never a third round or a fresh full re-review, with the evidence.
 
 **Value-interpretation paths** (Brad 2026-11-10): code that decides what a typed or stored number means (its
 unit, conversion, rounding, or which row and day it lands on). There, review rounds continue while each round
