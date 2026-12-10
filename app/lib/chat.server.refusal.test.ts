@@ -40,7 +40,7 @@ describe('US-15 AC13: the answer body comes from the model pin', () => {
     await getChatCompletion([], [{ role: 'user', content: 'hi' }], true, undefined, { purpose: 'CHAT' });
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body.model).toBe('claude-sonnet-5-5');
-    expect(body.max_tokens).toBe(4096);
+    expect(body.max_tokens).toBe(8192); // US-15 AC105
     expect(body.thinking).toEqual({ type: 'adaptive', display: 'summarized' });
     expect(body.output_config).toEqual({ effort: 'medium' });
     expect(body).not.toHaveProperty('temperature');
@@ -58,7 +58,7 @@ describe('US-15 AC13: the answer body comes from the model pin', () => {
     const result = await getChatCompletion([], [{ role: 'user', content: 'hi' }], false, undefined, { purpose: 'YOUTUBE', model: 'claude-haiku-5-5' });
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body.model).toBe('claude-haiku-5-5');
-    expect(body.max_tokens).toBe(4096);
+    expect(body.max_tokens).toBe(8192); // US-15 AC105
     expect(body.thinking).toEqual({ type: 'adaptive', display: 'summarized' });
     expect(body.output_config).toEqual({ effort: 'medium' });
     expect(body).not.toHaveProperty('temperature');

@@ -89,7 +89,7 @@ describe('US-15 AC78: the YouTube answer runs on Haiku 5.5', () => {
     const outcome = await runPipeline(thread, entry, 'Video body');
     expect(fetchMock).toHaveBeenCalledTimes(1); // the classifier is stubbed and the router skipped: the answer only
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(body).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 4096, thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: 'medium' } });
+    expect(body).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 8192, thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: 'medium' } });
     expect(body).not.toHaveProperty('tools');
     expect(outcome).toMatchObject({ posted: true, replyText: 'A Haiku answer.' });
 
