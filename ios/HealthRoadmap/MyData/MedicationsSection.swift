@@ -165,8 +165,14 @@ struct MedicineSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: submit).disabled(state.busy || answer == nil) }
             }
             .onAppear(perform: start)
-            .onChange(of: drug) { if case .listed(let mg) = dose, choice?.doses.contains(mg) != true { dose = nil } }
-            .onChange(of: dose) { typing = dose == .typed }
+            // A changed answer clears the engine's words, as typing does in the value sheets (US-77 AC19).
+            .onChange(of: status) { SheetSave.send(&state, .wordsStale) }
+            .onChange(of: drug) {
+                SheetSave.send(&state, .wordsStale)
+                if case .listed(let mg) = dose, choice?.doses.contains(mg) != true { dose = nil }
+            }
+            .onChange(of: dose) { SheetSave.send(&state, .wordsStale); typing = dose == .typed }
+            .onChange(of: typed) { SheetSave.send(&state, .wordsStale) }
         }
         .interactiveDismissDisabled(state.busy)
     }
