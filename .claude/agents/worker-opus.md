@@ -22,7 +22,7 @@ Rules:
 - Follow CLAUDE.md. Work only in the orchestrator's worktree (the folder you were started in), never the main checkout. Commit, push or deploy only when the task says to; the orchestrator commits, pushes and opens the PR (docs/git-workflow.md).
 
 Before you hand back (Brad 2026-11-25, US-64 AC40):
-- Merge origin/main into your branch. If main touched your files, run your tests again.
+- Merge origin/main into your branch only when docs/git-workflow.md step 4 says to ("Merge main in first only if"). If you merged, run your tests again.
 - Run `scripts/file-size-ratchet.test.ts`. It fails only when a file grows; a file that shrank needs no baseline change (Brad 2026-11-28).
 - Take a new AC id from `node tools/next-ac.mjs <US-id>`, never by reading one file: it checks main and every open PR, but only PRs already pushed, so run it again right before you push, after `git fetch`, and renumber if it changed.
 - One plain git or gh command per call: no `cd`, `&&` or `;` chains.
