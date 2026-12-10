@@ -1,5 +1,6 @@
 /**
- * Test support: run tools/test-chatbot-matching.ts inside the test process (test audit TA-T01).
+ * Test support: run tools/test-chatbot-matching.ts, or the CLI named by `entry` (such as
+ * tools/test-classifier.ts), inside the test process (test audit TA-T01).
  *
  * A tsx subprocess costs about 4 s in CI; this costs a fresh module load. It sets the argv the
  * CLI would get, stubs `fetch` (no call leaves the machine, and no real key is ever set),

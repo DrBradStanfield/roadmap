@@ -38,19 +38,22 @@ describe('test-classifier count flags (US-15 AC24c)', () => {
     expect(r.out).not.toContain('All classifier tests passed');
   });
 
-  it('refuses before the key check: with no key set, the error names the flag, not the key', async () => {
-    const r = await run(['--runs', 'abc'], false);
-    expect(r.err).toContain('Error: --runs must be a whole number of 1 or more');
+  it.each(['--runs', '--concurrency'])('refuses %s abc before the key check: with no key set, the error names the flag, not the key', async (flag) => {
+    const r = await run([flag, 'abc'], false);
+    expect(r.err).toContain(`Error: ${flag} must be a whole number of 1 or more`);
     expect(r.err).not.toContain('API_KEY');
     expect(r.status).toBe(1);
+    expect(r.calls).toBe(0);
   });
 
   it.each([
-    [[], 3],
-    [['--runs', '2', '--concurrency', '1'], 2],
-  ])('%j runs the case that many times and passes', async (flags, calls) => {
+    [[], 3, 2],
+    [['--runs', '2', '--concurrency', '1'], 2, 1],
+  ])('%j runs the case that many times and passes', async (flags, calls, concurrency) => {
     const r = await run(flags);
     expect(r.out, r.err).toContain('Passing: 1/1');
+    expect(r.out).toContain(`Runs each:   ${calls}`);
+    expect(r.out).toContain(`Concurrency: ${concurrency}`);
     expect(r.out).toContain(`calls=${calls}`);
     expect(r.calls).toBe(calls);
     expect(r.status).toBe(0);
