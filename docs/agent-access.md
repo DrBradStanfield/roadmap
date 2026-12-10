@@ -15,12 +15,14 @@ Tools that enforce this contract for you: `tools/get-plan.ts`, `tools/edit-recor
   [`docs/health-roadmap-file.schema.json`](health-roadmap-file.schema.json),
   published at
   `https://raw.githubusercontent.com/DrBradStanfield/roadmap/main/docs/health-roadmap-file.schema.json`
-- Current `schemaVersion`: **3**, the highest the app reads. A file holding a core blood row
-  (a `labValues` row with `core: true`, any status) is **3** (US-66 AC15). One with no core row
-  that carries `erasedRows` (rule 6), or a `reminderOptIn.tokens` row (rule 12, US-17 AC19), is
-  **2** (US-09 AC23). Any other file is **1**. The app
+- Current `schemaVersion`: **4**, the highest the app reads. A file holding a
+  `screeningHistory` row (any status) is **4** (US-77). One with no history row that holds a core
+  blood row (a `labValues` row with `core: true`, any status) is **3** (US-66 AC15). One with
+  neither that carries `erasedRows` (rule 6), or a `reminderOptIn.tokens` row (rule 12, US-17
+  AC19), is **2** (US-09 AC23). Any other file is **1**. The app
   stamps the version; it never lowers one. A copy of this repo or its CLI from before November
-  2026 refuses a version-3 file and writes nothing: update it (`git pull`).
+  2026 refuses a version-3 file, and one from before 10 December 2026 a version-4 file, and
+  writes nothing: update it (`git pull`).
 - TypeScript source of truth: `packages/health-core/src/roadmap-file.ts`
 - Compute the plan from the file: `npx tsx tools/get-plan.ts <file>` (in this repo), see `--help`. No file yet? `get-plan.ts --from-values <values.json|->` builds one in memory from sex, height, age and values, and writes nothing.
 - Something wrong or missing? The MCP server's `report_feedback` tool reports it. On the
@@ -51,11 +53,11 @@ document has `fileRef: ""`.
 ## How to read
 
 1. Parse the JSON.
-2. Check `schemaVersion`. If it is greater than 3, stop, a newer app wrote this file and
+2. Check `schemaVersion`. If it is greater than 4, stop, a newer app wrote this file and
    you may not understand every field. Read if you like; do not write. A file at 2 carries
-   `erasedRows` (rule 6) or nested reminder rows in `reminderOptIn.tokens` (rule 12), and a
-   file at 3 holds core blood rows in `labValues`: if your tool predates either, do not write
-   that file. A file stated at a higher version than its contents need keeps that version. If you add the first `core: true` row to a file
+   `erasedRows` (rule 6) or nested reminder rows in `reminderOptIn.tokens` (rule 12), a
+   file at 3 holds core blood rows in `labValues`, and a file at 4 holds `screeningHistory`
+   rows: if your tool predates any of these, do not write that file. A file stated at a higher version than its contents need keeps that version. If you add the first `core: true` row to a file
    below 3, set `schemaVersion` to 3 in the same write.
 3. Current values live in the arrays, not in a separate "current" object.
    - `labValues` (every blood test) and `measurements` (weight, waist and blood pressure) are

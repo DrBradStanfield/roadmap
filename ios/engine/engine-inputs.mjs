@@ -1,73 +1,12 @@
 // What the iPhone engine bundle (ios/engine/bundle.ts) may read from health-core (US-77 AC2): an exact
 // allow-list. build-engine.mjs (every build and release) fails on a health-core input outside it or on an
 // EXCLUDED part of the full plan; record-bundle-guard.test.ts checks the list is exact (a file the bundle no
-// longer reads must leave it too), the text check and a control. Its first part is the record plan's own
-// allow-list (health-core record-plan-bundle.test.ts ALLOWED, the same 58 files, so record-bundle-guard.test.ts
-// checks the two agree); the rest is what the iPhone's other doors need, grouped by why.
+// longer reads must leave it too), the text check and a control. All three lists build on the record plan's own
+// (health-core record-plan-inputs.mjs, which record-plan-bundle.test.ts checks): its files first, then what the
+// iPhone's other doors need, grouped by why.
+import { EXCLUDED_TEXT as RECORD_EXCLUDED_TEXT, RECORD_PLAN_EXCLUDED, RECORD_PLAN_INPUTS } from '../../packages/health-core/src/record-plan-inputs.mjs';
 
 const HEALTH_CORE = 'packages/health-core/src/';
-
-/** The record plan's own files: record-plan-bundle.test.ts ALLOWED. */
-export const RECORD_PLAN_INPUTS = [
-  'blood-tests.ts',
-  'bp-crisis.ts',
-  'bulk-row-target.ts',
-  'calc-basic.ts',
-  'card-wording-general.ts',
-  'colonoscopy-schedule.ts',
-  'core-rows.ts',
-  'day-readings.ts',
-  'evidence-general.ts',
-  'evidence-screening.ts',
-  'file-inputs.ts',
-  'followup-due.ts',
-  'import-hints.ts',
-  'kidney.ts',
-  'lab-catalog-shares.ts',
-  'lab-catalog.ts',
-  'lab-extraction-units.ts',
-  'lab-limits.ts',
-  'lab-series.ts',
-  'library/screening-cancer.ts',
-  'library/screening-more.ts',
-  'library/types.ts',
-  'mappings.ts',
-  'measurement-history.ts',
-  'merge-fields.ts',
-  'merge-rows.ts',
-  'merge.ts',
-  'parseNumber.ts',
-  'plan-inputs.ts',
-  'plan-measures.ts',
-  'pressure-halves.ts',
-  'printed-range.ts',
-  'profile-codes.ts',
-  'psa-schedule.ts',
-  'readable-rows.ts',
-  'recent-trend.ts',
-  'record-edits.ts',
-  'record-plan.ts',
-  'record-screening.ts',
-  'record-time.ts',
-  'reminder-rows.ts',
-  'roadmap-file.ts',
-  'screening-bleeding.ts',
-  'screening-followups.ts',
-  'screening-inputs.ts',
-  'screening-rules.ts',
-  'suggestions-context.ts',
-  'suggestions-lifestyle-always.ts',
-  'suggestions-supplements.ts',
-  'units-display.ts',
-  'units-locale.ts',
-  'units-reported.ts',
-  'units.ts',
-  'upsert-schemas.ts',
-  'validation-units.ts',
-  'validation.ts',
-  'zod-message.ts',
-  'zod.ts',
-];
 
 /** What the iPhone's other doors add, by why. */
 export const IPHONE_INPUTS = {
@@ -125,26 +64,21 @@ export const IPHONE_INPUTS = {
 /** Every health-core file the iPhone bundle may read. */
 export const ALLOWED_INPUTS = [...RECORD_PLAN_INPUTS, ...Object.values(IPHONE_INPUTS).flat()].sort();
 
-/** The full plan's parts, a second line behind ALLOWED_INPUTS. screening-rules.ts and colonoscopy-schedule.ts are
- *  not here: types.ts and screening-inputs.ts import them, as data the engine never runs for a card. */
+/** The record plan's excluded parts the iPhone reads through its other doors: rowTargets, reminders, uploads. */
+export const PLAN_EXCLUDED_THE_IPHONE_ALLOWS = ['row-target.ts', 'reminder-schedule.ts', 'lab-extraction.ts', 'lab-extraction-contract.ts'];
+
+/** The full plan's parts, a second line behind ALLOWED_INPUTS: the record plan's, less what the iPhone allows, plus
+ *  three the record plan never reaches. screening-rules.ts and colonoscopy-schedule.ts are not here: types.ts and
+ *  screening-inputs.ts import them, as data the engine never runs for a card. */
 export const EXCLUDED_INPUTS = [
-  'suggestions.ts', 'suggestions-lipids.ts', 'suggestions-metabolic.ts', 'suggestions-lifestyle.ts', 'suggestions-screening.ts',
-  'medication-cascades.ts', 'medication-form.ts', 'row-grade.ts',
-  'plan.ts', 'plan-from-inputs.ts', 'plan-basis.ts', 'plan-forms.ts', 'stat-tiles.ts', 'calculations.ts', 'calc-grades.ts',
-  'chat-context.ts', 'metric-guides.ts', 'egfr-links.ts',
-  'evidence.ts', 'evidence-flags.ts', 'evidence-medicines.ts', 'card-wording.ts',
-  'medication-hints.ts',
+  ...RECORD_PLAN_EXCLUDED.filter((path) => !PLAN_EXCLUDED_THE_IPHONE_ALLOWS.includes(path)),
+  'plan-forms.ts', 'egfr-links.ts', 'medication-hints.ts',
 ];
 
-/** Text only an excluded part writes: flag and medicine card ids, the grade and eGFR stage words, medicine lines. */
+/** Text only an excluded part writes: the record plan's shared text (card ids, grade and eGFR stage words), plus
+ *  the full form's medicine intros and step-up hints (medication-hints.ts, Brad 2026-12-09). */
 export const EXCLUDED_TEXT = [
-  '"apob-high"', '"ldl-very-high"', '"non-hdl-high"', '"hba1c-diabetic"', '"bp-stage2"', '"lpa-elevated"',
-  // "bp-crisis" is a kept exception: the crisis card (bp-crisis.ts, Brad 2026-12-10).
-  '"weight-glp1"', '"med-statin"',
-  'Mildly to Moderately Decreased', 'Moderately to Severely Decreased', '"Severely Decreased"', 'Kidney Failure', 'Low Normal',
-  'Prediabetic', 'Above optimal', 'Obese (Class',
-  'familial hypercholesterolemia', 'Levels like this carry a much higher heart risk.',
-  // The full form's medicine intros and step-up hints (medication-hints.ts, Brad 2026-12-09).
+  ...RECORD_EXCLUDED_TEXT,
   'Are you currently taking any', 'may be more effective', 'A higher dose may', 'what to discuss with your doctor next',
 ];
 
