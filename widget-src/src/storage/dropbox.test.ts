@@ -218,3 +218,30 @@ describe('DropboxAdapter.writeDocument — a non-ASCII path (US-13 AC1)', () => 
     expect(uploadArg(fetchMock).path).toBe(`/${ref}`);
   });
 });
+
+describe('DropboxAdapter.accountEmail: only a verified address (US-17 AC7)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  // The reminders opt-in sends this address and nothing that proves it, so the
+  // adapter is the only place that checks Dropbox has verified it.
+  const account = (body: object) => {
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify(body), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  };
+
+  it('refuses an address Dropbox has not verified', async () => {
+    const adapter = connectedAdapter();
+    const fetchMock = account({ email: 'person@example.test', email_verified: false });
+
+    await expect(adapter.accountEmail()).rejects.toThrow('Dropbox has not verified');
+    expect(String(fetchMock.mock.calls[0][0])).toBe('https://api.dropboxapi.com/2/users/get_current_account');
+  });
+
+  it('returns a verified address, lower-cased', async () => {
+    const adapter = connectedAdapter();
+    account({ email: 'Person@Example.test', email_verified: true });
+
+    expect(await adapter.accountEmail()).toBe('person@example.test');
+  });
+});
