@@ -1182,7 +1182,7 @@ describe('test-chatbot-matching report and request shapes (synthetic fixtures)',
           seen.set(key, n);
           calls.push(router
             ? { router: query, blocks: body.system.length, cached: body.system.map((b: { cache_control?: unknown }) => !!b.cache_control),
-              count: body.system[0].text.includes('a 3-entry index'), index: body.system[1].text }
+              count: body.system[0].text.includes('a 3-entry index'), index: body.system[1].text, format: body.output_config?.format?.type }
             : { answer: query, system: sys(body.system), roles: body.messages.map((m: { role: string }) => m.role), tools: (body.tools ?? []).map((t: { name: string }) => t.name) });
           const plan = (router ? ROUTER : ANSWER)[query];
           if (plan && typeof plan === 'object') {
