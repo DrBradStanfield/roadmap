@@ -16,7 +16,7 @@ describe('the safety-reply cap line (US-27 AC7)', () => {
   it('is in the YouTube reply prompt once, in the Reply rules, after the length rule', () => {
     expect(youtube.split(SAFETY_CAP)).toHaveLength(2);
     const at = youtube.indexOf(SAFETY_CAP);
-    expect(at).toBeGreaterThan(youtube.indexOf('**Length: HARD RULE'));
+    expect(at).toBeGreaterThan(youtube.indexOf('**Length: three limits'));
     expect(at).toBeLessThan(youtube.indexOf('**Potassium Fiber Drink ownership:**'));
     const line = youtube.slice(at, youtube.indexOf('\n', at));
     expect(line).toContain('90 words');
