@@ -37,6 +37,7 @@ import { escapeHtml } from './escape-html.mjs';
 import { loadBlogIndex, findBlogByVideoId } from '../app/lib/blog-index.server';
 import { loadMatchedContent } from '../app/lib/matched-content';
 import { buildYouTubePlatformContext, loadedHandles } from '../app/lib/youtube-context';
+import { routerParams } from '../app/lib/router-reply';
 import { routerView, routerIndexBlock, preferMasters } from '../app/lib/router-view';
 import { stripFrontmatter } from '../app/lib/frontmatter';
 import { isUnreadableAnswer } from '../app/lib/chat-classifier.server';
@@ -180,7 +181,7 @@ async function classify(comment: string): Promise<{ classification: Classificati
 
 async function routeQuery(comment: string): Promise<{ handles: string[]; raw: string; error: string | null }> {
   const body = {
-    ...modelParams(YOUTUBE_MODEL, 200), // the bot's router model (US-15 AC78)
+    ...routerParams(YOUTUBE_MODEL), // the bot's router model (US-15 AC78) and reply schema (AC102)
     system: [
       { type: 'text', text: ROUTER_PROMPT, cache_control: PROMPT_CACHE },
       { type: 'text', text: ROUTER_INDEX_BLOCK, cache_control: PROMPT_CACHE },

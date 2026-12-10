@@ -85,7 +85,7 @@ describe('router rule 1 and condition guides (US-70 AC5)', () => {
     expect(rule1).not.toContain('ties the symptom to that condition');
   });
 
-  it('is ROUTER_VERSION 5', () => {
-    expect(ROUTER_VERSION).toBe(5);
+  it('ROUTER_VERSION is bumped for the rule 1 change (5; AC102 made it 6)', () => {
+    expect(ROUTER_VERSION).toBeGreaterThanOrEqual(5);
   });
 });
