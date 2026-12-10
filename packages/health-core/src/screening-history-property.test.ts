@@ -83,7 +83,9 @@ function apply(before: RoadmapFile, s: ScreeningTestId, e: Expect, after: Roadma
     if ((t.result || null) !== shown.result) pairs.push([r.result!.key, t.result || '']);
   } else {
     if (readScreening(a, r.choice.key) !== t.method) pairs.push([r.choice.key, t.method]);
-    if (readScreening(a, r.dateKey!) !== t.date) pairs.push([r.dateKey!, t.date]);
+    // No method stored: the test names the one behind a stored date (an upload's day), which stays in its month.
+    const naming = !readScreening(a, r.choice.key) && month(readScreening(a, r.dateKey!)) === t.date;
+    if (readScreening(a, r.dateKey!) !== t.date && !naming) pairs.push([r.dateKey!, t.date]);
     pairs.push([r.result!.key, t.result || '']);
   }
   return write(before, pairs);
@@ -125,10 +127,17 @@ describe('property: every history write lands where the form model says (US-77 A
       const seed0 = 9000 + run;
       let seed = seed0;
       const rand = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
-      // Each device starts from the same record: every screening answered through the form, no rows yet.
+      // Each device starts from the same record: every screening answered through the form, no rows yet. In one run in
+      // three, one screening holds only an uploaded day, no method; in another, one holds its test as a row and a
+      // later uploaded day as the current test.
+      const bare = rand(3) === 0 ? SCREENINGS[rand(SCREENINGS.length)] : null;
+      const dayed = rand(3) === 0 ? SCREENINGS[rand(SCREENINGS.length)] : null;
       const start = SCREENINGS.reduce((g, sc) => {
         const rule = ruleOf(sc);
-        return [[rule.choice.key, methodsOf(sc)[0]], [rule.dateKey!, '2023-09'], [rule.result!.key, 'normal']].reduce((h, [k, v]) => saveRecordScreening(h, k, v, ctx.now), g);
+        const upload = (h: RoadmapFile) => writeScreeningDates(h, [[rule.dateKey!, '2025-09-20']], ctx.now).file;
+        if (sc === bare) return upload(g);
+        const h = [[rule.choice.key, methodsOf(sc)[0]], [rule.dateKey!, '2023-09'], [rule.result!.key, 'normal']].reduce((h, [k, v]) => saveRecordScreening(h, k, v, ctx.now), g);
+        return sc === dayed ? upload(recordScreeningTest(h, { screening: sc, method: methodsOf(sc)[0], date: '2023-09', result: 'normal' }, ctx.now)) : h;
       }, woman());
       const devs = [start, start, start];
       const seen = new Map<string, string>();
@@ -141,15 +150,18 @@ describe('property: every history write lands where the form model says (US-77 A
           const s = SCREENINGS[rand(SCREENINGS.length)], r = ruleOf(s), c = shownTest(before, s);
           const M = methodsOf(s), R = resultsOf(s);
           const aim = c && rand(3) === 0;
-          const t: Test = { method: aim && rand(2) ? c.method : M[rand(M.length)], date: aim && rand(2) ? c.date : DATES[rand(DATES.length)], result: R[rand(R.length)] };
+          // With no method stored, one write in two names the month of a stored day (an upload's).
+          const day = readScreening(answers(before), r.dateKey!), aimDay = !c && day.length === 10 && rand(2) === 0;
+          const t: Test = { method: aim && rand(2) ? c.method : M[rand(M.length)], date: aim && rand(2) ? c.date : aimDay ? month(day) : DATES[rand(DATES.length)], result: R[rand(R.length)] };
           const rows = before.screeningHistory.filter((x) => x.screening === s);
           const act = rows.filter((x) => x.status === 'active');
           const curRow = c ? act.find((x) => sameSlot(x, c)) : undefined;
           const k = rand(6);
           const pick = k <= 2 ? act[rand(Math.max(1, act.length))] : k === 3 ? rows[rand(Math.max(1, rows.length))] : k === 4 ? curRow : undefined;
           const id = pick ? pick.id : rand(3) ? null : 'unknown';
-          // One correction in two moves another row onto the current test's slot, its result as shown.
-          if (c && pick && pick.status === 'active' && !sameSlot(pick, c) && rand(2) === 0) Object.assign(t, { method: c.method, date: c.date, result: pick.result });
+          // One correction in two moves another row onto the current test's slot, its result as shown; every one does
+          // while the current test is a stored day.
+          if (c && pick && pick.status === 'active' && !sameSlot(pick, c) && (day.length === 10 || rand(2) === 0)) Object.assign(t, { method: c.method, date: c.date, result: pick.result });
           const op = rand(12);
           const test: ScreeningTest = { screening: s, ...t };
           let f = before, kind: 'record' | 'correct' | 'retract' | null = null;
@@ -163,7 +175,7 @@ describe('property: every history write lands where the form model says (US-77 A
           } else if (op === 7) {
             const keys = chainKeys(r).slice(1), key = keys[rand(keys.length)];
             f = saveRecordScreening(before, key, key.endsWith('status') ? ['completed', 'scheduled', 'not_organized'][rand(3)] : key.endsWith('date') ? ['2020-01', '2024-06', '2025-10'][rand(3)] : ['3', '5', ''][rand(3)], at);
-          } else if (op === 8) f = writeScreeningDates(before, [[r.dateKey!, ['2024-05-15', '2025-10-03', '2025-09-20', '2026-01-02'][rand(4)]]], at).file;
+          } else if (op === 8) f = writeScreeningDates(before, [[r.dateKey!, ['2024-05-15', '2025-10-03', '2025-09-20', '2026-02-14'][rand(4)]]], at).file;
           else f = mergeFiles(before, devs[(d + 1 + rand(2)) % 3], { deviceId: `m${d}`, now: at });
           devs[d] = f;
           log.push(`d${d} ${kind ?? `op${op}`} ${s} ${JSON.stringify(t)} id=${pick ? `${pick.method} ${pick.date} ${pick.result} ${pick.status}` : id}`);
@@ -172,11 +184,16 @@ describe('property: every history write lands where the form model says (US-77 A
           hits[e.kind === 'edit' && e.shown ? 'onto' : e.kind] = (hits[e.kind === 'edit' && e.shown ? 'onto' : e.kind] ?? 0) + 1;
           if (e.kind === 'refused') { expect(f, 'a refused write leaves the file').toBe(before); continue; }
           const want = apply(before, s, e, f, at);
-          // An edit that keeps the month of a stored day keeps the day (the model above must see this class).
-          const day = readScreening(answers(before), r.dateKey!);
-          if (e.kind === 'edit' && day.length === 10 && month(day) === t.date) {
-            hits.day = (hits.day ?? 0) + 1;
-            expect(readScreening(answers(f), r.dateKey!), 'the stored day stays').toBe(day);
+          // A write that keeps a stored day's month keeps the day; each route that once rewrote it is counted, so the
+          // run fails without either fix: a row moved onto the current month, and a test named with no method stored.
+          const dayAfter = readScreening(answers(f), r.dateKey!);
+          if (day.length === 10 && month(day) === t.date) {
+            if (e.kind === 'edit') expect(dayAfter, 'the stored day stays (edit)').toBe(day);
+            if (e.kind === 'edit' && e.shown) hits.ontoDay = (hits.ontoDay ?? 0) + 1;
+          }
+          if (day.length === 10 && !readScreening(answers(before), r.choice.key) && readScreening(answers(f), r.choice.key) && month(dayAfter) === month(day)) {
+            hits.naming = (hits.naming ?? 0) + 1;
+            expect(dayAfter, 'the stored day stays (named)').toBe(day);
           }
           expect(allAnswers(f), `the answers (${e.kind})`).toEqual(allAnswers(want));
           if (f.screenings !== before.screenings || want.screenings !== before.screenings) expect(plans(f), `both plans (${e.kind})`).toBe(plans(want));
@@ -200,6 +217,6 @@ describe('property: every history write lands where the form model says (US-77 A
       }
     }
     // Every kind of write is exercised, so the model is not vacuous.
-    for (const kind of ['refused', 'stays', 'edit', 'onto', 'new', 'newest', 'day']) expect(hits[kind] ?? 0, `${kind} ${JSON.stringify(hits)}`).toBeGreaterThan(kind === 'onto' || kind === 'day' ? 3 : 40);
+    for (const kind of ['refused', 'stays', 'edit', 'onto', 'new', 'newest', 'ontoDay', 'naming']) expect(hits[kind] ?? 0, `${kind} ${JSON.stringify(hits)}`).toBeGreaterThan(kind === 'onto' ? 3 : kind === 'ontoDay' || kind === 'naming' ? 10 : 40);
   });
 });

@@ -214,6 +214,22 @@ describe('a non-current row moved onto the current test\'s slot is judged agains
     expect(active(after, s).map((r) => r.date)).toEqual(['2026-03']);
   });
 
+  // US-77 AC10: an upload stores only the date; recording that month names the test behind it, so the day stays.
+  it.each([
+    ['colorectal', 'fit_annual'],
+    ['dexa', 'dexa_scan'],
+  ] as const)('%s: recording the month of an uploaded day with no method stored keeps the day and its stamp', (s, method) => {
+    const A = (n: number) => new Date(Date.UTC(2026, 3, n, 10)).toISOString();
+    const r = ruleOf(s), field = screeningFieldName(r.dateKey!);
+    const f = writeScreeningDates(woman(), [[r.dateKey!, '2026-03-15']], A(1)).file;
+    expect([f.screenings[field], f.screenings[screeningFieldName(r.choice.key)] ?? '']).toEqual(['2026-03-15', '']);
+    const after = recordScreeningTest(f, { screening: s, method, date: '2026-03', result: 'normal' }, A(2));
+    expect(after.screenings[field]).toBe('2026-03-15');
+    expect(after.screenings.fieldStamps?.[field]).toEqual(f.screenings.fieldStamps?.[field]);
+    expect([after.screenings[screeningFieldName(r.choice.key)], after.screenings[screeningFieldName(r.result!.key)]]).toEqual([method, 'normal']);
+    expect(active(after, s).map((x) => [x.method, x.date, x.result])).toEqual([[method, '2026-03', 'normal']]);
+  });
+
   it('recording the same month by another method, held as a non-current row, makes it current as a new test', () => {
     let f = recordScreeningTest(woman(), { screening: 'breast', method: 'annual', date: '2023-09', result: 'normal' }, T(1));
     f = form(f, [['breast_frequency', 'biennial'], ['breast_result', 'abnormal']], T(2));
