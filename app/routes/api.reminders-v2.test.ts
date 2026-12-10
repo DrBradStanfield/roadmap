@@ -103,6 +103,34 @@ describe('the oracle reply shape', () => {
   });
 });
 
+// The Origin allow-list is this route's only gate. Every other case sends an
+// allowed Origin, so these hold that a foreign or missing one writes nothing.
+describe('US-17: the Origin check comes before any write', () => {
+  it.each([['https://evil.example'], [null]])('refuses Origin %s with 403 and no write', async (origin) => {
+    const headers: Record<string, string> = { 'fly-client-ip': `10.0.0.${++ipCounter}` };
+    if (origin) headers.Origin = origin;
+    const res = await action({ request: new Request('https://health-tool-app.fly.dev/api/reminders-v2', {
+      method: 'POST', headers, body: JSON.stringify({ op: 'optin', provider: 'dropbox', email: freshEmail(), schedule: SCHEDULE }),
+    }) } as never);
+
+    expect(res.status).toBe(403);
+    expect(enrolByEmail).not.toHaveBeenCalled();
+    expect(sendPlanReadyEmail).not.toHaveBeenCalled();
+  });
+});
+
+// The schema's own rule: a typed marketing address transits to Klaviyo and is
+// never stored in the reminder row (US-17).
+describe('the reminder row holds the typed address, never the marketing one', () => {
+  it('enrols the typed address when a different marketingEmail is sent', async () => {
+    const email = freshEmail();
+    await action({ request: post({ op: 'optin', provider: 'typed', email, schedule: SCHEDULE, marketingEmail: 'other@example.com' }) } as never);
+
+    expect(enrolByEmail).toHaveBeenCalledTimes(1);
+    expect(enrolByEmail.mock.calls[0][0]).toBe(email);
+  });
+});
+
 describe('the Drive branch', () => {
   it('requires a VALID ID token: an invalid one is 401 with no write', async () => {
     verifyGoogleIdToken.mockResolvedValue(null);
