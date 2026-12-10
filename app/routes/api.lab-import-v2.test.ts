@@ -69,8 +69,10 @@ describe('US-12 AC17: one IP may send as many files a day as one upload takes', 
 
   it('takes 200 files from a fresh IP, then refuses the next file with the daily-limit answer', async () => {
     await spend('10.2.0.2', 200);
+    const machineLeft = machineFiles.remaining('machine');
     const over = await action({ request: single({}, '10.2.0.2') } as never);
     expect(over.status).toBe(429);
+    expect(machineFiles.remaining('machine')).toBe(machineLeft); // an IP at its limit spends none of the machine's files
     expect(await over.json()).toEqual({ success: false, error: 'Daily upload limit reached. You can upload more tomorrow.', code: 'daily_limit' });
   });
 
