@@ -151,8 +151,7 @@ export const PROPOSE_FIELD_EDIT_TOOL = {
     'value; the user reviews the pre-filled cell and presses Save themselves. If the unit is ' +
     'ambiguous (e.g. cholesterol could be mmol/L or mg/dL) and the user did not state it, ' +
     'ASK them which unit instead of calling this tool. If a value looks implausible for its unit (e.g. ' +
-    'LDL 3.4 mg/dL, which reads like mmol/L), ASK the user to confirm the value and unit instead of calling this tool. ' +
-    'Several results from one blood draw: call it once per metric, each with the same date, so they save together.',
+    'LDL 3.4 mg/dL, which reads like mmol/L), ASK the user to confirm the value and unit instead of calling this tool.',
   input_schema: {
     type: 'object' as const,
     properties: {

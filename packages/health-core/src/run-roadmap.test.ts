@@ -932,12 +932,11 @@ describe('US-67 AC3: the app\'s words for the form tools', () => {
   // again with US-06 AC22 (Brad 2026-11-23): glp1, sglt2i and metformin list 'no' (No). It moved again with
   // US-07 AC19 (Brad 2026-11-27, "Capitals everywhere"): the bempedoic acid answers read "Nexletol (Bempedoic
   // acid 180mg)" and "Nexlizet (Bempedoic acid + Ezetimibe)". It moved again with US-07 AC27 (Brad 2026-11-30, doses and
-  // brands off): they read "Bempedoic acid (Nexletol)" and "Bempedoic acid with Ezetimibe (Nexlizet)". It moved again with
-  // US-15 AC103 (Brad 2026-12-11): propose_field_edit says results from one blood draw share one date. Any other move is a
+  // brands off): they read "Bempedoic acid (Nexletol)" and "Bempedoic acid with Ezetimibe (Nexlizet)". Any other move is a
   // cache-prefix change to explain.
   it('US-67 AC3: the web\'s tools are byte-identical to the pinned ones (prompt cache prefix)', () => {
     const sha = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
-    expect(sha(CHAT_TOOLS)).toBe('1d18849eebe3750ca0e5fed7c5f3e42919d0f2d6304e7050e932e7cdf5daf4fc');
+    expect(sha(CHAT_TOOLS)).toBe('9907341f5640992b1bca944dd0b490ac3d875fcbfc791a15e0eb27940a814fff');
     expect(chatToolsFor(said)).toBe(CHAT_TOOLS);
     expect(chatToolsFor(said, true, false)).toBe(CHAT_TOOLS);
   });
