@@ -62,13 +62,15 @@ describe('.dockerignore covers the .gitignore data patterns', () => {
     expect(covered).toBe(true);
   });
 
-  // US-09 AC9a: two gitignored folders hold other people's words rather than
+  // US-09 AC9a: gitignored folders that hold other people's words rather than
   // health data, so the data-word filter above never compares them:
-  // tools/output/ (YouTube dry runs: commenters' handles beside their comments)
-  // and codex-drafts/ (drafts for a Codex review).
+  // tools/output/ (YouTube dry runs: commenters' handles beside their comments),
+  // codex-drafts/ (drafts for a Codex review) and agent-channel-downloads/
+  // (files the agent-channel tool saves from Discord, US-63 AC19).
   it.each([
     ['tools/output/', 'tools/output/youtube-dryrun-abc.html'],
     ['codex-drafts/', 'codex-drafts/plan.md'],
+    ['agent-channel-downloads/', 'agent-channel-downloads/123-456-report.md'],
   ])('.gitignore keeps %s out of the repo and .dockerignore keeps %s out of the image', (rule, path) => {
     expect(patterns('.gitignore')).toContain(rule);
     const hit = dockerPatterns.find((d) => toRegExp(d).test(path));

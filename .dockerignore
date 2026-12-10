@@ -43,9 +43,11 @@ docs/pathway/
 .review-shots/
 tmp/
 # Other people's words (US-09 AC9a): YouTube dry-run output with commenters'
-# handles and comments, and drafts written for a Codex review.
+# handles and comments, drafts written for a Codex review, and files the
+# agent-channel tool downloads from Discord (US-63 AC19).
 tools/output/
 codex-drafts/
+agent-channel-downloads/
 **/exports/
 **/dumps/
 **/*.dump
