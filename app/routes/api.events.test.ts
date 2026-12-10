@@ -50,8 +50,8 @@ describe('api.events', () => {
 });
 
 // The app-proxy signature is the route's only gate; the mock above passes it, so
-// this case refuses once and holds that the route still asks.
-describe('api.events: an unsigned request stops at the app-proxy check', () => {
+// this case refuses once and holds that the route still asks (US-09, product events).
+describe('US-09: an unsigned events request stops at the app-proxy check', () => {
   it('rethrows the refusal and records nothing', async () => {
     const refusal = new Response('Bad Request', { status: 400 });
     vi.mocked(authenticate.public.appProxy).mockRejectedValueOnce(refusal);

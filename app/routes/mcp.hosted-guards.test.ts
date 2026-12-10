@@ -274,8 +274,9 @@ describe('a failing tool call logs no health value (US-32)', () => {
     class Broken extends MemoryAdapter {
       override async read(): Promise<never> { throw new Error('synthetic read failure'); }
     }
+    let res: Response | undefined;
     try {
-      await mcpEndpoint(new Request(`${ISSUER}/mcp`, {
+      res = await mcpEndpoint(new Request(`${ISSUER}/mcp`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${access}`, 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'add_measurement', arguments: { metricType: 'ldl', value: 4.37, recordedAt: '2026-09-01' } } }),
@@ -284,6 +285,8 @@ describe('a failing tool call logs no health value (US-32)', () => {
       for (const spy of spies) spy.mockRestore();
     }
     expect(lines.filter((line) => line.includes('4.37'))).toEqual([]);
+    // The call reached the failure path: a JSON-RPC internal error, not a result.
+    expect(((await res!.json()) as { error?: { code?: number } }).error?.code).toBe(-32603);
   });
 });
 

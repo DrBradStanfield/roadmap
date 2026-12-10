@@ -54,10 +54,11 @@ describe('US-09 AC47: the Google token exchange', () => {
 });
 
 // The Origin allow-list is this route's only gate. Every other case sends an
-// allowed Origin, so these hold that a foreign or missing one is refused
-// before Google is asked.
+// allowed Origin, so these hold that a foreign, lookalike or missing one is
+// refused before Google is asked. The lookalike starts with an allowed Origin,
+// so a prefix match would let it through.
 describe('US-09: the Google token exchange checks the Origin', () => {
-  it.each([['https://evil.example'], [null]])('refuses Origin %s with 403 and no call to Google', async (origin) => {
+  it.each([['https://evil.example'], ['https://drstanfield.com.evil.example'], [null]])('refuses Origin %s with 403 and no call to Google', async (origin) => {
     const fetchSpy = vi.fn(async () => Response.json({ access_token: 'test-token-good', expires_in: 3600 }));
     vi.stubGlobal('fetch', fetchSpy);
     const headers: Record<string, string> = { 'fly-client-ip': '203.0.113.72', 'Content-Type': 'text/plain' };

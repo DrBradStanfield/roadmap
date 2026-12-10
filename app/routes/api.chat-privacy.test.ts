@@ -199,16 +199,18 @@ describe('US-15 AC8 — a transcript past the 30-day purge', () => {
 
 // CLAUDE.md: health values never enter logs. The chat_timing line is the one
 // console.log every turn writes; the tests above send only the message, so this
-// one sends the client's own inputs and history and reads every log line.
-describe('US-15: the chat_timing log line holds no health inputs or history', () => {
+// one sends the client's own inputs and history and reads every console line,
+// at every level.
+describe('US-15: no console line of a chat turn holds health inputs or history', () => {
   const guestInputs = { sex: 'male', heightCm: 181, weightKg: 87.654, ldlC: 4.21 };
   const history = [{ role: 'user', content: 'HIST_SENTINEL synthetic HbA1c 7.9' }, { role: 'assistant', content: 'ok' }];
 
   // A bubble turn: this file's chat-router mock has no redactForWidget, so a widget turn answers 500 here.
   it('logs the timing line without the guest inputs, the history or the answer', async () => {
+    const others = (['info', 'warn', 'debug'] as const).map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
     const res = await request('POST', { message: 'hello there', conversationId: null, guestInputs, history });
     expect(res.status).toBe(200);
-    const logged = JSON.stringify(consoleLog.mock.calls);
+    const logged = JSON.stringify([consoleLog, consoleError, ...others].map((spy) => spy.mock.calls));
     expect(logged).toContain('chat_timing');
     expect(logged).not.toContain('87.654');
     expect(logged).not.toContain('HIST_SENTINEL');

@@ -104,9 +104,11 @@ describe('the oracle reply shape', () => {
 });
 
 // The Origin allow-list is this route's only gate. Every other case sends an
-// allowed Origin, so these hold that a foreign or missing one writes nothing.
+// allowed Origin, so these hold that a foreign, lookalike or missing one writes
+// nothing. The lookalike starts with an allowed Origin, so a prefix match would
+// let it through.
 describe('US-17: the Origin check comes before any write', () => {
-  it.each([['https://evil.example'], [null]])('refuses Origin %s with 403 and no write', async (origin) => {
+  it.each([['https://evil.example'], ['https://drstanfield.com.evil.example'], [null]])('refuses Origin %s with 403 and no write', async (origin) => {
     const headers: Record<string, string> = { 'fly-client-ip': `10.0.0.${++ipCounter}` };
     if (origin) headers.Origin = origin;
     const res = await action({ request: new Request('https://health-tool-app.fly.dev/api/reminders-v2', {
