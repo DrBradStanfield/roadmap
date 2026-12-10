@@ -14,9 +14,14 @@ struct QuestionCard: Identifiable, Equatable, Sendable {
     let label: String
     /// One line under the title.
     let lead: String
+    /// "What numbers to look at" (`numbersTitle`), a callout under the lead: each line copied word for word from the
+    /// library pages or the card itself (Brad 2026-12-11; held by scripts/question-card-numbers.test.ts). Empty: none.
+    var numbers: [String] = []
     /// A few short sections, each a small heading over bullets or numbered steps.
     let sections: [Section]
     let sources: [Source]
+
+    static let numbersTitle = "What numbers to look at"
 }
 
 private func bullets(_ heading: String, intro: String? = nil, _ items: [String], note: String? = nil) -> LibraryPage.Section {
@@ -41,6 +46,20 @@ extension QuestionCard {
         id: "weight-sugar",
         label: "Lower weight & blood sugar (diet, GLP-1s & more)",
         lead: "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%.",
+        numbers: [
+            "BMI, the body mass index, is weight in kilograms divided by height in metres squared.",
+            "Below 18.5: underweight range.",
+            "18.5 to 24.9: normal.",
+            "25 to 29.9: normal when the waist is under half the height; overweight range when it is not, or when no waist is on record.",
+            "30 to 34.9: obesity range, class I. 35 to 39.9: class II. 40 or more: class III.",
+            "A ratio of 0.5 or more, a waist of half your height or more, means more risk, whatever your sex, age or ethnicity.",
+            "HbA1c (glycated haemoglobin) reflects average blood sugar over the past 2 to 3 months.",
+            "Below 5.7% (38.8 mmol/mol): normal.",
+            "5.7% to 6.4% (38.8 to 47.4 mmol/mol): the prediabetes range.",
+            "6.5% (47.5 mmol/mol) or more: the diabetes range.",
+            "Weight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition.",
+            "A range is not a diagnosis. Your doctor confirms one.",
+        ],
         sections: [
             bullets("Food", [
                 "Protein: about 1.2 g per kg of ideal body weight a day, to support muscle.",
@@ -63,7 +82,6 @@ extension QuestionCard {
             bullets("About these medicines", [
                 "Average weight loss in the main GLP-1 trials was about 15 to 21%. Weight usually returns when they stop.",
                 "Nausea, vomiting, diarrhoea and constipation are common and usually improve.",
-                "Weight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition.",
                 "SGLT2 inhibitors are diabetes medicines. For weight alone, that step is Dr Brad's view.",
                 "GLP-1 medicines are stopped before a planned pregnancy or when one is found.",
             ], note: noDoses),
@@ -127,6 +145,9 @@ extension QuestionCard {
         id: "apob",
         label: "Lower ApoB & cholesterol (diet, statins & more)",
         lead: "ApoB counts the particles that carry cholesterol into the artery wall, where they start plaque.",
+        numbers: [
+            "Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L).",
+        ],
         sections: [
             bullets("Food", [
                 "Swap saturated fat (butter, fatty meat, coconut oil) for unsaturated fat (olive oil, nuts, seeds, oily fish).",
@@ -147,7 +168,6 @@ extension QuestionCard {
                 "Bempedoic acid: it lowered major cardiovascular events by 13% in people who could not take a statin.",
             ]),
             bullets("Good to know", [
-                "Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L).",
                 "Guidelines name a statin first. Adding ezetimibe before a higher statin dose is Dr Brad's order.",
                 "In blinded trials, muscle pain was about as common on placebo (26.6%) as on a statin (27.1%).",
                 // The medicine cards' ruled pregnancy words (US-07 AC14: suggestions-lipids.ts, card-wording.ts), lower case
@@ -176,6 +196,10 @@ extension QuestionCard {
         id: "blood-pressure",
         label: "Lower blood pressure (lifestyle, medicines & more)",
         lead: "High blood pressure usually causes no symptoms, so measuring it is the only way to know.",
+        numbers: [
+            "Targets differ by country: the 2025 US guideline sets below 130/80 for all adults and encourages below 120/80, while NICE in the UK sets a clinic target below 140/90 under age 80.",
+            "Dr Brad aims for below 120/80 under 65, and below 130/80 from 65.",
+        ],
         sections: [
             bullets("Food", [
                 "Sodium below 1,500 mg a day. Most excess sodium comes from processed food.",
@@ -197,7 +221,6 @@ extension QuestionCard {
             bullets("Measuring at home", [
                 "Use an automated upper-arm cuff that fits snugly.",
                 "Sit quietly for a few minutes first. Caffeine, alcohol, tobacco and exercise all change the reading.",
-                "Dr Brad aims for below 120/80 under 65, and below 130/80 from 65.",
             ]),
             bullets("180/120 or higher", [
                 "With no symptoms, rest and check again after 5 minutes. If it is still that high, call your doctor.",

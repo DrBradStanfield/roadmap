@@ -22,7 +22,7 @@ final class QuestionCardTests: XCTestCase {
             XCTAssertTrue((3...5).contains(card.sections.count), "\(card.id): \(card.sections.count) sections")
             XCTAssertFalse(card.sources.isEmpty, card.id)
             XCTAssertTrue(card.sources.allSatisfy { $0.link != nil }, card.id)
-            let text = [card.lead] + card.sections.flatMap(\.blocks).flatMap(Self.lines)
+            let text = [card.lead] + card.numbers + card.sections.flatMap(\.blocks).flatMap(Self.lines)
             for line in text {
                 let lower = line.lowercased()
                 for banned in ["metformin", "the plan", "your result", "your hba1c", "you should", "eat less", "move more", "\u{2014}"] {
@@ -43,6 +43,18 @@ final class QuestionCardTests: XCTestCase {
                       "apob": "Lower ApoB & cholesterol (diet, statins & more)", "blood-pressure": "Lower blood pressure (lifestyle, medicines & more)"]
         XCTAssertEqual(Dictionary(uniqueKeysWithValues: QuestionCard.all.map { ($0.id, $0.label) }), labels)
         XCTAssertEqual(Dictionary(uniqueKeysWithValues: QuestionCard.byTopic.values.joined().map { ($0.id, $0.label) }), labels)
+    }
+
+    /// Brad 2026-12-11: weight, ApoB and blood pressure open with "What numbers to look at"; protein has none. Each
+    /// line is a static of the card (scripts/question-card-numbers.test.ts holds each to its source), and a line that
+    /// moved up from a section is not repeated below.
+    func testThreeCardsOpenWithTheirNumbers() {
+        XCTAssertEqual(QuestionCard.numbersTitle, "What numbers to look at")
+        XCTAssertEqual(QuestionCard.all.filter { !$0.numbers.isEmpty }.map(\.id), ["weight-sugar", "apob", "blood-pressure"])
+        for card in QuestionCard.all {
+            let below = Set(card.sections.flatMap(\.blocks).flatMap(Self.lines))
+            XCTAssertTrue(below.isDisjoint(with: card.numbers), "\(card.id): a callout line also sits in a section")
+        }
     }
 
     /// Each topic's grouped card on My health (MyDataView reads `byTopic`): Blood pressure lists its card (Brad
@@ -84,6 +96,7 @@ final class QuestionCardTests: XCTestCase {
         XCTAssertTrue(good.contains("The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor."))
         XCTAssertTrue(good.contains("Bempedoic acid: not recommended in pregnancy; talk to your doctor if you are pregnant or planning to be."))
         XCTAssertTrue(good.contains("Ezetimibe and PCSK9 inhibitors: not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be."))
-        XCTAssertTrue(good.contains("Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L)."))
+        // The ApoB goals line moved up into the card's numbers callout (Brad 2026-12-11), word for word.
+        XCTAssertEqual(QuestionCard.apoB.numbers.first, "Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L).")
     }
 }

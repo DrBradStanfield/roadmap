@@ -120,6 +120,18 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
+    /// Brad 2026-12-11: a guide's "What numbers to look at" callout cuts no words short on an SE at the largest
+    /// size; the sheet scrolls instead. The callout sits under the lead, so it is on screen.
+    func testTheNumbersCalloutNeverCutsItsWords() throws {
+        guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
+        for card in QuestionCard.all where !card.numbers.isEmpty {
+            let sheet = NavigationStack { QuestionCardSheet(card: card) }
+            let texts = try drawnTexts(in: sheet, at: largest, screen: screens[0].size)
+            XCTAssertGreaterThanOrEqual(texts.drawn, 3, "\(card.id): the title, the lead and the callout drew")
+            XCTAssertEqual(texts.cut, 0, "\(card.id): no words end in …")
+        }
+    }
+
     /// US-54 AC8b: the real Apple Health page cuts no words short, its tiles included,
     /// on an SE and a 17e, from the default size to accessibility XL; the page scrolls instead.
     func testTheAppleHealthPageNeverCutsItsWords_US54_AC8b() throws {
