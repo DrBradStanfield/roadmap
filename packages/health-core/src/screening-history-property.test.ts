@@ -78,7 +78,8 @@ function apply(before: RoadmapFile, s: ScreeningTestId, e: Expect, after: Roadma
     // The keys the person changed; a method or month the form already holds is not written again.
     const shown = e.shown ?? c!;
     if (t.method !== shown.method && readScreening(a, r.choice.key) !== t.method) pairs.push([r.choice.key, t.method]);
-    if (t.date !== shown.date && readScreening(a, r.dateKey!) !== t.date) pairs.push([r.dateKey!, t.date]);
+    // A stored day (an upload's) in the month asked for is that month: the day stays.
+    if (t.date !== shown.date && month(readScreening(a, r.dateKey!)) !== t.date) pairs.push([r.dateKey!, t.date]);
     if ((t.result || null) !== shown.result) pairs.push([r.result!.key, t.result || '']);
   } else {
     if (readScreening(a, r.choice.key) !== t.method) pairs.push([r.choice.key, t.method]);
@@ -171,6 +172,12 @@ describe('property: every history write lands where the form model says (US-77 A
           hits[e.kind === 'edit' && e.shown ? 'onto' : e.kind] = (hits[e.kind === 'edit' && e.shown ? 'onto' : e.kind] ?? 0) + 1;
           if (e.kind === 'refused') { expect(f, 'a refused write leaves the file').toBe(before); continue; }
           const want = apply(before, s, e, f, at);
+          // An edit that keeps the month of a stored day keeps the day (the model above must see this class).
+          const day = readScreening(answers(before), r.dateKey!);
+          if (e.kind === 'edit' && day.length === 10 && month(day) === t.date) {
+            hits.day = (hits.day ?? 0) + 1;
+            expect(readScreening(answers(f), r.dateKey!), 'the stored day stays').toBe(day);
+          }
           expect(allAnswers(f), `the answers (${e.kind})`).toEqual(allAnswers(want));
           if (f.screenings !== before.screenings || want.screenings !== before.screenings) expect(plans(f), `both plans (${e.kind})`).toBe(plans(want));
           for (const row of f.screeningHistory) {
@@ -193,6 +200,6 @@ describe('property: every history write lands where the form model says (US-77 A
       }
     }
     // Every kind of write is exercised, so the model is not vacuous.
-    for (const kind of ['refused', 'stays', 'edit', 'onto', 'new', 'newest']) expect(hits[kind] ?? 0, `${kind} ${JSON.stringify(hits)}`).toBeGreaterThan(kind === 'onto' ? 3 : 40);
+    for (const kind of ['refused', 'stays', 'edit', 'onto', 'new', 'newest', 'day']) expect(hits[kind] ?? 0, `${kind} ${JSON.stringify(hits)}`).toBeGreaterThan(kind === 'onto' || kind === 'day' ? 3 : 40);
   });
 });

@@ -11,6 +11,7 @@ import { createEmptyFile, type RoadmapFile, type ScreeningTestId } from './roadm
 import { computePlan } from './plan';
 import { computeRecordPlan } from './record-plan';
 import { writeScreeningDates } from './upload-screening';
+import { screeningFieldName } from './file-inputs';
 import { followupTrigger, ruleOf } from './screening-rules';
 import { correctScreeningTest, recordScreeningTest, screeningHistory, type ScreeningTest } from './screening-history';
 
@@ -192,6 +193,25 @@ describe('a non-current row moved onto the current test\'s slot is judged agains
     const row = active(f, 'colorectal').find((r) => r.date === '2021-06')!;
     const after = correctScreeningTest(f, row.id, fit('2023-09', 'abnormal'), T(3));
     asForm(after, saveRecordScreening(f, 'colorectal_result', 'abnormal', T(3)));
+  });
+
+  // US-77 AC10: an upload can store the day; the test is its month, so a fix onto that month leaves the day unwritten.
+  it.each([
+    ['colorectal', 'fit_annual'],
+    ['dexa', 'dexa_scan'],
+  ] as const)('%s: a fix onto the current month keeps the stored day and its stamp', (s, method) => {
+    const A = (n: number) => new Date(Date.UTC(2026, 3, n, 10)).toISOString();
+    const key = ruleOf(s).dateKey!;
+    let f = recordScreeningTest(woman(), { screening: s, method, date: '2025-03', result: 'normal' }, A(1));
+    f = writeScreeningDates(f, [[key, '2026-03-15']], A(2)).file;
+    f = recordScreeningTest(f, { screening: s, method, date: '2026-03', result: 'normal' }, A(3));
+    const field = screeningFieldName(key);
+    expect(f.screenings[field]).toBe('2026-03-15');
+    const row = active(f, s).find((r) => r.date === '2025-03')!;
+    const after = correctScreeningTest(f, row.id, { screening: s, method, date: '2026-03', result: 'normal' }, A(4));
+    expect(after.screenings[field]).toBe('2026-03-15');
+    expect(after.screenings.fieldStamps?.[field]).toEqual(f.screenings.fieldStamps?.[field]);
+    expect(active(after, s).map((r) => r.date)).toEqual(['2026-03']);
   });
 
   it('recording the same month by another method, held as a non-current row, makes it current as a new test', () => {
