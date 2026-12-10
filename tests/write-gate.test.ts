@@ -76,6 +76,13 @@ describe('write-gate.mjs (US-64 AC6)', () => {
     writeFileSync(join(w, 'tool.mjs'), 'hidden\n');
     expect(gate(w)).toMatch(/skip-worktree/);
   });
+  it('refuses a change hidden by assume-unchanged', () => {
+    const w = worktree('assumed');
+    sh(w, 'git update-index --assume-unchanged tool.mjs');
+    writeFileSync(join(w, 'tool.mjs'), 'hidden\n');
+    expect(sh(w, 'git status --porcelain --untracked-files=no')).toBe('');
+    expect(gate(w)).toMatch(/assume-unchanged/);
+  });
   it('refuses a plain folder under .claude/worktrees/, which git resolves to the main checkout', () => {
     const fake = join(MAIN, '.claude/worktrees/fake');
     mkdirSync(fake, { recursive: true });
@@ -88,6 +95,23 @@ describe('write-gate.mjs (US-64 AC6)', () => {
     const w = worktree('cwd-dirty');
     writeFileSync(join(w, 'tool.mjs'), 'changed\n');
     expect(gate(MAIN, w)).toMatch(/must be invoked from the main checkout or a session worktree at exactly origin\/main.*tracked changes/);
+  });
+  it('refuses a registered worktree path that now holds a separate clone with its own origin/main', () => {
+    const w = worktree('swapped');
+    rmSync(w, { recursive: true, force: true });
+    sh(S, `git clone -q remote.git ${w} 2>/dev/null`);
+    sh(w, 'echo unmerged > tool.mjs && git commit -qam unmerged && git update-ref refs/remotes/origin/main HEAD');
+    expect(sh(MAIN, 'git worktree list --porcelain').split('\n')).toContain(`worktree ${w}`);
+    expect(mergedWorktreeProblem(w, [MAIN], git)).toMatch(/not a worktree of the canonical repo/);
+    expect(gate(w)).toMatch(/this tool copy is at .*not a worktree of the canonical repo/);
+  });
+  it('refuses a copy of a session worktree that the main checkout does not list', () => {
+    const w = worktree('listed');
+    const copy = join(MAIN, '.claude/worktrees/copied');
+    sh(S, `cp -R ${w} ${copy}`);
+    expect(sh(MAIN, 'git worktree list --porcelain').split('\n')).not.toContain(`worktree ${copy}`);
+    expect(mergedWorktreeProblem(copy, [MAIN], git)).toMatch(/not a registered worktree of the canonical repo/);
+    expect(gate(copy)).toMatch(/this tool copy is at .*not a registered worktree of the canonical repo/);
   });
   it('refuses a scratch folder whose tools/ links to the real one (the cwd check)', () => {
     const scratch = join(S, 'scratch');
