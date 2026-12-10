@@ -1,0 +1,150 @@
+// Number pins: a test never checks a number by substring of serialized JSON (docs/gotchas.md, 2026-10-23 and 2026-11-11).
+// `expect(JSON.stringify(x)).not.toContain('1.9')` fails by chance when a timestamp ("...01.990Z") or an id holds
+// the digits; it broke the deploy gate twice. Use numberPaths (packages/health-core/src/number-leak.test-helpers.ts).
+// KNOWN lists today's uses. A rise or a new file fails; a fall fails too, so the list is lowered in the same change.
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+import { ROOT } from './file-size-baseline.mjs';
+
+// Uses at the time this test was written, by file. Only ever lower a count or remove a line.
+const KNOWN: Record<string, number> = {
+  'app/lib/chat-telemetry.server.test.ts': 1,
+  'app/lib/chat.server.run-roadmap.test.ts': 1,
+  'app/lib/product-events.server.test.ts': 3,
+  'app/routes/mcp.hosted.test.ts': 1,
+  'packages/health-core/src/chat-context.test.ts': 2,
+  'packages/health-core/src/instrument-scrub-parity.test.ts': 1,
+  'packages/health-core/src/mcp-tools.test.ts': 1,
+  'packages/health-core/src/number-leak.test.ts': 1, // shows the old pin's false match, on purpose
+  'packages/health-core/src/psa-legacy-anchor.test.ts': 1,
+  'widget-src/src/components/UploadModal.review-error.test.tsx': 1,
+  'widget-src/src/lib/byok-upload.test.ts': 1,
+  'widget-src/src/lib/chat-history-save-report.test.ts': 1,
+  'widget-src/src/lib/sentry-ui-breadcrumbs.test.ts': 1,
+  'widget-src/src/lib/upload-api.test.ts': 1,
+};
+
+// The 17 pins KNOWN counts, copied from their files (a named one with the line that sets its name).
+const TODAY = [
+  'const payload = JSON.stringify(envelopes);', "expect(payload).toContain('123');",
+  "expect(JSON.stringify(result)).not.toContain('4.1');",
+  "expect(JSON.stringify(inserts)).not.toContain('4.2');",
+  "expect(JSON.stringify(options)).not.toContain('4.2');",
+  "expect(JSON.stringify(inserts)).not.toContain('4.2');",
+  "expect(JSON.stringify(toolCallEvents())).not.toContain('4.2');",
+  "expect(JSON.stringify(context)).not.toContain('9999');",
+  "expect(JSON.stringify(context)).not.toContain('2400');",
+  "expect(JSON.stringify(out)).not.toContain('3.2');",
+  "expect(JSON.stringify((again as { reason: string }).reason)).not.toContain('81');",
+  "expect(JSON.stringify(row)).toContain('1.9');",
+  "expect(JSON.stringify(cards(file))).not.toContain('10001');",
+  "expect(JSON.stringify(context)).not.toContain('3.9');",
+  'const logged = JSON.stringify(warn.mock.calls);', "expect(logged).not.toContain('141');",
+  "expect(JSON.stringify([reported.message, context])).not.toContain('4.2');",
+  'const supplied = JSON.stringify({ breadcrumbs, tags: event.tags, exception: event.exception });', "expect(supplied, '0.4').not.toContain('0.4');",
+  "expect(logged).not.toContain('141');",
+];
+
+const HELP =
+  'Check a number with numberPaths(value, n) from packages/health-core/src/number-leak.test-helpers.ts, ' +
+  'not a substring of JSON.stringify: a timestamp or an id holds the digits now and then (docs/gotchas.md, 2026-11-11).';
+
+const NUMBER = /^-?\d+(\.\d+)?$/;
+const isStringify = (e: ts.Expression): boolean => ts.isCallExpression(e) && e.expression.getText() === 'JSON.stringify';
+
+/** Pins in one file: `expect(<JSON>).toContain('<number>')` or `.not.toContain`, where <JSON> is a
+ * `JSON.stringify(...)` call or a name some declaration in the file sets to one. Words, dates and plain strings do not count. */
+function countNumberPins(source: string, fileName: string): number {
+  if (!source.includes('JSON.stringify') || !source.includes('toContain')) return 0;
+  const kind = fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : /\.[cm]?ts$/.test(fileName) ? ts.ScriptKind.TS : ts.ScriptKind.JSX;
+  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, kind);
+  const jsonNames = new Set<string>();
+  const calls: ts.CallExpression[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && isStringify(node.initializer)) {
+      jsonNames.add(node.name.text);
+    }
+    if (ts.isCallExpression(node)) calls.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  let n = 0;
+  for (const call of calls) {
+    const callee = call.expression;
+    if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'toContain' || call.arguments.length !== 1) continue;
+    const arg = call.arguments[0];
+    if (!(ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) || !NUMBER.test(arg.text)) continue;
+    let target = callee.expression;
+    if (ts.isPropertyAccessExpression(target) && target.name.text === 'not') target = target.expression;
+    if (!ts.isCallExpression(target) || target.expression.getText() !== 'expect' || target.arguments.length < 1) continue;
+    const subject = target.arguments[0];
+    if (isStringify(subject) || (ts.isIdentifier(subject) && jsonNames.has(subject.text))) n++;
+  }
+  return n;
+}
+
+/** Tracked test files outside ios/ (the Swift app's own tests are not JavaScript). */
+const testFiles = (): string[] =>
+  execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 1 << 26 }).toString().split('\0')
+    .filter((f) => /\.test\.[cm]?[jt]sx?$/.test(f) && !f.startsWith('ios/') && existsSync(join(ROOT, f)));
+
+/** Every file against its KNOWN count: a rise, a new file and a fall each give one line. */
+function compare(known: Record<string, number>, now: Record<string, number>): string[] {
+  const out: string[] = [];
+  for (const f of [...new Set([...Object.keys(known), ...Object.keys(now)])].sort()) {
+    const was = known[f] ?? 0;
+    const is = now[f] ?? 0;
+    if (is > was && was === 0) out.push(`${f}: ${is} new JSON-substring number pin(s), and the file is not in KNOWN. ${HELP}`);
+    else if (is > was) out.push(`${f}: KNOWN records ${was}, now ${is}. ${HELP}`);
+    else if (is < was) out.push(`${f}: KNOWN records ${was}, now ${is}. Good: lower its count in KNOWN in scripts/number-pin-ratchet.test.ts (remove the line at 0).`);
+  }
+  return out;
+}
+
+const now: Record<string, number> = Object.fromEntries(
+  testFiles().map((f) => [f, countNumberPins(readFileSync(join(ROOT, f), 'utf8'), f)] as [string, number]).filter(([, n]) => n > 0),
+);
+
+describe('number-pin ratchet (docs/gotchas.md 2026-11-11: use numberPaths)', () => {
+  it('the detector finds every pin in use when KNOWN was made (a copy, so a real fix cannot trip it)', () => {
+    expect(countNumberPins(TODAY.join('\n'), 'today.test.ts'), 'countNumberPins misses pins it found before: fix it, do not edit KNOWN').toBe(17);
+  });
+
+  it('every test file has exactly its KNOWN count of JSON-substring number pins', () => {
+    const problems = compare(KNOWN, now);
+    expect(problems, problems.join('\n')).toEqual([]);
+  });
+
+  it('compare on a made-up list: a rise and a new file name numberPaths; a fall asks to lower the count', () => {
+    expect(compare({ 'a.test.ts': 2, 'b.test.ts': 1, 'c.test.ts': 1 }, { 'a.test.ts': 3, 'c.test.ts': 1, 'd.test.ts': 1 })).toEqual([
+      `a.test.ts: KNOWN records 2, now 3. ${HELP}`,
+      'b.test.ts: KNOWN records 1, now 0. Good: lower its count in KNOWN in scripts/number-pin-ratchet.test.ts (remove the line at 0).',
+      `d.test.ts: 1 new JSON-substring number pin(s), and the file is not in KNOWN. ${HELP}`,
+    ]);
+    expect(compare({ 'a.test.ts': 1 }, { 'a.test.ts': 1 })).toEqual([]);
+  });
+
+  describe('the detector', () => {
+    const cases: Array<[string, string, number]> = [
+      ['double quotes, a backtick and a negative number', 'expect(JSON.stringify(x)).toContain("1.9"); expect(JSON.stringify(y)).toContain(`-3`);', 2],
+      ['a call split over lines', "expect(\n  JSON.stringify({ a: 1 }),\n)\n  .not.toContain(\n    '81',\n  );", 1],
+      ['a word', "expect(JSON.stringify(x)).not.toContain('glucose');", 0],
+      ['a date', "expect(JSON.stringify(x)).not.toContain('2024-06-01');", 0],
+      ['a number with a unit', "expect(JSON.stringify(x)).toContain('6 to 10');", 0],
+      ['a plain string', "expect(text).not.toContain('4.2');", 0],
+      ['a name not set from JSON.stringify', "const json = render(x);\nexpect(json).not.toContain('4.2');", 0],
+      ['a template with a substitution', "expect(JSON.stringify(x)).toContain(`${n}`);", 0],
+      ['numberPaths', 'expect(numberPaths(x, 4.2)).toEqual([]);', 0],
+      ['an example inside a string', `const s = "expect(JSON.stringify(x)).toContain('4.2')";`, 0],
+    ];
+    for (const [name, source, n] of cases) {
+      it(`counts ${n} for ${name}`, () => expect(countNumberPins(source, 'snippet.test.ts')).toBe(n));
+    }
+    it('reads .tsx with JSX in it', () => {
+      expect(countNumberPins("render(<div>{a}</div>);\nexpect(JSON.stringify(x)).not.toContain('3.9');", 'snippet.test.tsx')).toBe(1);
+    });
+  });
+});
