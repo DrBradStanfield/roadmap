@@ -31,11 +31,12 @@ final class FormEditTests: XCTestCase {
         let start = try man60(engine)
         let data = try engine.blocking { [now] in try $0.myData(recordJSON: start, now: now, deviceId: "test") }
         XCTAssertEqual(data.screenings.first?.groups.map(\.id), ["colorectal", "lung", "prostate"])
-        XCTAssertEqual(data.medications.map(\.title), ["Your cholesterol medications"])
+        // US-77 AC11: the record form asks both medicine sections of everyone, with no hint (ios/engine/my-data.test.ts).
+        XCTAssertEqual(data.medications.map(\.title), ["Your cholesterol medications", "Weight & blood sugar medications"])
         guard case .choice(let key, let label, let hint, let options, _) = data.medications[0].groups[0].fields[0] else { return XCTFail("statin is a choice") }
         XCTAssertEqual(key, "statin")
         XCTAssertEqual(label, "Statin")
-        XCTAssertNotNil(hint)
+        XCTAssertNil(hint)
         XCTAssertTrue(options.contains { $0.value == "atorvastatin" })
         XCTAssertNil(data.screeningNote)
         XCTAssertEqual(data.months.past.last, "2026-10")

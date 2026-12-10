@@ -35,7 +35,11 @@ struct TopicHeading<Controls: View>: View {
             let line = text.labelStyle(.titleAndIcon).fixedSize(horizontal: true, vertical: false).hidden()
             let row = ViewThatFits(in: .horizontal) {
                 HStack(spacing: 14) { line.overlay(alignment: .topLeading) { text }; Spacer(minLength: 0); controls }
-                VStack(alignment: .leading, spacing: 8) { text; controls }
+                // Under it, the plain style, which wraps the title to its full height: the List's own style cut a
+                // three-line title to two ("Weight & blood s…", TextSizeLayoutTests, US-25 AC26). The buttons keep
+                // clear of the row's rounded bottom corner, which cut the "U" of Upload labs on an SE.
+                VStack(alignment: .leading, spacing: 8) { text.labelStyle(.titleAndIcon).fixedSize(horizontal: false, vertical: true); controls }
+                    .padding(.bottom, 4)
             }
             .buttonStyle(.borderless)
             .font(.body)

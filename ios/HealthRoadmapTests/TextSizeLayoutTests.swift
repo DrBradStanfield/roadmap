@@ -382,7 +382,7 @@ final class TextSizeLayoutTests: XCTestCase {
                                                                         ("iPad", CGSize(width: 820, height: 1180), true)]
     private let styles: [UIUserInterfaceStyle] = [.light, .dark]
 
-    /// A store holding the sample record and today's stage 2 blood pressure, so a card is urgent.
+    /// A store holding the sample record and today's crisis blood pressure, so a card is urgent (the record plan's kept crisis card, US-77 AC15).
     private func urgentStore() throws -> (RecordStore, HealthEngine) {
         let folder = FileManager.default.temporaryDirectory.appending(path: "My Health Banner \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -390,7 +390,7 @@ final class TextSizeLayoutTests: XCTestCase {
         let sample = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sample.record", withExtension: "json"))
         var record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: sample)) as? [String: Any])
         let day = String(Date.now.ISO8601Format().prefix(10))
-        record["measurements"] = (record["measurements"] as? [[String: Any]] ?? []) + [("systolic_bp", 165), ("diastolic_bp", 102)].map {
+        record["measurements"] = (record["measurements"] as? [[String: Any]] ?? []) + [("systolic_bp", 185), ("diastolic_bp", 125)].map {
             ["source": "manual", "status": "active", "correctsId": NSNull(), "externalId": NSNull(), "id": "banner-\($0.0)",
              "metricType": $0.0, "value": $0.1, "recordedAt": day, "createdAt": "\(day)T08:00:00Z"]
         }
@@ -477,11 +477,42 @@ final class TextSizeLayoutTests: XCTestCase {
                     let heading = try XCTUnwrap(drawnRow(bottom + 1..<drawn.height), "\(name): the heading under it")
                     let (over, under) = (CGFloat(top - pills - 1) / drawn.scale, CGFloat(heading - bottom - 1) / drawn.scale)
                     // As main drew them before the fix (Brad: the room between the pills, the banner and
-                    // the heading is right), measured here on 2026-11-13.
-                    let wide = look.regular, big = category == largest
-                    XCTAssertEqual(over, big ? 8 : 16, accuracy: 1, "\(name): the room over the banner is main's")
-                    XCTAssertEqual(under, big ? (wide ? 45.33 : 45) : (wide ? 43.67 : 38.67), accuracy: 1, "\(name): the room under it is main's")
+                    // the heading is right), measured here on 2026-11-13; measured again on 2026-12-10 for the
+                    // record build's filled pills (their fill reaches their frame, 3 pt lower than the bordered
+                    // capsule's) and its longer weight heading, which goes over Upload labs on an SE and wraps
+                    // in the plain label style at the largest size (US-77).
+                    let wide = look.regular, big = category == largest, se = look.name == "SE"
+                    XCTAssertEqual(over, big ? 8 : 13, accuracy: 1, "\(name): the room over the banner, as measured")
+                    XCTAssertEqual(under, big ? 40.67 : (wide ? 43.67 : se ? 37.67 : 38.67), accuracy: 1, "\(name): the room under it, as measured")
                 }
+            }
+        }
+    }
+
+    /// US-73: a topic's Upload labs button is drawn whole wherever it sits. On an SE at the default size it goes under
+    /// the weight title, at the foot of the heading's row, and the row's rounded bottom corner cut the stem of its "U".
+    /// Read from the drawn green under the banner: the first run of green rows is the button's words, and its leftmost
+    /// column (the U's stem) is drawn down most of their height.
+    func testUploadLabsIsDrawnWhole_US73() throws {
+        let (store, engine) = try urgentStore()
+        for look in looks {
+            for category in [UIContentSizeCategory.large, largest] {
+                let name = "\(look.name) \(category.rawValue)"
+                let window = try settled(MyHealthHost.view(store: store, engine: engine), size: CGSize(width: look.size.width, height: 1400), regular: look.regular, style: .light, at: category)
+                defer { window.isHidden = true }
+                let drawn = try Drawn(window)
+                let isRed = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return p.r - max(p.g, p.b) > 80 }
+                let isGreen = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return p.g - p.r > 40 && p.g - p.b > 15 }
+                let greens = { (y: Int) in (0..<drawn.width).filter { isGreen($0, y) } }
+                // Below the banner (the last row with a wide run of red), the first green words are Upload labs.
+                let banner = try XCTUnwrap((0..<drawn.height).last { y in (0..<drawn.width).filter { isRed($0, y) }.count > drawn.width / 2 }, "\(name): the banner")
+                let top = try XCTUnwrap((banner + 1..<drawn.height).first { !greens($0).isEmpty }, "\(name): Upload labs is drawn")
+                let bottom = ((top..<drawn.height).first { greens($0).isEmpty } ?? drawn.height) - 1
+                let left = try XCTUnwrap((top...bottom).compactMap { greens($0).first }.min())
+                let stem = left...(left + Int(2 * drawn.scale))
+                let drawnDown = (top...bottom).filter { y in stem.contains { isGreen($0, y) } }.count
+                XCTAssertGreaterThan(CGFloat(bottom - top) / drawn.scale, 8, "\(name): the words' height")
+                XCTAssertGreaterThanOrEqual(Double(drawnDown), 0.6 * Double(bottom - top + 1), "\(name): the U's stem is drawn down \(drawnDown) of \(bottom - top + 1) rows")
             }
         }
     }

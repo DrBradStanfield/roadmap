@@ -135,9 +135,12 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
   let view: { sections: PlanSection[]; tiles: StatTile[]; usProducts?: UsPlanSection[]; topics?: TopicLayout; screeningViews: RecordPlan['screeningViews']; ms: number } | { error: string; planError: boolean };
+  // The plan My health's row lines read (their age, weight and height), so the record is planned once a call.
+  let planned: RecordPlan | null = null;
   try {
     const start = Date.now();
     const plan = recordPlanOf(recordJson, nowIso, deviceId, unitsJson);
+    planned = plan;
     let tiles: StatTile[] = [];
     try {
       tiles = recordTiles(plan, choices);
@@ -155,7 +158,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
   // And each screening's tests, newest first (screening-tests.ts).
-  const data = { ...myData(file, nowIso, choices), documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions() };
+  const data = { ...myData(file, nowIso, choices, planned), documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions() };
   if ('sections' in view) {
     try {
       view.topics = topicSections(view.usProducts ?? view.sections, data);

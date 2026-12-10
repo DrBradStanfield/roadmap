@@ -16,11 +16,12 @@ import { latestActivePerMetric } from '../../packages/health-core/src/measuremen
 import { bloodTableReport, currentValueRows, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { importDeviceSamples } from '../../packages/health-core/src/device-import';
 import { importHealthRecords, type HealthRecordsCounts } from '../../packages/health-core/src/health-records-import';
-import { applyFormEdit, formsOf, rowText, supplementCheck, type FormsView } from './my-data-forms';
+import { applyFormEdit, formsOf, planOf, rowText, supplementCheck, type FormsView, type Planned } from './my-data-forms';
+import { rowTarget, type Grading, type RowTarget } from '../../packages/health-core/src/row-target';
 import { applyScreeningTestEdit } from './screening-tests';
 import { BLOOD_TEST_METRICS, METRIC_LABELS, VITAL_METRICS } from '../../packages/health-core/src/mappings';
 import { vo2MaxBandsFor, type Vo2MaxBandsRow } from '../../packages/health-core/src/vo2max-bands';
-import { calculateAge } from '../../packages/health-core/src/calc-basic';
+import { calculateAge, knownMinorOf } from '../../packages/health-core/src/calc-basic';
 import { saveRecordMedication, type RecordDrugKey } from '../../packages/health-core/src/record-writes';
 import { isEscalationKey } from '../../packages/health-core/src/upsert-schemas';
 import { labTestSeries } from '../../packages/health-core/src/lab-series';
@@ -40,8 +41,8 @@ import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from '.
 import { cellFromSI, cellLabel, cellRange, isCellMetric, isLpaUnit, rangeMessage, typedRangeError, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { formatValue } from '../../packages/health-core/src/lab-limits';
 
-/** One row of Vitals or Blood tests: the current value, if any, in the user's units, plain: no grade,
- *  colour or target (the record profile, US-77). */
+/** One row of Vitals or Blood tests: the current value, if any, in the user's units, with the reference range or
+ *  target the web prints under it, the same whatever the value; no grade or colour (the record profile, US-77). */
 export interface MyDataRow {
   metric: string;
   label: string;
@@ -54,8 +55,10 @@ export interface MyDataRow {
   trend: number[];
   /** Whether this test has its own Metric/US choice, as the web's unit chip (not Lp(a), height or blood pressure). */
   switchable: boolean;
-  /** A lab test's printed range ("Ref 3.5-5.0"), as the report gave it; absent on a core row. */
-  target?: string | null;
+  /** The line the value is read against, as the web's row prints it (US-62 AC9, US-77 AC7): a core row's is health-core's
+   *  `rowTarget(...).bare`, "Normal <5.7", or `.alone` with no value, "Normal <5.7%"; a lab test's is the range its report
+   *  printed, "Ref 3.5-5.0"; null when none. Never chosen by the value. */
+  target: string | null;
   /** The value before the latest, in the same units: the newest earlier day's active value, the
    *  web's "(74)" (US-62 AC8); null with fewer than two days. */
   previous: string | null;
@@ -225,7 +228,7 @@ export function newRecord(now: string, deviceId: string, locale: string, timeZon
 }
 
 /** My health's rows and forms for `file` at `now`, in the phone's units. */
-export function myData(file: RoadmapFile, now = new Date().toISOString(), choices: UnitChoices = {}): MyData & FormsView {
+export function myData(file: RoadmapFile, now = new Date().toISOString(), choices: UnitChoices = {}, planned: Planned | null = planOf(file, now, choices)): MyData & FormsView {
   const system = unitsOf(file);
   const values = currentValueRows(file);
   const current = new Map(latestActivePerMetric(values).map((row) => [row.metricType, row]));
@@ -233,6 +236,12 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
   // As Apple Health, the recent days' exact values (US-25 AC17f), in the user's units; a limit is no point (US-12 AC20).
   const trendOf = (metric: string) => trendReadings(days.get(metric) ?? [], new Date(now), true)
     .map((reading) => cellFromSI(metric as MetricType, reading.value, cellUnitFor(file, metric, choices)));
+  // Whom the lines are for, as the web's rows (health-core gradingOf, US-07 AC6): no adult line for a known minor; and
+  // the record plan's age, ideal body weight and height (the blood pressure, weight and waist lines), none before a plan.
+  const { sex, birthYear, birthMonth, heightCm } = file.profile;
+  const grading: Grading = knownMinorOf({ birthYear, birthMonth }, new Date(now)) ? null : { sex: sex === 'male' || sex === 'female' ? sex : undefined };
+  const basis = planned && { age: planned.measures.age, idealBodyWeight: planned.measures.idealBodyWeight, heightCm: planned.measures.heightCm };
+  const line = (target: RowTarget | null, hasValue: boolean) => target?.[hasValue ? 'bare' : 'alone'] ?? null;
   const row = (metric: string): MyDataRow => {
     const latest = current.get(metric);
     const shown = cellUnitFor(file, metric, choices);
@@ -247,10 +256,10 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
         : null,
       trend: trendOf(metric),
       switchable: SWITCHABLE.has(metric),
+      target: line(rowTarget(metric as MetricType, shown, grading, basis), !!latest),
       previous: before ? rowText(metric as MetricType, before, shown) : null,
     };
   };
-  const { sex, birthYear, birthMonth, heightCm } = file.profile;
   return {
     unitSystem: system,
     lpaUnit: lpaUnitOf(file),
@@ -268,7 +277,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
       alcohol: isAlcoholAnswer(file.profile.alcohol) ? file.profile.alcohol : null,
     },
     // Blood pressure is one row, as the web's shows it: the newest complete reading (US-07 AC30).
-    vitals: [...VITAL_METRICS.filter((metric) => metric !== 'systolic_bp' && metric !== 'diastolic_bp').map(row), pressureRow(file, now)],
+    vitals: [...VITAL_METRICS.filter((metric) => metric !== 'systolic_bp' && metric !== 'diastolic_bp').map(row), pressureRow(file, now, line(rowTarget('blood_pressure', 'si', grading, basis), pressureReadings(file.measurements).length > 0))],
     // PSA is asked for under prostate screening on the web, not with the blood tests.
     bloodTests: BLOOD_TEST_METRICS.filter((metric) => metric !== 'psa').map(row),
     psa: row('psa'),
@@ -430,7 +439,7 @@ function typedRangeWords(metric: MetricType, unit: CellUnit): { above: string; b
 
 /** The Vitals row for blood pressure: the newest complete reading and the one before it, the plan's and
  *  the web's (`pressureReadings`, US-07 AC30); a half day is no reading. As read: "< 125/78" (US-12 AC20). */
-function pressureRow(file: RoadmapFile, now: string): MyDataRow {
+function pressureRow(file: RoadmapFile, now: string, target: string | null): MyDataRow {
   const { label, unit, rows } = pressureHistory(file, []);
   const readings = pressureReadings(file.measurements);
   const [newest, previous] = readings;
@@ -443,6 +452,7 @@ function pressureRow(file: RoadmapFile, now: string): MyDataRow {
     // As Apple Health, the recent days' exact values; a limit is no point (US-25 AC17f, US-12 AC20).
     trend: trendReadings(readings, new Date(now), true).map((reading) => reading.value),
     switchable: false,
+    target,
     previous: previous ? text(previous) : null,
   };
 }
@@ -451,6 +461,6 @@ function pressureRow(file: RoadmapFile, now: string): MyDataRow {
  *  report's printed range; never graded. A limit reads with its symbol. */
 function labTestRows(file: RoadmapFile, now: string): MyDataRow[] {
   return labTestSeries(file.labValues, new Date(now)).map(({ seriesKey, label, unit, latest, previous, target, trend }) => ({
-    metric: seriesKey, series: 'lab', label, unit, latest, trend, switchable: false, target, previous,
+    metric: seriesKey, series: 'lab', label, unit, latest, trend, switchable: false, target: target ?? null, previous,
   }));
 }

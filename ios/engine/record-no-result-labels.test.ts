@@ -1,8 +1,9 @@
 /**
  * The record demo shows no label, card, colour or status chosen by a result (Brad, 9 Dec 2026, US-77):
  * across the record plan's grid and the demo sample, the record screen carries no result-flag card
- * (evidence-flags ids), no tile status word or tone, and no grade, target or note on a core row. A lab
- * test keeps the range its report printed. The full plan is untouched.
+ * (evidence-flags ids), no tile status word or tone, and no grade or note on a core row. A core row keeps its
+ * reference range or target, the web's line (Brad 2026-12-10), the same whatever the value; a lab test keeps the
+ * range its report printed. The full plan is untouched.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -48,14 +49,35 @@ const KEPT_RESULT_CARDS = [
 ] as const;
 const kept = new Set<string>(KEPT_RESULT_CARDS);
 
+/** The only lines a core row may print under its name (Brad 2026-12-10: "we still need the reference ranges, because
+ *  otherwise people don't know what they're targeting"): health-core rowTarget's, as the web's rows print them, with or
+ *  without the unit. Each is the same for every reading; sex, height and age set some (creatinine, HDL, waist, weight,
+ *  blood pressure), never the value. A grade word ("High", "Above optimal") matches none. */
+const ROW_TARGET_LINES: Record<string, RegExp> = {
+  weight: /^Target \d+(\.\d)?( kg| lbs)?$/,
+  waist: /^Target <\d+(\.\d)?( cm| in)?$/,
+  blood_pressure: /^Target <1[23]0\/80( mmHg)?$/,
+  hba1c: /^Normal <(39|5\.7)( mmol\/mol|%)?$/,
+  creatinine: /^Normal (60–110|45–90|60–110\/45–90|0\.7–1\.2|0\.5–1\.0|0\.7–1\.2\/0\.5–1\.0)( µmol\/L| mg\/dL)?$/,
+  apob: /^Optimal <(0\.50|50)( g\/L| mg\/dL)?$/,
+  ldl: /^Optimal <(1\.4|55)( mmol\/L| mg\/dL)?$/,
+  total_cholesterol: /^Optimal <(3\.5|135)( mmol\/L| mg\/dL)?$/,
+  hdl: /^Optimal (>1\.0|>1\.3|>1\.0\/>1\.3|>40|>50|>40\/>50)( mmol\/L| mg\/dL)?$/,
+  triglycerides: /^Normal <(1\.7|150)( mmol\/L| mg\/dL)?$/,
+  lpa: /^Normal <\d+(\.\d+)?( nmol\/L| mg\/dL| mg\/L)?$/,
+};
+
 /** Every key a record row, its latest value, a tile and a tile's status may carry: a new key fails here, so a grade,
- *  tone or word cannot come back unseen (US-77 AC7). `target` is a lab test's printed range; a core row's is null. */
+ *  tone or word cannot come back unseen (US-77 AC7). `target` is a core row's ROW_TARGET_LINES line or a lab test's printed range. */
 const ROW_KEYS = ['label', 'latest', 'metric', 'previous', 'series', 'switchable', 'target', 'trend', 'unit'];
 const LATEST_KEYS = ['day', 'id', 'value'];
 const TILE_KEYS = ['about', 'key', 'label', 'status', 'unit', 'value'];
 const TILE_STATUS_KEYS = ['label'];
 
-const records: Array<[string, string]> = [['demo sample', demo], ...recordGrid().map(([name, file]): [string, string] => [name, JSON.stringify(file)])];
+/** US units, a height and no weight saved: weight's line stands alone with its unit, "Target 163 lbs" (review R1). */
+const usNoWeight = baseRecord({ unitSystem: 'conventional' });
+usNoWeight.measurements = usNoWeight.measurements.filter((m) => m.metricType !== 'weight');
+const records: Array<[string, string]> = [['demo sample', demo], ['US units, no weight', JSON.stringify(usNoWeight)], ...recordGrid().map(([name, file]): [string, string] => [name, JSON.stringify(file)])];
 
 describe('US-77: no result-driven label reaches the record screen', () => {
   it.each(records)('%s', (_name, json) => {
@@ -72,8 +94,12 @@ describe('US-77: no result-driven label reaches the record screen', () => {
       expect(row.status ?? null, row.metric).toBeNull();
       expect(row.note ?? null, row.metric).toBeNull();
     }
-    // A core row has no target line; a lab test's line is only the range its report printed.
-    for (const row of core) expect(row.target ?? null, row.metric).toBeNull();
+    // A core row's line is only its reference range or target (ROW_TARGET_LINES); PSA has none.
+    for (const row of core) {
+      if (row.target == null) continue;
+      expect(ROW_TARGET_LINES[row.metric], `${row.metric}: ${row.target}`).toBeDefined();
+      expect(row.target, row.metric).toMatch(ROW_TARGET_LINES[row.metric]);
+    }
     // A recorded value in the screening questions (PSA) has no reference line beside it either.
     const measured = screen.myData.screenings.flatMap((s) => s.groups.flatMap((g) => g.fields)).filter((f) => f.kind === 'measurement');
     expect(measured.map((f) => f.hint ?? null).filter(Boolean)).toEqual([]);
@@ -157,6 +183,26 @@ describe('US-77: no result-driven label reaches the record screen', () => {
     woman.screenings = { ...woman.screenings, endometrialAbnormalBleeding: 'yes_need_to_report' };
     const screen: Screen = JSON.parse(screenJson(JSON.stringify(woman), NOW, 'demo', '{}'));
     expect((screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)))).toContain(KEPT_ANSWER_CARDS[0]);
+  });
+
+  it.each(records)('%s: every row\'s line is the same with every value raised: none is chosen by a value', (_name, json) => {
+    const lines = (text: string) => {
+      const { myData }: Screen = JSON.parse(screenJson(text, NOW, 'demo', '{}'));
+      return Object.fromEntries([...myData.vitals, ...myData.bloodTests, myData.psa].map((row) => [row.metric, row.target ?? null]));
+    };
+    const file = JSON.parse(json);
+    const raised = { ...file, measurements: file.measurements.map((m: { metricType: string; value: number }) => (m.metricType === 'height' ? m : { ...m, value: m.value * 1.5 })),
+      labValues: file.labValues.map((v: { value: number }) => ({ ...v, value: v.value * 1.5 })) };
+    expect(lines(JSON.stringify(raised))).toEqual(lines(json));
+  });
+
+  it('the core rows carry their lines across the grid, so the line checks are not vacuous', () => {
+    const shown = new Set<string>();
+    for (const [, json] of records) {
+      const { myData }: Screen = JSON.parse(screenJson(json, NOW, 'demo', '{}'));
+      for (const row of [...myData.vitals, ...myData.bloodTests]) if (row.target) shown.add(row.metric);
+    }
+    expect([...shown].sort()).toEqual(Object.keys(ROW_TARGET_LINES).sort());
   });
 
   it('the grid is not empty, so the checks above are not vacuous', () => {

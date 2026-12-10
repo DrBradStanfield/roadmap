@@ -194,13 +194,13 @@ final class MyHealthTests: XCTestCase {
         XCTAssertTrue(HealthTopic.allCases.allSatisfy { page(nil, .needsDetails)[$0].isEmpty }, "no plan, no cards")
     }
 
-    /// AC6: a medicine suggestion sits on its question, never as a card (unless urgent).
-    func testMedicineSuggestionsSitOnTheirQuestions_US73_AC6() throws {
+    /// AC6: a screening suggestion sits on its screening row, never as a card. The record plan holds no
+    /// medicine suggestion (US-77 AC7, AC11), so the sample (a woman of 42) has none anywhere.
+    func testScreeningSuggestionsSitOnTheirRows_US73_AC6() throws {
         let page = try page(try text(sample()))
-        XCTAssertEqual(page.medicines["glp1"]?.map(\.id), ["weight-med-glp1"])
-        XCTAssertEqual(page.medicines["ezetimibe"]?.map(\.id), ["med-ezetimibe"])
-        XCTAssertFalse(page.drawn.cards.map(\.id).contains("med-ezetimibe"))
-        XCTAssertEqual(page.screenings["colorectal"]?.map(\.id), ["screening-colorectal"])
+        XCTAssertEqual(page.screenings["cervical"]?.map(\.id), ["screening-cervical"])
+        XCTAssertEqual(page.screenings["breast"]?.map(\.id), ["screening-breast"])
+        XCTAssertFalse(page.drawn.cards.contains { $0.category == "screening" || $0.category == "medication" })
     }
 
     // MARK: AC7
@@ -209,11 +209,23 @@ final class MyHealthTests: XCTestCase {
         let json = try kidneysAndWaist()
         let page = try page(json)
         let whtr = try XCTUnwrap(page.whtr)
-        XCTAssertEqual(whtr.history.target, "Normal <0.5")
+        XCTAssertEqual(whtr.history.target, "Normal <0.5", "the row keeps its reference line (US-77 AC7)")
         XCTAssertEqual(whtr.history.rows.count, 2, "one ratio a waist day")
         XCTAssertEqual(whtr.latest.value, page.tiles["whtr"]?.value, "the row's value is the tile's")
         XCTAssertNotNil(whtr.previous)
         XCTAssertEqual(whtr.trend.count, 2)
+    }
+
+    /// US-77 AC7 (Brad 2026-12-10): each row keeps the web's reference range or target under its name, the same line
+    /// whatever the value; weight's line stays its BMI, as before.
+    func testTheRowsKeepTheirReferenceLines_US77_AC7() throws {
+        let shown = try page(try text(sample()))
+        XCTAssertEqual(shown.hba1c?.target, "Normal <39")
+        XCTAssertEqual(shown.pressure?.target, "Target <120/80")
+        XCTAssertEqual(shown.lipids.map(\.target), ["Optimal <0.50 g/L", "Optimal <1.4", "Optimal <3.5 mmol/L", "Optimal >1.3", "Normal <1.7 mmol/L", "Normal <75 nmol/L"])
+        XCTAssertEqual(shown.weightTarget?.hasPrefix("BMI "), true)
+        let high = try page(try record(measurements: [Self.measurement("h1", "hba1c", 90, today)]))
+        XCTAssertEqual(high.hba1c?.target, "Normal <39", "a high value reads against the same line")
     }
 
     /// US-62 AC43: the row draws the engine's trend, the web's window, not the newest seven rows.
@@ -321,7 +333,7 @@ final class MyHealthTests: XCTestCase {
             for tile in tiles { XCTAssertTrue(homed.contains(tile.key), "\(name): \(tile.key) has no page") }
         }
         // The keys the record profile's tiles can give (ios/engine/record-tiles.ts).
-        XCTAssertEqual(homed, ["whtr", "bmi", "ibw", "protein"])
+        XCTAssertEqual(homed, ["whtr", "bmi", "ibw", "protein", "nonHdl"])
     }
 
     // MARK: AC8

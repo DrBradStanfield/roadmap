@@ -68,6 +68,17 @@ describe('My data rows, web and iPhone engine, as they print on main (US-62 AC45
   });
 });
 
+// US-77 AC7: every row's reference line on the iPhone engine is the web's, row for row, in every fixture. No
+// difference is pinned today; one would be named here.
+describe('the engine\'s reference lines equal the web\'s (US-77 AC7)', () => {
+  it.each(Object.keys(RECORDS))('%s', (name) => {
+    const file = RECORDS[name]();
+    const web = webRows(file), engine = engineRows(file);
+    expect(Object.keys(engine).length).toBeGreaterThan(10);
+    for (const key of Object.keys(engine)) expect(engine[key].target, key).toBe(web[key]?.target ?? null);
+  });
+});
+
 // US-07 AC30: both clients' Blood pressure rows show the plan's reading, the newest complete one.
 describe('the Blood pressure row is the plan\'s reading, on both clients (US-07 AC30)', () => {
   it.each(Object.keys(RECORDS))('%s', (name) => {

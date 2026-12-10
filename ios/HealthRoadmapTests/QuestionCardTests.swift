@@ -36,6 +36,15 @@ final class QuestionCardTests: XCTestCase {
         }
     }
 
+    /// Each topic's grouped card on My health (MyDataView reads `byTopic`): Blood pressure lists its card (Brad
+    /// 2026-12-10), Cholesterol shows ApoB alone, and every card has a topic.
+    func testEachTopicListsItsCards() {
+        XCTAssertEqual(QuestionCard.byTopic[.bloodPressure]?.map(\.id), ["blood-pressure"])
+        XCTAssertEqual(QuestionCard.byTopic[.cholesterol]?.map(\.id), ["apob"])
+        XCTAssertEqual(QuestionCard.byTopic[.weight]?.map(\.id), ["weight-sugar", "protein"])
+        XCTAssertEqual(Set(QuestionCard.byTopic.values.joined().map(\.id)), Set(QuestionCard.all.map(\.id)))
+    }
+
     func testWeightCardIsFoodExerciseThenTheMedicineOrder() {
         let card = QuestionCard.weightAndSugar
         XCTAssertEqual(Array(card.sections.map(\.heading).prefix(3)), ["Food", "Exercise", "Medicines"])

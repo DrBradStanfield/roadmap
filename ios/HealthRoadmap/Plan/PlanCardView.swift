@@ -144,6 +144,8 @@ private struct SuggestionRow: View {
                             Text(suggestion.title)
                                 .font(.headline)
                                 .foregroundStyle(.primary)
+                                // Its full height in a scrolling list, never clipped at the card's foot (Brad 2026-12-10).
+                                .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if !typeSize.isAccessibilitySize { sourcesMark }
                             if suggestion.hasDetails {
@@ -157,6 +159,7 @@ private struct SuggestionRow: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(expanded || !suggestion.hasDetails ? nil : 2)
+                            .fixedSize(horizontal: false, vertical: true)
                             // Snaps to its full length on this row's own toggle: reflowing text
                             // inside the spring drew half-wrapped lines (Brad, 2026-10-23). Scoped to
                             // `expanded`, so rows below still slide whole when another opens.
@@ -287,7 +290,7 @@ struct EvidenceDetails: View {
             if let reason {
                 VStack(alignment: .leading, spacing: 4) {
                     if let heading { Text(heading).font(.subheadline.weight(.semibold)) }
-                    Text(reason).font(.subheadline).foregroundStyle(.secondary)
+                    Text(reason).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if !references.isEmpty {

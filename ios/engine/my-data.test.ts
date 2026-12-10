@@ -226,9 +226,9 @@ describe('myData rows: target and previous value (US-62 AC8, AC9)', () => {
   });
 });
 
-// US-77: the record profile's rows are plain: the value, its day, the one before it and the trend. No grade,
-// colour, spoken grade, target line or "cannot grade" note, whatever the value, the person's age or the units.
-describe('myData rows: plain values, no grade (US-77)', () => {
+// US-77 AC7: the record profile's rows carry the value, its day, the one before it, the trend and the web's reference
+// range or target line (Brad 2026-12-10). No grade, colour, spoken grade or "cannot grade" note, whatever the value.
+describe('myData rows: plain values with their reference lines, no grade (US-77 AC7)', () => {
   const adult = (birthYear = 1970) => edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
     { kind: 'profile', sex: 'male', birthYear, height: 180 },
     { kind: 'add', metric: 'ldl', value: 6.4, day: '2026-10-01' },
@@ -237,9 +237,9 @@ describe('myData rows: plain values, no grade (US-77)', () => {
     { kind: 'add', metric: 'waist', value: 130, day: '2026-10-01' },
     { kind: 'add', metric: 'psa', value: 9, day: '2026-10-01' },
     { kind: 'bloodPressure', systolic: 185, diastolic: 121, day: '2026-10-02', replace: false });
-  const graded = ['status', 'gradeWords', 'note', 'target'];
+  const graded = ['status', 'gradeWords', 'note'];
 
-  it('no row carries a grade, spoken grade, note or target, high values and a known minor alike', () => {
+  it('no row carries a grade, spoken grade or note, high values and a known minor alike', () => {
     for (const file of [adult(), adult(2015)]) {
       for (const units of [{}, { ldl: 'conventional', hba1c: 'conventional' } as const]) {
         const data = myData(file, NOW, units);
@@ -251,6 +251,17 @@ describe('myData rows: plain values, no grade (US-77)', () => {
     const rows = myData(adult(), NOW);
     expect(rows.bloodTests.find((r) => r.metric === 'ldl')!.latest).toMatchObject({ value: '6.4' });
     expect(rows.vitals.find((r) => r.metric === 'blood_pressure')!.latest).toMatchObject({ value: '185/121' });
+  });
+
+  it('each row carries the web\'s reference range or target, unitless beside a value, with its unit alone; a known minor keeps only the waist line', () => {
+    const lines = (file: RoadmapFile) => Object.fromEntries([...myData(file, NOW).vitals, ...myData(file, NOW).bloodTests, myData(file, NOW).psa].map((r) => [r.metric, r.target]));
+    // Values far above every line, and the lines are the web's: the same as for any value.
+    expect(lines(adult())).toEqual({
+      weight: 'Target 78.0', waist: 'Target <90', blood_pressure: 'Target <120/80', hba1c: 'Normal <39', creatinine: 'Normal 60–110 µmol/L',
+      apob: 'Optimal <0.50 g/L', ldl: 'Optimal <1.4', total_cholesterol: 'Optimal <3.5 mmol/L', hdl: 'Optimal >1.0 mmol/L',
+      triglycerides: 'Normal <1.7 mmol/L', lpa: 'Normal <75 nmol/L', psa: null,
+    });
+    expect(Object.entries(lines(adult(2015))).filter(([, line]) => line !== null)).toEqual([['waist', 'Target <90']]);
   });
 
   it('the history page carries no grading note on a limit', () => {

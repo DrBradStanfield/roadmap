@@ -210,7 +210,7 @@
  "engine": {
   "weight": {
    "label": "Weight",
-   "target": null,
+   "target": "Target 78.0",
    "day": "2026-11-16",
    "latest": "78.0",
    "previous": "79.2",
@@ -226,7 +226,7 @@
   },
   "waist": {
    "label": "Waist",
-   "target": null,
+   "target": "Target <90",
    "day": "2026-11-07",
    "latest": "93",
    "previous": "95",
@@ -240,7 +240,7 @@
   },
   "blood_pressure": {
    "label": "Blood pressure",
-   "target": null,
+   "target": "Target <120/80",
    "day": "2026-11-10",
    "latest": "131/84",
    "previous": "127/80",
@@ -254,7 +254,7 @@
   },
   "hba1c": {
    "label": "HbA1c",
-   "target": null,
+   "target": "Normal <39",
    "day": "2026-08-14",
    "latest": "39",
    "previous": "36",
@@ -273,7 +273,7 @@
   },
   "creatinine": {
    "label": "Creatinine",
-   "target": null,
+   "target": "Normal 60–110 µmol/L",
    "day": null,
    "latest": null,
    "previous": null,
@@ -284,7 +284,7 @@
   },
   "apob": {
    "label": "ApoB",
-   "target": null,
+   "target": "Optimal <0.50 g/L",
    "day": null,
    "latest": null,
    "previous": null,
@@ -295,7 +295,7 @@
   },
   "ldl": {
    "label": "LDL cholesterol",
-   "target": null,
+   "target": "Optimal <1.4",
    "day": "2026-11-05",
    "latest": "< 1.5",
    "previous": "2.3",
@@ -314,7 +314,7 @@
   },
   "total_cholesterol": {
    "label": "Total cholesterol",
-   "target": null,
+   "target": "Optimal <3.5 mmol/L",
    "day": null,
    "latest": null,
    "previous": null,
@@ -325,7 +325,7 @@
   },
   "hdl": {
    "label": "HDL cholesterol",
-   "target": null,
+   "target": "Optimal >1.0 mmol/L",
    "day": null,
    "latest": null,
    "previous": null,
@@ -336,7 +336,7 @@
   },
   "triglycerides": {
    "label": "Triglycerides",
-   "target": null,
+   "target": "Normal <1.7 mmol/L",
    "day": null,
    "latest": null,
    "previous": null,
@@ -347,7 +347,7 @@
   },
   "lpa": {
    "label": "Lp(a)",
-   "target": null,
+   "target": "Normal <75 nmol/L",
    "day": null,
    "latest": null,
    "previous": null,

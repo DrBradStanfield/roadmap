@@ -105,6 +105,10 @@ export const IPHONE_INPUTS = {
     'upload-rules.ts', 'upload-save.ts', 'upload-schema.ts', 'upload-screening.ts',
     'upload-text.ts', 'upload-usage.ts', 'upload-view.ts',
   ],
+  /** The rows' reference ranges and targets (Brad 2026-12-10: "we still need the reference ranges"): the line each
+   *  core row prints under its name, as the web's rows print it, the same whatever the value. Text only: the grade of
+   *  a value (row-grade.ts) stays excluded. */
+  rowTargets: ['reference-hints.ts', 'row-target.ts'],
   /** My health's rows, edits and forms: the record writes, the plain medicine form, profile and value edits, Apple Health and Health Records, units and typed numbers, the plain tiles, the plan layout, the US product overlay, reminder words. */
   myHealth: [
     'alcohol-question-words.ts', 'bp-advance.ts', 'cell-input.ts', 'cell-unit.ts', 'device-export.ts',
@@ -125,7 +129,7 @@ export const ALLOWED_INPUTS = [...RECORD_PLAN_INPUTS, ...Object.values(IPHONE_IN
  *  not here: types.ts and screening-inputs.ts import them, as data the engine never runs for a card. */
 export const EXCLUDED_INPUTS = [
   'suggestions.ts', 'suggestions-lipids.ts', 'suggestions-metabolic.ts', 'suggestions-lifestyle.ts', 'suggestions-screening.ts',
-  'medication-cascades.ts', 'medication-form.ts', 'row-grade.ts', 'row-target.ts',
+  'medication-cascades.ts', 'medication-form.ts', 'row-grade.ts',
   'plan.ts', 'plan-from-inputs.ts', 'plan-basis.ts', 'plan-forms.ts', 'stat-tiles.ts', 'calculations.ts', 'calc-grades.ts',
   'chat-context.ts', 'metric-guides.ts', 'egfr-links.ts',
   'evidence.ts', 'evidence-flags.ts', 'evidence-medicines.ts', 'card-wording.ts',

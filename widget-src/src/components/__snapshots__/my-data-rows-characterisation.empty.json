@@ -169,7 +169,7 @@
   },
   "hba1c": {
    "label": "HbA1c",
-   "target": null,
+   "target": "Normal <39 mmol/mol",
    "day": null,
    "latest": null,
    "previous": null,
@@ -180,7 +180,7 @@
   },
   "creatinine": {
    "label": "Creatinine",
-   "target": null,
+   "target": "Normal 60–110/45–90 µmol/L",
    "day": null,
    "latest": null,
    "previous": null,
@@ -191,7 +191,7 @@
   },
   "apob": {
    "label": "ApoB",
-   "target": null,
+   "target": "Optimal <0.50 g/L",
    "day": null,
    "latest": null,
    "previous": null,
@@ -202,7 +202,7 @@
   },
   "ldl": {
    "label": "LDL cholesterol",
-   "target": null,
+   "target": "Optimal <1.4 mmol/L",
    "day": null,
    "latest": null,
    "previous": null,
@@ -213,7 +213,7 @@
   },
   "total_cholesterol": {
    "label": "Total cholesterol",
-   "target": null,
+   "target": "Optimal <3.5 mmol/L",
    "day": null,
    "latest": null,
    "previous": null,
@@ -224,7 +224,7 @@
   },
   "hdl": {
    "label": "HDL cholesterol",
-   "target": null,
+   "target": "Optimal >1.0/>1.3 mmol/L",
    "day": null,
    "latest": null,
    "previous": null,
@@ -235,7 +235,7 @@
   },
   "triglycerides": {
    "label": "Triglycerides",
-   "target": null,
+   "target": "Normal <1.7 mmol/L",
    "day": null,
    "latest": null,
    "previous": null,
@@ -246,7 +246,7 @@
   },
   "lpa": {
    "label": "Lp(a)",
-   "target": null,
+   "target": "Normal <75 nmol/L",
    "day": null,
    "latest": null,
    "previous": null,

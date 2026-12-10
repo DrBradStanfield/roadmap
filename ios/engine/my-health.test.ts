@@ -48,14 +48,14 @@ describe('no worked-out eGFR series on the record profile (US-77)', () => {
 });
 
 describe('the waist-to-height row\'s history (US-73 AC7)', () => {
-  it('is each day\'s waist over the current height, to two places, newest first, as a plain number with no target (US-77)', () => {
+  it('is each day\'s waist over the current height, to two places, newest first, as a plain number with its target "Normal <0.5" (US-77 AC7)', () => {
     const file = record({ measurements: [
       measurement('w1', 'waist', 88, '2026-01-01'), measurement('w2', 'waist', 92.7, '2026-06-01'),
       measurement('w3', 'waist', 120, '2026-07-01', { status: 'entered-in-error' }), measurement('w4', 'waist', 95, '2026-08-01', { comparator: '>' } as Partial<FileMeasurement>),
     ] });
     const whtr = history(file, 'whtr');
     expect(whtr).toMatchObject({ metric: 'whtr', label: 'Waist-to-height', unit: '', excluded: false, markers: [] });
-    expect(whtr).not.toHaveProperty('target');
+    expect(whtr.target).toBe('Normal <0.5');
     expect(whtr.rows.map((r: { id: string; value: string; day: string; number: number; current: boolean }) => [r.id, r.value, r.day, r.number, r.current])).toEqual([
       ['whtr:w2', '0.52', '2026-06-01', 0.52, true],
       ['whtr:w1', '0.49', '2026-01-01', 0.49, false],

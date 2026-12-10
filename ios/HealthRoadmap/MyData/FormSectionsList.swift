@@ -17,8 +17,6 @@ struct FormSectionsList: View {
     var openMeasurement: (String) -> Void = { _ in }
     /// Guides by question key (US-58 AC5): a question with one gets an info button that opens it.
     var guides: MetricGuides?
-    /// The plan's suggestions on a question, by its key (the engine's `plan.topics` medicines).
-    var placed: [String: [Suggestion]] = [:]
     /// The plan's suggestions in a group, by its id, shown on its first question (the engine's
     /// `plan.topics` screenings).
     var grouped: [String: [Suggestion]] = [:]
@@ -82,7 +80,7 @@ struct FormSectionsList: View {
 
     /// The group's notes, less one a suggestion shown in the group already says (Brad, round 6: prostate's PSA line).
     private func notes(_ group: FormGroup) -> some View {
-        let said = ((grouped[group.id] ?? []) + group.fields.flatMap { placed[$0.key] ?? [] }).map(\.description)
+        let said = (grouped[group.id] ?? []).map(\.description)
         return ForEach(group.notes.filter { note in !(compact && said.contains { $0.contains(note) }) }, id: \.self) { note in
             Label(note, systemImage: "info.circle")
                 .font(.footnote)
@@ -93,7 +91,7 @@ struct FormSectionsList: View {
     private func row(_ field: FormField, heading: String? = nil, more: [Suggestion] = []) -> some View {
         FormFieldRow(field: field, months: months, answer: { value in await answer(field.key, value) },
                      measurement: metric(field).flatMap(measurement), openMeasurement: { metric(field).map(openMeasurement) },
-                     guide: guides?[field.key], suggestions: more + (placed[field.key] ?? []), heading: heading, describes: compact)
+                     guide: guides?[field.key], suggestions: more, heading: heading, describes: compact)
     }
 
     private func metric(_ field: FormField) -> String? {
