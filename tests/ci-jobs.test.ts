@@ -34,6 +34,16 @@ const job = (name: string) => {
   return m[1];
 };
 
+type Step = { if?: string; run?: string; env?: Record<string, string>; 'continue-on-error'?: boolean };
+/** The one step of a parsed job whose script matches, checked to run whenever its job does. */
+const gateStep = (jobName: string, match: RegExp) => {
+  const found = (ciYaml.jobs[jobName] as unknown as { steps: Step[] }).steps.filter((s) => match.test(s.run ?? ''));
+  expect(found, `${jobName} ${match}`).toHaveLength(1);
+  expect(found[0].if, `${jobName} ${match}`).toBeUndefined();
+  expect(found[0]['continue-on-error'], `${jobName} ${match}`).toBeUndefined();
+  return found[0];
+};
+
 describe('ci.yml jobs (US-64 AC12)', () => {
   it('splits the whole suite over exactly as many shards as the matrix runs', () => {
     const unit = job('unit');
@@ -91,6 +101,24 @@ describe('ci.yml jobs (US-64 AC12)', () => {
     // A job or step allowed to fail reports success to `needs`, so `test` would go green over a red shard.
     expect(job('checks')).not.toMatch(/continue-on-error/);
     expect(job('unit')).not.toMatch(/continue-on-error/);
+  });
+
+  it("`test`'s own step exits non-zero unless both results are success, whatever its text says", () => {
+    const step = gateStep('test', /CHECKS/);
+    expect(step.env).toEqual({ CHECKS: '${{ needs.checks.result }}', UNIT: '${{ needs.unit.result }}' });
+    const results = ['success', 'failure', 'cancelled', 'skipped'];
+    for (const CHECKS of results) {
+      for (const UNIT of results) {
+        // GitHub runs a step with no `shell:` as `bash -e`.
+        const r = spawnSync('bash', ['-e', '-c', step.run!], { env: { PATH: process.env.PATH, CHECKS, UNIT }, encoding: 'utf8' });
+        expect(r.status === 0, `${CHECKS} ${UNIT}`).toBe(CHECKS === 'success' && UNIT === 'success');
+      }
+    }
+  });
+
+  it("each shard's suite step is a single command, so its exit code is the step's", () => {
+    const step = gateStep('unit', /test:all/);
+    expect(step.run).toMatch(/^npm run test:all -- --shard=\$\{\{ matrix\.shard \}\}\/\d+( --reporter=[\w./-]+)*$/);
   });
 
   it('a newer push to a PR cancels its older run; main, manual and nightly runs each get their own lane (US-46 AC18)', () => {
@@ -151,6 +179,19 @@ describe('ci.yml jobs (US-64 AC12)', () => {
     }
     expect(checks).toContain('BASE: ${{ github.event.pull_request.base.sha || github.event.before }}');
     expect(checks).not.toContain('test:all');
+  });
+
+  it('the checks job has one gitleaks step, and its scan exits 1 on any finding', () => {
+    const step = gateStep('checks', /gitleaks/);
+    expect(step.run).toMatch(/^set -euo pipefail$/m);
+    const scans = step.run!.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('/tmp/gitleaks '));
+    expect(scans).toHaveLength(1);
+    const args = scans[0].split(/\s+/);
+    expect(args.slice(0, 3)).toEqual(['/tmp/gitleaks', 'dir', '.']);
+    expect(args.filter((a) => a.startsWith('--exit-code'))).toEqual(['--exit-code']);
+    expect(args[args.indexOf('--exit-code') + 1]).toBe('1');
+    // Nothing after the scan on its line can turn a finding into a pass.
+    expect(scans[0]).not.toMatch(/[|;&#]/);
   });
 });
 
