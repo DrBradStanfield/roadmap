@@ -89,7 +89,7 @@ OAuth code to `/api/google-token`, which forwards it to Google and stores
 nothing (`widget-src/standalone/google-config.ts`). Enrolling in email
 reminders posts the address and the due dates to `/api/reminders-v2`
 (`widget-src/standalone/reminders.ts`). Sentry error reporting also runs on
-this build (`widget-src/standalone/app.tsx` calls `initSentry`), scrubbed by
+this build (`widget-src/standalone/boot.ts` calls `initSentry`), scrubbed by
 `widget-src/src/lib/sentry.ts` before anything leaves the browser: on
 `drbradstanfield.github.io` it is enabled, under the environment name
 `standalone`, so the page does talk to sentry.io. The scrub is the same one the
@@ -148,7 +148,9 @@ environment. Manual and emergency steps, plus the two-app Fly split, are in
 You do not have to take the code's word for it. Open the site with the DevTools
 network tab recording and use the widget.
 
-- Saving a metric produces no request to our server. The health record is written
+- Saving a metric sends no health value to our server. On the storefront it sends
+  one usage event, `measurement_added`, with the measure's name and no value; the
+  GitHub Pages build sends nothing. The health record is written
   only by the adapters in `widget-src/src/storage/` (`dropbox.ts`, `drive.ts`,
   `github.ts`, `webdav.ts`, `local-storage-adapter.ts`), so the write goes to
   your own Dropbox, Google Drive, GitHub, WebDAV server, or localStorage. No
@@ -227,7 +229,8 @@ network tab recording and use the widget.
   provider's version history.
 - Telemetry is a closed allow-list of event names in
   `packages/health-core/src/product-events.ts`. An event is a name plus an
-  anonymous visitor UUID, and the server rejects any name off the list.
+  anonymous visitor UUID and, for some names, a few allow-listed labels (such as
+  which measure was saved); the server rejects any name off the list.
 - Nothing else we call carries a value. `/api/google-token` forwards an OAuth
   code or refresh token to Google and stores nothing. `/api/reminders-v2` sends
   your reminder schedule, which is a label such as "Colonoscopy" and a due
@@ -256,8 +259,8 @@ network tab recording and use the widget.
   reduced to a fixed message and a closed set of tags. `sendDefaultPii` is
   never set. Read the text scrub for what it is
   (`packages/health-core/src/sentry-scrub.ts`): it removes email addresses,
-  numbers carrying a unit, and numbers written within 20 characters of about
-  thirty metric and lab words, and server-side it drops any extra field longer
+  numbers carrying a unit, and numbers written within 20 characters of any
+  metric or lab-test name it knows (several hundred words, from the lab catalogue), and server-side it drops any extra field longer
   than 200 characters. It does not recognise a diagnosis or a name written in
   prose, and it has no phone-number rule (that guard sits in the connector's
   `report_feedback` tool). The control that carries the weight is upstream: the
