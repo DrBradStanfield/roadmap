@@ -10,13 +10,14 @@
  * Each entry's Safari version is from MDN browser-compat-data 6.0.0
  * (safari and safari_ios agree for all of these). Scanned: non-test files in
  * the four trees that ship to a browser or the iPhone engine. Comment lines
- * are skipped. Not covered: CSS, dependencies in node_modules, and generic
+ * are skipped. Not covered: CSS, and generic
  * method names this scan cannot tell apart (Set `.union` / `.difference` vs
- * zod's, `.bytes()` vs our own, `.transfer()`).
+ * zod's, `.bytes()` vs our own, `.transfer()`). Dependencies are covered only
+ * as built into the committed storefront bundles (the last describe below).
  */
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -78,5 +79,63 @@ describe('US-09 AC41a: no browser API newer than Safari 16.4 (AC41) outside its 
   it('each allowed site still holds its feature-detect', () => {
     expect(readFileSync(join(ROOT, 'packages/health-core/src/adapter.ts'), 'utf8')).toMatch(/typeof AbortSignal\.any === 'function'\s*\n?\s*\? AbortSignal\.any\(/);
     expect(readFileSync(join(ROOT, 'widget-src/src/lib/promise-with-resolvers.ts'), 'utf8')).toMatch(/if \(typeof P\.withResolvers === 'function'\) return;/);
+  });
+});
+
+/**
+ * The same scan over the built storefront bundles, so a dependency counts too
+ * (B12). pdf.js 4.x called Promise.withResolvers unguarded and every PDF read
+ * failed below Safari 17.4 (b3d33a38a, sentry 6W); the source scan above never
+ * reads node_modules. The bundles are committed, so CI needs no build step;
+ * `build:shopify-prod` and `build:widget` write the same folder, so a local
+ * build is scanned too.
+ * A bundled use passes only if it is feature-detected at its site, its fallback
+ * is installed in the same chunk, or it is a pinned pdf.js site our reader
+ * (getDocument, getTextContent, render) never runs.
+ */
+const BUILT = 'extensions/health-tool-widget/assets';
+/** Feature-detects as the minifier prints them, read in the text just before a use. */
+const SITE_GUARD: Record<string, RegExp> = {
+  'AbortSignal.any': /typeof AbortSignal\.any\s*===?\s*["']function["']\s*\?\s*$/, // fetchOrFail, health-core adapter.ts
+  'Uint8Array base64': /Uint8Array(\.prototype)?\.(toBase64|fromBase64)\s*\?\s*[\w$]*$/, // pdf.js: `X ? use X : fallback`
+};
+/** Fallbacks installed for a whole chunk, its inlined pdf.js worker included. */
+const CHUNK_GUARD: Record<string, RegExp> = {
+  'Promise.withResolvers': /typeof ([\w$]+)\.withResolvers\s*!==?\s*["']function["']\s*&&\s*\(\1\.withResolvers\s*=/, // promise-with-resolvers.ts
+  'Promise.try': /(typeof Promise\.try\s*!==?\s*["']function["']|["']function["']\s*!==?\s*typeof Promise\.try)\s*&&\s*\(Promise\.try\s*=/, // pdf.js's own
+};
+/** Unguarded pdf.js uses our reader never runs (read in pdfjs-dist 4.10.38, not run on an old Safari). A new count is a new site to read. */
+const UNREACHED: Record<string, number> = {
+  'AbortSignal.any': 3, // the annotation editor (AnnotationEditorUIManager, TouchManager): only pdf.js's viewer builds it, and we do not bundle the viewer
+  'Iterator helpers': 1, // the worker's SaveDocument handler: we never call saveDocument
+};
+
+function builtHits(): Array<{ file: string; api: string; guarded: boolean; at: string }> {
+  const out: Array<{ file: string; api: string; guarded: boolean; at: string }> = [];
+  for (const file of readdirSync(join(ROOT, BUILT)).filter((f) => f.endsWith('.js'))) {
+    const code = readFileSync(join(ROOT, BUILT, file), 'utf8');
+    for (const { api, pattern } of ABOVE_FLOOR) {
+      for (const m of code.matchAll(new RegExp(pattern.source, 'g'))) {
+        const guarded = !!(SITE_GUARD[api]?.test(code.slice(Math.max(0, m.index - 80), m.index)) || CHUNK_GUARD[api]?.test(code));
+        out.push({ file, api, guarded, at: code.slice(Math.max(0, m.index - 40), m.index + 40) });
+      }
+    }
+  }
+  return out;
+}
+
+describe('US-09 AC41a: the built widget bundles, dependencies included, use no API newer than Safari 16.4 unguarded', () => {
+  const found = builtHits();
+
+  it('the scan reads the bundles and finds pdf.js\'s Promise.withResolvers calls behind their fallback (the control)', () => {
+    expect(found.filter((h) => h.api === 'Promise.withResolvers' && h.guarded).length).toBeGreaterThan(0);
+  });
+
+  it('every use is feature-detected, has its fallback in its chunk, or is a pinned pdf.js site our reader never runs', () => {
+    const unguarded = found.filter((h) => !h.guarded);
+    const counts: Record<string, number> = {};
+    for (const h of unguarded) counts[h.api] = (counts[h.api] ?? 0) + 1;
+    const sites = unguarded.map((h) => `${BUILT}/${h.file} uses ${h.api} (floor 16.4, US-09 AC41): ...${h.at}...`);
+    expect(counts, sites.join('\n')).toEqual(UNREACHED);
   });
 });
