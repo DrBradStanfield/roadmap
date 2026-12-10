@@ -103,6 +103,23 @@ final class TextSizeLayoutTests: XCTestCase {
         XCTAssertEqual(texts.cut, 0, "no words end in …")
     }
 
+    /// US-77 AC20: each question button's longer label wraps, never ends in "…", on an SE (the suite's narrowest
+    /// screen) from XXXL to the largest accessibility size, in an inset list as My health draws it.
+    func testTheQuestionButtonLabelsWrapAndNeverCut_US77_AC20() throws {
+        guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
+        let se = screens[0]
+        for card in QuestionCard.all {
+            for category in [UIContentSizeCategory.extraExtraExtraLarge, .accessibilityExtraLarge, largest] {
+                let list = List { QuestionCardButton(cards: [card]) }.listStyle(.insetGrouped)
+                let texts = try drawnTexts(in: list, at: category, screen: se.size)
+                let say = "\(card.id) \(category.rawValue)"
+                XCTAssertGreaterThanOrEqual(texts.drawn, 1, "\(say): the label drew")
+                XCTAssertEqual(texts.cut, 0, "\(say): no words end in …")
+                if category == largest { XCTAssertGreaterThan(texts.lines, 1, "\(say): the label wraps") }
+            }
+        }
+    }
+
     /// US-54 AC8b: the real Apple Health page cuts no words short, its tiles included,
     /// on an SE and a 17e, from the default size to accessibility XL; the page scrolls instead.
     func testTheAppleHealthPageNeverCutsItsWords_US54_AC8b() throws {

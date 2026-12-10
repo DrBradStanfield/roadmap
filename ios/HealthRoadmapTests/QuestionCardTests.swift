@@ -36,6 +36,15 @@ final class QuestionCardTests: XCTestCase {
         }
     }
 
+    /// US-77 AC20 (Brad 2026-12-11): the four buttons carry fixed labels. Each is a static of a type that takes no
+    /// record, and My health draws them from `byTopic`, so every reader sees the same words.
+    func testTheFourLabelsAreFixed_US77_AC20() {
+        let labels = ["weight-sugar": "Lower weight & blood sugar (diet, GLP-1s & more)", "protein": "How much protein do I need?",
+                      "apob": "Lower ApoB & cholesterol (diet, statins & more)", "blood-pressure": "Lower blood pressure (lifestyle, medicines & more)"]
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: QuestionCard.all.map { ($0.id, $0.label) }), labels)
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: QuestionCard.byTopic.values.joined().map { ($0.id, $0.label) }), labels)
+    }
+
     /// Each topic's grouped card on My health (MyDataView reads `byTopic`): Blood pressure lists its card (Brad
     /// 2026-12-10), Cholesterol shows ApoB alone, and every card has a topic.
     func testEachTopicListsItsCards() {

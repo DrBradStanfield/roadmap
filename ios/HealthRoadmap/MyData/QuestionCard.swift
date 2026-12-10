@@ -1,6 +1,6 @@
 import Foundation
 
-/// A question card: a button on a My health section, worded as a question, that opens static education text.
+/// A question card: a button on a My health section, under a fixed label (Brad 2026-12-11), that opens static education text.
 /// The same card for every reader: it reads no record, and nothing in it is picked or marked by a value.
 /// Each line is the repo's own (the library drafts, the plan's cards and their evidence, the algorithm,
 /// roadmap_text.html), cut to one short line; the report for Brad lists each line's source and any joined wording.
@@ -39,7 +39,7 @@ extension QuestionCard {
     /// Weight & blood sugar: food, exercise, then the weight medicines in the plan's order (Brad 2026-12-09).
     static let weightAndSugar = QuestionCard(
         id: "weight-sugar",
-        label: "How do I lower my weight and blood sugar?",
+        label: "Lower weight & blood sugar (diet, GLP-1s & more)",
         lead: "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%.",
         sections: [
             bullets("Food", [
@@ -125,7 +125,7 @@ extension QuestionCard {
     /// Cholesterol (label ruled by Brad): food, then the statin cascade in the plan's order.
     static let apoB = QuestionCard(
         id: "apob",
-        label: "How do I lower my ApoB?",
+        label: "Lower ApoB & cholesterol (diet, statins & more)",
         lead: "ApoB counts the particles that carry cholesterol into the artery wall, where they start plaque.",
         sections: [
             bullets("Food", [
@@ -174,7 +174,7 @@ extension QuestionCard {
     /// Blood pressure: under the Blood pressure topic (Brad 2026-12-10).
     static let bloodPressure = QuestionCard(
         id: "blood-pressure",
-        label: "How do I lower my blood pressure?",
+        label: "Lower blood pressure (lifestyle, medicines & more)",
         lead: "High blood pressure usually causes no symptoms, so measuring it is the only way to know.",
         sections: [
             bullets("Food", [
