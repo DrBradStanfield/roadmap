@@ -151,7 +151,7 @@ a verified fix lands, Brad resolves it, or the owner session rules it "noted, no
 (§ What blocks a merge, third paragraph). Disputed optional findings need no
 further round. **One round, by class** (Brad 2026-11-13; the class table: docs/git-workflow.md § Reviews):
 clinical, record save/merge/FHIR, security, privacy and agent-contract changes get a fresh adversary and Neon
-together, once (their one re-check: below); visible UI adds a design review from real-WebKit screenshots; tooling gets one adversary;
+together, once (their one re-check: below); visible UI adds a design review from real-WebKit screenshots; tooling gets one adversary (hooks, guards and merge or ship tooling count as agent contract: docs/git-workflow.md § Reviews);
 byte-pure splits and docs get none, a byte-identity proof instead. Neon runs only beside the adversary on the
 classes above that name it, and at checkpoints (US-40 AC23); loops and cloud sessions use the fresh `adversary` alone. Only findings
 that risk data loss, security, privacy or clinical correctness are fixed before merge, and so is code the PR

@@ -1,13 +1,15 @@
 ---
 name: codex-review
-description: Cross-model adversarial review of a change, run as a plain command against docs/review-format.md. Neon (gemini-4-neon-medium, via agy) runs beside the fresh Opus adversary on clinical, record save/merge/FHIR, security, privacy and agent-contract changes and at checkpoints (tooling gets the adversary alone, US-40 AC23); Codex gpt-6.2-astra is the further review, only when needed (a disputed blocking finding, a re-check that still refutes the fix, or a design note or high-risk change that needs a third reader). REQUIRED before committing clinical, merge/FHIR, security or agent-contract changes whatever their size; skip ONLY outside those classes (doc/blog sweeps, one-liners). Runs only on Brad's Mac on his subscriptions, never an API key. Loops, cloud sessions and CI never run, request or wait on it. Also whenever asked for a "cross-model review", Neon or Astra. Advisory only.
+description: Cross-model adversarial review of a change, run as a plain command against docs/review-format.md. Neon (gemini-4-neon-medium, via agy) runs beside the fresh Opus adversary on clinical, record save/merge/FHIR, security, privacy and agent-contract changes and at checkpoints (tooling gets the adversary alone, US-40 AC23; hooks, guards and merge or ship tooling count as agent contract, docs/git-workflow.md § Reviews); Codex gpt-6.2-astra is the further review, only when needed (a disputed blocking finding, a re-check that still refutes the fix, or a design note or high-risk change that needs a third reader). REQUIRED before committing clinical, merge/FHIR, security or agent-contract changes whatever their size; skip ONLY outside those classes (doc/blog sweeps, one-liners). Runs only on Brad's Mac on his subscriptions, never an API key. Loops, cloud sessions and CI never run, request or wait on it. Also whenever asked for a "cross-model review", Neon or Astra. Advisory only.
 ---
 
 # Cross-model review
 
 **When.** Neon runs beside the fresh `adversary` on clinical, record
 save/merge/FHIR, security, privacy and agent-contract changes, and at
-checkpoints; tooling gets the `adversary` alone (US-40 AC23). Always before
+checkpoints; tooling gets the `adversary` alone (US-40 AC23), but hooks,
+guards and merge or ship tooling count as agent contract (docs/git-workflow.md
+§ Reviews). Always before
 committing a change to clinical logic, merge or FHIR semantics, a security
 surface, or an agent-facing contract, whatever its size. Skip it only outside those classes:
 doc and blog sweeps, one-line fixes. Neon and Astra run only on Brad's Mac,

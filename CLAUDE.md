@@ -205,7 +205,7 @@ round-trip test. Miss a step = the value silently fails to round-trip.
   email triage). Loops: docs/loops/LOOP.md.
 - **Neon beside the adversary where the class needs it** (Brad, 2026-11-30, scoped 2026-12-11, US-40 AC23): a fresh `adversary`
   plus Neon on clinical, record save/merge/FHIR, security, privacy and agent-contract changes and at checkpoints; tooling gets the
-  `adversary` alone. Astra is the further review, when needed. Commands, flags, when to call Astra: skill `codex-review`; contract docs/review-format.md; spec US-40.
+  `adversary` alone (hooks, guards and merge or ship tooling count as agent contract: docs/git-workflow.md § Reviews). Astra is the further review, when needed. Commands, flags, when to call Astra: skill `codex-review`; contract docs/review-format.md; spec US-40.
   REQUIRED before committing clinical, merge/FHIR, security or agent-contract changes WHATEVER their
   size; skip ONLY outside those classes (doc/blog sweeps, one-liners). Incomplete is never a pass,
   EXCEPT an exhausted plan limit (the tool's own error says so): say so, continue on fresh adversaries alone (2026-09-29).
