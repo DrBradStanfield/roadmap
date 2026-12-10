@@ -82,6 +82,27 @@ describe('US-12 AC17: one IP may send as many files a day as one upload takes', 
       expect(await remaining('10.4.0.1')).toBe(200);
     } finally { machineFiles.reset(); }
   });
+
+  // A refund hands back the count, not the clock: a refused file must not start the IP's 24 hours,
+  // or after a machine-cap day one IP reads 200 files when the machine resets and 200 more 12 hours later.
+  it('a file the machine cap refuses does not start the IP\'s day', async () => {
+    const H = 3_600_000;
+    const T0 = Date.UTC(2026, 11, 1);
+    const ip = '10.4.0.2';
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(T0);
+      machineFiles.reset();
+      machineFiles.take('machine', machineFiles.remaining('machine'));
+      vi.setSystemTime(T0 + 12 * H);
+      expect((await action({ request: single({}, ip) } as never)).status).toBe(429);
+      vi.setSystemTime(T0 + 24 * H + 1000); // the machine's day is over
+      await spend(ip, 200);
+      vi.setSystemTime(T0 + 36 * H + 1000); // 12 hours on: still the IP's day
+      expect(await remaining(ip)).toBe(0);
+      expect((await action({ request: single({}, ip) } as never)).status).toBe(429);
+    } finally { vi.useRealTimers(); machineFiles.reset(); }
+  });
 });
 
 // US-15 AC34: Haiku 5.5 can decline a file, or stop at its token cap, and the
