@@ -477,10 +477,13 @@ final class TextSizeLayoutTests: XCTestCase {
                     let heading = try XCTUnwrap(drawnRow(bottom + 1..<drawn.height), "\(name): the heading under it")
                     let (over, under) = (CGFloat(top - pills - 1) / drawn.scale, CGFloat(heading - bottom - 1) / drawn.scale)
                     // As main drew them before the fix (Brad: the room between the pills, the banner and
-                    // the heading is right), measured here on 2026-11-13.
-                    let wide = look.regular, big = category == largest
-                    XCTAssertEqual(over, big ? 8 : 16, accuracy: 1, "\(name): the room over the banner is main's")
-                    XCTAssertEqual(under, big ? (wide ? 45.33 : 45) : (wide ? 43.67 : 38.67), accuracy: 1, "\(name): the room under it is main's")
+                    // the heading is right), measured here on 2026-11-13; measured again on 2026-12-10 for the
+                    // record build's filled pills (their fill reaches their frame, 3 pt lower than the bordered
+                    // capsule's) and its longer weight heading, which goes over Upload labs on an SE and wraps
+                    // in the plain label style at the largest size (US-77).
+                    let wide = look.regular, big = category == largest, se = look.name == "SE"
+                    XCTAssertEqual(over, big ? 8 : 13, accuracy: 1, "\(name): the room over the banner is main's")
+                    XCTAssertEqual(under, big ? 40.67 : (wide ? 43.67 : se ? 37.67 : 38.67), accuracy: 1, "\(name): the room under it is main's")
                 }
             }
         }
