@@ -77,6 +77,22 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); });
 
+// US-17 AC3 says RFC 8058 one-click unsubscribe already ships: these two
+// headers are how a mail client offers its own unsubscribe button. Deleting
+// either one left every test green.
+describe('US-17 AC3: every reminder carries the one-click unsubscribe headers', () => {
+  it('hands Resend List-Unsubscribe (the row\'s link) and List-Unsubscribe-Post', async () => {
+    const url = 'https://example.com/reminders-v2/unsubscribe?token=synthetic';
+    await expect(sendReminderEmail('person@example.com', '<p>due</p>', url, 'S')).resolves.toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    const payload = send.mock.calls[0][0] as { headers?: Record<string, string> };
+    expect(payload.headers).toEqual({
+      'List-Unsubscribe': `<${url}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    });
+  });
+});
+
 describe('US-17 AC14: a send with no error and no id is not a sent reminder', () => {
   it('control: an accepted send (with an id) is a success for all three senders', async () => {
     await expect(sendReminderEmail('synthetic.reader@example.test', '<p>due</p>', 'https://u', 'S')).resolves.toBe(true);

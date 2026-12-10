@@ -426,6 +426,75 @@ describe('reminder v2 cron — US-23 AC6b: an item is due on its own due date', 
   });
 });
 
+// What one pass sends and records. Each of these was right with no test
+// holding it: removing the quiet-period call, starting last_sent from {} or
+// handing the email the whole schedule as its due list left every test green.
+describe('reminder v2 cron: what a pass sends and records', () => {
+  const TODAY = '2026-12-10';
+  const LIPIDS = { category: 'blood_test_lipids', label: 'Lipid panel', dueAt: '2026-12-01' };
+  const row = (over: Partial<ReminderV2Optin>): ReminderV2Optin => ({
+    id: 'row-1', email: 'person@example.com', provider: 'typed', token: 'tok',
+    created_at: '2026-01-01T00:00:00Z', schedule: [LIPIDS], last_sent: {}, ...over,
+  });
+
+  async function loadPass(rows: ReminderV2Optin[]) {
+    vi.resetModules();
+    stamps.clear();
+    const cron = await import('./reminder-v2-cron.server');
+    const { getOptinsBatch, recordSent } = await import('./reminder-v2.server');
+    const { buildReminderV2EmailHtml, sendReminderEmail } = await import('./email.server');
+    vi.mocked(getOptinsBatch).mockReset().mockResolvedValueOnce(rows).mockResolvedValue([]);
+    vi.mocked(recordSent).mockReset();
+    vi.mocked(buildReminderV2EmailHtml).mockClear();
+    vi.mocked(sendReminderEmail).mockReset().mockResolvedValue(true);
+    return { cron, recordSent: vi.mocked(recordSent), buildHtml: vi.mocked(buildReminderV2EmailHtml), sendMock: vi.mocked(sendReminderEmail) };
+  }
+
+  afterEach(async () => {
+    const { inQuietPeriod } = await import('./reminder-v2.server');
+    vi.mocked(inQuietPeriod).mockImplementation(() => false);
+  });
+
+  it('US-23 AC2: a row in its first 3 days is not emailed, even with an overdue item', async () => {
+    const { cron, sendMock } = await loadPass([
+      row({ id: 'row-new', email: 'new@example.com', created_at: '2026-12-09T10:00:00Z' }), // enrolled yesterday
+      row({ id: 'row-old', email: 'old@example.com', created_at: '2026-12-07T10:00:00Z' }), // 3 days ago: out of it
+    ]);
+    // The real rule, so the test holds the pass's call and its arguments.
+    const real = await vi.importActual<typeof import('./reminder-v2.server')>('./reminder-v2.server');
+    const { inQuietPeriod } = await import('./reminder-v2.server');
+    vi.mocked(inQuietPeriod).mockImplementation(real.inQuietPeriod);
+
+    expect(await cron.processV2Reminders(TODAY, held)).toBe(1);
+    expect(sendMock.mock.calls.map((c) => c[0])).toEqual(['old@example.com']);
+  });
+
+  it('US-23 AC7 cooldowns: a send keeps the last_sent dates of the items it did not send', async () => {
+    const { cron, recordSent, sendMock } = await loadPass([row({
+      // The colonoscopy has arrived but is in its cooldown: emailed two weeks ago.
+      schedule: [LIPIDS, { category: 'screening_colorectal', label: 'Colonoscopy', dueAt: '2026-11-01' }],
+      last_sent: { screening_colorectal: '2026-11-26' },
+    })]);
+
+    expect(await cron.processV2Reminders(TODAY, held)).toBe(1);
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    // Losing the colonoscopy's date would email it again on the next pass.
+    expect(recordSent).toHaveBeenCalledWith('row-1', { screening_colorectal: '2026-11-26', blood_test_lipids: TODAY });
+  });
+
+  it('US-23 AC3: the email lists as due only what is due; the full schedule goes as the schedule', async () => {
+    const schedule = [LIPIDS, { category: 'screening_colorectal', label: 'Colonoscopy', dueAt: '2027-06-01' }];
+    const { cron, buildHtml } = await loadPass([row({ schedule })]);
+
+    expect(await cron.processV2Reminders(TODAY, held)).toBe(1);
+    expect(buildHtml).toHaveBeenCalledTimes(1);
+    const [due, , opts] = buildHtml.mock.calls[0] as unknown as [{ label: string }[], string, { fullSchedule: unknown }];
+    // A future item in the due list reads "due ... Please book this with your doctor."
+    expect(due.map((i) => i.label)).toEqual(['Lipid panel']);
+    expect(opts.fullSchedule).toEqual(schedule);
+  });
+});
+
 // US-28 AC4 (Brad 2026-11-03): the reminder pass runs only behind the day lock.
 // The admin "run now" page called processV2Reminders directly, skipping the lock,
 // so a press during the 08:00 UTC run could email the same people twice.
