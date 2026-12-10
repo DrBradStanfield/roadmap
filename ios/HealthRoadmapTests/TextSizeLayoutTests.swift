@@ -382,7 +382,7 @@ final class TextSizeLayoutTests: XCTestCase {
                                                                         ("iPad", CGSize(width: 820, height: 1180), true)]
     private let styles: [UIUserInterfaceStyle] = [.light, .dark]
 
-    /// A store holding the sample record and today's stage 2 blood pressure, so a card is urgent.
+    /// A store holding the sample record and today's crisis blood pressure, so a card is urgent (the record plan's kept crisis card, US-77 AC15).
     private func urgentStore() throws -> (RecordStore, HealthEngine) {
         let folder = FileManager.default.temporaryDirectory.appending(path: "My Health Banner \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -390,7 +390,7 @@ final class TextSizeLayoutTests: XCTestCase {
         let sample = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sample.record", withExtension: "json"))
         var record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: sample)) as? [String: Any])
         let day = String(Date.now.ISO8601Format().prefix(10))
-        record["measurements"] = (record["measurements"] as? [[String: Any]] ?? []) + [("systolic_bp", 165), ("diastolic_bp", 102)].map {
+        record["measurements"] = (record["measurements"] as? [[String: Any]] ?? []) + [("systolic_bp", 185), ("diastolic_bp", 125)].map {
             ["source": "manual", "status": "active", "correctsId": NSNull(), "externalId": NSNull(), "id": "banner-\($0.0)",
              "metricType": $0.0, "value": $0.1, "recordedAt": day, "createdAt": "\(day)T08:00:00Z"]
         }

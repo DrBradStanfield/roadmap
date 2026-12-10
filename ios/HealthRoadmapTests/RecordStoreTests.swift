@@ -393,11 +393,13 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertThrowsError(try engine.blocking { try $0.plan(recordJSON: shown, now: .now, deviceId: "test") }, "an empty record has no height or sex")
 
         await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: 1975, birthMonth: 6, height: 178)))
+        XCTAssertTrue(suggestionIds(store.plan).contains("measure-bp"), "no reading yet: the blood pressure prompt (US-77 AC8)")
         // One reading, both halves in one edit, as BloodPressureSheet saves it: a lone half is refused (US-02 AC16).
+        // 150/95 takes the prompt away and adds no result card (US-77 AC7); 182/95 adds the kept crisis card (AC15).
         await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 150, diastolic: 95, day: "2026-10-20", replace: false)))
-        guard case .planned(_, let sections) = store.plan else { return XCTFail("the store keeps the plan for the record it shows") }
-        let ids = sections.flatMap(\.cards).flatMap(\.suggestions).map(\.id)
-        XCTAssertTrue(ids.contains { $0.hasPrefix("bp-") }, "a 150/95 reading must reach the plan: \(ids)")
+        XCTAssertFalse(suggestionIds(store.plan).contains { $0 == "measure-bp" || $0.hasPrefix("bp-") }, "\(suggestionIds(store.plan))")
+        await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 182, diastolic: 95, day: "2026-10-21", replace: false)))
+        XCTAssertTrue(suggestionIds(store.plan).contains("bp-crisis"), "a 182/95 reading must reach the plan: \(suggestionIds(store.plan))")
     }
 
     /// US-25 AC2: one edit is one engine call that draws both My data and the plan, and
@@ -435,8 +437,8 @@ final class RecordStoreTests: XCTestCase {
     func testAReturnRedrawsThePlanOfAnUnchangedRecord() async throws {
         let store = try store()
         let year = Calendar.current.component(.year, from: .now)
-        // 34 now and 35 a year on: colorectal screening starts at 35 (health-core suggestions.ts).
-        await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: year - 34, birthMonth: 1, height: 178)))
+        // 44 now and 45 a year on: the record plan's colorectal screening starts at 45 (record-screening.ts, US-77 AC9).
+        await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: year - 44, birthMonth: 1, height: 178)))
         XCTAssertFalse(suggestionIds(store.plan).contains("screening-colorectal"))
         let record = store.recordJSON
         await store.redraw(now: .now.addingTimeInterval(366 * 86_400)).value

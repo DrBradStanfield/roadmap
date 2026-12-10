@@ -169,8 +169,8 @@ struct StatTile: Decodable, Identifiable {
 }
 
 /// The plan's cards by topic for My health (health-core `topicSections`, `plan.topics`, US-73 AC3):
-/// every suggestion is a card in a topic, or sits on a row (a medicine question by its key, a
-/// screening group by its id); an urgent one is both. The engine decides every placement.
+/// every suggestion is a card in a topic, or sits on a row (a screening group by its id; the record
+/// plan holds no medicine suggestion, US-77); an urgent one is both. The engine decides every placement.
 /// Dr Brad's view on one screening where his rule differs from the authority's (US-77): the same note for every
 /// record, drawn after that screening's question in Cancer screening.
 struct ScreeningView: Decodable, Sendable, Hashable {
@@ -190,15 +190,13 @@ struct TopicLayout: Decodable {
         let ownershipLine: String?
     }
 
-    /// Suggestions on one row: a medicine question's `key`, or a screening group's `group`.
+    /// Suggestions on one row: a screening group's `group`. The engine's medicine rows are not read: no row draws them (US-77).
     struct Placed: Decodable {
-        let key: String?
         let group: String?
         let suggestions: [Suggestion]
     }
 
     let sections: [Section]
-    let medicines: [Placed]
     let screenings: [Placed]
 }
 

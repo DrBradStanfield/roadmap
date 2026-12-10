@@ -75,8 +75,6 @@ struct HealthPage {
     private(set) var topics: [HealthTopic: Topic] = [:]
     /// Who owns the products (US-61 AC7), under the supplement cards.
     private(set) var ownershipLine: String?
-    /// Medicine suggestions by the question key they sit on, for the questions drawn.
-    private(set) var medicines: [String: [Suggestion]] = [:]
     /// Screening suggestions by the group id they sit in, for the groups drawn.
     private(set) var screenings: [String: [Suggestion]] = [:]
     /// The first urgent card in topic order: the banner's title and scroll target.
@@ -148,10 +146,8 @@ struct HealthPage {
                 }
             }
             if let data, let layout {
-                // Only where a row draws them: a question the two medicine sections ask, a screening group with a question.
-                let asked = Set(data.medications.filter { ["weight-medications", "lipid-medications"].contains($0.id) }.flatMap(\.groups).flatMap(\.fields).map(\.key))
+                // Only where a row draws them: a screening group with a question. No row draws a medicine suggestion (US-77).
                 let groups = data.screeningNote == nil ? Set(data.screenings.flatMap(\.groups).filter { !$0.fields.isEmpty }.map(\.id)) : []
-                for placed in layout.medicines { if let key = placed.key, asked.contains(key) { medicines[key, default: []] += placed.suggestions } }
                 for placed in layout.screenings { if let group = placed.group, groups.contains(group) { screenings[group, default: []] += placed.suggestions } }
             }
         }
@@ -201,7 +197,7 @@ struct HealthPage {
     /// Every suggestion as the page holds it: in a card, and on a row.
     var drawn: (cards: [Suggestion], rows: [Suggestion]) {
         (HealthTopic.allCases.flatMap { self[$0].urgent + self[$0].cards }.flatMap(\.suggestions),
-         medicines.values.flatMap { $0 } + screenings.values.flatMap { $0 })
+         screenings.values.flatMap { $0 })
     }
 }
 

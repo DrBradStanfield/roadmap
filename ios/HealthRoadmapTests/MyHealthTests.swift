@@ -194,13 +194,13 @@ final class MyHealthTests: XCTestCase {
         XCTAssertTrue(HealthTopic.allCases.allSatisfy { page(nil, .needsDetails)[$0].isEmpty }, "no plan, no cards")
     }
 
-    /// AC6: a medicine suggestion sits on its question, never as a card (unless urgent).
-    func testMedicineSuggestionsSitOnTheirQuestions_US73_AC6() throws {
+    /// AC6: a screening suggestion sits on its screening row, never as a card. The record plan holds no
+    /// medicine suggestion (US-77 AC7, AC11), so the sample (a woman of 42) has none anywhere.
+    func testScreeningSuggestionsSitOnTheirRows_US73_AC6() throws {
         let page = try page(try text(sample()))
-        XCTAssertEqual(page.medicines["glp1"]?.map(\.id), ["weight-med-glp1"])
-        XCTAssertEqual(page.medicines["ezetimibe"]?.map(\.id), ["med-ezetimibe"])
-        XCTAssertFalse(page.drawn.cards.map(\.id).contains("med-ezetimibe"))
-        XCTAssertEqual(page.screenings["colorectal"]?.map(\.id), ["screening-colorectal"])
+        XCTAssertEqual(page.screenings["cervical"]?.map(\.id), ["screening-cervical"])
+        XCTAssertEqual(page.screenings["breast"]?.map(\.id), ["screening-breast"])
+        XCTAssertFalse(page.drawn.cards.contains { $0.category == "screening" || $0.category == "medication" })
     }
 
     // MARK: AC7
@@ -321,7 +321,7 @@ final class MyHealthTests: XCTestCase {
             for tile in tiles { XCTAssertTrue(homed.contains(tile.key), "\(name): \(tile.key) has no page") }
         }
         // The keys the record profile's tiles can give (ios/engine/record-tiles.ts).
-        XCTAssertEqual(homed, ["whtr", "bmi", "ibw", "protein"])
+        XCTAssertEqual(homed, ["whtr", "bmi", "ibw", "protein", "nonHdl"])
     }
 
     // MARK: AC8
