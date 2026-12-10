@@ -356,6 +356,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
           const inside: ExtractedFile[] = new Array<ExtractedFile>(opened.entries.length);
           results[i] = inside;
           opened.entries.forEach((entry, k) => queue.push(async () => { inside[k] = inZip(await extractOne(member(entry.name), entry.bytes, entry.mimeType)); }));
+          startRunners();
           for (const skip of opened.skipped) inside.push(inZip(fail(member(skip.name), 'skipped', skip.reason)));
           for (const { reason, count } of opened.more) inside.push(inZip(fail(member(`(and ${count} more)`), 'skipped', reason)));
           if (opened.deferred && !remaining.includes(unit.name)) remaining.push(unit.name);
@@ -371,10 +372,25 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
         }
         results[i] = await extractOne(unit.name, bytes, mimeType);
       });
-      const runner = async () => {
-        while (queue.length) await queue.shift()!();
+      // Runners are topped up to three whenever work joins the queue: counted only at the start, a
+      // ZIP alone in the folder got one runner, and its members went one at a time (AC10).
+      let running = 0;
+      const runners: Array<Promise<void>> = [];
+      const startRunners = () => {
+        for (let n = Math.min(EXTRACT_CONCURRENCY - running, queue.length); n > 0; n--) {
+          running++;
+          const run = (async () => {
+            try { while (queue.length) await queue.shift()!(); } finally { running--; }
+          })();
+          run.catch(() => undefined); // awaited below; a second runner's failure is not unhandled
+          runners.push(run);
+        }
       };
-      await Promise.all(Array.from({ length: Math.min(EXTRACT_CONCURRENCY, queue.length) }, runner));
+      startRunners();
+      for (let seen = 0; seen < runners.length;) {
+        seen = runners.length;
+        await Promise.all(runners);
+      }
 
       const files = results.flat();
       // What time cut off is `remaining`, and the assistant is told (AC2): it names those files in `fileNames`.

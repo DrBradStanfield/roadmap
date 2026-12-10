@@ -836,22 +836,23 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     zip.file('labs/a.pdf', PDF);
     zip.file('labs/b.pdf', new Uint8Array([...PDF, 1]));
     zip.file('labs/c.pdf', new Uint8Array([...PDF, 2]));
+    zip.file('labs/d.pdf', new Uint8Array([...PDF, 3]));
     const cloud = new MemoryCloud();
     cloud.docs.set('bundle.zip', new Blob([new Uint8Array(await zip.generateAsync({ type: 'uint8array' }))]));
     const adapter = new MemoryAdapter(cloud);
-    // The first entry's model call runs the clock out; the entries behind it are skipped for time.
+    // The first three entries' model calls run side by side (AC10) and run the clock out; the entry behind them is skipped for time.
     const cut = await surfaceOver(adapter, async () => { await vi.advanceTimersByTimeAsync(MCP_IMPORT_BUDGET_MS); throw new DOMException('signal timed out', 'TimeoutError'); })
       .extract({}, file, NOW, deadline());
     if (!('files' in cut)) throw new Error(cut.refusal);
     expect(cut.files.map((f) => [f.name, f.status, f.reason])).toEqual([
-      ['bundle.zip/labs/a.pdf', 'failed', 'time'], ['bundle.zip/labs/b.pdf', 'skipped', 'time'], ['bundle.zip/labs/c.pdf', 'skipped', 'time'],
+      ['bundle.zip/labs/a.pdf', 'failed', 'time'], ['bundle.zip/labs/b.pdf', 'failed', 'time'], ['bundle.zip/labs/c.pdf', 'failed', 'time'], ['bundle.zip/labs/d.pdf', 'skipped', 'time'],
     ]);
     // An entry's inner path is not a file in the folder root: naming it would make the next call refuse whole.
     expect(cut.remaining).toEqual(['bundle.zip']);
     const letter = { classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: null };
     const again = await surfaceOver(adapter, async () => letter).extract({ fileNames: cut.remaining }, file, NOW, deadline());
     if (!('files' in again)) throw new Error(again.refusal);
-    expect(again.files.map((f) => [f.name, f.status])).toEqual([['bundle.zip/labs/a.pdf', 'extracted'], ['bundle.zip/labs/b.pdf', 'extracted'], ['bundle.zip/labs/c.pdf', 'extracted']]);
+    expect(again.files.map((f) => [f.name, f.status])).toEqual([['bundle.zip/labs/a.pdf', 'extracted'], ['bundle.zip/labs/b.pdf', 'extracted'], ['bundle.zip/labs/c.pdf', 'extracted'], ['bundle.zip/labs/d.pdf', 'extracted']]);
   });
 });
 
@@ -971,6 +972,28 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     expect(bundle.files[0].contentHash).toBe(`sha256-${createHash('sha256').update(PDF).digest('hex')}`);
     expect(kinds.sort()).toEqual(['image', 'pdf', 'pdf']);
     expect(importFiles.remaining(key)).toBe(IMPORT_FILES_PER_DAY - 3);
+    expect(bundle.remaining).toEqual([]);
+  });
+
+  // US-35 AC10: "Files are extracted three at a time". The runners were counted before any ZIP
+  // was opened, so a ZIP alone in the folder got one runner and its members went one at a time.
+  it('a lone ZIP\'s members are extracted three at a time, and come back in the archive\'s order (AC10)', async () => {
+    const zip = new JSZip();
+    for (let i = 0; i < 6; i++) zip.file(`m${i}.pdf`, new Uint8Array([...PDF, i]));
+    const cloud = new MemoryCloud();
+    cloud.docs.set('labs.zip', new Blob([new Uint8Array(await zip.generateAsync({ type: 'uint8array' }))]));
+    let inFlight = 0;
+    let most = 0;
+    const extract: Extractor = async () => {
+      most = Math.max(most, ++inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      inFlight--;
+      return letter;
+    };
+    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract!({}, file, NOW, deadline());
+    if (!('files' in bundle)) throw new Error(bundle.refusal);
+    expect(most).toBe(3);
+    expect(bundle.files.map((f) => [f.name, f.status])).toEqual([0, 1, 2, 3, 4, 5].map((i) => [`labs.zip/m${i}.pdf`, 'extracted']));
     expect(bundle.remaining).toEqual([]);
   });
 
