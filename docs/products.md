@@ -113,12 +113,21 @@ Cocoa flavanols were tested in COSMOS, a large trial of more than 21,000 older a
 
 ### How MicroVitamin compares to competitors
 
-- Unlike AG1/Athletic Greens ($79/mo), all 25 ingredient doses are individually disclosed on the label
-- Uses bioavailable mineral forms (glycinate / amino-acid chelates; Gandia 2007, above) rather than cheaper oxide forms found in Centrum and most drugstore multivitamins
-- Deliberately low-dose — fills nutrient gaps without the megadosing common in brands like MegaFood or Garden of Life
-- Excludes Vitamin A and E based on clinical evidence of potential harm at supplemental doses (USPSTF, 2022; Klein et al., 2011)
-- Doctor-formulated and updated as new evidence emerges (version per market: table above) — not a static formula
-- $58.50/mo on subscription (USA) — less than AG1 ($79), comparable to Thorne ($25-45 for partial coverage); other markets' prices in the table above
+Label facts from each manufacturer's US label, read 10 December 2026, US formulas on both sides (US MicroVitamin version 9; MicroVitamin+ Powder version 8). Full tables, label URLs and sources: the microvitamin.com comparison articles below; re-check the competitor labels each quarter. Keep comparisons factual: say where a competitor matches MicroVitamin or includes something it doesn't, never disparage, and never present a COSMOS result as MicroVitamin's.
+
+- **AG1 Next Gen (US):** a 13 g greens powder drink. It lists each vitamin and mineral, but its two plant blends (7.5 g and 1.5 g, 41 named ingredients) give no amount per ingredient; every active ingredient in MicroVitamin has its own amount. AG1 includes vitamin A (550 mcg RAE as beta-carotene) and vitamin E (20 mg), iron 2.5 mg, calcium 120 mg, phosphorus, molybdenum, a probiotic blend, coenzyme Q10, alpha-lipoic acid and myo-inositol. Its US label lists no vitamin D3, iodine, lutein or zeaxanthin, lycopene, TMG or hyaluronic acid. Several nutrients are well above the Daily Value: vitamin C 500 mg (556%), biotin 330 mcg (1,100%), zinc 20 mg (182%), B12 400 mcg. Contains soy. Closest MicroVitamin match by format: MicroVitamin+ Powder; for vitamins and minerals without the drink: the capsules. US price on its page (December 2026): $79 a month on subscription, $99 one-time.
+- **Thorne Basic Nutrients 2/Day:** 2 capsules. It shares MicroVitamin's methylfolate, methylcobalamin, pyridoxal 5'-phosphate and glycinate zinc, copper, manganese and selenium. It sets B vitamins far above the Daily Value (thiamin 50 mg, B6 20 mg, biotin 500 mcg, B12 600 mcg), with selenium 200 mcg and chromium 400 mcg. It includes vitamin A (beta-carotene plus palmitate), vitamin E, and vitamins K1 and K2 (MK-4). Lutein 140 mcg (MicroVitamin 10 mg plus zeaxanthin 2 mg); no zeaxanthin, lycopene, TMG, hyaluronic acid or CDP-choline; magnesium 20 mg (MicroVitamin 150 mg). Thorne sells a 60-capsule version labelled NSF Certified for Sport. $40 for 60 capsules.
+- **Centrum Silver Adults 50+ (US):** 1 tablet. Zinc oxide, magnesium oxide (50 mg), copper and manganese sulfates, folic acid, cyanocobalamin and pyridoxine; MicroVitamin uses glycinates, magnesium taurate and the active B-vitamin forms. Centrum includes vitamins A and E, vitamin K1, calcium 220 mg, phosphorus and molybdenum. Lutein 250 mcg and lycopene 300 mcg (MicroVitamin 10 mg each, plus zeaxanthin 2 mg). Colours: Blue 2, Red 40 and Yellow 6 lakes, titanium dioxide. COSMOS tested a Centrum Silver formula, not MicroVitamin.
+- **Iron:** MicroVitamin has none. US recommended intakes vary widely (8 mg a day for adult men and women 51 and over, 18 mg for women 19 to 50, 27 mg in pregnancy), so one fixed multivitamin dose doesn't suit everyone, and ferrous sulfate more than doubled digestive side effects against placebo in trials (Tolkien et al., PLoS One, 2015). AG1 contains 2.5 mg.
+- Unlike megadose brands, MicroVitamin sets most vitamins and minerals at 100% of the US Daily Value; the exceptions are B12 500%, D3 125%, K2 75% and magnesium 36%.
+- Excludes vitamins A and E based on clinical evidence of potential harm at supplemental doses (Bjelakovic et al., Cochrane, 2012; USPSTF, 2022; Klein et al., 2011).
+- Doctor-formulated and updated as new evidence emerges (version per market: table above), not a static formula. (Internal fact; microvitamin.com copy never presents Brad as a doctor.)
+- **Comparison and formula articles on microvitamin.com** (brand surface only; the doctor surface never links microvitamin.com):
+  - MicroVitamin vs AG1: https://microvitamin.com/blogs/articles/microvitamin-vs-ag1
+  - MicroVitamin vs Thorne Basic Nutrients 2/Day: https://microvitamin.com/blogs/articles/microvitamin-vs-thorne-basic-nutrients
+  - MicroVitamin vs Centrum Silver: https://microvitamin.com/blogs/articles/microvitamin-vs-centrum-silver
+  - Multivitamins without vitamin A or vitamin E: https://microvitamin.com/blogs/articles/multivitamin-without-vitamin-a-or-e
+  - Why MicroVitamin is made the way it is, formula questions answered (no vitamin A or E, coated ingredients, lutein and zeaxanthin, lycopene, TMG, no NMN or NR, doses, no calcium dose, no iron, active forms, five capsules, each with the research papers): https://microvitamin.com/blogs/articles/microvitamin-formula-questions
 
 ---
 
