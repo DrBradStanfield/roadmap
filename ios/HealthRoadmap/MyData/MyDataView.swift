@@ -163,7 +163,7 @@ struct MyDataView: View {
             planNotice
             topicSection(.weight, page, rows: { weightRows(page) }, after: {
                 MedicationsSection(store: store, rows: data.medicineRows("weight"), saved: saved)
-                QuestionCardButton(cards: [.weightAndSugar, .protein], tint: HealthTopic.weight.title.tint)
+                QuestionCardButton(cards: QuestionCard.byTopic[.weight] ?? [], tint: HealthTopic.weight.title.tint)
             })
             liveTopic(.sleep, page)
             liveTopic(.fitness, page, bands: data.vo2Bands?.value.map { [.vo2Max: $0] } ?? [:])
@@ -179,10 +179,12 @@ struct MyDataView: View {
                     }
                     .listSectionSpacing(.compact)
                 }
+            }, after: {
+                QuestionCardButton(cards: QuestionCard.byTopic[.bloodPressure] ?? [], tint: HealthTopic.bloodPressure.title.tint)
             })
             topicSection(.cholesterol, page, rows: { cholesterolRows(page) }, after: {
                 MedicationsSection(store: store, rows: data.medicineRows("cholesterol"), saved: saved)
-                QuestionCardButton(cards: [.apoB], tint: HealthTopic.cholesterol.title.tint)
+                QuestionCardButton(cards: QuestionCard.byTopic[.cholesterol] ?? [], tint: HealthTopic.cholesterol.title.tint)
             })
             if page.showsScreening {
                 topicSection(.screening, page, rows: {

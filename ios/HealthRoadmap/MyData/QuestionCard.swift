@@ -171,7 +171,7 @@ extension QuestionCard {
             Source(label: "FDA 2021 – Statins in pregnancy: strongest warning removed, most patients should still stop", url: "https://www.fda.gov/drugs/drug-safety-and-availability/fda-requests-removal-strongest-warning-against-using-cholesterol-lowering-statins-during-pregnancy"),
         ])
 
-    /// Blood pressure: prepared, not placed.
+    /// Blood pressure: under the Blood pressure topic (Brad 2026-12-10).
     static let bloodPressure = QuestionCard(
         id: "blood-pressure",
         label: "How do I lower my blood pressure?",
@@ -219,4 +219,8 @@ extension QuestionCard {
 
     /// Every card, for the tests.
     static let all: [QuestionCard] = [.weightAndSugar, .protein, .apoB, .bloodPressure]
+
+    /// Each topic's cards on My health, in one grouped card under its rows (QuestionCardButton). Cholesterol shows ApoB
+    /// alone (Brad 2026-12-10).
+    static let byTopic: [HealthTopic: [QuestionCard]] = [.weight: [.weightAndSugar, .protein], .bloodPressure: [.bloodPressure], .cholesterol: [.apoB]]
 }
