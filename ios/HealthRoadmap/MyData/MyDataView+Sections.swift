@@ -99,7 +99,7 @@ extension MyDataView {
             Group {
                 if let ratio = page.whtr, let waist = page.waist {
                     metric(waist, label: ValueRow(label: ratio.history.label, value: ratio.latest.value, unit: "", day: ratio.latest.day,
-                                                  previous: ratio.previous, trend: ratio.trend, tint: MetricChart.colors(for: "waist")[0], column: page.weightColumn))
+                                                  target: ratio.history.target, previous: ratio.previous, trend: ratio.trend, tint: MetricChart.colors(for: "waist")[0], column: page.weightColumn))
                 } else if let waist = page.waist {
                     metric(waist, column: page.weightColumn)
                 }

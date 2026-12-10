@@ -164,7 +164,7 @@
   },
   "waist": {
    "label": "Waist",
-   "target": null,
+   "target": "Target <80 cm",
    "day": null,
    "latest": null,
    "previous": null,

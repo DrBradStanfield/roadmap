@@ -200,7 +200,7 @@ final class MyDataLayoutTests: XCTestCase {
         let ldl = try XCTUnwrap(decoded.bloodTests.first { $0.metric == "ldl" })
         XCTAssertEqual(ldl.latest?.value, "3.4")
         XCTAssertEqual(ldl.previous, "2.9")
-        XCTAssertNil(ldl.target, "no target line on the record profile (US-77)")
+        XCTAssertEqual(ldl.target, "Optimal <1.4", "the web's line under the row (US-77 AC7)")
         XCTAssertNil(decoded.bloodTests.first { $0.metric == "hba1c" }?.previous, "one reading has no previous")
 
         // An engine before US-62's rows sends neither field: the row draws its date alone.
@@ -232,8 +232,8 @@ final class MyDataLayoutTests: XCTestCase {
         return try XCTUnwrap((JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])?["myData"] as? [String: Any])
     }
 
-    /// US-77: the record profile's rows are plain. The engine sends no grade, spoken grade, note or target
-    /// for a core row, however far a value sits from any line, and the row says only the value and the one before it.
+    /// US-77 AC7: the record profile's rows are plain. The engine sends no grade, spoken grade or note for a core
+    /// row, however far a value sits from any line, only the web's reference line, and the row says only the value and the one before it.
     func testARowIsPlain_US77() throws {
         let engine = try HealthEngine()
         let now = self.now
@@ -248,10 +248,12 @@ final class MyDataLayoutTests: XCTestCase {
         shown = try apply(.add(metric: "hba1c", value: 70, day: "2026-10-01"), shown)
         let myData = try screenMyData(engine, shown)
         for row in (myData["bloodTests"] as? [[String: Any]] ?? []) + (myData["vitals"] as? [[String: Any]] ?? []) {
-            for key in ["status", "gradeWords", "note", "target"] { XCTAssertNil(row[key], "\(row["metric"] ?? ""): \(key)") }
+            for key in ["status", "gradeWords", "note"] { XCTAssertNil(row[key], "\(row["metric"] ?? ""): \(key)") }
         }
         let decoded = try JSONDecoder().decode(MyData.self, from: JSONSerialization.data(withJSONObject: myData))
         let ldl = try XCTUnwrap(decoded.bloodTests.first { $0.metric == "ldl" })
+        XCTAssertEqual(ldl.target, "Optimal <1.4", "the same line as for any value")
+        XCTAssertEqual(decoded.bloodTests.first { $0.metric == "hba1c" }?.target, "Normal <39")
         XCTAssertEqual(ldl.latest?.value, "6.4")
         XCTAssertEqual(MyDataView.valueRow(ldl, tint: .blue).spokenLabel("6.4", previous: "2.9"), "6.4, previous 2.9")
         XCTAssertEqual(ValueRow.spoken("81", grade: nil, previous: "74"), "81, previous 74")

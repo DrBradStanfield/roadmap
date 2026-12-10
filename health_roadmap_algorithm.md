@@ -1525,8 +1525,10 @@ bone density), is shown to everyone as a fixed note, never chosen by age, sex or
 
 ### 14.3 Plain rows and numbers
 
-My health's rows show each value, its day and its previous value, with no grade, status, target or range line; a lab
-test keeps the range its report printed. eGFR shows as a plain number (the lab's, else worked out from creatinine),
+My health's rows show each value, its day and its previous value, with no grade or status. Each core row keeps its
+reference range or target, the line the web prints under it (`rowTarget`, `row-target.ts`; waist-to-height's "Normal
+<0.5"), the same whatever the value (Brad, 2026-12-10); non-HDL, eGFR and PSA print none. A lab test keeps the range its
+report printed. eGFR shows as a plain number (the lab's, else worked out from creatinine),
 with no stage word. The tiles show waist-to-height, BMI, ideal body weight, daily protein and non-HDL cholesterol as
 plain numbers, each with a "what it is" line (`ios/engine/record-tiles.ts`).
 
