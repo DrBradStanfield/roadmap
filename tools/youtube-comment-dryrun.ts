@@ -272,7 +272,7 @@ async function processOne(c: YouTubeComment, blogPost: BlogPost): Promise<DryRun
 
   let willPost = !!main.text && !main.error;
   let skipReason: string | undefined;
-  if (main.text.trim() === 'SKIP_NO_REPLY') {
+  if (main.text.trim().startsWith('SKIP_NO_REPLY')) {
     willPost = false;
     skipReason = 'main-LLM returned SKIP_NO_REPLY';
   } else if (main.error) {

@@ -35,12 +35,8 @@ export const CLASSIFIER_MODEL = 'claude-haiku-5-5';
 /** Lab/document extraction, server and BYOK upload paths alike. */
 export const EXTRACTION_MODEL = 'claude-haiku-5-5';
 
-/**
- * The main answer's request shape: `max_tokens` caps thinking plus answer together.
- * 8192 since 2026-12-11 (US-15 AC105), so thinking at medium effort leaves room for
- * the whole answer; unused tokens are not billed.
- */
-export const CHAT_MAX_TOKENS = 8192;
+/** The main answer's request shape: `max_tokens` caps thinking plus answer together. */
+export const CHAT_MAX_TOKENS = 4096;
 export const CHAT_EFFORT: Effort = 'medium';
 
 export type Effort = 'low' | 'medium' | 'high';
@@ -211,7 +207,7 @@ interface Usage {
 // task; Haiku 5.5's are its card for prompts of 100K tokens or fewer ($0.50 /
 // $2.50 above), which every harness prompt is.
 // cacheWrite is the 1-hour rate, 2x input (PROMPT_CACHE); 5-minute writes are 1.25x.
-// Sonnet 5.5 cache reads are $0.10, 0.05x input (half Sonnet 5's rate).
+// Sonnet 5.5 cache reads are $0.10, 0.05x input (half Sonnet 5's rate; US-15 AC105).
 export const PRICES = {
   haiku55: { input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite: 0.20 },
   sonnet55: { input: 2, output: 10, cacheRead: 0.10, cacheWrite: 4 },

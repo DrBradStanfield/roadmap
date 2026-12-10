@@ -50,11 +50,11 @@ describe('modelParams', () => {
     expect(() => modelParams('claude-haiku-4-5-20251001', 8)).toThrow();
     expect(() => modelParams('claude-haiku-5-5', 8)).not.toThrow();
   });
-  it('the production answer body: Sonnet 5.5, adaptive at medium, 8192 tokens (US-15 AC105), no sampling param', () => {
+  it('the production answer body: Sonnet 5.5, adaptive at medium, 4096 tokens, no sampling param', () => {
     expect(CHAT_MODEL).toBe('claude-sonnet-5-5');
     expect(modelParams(CHAT_MODEL, CHAT_MAX_TOKENS, CHAT_EFFORT)).toEqual({
       model: 'claude-sonnet-5-5',
-      max_tokens: 8192,
+      max_tokens: 4096,
       thinking: { type: 'adaptive', display: 'summarized' },
       output_config: { effort: 'medium' },
     });
@@ -63,7 +63,7 @@ describe('modelParams', () => {
     expect(YOUTUBE_MODEL).toBe('claude-haiku-5-5');
     expect(modelParams(YOUTUBE_MODEL, CHAT_MAX_TOKENS, CHAT_EFFORT)).toEqual({
       model: 'claude-haiku-5-5',
-      max_tokens: 8192,
+      max_tokens: 4096,
       thinking: { type: 'adaptive', display: 'summarized' },
       output_config: { effort: 'medium' },
     });
@@ -85,7 +85,7 @@ describe('summaryLine', () => {
     expect(haiku).toContain('arm=thinking-off');
     expect(haiku).toContain('cost=$0.0105'); // 1M cache reads at $0.01 + 1K output at $0.50
     const sonnet = summaryLine('router', 'claude-sonnet-5-5', true, 9, 10, stats, 0);
-    expect(sonnet).toContain('cost=$0.1100'); // 1M cache reads at Sonnet 5.5's $0.10 + $0.01
+    expect(sonnet).toContain('cost=$0.1100'); // US-15 AC105: 1M cache reads at Sonnet 5.5's $0.10 + $0.01
   });
   // US-15: the chat hops cache for 1 hour, and a 1-hour write bills at 2x base
   // input (5-minute writes were 1.25x), so the harness cost line must too.
