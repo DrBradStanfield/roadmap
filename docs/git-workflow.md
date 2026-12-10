@@ -420,7 +420,7 @@ Two CI outputs warn before a slow or flaky test turns main red (US-64 AC36). Nei
   `docs/products.md`). Cleanup removes only the three package paths, and only when they point at the clones or
   the main checkout.
 - **Vite and the package links**: Vite resolves a linked `node_modules` to its real path (the clone, outside the
-  worktree) and refuses a `?raw` import from outside its root ("Denied ID", `widget-src/src/upload-entry.test.ts`).
+  worktree) and refuses a `?raw` import from outside its root ("Denied ID").
   `vitest.config.ts` allows that real folder (`server.fs.allow`).
 - Only worktrees under `.claude/worktrees/` get new package clones. An older one elsewhere (`../roadmap-*`) with
   no `node_modules` needs `npm ci`, but first check none of its three folders is a link (`ls -ld`); if one is,
