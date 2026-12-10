@@ -64,9 +64,10 @@ struct RecordScreeningTestView: View {
         if screening.methods.count > 1 {
             Section(ScreeningRecord.question(screening.methodField)) {
                 options(screening.methods, picked: entry.draft.method) { send(.method($0)) }
+                    .disabled(entry.busy)
             }
         }
-        if entry.step != .method {
+        if entry.shown != .method {
             Section(screening.dateField.map(ScreeningRecord.question) ?? ScreeningText.when) {
                 Picker(ScreeningText.when, selection: Binding(get: { entry.draft.month }, set: { send(.month($0)) })) {
                     ForEach(months, id: \.self) { Text(DayText.month($0)).tag($0) }
@@ -74,8 +75,9 @@ struct RecordScreeningTestView: View {
                 .pickerStyle(.wheel)
                 .labelsHidden()
                 .disabled(entry.busy)
-                if entry.step == .month {
+                if entry.shown == .month {
                     Button { send(.monthDone) } label: { Text(ScreeningText.next).frame(maxWidth: .infinity) }
+                        .disabled(entry.busy)
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                         .listRowBackground(Color.clear)
@@ -83,7 +85,7 @@ struct RecordScreeningTestView: View {
                 }
             }
         }
-        if entry.step == .result || entry.busy, let results = results(screening) {
+        if entry.shown == .result, let results = results(screening) {
             Section(screening.resultQuestion(store.myData?.screeningResultQuestions?.value)) {
                 options(results, picked: entry.draft.result) { send(.result($0)) }
                     .disabled(entry.busy)
@@ -133,7 +135,7 @@ struct RecordScreeningTestView: View {
     private func remove(_ retract: @escaping () async -> RecordStore.ApplyResult) {
         guard entry?.busy == false else { return }
         send(.remove)
-        guard entry?.step == .removing else { return }
+        guard case .removing? = entry?.step else { return }
         Task { send(.removed(await retract())) }
     }
 }
@@ -148,7 +150,8 @@ struct TestDraft: Equatable {
 /// The new test's one named state: the step it is at, the answers it carries, and the engine's words after a
 /// refusal. Changed only by `transition`.
 struct TestEntry: Equatable {
-    enum Step: Equatable { case method, month, result, saving, removing, done }
+    /// `removing` carries the step Remove was pressed from: a refusal returns there.
+    indirect enum Step: Equatable { case method, month, result, saving, removing(from: Step), done }
     enum Event: Equatable {
         case method(String), month(String), monthDone, result(String), save, remove
         case landed(RecordStore.ApplyResult), removed(RecordStore.ApplyResult)
@@ -159,7 +162,15 @@ struct TestEntry: Equatable {
     var message: String?
 
     /// A save or a removal in flight: nothing else runs on the test until it lands.
-    var busy: Bool { step == .saving || step == .removing }
+    var busy: Bool { step != shown }
+    /// The step on screen: a save or a removal in flight keeps showing the step it began from.
+    var shown: Step {
+        switch step {
+        case .saving: .result
+        case .removing(let from): from
+        default: step
+        }
+    }
     /// At the last step with a result picked.
     var canSave: Bool { step == .result && !draft.result.isEmpty }
     /// What Save sends: the whole test, written once.
@@ -182,11 +193,11 @@ struct TestEntry: Equatable {
         case (.done, _):
             return s
         case (.saving, .landed(let result)), (.removing, .removed(let result)):
-            if case .refused(let words, _) = result { next.step = .result; next.message = words } else { next.step = .done }
+            if case .refused(let words, _) = result { next.step = s.shown; next.message = words } else { next.step = .done }
         case (.saving, _), (.removing, _):
             return s
         case (_, .remove):
-            next.step = .removing
+            next.step = .removing(from: s.step)
             next.message = nil
         case (_, .method(let method)):
             // A changed method asks the month and the result again.
@@ -205,6 +216,7 @@ struct TestEntry: Equatable {
         case (.result, .save):
             guard s.canSave else { return s }
             next.step = .saving
+            next.message = nil
         default:
             return s
         }
