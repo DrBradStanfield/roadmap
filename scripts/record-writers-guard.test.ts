@@ -3,10 +3,13 @@
  * `widget-src/src/storage/`. This pins the three ways web code writes it today: the device copy under its
  * localStorage key, the Dropbox and Google Drive record writes (health-core helpers the adapters call), and
  * an HTTP PUT (the GitHub and WebDAV adapters). Each may appear only in its listed adapter files, and every
- * listed file must sit in `widget-src/src/storage/`. A new user of any item is a change to its list.
- * A comment naming a helper counts; the key counts only as a quoted string.
- * A source scan guards against accident, not intent: a record copied under a new key, or a write built
- * from strings, gets past it.
+ * listed file must be one of the README's five adapters. A new user of any item is a change to its list.
+ * A comment naming a helper counts; the key counts only as a quoted string. A read counts too: read the
+ * device copy through its adapter.
+ * A source scan guards against accident, not intent. These get past it: a copy under a new key (localStorage,
+ * sessionStorage, IndexedDB); a key or method in a variable or built from strings, or a shared fetch helper
+ * taking the method; XMLHttpRequest; a raw Dropbox upload POST or Drive PATCH; an exported key or a renamed
+ * re-export of a helper; and files the scan skips (untracked, .jsx, the inline script in index.html, GENERATED).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,7 +28,7 @@ const WRITERS: Array<[string, RegExp, string[]]> = [
   ["the record's localStorage key", /['"`]health_roadmap_file_v2/, [`${ADAPTERS}local-storage-adapter.ts`]],
   ['a Dropbox or Google Drive record write', /\b(?:dropboxWrite|writeDriveRecord|driveCreateFile|driveUpdateFile|driveUpdateIfVersion)\b/,
     [`${ADAPTERS}drive.ts`, `${ADAPTERS}dropbox.ts`]],
-  ['an HTTP PUT', /method:\s*['"`]PUT['"`]/, [`${ADAPTERS}github.ts`, `${ADAPTERS}webdav.ts`]],
+  ['an HTTP PUT', /method:\s*['"`]PUT['"`]/i, [`${ADAPTERS}github.ts`, `${ADAPTERS}webdav.ts`]],
 ];
 
 describe('US-09: only the storage adapters write the health record', () => {
@@ -35,6 +38,8 @@ describe('US-09: only the storage adapters write the health record', () => {
 
   it('every listed file is a storage adapter the scan reads', () => {
     const listed = WRITERS.flatMap(([, , files]) => files);
+    const named = ['dropbox.ts', 'drive.ts', 'github.ts', 'webdav.ts', 'local-storage-adapter.ts'].map((n) => ADAPTERS + n);
+    expect(listed.filter((f) => !named.includes(f))).toEqual([]);
     expect(listed.filter((f) => !f.startsWith(ADAPTERS) || !web.some((w) => w.f === f))).toEqual([]);
   });
 });
