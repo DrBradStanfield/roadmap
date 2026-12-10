@@ -489,6 +489,34 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
+    /// US-73: a topic's Upload labs button is drawn whole wherever it sits. On an SE at the default size it goes under
+    /// the weight title, at the foot of the heading's row, and the row's rounded bottom corner cut the stem of its "U".
+    /// Read from the drawn green under the banner: the first run of green rows is the button's words, and its leftmost
+    /// column (the U's stem) is drawn down most of their height.
+    func testUploadLabsIsDrawnWhole_US73() throws {
+        let (store, engine) = try urgentStore()
+        for look in looks {
+            for category in [UIContentSizeCategory.large, largest] {
+                let name = "\(look.name) \(category.rawValue)"
+                let window = try settled(MyHealthHost.view(store: store, engine: engine), size: CGSize(width: look.size.width, height: 1400), regular: look.regular, style: .light, at: category)
+                defer { window.isHidden = true }
+                let drawn = try Drawn(window)
+                let isRed = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return p.r - max(p.g, p.b) > 80 }
+                let isGreen = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return p.g - p.r > 40 && p.g - p.b > 15 }
+                let greens = { (y: Int) in (0..<drawn.width).filter { isGreen($0, y) } }
+                // Below the banner (the last row with a wide run of red), the first green words are Upload labs.
+                let banner = try XCTUnwrap((0..<drawn.height).last { y in (0..<drawn.width).filter { isRed($0, y) }.count > drawn.width / 2 }, "\(name): the banner")
+                let top = try XCTUnwrap((banner + 1..<drawn.height).first { !greens($0).isEmpty }, "\(name): Upload labs is drawn")
+                let bottom = ((top..<drawn.height).first { greens($0).isEmpty } ?? drawn.height) - 1
+                let left = try XCTUnwrap((top...bottom).compactMap { greens($0).first }.min())
+                let stem = left...(left + Int(2 * drawn.scale))
+                let drawnDown = (top...bottom).filter { y in stem.contains { isGreen($0, y) } }.count
+                XCTAssertGreaterThan(CGFloat(bottom - top) / drawn.scale, 8, "\(name): the words' height")
+                XCTAssertGreaterThanOrEqual(Double(drawnDown), 0.6 * Double(bottom - top + 1), "\(name): the U's stem is drawn down \(drawnDown) of \(bottom - top + 1) rows")
+            }
+        }
+    }
+
     /// US-73 (build 12): at the hard end of My health's scroll the footer's last line ("Worked out
     /// on this iPhone") ends clearly above the tab bar (on main, 7 pt over its frame). Read from the drawn
     /// window: the lowest row of words above the bar's top edge.
