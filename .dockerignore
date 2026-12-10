@@ -43,8 +43,9 @@ docs/pathway/
 .review-shots/
 tmp/
 # Other people's words (US-09 AC9a): YouTube dry-run output with commenters'
-# handles and comments, drafts written for a Codex review, and files the
-# agent-channel tool downloads from Discord (US-63 AC19).
+# handles and comments, drafts written for a Codex review, and a stray copy of
+# the agent-channel tool's downloads (it saves them under ~/.health-roadmap/
+# and refuses a folder inside the checkout, US-63 AC16, AC19).
 tools/output/
 codex-drafts/
 agent-channel-downloads/
