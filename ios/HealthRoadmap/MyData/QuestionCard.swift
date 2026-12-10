@@ -10,18 +10,27 @@ struct QuestionCard: Identifiable, Equatable, Sendable {
     typealias Source = LibraryPage.Source
 
     let id: String
-    /// The button's words, and the card's title.
+    /// The button's words on My health, fixed (Brad 2026-12-11).
     let label: String
+    /// The guide's title when open: its question.
+    let title: String
     /// One line under the title.
     let lead: String
-    /// "What numbers to look at" (`numbersTitle`), a callout under the lead: each line copied word for word from the
-    /// library pages or the card itself (Brad 2026-12-11; held by scripts/question-card-numbers.test.ts). Empty: none.
-    var numbers: [String] = []
+    /// "What numbers to look at" (`numbersTitle`), a callout under the lead: each line copied from the library pages
+    /// or the card itself (two shortened from them, with the same numbers), each label a My health measure name
+    /// (Brad 2026-12-11; held by scripts/question-card-numbers.test.ts). Empty: none.
+    var numbers: [NumbersGroup] = []
     /// A few short sections, each a small heading over bullets or numbered steps.
     let sections: [Section]
     let sources: [Source]
 
     static let numbersTitle = "What numbers to look at"
+
+    /// A run of callout lines, under a small label when the lines do not name their measure.
+    struct NumbersGroup: Equatable, Sendable {
+        var label: String? = nil
+        let lines: [String]
+    }
 }
 
 private func bullets(_ heading: String, intro: String? = nil, _ items: [String], note: String? = nil) -> LibraryPage.Section {
@@ -45,20 +54,23 @@ extension QuestionCard {
     static let weightAndSugar = QuestionCard(
         id: "weight-sugar",
         label: "Lower weight & blood sugar (diet, GLP-1s & more)",
+        title: "How do I lower my weight and blood sugar?",
         lead: "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%.",
         numbers: [
-            "BMI, the body mass index, is weight in kilograms divided by height in metres squared.",
-            "Below 18.5: underweight range.",
-            "18.5 to 24.9: normal.",
-            "25 to 29.9: normal when the waist is under half the height; overweight range when it is not, or when no waist is on record.",
-            "30 to 34.9: obesity range, class I. 35 to 39.9: class II. 40 or more: class III.",
-            "A ratio of 0.5 or more, a waist of half your height or more, means more risk, whatever your sex, age or ethnicity.",
-            "HbA1c (glycated haemoglobin) reflects average blood sugar over the past 2 to 3 months.",
-            "Below 5.7% (38.8 mmol/mol): normal.",
-            "5.7% to 6.4% (38.8 to 47.4 mmol/mol): the prediabetes range.",
-            "6.5% (47.5 mmol/mol) or more: the diabetes range.",
-            "Weight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition.",
-            "A range is not a diagnosis. Your doctor confirms one.",
+            NumbersGroup(label: "BMI", lines: [
+                "18.5 to 24.9: normal.",
+                "25 to 29.9: normal when the waist is under half the height; overweight range when it is not, or when no waist is on record.",
+                "30 or more: obesity range.",
+            ]),
+            NumbersGroup(label: "HbA1c", lines: [
+                "Below 5.7% (38.8 mmol/mol): normal.",
+                "5.7% to 6.4% (38.8 to 47.4 mmol/mol): the prediabetes range.",
+                "6.5% (47.5 mmol/mol) or more: the diabetes range.",
+            ]),
+            NumbersGroup(lines: [
+                "Weight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition.",
+                "A range is not a diagnosis. Your doctor confirms one.",
+            ]),
         ],
         sections: [
             bullets("Food", [
@@ -104,6 +116,7 @@ extension QuestionCard {
     static let protein = QuestionCard(
         id: "protein",
         label: "How much protein do I need?",
+        title: "How much protein do I need?",
         lead: "About 1.2 g of protein per kg of ideal body weight a day supports muscle.",
         sections: [
             bullets("Why it matters", [
@@ -144,9 +157,13 @@ extension QuestionCard {
     static let apoB = QuestionCard(
         id: "apob",
         label: "Lower ApoB & cholesterol (diet, statins & more)",
+        title: "How do I lower my ApoB?",
         lead: "ApoB counts the particles that carry cholesterol into the artery wall, where they start plaque.",
         numbers: [
-            "Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L).",
+            NumbersGroup(lines: [
+                "Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L).",
+                "Guideline LDL goals run from below 100 to below 55 mg/dL, by heart risk. Dr Brad aims for below 55 mg/dL (1.4 mmol/L).",
+            ]),
         ],
         sections: [
             bullets("Food", [
@@ -195,10 +212,13 @@ extension QuestionCard {
     static let bloodPressure = QuestionCard(
         id: "blood-pressure",
         label: "Lower blood pressure (lifestyle, medicines & more)",
+        title: "How do I lower my blood pressure?",
         lead: "High blood pressure usually causes no symptoms, so measuring it is the only way to know.",
         numbers: [
-            "Targets differ by country: the 2025 US guideline sets below 130/80 for all adults and encourages below 120/80, while NICE in the UK sets a clinic target below 140/90 under age 80.",
-            "Dr Brad aims for below 120/80 under 65, and below 130/80 from 65.",
+            NumbersGroup(lines: [
+                "Targets differ by country: the 2025 US guideline sets below 130/80 for all adults and encourages below 120/80, while NICE in the UK sets a clinic target below 140/90 under age 80.",
+                "Dr Brad aims for below 120/80 under 65, and below 130/80 from 65.",
+            ]),
         ],
         sections: [
             bullets("Food", [

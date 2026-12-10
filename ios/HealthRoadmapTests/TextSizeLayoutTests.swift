@@ -120,8 +120,8 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// Brad 2026-12-11: a guide's "What numbers to look at" callout cuts no words short on an SE at the largest
-    /// size; the sheet scrolls instead. The callout sits under the lead, so it is on screen.
+    /// Brad 2026-12-11: a guide's "What numbers to look at" callout, its group labels (BMI, HbA1c) included, cuts no
+    /// words short on an SE at the largest size; the sheet scrolls instead. The callout sits under the lead.
     func testTheNumbersCalloutNeverCutsItsWords() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         for card in QuestionCard.all where !card.numbers.isEmpty {
