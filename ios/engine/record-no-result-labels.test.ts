@@ -54,7 +54,7 @@ const kept = new Set<string>(KEPT_RESULT_CARDS);
  *  without the unit. Each is the same for every reading; sex, height and age set some (creatinine, HDL, waist, weight,
  *  blood pressure), never the value. A grade word ("High", "Above optimal") matches none. */
 const ROW_TARGET_LINES: Record<string, RegExp> = {
-  weight: /^Target \d+(\.\d)?( kg| lb)?$/,
+  weight: /^Target \d+(\.\d)?( kg| lbs)?$/,
   waist: /^Target <\d+(\.\d)?( cm| in)?$/,
   blood_pressure: /^Target <1[23]0\/80( mmHg)?$/,
   hba1c: /^Normal <(39|5\.7)( mmol\/mol|%)?$/,
@@ -74,7 +74,10 @@ const LATEST_KEYS = ['day', 'id', 'value'];
 const TILE_KEYS = ['about', 'key', 'label', 'status', 'unit', 'value'];
 const TILE_STATUS_KEYS = ['label'];
 
-const records: Array<[string, string]> = [['demo sample', demo], ...recordGrid().map(([name, file]): [string, string] => [name, JSON.stringify(file)])];
+/** US units, a height and no weight saved: weight's line stands alone with its unit, "Target 163 lbs" (review R1). */
+const usNoWeight = baseRecord({ unitSystem: 'conventional' });
+usNoWeight.measurements = usNoWeight.measurements.filter((m) => m.metricType !== 'weight');
+const records: Array<[string, string]> = [['demo sample', demo], ['US units, no weight', JSON.stringify(usNoWeight)], ...recordGrid().map(([name, file]): [string, string] => [name, JSON.stringify(file)])];
 
 describe('US-77: no result-driven label reaches the record screen', () => {
   it.each(records)('%s', (_name, json) => {

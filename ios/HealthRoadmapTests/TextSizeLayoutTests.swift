@@ -482,8 +482,8 @@ final class TextSizeLayoutTests: XCTestCase {
                     // capsule's) and its longer weight heading, which goes over Upload labs on an SE and wraps
                     // in the plain label style at the largest size (US-77).
                     let wide = look.regular, big = category == largest, se = look.name == "SE"
-                    XCTAssertEqual(over, big ? 8 : 13, accuracy: 1, "\(name): the room over the banner is main's")
-                    XCTAssertEqual(under, big ? 40.67 : (wide ? 43.67 : se ? 37.67 : 38.67), accuracy: 1, "\(name): the room under it is main's")
+                    XCTAssertEqual(over, big ? 8 : 13, accuracy: 1, "\(name): the room over the banner, as measured")
+                    XCTAssertEqual(under, big ? 40.67 : (wide ? 43.67 : se ? 37.67 : 38.67), accuracy: 1, "\(name): the room under it, as measured")
                 }
             }
         }
