@@ -188,8 +188,10 @@ function newest(file: RoadmapFile, screening: ScreeningTestId, written: FileScre
 function writeTarget(file: RoadmapFile, test: FileScreeningTest, now: string): RoadmapFile {
   const rule = ruleOf(test.screening);
   let next = file;
-  // No method stored: the test names the one behind a stored date (an upload's day), which stays in its month.
-  const naming = !readScreening(answersOf(file), rule.choice.key);
+  // No test method stored (blank or "not yet started", as currentTest reads it): the test names the one behind a
+  // stored date (an upload's day), which stays in its month.
+  const stored = readScreening(answersOf(file), rule.choice.key);
+  const naming = !methodsOf(test.screening).some((o) => o.value === stored);
   for (const [key, value] of [[rule.choice.key, test.method], [rule.dateKey!, test.date]] as const) {
     const held = readScreening(answersOf(next), key) || '';
     if (held !== value && !(naming && key === rule.dateKey && monthOf(held) === value)) next = saveRecordScreening(next, key, value, now);

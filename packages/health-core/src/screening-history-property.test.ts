@@ -83,8 +83,9 @@ function apply(before: RoadmapFile, s: ScreeningTestId, e: Expect, after: Roadma
     if ((t.result || null) !== shown.result) pairs.push([r.result!.key, t.result || '']);
   } else {
     if (readScreening(a, r.choice.key) !== t.method) pairs.push([r.choice.key, t.method]);
-    // No method stored: the test names the one behind a stored date (an upload's day), which stays in its month.
-    const naming = !readScreening(a, r.choice.key) && month(readScreening(a, r.dateKey!)) === t.date;
+    // No test method stored (blank or "not yet started"): the test names the one behind a stored date (an upload's
+    // day), which stays in its month.
+    const naming = !methodsOf(s).includes(readScreening(a, r.choice.key)) && month(readScreening(a, r.dateKey!)) === t.date;
     if (readScreening(a, r.dateKey!) !== t.date && !naming) pairs.push([r.dateKey!, t.date]);
     pairs.push([r.result!.key, t.result || '']);
   }
@@ -128,14 +129,14 @@ describe('property: every history write lands where the form model says (US-77 A
       let seed = seed0;
       const rand = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
       // Each device starts from the same record: every screening answered through the form, no rows yet. In one run in
-      // three, one screening holds only an uploaded day, no method; in another, one holds its test as a row and a
+      // three, one screening holds only an uploaded day, its method blank or "not yet started"; in another, one holds its test as a row and a
       // later uploaded day as the current test.
       const bare = rand(3) === 0 ? SCREENINGS[rand(SCREENINGS.length)] : null;
       const dayed = rand(3) === 0 ? SCREENINGS[rand(SCREENINGS.length)] : null;
       const start = SCREENINGS.reduce((g, sc) => {
         const rule = ruleOf(sc);
         const upload = (h: RoadmapFile) => writeScreeningDates(h, [[rule.dateKey!, '2025-09-20']], ctx.now).file;
-        if (sc === bare) return upload(g);
+        if (sc === bare) return upload(rand(2) ? saveRecordScreening(g, rule.choice.key, 'not_yet_started', ctx.now) : g);
         const h = [[rule.choice.key, methodsOf(sc)[0]], [rule.dateKey!, '2023-09'], [rule.result!.key, 'normal']].reduce((h, [k, v]) => saveRecordScreening(h, k, v, ctx.now), g);
         return sc === dayed ? upload(recordScreeningTest(h, { screening: sc, method: methodsOf(sc)[0], date: '2023-09', result: 'normal' }, ctx.now)) : h;
       }, woman());
@@ -191,8 +192,10 @@ describe('property: every history write lands where the form model says (US-77 A
             if (e.kind === 'edit') expect(dayAfter, 'the stored day stays (edit)').toBe(day);
             if (e.kind === 'edit' && e.shown) hits.ontoDay = (hits.ontoDay ?? 0) + 1;
           }
-          if (day.length === 10 && !readScreening(answers(before), r.choice.key) && readScreening(answers(f), r.choice.key) && month(dayAfter) === month(day)) {
-            hits.naming = (hits.naming ?? 0) + 1;
+          const held = readScreening(answers(before), r.choice.key);
+          if (day.length === 10 && !methodsOf(s).includes(held) && methodsOf(s).includes(readScreening(answers(f), r.choice.key)) && month(dayAfter) === month(day)) {
+            const route = held ? 'namingNotStarted' : 'naming';
+            hits[route] = (hits[route] ?? 0) + 1;
             expect(dayAfter, 'the stored day stays (named)').toBe(day);
           }
           expect(allAnswers(f), `the answers (${e.kind})`).toEqual(allAnswers(want));
@@ -217,6 +220,6 @@ describe('property: every history write lands where the form model says (US-77 A
       }
     }
     // Every kind of write is exercised, so the model is not vacuous.
-    for (const kind of ['refused', 'stays', 'edit', 'onto', 'new', 'newest', 'ontoDay', 'naming']) expect(hits[kind] ?? 0, `${kind} ${JSON.stringify(hits)}`).toBeGreaterThan(kind === 'onto' ? 3 : kind === 'ontoDay' || kind === 'naming' ? 10 : 40);
+    for (const kind of ['refused', 'stays', 'edit', 'onto', 'new', 'newest', 'ontoDay', 'naming', 'namingNotStarted']) expect(hits[kind] ?? 0, `${kind} ${JSON.stringify(hits)}`).toBeGreaterThan(kind === 'onto' ? 3 : ['ontoDay', 'naming', 'namingNotStarted'].includes(kind) ? 10 : 40);
   });
 });

@@ -214,16 +214,19 @@ describe('a non-current row moved onto the current test\'s slot is judged agains
     expect(active(after, s).map((r) => r.date)).toEqual(['2026-03']);
   });
 
-  // US-77 AC10: an upload stores only the date; recording that month names the test behind it, so the day stays.
+  // US-77 AC10: an upload stores only the date; recording that month names the test behind it, so the day stays. A
+  // stored "not yet started" names no test either.
   it.each([
-    ['colorectal', 'fit_annual'],
-    ['dexa', 'dexa_scan'],
-  ] as const)('%s: recording the month of an uploaded day with no method stored keeps the day and its stamp', (s, method) => {
+    ['colorectal', 'fit_annual', ''],
+    ['dexa', 'dexa_scan', ''],
+    ['colorectal', 'fit_annual', 'not_yet_started'],
+    ['dexa', 'dexa_scan', 'not_yet_started'],
+  ] as const)('%s: recording the month of an uploaded day with no test method stored (%s, "%s") keeps the day and its stamp', (s, method, stored) => {
     const A = (n: number) => new Date(Date.UTC(2026, 3, n, 10)).toISOString();
     const r = ruleOf(s), field = screeningFieldName(r.dateKey!);
-    const f = writeScreeningDates(woman(), [[r.dateKey!, '2026-03-15']], A(1)).file;
-    expect([f.screenings[field], f.screenings[screeningFieldName(r.choice.key)] ?? '']).toEqual(['2026-03-15', '']);
-    const after = recordScreeningTest(f, { screening: s, method, date: '2026-03', result: 'normal' }, A(2));
+    const f = writeScreeningDates(stored ? saveRecordScreening(woman(), r.choice.key, stored, A(1)) : woman(), [[r.dateKey!, '2026-03-15']], A(2)).file;
+    expect([f.screenings[field], f.screenings[screeningFieldName(r.choice.key)] ?? '']).toEqual(['2026-03-15', stored]);
+    const after = recordScreeningTest(f, { screening: s, method, date: '2026-03', result: 'normal' }, A(3));
     expect(after.screenings[field]).toBe('2026-03-15');
     expect(after.screenings.fieldStamps?.[field]).toEqual(f.screenings.fieldStamps?.[field]);
     expect([after.screenings[screeningFieldName(r.choice.key)], after.screenings[screeningFieldName(r.result!.key)]]).toEqual([method, 'normal']);
