@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { sanitizeRawHandles, sanitizeForRouter, RouterOutput, routeQuery } from './chat-router.server';
+import { sanitizeRawHandles, sanitizeForRouter, RouterOutput, routeQuery, ROUTER_VERSION } from './chat-router.server';
 import { classifyMessage } from './chat-classifier.server';
 import { callAnthropicWithUsage } from './anthropic.server';
 
@@ -70,6 +70,11 @@ describe('US-15 AC102: the router reply is a schema, not a request', () => {
     expect(JSON.stringify([a.system, a.output_config])).toBe(JSON.stringify([b.system, b.output_config]));
   });
 
+  it('ROUTER_VERSION is at least 6, so match events segment the schema change', () => {
+    expect(ROUTER_VERSION).toBeGreaterThanOrEqual(6);
+  });
+
+  // A regression guard: main parsed this reply too; the schema keeps it the only shape.
   it('a reply valid per the schema parses to its handles, with no router_error', async () => {
     vi.mocked(callAnthropicWithUsage).mockResolvedValueOnce({
       content: '{"handles":["diet","exercise"]}',
