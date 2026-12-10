@@ -1,0 +1,132 @@
+// US-32 AC56, AC56a: a CLI's "am I the entry script" check compares real paths. Node gives import.meta.url as the
+// real path but keeps process.argv[1] as typed, so a plain compare never matches when the CLI is started through a
+// symlinked folder: it prints nothing and exits 0 (docs/gotchas.md, 2026-11-28). This ratchet stops new scripts
+// using the plain compare; the files that still have it today are listed below.
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { ROOT } from './file-size-baseline.mjs';
+
+// Files that still compare with argv[1] as typed. Fix them in small PRs; a fixed file must be removed from this
+// list, and the test fails while a listed file no longer has the plain compare, so the list only shrinks.
+const KNOWN_UNSAFE = [
+  'scripts/explicit-any-baseline.mjs',
+  'scripts/file-size-baseline.mjs',
+  'scripts/glossary-words.mjs',
+  'scripts/rebuild-blog-index.ts',
+  'tools/anthropic-spend.mjs',
+  'tools/backfill-shopify-link-proof.ts',
+  'tools/check-newer-model.ts',
+  'tools/flake-watch.mjs',
+  'tools/generate-instrument-scrub.mjs',
+  'tools/knowledge-batch-check.ts',
+  'tools/knowledge-lint-compare.ts',
+  'tools/mcp-reviewer-check.mjs',
+  'tools/mcp-reviewer-token.ts',
+  'tools/mutation-report.mjs',
+  'tools/next-ac.mjs',
+  'tools/pr-cycle-time.mjs',
+  'tools/repair-trigger-first-links.ts',
+  'tools/roadmap-page-drift.mjs',
+  'tools/router-gate.ts',
+  'tools/search-knowledge-eval.ts',
+  'tools/split-stories.mjs',
+  'tools/test-time-budget.mjs',
+];
+
+// The files AC56 and AC56a fixed, and the one that had the safe form first. Each must read as safe, so a detector
+// that matches nothing, or calls the fix unsafe, fails here.
+const FIXED = [
+  'scripts/build-master-html.mjs',
+  'scripts/build-user-stories-html.ts',
+  'scripts/test-all-locked.mjs',
+  'tools/agent-channel.mjs',
+  'tools/edit-record.ts',
+  'tools/get-plan.ts',
+  'tools/knowledge-lint.ts',
+  'tools/mcp-server.ts',
+  'tools/search-knowledge.ts',
+  'tools/webkit-verify.mjs',
+];
+
+const ARGV1 = /\bprocess\.argv\[1\]/;
+// realpath (or realpathSync, either with .native) applied straight to argv[1].
+const REALPATH_ARGV1 = /\brealpath(?:Sync)?(?:\.native)?\(\s*process\.argv\[1\]/;
+const COMPARE = /[!=]==?/;
+
+type EntryCheck = { line: number; safe: boolean };
+
+// Finds the lines that compare import.meta.url with argv[1], on one line, either directly or through a variable set
+// from argv[1] (`const entry = ...`). A check is safe when argv[1] goes through realpath. Comment lines are skipped.
+// Limit: a compare split across lines, or argv taken apart by destructuring, is not seen.
+function entryChecks(source: string): EntryCheck[] {
+  const lines = source.split('\n');
+  const code = (l: string) => !/^\s*(\/\/|\/\*|\*)/.test(l);
+  const fromArgv = new Map<string, boolean>();
+  for (const l of lines.filter(code)) {
+    const m = /\b(?:const|let|var)\s+(\w+)\s*=(.*)$/.exec(l);
+    if (m && ARGV1.test(m[2])) fromArgv.set(m[1], REALPATH_ARGV1.test(m[2]));
+  }
+  const checks: EntryCheck[] = [];
+  lines.forEach((l, i) => {
+    if (!code(l) || !l.includes('import.meta.url') || !COMPARE.test(l)) return;
+    const vars = [...fromArgv].filter(([name]) => new RegExp(`\\b${name}\\b`).test(l));
+    if (ARGV1.test(l)) checks.push({ line: i + 1, safe: REALPATH_ARGV1.test(l) });
+    else if (vars.length) checks.push({ line: i + 1, safe: vars.every(([, safe]) => safe) });
+  });
+  return checks;
+}
+
+const scanned = execFileSync('git', ['ls-files', '-z', 'tools', 'scripts'], { cwd: ROOT, maxBuffer: 1 << 26 })
+  .toString()
+  .split('\0')
+  .filter((f) => /\.(ts|mts|mjs|js)$/.test(f));
+const checksOf = (f: string) => entryChecks(readFileSync(join(ROOT, f), 'utf8'));
+const unsafeNow = new Map(
+  scanned.map((f) => [f, checksOf(f).filter((c) => !c.safe)] as const).filter(([, bad]) => bad.length > 0),
+);
+
+describe('CLI entry check ratchet (US-32 AC56, AC56a)', () => {
+  it('no file off the list compares import.meta.url with argv[1] as typed', () => {
+    const fresh = [...unsafeNow]
+      .filter(([f]) => !KNOWN_UNSAFE.includes(f))
+      .map(([f, bad]) => `${f}:${bad.map((c) => c.line).join(',')}: compares import.meta.url with process.argv[1] as typed, ` +
+        'so the CLI does nothing when started through a symlinked folder. Resolve both sides, as tools/get-plan.ts does.');
+    expect(fresh, fresh.join('\n')).toEqual([]);
+  });
+
+  it('every listed file still has the plain compare: a fixed or deleted file comes off the list', () => {
+    const stale = KNOWN_UNSAFE.filter((f) => !unsafeNow.has(f))
+      .map((f) => `${f} no longer compares argv[1] as typed: remove it from KNOWN_UNSAFE.`);
+    expect(stale, stale.join('\n')).toEqual([]);
+  });
+
+  it('the scanner sees the safe check in the files AC56 and AC56a fixed', () => {
+    for (const f of FIXED) {
+      const checks = checksOf(f);
+      expect(checks.length, `${f}: no entry check found, so the detector is broken`).toBeGreaterThan(0);
+      expect(checks.every((c) => c.safe), `${f}: its realpath check reads as unsafe`).toBe(true);
+    }
+  });
+
+  // ARGV stands for process.argv[1], so these rows do not trip the scan of this file.
+  const rows: Array<[string, string, boolean[]]> = [
+    ['pathToFileURL(argv).href', 'if (ARGV && import.meta.url === pathToFileURL(ARGV).href) {', [false]],
+    ['pathToFileURL(resolve(argv))', 'if (ARGV && import.meta.url === pathToFileURL(resolve(ARGV)).href) main();', [false]],
+    ['argv === fileURLToPath', 'if (ARGV === fileURLToPath(import.meta.url)) {', [false]],
+    ['path.resolve(argv) on the right', 'if (ARGV && fileURLToPath(import.meta.url) === path.resolve(ARGV)) {', [false]],
+    ["argv ?? ''", "if (import.meta.url !== pathToFileURL(ARGV ?? '').href) return;", [false]],
+    ['a variable from argv, no realpath', 'const entry = ARGV;\nif (import.meta.url === pathToFileURL(entry).href) {', [false]],
+    ['realpath on argv in the compare', 'if (ARGV && import.meta.url === pathToFileURL(realpathSync(ARGV)).href) {', [true]],
+    ['fs.realpathSync on argv in the compare', "try { d = fs.realpathSync(ARGV ?? '') === realpathSync(fileURLToPath(import.meta.url)); } catch {}", [true]],
+    ['AC56 three lines', "const entry = ARGV && existsSync(ARGV) ? realpathSync(ARGV) : '';\nif (entry === realpathSync(fileURLToPath(import.meta.url))) {", [true]],
+    ['a comment', '// import.meta.url === pathToFileURL(ARGV).href', []],
+    ['no compare', 'const here = fileURLToPath(import.meta.url); console.log(ARGV);', []],
+  ];
+  for (const [name, source, safe] of rows) {
+    it(`reads ${name} as ${JSON.stringify(safe)}`, () => {
+      expect(entryChecks(source.replaceAll('ARGV', 'process.argv[1]')).map((c) => c.safe)).toEqual(safe);
+    });
+  }
+});
