@@ -53,7 +53,7 @@ than 1000 PRs before the window would be missed.
 | 2612 | 1 | 18.3 | 0 | - |
 | **20 PRs** | 115 | 1002.6 (median 20.7) | 12 (5 PRs) | 4 PRs |
 
-**Escaped defects: none found.** The four later-PR hits, read by hand: 2607 is stacked on 2603 and 2605;
+**Escaped defects: none found** (a proxy: the later-PR match reads `#n` and `PR n` only, so it can miss a reference). The four later-PR hits, read by hand: 2607 is stacked on 2603 and 2605;
 2613 adds a test that guards the LEARNINGS paths 2601 corrected; 2619 adds content as a follow-up to 2618.
 None fixes a defect the earlier PR let through.
 
