@@ -174,7 +174,7 @@ round-trip test. Miss a step = the value silently fails to round-trip.
   and your recommendation with its reason. Never a bare "accept X?" or "see above"; assume he remembers nothing.
 - **Say "I don't know" over guessing** — a confident wrong answer is worse, especially clinically.
 - **Every feature/behavior change includes unit tests**; bug fix = failing test first. A test checks what the
-  caller sees: one that would still pass if every function returned nothing gets thrown out. Run your touched test files in a `runner`.
+  caller sees: one that would still pass if every function returned nothing gets thrown out. Run your touched test files yourself, or in a `runner` when the run is long.
 - **A mode is one named state (Brad 2026-11-10):** a flow with modes (saving, reading, sending, reviewing) holds one
   discriminated union that carries its own data, changed only through a pure `transition(state, event)` with a table
   test. Never add a boolean, ref or timer beside it to encode a mode. Synchronous claim refs stay. Plain view state
@@ -190,12 +190,12 @@ round-trip test. Miss a step = the value silently fails to round-trip.
   cause / fix / evidence commit, in the docs/gotchas.md archive. Promote to
   the curated list below ONLY if silent (no error, no test catches it) or
   repo-wide; domain-specific ones go to the owning loop's LEARNINGS.md.
-- **Model delegation (Brad, 2026-11-10):** the main session runs the newest Opus as orchestrator and
-  keeps the calls: clinical logic, merge semantics, FHIR shapes, security, synthesis. All coding goes to
-  `worker-opus`: implementation, edits, writing tests, all UI and design work, the four /simplify reviewers,
-  every knowledge-base entry and web page. `runner` runs tests, typechecks and builds, pasting failures
-  verbatim. `worker` fetches, scrapes and runs simulator checks. Every adversarial check goes to a FRESH
-  `adversary`. Each agent's model and effort are pinned in its `.claude/agents/*.md`. Fable runs only as `helper` (read-only, advises, never edits). Call it when Opus is stuck:
+- **Model delegation (Brad, 2026-11-10; judgement, Brad 2026-12-11):** the main session runs the newest Opus as orchestrator and
+  keeps the calls: clinical logic, merge semantics, FHIR shapes, security, synthesis. Delegate when it pays: independent
+  pieces that can run in parallel, wide reading the main context should not hold, or a change large enough to want its
+  own context. Then `worker-opus` codes, `worker` fetches, scrapes and runs simulator checks, `runner` runs long test,
+  typecheck and build runs. Small edits (a few lines, one or two files) and the touched test files the main session
+  runs itself. Every adversarial check goes to a FRESH `adversary`. Each agent's model and effort are pinned in its `.claude/agents/*.md`. Fable runs only as `helper` (read-only, advises, never edits). Call it when Opus is stuck:
   a fix fails twice, a review still refutes the fix after the re-check, or the main session is unsure of a
   clinical, merge/FHIR or security call. Brief it with the evidence (failing output, diff, file paths), not your
   theory; it returns a diagnosis and a plan, which Opus carries out. Say in one line
