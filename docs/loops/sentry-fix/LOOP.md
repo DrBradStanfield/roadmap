@@ -28,7 +28,8 @@ For that third kind, read the new event and test the row's rule; a rule that
 names another source (e.g. a Supabase count) is tested against it every run,
 `lastSeen` or not. Rule met → triage it as new. If nothing qualifies → append
 a no-op line to metrics.csv, END THE RUN. No workers, no report, no commit
-beyond the metrics line. Most days should end here.
+beyond the metrics line. Most days should end here. A probe that fails (missing
+token, auth error, non-200) is not a no-op: write a report naming the gap.
 
 ## Orient (read yourself, not via workers)
 
@@ -97,7 +98,8 @@ updates · Data gaps · Retro (incl. charter + LEARNINGS line counts).
   `local-first-route.server.ts`, `shopify.server.ts`). Bugs rooted in
   excluded files → Tier 0: propose with evidence, never edit.
 - ACs in `docs/user-stories.md` may be ADDED (never changed) when a bug
-  reveals a spec hole — cite the Sentry issue; regenerate the html.
+  reveals a spec hole — cite the Sentry issue; never commit the .html (Pages
+  builds it, US-64 AC11).
 
 ## Delivery
 
