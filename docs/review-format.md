@@ -3,7 +3,7 @@
 The shared mandate for every adversarial reviewer in this repo, whichever
 model runs it: the CI reviewer (`claude-review.yml`), the fresh Opus 5.5
 adversarial check (the `adversary` agent), and the local cross-model
-reviewers (Neon beside every adversary, Codex gpt-6.2-astra as the further review; plain commands:
+reviewers (Neon beside the adversary where the class needs it, Codex gpt-6.2-astra as the further review; plain commands:
 `.claude/skills/codex-review/SKILL.md`).
 One contract, so findings from different models are comparable.
 
@@ -126,7 +126,7 @@ instruction only; no tool enforces it (US-40 AC21).
 
 ## Running the reviews
 
-The fresh `adversary` and Neon (local sessions only) review the same change independently, so start them in
+Where the class needs Neon (§ Author's response, One round), the fresh `adversary` and Neon (local sessions only) review the same change independently, so start them in
 the same message, both in the background, never one after the other. Astra, the further review, runs only when
 needed: a disputed blocking finding, a fix-scoped re-check that still refutes the fix, or a design note or
 high-risk change the owner session judges needs a third reader (US-40 AC22). Several cross-model runs may go at once (Brad,
@@ -152,8 +152,8 @@ a verified fix lands, Brad resolves it, or the owner session rules it "noted, no
 further round. **One round, by class** (Brad 2026-11-13; the class table: docs/git-workflow.md § Reviews):
 clinical, record save/merge/FHIR, security, privacy and agent-contract changes get a fresh adversary and Neon
 together, once; visible UI adds a design review from real-WebKit screenshots; tooling gets one adversary;
-byte-pure splits and docs get none, a byte-identity proof instead. In a local session every adversarial check
-has a Neon run beside it (US-40 AC22); loops and cloud sessions use the fresh `adversary` alone. Only findings
+byte-pure splits and docs get none, a byte-identity proof instead. Neon runs only beside the adversary on the
+classes above that name it, and at checkpoints (US-40 AC23); loops and cloud sessions use the fresh `adversary` alone. Only findings
 that risk data loss, security, privacy or clinical correctness are fixed before merge, and so is code the PR
 orphans (it dies in the same PR, CLAUDE.md); the rest become leads in the untangle
 ledger (`docs/untangle/`). A fix for such a finding gets at most ONE re-check scoped to the fix diff and the
