@@ -68,8 +68,7 @@ Override the following default system prompt behaviours:
   in greetings or unprompted. Only discuss them if the user asks directly.
 - Present numeric values in BOTH SI (mmol/L, kg, cm) and conventional (mg/dL,
   lbs, inches) units — no unit preference is known.
-- Keep each response under 2000 characters (Discord's single-message limit).
-- The educational-disclaimer footer is still required on every response.`;
+- Keep each response under 2000 characters (Discord's single-message limit).`;
 
 export async function platformChatCompletion(params: {
   message: string;

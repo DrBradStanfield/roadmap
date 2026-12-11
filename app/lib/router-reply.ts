@@ -12,6 +12,30 @@
  * parses, the first error is thrown, so router_error is unchanged.
  */
 import { extractJsonObject } from '../../packages/health-core/src/lab-extraction';
+import { modelParams, type Effort } from '../../packages/health-core/src/models';
+
+/**
+ * The router reply's shape, sent as a structured-output schema (US-15 AC102,
+ * issue 2600): the model can only write this object, so it can no longer spend
+ * its token cap on prose before the JSON. A count limit and a handle pattern are
+ * not schema features here; sanitizeRawHandles and RouterOutput still apply them.
+ * One constant: the format is part of the request, so it stays byte-stable.
+ */
+const ROUTER_REPLY_FORMAT = {
+  type: 'json_schema',
+  schema: {
+    type: 'object',
+    properties: { handles: { type: 'array', items: { type: 'string' } } },
+    required: ['handles'],
+    additionalProperties: false,
+  },
+} as const;
+
+/** The router request's model fields (cap 200, modelParams' shape) with the reply format; production and the harness both send it. */
+export function routerParams(model: string, thinking: 'off' | Effort = 'off'): Record<string, unknown> {
+  const params = modelParams(model, 200, thinking);
+  return { ...params, output_config: { ...(params.output_config as object | undefined), format: ROUTER_REPLY_FORMAT } };
+}
 
 export function parseRouterReply(text: string): unknown {
   try {
