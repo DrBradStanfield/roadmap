@@ -268,9 +268,12 @@ describe('a failing tool call logs no health value (US-32)', () => {
   it('the record read throws; no console line carries the value sent', async () => {
     seedEmpty();
     const access = await connect();
+    // The arguments serialised whole (as api.chat-privacy.test.ts does), so a
+    // value inside an object argument is read, not printed as [object Object];
+    // String() as well, since JSON.stringify drops an Error's message.
     const lines: string[] = [];
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
-      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => { lines.push(args.map(String).join(' ')); }));
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => { lines.push(`${JSON.stringify(args)} ${args.map(String).join(' ')}`); }));
     class Broken extends MemoryAdapter {
       override async read(): Promise<never> { throw new Error('synthetic read failure'); }
     }
