@@ -13,7 +13,7 @@ extension MyDataView {
             if let event = topic.uploadLabsEvent {
                 Button("Upload labs") {
                     analytics?.event(event)
-                    addingLabs = true
+                    send(.show(.sheet(.labs)))
                 }
                 .accessibilityHint("Upload a lab report or clinic letter")
             }
@@ -56,7 +56,7 @@ extension MyDataView {
             Section {
                 Label("Your record needs a few details", systemImage: "person.text.rectangle").font(.headline)
                 Text(PlanText.needsDetails).foregroundStyle(.secondary)
-                Button("Add your details") { showSettings = true }
+                Button("Add your details") { send(.show(.sheet(.settings))) }
             }
         case .failed(let reason):
             Section {
@@ -141,7 +141,7 @@ extension MyDataView {
                 metric(lab, label: Self.valueRow(lab, tint: MetricChart.labTint, column: page.bloodColumn))
             }
             // A row like "Add another supplement"; a test found by name opens its entry.
-            Button { addingTest = true } label: { Label("Add blood test", systemImage: "plus.circle.fill") }
+            Button { send(.show(.addingTest(nil))) } label: { Label("Add blood test", systemImage: "plus.circle.fill") }
         }
         .listSectionSpacing(.compact)
     }
@@ -163,7 +163,7 @@ extension MyDataView {
                 Task {
                     switch await store.apply(.alcohol(choice), as: seen) {
                     case .saved: analytics?.event(.alcoholAnswered)
-                    case .refused(let message, _): refusal = message
+                    case .refused(let message, _): send(.show(.refusal(message)))
                     }
                 }
             }
