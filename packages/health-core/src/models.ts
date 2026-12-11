@@ -207,9 +207,10 @@ interface Usage {
 // task; Haiku 5.5's are its card for prompts of 100K tokens or fewer ($0.50 /
 // $2.50 above), which every harness prompt is.
 // cacheWrite is the 1-hour rate, 2x input (PROMPT_CACHE); 5-minute writes are 1.25x.
+// Sonnet 5.5 cache reads are $0.10, 0.05x input (half Sonnet 5's rate; US-15 AC105).
 export const PRICES = {
   haiku55: { input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite: 0.20 },
-  sonnet55: { input: 2, output: 10, cacheRead: 0.20, cacheWrite: 4 },
+  sonnet55: { input: 2, output: 10, cacheRead: 0.10, cacheWrite: 4 },
 };
 
 export function toStat(ms: number, u: Usage | undefined): CallStat {

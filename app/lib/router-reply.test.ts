@@ -3,7 +3,7 @@
  * on the correction instead of failing the turn (production, 2026-10-07).
  */
 import { describe, it, expect } from 'vitest';
-import { parseRouterReply } from './router-reply';
+import { parseRouterReply, routerParams } from './router-reply';
 import { extractJsonObject } from '../../packages/health-core/src/lab-extraction';
 
 // The production reply, 2026-10-07 (YouTube).
@@ -67,5 +67,13 @@ describe('US-15 AC28: parseRouterReply takes the correction', () => {
     let today: unknown;
     try { before(text); } catch (err) { today = err; }
     expect(() => parseRouterReply(text)).toThrow((today as Error).message);
+  });
+});
+
+// US-15 AC102: the harness's effort arm keeps its effort beside the reply format.
+describe('US-15 AC102: routerParams', () => {
+  it('merges the format into an effort arm\'s output_config, cap raised as modelParams does', () => {
+    const p = routerParams('claude-sonnet-5-5', 'low');
+    expect(p).toMatchObject({ max_tokens: 1024, output_config: { effort: 'low', format: { type: 'json_schema' } } });
   });
 });

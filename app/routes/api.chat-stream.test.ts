@@ -334,10 +334,10 @@ describe('US-15 AC19 — tools only for a client that applies edits', () => {
     expect(await anthropicBody({ message: 'hello', localFirst: true, canApplyEdits: 'yes' })).not.toHaveProperty('tools');
   });
 
-  it('canApplyEdits: true sends the form tools, and run_roadmap when the message has a digit (US-15 AC33)', async () => {
+  it('canApplyEdits: true sends the form tools and run_roadmap, digit or not (US-15 AC33)', async () => {
     const flags = { localFirst: true, canApplyEdits: true, canApplyProfileEdits: true };
     const sent = await anthropicBody({ message: 'hello', ...flags });
-    expect(sent.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
+    expect(sent.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
     const withValue = await anthropicBody({ message: 'my LDL is 4.1 mmol/L', ...flags });
     expect(withValue.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
   });
@@ -348,7 +348,7 @@ describe('US-15 AC19 — tools only for a client that applies edits', () => {
     const old = await anthropicBody({ message: 'my LDL is 4.1 mmol/L', localFirst: true, canApplyEdits: true });
     expect(old.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
     const notTrue = await anthropicBody({ message: 'hello', localFirst: true, canApplyEdits: true, canApplyProfileEdits: 'yes' });
-    expect(notTrue.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit']);
+    expect(notTrue.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
     expect(await anthropicBody({ message: 'hello', localFirst: true, canApplyProfileEdits: true })).not.toHaveProperty('tools');
   });
 
