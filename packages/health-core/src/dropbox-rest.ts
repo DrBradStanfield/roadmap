@@ -18,8 +18,9 @@ import { answerOutcome, BusyError, ConflictError, fetchOrFail, jsonBody, Storage
 import { TRANSFER_DEADLINE_MS } from './transfer-deadline';
 
 export const DROPBOX_TOKEN_URL = 'https://api.dropboxapi.com/oauth2/token';
-const DOWNLOAD_URL = 'https://content.dropboxapi.com/2/files/download';
-const UPLOAD_URL = 'https://content.dropboxapi.com/2/files/upload';
+/** The record's and the originals' two routes; exported for the engine's route table (ios/engine/engine-routes-cases.test.ts). */
+export const DOWNLOAD_URL = 'https://content.dropboxapi.com/2/files/download';
+export const UPLOAD_URL = 'https://content.dropboxapi.com/2/files/upload';
 const LIST_URL = 'https://api.dropboxapi.com/2/files/list_folder';
 const LIST_CONTINUE_URL = 'https://api.dropboxapi.com/2/files/list_folder/continue';
 const DELETE_URL = 'https://api.dropboxapi.com/2/files/delete_v2';
