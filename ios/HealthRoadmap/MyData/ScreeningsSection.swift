@@ -13,8 +13,6 @@ struct ScreeningsSection: View {
     let open: (MyData.Row) -> Void
     /// The plan's screening suggestions by group id (`HealthPage.screenings`).
     var grouped: [String: [Suggestion]] = [:]
-    /// How tests are recorded and read back; the form's own answers until the engine's test history lands.
-    var tests: ScreeningTests?
 
     @State private var shown: Shown?
 
@@ -43,7 +41,7 @@ struct ScreeningsSection: View {
             }
             // The sheet saves, so its close also asks for a due backup offer (S65).
             .sheet(item: $shown, closeAsksOffer: true) { shown in
-                ScreeningSheet(store: store, screeningId: shown.id, tests: tests ?? .history(store: store, saved: saved),
+                ScreeningSheet(store: store, screeningId: shown.id, tests: .history(store: store, saved: saved),
                                saved: saved, suggestions: grouped[shown.id] ?? [], openPSA: { open(data.psa) })
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
