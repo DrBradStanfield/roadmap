@@ -73,9 +73,9 @@ enum DayText {
     }
 
     /// "March 2025" from YYYY-MM (a screening date), in the phone's language; the text as given if it is not a month.
-    static func month(_ month: String, locale: Locale = .autoupdatingCurrent) -> String {
+    static func month(_ month: String) -> String {
         guard let date = date("\(month)-01") else { return month }
-        return date.formatted(Date.FormatStyle(locale: locale, timeZone: .gmt).month(.wide).year())
+        return date.formatted(Date.FormatStyle(timeZone: .gmt).month(.wide).year())
     }
 
     /// "January" for 1, in the phone's language.

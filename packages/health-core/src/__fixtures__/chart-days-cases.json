@@ -1,259 +1,167 @@
 {
-  "reference": "packages/health-core/src/chart-days.ts",
-  "ranges": [
+  "reference": "packages/health-core/src/chart-days.ts and record-time.ts localDay",
+  "days": [
     {
-      "range": "W",
-      "spoken": "Week"
+      "locale": "en-GB",
+      "day": "2026-10-20",
+      "short": "20 Oct 2026",
+      "monthYear": "Oct 2026"
     },
     {
-      "range": "M",
-      "spoken": "Month"
+      "locale": "en-GB",
+      "day": "2026-01-05",
+      "short": "5 Jan 2026",
+      "monthYear": "Jan 2026"
     },
     {
-      "range": "6M",
-      "spoken": "Six months"
+      "locale": "en-GB",
+      "day": "2025-03-31",
+      "short": "31 Mar 2025",
+      "monthYear": "Mar 2025"
     },
     {
-      "range": "Y",
-      "spoken": "Year"
-    }
-  ],
-  "starts": [
-    {
-      "range": "W",
-      "last": "2026-10-20",
-      "start": "2026-10-14"
+      "locale": "en-GB",
+      "day": "2024-02-29",
+      "short": "29 Feb 2024",
+      "monthYear": "Feb 2024"
     },
     {
-      "range": "W",
-      "last": "2026-03-31",
-      "start": "2026-03-25"
+      "locale": "en-GB",
+      "day": "2026-12-01",
+      "short": "1 Dec 2026",
+      "monthYear": "Dec 2026"
     },
     {
-      "range": "W",
-      "last": "2024-02-29",
-      "start": "2024-02-23"
+      "locale": "en-GB",
+      "day": "",
+      "short": "",
+      "monthYear": ""
     },
     {
-      "range": "W",
-      "last": "2026-01-05",
-      "start": "2025-12-30"
+      "locale": "en-GB",
+      "day": "2026-10",
+      "short": "2026-10",
+      "monthYear": "2026-10"
     },
     {
-      "range": "W",
-      "last": "2025-12-31",
-      "start": "2025-12-25"
+      "locale": "en-GB",
+      "day": "Oct 2026",
+      "short": "Oct 2026",
+      "monthYear": "Oct 2026"
     },
     {
-      "range": "W",
-      "last": "2026-08-31",
-      "start": "2026-08-25"
+      "locale": "en-GB",
+      "day": "20/10/2026",
+      "short": "20/10/2026",
+      "monthYear": "20/10/2026"
     },
     {
-      "range": "W",
-      "last": "2028-08-31",
-      "start": "2028-08-25"
+      "locale": "en-US",
+      "day": "2026-10-20",
+      "short": "Oct 20, 2026",
+      "monthYear": "Oct 2026"
     },
     {
-      "range": "W",
-      "last": "2026-03-01",
-      "start": "2026-02-23"
+      "locale": "en-US",
+      "day": "2026-01-05",
+      "short": "Jan 5, 2026",
+      "monthYear": "Jan 2026"
     },
     {
-      "range": "M",
-      "last": "2026-10-20",
-      "start": "2026-09-20"
+      "locale": "en-US",
+      "day": "2025-03-31",
+      "short": "Mar 31, 2025",
+      "monthYear": "Mar 2025"
     },
     {
-      "range": "M",
-      "last": "2026-03-31",
-      "start": "2026-02-28"
+      "locale": "en-US",
+      "day": "2024-02-29",
+      "short": "Feb 29, 2024",
+      "monthYear": "Feb 2024"
     },
     {
-      "range": "M",
-      "last": "2024-02-29",
-      "start": "2024-01-29"
+      "locale": "en-US",
+      "day": "2026-12-01",
+      "short": "Dec 1, 2026",
+      "monthYear": "Dec 2026"
     },
     {
-      "range": "M",
-      "last": "2026-01-05",
-      "start": "2025-12-05"
+      "locale": "en-US",
+      "day": "",
+      "short": "",
+      "monthYear": ""
     },
     {
-      "range": "M",
-      "last": "2025-12-31",
-      "start": "2025-11-30"
+      "locale": "en-US",
+      "day": "2026-10",
+      "short": "2026-10",
+      "monthYear": "2026-10"
     },
     {
-      "range": "M",
-      "last": "2026-08-31",
-      "start": "2026-07-31"
+      "locale": "en-US",
+      "day": "Oct 2026",
+      "short": "Oct 2026",
+      "monthYear": "Oct 2026"
     },
     {
-      "range": "M",
-      "last": "2028-08-31",
-      "start": "2028-07-31"
+      "locale": "en-US",
+      "day": "20/10/2026",
+      "short": "20/10/2026",
+      "monthYear": "20/10/2026"
     },
     {
-      "range": "M",
-      "last": "2026-03-01",
-      "start": "2026-02-01"
+      "locale": "en-NZ",
+      "day": "2026-10-20",
+      "short": "20 Oct 2026",
+      "monthYear": "Oct 2026"
     },
     {
-      "range": "6M",
-      "last": "2026-10-20",
-      "start": "2026-04-20"
+      "locale": "en-NZ",
+      "day": "2026-01-05",
+      "short": "5 Jan 2026",
+      "monthYear": "Jan 2026"
     },
     {
-      "range": "6M",
-      "last": "2026-03-31",
-      "start": "2025-09-30"
+      "locale": "en-NZ",
+      "day": "2025-03-31",
+      "short": "31 Mar 2025",
+      "monthYear": "Mar 2025"
     },
     {
-      "range": "6M",
-      "last": "2024-02-29",
-      "start": "2023-08-29"
+      "locale": "en-NZ",
+      "day": "2024-02-29",
+      "short": "29 Feb 2024",
+      "monthYear": "Feb 2024"
     },
     {
-      "range": "6M",
-      "last": "2026-01-05",
-      "start": "2025-07-05"
+      "locale": "en-NZ",
+      "day": "2026-12-01",
+      "short": "1 Dec 2026",
+      "monthYear": "Dec 2026"
     },
     {
-      "range": "6M",
-      "last": "2025-12-31",
-      "start": "2025-06-30"
+      "locale": "en-NZ",
+      "day": "",
+      "short": "",
+      "monthYear": ""
     },
     {
-      "range": "6M",
-      "last": "2026-08-31",
-      "start": "2026-02-28"
+      "locale": "en-NZ",
+      "day": "2026-10",
+      "short": "2026-10",
+      "monthYear": "2026-10"
     },
     {
-      "range": "6M",
-      "last": "2028-08-31",
-      "start": "2028-02-29"
+      "locale": "en-NZ",
+      "day": "Oct 2026",
+      "short": "Oct 2026",
+      "monthYear": "Oct 2026"
     },
     {
-      "range": "6M",
-      "last": "2026-03-01",
-      "start": "2025-09-01"
-    },
-    {
-      "range": "Y",
-      "last": "2026-10-20",
-      "start": "2025-10-20"
-    },
-    {
-      "range": "Y",
-      "last": "2026-03-31",
-      "start": "2025-03-31"
-    },
-    {
-      "range": "Y",
-      "last": "2024-02-29",
-      "start": "2023-02-28"
-    },
-    {
-      "range": "Y",
-      "last": "2026-01-05",
-      "start": "2025-01-05"
-    },
-    {
-      "range": "Y",
-      "last": "2025-12-31",
-      "start": "2024-12-31"
-    },
-    {
-      "range": "Y",
-      "last": "2026-08-31",
-      "start": "2025-08-31"
-    },
-    {
-      "range": "Y",
-      "last": "2028-08-31",
-      "start": "2027-08-31"
-    },
-    {
-      "range": "Y",
-      "last": "2026-03-01",
-      "start": "2025-03-01"
-    }
-  ],
-  "openings": [
-    {
-      "days": [],
-      "opening": "Y"
-    },
-    {
-      "days": [
-        "2026-10-20"
-      ],
-      "opening": "W"
-    },
-    {
-      "days": [
-        "2026-10-14",
-        "2026-10-20"
-      ],
-      "opening": "W"
-    },
-    {
-      "days": [
-        "2026-10-13",
-        "2026-10-20"
-      ],
-      "opening": "M"
-    },
-    {
-      "days": [
-        "2026-02-28",
-        "2026-03-31"
-      ],
-      "opening": "M"
-    },
-    {
-      "days": [
-        "2026-02-27",
-        "2026-03-31"
-      ],
-      "opening": "6M"
-    },
-    {
-      "days": [
-        "2026-04-20",
-        "2026-10-20"
-      ],
-      "opening": "6M"
-    },
-    {
-      "days": [
-        "2026-04-19",
-        "2026-10-20"
-      ],
-      "opening": "Y"
-    },
-    {
-      "days": [
-        "2025-10-20",
-        "2026-10-20"
-      ],
-      "opening": "Y"
-    },
-    {
-      "days": [
-        "2025-10-19",
-        "2026-10-20"
-      ],
-      "opening": "Y"
-    },
-    {
-      "days": [
-        "2026-10-20",
-        "2026-10-01",
-        "2026-10-15"
-      ],
-      "opening": "M"
+      "locale": "en-NZ",
+      "day": "20/10/2026",
+      "short": "20/10/2026",
+      "monthYear": "20/10/2026"
     }
   ],
   "localDays": [
@@ -660,275 +568,260 @@
       "when": null
     }
   ],
-  "days": [
+  "ranges": [
     {
-      "locale": "en-GB",
-      "day": "2026-10-20",
-      "short": "20 Oct 2026",
-      "monthYear": "Oct 2026"
+      "range": "W",
+      "spoken": "Week"
     },
     {
-      "locale": "en-GB",
-      "day": "2026-01-05",
-      "short": "5 Jan 2026",
-      "monthYear": "Jan 2026"
+      "range": "M",
+      "spoken": "Month"
     },
     {
-      "locale": "en-GB",
-      "day": "2025-03-31",
-      "short": "31 Mar 2025",
-      "monthYear": "Mar 2025"
+      "range": "6M",
+      "spoken": "Six months"
     },
     {
-      "locale": "en-GB",
-      "day": "2024-02-29",
-      "short": "29 Feb 2024",
-      "monthYear": "Feb 2024"
-    },
-    {
-      "locale": "en-GB",
-      "day": "2026-12-01",
-      "short": "1 Dec 2026",
-      "monthYear": "Dec 2026"
-    },
-    {
-      "locale": "en-GB",
-      "day": "",
-      "short": "",
-      "monthYear": ""
-    },
-    {
-      "locale": "en-GB",
-      "day": "2026-10",
-      "short": "2026-10",
-      "monthYear": "2026-10"
-    },
-    {
-      "locale": "en-GB",
-      "day": "Oct 2026",
-      "short": "Oct 2026",
-      "monthYear": "Oct 2026"
-    },
-    {
-      "locale": "en-GB",
-      "day": "20/10/2026",
-      "short": "20/10/2026",
-      "monthYear": "20/10/2026"
-    },
-    {
-      "locale": "en-US",
-      "day": "2026-10-20",
-      "short": "Oct 20, 2026",
-      "monthYear": "Oct 2026"
-    },
-    {
-      "locale": "en-US",
-      "day": "2026-01-05",
-      "short": "Jan 5, 2026",
-      "monthYear": "Jan 2026"
-    },
-    {
-      "locale": "en-US",
-      "day": "2025-03-31",
-      "short": "Mar 31, 2025",
-      "monthYear": "Mar 2025"
-    },
-    {
-      "locale": "en-US",
-      "day": "2024-02-29",
-      "short": "Feb 29, 2024",
-      "monthYear": "Feb 2024"
-    },
-    {
-      "locale": "en-US",
-      "day": "2026-12-01",
-      "short": "Dec 1, 2026",
-      "monthYear": "Dec 2026"
-    },
-    {
-      "locale": "en-US",
-      "day": "",
-      "short": "",
-      "monthYear": ""
-    },
-    {
-      "locale": "en-US",
-      "day": "2026-10",
-      "short": "2026-10",
-      "monthYear": "2026-10"
-    },
-    {
-      "locale": "en-US",
-      "day": "Oct 2026",
-      "short": "Oct 2026",
-      "monthYear": "Oct 2026"
-    },
-    {
-      "locale": "en-US",
-      "day": "20/10/2026",
-      "short": "20/10/2026",
-      "monthYear": "20/10/2026"
-    },
-    {
-      "locale": "en-NZ",
-      "day": "2026-10-20",
-      "short": "20 Oct 2026",
-      "monthYear": "Oct 2026"
-    },
-    {
-      "locale": "en-NZ",
-      "day": "2026-01-05",
-      "short": "5 Jan 2026",
-      "monthYear": "Jan 2026"
-    },
-    {
-      "locale": "en-NZ",
-      "day": "2025-03-31",
-      "short": "31 Mar 2025",
-      "monthYear": "Mar 2025"
-    },
-    {
-      "locale": "en-NZ",
-      "day": "2024-02-29",
-      "short": "29 Feb 2024",
-      "monthYear": "Feb 2024"
-    },
-    {
-      "locale": "en-NZ",
-      "day": "2026-12-01",
-      "short": "1 Dec 2026",
-      "monthYear": "Dec 2026"
-    },
-    {
-      "locale": "en-NZ",
-      "day": "",
-      "short": "",
-      "monthYear": ""
-    },
-    {
-      "locale": "en-NZ",
-      "day": "2026-10",
-      "short": "2026-10",
-      "monthYear": "2026-10"
-    },
-    {
-      "locale": "en-NZ",
-      "day": "Oct 2026",
-      "short": "Oct 2026",
-      "monthYear": "Oct 2026"
-    },
-    {
-      "locale": "en-NZ",
-      "day": "20/10/2026",
-      "short": "20/10/2026",
-      "monthYear": "20/10/2026"
+      "range": "Y",
+      "spoken": "Year"
     }
   ],
-  "months": [
+  "starts": [
     {
-      "locale": "en-GB",
-      "month": "2025-03",
-      "long": "March 2025"
+      "range": "W",
+      "last": "2026-10-20",
+      "start": "2026-10-14"
     },
     {
-      "locale": "en-GB",
-      "month": "2026-10",
-      "long": "October 2026"
+      "range": "W",
+      "last": "2026-03-31",
+      "start": "2026-03-25"
     },
     {
-      "locale": "en-GB",
-      "month": "2024-12",
-      "long": "December 2024"
+      "range": "W",
+      "last": "2024-02-29",
+      "start": "2024-02-23"
     },
     {
-      "locale": "en-GB",
-      "month": "",
-      "long": ""
+      "range": "W",
+      "last": "2026-01-05",
+      "start": "2025-12-30"
     },
     {
-      "locale": "en-GB",
-      "month": "2025",
-      "long": "2025"
+      "range": "W",
+      "last": "2025-12-31",
+      "start": "2025-12-25"
     },
     {
-      "locale": "en-GB",
-      "month": "March 2025",
-      "long": "March 2025"
+      "range": "W",
+      "last": "2026-08-31",
+      "start": "2026-08-25"
     },
     {
-      "locale": "en-GB",
-      "month": "2025-03-15",
-      "long": "2025-03-15"
+      "range": "W",
+      "last": "2028-08-31",
+      "start": "2028-08-25"
     },
     {
-      "locale": "en-US",
-      "month": "2025-03",
-      "long": "March 2025"
+      "range": "W",
+      "last": "2026-03-01",
+      "start": "2026-02-23"
     },
     {
-      "locale": "en-US",
-      "month": "2026-10",
-      "long": "October 2026"
+      "range": "M",
+      "last": "2026-10-20",
+      "start": "2026-09-20"
     },
     {
-      "locale": "en-US",
-      "month": "2024-12",
-      "long": "December 2024"
+      "range": "M",
+      "last": "2026-03-31",
+      "start": "2026-02-28"
     },
     {
-      "locale": "en-US",
-      "month": "",
-      "long": ""
+      "range": "M",
+      "last": "2024-02-29",
+      "start": "2024-01-29"
     },
     {
-      "locale": "en-US",
-      "month": "2025",
-      "long": "2025"
+      "range": "M",
+      "last": "2026-01-05",
+      "start": "2025-12-05"
     },
     {
-      "locale": "en-US",
-      "month": "March 2025",
-      "long": "March 2025"
+      "range": "M",
+      "last": "2025-12-31",
+      "start": "2025-11-30"
     },
     {
-      "locale": "en-US",
-      "month": "2025-03-15",
-      "long": "2025-03-15"
+      "range": "M",
+      "last": "2026-08-31",
+      "start": "2026-07-31"
     },
     {
-      "locale": "en-NZ",
-      "month": "2025-03",
-      "long": "March 2025"
+      "range": "M",
+      "last": "2028-08-31",
+      "start": "2028-07-31"
     },
     {
-      "locale": "en-NZ",
-      "month": "2026-10",
-      "long": "October 2026"
+      "range": "M",
+      "last": "2026-03-01",
+      "start": "2026-02-01"
     },
     {
-      "locale": "en-NZ",
-      "month": "2024-12",
-      "long": "December 2024"
+      "range": "6M",
+      "last": "2026-10-20",
+      "start": "2026-04-20"
     },
     {
-      "locale": "en-NZ",
-      "month": "",
-      "long": ""
+      "range": "6M",
+      "last": "2026-03-31",
+      "start": "2025-09-30"
     },
     {
-      "locale": "en-NZ",
-      "month": "2025",
-      "long": "2025"
+      "range": "6M",
+      "last": "2024-02-29",
+      "start": "2023-08-29"
     },
     {
-      "locale": "en-NZ",
-      "month": "March 2025",
-      "long": "March 2025"
+      "range": "6M",
+      "last": "2026-01-05",
+      "start": "2025-07-05"
     },
     {
-      "locale": "en-NZ",
-      "month": "2025-03-15",
-      "long": "2025-03-15"
+      "range": "6M",
+      "last": "2025-12-31",
+      "start": "2025-06-30"
+    },
+    {
+      "range": "6M",
+      "last": "2026-08-31",
+      "start": "2026-02-28"
+    },
+    {
+      "range": "6M",
+      "last": "2028-08-31",
+      "start": "2028-02-29"
+    },
+    {
+      "range": "6M",
+      "last": "2026-03-01",
+      "start": "2025-09-01"
+    },
+    {
+      "range": "Y",
+      "last": "2026-10-20",
+      "start": "2025-10-20"
+    },
+    {
+      "range": "Y",
+      "last": "2026-03-31",
+      "start": "2025-03-31"
+    },
+    {
+      "range": "Y",
+      "last": "2024-02-29",
+      "start": "2023-02-28"
+    },
+    {
+      "range": "Y",
+      "last": "2026-01-05",
+      "start": "2025-01-05"
+    },
+    {
+      "range": "Y",
+      "last": "2025-12-31",
+      "start": "2024-12-31"
+    },
+    {
+      "range": "Y",
+      "last": "2026-08-31",
+      "start": "2025-08-31"
+    },
+    {
+      "range": "Y",
+      "last": "2028-08-31",
+      "start": "2027-08-31"
+    },
+    {
+      "range": "Y",
+      "last": "2026-03-01",
+      "start": "2025-03-01"
+    }
+  ],
+  "openings": [
+    {
+      "days": [],
+      "opening": "Y"
+    },
+    {
+      "days": [
+        "2026-10-20"
+      ],
+      "opening": "W"
+    },
+    {
+      "days": [
+        "2026-10-14",
+        "2026-10-20"
+      ],
+      "opening": "W"
+    },
+    {
+      "days": [
+        "2026-10-13",
+        "2026-10-20"
+      ],
+      "opening": "M"
+    },
+    {
+      "days": [
+        "2026-02-28",
+        "2026-03-31"
+      ],
+      "opening": "M"
+    },
+    {
+      "days": [
+        "2026-02-27",
+        "2026-03-31"
+      ],
+      "opening": "6M"
+    },
+    {
+      "days": [
+        "2026-04-20",
+        "2026-10-20"
+      ],
+      "opening": "6M"
+    },
+    {
+      "days": [
+        "2026-04-19",
+        "2026-10-20"
+      ],
+      "opening": "Y"
+    },
+    {
+      "days": [
+        "2025-10-20",
+        "2026-10-20"
+      ],
+      "opening": "Y"
+    },
+    {
+      "days": [
+        "2025-10-19",
+        "2026-10-20"
+      ],
+      "opening": "Y"
+    },
+    {
+      "days": [
+        "2026-10-20",
+        "2026-10-01",
+        "2026-10-15"
+      ],
+      "opening": "M"
     }
   ]
 }

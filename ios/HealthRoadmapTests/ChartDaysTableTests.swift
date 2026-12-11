@@ -5,17 +5,17 @@ import XCTest
 /// US-25 AC17 and US-62 AC8 (the US-25 AC43 pattern): the phone's range picker (`ChartRange`) and printed days
 /// (`DayText`) answer every row of the table health-core states the rule in
 /// (packages/health-core/src/__fixtures__/chart-days-cases.json, made by chart-days-cases.test.ts from
-/// chart-days.ts and copied here by ios/scripts/build-engine.mjs). An unknown range fails, and so do row counts
+/// chart-days.ts, the web's day printing, and copied here by ios/scripts/build-engine.mjs). An unknown range fails, and so do row counts
 /// and a table hash other than the ones checked here, so a changed table never passes unread;
 /// chart-days-cases.test.ts checks the same hash in CI. Every zone and language is the row's, so the answer is
 /// the same whatever zone the test runs in (run it in UTC and in Pacific/Auckland). A `when` of null is the
 /// short date, checked against `DayText.short` in the test's language.
 final class ChartDaysTableTests: XCTestCase {
     /// Rows of each section this replay was checked against; a table with more or fewer fails.
-    private let checkedCounts = ["ranges": 4, "starts": 32, "openings": 11, "localDays": 20, "whens": 50, "days": 27, "months": 21]
+    private let checkedCounts = ["days": 27, "localDays": 20, "whens": 50, "ranges": 4, "starts": 32, "openings": 11]
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "ad76d0557603584c7addfd63713b54842c98e0f6eafe10c07be4d119bfee02f2"
+    static let tableSHA256 = "8b7e4ace01c3e87c61b6e36a1d0055de199135edbe24b12cc8f361ef1c44f0f4"
 
     private struct Table: Decodable {
         let ranges: [RangeWords]
@@ -24,7 +24,6 @@ final class ChartDaysTableTests: XCTestCase {
         let localDays: [LocalDay]
         let whens: [When]
         let days: [Day]
-        let months: [Month]
     }
     private struct RangeWords: Decodable { let range: String; let spoken: String }
     private struct Start: Decodable { let range: String; let last: String; let start: String }
@@ -32,7 +31,6 @@ final class ChartDaysTableTests: XCTestCase {
     private struct LocalDay: Decodable { let moment: String; let timeZone: String; let day: String }
     private struct When: Decodable { let day: String; let now: String; let timeZone: String; let when: String? }
     private struct Day: Decodable { let locale: String; let day: String; let short: String; let monthYear: String }
-    private struct Month: Decodable { let locale: String; let month: String; let long: String }
 
     private func table() throws -> (Table, [String: Any]) {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "chart-days-cases", withExtension: "json"),
@@ -89,10 +87,6 @@ final class ChartDaysTableTests: XCTestCase {
             let locale = Locale(identifier: entry.locale)
             XCTAssertEqual(DayText.short(entry.day, locale: locale), entry.short, "short: \(entry.day) in \(entry.locale)")
             XCTAssertEqual(DayText.monthYear(entry.day, locale: locale), entry.monthYear, "monthYear: \(entry.day) in \(entry.locale)")
-        }
-
-        for entry in table.months {
-            XCTAssertEqual(DayText.month(entry.month, locale: Locale(identifier: entry.locale)), entry.long, "month: \(entry.month) in \(entry.locale)")
         }
     }
 }

@@ -4,6 +4,7 @@
 import { recordedTime } from '@roadmap/health-core/medication-annotations';
 import { ISO_DATE } from '@roadmap/health-core/measurement-history';
 import { SHORT_MONTHS } from '@roadmap/health-core/record-time';
+import { shortDay } from '@roadmap/health-core/chart-days';
 
 // Month arrays for date pickers
 export const MONTHS_FULL = [
@@ -36,12 +37,8 @@ export function formatShortDate(date: string | Date | number): string {
   const slot = typeof date === 'string'
     ? ISO_DATE.test(date) || /T00:00:00(\.000)?Z$/.test(date)
     : new Date(date).getTime() % 86_400_000 === 0;
-  return new Date(date).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: slot ? 'UTC' : undefined,
-  });
+  if (slot) return shortDay(typeof date === 'string' ? date.slice(0, 10) : new Date(date).toISOString().slice(0, 10));
+  return new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 /**
