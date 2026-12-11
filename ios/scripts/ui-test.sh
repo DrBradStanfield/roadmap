@@ -3,19 +3,39 @@
 # each on a fresh install: every test starts from the welcome screen, and a test that
 # finishes onboarding would leave the next one past it. The unit tests are test.sh.
 # Runs on the shared simulator under its lock (sim-run.sh, US-71 AC7) and uninstalls the app there.
-#   ios/scripts/ui-test.sh
+# Builds the engine first, before the lock, as test.sh does: the app has none in a fresh checkout.
+# Names run only those tests, each through the same fresh install (US-71 AC15); an unknown name
+# exits 64 before anything builds. A name is Class/test or test, with or without HealthRoadmapUITests/.
+#   ios/scripts/ui-test.sh                                    (every UI test)
+#   ios/scripts/ui-test.sh OnboardingUITests/testX testY      (only these)
 set -eu
 cd "$(dirname "$0")/.."
-[ "${HR_SIM_INNER:-}" = "$$" ] || exec scripts/sim-run.sh -- scripts/ui-test.sh
+# Every UI test as Class/test, in file order; the class is its file's name.
+ALL=$(grep -H -o -E 'func test[A-Za-z0-9_]+\(' HealthRoadmapUITests/*.swift |
+  sed -E 's#^HealthRoadmapUITests/([^/]+)\.swift:func (test[A-Za-z0-9_]+)\(#\1/\2#')
+TESTS=$ALL
+if [ $# -gt 0 ]; then
+  TESTS=""
+  for ARG in "$@"; do
+    NAME=${ARG#HealthRoadmapUITests/}
+    PICK=$(printf '%s\n' "$ALL" | awk -F/ -v n="$NAME" '$0 == n || $2 == n')
+    [ -n "$PICK" ] || { echo "ui-test.sh: no UI test named $ARG" >&2; exit 64; }
+    TESTS="$TESTS $PICK"
+  done
+fi
+if [ "${HR_SIM_INNER:-}" != "$$" ]; then
+  node scripts/build-engine.mjs
+  exec scripts/sim-run.sh -- scripts/ui-test.sh "$@"
+fi
 DERIVED="${HR_DERIVED_DATA:-${TMPDIR:-/tmp}/HealthRoadmap-$(pwd | shasum | cut -c1-8)}"
 ID=$SIM_UDID
 xcodebuild build-for-testing -project HealthRoadmap.xcodeproj -scheme HealthRoadmap \
   -destination "id=$ID" -derivedDataPath "$DERIVED" -quiet
-TESTS=$(grep -h -o -E 'func (test[A-Za-z0-9_]+)\(' HealthRoadmapUITests/*.swift | sed -E 's/func (test[A-Za-z0-9_]+)\(/\1/')
 trap scripts/clean-test-clones.sh EXIT
 FAILED=0
-for TEST in $TESTS; do
-  CLASS=$(grep -l "func $TEST(" HealthRoadmapUITests/*.swift | head -1 | xargs basename | sed 's/\.swift$//')
+for PAIR in $TESTS; do
+  CLASS=${PAIR%/*}
+  TEST=${PAIR#*/}
   xcrun simctl bootstatus "$ID" -b >/dev/null
   xcrun simctl uninstall "$ID" com.drstanfield.healthroadmap 2>/dev/null || true
   # Each test starts at the welcome screen: clear the skip settings app-store-shots.sh writes
