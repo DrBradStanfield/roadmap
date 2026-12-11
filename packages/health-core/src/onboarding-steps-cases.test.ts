@@ -1,5 +1,5 @@
 /**
- * US-54 (the iPhone's onboarding) and US-62 AC13 / US-01 AC1 (the web's): the step rule each client runs today, one
+ * US-54 (the iPhone's onboarding) and US-62 AC13 / US-01 AC1 / US-01 AC3 (the web's): the step rule each client runs today, one
  * table. Each row asks onboardingSteps one question and names the answer; rows named "difference N" hold the same
  * record on each client where the two differ, so neither is picked. A pin: a later PR replays the table in Swift.
  */
@@ -10,7 +10,7 @@ import { onboardingSteps, type OnboardingAnswer, type OnboardingAsk } from './on
 
 interface Case { name: string; ask: OnboardingAsk; answer: OnboardingAnswer }
 const { cases }: { cases: Case[] } = JSON.parse(readFileSync(join(__dirname, '__fixtures__/onboarding-steps-cases.json'), 'utf8'));
-const RULES: OnboardingAsk['rule'][] = ['phone.needsFlow', 'phone.erasedSince', 'phone.fresh', 'phone.start', 'phone.first', 'phone.next', 'phone.previous', 'phone.supplied', 'web.step'];
+const RULES: OnboardingAsk['rule'][] = ['phone.needsFlow', 'phone.erasedSince', 'phone.fresh', 'phone.start', 'phone.first', 'phone.next', 'phone.previous', 'phone.supplied', 'web.step', 'web.reached', 'web.fullForm'];
 
 describe('the onboarding step table (US-54, US-62 AC13)', () => {
   it('names each row once and asks every rule', () => {

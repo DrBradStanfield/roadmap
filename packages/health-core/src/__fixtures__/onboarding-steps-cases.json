@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/onboarding-steps.ts onboardingSteps: the iPhone's rule (ios/HealthRoadmap/Onboarding/OnboardingSteps.swift) and the web's (mappings.ts computeFormStage, read by widget-src/src/hooks/useOnboarding.ts). Rows named 'difference N' hold the same record on each client where they differ today; none is picked.",
+  "reference": "packages/health-core/src/onboarding-steps.ts onboardingSteps: the iPhone's rule (ios/HealthRoadmap/Onboarding/OnboardingSteps.swift) and the web's (mappings.ts computeFormStage with the saved rows, as HealthTool.tsx calls it, and opensFullForm and the reached stage of widget-src/src/hooks/useOnboarding.ts). Rows named 'difference N' hold the same record on each client where they differ today; none is picked.",
   "cases": [
     {
       "name": "phone: sex, birth and height held skips the flow (US-54 AC1)",
@@ -909,7 +909,9 @@
       "name": "web: an empty record asks height and weight first (US-01 AC1, US-62 AC13)",
       "ask": {
         "rule": "web.step",
-        "inputs": {}
+        "inputs": {},
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "measurements"
     },
@@ -919,7 +921,9 @@
         "rule": "web.step",
         "inputs": {
           "heightCm": 170
-        }
+        },
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "measurements"
     },
@@ -930,7 +934,9 @@
         "inputs": {
           "heightCm": 170,
           "weightKg": 70
-        }
+        },
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "sex"
     },
@@ -942,7 +948,9 @@
           "heightCm": 170,
           "weightKg": 70,
           "sex": "female"
-        }
+        },
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "birth"
     },
@@ -955,7 +963,9 @@
           "weightKg": 70,
           "sex": "female",
           "birthYear": 1980
-        }
+        },
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "done"
     },
@@ -969,7 +979,9 @@
           "sex": "male",
           "birthYear": 1980,
           "birthMonth": 3
-        }
+        },
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "done"
     },
@@ -982,7 +994,9 @@
           "weightKg": 70,
           "sex": "male",
           "birthYear": 1980
-        }
+        },
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "measurements"
     },
@@ -995,7 +1009,9 @@
           "weightKg": 400,
           "sex": "male",
           "birthYear": 1980
-        }
+        },
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "measurements"
     },
@@ -1008,7 +1024,9 @@
           "weightKg": 70,
           "sex": "male",
           "birthYear": 1890
-        }
+        },
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "birth"
     },
@@ -1022,7 +1040,9 @@
           "sex": "male",
           "birthYear": 1980,
           "birthMonth": 13
-        }
+        },
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "birth"
     },
@@ -1046,7 +1066,9 @@
       "name": "difference 1 (order), web: height and weight asked first",
       "ask": {
         "rule": "web.step",
-        "inputs": {}
+        "inputs": {},
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "measurements"
     },
@@ -1070,7 +1092,9 @@
           "heightCm": 170,
           "sex": "female",
           "birthYear": 1980
-        }
+        },
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "measurements"
     },
@@ -1095,7 +1119,9 @@
           "weightKg": 70,
           "sex": "male",
           "birthYear": 1890
-        }
+        },
+        "saved": [],
+        "today": "2026-10-26"
       },
       "answer": "birth"
     },
@@ -1120,15 +1146,21 @@
       "answer": "weight"
     },
     {
-      "name": "difference 4 (old weight), web: a saved weight of any age answers the step",
+      "name": "difference 4 (old weight), web: a saved weight row of any age answers the step",
       "ask": {
         "rule": "web.step",
         "inputs": {
           "heightCm": 170,
-          "weightKg": 70,
           "sex": "male",
           "birthYear": 1980
-        }
+        },
+        "saved": [
+          {
+            "metricType": "weight",
+            "value": 70
+          }
+        ],
+        "today": "2026-10-26"
       },
       "answer": "done"
     },
@@ -1147,6 +1179,318 @@
         "today": "2026-10-26"
       },
       "answer": "health"
+    },
+    {
+      "name": "phone: the year is Gregorian: on 29 February a weight from 28 February a year before is fresh (a Swift replay pins a Gregorian calendar)",
+      "ask": {
+        "rule": "phone.fresh",
+        "weightDay": "2027-02-28",
+        "today": "2028-02-29"
+      },
+      "answer": true
+    },
+    {
+      "name": "phone: the year is Gregorian: on 29 February a weight from 27 February a year before is not fresh",
+      "ask": {
+        "rule": "phone.fresh",
+        "weightDay": "2027-02-27",
+        "today": "2028-02-29"
+      },
+      "answer": false
+    },
+    {
+      "name": "web: a saved weight row fills the empty weight field (computeFormStage with the saved rows)",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170
+        },
+        "saved": [
+          {
+            "metricType": "weight",
+            "value": 70
+          }
+        ],
+        "today": "2026-10-26"
+      },
+      "answer": "sex"
+    },
+    {
+      "name": "web: a typed weight wins over the saved row",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 400
+        },
+        "saved": [
+          {
+            "metricType": "weight",
+            "value": 70
+          }
+        ],
+        "today": "2026-10-26"
+      },
+      "answer": "measurements"
+    },
+    {
+      "name": "web: a saved row of another metric does not answer the weight",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170
+        },
+        "saved": [
+          {
+            "metricType": "waist",
+            "value": 80
+          }
+        ],
+        "today": "2026-10-26"
+      },
+      "answer": "measurements"
+    },
+    {
+      "name": "web: a new record (or a new erase) starts at its own stage",
+      "ask": {
+        "rule": "web.reached",
+        "reached": null,
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "sex"
+    },
+    {
+      "name": "web: the reached stage moves forward with the record",
+      "ask": {
+        "rule": "web.reached",
+        "reached": "sex",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70,
+          "sex": "female",
+          "birthYear": 1980
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "done"
+    },
+    {
+      "name": "web: done opens the full form",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "done",
+        "holdings": {
+          "saved": []
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "web: a saved weight alone does not open the full form before done",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "sex",
+        "holdings": {
+          "saved": [
+            {
+              "metricType": "weight"
+            }
+          ]
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "web: a saved value but the weight (a waist) opens the full form",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "measurements",
+        "holdings": {
+          "saved": [
+            {
+              "metricType": "waist"
+            }
+          ]
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "web: a medicine opens the full form",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "measurements",
+        "holdings": {
+          "saved": [],
+          "medications": [
+            {}
+          ]
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "web: a screening opens the full form",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "measurements",
+        "holdings": {
+          "saved": [],
+          "screenings": [
+            {}
+          ]
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "web: a document opens the full form",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "measurements",
+        "holdings": {
+          "saved": [],
+          "documents": [
+            {}
+          ]
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "difference 6 (a record holding a lab value), phone: a missing sex still runs the flow",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": false,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "difference 6 (a record holding a lab value), web: the full form opens at once",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "sex",
+        "holdings": {
+          "saved": [],
+          "labValues": [
+            {}
+          ]
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "difference 7 (an answer lost after it was reached), phone: the first page is the first missing question again",
+      "ask": {
+        "rule": "phone.first",
+        "profile": {
+          "sex": false,
+          "birth": true,
+          "height": true
+        },
+        "onlyMissing": false,
+        "healthAsked": true,
+        "skip": [],
+        "weightDay": null,
+        "hasWeight": false,
+        "today": "2026-10-26"
+      },
+      "answer": "sex"
+    },
+    {
+      "name": "difference 7 (an answer lost after it was reached), web: the reached stage stays",
+      "ask": {
+        "rule": "web.reached",
+        "reached": "birth",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "difference 8 (a height outside the validation range), phone: any held height counts",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "difference 8 (a height outside the validation range), web: the measurements are asked again",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 30,
+          "weightKg": 70,
+          "sex": "male",
+          "birthYear": 1980
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "measurements"
+    },
+    {
+      "name": "difference 9 (a birth month in the future), phone: any birth year held counts, the month unchecked",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "difference 9 (a birth month in the future), web: the birth date is asked again",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70,
+          "sex": "female",
+          "birthYear": 2026,
+          "birthMonth": 12
+        },
+        "saved": [],
+        "today": "2026-06-15"
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "web: the same birth month once today reaches it ends the flow (today is an input)",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70,
+          "sex": "female",
+          "birthYear": 2026,
+          "birthMonth": 12
+        },
+        "saved": [],
+        "today": "2026-12-15"
+      },
+      "answer": "done"
     }
   ]
 }

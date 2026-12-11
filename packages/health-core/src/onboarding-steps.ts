@@ -1,9 +1,12 @@
 // The onboarding step rule, as each client runs it today (US-54 on the iPhone, US-62 AC12-AC13 and US-01 AC1 on the
 // web), stated once here and pinned by __fixtures__/onboarding-steps-cases.json. A pin only: no client reads this
 // file yet. The iPhone's rule is ios/HealthRoadmap/Onboarding/OnboardingSteps.swift (needsFlow, erasedSince, start,
-// first, fresh, next, previous, supplied); the web's is mappings.ts computeFormStage, which useOnboarding.ts reads.
-// Where the two differ, the table holds each as its own named case; nothing here picks one.
-import { computeFormStage } from './mappings';
+// first, fresh, next, previous, supplied); the web's is mappings.ts computeFormStage, called as HealthTool.tsx calls
+// it (the inputs, the saved rows), and opensFullForm, as useOnboarding.ts calls it. Where the two differ, the table
+// holds each as its own named case; nothing here picks one.
+// useOnboarding.ts keeps the web's reached stage, which never goes backward within one erase: `web.reached` states
+// that rule here (useOnboarding.ts calls no function for it), so its rows pin a restatement, not the hook itself.
+import { computeFormStage, opensFullForm, type ApiMeasurement, type FormStage, type RecordHoldings } from './mappings';
 import type { HealthInputs } from './types';
 
 /** The iPhone's pages, in order: Apple Health, the four questions, then the summary of what Health gave. */
@@ -20,6 +23,14 @@ export interface PhoneProfile { sex: boolean; birth: boolean; height: boolean }
 export const WEB_STEPS = ['measurements', 'sex', 'birth', 'done'] as const;
 export type WebStep = (typeof WEB_STEPS)[number];
 
+/** What the web's computeFormStage reads: the typed inputs, the newest saved row per metric, and today (the clock a
+ *  future birth month reads; `YYYY-MM-DD`). */
+export interface WebRecord {
+  inputs: Pick<Partial<HealthInputs>, 'heightCm' | 'weightKg' | 'sex' | 'birthYear' | 'birthMonth'>;
+  saved: Pick<ApiMeasurement, 'metricType' | 'value'>[];
+  today: string;
+}
+
 /** One question to the rule, named by client and the Swift function (or web reader) it states. Days are the
  *  phone's local calendar days, `YYYY-MM-DD`. */
 export type OnboardingAsk =
@@ -31,7 +42,9 @@ export type OnboardingAsk =
   | { rule: 'phone.next'; after: PhoneStep; profile: PhoneProfile; hasWeight: boolean; onlyMissing: boolean; skip: PhoneQuestion[] }
   | { rule: 'phone.previous'; before: PhoneStep; onlyMissing: boolean; skip: PhoneQuestion[] }
   | { rule: 'phone.supplied'; fromHealth: PhoneQuestion[]; profile: PhoneProfile; weightDay: string | null; today: string }
-  | { rule: 'web.step'; inputs: Pick<Partial<HealthInputs>, 'heightCm' | 'weightKg' | 'sex' | 'birthYear' | 'birthMonth'> };
+  | ({ rule: 'web.step' } & WebRecord)
+  | ({ rule: 'web.reached'; reached: WebStep | null } & WebRecord)
+  | { rule: 'web.fullForm'; reached: WebStep; holdings: RecordHoldings };
 
 export type OnboardingAnswer = PhoneStep | WebStep | PhoneQuestion[] | boolean | null;
 
@@ -51,9 +64,14 @@ export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
       const held: Record<PhoneQuestion, boolean> = { ...ask.profile, weight: fresh(ask.weightDay, ask.today) };
       return QUESTIONS.filter((q) => ask.fromHealth.includes(q) && held[q]);
     }
-    case 'web.step': return WEB_STEPS[computeFormStage(ask.inputs) - 1];
+    case 'web.step': return WEB_STEPS[webStage(ask) - 1];
+    // A new record or a new erase starts from the record's stage (`reached` null); after that the larger one stays.
+    case 'web.reached': return WEB_STEPS[Math.max(webStage(ask), ask.reached ? WEB_STEPS.indexOf(ask.reached) + 1 : 0) - 1];
+    case 'web.fullForm': return opensFullForm((WEB_STEPS.indexOf(ask.reached) + 1) as FormStage, ask.holdings);
   }
 }
+
+const webStage = (r: WebRecord): FormStage => computeFormStage(r.inputs, r.saved, r.today);
 
 /** A record lacking any of sex, birth year or height needs the flow; the weight is not asked for (US-54 AC1). */
 const needsFlow = (p: PhoneProfile): boolean => !p.sex || !p.birth || !p.height;
@@ -61,8 +79,10 @@ const needsFlow = (p: PhoneProfile): boolean => !p.sex || !p.birth || !p.height;
 const before = (a: PhoneStep, b: PhoneStep): boolean => PHONE_STEPS.indexOf(a) < PHONE_STEPS.indexOf(b);
 const skipped = (skip: readonly PhoneQuestion[], s: PhoneStep): boolean => (skip as readonly PhoneStep[]).includes(s);
 
-/** A weight day within the last year: on or after the same day a year before today (US-54 AC3b, guard a). A
- *  29 February today counts from 28 February, as the phone's calendar subtracts a year. */
+/** A weight day within the last year: on or after the same day a year before today (US-54 AC3b, guard a). The year
+ *  is a Gregorian year: a 29 February today counts from 28 February. The phone subtracts a year with the person's
+ *  own calendar (`Calendar.current`), so this states its rule for a Gregorian calendar only, and a Swift replay
+ *  must pin `Calendar(identifier: .gregorian)`. No parity is claimed for any other calendar. */
 function fresh(day: string | null, today: string): boolean {
   if (!day) return false;
   const [y, m, d] = today.split('-').map(Number);
