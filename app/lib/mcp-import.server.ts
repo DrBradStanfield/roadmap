@@ -375,12 +375,13 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
       // Runners are topped up to three whenever work joins the queue: counted only at the start, a
       // ZIP alone in the folder got one runner, and its members went one at a time (AC10).
       let running = 0;
+      let thrown = false;
       const runners: Array<Promise<void>> = [];
       const startRunners = () => {
-        for (let n = Math.min(EXTRACT_CONCURRENCY - running, queue.length); n > 0; n--) {
+        for (let n = thrown ? 0 : Math.min(EXTRACT_CONCURRENCY - running, queue.length); n > 0; n--) {
           running++;
           const run = (async () => {
-            try { while (queue.length) await queue.shift()!(); } finally { running--; }
+            try { while (queue.length) await queue.shift()!(); } catch (error) { thrown = true; throw error; } finally { running--; }
           })();
           run.catch(() => undefined); // awaited below; a second runner's failure is not unhandled
           runners.push(run);
@@ -398,7 +399,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
       // skipped by hash on the re-read).
       results.forEach((r, i) => {
         for (const f of [r].flat()) {
-          if (f.status !== 'skipped' || f.reason !== 'time') continue;
+          if (f.reason !== 'time' || (f.status !== 'skipped' && !Array.isArray(r))) continue;
           const name = Array.isArray(r) ? units[i].name : f.name;
           if (!remaining.includes(name)) remaining.push(name);
         }

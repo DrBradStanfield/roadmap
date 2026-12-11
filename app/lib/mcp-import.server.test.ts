@@ -841,7 +841,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     cloud.docs.set('bundle.zip', new Blob([new Uint8Array(await zip.generateAsync({ type: 'uint8array' }))]));
     const adapter = new MemoryAdapter(cloud);
     // The first three entries' model calls run side by side (AC10) and run the clock out; the fourth is the one cut off,
-    // never started, and it is what names the ZIP in remaining. Entries whose call started are pinned in the next test.
+    // never started. Entries whose call started and timed out also name the ZIP: pinned in the next test.
     const cut = await surfaceOver(adapter, async () => { await vi.advanceTimersByTimeAsync(MCP_IMPORT_BUDGET_MS); throw new DOMException('signal timed out', 'TimeoutError'); })
       .extract({}, file, NOW, deadline());
     if (!('files' in cut)) throw new Error(cut.refusal);
@@ -856,9 +856,9 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     expect(again.files.map((f) => [f.name, f.status])).toEqual([['bundle.zip/labs/a.pdf', 'extracted'], ['bundle.zip/labs/b.pdf', 'extracted'], ['bundle.zip/labs/c.pdf', 'extracted'], ['bundle.zip/labs/d.pdf', 'extracted']]);
   });
 
-  // US-35 AC10 with AC2: a member whose model call started and timed out is failed for time, never in remaining,
-  // as a loose file already is. Three at a time starts all three of a lone ZIP of three, so the ZIP is not named.
-  it('a lone ZIP of three whose model calls all time out: every member failed for time, and remaining is empty (AC10, AC2)', async () => {
+  // US-35 AC10 with AC2: three at a time starts all three of a lone ZIP of three, so each member whose model call
+  // timed out is failed for time. The ZIP still comes back by its own name in remaining, so the reply asks again.
+  it('a lone ZIP of three whose model calls all time out: every member failed for time, and the ZIP is named in remaining (AC10, AC2)', async () => {
     vi.useRealTimers();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(NOW));
@@ -874,7 +874,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     expect(cut.files.map((f) => [f.name, f.status, f.reason])).toEqual([
       ['bundle.zip/labs/a.pdf', 'failed', 'time'], ['bundle.zip/labs/b.pdf', 'failed', 'time'], ['bundle.zip/labs/c.pdf', 'failed', 'time'],
     ]);
-    expect(cut.remaining).toEqual([]);
+    expect(cut.remaining).toEqual(['bundle.zip']);
   });
 });
 
@@ -1051,6 +1051,38 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     expect(most).toBe(3);
     expect(bundle.files.map((f) => [f.name, f.status])).toEqual([['a.pdf', 'extracted'], ...names.map((name) => [`labs.zip/${name}`, 'extracted'])]);
     expect(bundle.remaining).toEqual([]);
+  });
+
+  // US-35 AC10: once a runner has thrown, the call has already failed, so a ZIP that opens afterwards gets no new runners.
+  it('a ZIP that opens after another file\'s download threw is not given new runners (AC10)', async () => {
+    const zip = new JSZip();
+    for (let i = 0; i < 6; i++) zip.file(`m${i}.pdf`, new Uint8Array([...PDF, i]));
+    const cloud = new MemoryCloud();
+    cloud.docs.set('a.pdf', new Blob([PDF]));
+    cloud.docs.set('labs.zip', new Blob([new Uint8Array(await zip.generateAsync({ type: 'uint8array' }))]));
+    const adapter = new MemoryAdapter(cloud);
+    const read = adapter.readDocument.bind(adapter);
+    let openZip: () => void = () => undefined;
+    const zipGate = new Promise<void>((resolve) => { openZip = resolve; });
+    adapter.readDocument = async (ref, signal) => {
+      if (ref.includes('a.pdf')) throw new StorageError('Dropbox download failed (401)', undefined, undefined, 401, undefined, 'refused');
+      await zipGate;
+      return read(ref, signal);
+    };
+    let calls = 0;
+    let inFlight = 0;
+    let most = 0;
+    const extract: Extractor = async () => {
+      most = Math.max(most, ++inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight--;
+      calls++;
+      return letter;
+    };
+    await expect(surfaceOver(adapter, extract).extract!({}, file, NOW, deadline())).rejects.toMatchObject({ status: 401 });
+    openZip();
+    await vi.waitFor(() => expect(calls).toBe(6));
+    expect(most).toBe(1);
   });
 
   it('a call inflates at most twenty ZIP members in all, however many ZIPs it opens; a ZIP cut short goes to remaining (AC5b, GHSA-c7rw-h6xq-w2r6)', async () => {
