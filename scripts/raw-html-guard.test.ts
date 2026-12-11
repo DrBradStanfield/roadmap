@@ -1,8 +1,8 @@
 /**
- * US-64 AC46 and AC46a: only the two markdown renderers write raw HTML from data, script tags and
- * document writes stay in the files that have them today, and no production source builds code from a
- * string. Both renderers rely on the escaping `widget-src/src/lib/markdown.test.ts` pins ("the dangerouslySetInnerHTML
- * boundary"); a new user of any item below is a change to its list, with its reason beside it.
+ * US-64 AC46 and AC46a: only the two markdown renderers write raw HTML, script tags and document writes stay in
+ * the files that have them today, and no production source builds code from a string. Both renderers
+ * rely on the escaping `widget-src/src/lib/markdown.test.ts` pins ("the dangerouslySetInnerHTML
+ * boundary"); a new user of any item below is a change to its list.
  * A comment or string naming a banned item counts: reword the comment, never weaken the pattern.
  * A source scan guards against accident, not intent: string building can get past it.
  */
@@ -24,8 +24,7 @@ const ALLOWED: Array<[string, RegExp, string[]]> = [
   ['dangerouslySetInnerHTML', /dangerouslySetInnerHTML/, ['widget-src/src/components/ChatMessageBubble.tsx', 'widget-src/src/components/DocumentLightbox.tsx']],
   ["createElement('script')", /createElement\(\s*['"`]script['"`]/i, ['widget-src/src/storage/drive-gis.ts']],
   ['document.write', /document\.write/, ['widget-src/src/components/PlanPdf.tsx']],
-  // index.html: the inline load-failure notice is a fixed string with no data in it.
-  ['.innerHTML = / .outerHTML =', /\.(?:inner|outer)HTML\s*(?:\+|\|\||\?\?|&&)?=(?!=)/, ['widget-src/standalone/index.html']],
+  ['.innerHTML = / .outerHTML =', /\.(?:inner|outer)HTML\s*(?:\+|\|\||\?\?|&&)?=(?!=)/, []],
   ['insertAdjacentHTML', /insertAdjacentHTML/, []],
   ['srcdoc', /\bsrcDoc\b|\.srcdoc\b|\bsrcdoc\s*=|['"`]srcdoc['"`]/, []],
   ['createContextualFragment', /createContextualFragment/, []],
