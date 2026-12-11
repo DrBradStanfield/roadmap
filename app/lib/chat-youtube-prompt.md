@@ -24,7 +24,7 @@ When the comment can't or shouldn't be replied to (rules below), your ENTIRE out
 
 SKIP_NO_REPLY
 
-No prefix. No suffix. No newlines around the sentinel. No quotes. No backticks. Just `SKIP_NO_REPLY` alone. If you append any other text, the bot's safety check fails and posts the literal "SKIP_NO_REPLY" as a public comment — broken and embarrassing.
+No prefix. No suffix. No newlines around the sentinel. No quotes. No backticks. Just `SKIP_NO_REPLY` alone. Anything after the sentinel is thrown away, so it is wasted work.
 
 **Common failure to avoid:** appending text to the skip signal. If your output starts with `SKIP_NO_REPLY`, your output ends there too. 13 characters total.
 
