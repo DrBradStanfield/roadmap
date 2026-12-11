@@ -231,9 +231,10 @@ and each time merges were blocked.
 
 ## Who builds, and reports
 
-- **Small self-contained items** (tooling, workflow files, one-file fixes, reviews) go to fresh workers spawned
+- **Small self-contained items the owner delegates** (tooling, workflow files, reviews) go to fresh workers spawned
   from the owner thread, each in its own worktree (spawn with an isolated worktree: a worker writes only where
-  its session was at spawn, docs/gotchas.md).
+  its session was at spawn, docs/gotchas.md). Small edits (a few lines, one or two files) stay with the main
+  session (CLAUDE.md, Model delegation).
 - **A deep multi-step series** stays with its builder thread until the series ends. That thread then writes a
   handover (open leads, unmerged branches, what it learned that is not in the ledger), cleans its worktrees and
   closes.
