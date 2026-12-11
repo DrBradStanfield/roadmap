@@ -22,7 +22,7 @@ import { RECORD_SCREENING_VIEWS, recordBleedingCards, recordScreeningCards, type
 import { ENDOMETRIAL_BLEEDING_EVIDENCE, ENDOMETRIAL_BLEEDING_ID } from './screening-bleeding';
 import { adultsOnlyCard, attachEvidence } from './suggestions-context';
 import {
-  RECORD_ALCOHOL_EVIDENCE, RECORD_SHORTER_REASONS, RECORD_SLEEP_FITNESS_EVIDENCE, fiberCard, measurementPrompts, recordAlcoholCards, recordFitnessCards, recordLipidDietCard, recordLowSaltCard, recordPotassiumCards, recordProteinCards, recordSleepCards,
+  RECORD_ALCOHOL_EVIDENCE, RECORD_SHORTER_REASONS, RECORD_SLEEP_FITNESS_EVIDENCE, fiberCard, recordAlcoholCards, recordFitnessCards, recordLipidDietCard, recordLowSaltCard, recordMeasurementPrompts, recordPotassiumCards, recordProteinCards, recordSleepCards,
 } from './suggestions-lifestyle-always';
 import { buildSupplementSuggestions } from './suggestions-supplements';
 import type { HealthResults, Suggestion } from './types';
@@ -71,7 +71,7 @@ export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverr
   const measures = planMeasures(inputs, now);
   // A known age under 18 gets the one adults-only card, as in the full plan (US-07 AC6).
   const cards: Suggestion[] = measures.knownMinor ? [adultsOnlyCard()] : [
-    ...measurementPrompts({ inputs, results: measures }, true),
+    ...recordMeasurementPrompts({ inputs, results: measures }),
     ...recordProteinCards({ inputs, results: measures, us }),
     // Main's order around fiber: low salt, fiber, potassium, the lipid diet, then alcohol; low salt and the lipid diet
     // for every adult here, with no trigger (Brad 2026-12-09); potassium under main's own eGFR gate (Brad 2026-12-10).
