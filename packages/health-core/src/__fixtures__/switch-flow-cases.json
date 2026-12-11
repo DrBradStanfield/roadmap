@@ -1,0 +1,2225 @@
+{
+  "reference": "packages/health-core/src/switch-flow.ts transition",
+  "states": {
+    "idle": {
+      "kind": "idle",
+      "run": 1,
+      "error": null
+    },
+    "failed": {
+      "kind": "idle",
+      "run": 1,
+      "error": "Dropbox could not be reached."
+    },
+    "toDrive": {
+      "kind": "switching",
+      "run": 2,
+      "to": "google-drive",
+      "step": "list"
+    },
+    "toGithub": {
+      "kind": "switching",
+      "run": 2,
+      "to": "github",
+      "step": "github"
+    },
+    "toSelfHost": {
+      "kind": "switching",
+      "run": 2,
+      "to": "self-host",
+      "step": "self-host"
+    },
+    "loggingOff": {
+      "kind": "loggingOff",
+      "run": 2
+    },
+    "navigating": {
+      "kind": "navigating",
+      "run": 2,
+      "step": "list"
+    },
+    "navigatingLogOff": {
+      "kind": "navigating",
+      "run": 2,
+      "step": "log-off"
+    },
+    "reconnecting": {
+      "kind": "reconnecting",
+      "run": 2
+    },
+    "reconnected": {
+      "kind": "reconnected",
+      "run": 2
+    }
+  },
+  "events": {
+    "start": {
+      "type": "start",
+      "to": "github",
+      "step": "github"
+    },
+    "forget": {
+      "type": "start",
+      "to": "local",
+      "step": "list"
+    },
+    "logOff": {
+      "type": "logOff"
+    },
+    "reconnect": {
+      "type": "reconnect"
+    },
+    "navigating": {
+      "type": "navigating",
+      "run": 2
+    },
+    "navigatingOld": {
+      "type": "navigating",
+      "run": 1
+    },
+    "settled": {
+      "type": "settled",
+      "run": 2
+    },
+    "settledOld": {
+      "type": "settled",
+      "run": 1
+    },
+    "failed": {
+      "type": "failed",
+      "run": 2,
+      "message": "GitHub rejected the token."
+    },
+    "failedOld": {
+      "type": "failed",
+      "run": 1,
+      "message": "GitHub rejected the token."
+    },
+    "cancel": {
+      "type": "cancel",
+      "run": 2
+    },
+    "cancelOld": {
+      "type": "cancel",
+      "run": 1
+    },
+    "saved": {
+      "type": "saved",
+      "run": 2
+    },
+    "savedOld": {
+      "type": "saved",
+      "run": 1
+    },
+    "clearError": {
+      "type": "clearError"
+    },
+    "restored": {
+      "type": "restored"
+    },
+    "reopened": {
+      "type": "reopened"
+    },
+    "stayed": {
+      "type": "stayed",
+      "run": 2
+    },
+    "stayedOld": {
+      "type": "stayed",
+      "run": 1
+    }
+  },
+  "cases": [
+    {
+      "state": "idle",
+      "event": "start",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": true,
+      "step": "github"
+    },
+    {
+      "state": "idle",
+      "event": "forget",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "local",
+        "step": "list"
+      },
+      "run": true,
+      "step": "list"
+    },
+    {
+      "state": "idle",
+      "event": "logOff",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": true,
+      "step": "log-off"
+    },
+    {
+      "state": "idle",
+      "event": "reconnect",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": true,
+      "step": "list"
+    },
+    {
+      "state": "idle",
+      "event": "navigating",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "navigatingOld",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "settled",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "settledOld",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "failed",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "failedOld",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "cancel",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "cancelOld",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "saved",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "savedOld",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "clearError",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "restored",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "reopened",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "stayed",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "idle",
+      "event": "stayedOld",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "start",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": true,
+      "step": "github"
+    },
+    {
+      "state": "failed",
+      "event": "forget",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "local",
+        "step": "list"
+      },
+      "run": true,
+      "step": "list"
+    },
+    {
+      "state": "failed",
+      "event": "logOff",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": true,
+      "step": "log-off"
+    },
+    {
+      "state": "failed",
+      "event": "reconnect",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": true,
+      "step": "list"
+    },
+    {
+      "state": "failed",
+      "event": "navigating",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "navigatingOld",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "settled",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "settledOld",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "failed",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "failedOld",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "cancel",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "cancelOld",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "saved",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "savedOld",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "clearError",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "restored",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "reopened",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "stayed",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "failed",
+      "event": "stayedOld",
+      "next": {
+        "kind": "idle",
+        "run": 1,
+        "error": "Dropbox could not be reached."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "toDrive",
+      "event": "start",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "forget",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "logOff",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "reconnect",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "navigating",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "navigatingOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "settled",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "settledOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "failed",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": "GitHub rejected the token."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "toDrive",
+      "event": "failedOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "cancel",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "cancelOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "saved",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "savedOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "clearError",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "restored",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "reopened",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "stayed",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toDrive",
+      "event": "stayedOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "google-drive",
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "toGithub",
+      "event": "start",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "forget",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "logOff",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "reconnect",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "navigating",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "navigatingOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "settled",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "settledOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "failed",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": "GitHub rejected the token."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "toGithub",
+      "event": "failedOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "cancel",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "cancelOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "saved",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "savedOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "clearError",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "restored",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "reopened",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "stayed",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toGithub",
+      "event": "stayedOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "github",
+        "step": "github"
+      },
+      "run": false,
+      "step": "github"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "start",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "forget",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "logOff",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "reconnect",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "navigating",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "navigatingOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "settled",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "settledOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "failed",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": "GitHub rejected the token."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "toSelfHost",
+      "event": "failedOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "cancel",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "cancelOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "saved",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "savedOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "clearError",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "restored",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "reopened",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "stayed",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "toSelfHost",
+      "event": "stayedOld",
+      "next": {
+        "kind": "switching",
+        "run": 2,
+        "to": "self-host",
+        "step": "self-host"
+      },
+      "run": false,
+      "step": "self-host"
+    },
+    {
+      "state": "loggingOff",
+      "event": "start",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "forget",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "logOff",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "reconnect",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "navigating",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "navigatingOld",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "settled",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "settledOld",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "failed",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": "GitHub rejected the token."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "loggingOff",
+      "event": "failedOld",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "cancel",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "cancelOld",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "saved",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "savedOld",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "clearError",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "restored",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "reopened",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "stayed",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "loggingOff",
+      "event": "stayedOld",
+      "next": {
+        "kind": "loggingOff",
+        "run": 2
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigating",
+      "event": "start",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "forget",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "logOff",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "reconnect",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "navigating",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "navigatingOld",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "settled",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "settledOld",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "failed",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": "GitHub rejected the token."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "navigating",
+      "event": "failedOld",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "cancel",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "cancelOld",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "saved",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "savedOld",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "clearError",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigating",
+      "event": "restored",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "navigating",
+      "event": "reopened",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "navigating",
+      "event": "stayed",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "navigating",
+      "event": "stayedOld",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "start",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "forget",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "logOff",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "reconnect",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "navigating",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "navigatingOld",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "settled",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "settledOld",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "failed",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": "GitHub rejected the token."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "failedOld",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "cancel",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "cancelOld",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "saved",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "savedOld",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "clearError",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "restored",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "reopened",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "stayed",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "navigatingLogOff",
+      "event": "stayedOld",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "log-off"
+      },
+      "run": false,
+      "step": "log-off"
+    },
+    {
+      "state": "reconnecting",
+      "event": "start",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "forget",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "logOff",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "reconnect",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "navigating",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "navigatingOld",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "settled",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "settledOld",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "failed",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": "GitHub rejected the token."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "reconnecting",
+      "event": "failedOld",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "cancel",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": null
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "reconnecting",
+      "event": "cancelOld",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "saved",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "savedOld",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "clearError",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "restored",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "reopened",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "stayed",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnecting",
+      "event": "stayedOld",
+      "next": {
+        "kind": "reconnecting",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "start",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "forget",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "logOff",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "reconnect",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "navigating",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "navigatingOld",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "settled",
+      "next": {
+        "kind": "navigating",
+        "run": 2,
+        "step": "list"
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "settledOld",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "failed",
+      "next": {
+        "kind": "idle",
+        "run": 2,
+        "error": "GitHub rejected the token."
+      },
+      "run": false,
+      "step": null
+    },
+    {
+      "state": "reconnected",
+      "event": "failedOld",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "cancel",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "cancelOld",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "saved",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "savedOld",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "clearError",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "restored",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "reopened",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "stayed",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    },
+    {
+      "state": "reconnected",
+      "event": "stayedOld",
+      "next": {
+        "kind": "reconnected",
+        "run": 2
+      },
+      "run": false,
+      "step": "list"
+    }
+  ]
+}

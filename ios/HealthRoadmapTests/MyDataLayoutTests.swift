@@ -247,7 +247,7 @@ final class MyDataLayoutTests: XCTestCase {
         XCTAssertEqual(decoded.bloodTests.first { $0.metric == "hba1c" }?.target, "Normal <39")
         XCTAssertEqual(ldl.latest?.value, "6.4")
         XCTAssertEqual(MyDataView.valueRow(ldl, tint: .blue).spokenLabel("6.4", previous: "2.9"), "6.4, previous 2.9")
-        XCTAssertEqual(ValueRow.spoken("81", grade: nil, previous: "74"), "81, previous 74")
+        XCTAssertEqual(ValueRow.spoken("81", previous: "74"), "81, previous 74")
     }
 
 

@@ -5,7 +5,7 @@
 // Clarity records class, style and attribute values as they are, and the
 // length of masked text (US-74 AC5): nothing here varies with the stage or the
 // value, and every result text is padded to one length (US-75 AC7).
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { BP_TIER_SHORT, type BpTier } from '@roadmap/health-core/bp-tier';
 import { localDay } from '@roadmap/health-core/merge';
 import { typedText } from '@roadmap/health-core/typed-number';
@@ -13,7 +13,8 @@ import { formatShortDate } from '../lib/constants';
 import { trackProductEvent } from '../lib/server-api';
 import { useBpPair } from '../lib/useBpPair';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
-import { NO_SAVES, averageOf, bpPageView, readReading, recordPair, resultFor, rowsOn, savePair, transition, type Ids, type Result, type SaveOutcome, type Saves, type Typed } from './blood-pressure';
+import { averageOf, bpPageView, expectedOn, readReading, recordPair, resultFor, rowsOn, savePair, savesFrom, stale, transition, type Ids, type Result, type SaveOutcome, type Saves, type Typed } from './blood-pressure';
+import { counts, entryFrom, transition as entryTransition } from './bp-entry';
 import { safeHref } from './body-measures';
 import { FollowErase, useTreeErase } from './FollowErase';
 import { NEXT_STEP_DEFAULT, type WidgetProps } from './WaistToHeight';
@@ -29,7 +30,6 @@ export const spelledOut = (text: string | undefined) => text?.replace(/^Your BP 
 /** The pill's colour by tier (Brad 2026-11-18): green Normal, amber Elevated and Stage 1, red Stage 2 and crisis. */
 const TONE: Record<BpTier, keyof typeof PILL> = { normal: 'green', elevated: 'amber', stage1: 'amber', stage2: 'red', crisis: 'red' };
 
-const EMPTY: Typed = { sys: '', dia: '' };
 const NONE: Ids = { sys: null, dia: null };
 const LABEL = { sys: 'Systolic', dia: 'Diastolic' } as const; // Brad 2026-11-19
 
@@ -118,23 +118,20 @@ function BloodPressureForm({ nextUrl, nextLabel, navigate = (href) => window.loc
   // The record's latest pair, shown until the person types (AC3): never averaged in, never saved. Shown as its
   // boxes hold it, a whole mmHg, so a stored 120.5 opens as "121" (US-02 AC20).
   const [start] = useState(recordPair);
-  const [prefilled, setPrefilled] = useState(!!start);
-  // The day each reading was last typed on (null: not typed).
-  const [typedOn, setTypedOn] = useState<[string | null, string | null]>([null, null]);
-  const [readings, setReadings] = useState<[Typed, Typed]>(() => [start ? { sys: typedText('systolic_bp', start.pair.sys), dia: typedText('diastolic_bp', start.pair.dia) } : EMPTY, EMPTY]);
+  // Prefilled or typed, with the day each reading was typed on: one named state (bp-entry).
+  const [entry, sendEntry] = useReducer(entryTransition, null, () => entryFrom(start && { sys: typedText('systolic_bp', start.pair.sys), dia: typedText('diastolic_bp', start.pair.dia) }));
+  const { readings } = entry;
   const sysRefs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)] as const;
   const form = useRef<HTMLFormElement>(null);
-  // Saves (AC5), bound to what was asked: a save carries its edit's number, day and pair (Saves). `shown`: the day's rows this page may replace, the rows it showed or wrote itself,
-  // as of an edit; after a drop, a newer edit takes the record's rows as they are then (the person typed again
-  // after the change, as US-74 AC4).
-  const saves = useRef<Saves>(NO_SAVES);
-  const shown = useRef({ day: localDay(new Date()), ids: start?.day === localDay(new Date()) ? start.ids : NONE, asOf: 0 });
+  // Saves (AC5), bound to what was asked: a save carries its edit's number, day and pair, and the state the rows
+  // the next save expects (Saves). Held in a ref: the saves run outside renders and draw nothing.
+  const saves = useRef<Saves>(savesFrom({ day: localDay(new Date()), ids: start?.day === localDay(new Date()) ? start.ids : NONE, asOf: 0 }));
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   // Only readings typed today count, and the record's while it shows: one typed before midnight is never
   // averaged into a new day's result or save (Codex 1876b R5); a save already asked keeps its own day.
   const today = localDay(new Date());
-  const read = useMemo(() => readings.map((typed, i) => (prefilled || typedOn[i] === today ? readReading(typed) : { kind: 'blank' as const })), [readings, typedOn, prefilled, today]);
+  const read = useMemo(() => readings.map((typed, i) => (counts(entry, i as 0 | 1, today) ? readReading(typed) : { kind: 'blank' as const })), [entry, today]);
   const pairs = read.flatMap((r) => (r.kind === 'pair' ? [r.pair] : []));
   // Worked out once per set of readings, not per keystroke: the plan engine reads the whole record.
   const key = pairs.map((p) => `${p.sys}/${p.dia}`).join(' ');
@@ -150,15 +147,12 @@ function BloodPressureForm({ nextUrl, nextLabel, navigate = (href) => window.loc
     // The queued write lands under the tree's erase or not at all (US-16 AC2a, US-75 AC8).
     const seq = s.edits, pair = averageOf(pairs), day = localDay(new Date());
     const run = async (): Promise<boolean> => {
-      const dropped = saves.current.dropped;
-      if (seq <= dropped) return false;
-      if (dropped > shown.current.asOf) shown.current = { day, ids: rowsOn(day), asOf: seq };
-      const expected = shown.current.day === day ? shown.current.ids : NONE;
-      const out = await savePair(pair, day, expected, erase).catch((): SaveOutcome => ({ kind: 'failed' }));
+      if (seq <= saves.current.dropped) return false;
+      if (stale(saves.current)) saves.current = transition(saves.current, { type: 'reread', seq, day, ids: rowsOn(day) });
+      const out = await savePair(pair, day, expectedOn(saves.current, day), erase).catch((): SaveOutcome => ({ kind: 'failed' }));
       if (out.kind === 'changed') { saves.current = transition(saves.current, { type: 'dropped', seq }); return false; }
-      if (out.kind === 'failed') { if (out.ids) shown.current = { day, ids: out.ids, asOf: seq }; return false; }
-      shown.current = { day, ids: out.ids, asOf: seq };
-      saves.current = transition(saves.current, { type: 'kept', seq });
+      if (out.kind === 'failed') { if (out.ids) saves.current = transition(saves.current, { type: 'failed', seq, day, ids: out.ids }); return false; }
+      saves.current = transition(saves.current, { type: 'kept', seq, day, ids: out.ids });
       if (!bpPageView.savedCounted) { bpPageView.savedCounted = true; trackProductEvent('bp_widget_saved'); }
       return true;
     };
@@ -180,16 +174,9 @@ function BloodPressureForm({ nextUrl, nextLabel, navigate = (href) => window.loc
     // The load reserve for a returning visitor (the block's inline script) has done its job once they type:
     // from then on the card fits what it holds (Brad 2026-11-19).
     form.current?.closest('.hr-widget')?.classList.remove('hr-widget--saved');
-    const day = localDay(new Date());
-    setTypedOn((prev) => (prefilled ? (i === 0 ? [day, null] : [null, day]) : i === 0 ? [day, prev[1]] : [prev[0], day]));
-    setReadings((prev) => {
-      if (!prefilled) return i === 0 ? [typed, prev[1]] : [prev[0], typed];
-      if (i === 1) return [EMPTY, typed];
-      return [{ sys: typed.sys !== prev[0].sys ? typed.sys : '', dia: typed.dia !== prev[0].dia ? typed.dia : '' }, prev[1]];
-    });
-    setPrefilled(false);
+    sendEntry({ type: 'typed', index: i, typed, day: localDay(new Date()) });
   };
-  const note = prefilled && start && start.day !== localDay(new Date()) ? `from ${formatShortDate(start.day)}` : null;
+  const note = entry.phase === 'prefilled' && start && start.day !== localDay(new Date()) ? `from ${formatShortDate(start.day)}` : null;
   const href = safeHref(nextUrl);
 
   return (

@@ -385,6 +385,27 @@ final class OnboardingStepsTests: XCTestCase {
                        "only what the record holds: an erase since leaves nothing skipped")
     }
 
+    /// US-54 AC9: the year a weight stays fresh is a Gregorian year whatever calendar the phone is set to, so every
+    /// client uses one cutoff. An Islamic year is about eleven days shorter, so a weight a Gregorian year old would
+    /// read as stale under it. The phone's calendar still gives the time zone the day is read in.
+    func testTheWeightYearIsGregorianInAnyCalendar_US54_AC9() {
+        let now = Date(timeIntervalSince1970: 1_792_972_800) // 2026-10-26, midnight UTC
+        for identifier: Calendar.Identifier in [.islamicUmmAlQura, .hebrew, .persian, .buddhist, .japanese] {
+            var phone = Calendar(identifier: identifier)
+            phone.timeZone = .gmt
+            XCTAssertTrue(OnboardingSteps.fresh("2025-10-26", now: now, calendar: phone), "\(identifier): a Gregorian year to the day is fresh")
+            XCTAssertFalse(OnboardingSteps.fresh("2025-10-25", now: now, calendar: phone), "\(identifier): a day more is stale")
+            let held = profile(sex: "female", year: 1985, month: 3, height: "170")
+            XCTAssertEqual(OnboardingSteps.start(held, healthAsked: true, skip: [.sex], weightDay: "2025-10-26", now: now, calendar: phone), .review, "\(identifier)")
+        }
+        // The calendar's zone still picks the day: at 1 pm UTC on 25 October 2026 it is already the 26th in Auckland.
+        var auckland = Calendar(identifier: .islamicUmmAlQura)
+        auckland.timeZone = TimeZone(identifier: "Pacific/Auckland")!
+        let lateOn25th = Date(timeIntervalSince1970: 1_792_972_800 - 11 * 3600) // 2026-10-25 13:00 UTC, 02:00 on the 26th in Auckland
+        XCTAssertFalse(OnboardingSteps.fresh("2025-10-25", now: lateOn25th, calendar: auckland), "the year counts from the local day")
+        XCTAssertTrue(OnboardingSteps.fresh("2025-10-26", now: lateOn25th, calendar: auckland))
+    }
+
     /// AC3b, adversary R1 and Codex R2: once the stale weight is confirmed (today's row), it is
     /// supplied, so Back from the summary skips it and an untouched Continue writes nothing.
     func testBackToAConfirmedStaleWeightDoesNotLoop_AC3b() {

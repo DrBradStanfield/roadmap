@@ -117,6 +117,23 @@ describe('US-12: resolveUnit — numeric-range fallback (unrecognized unit strin
   });
 });
 
+// US-05 AC2b: "The lab import's unit guess (`resolveUnit`) reads the same range": the US range the
+// record holds (LDL 0-498 mg/dL, creatinine 0.12-29.97 mg/dL, HbA1c 3-19.9 %), not the hand-written
+// table (500, 0.1, 20). Each number below sits between the two, so the table would guess differently.
+describe('US-05 AC2b: resolveUnit guesses against the US range the record holds', () => {
+  it('LDL 499 with no unit fits neither scale, so it is not read as mg/dL', () => {
+    expect(resolveUnit('ldl', '', 499)).toEqual({ valueSI: 499, system: 'si', confident: false });
+  });
+
+  it('creatinine 0.11 with no unit fits neither scale, so it is not read as mg/dL', () => {
+    expect(resolveUnit('creatinine', '', 0.11)).toEqual({ valueSI: 0.11, system: 'si', confident: false });
+  });
+
+  it('HbA1c 19.95 with no unit fits only mmol/mol, so it is not marked as fitting both', () => {
+    expect(resolveUnit('hba1c', '', 19.95).fitsBoth).toBeUndefined();
+  });
+});
+
 describe('US-12: toUnifiedResult', () => {
   it('builds lab values + additionalValues for classification lab_report', () => {
     const parsed = parseUnifiedResult({

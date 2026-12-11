@@ -65,22 +65,34 @@ final class TextSizeLayoutTests: XCTestCase {
     /// most lines one text took. `weight`, when set, overrides the system's Bold Text.
     @available(iOS 18.0, *)
     private func drawnTexts(in view: some View, at category: UIContentSizeCategory, screen: CGSize, weight: UILegibilityWeight? = nil) throws -> TruncationProbe.Log {
+        try drawnTexts([(view, category, screen)], weight: weight)[0]
+    }
+
+    /// `drawnTexts` for each case, every case in its own window, all settling together: one wait
+    /// for them all, each window as it would be alone.
+    @available(iOS 18.0, *)
+    private func drawnTexts<V: View>(_ cases: [(view: V, category: UIContentSizeCategory, screen: CGSize)], weight: UILegibilityWeight? = nil) throws -> [TruncationProbe.Log] {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: screen)
-        window.traitOverrides.preferredContentSizeCategory = category
-        if let weight { window.traitOverrides.legibilityWeight = weight }
-        let probe = TruncationProbe()
-        window.rootViewController = UIHostingController(rootView: view.textRenderer(probe))
-        window.makeKeyAndVisible()
-        defer { window.isHidden = true }
+        let shown = cases.map { view, category, screen in
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(origin: .zero, size: screen)
+            window.traitOverrides.preferredContentSizeCategory = category
+            if let weight { window.traitOverrides.legibilityWeight = weight }
+            let probe = TruncationProbe()
+            window.rootViewController = UIHostingController(rootView: view.textRenderer(probe))
+            window.makeKeyAndVisible()
+            return (window, probe)
+        }
+        defer { for (window, _) in shown { window.isHidden = true } }
         // Long enough for `.task` to reveal a scene's rows and their springs to settle.
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 3))
         // Then count the settled page only: dark mode redraws every text where it lies.
-        probe.log.reset()
-        window.traitOverrides.userInterfaceStyle = .dark
+        for (window, probe) in shown {
+            probe.log.reset()
+            window.traitOverrides.userInterfaceStyle = .dark
+        }
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
-        return probe.log
+        return shown.map(\.1.log)
     }
 
     /// US-67 AC3: the chat's edit banners cut no words short at the largest accessibility size
@@ -137,13 +149,12 @@ final class TextSizeLayoutTests: XCTestCase {
     func testTheAppleHealthPageNeverCutsItsWords_US54_AC8b() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let page = NavigationStack { OnboardingView.healthPage(connecting: false, allow: {}) }
-        for screen in screens {
-            for category in sizes {
-                let texts = try drawnTexts(in: page, at: category, screen: screen.size)
-                // A guard that the page drew: five texts at the largest sizes since "Not now" went (2026-11-09).
-                XCTAssertGreaterThanOrEqual(texts.drawn, 5, "\(screen.name) \(category.rawValue): the page drew its words")
-                XCTAssertEqual(texts.cut, 0, "\(screen.name) \(category.rawValue): no words end in …")
-            }
+        let cases = screens.flatMap { screen in sizes.map { (screen, $0) } }
+        let drawn = try drawnTexts(cases.map { (page, $0.1, $0.0.size) })
+        for ((screen, category), texts) in zip(cases, drawn) {
+            // A guard that the page drew: five texts at the largest sizes since "Not now" went (2026-11-09).
+            XCTAssertGreaterThanOrEqual(texts.drawn, 5, "\(screen.name) \(category.rawValue): the page drew its words")
+            XCTAssertEqual(texts.cut, 0, "\(screen.name) \(category.rawValue): no words end in …")
         }
     }
 
@@ -197,21 +208,20 @@ final class TextSizeLayoutTests: XCTestCase {
     /// scroll above the buttons. Either way nothing is cut and Get started stays on screen.
     func testTheWelcomeScreenShowsTheStoryOnlyWhereItFits_US54_AC8b() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
-        for screen in screens {
+        let cases = screens.flatMap { screen in sizes.map { (screen, $0) } }
+        let drawn = try drawnTexts(cases.map { (WelcomeView(sync: nil, start: {}), $0.1, $0.0.size) })
+        for ((screen, category), texts) in zip(cases, drawn) {
             let card = screen.size.width - 56 // WelcomeView's margins
             let room = CGSize(width: screen.size.width, height: screen.size.height - screen.insets)
-            for category in sizes {
-                let welcome = WelcomeView(sync: nil, start: {})
-                let texts = try drawnTexts(in: welcome, at: category, screen: screen.size)
-                XCTAssertEqual(texts.cut, 0, "\(screen.name) \(category.rawValue): no words end in …")
-                // The words are one text of five lines or more; the story's texts take at most three.
-                let words = texts.lines > 4
-                let needs = try measure(WelcomeStory.needs, at: category)
-                let fits = needs.width <= card && needs.height <= WelcomeStory.height
-                XCTAssertEqual(words, !fits, "\(screen.name) \(category.rawValue): the story shows only where its \(needs) fits \(card) x 236")
-                XCTAssertLessThanOrEqual(try taken(by: welcome, in: room, at: category).height, room.height + 0.5,
-                                         "\(screen.name) \(category.rawValue): Get started in view")
-            }
+            let welcome = WelcomeView(sync: nil, start: {})
+            XCTAssertEqual(texts.cut, 0, "\(screen.name) \(category.rawValue): no words end in …")
+            // The words are one text of five lines or more; the story's texts take at most three.
+            let words = texts.lines > 4
+            let needs = try measure(WelcomeStory.needs, at: category)
+            let fits = needs.width <= card && needs.height <= WelcomeStory.height
+            XCTAssertEqual(words, !fits, "\(screen.name) \(category.rawValue): the story shows only where its \(needs) fits \(card) x 236")
+            XCTAssertLessThanOrEqual(try taken(by: welcome, in: room, at: category).height, room.height + 0.5,
+                                     "\(screen.name) \(category.rawValue): Get started in view")
         }
     }
 
@@ -232,8 +242,7 @@ final class TextSizeLayoutTests: XCTestCase {
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
         let page = MyHealthHost.view(store: store, engine: engine)
         let words = { (text: String) in text.split(separator: " ").map(String.init) }
-        for screen in screens {
-            let texts = try drawnTexts(in: page, at: largest, screen: screen.size)
+        for (screen, texts) in zip(screens, try drawnTexts(screens.map { (page, largest, $0.size) })) {
             XCTAssertGreaterThanOrEqual(texts.drawn, 4, "\(screen.name): the page drew its words (a text that may shrink draws outside the probe, so the pills are measured below)")
             // Only the 17e: on an SE one text further down the page (not the title, a pill or a
             // heading, which the widths below pin) ends in "…" at this size; open, 2026-11-05.
@@ -357,8 +366,8 @@ final class TextSizeLayoutTests: XCTestCase {
             List { ValueRow(label: label, value: "4.2", unit: "ng/mL", day: "2026-07-14", previous: "3.9", trend: [1, 2, 3], tint: .red) }
                 .listStyle(.insetGrouped)
         }
-        for label in ["Thyroglobulin", "Testosterone"] {
-            let texts = try drawnTexts(in: row(label), at: .extraExtraExtraLarge, screen: se, weight: .bold)
+        let labels = ["Thyroglobulin", "Testosterone"]
+        for (label, texts) in zip(labels, try drawnTexts(labels.map { (row($0), .extraExtraExtraLarge, se) }, weight: .bold)) {
             XCTAssertEqual(texts.cut, 0, "\(label): no words end in …")
             XCTAssertEqual(texts.lines, 1, "bold \(label) keeps its line")
         }
@@ -375,13 +384,15 @@ final class TextSizeLayoutTests: XCTestCase {
     func testAWordThatOnlyJustFitsKeepsItsTrendAndItsLine_US62_AC8a() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let se = screens[0].size
-        for target in [nil, "Normal <35"] {
-            let list = List { ValueRow(label: "Thyroglobulin", value: "4.2", unit: "ng/mL", day: "2026-07-14", target: target, previous: "3.9", trend: [1, 2, 3], tint: .red) }
+        let targets = [nil, "Normal <35"]
+        let list = { (target: String?) in
+            List { ValueRow(label: "Thyroglobulin", value: "4.2", unit: "ng/mL", day: "2026-07-14", target: target, previous: "3.9", trend: [1, 2, 3], tint: .red) }
                 .listStyle(.insetGrouped)
-            let texts = try drawnTexts(in: list, at: .extraExtraExtraLarge, screen: se, weight: .regular)
+        }
+        for (target, texts) in zip(targets, try drawnTexts(targets.map { (list($0), .extraExtraExtraLarge, se) }, weight: .regular)) {
             XCTAssertEqual(texts.cut, 0, "no words end in …")
             XCTAssertEqual(texts.lines, 1, "Thyroglobulin keeps its line (target \(target ?? "none"))")
-            XCTAssertNotNil(try inkAndRed(list.frame(width: se.width, height: 240), at: .extraExtraExtraLarge, weight: .regular).red, "and its trend")
+            XCTAssertNotNil(try inkAndRed(list(target).frame(width: se.width, height: 240), at: .extraExtraExtraLarge, weight: .regular).red, "and its trend")
         }
     }
 
@@ -428,18 +439,23 @@ final class TextSizeLayoutTests: XCTestCase {
         return (try RecordStore(folder: folder, engine: engine, deviceId: "test"), engine)
     }
 
-    /// `view` in a window of `size`, settled: `.task` has built the page and its springs have stopped.
-    private func settled(_ view: some View, size: CGSize, regular: Bool, style: UIUserInterfaceStyle, at category: UIContentSizeCategory) throws -> UIWindow {
+    /// Each `view` in its own window of `size`, settled: `.task` has built the page and its springs have
+    /// stopped. The windows settle together, one wait for them all, each as it would alone.
+    /// The caller hides them.
+    private func settled<V: View>(_ cases: [(view: V, size: CGSize, regular: Bool, style: UIUserInterfaceStyle, category: UIContentSizeCategory)]) throws -> [UIWindow] {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
-        window.overrideUserInterfaceStyle = style
-        window.traitOverrides.preferredContentSizeCategory = category
-        if regular { window.traitOverrides.horizontalSizeClass = .regular }
-        window.rootViewController = UIHostingController(rootView: view)
-        window.makeKeyAndVisible()
+        let windows = cases.map { view, size, regular, style, category in
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(origin: .zero, size: size)
+            window.overrideUserInterfaceStyle = style
+            window.traitOverrides.preferredContentSizeCategory = category
+            if regular { window.traitOverrides.horizontalSizeClass = .regular }
+            window.rootViewController = UIHostingController(rootView: view)
+            window.makeKeyAndVisible()
+            return window
+        }
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 3))
-        return window
+        return windows
     }
 
     /// The window as drawn, one byte a channel: `rgb(x, y)` in pixels, `scale` pixels a point.
@@ -469,52 +485,50 @@ final class TextSizeLayoutTests: XCTestCase {
     /// room over it (from the pills) and under it (to the next heading) stays as main drew it.
     func testTheNeedsAttentionBannersFourCornersMatch_US73() throws {
         let (store, engine) = try urgentStore()
-        for look in looks {
-            for style in styles {
-                for category in [UIContentSizeCategory.large, largest] {
-                    let name = "\(look.name) \(style == .dark ? "dark" : "light") \(category.rawValue)"
-                    // The screen's width, tall enough to hold the whole banner at the largest size.
-                    let room = CGSize(width: look.size.width, height: 1400)
-                    let window = try settled(MyHealthHost.view(store: store, engine: engine), size: room, regular: look.regular, style: style, at: category)
-                    defer { window.isHidden = true }
-                    let drawn = try Drawn(window)
-                    // The banner: the first run of rows whose red spans over half the width.
-                    func reds(_ y: Int) -> ClosedRange<Int>? {
-                        let xs = (0..<drawn.width).filter { let p = drawn.rgb($0, y); return p.r - max(p.g, p.b) > 80 }
-                        guard let first = xs.first, let last = xs.last, last - first > drawn.width / 2 else { return nil }
-                        return first...last
-                    }
-                    guard let top = (0..<drawn.height).first(where: { reds($0) != nil }) else { XCTFail("\(name): the banner is drawn"); continue }
-                    let bottom = (top..<drawn.height).first { reds($0) == nil }.map { $0 - 1 } ?? drawn.height - 1
-                    XCTAssertGreaterThan(CGFloat(bottom - top) / drawn.scale, 30, "\(name): the banner's height")
-                    let inset = Int(2 * drawn.scale)
-                    let (upper, lower, middle) = try (XCTUnwrap(reds(top + inset)), XCTUnwrap(reds(bottom - inset)), XCTUnwrap(reds((top + bottom) / 2)))
-                    let curve = { (row: ClosedRange<Int>) in CGFloat(row.lowerBound - middle.lowerBound) / drawn.scale }
-                    XCTAssertGreaterThan(curve(upper), 1, "\(name): the corners are rounded")
-                    XCTAssertEqual(curve(upper), curve(lower), accuracy: 1, "\(name): the top and bottom left corners match")
-                    XCTAssertEqual(CGFloat(middle.upperBound - upper.upperBound) / drawn.scale,
-                                   CGFloat(middle.upperBound - lower.upperBound) / drawn.scale, accuracy: 1, "\(name): the right corners match")
-                    // The room over it (from the pills) and under it (to Weight & diabetes): the
-                    // first row drawn past the page's background, its colour at the window's left edge.
-                    func drawnRow(_ ys: some Sequence<Int>) -> Int? {
-                        ys.first { y in
-                            let bg = drawn.rgb(1, y)
-                            return (drawn.width / 20..<drawn.width * 19 / 20).contains { let p = drawn.rgb($0, y); return abs(p.r - bg.r) + abs(p.g - bg.g) + abs(p.b - bg.b) > 24 }
-                        }
-                    }
-                    let pills = try XCTUnwrap(drawnRow(stride(from: top - 1, through: 0, by: -1)), "\(name): the pills over it")
-                    let heading = try XCTUnwrap(drawnRow(bottom + 1..<drawn.height), "\(name): the heading under it")
-                    let (over, under) = (CGFloat(top - pills - 1) / drawn.scale, CGFloat(heading - bottom - 1) / drawn.scale)
-                    // As main drew them before the fix (Brad: the room between the pills, the banner and
-                    // the heading is right), measured here on 2026-11-13; measured again on 2026-12-10 for the
-                    // record build's filled pills (their fill reaches their frame, 3 pt lower than the bordered
-                    // capsule's) and its longer weight heading, which goes over Upload labs on an SE and wraps
-                    // in the plain label style at the largest size (US-77).
-                    let wide = look.regular, big = category == largest, se = look.name == "SE"
-                    XCTAssertEqual(over, big ? 8 : 13, accuracy: 1, "\(name): the room over the banner, as measured")
-                    XCTAssertEqual(under, big ? 40.67 : (wide ? 43.67 : se ? 37.67 : 38.67), accuracy: 1, "\(name): the room under it, as measured")
+        let cases = looks.flatMap { look in styles.flatMap { style in [UIContentSizeCategory.large, largest].map { (look, style, $0) } } }
+        // The screen's width, tall enough to hold the whole banner at the largest size.
+        let windows = try settled(cases.map { look, style, category in
+            (MyHealthHost.view(store: store, engine: engine), CGSize(width: look.size.width, height: 1400), look.regular, style, category)
+        })
+        defer { for window in windows { window.isHidden = true } }
+        for ((look, style, category), window) in zip(cases, windows) {
+            let name = "\(look.name) \(style == .dark ? "dark" : "light") \(category.rawValue)"
+            let drawn = try Drawn(window)
+            // The banner: the first run of rows whose red spans over half the width.
+            func reds(_ y: Int) -> ClosedRange<Int>? {
+                let xs = (0..<drawn.width).filter { let p = drawn.rgb($0, y); return p.r - max(p.g, p.b) > 80 }
+                guard let first = xs.first, let last = xs.last, last - first > drawn.width / 2 else { return nil }
+                return first...last
+            }
+            guard let top = (0..<drawn.height).first(where: { reds($0) != nil }) else { XCTFail("\(name): the banner is drawn"); continue }
+            let bottom = (top..<drawn.height).first { reds($0) == nil }.map { $0 - 1 } ?? drawn.height - 1
+            XCTAssertGreaterThan(CGFloat(bottom - top) / drawn.scale, 30, "\(name): the banner's height")
+            let inset = Int(2 * drawn.scale)
+            let (upper, lower, middle) = try (XCTUnwrap(reds(top + inset)), XCTUnwrap(reds(bottom - inset)), XCTUnwrap(reds((top + bottom) / 2)))
+            let curve = { (row: ClosedRange<Int>) in CGFloat(row.lowerBound - middle.lowerBound) / drawn.scale }
+            XCTAssertGreaterThan(curve(upper), 1, "\(name): the corners are rounded")
+            XCTAssertEqual(curve(upper), curve(lower), accuracy: 1, "\(name): the top and bottom left corners match")
+            XCTAssertEqual(CGFloat(middle.upperBound - upper.upperBound) / drawn.scale,
+                           CGFloat(middle.upperBound - lower.upperBound) / drawn.scale, accuracy: 1, "\(name): the right corners match")
+            // The room over it (from the pills) and under it (to Weight & diabetes): the
+            // first row drawn past the page's background, its colour at the window's left edge.
+            func drawnRow(_ ys: some Sequence<Int>) -> Int? {
+                ys.first { y in
+                    let bg = drawn.rgb(1, y)
+                    return (drawn.width / 20..<drawn.width * 19 / 20).contains { let p = drawn.rgb($0, y); return abs(p.r - bg.r) + abs(p.g - bg.g) + abs(p.b - bg.b) > 24 }
                 }
             }
+            let pills = try XCTUnwrap(drawnRow(stride(from: top - 1, through: 0, by: -1)), "\(name): the pills over it")
+            let heading = try XCTUnwrap(drawnRow(bottom + 1..<drawn.height), "\(name): the heading under it")
+            let (over, under) = (CGFloat(top - pills - 1) / drawn.scale, CGFloat(heading - bottom - 1) / drawn.scale)
+            // As main drew them before the fix (Brad: the room between the pills, the banner and
+            // the heading is right), measured here on 2026-11-13; measured again on 2026-12-10 for the
+            // record build's filled pills (their fill reaches their frame, 3 pt lower than the bordered
+            // capsule's) and its longer weight heading, which goes over Upload labs on an SE and wraps
+            // in the plain label style at the largest size (US-77).
+            let wide = look.regular, big = category == largest, se = look.name == "SE"
+            XCTAssertEqual(over, big ? 8 : 13, accuracy: 1, "\(name): the room over the banner, as measured")
+            XCTAssertEqual(under, big ? 40.67 : (wide ? 43.67 : se ? 37.67 : 38.67), accuracy: 1, "\(name): the room under it, as measured")
         }
     }
 
@@ -524,25 +538,26 @@ final class TextSizeLayoutTests: XCTestCase {
     /// column (the U's stem) is drawn down most of their height.
     func testUploadLabsIsDrawnWhole_US73() throws {
         let (store, engine) = try urgentStore()
-        for look in looks {
-            for category in [UIContentSizeCategory.large, largest] {
-                let name = "\(look.name) \(category.rawValue)"
-                let window = try settled(MyHealthHost.view(store: store, engine: engine), size: CGSize(width: look.size.width, height: 1400), regular: look.regular, style: .light, at: category)
-                defer { window.isHidden = true }
-                let drawn = try Drawn(window)
-                let isRed = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return p.r - max(p.g, p.b) > 80 }
-                let isGreen = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return p.g - p.r > 40 && p.g - p.b > 15 }
-                let greens = { (y: Int) in (0..<drawn.width).filter { isGreen($0, y) } }
-                // Below the banner (the last row with a wide run of red), the first green words are Upload labs.
-                let banner = try XCTUnwrap((0..<drawn.height).last { y in (0..<drawn.width).filter { isRed($0, y) }.count > drawn.width / 2 }, "\(name): the banner")
-                let top = try XCTUnwrap((banner + 1..<drawn.height).first { !greens($0).isEmpty }, "\(name): Upload labs is drawn")
-                let bottom = ((top..<drawn.height).first { greens($0).isEmpty } ?? drawn.height) - 1
-                let left = try XCTUnwrap((top...bottom).compactMap { greens($0).first }.min())
-                let stem = left...(left + Int(2 * drawn.scale))
-                let drawnDown = (top...bottom).filter { y in stem.contains { isGreen($0, y) } }.count
-                XCTAssertGreaterThan(CGFloat(bottom - top) / drawn.scale, 8, "\(name): the words' height")
-                XCTAssertGreaterThanOrEqual(Double(drawnDown), 0.6 * Double(bottom - top + 1), "\(name): the U's stem is drawn down \(drawnDown) of \(bottom - top + 1) rows")
-            }
+        let cases = looks.flatMap { look in [UIContentSizeCategory.large, largest].map { (look, $0) } }
+        let windows = try settled(cases.map { look, category in
+            (MyHealthHost.view(store: store, engine: engine), CGSize(width: look.size.width, height: 1400), look.regular, UIUserInterfaceStyle.light, category)
+        })
+        defer { for window in windows { window.isHidden = true } }
+        for ((look, category), window) in zip(cases, windows) {
+            let name = "\(look.name) \(category.rawValue)"
+            let drawn = try Drawn(window)
+            let isRed = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return p.r - max(p.g, p.b) > 80 }
+            let isGreen = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return p.g - p.r > 40 && p.g - p.b > 15 }
+            let greens = { (y: Int) in (0..<drawn.width).filter { isGreen($0, y) } }
+            // Below the banner (the last row with a wide run of red), the first green words are Upload labs.
+            let banner = try XCTUnwrap((0..<drawn.height).last { y in (0..<drawn.width).filter { isRed($0, y) }.count > drawn.width / 2 }, "\(name): the banner")
+            let top = try XCTUnwrap((banner + 1..<drawn.height).first { !greens($0).isEmpty }, "\(name): Upload labs is drawn")
+            let bottom = ((top..<drawn.height).first { greens($0).isEmpty } ?? drawn.height) - 1
+            let left = try XCTUnwrap((top...bottom).compactMap { greens($0).first }.min())
+            let stem = left...(left + Int(2 * drawn.scale))
+            let drawnDown = (top...bottom).filter { y in stem.contains { isGreen($0, y) } }.count
+            XCTAssertGreaterThan(CGFloat(bottom - top) / drawn.scale, 8, "\(name): the words' height")
+            XCTAssertGreaterThanOrEqual(Double(drawnDown), 0.6 * Double(bottom - top + 1), "\(name): the U's stem is drawn down \(drawnDown) of \(bottom - top + 1) rows")
         }
     }
 
@@ -556,37 +571,42 @@ final class TextSizeLayoutTests: XCTestCase {
             Text("Chat").tabItem { Label("Chat", systemImage: "bubble.left.and.text.bubble.right") }
         }
         func all(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap(all) }
-        for look in looks {
-            for style in styles {
-                for category in [UIContentSizeCategory.large, largest] {
-                    let name = "\(look.name) \(style == .dark ? "dark" : "light") \(category.rawValue)"
-                    let window = try settled(tabs, size: look.size, regular: look.regular, style: style, at: category)
-                    defer { window.isHidden = true }
-                    let list = try XCTUnwrap(all(window).compactMap { $0 as? UICollectionView }.max { $0.contentSize.height < $1.contentSize.height }, name)
-                    // The hard end, until it holds: rows drawn on the way down change the content's height.
-                    var end = -1.0
-                    for _ in 0..<30 where end != list.contentSize.height {
-                        end = list.contentSize.height
-                        list.setContentOffset(CGPoint(x: 0, y: end + list.adjustedContentInset.bottom - list.bounds.height), animated: false)
-                        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
-                    }
-                    XCTAssertEqual(end, list.contentSize.height, "\(name): the list reached its end")
-                    let tabBar = try XCTUnwrap(all(window).first { $0 is UITabBar }, "\(name): the tab bar")
-                    let bar = tabBar.convert(tabBar.bounds, to: window).minY
-                    // On an iPad the bar can sit at the top; then the page ends at the safe area.
-                    let floor = bar > window.bounds.midY ? bar : window.bounds.height - window.safeAreaInsets.bottom
-                    let drawn = try Drawn(window)
-                    let floorRow = Int(floor * drawn.scale) - 1
-                    // A row with words: some pixel well inside the margins far from the row's own background.
-                    let words = { (y: Int) in
-                        let bg = drawn.rgb(1, y)
-                        return (drawn.width / 10..<drawn.width * 9 / 10).contains { let p = drawn.rgb($0, y); return abs(p.r - bg.r) + abs(p.g - bg.g) + abs(p.b - bg.b) > 150 }
-                    }
-                    let last = try XCTUnwrap(stride(from: floorRow, to: floorRow - Int(300 * drawn.scale), by: -1).first(where: words), "\(name): words above the bar")
-                    let gap = CGFloat(floorRow - last) / drawn.scale
-                    XCTAssertGreaterThanOrEqual(gap, 12, "\(name): the footer clears the tab bar")
-                }
+        let cases = looks.flatMap { look in styles.flatMap { style in [UIContentSizeCategory.large, largest].map { (look, style, $0) } } }
+        let names = cases.map { look, style, category in "\(look.name) \(style == .dark ? "dark" : "light") \(category.rawValue)" }
+        let windows = try settled(cases.map { look, style, category in (tabs, look.size, look.regular, style, category) })
+        defer { for window in windows { window.isHidden = true } }
+        let lists = try zip(windows, names).map { window, name in
+            try XCTUnwrap(all(window).compactMap { $0 as? UICollectionView }.max { $0.contentSize.height < $1.contentSize.height }, name)
+        }
+        // The hard end, until it holds: rows drawn on the way down change the content's height.
+        // Each list steps alone; the lists still moving share each wait.
+        var ends = lists.map { _ in -1.0 }
+        for _ in 0..<30 {
+            let moving = lists.indices.filter { ends[$0] != lists[$0].contentSize.height }
+            if moving.isEmpty { break }
+            for index in moving {
+                let list = lists[index]
+                ends[index] = list.contentSize.height
+                list.setContentOffset(CGPoint(x: 0, y: ends[index] + list.adjustedContentInset.bottom - list.bounds.height), animated: false)
             }
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+        }
+        for (((window, name), list), end) in zip(zip(zip(windows, names), lists), ends) {
+            XCTAssertEqual(end, list.contentSize.height, "\(name): the list reached its end")
+            let tabBar = try XCTUnwrap(all(window).first { $0 is UITabBar }, "\(name): the tab bar")
+            let bar = tabBar.convert(tabBar.bounds, to: window).minY
+            // On an iPad the bar can sit at the top; then the page ends at the safe area.
+            let floor = bar > window.bounds.midY ? bar : window.bounds.height - window.safeAreaInsets.bottom
+            let drawn = try Drawn(window)
+            let floorRow = Int(floor * drawn.scale) - 1
+            // A row with words: some pixel well inside the margins far from the row's own background.
+            let words = { (y: Int) in
+                let bg = drawn.rgb(1, y)
+                return (drawn.width / 10..<drawn.width * 9 / 10).contains { let p = drawn.rgb($0, y); return abs(p.r - bg.r) + abs(p.g - bg.g) + abs(p.b - bg.b) > 150 }
+            }
+            let last = try XCTUnwrap(stride(from: floorRow, to: floorRow - Int(300 * drawn.scale), by: -1).first(where: words), "\(name): words above the bar")
+            let gap = CGFloat(floorRow - last) / drawn.scale
+            XCTAssertGreaterThanOrEqual(gap, 12, "\(name): the footer clears the tab bar")
         }
     }
 }

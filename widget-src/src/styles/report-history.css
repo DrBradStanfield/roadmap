@@ -65,6 +65,7 @@
 
 .email-capture-row .btn-primary {
   white-space: nowrap;
+  min-height: 44px; /* a 44px target whatever height a theme gives the email box (US-62 AC55) */
   padding: 10px 20px;
   font-size: 15px;
   background-color: var(--color-brand-text);

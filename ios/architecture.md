@@ -371,6 +371,7 @@ A signature means "the key holder approved this bundle", nothing more.
   lead U14): the shared upload runs only on an engine with the door, and an answer it cannot read keeps
   nothing (`Rules.none`). No floor bump: builds 12 and 13 keep their own copy.
   Since 2026-12-03 (US-52 AC19) it also answers `fileTypes` (health-core `PHONE_FILE_TYPES`), which a folder's walk keeps, held to the kinds the reader reads; the reader takes `pdfPages`, `textPageChars`, `photoPx` and `filesPerPick` from `limits`, each kept within 1 and `LabFileReader.Limits.today`, the values an engine before them reads as.
+  Since 2026-12-11 (US-52 AC24) `limits` also carries `textPageThreshold` (health-core `UPLOAD_LIMITS`, the web's too): a PDF page with more characters is read as text; an engine before it reads as 50.
   Fourth (2026-11-15, import review series PRs 5-6, US-13 AC13): `labReviewGroupsJson(recordJson,
   extractionJson, refsJson, reportDay, nowIso, deviceId)`, one report's groups (sure, unsure, saved,
   not saved), every word the review shows and the refs Save sends, from health-core `import-review.ts`
@@ -1231,7 +1232,7 @@ VO2 max shows FRIEND fitness bands for the person's age and sex (the bands note 
   `SleepPage` (D's stages over the night, W/M/6M stacked nights with stage averages, its chart its
   own view, E3). Both pages share `LivePageFrame` (picker, empty line, footnote, read, range
   reset), `ScrollingChart` (axes, scroll, scrub, haptic, calendar) with `SelectionRule`, and
-  `PageHeadline`, which `MetricDetailView` uses too. Every metric page, MetricDetailView's included, takes `metricPageList` (inset grouped, inline title, an 8 pt top margin so the picker sits under the title; Brad 2026-10-25). While the sheet is still due for the four and Apple Health is connected (so only for someone connected before 2026-10-26) Vitals shows `LiveReconnectRow` with **Turn On** (US-56 AC5; the "Show from Apple Health" card is gone; not connected, the Apple Health row in the app's Settings is the one way in), and after "Don't Allow" (or an empty Health) the same row with **Open Settings** (AC5b; "Reconnect" until 2026-11-01, AC5c). Turn On runs `connect()` on the known answer; Open Settings checks the status afresh and runs it while the sheet is due, else opens Settings (`LiveReconnectRow.action`); Settings opens at its top and iOS 27's app page there has no Health row, so the row names the path, chosen by OS (`LiveFooter.healthPath`: Settings › Apps › Health › Data Access & Devices › Health Roadmap from iOS 18, Settings › Health › … on iOS 17). **A page always shows its card's reading
+  `PageHeadline`, which `MetricDetailView` uses too. Every metric page, MetricDetailView's included, takes `metricPageList` (inset grouped, inline title, an 8 pt top margin so the picker sits under the title; Brad 2026-10-25). While Sleep's or Fitness's readings cannot show, that place draws `HealthConnectCard` (it replaced the Turn On and Open Settings rows of US-56 AC5 and AC5b; `LiveReconnectRow` now holds only the button's words and action): before Apple's sheet, **Continue** runs `connect()`; after "Don't Allow" (or an empty Health), **Open Settings** (AC5b; "Reconnect" until 2026-11-01, AC5c), which checks the status afresh and runs the connect while the sheet is due, else opens Settings (`LiveReconnectRow.action`); Settings opens at its top and iOS 27's app page there has no Health row, so the card names the path, chosen by OS (`LiveFooter.healthPath`: Settings › Apps › Health › Data Access & Devices › Health Roadmap from iOS 18, Settings › Health › … on iOS 17). **A page always shows its card's reading
   (Codex R2, adversary R7):** it holds the metric's whole history, from its oldest sample
   (`LiveHealthStore.earliest`, never before 2014), by day as HealthKit sums or averages it, so a
   decade is about 3,650 points; sleep keeps every night's samples. **Decision, 2026-11-03 (US-56
@@ -2376,6 +2377,17 @@ app" (Brad 2026-11-23). Pinned by
   build that writes the array; an older reader refuses a version-4 file rather than drop its rows.
 - **Demo:** the sample record and its launch flags (`--demo-record`, `--demo-sample`, `--demo-live-health`) are DEBUG
   and simulator only (`DemoRecord.swift`).
+
+### D19 · The bridge contract also generates Kotlin (orchestrator, 2026-12-11, US-25 AC54)
+
+- **What:** `ios/engine/contract-kotlin.ts` reads the neutral `contract.schema.json`, as `contract-swift.ts` does,
+  and writes `android/bridge/generated/EngineContract.kt` (bridge id, contract hash, required doors, natives,
+  kotlinx.serialization types) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
+  `gen-contract.ts` writes it with the Swift; `contract-kotlin.test.ts` holds it to the contract.
+- **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists
+  (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
+- **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
+  its structure. Typing the opaque door answers is the second half, not done. Android follows the three forms above.
 
 ## Phases
 

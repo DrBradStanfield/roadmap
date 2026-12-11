@@ -12,9 +12,9 @@ import * as Sentry from '@sentry/react-router';
 import * as z from '../../packages/health-core/src/zod-classic';
 import { callAnthropicWithUsage, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
 import { requireChatDocs } from './chat-system-prompt.server';
-import { parseRouterReply } from './router-reply';
-// The router's model lives with the other pins; modelParams gives its family's body shape.
-import { PROMPT_CACHE, ROUTER_MODEL, modelParams } from '../../packages/health-core/src/models';
+import { parseRouterReply, routerParams } from './router-reply';
+// The router's model lives with the other pins; routerParams gives its family's body shape.
+import { PROMPT_CACHE, ROUTER_MODEL } from '../../packages/health-core/src/models';
 import { cutText } from '../../packages/health-core/src/chat-history';
 
 // ---------------------------------------------------------------------------
@@ -26,7 +26,8 @@ import { cutText } from '../../packages/health-core/src/chat-history';
 // 3: the router view drops hidden posts whose masters are up to date (US-50 AC3).
 // 4: third-party pathways removed: no pathway entries, rule 1 rewritten, no US→UK spelling step (2026-10-22).
 // 5: condition guides: rule 1 routes a symptom or condition to a condition guide only when the guide covers it directly (US-70 AC5).
-export const ROUTER_VERSION = 5;
+// 6: the reply is a structured-output schema; the JSON-only output lines left the prompt (US-15 AC102).
+export const ROUTER_VERSION = 6;
 
 // The router's prompt, index block and allow-list come from the chat docs
 // (chat-system-prompt.server.ts, US-15 AC80), built there from the router's
@@ -203,7 +204,7 @@ export async function routeQuery(
     // count_tokens, 2026-09-29; about a third of that by character count since
     // the pathways left, 2026-10-22).
     const body = {
-      ...modelParams(model, 200),
+      ...routerParams(model),
       system: [
         {
           type: 'text',

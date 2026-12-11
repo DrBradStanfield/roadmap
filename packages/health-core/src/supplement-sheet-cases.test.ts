@@ -1,0 +1,100 @@
+/**
+ * US-06 AC26, AC27 (a supplement's dose box) and AC1a, AC29 (a typed supplement's name): the rules as one table, generated
+ * from supplement-sheet.ts, never written by hand. `doses`: what Save does with the dose box's text over the stored dose
+ * (supplementDoseSave). `names`: the name a typed search adds (typedSupplementName) and whether Add shows for it
+ * (canAddTypedSupplement). A row named "difference N (...)" is one where the iPhone's sheet (SupplementSheet.doseSave,
+ * AddSupplementSheet.typedName, AddSupplementSheet.canAdd) answers otherwise; its `phone` holds the iPhone's answer, so
+ * neither client is picked here. Synthetic names and doses.
+ *
+ * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift against each changed row
+ * (`git diff` the table); (3) set `tableSHA256` (and the row counts) in SupplementSheetTableTests.swift to
+ * `shasum -a 256` of the new table; (4) run that Swift test class.
+ */
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { canAddTypedSupplement, supplementDoseSave, typedSupplementName, type DoseSave } from './supplement-sheet';
+
+interface DoseRow { name: string; text: string; stored: number | null; phone?: DoseSave }
+interface NameRow { name: string; search: string; choices: string[]; taken: string[]; phone?: { typed: string; canAdd: boolean } }
+
+const DOSES: DoseRow[] = [
+  { name: 'an empty box with no dose stored is no dose', text: '', stored: null },
+  { name: 'a box emptied over a stored dose is no dose', text: '', stored: 5 },
+  { name: 'a box still showing a whole stored dose sends it', text: '5', stored: 5 },
+  { name: 'a box still showing a decimal stored dose sends it', text: '2.5', stored: 2.5 },
+  { name: 'a stored dose above the limit, left as shown, is sent as stored', text: '100000', stored: 100000 },
+  { name: 'a stored dose with three decimals, left as shown, is sent as stored', text: '1.234', stored: 1.234 },
+  { name: 'the smallest dose the box shows as JavaScript does, left as shown', text: '0.0001', stored: 0.0001 },
+  { name: 'the stored dose typed another way is read', text: '5.0', stored: 5 },
+  { name: 'a new dose typed over the stored one', text: '10', stored: 5 },
+  { name: 'a dose typed with a decimal comma', text: '3,5', stored: null },
+  { name: 'a dose typed with spaces around it', text: ' 5 ', stored: null },
+  { name: 'Arabic-Indic digits read as ASCII', text: '٥', stored: null },
+  { name: 'the limit is allowed', text: '99999', stored: null },
+  { name: 'two decimals are allowed', text: '12.34', stored: null },
+  { name: 'a fraction above the limit is refused', text: '99999.99', stored: null },
+  { name: 'above the limit is refused', text: '100000', stored: null },
+  { name: 'three decimals typed are refused', text: '1.234', stored: null },
+  { name: 'zero is refused', text: '0', stored: null },
+  { name: 'a negative dose is refused', text: '-5', stored: null },
+  { name: 'a comma before three digits is refused (1,000 or 1.000)', text: '1,000', stored: null },
+];
+
+const LIST = ['Fish oil', 'Magnesium', 'Caféine'];
+const NAMES: NameRow[] = [
+  { name: 'an empty search adds nothing', search: '', choices: LIST, taken: [] },
+  { name: 'spaces alone add nothing', search: '   ', choices: LIST, taken: [] },
+  { name: 'a new name, trimmed', search: '  Glycine  ', choices: LIST, taken: [] },
+  { name: 'tabs and no-break and ideographic spaces are trimmed', search: '\t Zinc　', choices: LIST, taken: [] },
+  { name: 'a listed choice in another case is not added', search: 'fish OIL', choices: LIST, taken: [] },
+  { name: 'a supplement taken now, in another case, is not added', search: 'TAURINE', choices: LIST, taken: ['Taurine'] },
+  { name: 'a supplement not taken now can be added', search: 'Taurine', choices: LIST, taken: [] },
+  { name: 'a name longer than 100 characters is cut to 100', search: 'a'.repeat(120), choices: LIST, taken: [] },
+  // The iPhone compares and counts by what a reader sees, JavaScript by code units.
+  { name: 'difference 1 (sharp s): the web adds STRASSE beside a taken Strasse spelled with sharp s, the iPhone does not', search: 'STRASSE TONIC', choices: LIST, taken: ['Straße Tonic'], phone: { typed: 'STRASSE TONIC', canAdd: false } },
+  { name: 'difference 2 (an accent typed as two characters): the web adds it beside the listed one, the iPhone does not', search: 'Caféine', choices: LIST, taken: [], phone: { typed: 'Caféine', canAdd: false } },
+  { name: 'difference 4 (a space at the cap): the web trims the name cut at 100, the iPhone keeps the space', search: `${'a'.repeat(99)} b`, choices: LIST, taken: [], phone: { typed: `${'a'.repeat(99)} `, canAdd: true } },
+  { name: 'difference 5 (a space at the cap, the name taken): the web finds it taken, the iPhone offers Add', search: `${'a'.repeat(99)} b`, choices: LIST, taken: ['a'.repeat(99)], phone: { typed: `${'a'.repeat(99)} `, canAdd: true } },
+  { name: 'difference 3 (emoji at the cap): the web keeps 100 code units, the iPhone 100 characters', search: `${'a'.repeat(98)}\u{1F44D}\u{1F44D}`, choices: LIST, taken: [], phone: { typed: `${'a'.repeat(98)}\u{1F44D}\u{1F44D}`, canAdd: true } },
+];
+
+function generate() {
+  return {
+    reference: 'packages/health-core/src/supplement-sheet.ts: `doses` is supplementDoseSave over the stored dose (the iPhone\'s SupplementSheet.doseSave); `names` is typedSupplementName and canAddTypedSupplement (AddSupplementSheet.typedName, canAdd). `phone`: on a row named "difference N", the iPhone\'s answer where it differs.',
+    doses: DOSES.map(({ phone, ...row }) => ({ ...row, save: supplementDoseSave(row.text, row.stored), ...(phone !== undefined && { phone }) })),
+    names: NAMES.map(({ phone, ...row }) => {
+      const typed = typedSupplementName(row.search);
+      return { ...row, typed, canAdd: canAddTypedSupplement(typed, row.choices, row.taken), ...(phone !== undefined && { phone }) };
+    }),
+  };
+}
+
+/** JSON with every character past ASCII escaped, so the table diffs and hashes the same everywhere. */
+const asciiJson = (value: unknown) =>
+  `${JSON.stringify(value, null, 2).replace(/[\u007f-￿]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}\n`;
+
+describe('the supplement sheet table (US-06 AC26, AC27, AC1a, AC29)', () => {
+  it('equals the committed table', async () => {
+    expect(new Set([...DOSES, ...NAMES].map((r) => r.name)).size, 'each row named once').toBe(DOSES.length + NAMES.length);
+    await expect(asciiJson(generate())).toMatchFileSnapshot('./__fixtures__/supplement-sheet-cases.json');
+  });
+
+  it('names each client difference, and only those differ', () => {
+    const { doses, names } = generate();
+    const rows = [...doses.map((d) => ({ name: d.name, ours: d.save, phone: d.phone })),
+      ...names.map((n) => ({ name: n.name, ours: { typed: n.typed, canAdd: n.canAdd }, phone: n.phone }))];
+    const differing = rows.filter((r) => r.phone !== undefined && JSON.stringify(r.phone) !== JSON.stringify(r.ours)).map((r) => r.name);
+    expect(differing).toEqual(rows.filter((r) => /^difference \d+ \(/.test(r.name)).map((r) => r.name));
+    expect(rows.filter((r) => r.phone !== undefined).length).toBe(differing.length);
+  });
+
+  // CI runs no Swift: a table changed without replaying it on the phone fails here.
+  it('matches the hash the iPhone replay was checked against (SupplementSheetTableTests.swift)', () => {
+    const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/supplement-sheet-cases.json'))).digest('hex');
+    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/SupplementSheetTableTests.swift'), 'utf8');
+    const pinned = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
+    expect(pinned, 'the table changed: check the Swift against each changed row, then update tableSHA256').toBe(hash);
+  });
+});

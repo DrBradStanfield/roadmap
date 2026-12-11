@@ -17,6 +17,7 @@ import { healthWritesAllowed } from '../lib/storage';
 import { trackProductEvent } from '../lib/server-api';
 import { ensureIsoDatetime } from '../lib/recordedAt';
 import { useDebouncedSave } from '../lib/useDebouncedSave';
+import { START, transition, type LongitudinalEvent } from '../lib/longitudinal-save-machine';
 
 /** A correction the store answered; a success is counted (name only). */
 export const countedCorrection = async (id: string, newValue: number, erase: string) => {
@@ -65,16 +66,19 @@ export function useLongitudinalSave({
   inputs, setInputs, history, unitOverrides, unitSystem, reread,
   flushPendingProfileSave, typedIn,
 }: LongitudinalSaveDeps) {
-  // How many saves are running: "Saving…" holds until the last one ends (US-03 AC9).
-  // A departure's save runs beside a queued one, so a single flag ended early.
-  const [savesRunning, setSavesRunning] = useState(0);
-  const isSavingLongitudinal = savesRunning > 0;
-  // The saves in order, each after the last (see handleSaveLongitudinal).
+  // The save's one state (lib/longitudinal-save-machine.ts): how many saves are writing, and the PSA row.
+  // `machine` holds it for the saves, which read the commit as they run; `shown` is its copy for the render.
+  const machine = useRef(START);
+  const [shown, setShown] = useState(START);
+  const step = useCallback((event: LongitudinalEvent) => {
+    machine.current = transition(machine.current, event);
+    setShown(machine.current);
+  }, []);
+  const isSavingLongitudinal = shown.saves.phase === 'saving';
+  const psaDate = shown.psa.date;
+  const setPsaDate = useCallback((date: string | null) => step({ type: 'picked', date }), [step]);
+  // The saves in order, each after the last (see handleSaveLongitudinal): the queue's tail, not a mode.
   const savesRef = useRef<Promise<unknown>>(Promise.resolve());
-  // The prostate section's PSA day (YYYY-MM-DD); null until one is picked, so today (US-06 AC15).
-  const [psaDate, setPsaDate] = useState<string | null>(null);
-  // The PSA row was committed since its last save (US-06 AC15).
-  const psaCommittedRef = useRef(false);
 
   // Save typed values by the one routing rule (matrix-save.ts), against the
   // store's own rows, then re-read the record. The matrices pass their cells;
@@ -100,19 +104,21 @@ export function useLongitudinalSave({
       const shown = activeRowIndex(history);
       // A PSA saves only once its row is committed (left, ticked, Enter, or
       // departure), so another field's save never takes it under a day not
-      // yet chosen (US-06 AC15).
-      const psaCommitted = psaCommittedRef.current;
-      psaCommittedRef.current = false;
+      // yet chosen (US-06 AC15). The commit holds the value and the day as
+      // committed; the first form save to run takes it and writes exactly
+      // those, whenever that save was asked.
+      const psa = machine.current.psa;
+      if (psa.phase === 'committed') step({ type: 'taken' });
       return [['weight'], ['psa']].flatMap((metrics): SaveTask[] => {
-        if (metrics[0] === 'psa' && !psaCommitted) return [];
-        const date = metrics[0] === 'psa' ? psaDate ?? today : today;
+        if (metrics[0] === 'psa' && psa.phase !== 'committed') return [];
+        const date = metrics[0] === 'psa' && psa.phase === 'committed' ? psa.day : today;
         if (!date || date > today) return [];
         const field = METRIC_TO_FIELD[metrics[0]];
         const typed = typedIn.current[field];
         const unit = typed && typed.value === inputs[field] ? typed.unit : unitOverrides[field] ?? unitSystem;
         const task: SaveTask = { date, values: {}, expected: {}, unit };
         for (const metric of metrics) {
-          const value = inputs[METRIC_TO_FIELD[metric]] as number | undefined;
+          const value = metric === 'psa' && psa.phase === 'committed' ? psa.value : inputs[METRIC_TO_FIELD[metric]] as number | undefined;
           // US-02 AC5: a value out of range stays in its field, its error shown,
           // and is never sent (the record's slot rule has no range check, D4b).
           if (value === undefined || inputRangeFault(METRIC_TO_FIELD[metric], value)) continue;
@@ -126,7 +132,7 @@ export function useLongitudinalSave({
     const write = (toSave: SaveTask[]) => saveTasksToStore(toSave, erase, countedCorrection);
 
     const finish = async (toSave: SaveTask[], staged: Promise<Refused>): Promise<Refused> => {
-      setSavesRunning(n => n + 1);
+      step({ type: 'started' });
       try {
         const refused = await staged;
         await reread();
@@ -150,11 +156,11 @@ export function useLongitudinalSave({
             return next;
           });
           // A saved PSA puts its date box back to today, so it never reads "Replaces" the value just saved.
-          if (toSave.some(t => t.values.psa !== undefined && !refused.has(slotOf(t.date, 'psa')))) setPsaDate(null);
+          if (toSave.some(t => t.values.psa !== undefined && !refused.has(slotOf(t.date, 'psa')))) step({ type: 'psaSaved' });
         }
         return refused;
       } finally {
-        setSavesRunning(n => n - 1);
+        step({ type: 'ended' });
       }
     };
     if (now) {
@@ -171,8 +177,8 @@ export function useLongitudinalSave({
     const run = savesRef.current.then(save);
     savesRef.current = run.catch(() => {});
     return run;
-    // setInputs and the refs are stable; flushPendingProfileSave is read from the render that last rebuilt this, as before the move.
-  }, [inputs, history, unitOverrides, unitSystem, psaDate, reread]);
+    // setInputs, step and the refs are stable; flushPendingProfileSave is read from the render that last rebuilt this, as before the move.
+  }, [inputs, history, unitOverrides, unitSystem, reread]);
 
   // Auto-save on blur / Enter for InputPanel longitudinal fields. The
   // 500ms debounce batches systolic→diastolic tab transitions into one
@@ -195,17 +201,21 @@ export function useLongitudinalSave({
   const flushLongitudinalSave = useCallback(() => {
     longitudinalDebounce.commit(() => { void handleSaveLongitudinalRef.current(); });
   }, [longitudinalDebounce]);
-  // The PSA row is committed (US-06 AC15): left, or at once on its tick or Enter.
+  // The PSA row is committed (US-06 AC15): left, or at once on its tick or Enter. The commit takes the value
+  // the box holds now, from the latest render, as the save ref above does.
+  const inputsNow = useRef(inputs);
+  inputsNow.current = inputs;
   const commitPsa = useCallback((now: boolean) => {
-    psaCommittedRef.current = true;
+    step({ type: 'committed', value: inputsNow.current.psa, today: localDay(new Date()) });
     if (now) flushLongitudinalSave(); else scheduleLongitudinalSave();
-  }, [flushLongitudinalSave, scheduleLongitudinalSave]);
+  }, [step, flushLongitudinalSave, scheduleLongitudinalSave]);
 
   /** The page is going: the fields' waiting save is written at once, with the erase it was asked under. */
   const stagePendingSave = useCallback(() => longitudinalDebounce.take()?.(true), [longitudinalDebounce]);
 
-  /** An erase: the fields' waiting save was asked of the old record, so it goes, timer and all (US-03 AC9). */
-  const cancelPendingSave = useCallback(() => longitudinalDebounce.cancel(), [longitudinalDebounce]);
+  /** An erase: the fields' waiting save was asked of the old record, so it goes, timer and all (US-03 AC9),
+   *  and so does a PSA commit, which holds an old value (US-16 AC2a). */
+  const cancelPendingSave = useCallback(() => { longitudinalDebounce.cancel(); step({ type: 'taken' }); }, [longitudinalDebounce, step]);
   /** A save the page needs landed now (an upload's re-read): the waiting one runs at once. */
   const flushPendingSave = useCallback(() => longitudinalDebounce.flush(), [longitudinalDebounce]);
 

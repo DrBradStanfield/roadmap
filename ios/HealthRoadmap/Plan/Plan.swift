@@ -146,13 +146,6 @@ struct StatTile: Decodable, Identifiable {
         let tone: String?
     }
 
-    /// Evidence behind a tap, as on the web.
-    struct Evidence: Decodable {
-        let reason: String
-        let guidelines: [String]
-        let references: [Suggestion.Reference]
-    }
-
     /// whtr, bmi, ibw, protein, apoB, nonHdl, ldl, egfr, lpa or hba1c.
     let key: String
     let label: String
@@ -160,7 +153,6 @@ struct StatTile: Decodable, Identifiable {
     /// Empty for a value with no unit (BMI, waist-to-height).
     let unit: String
     let status: Status?
-    let evidence: Evidence?
     /// What the tile is, in plain words (US-57 AC5); a known minor's tile has it too, so
     /// every tile opens.
     let about: String

@@ -8,7 +8,7 @@
 //
 // Every event's facts (`typing`: a field in the tool has the focus) are
 // measured as the event is dispatched, never when it is scheduled.
-import type { UnitSystem } from '@roadmap/health-core/units';
+import type { UnitSystem } from './units';
 
 /**
  * - following: the page shows the record's units (or this device's, if the record has none).

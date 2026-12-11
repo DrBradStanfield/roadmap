@@ -1,0 +1,344 @@
+{
+  "reference": "ios/engine/cloud-adapters.ts PhoneCloudAdapter, over packages/health-core/src/dropbox-rest.ts and drive-rest.ts (drive-rest-files.ts, drive-rest-record.ts)",
+  "routes": [
+    {
+      "provider": "dropbox",
+      "method": "POST",
+      "host": "content.dropboxapi.com",
+      "path": [
+        "2",
+        "files",
+        "download"
+      ],
+      "query": []
+    },
+    {
+      "provider": "dropbox",
+      "method": "POST",
+      "host": "content.dropboxapi.com",
+      "path": [
+        "2",
+        "files",
+        "upload"
+      ],
+      "query": []
+    },
+    {
+      "provider": "google-drive",
+      "method": "GET",
+      "host": "www.googleapis.com",
+      "path": [
+        "drive",
+        "v3",
+        "files"
+      ],
+      "query": [
+        "fields",
+        "pageSize",
+        "pageToken",
+        "q",
+        "spaces"
+      ]
+    },
+    {
+      "provider": "google-drive",
+      "method": "GET",
+      "host": "www.googleapis.com",
+      "path": [
+        "drive",
+        "v3",
+        "files",
+        "*"
+      ],
+      "query": [
+        "alt",
+        "fields"
+      ]
+    },
+    {
+      "provider": "google-drive",
+      "method": "PATCH",
+      "host": "www.googleapis.com",
+      "path": [
+        "upload",
+        "drive",
+        "v3",
+        "files",
+        "*"
+      ],
+      "query": [
+        "fields",
+        "uploadType"
+      ]
+    },
+    {
+      "provider": "google-drive",
+      "method": "POST",
+      "host": "www.googleapis.com",
+      "path": [
+        "drive",
+        "v3",
+        "files"
+      ],
+      "query": [
+        "fields"
+      ]
+    },
+    {
+      "provider": "google-drive",
+      "method": "POST",
+      "host": "www.googleapis.com",
+      "path": [
+        "upload",
+        "drive",
+        "v3",
+        "files"
+      ],
+      "query": [
+        "fields",
+        "uploadType"
+      ]
+    }
+  ],
+  "drives": [
+    {
+      "name": "record read, none saved",
+      "provider": "dropbox",
+      "routes": [
+        "POST content.dropboxapi.com/2/files/download"
+      ]
+    },
+    {
+      "name": "record first save, then a save over it",
+      "provider": "dropbox",
+      "routes": [
+        "POST content.dropboxapi.com/2/files/upload",
+        "POST content.dropboxapi.com/2/files/upload"
+      ]
+    },
+    {
+      "name": "record read, then a save on a stale rev is refused, read again and saved",
+      "provider": "dropbox",
+      "routes": [
+        "POST content.dropboxapi.com/2/files/download",
+        "POST content.dropboxapi.com/2/files/upload",
+        "POST content.dropboxapi.com/2/files/download",
+        "POST content.dropboxapi.com/2/files/upload"
+      ]
+    },
+    {
+      "name": "a refused token: the call runs once more on a refreshed one",
+      "provider": "dropbox",
+      "routes": [
+        "POST content.dropboxapi.com/2/files/download",
+        "POST content.dropboxapi.com/2/files/download"
+      ]
+    },
+    {
+      "name": "chat history read",
+      "provider": "dropbox",
+      "routes": [
+        "POST content.dropboxapi.com/2/files/download"
+      ]
+    },
+    {
+      "name": "chat history save",
+      "provider": "dropbox",
+      "routes": [
+        "POST content.dropboxapi.com/2/files/upload"
+      ]
+    },
+    {
+      "name": "original saved, then read back",
+      "provider": "dropbox",
+      "routes": [
+        "POST content.dropboxapi.com/2/files/upload",
+        "POST content.dropboxapi.com/2/files/download"
+      ]
+    },
+    {
+      "name": "original save refused as busy",
+      "provider": "dropbox",
+      "routes": [
+        "POST content.dropboxapi.com/2/files/upload"
+      ]
+    },
+    {
+      "name": "record read, none saved",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces"
+      ]
+    },
+    {
+      "name": "record first save with no app folder: the folder is made",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q",
+        "POST www.googleapis.com/drive/v3/files?fields",
+        "POST www.googleapis.com/upload/drive/v3/files?fields&uploadType",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?alt"
+      ]
+    },
+    {
+      "name": "record first save into the app folder found",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q",
+        "POST www.googleapis.com/upload/drive/v3/files?fields&uploadType",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?alt"
+      ]
+    },
+    {
+      "name": "record read, then a save over the copy read",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?alt",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "PATCH www.googleapis.com/upload/drive/v3/files/*?fields&uploadType",
+        "GET www.googleapis.com/drive/v3/files/*?alt"
+      ]
+    },
+    {
+      "name": "record save on a stale version is refused before any upload, read again and saved",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?alt",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?alt",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "PATCH www.googleapis.com/upload/drive/v3/files/*?fields&uploadType",
+        "GET www.googleapis.com/drive/v3/files/*?alt"
+      ]
+    },
+    {
+      "name": "record read across two pages of copies",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&pageToken&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?alt",
+        "GET www.googleapis.com/drive/v3/files/*?alt"
+      ]
+    },
+    {
+      "name": "record copy the search has not caught up with is asked for by id",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q",
+        "POST www.googleapis.com/drive/v3/files?fields",
+        "POST www.googleapis.com/upload/drive/v3/files?fields&uploadType",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?alt",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?alt"
+      ]
+    },
+    {
+      "name": "a refused token: the call runs once more on a refreshed one",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces"
+      ]
+    },
+    {
+      "name": "chat history read, none saved",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces"
+      ]
+    },
+    {
+      "name": "chat history read, then read again by its known id, then saved over",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?alt",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?alt",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "PATCH www.googleapis.com/upload/drive/v3/files/*?fields&uploadType"
+      ]
+    },
+    {
+      "name": "chat history first save",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q",
+        "POST www.googleapis.com/drive/v3/files?fields",
+        "POST www.googleapis.com/upload/drive/v3/files?fields&uploadType"
+      ]
+    },
+    {
+      "name": "original read from its folder beside the record",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?alt"
+      ]
+    },
+    {
+      "name": "original saved: its folder is made beside the record",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files/*?fields",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q",
+        "POST www.googleapis.com/drive/v3/files?fields",
+        "POST www.googleapis.com/upload/drive/v3/files?fields&uploadType"
+      ]
+    },
+    {
+      "name": "original saved with no record yet, into the app folder found by name",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q",
+        "POST www.googleapis.com/upload/drive/v3/files?fields&uploadType"
+      ]
+    },
+    {
+      "name": "original saved with no app folder: the folder is made",
+      "provider": "google-drive",
+      "routes": [
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q&spaces",
+        "GET www.googleapis.com/drive/v3/files?fields&pageSize&q",
+        "POST www.googleapis.com/drive/v3/files?fields",
+        "POST www.googleapis.com/upload/drive/v3/files?fields&uploadType"
+      ]
+    }
+  ]
+}

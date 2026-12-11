@@ -16,7 +16,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ShownCopy } from './useRecordReads';
 import type { ProfileForm } from '../lib/remote-replay';
 import type { LatestMeasurementsResult } from '../lib/api-types';
-import type { EraseEffect, EraseState } from '../lib/erase-machine';
+import type { EraseEffect, EraseState } from '@roadmap/health-core/erase-machine';
 
 // The record's erase identity as read now; the screen shows 'erase-1'.
 const erase = vi.hoisted(() => ({ now: 'erase-1' }));

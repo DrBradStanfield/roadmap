@@ -81,6 +81,14 @@ describe('buildErasedFile', () => {
     expect(buildErasedFile({ stored: null, own: record(), device: null, ctx }).reminderOptIn).toBeUndefined();
   });
 
+  it('names no provider on the marker when the opt-in names one the app does not write (US-11 AC15, I2)', () => {
+    const own = record();
+    own.reminderOptIn = { status: 'active', token: 'secret', email: 'a@example.test', provider: 'onedrive', updatedAt: NOW, lamport: 7 } as unknown as RoadmapFile['reminderOptIn'];
+    const marker = buildErasedFile({ stored: null, own, device: null, ctx }).reminderOptIn;
+    expect(marker).toMatchObject({ status: 'cancelled', token: '', email: '' });
+    expect(marker).not.toHaveProperty('provider');
+  });
+
   it('wins the merge against the copy it erased, and drops every listed row (US-11)', () => {
     const stored = record({ ids: ['a', 'b'] });
     const erased = buildErasedFile({ stored, own: stored, device: null, ctx });

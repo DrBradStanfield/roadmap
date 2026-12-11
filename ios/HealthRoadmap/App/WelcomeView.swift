@@ -12,9 +12,9 @@ struct WelcomeView: View {
     /// A cloud connected from the welcome screen.
     var connected: () -> Void = {}
     @State private var shown = false
-    @State private var choosingCloud = false
-    /// A connect error from the sheet: held here, since its row can hide mid-sign-in (US-25 AC11j).
-    @State private var connectMessage: String?
+    /// The cloud sheet and the connect error it holds: held here, since its row can hide
+    /// mid-sign-in (US-25 AC11j). Changed only through `send` (WelcomeConnect.transition).
+    @State private var cloudSheet = WelcomeConnect.Sheet.closed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The switch rows' sign-in, read here: this view stays while the sheet drops them (US-25 AC11n).
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
@@ -75,12 +75,7 @@ struct WelcomeView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: phase) { apply(.phaseChanged) }
-        .onChange(of: connectMessage) { old, new in if old != nil, new == nil { apply(.alertDismissed) } }
-        // A connect error that lands after the person left the sheet never shows later, out of
-        // context: cleared as the sheet opens or closes. With the sheet closed its alertDismissed
-        // decides nothing; on opening the record is not open yet (US-25 AC11j).
-        .onChange(of: choosingCloud) { connectMessage = nil }
-        .sheet(isPresented: $choosingCloud) {
+        .sheet(isPresented: Binding(get: { cloudSheet.isShown }, set: { if !$0 { send(.close) } })) {
             if let sync { cloudChooser(sync) }
         }
         .padding(.horizontal, 28)
@@ -129,7 +124,7 @@ struct WelcomeView: View {
                     Section {
                         ForEach(CloudProvider.allCases) { provider in
                             // The phase change goes on, once; the button's own callback does not.
-                            ConnectCloudButton(sync: sync, provider: provider, message: $connectMessage, connected: {}) {
+                            ConnectCloudButton(sync: sync, provider: provider, message: connectMessage, connected: {}) {
                                 Label("Connect \(provider.label)", systemImage: provider == .dropbox ? "shippingbox" : "externaldrive")
                             }
                         }
@@ -153,18 +148,18 @@ struct WelcomeView: View {
                 }
                 if WelcomeConnect.showsRecovery(phase), let provider = sync.provider {
                     Section {
-                        ConnectCloudButton(sync: sync, provider: provider, message: $connectMessage, connected: {}) {
+                        ConnectCloudButton(sync: sync, provider: provider, message: connectMessage, connected: {}) {
                             Label("Sign in to \(provider.label) again", systemImage: "person.badge.key")
                         }
-                        ForEach(SwitchCloudRow.targets(from: provider)) { SwitchCloudRow(sync: sync, provider: $0, authenticate: webAuthenticationSession.signIn, message: $connectMessage) }
+                        ForEach(SwitchCloudRow.targets(from: provider)) { SwitchCloudRow(sync: sync, provider: $0, authenticate: webAuthenticationSession.signIn, message: connectMessage) }
                     }
                 }
             }
-            .messageAlert("Your record", $connectMessage)
+            .messageAlert("Your record", connectMessage)
             .navigationTitle("Your record")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { choosingCloud = false } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { send(.close) } }
             }
         }
         .presentationDetents([.medium])
@@ -185,19 +180,23 @@ struct WelcomeView: View {
     /// "Get started" with a cloud connected waits on its record, so the questions never
     /// run on the empty phone record, whose answers would later win the merge (review
     /// R4). Every tap that can show the spinner starts an open (WelcomeConnect).
-    private func apply(_ event: WelcomeConnect.Event) {
-        switch WelcomeConnect.decide(event, phase: phase, sheetShown: choosingCloud, alertShown: connectMessage != nil) {
+    private func apply(_ event: WelcomeConnect.Event) { send(.flow(event)) }
+
+    /// Takes the next sheet state, then runs the work it names.
+    private func send(_ event: WelcomeConnect.SheetEvent) {
+        let next = WelcomeConnect.transition(cloudSheet, event, phase: phase)
+        cloudSheet = next.sheet
+        switch next.effect {
         case .start: start()
-        case .goOn:
-            choosingCloud = false
-            connected()
-        case .showSheet: choosingCloud = true
-        case .showSheetAndOpen:
-            choosingCloud = true
-            openRecord()
+        case .connected: connected()
         case .open: openRecord()
         case .nothing: break
         }
+    }
+
+    /// The connect rows' error, read from and written to the sheet state.
+    private var connectMessage: Binding<String?> {
+        Binding(get: { cloudSheet.message }, set: { send(.message($0)) })
     }
 
     /// CloudSync's open is single-flight: one already running is joined.
