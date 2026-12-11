@@ -121,7 +121,7 @@ useEffect(() => {
                   const raw = e.target.value;
                   const draft = supplementDoseDrafts[s.supplementKey];
                   const stored = s.doseValue ?? null;
-                  // An edit begins when the box shows the stored dose, or after a blur (onBlur); it keeps its start.
+                  // An edit lasts until the box loses focus (onBlur) or a dose arrives from elsewhere; it keeps its start.
                   const start = draft && typedDose(s) !== undefined ? draft.start : stored;
                   // Each change saves, so a box left as it loaded sends nothing: no stored dose to compare.
                   const save = supplementDoseSave(raw, null);
