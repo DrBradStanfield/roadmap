@@ -86,15 +86,18 @@ describe('US-09 AC7m: the last scrub across brackets and ranges', () => {
   });
 
   // Growth, not speed (an absolute budget fails on a loaded machine, docs/gotchas.md):
-  // 4x the text must take under 10x the time, each size the fastest of three runs.
+  // 4x the text must take under 12x the time (quadratic would be 16x), each size the fastest of
+  // three runs. The sizes are large enough that the small run is well over a millisecond.
   it('long runs of brackets, line breaks and digits stay linear, on both copies', () => {
-    const SIZES = [25_000, 100_000];
+    const SIZES = [200_000, 800_000];
     const runs = [
       (n: number) => ('LDL [\n[ ' + '1'.repeat(40) + ' [').repeat(n / 50).slice(0, n),
       (n: number) => ('9'.repeat(30) + '\n[ [ [\n[valu ldl ').repeat(n / 50).slice(0, n),
       (n: number) => ('[\n'.repeat(12) + 'ferritin ').repeat(n / 33).slice(0, n),
       (n: number) => ('1-2 / [value] / ' + '3'.repeat(20) + '[[').repeat(n / 50).slice(0, n),
       (n: number) => 'ldl'.padEnd(n, '\n['),
+      (n: number) => '1'.repeat(n / 2) + '-' + '1'.repeat(n / 2) + 'x [',
+      (n: number) => '[value] / ' + '1'.repeat(n) + 'a',
     ];
     for (const [name, passes] of [['source', FINAL_PASSES], ['copy', copy.TEST_ONLY_FINAL_PASSES]] as Array<[string, readonly Pass[]]>) {
       runs.forEach((build, r) => {
@@ -109,7 +112,7 @@ describe('US-09 AC7m: the last scrub across brackets and ranges', () => {
         };
         const [small, large] = SIZES.map((size) => fastest(build(size)));
         expect(large, `${name} run ${r} at ${SIZES[1]}`).toBeLessThan(5_000);
-        expect(large / Math.max(small, 1), `${name} run ${r}: growth from ${SIZES[0]} to ${SIZES[1]}`).toBeLessThan(10);
+        expect(large / Math.max(small, 1), `${name} run ${r}: growth from ${SIZES[0]} to ${SIZES[1]}`).toBeLessThan(12);
       });
     }
   }, 60_000);
