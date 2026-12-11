@@ -74,13 +74,15 @@ function filedAt(stamp: string | null | undefined): number {
 const MAX_NAME_LENGTH = 80;
 
 /**
- * Make a title safe as a file name on every backend: strip path separators
- * and characters Windows/Drive/Dropbox reject, collapse whitespace, trim
- * trailing dots and spaces, mixed too (Windows). Falls back to 'Document'
+ * Make a title safe as a file name on every backend: drop half of an emoji
+ * left without its other half (no URL can carry it; US-14 AC6b), strip path
+ * separators and characters Windows/Drive/Dropbox reject, collapse whitespace,
+ * trim trailing dots and spaces, mixed too (Windows). Falls back to 'Document'
  * when nothing survives.
  */
 export function sanitizeTitle(title: string): string {
   const cleaned = title
+    .replace(/[\uD800-\uDFFF]/gu, '') // with `u`, matches only a half without its pair
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
