@@ -9,9 +9,12 @@
  *   seeds (`expected [ 2, 3, +0 ] to deeply equal [ 2, 2, +0 ]`).
  * - "settled exactly when no edit is waiting": the waiting test `counts.edits > Math.max(...)` becomes `>=`; this
  *   property failed on 196 of 200 seeds (`expected 'typing' to be 'settled'`).
+ * - "the rows are the oracle's, and shown.asOf never decreases": the guard `newer` is `true` (any answer takes the
+ *   rows, as a plain overwrite did); this property failed on all 200 seeds. With `>` for `>=` (a save's own answer
+ *   no longer replaces the rows it re-read), it failed on 107 of 200 seeds.
  */
 import { describe, expect, it } from 'vitest';
-import { NO_SAVES, transition, type SavesEvent } from './blood-pressure';
+import { savesFrom, transition, type SavesEvent, type Shown } from './blood-pressure';
 
 /** mulberry32: a small seeded generator, so a failure names its seed and replays. */
 function random(seed: number): () => number {
@@ -30,14 +33,21 @@ function nextEvent(rand: () => number, typed: number): SavesEvent {
   const pick = rand();
   if (typed === 0 || pick < 0.5) return { type: 'typed' };
   const seq = 1 + Math.floor(rand() * typed);
-  return pick < 0.75 ? { type: 'kept', seq } : { type: 'dropped', seq };
+  // Rows named for the answer that carries them (kind and seq), so a wrong `shown` is visible.
+  const type = pick < 0.65 ? 'kept' : pick < 0.75 ? 'failed' : pick < 0.85 ? 'reread' : 'dropped';
+  if (type === 'dropped') return { type, seq };
+  return { type, seq, day: `2026-11-${10 + (seq % 9)}`, ids: { sys: `${type}-s${seq}`, dia: `${type}-d${seq}` } };
 }
 
-/** The oracle: counts from the events alone. */
-interface Model { edits: number; kept: number; dropped: number }
+/** The oracle: counts from the events alone, and the rows of the newest answer that carried some (a re-read
+ *  only after a drop newer than the rows held). */
+interface Model { edits: number; kept: number; dropped: number; shown: Shown }
 function step(m: Model, e: SavesEvent): Model {
   if (e.type === 'typed') return { ...m, edits: m.edits + 1 };
-  return e.type === 'kept' ? { ...m, kept: Math.max(m.kept, e.seq) } : { ...m, dropped: Math.max(m.dropped, e.seq) };
+  if (e.type === 'dropped') return { ...m, dropped: Math.max(m.dropped, e.seq) };
+  const takes = e.seq >= m.shown.asOf && (e.type !== 'reread' || m.dropped > m.shown.asOf);
+  const shown = takes ? { day: e.day, ids: e.ids, asOf: e.seq } : m.shown;
+  return { ...m, kept: e.type === 'kept' ? Math.max(m.kept, e.seq) : m.kept, shown };
 }
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
@@ -46,13 +56,15 @@ const LENGTH = 60;
 /** Every step of one seeded sequence: the state after the event, and the oracle after it. */
 function* walk(seed: number) {
   const rand = random(seed);
-  let state = NO_SAVES;
-  let model: Model = { edits: 0, kept: 0, dropped: 0 };
+  const start: Shown = { day: '2026-11-16', ids: { sys: null, dia: null }, asOf: 0 };
+  let state = savesFrom(start);
+  let model: Model = { edits: 0, kept: 0, dropped: 0, shown: start };
   for (let i = 0; i < LENGTH; i++) {
     const event = nextEvent(rand, model.edits);
+    const before = state;
     state = transition(state, event);
     model = step(model, event);
-    yield { after: state, model };
+    yield { before, after: state, model };
   }
 }
 
@@ -68,6 +80,13 @@ describe('US-75 AC5: the saves state over generated event sequences', () => {
   it.each(SEEDS)('seed %i: settled exactly when no edit is waiting', (seed) => {
     for (const { after, model } of walk(seed)) {
       expect(after.kind).toBe(model.edits > Math.max(model.kept, model.dropped) ? 'typing' : 'settled');
+    }
+  });
+
+  it.each(SEEDS)('seed %i: the rows are the oracle\'s, and shown.asOf never decreases', (seed) => {
+    for (const { before, after, model } of walk(seed)) {
+      expect(after.shown).toEqual(model.shown);
+      expect(after.shown.asOf).toBeGreaterThanOrEqual(before.shown.asOf);
     }
   });
 });

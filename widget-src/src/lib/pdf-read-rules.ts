@@ -5,12 +5,14 @@
  */
 import { IMPORT_LIMITS } from '@roadmap/health-core/import-hints';
 import { layoutPdfPage } from '@roadmap/health-core/pdf-layout';
+import { UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 import { cutText } from './cut-text';
 import type { PdfReadRules } from './pdf-extract';
 
 export const PDF_READ_RULES: PdfReadRules = {
   maxPages: IMPORT_LIMITS.websitePdfPages,
   maxPageChars: IMPORT_LIMITS.websiteTextPageChars,
+  textThreshold: UPLOAD_LIMITS.web.textPageThreshold,
   cutText,
   layoutPage: layoutPdfPage,
 };

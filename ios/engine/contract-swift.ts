@@ -1,5 +1,5 @@
 // Generates the Swift side of the bridge from contract.ts (I-2 step 3), through one neutral
-// description, contract.schema.json, that a Kotlin generator can read later. Checked in, not
+// description, contract.schema.json, that contract-kotlin.ts reads too. Checked in, not
 // built: a clean clone builds with no generation step, and a review sees the Swift diff.
 // contract-drift.test.ts fails when a checked-in file differs from what this writes.
 import { createHash } from 'node:crypto';
@@ -69,7 +69,7 @@ export function engineContractSwift(): string {
     `    static let contractHash = ${quote(contractHash())}`,
     '    /// Every door the engine must have (the contract\'s doors), checked by the self-test.',
     '    static let doors = [',
-    ...chunk(Object.entries(schema.doors).filter(([, door]) => !('optionalDoor' in door)).map(([name]) => quote(name)).sort(), 6).map((row) => `        ${row.join(', ')},`),
+    ...chunk(requiredDoors(schema).map(quote), 6).map((row) => `        ${row.join(', ')},`),
     '    ]', '}'];
   // A union an answer carries (a typed door result, or the failure) is read as well as written.
   const read = new Set([metaOf(FAILURE)?.id, ...Object.values(schema.doors).map((door) => ('result' in door ? door.result?.ref : undefined))]);
@@ -79,7 +79,11 @@ export function engineContractSwift(): string {
   return lines.join('\n') + '\n';
 }
 
-function chunk<T>(items: T[], size: number): T[][] {
+/** The contract's doors, the ones the engine must have, sorted by name. */
+export const requiredDoors = (schema: ReturnType<typeof contractSchema>) =>
+  Object.entries(schema.doors).filter(([, door]) => !('optionalDoor' in door)).map(([name]) => name).sort();
+
+export function chunk<T>(items: T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, at) => items.slice(at * size, at * size + size));
 }
 
@@ -153,7 +157,7 @@ export function engineDoorsSwift(): string {
   return lines.join('\n') + '\n';
 }
 
-type DoorSchema = { kind: Door['kind']; envelope?: true; optionalDoor?: true; bytes?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType };
+export type DoorSchema = { kind: Door['kind']; envelope?: true; optionalDoor?: true; bytes?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType };
 
 function swiftDoor(name: string, door: DoorSchema): string[] {
   const method = `door${name[0].toUpperCase()}${name.slice(1)}`;

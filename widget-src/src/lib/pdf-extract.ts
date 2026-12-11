@@ -13,7 +13,6 @@ import type { PdfFragment } from '@roadmap/health-core/pdf-layout';
 const workerBlob = new Blob([WITH_RESOLVERS_PREFIX, workerCode], { type: 'application/javascript' });
 pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(workerBlob);
 
-const TEXT_THRESHOLD = 50; // chars per page to consider "text-based"
 /** A scanned page's longest rendered side in pixels, the iPhone app's cap (LabFileReader.jpegPage; US-12 AC22). */
 const MAX_RENDER_SIDE = 2000;
 
@@ -26,6 +25,8 @@ export interface PdfReadRules {
   maxPages: number;
   /** A text page's characters, its label included (AC13). */
   maxPageChars: number;
+  /** A page whose joined runs hold more characters than this is read as text, else rendered as a scan (US-52 AC24). */
+  textThreshold: number;
   cutText: (text: string, max: number) => string;
   /** A text page as today's text with some spaces made TABs or line breaks (rows and columns kept); null when it cannot keep today's order (AC35). */
   layoutPage: (fragments: PdfFragment[]) => string | null;
@@ -71,7 +72,7 @@ export async function extractFromPdf(file: File, rules: PdfReadRules, signal?: A
   }
 }
 
-async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars, cutText, layoutPage }: PdfReadRules): Promise<{ pages: PageContent[]; truncated: boolean }> {
+async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars, textThreshold, cutText, layoutPage }: PdfReadRules): Promise<{ pages: PageContent[]; truncated: boolean }> {
   const pageCount = Math.min(pdf.numPages, maxPages);
   const pages: PageContent[] = [];
   let cut = false;
@@ -83,7 +84,7 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars,
     // and it is sent as that joined text whenever the layout gives none (AC35).
     const runs = (await page.getTextContent()).items as TextRun[];
     const joined = runs.map(run => run.str || '').join(' ').trim();
-    if (joined.length > TEXT_THRESHOLD) {
+    if (joined.length > textThreshold) {
       const fragments = fragmentsOf(runs);
       const text = (fragments && layoutPage(fragments)) || joined;
       const label = `[Page ${i}/${pdf.numPages}]\n`;

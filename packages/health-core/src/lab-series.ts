@@ -50,7 +50,7 @@ export function labUnitRefusalLine(key: string, unit: string, fault?: CountFault
 
 /** Why an uploaded value past its plausible range was refused (US-21 AC26), after its test's label:
  *  the end it passed, never the number. Undefined for a test without that bound. */
-export function labPlausibleNote(key: string, bound?: 'above' | 'below'): string | undefined {
+function labPlausibleNote(key: string, bound?: 'above' | 'below'): string | undefined {
   const entry = resolveLabCatalogEntry(key);
   const range = entry && bound ? LAB_PLAUSIBLE_RANGES[entry.key] : undefined;
   if (!entry || !range) return undefined;

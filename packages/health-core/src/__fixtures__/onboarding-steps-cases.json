@@ -1,0 +1,1496 @@
+{
+  "reference": "packages/health-core/src/onboarding-steps.ts onboardingSteps: the iPhone's rule (ios/HealthRoadmap/Onboarding/OnboardingSteps.swift) and the web's (mappings.ts computeFormStage with the saved rows, as HealthTool.tsx calls it, and opensFullForm and the reached stage of widget-src/src/hooks/useOnboarding.ts). Rows named 'difference N' hold the same record on each client where they differ today; none is picked.",
+  "cases": [
+    {
+      "name": "phone: sex, birth and height held skips the flow (US-54 AC1)",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "phone: an empty record needs the flow",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "phone: no birth year needs the flow",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": true
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "phone: no height needs the flow",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": false
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "phone: an erase since the questions, answers gone: ask again (US-54 AC7)",
+      "ask": {
+        "rule": "phone.erasedSince",
+        "onboardedEpoch": 0,
+        "epoch": 1,
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "phone: the erase already answered",
+      "ask": {
+        "rule": "phone.erasedSince",
+        "onboardedEpoch": 1,
+        "epoch": 1,
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "phone: an older engine sends no epoch",
+      "ask": {
+        "rule": "phone.erasedSince",
+        "onboardedEpoch": 0,
+        "epoch": null,
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "phone: a higher epoch with the answers back",
+      "ask": {
+        "rule": "phone.erasedSince",
+        "onboardedEpoch": 0,
+        "epoch": 2,
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "phone: a weight a year to the day is fresh (US-54 AC3b guard a)",
+      "ask": {
+        "rule": "phone.fresh",
+        "weightDay": "2025-10-26",
+        "today": "2026-10-26"
+      },
+      "answer": true
+    },
+    {
+      "name": "phone: a weight a year and a day old is stale",
+      "ask": {
+        "rule": "phone.fresh",
+        "weightDay": "2025-10-25",
+        "today": "2026-10-26"
+      },
+      "answer": false
+    },
+    {
+      "name": "phone: no weight day is not fresh",
+      "ask": {
+        "rule": "phone.fresh",
+        "weightDay": null,
+        "today": "2026-10-26"
+      },
+      "answer": false
+    },
+    {
+      "name": "phone: on 29 February a year back is 28 February",
+      "ask": {
+        "rule": "phone.fresh",
+        "weightDay": "2027-02-28",
+        "today": "2028-02-29"
+      },
+      "answer": true
+    },
+    {
+      "name": "phone: on 29 February the day before 28 February is stale",
+      "ask": {
+        "rule": "phone.fresh",
+        "weightDay": "2027-02-27",
+        "today": "2028-02-29"
+      },
+      "answer": false
+    },
+    {
+      "name": "phone: a first run starts at Apple Health (US-54 AC1)",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "healthAsked": false,
+        "skip": [],
+        "weightDay": null,
+        "today": "2026-10-26"
+      },
+      "answer": "health"
+    },
+    {
+      "name": "phone: a resume starts at sex (US-54 AC7)",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "healthAsked": true,
+        "skip": [],
+        "weightDay": null,
+        "today": "2026-10-26"
+      },
+      "answer": "sex"
+    },
+    {
+      "name": "phone: a resume with sex starts at birth",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": false
+        },
+        "healthAsked": true,
+        "skip": [],
+        "weightDay": null,
+        "today": "2026-10-26"
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "phone: a resume with sex and birth starts at height",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": false
+        },
+        "healthAsked": true,
+        "skip": [],
+        "weightDay": null,
+        "today": "2026-10-26"
+      },
+      "answer": "height"
+    },
+    {
+      "name": "phone: a resume with all three starts at weight",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        },
+        "healthAsked": true,
+        "skip": [],
+        "weightDay": null,
+        "today": "2026-10-26"
+      },
+      "answer": "weight"
+    },
+    {
+      "name": "phone: everything from Health and a fresh weight: the summary again (US-54 AC3b)",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        },
+        "healthAsked": true,
+        "skip": [
+          "sex",
+          "birth",
+          "height",
+          "weight"
+        ],
+        "weightDay": "2026-09-01",
+        "today": "2026-10-26"
+      },
+      "answer": "review"
+    },
+    {
+      "name": "phone: a stale weight is asked again",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        },
+        "healthAsked": true,
+        "skip": [
+          "sex",
+          "birth",
+          "height"
+        ],
+        "weightDay": "2024-01-01",
+        "today": "2026-10-26"
+      },
+      "answer": "weight"
+    },
+    {
+      "name": "phone: a resume after Health gave sex starts at birth",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": false
+        },
+        "healthAsked": true,
+        "skip": [
+          "sex"
+        ],
+        "weightDay": null,
+        "today": "2026-10-26"
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "phone: a weight typed today after Health's answers resumes at the summary",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        },
+        "healthAsked": true,
+        "skip": [
+          "sex",
+          "birth",
+          "height"
+        ],
+        "weightDay": "2026-10-26",
+        "today": "2026-10-26"
+      },
+      "answer": "review"
+    },
+    {
+      "name": "phone: Health's answers and no weight ask the weight",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        },
+        "healthAsked": true,
+        "skip": [
+          "sex",
+          "birth",
+          "height"
+        ],
+        "weightDay": null,
+        "today": "2026-10-26"
+      },
+      "answer": "weight"
+    },
+    {
+      "name": "phone: no Health answers: no summary",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        },
+        "healthAsked": true,
+        "skip": [],
+        "weightDay": "2026-10-26",
+        "today": "2026-10-26"
+      },
+      "answer": "weight"
+    },
+    {
+      "name": "phone: after a cloud connect the first page is the first missing question (US-54 AC2)",
+      "ask": {
+        "rule": "phone.first",
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": true
+        },
+        "onlyMissing": true,
+        "healthAsked": true,
+        "skip": [],
+        "weightDay": null,
+        "hasWeight": false,
+        "today": "2026-10-26"
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "phone: after a cloud connect with nothing missing the first page is weight",
+      "ask": {
+        "rule": "phone.first",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        },
+        "onlyMissing": true,
+        "healthAsked": true,
+        "skip": [],
+        "weightDay": null,
+        "hasWeight": true,
+        "today": "2026-10-26"
+      },
+      "answer": "weight"
+    },
+    {
+      "name": "phone: after a cloud connect with only the weight missing, weight",
+      "ask": {
+        "rule": "phone.first",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        },
+        "onlyMissing": true,
+        "healthAsked": true,
+        "skip": [],
+        "weightDay": null,
+        "hasWeight": false,
+        "today": "2026-10-26"
+      },
+      "answer": "weight"
+    },
+    {
+      "name": "phone: a new user's first page is Apple Health",
+      "ask": {
+        "rule": "phone.first",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "onlyMissing": false,
+        "healthAsked": false,
+        "skip": [],
+        "weightDay": null,
+        "hasWeight": false,
+        "today": "2026-10-26"
+      },
+      "answer": "health"
+    },
+    {
+      "name": "phone: a new user's step after health (US-54 AC1)",
+      "ask": {
+        "rule": "phone.next",
+        "after": "health",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "hasWeight": false,
+        "onlyMissing": false,
+        "skip": []
+      },
+      "answer": "sex"
+    },
+    {
+      "name": "phone: a new user's step after sex (US-54 AC1)",
+      "ask": {
+        "rule": "phone.next",
+        "after": "sex",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "hasWeight": false,
+        "onlyMissing": false,
+        "skip": []
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "phone: a new user's step after birth (US-54 AC1)",
+      "ask": {
+        "rule": "phone.next",
+        "after": "birth",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "hasWeight": false,
+        "onlyMissing": false,
+        "skip": []
+      },
+      "answer": "height"
+    },
+    {
+      "name": "phone: a new user's step after height (US-54 AC1)",
+      "ask": {
+        "rule": "phone.next",
+        "after": "height",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "hasWeight": false,
+        "onlyMissing": false,
+        "skip": []
+      },
+      "answer": "weight"
+    },
+    {
+      "name": "phone: a new user's step after weight (US-54 AC1)",
+      "ask": {
+        "rule": "phone.next",
+        "after": "weight",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "hasWeight": false,
+        "onlyMissing": false,
+        "skip": []
+      },
+      "answer": null
+    },
+    {
+      "name": "phone: after a connect only the missing questions: birth (US-54 AC2)",
+      "ask": {
+        "rule": "phone.next",
+        "after": "health",
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": true
+        },
+        "hasWeight": false,
+        "onlyMissing": true,
+        "skip": []
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "phone: after a connect, birth then the missing weight",
+      "ask": {
+        "rule": "phone.next",
+        "after": "birth",
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": true
+        },
+        "hasWeight": false,
+        "onlyMissing": true,
+        "skip": []
+      },
+      "answer": "weight"
+    },
+    {
+      "name": "phone: after a connect a weight in the record is not asked again",
+      "ask": {
+        "rule": "phone.next",
+        "after": "birth",
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": true
+        },
+        "hasWeight": true,
+        "onlyMissing": true,
+        "skip": []
+      },
+      "answer": null
+    },
+    {
+      "name": "phone: after a connect nothing follows weight",
+      "ask": {
+        "rule": "phone.next",
+        "after": "weight",
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": true
+        },
+        "hasWeight": false,
+        "onlyMissing": true,
+        "skip": []
+      },
+      "answer": null
+    },
+    {
+      "name": "phone: a new user is offered weight even with one held",
+      "ask": {
+        "rule": "phone.next",
+        "after": "height",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "hasWeight": true,
+        "onlyMissing": false,
+        "skip": []
+      },
+      "answer": "weight"
+    },
+    {
+      "name": "phone: Health gave all four: the sheet, then the summary (US-54 AC3b)",
+      "ask": {
+        "rule": "phone.next",
+        "after": "health",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "hasWeight": false,
+        "onlyMissing": false,
+        "skip": [
+          "sex",
+          "birth",
+          "height",
+          "weight"
+        ]
+      },
+      "answer": "review"
+    },
+    {
+      "name": "phone: Continue on the summary opens My plan",
+      "ask": {
+        "rule": "phone.next",
+        "after": "review",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "hasWeight": false,
+        "onlyMissing": false,
+        "skip": [
+          "sex",
+          "birth",
+          "height",
+          "weight"
+        ]
+      },
+      "answer": null
+    },
+    {
+      "name": "phone: Health gave sex and height: after health",
+      "ask": {
+        "rule": "phone.next",
+        "after": "health",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "hasWeight": false,
+        "onlyMissing": false,
+        "skip": [
+          "sex",
+          "height"
+        ]
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "phone: Health gave sex and height: after birth",
+      "ask": {
+        "rule": "phone.next",
+        "after": "birth",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "hasWeight": false,
+        "onlyMissing": false,
+        "skip": [
+          "sex",
+          "height"
+        ]
+      },
+      "answer": "weight"
+    },
+    {
+      "name": "phone: Health gave sex and height: after weight",
+      "ask": {
+        "rule": "phone.next",
+        "after": "weight",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "hasWeight": false,
+        "onlyMissing": false,
+        "skip": [
+          "sex",
+          "height"
+        ]
+      },
+      "answer": "review"
+    },
+    {
+      "name": "phone: a confirmed stale weight goes on to the summary",
+      "ask": {
+        "rule": "phone.next",
+        "after": "weight",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        },
+        "hasWeight": true,
+        "onlyMissing": false,
+        "skip": [
+          "sex",
+          "birth",
+          "height",
+          "weight"
+        ]
+      },
+      "answer": "review"
+    },
+    {
+      "name": "phone: Back from the summary skips all Health gave (US-54 AC3b)",
+      "ask": {
+        "rule": "phone.previous",
+        "before": "review",
+        "onlyMissing": false,
+        "skip": [
+          "sex",
+          "birth",
+          "height",
+          "weight"
+        ]
+      },
+      "answer": "health"
+    },
+    {
+      "name": "phone: Back from the summary skips Health's weight",
+      "ask": {
+        "rule": "phone.previous",
+        "before": "review",
+        "onlyMissing": false,
+        "skip": [
+          "sex",
+          "weight"
+        ]
+      },
+      "answer": "height"
+    },
+    {
+      "name": "phone: Back from height skips Health's birth",
+      "ask": {
+        "rule": "phone.previous",
+        "before": "height",
+        "onlyMissing": false,
+        "skip": [
+          "birth"
+        ]
+      },
+      "answer": "sex"
+    },
+    {
+      "name": "phone: Back from sex is Apple Health",
+      "ask": {
+        "rule": "phone.previous",
+        "before": "sex",
+        "onlyMissing": false,
+        "skip": []
+      },
+      "answer": "health"
+    },
+    {
+      "name": "phone: no Apple Health page after a cloud connect (US-54 AC2)",
+      "ask": {
+        "rule": "phone.previous",
+        "before": "sex",
+        "onlyMissing": true,
+        "skip": []
+      },
+      "answer": null
+    },
+    {
+      "name": "phone: Health's sex and a weight a year to the day are supplied (US-54 AC3b)",
+      "ask": {
+        "rule": "phone.supplied",
+        "fromHealth": [
+          "sex",
+          "weight"
+        ],
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": true
+        },
+        "weightDay": "2025-10-26",
+        "today": "2026-10-26"
+      },
+      "answer": [
+        "sex",
+        "weight"
+      ]
+    },
+    {
+      "name": "phone: Health's older weight is asked again",
+      "ask": {
+        "rule": "phone.supplied",
+        "fromHealth": [
+          "sex",
+          "weight"
+        ],
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": true
+        },
+        "weightDay": "2025-10-25",
+        "today": "2026-10-26"
+      },
+      "answer": [
+        "sex"
+      ]
+    },
+    {
+      "name": "phone: Health's weight with no day is asked again",
+      "ask": {
+        "rule": "phone.supplied",
+        "fromHealth": [
+          "sex",
+          "weight"
+        ],
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": true
+        },
+        "weightDay": null,
+        "today": "2026-10-26"
+      },
+      "answer": [
+        "sex"
+      ]
+    },
+    {
+      "name": "phone: a weight Health did not give stays out",
+      "ask": {
+        "rule": "phone.supplied",
+        "fromHealth": [
+          "height"
+        ],
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": true
+        },
+        "weightDay": "2026-10-01",
+        "today": "2026-10-26"
+      },
+      "answer": [
+        "height"
+      ]
+    },
+    {
+      "name": "phone: an erase since leaves nothing supplied",
+      "ask": {
+        "rule": "phone.supplied",
+        "fromHealth": [
+          "sex",
+          "birth",
+          "height"
+        ],
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "weightDay": null,
+        "today": "2026-10-26"
+      },
+      "answer": []
+    },
+    {
+      "name": "phone: a stale weight from Health is not supplied",
+      "ask": {
+        "rule": "phone.supplied",
+        "fromHealth": [
+          "sex",
+          "birth",
+          "height",
+          "weight"
+        ],
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        },
+        "weightDay": "2024-01-01",
+        "today": "2026-10-26"
+      },
+      "answer": [
+        "sex",
+        "birth",
+        "height"
+      ]
+    },
+    {
+      "name": "phone: a stale weight confirmed today is supplied",
+      "ask": {
+        "rule": "phone.supplied",
+        "fromHealth": [
+          "sex",
+          "birth",
+          "height",
+          "weight"
+        ],
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        },
+        "weightDay": "2026-10-26",
+        "today": "2026-10-26"
+      },
+      "answer": [
+        "sex",
+        "birth",
+        "height",
+        "weight"
+      ]
+    },
+    {
+      "name": "web: an empty record asks height and weight first (US-01 AC1, US-62 AC13)",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {},
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "measurements"
+    },
+    {
+      "name": "web: a height alone still asks the measurements",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "measurements"
+    },
+    {
+      "name": "web: height and weight held, sex next",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "sex"
+    },
+    {
+      "name": "web: then the birth date",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70,
+          "sex": "female"
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "web: a birth year alone ends it",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70,
+          "sex": "female",
+          "birthYear": 1980
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "done"
+    },
+    {
+      "name": "web: all four held: done",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70,
+          "sex": "male",
+          "birthYear": 1980,
+          "birthMonth": 3
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "done"
+    },
+    {
+      "name": "web: a half-typed height (1 cm) is not an answer",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 1,
+          "weightKg": 70,
+          "sex": "male",
+          "birthYear": 1980
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "measurements"
+    },
+    {
+      "name": "web: a weight out of range is not an answer",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 400,
+          "sex": "male",
+          "birthYear": 1980
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "measurements"
+    },
+    {
+      "name": "web: a birth year before 1900 is not an answer",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70,
+          "sex": "male",
+          "birthYear": 1890
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "web: a month out of range is not an answer",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70,
+          "sex": "male",
+          "birthYear": 1980,
+          "birthMonth": 13
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "difference 1 (order), phone: sex, birth and height asked before weight",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "healthAsked": true,
+        "skip": [],
+        "weightDay": null,
+        "today": "2026-10-26"
+      },
+      "answer": "sex"
+    },
+    {
+      "name": "difference 1 (order), web: height and weight asked first",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {},
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "measurements"
+    },
+    {
+      "name": "difference 2 (weight needed), phone: sex, birth and height held needs no flow, with no weight",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "difference 2 (weight needed), web: sex, birth and height held with no weight is not done",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "sex": "female",
+          "birthYear": 1980
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "measurements"
+    },
+    {
+      "name": "difference 3 (birth year floor), phone: any birth year held counts",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "difference 3 (birth year floor), web: a birth year before 1900 is asked again",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70,
+          "sex": "male",
+          "birthYear": 1890
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "difference 4 (old weight), phone: a weight over a year old is asked again after Health's answers",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        },
+        "healthAsked": true,
+        "skip": [
+          "sex",
+          "birth",
+          "height"
+        ],
+        "weightDay": "2024-01-01",
+        "today": "2026-10-26"
+      },
+      "answer": "weight"
+    },
+    {
+      "name": "difference 4 (old weight), web: a saved weight row of any age answers the step",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "sex": "male",
+          "birthYear": 1980
+        },
+        "saved": [
+          {
+            "metricType": "weight",
+            "value": 70
+          }
+        ],
+        "today": "2026-10-26"
+      },
+      "answer": "done"
+    },
+    {
+      "name": "difference 5 (Apple Health page), phone: a first run opens at Apple Health",
+      "ask": {
+        "rule": "phone.start",
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        },
+        "healthAsked": false,
+        "skip": [],
+        "weightDay": null,
+        "today": "2026-10-26"
+      },
+      "answer": "health"
+    },
+    {
+      "name": "phone: the year is Gregorian: on 29 February a weight from 28 February a year before is fresh (a Swift replay pins a Gregorian calendar)",
+      "ask": {
+        "rule": "phone.fresh",
+        "weightDay": "2027-02-28",
+        "today": "2028-02-29"
+      },
+      "answer": true
+    },
+    {
+      "name": "phone: the year is Gregorian: on 29 February a weight from 27 February a year before is not fresh",
+      "ask": {
+        "rule": "phone.fresh",
+        "weightDay": "2027-02-27",
+        "today": "2028-02-29"
+      },
+      "answer": false
+    },
+    {
+      "name": "web: a saved weight row fills the empty weight field (computeFormStage with the saved rows)",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170
+        },
+        "saved": [
+          {
+            "metricType": "weight",
+            "value": 70
+          }
+        ],
+        "today": "2026-10-26"
+      },
+      "answer": "sex"
+    },
+    {
+      "name": "web: a typed weight wins over the saved row",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 400
+        },
+        "saved": [
+          {
+            "metricType": "weight",
+            "value": 70
+          }
+        ],
+        "today": "2026-10-26"
+      },
+      "answer": "measurements"
+    },
+    {
+      "name": "web: a saved row of another metric does not answer the weight",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170
+        },
+        "saved": [
+          {
+            "metricType": "waist",
+            "value": 80
+          }
+        ],
+        "today": "2026-10-26"
+      },
+      "answer": "measurements"
+    },
+    {
+      "name": "web: a new record (or a new erase) starts at its own stage",
+      "ask": {
+        "rule": "web.reached",
+        "reached": null,
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "sex"
+    },
+    {
+      "name": "web: the reached stage moves forward with the record",
+      "ask": {
+        "rule": "web.reached",
+        "reached": "sex",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70,
+          "sex": "female",
+          "birthYear": 1980
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "done"
+    },
+    {
+      "name": "web: done opens the full form",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "done",
+        "holdings": {
+          "saved": []
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "web: a saved weight alone does not open the full form before done",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "sex",
+        "holdings": {
+          "saved": [
+            {
+              "metricType": "weight"
+            }
+          ]
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "web: a saved value but the weight (a waist) opens the full form",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "measurements",
+        "holdings": {
+          "saved": [
+            {
+              "metricType": "waist"
+            }
+          ]
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "web: a medicine opens the full form",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "measurements",
+        "holdings": {
+          "saved": [],
+          "medications": [
+            {}
+          ]
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "web: a screening opens the full form",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "measurements",
+        "holdings": {
+          "saved": [],
+          "screenings": [
+            {}
+          ]
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "web: a document opens the full form",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "measurements",
+        "holdings": {
+          "saved": [],
+          "documents": [
+            {}
+          ]
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "difference 6 (a record holding a lab value), phone: a missing sex still runs the flow",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": false,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "difference 6 (a record holding a lab value), web: the full form opens at once",
+      "ask": {
+        "rule": "web.fullForm",
+        "reached": "sex",
+        "holdings": {
+          "saved": [],
+          "labValues": [
+            {}
+          ]
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "difference 7 (an answer lost after it was reached), phone: the first page is the first missing question again",
+      "ask": {
+        "rule": "phone.first",
+        "profile": {
+          "sex": false,
+          "birth": true,
+          "height": true
+        },
+        "onlyMissing": false,
+        "healthAsked": true,
+        "skip": [],
+        "weightDay": null,
+        "hasWeight": false,
+        "today": "2026-10-26"
+      },
+      "answer": "sex"
+    },
+    {
+      "name": "difference 7 (an answer lost after it was reached), web: the reached stage stays",
+      "ask": {
+        "rule": "web.reached",
+        "reached": "birth",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "difference 8 (a height outside the validation range), phone: any held height counts",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "difference 8 (a height outside the validation range), web: the measurements are asked again",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 30,
+          "weightKg": 70,
+          "sex": "male",
+          "birthYear": 1980
+        },
+        "saved": [],
+        "today": "2026-10-26"
+      },
+      "answer": "measurements"
+    },
+    {
+      "name": "difference 9 (a birth month in the future), phone: any birth year held counts, the month unchecked",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "difference 9 (a birth month in the future), web: the birth date is asked again",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70,
+          "sex": "female",
+          "birthYear": 2026,
+          "birthMonth": 12
+        },
+        "saved": [],
+        "today": "2026-06-15"
+      },
+      "answer": "birth"
+    },
+    {
+      "name": "web: the same birth month once today reaches it ends the flow (today is an input)",
+      "ask": {
+        "rule": "web.step",
+        "inputs": {
+          "heightCm": 170,
+          "weightKg": 70,
+          "sex": "female",
+          "birthYear": 2026,
+          "birthMonth": 12
+        },
+        "saved": [],
+        "today": "2026-12-15"
+      },
+      "answer": "done"
+    }
+  ]
+}

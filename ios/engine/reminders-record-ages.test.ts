@@ -13,6 +13,7 @@ import { recordGoldenRecords, recordGrid } from '../../packages/health-core/src/
 import { migrateFile } from '../../packages/health-core/src/migrate';
 import { RECORD_SCREENING_ROWS, recordScreeningApplies } from '../../packages/health-core/src/record-screening';
 import { screeningAge } from '../../packages/health-core/src/screening-rules';
+import { birthInBounds } from '../../packages/health-core/src/calc-basic';
 import { screeningsToInputs } from '../../packages/health-core/src/screening-inputs';
 import { fileScreeningRows } from '../../packages/health-core/src/file-inputs';
 
@@ -107,11 +108,19 @@ describe('the iPhone\'s screening reminders against the record plan\'s own cards
       const f = person(sex as 'male' | 'female', year as number, s, { value: 1.2, day: '2025-06-10' });
       return [`${sex} ${year} ${JSON.stringify(s)}`, { ...f, profile: { ...f.profile, heightCm: 170 } }];
     })),
+    // A birth month or year outside the plan's bounds, which the plan drops (birthInBounds), at the authorities'
+    // boundary ages: the age the gate reads is the plan's, not the raw profile's.
+    ...([[1981, 13], [1982, 13], [1976, 0], [1977, 13], [1961, 13], [1956, 13], [1951, 13], [1850, 6], [2030, 6]] as const)
+      .flatMap(([year, month]) => (['male', 'female'] as const).map((sex): [string, RoadmapFile] => {
+        const f = person(sex, year, { colorectalMethod: 'fit_annual', colorectalLastDate: '2026-01', dexaScreening: 'dexa_scan', dexaLastDate: '2021-05', dexaResult: 'normal', breastFrequency: 'annual', breastLastDate: '2025-02', prostateDiscussion: 'will_screen' }, { value: 1.2, day: '2025-06-10' });
+        return [`${sex} born ${month}/${year}, outside the bounds`, { ...f, profile: { ...f.profile, birthMonth: month, heightCm: 170 } }];
+      })),
   ];
   it.each(RECORDS)('%s', (_name, file) => {
     const cards = (computeRecordPlan(file, at)?.suggestions ?? []).map((x) => x.id).filter((id) => id.startsWith('screening-'));
     const phone = new Set(door(file).upcoming.map((i) => i.category));
-    const age = screeningAge(file.profile, at);
+    // The gate's own age path (reminders.ts recordSchedule): the plan's birth info, out-of-bounds parts dropped.
+    const age = screeningAge(birthInBounds(file.profile), at);
     const answers = screeningsToInputs(fileScreeningRows(file.screenings), at);
     for (const item of web(file).filter((i) => i.category.startsWith('screening_'))) {
       const id = item.category.slice('screening_'.length);
