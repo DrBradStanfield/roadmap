@@ -120,15 +120,17 @@ final class TextSizeLayoutTests: XCTestCase {
     func testTheQuestionButtonLabelsWrapAndNeverCut_US77_AC20() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let se = screens[0]
-        for card in QuestionCard.all {
-            for category in [UIContentSizeCategory.extraExtraExtraLarge, .accessibilityExtraLarge, largest] {
-                let list = List { QuestionCardButton(cards: [card]) }.listStyle(.insetGrouped)
-                let texts = try drawnTexts(in: list, at: category, screen: se.size)
-                let say = "\(card.id) \(category.rawValue)"
-                XCTAssertGreaterThanOrEqual(texts.drawn, 1, "\(say): the label drew")
-                XCTAssertEqual(texts.cut, 0, "\(say): no words end in …")
-                if category == largest { XCTAssertGreaterThan(texts.lines, 1, "\(say): the label wraps") }
-            }
+        let cases = QuestionCard.all.flatMap { card in
+            [UIContentSizeCategory.extraExtraExtraLarge, .accessibilityExtraLarge, largest].map { (card, $0) }
+        }
+        let drawn = try drawnTexts(cases.map { card, category in
+            (List { QuestionCardButton(cards: [card]) }.listStyle(.insetGrouped), category, se.size)
+        })
+        for ((card, category), texts) in zip(cases, drawn) {
+            let say = "\(card.id) \(category.rawValue)"
+            XCTAssertGreaterThanOrEqual(texts.drawn, 1, "\(say): the label drew")
+            XCTAssertEqual(texts.cut, 0, "\(say): no words end in …")
+            if category == largest { XCTAssertGreaterThan(texts.lines, 1, "\(say): the label wraps") }
         }
     }
 
@@ -136,9 +138,9 @@ final class TextSizeLayoutTests: XCTestCase {
     /// words short on an SE at the largest size; the sheet scrolls instead. The callout sits under the lead.
     func testTheNumbersCalloutNeverCutsItsWords() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
-        for card in QuestionCard.all where !card.numbers.isEmpty {
-            let sheet = NavigationStack { QuestionCardSheet(card: card) }
-            let texts = try drawnTexts(in: sheet, at: largest, screen: screens[0].size)
+        let cards = QuestionCard.all.filter { !$0.numbers.isEmpty }
+        let drawn = try drawnTexts(cards.map { card in (NavigationStack { QuestionCardSheet(card: card) }, largest, screens[0].size) })
+        for (card, texts) in zip(cards, drawn) {
             XCTAssertGreaterThanOrEqual(texts.drawn, 3, "\(card.id): the title, the lead and the callout drew")
             XCTAssertEqual(texts.cut, 0, "\(card.id): no words end in …")
         }
