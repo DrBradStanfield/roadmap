@@ -52,7 +52,7 @@ final class ScreeningTestIdTests: XCTestCase {
         XCTAssertEqual(past.count, 1, "the twin is listed under Past tests")
         let screening = try XCTUnwrap(ScreeningRecord.find("colorectal", in: store.myData))
         let tests = ScreeningTests.history(store: store, saved: { $0 })
-        let tapped = try XCTUnwrap(past.first)
+        let tapped = try XCTUnwrap(past.first?.test)
         // The entry under Latest test (the one latestAndPast took), told apart by its place, not its values.
         let kept = try XCTUnwrap(entries.first { $0.current == true } ?? entries.first)
 
@@ -66,7 +66,7 @@ final class ScreeningTestIdTests: XCTestCase {
         let (_, past) = entries.latestAndPast
         let screening = try XCTUnwrap(ScreeningRecord.find("colorectal", in: store.myData))
         let tests = ScreeningTests.history(store: store, saved: { $0 })
-        let tapped = try XCTUnwrap(past.first)
+        let tapped = try XCTUnwrap(past.first?.test)
         // The entry under Latest test (the one latestAndPast took), told apart by its place, not its values.
         let kept = try XCTUnwrap(entries.first { $0.current == true } ?? entries.first)
 

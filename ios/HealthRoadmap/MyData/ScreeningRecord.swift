@@ -62,22 +62,23 @@ struct ScreeningRecord: Identifiable, Equatable {
         return ScreeningTest(method: method, date: date, result: value(resultField))
     }
 
-    /// The row's one line: the test ("FIT test (annual) · Sep 2025 · Normal"), else the first answer given
-    /// ("Not yet started", "Never smoked"); nil when nothing is recorded.
-    var summary: String? {
-        if let current { return line(current, dateFirst: false) }
+    /// The row's one line: the current test as the engine's `history` marks it ("FIT test (annual) · Sep 2025 ·
+    /// Normal"), else the first answer given ("Not yet started", "Never smoked"); nil when nothing is recorded.
+    func summary(_ history: [ScreeningHistoryEntry]) -> String? {
+        if let current = history.first(where: { $0.current == true }) { return line(current, dateFirst: false) }
         return fields.lazy.compactMap { field -> String? in
             let shown = Self.label(field, self.value(field))
             return shown.isEmpty ? nil : shown
         }.first
     }
 
-    /// One test as one line, labels from the engine's options. One-method screenings (lung's CT, DEXA's
-    /// scan) leave the method out: it says nothing.
-    func line(_ test: ScreeningTest, dateFirst: Bool) -> String {
-        let method = methods.count > 1 ? Self.label(methodField, test.method) : ""
+    /// One test as one line: the engine's method and result labels, the month in the phone's language as the
+    /// other dated rows show it (US-77 AC23). One-method screenings (lung's CT, DEXA's scan) leave the method out:
+    /// it says nothing.
+    func line(_ test: ScreeningHistoryEntry, dateFirst: Bool) -> String {
+        let method = methods.count > 1 ? test.methodLabel : ""
         let month = ScreeningRecord.shortMonth(test.date)
-        let result = Self.label(resultField, test.result)
+        let result = test.resultLabel ?? ""
         let parts = dateFirst ? [month, method, result] : [method, month, result]
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -173,7 +174,7 @@ struct ScreeningTests {
     /// Removes a test (`test`).
     let retract: @MainActor (_ screening: ScreeningRecord, _ test: ScreeningTest) async -> RecordStore.ApplyResult
     /// The sheet's latest test and past tests (`latestAndPast`).
-    let latestAndPast: @MainActor (_ screening: ScreeningRecord) -> (latest: ScreeningTest?, past: [ScreeningTest])
+    let latestAndPast: @MainActor (_ screening: ScreeningRecord) -> (latest: ScreeningTest?, past: [ScreeningHistoryEntry])
 
     /// The engine's test history (screening-history.ts): a test is recorded, corrected and retracted as its own row,
     /// and read back newest first. A correction or removal names the id the test carries (nil for the derived entry).

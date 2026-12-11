@@ -14,7 +14,7 @@ final class ScreeningLatestTests: XCTestCase {
         let entries = [entry("2021-06", "colonoscopy_10yr", current: false), entry("2019-03", "fit_annual", current: true)]
         let (latest, past) = entries.latestAndPast
         XCTAssertEqual(latest, ScreeningTest(method: "fit_annual", date: "2019-03", result: "normal", id: "fit_annual-2019-03"))
-        XCTAssertEqual(past, [ScreeningTest(method: "colonoscopy_10yr", date: "2021-06", result: "normal", id: "colonoscopy_10yr-2021-06")])
+        XCTAssertEqual(past.map(\.test), [ScreeningTest(method: "colonoscopy_10yr", date: "2021-06", result: "normal", id: "colonoscopy_10yr-2021-06")])
     }
 
     func testNoCurrentTestMeansNoLatest_US77_AC10() {

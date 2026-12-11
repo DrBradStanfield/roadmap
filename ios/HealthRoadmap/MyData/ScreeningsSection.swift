@@ -32,7 +32,8 @@ struct ScreeningsSection: View {
                 Section {
                     ForEach(records) { record in
                         Button { shown = Shown(id: record.id) } label: {
-                            ScreeningRow(record: record, plan: grouped[record.id]?.first)
+                            ScreeningRow(record: record, summary: record.summary(data.screeningHistory?.value?[record.id] ?? []),
+                                         plan: grouped[record.id]?.first)
                         }
                         .tint(.primary)
                     }
@@ -56,19 +57,21 @@ struct ScreeningsSection: View {
 /// or "Add" when nothing is; the plan's due line beneath, calm, with its authority.
 private struct ScreeningRow: View {
     let record: ScreeningRecord
+    /// The record's one line (`ScreeningRecord.summary`); nil when nothing is recorded.
+    let summary: String?
     let plan: Suggestion?
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(record.title).font(.body)
-                if let summary = record.summary {
+                if let summary {
                     Text(summary).font(.subheadline).foregroundStyle(.secondary)
                 }
                 if let plan { ScreeningPlanLine(suggestion: plan) }
             }
             Spacer(minLength: 8)
-            if record.summary == nil, !record.fields.isEmpty {
+            if summary == nil, !record.fields.isEmpty {
                 Text("Add").foregroundStyle(Color.accentColor)
             }
             Image(systemName: "chevron.right")
