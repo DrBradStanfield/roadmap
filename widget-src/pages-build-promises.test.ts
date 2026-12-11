@@ -51,21 +51,29 @@ describe('Pages: chat runs on the user\'s own key', () => {
   });
 });
 
+/** A tag's attributes as { name: value }, in any order; a bare attribute (`async`) has the value ''. */
+const attrs = (tag: string) => Object.fromEntries([...tag.matchAll(/\s([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)].map((m) => [m[1].toLowerCase(), m[2] ?? m[3] ?? m[4] ?? '']));
+/** Script code with its // and /* comments blanked; string literals are kept whole, so a '//host' inside one stays. */
+const stripComments = (js: string) => js.replace(/(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === '/' ? ' ' : m));
+
 describe('Pages: index.html loads no third-party script', () => {
   const html = readFileSync(resolve(__dirname, 'standalone/index.html'), 'utf8');
-  const tags = html.match(/<script\b[^>]*>/gi) ?? [];
+  const tags = (html.match(/<script\b[^>]*>/gi) ?? []).map(attrs);
 
   it('the only script with a src is the one module script, from the page\'s own folder', () => {
-    expect(tags.filter((t) => /\bsrc\s*=/i.test(t))).toEqual(['<script type="module" src="./app.tsx">']);
+    expect(tags.filter((a) => 'src' in a)).toEqual([{ type: 'module', src: './app.tsx' }]);
   });
 
   it('nothing is preloaded, and no src in the page names another origin', () => {
     expect(html).not.toMatch(/<link\b[^>]*rel\s*=\s*["']?(?:modulepreload|preload|prefetch)\b/i);
-    expect(html).not.toMatch(/\bsrc\s*=\s*["']?(?:https?:)?\/\//i);
+    const markup = html.replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1'); // script code is checked in the next test
+    const srcs = (markup.match(/<[a-z][^>]*>/gi) ?? []).map(attrs).filter((a) => 'src' in a).map((a) => a.src);
+    expect(srcs.length).toBeGreaterThan(0); // app.tsx and the hero image
+    for (const src of srcs) expect(src).not.toMatch(/^\s*(?:https?:)?\/\//i);
   });
 
   it('no inline script imports, adds a script, or names another host', () => {
-    const inline = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter((m) => !/\bsrc\s*=/i.test(m[1])).map((m) => m[2]);
+    const inline = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter((m) => !('src' in attrs(m[1]))).map((m) => stripComments(m[2]));
     expect(inline.length).toBeGreaterThan(0); // the US-65 AC8 load-failure panel
     for (const body of inline) expect(body).not.toMatch(/\bimport\s*\(|createElement\s*\(\s*['"`]script|\/\/\s*[a-z0-9]/i);
   });
