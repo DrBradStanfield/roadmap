@@ -20,7 +20,7 @@ import * as data from '../lib/roadmap-data';
 import { formatShortDate } from '../lib/constants';
 import { trackProductEvent } from '../lib/server-api';
 import { BloodPressureWidget, WIDTH, spelledOut } from './BloodPressure';
-import { NO_SAVES, savePair, transition, type SavesEvent, type Saves } from './blood-pressure';
+import { expectedOn, savePair, savesFrom, stale, transition, type SavesEvent, type Saves, type Shown } from './blood-pressure';
 import { bpTier } from '@roadmap/health-core/bp-tier';
 /** Whether a pair's tier has a plan card (Stage 1 and above). */
 const bpTierOf = (sys: number, dia: number) => !['normal', 'elevated'].includes(bpTier(sys, dia));
@@ -649,23 +649,38 @@ describe('US-75 AC8: a reading is saved under the erase shown as it was typed', 
 });
 
 describe('US-75 AC5: the saves state, event by event', () => {
-  const typing = (edits: number, kept: number, dropped: number): Saves => ({ kind: 'typing', edits, kept, dropped });
-  const settled = (edits: number, kept: number, dropped: number): Saves => ({ kind: 'settled', edits, kept, dropped });
+  const IDS = { sys: 's', dia: 'd' };
+  const S0: Shown = { day: '2026-11-16', ids: { sys: null, dia: null }, asOf: 0 };
+  /** The rows a save of edit `seq` left: kept, or the store's own after a failed flush, or read again. */
+  const at = (seq: number): Shown => ({ day: '2026-11-17', ids: IDS, asOf: seq });
+  const NO_SAVES = savesFrom(S0);
+  const typing = (edits: number, kept: number, dropped: number, shown = S0): Saves => ({ kind: 'typing', edits, kept, dropped, shown });
+  const settled = (edits: number, kept: number, dropped: number, shown = S0): Saves => ({ kind: 'settled', edits, kept, dropped, shown });
+  const kept = (seq: number): SavesEvent => ({ type: 'kept', seq, day: '2026-11-17', ids: IDS });
   const table: Array<[string, Saves, SavesEvent, Saves]> = [
     ['the first keystroke: typing', NO_SAVES, { type: 'typed' }, typing(1, 0, 0)],
     ['a later keystroke: still typing', typing(1, 0, 0), { type: 'typed' }, typing(2, 0, 0)],
-    ['the newest edit kept: settled', typing(2, 0, 0), { type: 'kept', seq: 2 }, settled(2, 2, 0)],
-    ['an older edit kept, a newer waiting: still typing', typing(3, 0, 0), { type: 'kept', seq: 2 }, typing(3, 2, 0)],
+    ['the newest edit kept: settled', typing(2, 0, 0), kept(2), settled(2, 2, 0, at(2))],
+    ['an older edit kept, a newer waiting: still typing', typing(3, 0, 0), kept(2), typing(3, 2, 0, at(2))],
     ['the newest edit dropped: settled, nothing kept', typing(2, 0, 0), { type: 'dropped', seq: 2 }, settled(2, 0, 2)],
     ['an older edit dropped, a newer waiting: still typing', typing(3, 1, 0), { type: 'dropped', seq: 2 }, typing(3, 1, 2)],
     ['typing after a drop', settled(2, 0, 2), { type: 'typed' }, typing(3, 0, 2)],
     ['typing after a keep', settled(2, 2, 0), { type: 'typed' }, typing(3, 2, 0)],
-    ['a late answer never moves a count back', settled(4, 4, 3), { type: 'kept', seq: 2 }, settled(4, 4, 3)],
+    ['a late answer never moves a count back, nor the rows', settled(4, 4, 3, at(4)), kept(2), settled(4, 4, 3, at(4))],
     ['a drop answered while settled stays settled', settled(3, 1, 0), { type: 'dropped', seq: 3 }, settled(3, 1, 3)],
-    ['an older edit kept once a newer one is dropped: settled', settled(3, 0, 3), { type: 'kept', seq: 2 }, settled(3, 2, 3)],
+    ['an older edit kept once a newer one is dropped: settled, the newer rows stay', settled(3, 0, 3, at(3)), kept(2), settled(3, 2, 3, at(3))],
     ['typing after a drop, with an earlier edit kept', settled(3, 1, 3), { type: 'typed' }, typing(4, 1, 3)],
+    ['a save after a drop reads the rows again', typing(3, 0, 2), { type: 'reread', seq: 3, day: '2026-11-17', ids: IDS }, typing(3, 0, 2, at(3))],
+    ['a save with no drop since its rows reads nothing again', typing(3, 2, 0, at(2)), { type: 'reread', seq: 3, day: '2026-11-17', ids: { sys: 'x', dia: 'y' } }, typing(3, 2, 0, at(2))],
+    ['a failed flush leaves the store\'s own rows for the next save, nothing kept', typing(2, 0, 0), { type: 'failed', seq: 2, day: '2026-11-17', ids: IDS }, typing(2, 0, 0, at(2))],
   ];
   it.each(table)('%s', (_, from, event, to) => {
     expect(transition(from, event)).toEqual(to);
+  });
+
+  it('a save reads again only after a drop newer than its rows; it expects its rows on their day only', () => {
+    expect([stale(typing(3, 0, 2)), stale(typing(3, 0, 2, at(2))), stale(typing(3, 0, 0))]).toEqual([true, false, false]);
+    expect(expectedOn(settled(2, 2, 0, at(2)), '2026-11-17')).toEqual(IDS);
+    expect(expectedOn(settled(2, 2, 0, at(2)), '2026-11-18')).toEqual({ sys: null, dia: null });
   });
 });

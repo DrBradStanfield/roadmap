@@ -1418,14 +1418,12 @@ describe('US-32 AC9 — report_feedback prepares an issue the user submits', () 
     expect(reportFeedback({ ...GOOD, detail: 'the line-height is set to 1.5' }, NOW).status).toBe('rejected');
   });
 
-  // US-32 AC9a names this gap: the guard reads ASCII digits only, and a whole
-  // number typed onto the front of a name is one word. These still file; the
-  // Sentry scrub leaves most of them as written, and the two below with another
-  // name near them are redacted.
+  // US-32 AC9a names this gap: the guard reads ASCII digits only (full-width
+  // ones fold to ASCII first, AC9c), and a whole number typed onto the front of
+  // a name is one word. These still file; the Sentry scrub leaves most of them
+  // as written, and the two below with another name near them are redacted.
   it('still files a number in non-ASCII digits, or a whole number glued in front of a name', () => {
     for (const detail of [
-      'my ldl １４０ is wrong', // full-width digits
-      'my ldl is ３.２ mmol/L',
       'my bmi ٣١ is wrong', // Arabic-Indic digits
       'my 140ldl is wrong',
       'my 31bmi is wrong',
@@ -1459,6 +1457,77 @@ describe('US-32 AC9 — report_feedback prepares an issue the user submits', () 
       expect(outcome.text, detail).toContain('contact details');
     }
     expect(reportFeedback({ ...GOOD, title: 'reply to synthetic@example.invalid' }, NOW).status).toBe('rejected');
+  });
+
+  // US-32 AC9: a phone number is 7 to 15 digits; the low end is 7, so a six-digit code still files.
+  it('US-32 AC9 — refuses a phone number of seven digits as contact; six digits file', () => {
+    expect(reportFeedback({ ...GOOD, detail: 'my number is 555-0123 if it helps' }, NOW))
+      .toMatchObject({ status: 'rejected', reason: 'contact' });
+    expect(reportFeedback({ ...GOOD, detail: 'error 12-3456 came back' }, NOW).status).toBe('ok');
+  });
+
+  // US-32 AC9c: the check also reads the report with full-width characters
+  // folded to ASCII, so full-width digits, letters and points are the ASCII ones
+  // they show. Only the check folds: what is filed stays as written.
+  it('US-32 AC9c — refuses a value or a phone number written in full-width digits or letters', () => {
+    for (const detail of [
+      'my ldl １４０ is wrong',
+      'my ldl is ３.２ mmol/L',
+      'the chart shows ８１ ｋｇ twice',
+      'the ＢＭＩ 31 row is wrong',
+      'my blood\u3000pressure was taken later at 140', // an ideographic space reads as a space
+    ]) {
+      expect(reportFeedback({ ...GOOD, detail }, NOW), detail).toMatchObject({ status: 'rejected', reason: 'health-value' });
+    }
+    expect(reportFeedback({ ...GOOD, detail: 'my ldl is ３．２ mmol/L' }, NOW).text).toContain('“3.2 mmol/L”');
+    // Read as written first: a report refused before keeps the words it was refused with.
+    expect(reportFeedback({ ...GOOD, detail: 'ldl 140 is wrong, and weight ８１ kg' }, NOW).text).toContain('“ldl 140”');
+    expect(reportFeedback({ ...GOOD, detail: 'call me back on ５５５ ０１２３' }, NOW))
+      .toMatchObject({ status: 'rejected', reason: 'contact' });
+    // A full-width number with no name or unit near it files, as written.
+    expect(url({ ...GOOD, detail: '２ tabs were open when it froze' }).searchParams.get('body')).toContain('２ tabs were open');
+    // Only full-width forms fold: ordinary reports with a superscript unit or a fraction beside a name file, as on main.
+    for (const detail of ['BMI kg/m² is shown in the wrong place', 'the ferritin chart has ½ of the axis missing']) {
+      expect(reportFeedback({ ...GOOD, detail }, NOW).status, detail).toBe('ok');
+    }
+  });
+
+  // US-32 AC9c: a blood pressure said aloud is one number over another, in a
+  // blood pressure's range: the first 70 to 250, the second 40 to 150 and at
+  // least 20 below the first.
+  it('US-32 AC9c — refuses a blood pressure written as one number over another', () => {
+    for (const detail of [
+      'the reading 118 over 76 was dropped',
+      'it stored 135 Over 85 twice',
+      'saved 90 over 60 and then froze',
+      'it stored 180 over 110 twice',
+      'saved 240 over 140',
+      'it saved 70 over 40', // the low end of each number
+      'it saved 250 over 150', // the high end of each number
+      'the export shows 10 over 120 over 80', // a pair after a pair that is not one
+    ]) {
+      const outcome = reportFeedback({ ...GOOD, detail }, NOW);
+      expect(outcome, detail).toMatchObject({ status: 'rejected', reason: 'health-value' });
+    }
+    expect(reportFeedback({ ...GOOD, detail: 'the reading 118 over 76 was dropped' }, NOW).text).toContain('“118 over 76”');
+  });
+
+  // US-32 AC9c: the controls. Ordinary reports with numbers in them, "over" included, still file.
+  it('US-32 AC9c — still files ordinary reports with numbers in them', () => {
+    for (const detail of [
+      'the button took 3 tries',
+      'page 2 of the guide is blank',
+      'the list went over 100 rows and stopped',
+      'it failed 3 times over 2 days',
+      // "over" between two numbers that are no blood pressure
+      'read 10 over 12 pages of the guide before it froze',
+      'the score was 21 over 18 in the demo screenshot',
+      'we won 98 over 87 in the league app comparison',
+      'the zoom goes from 100 over 150 percent in one step',
+      'it moved 60 over 20 rows',
+    ]) {
+      expect(reportFeedback({ ...GOOD, detail }, NOW).status, detail).toBe('ok');
+    }
   });
 
   it('refuses a file name — lab portals name the download after the patient', () => {
@@ -1507,6 +1576,9 @@ describe('US-32 AC9 — report_feedback prepares an issue the user submits', () 
       ['value with unit, decimal', (n) => '1.' + '2'.repeat(n - 2)],
       ['url with query', (n) => 'http://'.repeat(Math.ceil(n / 7))],
       ['phone', (n) => '1' + ' '.repeat(n - 2) + 'x'],
+      ['number over number', (n) => '11' + ' '.repeat(n - 3) + 'x'],
+      ['number over number, repeated', (n) => 'over 12 '.repeat(n / 8)],
+      ['number over number, full-width, repeated', (n) => 'ｏｖｅｒ　１２　'.repeat(n / 8)], // read twice, folded (US-32 AC9c)
       // The scrub's rules, the guard's third check (US-32 AC9b): a number, then a gap with no name after it.
       ['scrub, number then gap', (n) => '1-x-'.repeat(n / 4)],
     ] as const satisfies ReadonlyArray<readonly [string, (n: number) => string]>) {
@@ -2499,6 +2571,18 @@ describe('US-35 AC6 — prepareImport slots every candidate against the record',
     expect(aged.payload.candidates[0].slot.replaceable).toBe(false);
     // With no age limit stated (a surface that has none), everything is replaceable.
     expect(prepareImport(old, bundleOf([extracted('a.pdf', ldlOnly(3.1, '2025-01-01'))]), { ...IMPORT_CTX, maxCorrectionAgeDays: undefined }).payload.candidates[0].slot.replaceable).toBe(true);
+  });
+
+  // AC6: replaceable "inside the hosted 90-day correction window", the window correct_value uses,
+  // which refuses only a value more than 90 days old. So 90 days is inside and 91 is not.
+  it('the age limit takes a value exactly 90 days old and refuses one 91 days old', () => {
+    const slotOn = (day: string) => {
+      const file = base();
+      file.labValues.find((r) => r.id === 'm1')!.recordedAt = day;
+      return prepareImport(file, bundleOf([extracted('a.pdf', ldlOnly(3.1, day))]), IMPORT_CTX).payload.candidates[0].slot;
+    };
+    expect(slotOn('2026-06-03')).toMatchObject({ state: 'held_different', replaceable: true }); // 90 days before NOW
+    expect(slotOn('2026-06-02')).toMatchObject({ state: 'held_different', replaceable: false }); // 91 days before NOW
   });
 
   it('drops what the record would refuse — out of range, a future day, a core value in a unit it does not take — with the reason', () => {

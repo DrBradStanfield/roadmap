@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ConflictError, ROADMAP_FILE_NAME, StorageError } from './adapter';
 import { BACKUPS_KEPT, FileAdapter } from './file-adapter';
+import { RecordShapeError } from './migrate';
 import { createEmptyFile } from './roadmap-file';
 
 const CTX = { deviceId: 'us31_io', now: '2026-09-01T09:00:00Z' };
@@ -123,6 +124,15 @@ describe('US-31 AC8 — the record, and only the record', () => {
 
     writeFileSync(path, '{ not json');
     await expect(new FileAdapter(path).read(ROADMAP_FILE_NAME)).rejects.toThrow(/not valid JSON/);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  // A file holding only `null` is not "nobody has saved yet": reading it as a
+  // blank record would let the next write replace it (file-adapter.ts, read).
+  it('refuses a file that holds only null as not a record', async () => {
+    const { dir, path } = scratch('null\n');
+    await expect(new FileAdapter(path).read(ROADMAP_FILE_NAME)).rejects.toBeInstanceOf(RecordShapeError);
+    expect(readFileSync(path, 'utf8')).toBe('null\n');
     rmSync(dir, { recursive: true, force: true });
   });
 

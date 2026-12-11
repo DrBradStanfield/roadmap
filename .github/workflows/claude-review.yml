@@ -159,8 +159,9 @@ jobs:
                A violation is a REJECT.
             5. Repo red lines: NO edits to clinical content
                (health_roadmap_algorithm.md, packages/health-core/src/evidence*.ts,
-               roadmap_text.html), merge semantics (packages/health-core/src/merge.ts),
-               security surfaces (HMAC/CORS/auth), .github/workflows/**, or
+               roadmap_text.html), merge semantics (packages/health-core/src/merge.ts,
+               merge-rows.ts, merge-fields.ts), the cloud writer's merge-on-conflict
+               (packages/health-core/src/sync-manager.ts), security surfaces (HMAC/CORS/auth), .github/workflows/**, or
                docs/loops/LOOP.md Guardrails. Any such edit in the diff is an
                automatic REJECT verdict regardless of quality.
             6. FHIR/append-only invariants: no in-place mutation of

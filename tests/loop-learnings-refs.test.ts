@@ -28,6 +28,17 @@ const learnings = readdirSync(LOOPS, { withFileTypes: true })
   .map((d) => `docs/loops/${d.name}/LEARNINGS.md`);
 const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
 const trackedNames = new Set(tracked.map((p) => basename(p)));
+const trackedSet = new Set(tracked);
+
+// Where a bare name points: the file of that name beside the LEARNINGS file, else at the repo root, else the
+// only tracked file with that name. Several elsewhere is ambiguous (review of PR 2613: a deleted index.ts or
+// types.ts would pass on another folder's copy), so the note has to give a path.
+function bareProblem(doc: string, name: string): string | null {
+  if (name in NOT_REPO_FILES || trackedSet.has(`${dirname(doc)}/${name}`) || trackedSet.has(name)) return null;
+  const hits = tracked.filter((p) => basename(p) === name).length;
+  if (hits === 1) return null;
+  return hits === 0 ? 'not a file in the repo' : `${hits} files have this name; give its path`;
+}
 
 type Ref = { at: string; name: string };
 function refs(doc: string): { full: Ref[]; bare: Ref[] } {
@@ -58,11 +69,18 @@ describe('loop LEARNINGS name files that exist', () => {
     expect(missing).toEqual([]);
   });
 
-  it.each(learnings)('%s: every bare file name it gives is a file somewhere in the repo', (doc) => {
-    const missing = refs(doc).bare
-      .filter(({ name }) => !trackedNames.has(name) && !(name in NOT_REPO_FILES))
-      .map(({ at, name }) => `${at} ${name}`);
-    expect(missing).toEqual([]);
+  it.each(learnings)('%s: every bare file name it gives is one file in the repo', (doc) => {
+    const problems = refs(doc).bare
+      .map(({ at, name }) => ({ at, name, problem: bareProblem(doc, name) }))
+      .filter(({ problem }) => problem !== null)
+      .map(({ at, name, problem }) => `${at} ${name}: ${problem}`);
+    expect(problems).toEqual([]);
+  });
+
+  it('a bare name that several folders hold, none of them the loop folder or the root, is refused', () => {
+    expect(bareProblem('docs/loops/repo-health/LEARNINGS.md', 'index.ts')).toMatch(/files have this name; give its path/);
+    expect(bareProblem('docs/loops/repo-health/LEARNINGS.md', 'no-such-file.ts')).toBe('not a file in the repo');
+    expect(bareProblem('docs/loops/chat-health/LEARNINGS.md', 'LOOP.md')).toBeNull();
   });
 
   it('keeps the not-a-repo-file list honest: each entry is still named and still not a repo file', () => {

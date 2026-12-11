@@ -69,8 +69,10 @@ describe('US-12 AC17: one IP may send as many files a day as one upload takes', 
 
   it('takes 200 files from a fresh IP, then refuses the next file with the daily-limit answer', async () => {
     await spend('10.2.0.2', 200);
+    const machineLeft = machineFiles.remaining('machine');
     const over = await action({ request: single({}, '10.2.0.2') } as never);
     expect(over.status).toBe(429);
+    expect(machineFiles.remaining('machine')).toBe(machineLeft); // an IP at its limit spends none of the machine's files
     expect(await over.json()).toEqual({ success: false, error: 'Daily upload limit reached. You can upload more tomorrow.', code: 'daily_limit' });
   });
 
@@ -81,6 +83,27 @@ describe('US-12 AC17: one IP may send as many files a day as one upload takes', 
       expect(res.status).toBe(429);
       expect(await remaining('10.4.0.1')).toBe(200);
     } finally { machineFiles.reset(); }
+  });
+
+  // A refund hands back the count, not the clock: a refused file must not start the IP's 24 hours,
+  // or after a machine-cap day one IP reads 200 files when the machine resets and 200 more 12 hours later.
+  it('a file the machine cap refuses does not start the IP\'s day', async () => {
+    const H = 3_600_000;
+    const T0 = Date.UTC(2026, 11, 1);
+    const ip = '10.4.0.2';
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(T0);
+      machineFiles.reset();
+      machineFiles.take('machine', machineFiles.remaining('machine'));
+      vi.setSystemTime(T0 + 12 * H);
+      expect((await action({ request: single({}, ip) } as never)).status).toBe(429);
+      vi.setSystemTime(T0 + 24 * H + 1000); // the machine's day is over
+      await spend(ip, 200);
+      vi.setSystemTime(T0 + 36 * H + 1000); // 12 hours on: still the IP's day
+      expect(await remaining(ip)).toBe(0);
+      expect((await action({ request: single({}, ip) } as never)).status).toBe(429);
+    } finally { vi.useRealTimers(); machineFiles.reset(); }
   });
 });
 

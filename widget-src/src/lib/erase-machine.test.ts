@@ -7,10 +7,11 @@
  * Synthetic identities only.
  */
 import { describe, it, expect, vi } from 'vitest';
+import { createEraseStore, refusal, type EraseDoors } from './erase-machine';
 import {
-  createEraseStore, initialEraseState, refusal, transition, unreachable,
-  type EraseDoors, type EraseEffect, type EraseEvent, type EraseState, type FirstRead,
-} from './erase-machine';
+  initialEraseState, transition, unreachable,
+  type EraseEffect, type EraseEvent, type EraseState, type FirstRead,
+} from '@roadmap/health-core/erase-machine';
 import { epochOf } from '@roadmap/health-core/erase-identity';
 
 const id = (epoch: number, at: string | null) => JSON.stringify([epoch, at]);
