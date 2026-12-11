@@ -1,13 +1,36 @@
 // US-77 AC18, US-25 AC12: the reminders door gives the same answer through health-core's recordReminderSchedule as
-// through the engine's own gate it replaced, for every fixture record, with and without first-seen days.
+// through the engine's own gate it replaced, for every fixture record, with and without first-seen days. The old gate
+// is kept below, frozen as it stood in ios/engine/reminders.ts (recordSchedule), as the reference.
 import { describe, expect, it } from 'vitest';
-import { phoneReminders, recordSchedule as oldSchedule } from './reminders';
+import { phoneReminders } from './reminders';
 import { newRecord } from './my-data';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { computeRecordPlan } from '../../packages/health-core/src/record-plan';
 import { recordReminderSchedule } from '../../packages/health-core/src/record-reminders';
 import { recordGoldenRecords, recordGrid } from '../../packages/health-core/src/record-plan.fixtures';
 import { migrateFile } from '../../packages/health-core/src/migrate';
+import { computeReminderSchedule, followupKinds, type ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
+import { birthInBounds } from '../../packages/health-core/src/calc-basic';
+import { fileScreeningRows } from '../../packages/health-core/src/file-inputs';
+import { RECORD_SCREENING_ROWS, recordScreeningApplies } from '../../packages/health-core/src/record-screening';
+import { screeningsToInputs } from '../../packages/health-core/src/screening-inputs';
+import { screeningAge } from '../../packages/health-core/src/screening-rules';
+
+/** The engine's gate before it moved to health-core, verbatim. */
+function oldSchedule(file: RoadmapFile, now: Date): ReminderScheduleItem[] {
+  const followups = followupKinds(file, now);
+  const cards = (computeRecordPlan(file, now)?.suggestions ?? []).map((s) => s.id);
+  const age = screeningAge(birthInBounds(file.profile), now);
+  const sex = file.profile.sex ?? undefined;
+  const answers = screeningsToInputs(fileScreeningRows(file.screenings), now);
+  return computeReminderSchedule(file, now, (item) => {
+    if (!item.category.startsWith('screening_') || followups[item.category]) return true;
+    const id = item.category.slice('screening_'.length);
+    if (cards.some((c) => c === `screening-${id}` || c.startsWith(`screening-${id}-`))) return true;
+    const row = RECORD_SCREENING_ROWS.find((r) => r.id === id);
+    return !!row && age !== undefined && recordScreeningApplies(row, age, sex, answers);
+  });
+}
 
 const NOW = '2026-10-15T08:00:00.000';
 const at = new Date(NOW);
@@ -49,7 +72,8 @@ describe('the reminders door is unchanged by the health-core gate (US-77 AC18)',
   });
 
   it.each(RECORDS)('%s', (_name, file) => {
-    for (const seen of [undefined, {}, { 'screening_colorectal:organize:2026-09-01': '2026-10-01' }]) {
+    const seens: Array<Record<string, string> | undefined> = [undefined, {}, { 'screening_colorectal:organize:2026-09-01': '2026-10-01' }];
+    for (const seen of seens) {
       expect(phoneReminders(file, at, undefined, seen)).toEqual(phoneReminders(file, at, undefined, seen, oldSchedule));
     }
     expect(recordReminderSchedule(file, at, computeRecordPlan(file, at))).toEqual(oldSchedule(file, at));

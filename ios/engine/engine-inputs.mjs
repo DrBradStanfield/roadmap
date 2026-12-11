@@ -17,8 +17,8 @@ export const IPHONE_INPUTS = {
     'library/metabolic.ts',
   ],
   /** Reminders, a kept exception (Brad 2026-12-10, "restore all"): main's schedule, both kinds, routine and
-   *  follow-up, read by ios/engine/reminders.ts as on main's iPhone. */
-  reminders: ['reminder-schedule.ts'],
+   *  follow-up, read by ios/engine/reminders.ts as on main's iPhone; record-reminders.ts holds the record's gate. */
+  reminders: ['record-reminders.ts', 'reminder-schedule.ts'],
   /** Chat with record access: the payload builder the chat door sends (not chat-context.ts, the server half), the saved conversations, and the chat's proposed edits with their escalation answer lists. */
   chat: [
     'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',
