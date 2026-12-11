@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { sanitizeRawHandles, sanitizeForRouter, RouterOutput, routeQuery } from './chat-router.server';
+import { sanitizeRawHandles, sanitizeForRouter, RouterOutput, routeQuery, ROUTER_VERSION } from './chat-router.server';
 import { classifyMessage } from './chat-classifier.server';
 import { callAnthropicWithUsage } from './anthropic.server';
 
@@ -39,8 +39,50 @@ describe('US-15 AC78: the router model', () => {
     await routeQuery('vitamin d', undefined, undefined, 'YOUTUBE', 'claude-haiku-5-5');
     const body = vi.mocked(callAnthropicWithUsage).mock.calls[0][0] as Record<string, unknown>;
     expect(body).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 200, thinking: { type: 'disabled' } });
-    expect(body).not.toHaveProperty('output_config');
+    expect(body.output_config).not.toHaveProperty('effort');
     expect(vi.mocked(callAnthropicWithUsage).mock.calls[0][1]).toBe('YOUTUBE');
+  });
+});
+
+// US-15 AC102 (issue 2600): the router wrote prose, ran out of its 200 tokens
+// before any JSON, and the reply lost its links (Haiku on YouTube, Sonnet too).
+// The JSON is now structural: the request carries a json_schema output format.
+describe('US-15 AC102: the router reply is a schema, not a request', () => {
+  const SCHEMA = {
+    type: 'object',
+    properties: { handles: { type: 'array', items: { type: 'string' } } },
+    required: ['handles'],
+    additionalProperties: false,
+  };
+  const sent = () => vi.mocked(callAnthropicWithUsage).mock.calls.map(c => c[0] as Record<string, unknown>);
+
+  it.each([
+    ['web and Discord (Sonnet 5.5)', 'CHAT', undefined, 'claude-sonnet-5-5'],
+    ['YouTube (Haiku 5.5)', 'YOUTUBE', 'claude-haiku-5-5', 'claude-haiku-5-5'],
+  ] as const)('%s: the body carries output_config.format with the handles schema, the same bytes every call', async (_n, purpose, model, expected) => {
+    vi.mocked(callAnthropicWithUsage).mockClear();
+    await routeQuery('vitamin d', undefined, undefined, purpose, model);
+    await routeQuery('creatine', 'first question', ['an earlier one'], purpose, model);
+    const [a, b] = sent();
+    expect(a.model).toBe(expected);
+    expect(a.output_config).toEqual({ format: { type: 'json_schema', schema: SCHEMA } });
+    // The cache prefix (system blocks) and the format are byte-stable per surface.
+    expect(JSON.stringify([a.system, a.output_config])).toBe(JSON.stringify([b.system, b.output_config]));
+  });
+
+  it('ROUTER_VERSION is at least 6, so match events segment the schema change', () => {
+    expect(ROUTER_VERSION).toBeGreaterThanOrEqual(6);
+  });
+
+  // A regression guard: main parsed this reply too; the schema keeps it the only shape.
+  it('a reply valid per the schema parses to its handles, with no router_error', async () => {
+    vi.mocked(callAnthropicWithUsage).mockResolvedValueOnce({
+      content: '{"handles":["diet","exercise"]}',
+      usage: { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 },
+    } as Awaited<ReturnType<typeof callAnthropicWithUsage>>);
+    const r = await routeQuery('what should I eat and how should I train', undefined, undefined, 'CHAT');
+    expect(r.error).toBeNull();
+    expect(r.handles).toEqual(['diet', 'exercise']);
   });
 });
 
