@@ -325,6 +325,53 @@ describe('US-06 AC15: the PSA row commit', () => {
     expect(psaWrites()).toEqual([[2.5, PAST]]);
   });
 
+  it('US-06 AC15: a commit, then the box cleared and the row left inside the wait: the later commit withdraws it, nothing is written', async () => {
+    const { hook } = setup({ psa: 4.1 });
+    act(() => { hook.result.current.commitPsa(false); }); // its save waits on the timer
+    hook.rerender({ inputs: {} });
+    act(() => { hook.result.current.commitPsa(false); }); // the empty row is left
+    act(() => { hook.result.current.stagePendingSave(); });
+    await flushSteps();
+    expect(writes()).toEqual([]);
+  });
+
+  it('US-06 AC15: a commit under today, then a day after today picked and the row left: nothing is written, the day stays; fixed and left, it saves', async () => {
+    const { hook } = setup({ psa: 4.1 });
+    act(() => { hook.result.current.commitPsa(false); });
+    act(() => { hook.result.current.setPsaDate(FUTURE); });
+    act(() => { hook.result.current.commitPsa(false); });
+    act(() => { hook.result.current.stagePendingSave(); });
+    await flushSteps();
+    expect(writes()).toEqual([]);
+    expect(hook.result.current.psaDate).toBe(FUTURE);
+    act(() => { hook.result.current.setPsaDate(PAST); });
+    act(() => { hook.result.current.commitPsa(false); });
+    act(() => { hook.result.current.stagePendingSave(); });
+    expect(psaWrites()).toEqual([[4.1, PAST]]);
+  });
+
+  it('US-16 AC2a, US-06 AC15: an erase drops a waiting commit; a later form save writes no PSA', async () => {
+    const { hook, reloads } = setup({ psa: 4.1 });
+    act(() => { hook.result.current.setPsaDate(PAST); });
+    act(() => { hook.result.current.commitPsa(false); });
+    act(() => { hook.result.current.cancelPendingSave(); }); // the erase lands (usePageRecord forgetRecord)
+    act(() => { void hook.result.current.handleSaveLongitudinal(); }); // even with the box still holding it
+    await flushSteps();
+    expect(psaWrites()).toEqual([]);
+    expect(reloads).toHaveLength(0);
+  });
+
+  it('US-16 AC2a, US-06 AC15: an erase while the commit\'s save waits in the queue: that save writes no PSA', async () => {
+    const { hook, reloads } = setup({ psa: 4.1 });
+    act(() => { void hook.result.current.handleSaveLongitudinal([task(PAST, 79)]); }); // holds the queue
+    act(() => { hook.result.current.commitPsa(true); }); // its save queues
+    act(() => { hook.result.current.cancelPendingSave(); });
+    await settle(reloads, 1);
+    await act(async () => { reloads[0].resolve(); });
+    await flushSteps();
+    expect(psaWrites()).toEqual([]);
+  });
+
   it('US-06 AC15: an empty PSA row left is no commit; a value typed after it waits for its own commit', async () => {
     const { hook, reloads } = setup({ weightKg: 80 });
     act(() => { hook.result.current.commitPsa(false); }); // the empty row is left: the weight's save waits

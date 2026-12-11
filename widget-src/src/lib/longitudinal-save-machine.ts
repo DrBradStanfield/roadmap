@@ -8,11 +8,12 @@
  * - psa: the prostate section's row. `date` is the day picked beside it
  *   (YYYY-MM-DD), null until one is picked, so today. Leaving, ticking or
  *   entering the row, or departing, commits it: the commit holds the value and
- *   the day as they were then, and stays until a form save takes it. A row
- *   whose box is empty or out of range, or whose day is after today, is no
- *   commit; the day stays for the user to fix. So another field's save never
- *   takes a PSA under a day not yet chosen, and a save never writes a value or
- *   a day the person did not commit (US-06 AC15).
+ *   the day as they were then, and stays until a form save takes it or an
+ *   erase drops it. A row whose box is empty or out of range, or whose day is
+ *   after today, is no commit, and withdraws one still waiting: the last thing
+ *   done to the row wins. The day stays for the user to fix. So another
+ *   field's save never takes a PSA under a day not yet chosen, and a save never
+ *   writes a value or a day the person did not commit (US-06 AC15).
  *
  * Changed only through the pure `transition`; the hook sends each event and
  * runs the writes.
@@ -32,7 +33,7 @@ export type LongitudinalEvent =
   | { type: 'picked'; date: string | null }
   /** The PSA row was committed holding `value` (undefined when the box is empty); `today` is the local day then. */
   | { type: 'committed'; value: number | undefined; today: string }
-  /** A form save took the commit, and writes exactly its value and day. */
+  /** The commit is spent: a form save took it, and writes exactly its value and day, or an erase dropped it. */
   | { type: 'taken' }
   /** A form save kept the PSA: the day goes back to today, so it never reads "Replaces" the value just saved. */
   | { type: 'psaSaved' };
@@ -53,8 +54,10 @@ export function transition(state: LongitudinalSave, event: LongitudinalEvent): L
     case 'committed': {
       const { value, today } = event;
       const day = state.psa.date ?? today;
-      if (value === undefined || inputRangeFault('psa', value) || !day || day > today) return state;
       const psa = state.psa;
+      if (value === undefined || inputRangeFault('psa', value) || !day || day > today) {
+        return psa.phase === 'open' ? state : { ...state, psa: { phase: 'open', date: psa.date } };
+      }
       if (psa.phase === 'committed' && psa.value === value && psa.day === day) return state;
       return { ...state, psa: { phase: 'committed', date: psa.date, value, day } };
     }

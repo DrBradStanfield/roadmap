@@ -213,8 +213,9 @@ export function useLongitudinalSave({
   /** The page is going: the fields' waiting save is written at once, with the erase it was asked under. */
   const stagePendingSave = useCallback(() => longitudinalDebounce.take()?.(true), [longitudinalDebounce]);
 
-  /** An erase: the fields' waiting save was asked of the old record, so it goes, timer and all (US-03 AC9). */
-  const cancelPendingSave = useCallback(() => longitudinalDebounce.cancel(), [longitudinalDebounce]);
+  /** An erase: the fields' waiting save was asked of the old record, so it goes, timer and all (US-03 AC9),
+   *  and so does a PSA commit, which holds an old value (US-16 AC2a). */
+  const cancelPendingSave = useCallback(() => { longitudinalDebounce.cancel(); step({ type: 'taken' }); }, [longitudinalDebounce, step]);
   /** A save the page needs landed now (an upload's re-read): the waiting one runs at once. */
   const flushPendingSave = useCallback(() => longitudinalDebounce.flush(), [longitudinalDebounce]);
 
