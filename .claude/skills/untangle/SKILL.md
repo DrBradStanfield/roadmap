@@ -109,13 +109,11 @@ Examples in this repo:
   `transition`, which returns the read to run; each method sends one event.
   `remote-replay.test.ts` has the table (US-34 AC4).
 - `widget-src/src/hooks/useErase.ts`: runs on the erase machine
-  (`widget-src/src/lib/erase-machine.ts`, fix 4): one `EraseState` union
-  (`loading | idle | erasing`, with the erase shown and heard), a pure
-  `transition` with a table test, and effects run through doors. The
-  `erasing` boolean and `erasingNow` ref are gone.
+  (`widget-src/src/lib/erase-machine.ts`): one `EraseState` union
+  (`idle | erasing`, carrying the read, the erase shown and heard), a pure
+  `transition` with a table test, and effects run through doors.
 
-All three now have a separate pure `transition` (remote-replay's since R13
-PR 1). A new machine follows the same shape; keep it small.
+A new machine follows the same shape; keep it small.
 
 ### Composition
 
@@ -216,7 +214,7 @@ orchestrator instead.
 - Survey with a skeleton: function signatures only, so an area fits in context.
 - Script an import graph and rerun it after each move.
 - `git log --name-only` shows how often files change and what changes with them.
-- Check the lead's code still exists before triage ranks it (R25, 26 Nov).
+- Check the lead's code still exists before triage ranks it.
 
 ## Licence of the adapted source
 

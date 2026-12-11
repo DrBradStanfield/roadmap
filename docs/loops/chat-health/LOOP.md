@@ -49,7 +49,7 @@ this loop on reasoning alone: if you cannot measure it, you propose it.
    *harder* to find. Change style everywhere or nowhere.
 6. **The classifier and router stay serial.** The classifier decides whether
    the router fires; run concurrently, the router fires every turn and the
-   saving is gone (`chat-architecture.md` § "Do not re-parallelise").
+   saving is gone (claude_business `docs/chat-architecture.md` § "Do not re-parallelise").
 
 ## Orient (read yourself, not via workers)
 
@@ -123,7 +123,7 @@ this loop on reasoning alone: if you cannot measure it, you propose it.
    → `built <handle>` / `declined <reason>`); skip non-open rows when
    reporting. Never invent clinical content.
 
-## Verify — mandatory, no exceptions
+## Verify
 
 - A summary edit is gated on BOTH routers, web (Sonnet) and YouTube (Haiku), 4 arms
   each (Brad 2026-12, issue 2565; US-15 AC101). Price it first (`--estimate`), then
