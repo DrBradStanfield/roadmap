@@ -341,6 +341,183 @@ describe('US-04 AC5: the panel', () => {
   });
 });
 
+/** A move whose write waits until the test lets it land. */
+function heldMove() {
+  let land: (outcome: unknown) => void = () => {};
+  let fail: (error: Error) => void = () => {};
+  const onMove = vi.fn(() => new Promise((resolve, reject) => { land = resolve; fail = reject; }));
+  return { onMove, land: (outcome: unknown) => act(async () => { land(outcome); await vi.advanceTimersByTimeAsync(0); }),
+    fail: (error: Error) => act(async () => { fail(error); await vi.advanceTimersByTimeAsync(0); }) };
+}
+
+// US-04 AC5d: every order of pick, answer, save and cancel, pinned before the
+// panel's pieces became one state.
+describe('US-04 AC5d: the move in every event order', () => {
+  const clashOnTo = () => file.labValues.push(createCoreRow({ id: 'ldlT', metric: 'ldl', value: 2.9, recordedAt: day(TO), createdAt: day(TO) }));
+  const radios = (root: HTMLElement) => within(root).getAllByRole('radio') as HTMLInputElement[];
+  const cancel = (root: HTMLElement) => within(root).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement;
+  /** A pick on the FROM column, the latest one, which shows the day picked once picked. */
+  const pickOn = (root: HTMLElement) => (to: string) => {
+    const headers = root.querySelector('.bt-timeline')!.querySelectorAll<HTMLButtonElement>('.bt-cell-movable');
+    fireEvent.change(headers[headers.length - 1].querySelector('input[type="date"]')!, { target: { value: to } });
+  };
+
+  it('shows no status line before the first pick, and keeps it after Cancel', () => {
+    const { view, panel } = matrix();
+    const pickFrom = pickOn(view.container);
+    expect(view.container.querySelector('.bt-move-status')).toBeNull();
+    pickFrom(TO);
+    fireEvent.click(cancel(panel()!));
+    expect(panel()).toBeNull();
+    expect(view.container.querySelector('.bt-move-status')).not.toBeNull();
+  });
+
+  it('picking the same day again keeps the answers', () => {
+    clashOnTo();
+    const { view, panel, moveButton } = matrix();
+    const pickFrom = pickOn(view.container);
+    pickFrom(TO);
+    fireEvent.click(radios(panel()!)[1]);
+    pickFrom(TO);
+    expect(radios(panel()!)[1].checked).toBe(true);
+    expect(moveButton().disabled).toBe(false);
+  });
+
+  it('picking another day starts again: answers and the error go', async () => {
+    clashOnTo();
+    const { view, panel, moveButton } = matrix(vi.fn().mockResolvedValue({ status: 'error' }));
+    const pickFrom = pickOn(view.container);
+    pickFrom(TO);
+    fireEvent.click(radios(panel()!)[0]);
+    fireEvent.click(moveButton());
+    await wait(0);
+    expect(panel()!.querySelector('.alr-add-notice')?.textContent).toBe(SAVE_ERRORS.error);
+    pickFrom('2024-02-20');
+    expect(panel()!.querySelector('.alr-add-notice')).toBeNull();
+    expect(panel()!.textContent).toContain("to 20 Feb '24?");
+    pickFrom(TO);
+    expect(radios(panel()!).some(r => r.checked)).toBe(false);
+    expect(moveButton().disabled).toBe(true);
+  });
+
+  it('while the write runs, Move and Cancel wait, the answers still change, and an earlier error is gone', async () => {
+    clashOnTo();
+    const { onMove, land } = heldMove();
+    const { view, panel, moveButton, status } = matrix(onMove as unknown as Mock);
+    const pickFrom = pickOn(view.container);
+    pickFrom(TO);
+    fireEvent.click(radios(panel()!)[0]);
+    fireEvent.click(moveButton());
+    expect(moveButton().disabled).toBe(true);
+    expect(cancel(panel()!).disabled).toBe(true);
+    fireEvent.click(radios(panel()!)[1]);
+    expect(radios(panel()!)[1].checked).toBe(true);
+    expect(onMove).toHaveBeenCalledWith(FROM, TO, ['ldl1', 'psa1', 'fer1'], { ldlT: 'held' }, getShownErase());
+    await land({ status: 'ok' });
+    expect(panel()).toBeNull();
+    expect(status()).toBe("Moved to 21 Feb '24.");
+  });
+
+  it('a second press after a failure clears the error while it runs, and keeps the answers', async () => {
+    clashOnTo();
+    const first = heldMove();
+    const { view, panel, moveButton } = matrix(first.onMove as unknown as Mock);
+    const pickFrom = pickOn(view.container);
+    pickFrom(TO);
+    fireEvent.click(radios(panel()!)[0]);
+    fireEvent.click(moveButton());
+    await first.fail(new Error('store threw'));
+    expect(panel()!.querySelector('.alr-add-notice')?.textContent).toBe(SAVE_ERRORS.error);
+    expect(radios(panel()!)[0].checked).toBe(true);
+    fireEvent.click(moveButton());
+    expect(panel()!.querySelector('.alr-add-notice')).toBeNull();
+    await first.land({ status: 'invalid', refusal: { ok: false, reason: 'future-date', message: 'x' } });
+    expect(panel()!.textContent).toContain('That day has not happened yet.');
+    expect(moveButton().disabled).toBe(false);
+  });
+
+  it('a record change underneath reads the plan again and keeps the answers', () => {
+    const { view, panel, moveButton, onMove } = matrix();
+    const pickFrom = pickOn(view.container);
+    pickFrom(TO);
+    expect(moveButton().disabled).toBe(false);
+    clashOnTo();
+    view.rerender(<Page onMove={onMove} unitSystem="si" bloodTestHistory={history()} labValues={file.labValues as ApiLabValue[]}/>);
+    expect(radios(panel()!)).toHaveLength(2);
+    expect(moveButton().disabled).toBe(true);
+    fireEvent.click(radios(panel()!)[1]);
+    view.rerender(<Page onMove={onMove} unitSystem="si" bloodTestHistory={history()} labValues={file.labValues as ApiLabValue[]}/>);
+    expect(radios(panel()!)[1].checked).toBe(true);
+  });
+
+  it('a record change that empties the day turns the panel into the refusal', () => {
+    const { view, panel, onMove, moveButton } = matrix();
+    const pickFrom = pickOn(view.container);
+    pickFrom(TO);
+    file.labValues = file.labValues.filter(r => !r.recordedAt.startsWith(FROM) || r.id === 'fer1');
+    view.rerender(<Page onMove={onMove} unitSystem="si" bloodTestHistory={history()} labValues={file.labValues as ApiLabValue[]}/>);
+    expect(panel()!.querySelectorAll('li')).toHaveLength(1);
+    file.labValues = file.labValues.filter(r => r.id !== 'fer1');
+    view.rerender(<Page onMove={onMove} unitSystem="si" bloodTestHistory={history()} labValues={file.labValues as ApiLabValue[]}/>);
+    expect(panel()!.textContent).toContain('No blood test is saved on that day.');
+    expect(() => moveButton()).toThrow();
+  });
+
+  // Pinned as it is today: a write that lands after another pick closes the newer panel.
+  it('a pick while the write runs opens the new day; the first write landing ok closes it and says where it moved', async () => {
+    const { onMove, land } = heldMove();
+    const { view, panel, moveButton, status } = matrix(onMove as unknown as Mock);
+    const pickFrom = pickOn(view.container);
+    pickFrom(TO);
+    fireEvent.click(moveButton());
+    pickFrom('2024-02-20');
+    expect(panel()!.textContent).toContain("to 20 Feb '24?");
+    expect(moveButton().disabled).toBe(false);
+    await land({ status: 'ok' });
+    expect(panel()).toBeNull();
+    expect(status()).toBe("Moved to 21 Feb '24.");
+  });
+
+  it('a pick while the write runs, then the first write failing, leaves the new panel as it was', async () => {
+    const { onMove, fail } = heldMove();
+    const { view, panel, moveButton } = matrix(onMove as unknown as Mock);
+    const pickFrom = pickOn(view.container);
+    pickFrom(TO);
+    fireEvent.click(moveButton());
+    pickFrom('2024-02-20');
+    await fail(new Error('store threw'));
+    expect(panel()!.textContent).toContain("to 20 Feb '24?");
+    expect(panel()!.querySelector('.alr-add-notice')).toBeNull();
+    expect(moveButton().disabled).toBe(false);
+  });
+
+  it('a pick back to the first day while its write runs opens it fresh; a failure then lands nowhere', async () => {
+    const { onMove, fail } = heldMove();
+    const { view, panel, moveButton } = matrix(onMove as unknown as Mock);
+    const pickFrom = pickOn(view.container);
+    pickFrom(TO);
+    fireEvent.click(moveButton());
+    pickFrom('2024-02-20');
+    pickFrom(TO);
+    expect(moveButton().disabled).toBe(false);
+    await fail(new Error('store threw'));
+    expect(panel()!.querySelector('.alr-add-notice')).toBeNull();
+    expect(moveButton().disabled).toBe(false);
+  });
+
+  it('picking the same day again while its write runs keeps it running', async () => {
+    const { onMove, fail } = heldMove();
+    const { view, panel, moveButton } = matrix(onMove as unknown as Mock);
+    const pickFrom = pickOn(view.container);
+    pickFrom(TO);
+    fireEvent.click(moveButton());
+    pickFrom(TO);
+    expect(moveButton().disabled).toBe(true);
+    await fail(new Error('store threw'));
+    expect(panel()!.querySelector('.alr-add-notice')?.textContent).toBe(SAVE_ERRORS.error);
+  });
+});
+
 describe('US-04 AC5: a lab group header moves the same test', () => {
   it('opens the same panel from an additional lab group', async () => {
     const { view, onMove } = matrix();
