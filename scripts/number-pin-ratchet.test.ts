@@ -2,6 +2,7 @@
 // `expect(JSON.stringify(x)).not.toContain('1.9')` fails by chance when a timestamp ("...01.990Z") or an id holds
 // the digits; it broke the deploy gate twice. Use numberPaths (packages/health-core/src/number-leak.test-helpers.ts).
 // KNOWN lists today's uses. A rise or a new file fails; a fall fails too, so the list is lowered in the same change.
+// Only the toContain form is counted (expect or expect.soft); toMatch and .includes on serialized JSON are the same trap, not counted.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -55,7 +56,7 @@ const HELP =
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const isStringify = (e: ts.Expression): boolean => ts.isCallExpression(e) && e.expression.getText() === 'JSON.stringify';
 
-/** Pins in one file: `expect(<JSON>).toContain('<number>')` or `.not.toContain`, where <JSON> is a
+/** Pins in one file: `expect(<JSON>).toContain('<number>')` or `.not.toContain` (`expect.soft` too), where <JSON> is a
  * `JSON.stringify(...)` call or a name some declaration in the file sets to one. Words, dates and plain strings do not count. */
 function countNumberPins(source: string, fileName: string): number {
   if (!source.includes('JSON.stringify') || !source.includes('toContain')) return 0;
@@ -79,14 +80,14 @@ function countNumberPins(source: string, fileName: string): number {
     if (!(ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) || !NUMBER.test(arg.text)) continue;
     let target = callee.expression;
     if (ts.isPropertyAccessExpression(target) && target.name.text === 'not') target = target.expression;
-    if (!ts.isCallExpression(target) || target.expression.getText() !== 'expect' || target.arguments.length < 1) continue;
+    if (!ts.isCallExpression(target) || !['expect', 'expect.soft'].includes(target.expression.getText()) || target.arguments.length < 1) continue;
     const subject = target.arguments[0];
     if (isStringify(subject) || (ts.isIdentifier(subject) && jsonNames.has(subject.text))) n++;
   }
   return n;
 }
 
-/** Tracked test files outside ios/ (the Swift app's own tests are not JavaScript). */
+/** Tracked test files outside ios/. ios/engine has *.test.ts files that vitest runs; they are left out for now, while ios/ is being reworked. */
 const testFiles = (): string[] =>
   execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 1 << 26 }).toString().split('\0')
     .filter((f) => /\.test\.[cm]?[jt]sx?$/.test(f) && !f.startsWith('ios/') && existsSync(join(ROOT, f)));
@@ -97,7 +98,7 @@ function compare(known: Record<string, number>, now: Record<string, number>): st
   for (const f of [...new Set([...Object.keys(known), ...Object.keys(now)])].sort()) {
     const was = known[f] ?? 0;
     const is = now[f] ?? 0;
-    if (is > was && was === 0) out.push(`${f}: ${is} new JSON-substring number pin(s), and the file is not in KNOWN. ${HELP}`);
+    if (is > was && was === 0) out.push(`${f}: ${is} new JSON-substring number pin(s), and the file is not in KNOWN. ${HELP} If the file was renamed, move its KNOWN line to the new name.`);
     else if (is > was) out.push(`${f}: KNOWN records ${was}, now ${is}. ${HELP}`);
     else if (is < was) out.push(`${f}: KNOWN records ${was}, now ${is}. Good: lower its count in KNOWN in scripts/number-pin-ratchet.test.ts (remove the line at 0).`);
   }
@@ -122,7 +123,7 @@ describe('number-pin ratchet (docs/gotchas.md 2026-11-11: use numberPaths)', () 
     expect(compare({ 'a.test.ts': 2, 'b.test.ts': 1, 'c.test.ts': 1 }, { 'a.test.ts': 3, 'c.test.ts': 1, 'd.test.ts': 1 })).toEqual([
       `a.test.ts: KNOWN records 2, now 3. ${HELP}`,
       'b.test.ts: KNOWN records 1, now 0. Good: lower its count in KNOWN in scripts/number-pin-ratchet.test.ts (remove the line at 0).',
-      `d.test.ts: 1 new JSON-substring number pin(s), and the file is not in KNOWN. ${HELP}`,
+      `d.test.ts: 1 new JSON-substring number pin(s), and the file is not in KNOWN. ${HELP} If the file was renamed, move its KNOWN line to the new name.`,
     ]);
     expect(compare({ 'a.test.ts': 1 }, { 'a.test.ts': 1 })).toEqual([]);
   });
@@ -130,6 +131,7 @@ describe('number-pin ratchet (docs/gotchas.md 2026-11-11: use numberPaths)', () 
   describe('the detector', () => {
     const cases: Array<[string, string, number]> = [
       ['double quotes, a backtick and a negative number', 'expect(JSON.stringify(x)).toContain("1.9"); expect(JSON.stringify(y)).toContain(`-3`);', 2],
+      ['expect.soft', "expect.soft(JSON.stringify(x)).not.toContain('4.2');", 1],
       ['a call split over lines', "expect(\n  JSON.stringify({ a: 1 }),\n)\n  .not.toContain(\n    '81',\n  );", 1],
       ['a word', "expect(JSON.stringify(x)).not.toContain('glucose');", 0],
       ['a date', "expect(JSON.stringify(x)).not.toContain('2024-06-01');", 0],
