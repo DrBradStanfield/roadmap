@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts",
+  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, plan-topics.ts, upload-events.ts, erase.ts, erase-outcome.ts; widget-src/standalone/sync-control.tsx",
   "birthYearMin": 1900,
   "latestBirthMonth": [
     {
@@ -86,5 +86,37 @@
     "nmol/L",
     "mg/dL",
     "mg/L"
-  ]
+  ],
+  "topicIds": [
+    "weight",
+    "sleep",
+    "fitness",
+    "bloodPressure",
+    "cholesterol",
+    "screening",
+    "skin",
+    "bloodTests",
+    "supplements",
+    "other"
+  ],
+  "uploadLabsPlacements": [
+    "weight",
+    "cholesterol",
+    "bloodTests"
+  ],
+  "lipidRows": [
+    "apob",
+    "ldl",
+    "total_cholesterol",
+    "hdl",
+    "triglycerides",
+    "lpa"
+  ],
+  "syncWords": {
+    "saving": "Saving to {provider}…",
+    "synced": "Synced to {provider}",
+    "notSynced": "Not synced yet."
+  },
+  "recordChangedSinceAsked": "Not saved: your record changed since you asked.",
+  "chatDeleted": "Your chat history was deleted."
 }

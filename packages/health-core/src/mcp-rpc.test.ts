@@ -128,4 +128,20 @@ describe('US-32 — the shared dispatch', () => {
   it('US-32 AC55: an explicit null id is a request, answered with id null', async () => {
     expect(await dispatchRpc({ jsonrpc: '2.0', id: null, method: 'ping' }, surface)).toEqual({ jsonrpc: '2.0', id: null, result: {} });
   });
+
+  // US-32 AC68: JSON-RPC 2.0 allows an id that is a string, a number or null, nothing else.
+  it.each([[{}], [{ a: 1 }], [[]], [[1]], [true], [false]])(
+    'US-32 AC68: a tools/call whose id is %j is refused with -32600 and id null, and runs no tool', async (badId) => {
+      const ran: string[] = [];
+      const counting: RpcSurface = { ...surface, callTool: async (name) => { ran.push(name); return { answer: { text: 'done', isError: false } }; } };
+      const answer = await dispatchRpc({ jsonrpc: '2.0', id: badId, method: 'tools/call', params: { name: 'add_measurement' } }, counting);
+      expect(answer).toEqual({ jsonrpc: '2.0', id: null, error: { code: INVALID_REQUEST, message: 'A request must be a JSON object' } });
+      expect(ran).toEqual([]);
+    });
+
+  it('US-32 AC68: a string, number or null id is still answered on that id', async () => {
+    for (const id of ['req-1', 0, 2.5, null]) {
+      expect(await dispatchRpc({ jsonrpc: '2.0', id, method: 'ping' }, surface)).toEqual({ jsonrpc: '2.0', id, result: {} });
+    }
+  });
 });

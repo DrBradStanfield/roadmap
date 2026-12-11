@@ -53,6 +53,36 @@
         "app/lib/frontmatter.ts"
       ],
       "generator": "npm run rebuild-index"
+    },
+    {
+      "output": "android/bridge/generated/EngineContract.kt",
+      "script": "ios/engine/contract-kotlin.ts",
+      "inputs": [
+        "ios/engine/contract.ts",
+        "ios/engine/contract-json.ts",
+        "ios/engine/contract-optional-doors.ts",
+        "ios/engine/contract-wire.ts",
+        "ios/engine/contract-swift.ts",
+        "ios/engine/contract-kotlin.ts",
+        "ios/scripts/gen-contract.ts",
+        "packages/health-core/src/zod.ts"
+      ],
+      "generator": "npx tsx ios/scripts/gen-contract.ts"
+    },
+    {
+      "output": "android/bridge/generated/EngineDoors.kt",
+      "script": "ios/engine/contract-kotlin.ts",
+      "inputs": [
+        "ios/engine/contract.ts",
+        "ios/engine/contract-json.ts",
+        "ios/engine/contract-optional-doors.ts",
+        "ios/engine/contract-wire.ts",
+        "ios/engine/contract-swift.ts",
+        "ios/engine/contract-kotlin.ts",
+        "ios/scripts/gen-contract.ts",
+        "packages/health-core/src/zod.ts"
+      ],
+      "generator": "npx tsx ios/scripts/gen-contract.ts"
     }
   ]
 }

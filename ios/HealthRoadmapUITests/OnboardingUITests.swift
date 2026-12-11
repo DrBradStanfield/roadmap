@@ -794,9 +794,13 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Reconnect"].exists, "never Reconnect")
         // iOS 18 moved Health under Settings › Apps; the app runs from iOS 17.
         let apps = (Int(UIDevice.current.systemVersion.split(separator: ".").first ?? "") ?? 0) >= 18 ? "Apps › " : ""
-        let line = "Resting heart rate, sleep, VO2 max and steps can show here from Apple Health. The Apple Health settings for this app are in Settings › \(apps)Health › Data Access & Devices › Dr Brad."
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", line)).firstMatch.exists,
-                      "the row's words and where Apple Health's settings are, read as one")
+        // The Fitness card's heading and line read as one element; where Apple Health's settings are sits under its button.
+        let heading = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Connect Apple Health",
+                                  "See your resting heart rate, VO2 max and steps here, from Apple Health.")
+        XCTAssertTrue(app.descendants(matching: .any).matching(heading).firstMatch.exists, "the card's title and line")
+        let footer = "The Apple Health settings for this app are in Settings › \(apps)Health › Data Access & Devices › Dr Brad."
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", footer)).firstMatch.exists,
+                      "where Apple Health's settings are, under the card's button")
         snap(app, "us56 open settings row")
         // Under load Settings can take over a minute to launch, and a tap can be lost: tap again.
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")

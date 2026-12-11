@@ -169,10 +169,12 @@ Brad 2026-11-13. Each PR gets one review round, chosen by what it touches:
 
 | Class | Review |
 |---|---|
-| Clinical, record save/merge/FHIR, security, privacy, agent contract | A fresh `adversary` and Neon together, once; Astra only as the further review (US-40 AC22) |
+| Clinical, record save/merge/FHIR, security, privacy, agent contract | A fresh `adversary` and Neon together, once; Astra only as the further review (US-40 AC22, AC23) |
 | Visible UI | Its class's review, plus a design review from real-WebKit screenshots |
-| Tooling | One fresh `adversary`, with Neon beside it in a local session (loops and cloud sessions: the `adversary` alone) |
+| Tooling | One fresh `adversary` alone, no Neon (US-40 AC23) |
 | Byte-pure splits, docs | None; a byte-identity proof instead (docs: the diff itself) |
+
+Hooks, guards and merge or ship tooling (`.claude/hooks/`, `tools/merge-gated.sh`, `tools/merge-batch.mjs`, `.github/workflows/auto-ship.yml`) count as agent contract and get the adversary plus Neon; "tooling" means other local scripts and docs tooling.
 
 Only findings that risk data loss, security, privacy or clinical correctness are fixed before merge. The rest
 become leads in the untangle ledger (`docs/untangle/`). Rounds, re-checks and the finding format:
@@ -229,9 +231,10 @@ and each time merges were blocked.
 
 ## Who builds, and reports
 
-- **Small self-contained items** (tooling, workflow files, one-file fixes, reviews) go to fresh workers spawned
+- **Small self-contained items the owner delegates** (tooling, workflow files, reviews) go to fresh workers spawned
   from the owner thread, each in its own worktree (spawn with an isolated worktree: a worker writes only where
-  its session was at spawn, docs/gotchas.md).
+  its session was at spawn, docs/gotchas.md). Small edits (a few lines, one or two files) stay with the main
+  session (CLAUDE.md, Model delegation).
 - **A deep multi-step series** stays with its builder thread until the series ends. That thread then writes a
   handover (open leads, unmerged branches, what it learned that is not in the ledger), cleans its worktrees and
   closes.
@@ -420,7 +423,8 @@ Two CI outputs warn before a slow or flaky test turns main red (US-64 AC36). Nei
   `docs/products.md`). Cleanup removes only the three package paths, and only when they point at the clones or
   the main checkout.
 - **Vite and the package links**: Vite resolves a linked `node_modules` to its real path (the clone, outside the
-  worktree) and refuses a `?raw` import from outside its root ("Denied ID", `widget-src/src/upload-entry.test.ts`).
+  worktree) and refuses a `?raw` import from outside its root ("Denied ID", the pdf.js worker in
+  `widget-src/src/lib/pdf-extract.ts`).
   `vitest.config.ts` allows that real folder (`server.fs.allow`).
 - Only worktrees under `.claude/worktrees/` get new package clones. An older one elsewhere (`../roadmap-*`) with
   no `node_modules` needs `npm ci`, but first check none of its three folders is a link (`ls -ld`); if one is,
