@@ -85,7 +85,7 @@ describe('summaryLine', () => {
     expect(haiku).toContain('arm=thinking-off');
     expect(haiku).toContain('cost=$0.0105'); // 1M cache reads at $0.01 + 1K output at $0.50
     const sonnet = summaryLine('router', 'claude-sonnet-5-5', true, 9, 10, stats, 0);
-    expect(sonnet).toContain('cost=$0.2100'); // $0.20 + $0.01
+    expect(sonnet).toContain('cost=$0.1100'); // US-15 AC105: 1M cache reads at Sonnet 5.5's $0.10 + $0.01
   });
   // US-15: the chat hops cache for 1 hour, and a 1-hour write bills at 2x base
   // input (5-minute writes were 1.25x), so the harness cost line must too.

@@ -762,13 +762,13 @@ describe('test-chatbot-matching run_roadmap round (US-15 AC33)', () => {
     expect(status).toBe(0);
   }, 60_000);
 
-  it('as production, a query with no digit is not offered run_roadmap', async () => {
+  it('as production, a query with no digit is offered run_roadmap too (US-15 AC33)', async () => {
     const { calls, stderr } = await run(fixture({ query: 'can you analyse my data', must_mention: ['plain'] }), false);
     expect(calls.length, stderr).toBe(1);
-    expect(calls[0].tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
+    expect(calls[0].tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
   }, 60_000);
 
-  it('a two-turn fixture sends its history before the query, and a digit in the previous user message offers run_roadmap (C2)', async () => {
+  it('a two-turn fixture sends its history before the query, and the tools are offered on the follow-up', async () => {
     const history = [{ role: 'user', content: 'My Lp(a) came back at 75' }, { role: 'assistant', content: 'Is that nmol/L or mg/dL?' }];
     const { status, stderr, out, calls } = await run(fixture({ query: 'nmol/L', history, expect_roadmap_run: true }), true);
     expect(calls.length, stderr).toBe(2);
@@ -1065,8 +1065,9 @@ describe('test-chatbot-matching answer system is buildSystemBlocks (US-15 AC24a,
     });
   }, 60_000);
 
-  // US-15 AC24b: --estimate prices one cold cache write per tool shape (run_roadmap rides only with a digit).
-  it('--estimate charges a second cache write when the answer calls use both tool shapes', async () => {
+  // US-15 AC24b: --estimate prices one cold cache write per tool shape. Since US-15 AC33's 2026-12-11
+  // amendment a digit no longer changes the tools, so the web answer calls share one shape.
+  it('--estimate charges one cache write for answer calls with and without a digit', async () => {
     const estimate = async (queries: string[]) => {
       const res = await runHarness(['--category', 't5', '--fixed-handles-only', '--answer-check-runs', '1', '--estimate'],
         { key: false, fixtures: queries.map(q => fixture(q, {})) });
@@ -1076,10 +1077,10 @@ describe('test-chatbot-matching answer system is buildSystemBlocks (US-15 AC24a,
     };
     const one = await estimate(['what helps sleep?', 'what helps mood?']);
     const both = await estimate(['what helps sleep?', 'is an LDL of 4 high?']);
-    expect(both.expected).toBeGreaterThan(one.expected + 0.05);
-    // Two calls of one shape: the second reads the cache, unless it never hits. One call per shape: no read to assume.
+    // One shape either way: the second call reads the cache, unless it never hits.
+    expect(Math.abs(both.expected - one.expected)).toBeLessThan(0.01);
     expect(one.upper).toBeGreaterThan(one.expected + 0.05);
-    expect(both.upper).toBe(both.expected);
+    expect(both.upper).toBeGreaterThan(both.expected + 0.05);
   }, 60_000);
 
   // Codex R2 on PR 1652: production answers without a block it cannot read; a paid run must exit instead.
@@ -1182,7 +1183,7 @@ describe('test-chatbot-matching report and request shapes (synthetic fixtures)',
           seen.set(key, n);
           calls.push(router
             ? { router: query, blocks: body.system.length, cached: body.system.map((b: { cache_control?: unknown }) => !!b.cache_control),
-              count: body.system[0].text.includes('a 3-entry index'), index: body.system[1].text }
+              count: body.system[0].text.includes('a 3-entry index'), index: body.system[1].text, format: body.output_config?.format?.type }
             : { answer: query, system: sys(body.system), roles: body.messages.map((m: { role: string }) => m.role), tools: (body.tools ?? []).map((t: { name: string }) => t.name) });
           const plan = (router ? ROUTER : ANSWER)[query];
           if (plan && typeof plan === 'object') {

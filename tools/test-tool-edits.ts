@@ -143,7 +143,7 @@ async function runChat(query: string, retryOnRateLimit = true): Promise<ChatRunR
   const body = {
     ...modelParams(MODEL, CHAT_MAX_TOKENS, CHAT_EFFORT),
     system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: PROMPT_CACHE }],
-    tools: chatToolsFor(messages), // production's set: run_roadmap when the query has a digit (US-15 AC33)
+    tools: chatToolsFor(), // production's set: the form tools and run_roadmap (US-15 AC33)
     messages,
   };
 

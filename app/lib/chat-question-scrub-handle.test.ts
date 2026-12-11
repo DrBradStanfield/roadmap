@@ -6,12 +6,11 @@ import type { AnthropicResult } from './anthropic.server';
 // self-introduced name in its answer. The code pass cannot replace a name, so
 // a kept copy that still shows either is skipped, never stored.
 
-const answer = (scrubbed: string): AnthropicResult => ({
-  content: '',
-  usage: { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 },
-  stopReason: 'tool_use',
-  contentBlocks: [{ type: 'tool_use', id: 'toolu_1', name: 'save_scrubbed_question', input: { scrubbed } }],
-});
+// A finished structured answer (US-15 AC106): its text is the JSON the schema asked for.
+const answer = (scrubbed: string): AnthropicResult => {
+  const text = JSON.stringify({ scrubbed });
+  return { content: text, usage: { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 }, stopReason: 'end_turn', contentBlocks: [{ type: 'text', text }] };
+};
 const scrub = (question: string, scrubbed: string) => scrubQuestion(question, { call: async () => answer(scrubbed) });
 
 const QUESTION = 'My name is Alice Smith, find me at @alice_s. Is ferritin low?';

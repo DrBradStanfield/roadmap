@@ -6,7 +6,7 @@ import { preferMasters } from '../app/lib/router-view';
 import { scoreAnswer } from './harness-answers';
 import { postMessages as postMessagesOf } from './anthropic-messages';
 import { routerUserText } from './chatbot-surfaces';
-import { parseRouterReply } from '../app/lib/router-reply';
+import { parseRouterReply, routerParams } from '../app/lib/router-reply';
 import {
   ANSWER_MODEL, FULL_INDEX, ROUTER_INDEX_BLOCK, ROUTER_MODEL, ROUTER_PROMPT, VALID_HANDLES, answerCheckRuns, answerRequest,
   answerStats, apiKey, callStats, concurrency, hasAnswerCheck, repairHandle, runs, suite, thinkingOff, YOUTUBE_VIDEOS, type TestQuery,
@@ -35,7 +35,7 @@ async function postMessages(body: object, timeoutMs: number): Promise<Response |
 export async function routeQuery(currentMessage: string, history: TestQuery['history'] = [], retryOnRateLimit = true, record = true): Promise<RouteResult> {
   const t0 = Date.now();
   const body = {
-    ...modelParams(ROUTER_MODEL, 200, thinkingOff ? 'off' : 'low'),
+    ...routerParams(ROUTER_MODEL, thinkingOff ? 'off' : 'low'),
     system: [
       { type: 'text', text: ROUTER_PROMPT, cache_control: PROMPT_CACHE },
       { type: 'text', text: ROUTER_INDEX_BLOCK, cache_control: PROMPT_CACHE },
