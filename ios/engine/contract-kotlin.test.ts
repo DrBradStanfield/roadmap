@@ -1,17 +1,20 @@
 // US-25 AC54: the bridge contract also generates Kotlin, for a later Android client. No Kotlin
-// compiler runs here, so beside the byte check these tests read the text: every door once, every
-// type declared, optional fields nullable with a default, balanced brackets, no Swift left in it.
+// compiler runs here, so beside the byte check these tests read the text against contractSchema():
+// each type's block holds exactly its fields, each door's row exactly its columns, and the file is
+// structurally sound. Each check is shown to fail on a mutated copy of the real output.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { kotlinFiles } from './contract-kotlin';
 import { contractHash, contractSchema } from './contract-swift';
+import type { Named, WireField, WireType } from './contract-json';
 
 const root = join(__dirname, '..', '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const CONTRACT = 'android/bridge/generated/EngineContract.kt';
 const DOORS = 'android/bridge/generated/EngineDoors.kt';
 const json = (path: string) => JSON.parse(read(path)) as Record<string, Record<string, unknown>>;
+const schema = contractSchema();
 
 /** Kotlin text with its comments and string literals blanked, so only code is left. */
 const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/"(?:[^"\\]|\\.)*"/g, '""');
@@ -41,6 +44,98 @@ function undeclared(text: string): string[] {
   return [...new Set(used)].filter((name) => !declared.has(name) && !BUILT_IN.has(name) && !/^[A-Z_]+$/.test(name));
 }
 
+// --- What contractSchema() says each line must be, written here apart from the emitter ---------
+
+function kotlin(type: WireType): string {
+  const plain: Record<string, string> = { string: 'String', number: 'Double', int: 'Long', bool: 'Boolean', unknown: 'JsonElement' };
+  return type.type === 'array' ? `List<${kotlin(type.items!)}>` : type.type === 'ref' ? type.ref! : plain[type.type];
+}
+const expectedProperty = (f: WireField) => (f.const !== undefined ? `@EncodeDefault val ${f.name}: ${kotlin(f)} = ${JSON.stringify(f.const)}`
+  : `val ${f.name}: ${kotlin(f)}${f.optional || f.nullable ? '?' : ''}${f.optional ? ' = null' : ''}`);
+const pascal = (tag: string) => tag[0].toUpperCase() + tag.slice(1);
+const constant = (name: string) => name.replace(/-/g, '_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
+
+/** The lines from the one starting with `head` to the first after it equal to `end`, or null. */
+function block(lines: string[], head: string, end: string, from = 0): { at: number; body: string[] } | null {
+  const at = lines.indexOf(head, from);
+  if (at < 0) return null;
+  const stop = lines.indexOf(end, at + 1);
+  return stop < 0 ? null : { at, body: lines.slice(at + 1, stop) };
+}
+const props = (body: string[]) => body.map((line) => line.trim().replace(/,$/, ''));
+
+/** Every way EngineContract.kt differs from contractSchema()'s types, each type read in its own block. */
+function typeProblems(text: string): string[] {
+  const lines = text.split('\n');
+  const problems: string[] = [];
+  const annotated = (at: number, want: string[], what: string) => {
+    const got = lines.slice(at - want.length, at);
+    if (got.join('\n') !== want.join('\n')) problems.push(`${what}: annotations ${JSON.stringify(got)}`);
+  };
+  const compare = (what: string, got: string[], fields: WireField[]) => {
+    const want = fields.map(expectedProperty);
+    if (got.join('\n') !== want.join('\n')) problems.push(`${what}: ${JSON.stringify(got)} is not ${JSON.stringify(want)}`);
+  };
+  for (const [name, shape] of Object.entries(schema.types) as [string, Named][]) {
+    if (shape.type === 'object') {
+      const b = block(lines, `data class ${name}(`, ')');
+      if (!b) { problems.push(`${name}: no data class`); continue; }
+      annotated(b.at, ['@Serializable'], name);
+      compare(name, props(b.body), shape.fields);
+    } else if (shape.type === 'enum') {
+      const head = shape.open ? `value class ${name}(val value: String) {` : `enum class ${name} {`;
+      const b = block(lines, head, '}');
+      if (!b) { problems.push(`${name}: no ${shape.open ? 'value' : 'enum'} class`); continue; }
+      annotated(b.at, shape.open ? ['@Serializable', '@JvmInline'] : ['@Serializable'], name);
+      const want = shape.open ? ['companion object {', ...shape.values.map((v) => `val ${constant(v)} = ${name}(${JSON.stringify(v)})`),
+        `val KNOWN: List<${name}> = listOf(${shape.values.map(constant).join(', ')})`, '}']
+        : shape.values.map((v) => `@SerialName(${JSON.stringify(v)}) ${constant(v)}`);
+      if (props(b.body).join('\n') !== want.join('\n')) problems.push(`${name}: values ${JSON.stringify(props(b.body))}`);
+    } else {
+      const b = block(lines, `sealed interface ${name} {`, '}');
+      if (!b) { problems.push(`${name}: no sealed interface`); continue; }
+      annotated(b.at, ['@Serializable', `@JsonClassDiscriminator(${JSON.stringify(shape.discriminator)})`], name);
+      const inner = lines.slice(0, b.at + 1 + b.body.length); // case blocks searched inside this interface only
+      for (const c of shape.cases) {
+        const what = `${name}.${c.tag}`;
+        const cb = c.fields.length ? block(inner, `    data class ${pascal(c.tag)}(`, `    ) : ${name}`, b.at) : null;
+        const at = c.fields.length ? cb?.at ?? -1 : inner.indexOf(`    object ${pascal(c.tag)} : ${name}`, b.at);
+        if (at < 0) { problems.push(`${what}: no case class`); continue; }
+        annotated(at, ['    @Serializable', `    @SerialName(${JSON.stringify(c.tag)})`], what);
+        if (cb) compare(what, props(cb.body), c.fields);
+      }
+    }
+  }
+  return problems;
+}
+
+const ROW = /^ {4}([A-Z_]+)\("(\w+)", DoorKind\.(\w+), (true|false), (true|false), (true|false), listOf\(([^)]*)\), listOf\(([^)]*)\), (null|"[\w<>]+")\)[,;]$/;
+const names = (fields?: WireField[]) => (fields ?? []).map((f) => JSON.stringify(f.name)).join(', ');
+
+/** Every way EngineDoors.kt differs from contractSchema()'s doors: each door once, each column its own. */
+function doorProblems(text: string): string[] {
+  const rows = text.split('\n').filter((line) => /^ {4}[A-Z_]+\(/.test(line));
+  const problems: string[] = [];
+  if (rows.length !== Object.keys(schema.doors).length) problems.push(`${rows.length} rows for ${Object.keys(schema.doors).length} doors`);
+  for (const [name, door] of Object.entries(schema.doors) as [string, { kind: string; optionalDoor?: true; envelope?: true; bytes?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType }][]) {
+    const mine = rows.filter((row) => row.includes(`("${name}", `));
+    if (mine.length !== 1) { problems.push(`${name}: ${mine.length} rows`); continue; }
+    const want = [constant(name), name, door.kind.toUpperCase(), String(!!door.optionalDoor), String(!!door.envelope), String(!!door.bytes),
+      names(door.args), names(door.optionalArgs), door.result ? JSON.stringify(kotlin(door.result)) : 'null'];
+    const got = mine[0].match(ROW)?.slice(1);
+    if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`${name}: ${JSON.stringify(got)} is not ${JSON.stringify(want)}`);
+  }
+  return problems;
+}
+
+/** `text` with the first `from` at or after the first line equal to `after` replaced by `to`; throws if absent. */
+function mutate(text: string, after: string, from: string, to: string): string {
+  const start = text.indexOf(`\n${after}\n`);
+  const at = text.indexOf(from, start);
+  if (start < 0 || at < 0) throw new Error(`mutation target missing: ${after} / ${from}`);
+  return text.slice(0, at) + to + text.slice(at + from.length);
+}
+
 describe('US-25 AC54: the generated Kotlin matches the contract', () => {
   it('every Kotlin file is checked in byte for byte, with its header and the contract hash', () => {
     const files = kotlinFiles();
@@ -50,50 +145,29 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
       expect(text.startsWith('// Generated from ios/engine/contract.ts'), path).toBe(true);
       expect(text.match(/^\/\/ contractHash: (\w+)$/m)?.[1], path).toBe(contractHash());
     }
-    const bridge = contractSchema().bridge;
-    expect(read(CONTRACT)).toContain(`const val BRIDGE = "${bridge}"`);
+    expect(read(CONTRACT)).toContain(`const val BRIDGE = "${schema.bridge}"`);
     expect(read(CONTRACT)).toContain(`const val CONTRACT_HASH = "${contractHash()}"`);
   });
 
-  it('every door in bridge-contract.json and bridge-optional.json appears exactly once, with its kind', () => {
+  it('every door in bridge-contract.json and bridge-optional.json has exactly one row, every column as the schema says', () => {
     const required = Object.keys(json('ios/engine/bridge-contract.json').doors);
     const optional = Object.keys(json('ios/engine/bridge-optional.json').optionalDoors);
     expect(required.length).toBeGreaterThan(20);
     expect(optional.length).toBeGreaterThan(5);
-    const doors = read(DOORS);
-    const schema = contractSchema();
-    for (const name of [...required, ...optional]) {
-      const rows = doors.split('\n').filter((line) => line.includes(`("${name}", `));
-      expect(rows, name).toHaveLength(1);
-      const door = schema.doors[name as keyof typeof schema.doors];
-      expect(rows[0], name).toContain(`DoorKind.${door.kind.toUpperCase()}, ${optional.includes(name)}, `);
-    }
-    expect(doors.split('\n').filter((line) => /^ {4}[A-Z_]+\("/.test(line))).toHaveLength(required.length + optional.length);
+    expect(Object.keys(schema.doors).sort()).toEqual([...required, ...optional].sort());
+    expect(doorProblems(read(DOORS))).toEqual([]);
   });
 
-  it('every hashed and named type has a Kotlin type', () => {
+  it('every hashed and named type is declared, @Serializable, with exactly its fields in its own block', () => {
     const hashed = Object.keys(json('ios/engine/bridge-contract.json').types);
-    const named = Object.keys(contractSchema().types);
     expect(hashed.length).toBeGreaterThan(5);
-    const text = read(CONTRACT);
-    for (const name of new Set([...hashed, ...named])) {
-      expect(text, name).toMatch(new RegExp(`^(?:data class|value class|enum class|sealed interface) ${name}\\b`, 'm'));
-    }
-  });
-
-  it('an optional field is nullable with a null default, so an older engine that leaves it out still decodes', () => {
-    const text = read(CONTRACT);
-    let checked = 0;
-    for (const shape of Object.values(contractSchema().types)) {
-      const fields = shape.type === 'object' ? shape.fields : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields) : [];
-      for (const field of fields.filter((f) => f.optional)) {
-        expect(text, field.name).toMatch(new RegExp(`^ +val ${field.name}: [\\w<>]+\\? = null,?$`, 'm'));
-        checked++;
-      }
-    }
-    expect(checked).toBeGreaterThan(10);
-    // The failure's open reasons decode a value this build does not list.
-    expect(text).toMatch(/^value class RefusalReason\(val value: String\)/m);
+    for (const name of hashed) expect(Object.keys(schema.types), name).toContain(name);
+    // An optional field is nullable with a null default, so an older engine that leaves it out still decodes;
+    // an int is a Long; an open enum is a value class, so a later value still decodes; a union keeps its tag.
+    expect(typeProblems(read(CONTRACT))).toEqual([]);
+    const optional = Object.values(schema.types).flatMap((s) => (s.type === 'object' ? s.fields : s.type === 'union' ? s.cases.flatMap((c) => c.fields) : []))
+      .filter((f) => f.optional);
+    expect(optional.length).toBeGreaterThan(10);
   });
 
   it('each file is structurally sound: balanced brackets, no Swift-only tokens, every referenced type declared', () => {
@@ -105,10 +179,44 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     }
   });
 
-  it('the structural checks catch a broken file', () => {
-    expect(balanced('data class A(\n    val x: List<String>\n')).toBe(false);
-    expect(balanced('val s = "{"\ndata class A(val x: List<String>)')).toBe(true);
-    expect(swiftTokens('struct A: Codable {\n    let x: String\n}')).toEqual(expect.arrayContaining(['/\\blet\\s/', '/\\bstruct\\s/', '/\\bCodable\\b/']));
-    expect(undeclared('data class A(\n    val b: Missing\n)')).toEqual(['Missing']);
+  describe('each check fails on a mutated copy of the real output', () => {
+    const contract = read(CONTRACT);
+    const doors = read(DOORS);
+    type Break = [string, (text: string) => string, string];
+    it.each<Break>([
+      // `day` is optional in both Add and LabAdd: dropping it from LabAdd alone is caught in LabAdd's block.
+      ['LabAdd\'s optional day not nullable', (t) => mutate(t, '    @SerialName("labAdd")', 'val day: String? = null', 'val day: String = null'), 'EngineEdit.labAdd'],
+      ['Add\'s optional day without its default', (t) => mutate(t, '    @SerialName("add")', 'val day: String? = null', 'val day: String?'), 'EngineEdit.add'],
+      ['an int as Int', (t) => mutate(t, 'data class HeightFeetInches(', 'val feet: Long', 'val feet: Int'), 'HeightFeetInches'],
+      ['a union\'s discriminator', (t) => t.replace('("kind")\nsealed interface EngineFailure', '("type")\nsealed interface EngineFailure'), 'EngineFailure'],
+      ['@Serializable dropped', (t) => t.replace('@Serializable\ndata class HealthRecordCounts(', 'data class HealthRecordCounts('), 'HealthRecordCounts'],
+      ['an open enum made closed', (t) => t.replace('value class CloudReason(val value: String) {', 'enum class CloudReason {'), 'CloudReason'],
+      ['a case\'s tag', (t) => t.replace('@SerialName("refused")', '@SerialName("refusal")'), 'EngineFailure.refused'],
+    ])('EngineContract.kt: %s', (_what, change, named) => {
+      const broken = change(contract);
+      expect(broken).not.toBe(contract);
+      expect(typeProblems(broken).join('\n')).toContain(named);
+    });
+
+    it.each<Break>([
+      ['a door\'s kind swapped', (t) => t.replace('"applyEditJson", DoorKind.SYNC', '"applyEditJson", DoorKind.PROMISE'), 'applyEditJson'],
+      ['a door renamed', (t) => t.replace('"labSearchJson"', '"labSearchJsn"'), 'labSearchJson'],
+      ['the envelope column flipped', (t) => t.replace('"settledJson", DoorKind.SYNC, false, false', '"settledJson", DoorKind.SYNC, false, true'), 'settledJson'],
+      ['the bytes column flipped', (t) => t.replace('"documentOriginal", DoorKind.PROMISE, true, true, true', '"documentOriginal", DoorKind.PROMISE, true, true, false'), 'documentOriginal'],
+      ['an argument dropped', (t) => t.replace('listOf("recordJson", "metric", ', 'listOf("metric", '), 'historyJson'],
+      ['an optional argument dropped', (t) => t.replace('listOf("series")', 'listOf()'), 'historyJson'],
+      ['a typed answer lost', (t) => t.replace(/("convertJson".*), "UnitConversion"\),/, '$1, null),'), 'convertJson'],
+    ])('EngineDoors.kt: %s', (_what, change, named) => {
+      const broken = change(doors);
+      expect(broken).not.toBe(doors);
+      expect(doorProblems(broken).join('\n')).toContain(named);
+    });
+
+    it('the structural checks catch a dropped brace, a Swift line and an undeclared type', () => {
+      expect(balanced(contract.replace(/\n}\n/, '\n'))).toBe(false);
+      expect(swiftTokens(contract.replace('val drugName: String', 'let drugName: String'))).toEqual(['/\\blet\\s/']);
+      expect(undeclared(contract.replace('val healthRecords: HealthRecordCounts?', 'val healthRecords: HealthRecordTally?'))).toEqual(['HealthRecordTally']);
+      expect(balanced('val s = "{"\ndata class A(val x: List<String>)')).toBe(true);
+    });
   });
 });
