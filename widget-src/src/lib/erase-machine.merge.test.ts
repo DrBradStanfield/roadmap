@@ -11,7 +11,7 @@ import { describe, it, expect } from 'vitest';
 import { mergeFiles } from '@roadmap/health-core/merge';
 import { eraseIdentityOf } from '@roadmap/health-core/record-session';
 import { createEmptyFile, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
-import { initialEraseState, transition, type EraseEvent, type EraseState } from './erase-machine';
+import { initialEraseState, transition, type EraseEvent, type EraseState } from '@roadmap/health-core/erase-machine';
 
 const OPTS = { deviceId: 'dev_merge', now: '2026-11-11T12:00:00Z' };
 const LATE = '2026-10-21T00:00:00.001Z';
