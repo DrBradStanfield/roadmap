@@ -36,6 +36,15 @@ const STORAGE_CTA_SEEN_KEY = 'hr_storage_cta_seen';
 /** The same, for this page's life, in case storage throws. */
 let storageCtaSeen = false;
 
+/** The picker's door, as one state (US-09 AC19, US-14 AC15): never opened in this browser (the guest's
+ *  button may pulse), opened before and closed, or open with the control that opened it. Open is always seen. */
+export type PickerState = { kind: 'unseen' } | { kind: 'seen' } | { kind: 'open'; opener: HTMLElement | null };
+export type PickerEvent = { type: 'open'; opener: HTMLElement | null } | { type: 'close' };
+export function pickerTransition(state: PickerState, event: PickerEvent): PickerState {
+  if (event.type === 'open') return { kind: 'open', opener: event.opener };
+  return state.kind === 'open' ? { kind: 'seen' } : state;
+}
+
 /** What a connected record's save is doing: the session's save status (US-09
  *  AC30), whether a retry of a failed save will come, and the store's
  *  pending-sync marker ("still waiting to sync"), set by a failed cloud save or
@@ -265,10 +274,8 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
   /** The guest has their PDF (US-09 AC19): pulse the storage button until the picker first opens. */
   attention?: boolean;
 }) {
-  // Open, with the control that opened it (US-14 AC15), or closed.
-  const [picker, setPicker] = useState<{ opener: HTMLElement | null } | null>(null);
   // Unreadable storage counts as unseen, so the pulse lasts only this page's life.
-  const [ctaSeen, setCtaSeen] = useState(() => storageCtaSeen || !!safeGetItem(STORAGE_CTA_SEEN_KEY));
+  const [picker, setPicker] = useState<PickerState>(() => (storageCtaSeen || safeGetItem(STORAGE_CTA_SEEN_KEY) ? { kind: 'seen' } : { kind: 'unseen' }));
   const signIn = useSignIn();
   const reconnect = lostSignIn(signIn);
   const { reconnecting, idle, error, move, reconnectNow } = useReconnect(reconnect);
@@ -279,8 +286,8 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
     const open = (e: Event) => {
       storageCtaSeen = true;
       safeSetItem(STORAGE_CTA_SEEN_KEY, '1');
-      setCtaSeen(true);
-      setPicker({ opener: (e as CustomEvent<HTMLElement | null>).detail ?? null });
+      const opener = (e as CustomEvent<HTMLElement | null>).detail ?? null;
+      setPicker((state) => pickerTransition(state, { type: 'open', opener }));
     };
     window.addEventListener(OPEN_PICKER_EVENT, open);
     return () => window.removeEventListener(OPEN_PICKER_EVENT, open);
@@ -387,7 +394,7 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
     content = (
       <div className="hr-sync hr-sync-local">
         <button
-          className={`hr-sync-btn hr-sync-btn-full${attention && !ctaSeen ? ' hr-sync-btn-attention' : ''}`}
+          className={`hr-sync-btn hr-sync-btn-full${attention && picker.kind === 'unseen' ? ' hr-sync-btn-attention' : ''}`}
           onClick={(e) => openSignin('plan_panel', e)}
         >
           {PLAN_STORAGE_CTA}
@@ -404,7 +411,7 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
       {/* An unreachable provider is still the CURRENT one: the picker must copy
           it down (and fail loudly if it cannot) before any switch, or the
           record is orphaned there (US-09 AC13). */}
-      {picker && <BackendPickerModal opener={picker.opener} current={reconnect?.provider ?? backend} unreachable={!!reconnect} onClose={() => setPicker(null)} />}
+      {picker.kind === 'open' && <BackendPickerModal opener={picker.opener} current={reconnect?.provider ?? backend} unreachable={!!reconnect} onClose={() => setPicker((state) => pickerTransition(state, { type: 'close' }))} />}
     </>
   );
 }
