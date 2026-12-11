@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/record-medicine-sheet.ts medicineSheet: the iPhone's medicine sheet (ios/HealthRoadmap/MyData/MedicationsSection.swift MedicineSheet choice, layout(status:row:choice:), answer) for each class row of recordMedicineRows([]). `written`: recordMedicineWrite takes the answer.",
+  "reference": "packages/health-core/src/record-medicine-sheet.ts medicineSheet: the iPhone's medicine sheet (ios/HealthRoadmap/MyData/MedicationsSection.swift MedicineSheet choice, layout(status:row:choice:), answer) for each class row of recordMedicineRows([]). `written`: recordMedicineWrite takes the answer. `openings`: what the sheet opens on for what the record holds (Swift start()), then the answer and whether the write takes it. `medicineChanges`: a new medicine picked (Swift onChange(of: drug)) clears a listed dose the new medicine does not list.",
   "cases": [
     {
       "name": "statin: not taking saves the status alone, words under the status",
@@ -574,14 +574,14 @@
       "written": false
     },
     {
-      "name": "statin: a medicine not in the list: no Save",
+      "name": "statin: a medicine not in the list (a record can hold one), its dose in the typed box: no Save",
       "key": "statin",
       "held": {
         "status": "taking",
         "drug": "cerivastatin",
         "dose": {
-          "kind": "listed",
-          "mg": 5
+          "kind": "typed",
+          "text": "5"
         }
       },
       "layout": {
@@ -868,6 +868,299 @@
         "dose": 25
       },
       "written": true
+    }
+  ],
+  "openings": [
+    {
+      "name": "statin, nothing recorded: opens on Taking, no medicine picked",
+      "key": "statin",
+      "record": {
+        "status": null,
+        "drug": null,
+        "dose": null
+      },
+      "held": {
+        "status": "taking",
+        "drug": null,
+        "dose": null
+      },
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "ezetimibe, nothing recorded: opens on Taking with its one medicine, no dose choice",
+      "key": "ezetimibe",
+      "record": {
+        "status": null,
+        "drug": null,
+        "dose": null
+      },
+      "held": {
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": null
+      },
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "statin, rosuvastatin 5 mg recorded: opens on the 5 mg chip",
+      "key": "statin",
+      "record": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": 5
+      },
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "listed",
+          "mg": 5
+        }
+      },
+      "answer": {
+        "key": "statin",
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": 5
+      },
+      "written": true
+    },
+    {
+      "name": "statin, rosuvastatin 7.5 mg recorded (not listed): opens on the typed box holding 7.5",
+      "key": "statin",
+      "record": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": 7.5
+      },
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "typed",
+          "text": "7.5"
+        }
+      },
+      "answer": {
+        "key": "statin",
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": 7.5
+      },
+      "written": true
+    },
+    {
+      "name": "statin, rosuvastatin with no dose recorded: opens on Not sure",
+      "key": "statin",
+      "record": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": null
+      },
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "answer": {
+        "key": "statin",
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "ezetimibe, 5 mg recorded (not listed, no typed dose for the class): opens on the typed box, the answer is built, and the write refuses it",
+      "key": "ezetimibe",
+      "record": {
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": 5
+      },
+      "held": {
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": {
+          "kind": "typed",
+          "text": "5"
+        }
+      },
+      "answer": {
+        "key": "ezetimibe",
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": 5
+      },
+      "written": false
+    },
+    {
+      "name": "statin, not taking recorded: opens on Not taking",
+      "key": "statin",
+      "record": {
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "held": {
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "answer": {
+        "key": "statin",
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "ezetimibe, not tolerated recorded: opens on Not tolerated, its one medicine held but not sent",
+      "key": "ezetimibe",
+      "record": {
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "held": {
+        "status": "notTolerated",
+        "drug": "ezetimibe",
+        "dose": null
+      },
+      "answer": {
+        "key": "ezetimibe",
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "pcsk9i, taking recorded: opens on Not sure, which needs no dose",
+      "key": "pcsk9i",
+      "record": {
+        "status": "taking",
+        "drug": "yes",
+        "dose": null
+      },
+      "held": {
+        "status": "taking",
+        "drug": "yes",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "answer": {
+        "key": "pcsk9i",
+        "status": "taking",
+        "drug": "yes",
+        "dose": null
+      },
+      "written": true
+    }
+  ],
+  "medicineChanges": [
+    {
+      "name": "rosuvastatin 5 mg, then atorvastatin (no 5 mg): the dose clears",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "listed",
+          "mg": 5
+        }
+      },
+      "drug": "atorvastatin",
+      "next": {
+        "status": "taking",
+        "drug": "atorvastatin",
+        "dose": null
+      }
+    },
+    {
+      "name": "rosuvastatin 10 mg, then atorvastatin (lists 10 mg): the dose stays",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "listed",
+          "mg": 10
+        }
+      },
+      "drug": "atorvastatin",
+      "next": {
+        "status": "taking",
+        "drug": "atorvastatin",
+        "dose": {
+          "kind": "listed",
+          "mg": 10
+        }
+      }
+    },
+    {
+      "name": "a typed 7.5, then atorvastatin: the typed dose stays",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "typed",
+          "text": "7.5"
+        }
+      },
+      "drug": "atorvastatin",
+      "next": {
+        "status": "taking",
+        "drug": "atorvastatin",
+        "dose": {
+          "kind": "typed",
+          "text": "7.5"
+        }
+      }
+    },
+    {
+      "name": "Not sure, then pravastatin: Not sure stays",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "drug": "pravastatin",
+      "next": {
+        "status": "taking",
+        "drug": "pravastatin",
+        "dose": {
+          "kind": "notSure"
+        }
+      }
+    },
+    {
+      "name": "GLP-1 semaglutide injection 0.25 mg, then Other (no strengths): the dose clears",
+      "key": "glp1",
+      "held": {
+        "status": "taking",
+        "drug": "semaglutide_injection",
+        "dose": {
+          "kind": "listed",
+          "mg": 0.25
+        }
+      },
+      "drug": "other",
+      "next": {
+        "status": "taking",
+        "drug": "other",
+        "dose": null
+      }
     }
   ]
 }
