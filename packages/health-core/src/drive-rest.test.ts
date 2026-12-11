@@ -17,7 +17,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConflictError, LostUpdateError, ROADMAP_FILE_NAME, StorageError } from './adapter';
 import { DriveAdapter, driveCreateFile, driveCreateFolder, DRIVE_FOLDER_NAME, DRIVE_LEGACY_FOLDER_NAME, readDriveRecord } from './drive-rest';
 import { ROADMAP_DOC } from './roadmap-doc';
-import { SyncManager } from './sync-manager';
+import { SyncManager, type DocumentSpec } from './sync-manager';
+import { createEmptyChatHistoryFile, mergeChatHistoryFiles, migrateChatHistoryFile, type ChatHistoryFile } from './chat-history';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -650,5 +651,79 @@ describe('US-10 AC4a: which Drive copies are the record, and which one wins', ()
     expect(read.version).toBe(JSON.stringify(['k2', '1']));
     expect(read.body).not.toBeNull();
     expect([...known]).toEqual(['k2']);
+  });
+});
+
+// US-10 AC4: every adapter hands SyncManager a version from read(). A
+// chat-history.json that exists but is empty or holds JSON `null` is still a
+// file: it reads as no history WITH its version, so a save writes over it, as
+// the browser adapter and the record path do. Only a missing file (no search
+// hit, or a 404) reads with no version.
+describe('US-10 AC4: a chat-history.json that is there but empty keeps its version', () => {
+  const CHAT = 'chat-history.json';
+  const NOW = '2026-02-01T00:00:00.000Z';
+  const CHAT_DOC: DocumentSpec<ChatHistoryFile> = { fileName: CHAT, migrate: migrateChatHistoryFile, merge: mergeChatHistoryFiles, verify: false };
+
+  it.each(['', 'null'])('a %j chat-history.json reads with its version, and a save writes over it', async (content) => {
+    const drive = new FakeDrive();
+    drive.install();
+    const folder = drive.create(DRIVE_FOLDER_NAME, '', FOLDER_MIME);
+    const file = drive.create(CHAT, content, 'application/json', [folder.id]);
+
+    expect(await new DriveAdapter('access-token').read(CHAT)).toEqual({ body: null, version: JSON.stringify([file.id, '1']) });
+
+    const mine = createEmptyChatHistoryFile({ deviceId: 'phone', now: NOW });
+    mine.conversations.push({ id: 'c1', title: 'Synthetic', createdAt: NOW, updatedAt: NOW, messages: [] });
+    await new SyncManager(new DriveAdapter('access-token'), 'phone', CHAT_DOC, { now: () => NOW }).save(mine);
+    const saved = JSON.parse(drive.files.get(file.id)!.content) as ChatHistoryFile;
+    expect(saved.conversations.map((c) => c.id)).toEqual(['c1']);
+    expect([...drive.files.values()].filter((f) => f.name === CHAT)).toHaveLength(1);
+  });
+
+  it('an empty chat-history.json written by another device during the download keeps both conversations', async () => {
+    const drive = new FakeDrive();
+    drive.install();
+    const folder = drive.create(DRIVE_FOLDER_NAME, '', FOLDER_MIME);
+    const file = drive.create(CHAT, '', 'application/json', [folder.id]);
+    // The read must keep the version it took BEFORE the bytes. The later check
+    // sees the other device's version; handing that one back would let the
+    // save write over their conversation without seeing it.
+    drive.onDownload = () => {
+      drive.onDownload = null;
+      const theirs = createEmptyChatHistoryFile({ deviceId: 'laptop', now: NOW });
+      theirs.conversations.push({ id: 'theirs', title: 'Synthetic', createdAt: NOW, updatedAt: NOW, messages: [] });
+      drive.clobber(file.id, JSON.stringify(theirs));
+    };
+
+    const mine = createEmptyChatHistoryFile({ deviceId: 'phone', now: NOW });
+    mine.conversations.push({ id: 'c1', title: 'Synthetic', createdAt: NOW, updatedAt: NOW, messages: [] });
+    await new SyncManager(new DriveAdapter('access-token'), 'phone', CHAT_DOC, { now: () => NOW }).save(mine);
+    const saved = JSON.parse(drive.files.get(file.id)!.content) as ChatHistoryFile;
+    expect(saved.conversations.map((c) => c.id).sort()).toEqual(['c1', 'theirs']);
+  });
+
+  it.each([403, 500])('a %i on the extra version read of an empty chat-history.json fails the read', async (status) => {
+    const drive = new FakeDrive();
+    drive.install();
+    drive.create(CHAT, '', 'application/json', [drive.create(DRIVE_FOLDER_NAME, '', FOLDER_MIME).id]);
+    const fake = globalThis.fetch;
+    let versionReads = 0;
+    vi.stubGlobal('fetch', (input: string | URL, init?: RequestInit) =>
+      String(input).includes('fields=version') && ++versionReads === 2 ? Promise.resolve(new Response('synthetic', { status })) : fake(input, init));
+
+    await expect(new DriveAdapter('access-token').read(CHAT)).rejects.toThrow(`version read failed (${status})`);
+  });
+
+  it('a missing chat-history.json, or one deleted between the version read and the download, reads with no version', async () => {
+    const drive = new FakeDrive();
+    drive.install();
+    expect(await new DriveAdapter('access-token').read(CHAT)).toEqual({ body: null, version: null });
+
+    const file = drive.create(CHAT, JSON.stringify(createEmptyChatHistoryFile({ deviceId: 'seed', now: NOW })));
+    drive.onVersionRead = () => {
+      drive.onVersionRead = null;
+      drive.files.delete(file.id);
+    };
+    expect(await new DriveAdapter('access-token').read(CHAT)).toEqual({ body: null, version: null });
   });
 });
