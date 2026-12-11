@@ -1,7 +1,8 @@
 // Number pins: a test never checks a number by substring of serialized JSON (docs/gotchas.md, 2026-10-23 and 2026-11-11).
 // `expect(JSON.stringify(x)).not.toContain('1.9')` fails by chance when a timestamp ("...01.990Z") or an id holds
 // the digits; it broke the deploy gate twice. Use numberPaths (packages/health-core/src/number-leak.test-helpers.ts).
-// KNOWN lists today's uses. A rise or a new file fails; a fall fails too, so the list is lowered in the same change.
+// KNOWN lists today's uses. Only growth fails: a rise or a new file. A fall passes, keeps its entry until someone
+// tightens it by hand, and prints a note asking for that (Brad 2026-11-28, as in scripts/file-size-ratchet.test.ts).
 // Only the toContain form is counted (expect or expect.soft); toMatch and .includes on serialized JSON are the same trap, not counted.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { ROOT } from './file-size-baseline.mjs';
 
 // Uses at the time this test was written, by file. Only ever lower a count or remove a line.
+// app/routes/api.chat-privacy.test.ts is not listed: its one pin was changed to numberPaths with this test.
 const KNOWN: Record<string, number> = {
   'app/lib/chat-telemetry.server.test.ts': 1,
   'app/lib/chat.server.run-roadmap.test.ts': 1,
@@ -92,17 +94,26 @@ const testFiles = (): string[] =>
   execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 1 << 26 }).toString().split('\0')
     .filter((f) => /\.test\.[cm]?[jt]sx?$/.test(f) && !f.startsWith('ios/') && existsSync(join(ROOT, f)));
 
-/** Every file against its KNOWN count: a rise, a new file and a fall each give one line. */
-function compare(known: Record<string, number>, now: Record<string, number>): string[] {
+const files = (known: Record<string, number>, now: Record<string, number>): string[] =>
+  [...new Set([...Object.keys(known), ...Object.keys(now)])].sort();
+
+/** Files with more pins than KNOWN records: a rise, or a new file. These fail. */
+function grown(known: Record<string, number>, now: Record<string, number>): string[] {
   const out: string[] = [];
-  for (const f of [...new Set([...Object.keys(known), ...Object.keys(now)])].sort()) {
+  for (const f of files(known, now)) {
     const was = known[f] ?? 0;
     const is = now[f] ?? 0;
     if (is > was && was === 0) out.push(`${f}: ${is} new JSON-substring number pin(s), and the file is not in KNOWN. ${HELP} If the file was renamed, move its KNOWN line to the new name.`);
     else if (is > was) out.push(`${f}: KNOWN records ${was}, now ${is}. ${HELP}`);
-    else if (is < was) out.push(`${f}: KNOWN records ${was}, now ${is}. Good: lower its count in KNOWN in scripts/number-pin-ratchet.test.ts (remove the line at 0).`);
   }
   return out;
+}
+
+/** Files with fewer pins than KNOWN records, a removed file included. These pass; the note asks for KNOWN to be tightened by hand. */
+function shrunk(known: Record<string, number>, now: Record<string, number>): string[] {
+  return files(known, now)
+    .filter((f) => (now[f] ?? 0) < (known[f] ?? 0))
+    .map((f) => `${f}: KNOWN records ${known[f]}, now ${now[f] ?? 0}. Not a failure: please lower its count in KNOWN in scripts/number-pin-ratchet.test.ts by hand (remove the line at 0).`);
 }
 
 const now: Record<string, number> = Object.fromEntries(
@@ -114,18 +125,27 @@ describe('number-pin ratchet (docs/gotchas.md 2026-11-11: use numberPaths)', () 
     expect(countNumberPins(TODAY.join('\n'), 'today.test.ts'), 'countNumberPins misses pins it found before: fix it, do not edit KNOWN').toBe(17);
   });
 
-  it('every test file has exactly its KNOWN count of JSON-substring number pins', () => {
-    const problems = compare(KNOWN, now);
+  it('no test file has more JSON-substring number pins than KNOWN records (a fall passes with a note)', () => {
+    const notes = shrunk(KNOWN, now);
+    if (notes.length) console.log(notes.join('\n'));
+    const problems = grown(KNOWN, now);
     expect(problems, problems.join('\n')).toEqual([]);
   });
 
-  it('compare on a made-up list: a rise and a new file name numberPaths; a fall asks to lower the count', () => {
-    expect(compare({ 'a.test.ts': 2, 'b.test.ts': 1, 'c.test.ts': 1 }, { 'a.test.ts': 3, 'c.test.ts': 1, 'd.test.ts': 1 })).toEqual([
+  it('the growth check on a made-up list: a rise and a new file fail and name numberPaths; a fall or a removed file passes with a note', () => {
+    const known = { 'a.test.ts': 2, 'b.test.ts': 1, 'c.test.ts': 1, 'e.test.ts': 3 };
+    const now = { 'a.test.ts': 3, 'c.test.ts': 1, 'd.test.ts': 1, 'e.test.ts': 2 };
+    expect(grown(known, now)).toEqual([
       `a.test.ts: KNOWN records 2, now 3. ${HELP}`,
-      'b.test.ts: KNOWN records 1, now 0. Good: lower its count in KNOWN in scripts/number-pin-ratchet.test.ts (remove the line at 0).',
       `d.test.ts: 1 new JSON-substring number pin(s), and the file is not in KNOWN. ${HELP} If the file was renamed, move its KNOWN line to the new name.`,
     ]);
-    expect(compare({ 'a.test.ts': 1 }, { 'a.test.ts': 1 })).toEqual([]);
+    expect(shrunk(known, now)).toEqual([
+      'b.test.ts: KNOWN records 1, now 0. Not a failure: please lower its count in KNOWN in scripts/number-pin-ratchet.test.ts by hand (remove the line at 0).',
+      'e.test.ts: KNOWN records 3, now 2. Not a failure: please lower its count in KNOWN in scripts/number-pin-ratchet.test.ts by hand (remove the line at 0).',
+    ]);
+    expect(grown({ 'a.test.ts': 2 }, { 'a.test.ts': 1 })).toEqual([]);
+    expect(grown({ 'a.test.ts': 1 }, { 'a.test.ts': 1 })).toEqual([]);
+    expect(shrunk({ 'a.test.ts': 1 }, { 'a.test.ts': 1 })).toEqual([]);
   });
 
   describe('the detector', () => {
