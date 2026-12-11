@@ -8,6 +8,7 @@ import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
 import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
 import { SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, takenSupplementNames } from '@roadmap/health-core/input-form';
 import { canAddTypedSupplement, supplementDoseSave, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
+import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
@@ -19,7 +20,8 @@ export function SupplementsSection({ supplements, onSupplementChange, onSuppleme
   onSupplementDelete: (key: string) => void;
 }) {
 
-const [supplementDoseDrafts, setSupplementDoseDrafts] = useState<Record<string, { text: string; save: DoseSave } | undefined>>({});
+/** Each row's typed text, what it reads as, and the stored dose from before this edit began (`start`). */
+const [supplementDoseDrafts, setSupplementDoseDrafts] = useState<Record<string, { text: string; save: DoseSave; start: number | null } | undefined>>({});
 /** A row's typed text: shown while refused, or while it reads as the saved dose, so "2," stays as typed under a saved 2
  *  (US-06 AC32); a dose saved from elsewhere replaces it. */
 const typedDose = (s: ApiSupplement) => {
@@ -117,13 +119,28 @@ useEffect(() => {
                 aria-describedby={refusedDose(s) ? doseErrorId(row) : undefined}
                 onChange={e => {
                   const raw = e.target.value;
+                  const draft = supplementDoseDrafts[s.supplementKey];
+                  const stored = s.doseValue ?? null;
+                  // An edit begins when the box shows the stored dose, or after a blur (onBlur); it keeps its start.
+                  const start = draft && typedDose(s) !== undefined ? draft.start : stored;
                   // Each change saves, so a box left as it loaded sends nothing: no stored dose to compare.
                   const save = supplementDoseSave(raw, null);
-                  setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save } }));
-                  // Keep refused drafts out of the accepted row.
-                  if (save.kind === 'refused') return;
+                  setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start } }));
+                  if (save.kind === 'refused') {
+                    // Text that reads as no number at all ("5,000", "2,5,1"): a partial dose this edit sent on the way
+                    // ("5") meant something else, so the dose from before the edit goes back, unless a dose from elsewhere
+                    // has replaced it since (US-06 AC32). A number past the rule ("100000") keeps the last one (AC1b).
+                    if (parseLocalisedNumber(raw) === undefined && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
+                      onSupplementChange(s.supplementKey, s.supplementName, start, s.doseUnit);
+                    }
+                    return;
+                  }
                   onSupplementChange(s.supplementKey, s.supplementName, save.dose, s.doseUnit);
                 }}
+                onBlur={() => setSupplementDoseDrafts(prev => {
+                  const draft = prev[s.supplementKey];
+                  return draft ? { ...prev, [s.supplementKey]: { ...draft, start: s.doseValue ?? null } } : prev;
+                })}
               />
               <select
                 className="supplement-unit"

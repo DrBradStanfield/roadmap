@@ -50,8 +50,7 @@ describe('US-06 AC25: the web dose box uses the shared limit', () => {
 
   it('a dose over SUPPLEMENT_DOSE_MAX is not saved and gets the refusal sentence', async () => {
     const view = await page(25);
-    fireEvent.change(dose(view.container), { target: { value: '99999.01' } });
-    expect(SUPPLEMENT_DOSE_MAX).toBe(99999);
+    fireEvent.change(dose(view.container), { target: { value: `${SUPPLEMENT_DOSE_MAX}.01` } });
     await settle();
     expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 25 });
     expect(view.getByRole('alert').textContent).toBe(REFUSED);
@@ -103,4 +102,32 @@ describe('US-06 AC25: the web dose box uses the shared limit', () => {
       expect((await persisted()).supplements[0]).toMatchObject({ doseValue: saved });
       expect(dose(view.container).value).toBe(typed);
       expect(view.queryByRole('alert')).toBeNull();
-    });});
+    });
+
+  /** Types `text` key by key, as a person does; `pause` lets each partial save land before the next key. */
+  async function typeKeys(container: HTMLElement, text: string, pause = false): Promise<void> {
+    for (let n = 1; n <= text.length; n++) {
+      fireEvent.change(dose(container), { target: { value: text.slice(0, n) } });
+      if (pause) await settle();
+    }
+  }
+
+  it.each([
+    ['5,000', false], ['1,000', false], ['50,000', false], ['2,5,1', false], ['5,000', true], ['2,5,1', true],
+  ])('US-06 AC32: %s (partial saves landing: %s) is refused and leaves the dose from before the edit stored', async (typed, pause) => {
+    const view = await page(25);
+    await typeKeys(view.container, typed, pause);
+    await settle();
+    expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 25 });
+    expect(view.getByRole('alert').textContent).toBe(REFUSED);
+    expect(dose(view.container).value).toBe(typed);
+  });
+
+  it('US-06 AC32: "5000" typed key by key saves 5000', async () => {
+    const view = await page(25);
+    await typeKeys(view.container, '5000');
+    await settle();
+    expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 5000 });
+    expect(view.queryByRole('alert')).toBeNull();
+  });
+});
