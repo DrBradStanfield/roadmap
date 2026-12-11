@@ -17,7 +17,8 @@ import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GitHubAdapter, WebDavAdapter } from '../src/storage';
 import { adapterFor, finishFormConnect, forgetBackend, logOff, prepareSwitch, type Backend } from './connect';
-import { dispatch, getSwitchFlow, runMove, stepOf, useSwitchFlow, type MoveStep } from './switch-flow';
+import { dispatch, getSwitchFlow, runMove, useSwitchFlow } from './switch-flow';
+import { stepOf, type MoveStep } from '@roadmap/health-core/switch-flow';
 import { PROVIDERS, recordStays } from './providers';
 import { trackProductEvent } from '../src/lib/server-api';
 import { getChatGate } from '../src/lib/chat-api'; // byok-chat on Pages; null on Shopify

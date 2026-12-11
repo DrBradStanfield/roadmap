@@ -5,7 +5,8 @@
  * reports that name an older move.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { dispatch, getSwitchFlow, isCurrentRun, resetSwitchFlow, runMove, transition, type SwitchEvent, type SwitchFlow } from './switch-flow';
+import { dispatch, getSwitchFlow, isCurrentRun, resetSwitchFlow, runMove } from './switch-flow';
+import { transition, type SwitchEvent, type SwitchFlow } from '@roadmap/health-core/switch-flow';
 import { askBeforeExit, bootSignIn, currentSignIn, resetSignIn, type SignIn } from '../src/storage/sign-in-state';
 
 const IDLE: SwitchFlow = { kind: 'idle', run: 1, error: null };
