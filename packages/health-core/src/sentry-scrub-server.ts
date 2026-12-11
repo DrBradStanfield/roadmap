@@ -11,7 +11,7 @@
  */
 
 import { REDACTED, SENSITIVE_EXACT_KEYS, SENSITIVE_SUBSTRINGS } from './scrub-vocabulary';
-import { dropLongStrings, scrubBreadcrumbData, scrubStrings, scrubText, scrubUrl } from './sentry-scrub';
+import { dropLongStrings, finalPasses, scrubBreadcrumbData, scrubStrings, scrubText, scrubUrl } from './sentry-scrub';
 
 /** A Sentry event, span or context: SDK data of any shape, read as the .mjs reads it. */
 type Loose = any;
@@ -53,22 +53,23 @@ function scrubContexts(contexts: Loose): unknown {
   return out;
 }
 
+// The last scrub of each field, so each also gets finalPasses (US-09 AC7m).
 export function scrubEventText(event: Loose): void {
-  if (event.message) event.message = scrubStrings(event.message);
-  if (event.logentry) event.logentry = scrubStrings(event.logentry);
+  if (event.message) event.message = finalPasses(scrubStrings(event.message));
+  if (event.logentry) event.logentry = finalPasses(scrubStrings(event.logentry));
   for (const value of event.exception?.values ?? []) {
-    if (typeof value.value === 'string') value.value = scrubText(value.value);
+    if (typeof value.value === 'string') value.value = finalPasses(scrubText(value.value));
   }
-  if (event.extra) event.extra = scrubStrings(event.extra);
-  if (event.contexts) event.contexts = scrubContexts(event.contexts);
-  if (event.tags) event.tags = scrubStrings(event.tags);
+  if (event.extra) event.extra = finalPasses(scrubStrings(event.extra));
+  if (event.contexts) event.contexts = finalPasses(scrubContexts(event.contexts));
+  if (event.tags) event.tags = finalPasses(scrubStrings(event.tags));
   for (const crumb of event.breadcrumbs ?? []) {
-    if (typeof crumb.message === 'string') crumb.message = scrubText(crumb.message);
-    if (crumb.data) crumb.data = scrubStrings(crumb.data);
+    if (typeof crumb.message === 'string') crumb.message = finalPasses(scrubText(crumb.message));
+    if (crumb.data) crumb.data = finalPasses(scrubStrings(crumb.data));
   }
   if (event.request) {
-    if (typeof event.request.url === 'string') event.request.url = scrubText(event.request.url);
-    if (typeof event.request.query_string === 'string') event.request.query_string = scrubText(event.request.query_string);
+    if (typeof event.request.url === 'string') event.request.url = finalPasses(scrubText(event.request.url));
+    if (typeof event.request.query_string === 'string') event.request.query_string = finalPasses(scrubText(event.request.query_string));
   }
 }
 
@@ -122,7 +123,8 @@ function methodAndOrigin(name: string): string {
 const scrubOutgoingData = (data: Loose): unknown => scrubStrings(scrubSensitiveData(scrubSpanData(data, originOf)));
 
 function scrubChildSpan(span: Loose): void {
-  span.data = scrubOutgoingData(span.data);
+  // A child span's data is scrubbed here only, so this is its last scrub (US-09 AC7m).
+  span.data = finalPasses(scrubOutgoingData(span.data));
   if (span.op === 'http.client' && typeof span.description === 'string') {
     span.description = methodAndOrigin(span.description);
   }

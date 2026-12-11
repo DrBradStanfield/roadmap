@@ -9,6 +9,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import * as source from './sentry-scrub';
+import * as serverSource from './sentry-scrub-server';
+import { FINAL_PASSES } from './scrub-vocabulary';
 import { UNIT_DEFS } from './units';
 import { METRIC_TYPES } from './validation';
 import { METRIC_LABELS } from './mappings';
@@ -657,6 +659,99 @@ describe('free-text scrub parity', () => {
         for (const name of [norm(metric), norm(METRIC_LABELS[metric] ?? metric)]) {
           expect(words.some(w => name.includes(w)), `no scrub word for "${name}"`).toBe(true);
         }
+      }
+    }
+  });
+
+  // US-09 AC7m: a field's last scrub (scrubEventText) adds three passes over what the rules
+  // above wrote. Checked on the browser's scrubEventText, the server's source and its
+  // generated copy. Synthetic strings only.
+  const lastScrubs = [source, serverSource, copy] as Array<{ scrubEventText: (event: { message: string }) => void }>;
+  const finalScrub = (impl: (typeof lastScrubs)[number], text: string) => { const event = { message: text }; impl.scrubEventText(event); return event.message; };
+  const scrubsTo = (cases: string[][]) => {
+    for (const impl of lastScrubs) for (const [text, scrubbed] of cases) expect(finalScrub(impl, text), JSON.stringify(text)).toBe(scrubbed);
+  };
+
+  it('US-09 AC7m: a name, a line break, then its value is scrubbed at the last scrub', () => {
+    scrubsTo([['LDL\n3.2', 'LDL\n[value]'], ['ferritin:\r\n210 high', 'ferritin:\r\n[value] high'], ['LDL\n12345678.9', 'LDL\n[value][value]'],
+      // Another name's digits are never the value.
+      ['LDL\n25(oh)d 45', 'LDL\n25(oh)d [value]'], ['LDL\nB12', 'LDL\nB12']]);
+  });
+
+  it('US-09 AC7m: a value, a line break, then its name is scrubbed at the last scrub', () => {
+    scrubsTo([['3.2\nLDL', '[value]\nLDL'], ['210 \n ferritin', '[value] \n ferritin'], ['12345678.9\nLDL', '[value][value]\nLDL'],
+      ['id 7f3e\nLDL', 'id 7f3e\nLDL']]);
+  });
+
+  it('US-09 AC7m: the other number of a blood-pressure pair is scrubbed when the rules took one side', () => {
+    scrubsTo([['BP 140 / 90', 'BP [value] / [value]'], ['140 over 90 blood pressure', '[value] over [value] blood pressure'],
+      ['BP 140 over 90', 'BP [value] over [value]'], ['BP 140/ 90', 'BP [value]/ [value]'],
+      // The second number of a pair never starts a digit name; a pair with neither side taken stays.
+      ['bp 140 / 25(oh)d 45', 'bp [value] / 25(oh)d [value]'], ['page 3 / 4', 'page 3 / 4']]);
+  });
+
+  // The passes only add: the output is scrubText's with more of it turned into "[value]",
+  // each "[value]" standing for 1 to 7 characters, so it is never shorter and shows no
+  // digit scrubText hid.
+  const seeded = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const generated = (count: number, seed: number) => {
+    const rnd = seeded(seed);
+    const pick = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];
+    const int = (lo: number, hi: number) => lo + Math.floor(rnd() * (hi - lo + 1));
+    const names = ['LDL', 'BP', 'blood pressure', 'HbA1c', 'B12', 'Vitamin D', 'ferritin', 'T4', 'ft4', '25(oh)d', 'IGF 1', 'glucose'];
+    const numbers = [() => String(int(1, 9)), () => String(int(10, 999)), () => `${int(0, 20)}.${int(0, 99)}`,
+      () => `${int(90, 200)}${pick(['/', ' / ', '/ ', ' over '])}${int(40, 120)}`, () => String(int(10_000_000, 999_999_999)),
+      () => `${int(1_000, 99_999)}.${int(100, 9_999)}`];
+    const other = ['mg', 'mmol/L', 'mmHg', 'over', 'pending', 'x', '[value]', 'a@b.co', 'id 7f3e'];
+    const seps = ['', ' ', ': ', ' - ', ', ', '\n', '\r\n', ' \n ', '/', ' / ', ' over ', ' '.repeat(int(2, 22))];
+    return Array.from({ length: count }, () => {
+      let text = '';
+      for (let i = int(2, 7); i > 0; i -= 1) {
+        const r = rnd();
+        text += (text ? pick(seps) : '') + (r < 0.4 ? pick(names) : r < 0.8 ? pick(numbers)() : pick(other));
+      }
+      return text;
+    });
+  };
+  const onlyAddsValues = (base: string, full: string): boolean => {
+    // at[j]: the places in `base` that `full`'s first j characters can stand for.
+    const at = Array.from({ length: full.length + 8 }, () => new Set<number>());
+    at[0].add(0);
+    for (let j = 0; j < full.length; j += 1) {
+      for (const i of at[j]) {
+        if (base[i] === full[j]) at[j + 1].add(i + 1);
+        if (full.startsWith('[value]', j)) for (let k = i + 1; k <= Math.min(i + 7, base.length); k += 1) at[j + 7].add(k);
+      }
+    }
+    return at[full.length].has(base.length);
+  };
+
+  it('US-09 AC7m: the last scrub never shows a digit scrubText hides, nor is shorter, for 3,000 strings', () => {
+    expect(onlyAddsValues('bp [value] / 90', 'bp [value] / [value]')).toBe(true);
+    expect(onlyAddsValues('bp [value] / 90', 'bp [value]')).toBe(false);
+    expect(onlyAddsValues('bp [value] / 90', 'bp 90 / [value]')).toBe(false);
+    expect(onlyAddsValues('LDL\n12345678', 'LDL\n[value]')).toBe(false);
+    let added = 0;
+    for (const text of generated(3000, 20261211)) {
+      const base = source.scrubText(text);
+      for (const impl of lastScrubs) {
+        const full = finalScrub(impl, text);
+        expect(full.length, JSON.stringify(text)).toBeGreaterThanOrEqual(base.length);
+        expect(onlyAddsValues(base, full), `${JSON.stringify(text)}: ${JSON.stringify(base)} then ${JSON.stringify(full)}`).toBe(true);
+        if (impl === source && full !== base) added += 1;
+      }
+    }
+    // The generator reaches the passes, so the check above is not vacuous.
+    expect(added).toBeGreaterThan(300);
+  });
+
+  it('US-09 AC7m: only the last scrub runs the passes; scrubText, scrubUrl and scrubStrings do not read them', () => {
+    const earlier = (impl: typeof source, text: string) =>
+      [impl.scrubText(text), impl.scrubUrl(`http://127.0.0.1:3000/p/${encodeURIComponent(text)}`), impl.scrubStrings({ a: [text] })];
+    const without = (passes: unknown[], run: () => unknown) => { const saved = passes.splice(0); try { return run(); } finally { passes.push(...saved); } };
+    for (const text of generated(500, 9001)) {
+      for (const [impl, passes] of [[source, FINAL_PASSES], [copy, copy.TEST_ONLY_FINAL_PASSES]] as Array<[typeof source, unknown[]]>) {
+        expect(earlier(impl, text), JSON.stringify(text)).toEqual(without(passes, () => earlier(impl, text)));
       }
     }
   });

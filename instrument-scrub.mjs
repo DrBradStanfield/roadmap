@@ -1107,6 +1107,30 @@ var VALUE_THEN_METRIC_RE = new RegExp(
   `(?<!\\d)(${NUMBER})([^\\d\\n]{0,20}?)(?:(?<![a-z0-9])|(?![a-z0-9]))(${alternation(SCRUB_METRIC_WORDS)})(?:(?<![a-z0-9])|(?![a-z0-9]))`,
   "gi"
 );
+var VALUE = "\\[value\\]";
+var NUMBER_END = "(?![\\da-z]|[.,]\\d)";
+var DIGIT_NAMES = `(?:${alternation(SCRUB_METRIC_WORDS.filter((w) => /^\d/.test(w)))})(?![a-z])`;
+var NOT_NAME_DIGITS = `(?<!(?<![a-z0-9])(?:${alternation(SCRUB_METRIC_WORDS.filter((w) => /\d$/.test(w)))}))`;
+var NAME_BREAK_VALUE_RE = new RegExp(
+  `(?<![a-z0-9])(${alternation(SCRUB_METRIC_WORDS)})(?![a-z])(?=[^\\d[]{0,20}\\d)([^\\d\\n[]*\\n[^\\d[]*?)(?<![a-z])(?!${DIGIT_NAMES})(${NUMBER})${NUMBER_END}`,
+  "gi"
+);
+var VALUE_BREAK_NAME_RE = new RegExp(
+  `(?<![\\da-z.,])(${NUMBER})([^\\d\\n[]{0,20}\\n[^\\d[]{0,20}?)(?<=\\d[^\\d]{1,20})(?:(?<![a-z0-9])|(?![a-z0-9]))(${alternation(SCRUB_METRIC_WORDS)})(?:(?<![a-z0-9])|(?![a-z0-9]))`,
+  "gi"
+);
+var PLAIN = "\\d+(?:[.,]\\d+)?";
+var PAIR_JOIN = "(?:[ \\t]{1,3}/[ \\t]{0,3}|/[ \\t]{1,3}|[ \\t]{1,3}over[ \\t]{1,3})";
+var PAIR_PARTS_RE = new RegExp(
+  `${VALUE}${PAIR_JOIN}(?!${DIGIT_NAMES})${PLAIN}${NUMBER_END}|(?<![\\da-z.,-])${PLAIN}${NOT_NAME_DIGITS}${PAIR_JOIN}${VALUE}`,
+  "gi"
+);
+var asValue = (number) => "[value]".repeat(Math.ceil(number.length / 7));
+var FINAL_PASSES = [
+  [NAME_BREAK_VALUE_RE, (_, name, gap, number) => name + gap + asValue(number), "\n"],
+  [VALUE_BREAK_NAME_RE, (_, number, gap, name) => asValue(number) + gap + name, "\n"],
+  [PAIR_PARTS_RE, (taken) => taken.replace(/\d+(?:[.,]\d+)?/g, asValue)]
+];
 
 // packages/health-core/src/sentry-scrub.ts
 function decodePath(path) {
@@ -1155,6 +1179,16 @@ function scrubStrings(input, maxDepth = 10, currentDepth = 0) {
   }
   return out;
 }
+function finalPasses(scrubbed, maxDepth = 10, currentDepth = 0) {
+  if (typeof scrubbed === "string") {
+    return FINAL_PASSES.reduce((text, [re, to, needs]) => needs && !text.includes(needs) ? text : text.replace(re, to), scrubbed);
+  }
+  if (scrubbed === null || typeof scrubbed !== "object" || currentDepth >= maxDepth) return scrubbed;
+  if (Array.isArray(scrubbed)) return scrubbed.map((v) => finalPasses(v, maxDepth, currentDepth + 1));
+  const out = {};
+  for (const [k, v] of Object.entries(scrubbed)) out[k] = finalPasses(v, maxDepth, currentDepth + 1);
+  return out;
+}
 function dropLongStrings(input, max = 200) {
   if (Array.isArray(input)) {
     return input.map((v) => typeof v === "string" && v.length > max ? REDACTED : dropLongStrings(v, max));
@@ -1201,21 +1235,21 @@ function scrubContexts(contexts) {
   return out;
 }
 function scrubEventText(event) {
-  if (event.message) event.message = scrubStrings(event.message);
-  if (event.logentry) event.logentry = scrubStrings(event.logentry);
+  if (event.message) event.message = finalPasses(scrubStrings(event.message));
+  if (event.logentry) event.logentry = finalPasses(scrubStrings(event.logentry));
   for (const value of event.exception?.values ?? []) {
-    if (typeof value.value === "string") value.value = scrubText(value.value);
+    if (typeof value.value === "string") value.value = finalPasses(scrubText(value.value));
   }
-  if (event.extra) event.extra = scrubStrings(event.extra);
-  if (event.contexts) event.contexts = scrubContexts(event.contexts);
-  if (event.tags) event.tags = scrubStrings(event.tags);
+  if (event.extra) event.extra = finalPasses(scrubStrings(event.extra));
+  if (event.contexts) event.contexts = finalPasses(scrubContexts(event.contexts));
+  if (event.tags) event.tags = finalPasses(scrubStrings(event.tags));
   for (const crumb of event.breadcrumbs ?? []) {
-    if (typeof crumb.message === "string") crumb.message = scrubText(crumb.message);
-    if (crumb.data) crumb.data = scrubStrings(crumb.data);
+    if (typeof crumb.message === "string") crumb.message = finalPasses(scrubText(crumb.message));
+    if (crumb.data) crumb.data = finalPasses(scrubStrings(crumb.data));
   }
   if (event.request) {
-    if (typeof event.request.url === "string") event.request.url = scrubText(event.request.url);
-    if (typeof event.request.query_string === "string") event.request.query_string = scrubText(event.request.query_string);
+    if (typeof event.request.url === "string") event.request.url = finalPasses(scrubText(event.request.url));
+    if (typeof event.request.query_string === "string") event.request.query_string = finalPasses(scrubText(event.request.query_string));
   }
 }
 var KEPT_HEADERS = ["host", "user-agent", "content-type", "content-length", "accept"];
@@ -1248,7 +1282,7 @@ function methodAndOrigin(name) {
 }
 var scrubOutgoingData = (data) => scrubStrings(scrubSensitiveData(scrubSpanData(data, originOf)));
 function scrubChildSpan(span) {
-  span.data = scrubOutgoingData(span.data);
+  span.data = finalPasses(scrubOutgoingData(span.data));
   if (span.op === "http.client" && typeof span.description === "string") {
     span.description = methodAndOrigin(span.description);
   }
@@ -1280,11 +1314,13 @@ function scrubServerEvent(event) {
 
 // packages/health-core/src/instrument-scrub-entry.js
 var TEST_ONLY_VOCABULARY = { EMAIL_SOURCE, METRIC_THEN_VALUE_RE, UNIT_VALUE_RE, VALUE_THEN_METRIC_RE };
+var TEST_ONLY_FINAL_PASSES = FINAL_PASSES;
 export {
   SCRUB_METRIC_WORDS,
   SCRUB_UNITS,
   SCRUB_UNIT_PATTERN,
   SENSITIVE_EXACT_KEYS,
+  TEST_ONLY_FINAL_PASSES,
   TEST_ONLY_VOCABULARY,
   dropLongStrings,
   scrubBreadcrumbData,
