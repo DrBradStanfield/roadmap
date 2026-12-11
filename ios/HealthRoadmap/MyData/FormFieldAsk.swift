@@ -1,4 +1,4 @@
-/// A form question's row (US-25 AC21e): one named state, changed only by `transition`. A month or
+/// A form question's row (US-25 AC56): one named state, changed only by `transition`. A month or
 /// a number asks in a sheet; a menu answer lands while the menu waits, so a quick change back is
 /// never lost; a refused answer shows the engine's words until they are dismissed. A row is one
 /// kind of question, so it is never asking and answering at once. An event a state does not list
