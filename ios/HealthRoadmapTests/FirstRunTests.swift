@@ -95,13 +95,13 @@ final class FirstRunTests: XCTestCase {
     /// (S16); an ask while the prompt or Sync is up changes nothing. Back up opens Sync only once
     /// the prompt has closed. Any cell not listed keeps its state.
     func testEveryOfferAndEvent_US57_AC8() {
-        let all: [Offer] = [.idle, .waiting(ask: 1), .offering(backUp: false), .offering(backUp: true), .sync]
+        let all: [Offer] = [.idle(asks: 0), .waiting(ask: 1), .offering(backUp: false), .offering(backUp: true), .sync]
         let listed: [Offer: [Offer.Event: Offer]] = [
-            .idle: [.asked: .waiting(ask: 1), .due: .offering(backUp: false)],
-            .waiting(ask: 1): [.asked: .waiting(ask: 2), .waited: .idle, .due: .offering(backUp: false)],
-            .offering(backUp: false): [.backUpTapped: .offering(backUp: true), .promptClosed: .idle],
+            .idle(asks: 0): [.asked: .waiting(ask: 1), .due: .offering(backUp: false)],
+            .waiting(ask: 1): [.asked: .waiting(ask: 2), .waited: .idle(asks: 1), .due: .offering(backUp: false)],
+            .offering(backUp: false): [.backUpTapped: .offering(backUp: true), .promptClosed: .idle(asks: 0)],
             .offering(backUp: true): [.promptClosed: .sync],
-            .sync: [.syncClosed: .idle],
+            .sync: [.syncClosed: .idle(asks: 0)],
         ]
         for offer in all {
             for event in [Offer.Event.asked, .waited, .due, .backUpTapped, .promptClosed, .syncClosed] {
@@ -113,6 +113,10 @@ final class FirstRunTests: XCTestCase {
         // RootView's wait runs for the ask it belongs to: an ask again moves it, so the wait restarts.
         XCTAssertEqual(all.map(\.waiting), [nil, 1, nil, nil, nil])
         XCTAssertNotEqual(Offer.transition(.waiting(ask: 1), .asked).waiting, Offer.waiting(ask: 1).waiting, "an ask again restarts the wait")
+        // An ask straight after a wait ends gets a new id, so the wait runs even when both land in one pass.
+        XCTAssertEqual([Offer.Event.asked, .waited, .asked].reduce(Offer.idle(asks: 0), Offer.transition), .waiting(ask: 2),
+                       "an ask straight after a wait ends gets a new id")
+        XCTAssertEqual(Offer.transition(.idle(asks: 4), .asked), .waiting(ask: 5))
         // Only the prompt and Sync are up: a wait is no sheet (the review prompt and an erase read it).
         XCTAssertEqual(all.map(\.up), [false, false, true, true, true])
     }
@@ -124,7 +128,7 @@ final class FirstRunTests: XCTestCase {
     /// counted, whatever the offer or sheet.
     func testAnEraseClosesTheOfferFirstAndWaitsForSheets_US25_AC16d() {
         let covers: [Cover] = [.deciding, .welcome, .questions(.fresh), .questions(.onlyMissing), .questions(.afterErase), .none]
-        let offers: [Offer] = [.idle, .waiting(ask: 1), .offering(backUp: false), .offering(backUp: true), .sync]
+        let offers: [Offer] = [.idle(asks: 0), .waiting(ask: 1), .offering(backUp: false), .offering(backUp: true), .sync]
         for cover in covers {
             for offer in offers {
                 for holding in [false, true] {
@@ -147,7 +151,7 @@ final class FirstRunTests: XCTestCase {
         }
         // closeOffer's two events land idle from every offer up (RootView.recordChanged).
         for offer in offers where offer.up {
-            XCTAssertEqual([Offer.Event.promptClosed, .syncClosed].reduce(offer, Offer.transition), .idle, "\(offer)")
+            XCTAssertEqual([Offer.Event.promptClosed, .syncClosed].reduce(offer, Offer.transition), .idle(asks: 0), "\(offer)")
         }
     }
 
@@ -160,7 +164,7 @@ final class FirstRunTests: XCTestCase {
         static let erasedProfile = MyData.Profile(sex: nil, birthYear: nil, birthMonth: nil, height: nil, heightUnit: "cm", feetInches: nil)
 
         var cover = Cover.none
-        var offer = [Offer.Event.due, .backUpTapped, .promptClosed].reduce(Offer.idle, Offer.transition)
+        var offer = [Offer.Event.due, .backUpTapped, .promptClosed].reduce(Offer.idle(asks: 0), Offer.transition)
         var counted = (epoch: 0, source: "")
         /// `open`: ShownRecord.open, the source's own record drawn (S72, S73).
         var source = "", open = true, epoch = 0, profile = full
@@ -234,7 +238,7 @@ final class FirstRunTests: XCTestCase {
         XCTAssertEqual(phone.offer, .sync)
         phone.connect()
         phone.erasedOnTheWebsite()
-        XCTAssertEqual(phone.offer, .idle, "the erase closes Sync")
+        XCTAssertEqual(phone.offer, .idle(asks: 0), "the erase closes Sync")
         phone.sheetGone()
         XCTAssertEqual(phone.cover, .questions(.afterErase))
         phone.disconnect()
@@ -253,7 +257,7 @@ final class FirstRunTests: XCTestCase {
         phone.recordChanged()
         phone.disconnect()
         XCTAssertEqual(phone.cover, .none, "no false erase")
-        XCTAssertEqual(phone.offer, .idle)
+        XCTAssertEqual(phone.offer, .idle(asks: 0))
     }
 
     /// (iii) Connect, an erase from the website, Done with no Disconnect: the questions rise.
@@ -295,7 +299,7 @@ final class FirstRunTests: XCTestCase {
             phone.sheetUp = false
             phone.sheetClosed(asksOffer: asksOffer)
             XCTAssertEqual(phone.cover, .questions(.afterErase), "asksOffer \(asksOffer): the close raises the questions")
-            XCTAssertEqual(phone.offer, asksOffer ? .waiting(ask: 1) : .idle, "asksOffer \(asksOffer): only a saving sheet asks for the offer")
+            XCTAssertEqual(phone.offer, asksOffer ? .waiting(ask: 1) : .idle(asks: 0), "asksOffer \(asksOffer): only a saving sheet asks for the offer")
         }
     }
 
@@ -465,7 +469,7 @@ final class FirstRunTests: XCTestCase {
     /// whose record has not opened at launch: the phone's copy says erase count 0, the cloud's 2.
     private func launchedBeforeTheCloudOpens() -> Phone {
         var phone = Phone()
-        phone.offer = .idle
+        phone.offer = .idle(asks: 0)
         phone.cover = .deciding
         (phone.source, phone.open, phone.epoch) = ("dropbox", false, 0)
         phone.send(.launched(.init(welcomed: true, onboarded: false, needsQuestions: false)))
@@ -501,7 +505,7 @@ final class FirstRunTests: XCTestCase {
     /// A local-only launch finish takes the phone's count, as before.
     func testALocalLaunchFinishTakesThePhonesCount_US54_AC7() {
         var phone = Phone()
-        (phone.offer, phone.cover, phone.source, phone.open, phone.epoch) = (.idle, .deciding, "", true, 1)
+        (phone.offer, phone.cover, phone.source, phone.open, phone.epoch) = (.idle(asks: 0), .deciding, "", true, 1)
         phone.counted = (0, "dropbox")
         phone.send(.launched(.init(welcomed: true, onboarded: false, needsQuestions: false)))
         XCTAssertEqual(phone.counted.epoch, 1)
@@ -512,7 +516,7 @@ final class FirstRunTests: XCTestCase {
     /// cloud's count once open; taken at once when the cloud is already open.
     func testTheQuestionsFinishFollowsTheSameRule_US54_AC7() {
         var phone = Phone()
-        (phone.offer, phone.cover, phone.source, phone.open, phone.epoch) = (.idle, .questions(.fresh), "dropbox", false, 0)
+        (phone.offer, phone.cover, phone.source, phone.open, phone.epoch) = (.idle(asks: 0), .questions(.fresh), "dropbox", false, 0)
         phone.send(.finished)
         XCTAssertEqual(phone.cover, .none)
         XCTAssertEqual(phone.counted.source, "", "untaken before the cloud opens")
@@ -522,7 +526,7 @@ final class FirstRunTests: XCTestCase {
         XCTAssertEqual(phone.counted.source, "dropbox")
 
         var open = Phone()
-        (open.offer, open.cover, open.source, open.open, open.epoch) = (.idle, .questions(.onlyMissing), "dropbox", true, 2)
+        (open.offer, open.cover, open.source, open.open, open.epoch) = (.idle(asks: 0), .questions(.onlyMissing), "dropbox", true, 2)
         open.send(.finished)
         XCTAssertEqual(open.counted.epoch, 2, "an open cloud counts at the finish")
         XCTAssertEqual(open.counted.source, "dropbox")
@@ -530,11 +534,11 @@ final class FirstRunTests: XCTestCase {
 
     /// Not now: the binding's close, then onDismiss's, land idle once; Back up: Sync after the prompt.
     func testPromptClosesOnceEitherWay_US57_AC8() {
-        let notNow = [Offer.Event.due, .promptClosed, .promptClosed].reduce(Offer.idle, Offer.transition)
-        XCTAssertEqual(notNow, .idle)
-        let backUp = [Offer.Event.due, .backUpTapped, .promptClosed].reduce(Offer.idle, Offer.transition)
+        let notNow = [Offer.Event.due, .promptClosed, .promptClosed].reduce(Offer.idle(asks: 0), Offer.transition)
+        XCTAssertEqual(notNow, .idle(asks: 0))
+        let backUp = [Offer.Event.due, .backUpTapped, .promptClosed].reduce(Offer.idle(asks: 0), Offer.transition)
         XCTAssertEqual(backUp, .sync)
-        XCTAssertEqual(Offer.transition(backUp, .syncClosed), .idle)
+        XCTAssertEqual(Offer.transition(backUp, .syncClosed), .idle(asks: 0))
     }
 
     // MARK: Keys

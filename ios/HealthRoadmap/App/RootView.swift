@@ -25,7 +25,7 @@ struct RootView: View {
     @State private var cloudPrompt = CloudPrompt()
     /// The tour after onboarding (US-57), shown on My health.
     @State private var tour = TourGuide()
-    @State private var offer = Offer.idle
+    @State private var offer = Offer.idle(asks: 0)
     /// The app's window: the cloud prompt waits while any sheet is up in it.
     @State private var window: UIWindow?
     @Environment(\.requestReview) private var requestReview
