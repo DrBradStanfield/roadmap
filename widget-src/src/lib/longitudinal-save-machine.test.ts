@@ -1,0 +1,41 @@
+/**
+ * US-03 AC9, US-06 AC15: the longitudinal save's one state, as a table. Each
+ * row is a state, an event, and the state that follows.
+ */
+import { describe, it, expect } from 'vitest';
+import { START, transition, type LongitudinalEvent, type LongitudinalSave, type PsaRow, type Saves } from './longitudinal-save-machine';
+
+const IDLE: Saves = { phase: 'idle' };
+const saving = (running: number): Saves => ({ phase: 'saving', running });
+const open = (date: string | null = null): PsaRow => ({ phase: 'open', date });
+const committed = (date: string | null = null): PsaRow => ({ phase: 'committed', date });
+const at = (saves: Saves, psa: PsaRow): LongitudinalSave => ({ saves, psa });
+
+const rows: [string, LongitudinalSave, LongitudinalEvent, LongitudinalSave][] = [
+  ['the first save starts "Saving…"', START, { type: 'started' }, at(saving(1), open())],
+  ['a save beside a running one counts it', at(saving(1), open()), { type: 'started' }, at(saving(2), open())],
+  ['one of two ending keeps "Saving…"', at(saving(2), open()), { type: 'ended' }, at(saving(1), open())],
+  ['the last ending stops it', at(saving(1), open()), { type: 'ended' }, at(IDLE, open())],
+  ['an end with none running stays idle', START, { type: 'ended' }, START],
+  ['a picked day is kept, open', START, { type: 'picked', date: '2026-01-05' }, at(IDLE, open('2026-01-05'))],
+  ['a picked day keeps the commit', at(IDLE, committed()), { type: 'picked', date: '2026-01-05' }, at(IDLE, committed('2026-01-05'))],
+  ['a cleared day is kept as cleared', at(IDLE, open('2026-01-05')), { type: 'picked', date: '' }, at(IDLE, open(''))],
+  ['the row commits with its day', at(IDLE, open('2026-01-05')), { type: 'committed' }, at(IDLE, committed('2026-01-05'))],
+  ['a second commit changes nothing', at(IDLE, committed()), { type: 'committed' }, at(IDLE, committed())],
+  ['a commit while saving keeps the count', at(saving(1), open()), { type: 'committed' }, at(saving(1), committed())],
+  ['a form save spends the commit', at(saving(1), committed('2026-01-05')), { type: 'taken' }, at(saving(1), open('2026-01-05'))],
+  ['a form save with no commit changes nothing', at(IDLE, open('2026-01-05')), { type: 'taken' }, at(IDLE, open('2026-01-05'))],
+  ['a kept PSA puts the day back to today', at(saving(1), open('2026-01-05')), { type: 'psaSaved' }, at(saving(1), open())],
+  ['a kept PSA leaves a new commit standing', at(saving(1), committed('2026-01-05')), { type: 'psaSaved' }, at(saving(1), committed())],
+  ['a kept PSA with today shown changes nothing', START, { type: 'psaSaved' }, START],
+];
+
+describe('US-03 AC9, US-06 AC15: longitudinal save transitions', () => {
+  it.each(rows)('%s', (_name, state, event, next) => {
+    expect(transition(state, event)).toEqual(next);
+  });
+
+  it('a step that changes nothing returns the same state, so the page draws nothing new', () => {
+    for (const [, state, event, next] of rows) if (JSON.stringify(state) === JSON.stringify(next)) expect(transition(state, event)).toBe(state);
+  });
+});
