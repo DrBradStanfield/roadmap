@@ -406,17 +406,18 @@ export type FormStage = 1 | 2 | 3 | 4;
  * gate opens only once the value could be a real measurement. The birth date
  * counts once the plan would keep it: a year from 1900, alone (the plan reads
  * January, as the iPhone does) or with a month not in the future. The form
- * asks both.
+ * asks both. `now` is the clock that "future" reads; callers leave it out.
  */
 export function computeFormStage(
   inputs: Partial<HealthInputs>,
   saved: ReadonlyArray<Pick<ApiMeasurement, 'metricType' | 'value'>> = [],
+  now: string | Date = new Date(),
 ): FormStage {
   const merged = mergeLongitudinalInputs(inputs, saved);
   if (!plausible(merged.heightCm, UNIT_DEFS.height.validationRange.si)) return 1;
   if (!plausible(merged.weightKg, UNIT_DEFS.weight.validationRange.si)) return 1;
   if (!isSex(merged.sex)) return 2;
-  return birthKept(merged) ? 4 : 3;
+  return birthKept(merged, now) ? 4 : 3;
 }
 const plausible = (v: number | undefined, r: ValidationRange) => v !== undefined && !rangeFault(r, v);
 

@@ -276,6 +276,24 @@ describe('after a save the date box goes back to today (US-06 AC15)', () => {
     expect(day.value).toBe('2099-01-01');
     view.unmount();
   });
+
+  it('left under today, then a day after today picked and the row left inside the wait: nothing saved, the row says so; fixed and left, saved', async () => {
+    const { view, psa, day, note } = await page();
+    type(psa(), '6.5');
+    act(() => psa().blur()); // committed under today, its save waiting
+    act(() => day.focus());
+    pick(day, '2099-01-01');
+    act(() => day.blur()); // the last commit withdraws the first
+    await wait(700);
+    expect(await active('psa')).toEqual([]);
+    expect(note()).toContain('Choose a day up to today.');
+    act(() => day.focus());
+    pick(day, '2025-03-20');
+    act(() => day.blur());
+    await wait(700);
+    await waitFor(async () => expect(await active('psa')).toEqual([[6.5, '2025-03-20']]));
+    view.unmount();
+  });
 });
 
 describe('a second PSA on a day that already holds one (US-06 AC15, Brad 2026-11-03)', () => {

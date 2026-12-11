@@ -29,6 +29,9 @@ const SHARED = {
   zipMembers: IMPORT_LIMITS.websiteFiles,
   pdfPages: IMPORT_LIMITS.websitePdfPages,
   textPageChars: IMPORT_LIMITS.websiteTextPageChars,
+  /** A PDF page with more characters than this is read as text; one with this many or fewer, as a scan (US-52 AC24).
+   *  Each client counts by its own rule: the web its runs joined by spaces, the phone the page's text. */
+  textPageThreshold: 50,
 } as const;
 
 export const UPLOAD_LIMITS = {

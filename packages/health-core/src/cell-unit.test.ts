@@ -1,7 +1,7 @@
 // US-05 AC2: the unit a core value is shown and typed in, shared by the
 // website's matrices and the iPhone app (US-25 AC20).
 import { describe, expect, it } from 'vitest';
-import { cellDecimalPlaces, cellFromSI, cellLabel, cellRange, cellText, cellToSI, isLpaUnit, labRangeMessage, recordLpaUnit, typedRangeError, type CellUnit } from './cell-unit';
+import { cellDecimalPlaces, cellFromSI, cellLabel, cellRange, cellText, cellToSI, isCellMetric, isLpaUnit, labRangeMessage, recordLpaUnit, typedRangeError, type CellUnit } from './cell-unit';
 import { LPA_UNITS, UNIT_DEFS, type MetricType } from './units';
 
 describe('cell units (US-05 AC2)', () => {
@@ -23,6 +23,19 @@ describe('cell units (US-05 AC2)', () => {
     expect(cellLabel('lpa', 'mg/L')).toBe('mg/L');
     expect(cellRange('lpa', 'mg/L')).toEqual({ min: 0, max: 3000 });
     expect(cellLabel('ldl', 'conventional')).toBe('mg/dL');
+  });
+});
+
+// US-13 AC26: a core metric the units table does not know gets no range, unit or typing in the
+// upload review. A read value may name anything (the extraction's schema takes any text), so a name
+// every JavaScript object inherits is not one the table holds.
+describe('isCellMetric (US-13 AC26)', () => {
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])('%s is not a core metric the table holds', (name) => {
+    expect(isCellMetric(name)).toBe(false);
+  });
+
+  it('every metric the table holds is one', () => {
+    expect(Object.keys(UNIT_DEFS).filter((m) => !isCellMetric(m))).toEqual([]);
   });
 });
 

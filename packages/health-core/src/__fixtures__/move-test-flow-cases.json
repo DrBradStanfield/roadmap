@@ -1,0 +1,684 @@
+{
+  "reference": "packages/health-core/src/move-test-flow.ts transition",
+  "cases": [
+    {
+      "name": "first pick opens the panel",
+      "state": {
+        "phase": "unasked"
+      },
+      "event": {
+        "type": "pick",
+        "from": "2024-03-12",
+        "to": "2024-02-21"
+      },
+      "next": {
+        "phase": "open",
+        "opened": 1,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {},
+        "failure": null
+      }
+    },
+    {
+      "name": "answer: no panel",
+      "state": {
+        "phase": "unasked"
+      },
+      "event": {
+        "type": "answer",
+        "heldId": "h1",
+        "keep": "moving"
+      },
+      "next": {
+        "phase": "unasked"
+      }
+    },
+    {
+      "name": "press: no panel",
+      "state": {
+        "phase": "unasked"
+      },
+      "event": {
+        "type": "press"
+      },
+      "next": {
+        "phase": "unasked"
+      }
+    },
+    {
+      "name": "landed ok: nothing to close",
+      "state": {
+        "phase": "unasked"
+      },
+      "event": {
+        "type": "landed",
+        "opened": 0,
+        "outcome": {
+          "status": "ok"
+        }
+      },
+      "next": {
+        "phase": "unasked"
+      }
+    },
+    {
+      "name": "close: no panel",
+      "state": {
+        "phase": "unasked"
+      },
+      "event": {
+        "type": "close"
+      },
+      "next": {
+        "phase": "unasked"
+      }
+    },
+    {
+      "name": "pick opens a fresh panel",
+      "state": {
+        "phase": "closed",
+        "opened": 2
+      },
+      "event": {
+        "type": "pick",
+        "from": "2024-03-12",
+        "to": "2024-02-21"
+      },
+      "next": {
+        "phase": "open",
+        "opened": 3,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {},
+        "failure": null
+      }
+    },
+    {
+      "name": "answer: no panel",
+      "state": {
+        "phase": "closed",
+        "opened": 2
+      },
+      "event": {
+        "type": "answer",
+        "heldId": "h1",
+        "keep": "moving"
+      },
+      "next": {
+        "phase": "closed",
+        "opened": 2
+      }
+    },
+    {
+      "name": "press: no panel",
+      "state": {
+        "phase": "closed",
+        "opened": 2
+      },
+      "event": {
+        "type": "press"
+      },
+      "next": {
+        "phase": "closed",
+        "opened": 2
+      }
+    },
+    {
+      "name": "landed ok stays closed",
+      "state": {
+        "phase": "closed",
+        "opened": 2
+      },
+      "event": {
+        "type": "landed",
+        "opened": 2,
+        "outcome": {
+          "status": "ok"
+        }
+      },
+      "next": {
+        "phase": "closed",
+        "opened": 2
+      }
+    },
+    {
+      "name": "landed error lands nowhere",
+      "state": {
+        "phase": "closed",
+        "opened": 2
+      },
+      "event": {
+        "type": "landed",
+        "opened": 2,
+        "outcome": {
+          "status": "error"
+        }
+      },
+      "next": {
+        "phase": "closed",
+        "opened": 2
+      }
+    },
+    {
+      "name": "close",
+      "state": {
+        "phase": "closed",
+        "opened": 2
+      },
+      "event": {
+        "type": "close"
+      },
+      "next": {
+        "phase": "closed",
+        "opened": 2
+      }
+    },
+    {
+      "name": "same pick keeps answers",
+      "state": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": null
+      },
+      "event": {
+        "type": "pick",
+        "from": "2024-03-12",
+        "to": "2024-02-21"
+      },
+      "next": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": null
+      }
+    },
+    {
+      "name": "another pick starts again",
+      "state": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": null
+      },
+      "event": {
+        "type": "pick",
+        "from": "2024-03-12",
+        "to": "2024-02-20"
+      },
+      "next": {
+        "phase": "open",
+        "opened": 3,
+        "from": "2024-03-12",
+        "to": "2024-02-20",
+        "answers": {},
+        "failure": null
+      }
+    },
+    {
+      "name": "another pick drops the failure",
+      "state": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": {
+          "status": "error"
+        }
+      },
+      "event": {
+        "type": "pick",
+        "from": "2024-03-12",
+        "to": "2024-02-20"
+      },
+      "next": {
+        "phase": "open",
+        "opened": 3,
+        "from": "2024-03-12",
+        "to": "2024-02-20",
+        "answers": {},
+        "failure": null
+      }
+    },
+    {
+      "name": "answer",
+      "state": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": null
+      },
+      "event": {
+        "type": "answer",
+        "heldId": "h1",
+        "keep": "moving"
+      },
+      "next": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "moving"
+        },
+        "failure": null
+      }
+    },
+    {
+      "name": "press starts the write, failure cleared",
+      "state": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": {
+          "status": "error"
+        }
+      },
+      "event": {
+        "type": "press"
+      },
+      "next": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      }
+    },
+    {
+      "name": "a stray landing changes nothing",
+      "state": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": null
+      },
+      "event": {
+        "type": "landed",
+        "opened": 2,
+        "outcome": {
+          "status": "error"
+        }
+      },
+      "next": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": null
+      }
+    },
+    {
+      "name": "landed ok closes even a newer panel",
+      "state": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": null
+      },
+      "event": {
+        "type": "landed",
+        "opened": 1,
+        "outcome": {
+          "status": "ok"
+        }
+      },
+      "next": {
+        "phase": "closed",
+        "opened": 2
+      }
+    },
+    {
+      "name": "landed changed closes",
+      "state": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": null
+      },
+      "event": {
+        "type": "landed",
+        "opened": 1,
+        "outcome": {
+          "status": "changed"
+        }
+      },
+      "next": {
+        "phase": "closed",
+        "opened": 2
+      }
+    },
+    {
+      "name": "close (Cancel, or a typed hold at the press)",
+      "state": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": null
+      },
+      "event": {
+        "type": "close"
+      },
+      "next": {
+        "phase": "closed",
+        "opened": 2
+      }
+    },
+    {
+      "name": "same pick keeps the write running",
+      "state": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      },
+      "event": {
+        "type": "pick",
+        "from": "2024-03-12",
+        "to": "2024-02-21"
+      },
+      "next": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      }
+    },
+    {
+      "name": "another pick opens a fresh panel",
+      "state": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      },
+      "event": {
+        "type": "pick",
+        "from": "2024-03-12",
+        "to": "2024-02-20"
+      },
+      "next": {
+        "phase": "open",
+        "opened": 3,
+        "from": "2024-03-12",
+        "to": "2024-02-20",
+        "answers": {},
+        "failure": null
+      }
+    },
+    {
+      "name": "answer still changes",
+      "state": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      },
+      "event": {
+        "type": "answer",
+        "heldId": "h1",
+        "keep": "moving"
+      },
+      "next": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "moving"
+        }
+      }
+    },
+    {
+      "name": "press while saving does nothing",
+      "state": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      },
+      "event": {
+        "type": "press"
+      },
+      "next": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      }
+    },
+    {
+      "name": "landed ok closes",
+      "state": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      },
+      "event": {
+        "type": "landed",
+        "opened": 2,
+        "outcome": {
+          "status": "ok"
+        }
+      },
+      "next": {
+        "phase": "closed",
+        "opened": 2
+      }
+    },
+    {
+      "name": "landed changed closes",
+      "state": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      },
+      "event": {
+        "type": "landed",
+        "opened": 2,
+        "outcome": {
+          "status": "changed"
+        }
+      },
+      "next": {
+        "phase": "closed",
+        "opened": 2
+      }
+    },
+    {
+      "name": "landed error reopens with the failure",
+      "state": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      },
+      "event": {
+        "type": "landed",
+        "opened": 2,
+        "outcome": {
+          "status": "error"
+        }
+      },
+      "next": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": {
+          "status": "error"
+        }
+      }
+    },
+    {
+      "name": "landed invalid reopens with the refusal",
+      "state": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      },
+      "event": {
+        "type": "landed",
+        "opened": 2,
+        "outcome": {
+          "status": "invalid",
+          "refusal": {
+            "ok": false,
+            "reason": "future-date",
+            "message": "x"
+          }
+        }
+      },
+      "next": {
+        "phase": "open",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        },
+        "failure": {
+          "status": "invalid",
+          "refusal": {
+            "ok": false,
+            "reason": "future-date",
+            "message": "x"
+          }
+        }
+      }
+    },
+    {
+      "name": "a failure from an earlier panel lands nowhere",
+      "state": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      },
+      "event": {
+        "type": "landed",
+        "opened": 1,
+        "outcome": {
+          "status": "error"
+        }
+      },
+      "next": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      }
+    },
+    {
+      "name": "Cancel waits",
+      "state": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      },
+      "event": {
+        "type": "close"
+      },
+      "next": {
+        "phase": "saving",
+        "opened": 2,
+        "from": "2024-03-12",
+        "to": "2024-02-21",
+        "answers": {
+          "h1": "held"
+        }
+      }
+    }
+  ]
+}

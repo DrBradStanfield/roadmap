@@ -66,7 +66,8 @@ describe('.dockerignore covers the .gitignore data patterns', () => {
   // health data, so the data-word filter above never compares them:
   // tools/output/ (YouTube dry runs: commenters' handles beside their comments),
   // codex-drafts/ (drafts for a Codex review) and agent-channel-downloads/
-  // (files the agent-channel tool saves from Discord, US-63 AC19).
+  // (a stray copy of the agent-channel tool's downloads, which it saves
+  // outside the checkout, US-63 AC19).
   it.each([
     ['tools/output/', 'tools/output/youtube-dryrun-abc.html'],
     ['codex-drafts/', 'codex-drafts/plan.md'],
