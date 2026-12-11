@@ -60,9 +60,12 @@ enum OnboardingSteps {
             : start(profile, healthAsked: healthAsked, skip: skip, weightDay: weightDay)
     }
 
-    /// A weight day within the last year (AC3b, guard a).
+    /// A weight day within the last year (AC3b, guard a). The year is a Gregorian one whatever calendar the phone
+    /// uses, so every client keeps one cutoff (US-54 AC9, health-core onboarding-steps.ts); `calendar` gives the zone.
     static func fresh(_ day: String?, now: Date, calendar: Calendar) -> Bool {
-        let yearAgo = calendar.date(byAdding: .year, value: -1, to: now).map { DayText.iso($0, calendar: calendar) } ?? ""
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let yearAgo = gregorian.date(byAdding: .year, value: -1, to: now).map { DayText.iso($0, calendar: gregorian) } ?? ""
         return day.map { $0 >= yearAgo } ?? false
     }
 
