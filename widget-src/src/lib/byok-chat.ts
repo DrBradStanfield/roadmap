@@ -187,7 +187,7 @@ export async function sendMessage(
     ];
     const turn = await withRoadmapRound(messages, async (fields) => {
       try {
-        const { text, blocks } = await callAnthropicDirectRaw(apiKey, { ...modelParams(CHAT_MODEL, CHAT_MAX_TOKENS), system, tools: chatToolsFor(messages), ...fields });
+        const { text, blocks } = await callAnthropicDirectRaw(apiKey, { ...modelParams(CHAT_MODEL, CHAT_MAX_TOKENS), system, tools: chatToolsFor(), ...fields });
         return { text, contentBlocks: blocks };
       } catch (error) {
         // An empty second reply is no answer, not a failure: the tool-only line below covers it (US-16 AC3).

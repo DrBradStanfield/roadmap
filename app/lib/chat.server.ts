@@ -289,9 +289,9 @@ const subscriptionToolResult: ToolResultFor = (b, blocks) => {
  * applies them (the widget's own chat, US-15 AC19). `tools` render before
  * `system`, so each tool list caches separately.
  *
- * With the form tools comes run_roadmap when the latest or the previous user
- * message has a digit (US-15 AC33, `chatToolsFor`): when the model calls it, the
- * plan code runs on `opts.guestInputs` plus the stated values and a second call
+ * With the form tools comes run_roadmap on every turn (US-15 AC33,
+ * `chatToolsFor`): when the model calls it, the plan code runs on
+ * `opts.guestInputs` plus the stated values and a second call
  * answers from its output (health-core `withRoadmapRound`, at most one round).
  * The answer is the second call's text; usage is the two calls' sum. A failed
  * second call is the api-error fallback, with no tool output in it, that keeps
@@ -320,7 +320,7 @@ export async function getChatCompletion(
   requireChatDocs(); // backstop for blocks built without the docs (US-15 AC65)
   const profileEdits = opts?.profileEdits === true;
   const app = opts?.app === true;
-  const tools = [...(canApplyEdits ? chatToolsFor(messages, profileEdits, app) : []), ...(opts?.subscriptionTool ? [PROPOSE_SUBSCRIPTION_CHANGE_TOOL] : [])];
+  const tools = [...(canApplyEdits ? chatToolsFor(profileEdits, app) : []), ...(opts?.subscriptionTool ? [PROPOSE_SUBSCRIPTION_CHANGE_TOOL] : [])];
   const model = opts.model ?? CHAT_MODEL;
   const body = {
     ...modelParams(model, CHAT_MAX_TOKENS, CHAT_EFFORT),
