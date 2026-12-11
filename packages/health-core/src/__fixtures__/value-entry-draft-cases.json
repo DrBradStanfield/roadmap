@@ -1,0 +1,2122 @@
+{
+ "reference": "packages/health-core/src/value-entry-draft.ts transition",
+ "cases": [
+  {
+   "name": "Correct from a closed form opens the day, frozen",
+   "state": {
+    "opened": null,
+    "form": 0,
+    "press": 0,
+    "entry": {
+     "phase": "blank",
+     "day": "2026-08-10"
+    }
+   },
+   "event": {
+    "type": "opened",
+    "reading": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "rows": [
+     {
+      "id": "sa",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "da",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e1"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   }
+  },
+  {
+   "name": "Correct from a closed form with typing drops it",
+   "state": {
+    "opened": null,
+    "form": 0,
+    "press": 0,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-10",
+      "rows": [
+       null,
+       null
+      ],
+      "erase": "e0"
+     },
+     "text": "120",
+     "dia": null,
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "opened",
+    "reading": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "rows": [
+     {
+      "id": "sa",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "da",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e1"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   }
+  },
+  {
+   "name": "another reading's Correct builds a new form on it",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "opened",
+    "reading": {
+     "day": "2026-08-01",
+     "id": "sb",
+     "value": 1,
+     "dia": {
+      "id": "db",
+      "value": 1
+     }
+    },
+    "rows": [
+     {
+      "id": "sb",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-01T00:00:00.000Z",
+      "createdAt": "2026-08-01T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "db",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-01T00:00:00.000Z",
+      "createdAt": "2026-08-01T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e2"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-01",
+     "id": "sb",
+     "value": 1,
+     "dia": {
+      "id": "db",
+      "value": 1
+     }
+    },
+    "form": 2,
+    "press": 2,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-01",
+      "rows": [
+       {
+        "id": "sb",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "db",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e2"
+     }
+    }
+   }
+  },
+  {
+   "name": "the same reading's Correct keeps the form and the typing",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "opened",
+    "reading": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "rows": [
+     {
+      "id": "sa2",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "da2",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e2"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 2,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   }
+  },
+  {
+   "name": "a day picked on a closed form freezes its rows and the erase",
+   "state": {
+    "opened": null,
+    "form": 0,
+    "press": 0,
+    "entry": {
+     "phase": "blank",
+     "day": "2026-08-10"
+    }
+   },
+   "event": {
+    "type": "dayPicked",
+    "day": "2026-08-01",
+    "rows": [
+     {
+      "id": "sb",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-01T00:00:00.000Z",
+      "createdAt": "2026-08-01T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "db",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-01T00:00:00.000Z",
+      "createdAt": "2026-08-01T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e1"
+   },
+   "next": {
+    "opened": null,
+    "form": 0,
+    "press": 0,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-01",
+      "rows": [
+       {
+        "id": "sb",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "db",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   }
+  },
+  {
+   "name": "another day picked keeps the erase begun under",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   },
+   "event": {
+    "type": "dayPicked",
+    "day": "2026-08-01",
+    "rows": [
+     {
+      "id": "sb",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-01T00:00:00.000Z",
+      "createdAt": "2026-08-01T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "db",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-01T00:00:00.000Z",
+      "createdAt": "2026-08-01T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e9"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-01",
+      "rows": [
+       {
+        "id": "sb",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "db",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   }
+  },
+  {
+   "name": "the same day picked changes nothing",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   },
+   "event": {
+    "type": "dayPicked",
+    "day": "2026-08-02",
+    "rows": [
+     {
+      "id": "sa2",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "da2",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e9"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   }
+  },
+  {
+   "name": "a day picked with one box typed empties its partner",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "dayPicked",
+    "day": "2026-08-01",
+    "rows": [
+     {
+      "id": "sb",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-01T00:00:00.000Z",
+      "createdAt": "2026-08-01T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "db",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-01T00:00:00.000Z",
+      "createdAt": "2026-08-01T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e9"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-01",
+      "rows": [
+       {
+        "id": "sb",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "db",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": "",
+     "typedIn": "si"
+    }
+   }
+  },
+  {
+   "name": "a day picked with both boxes typed keeps both",
+   "state": {
+    "opened": null,
+    "form": 0,
+    "press": 0,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": "80",
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "dayPicked",
+    "day": "2026-08-01",
+    "rows": [
+     {
+      "id": "sb",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-01T00:00:00.000Z",
+      "createdAt": "2026-08-01T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "db",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-01T00:00:00.000Z",
+      "createdAt": "2026-08-01T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e9"
+   },
+   "next": {
+    "opened": null,
+    "form": 0,
+    "press": 0,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-01",
+      "rows": [
+       {
+        "id": "sb",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "db",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": "80",
+     "typedIn": "si"
+    }
+   }
+  },
+  {
+   "name": "a day picked with one box typed, the same day: the partner still empties",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "dayPicked",
+    "day": "2026-08-02",
+    "rows": [
+     {
+      "id": "sa2",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "da2",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e9"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": "",
+     "typedIn": "si"
+    }
+   }
+  },
+  {
+   "name": "the first keystroke on a closed form freezes the day's rows, the erase and the unit",
+   "state": {
+    "opened": null,
+    "form": 0,
+    "press": 0,
+    "entry": {
+     "phase": "blank",
+     "day": "2026-08-10"
+    }
+   },
+   "event": {
+    "type": "typed",
+    "box": "text",
+    "value": "1",
+    "rows": [
+     null,
+     null
+    ],
+    "erase": "e2",
+    "unit": "si"
+   },
+   "next": {
+    "opened": null,
+    "form": 0,
+    "press": 0,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-10",
+      "rows": [
+       null,
+       null
+      ],
+      "erase": "e2"
+     },
+     "text": "1",
+     "dia": null,
+     "typedIn": "si"
+    }
+   }
+  },
+  {
+   "name": "a keystroke on an open form keeps its frozen rows",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   },
+   "event": {
+    "type": "typed",
+    "box": "dia",
+    "value": "8",
+    "rows": [
+     {
+      "id": "sa2",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "da2",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e9",
+    "unit": "conventional"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": null,
+     "dia": "8",
+     "typedIn": "conventional"
+    }
+   }
+  },
+  {
+   "name": "more typing keeps the unit it began in",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "typed",
+    "box": "dia",
+    "value": "80",
+    "rows": [
+     {
+      "id": "sa2",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "da2",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e9",
+    "unit": "conventional"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": "80",
+     "typedIn": "si"
+    }
+   }
+  },
+  {
+   "name": "a unit change under typing clears it; the rows stay frozen",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "unitChanged",
+    "unit": "conventional"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   }
+  },
+  {
+   "name": "a unit change back to the typing's unit changes nothing",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "unitChanged",
+    "unit": "si"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   }
+  },
+  {
+   "name": "a unit change with nothing typed changes nothing",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   },
+   "event": {
+    "type": "unitChanged",
+    "unit": "conventional"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   }
+  },
+  {
+   "name": "a changed refusal reads the rows again and keeps the typing and the erase",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "refused",
+    "form": 1,
+    "rows": [
+     {
+      "id": "sa2",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "da2",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e9"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa2",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da2",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   }
+  },
+  {
+   "name": "a changed refusal on an untouched closed form freezes the rows read and the erase shown",
+   "state": {
+    "opened": null,
+    "form": 0,
+    "press": 0,
+    "entry": {
+     "phase": "blank",
+     "day": "2026-08-10"
+    }
+   },
+   "event": {
+    "type": "refused",
+    "form": 0,
+    "rows": [
+     {
+      "id": "sa",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "da",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e3"
+   },
+   "next": {
+    "opened": null,
+    "form": 0,
+    "press": 0,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-10",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e3"
+     }
+    }
+   }
+  },
+  {
+   "name": "a refusal from a form since replaced changes nothing",
+   "state": {
+    "opened": {
+     "day": "2026-08-01",
+     "id": "sb",
+     "value": 1,
+     "dia": {
+      "id": "db",
+      "value": 1
+     }
+    },
+    "form": 2,
+    "press": 2,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-01",
+      "rows": [
+       {
+        "id": "sb",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "db",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   },
+   "event": {
+    "type": "refused",
+    "form": 1,
+    "rows": [
+     {
+      "id": "sa2",
+      "metricType": "systolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     },
+     {
+      "id": "da2",
+      "metricType": "diastolic_bp",
+      "value": 1,
+      "recordedAt": "2026-08-02T00:00:00.000Z",
+      "createdAt": "2026-08-02T00:00:00.000Z",
+      "status": "active"
+     }
+    ],
+    "erase": "e9"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-01",
+     "id": "sb",
+     "value": 1,
+     "dia": {
+      "id": "db",
+      "value": 1
+     }
+    },
+    "form": 2,
+    "press": 2,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-01",
+      "rows": [
+       {
+        "id": "sb",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "db",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   }
+  },
+  {
+   "name": "an ok save from a Correct closes the form on today, built again",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "saved",
+    "form": 1,
+    "press": 1,
+    "today": "2026-08-10"
+   },
+   "next": {
+    "opened": null,
+    "form": 2,
+    "press": 1,
+    "entry": {
+     "phase": "blank",
+     "day": "2026-08-10"
+    }
+   }
+  },
+  {
+   "name": "an ok save from a closed form clears it on today, the same form",
+   "state": {
+    "opened": null,
+    "form": 0,
+    "press": 0,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-01",
+      "rows": [
+       {
+        "id": "sb",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "db",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "120",
+     "dia": "80",
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "saved",
+    "form": 0,
+    "press": 0,
+    "today": "2026-08-10"
+   },
+   "next": {
+    "opened": null,
+    "form": 0,
+    "press": 0,
+    "entry": {
+     "phase": "blank",
+     "day": "2026-08-10"
+    }
+   }
+  },
+  {
+   "name": "an ok save landing after the same reading's Correct again clears the entry, the reading kept",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 2,
+    "entry": {
+     "phase": "typed",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     },
+     "text": "125",
+     "dia": null,
+     "typedIn": "si"
+    }
+   },
+   "event": {
+    "type": "saved",
+    "form": 1,
+    "press": 1,
+    "today": "2026-08-10"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 2,
+    "entry": {
+     "phase": "blank",
+     "day": "2026-08-10"
+    }
+   }
+  },
+  {
+   "name": "an ok save from a form since replaced changes nothing",
+   "state": {
+    "opened": {
+     "day": "2026-08-01",
+     "id": "sb",
+     "value": 1,
+     "dia": {
+      "id": "db",
+      "value": 1
+     }
+    },
+    "form": 2,
+    "press": 2,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-01",
+      "rows": [
+       {
+        "id": "sb",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "db",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   },
+   "event": {
+    "type": "saved",
+    "form": 1,
+    "press": 1,
+    "today": "2026-08-10"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-01",
+     "id": "sb",
+     "value": 1,
+     "dia": {
+      "id": "db",
+      "value": 1
+     }
+    },
+    "form": 2,
+    "press": 2,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-01",
+      "rows": [
+       {
+        "id": "sb",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "db",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-01T00:00:00.000Z",
+        "createdAt": "2026-08-01T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   }
+  },
+  {
+   "name": "an ok save from a closed form landing after a Correct changes nothing",
+   "state": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   },
+   "event": {
+    "type": "saved",
+    "form": 0,
+    "press": 0,
+    "today": "2026-08-10"
+   },
+   "next": {
+    "opened": {
+     "day": "2026-08-02",
+     "id": "sa",
+     "value": 1,
+     "dia": {
+      "id": "da",
+      "value": 1
+     }
+    },
+    "form": 1,
+    "press": 1,
+    "entry": {
+     "phase": "seen",
+     "seen": {
+      "day": "2026-08-02",
+      "rows": [
+       {
+        "id": "sa",
+        "metricType": "systolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       },
+       {
+        "id": "da",
+        "metricType": "diastolic_bp",
+        "value": 1,
+        "recordedAt": "2026-08-02T00:00:00.000Z",
+        "createdAt": "2026-08-02T00:00:00.000Z",
+        "status": "active"
+       }
+      ],
+      "erase": "e1"
+     }
+    }
+   }
+  }
+ ]
+}
