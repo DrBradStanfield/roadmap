@@ -90,6 +90,20 @@ describe('US-03 AC9: saves in order', () => {
     expect(hook.result.current.isSavingLongitudinal).toBe(false);
   });
 
+  it('US-03 AC9: a departure save beside a queued one keeps "Saving…" until both end, not until the first', async () => {
+    const { hook, reloads } = setup();
+    act(() => { void hook.result.current.handleSaveLongitudinal([task(PAST, 80)]); });
+    await settle(reloads, 1);
+    act(() => { void hook.result.current.handleSaveLongitudinal([task('2026-01-06', 81)], 'erase-1', true); });
+    await settle(reloads, 2);
+    await act(async () => { reloads[1].resolve(); }); // the departure's lands first
+    await flushSteps();
+    expect(hook.result.current.isSavingLongitudinal).toBe(true);
+    await act(async () => { reloads[0].resolve(); });
+    await flushSteps();
+    expect(hook.result.current.isSavingLongitudinal).toBe(false);
+  });
+
   it('US-03 AC9: a save that fails rejects to its caller, ends "Saving…", and the next save still runs', async () => {
     const { hook, reloads } = setup();
     vi.mocked(addMeasurement).mockRejectedValueOnce(new Error('store down'));
@@ -230,7 +244,8 @@ describe('US-06 AC15: the PSA row commit', () => {
     expect(writes()).toEqual([['psa', PAST]]); // staged before stagePendingSave returned
   });
 
-  it('US-06 AC15: a form save asked before the commit, running after it, takes the PSA under the day as it was asked', async () => {
+  // Today's behaviour, pinned as it is: a stacked change dates this PSA by the picked day instead.
+  it('today: a form save asked before the commit, running after it, takes the PSA under the day as it was asked', async () => {
     const { hook, reloads } = setup({ weightKg: 80, psa: 1.2 });
     act(() => { void hook.result.current.handleSaveLongitudinal([task(PAST, 79)]); }); // holds the queue
     act(() => { void hook.result.current.handleSaveLongitudinal(); }); // asked with no day picked

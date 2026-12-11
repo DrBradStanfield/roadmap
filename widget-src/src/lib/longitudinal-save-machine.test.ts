@@ -19,6 +19,7 @@ const rows: [string, LongitudinalSave, LongitudinalEvent, LongitudinalSave][] = 
   ['an end with none running stays idle', START, { type: 'ended' }, START],
   ['a picked day is kept, open', START, { type: 'picked', date: '2026-01-05' }, at(IDLE, open('2026-01-05'))],
   ['a picked day keeps the commit', at(IDLE, committed()), { type: 'picked', date: '2026-01-05' }, at(IDLE, committed('2026-01-05'))],
+  ['the same day picked again changes nothing', at(IDLE, committed('2026-01-05')), { type: 'picked', date: '2026-01-05' }, at(IDLE, committed('2026-01-05'))],
   ['a cleared day is kept as cleared', at(IDLE, open('2026-01-05')), { type: 'picked', date: '' }, at(IDLE, open(''))],
   ['the row commits with its day', at(IDLE, open('2026-01-05')), { type: 'committed' }, at(IDLE, committed('2026-01-05'))],
   ['a second commit changes nothing', at(IDLE, committed()), { type: 'committed' }, at(IDLE, committed())],

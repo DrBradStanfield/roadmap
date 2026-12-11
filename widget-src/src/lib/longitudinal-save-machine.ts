@@ -44,7 +44,7 @@ export function transition(state: LongitudinalSave, event: LongitudinalEvent): L
     case 'ended':
       return state.saves.phase === 'idle' ? state : { ...state, saves: withRunning(state.saves.running - 1) };
     case 'picked':
-      return { ...state, psa: { ...state.psa, date: event.date } };
+      return state.psa.date === event.date ? state : { ...state, psa: { ...state.psa, date: event.date } };
     case 'committed':
       return state.psa.phase === 'committed' ? state : { ...state, psa: { ...state.psa, phase: 'committed' } };
     case 'taken':
