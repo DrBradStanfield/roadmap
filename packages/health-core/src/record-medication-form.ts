@@ -33,7 +33,7 @@ const answer = (options: ReadonlyArray<{ value: string; label: string }>, key: s
   ({ kind: 'choice', key, label, options: optionsShowing(options, value), value });
 
 /** The weight section's own title in the record profile (Brad 2026-12-09): no "Your", so it fits one line. */
-export const RECORD_WEIGHT_MEDS_TITLE = 'Weight & blood sugar medications';
+const RECORD_WEIGHT_MEDS_TITLE = 'Weight & blood sugar medications';
 
 /** The two medicine sections, with the full form's ids, every adult the same: plain recording fields, no intro
  *  banner and no hint (Brad 2026-12-09). The weight section asks GLP-1 and SGLT2 inhibitor only; a held metformin row

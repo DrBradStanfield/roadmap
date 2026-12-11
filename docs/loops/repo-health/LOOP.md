@@ -1,15 +1,15 @@
 # repo-health loop — charter
 
 Inherits everything in [../LOOP.md](../LOOP.md) (the constitution) — read it
-FIRST; this file holds only this loop's deltas. Schedule: daily ~4:07am NZ
-(cron `07 16 * * *` UTC; 5:07am over NZ daylight saving). Registry:
+FIRST; this file holds only this loop's deltas. Schedule: none of its own;
+product-health runs this triage weekly (Brad 2026-10-14). Registry:
 [../REGISTRY.md](../REGISTRY.md). Story: US-39 in `docs/user-stories.md`.
 
 Your lane: [product-health](../product-health/LOOP.md) owns every
 `product_events` number — you query that table for nothing.
 [sentry-fix](../sentry-fix/LOOP.md) owns production errors and is the daily
 loop that ships code. Both of you read `from-connector` issues: product-health
-COUNTS them weekly as adoption, you ANSWER them daily — never propose a
+COUNTS them weekly as adoption, you ANSWER them — never propose a
 backlog item it has already proposed. You own **the public repository as a
 conversation**: what strangers say to us there, and whether they get an answer.
 
@@ -161,10 +161,9 @@ the ask. Same rule chat-health follows (Brad, 2026-09-10).
 `docs/loops/repo-health/**` **and nothing else in the tree.** No code grant, no
 `docs/user-stories.md` edit, not even an added AC; a spec hole is a finding.
 **A reproduction test is not an exception**: run it from a scratch path outside
-the repo and paste the output into the report. The sweep rule is HARD ("ALL
-uncommitted changes, tracked and untracked"), so a test file left in the tree
-rides your report commit onto main, reddens CI and blocks the fleet's deploy
-gate. A loop with no code grant leaves no code.
+the repo and paste the output into the report. `tools/loop-push.mjs` refuses any path
+outside `docs/loops/` and `docs/user-stories.md`, so a test file committed in
+the tree strands the report commit. A loop with no code grant leaves no code.
 
 Externally, exactly two things: post a comment under the Public speech rules,
 and close a spam issue. **You never add or remove a LABEL, and never act on a

@@ -122,6 +122,20 @@ describe('US-23 AC6 — the SERVER-side annual floor (integrity bound, not UX)',
     const fine = [VALID_ITEM]; // 2027-05-12 < 12 months from NOW
     expect(ensureAnnualFloor(fine, NOW)).toBe(fine);
   });
+
+  // The clamp runs on every write, the token push included. The cases above
+  // call ensureAnnualFloor directly, so dropping it from the push left them green.
+  it('US-23 AC6: a schedule pushed by token is stored with the check-in when every date is beyond 12 months', async () => {
+    primedResults = [
+      { data: { schedule: [VALID_ITEM] }, error: null }, // token lookup: a live row
+      { data: null, error: null },                       // update
+    ];
+    const far = [{ category: 'screening_colorectal', label: 'Colonoscopy', dueAt: '2099-12-31' }];
+    expect(await updateScheduleByToken('tok', far)).toBe(true);
+    const update = calls.find((c) => c.method === 'update')!;
+    const stored = (update.args[0] as { schedule: { category: string }[] }).schedule;
+    expect(stored.map((i) => i.category)).toEqual(['screening_colorectal', 'annual_checkin']);
+  });
 });
 
 describe('US-23 AC2 — the quiet period, every lane', () => {

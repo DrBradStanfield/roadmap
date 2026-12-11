@@ -52,7 +52,8 @@ enum LabFileReader {
     static let maxPages = 20
     static let maxTextChars = 100_000
     static let maxFileBytes = 10 * 1024 * 1024
-    /// A page with fewer characters than this is a scan (pdf-extract.ts TEXT_THRESHOLD).
+    /// A page with this many characters or fewer is a scan: read as the engine's (`Limits.textPageThreshold`,
+    /// health-core UPLOAD_LIMITS) and this from an engine before it (US-52 AC24).
     static let textThreshold = 50
 
     /// The report files in a folder and the folders inside it, with their listed sizes (nil
@@ -145,7 +146,7 @@ enum LabFileReader {
         for index in 0..<count {
             guard let page = pdf.page(at: index) else { continue }
             let text = (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.count > textThreshold {
+            if text.count > limits.textPageThreshold {
                 let label = "[Page \(index + 1)/\(pdf.pageCount)]\n"
                 // The server counts UTF-16 units, as JavaScript does.
                 let limit = max(0, limits.textPageChars - label.utf16.count)

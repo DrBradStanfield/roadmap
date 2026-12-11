@@ -1,0 +1,22 @@
+{
+  "reference": "packages/health-core/src/document-original.ts deleteTransition and originalTransition (US-14 AC9): every state x event and the state that follows",
+  "delete": [
+    { "state": "idle", "event": "press", "next": "confirming" },
+    { "state": "confirming", "event": "press", "next": "deleting" },
+    { "state": "deleting", "event": "press", "next": "deleting" },
+    { "state": "idle", "event": "settled", "next": "idle" },
+    { "state": "confirming", "event": "settled", "next": "confirming" },
+    { "state": "deleting", "event": "settled", "next": "idle" }
+  ],
+  "original": [
+    { "state": "idle", "event": "open", "next": "opening" },
+    { "state": "opening", "event": "open", "next": "opening" },
+    { "state": "failed", "event": "open", "next": "opening" },
+    { "state": "idle", "event": "opened", "next": "idle" },
+    { "state": "opening", "event": "opened", "next": "idle" },
+    { "state": "failed", "event": "opened", "next": "failed" },
+    { "state": "idle", "event": "missing", "next": "idle" },
+    { "state": "opening", "event": "missing", "next": "failed" },
+    { "state": "failed", "event": "missing", "next": "failed" }
+  ]
+}

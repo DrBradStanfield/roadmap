@@ -15,12 +15,14 @@ Tools that enforce this contract for you: `tools/get-plan.ts`, `tools/edit-recor
   [`docs/health-roadmap-file.schema.json`](health-roadmap-file.schema.json),
   published at
   `https://raw.githubusercontent.com/DrBradStanfield/roadmap/main/docs/health-roadmap-file.schema.json`
-- Current `schemaVersion`: **3**, the highest the app reads. A file holding a core blood row
-  (a `labValues` row with `core: true`, any status) is **3** (US-66 AC15). One with no core row
-  that carries `erasedRows` (rule 6), or a `reminderOptIn.tokens` row (rule 12, US-17 AC19), is
-  **2** (US-09 AC23). Any other file is **1**. The app
+- Current `schemaVersion`: **4**, the highest the app reads. A file holding a
+  `screeningHistory` row (any status) is **4** (US-77). One with no history row that holds a core
+  blood row (a `labValues` row with `core: true`, any status) is **3** (US-66 AC15). One with
+  neither that carries `erasedRows` (rule 6), or a `reminderOptIn.tokens` row (rule 12, US-17
+  AC19), is **2** (US-09 AC23). Any other file is **1**. The app
   stamps the version; it never lowers one. A copy of this repo or its CLI from before November
-  2026 refuses a version-3 file and writes nothing: update it (`git pull`).
+  2026 refuses a version-3 file, and one from before 10 December 2026 a version-4 file, and
+  writes nothing: update it (`git pull`).
 - TypeScript source of truth: `packages/health-core/src/roadmap-file.ts`
 - Compute the plan from the file: `npx tsx tools/get-plan.ts <file>` (in this repo), see `--help`. No file yet? `get-plan.ts --from-values <values.json|->` builds one in memory from sex, height, age and values, and writes nothing.
 - Something wrong or missing? The MCP server's `report_feedback` tool reports it. On the
@@ -51,11 +53,11 @@ document has `fileRef: ""`.
 ## How to read
 
 1. Parse the JSON.
-2. Check `schemaVersion`. If it is greater than 3, stop, a newer app wrote this file and
+2. Check `schemaVersion`. If it is greater than 4, stop, a newer app wrote this file and
    you may not understand every field. Read if you like; do not write. A file at 2 carries
-   `erasedRows` (rule 6) or nested reminder rows in `reminderOptIn.tokens` (rule 12), and a
-   file at 3 holds core blood rows in `labValues`: if your tool predates either, do not write
-   that file. A file stated at a higher version than its contents need keeps that version. If you add the first `core: true` row to a file
+   `erasedRows` (rule 6) or nested reminder rows in `reminderOptIn.tokens` (rule 12), a
+   file at 3 holds core blood rows in `labValues`, and a file at 4 holds `screeningHistory`
+   rows: if your tool predates any of these, do not write that file. A file stated at a higher version than its contents need keeps that version. If you add the first `core: true` row to a file
    below 3, set `schemaVersion` to 3 in the same write.
 3. Current values live in the arrays, not in a separate "current" object.
    - `labValues` (every blood test) and `measurements` (weight, waist and blood pressure) are
@@ -81,14 +83,14 @@ document has `fileRef: ""`.
 4. `medications`, `supplements`, `reminderPreferences` hold current state, one row per
    key. `medicationHistory` and `supplementHistory` are the append-only logs behind them.
    `screeningHistory` (US-77) is the append-only log of past screening tests, one row each:
-   `{ id, screening, method, date (YYYY-MM), result, status, correctsId }`, one active row per
+   `{ id, screening, method, date (YYYY-MM), result, createdAt, status, correctsId }`, one active row per
    (screening, method, date); a corrected row stays `entered-in-error`. A record that holds a
    row is schema version 4. Agents read it; no tool writes it.
    `profile` and `screenings` are singletons. `screenings.colorectalFollowupIntervalYears` (whole years, 1 to 10) is the repeat interval the colonoscopy report gave after an abnormal colorectal result; absent means the report gave none, and the plan then uses 3 years.
    Each may carry `fieldStamps`, the merge's
    clock for each field; it is not part of what the record says, so skip it when reading.
    `read_record` leaves it out, with the rest of the sync bookkeeping (US-32 AC41): `meta`,
-   every row's `createdAt` and `lamport`, `updatedAt` except on the two history logs (there
+   every row's `createdAt` and `lamport`, `updatedAt` except on `medicationHistory` and `supplementHistory` (there
    it is the date of the change), `externalId`, `profile.reportEmailCaptured`, the reminder
    opt-in and settings, recommendation snapshots, deleted documents and each document's
    storage fields. Row ids stay.
@@ -101,7 +103,7 @@ The file follows FHIR `Observation` discipline. Break these and you silently cor
 someone's medical history, or lose their data at the next device sync.
 
 1. **Never mutate a row. Never delete a row.** Not in `measurements`, `labValues`,
-   `documents`, or either history log.
+   `documents`, or any history log.
 2. **A correction is an append.** Add a new row with a fresh id and
    `correctsId` set to the old row's id, then set the old row's `status` to
    `"entered-in-error"`. That status flip is the only edit ever permitted to an existing
@@ -137,8 +139,8 @@ someone's medical history, or lose their data at the next device sync.
    `meta.lamport`, `meta.eraseEpoch`, `meta.erasedAt`, or `meta.lastDeviceId`, they are
    the sync engine's clocks. Garbage there is clamped, reset to 0 or dropped on read, and
    a reset `eraseEpoch` makes the next merge discard your copy's rows that an erase listed,
-   and, past an erase that listed nothing, every row but the measurements, lab values and
-   documents created at or after the other copy's `erasedAt` (`eraseEpoch` is what makes
+   and, past an erase that listed nothing, every row but the measurements, lab values, screening
+   tests and documents created at or after the other copy's `erasedAt` (`eraseEpoch` is what makes
    "delete all my data" stick). **Leave the top-level `erasedRows` alone too** (US-09
    AC23): it holds the root ids of the rows each erase removed (an id without its `#dup-…`,
    `#si`, `#core` or `#mv-…` suffix) and the epoch its claim starts from. Every reader and every merge drops
@@ -231,7 +233,7 @@ someone's medical history, or lose their data at the next device sync.
     "Vitamin D", `vitamin_d` and "vitamin  d" land in one slot; only a name that is
     genuinely uncatalogued beyond that fold stays a separate row. A core blood test (LDL, HDL,
     HbA1c, creatinine and the rest) goes here too, with `core: true`, its key as `metricName`
-    and its SI unit (rule 8); the file is then `schemaVersion` 3 (How to read, step 2).
+    and its SI unit (rule 8); the file is then at least `schemaVersion` 3 (How to read, step 2).
     Weight, waist and blood pressure stay in `measurements`.
     A white-cell differential printed in % (and reticulocytes in %, NRBC per 100 WBC) is
     its own test: write it under the `_pct` key (`neutrophils_pct`, …, `nrbc_per_100_wbc`),

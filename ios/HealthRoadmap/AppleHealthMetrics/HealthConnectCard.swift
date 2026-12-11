@@ -3,12 +3,26 @@ import UIKit
 
 /// The Apple Health card in Sleep and in Fitness, shown only while their readings cannot show: before Apple's
 /// sheet, Continue runs the app's one Health connect (`AppleHealthSync.connect`), and Apple's sheet follows;
-/// after a "Don't Allow" or with an empty Health, Open Settings, as the reconnect row did (US-56 AC5b, AC5c).
+/// after a "Don't Allow" or with an empty Health, Open Settings (US-56 AC5b, AC5c). Both run through
+/// `LiveReconnectRow.action` and its title, the one rule for this button.
 /// No "Not now": a person who does not want to share says so in Apple's sheet. Its own words name the place's
 /// readings; the rest are the app's existing words.
 struct HealthConnectCard: View {
     /// What the card offers: Apple's sheet, or Settings.
     enum Mode: Equatable { case ask, settings }
+
+    /// The button's work: idle, or running the connect or Settings it began under. Disabled while it runs.
+    enum Tap: Equatable { case idle, running(Mode) }
+    enum TapEvent { case tapped(Mode), finished }
+
+    /// A tap starts work only when none runs; its end frees the button.
+    static func transition(_ tap: Tap, _ event: TapEvent) -> Tap {
+        switch (tap, event) {
+        case (.idle, .tapped(let mode)): .running(mode)
+        case (.running, .tapped): tap
+        case (_, .finished): .idle
+        }
+    }
 
     /// The card for a place, from what the place's cards show and Health's access; nil when the readings can
     /// show, or nothing is known yet. Fitness's old Turn On and Open Settings rows become this card.
@@ -44,7 +58,8 @@ struct HealthConnectCard: View {
     let sleep: Bool
     @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
     @Environment(\.openURL) private var openURL
-    @State private var asking = false
+    /// Changed only through `transition`.
+    @State private var tapState = Tap.idle
     @ScaledMetric(relativeTo: .body) private var square = 40.0
 
     var body: some View {
@@ -78,7 +93,7 @@ struct HealthConnectCard: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(asking)
+            .disabled(tapState != .idle)
             if mode == .settings {
                 Text(LiveFooter.healthSettings)
                     .font(.footnote)
@@ -89,16 +104,18 @@ struct HealthConnectCard: View {
         .padding(.vertical, 8)
     }
 
-    /// Continue runs the connect. Open Settings checks afresh, as the reconnect row does: iOS shows its sheet
+    /// Continue runs the connect. Open Settings checks afresh (`LiveReconnectRow.action`): iOS shows its sheet
     /// once, so while it would still show, the same tap shows it; answered or unknown, Settings opens.
     private func tap() {
-        asking = true
+        let next = Self.transition(tapState, .tapped(mode))
+        guard next != tapState, case .running(let running) = next else { return }
+        tapState = next
         Task {
-            switch await LiveReconnectRow.action(turnOn: mode == .ask, due: { try await live.store.needsRequest() }) {
+            switch await LiveReconnectRow.action(turnOn: running == .ask, due: { try await live.store.needsRequest() }) {
             case .connect: await health?.connect()
             case .settings: if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
             }
-            asking = false
+            tapState = Self.transition(tapState, .finished)
         }
     }
 }

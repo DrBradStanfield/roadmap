@@ -85,8 +85,38 @@ struct MedicineSheet: View {
         sheet.pinsRecord()
     }
 
-    private var choice: MyData.MedicineChoice? {
+    private var choice: MyData.MedicineChoice? { Self.choice(row: row, drug: drug) }
+
+    /// The medicine the dose belongs to: a one-medicine class's own, else the one picked.
+    nonisolated static func choice(row: MyData.MedicineRow, drug: String?) -> MyData.MedicineChoice? {
         row.choices.count == 1 ? row.choices.first : row.choices.first { $0.value == drug }
+    }
+
+    /// Save waits for a dose choice: the medicine has listed strengths, or the class takes a typed dose.
+    nonisolated static func needsDose(row: MyData.MedicineRow, choice: MyData.MedicineChoice?) -> Bool {
+        choice.map { !$0.doses.isEmpty || row.typedDose } == true
+    }
+
+    private var layout: Layout { Self.layout(status: status, row: row, choice: choice) }
+
+    /// Where the engine's words show under the fields (US-77 AC19).
+    enum WordsPlace: Equatable { case status, medicine, dose }
+
+    /// The sections drawn below status, and the one whose footer carries the engine's words.
+    struct Layout: Equatable {
+        let medicine: Bool
+        let dose: Bool
+        let words: WordsPlace?
+    }
+
+    nonisolated static func layout(status: MyData.MedicineStatus, row: MyData.MedicineRow, choice: MyData.MedicineChoice?) -> Layout {
+        let medicine = status == .taking && row.choices.count > 1
+        let dose = status == .taking && needsDose(row: row, choice: choice)
+        return Layout(medicine: medicine, dose: dose, words: dose ? .dose : medicine ? .medicine : .status)
+    }
+
+    @ViewBuilder private func words(at place: WordsPlace) -> some View {
+        if layout.words == place, let message = state.message { Text(message).foregroundStyle(.red) }
     }
 
     private var sheet: some View {
@@ -99,35 +129,39 @@ struct MedicineSheet: View {
                     .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
+                } footer: {
+                    words(at: .status)
                 }
-                if status == .taking {
-                    if row.choices.count > 1 {
-                        Section("Medicine") {
-                            Picker("Medicine", selection: $drug) {
-                                ForEach(row.choices) { Text($0.label).tag(Optional($0.value)) }
-                            }
-                            .pickerStyle(.inline)
-                            .labelsHidden()
+                if layout.medicine {
+                    Section {
+                        Picker("Medicine", selection: $drug) {
+                            ForEach(row.choices) { Text($0.label).tag(Optional($0.value)) }
                         }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    } header: {
+                        Text("Medicine")
+                    } footer: {
+                        words(at: .medicine)
                     }
-                    if let choice, !choice.doses.isEmpty || row.typedDose {
-                        Section {
-                            DoseChips(doses: choice.doses, typedDose: row.typedDose, dose: $dose)
-                            if dose == .typed {
-                                HStack {
-                                    TextField("Dose", text: $typed)
-                                        .keyboardType(.decimalPad)
-                                        .focused($typing)
-                                        .monospacedDigit()
-                                        .analyticsMasked() // a typed dose is a health value: Clarity never sees it (US-25 AC19)
-                                    Text("mg").foregroundStyle(.secondary)
-                                }
+                }
+                if layout.dose, let choice {
+                    Section {
+                        DoseChips(doses: choice.doses, typedDose: row.typedDose, dose: $dose)
+                        if dose == .typed {
+                            HStack {
+                                TextField("Dose", text: $typed)
+                                    .keyboardType(.decimalPad)
+                                    .focused($typing)
+                                    .monospacedDigit()
+                                    .analyticsMasked() // a typed dose is a health value: Clarity never sees it (US-25 AC19)
+                                Text("mg").foregroundStyle(.secondary)
                             }
-                        } header: {
-                            Text("Dose")
-                        } footer: {
-                            if let message = state.message { Text(message).foregroundStyle(.red) }
                         }
+                    } header: {
+                        Text("Dose")
+                    } footer: {
+                        words(at: .dose)
                     }
                 }
             }
@@ -139,32 +173,70 @@ struct MedicineSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: submit).disabled(state.busy || answer == nil) }
             }
             .onAppear(perform: start)
-            .onChange(of: drug) { if case .listed(let mg) = dose, choice?.doses.contains(mg) != true { dose = nil } }
-            .onChange(of: dose) { typing = dose == .typed }
+            // A changed answer clears the engine's words, as typing does in the value sheets (US-77 AC19).
+            .onChange(of: status) { SheetSave.send(&state, .wordsStale) }
+            .onChange(of: drug) {
+                SheetSave.send(&state, .wordsStale)
+                let kept = Self.dose(dose, afterPicking: choice)
+                if kept != dose { dose = kept }
+            }
+            .onChange(of: dose) { SheetSave.send(&state, .wordsStale); typing = dose == .typed }
+            .onChange(of: typed) { SheetSave.send(&state, .wordsStale) }
         }
         .interactiveDismissDisabled(state.busy)
     }
 
-    /// The sheet opens on what the record holds; with nothing recorded, on "Taking" and no medicine picked.
-    private func start() {
-        status = row.status ?? .taking
-        drug = row.drug ?? (row.choices.count == 1 ? row.choices.first?.value : nil)
-        guard row.status == .taking else { return }
-        if let held = row.dose {
-            if choice?.doses.contains(held) == true { dose = .listed(held) } else { dose = .typed; typed = SupplementSheet.doseText(held) }
-        } else {
-            dose = .notSure
-        }
+    /// What the sheet holds: the status, the medicine picked, the dose answer and the typed box's text.
+    struct Answers: Equatable {
+        var status: MyData.MedicineStatus
+        var drug: String?
+        var dose: Dose?
+        var typed = ""
     }
 
+    private func start() {
+        let opened = Self.start(row)
+        status = opened.status
+        drug = opened.drug
+        dose = opened.dose
+        if opened.dose == .typed { typed = opened.typed }
+    }
+
+    /// The sheet opens on what the record holds; with nothing recorded, on "Taking" and no medicine picked.
+    nonisolated static func start(_ row: MyData.MedicineRow) -> Answers {
+        let drug = row.drug ?? (row.choices.count == 1 ? row.choices.first?.value : nil)
+        var opened = Answers(status: row.status ?? .taking, drug: drug)
+        guard row.status == .taking else { return opened }
+        if let held = row.dose {
+            if choice(row: row, drug: drug)?.doses.contains(held) == true {
+                opened.dose = .listed(held)
+            } else {
+                opened.dose = .typed
+                opened.typed = SupplementSheet.doseText(held)
+            }
+        } else {
+            opened.dose = .notSure
+        }
+        return opened
+    }
+
+    /// A new medicine picked keeps the dose, unless it is a listed strength the new medicine does not list.
+    nonisolated static func dose(_ dose: Dose?, afterPicking choice: MyData.MedicineChoice?) -> Dose? {
+        if case .listed(let mg) = dose, choice?.doses.contains(mg) != true { return nil }
+        return dose
+    }
+
+    private var answer: FormEdit? { Self.answer(row: row, status: status, choice: choice, dose: dose, typed: typed) }
+
     /// The edit Save sends, or nil while the answer is incomplete (no medicine, no dose choice, an empty typed dose).
-    private var answer: FormEdit? {
+    nonisolated static func answer(row: MyData.MedicineRow, status: MyData.MedicineStatus, choice: MyData.MedicineChoice?,
+                                   dose: Dose?, typed: String) -> FormEdit? {
         switch status {
         case .notTaking, .notTolerated:
             return .medicine(key: row.key, status: status.rawValue, drug: nil, dose: nil)
         case .taking:
             guard let choice else { return nil }
-            let needsDose = !choice.doses.isEmpty || row.typedDose
+            let needsDose = Self.needsDose(row: row, choice: choice)
             let mg: Double?
             switch dose {
             case .listed(let value): mg = value
