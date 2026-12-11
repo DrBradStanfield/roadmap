@@ -235,6 +235,17 @@ describe('US-09 AC19 — the storage button pulses once the guest has their PDF'
     expect(localStorage.getItem(SEEN_KEY)).toBe('1');
   });
 
+  it('closing the picker keeps the pulse off, and the picker opens again', () => {
+    const view = show(<SyncControl backend="local" hasData attention />);
+    fireEvent.click(cta(view));
+    fireEvent.click(document.querySelector('dialog.hr-modal button.hr-modal-close')!);
+    expect(document.querySelector('dialog.hr-modal')).toBeNull();
+    expect(pulsing(view)).toBe(false);
+    act(() => openBackendPicker());
+    expect(document.querySelector('dialog.hr-modal')).toBeTruthy();
+    expect(pulsing(view)).toBe(false);
+  });
+
   it('storage that throws never breaks the button: it pulses, stops when pressed, and stays stopped on a remount', () => {
     throwingStorage();
     const view = show(<SyncControl backend="local" hasData attention />);
