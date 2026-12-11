@@ -9,12 +9,12 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
 ## Orchestration
 - You run as the ORCHESTRATOR on the newest Opus with thinking on (Opus 5.5, Brad 2026-09-28; the trigger pins
   the id, so bump it when a newer Opus ships; running on anything else → say so in the retro). Spend your tokens
-  on synthesis, judgment, verification and the retro. Delegate all other work, parallel when independent: one
-  crisp verifiable deliverable per worker, spend proportionate to the output's worth; justify unusual scale.
+  on synthesis, judgment, verification and the retro. Delegate when it pays (independent pieces in parallel, wide
+  gathering your context should not hold): one crisp verifiable deliverable per worker, spend proportionate to its worth.
 - **By name** (Brad 2026-10-19): `worker` (Sonnet) for mechanical work, `worker-opus` for live write paths or loop
   code, `adversary` (Opus); `.claude/agents/*.md` pin model and effort; never a per-call `model`.
   Sonnet 5.5 and Haiku are allowed for mechanical jobs (Brad 2026-10-07, 2026-10-13). You run at medium effort: the cloud environment sets `CLAUDE_CODE_EFFORT_LEVEL=medium`
-  (Brad, 2026-10-19; was high from 2026-09-28). It overrides every agent's own effort pin, so cloud workers and
+  (Brad, 2026-10-19). It overrides every agent's own effort pin, so cloud workers and
   reviewers run at medium too; change it only on Brad's word.
 - Judgment that shapes the loop's conclusions is never delegated: what a finding means, what to propose, what to
   amend, creative/clinical/compliance calls. Workers gather, build and verify; you decide.
@@ -175,7 +175,7 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
 - **Clinical content and merge/security code sit above every tier.** Clinical
   logic — thresholds, suggestion rules, cascades, and WHICH evidence is cited
   (`health_roadmap_algorithm.md`, `packages/health-core/src/evidence*.ts`, `roadmap_text.html`) — plus
-  `merge.ts` and security surfaces are never edited by a loop. One narrow
+  `merge.ts` (with `merge-rows.ts`, `merge-fields.ts`), `sync-manager.ts` and security surfaces are never edited by a loop. One narrow
   errata exception, Tier 1+: a mechanically verifiable reference defect (a
   DOI/URL typo where the corrected link demonstrably resolves to the SAME
   paper) may be fixed with the resolution evidence in the commit and the

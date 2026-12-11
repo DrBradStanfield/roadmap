@@ -125,6 +125,24 @@ function valueNearMetric(text: string): string | null {
   return null;
 }
 
+/** Two numbers of two or three digits either side of "over". The second is read ahead and not taken, so a
+ *  pair right after another ("30 over 118 over 76") is still found. `matchAll` copies it, so it keeps no state. */
+const NUMBER_OVER_NUMBER = /\b(\d{2,3})\s+over\s+(?=(\d{2,3})\b)/gi;
+
+/**
+ * A blood pressure as it is said aloud, "140 over 90" (US-32 AC9c): a number
+ * over a number that reads as one, the first 70 to 250 and the second 40 to 150
+ * and at least 20 below the first. So "10 over 12 pages" and a close score,
+ * "98 over 87", file.
+ */
+function pressureOver(text: string): string | null {
+  for (const [said, upper, lower] of text.matchAll(NUMBER_OVER_NUMBER)) {
+    const [high, low] = [Number(upper), Number(lower)];
+    if (high >= 70 && high <= 250 && low >= 40 && low <= 150 && high - low >= 20) return said + lower;
+  }
+  return null;
+}
+
 /** An email address, as the Sentry scrubber finds one. No `g` flag, so `.test` keeps no state (US-32 AC58). */
 const EMAIL = new RegExp(EMAIL_SOURCE);
 /** A link carrying a query string — the shape that carries a token or an id. The `?` comes within 2,048
@@ -159,14 +177,15 @@ function phoneShaped(text: string): boolean {
  * reviews first. The tool's description is the control — it tells the model
  * what not to write — and this is what stands when the model writes it anyway:
  * a value (wearing a unit, or bare beside a name this record knows, or
- * anything the error-report scrub would redact as one: US-32 AC9b) and the
+ * anything the error-report scrub would redact as one: US-32 AC9b; or a blood
+ * pressure said as one number over another: AC9c) and the
  * three ways a person is identified in a sentence about a bug (an email
  * address, a phone number, a link carrying a token). It is deliberately not a
  * diagnosis word list: that cannot be mechanical and pretending otherwise
  * would sell a promise this cannot keep.
  */
-function unsafeFeedback(text: string): { reason: McpRefusalReason; text: string } | null {
-  const value = VALUE_WITH_UNIT.exec(text)?.[0] ?? valueNearMetric(text) ?? firstScrubbedValue(text);
+function unsafeAsRead(text: string): { reason: McpRefusalReason; text: string } | null {
+  const value = VALUE_WITH_UNIT.exec(text)?.[0] ?? valueNearMetric(text) ?? firstScrubbedValue(text) ?? pressureOver(text);
   if (value) {
     return {
       reason: 'health-value',
@@ -185,6 +204,25 @@ function unsafeFeedback(text: string): { reason: McpRefusalReason; text: string 
     };
   }
   return null;
+}
+
+/** The full-width forms of ASCII (U+FF01 to U+FF5E) and the ideographic space (U+3000). */
+const FULL_WIDTH = /[\uFF01-\uFF5E\u3000]/g;
+
+/** A full-width character as the ASCII one it shows: "３.２" is "3.2", the ideographic space a space. */
+function foldFullWidth(text: string): string {
+  return text.replace(FULL_WIDTH, (c) => (c === '\u3000' ? ' ' : String.fromCharCode(c.charCodeAt(0) - 0xfee0)));
+}
+
+/**
+ * The backstop reads the text as written, then with full-width characters
+ * folded to ASCII when that changes it, so a full-width "３.２" is the 3.2 it
+ * shows (US-32 AC9c). Nothing else is folded. As written first: what it refused
+ * before, it refuses with the same words. What is filed stays as written.
+ */
+function unsafeFeedback(text: string): { reason: McpRefusalReason; text: string } | null {
+  const folded = foldFullWidth(text);
+  return unsafeAsRead(text) ?? (folded === text ? null : unsafeAsRead(folded));
 }
 
 /** An issue, as GitHub takes one. Built here; sent by whoever holds a token. */

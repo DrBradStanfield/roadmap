@@ -2,7 +2,7 @@
 // detected from the browser, and each field's own unit where the person
 // switched it (kept on this device). The record's unit system wins at load
 // and on a re-read, held while a field has the focus. The mode lives in one
-// state (hooks/units-machine.ts); this hook sends its events and runs its effects.
+// state (health-core's units-machine.ts); this hook sends its events and runs its effects.
 // `startUnitOf(field)`: this device's unit for a field as the page started,
 // before the record's applied: a matrix draft cell kept with no unit was typed in it.
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
@@ -11,7 +11,7 @@ import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
 import { type MetricType, type UnitSystem } from '@roadmap/health-core/units';
 import { detectUnitSystem } from '@roadmap/health-core/units-locale';
 import { getJson, loadUnitPreference, safeRemoveItem, safeSetItem, saveUnitPreference } from '../lib/storage';
-import { heldUnits, opposite, pendingUnits, seenUnits, transition, type Units, type UnitsEvent } from './units-machine';
+import { heldUnits, opposite, pendingUnits, seenUnits, transition, type Units, type UnitsEvent } from '@roadmap/health-core/units-machine';
 
 /** This device's per-field unit toggles (lib/lpa-unit.ts reads its old Lp(a) entry). */
 const UNIT_OVERRIDES_KEY = 'health_roadmap_unit_overrides';

@@ -5,6 +5,7 @@ import { DOCUMENT_TYPE_LABELS } from '@roadmap/health-core/document-path';
 import { formatDocumentDate } from '../lib/document-format';
 import { originalPreview } from '@roadmap/health-core/file-kinds';
 import type { DocumentView } from '@roadmap/health-core/document-save';
+import { deleteTransition, originalTransition } from '@roadmap/health-core/document-original';
 import { renderDocumentMarkdown } from '../lib/markdown';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useModalDialog } from '../lib/use-dialog';
@@ -16,20 +17,6 @@ interface DocumentLightboxProps {
   opener?: HTMLElement | null;
   onClose: () => void;
   onDeleted?: (docId: string) => void;
-}
-
-/** Delete asks once, then writes; any answer, a throw included, ends the write (US-14 AC9). */
-export type DeleteStep = 'idle' | 'confirming' | 'deleting';
-export function deleteTransition(state: DeleteStep, event: 'press' | 'settled'): DeleteStep {
-  if (event === 'press') return state === 'idle' ? 'confirming' : state === 'confirming' ? 'deleting' : state;
-  return state === 'deleting' ? 'idle' : state;
-}
-
-/** "View original file": reading, then opened, or failed with its notice (US-14 AC9). */
-export type OriginalView = 'idle' | 'opening' | 'failed';
-export function originalTransition(state: OriginalView, event: 'open' | 'opened' | 'missing'): OriginalView {
-  if (event === 'open') return state === 'opening' ? state : 'opening';
-  return state === 'opening' ? (event === 'opened' ? 'idle' : 'failed') : state;
 }
 
 export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: DocumentLightboxProps) {

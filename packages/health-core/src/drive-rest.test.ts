@@ -15,7 +15,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConflictError, LostUpdateError, ROADMAP_FILE_NAME, StorageError } from './adapter';
-import { DriveAdapter, driveCreateFile, driveCreateFolder, DRIVE_FOLDER_NAME, DRIVE_LEGACY_FOLDER_NAME } from './drive-rest';
+import { DriveAdapter, driveCreateFile, driveCreateFolder, DRIVE_FOLDER_NAME, DRIVE_LEGACY_FOLDER_NAME, readDriveRecord } from './drive-rest';
 import { ROADMAP_DOC } from './roadmap-doc';
 import { SyncManager } from './sync-manager';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
@@ -579,5 +579,76 @@ describe('documents: refused by default, written only on opt-in', () => {
     expect(failure).toBeInstanceOf(StorageError);
     expect((failure as StorageError).message).toBe('Google Drive document create failed (403).');
     expect((failure as StorageError).status).toBe(403);
+  });
+});
+
+/**
+ * A Drive that answers the record search with `pages` (a page token `pN` asks
+ * for page N) and a by-id lookup from `byId`; every copy holds an empty record.
+ */
+function stubRecordSearch(
+  pages: Array<{ files: Array<{ id: string; createdTime?: string }>; nextPageToken?: string }>,
+  byId: Record<string, { name: string; createdTime?: string; trashed?: boolean }> = {},
+): void {
+  const body = JSON.stringify(createEmptyFile({ deviceId: 'd', now: '2026-01-01T00:00:00.000Z' }));
+  vi.stubGlobal('fetch', async (input: string | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/drive/v3/files') return Response.json(pages[Number(url.searchParams.get('pageToken')?.slice(1) ?? 0)]);
+    const id = /\/files\/([^/?]+)$/.exec(url.pathname)![1];
+    if (url.searchParams.get('alt') === 'media') return new Response(body);
+    if (url.searchParams.get('fields') === 'version') return Response.json({ version: '1' });
+    return byId[id] ? Response.json({ id, ...byId[id] }) : new Response('not found', { status: 404 });
+  });
+}
+
+describe('US-10 AC4a: which Drive copies are the record, and which one wins', () => {
+  // The winner is the oldest createdTime, so one copy cannot be read with two:
+  // the search spans pages and is not one snapshot. No AC states this refusal;
+  // it is drive-rest-record.ts's own ("record metadata changed during enumeration").
+  it('refuses the read when one copy\'s createdTime changes between search pages', async () => {
+    stubRecordSearch([
+      { files: [{ id: 'A', createdTime: '2026-01-01T00:00:00.000Z' }], nextPageToken: 'p1' },
+      { files: [{ id: 'A', createdTime: '2026-03-01T00:00:00.000Z' }] },
+    ]);
+    await expect(readDriveRecord('token', new Set())).rejects.toThrow(/metadata changed during enumeration/);
+  });
+
+  it('refuses the read when one copy\'s createdTime appears or disappears between search pages', async () => {
+    for (const [first, second] of [['2026-01-01T00:00:00.000Z', undefined], [undefined, '2026-01-01T00:00:00.000Z']]) {
+      stubRecordSearch([
+        { files: [{ id: 'A', createdTime: first }], nextPageToken: 'p1' },
+        { files: [{ id: 'A', createdTime: second }] },
+      ]);
+      await expect(readDriveRecord('token', new Set())).rejects.toThrow(/metadata changed during enumeration/);
+    }
+  });
+
+  // "Legacy/missing creation metadata: use ID order for the entire set"
+  // (drive-rest-record.ts): dates that some copies lack are never mixed, so
+  // every device picks the same winner and saves to the same copy.
+  it('with one copy undated, the winner is the lowest id, not the oldest dated copy', async () => {
+    stubRecordSearch([{ files: [
+      { id: 'z', createdTime: '2026-01-01T00:00:00.000Z' },
+      { id: 'a', createdTime: '2026-02-01T00:00:00.000Z' },
+      { id: 'm' },
+    ] }]);
+    const read = await readDriveRecord('token', new Set());
+    expect(JSON.parse(read.version!).winner).toBe('a');
+  });
+
+  // The record is every nontrashed health-roadmap.json. A cached id whose file
+  // was renamed or trashed is not one: other devices search by name and never
+  // see it. k2, still health-roadmap.json, shows the by-id lookup ran.
+  it('drops a cached copy that was renamed away from health-roadmap.json or trashed, and reads one still named so', async () => {
+    stubRecordSearch([{ files: [] }], {
+      k1: { name: 'old-record.json', createdTime: '2026-01-01T00:00:00.000Z' },
+      k2: { name: ROADMAP_FILE_NAME, createdTime: '2026-02-01T00:00:00.000Z' },
+      k3: { name: ROADMAP_FILE_NAME, createdTime: '2026-03-01T00:00:00.000Z', trashed: true },
+    });
+    const known = new Set(['k1', 'k2', 'k3']);
+    const read = await readDriveRecord('token', known);
+    expect(read.version).toBe(JSON.stringify(['k2', '1']));
+    expect(read.body).not.toBeNull();
+    expect([...known]).toEqual(['k2']);
   });
 });

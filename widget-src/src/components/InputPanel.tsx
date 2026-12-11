@@ -26,6 +26,7 @@ import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { localDay } from '@roadmap/health-core/merge';
 import { screeningWrites, readScreening } from '@roadmap/health-core/input-form';
 import { lipidCascadeOn, medicationWrites, weightCascadeOn } from '@roadmap/health-core/medication-form';
+import { FORM_PLACES_START, transition as placeFields, weightBesideHeight } from '@roadmap/health-core/form-places';
 import { monthOptions } from '../lib/month-options';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import { useMoveTest, type MoveTestApi } from './MoveTestPanel';
@@ -192,18 +193,18 @@ export function InputPanel({
   // weight cleared to retype, never moves the field being typed in; the
   // vitals then leave it out. Otherwise it joins the vitals' rows when the
   // whole form opens, shown once, and sex sits beside the height.
-  const weightShown = useRef(false);
-  const weightTyped = useRef(false);
-  if (weightShown.current && inputs.weightKg !== undefined) weightTyped.current = true;
-  const weightInProfile = !aboutYouLow && (!fullForm || weightTyped.current);
-  weightShown.current = weightInProfile;
-  const sexInRow = fullForm && !weightInProfile;
   // The birth year's field, once shown, stays while the birth question does:
   // a year cleared to retype keeps its field, whatever the stage. The
-  // question going (an erase) starts it again.
+  // question going (an erase) starts it again. Both are one state (health-core
+  // form-places), moved here in render: each place is decided from this
+  // render's values, as the fields draw.
   const birthShown = fullForm || reached >= 3;
-  const yearShown = useRef(false);
-  yearShown.current = birthShown && (yearShown.current || !!(inputs.birthMonth || inputs.birthYear));
+  const places = useRef(FORM_PLACES_START);
+  places.current = placeFields(places.current, {
+    aboutYouLow, fullForm, birthShown, weightGiven: inputs.weightKg !== undefined, birthGiven: !!(inputs.birthMonth || inputs.birthYear),
+  });
+  const weightInProfile = weightBesideHeight(places.current);
+  const sexInRow = fullForm && !weightInProfile;
 
   const heightPair = useHeightPair(inputs.heightCm, unitSystem);
 
@@ -296,7 +297,7 @@ export function InputPanel({
   );
   const sexField = <SexField form={form} aboutYouLow={aboutYouLow}/>;
   const birthFields = (
-    <BirthFields form={form} yearShown={yearShown.current}
+    <BirthFields form={form} yearShown={places.current.year.phase === 'shown'}
       // The year's answer, leaving and rest, for the landing (Brad 2026-11-02, US-62 AC25b).
       onYearAnswered={answered && (() => answered('birthYear'))} onYearLeft={left}
       onYearComplete={rested && (() => requestAnimationFrame(rested))}/>

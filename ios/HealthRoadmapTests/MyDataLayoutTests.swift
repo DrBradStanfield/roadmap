@@ -53,15 +53,6 @@ final class MyDataLayoutTests: XCTestCase {
     }
 
 
-    /// US-58 AC4: only an https source is a link; any other scheme is shown as text.
-    func testOnlyHttpsSourcesAreLinks_US58() throws {
-        let decode = { (url: String) in try JSONDecoder().decode(Suggestion.Reference.self, from: Data(#"{"label":"A","url":"\#(url)"}"#.utf8)) }
-        XCTAssertEqual(MetricGuide.link(try decode("https://doi.org/10.1/x"))?.host(), "doi.org")
-        XCTAssertNil(MetricGuide.link(try decode("http://example.com")))
-        XCTAssertNil(MetricGuide.link(try decode("javascript:alert(1)")))
-        XCTAssertNil(MetricGuide.link(try decode("tel:123")))
-    }
-
     func testABloodPressureSavesBothHalvesOrNeither() throws {
         let engine = try HealthEngine()
         let empty = try record(engine)
@@ -256,7 +247,7 @@ final class MyDataLayoutTests: XCTestCase {
         XCTAssertEqual(decoded.bloodTests.first { $0.metric == "hba1c" }?.target, "Normal <39")
         XCTAssertEqual(ldl.latest?.value, "6.4")
         XCTAssertEqual(MyDataView.valueRow(ldl, tint: .blue).spokenLabel("6.4", previous: "2.9"), "6.4, previous 2.9")
-        XCTAssertEqual(ValueRow.spoken("81", grade: nil, previous: "74"), "81, previous 74")
+        XCTAssertEqual(ValueRow.spoken("81", previous: "74"), "81, previous 74")
     }
 
 

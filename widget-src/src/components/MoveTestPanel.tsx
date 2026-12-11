@@ -4,13 +4,14 @@
 // names every value that moves and asks about each clash. The page owns one
 // move for both matrices (InputPanel); only the Move button writes.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react';
 import { METRIC_LABELS, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
 import { isCoreRow } from '@roadmap/health-core/blood-tests';
 import { DAY_NOT_HAPPENED, labValueLabel, savedLabText } from '@roadmap/health-core/lab-series';
 import type { FileLabValue, FileMeasurement } from '@roadmap/health-core/roadmap-file';
 import type { MetricType, UnitSystem } from '@roadmap/health-core/units';
 import type { MoveKeep, MovePlan, MoveRejection } from '@roadmap/health-core/record-edits';
+import { MOVE_UNASKED, transition, type MoveTestEvent, type MoveTestState } from '@roadmap/health-core/move-test-flow';
 import { cellLabel, savedCellText, type CellUnit } from '../lib/blood-test-cell';
 import { lpaRowsToCheck, useLpaKept, useLpaUnit } from '../lib/lpa-unit';
 import type { MoveOutcome } from '../storage/roadmap-store';
@@ -87,14 +88,15 @@ export function useMoveTest({ api, unitSystem, unitOverrides, bloodTestHistory, 
   /** The record the page holds: the panel's plan is read again when it changes. */
   bloodTestHistory: unknown; labValues: unknown;
 }): { headers?: MoveHeaders; panel: ReactNode } {
-  const [picked, setPicked] = useState<{ from: string; to: string } | null>(null);
+  const [move, send] = useReducer(transition, MOVE_UNASKED);
+  const shown = move.phase === 'open' || move.phase === 'saving' ? move : null;
+  const [pickedFrom, pickedTo] = shown ? [shown.from, shown.to] : [];
+  const picked = useMemo(() => (pickedFrom === undefined || pickedTo === undefined ? null : { from: pickedFrom, to: pickedTo }), [pickedFrom, pickedTo]);
   const counts = useRef(new Map<string, number>());
   const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
   const [say, status] = useLiveRegion('bt-move-status');
-  // The status line shows from the first pick on, so the page carries no empty line before then.
-  const [asked, setAsked] = useState(false);
 
-  const onPick = useCallback((from: string, to: string) => { setAsked(true); setPicked({ from, to }); }, []);
+  const onPick = useCallback((from: string, to: string) => send({ type: 'pick', from, to }), []);
   const onHeld = useCallback((day: string, holds: boolean) => {
     counts.current.set(day, (counts.current.get(day) ?? 0) + (holds ? 1 : -1));
     setHeld(prev => {
@@ -107,24 +109,28 @@ export function useMoveTest({ api, unitSystem, unitOverrides, bloodTestHistory, 
   }, []);
   const headers = useMemo(() => (api ? { onPick, picked, held, onHeld } : undefined), [api, onPick, picked, held, onHeld]);
   const panel = <>
-    {picked && api && (
-      <MoveTestPanel key={`${picked.from}>${picked.to}`} from={picked.from} to={picked.to} api={api}
+    {shown && api && (
+      <MoveTestPanel key={`${shown.from}>${shown.to}`} move={shown} send={send} api={api}
         unitSystem={unitSystem} unitOverrides={unitOverrides} bloodTestHistory={bloodTestHistory} labValues={labValues}
-        isHeld={day => (counts.current.get(day) ?? 0) > 0} onClose={() => setPicked(null)} say={say}/>
+        isHeld={day => (counts.current.get(day) ?? 0) > 0} say={say}/>
     )}
-    {asked && status}
+    {/* The status line shows from the first pick on, so the page carries no empty line before then. */}
+    {move.phase !== 'unasked' && status}
   </>;
   return { headers, panel };
 }
 
-function MoveTestPanel({ from, to, api, unitSystem, unitOverrides, bloodTestHistory, labValues, isHeld, onClose, say }: {
-  from: string; to: string; api: MoveTestApi; unitSystem: UnitSystem; unitOverrides?: Record<string, UnitSystem>;
+function MoveTestPanel({ move, send, api, unitSystem, unitOverrides, bloodTestHistory, labValues, isHeld, say }: {
+  move: Extract<MoveTestState, { phase: 'open' | 'saving' }>; send: Dispatch<MoveTestEvent>;
+  api: MoveTestApi; unitSystem: UnitSystem; unitOverrides?: Record<string, UnitSystem>;
   bloodTestHistory: unknown; labValues: unknown;
-  isHeld: (day: string) => boolean; onClose: () => void; say: (message: string) => void;
+  isHeld: (day: string) => boolean; say: (message: string) => void;
 }) {
-  const [answers, setAnswers] = useState<MoveKeep>({});
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { from, to, answers } = move;
+  const saving = move.phase === 'saving';
+  const failure = move.phase === 'open' ? move.failure : null;
+  const error = failure && (failure.status === 'invalid' ? refusalText(failure.refusal) : SAVE_ERRORS.error);
+  const onClose = () => send({ type: 'close' });
   const [lpaUnit] = useLpaUnit(unitSystem);
   useLpaKept(); // the check's "keep as saved" answer frees Move
   const plan = useMemo(() => api.preview(from, to), [api, from, to, bloodTestHistory, labValues]);
@@ -157,9 +163,9 @@ function MoveTestPanel({ from, to, api, unitSystem, unitOverrides, bloodTestHist
         <fieldset key={held.id} className="bt-move-clash">
           <legend>{`${nameOf(moving)} on ${shortDay(p.to)}:`}</legend>
           <label><input type="radio" name={`move-${held.id}`} checked={answers[held.id] === 'held'}
-            onChange={() => setAnswers(a => ({ ...a, [held.id]: 'held' }))}/>{` keep ${valueOf(held)} (already there)`}</label>
+            onChange={() => send({ type: 'answer', heldId: held.id, keep: 'held' })}/>{` keep ${valueOf(held)} (already there)`}</label>
           <label><input type="radio" name={`move-${held.id}`} checked={answers[held.id] === 'moving'}
-            onChange={() => setAnswers(a => ({ ...a, [held.id]: 'moving' }))}/>{` use ${valueOf(moving)} (moving)`}</label>
+            onChange={() => send({ type: 'answer', heldId: held.id, keep: 'moving' })}/>{` use ${valueOf(moving)} (moving)`}</label>
         </fieldset>
       ))}
     </>;
@@ -175,15 +181,13 @@ function MoveTestPanel({ from, to, api, unitSystem, unitOverrides, bloodTestHist
     // Typed since the picker opened, or on the new day: nothing is written (Codex R2).
     const typed = typedHold(from, plan.to, isHeld);
     if (typed) { onClose(); say(typed); return; }
-    setSaving(true);
-    setError(null);
+    send({ type: 'press' });
     const keep = Object.fromEntries(plan.clashes.map(c => [c.held.id, answers[c.held.id]]));
     // A throw is a failed save, never a panel stuck saving (US-04 AC5c). The erase is the one shown at the press.
     const outcome = await api.move(from, plan.to, plan.rows.map(r => r.id), keep, getShownErase()).catch(() => ({ status: 'error' as const }));
-    setSaving(false);
-    if (outcome.status === 'ok') { say(`Moved to ${shortDay(plan.to)}.`); onClose(); }
-    else if (outcome.status === 'changed') { say(MOVE_CHANGED); onClose(); }
-    else setError(outcome.status === 'invalid' ? refusalText(outcome.refusal) : SAVE_ERRORS.error);
+    if (outcome.status === 'ok') say(`Moved to ${shortDay(plan.to)}.`);
+    else if (outcome.status === 'changed') say(MOVE_CHANGED);
+    send({ type: 'landed', opened: move.opened, outcome });
   };
 
   return (
