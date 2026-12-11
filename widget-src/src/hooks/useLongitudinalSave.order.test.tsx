@@ -244,18 +244,34 @@ describe('US-06 AC15: the PSA row commit', () => {
     expect(writes()).toEqual([['psa', PAST]]); // staged before stagePendingSave returned
   });
 
-  // Today's behaviour, pinned as it is: a stacked change dates this PSA by the picked day instead.
-  it('today: a form save asked before the commit, running after it, takes the PSA under the day as it was asked', async () => {
+  it('US-06 AC15: a form save asked before the commit, running after it, dates the PSA by the day picked', async () => {
     const { hook, reloads } = setup({ weightKg: 80, psa: 1.2 });
     act(() => { void hook.result.current.handleSaveLongitudinal([task(PAST, 79)]); }); // holds the queue
     act(() => { void hook.result.current.handleSaveLongitudinal(); }); // asked with no day picked
     act(() => { hook.result.current.setPsaDate(PAST); });
-    act(() => { hook.result.current.commitPsa(false); });
+    act(() => { hook.result.current.commitPsa(true); }); // the commit's own save queues behind it
     await settle(reloads, 1);
     await act(async () => { reloads[0].resolve(); });
     await settle(reloads, 2);
+    await act(async () => { reloads[1].resolve(); });
+    await flushSteps();
     const today = writes()[1][1];
-    expect(writes()).toEqual([['weight', PAST], ['weight', today], ['psa', today]]);
-    expect(today).not.toBe(PAST);
+    expect(writes().slice(0, 3)).toEqual([['weight', PAST], ['weight', today], ['psa', PAST]]); // the queued save takes it
+    expect(writes().filter(w => w[0] === 'psa')).toEqual([['psa', PAST]]); // once: the commit's own save finds it spent
+  });
+
+  it('US-06 AC15: a form save asked before the PSA was typed leaves the commit for the save that holds it', async () => {
+    const { hook, reloads } = setup({ weightKg: 80 });
+    act(() => { void hook.result.current.handleSaveLongitudinal([task(PAST, 79)]); }); // holds the queue
+    act(() => { void hook.result.current.handleSaveLongitudinal(); }); // asked before the PSA was typed
+    hook.rerender({ inputs: { weightKg: 80, psa: 1.2 } });
+    act(() => { hook.result.current.setPsaDate(PAST); });
+    act(() => { hook.result.current.commitPsa(true); });
+    await settle(reloads, 1);
+    await act(async () => { reloads[0].resolve(); });
+    await settle(reloads, 2);
+    await act(async () => { reloads[1].resolve(); });
+    await settle(reloads, 3);
+    expect(writes().filter(w => w[0] === 'psa')).toEqual([['psa', PAST]]);
   });
 });

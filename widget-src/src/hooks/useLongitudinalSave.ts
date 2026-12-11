@@ -104,12 +104,15 @@ export function useLongitudinalSave({
       const shown = activeRowIndex(history);
       // A PSA saves only once its row is committed (left, ticked, Enter, or
       // departure), so another field's save never takes it under a day not
-      // yet chosen (US-06 AC15).
-      const psaCommitted = machine.current.psa.phase === 'committed';
-      step({ type: 'taken' });
+      // yet chosen (US-06 AC15). The commit and the day are read as the save
+      // runs, so a save queued before the commit dates the PSA by the day
+      // picked; a save that holds no PSA leaves the commit for one that does.
+      const psa = machine.current.psa;
+      const psaCommitted = psa.phase === 'committed' && inputs.psa !== undefined;
+      if (psaCommitted) step({ type: 'taken' });
       return [['weight'], ['psa']].flatMap((metrics): SaveTask[] => {
         if (metrics[0] === 'psa' && !psaCommitted) return [];
-        const date = metrics[0] === 'psa' ? psaDate ?? today : today;
+        const date = metrics[0] === 'psa' ? psa.date ?? today : today;
         if (!date || date > today) return [];
         const field = METRIC_TO_FIELD[metrics[0]];
         const typed = typedIn.current[field];
@@ -176,7 +179,7 @@ export function useLongitudinalSave({
     savesRef.current = run.catch(() => {});
     return run;
     // setInputs, step and the refs are stable; flushPendingProfileSave is read from the render that last rebuilt this, as before the move.
-  }, [inputs, history, unitOverrides, unitSystem, psaDate, reread]);
+  }, [inputs, history, unitOverrides, unitSystem, reread]);
 
   // Auto-save on blur / Enter for InputPanel longitudinal fields. The
   // 500ms debounce batches systolic→diastolic tab transitions into one
