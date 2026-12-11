@@ -4,7 +4,7 @@
 import { localDay } from './merge';
 import { screeningMonths } from './input-form';
 import { SCREENING_TEST_IDS, type RoadmapFile, type ScreeningTestId } from './roadmap-file';
-import { correctScreeningTest, isScreeningTest, recordScreeningTest, retractScreeningTest, type ScreeningTest } from './screening-history';
+import { correctScreeningTest, isScreeningTest, recordScreeningTest, retractScreeningTest, screeningHistory, type ScreeningTest } from './screening-history';
 
 type TestFields = { screening: string; method: string; date: string; result: string | null };
 /** The three edits: `date` YYYY-MM; `result` null when none; a null id names the derived entry (the answers no row holds). */
@@ -27,18 +27,23 @@ function checked(edit: TestFields, now: string): ScreeningTest | null {
   return isScreeningTest(test, now) && screeningMonths('past', localDay(new Date(now))).includes(edit.date) ? test : null;
 }
 
-/** An id that names an active row of this screening; null (a derived entry) passes. */
-const known = (file: RoadmapFile, screening: string, id: string | null) =>
-  id === null || file.screeningHistory.some((r) => r.id === id && r.status === 'active' && r.screening === screening);
+/** An id that names an active row of this screening. A null id names the derived entry (the scalars' test no row
+ *  holds): it passes only when the reader shows one that the write can take into the history (a test the screening
+ *  offers, as the write adopts it), so no record without one answers a null id as saved. */
+function known(file: RoadmapFile, screening: ScreeningTestId, id: string | null, now: string): boolean {
+  if (id !== null) return file.screeningHistory.some((r) => r.id === id && r.status === 'active' && r.screening === screening);
+  const shown = screeningHistory(file, screening).find((e) => e.derived);
+  return !!shown && isScreeningTest({ screening, method: shown.method, date: shown.date, result: shown.result }, now);
+}
 
 export function applyScreeningTestEdit(file: RoadmapFile, edit: ScreeningTestEdit, now: string): ScreeningTestEditOutcome {
   if (edit.kind === 'screeningTestRetract') {
-    if (!isId(edit.screening) || !known(file, edit.screening, edit.id)) return NO_SUCH_TEST;
+    if (!isId(edit.screening) || !known(file, edit.screening, edit.id, now)) return NO_SUCH_TEST;
     return { ok: true, file: retractScreeningTest(file, edit.screening, edit.id, now) };
   }
   const test = checked(edit, now);
   if (!test) return NOT_A_TEST;
   if (edit.kind === 'screeningTest') return { ok: true, file: recordScreeningTest(file, test, now) };
-  if (!known(file, edit.screening, edit.id)) return NO_SUCH_TEST;
+  if (!known(file, test.screening, edit.id, now)) return NO_SUCH_TEST;
   return { ok: true, file: correctScreeningTest(file, edit.id, test, now) };
 }
