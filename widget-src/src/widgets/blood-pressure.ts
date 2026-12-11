@@ -147,9 +147,11 @@ export const expectedOn = (s: Saves, day: string): Ids => (s.shown.day === day ?
 
 export function transition(s: Saves, e: SavesEvent): Saves {
   if (e.type === 'typed') return { ...s, kind: 'typing', edits: s.edits + 1 };
-  if (e.type === 'reread') return stale(s) ? { ...s, shown: { day: e.day, ids: e.ids, asOf: e.seq } } : s;
-  if (e.type === 'failed') return { ...s, shown: { day: e.day, ids: e.ids, asOf: e.seq } };
-  const shown = e.type === 'kept' ? { day: e.day, ids: e.ids, asOf: e.seq } : s.shown;
+  // The rows only move forward: an answer older than the rows held leaves them (the queue never sends one).
+  const newer = e.type !== 'dropped' && e.seq >= s.shown.asOf;
+  if (e.type === 'reread') return stale(s) && newer ? { ...s, shown: { day: e.day, ids: e.ids, asOf: e.seq } } : s;
+  if (e.type === 'failed') return newer ? { ...s, shown: { day: e.day, ids: e.ids, asOf: e.seq } } : s;
+  const shown = e.type === 'kept' && newer ? { day: e.day, ids: e.ids, asOf: e.seq } : s.shown;
   const counts = { edits: s.edits, kept: e.type === 'kept' ? Math.max(s.kept, e.seq) : s.kept, dropped: e.type === 'dropped' ? Math.max(s.dropped, e.seq) : s.dropped };
   return { ...counts, kind: counts.edits > Math.max(counts.kept, counts.dropped) ? 'typing' : 'settled', shown };
 }
