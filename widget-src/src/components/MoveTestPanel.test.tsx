@@ -341,18 +341,19 @@ describe('US-04 AC5: the panel', () => {
   });
 });
 
-/** A move whose write waits until the test lets it land. */
+/** A move whose writes wait until the test lets them land: `land` and `fail` take the write's index, the latest by default. */
 function heldMove() {
-  let land: (outcome: unknown) => void = () => {};
-  let fail: (error: Error) => void = () => {};
-  const onMove = vi.fn(() => new Promise((resolve, reject) => { land = resolve; fail = reject; }));
-  return { onMove, land: (outcome: unknown) => act(async () => { land(outcome); await vi.advanceTimersByTimeAsync(0); }),
-    fail: (error: Error) => act(async () => { fail(error); await vi.advanceTimersByTimeAsync(0); }) };
+  const writes: { resolve: (outcome: unknown) => void; reject: (error: Error) => void }[] = [];
+  const onMove = vi.fn(() => new Promise((resolve, reject) => { writes.push({ resolve, reject }); }));
+  const settle = (run: () => void) => act(async () => { run(); await vi.advanceTimersByTimeAsync(0); });
+  return { onMove,
+    land: (outcome: unknown, n = writes.length - 1) => settle(() => writes[n].resolve(outcome)),
+    fail: (error: Error, n = writes.length - 1) => settle(() => writes[n].reject(error)) };
 }
 
-// US-04 AC5d: every order of pick, answer, save and cancel, pinned before the
+// US-04 AC8: every order of pick, answer, save and cancel, pinned before the
 // panel's pieces became one state.
-describe('US-04 AC5d: the move in every event order', () => {
+describe('US-04 AC8: the move in every event order', () => {
   const clashOnTo = () => file.labValues.push(createCoreRow({ id: 'ldlT', metric: 'ldl', value: 2.9, recordedAt: day(TO), createdAt: day(TO) }));
   const radios = (root: HTMLElement) => within(root).getAllByRole('radio') as HTMLInputElement[];
   const cancel = (root: HTMLElement) => within(root).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement;
@@ -372,7 +373,8 @@ describe('US-04 AC5d: the move in every event order', () => {
     expect(view.container.querySelector('.bt-move-status')).not.toBeNull();
   });
 
-  it('picking the same day again keeps the answers', () => {
+  // The header shows the day picked, so the same day again fires no change: nothing resets.
+  it('the header shows the day picked; choosing it again keeps the answers', () => {
     clashOnTo();
     const { view, panel, moveButton } = matrix();
     const pickFrom = pickOn(view.container);
@@ -491,7 +493,7 @@ describe('US-04 AC5d: the move in every event order', () => {
     expect(moveButton().disabled).toBe(false);
   });
 
-  it('a pick back to the first day while its write runs opens it fresh; a failure then lands nowhere', async () => {
+  it('a pick back to the first day while its write runs opens it fresh; the first write failing lands nowhere, even mid-write', async () => {
     const { onMove, fail } = heldMove();
     const { view, panel, moveButton } = matrix(onMove as unknown as Mock);
     const pickFrom = pickOn(view.container);
@@ -500,12 +502,17 @@ describe('US-04 AC5d: the move in every event order', () => {
     pickFrom('2024-02-20');
     pickFrom(TO);
     expect(moveButton().disabled).toBe(false);
-    await fail(new Error('store threw'));
+    fireEvent.click(moveButton());
+    expect(onMove).toHaveBeenCalledTimes(2);
+    await fail(new Error('store threw'), 0);
     expect(panel()!.querySelector('.alr-add-notice')).toBeNull();
+    expect(moveButton().disabled).toBe(true);
+    await fail(new Error('store threw'), 1);
+    expect(panel()!.querySelector('.alr-add-notice')?.textContent).toBe(SAVE_ERRORS.error);
     expect(moveButton().disabled).toBe(false);
   });
 
-  it('picking the same day again while its write runs keeps it running', async () => {
+  it('choosing the shown day again while its write runs keeps it running', async () => {
     const { onMove, fail } = heldMove();
     const { view, panel, moveButton } = matrix(onMove as unknown as Mock);
     const pickFrom = pickOn(view.container);
