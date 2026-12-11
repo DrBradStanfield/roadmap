@@ -523,6 +523,25 @@ describe('US-04 AC8: the move in every event order', () => {
     await fail(new Error('store threw'));
     expect(panel()!.querySelector('.alr-add-notice')?.textContent).toBe(SAVE_ERRORS.error);
   });
+
+  // The headers never pick an empty day (MatrixSavedCells drops one), so this reads the hook itself:
+  // what it hands the headers is exactly the pick, an empty day included, while the panel shows.
+  it('hands the headers the pick as made, an empty day included', () => {
+    let headers: ReturnType<typeof useMoveTest>['headers'];
+    const api = { preview: (from: string, to: string) => planBloodTestMove(file, from, to, { now: NOW, latestDay: '2026-10-30' }), move: vi.fn() };
+    function Probe() {
+      const move = useMoveTest({ api, unitSystem: 'si', unitOverrides: {}, bloodTestHistory: [], labValues: [] });
+      headers = move.headers;
+      return <>{move.panel}</>;
+    }
+    const view = render(<Probe/>);
+    expect(headers!.picked).toBeNull();
+    act(() => headers!.onPick(FROM, ''));
+    expect(headers!.picked).toEqual({ from: FROM, to: '' });
+    expect(view.container.querySelector('.bt-move-panel')).not.toBeNull();
+    act(() => headers!.onPick(FROM, TO));
+    expect(headers!.picked).toEqual({ from: FROM, to: TO });
+  });
 });
 
 describe('US-04 AC5: a lab group header moves the same test', () => {

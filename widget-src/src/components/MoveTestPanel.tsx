@@ -91,7 +91,7 @@ export function useMoveTest({ api, unitSystem, unitOverrides, bloodTestHistory, 
   const [move, send] = useReducer(transition, MOVE_UNASKED);
   const shown = move.phase === 'open' || move.phase === 'saving' ? move : null;
   const [pickedFrom, pickedTo] = shown ? [shown.from, shown.to] : [];
-  const picked = useMemo(() => (pickedFrom && pickedTo ? { from: pickedFrom, to: pickedTo } : null), [pickedFrom, pickedTo]);
+  const picked = useMemo(() => (pickedFrom === undefined || pickedTo === undefined ? null : { from: pickedFrom, to: pickedTo }), [pickedFrom, pickedTo]);
   const counts = useRef(new Map<string, number>());
   const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
   const [say, status] = useLiveRegion('bt-move-status');
