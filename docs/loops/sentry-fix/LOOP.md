@@ -93,7 +93,7 @@ updates · Data gaps · Retro (incl. charter + LEARNINGS line counts).
 
 - **Tier 3 grant (recorded by Brad, 2026-08-10):** `widget-src/**`,
   `packages/health-core/src/**`, `app/routes/**`, `app/lib/**` — MINUS the
-  constitution's standing exclusions (clinical three-file set, `merge.ts`,
+  constitution's standing exclusions (clinical three-file set, `merge.ts`, `sync-manager.ts`,
   security surfaces: HMAC/CORS/auth code incl. `route-helpers.server.ts`,
   `local-first-route.server.ts`, `shopify.server.ts`). Bugs rooted in
   excluded files → Tier 0: propose with evidence, never edit.
