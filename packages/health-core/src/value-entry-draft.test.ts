@@ -63,7 +63,7 @@ const ROWS: Row[] = [
   // saved
   { name: 'an ok save from a Correct closes the form on today, built again', state: TYPED_A, event: { type: 'saved', form: 1, press: 1, today: T }, next: draft(blank(), null, 2, 1) },
   { name: 'an ok save from a closed form clears it on today, the same form', state: draft(typed(atB, '120', '80')), event: { type: 'saved', form: 0, press: 0, today: T }, next: draft(blank()) },
-  { name: 'an ok save landing after the same reading\'s Correct again clears the entry, the reading kept', state: draft(typed(atA, '125', null), readingA2, 1, 2), event: { type: 'saved', form: 1, press: 1, today: T }, next: draft(blank(), readingA2, 1, 2) },
+  { name: 'US-03 AC15: an ok save landing after the same reading\'s Correct again closes the form too, built again', state: draft(typed(atA, '125', null), readingA2, 1, 2), event: { type: 'saved', form: 1, press: 1, today: T }, next: draft(blank(), null, 2, 2) },
   { name: 'an ok save from a form since replaced changes nothing', state: draft(seen(atB), readingB, 2, 2), event: { type: 'saved', form: 1, press: 1, today: T }, next: 'same' },
   { name: 'an ok save from a closed form landing after a Correct changes nothing', state: OPEN_A, event: { type: 'saved', form: 0, press: 0, today: T }, next: 'same' },
 ];

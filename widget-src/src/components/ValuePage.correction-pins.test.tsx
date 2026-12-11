@@ -155,7 +155,7 @@ describe('the save landing (US-03 AC10)', () => {
     expect(onSave.mock.calls[1][0][0].expected).toEqual({ systolic_bp: 'sb2', diastolic_bp: 'db2' });
   });
 
-  it('the same day\'s Correct pressed during the save: the landing still clears the form, and that day\'s Correct then leaves it on today', async () => {
+  it('US-03 AC15: the same day\'s Correct pressed during the save: the landing closes the form, and that day\'s Correct then opens it again', async () => {
     const save = held<Refused>();
     const p = page(vi.fn<Save>(() => save.promise));
     fireEvent.click(p.corrects()[1]);
@@ -164,10 +164,11 @@ describe('the save landing (US-03 AC10)', () => {
     fireEvent.click(p.corrects()[1]);
     await act(async () => { save.open(new Map()); });
     await settled();
-    expect([p.date().value, p.sys().value, p.dia().value]).toEqual([today(), '', '']);
+    expect([p.date().value, p.sys().value, p.dia().value, p.button()]).toEqual([today(), '', '', 'Add']);
     fireEvent.click(p.corrects()[1]);
-    expect([p.date().value, p.sys().value, p.dia().value]).toEqual([today(), '', '']);
-    // Another day's Correct opens normally again.
+    expect([p.date().value, p.sys().value, p.dia().value, p.button()]).toEqual([B, '135', '85', 'Save correction']);
+    expect(document.activeElement).toBe(p.sys());
+    // Another day's Correct opens as ever.
     fireEvent.click(p.corrects()[0]);
     expect([p.date().value, p.sys().value]).toEqual([A, '128']);
   });
