@@ -36,10 +36,17 @@ final class LibraryModelsTests: XCTestCase {
         XCTAssertEqual(section.blocks, [.paragraph("A"), .view(label: "Dr Brad's view", paragraphs: ["B"]), .steps(["one", "two"]), .note("N"), .bullets(["x"])])
     }
 
-    func testOnlyAnHttpsSourceIsALink_US77() {
+    /// US-77, and US-58 AC4's rule (moved here from MyDataLayoutTests with the guide sheet):
+    /// only an https source is a link; any other scheme, decoded from the engine's JSON, is text.
+    func testOnlyAnHttpsSourceIsALink_US77() throws {
         XCTAssertEqual(LibraryPage.Source(label: "A", url: "https://doi.org/10.1/x").link?.host(), "doi.org")
         XCTAssertNil(LibraryPage.Source(label: "A", url: "http://example.org").link)
         XCTAssertNil(LibraryPage.Source(label: "A", url: "javascript:alert(1)").link)
+        let decode = { (url: String) in try JSONDecoder().decode(LibraryPage.Source.self, from: Data(#"{"label":"A","url":"\#(url)"}"#.utf8)) }
+        XCTAssertEqual(try decode("https://doi.org/10.1/x").link?.host(), "doi.org")
+        XCTAssertNil(try decode("http://example.com").link)
+        XCTAssertNil(try decode("javascript:alert(1)").link)
+        XCTAssertNil(try decode("tel:123").link)
     }
 
     func testAnAboutLinkDependsOnTheMeasureAlone_US77() throws {

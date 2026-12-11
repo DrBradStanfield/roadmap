@@ -53,15 +53,6 @@ final class MyDataLayoutTests: XCTestCase {
     }
 
 
-    /// US-58 AC4: only an https source is a link; any other scheme is shown as text.
-    func testOnlyHttpsSourcesAreLinks_US58() throws {
-        let decode = { (url: String) in try JSONDecoder().decode(Suggestion.Reference.self, from: Data(#"{"label":"A","url":"\#(url)"}"#.utf8)) }
-        XCTAssertEqual(MetricGuide.link(try decode("https://doi.org/10.1/x"))?.host(), "doi.org")
-        XCTAssertNil(MetricGuide.link(try decode("http://example.com")))
-        XCTAssertNil(MetricGuide.link(try decode("javascript:alert(1)")))
-        XCTAssertNil(MetricGuide.link(try decode("tel:123")))
-    }
-
     func testABloodPressureSavesBothHalvesOrNeither() throws {
         let engine = try HealthEngine()
         let empty = try record(engine)

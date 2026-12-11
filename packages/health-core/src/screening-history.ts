@@ -40,6 +40,8 @@ export interface ScreeningTest {
 }
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+/** A stored test date's month: an upload may write a day (YYYY-MM-DD); the test is its month. */
+const monthOf = (date: string) => date.replace(/^(\d{4}-\d{2})-\d{2}$/, '$1');
 
 type Option = { value: string; label: string; months?: number };
 const methodsOf = (s: ScreeningTestId) => (ruleOf(s).choice.options as readonly Option[]).filter((o) => o.months !== undefined);
@@ -148,7 +150,7 @@ function editCurrent(adopted: RoadmapFile, test: ScreeningTest, replaced: readon
   const held = answersOf(adopted);
   let next = adopted;
   if (test.method !== shown.method && readScreening(held, rule.choice.key) !== test.method) next = saveRecordScreening(next, rule.choice.key, test.method, now);
-  if (test.date !== shown.date && readScreening(held, rule.dateKey!) !== test.date) next = saveRecordScreening(next, rule.dateKey!, test.date, now);
+  if (test.date !== shown.date && monthOf(readScreening(held, rule.dateKey!)) !== test.date) next = saveRecordScreening(next, rule.dateKey!, test.date, now);
   if ((test.result || null) !== shown.result) next = saveRecordScreening(next, rule.result!.key, test.result || '', now);
   return appendRow(next, { ...test, result: shownResult(next, test.screening) }, replaced, now);
 }
@@ -186,8 +188,13 @@ function newest(file: RoadmapFile, screening: ScreeningTestId, written: FileScre
 function writeTarget(file: RoadmapFile, test: FileScreeningTest, now: string): RoadmapFile {
   const rule = ruleOf(test.screening);
   let next = file;
+  // No test method stored (blank or "not yet started", as currentTest reads it): the test names the one behind a
+  // stored date (an upload's day), which stays in its month.
+  const stored = readScreening(answersOf(file), rule.choice.key);
+  const naming = !methodsOf(test.screening).some((o) => o.value === stored);
   for (const [key, value] of [[rule.choice.key, test.method], [rule.dateKey!, test.date]] as const) {
-    if ((readScreening(answersOf(next), key) || '') !== value) next = saveRecordScreening(next, key, value, now);
+    const held = readScreening(answersOf(next), key) || '';
+    if (held !== value && !(naming && key === rule.dateKey && monthOf(held) === value)) next = saveRecordScreening(next, key, value, now);
   }
   return saveRecordScreening(next, rule.result!.key, test.result || '', now);
 }
@@ -240,8 +247,7 @@ function currentTest(file: RoadmapFile, screening: ScreeningTestId): { method: s
   const rule = ruleOf(screening);
   const answers = answersOf(file);
   const method = readScreening(answers, rule.choice.key);
-  // An upload may write a day (YYYY-MM-DD); the test is its month.
-  const date = readScreening(answers, rule.dateKey!).replace(/^(\d{4}-\d{2})-\d{2}$/, '$1');
+  const date = monthOf(readScreening(answers, rule.dateKey!));
   return methodsOf(screening).some((o) => o.value === method) && MONTH.test(date) ? { method, date } : null;
 }
 
