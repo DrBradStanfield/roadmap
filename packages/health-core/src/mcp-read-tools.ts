@@ -4,11 +4,12 @@
  */
 import { isCoreRow, labRowSlot } from './blood-tests';
 import { dayOf } from './merge';
-import { labSlotKey } from './lab-catalog';
+import { labSlotKey, looseFold } from './lab-catalog';
 import { latestActivePerMetric } from './measurement-history';
 import { planCurrentRows } from './day-readings';
 import { resolveCoreMetricName } from './lab-extraction';
 import { computePlan, PlanError, planPayload } from './plan';
+import { BLOOD_PRESSURE_NAMES } from './record-edits';
 import { CORE_BLOOD_UNITS, type RoadmapFile } from './roadmap-file';
 import { CANONICAL_UNITS } from './units';
 import type * as z from './zod-classic';
@@ -74,7 +75,8 @@ function matchesMetric(name: string, query: string): boolean {
 /**
  * The record as JSON, filtered. `metric` narrows the two value arrays to one
  * test — by core metric name or catalogue key, so "LDL-C" and `ldl`, or
- * "Gamma GT" and `ggt`, are the same question —
+ * "Gamma GT" and `ggt`, are the same question, and blood pressure by its own
+ * name is both halves —
  * and `since` drops rows recorded before that day. Everything else (profile,
  * medications, supplements, screenings, documents) comes back whole: a filter
  * that silently hid a medication would make the plan unreadable.
@@ -82,12 +84,15 @@ function matchesMetric(name: string, query: string): boolean {
 export function readRecord(file: RoadmapFile, request: z.infer<typeof readRecordInput>): ToolOutcome {
   const record = redactRecord(file);
   const metric = request.metric ? resolveCoreMetricName(request.metric) ?? labSlotKey(request.metric) : undefined;
+  // Blood pressure by its own name ("blood pressure", "BP") is its two rows (US-32 AC69).
+  const pressure = request.metric !== undefined && BLOOD_PRESSURE_NAMES.has(looseFold(request.metric));
+  const halfOfPressure = (type: string) => pressure && (type === 'systolic_bp' || type === 'diastolic_bp');
   const since = request.since;
   const keep = (row: { recordedAt?: string | null }) => !since || dayOf(row.recordedAt ?? '') >= since;
 
   const filtered = {
     ...record,
-    measurements: record.measurements.filter((m) => (!metric || matchesMetric(m.metricType, metric)) && keep(m)),
+    measurements: record.measurements.filter((m) => (!metric || matchesMetric(m.metricType, metric) || halfOfPressure(m.metricType)) && keep(m)),
     labValues: record.labValues.filter((l) => (!metric || matchesMetric(l.metricName, metric)) && keep(l)),
     // A question about one metric is not a question about the user's documents,
     // and a lab PDF's row list is the biggest thing in the record.
