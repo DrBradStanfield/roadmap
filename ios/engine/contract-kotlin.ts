@@ -1,0 +1,135 @@
+// Generates the Kotlin side of the bridge from the neutral contract.schema.json, as
+// contract-swift.ts does the Swift side, for a later Android client (no Android app yet). Checked
+// in, never built here: no Kotlin compiler runs in this repo, so the output keeps to plain
+// kotlinx.serialization and contract-kotlin.test.ts checks its structure.
+import { contractHash, contractSchema, chunk, requiredDoors, type DoorSchema } from './contract-swift';
+import type { Named, WireField, WireType } from './contract-json';
+
+const PACKAGE = 'com.drstanfield.healthroadmap.bridge';
+const FOLDER = 'android/bridge/generated';
+
+/** Every Kotlin file generated from the contract, by its path from the repo root. */
+export function kotlinFiles(): Record<string, string> {
+  return { [`${FOLDER}/EngineContract.kt`]: engineContractKotlin(), [`${FOLDER}/EngineDoors.kt`]: engineDoorsKotlin() };
+}
+
+const HEADER = (hash: string) => `// Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
+// \`npx tsx ios/scripts/gen-contract.ts\` (ios/engine/contract-kotlin.ts). Never edit it:
+// ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
+// contractHash: ${hash}
+`;
+
+// Kotlin's hard keywords: a wire name among them would need backticks, so the generator refuses it.
+const KEYWORDS = new Set(['as', 'break', 'class', 'continue', 'do', 'else', 'false', 'for', 'fun', 'if', 'in', 'interface', 'is',
+  'null', 'object', 'package', 'return', 'super', 'this', 'throw', 'true', 'try', 'typealias', 'typeof', 'val', 'var', 'when', 'while']);
+
+/** A Kotlin string literal: JSON's escapes, and `$` escaped so it never starts a template. */
+const quote = (text: string) => JSON.stringify(text).replace(/\$/g, '\\$');
+const pascal = (name: string) => name[0].toUpperCase() + name.slice(1);
+/** `sign-in` and `applyEditJson` as SIGN_IN and APPLY_EDIT_JSON. */
+const constant = (name: string) => name.replace(/-/g, '_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
+
+function kotlinType(type: WireType): string {
+  switch (type.type) {
+    case 'string': return 'String';
+    case 'number': return 'Double';
+    case 'int': return 'Long'; // a JavaScript safe integer can pass Int's 32 bits
+    case 'bool': return 'Boolean';
+    case 'unknown': return 'JsonElement';
+    case 'array': return `List<${kotlinType(type.items!)}>`;
+    case 'ref': return type.ref!;
+    case 'bytes': case 'callback': throw new Error(`a ${type.type} is an argument only, never in a wire type`);
+  }
+}
+
+/** A field as a constructor property. Optional: nullable with a null default, so a field an older
+ *  engine leaves out still decodes. Nullable only: the key is always sent, maybe as null. */
+function property(owner: string, field: WireField): string {
+  if (KEYWORDS.has(field.name)) throw new Error(`${owner}.${field.name}: a Kotlin keyword`);
+  if (field.const !== undefined) return `@EncodeDefault val ${field.name}: ${kotlinType(field)} = ${JSON.stringify(field.const)}`;
+  return `val ${field.name}: ${kotlinType(field)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
+}
+
+const params = (owner: string, fields: WireField[], indent: string) => fields.map((f, at) => `${indent}${property(owner, f)}${at < fields.length - 1 ? ',' : ''}`);
+
+/** EngineContract.kt: the bridge's facts and its wire types. */
+export function engineContractKotlin(): string {
+  const schema = contractSchema();
+  const list = (names: readonly string[]) => chunk(names.map(quote), 6).map((row, at, rows) => `        ${row.join(', ')}${at < rows.length - 1 ? ',' : ''}`);
+  const lines = [HEADER(contractHash()), '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
+    'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
+    'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
+    'import kotlinx.serialization.json.JsonClassDiscriminator', 'import kotlinx.serialization.json.JsonElement', '',
+    '// Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.', '',
+    'object EngineBridge {',
+    '    /** The native bridge: the first 16 hex digits of the SHA-256 of ios/engine/bridge-contract.json. */',
+    `    const val BRIDGE = ${quote(schema.bridge)}`,
+    '    /** The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json. */',
+    `    const val CONTRACT_HASH = ${quote(contractHash())}`,
+    '    /** Every door the engine must have (the contract\'s doors). */',
+    '    val DOORS: List<String> = listOf(', ...list(requiredDoors(schema)), '    )',
+    '    /** The natives the host supplies to the engine. */',
+    '    val NATIVES: List<String> = listOf(', ...list(schema.natives), '    )',
+    '    /** The events the engine sends the host. */',
+    '    val EVENTS: List<String> = listOf(', ...list(schema.events), '    )',
+    '    /** The values the engine publishes (its version, the record schema it writes). */',
+    '    val VALUES: List<String> = listOf(', ...list(schema.values), '    )',
+    '}'];
+  for (const [name, shape] of Object.entries(schema.types)) {
+    lines.push('', ...(shape.type === 'object' ? kotlinClass(name, shape.fields) : shape.type === 'enum' ? kotlinEnum(name, shape.values, shape.open) : kotlinUnion(name, shape)));
+  }
+  return lines.join('\n') + '\n';
+}
+
+function kotlinClass(name: string, fields: WireField[]): string[] {
+  if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
+  return ['@Serializable', `data class ${name}(`, ...params(name, fields, '    '), ')'];
+}
+
+/** A closed enum as an enum class; an open one as a string value class, so a value a later engine
+ *  adds still decodes, with the values this build knows as constants. */
+function kotlinEnum(name: string, values: string[], open?: true): string[] {
+  for (const value of values) if (!/^[a-z]+(-[a-z]+)*$/.test(value)) throw new Error(`${name}: "${value}" is not lower-case words joined by dashes`);
+  if (!open) return ['@Serializable', `enum class ${name} {`, ...values.map((v, at) => `    @SerialName(${quote(v)}) ${constant(v)}${at < values.length - 1 ? ',' : ''}`), '}'];
+  return ['@Serializable', '@JvmInline', `value class ${name}(val value: String) {`, '    companion object {',
+    ...values.map((v) => `        val ${constant(v)} = ${name}(${quote(v)})`),
+    `        val KNOWN: List<${name}> = listOf(${values.map(constant).join(', ')})`, '    }', '}'];
+}
+
+/** A discriminated union as a sealed interface, each case a class nested in it under its tag. */
+function kotlinUnion(name: string, union: Extract<Named, { type: 'union' }>): string[] {
+  const lines = ['@Serializable', `@JsonClassDiscriminator(${quote(union.discriminator)})`, `sealed interface ${name} {`];
+  const caseNames = new Set(union.cases.map((c) => pascal(c.tag)));
+  for (const c of union.cases) {
+    const refs = c.fields.flatMap((f) => [f.ref, f.items?.ref]).filter((ref) => ref && caseNames.has(ref));
+    if (refs.length) throw new Error(`${name}.${c.tag}: a case would hide the type ${refs[0]}`);
+    lines.push('', '    @Serializable', `    @SerialName(${quote(c.tag)})`);
+    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(`${name}.${c.tag}`, c.fields, '        '), `    ) : ${name}`]
+      : [`    object ${pascal(c.tag)} : ${name}`]));
+  }
+  lines.push('}');
+  return lines;
+}
+
+/** EngineDoors.kt: each door's name, kind and arguments, for an Android host to call it by. */
+export function engineDoorsKotlin(): string {
+  const schema = contractSchema();
+  const entries = Object.entries(schema.doors) as [string, DoorSchema][];
+  const names = (args: WireField[] | undefined) => `listOf(${(args ?? []).map((a) => quote(a.name)).join(', ')})`;
+  const rows = entries.map(([name, door], at) => `    ${constant(name)}(${quote(name)}, DoorKind.${door.kind.toUpperCase()}, ${!!door.optionalDoor}, `
+    + `${!!door.envelope}, ${!!door.bytes}, ${names(door.args)}, ${names(door.optionalArgs)}, ${door.result ? quote(kotlinType(door.result)) : 'null'})${at < entries.length - 1 ? ',' : ';'}`);
+  if (new Set(entries.map(([name]) => constant(name))).size !== entries.length) throw new Error('two doors share a Kotlin constant');
+  return [HEADER(contractHash()), `package ${PACKAGE}`, '',
+    '/** How a door answers: SYNC at once, PROMISE a Promise, SETTLE a value read through settledJson. */',
+    'enum class DoorKind { SYNC, PROMISE, SETTLE }', '',
+    '/**',
+    ' * Every door: its name in the engine, its kind, whether it is optional (outside the bridge id: an',
+    ' * engine without it reads as the feature unavailable), whether it answers the failure envelope,',
+    ' * whether its answer is bytes, its contract arguments, its optional trailing arguments, and its',
+    ' * typed answer (a type in EngineContract.kt), or null for an answer read as JSON text.',
+    ' */',
+    'enum class EngineDoor(',
+    '    val wireName: String,', '    val kind: DoorKind,', '    val optional: Boolean,', '    val envelope: Boolean,',
+    '    val bytes: Boolean,', '    val args: List<String>,', '    val optionalArgs: List<String>,', '    val result: String?',
+    ') {', ...rows, '}'].join('\n') + '\n';
+}

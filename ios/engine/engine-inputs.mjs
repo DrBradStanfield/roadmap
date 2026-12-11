@@ -17,8 +17,8 @@ export const IPHONE_INPUTS = {
     'library/metabolic.ts',
   ],
   /** Reminders, a kept exception (Brad 2026-12-10, "restore all"): main's schedule, both kinds, routine and
-   *  follow-up, read by ios/engine/reminders.ts as on main's iPhone. */
-  reminders: ['reminder-schedule.ts'],
+   *  follow-up, read by ios/engine/reminders.ts as on main's iPhone; record-reminders.ts holds the record's gate. */
+  reminders: ['record-reminders.ts', 'reminder-schedule.ts'],
   /** Chat with record access: the payload builder the chat door sends (not chat-context.ts, the server half), the saved conversations, and the chat's proposed edits with their escalation answer lists. */
   chat: [
     'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',
@@ -55,7 +55,7 @@ export const IPHONE_INPUTS = {
     'input-form.ts', 'medication-annotations.ts', 'medication-change.ts', 'medication-fields.ts',
     'medication-options.ts', 'one-line.ts', 'phone-units.ts', 'plan-sections.ts', 'plan-series.ts',
     'profile-edits.ts', 'profile-fields.ts', 'record-edits-pressure.ts', 'record-medication-form.ts', 'record-medicine-rows.ts',
-    'record-screening-form.ts', 'record-writes.ts', 'reminders.ts', 'screening-history.ts', 'screening-note.ts', 'screening-followup-info.ts', 'stat-tile-about.ts',
+    'record-screening-form.ts', 'record-writes.ts', 'reminders.ts', 'screening-history.ts', 'screening-note.ts', 'screening-test-edits.ts', 'screening-followup-info.ts', 'stat-tile-about.ts',
     'state-edits.ts', 'supplement-dose.ts', 'typed-number.ts', 'types.ts',
     'us-products.ts', 'vo2max-bands.ts', 'whtr-series.ts',
   ],

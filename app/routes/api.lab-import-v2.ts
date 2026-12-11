@@ -35,12 +35,15 @@ const PER_IP_DAILY_LIMIT = IMPORT_LIMITS.websiteFiles;
 // local-first routes use (rate-limiter.ts), weighted by file count.
 const ipQuota = createQuotaCounter<IpKey>(PER_IP_DAILY_LIMIT, DAY_MS, 30 * 60_000, { name: 'lab upload files per IP' });
 
-/** Consume one file against the per-IP quota AND the machine $-cap; all or nothing. */
+/**
+ * Consume one file against the per-IP quota AND the machine $-cap; all or nothing. A file the machine
+ * refuses never touches the IP's count or its clock, as `takeWebChatTurn`: a refund would hand back the
+ * count but not the clock (US-12 AC17). Synchronous, so the check holds.
+ */
 function consumeQuota(ip: IpKey): boolean {
-  if (!ipQuota.take(ip, 1)) return false;
-  if (machineFiles.take('machine', 1)) return true;
-  ipQuota.refund(ip, 1);
-  return false;
+  if (ipQuota.remaining(ip) < 1) return false;
+  if (!machineFiles.take('machine', 1)) return false;
+  return ipQuota.take(ip, 1);
 }
 
 // A 429's `code` tells the browser the daily limit from a busy server (US-12 AC9).

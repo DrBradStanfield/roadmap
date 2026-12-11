@@ -1,0 +1,7143 @@
+{
+  "reference": "packages/health-core/src/erase-machine.ts transition",
+  "states": {
+    "initial": {
+      "phase": "idle",
+      "read": "pending",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": null,
+      "reads": 0,
+      "said": [],
+      "counted": [],
+      "pending": null
+    },
+    "pendingHeard": {
+      "phase": "idle",
+      "read": "pending",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": {
+        "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "reach": {
+          "kind": "reading",
+          "read": 0
+        }
+      },
+      "reads": 0,
+      "said": [],
+      "counted": [],
+      "pending": null
+    },
+    "shown": {
+      "phase": "idle",
+      "read": "shown",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": null,
+      "reads": 0,
+      "said": [],
+      "counted": [],
+      "pending": null
+    },
+    "shownHeardReading": {
+      "phase": "idle",
+      "read": "shown",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": {
+        "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "reach": {
+          "kind": "reading",
+          "read": 1
+        }
+      },
+      "reads": 1,
+      "said": [],
+      "counted": [],
+      "pending": null
+    },
+    "shownHeardFailed": {
+      "phase": "idle",
+      "read": "shown",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": {
+        "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "reach": {
+          "kind": "failed"
+        }
+      },
+      "reads": 1,
+      "said": [],
+      "counted": [],
+      "pending": null
+    },
+    "firstReadFailed": {
+      "phase": "idle",
+      "read": "failed",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": null,
+      "reads": 0,
+      "said": [],
+      "counted": [],
+      "pending": null
+    },
+    "firstReadFailedHeard": {
+      "phase": "idle",
+      "read": "failed",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": {
+        "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "reach": {
+          "kind": "failed"
+        }
+      },
+      "reads": 1,
+      "said": [],
+      "counted": [],
+      "pending": null
+    },
+    "remotePending": {
+      "phase": "idle",
+      "read": "shown",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "remote",
+      "heard": null,
+      "reads": 0,
+      "said": [],
+      "counted": [],
+      "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+    },
+    "countedSaid": {
+      "phase": "idle",
+      "read": "shown",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "remote",
+      "heard": null,
+      "reads": 0,
+      "said": [
+        "[1,\"2026-11-01T10:00:00.000Z\"]"
+      ],
+      "counted": [
+        "[1,\"2026-11-01T10:00:00.000Z\"]"
+      ],
+      "pending": null
+    },
+    "erasing": {
+      "phase": "erasing",
+      "read": "shown",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": null,
+      "reads": 0,
+      "said": [],
+      "counted": [],
+      "pending": null,
+      "refused": null
+    },
+    "erasingPending": {
+      "phase": "erasing",
+      "read": "pending",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": null,
+      "reads": 0,
+      "said": [],
+      "counted": [],
+      "pending": null,
+      "refused": null
+    },
+    "erasingHeard": {
+      "phase": "erasing",
+      "read": "shown",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": {
+        "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "reach": {
+          "kind": "reading",
+          "read": 1
+        }
+      },
+      "reads": 1,
+      "said": [],
+      "counted": [],
+      "pending": null,
+      "refused": null
+    },
+    "erasingHeardSame": {
+      "phase": "erasing",
+      "read": "shown",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": {
+        "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "reach": {
+          "kind": "reading",
+          "read": 0
+        }
+      },
+      "reads": 0,
+      "said": [],
+      "counted": [],
+      "pending": null,
+      "refused": null
+    },
+    "erasingRefused": {
+      "phase": "erasing",
+      "read": "shown",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": null,
+      "reads": 0,
+      "said": [],
+      "counted": [],
+      "pending": null,
+      "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+    },
+    "erasingHeardFailedRefused": {
+      "phase": "erasing",
+      "read": "shown",
+      "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "shownBy": "own",
+      "heard": {
+        "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "reach": {
+          "kind": "failed"
+        }
+      },
+      "reads": 2,
+      "said": [],
+      "counted": [],
+      "pending": null,
+      "refused": "[0,null]"
+    }
+  },
+  "events": {
+    "ownStart": {
+      "type": "own-start"
+    },
+    "ownEndY": {
+      "type": "own-end",
+      "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+      "message": "done"
+    },
+    "ownEndZ": {
+      "type": "own-end",
+      "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+      "message": "done"
+    },
+    "ownEndX": {
+      "type": "own-end",
+      "identity": "[1,\"2026-11-01T10:00:00.000Z\"]",
+      "message": "done"
+    },
+    "ownFailed": {
+      "type": "own-failed",
+      "message": "failed"
+    },
+    "arrivedY": {
+      "type": "arrived",
+      "identity": "[1,\"2026-11-01T10:00:05.000Z\"]"
+    },
+    "arrivedZ": {
+      "type": "arrived",
+      "identity": "[2,\"2026-11-01T10:00:09.000Z\"]"
+    },
+    "arrivedW": {
+      "type": "arrived",
+      "identity": "[0,null]"
+    },
+    "arrivedM": {
+      "type": "arrived",
+      "identity": "not an identity"
+    },
+    "readX": {
+      "type": "read",
+      "identity": "[1,\"2026-11-01T10:00:00.000Z\"]"
+    },
+    "readY": {
+      "type": "read",
+      "identity": "[1,\"2026-11-01T10:00:05.000Z\"]"
+    },
+    "readZ": {
+      "type": "read",
+      "identity": "[2,\"2026-11-01T10:00:09.000Z\"]"
+    },
+    "readW": {
+      "type": "read",
+      "identity": "[0,null]"
+    },
+    "refusedX": {
+      "type": "refused",
+      "askedUnder": "[1,\"2026-11-01T10:00:00.000Z\"]"
+    },
+    "refusedW": {
+      "type": "refused",
+      "askedUnder": "[0,null]"
+    },
+    "loadedShown": {
+      "type": "loaded",
+      "shown": true
+    },
+    "loadedFailed": {
+      "type": "loaded",
+      "shown": false
+    },
+    "committedX": {
+      "type": "committed",
+      "identity": "[1,\"2026-11-01T10:00:00.000Z\"]"
+    },
+    "committedY": {
+      "type": "committed",
+      "identity": "[1,\"2026-11-01T10:00:05.000Z\"]"
+    },
+    "readFailed1": {
+      "type": "read-failed",
+      "id": 1
+    },
+    "readFailed2": {
+      "type": "read-failed",
+      "id": 2
+    }
+  },
+  "cases": [
+    {
+      "state": "initial",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "arrivedY",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "arrivedW",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[0,null]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "arrivedM",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "not an identity",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "readX",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "readY",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:05.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "initial",
+      "event": "readZ",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[2,\"2026-11-01T10:00:09.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "initial",
+      "event": "readW",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "refusedX",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        }
+      ]
+    },
+    {
+      "state": "initial",
+      "event": "refusedW",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[0,null]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        }
+      ]
+    },
+    {
+      "state": "initial",
+      "event": "loadedShown",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "committedX",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "committedY",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "readFailed1",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "initial",
+      "event": "readFailed2",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "arrivedY",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "arrivedW",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "arrivedM",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "readX",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "readY",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "remote",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:05.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "pendingHeard",
+      "event": "readZ",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "remote",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[2,\"2026-11-01T10:00:09.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "pendingHeard",
+      "event": "readW",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "refusedX",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        },
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "pendingHeard",
+      "event": "refusedW",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [
+          "[0,null]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        },
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "pendingHeard",
+      "event": "loadedShown",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "pendingHeard",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "pendingHeard",
+      "event": "committedX",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "committedY",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "readFailed1",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "pendingHeard",
+      "event": "readFailed2",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "arrivedY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "shown",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "shown",
+      "event": "arrivedW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[0,null]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "shown",
+      "event": "arrivedM",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "not an identity",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "shown",
+      "event": "readX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "readY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:05.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "shown",
+      "event": "readZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[2,\"2026-11-01T10:00:09.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "shown",
+      "event": "readW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "refusedX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        }
+      ]
+    },
+    {
+      "state": "shown",
+      "event": "refusedW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[0,null]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        }
+      ]
+    },
+    {
+      "state": "shown",
+      "event": "loadedShown",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "committedX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "committedY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "readFailed1",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shown",
+      "event": "readFailed2",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "arrivedY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "arrivedW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "arrivedM",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "readX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "readY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:05.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "readZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": "[2,\"2026-11-01T10:00:09.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "readW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "refusedX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        },
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "refusedW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [
+          "[0,null]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        },
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "loadedShown",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "committedX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "committedY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "readFailed1",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardReading",
+      "event": "readFailed2",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "arrivedY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "arrivedW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "arrivedM",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "readX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "readY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:05.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "readZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": "[2,\"2026-11-01T10:00:09.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "readW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "refusedX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        },
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "refusedW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [
+          "[0,null]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        },
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "loadedShown",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "committedX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "committedY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "readFailed1",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "shownHeardFailed",
+      "event": "readFailed2",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "arrivedY",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "arrivedW",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[0,null]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "arrivedM",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "not an identity",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "readX",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "readY",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:05.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "readZ",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[2,\"2026-11-01T10:00:09.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "readW",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "refusedX",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "refusedW",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[0,null]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "loadedShown",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "committedX",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "committedY",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "readFailed1",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailed",
+      "event": "readFailed2",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "arrivedY",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "arrivedW",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "arrivedM",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "readX",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "readY",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:05.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "readZ",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": "[2,\"2026-11-01T10:00:09.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "readW",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "refusedX",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        },
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "refusedW",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [
+          "[0,null]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        },
+        {
+          "type": "read",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "loadedShown",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "committedX",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "committedY",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "readFailed1",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "firstReadFailedHeard",
+      "event": "readFailed2",
+      "next": {
+        "phase": "idle",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "remotePending",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "remotePending",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "remotePending",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "remotePending",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "remotePending",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "remotePending",
+      "event": "arrivedY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "remotePending",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "remotePending",
+      "event": "arrivedW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": {
+          "identity": "[0,null]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "remotePending",
+      "event": "arrivedM",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": {
+          "identity": "not an identity",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "remotePending",
+      "event": "readX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "remotePending",
+      "event": "readY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:05.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "remotePending",
+      "event": "readZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[2,\"2026-11-01T10:00:09.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "remotePending",
+      "event": "readW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "remotePending",
+      "event": "refusedX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        }
+      ]
+    },
+    {
+      "state": "remotePending",
+      "event": "refusedW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[0,null]"
+        ],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        }
+      ]
+    },
+    {
+      "state": "remotePending",
+      "event": "loadedShown",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "remotePending",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "remotePending",
+      "event": "committedX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "count-remote-change"
+        }
+      ]
+    },
+    {
+      "state": "remotePending",
+      "event": "committedY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "remotePending",
+      "event": "readFailed1",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "remotePending",
+      "event": "readFailed2",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "arrivedY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "countedSaid",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "countedSaid",
+      "event": "arrivedW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": {
+          "identity": "[0,null]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "countedSaid",
+      "event": "arrivedM",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": {
+          "identity": "not an identity",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "state": "countedSaid",
+      "event": "readX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "readY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": "[1,\"2026-11-01T10:00:05.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "countedSaid",
+      "event": "readZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": "[2,\"2026-11-01T10:00:09.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "clear-drafts"
+        }
+      ]
+    },
+    {
+      "state": "countedSaid",
+      "event": "readW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "refusedX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "refusedW",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[0,null]",
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "alert-refused"
+        }
+      ]
+    },
+    {
+      "state": "countedSaid",
+      "event": "loadedShown",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "committedX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "committedY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "readFailed1",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "countedSaid",
+      "event": "readFailed2",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "pending": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasing",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasing",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasing",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "say-outcome",
+          "message": "failed"
+        }
+      ]
+    },
+    {
+      "state": "erasing",
+      "event": "arrivedY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "arrivedW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[0,null]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "arrivedM",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "not an identity",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "readX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "readY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "readZ",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "readW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "refusedX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "refusedW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "loadedShown",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "committedX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "committedY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "readFailed1",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasing",
+      "event": "readFailed2",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingPending",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingPending",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingPending",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "say-outcome",
+          "message": "failed"
+        }
+      ]
+    },
+    {
+      "state": "erasingPending",
+      "event": "arrivedY",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "arrivedW",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[0,null]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "arrivedM",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "not an identity",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "readX",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "readY",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "readZ",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "readW",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "refusedX",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "refusedW",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "loadedShown",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "erasing",
+        "read": "failed",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "committedX",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "committedY",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "readFailed1",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingPending",
+      "event": "readFailed2",
+      "next": {
+        "phase": "erasing",
+        "read": "pending",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "read",
+          "id": 2
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingHeard",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 2,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": "[2,\"2026-11-01T10:00:09.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "read",
+          "id": 2
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingHeard",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "read",
+          "id": 2
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingHeard",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 2
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 2
+        },
+        {
+          "type": "say-outcome",
+          "message": "failed"
+        }
+      ]
+    },
+    {
+      "state": "erasingHeard",
+      "event": "arrivedY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "arrivedW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "arrivedM",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "readX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "readY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "readZ",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "readW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "refusedX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "refusedW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "loadedShown",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "committedX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "committedY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "readFailed1",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeard",
+      "event": "readFailed2",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 1,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": "[1,\"2026-11-01T10:00:05.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "read",
+          "id": 1
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 1
+          }
+        },
+        "reads": 1,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 1
+        },
+        {
+          "type": "say-outcome",
+          "message": "failed"
+        }
+      ]
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "arrivedY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "arrivedW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "arrivedM",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "readX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "readY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "readZ",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "readW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "refusedX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "refusedW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "loadedShown",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "committedX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "committedY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "readFailed1",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardSame",
+      "event": "readFailed2",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": null
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingRefused",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingRefused",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingRefused",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "reread-refused"
+        },
+        {
+          "type": "say-outcome",
+          "message": "failed"
+        }
+      ]
+    },
+    {
+      "state": "erasingRefused",
+      "event": "arrivedY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[1,\"2026-11-01T10:00:05.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "arrivedW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[0,null]",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "arrivedM",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "not an identity",
+          "reach": {
+            "kind": "reading",
+            "read": 0
+          }
+        },
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "readX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "readY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "readZ",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "readW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "refusedX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "refusedW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "loadedShown",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "committedX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "committedY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "readFailed1",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingRefused",
+      "event": "readFailed2",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": null,
+        "reads": 0,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[1,\"2026-11-01T10:00:00.000Z\"]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "ownStart",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "ownEndY",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:05.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 3
+          }
+        },
+        "reads": 3,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "read",
+          "id": 3
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "ownEndZ",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[2,\"2026-11-01T10:00:09.000Z\"]",
+        "shownBy": "remote",
+        "heard": null,
+        "reads": 3,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": "[2,\"2026-11-01T10:00:09.000Z\"]"
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "read",
+          "id": 3
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "ownEndX",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 3
+          }
+        },
+        "reads": 3,
+        "said": [
+          "[1,\"2026-11-01T10:00:00.000Z\"]"
+        ],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "forget"
+        },
+        {
+          "type": "clear-drafts"
+        },
+        {
+          "type": "read",
+          "id": 3
+        },
+        {
+          "type": "say-outcome",
+          "message": "done"
+        }
+      ]
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "ownFailed",
+      "next": {
+        "phase": "idle",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "reading",
+            "read": 3
+          }
+        },
+        "reads": 3,
+        "said": [],
+        "counted": [],
+        "pending": null
+      },
+      "effects": [
+        {
+          "type": "read",
+          "id": 3
+        },
+        {
+          "type": "say-outcome",
+          "message": "failed"
+        }
+      ]
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "arrivedY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "arrivedZ",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "arrivedW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "arrivedM",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "readX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "readY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "readZ",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "readW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "refusedX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "refusedW",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "loadedShown",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "loadedFailed",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "committedX",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "committedY",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "readFailed1",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    },
+    {
+      "state": "erasingHeardFailedRefused",
+      "event": "readFailed2",
+      "next": {
+        "phase": "erasing",
+        "read": "shown",
+        "shown": "[1,\"2026-11-01T10:00:00.000Z\"]",
+        "shownBy": "own",
+        "heard": {
+          "identity": "[2,\"2026-11-01T10:00:09.000Z\"]",
+          "reach": {
+            "kind": "failed"
+          }
+        },
+        "reads": 2,
+        "said": [],
+        "counted": [],
+        "pending": null,
+        "refused": "[0,null]"
+      },
+      "effects": []
+    }
+  ]
+}
