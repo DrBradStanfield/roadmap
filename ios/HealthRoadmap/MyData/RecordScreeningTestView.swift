@@ -28,13 +28,13 @@ struct RecordScreeningTestView: View {
                 steps(screening, entry)
             }
             // A quiet removal inside Edit, behind the standard confirmation (draft wording for Brad).
-            if let editing, let retract = tests.retract, let screening {
+            if let editing, let screening {
                 Section {
                     Button("Remove this test", role: .destructive) { confirmingRemove = true }
                         .disabled(entry?.busy == true)
                 }
                 .confirmationDialog("Remove this test?", isPresented: $confirmingRemove, titleVisibility: .visible) {
-                    Button("Remove", role: .destructive) { remove { await retract(screening, editing) } }
+                    Button("Remove", role: .destructive) { remove { await tests.retract(screening, editing) } }
                 }
             }
         }

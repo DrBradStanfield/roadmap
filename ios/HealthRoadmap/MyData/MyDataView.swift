@@ -38,22 +38,16 @@ struct MyDataView: View {
     /// RootView's action for a closed sheet (SheetClosed.swift): an erase from elsewhere that waited
     /// for it raises the questions (S65), and a backup offer its saves made due can show (US-57 AC8),
     /// never right after Sync, where a Disconnect may just have run.
-    @Environment(\.sheetClosed) private var sheetClosed
+    @Environment(\.sheetClosed) var sheetClosed
     /// Settings' close hands any unseen erase words to RootView before the record is looked at.
     @Environment(DataEraser.self) private var eraser
-    @State var entry: Entry?
+    /// The sheet or alert up, if any (MyDataView+Presented.swift).
+    @State var presented = Presented()
     /// The metric whose page is pushed.
     @State private var detail: MyData.Row?
-    @State var showSync = false
-    @State var showSettings = false
-    @State var addingLabs = false
-    /// "Add blood test", and the test picked in it (round 7).
-    @State var addingTest = false
-    @State private var pickedTest: PickedTest?
     /// The page as last built, and the screen it was built for (`currentPage`).
     @State private var page: HealthPage?
     @State private var pageBuiltFor: Int?
-    @State var refusal: String?
     @State private var saves = 0
     /// A picker's edit is landing: the pickers wait, so a quick change back is never lost.
     @State var picking = false
@@ -90,22 +84,23 @@ struct MyDataView: View {
             // Read from Health each time My health shows and on return to the app; nothing is kept (US-56 AC2).
             .task { await live?.refresh() }
             .onChange(of: scenePhase) { if scenePhase == .active { live?.wake() } }
-            .sheet(isPresented: $showSync, closeAsksOffer: false) { SyncView(sync: sync) }
+            .sheet(isPresented: showing(.sheet(.sync)), onDismiss: { gone(asksOffer: false) }) { SyncView(sync: sync) }
             // Here, not on the header's "+": a sheet declared in a section header took
             // its grey text, large font and icon-only labels (seen 2026-10-22).
-            .sheet(isPresented: $addingLabs, closeAsksOffer: true) { LabUploadSheet(engine: engine, store: store) }
-            .sheet(isPresented: $addingTest, onDismiss: {
-                let picked = pickedTest.flatMap { Self.entry(for: $0, now: store.screen, data: store.myData) }
-                pickedTest = nil
+            .sheet(isPresented: showing(.sheet(.labs)), onDismiss: { gone(asksOffer: true) }) { LabUploadSheet(engine: engine, store: store) }
+            .sheet(isPresented: showing(.addingTest), onDismiss: {
+                var picked: Entry?
+                if case .handingOff(let pick) = presented.up { picked = Self.entry(for: pick, now: store.screen, data: store.myData) }
+                send(.handedOff(picked))
                 // A pick opens its entry sheet, whose own close reports.
-                if let picked { entry = picked } else { sheetClosed(asksOffer: true) }
+                if picked == nil { sheetClosed(asksOffer: true) }
             }) {
-                if let data = store.myData { AddBloodTestSheet(engine: engine, data: data) { pickedTest = PickedTest(pick: $0, seen: store.screen) } }
+                if let data = store.myData { AddBloodTestSheet(engine: engine, data: data) { send(.picked(PickedTest(pick: $0, seen: store.screen))) } }
             }
             // Settings' own saves wait for it to close before the backup offer (US-57 AC8).
-            .sheet(isPresented: $showSettings, onDismiss: {
+            .sheet(isPresented: showing(.sheet(.settings)), onDismiss: {
                 eraser.settingsClosed()
-                sheetClosed(asksOffer: true)
+                gone(asksOffer: true)
             }) {
                 NavigationStack { MyDataView(engine: engine, store: store, sync: sync, layout: .settings) }
             }
@@ -133,11 +128,11 @@ struct MyDataView: View {
 
     private func editing(_ view: some View) -> some View {
         view
-            .sheet(item: $entry, closeAsksOffer: true) { entry in
+            .sheet(item: entryShown, onDismiss: { gone(asksOffer: true) }) { entry in
                 sheet(for: entry)
                     .presentationDetents([.medium, .large])
             }
-            .refusalAlert($refusal)
+            .refusalAlert(refusalShown)
             .sensoryFeedback(.success, trigger: saves)
     }
 
@@ -218,13 +213,12 @@ struct MyDataView: View {
         }
         // The tour sees this list: each due tip's anchor is brought into view and its tip
         // shows once the list is at rest (US-57 AC2). A sheet or alert up holds it.
-        .tourList(proxy: proxy, targets: Self.tourTargets(page), covered: sheetUp) { addingLabs = true }
+        .tourList(proxy: proxy, targets: Self.tourTargets(page), covered: presented.sheetUp) { send(.show(.sheet(.labs))) }
     }
 
-    /// One of this screen's sheets or its alert is up. Whether anything at all is presented the tour
-    /// reads from the window (`TourGuide.presenting`); this list only makes a closing sheet here a moment
-    /// to look again, as the window reports no change (review R2).
-    private var sheetUp: Bool { entry != nil || showSync || showSettings || addingLabs || addingTest || refusal != nil }
+    // `presented.sheetUp`: one of this screen's sheets or its alert is up. Whether anything at all is
+    // presented the tour reads from the window (`TourGuide.presenting`); this list only makes a closing
+    // sheet here a moment to look again, as the window reports no change (review R2).
 
     /// The scroll id of Weight & diabetes' first row, tour tip 1's anchor.
     static let firstRow = "tour.firstRow"
@@ -310,7 +304,7 @@ struct MyDataView: View {
             guard picked != shown else { return }
             picking = true
             Task {
-                if case .refused(let message, _) = saved(await store.apply(edit(picked))) { refusal = message }
+                if case .refused(let message, _) = saved(await store.apply(edit(picked))) { send(.refused(message)) }
                 picking = false
             }
         })
