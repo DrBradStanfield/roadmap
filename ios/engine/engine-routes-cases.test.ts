@@ -108,7 +108,7 @@ function fakeDrive() {
   const add = (name: string, parents: string[], mimeType: string, content = ''): DriveFile => {
     const id = `id${++minted}x`;
     ids.add(id);
-    const file = { id, name, parents, mimeType, version: 1, createdTime: `2026-12-0${minted}T00:00:00.000Z`, content, trashed: false };
+    const file = { id, name, parents, mimeType, version: 1, createdTime: `2026-12-${String(minted).padStart(2, '0')}T00:00:00.000Z`, content, trashed: false };
     files.set(id, file);
     return file;
   };
