@@ -17,9 +17,10 @@ export function supplementDoseSave(text: string, stored: number | null): DoseSav
   return { kind: 'send', dose: parseLocalisedNumber(text) ?? null };
 }
 
-/** The name a typed search adds: trimmed, then its first 100 characters (`customSupplementAdd`'s name). Pure. */
+/** The name a typed search adds: trimmed, cut to its first 100 characters, then trimmed again, as `customSupplementMatch`
+ *  reads it. Pure. */
 export function typedSupplementName(search: string): string {
-  return search.trim().slice(0, 100);
+  return search.trim().slice(0, 100).trim();
 }
 
 /** Whether Add shows for a typed name: not empty, and not a listed choice or a supplement taken now, ignoring case

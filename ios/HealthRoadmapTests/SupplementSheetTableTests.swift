@@ -11,10 +11,10 @@ import XCTest
 final class SupplementSheetTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// Rows of each section this replay was checked against; a table with more or fewer fails.
-    private let checkedCounts = ["doses": 20, "names": 12]
+    private let checkedCounts = ["doses": 20, "names": 13]
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "80cd8c6cf7ecccd50ee2f2b8cc91b0b0dd57b8aca97e666a81a60935e9784aa2"
+    static let tableSHA256 = "dcea70b2b31cb413377044ae7d97a774b28c5c711452ad593608139b29ffc58f"
 
     private enum Unknown: Error { case name(String) }
 

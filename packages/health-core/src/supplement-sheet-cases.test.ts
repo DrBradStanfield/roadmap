@@ -52,10 +52,11 @@ const NAMES: NameRow[] = [
   { name: 'a supplement taken now, in another case, is not added', search: 'TAURINE', choices: LIST, taken: ['Taurine'] },
   { name: 'a supplement not taken now can be added', search: 'Taurine', choices: LIST, taken: [] },
   { name: 'a name longer than 100 characters is cut to 100', search: 'a'.repeat(120), choices: LIST, taken: [] },
-  { name: 'a name cut at 100 keeps an inner space', search: `${'a'.repeat(99)} b`, choices: LIST, taken: [] },
   // The iPhone compares and counts by what a reader sees, JavaScript by code units.
   { name: 'difference 1 (sharp s): the web adds STRASSE beside a taken Strasse spelled with sharp s, the iPhone does not', search: 'STRASSE TONIC', choices: LIST, taken: ['Straße Tonic'], phone: { typed: 'STRASSE TONIC', canAdd: false } },
   { name: 'difference 2 (an accent typed as two characters): the web adds it beside the listed one, the iPhone does not', search: 'Caféine', choices: LIST, taken: [], phone: { typed: 'Caféine', canAdd: false } },
+  { name: 'difference 4 (a space at the cap): the web trims the name cut at 100, the iPhone keeps the space', search: `${'a'.repeat(99)} b`, choices: LIST, taken: [], phone: { typed: `${'a'.repeat(99)} `, canAdd: true } },
+  { name: 'difference 5 (a space at the cap, the name taken): the web finds it taken, the iPhone offers Add', search: `${'a'.repeat(99)} b`, choices: LIST, taken: ['a'.repeat(99)], phone: { typed: `${'a'.repeat(99)} `, canAdd: true } },
   { name: 'difference 3 (emoji at the cap): the web keeps 100 code units, the iPhone 100 characters', search: `${'a'.repeat(98)}\u{1F44D}\u{1F44D}`, choices: LIST, taken: [], phone: { typed: `${'a'.repeat(98)}\u{1F44D}\u{1F44D}`, canAdd: true } },
 ];
 
