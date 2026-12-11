@@ -1,0 +1,873 @@
+{
+  "reference": "packages/health-core/src/record-medicine-sheet.ts medicineSheet: the iPhone's medicine sheet (ios/HealthRoadmap/MyData/MedicationsSection.swift MedicineSheet choice, layout(status:row:choice:), answer) for each class row of recordMedicineRows([]). `written`: recordMedicineWrite takes the answer.",
+  "cases": [
+    {
+      "name": "statin: not taking saves the status alone, words under the status",
+      "key": "statin",
+      "held": {
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": null,
+      "needsDose": false,
+      "answer": {
+        "key": "statin",
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "statin: not tolerated saves the status alone",
+      "key": "statin",
+      "held": {
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": null,
+      "needsDose": false,
+      "answer": {
+        "key": "statin",
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "ezetimibe: not taking saves the status alone, words under the status",
+      "key": "ezetimibe",
+      "held": {
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": "ezetimibe",
+      "needsDose": true,
+      "answer": {
+        "key": "ezetimibe",
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "ezetimibe: not tolerated saves the status alone",
+      "key": "ezetimibe",
+      "held": {
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": "ezetimibe",
+      "needsDose": true,
+      "answer": {
+        "key": "ezetimibe",
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "pcsk9i: not taking saves the status alone, words under the status",
+      "key": "pcsk9i",
+      "held": {
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": "yes",
+      "needsDose": false,
+      "answer": {
+        "key": "pcsk9i",
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "pcsk9i: not tolerated saves the status alone",
+      "key": "pcsk9i",
+      "held": {
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": "yes",
+      "needsDose": false,
+      "answer": {
+        "key": "pcsk9i",
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "bempedoic_acid: not taking saves the status alone, words under the status",
+      "key": "bempedoic_acid",
+      "held": {
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": null,
+      "needsDose": false,
+      "answer": {
+        "key": "bempedoic_acid",
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "bempedoic_acid: not tolerated saves the status alone",
+      "key": "bempedoic_acid",
+      "held": {
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": null,
+      "needsDose": false,
+      "answer": {
+        "key": "bempedoic_acid",
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "glp1: not taking saves the status alone, words under the status",
+      "key": "glp1",
+      "held": {
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": null,
+      "needsDose": false,
+      "answer": {
+        "key": "glp1",
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "glp1: not tolerated saves the status alone",
+      "key": "glp1",
+      "held": {
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": null,
+      "needsDose": false,
+      "answer": {
+        "key": "glp1",
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "sglt2i: not taking saves the status alone, words under the status",
+      "key": "sglt2i",
+      "held": {
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": null,
+      "needsDose": false,
+      "answer": {
+        "key": "sglt2i",
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "sglt2i: not tolerated saves the status alone",
+      "key": "sglt2i",
+      "held": {
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": null,
+      "needsDose": false,
+      "answer": {
+        "key": "sglt2i",
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "statin: taking, no medicine picked: the picker, words under it, no Save",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": true,
+        "dose": false,
+        "words": "medicine"
+      },
+      "choice": null,
+      "needsDose": false,
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "statin: taking rosuvastatin, no dose choice: the dose section, no Save",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": null
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "rosuvastatin",
+      "needsDose": true,
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "statin: rosuvastatin 5 mg listed",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "listed",
+          "mg": 5
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "rosuvastatin",
+      "needsDose": true,
+      "answer": {
+        "key": "statin",
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": 5
+      },
+      "written": true
+    },
+    {
+      "name": "statin: rosuvastatin, Not sure saves no dose",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "rosuvastatin",
+      "needsDose": true,
+      "answer": {
+        "key": "statin",
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "statin: a typed 7.5 mg",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "atorvastatin",
+        "dose": {
+          "kind": "typed",
+          "text": "7.5"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "atorvastatin",
+      "needsDose": true,
+      "answer": {
+        "key": "statin",
+        "status": "taking",
+        "drug": "atorvastatin",
+        "dose": 7.5
+      },
+      "written": true
+    },
+    {
+      "name": "statin: a typed comma decimal 2,5 reads 2.5",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "pitavastatin",
+        "dose": {
+          "kind": "typed",
+          "text": "2,5"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "pitavastatin",
+      "needsDose": true,
+      "answer": {
+        "key": "statin",
+        "status": "taking",
+        "drug": "pitavastatin",
+        "dose": 2.5
+      },
+      "written": true
+    },
+    {
+      "name": "statin: a typed Arabic-Indic 10 reads 10",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "simvastatin",
+        "dose": {
+          "kind": "typed",
+          "text": "١٠"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "simvastatin",
+      "needsDose": true,
+      "answer": {
+        "key": "statin",
+        "status": "taking",
+        "drug": "simvastatin",
+        "dose": 10
+      },
+      "written": true
+    },
+    {
+      "name": "statin: an empty typed dose: no Save",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "typed",
+          "text": ""
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "rosuvastatin",
+      "needsDose": true,
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "statin: a typed 0: no Save",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "typed",
+          "text": "0"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "rosuvastatin",
+      "needsDose": true,
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "statin: a typed negative: no Save",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "typed",
+          "text": "-5"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "rosuvastatin",
+      "needsDose": true,
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "statin: a typed 1,000 (thousands or decimal): no Save",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "typed",
+          "text": "1,000"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "rosuvastatin",
+      "needsDose": true,
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "statin: a typed word: no Save",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "typed",
+          "text": "ten"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "rosuvastatin",
+      "needsDose": true,
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "statin: a typed dose above 10000 mg is built, and the write refuses it",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": {
+          "kind": "typed",
+          "text": "20000"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "rosuvastatin",
+      "needsDose": true,
+      "answer": {
+        "key": "statin",
+        "status": "taking",
+        "drug": "rosuvastatin",
+        "dose": 20000
+      },
+      "written": false
+    },
+    {
+      "name": "statin: a medicine not in the list: no Save",
+      "key": "statin",
+      "held": {
+        "status": "taking",
+        "drug": "cerivastatin",
+        "dose": {
+          "kind": "listed",
+          "mg": 5
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": false,
+        "words": "medicine"
+      },
+      "choice": null,
+      "needsDose": false,
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "ezetimibe: taking, the one medicine, no picker; the dose section",
+      "key": "ezetimibe",
+      "held": {
+        "status": "taking",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "ezetimibe",
+      "needsDose": true,
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "ezetimibe: 10 mg listed",
+      "key": "ezetimibe",
+      "held": {
+        "status": "taking",
+        "drug": null,
+        "dose": {
+          "kind": "listed",
+          "mg": 10
+        }
+      },
+      "layout": {
+        "medicine": false,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "ezetimibe",
+      "needsDose": true,
+      "answer": {
+        "key": "ezetimibe",
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": 10
+      },
+      "written": true
+    },
+    {
+      "name": "ezetimibe: Not sure",
+      "key": "ezetimibe",
+      "held": {
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "layout": {
+        "medicine": false,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "ezetimibe",
+      "needsDose": true,
+      "answer": {
+        "key": "ezetimibe",
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "pcsk9i: taking needs no dose: no dose section, Save at once, words under the status",
+      "key": "pcsk9i",
+      "held": {
+        "status": "taking",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": "yes",
+      "needsDose": false,
+      "answer": {
+        "key": "pcsk9i",
+        "status": "taking",
+        "drug": "yes",
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "bempedoic acid: taking, no medicine: the picker",
+      "key": "bempedoic_acid",
+      "held": {
+        "status": "taking",
+        "drug": null,
+        "dose": null
+      },
+      "layout": {
+        "medicine": true,
+        "dose": false,
+        "words": "medicine"
+      },
+      "choice": null,
+      "needsDose": false,
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "bempedoic acid with ezetimibe, 180 mg listed",
+      "key": "bempedoic_acid",
+      "held": {
+        "status": "taking",
+        "drug": "bempedoic_acid_ezetimibe",
+        "dose": {
+          "kind": "listed",
+          "mg": 180
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "bempedoic_acid_ezetimibe",
+      "needsDose": true,
+      "answer": {
+        "key": "bempedoic_acid",
+        "status": "taking",
+        "drug": "bempedoic_acid_ezetimibe",
+        "dose": 180
+      },
+      "written": true
+    },
+    {
+      "name": "bempedoic acid, no dose choice: no Save",
+      "key": "bempedoic_acid",
+      "held": {
+        "status": "taking",
+        "drug": "bempedoic_acid",
+        "dose": null
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "bempedoic_acid",
+      "needsDose": true,
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "GLP-1: semaglutide injection 0.25 mg listed",
+      "key": "glp1",
+      "held": {
+        "status": "taking",
+        "drug": "semaglutide_injection",
+        "dose": {
+          "kind": "listed",
+          "mg": 0.25
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "semaglutide_injection",
+      "needsDose": true,
+      "answer": {
+        "key": "glp1",
+        "status": "taking",
+        "drug": "semaglutide_injection",
+        "dose": 0.25
+      },
+      "written": true
+    },
+    {
+      "name": "GLP-1: Other, which lists no strengths, still asks a dose (typed dose class)",
+      "key": "glp1",
+      "held": {
+        "status": "taking",
+        "drug": "other",
+        "dose": null
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "other",
+      "needsDose": true,
+      "answer": null,
+      "written": false
+    },
+    {
+      "name": "GLP-1: Other, Not sure",
+      "key": "glp1",
+      "held": {
+        "status": "taking",
+        "drug": "other",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "other",
+      "needsDose": true,
+      "answer": {
+        "key": "glp1",
+        "status": "taking",
+        "drug": "other",
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "GLP-1: Other, a typed 2 mg",
+      "key": "glp1",
+      "held": {
+        "status": "taking",
+        "drug": "other",
+        "dose": {
+          "kind": "typed",
+          "text": "2"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "other",
+      "needsDose": true,
+      "answer": {
+        "key": "glp1",
+        "status": "taking",
+        "drug": "other",
+        "dose": 2
+      },
+      "written": true
+    },
+    {
+      "name": "SGLT2 inhibitor: empagliflozin 25 mg listed",
+      "key": "sglt2i",
+      "held": {
+        "status": "taking",
+        "drug": "empagliflozin",
+        "dose": {
+          "kind": "listed",
+          "mg": 25
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": true,
+        "words": "dose"
+      },
+      "choice": "empagliflozin",
+      "needsDose": true,
+      "answer": {
+        "key": "sglt2i",
+        "status": "taking",
+        "drug": "empagliflozin",
+        "dose": 25
+      },
+      "written": true
+    }
+  ]
+}
