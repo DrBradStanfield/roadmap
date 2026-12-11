@@ -15,6 +15,8 @@ vi.mock('../lib/product-events.server', async (importOriginal) => ({
 }));
 
 import { action } from './api.events';
+import { authenticate } from '../shopify.server';
+import { recordProductEvent } from '../lib/product-events.server';
 import { SMALL_BODY_CAP } from '../lib/capped-body.server';
 import { streamingPost } from '../lib/capped-body.test-helpers';
 import { ipKeyedLimitCases } from '../lib/ip-key.test-helpers';
@@ -44,6 +46,18 @@ describe('api.events', () => {
     }
     expect((await emit(shopper)).status).toBe(429);
     expect((await emit('198.51.100.41')).status).toBe(200);
+  });
+});
+
+// The app-proxy signature is the route's only gate; the mock above passes it, so
+// this case refuses once and holds that the route still asks (US-09, product events).
+describe('US-09: an unsigned events request stops at the app-proxy check', () => {
+  it('rethrows the refusal and records nothing', async () => {
+    const refusal = new Response('Bad Request', { status: 400 });
+    vi.mocked(authenticate.public.appProxy).mockRejectedValueOnce(refusal);
+    vi.mocked(recordProductEvent).mockClear();
+    await expect(emit('198.51.100.42')).rejects.toBe(refusal);
+    expect(recordProductEvent).not.toHaveBeenCalled();
   });
 });
 

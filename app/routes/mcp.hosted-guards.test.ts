@@ -261,6 +261,38 @@ describe('a malformed request body is a 400, not a crash (US-32 AC17)', () => {
   });
 });
 
+// CLAUDE.md: health values never enter logs. A tool call that fails in us is
+// rethrown and counted, never logged; this holds that no console line carries
+// the value the call was sent.
+describe('a failing tool call logs no health value (US-32)', () => {
+  it('the record read throws; no console line carries the value sent', async () => {
+    seedEmpty();
+    const access = await connect();
+    // The arguments serialised whole (as api.chat-privacy.test.ts does), so a
+    // value inside an object argument is read, not printed as [object Object];
+    // String() as well, since JSON.stringify drops an Error's message.
+    const lines: string[] = [];
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => { lines.push(`${JSON.stringify(args)} ${args.map(String).join(' ')}`); }));
+    class Broken extends MemoryAdapter {
+      override async read(): Promise<never> { throw new Error('synthetic read failure'); }
+    }
+    let res: Response | undefined;
+    try {
+      res = await mcpEndpoint(new Request(`${ISSUER}/mcp`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${access}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'add_measurement', arguments: { metricType: 'ldl', value: 4.37, recordedAt: '2026-09-01' } } }),
+      }), NOW, { makeAdapter: () => new Broken(cloud), clock: () => Date.parse(NOW) });
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    expect(lines.filter((line) => line.includes('4.37'))).toEqual([]);
+    // The call reached the failure path: a JSON-RPC internal error, not a result.
+    expect(((await res!.json()) as { error?: { code?: number } }).error?.code).toBe(-32603);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // US-36 AC9 — two-phase for the permanent tools, replayed by a scripted assistant
 // ---------------------------------------------------------------------------
