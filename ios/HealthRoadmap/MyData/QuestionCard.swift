@@ -20,6 +20,8 @@ struct QuestionCard: Identifiable, Equatable, Sendable {
     /// or the card itself (two shortened from them, with the same numbers), each label a My health measure name
     /// (Brad 2026-12-11; held by scripts/question-card-numbers.test.ts). Empty: none.
     var numbers: [NumbersGroup] = []
+    /// The callout's closing note, drawn small and last; nil: none.
+    var numbersNote: String? = nil
     /// A few short sections, each a small heading over bullets or numbered steps.
     let sections: [Section]
     let sources: [Source]
@@ -69,9 +71,9 @@ extension QuestionCard {
             ]),
             NumbersGroup(lines: [
                 "Weight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition.",
-                "A range is not a diagnosis. Your doctor confirms one.",
             ]),
         ],
+        numbersNote: "A range is not a diagnosis. Your doctor confirms one.",
         sections: [
             bullets("Food", [
                 "Protein: about 1.2 g per kg of ideal body weight a day, to support muscle.",
@@ -160,8 +162,10 @@ extension QuestionCard {
         title: "How do I lower my ApoB?",
         lead: "ApoB counts the particles that carry cholesterol into the artery wall, where they start plaque.",
         numbers: [
-            NumbersGroup(lines: [
+            NumbersGroup(label: "ApoB", lines: [
                 "Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L).",
+            ]),
+            NumbersGroup(label: "LDL cholesterol", lines: [
                 "Guideline LDL goals run from below 100 to below 55 mg/dL, by heart risk. Dr Brad aims for below 55 mg/dL (1.4 mmol/L).",
             ]),
         ],

@@ -56,16 +56,17 @@ const CALLOUTS: Record<string, Group[]> = {
     {
       lines: [
         ['Weight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition.', `${LIBRARY}everyday.ts`],
-        ['A range is not a diagnosis. Your doctor confirms one.', `${LIBRARY}everyday.ts`],
       ],
     },
   ],
   apob: [
     {
-      lines: [
-        ['Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L).', CARD],
-        ['Guideline LDL goals run from below 100 to below 55 mg/dL, by heart risk. Dr Brad aims for below 55 mg/dL (1.4 mmol/L).', DERIVED],
-      ],
+      label: { text: 'ApoB', source: 'packages/health-core/src/mappings.ts', snippet: "apob: 'ApoB'," },
+      lines: [['Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L).', CARD]],
+    },
+    {
+      label: { text: 'LDL cholesterol', source: 'packages/health-core/src/mappings.ts', snippet: "ldl: 'LDL cholesterol'," },
+      lines: [['Guideline LDL goals run from below 100 to below 55 mg/dL, by heart risk. Dr Brad aims for below 55 mg/dL (1.4 mmol/L).', DERIVED]],
     },
   ],
   'blood-pressure': [
@@ -76,6 +77,11 @@ const CALLOUTS: Record<string, Group[]> = {
       ],
     },
   ],
+};
+
+/** Each card's closing note (`numbersNote`), small and last in the box. */
+const NOTES: Record<string, [line: string, source: string]> = {
+  'weight-sugar': ['A range is not a diagnosis. Your doctor confirms one.', `${LIBRARY}everyday.ts`],
 };
 
 type SwiftGroup = { label: string | null; lines: string[] };
@@ -91,6 +97,12 @@ function swiftCallouts(): Record<string, SwiftGroup[]> {
   return out;
 }
 
+/** Each card's `numbersNote:`, from the Swift source. */
+function swiftNotes(): Record<string, string> {
+  const swift = readFileSync(join(ROOT, 'ios/HealthRoadmap/MyData/QuestionCard.swift'), 'utf8');
+  return Object.fromEntries([...swift.matchAll(/id: "([^"]+)",(?:(?!id: ")[\s\S])*?\n {8}numbersNote: "((?:[^"\\]|\\.)*)",/g)].map(([, id, note]) => [id, note.replace(/\\(.)/g, '$1')]));
+}
+
 /** A TypeScript source's text with its escaped quotes undone, as a reader sees the strings. */
 const sourceText = (path: string) => readFileSync(join(ROOT, path), 'utf8').replace(/\\'/g, "'");
 
@@ -104,6 +116,11 @@ describe('question guides: the numbers callouts copy approved lines (Brad 2026-1
     for (const groups of Object.values(CALLOUTS)) {
       for (const [line, source] of groups.flatMap((g) => g.lines)) if (source !== CARD && source !== DERIVED) expect(sourceText(source), `${line} not in ${source}`).toContain(line);
     }
+  });
+
+  it('every closing note is in the table, word for word in its source page', () => {
+    expect(swiftNotes()).toEqual(Object.fromEntries(Object.entries(NOTES).map(([id, [line]]) => [id, line])));
+    for (const [line, source] of Object.values(NOTES)) expect(sourceText(source), `${line} not in ${source}`).toContain(line);
   });
 
   it('every derived line carries only numbers its sources hold', () => {

@@ -26,7 +26,7 @@ struct QuestionCardSheet: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if !card.numbers.isEmpty { NumbersCallout(groups: card.numbers) }
+                if !card.numbers.isEmpty { NumbersCallout(groups: card.numbers, note: card.numbersNote) }
                 ForEach(card.sections, id: \.heading) { section in
                     VStack(alignment: .leading, spacing: 12) {
                         Text(section.heading)
@@ -60,9 +60,10 @@ struct QuestionCardSheet: View {
 
 /// "What numbers to look at": a quiet reference box under the lead, in the diagrams' neutral fill (no status colour,
 /// no icon). Its title matches the section headings; a group's label (BMI, HbA1c) is a small grey caption read before
-/// its lines; the lines are plain rows, numbers unstyled. Static lines, the same for every reader: it reads no record.
+/// its lines; the lines are plain rows, numbers unstyled; a card's note closes the box, small and grey. Static lines, the same for every reader: it reads no record.
 private struct NumbersCallout: View {
     let groups: [QuestionCard.NumbersGroup]
+    let note: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -84,6 +85,12 @@ private struct NumbersCallout: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+            }
+            if let note {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(18)

@@ -22,7 +22,7 @@ final class QuestionCardTests: XCTestCase {
             XCTAssertTrue((3...5).contains(card.sections.count), "\(card.id): \(card.sections.count) sections")
             XCTAssertFalse(card.sources.isEmpty, card.id)
             XCTAssertTrue(card.sources.allSatisfy { $0.link != nil }, card.id)
-            let text = [card.lead] + card.numbers.flatMap(\.lines) + card.sections.flatMap(\.blocks).flatMap(Self.lines)
+            let text = [card.lead] + card.numbers.flatMap(\.lines) + [card.numbersNote].compactMap { $0 } + card.sections.flatMap(\.blocks).flatMap(Self.lines)
             for line in text {
                 let lower = line.lowercased()
                 for banned in ["metformin", "the plan", "your result", "your hba1c", "you should", "eat less", "move more", "\u{2014}"] {
@@ -62,16 +62,19 @@ final class QuestionCardTests: XCTestCase {
         XCTAssertEqual(QuestionCard.all.filter { !$0.numbers.isEmpty }.map(\.id), ["weight-sugar", "apob", "blood-pressure"])
         for card in QuestionCard.all {
             let below = Set(card.sections.flatMap(\.blocks).flatMap(Self.lines))
-            XCTAssertTrue(below.isDisjoint(with: card.numbers.flatMap(\.lines)), "\(card.id): a callout line also sits in a section")
+            XCTAssertTrue(below.isDisjoint(with: card.numbers.flatMap(\.lines) + [card.numbersNote].compactMap { $0 }), "\(card.id): a callout line also sits in a section")
             XCTAssertFalse(card.numbers.contains { $0.lines.isEmpty }, "\(card.id): an empty group")
         }
         // The weight card's ranges sit under the My health measure names; the licence and diagnosis lines follow
         // ungrouped. ApoB and blood pressure are one ungrouped run each.
         XCTAssertEqual(QuestionCard.weightAndSugar.numbers.map(\.label), ["BMI", "HbA1c", nil])
-        XCTAssertEqual(QuestionCard.weightAndSugar.numbers.map(\.lines.count), [3, 3, 2])
-        XCTAssertEqual(QuestionCard.apoB.numbers.map(\.label), [nil])
-        XCTAssertEqual(QuestionCard.apoB.numbers.first?.lines.count, 2, "the ApoB line, then the LDL line under it")
+        XCTAssertEqual(QuestionCard.weightAndSugar.numbers.map(\.lines.count), [3, 3, 1])
+        XCTAssertEqual(QuestionCard.apoB.numbers.map(\.label), ["ApoB", "LDL cholesterol"])
+        XCTAssertEqual(QuestionCard.apoB.numbers.map(\.lines.count), [1, 1])
         XCTAssertEqual(QuestionCard.bloodPressure.numbers.map(\.label), [nil])
+        // Only the weight card closes its box with a note, drawn last.
+        XCTAssertEqual(QuestionCard.all.compactMap(\.numbersNote), ["A range is not a diagnosis. Your doctor confirms one."])
+        XCTAssertNotNil(QuestionCard.weightAndSugar.numbersNote)
     }
 
     /// Each topic's grouped card on My health (MyDataView reads `byTopic`): Blood pressure lists its card (Brad
