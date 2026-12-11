@@ -35,11 +35,11 @@ function oldSchedule(file: RoadmapFile, now: Date): ReminderScheduleItem[] {
 const NOW = '2026-10-15T08:00:00.000';
 const at = new Date(NOW);
 
-function person(sex: 'male' | 'female' | undefined, birthYear: number, screenings: Record<string, unknown>, psa?: number): RoadmapFile {
+function person(sex: 'male' | 'female' | undefined, birthYear: number, screenings: Record<string, unknown>, psa?: number, birthMonth = 1): RoadmapFile {
   const file = newRecord(NOW, 'phone', 'en-NZ', 'UTC');
   return {
     ...file,
-    profile: { ...file.profile, sex, birthYear, birthMonth: 1, heightCm: 170 },
+    profile: { ...file.profile, sex, birthYear, birthMonth, heightCm: 170 },
     screenings: { ...file.screenings, ...screenings } as RoadmapFile['screenings'],
     measurements: psa === undefined ? [] : [{ id: 'psa', metricType: 'psa', value: psa, recordedAt: '2026-04-10T00:00:00.000Z', createdAt: '2026-04-10T00:00:00.000Z', status: 'active' } as RoadmapFile['measurements'][number]],
   };
@@ -62,13 +62,23 @@ const RECORDS: Array<[string, RoadmapFile]> = [
   ...recordGrid(),
   ...([1986, 1971, 1966, 1958, 1954, 1940] as const).flatMap((year) => (['male', 'female', undefined] as const).flatMap((sex) =>
     SCREENINGS.flatMap((s, i) => [undefined, 1.2, 6].map((psa): [string, RoadmapFile] => [`${sex} ${year} #${i} psa ${psa}`, person(sex, year, s, psa)])))),
+  // The authorities' boundary ages (45, 50, 65, 69/70, 75, 80) and a year either side, each born the month before
+  // `now`'s (birthday passed), its month (birthday this month, counted as reached) and the month after (not yet).
+  ...[44, 45, 46, 49, 50, 51, 64, 65, 66, 69, 70, 71, 74, 75, 76, 79, 80, 81].flatMap((age) => [9, 10, 11].flatMap((month) =>
+    (['male', 'female', undefined] as const).flatMap((sex) => SCREENINGS.map((s, i): [string, RoadmapFile] =>
+      [`${sex} ${age} in ${month}/${2026 - age} #${i}`, person(sex, 2026 - age, s, undefined, month)])))),
 ];
 
 describe('the reminders door is unchanged by the health-core gate (US-77 AC18)', () => {
-  it('covers routine, follow-up and left-out screening reminders', () => {
-    const kept = (schedule: typeof oldSchedule) => RECORDS.flatMap(([, f]) => schedule(f, at).map((i) => i.category));
-    expect(new Set(kept(oldSchedule)).size).toBeGreaterThan(5);
-    expect(RECORDS.some(([, f]) => recordReminderSchedule(f, at).length > 0)).toBe(true);
+  it('the records hold an open follow-up kept, a routine screening reminder kept and one left out', () => {
+    const screening = (items: Array<{ category: string }>) => items.map((i) => i.category).filter((c) => c.startsWith('screening_'));
+    const followupKept = RECORDS.some(([, f]) => {
+      const open = Object.keys(followupKinds(f, at));
+      return open.length > 0 && screening(recordReminderSchedule(f, at)).some((c) => open.includes(c));
+    });
+    const routineKept = RECORDS.some(([, f]) => screening(recordReminderSchedule(f, at)).some((c) => !(c in followupKinds(f, at))));
+    const leftOut = RECORDS.some(([, f]) => screening(computeReminderSchedule(f, at)).some((c) => !screening(recordReminderSchedule(f, at)).includes(c)));
+    expect({ followupKept, routineKept, leftOut }).toEqual({ followupKept: true, routineKept: true, leftOut: true });
   });
 
   it.each(RECORDS)('%s', (_name, file) => {
@@ -76,6 +86,7 @@ describe('the reminders door is unchanged by the health-core gate (US-77 AC18)',
     for (const seen of seens) {
       expect(phoneReminders(file, at, undefined, seen)).toEqual(phoneReminders(file, at, undefined, seen, oldSchedule));
     }
+    expect(recordReminderSchedule(file, at)).toEqual(oldSchedule(file, at));
     expect(recordReminderSchedule(file, at, computeRecordPlan(file, at))).toEqual(oldSchedule(file, at));
   });
 });
