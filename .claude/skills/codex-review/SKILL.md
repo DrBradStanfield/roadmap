@@ -67,7 +67,7 @@ as its `adversary`, never one after the other.
    scoped to the fix diff (`docs/review-format.md` round cap). A disputed
    blocking finding stays blocking until withdrawn, fixed, decided by Brad, or
    ruled "noted, not realistic" (never for clinical, FHIR/merge or auth).
-   Unresolved after the re-check goes to Brad, both positions.
+   Unresolved after the re-check goes to `helper`, then Brad, both positions.
 4. Report the model and the subject with the verdict.
 
 Contract both models share: [docs/review-format.md](../../../docs/review-format.md).

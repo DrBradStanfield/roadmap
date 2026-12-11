@@ -4,13 +4,8 @@
 // per-category preferences and the annual floor; the record profile keeps it
 // (US-77, Brad 2026-12-10, "restore all"). This file adds only the
 // phone's notification days, so Swift schedules and never decides.
-import { computeReminderSchedule, followupKinds, type FollowupKind, type ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
-import { birthInBounds } from '../../packages/health-core/src/calc-basic';
-import { fileScreeningRows } from '../../packages/health-core/src/file-inputs';
-import { RECORD_SCREENING_ROWS, recordScreeningApplies } from '../../packages/health-core/src/record-screening';
-import { computeRecordPlan } from '../../packages/health-core/src/record-plan';
-import { screeningsToInputs } from '../../packages/health-core/src/screening-inputs';
-import { screeningAge } from '../../packages/health-core/src/screening-rules';
+import { followupKinds, type FollowupKind, type ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
+import { recordReminderSchedule } from '../../packages/health-core/src/record-reminders';
 import { GROUP_COOLDOWNS, formatReminderDate } from '../../packages/health-core/src/reminders';
 import { localDay } from '../../packages/health-core/src/merge';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -66,27 +61,6 @@ export interface PhoneReminders {
 type Followups = Partial<Record<ReminderScheduleItem['category'], { kind: FollowupKind; name: string }>>;
 
 /**
- * The iPhone's schedule (US-77, Brad 2026-12-10): health-core's, but a screening reminder is kept only when it is a
- * follow-up (followupKinds), or the record plan shows a card for that screening (its routine, follow-up or raised-PSA
- * card: the record plan's own cards for the same file and moment), or the screening is inside the record's ages by its
- * named authority (record-screening.ts). Every other reminder is untouched.
- */
-export function recordSchedule(file: RoadmapFile, now: Date): ReminderScheduleItem[] {
-  const followups = followupKinds(file, now);
-  const cards = (computeRecordPlan(file, now)?.suggestions ?? []).map((s) => s.id);
-  const age = screeningAge(birthInBounds(file.profile), now);
-  const sex = file.profile.sex ?? undefined;
-  const answers = screeningsToInputs(fileScreeningRows(file.screenings), now);
-  return computeReminderSchedule(file, now, (item) => {
-    if (!item.category.startsWith('screening_') || followups[item.category]) return true;
-    const id = item.category.slice('screening_'.length);
-    if (cards.some((c) => c === `screening-${id}` || c.startsWith(`screening-${id}-`))) return true;
-    const row = RECORD_SCREENING_ROWS.find((r) => r.id === id);
-    return !!row && age !== undefined && recordScreeningApplies(row, age, sex, answers);
-  });
-}
-
-/**
  * The phone's reminders for a record at `now`. Each item notifies on its due
  * day, then again every cooldown of its group (the email cron's GROUP_COOLDOWNS:
  * screenings 90 days, blood tests 180, reviews 365) for as long as it stays due.
@@ -101,7 +75,7 @@ export function phoneReminders(
   now: Date,
   limit = PHONE_REMINDER_LIMIT,
   seenBefore?: Record<string, string>,
-  schedule: (file: RoadmapFile, now: Date) => ReminderScheduleItem[] = recordSchedule,
+  schedule: (file: RoadmapFile, now: Date) => ReminderScheduleItem[] = recordReminderSchedule,
   followupsOf: (file: RoadmapFile, now: Date) => Followups = followupKinds,
 ): PhoneReminders {
   const today = localDay(now);

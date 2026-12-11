@@ -685,7 +685,7 @@ describe('US-04 AC1, US-34 AC7: a unit switch from another device never changes 
     expect((q(view, '#birthYear') as HTMLInputElement).value).toBe('1980');
   });
 
-  // The units machine (hooks/units-machine.ts; survey H1, H2, H9, 2026-11-10). A unit
+  // The units machine (packages/health-core/src/units-machine.ts; survey H1, H2, H9, 2026-11-10). A unit
   // control's press commits from the units the person saw at the press, never from a
   // held system the press released first (H1); this tab's switch is unsaved, and holds
   // another writer's change, until its save lands (H2); a field that unmounts while it

@@ -39,6 +39,7 @@ vi.mock('../lib/product-events.server', async (importOriginal) => ({
 }));
 
 import { action } from './api.measurements';
+import { authenticate } from '../shopify.server';
 import { SMALL_BODY_CAP } from '../lib/capped-body.server';
 import { streamingPost } from '../lib/capped-body.test-helpers';
 import { ipKeyedLimitCases } from '../lib/ip-key.test-helpers';
@@ -163,6 +164,21 @@ describe('input hardening', () => {
     await action({ request: capture({ email, schedule: SCHEDULE }) } as never);
 
     expect(subscribeToKlaviyo).toHaveBeenCalledWith({ email });
+  });
+});
+
+// US-23: the app-proxy signature is the capture's only gate; the mock above
+// passes it, so this case refuses once and holds that the route still asks.
+describe('an unsigned capture stops at the app-proxy check', () => {
+  it('rethrows the refusal: no Klaviyo subscribe, no enrolment, no email', async () => {
+    const refusal = new Response('Bad Request', { status: 400 });
+    vi.mocked(authenticate.public.appProxy).mockRejectedValueOnce(refusal);
+
+    await expect(action({ request: capture({ email: freshEmail(), schedule: SCHEDULE }) } as never)).rejects.toBe(refusal);
+
+    expect(subscribeToKlaviyo).not.toHaveBeenCalled();
+    expect(enrolByEmail).not.toHaveBeenCalled();
+    expect(sendPlanReadyEmail).not.toHaveBeenCalled();
   });
 });
 

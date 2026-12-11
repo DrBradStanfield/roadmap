@@ -42,7 +42,7 @@ const drugs = (names: ReadonlyArray<{ value: string; label: string }>, table: Re
   names.filter((n) => !['none', 'no', 'not_tolerated'].includes(n.value)).map((n) => ({ value: n.value, label: n.label, doses: table[n.value]?.doses ?? [] }));
 
 /** The classes, in topic order. Labels are the class names Brad gave (2026-12-09). */
-export const MEDICINE_CLASSES: readonly Spec[] = [
+const MEDICINE_CLASSES: readonly Spec[] = [
   { key: 'statin', topic: 'cholesterol', label: T.statinLabel, choices: drugs(STATIN_NAMES, STATIN_DRUGS), typedDose: true,
     values: { notTaking: 'none', notTolerated: 'not_tolerated' } },
   // Taking ezetimibe is stored as the drug's name, as the full form writes it (record-medication-form.ts); an
