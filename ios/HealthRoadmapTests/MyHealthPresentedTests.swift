@@ -57,6 +57,8 @@ final class MyHealthPresentedTests: XCTestCase {
         "none+held:Held x show.labs": "labs+held:Held", "none+held:Held x show.entry": "entry.height+held:Held",
         "none+held:Held x show.addingTest": "addingTest+held:Held", "none+held:Held x refused": "refusal:New",
         "none+held:Held x gone": "refusal:Held",
+        // Add blood test's close, with no pick on its way, shows the held one too.
+        "none+held:Held x handedOff.nil": "refusal:Held", "none+held:Held x handedOff.entry": "refusal:Held",
         // A sheet up: a refusal is held (a later one replaces it); its own close clears it, keeping the held refusal.
         "sync x refused": "sync+held:New", "sync x closed.sync": "none",
         "sync+held:Held x refused": "sync+held:New", "sync+held:Held x closed.sync": "none+held:Held",
@@ -121,6 +123,51 @@ final class MyHealthPresentedTests: XCTestCase {
         XCTAssertEqual(shown, words, "the engine's words, unchanged")
     }
 
+    /// A refusal held behind Add blood test shows once that sheet has gone without a pick; before, its close
+    /// (`handedOff(nil)`) matched only a pick on its way, so the refusal never showed and held the tour's cover.
+    func testARefusalBehindAddBloodTestShowsWhenItClosesWithoutAPick_US73_AC16() {
+        var state = MyDataView.transition(P(up: .addingTest(nil)), .refused("Held"))
+        state = MyDataView.transition(state, .closed(.addingTest))
+        state = MyDataView.transition(state, .handedOff(nil))
+        XCTAssertEqual(name(state), "refusal:Held", "the alert shows, in the engine's words")
+        XCTAssertNil(state.held)
+    }
+
+    /// Whatever the order of events the view sends, once nothing is up and no sheet's close is still to run, no
+    /// refusal is held: an omitted cell cannot hide under the grid's "unchanged" default. Seeded, so a failure
+    /// repeats. A close is followed, now or after other events, by its sheet's onDismiss as MyDataView sends it.
+    func testNoRefusalIsStrandedOverRandomEventOrders_US73_AC16() {
+        var rng = SplitMix(seed: 0x73AC16)
+        let asks: [E] = [.show(.sheet(.sync)), .show(.sheet(.settings)), .show(.sheet(.labs)), .show(.entry(Self.height)),
+                         .show(.addingTest(nil)), .refused("New"), .picked(Self.iron)]
+        for run in 0..<2000 {
+            var state = P()
+            var dismissals: [E] = []
+            var trail: [String] = []
+            for _ in 0..<24 {
+                let event: E
+                if !dismissals.isEmpty, rng.next() % 3 == 0 {
+                    event = dismissals.removeFirst()
+                } else if let shown = state.up.shown, rng.next() % 3 == 0 {
+                    event = .closed(shown)
+                } else {
+                    event = asks[Int(rng.next() % UInt64(asks.count))]
+                }
+                state = MyDataView.transition(state, event)
+                trail.append("\(event)")
+                // The sheet's onDismiss, as MyDataView sends it: Add blood test hands on its pick's entry, or nil.
+                if case .closed(let shown) = event, shown != .refusal {
+                    if shown != .addingTest { dismissals.append(.gone) }
+                    else if case .handingOff = state.up { dismissals.append(.handedOff(Self.height)) }
+                    else { dismissals.append(.handedOff(nil)) }
+                }
+                if case .none = state.up, dismissals.isEmpty {
+                    XCTAssertNil(state.held, "run \(run): \(trail.joined(separator: " > "))")
+                }
+            }
+        }
+    }
+
     /// What the tour's cover reads, as main's fields read it: up while a sheet or the alert is, or a refusal
     /// waits; not while only a pick is on its way to its entry sheet.
     func testSheetUpIsTheTourCover_US73_AC16() {
@@ -129,5 +176,17 @@ final class MyHealthPresentedTests: XCTestCase {
             XCTAssertEqual(P(up: up).sheetUp, drawn, name(up))
             XCTAssertTrue(P(up: up, held: "Held").sheetUp, "\(name(up)) with a refusal held")
         }
+    }
+}
+
+/// A small seeded generator, so the random orders repeat run to run.
+private struct SplitMix {
+    var seed: UInt64
+    mutating func next() -> UInt64 {
+        seed &+= 0x9E37_79B9_7F4A_7C15
+        var z = seed
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_89BE_2331_11EB
+        return z ^ (z >> 31)
     }
 }

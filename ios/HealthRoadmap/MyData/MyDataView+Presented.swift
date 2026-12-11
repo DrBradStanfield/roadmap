@@ -60,7 +60,8 @@ extension MyDataView {
         case closed(Shown)
         /// A sheet's close has run (its onDismiss): a held refusal shows.
         case gone
-        /// Add blood test's close has run: its pick's entry, or nil when there was none or the test is gone.
+        /// Add blood test's close has run: its pick's entry, or nil when there was none or the test is gone. With
+        /// nothing up, a held refusal shows, as on `gone`.
         case handedOff(Entry?)
     }
 
@@ -73,7 +74,8 @@ extension MyDataView {
         case (.addingTest, .picked(let pick)): next.up = .addingTest(pick)
         case (.addingTest(let pick), .closed(.addingTest)): next.up = pick.map(Up.handingOff) ?? .none
         case (let up, .closed(let shown)) where up.shown == shown: next.up = .none
-        case (.none, .gone): next = released(next)
+        // A sheet's close has run with nothing up: Add blood test's without a pick, as every other sheet's.
+        case (.none, .gone), (.none, .handedOff): next = released(next)
         case (.handingOff, .handedOff(let entry)):
             next.up = entry.map(Up.entry) ?? .none
             next = released(next)
