@@ -1,5 +1,6 @@
 /**
- * Test support: run tools/test-chatbot-matching.ts inside the test process (test audit TA-T01).
+ * Test support: run tools/test-chatbot-matching.ts, or the CLI named by `entry` (such as
+ * tools/test-classifier.ts), inside the test process (test audit TA-T01).
  *
  * A tsx subprocess costs about 4 s in CI; this costs a fresh module load. It sets the argv the
  * CLI would get, stubs `fetch` (no call leaves the machine, and no real key is ever set),
@@ -42,6 +43,8 @@ export interface HarnessOptions {
   key?: boolean;
   /** What process.cwd() reports (the CLI's wrong-folder check). Default: the repo root, as the old spawns. */
   cwd?: string;
+  /** The CLI to run. Default: tools/test-chatbot-matching.ts. */
+  entry?: string;
 }
 
 /** One harness run; `out` and `err` are raw (colours kept), as a subprocess's stdout and stderr. */
@@ -59,7 +62,7 @@ export async function runHarness(argv: string[], opts: HarnessOptions = {}): Pro
   let cwd: ReturnType<typeof vi.spyOn> | null = null;
   try {
     cwd = vi.spyOn(process, 'cwd').mockReturnValue(opts.cwd ?? REPO_ROOT);
-    process.argv = [process.execPath, HARNESS, ...argv];
+    process.argv = [process.execPath, opts.entry ?? HARNESS, ...argv];
     delete process.env.ANTHROPIC_API_KEY; // never a real key: no call leaves the machine
     delete process.env.ANTHROPIC_TEST_API_KEY;
     delete process.env.TOPIC_MASTER_HIDE;
@@ -82,7 +85,7 @@ export async function runHarness(argv: string[], opts: HarnessOptions = {}): Pro
     process.stderr.write = writer(s => { err += s; });
     process.exit = ((code?: number) => { throw new Exit(code ?? 0); }) as typeof process.exit;
     vi.resetModules();
-    await import(HARNESS);
+    await import(opts.entry ?? HARNESS);
     status = 0; // the CLI always exits through process.exit; reaching here would be a bug the caller sees
   } catch (e) {
     if (!(e instanceof Exit)) throw e;
