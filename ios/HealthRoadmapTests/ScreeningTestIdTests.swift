@@ -56,7 +56,7 @@ final class ScreeningTestIdTests: XCTestCase {
         // The entry under Latest test (the one latestAndPast took), told apart by its place, not its values.
         let kept = try XCTUnwrap(entries.first { $0.current == true } ?? entries.first)
 
-        await XCTAssertSaved(await tests.retract!(screening, tapped))
+        await XCTAssertSaved(await tests.retract(screening, tapped))
         XCTAssertEqual(Self.entries(store).map(\.id), [kept.id], "the tapped test went; the one under Latest test stayed")
     }
 

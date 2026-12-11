@@ -56,7 +56,7 @@ struct ScreeningSheet: View {
             // The latest test is the record's current test, the one the plan uses (the engine marks it), not the newest
             // month; with no history, the record's current answers. Past tests are the others, newest first.
             let history = tests.history(screening)
-            let (latest, past) = tests.latestAndPast?(screening) ?? (history.first, Array(history.dropFirst()))
+            let (latest, past) = tests.latestAndPast(screening)
             if let current = latest ?? (history.isEmpty ? screening.current : nil) {
                 Section(ScreeningText.latest) {
                     plain(screening.methodField, current.method, shown: screening.methods.count > 1)
