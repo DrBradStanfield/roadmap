@@ -5,9 +5,9 @@
 import { Fragment, useEffect, useId, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
-import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
-import { SUPPLEMENT_DOSE_MAX, SUPPLEMENT_DOSE_REFUSED, isTypedSupplementDoseAllowed } from '@roadmap/health-core/supplement-dose';
-import { SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementTaken } from '@roadmap/health-core/input-form';
+import { SUPPLEMENT_DOSE_MAX, SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
+import { SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, takenSupplementNames } from '@roadmap/health-core/input-form';
+import { canAddTypedSupplement, supplementDoseSave, typedSupplementName } from '@roadmap/health-core/supplement-sheet';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
@@ -68,14 +68,13 @@ useEffect(() => {
   const filteredOptions = supplementSearch
     ? allOptions.filter(opt => opt.name.toLowerCase().includes(supplementSearch.toLowerCase()))
     : allOptions;
-  const trimmedSearch = supplementSearch.trim();
+  // The box takes 100 characters (maxLength), so the name is the search trimmed.
+  const trimmedSearch = typedSupplementName(supplementSearch);
   // A typed name with no exact preset match can always be added as a custom
   // supplement — this must NOT be gated on filteredOptions having matches, or
   // a supplement matching no preset can never be added.
   // A name already taken is hidden too, as a preset is: re-adding it would clear its dose (US-06 AC1a).
-  const canAddCustomSupplement = !!trimmedSearch
-    && !allOptions.some(o => o.name.toLowerCase() === trimmedSearch.toLowerCase())
-    && !supplementTaken(trimmedSearch, supplements);
+  const canAddCustomSupplement = canAddTypedSupplement(trimmedSearch, allOptions.map(o => o.name), takenSupplementNames(supplements));
 
   const addSupplement = (key: string, name: string, defaultDose?: number, defaultUnit?: string) => {
     setSupplementDoseDrafts(prev => ({ ...prev, [key]: undefined }));
@@ -112,13 +111,14 @@ useEffect(() => {
                 aria-describedby={supplementDoseDrafts[s.supplementKey] !== undefined ? doseErrorId(row) : undefined}
                 onChange={e => {
                   const raw = e.target.value;
-                  const val = raw ? parseLocalisedNumber(raw) ?? null : null;
+                  // Each change saves, so a box left as it loaded sends nothing: no stored dose to compare.
+                  const save = supplementDoseSave(raw, null);
                   // Autosave bypasses native form validation. Keep invalid drafts
                   // out of the accepted row, including badInput's empty value.
-                  const invalid = e.target.validity.badInput || !isTypedSupplementDoseAllowed(raw);
+                  const invalid = e.target.validity.badInput || save.kind === 'refused';
                   setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: invalid ? raw : undefined }));
                   if (invalid) return;
-                  onSupplementChange(s.supplementKey, s.supplementName, val, s.doseUnit);
+                  onSupplementChange(s.supplementKey, s.supplementName, save.dose, s.doseUnit);
                 }}
               />
               <select

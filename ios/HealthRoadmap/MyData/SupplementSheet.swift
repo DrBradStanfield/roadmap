@@ -161,7 +161,12 @@ struct AddSupplementSheet: View {
         .interactiveDismissDisabled(state.busy)
     }
 
-    private var typed: String { String(search.trimmingCharacters(in: .whitespaces).prefix(100)) }
+    private var typed: String { Self.typedName(search) }
+
+    /// The name a typed search adds: trimmed, then its first 100 characters.
+    nonisolated static func typedName(_ search: String) -> String {
+        String(search.trimmingCharacters(in: .whitespaces).prefix(100))
+    }
 
     private var matches: [SupplementsView.Choice] {
         typed.isEmpty ? choices : choices.filter { $0.name.localizedCaseInsensitiveContains(typed) }
