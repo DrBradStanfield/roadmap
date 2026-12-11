@@ -163,7 +163,7 @@ extension MyDataView {
                 Task {
                     switch await store.apply(.alcohol(choice), as: seen) {
                     case .saved: analytics?.event(.alcoholAnswered)
-                    case .refused(let message, _): send(.show(.refusal(message)))
+                    case .refused(let message, _): send(.refused(message))
                     }
                 }
             }

@@ -38,17 +38,19 @@ struct MyDataView: View {
     /// RootView's action for a closed sheet (SheetClosed.swift): an erase from elsewhere that waited
     /// for it raises the questions (S65), and a backup offer its saves made due can show (US-57 AC8),
     /// never right after Sync, where a Disconnect may just have run.
-    @Environment(\.sheetClosed) private var sheetClosed
+    @Environment(\.sheetClosed) var sheetClosed
     /// Settings' close hands any unseen erase words to RootView before the record is looked at.
     @Environment(DataEraser.self) private var eraser
     /// The sheet or alert up, if any (MyDataView+Presented.swift).
-    @State var presented = Presented.none
+    @State var presented = Presented()
     /// The metric whose page is pushed.
     @State private var detail: MyData.Row?
     /// The page as last built, and the screen it was built for (`currentPage`).
     @State private var page: HealthPage?
     @State private var pageBuiltFor: Int?
     @State private var saves = 0
+    /// A picker's edit is landing: the pickers wait, so a quick change back is never lost.
+    @State var picking = false
     /// US-56: Apple Health's sleep and fitness metrics, read live; the one whose page is pushed.
     @Environment(LiveHealth.self) private var live: LiveHealth?
     @Environment(AppleHealthSync.self) private var healthSync: AppleHealthSync?
@@ -82,13 +84,13 @@ struct MyDataView: View {
             // Read from Health each time My health shows and on return to the app; nothing is kept (US-56 AC2).
             .task { await live?.refresh() }
             .onChange(of: scenePhase) { if scenePhase == .active { live?.wake() } }
-            .sheet(isPresented: showing(.sheet(.sync)), closeAsksOffer: false) { SyncView(sync: sync) }
+            .sheet(isPresented: showing(.sheet(.sync)), onDismiss: { gone(asksOffer: false) }) { SyncView(sync: sync) }
             // Here, not on the header's "+": a sheet declared in a section header took
             // its grey text, large font and icon-only labels (seen 2026-10-22).
-            .sheet(isPresented: showing(.sheet(.labs)), closeAsksOffer: true) { LabUploadSheet(engine: engine, store: store) }
+            .sheet(isPresented: showing(.sheet(.labs)), onDismiss: { gone(asksOffer: true) }) { LabUploadSheet(engine: engine, store: store) }
             .sheet(isPresented: showing(.addingTest), onDismiss: {
                 var picked: Entry?
-                if case .handingOff(let pick) = presented { picked = Self.entry(for: pick, now: store.screen, data: store.myData) }
+                if case .handingOff(let pick) = presented.up { picked = Self.entry(for: pick, now: store.screen, data: store.myData) }
                 send(.handedOff(picked))
                 // A pick opens its entry sheet, whose own close reports.
                 if picked == nil { sheetClosed(asksOffer: true) }
@@ -98,7 +100,7 @@ struct MyDataView: View {
             // Settings' own saves wait for it to close before the backup offer (US-57 AC8).
             .sheet(isPresented: showing(.sheet(.settings)), onDismiss: {
                 eraser.settingsClosed()
-                sheetClosed(asksOffer: true)
+                gone(asksOffer: true)
             }) {
                 NavigationStack { MyDataView(engine: engine, store: store, sync: sync, layout: .settings) }
             }
@@ -126,7 +128,7 @@ struct MyDataView: View {
 
     private func editing(_ view: some View) -> some View {
         view
-            .sheet(item: entryShown, closeAsksOffer: true) { entry in
+            .sheet(item: entryShown, onDismiss: { gone(asksOffer: true) }) { entry in
                 sheet(for: entry)
                     .presentationDetents([.medium, .large])
             }
@@ -300,11 +302,10 @@ struct MyDataView: View {
     func binding<Value: Equatable>(_ shown: Value, _ edit: @escaping (Value) -> RecordEdit) -> Binding<Value> {
         Binding(get: { shown }, set: { picked in
             guard picked != shown else { return }
-            send(.pickStarted)
+            picking = true
             Task {
-                var refusal: String?
-                if case .refused(let message, _) = saved(await store.apply(edit(picked))) { refusal = message }
-                send(.pickLanded(refusal: refusal))
+                if case .refused(let message, _) = saved(await store.apply(edit(picked))) { send(.refused(message)) }
+                picking = false
             }
         })
     }

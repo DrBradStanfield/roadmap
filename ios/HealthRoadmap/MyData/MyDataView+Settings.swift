@@ -39,19 +39,19 @@ extension MyDataView {
                 Text(MyData.sexLabel("male")).tag("male")
             }
             .pickerStyle(.segmented)
-            .disabled(presented.isPicking)
+            .disabled(picking)
 
             Picker("Birth year", selection: binding(data.profile.birthYear ?? 0) { .birthYear($0, storedMonth: data.profile.birthMonth, now: .now) }) {
                 if data.profile.birthYear == nil { Text("Not set").tag(0) }
                 ForEach(DayText.birthYears(now: .now), id: \.self) { Text(String($0)).tag($0) }
             }
-            .disabled(presented.isPicking)
+            .disabled(picking)
 
             Picker("Birth month", selection: binding(data.profile.birthMonth ?? 0) { .profile(birthMonth: $0) }) {
                 if data.profile.birthMonth == nil { Text("Not set").tag(0) }
                 ForEach(DayText.birthMonths(year: data.profile.birthYear ?? 0, now: .now, keeping: data.profile.birthMonth), id: \.self) { Text(DayText.monthName($0)).tag($0) }
             }
-            .disabled(presented.isPicking)
+            .disabled(picking)
 
             Button { send(.show(.entry(.height(store.screen)))) } label: {
                 ValueRow(label: "Height", value: data.profile.height, unit: data.profile.heightUnit, day: nil, feetInches: data.profile.feetInches, heightText: data.profile.heightText)
@@ -64,7 +64,7 @@ extension MyDataView {
                 Text("Not answered").tag(MyData.Alcohol?.none)
                 ForEach(MyData.Alcohol.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
             }
-            .disabled(presented.isPicking)
+            .disabled(picking)
 
             LabeledContent("Units") { units(data) }
         } header: {
@@ -79,7 +79,7 @@ extension MyDataView {
             Text("US").tag("conventional")
         }
         .pickerStyle(.segmented)
-        .disabled(presented.isPicking)
+        .disabled(picking)
         .fixedSize()
     }
 }

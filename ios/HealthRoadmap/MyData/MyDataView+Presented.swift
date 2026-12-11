@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// What My health has up, as one named state (US-73 AC27): a sheet, the refusal alert, Add blood
-/// test's pick on its way to its entry sheet, or a picker's edit landing. Changed only through
-/// `transition`; the view's sheet and alert bindings are read from it.
+/// What My health has up, as one named state (US-73 AC16): a sheet, the refusal alert, or Add blood test's pick
+/// on its way to its entry sheet, with a refusal that came while a sheet was up held until it has gone. Changed
+/// only through `transition`; the view's sheet and alert bindings are read from it. A picker's save in flight is
+/// not a presentation: it is `picking`, beside any sheet.
 extension MyDataView {
     /// A sheet that carries no data. A new one is one case here and its `.sheet` in the view.
     enum Plain: Hashable { case sync, settings, labs }
@@ -12,7 +13,8 @@ extension MyDataView {
         case sheet(Plain), entry, addingTest, refusal
     }
 
-    enum Presented {
+    /// The one thing up.
+    enum Up {
         case none
         case sheet(Plain)
         /// The entry sheet, for this value (`Entry`).
@@ -21,9 +23,8 @@ extension MyDataView {
         case addingTest(PickedTest?)
         /// Add blood test has gone with a pick: its entry sheet opens next (`handedOff`).
         case handingOff(PickedTest)
+        /// The refusal alert, with the engine's words.
         case refusal(String)
-        /// A picker's edit is landing: the pickers wait, so a quick change back is never lost.
-        case picking
 
         /// What a binding draws, if anything.
         var shown: Shown? {
@@ -32,58 +33,81 @@ extension MyDataView {
             case .entry: .entry
             case .addingTest: .addingTest
             case .refusal: .refusal
-            case .none, .handingOff, .picking: nil
+            case .none, .handingOff: nil
             }
         }
+    }
 
-        /// One of this screen's sheets or its alert is up: the tour's cover (`tourList`). A pick on its
-        /// way to its entry sheet and a picker's edit landing are not.
-        var sheetUp: Bool { shown != nil }
+    struct Presented {
+        var up = Up.none
+        /// A refusal that came while a sheet was up: the alert shows it once that sheet has gone. One is held;
+        /// a later one replaces it.
+        var held: String?
 
-        var isPicking: Bool { if case .picking = self { true } else { false } }
+        /// One of this screen's sheets or its alert is up, or a refusal waits to show: the tour's cover
+        /// (`tourList`). A pick on its way to its entry sheet alone is not.
+        var sheetUp: Bool { up.shown != nil || held != nil }
     }
 
     enum Event {
-        /// A button, the tour or a refused save asks for a sheet or the alert; dropped while anything is up.
-        case show(Presented)
+        /// A button or the tour asks for a sheet; dropped while anything is up.
+        case show(Up)
+        /// A save was refused with these words: the alert shows them now, or once the sheet up has gone.
+        case refused(String)
         /// A test picked in Add blood test, kept until it has gone.
         case picked(PickedTest)
         /// SwiftUI closed what `Shown` names.
         case closed(Shown)
-        /// Add blood test's close has run: its pick's entry, or nil when the test is gone.
+        /// A sheet's close has run (its onDismiss): a held refusal shows.
+        case gone
+        /// Add blood test's close has run: its pick's entry, or nil when there was none or the test is gone.
         case handedOff(Entry?)
-        case pickStarted
-        /// A picker's edit landed, refused with these words or not.
-        case pickLanded(refusal: String?)
     }
 
     nonisolated static func transition(_ state: Presented, _ event: Event) -> Presented {
-        switch (state, event) {
-        case (.none, .show(let next)): next
-        case (.addingTest, .picked(let pick)): .addingTest(pick)
-        case (.addingTest(let pick), .closed(.addingTest)): pick.map(Presented.handingOff) ?? .none
-        case (_, .closed(let shown)) where state.shown == shown: .none
-        case (.handingOff, .handedOff(let entry)): entry.map(Presented.entry) ?? .none
-        case (.none, .pickStarted): .picking
-        case (.picking, .pickLanded(let refusal)): refusal.map(Presented.refusal) ?? .none
-        default: state
+        var next = state
+        switch (state.up, event) {
+        case (.none, .show(let up)): next.up = up
+        case (.none, .refused(let words)), (.refusal, .refused(let words)): next = Presented(up: .refusal(words))
+        case (_, .refused(let words)): next.held = words
+        case (.addingTest, .picked(let pick)): next.up = .addingTest(pick)
+        case (.addingTest(let pick), .closed(.addingTest)): next.up = pick.map(Up.handingOff) ?? .none
+        case (let up, .closed(let shown)) where up.shown == shown: next.up = .none
+        case (.none, .gone): next = released(next)
+        case (.handingOff, .handedOff(let entry)):
+            next.up = entry.map(Up.entry) ?? .none
+            next = released(next)
+        default: break
         }
+        return next
+    }
+
+    /// With nothing up, a held refusal shows.
+    private nonisolated static func released(_ state: Presented) -> Presented {
+        guard case .none = state.up, let held = state.held else { return state }
+        return Presented(up: .refusal(held))
     }
 
     func send(_ event: Event) { presented = Self.transition(presented, event) }
 
+    /// A sheet's onDismiss: a held refusal shows, then RootView hears the close (SheetClosed.swift).
+    func gone(asksOffer: Bool) {
+        send(.gone)
+        sheetClosed(asksOffer: asksOffer)
+    }
+
     /// A plain sheet's, or Add blood test's, `isPresented`, read from the one state.
     func showing(_ shown: Shown) -> Binding<Bool> {
-        Binding(get: { presented.shown == shown }, set: { if !$0 { send(.closed(shown)) } })
+        Binding(get: { presented.up.shown == shown }, set: { if !$0 { send(.closed(shown)) } })
     }
 
     var entryShown: Binding<Entry?> {
-        Binding(get: { if case .entry(let entry) = presented { entry } else { nil } },
+        Binding(get: { if case .entry(let entry) = presented.up { entry } else { nil } },
                 set: { if $0 == nil { send(.closed(.entry)) } })
     }
 
     var refusalShown: Binding<String?> {
-        Binding(get: { if case .refusal(let words) = presented { words } else { nil } },
+        Binding(get: { if case .refusal(let words) = presented.up { words } else { nil } },
                 set: { if $0 == nil { send(.closed(.refusal)) } })
     }
 }
