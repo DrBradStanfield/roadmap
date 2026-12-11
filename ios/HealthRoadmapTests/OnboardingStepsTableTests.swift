@@ -12,10 +12,10 @@ import XCTest
 final class OnboardingStepsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// `phone.*` rows this replay was checked against; a table with more or fewer fails.
-    private let phoneRows = 67
+    private let phoneRows = 74
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "e7f25e8ac2ea26474e66d8e83a6ef62147fef3e2a559618af178fbab95bac86a"
+    static let tableSHA256 = "891d8762d9ce46d2972ebb67663dad9ebb8fc8157bc08be8e89dcdf8cd4319a7"
 
     private enum Unknown: Error { case name(String) }
 
@@ -58,11 +58,12 @@ final class OnboardingStepsTableTests: XCTestCase {
                               height: held["height"] == true ? "170" : nil, heightUnit: "cm", feetInches: nil)
     }
 
-    /// Noon on the table's `YYYY-MM-DD`, in the replay's Gregorian calendar.
-    private func now(_ day: Any?) throws -> Date {
+    /// Noon on the table's `YYYY-MM-DD`, in the replay's Gregorian calendar; `hour` 0 for its start, the moment
+    /// health-core reads a bare day as.
+    private func now(_ day: Any?, hour: Int = 12) throws -> Date {
         let parts = try XCTUnwrap(day as? String, "a day").split(separator: "-").compactMap { Int($0) }
         XCTAssertEqual(parts.count, 3, "a day")
-        return try XCTUnwrap(gregorian.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)))
+        return try XCTUnwrap(gregorian.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: hour)))
     }
 
     private func day(_ value: Any?) -> String? { value as? String }
@@ -97,16 +98,22 @@ final class OnboardingStepsTableTests: XCTestCase {
         case "phone.supplied":
             return OnboardingSteps.supplied(fromHealth: try steps(ask["fromHealth"]), profile: try profile(ask["profile"]),
                                             weightDay: day(ask["weightDay"]), now: try now(ask["today"]), calendar: gregorian)
+        case "phone.birthFault":
+            let birth = MyData.Profile(sex: nil, birthYear: try XCTUnwrap(ask["birthYear"] as? Int), birthMonth: ask["birthMonth"] as? Int,
+                                       height: nil, heightUnit: "cm", feetInches: nil)
+            return OnboardingSteps.birthFault(birth, now: try now(ask["today"], hour: 0))
         case let rule: throw Unknown.name("rule \(rule ?? "nil")")
         }
     }
 
-    /// The table's answer in the same terms: a step name becomes the step, a list the step set.
-    private func expected(_ value: Any?) throws -> AnyHashable? {
+    /// The table's answer in the same terms: a step name becomes the step, a list the step set, and
+    /// `phone.birthFault`'s words stay words.
+    private func expected(_ value: Any?, rule: String?) throws -> AnyHashable? {
         switch value {
         case is NSNull, nil: return nil
         case let flag as Bool: return flag
         case let list as [Any]: return try steps(list)
+        case let words as String where rule == "phone.birthFault": return words
         case let name: return try step(name)
         }
     }
@@ -118,7 +125,7 @@ final class OnboardingStepsTableTests: XCTestCase {
         for row in phone {
             let name = row["name"] as? String ?? "?"
             let ask = try XCTUnwrap(row["ask"] as? Row, name)
-            XCTAssertEqual(try answer(ask), try expected(row["answer"]), name)
+            XCTAssertEqual(try answer(ask), try expected(row["answer"], rule: ask["rule"] as? String), name)
         }
     }
 }

@@ -60,8 +60,8 @@ const ROWS: Row[] = [
   { name: 'feet and inches in Arabic-Indic digits', entry: feet('٥', '١١'), recordUnits: 'si' },
   { name: 'feet and inches in extended Arabic-Indic digits', entry: feet('۵', '۱۱'), recordUnits: 'conventional' },
   { name: 'inches that are no whole number read as nothing', entry: feet('5', '1.5'), recordUnits: 'si' },
-  // The iPhone waits for the feet box; the web's boxes read an empty one as 0 feet.
-  { name: 'difference 1 (inches typed, feet empty): the web reads 0 feet, the iPhone reads nothing', entry: feet('', '11'), recordUnits: 'si', phone: { feetInches: null, value: null, saved: null } },
+  // Both clients read an empty feet box as 0 feet, so a height out of range gets the range's words (US-54 AC10).
+  { name: 'inches typed with feet empty read as 0 feet', entry: feet('', '11'), recordUnits: 'si' },
 ];
 
 function generate() {

@@ -8,6 +8,8 @@
 // that rule here (useOnboarding.ts calls no function for it), so its rows pin a restatement, not the hook itself.
 import { computeFormStage, opensFullForm, type ApiMeasurement, type FormStage, type RecordHoldings } from './mappings';
 import type { HealthInputs } from './types';
+import { BIRTH_IN_FUTURE, BIRTH_YEAR_MIN, birthInFuture, healthInputSchema } from './validation';
+import { zod3Message } from './zod-message';
 
 /** The iPhone's pages, in order: Apple Health, the four questions, then the summary of what Health gave. */
 export const PHONE_STEPS = ['health', 'sex', 'birth', 'height', 'weight', 'review'] as const;
@@ -16,7 +18,8 @@ export type PhoneStep = (typeof PHONE_STEPS)[number];
 export const QUESTIONS = ['sex', 'birth', 'height', 'weight'] as const;
 export type PhoneQuestion = (typeof QUESTIONS)[number];
 
-/** What the iPhone reads of the record's profile: whether each answer is held, never its value. */
+/** What the iPhone reads of the record's profile: whether each answer is held, never its value. A birth is held
+ *  only when `phone.birthFault` finds no fault in it, as the web's birth step reads it (US-54 AC11). */
 export interface PhoneProfile { sex: boolean; birth: boolean; height: boolean }
 
 /** The web's step: the first answer the record lacks (computeFormStage's 1-3), or done (4). */
@@ -42,11 +45,12 @@ export type OnboardingAsk =
   | { rule: 'phone.next'; after: PhoneStep; profile: PhoneProfile; hasWeight: boolean; onlyMissing: boolean; skip: PhoneQuestion[] }
   | { rule: 'phone.previous'; before: PhoneStep; onlyMissing: boolean; skip: PhoneQuestion[] }
   | { rule: 'phone.supplied'; fromHealth: PhoneQuestion[]; profile: PhoneProfile; weightDay: string | null; today: string }
+  | { rule: 'phone.birthFault'; birthYear: number; birthMonth: number | null; today: string }
   | ({ rule: 'web.step' } & WebRecord)
   | ({ rule: 'web.reached'; reached: WebStep | null } & WebRecord)
   | { rule: 'web.fullForm'; reached: WebStep; holdings: RecordHoldings };
 
-export type OnboardingAnswer = PhoneStep | WebStep | PhoneQuestion[] | boolean | null;
+export type OnboardingAnswer = PhoneStep | WebStep | PhoneQuestion[] | boolean | string | null;
 
 /** The rule's answer to one question: the step, the steps, or yes or no. Pure. */
 export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
@@ -64,6 +68,7 @@ export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
       const held: Record<PhoneQuestion, boolean> = { ...ask.profile, weight: fresh(ask.weightDay, ask.today) };
       return QUESTIONS.filter((q) => ask.fromHealth.includes(q) && held[q]);
     }
+    case 'phone.birthFault': return birthFault(ask.birthYear, ask.birthMonth, ask.today);
     case 'web.step': return WEB_STEPS[webStage(ask) - 1];
     // A new record or a new erase starts from the record's stage (`reached` null); after that the larger one stays.
     case 'web.reached': return WEB_STEPS[Math.max(webStage(ask), ask.reached ? WEB_STEPS.indexOf(ask.reached) + 1 : 0) - 1];
@@ -72,6 +77,14 @@ export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
 }
 
 const webStage = (r: WebRecord): FormStage => computeFormStage(r.inputs, r.saved, r.today);
+
+/** Why a stored birth is asked again, in the words the engine refuses it with (`profileFault`): a year before 1900,
+ *  else a month after this one (a year alone reads January, so a later year is one too); null when the web's birth
+ *  step would keep it (`birthKept`, US-54 AC11). The iPhone's twin is OnboardingSteps.birthFault. */
+function birthFault(year: number, month: number | null, today: string): string | null {
+  if (year < BIRTH_YEAR_MIN) return `${healthInputSchema.shape.birthYear.safeParse(year, { error: zod3Message }).error?.issues[0]?.message}.`;
+  return birthInFuture(year, month ?? 1, today) ? BIRTH_IN_FUTURE : null;
+}
 
 /** A record lacking any of sex, birth year or height needs the flow; the weight is not asked for (US-54 AC1). */
 const needsFlow = (p: PhoneProfile): boolean => !p.sex || !p.birth || !p.height;

@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/onboarding-steps.ts onboardingSteps: the iPhone's rule (ios/HealthRoadmap/Onboarding/OnboardingSteps.swift) and the web's (mappings.ts computeFormStage with the saved rows, as HealthTool.tsx calls it, and opensFullForm and the reached stage of widget-src/src/hooks/useOnboarding.ts). Rows named 'difference N' hold the same record on each client where they differ today; none is picked.",
+  "reference": "packages/health-core/src/onboarding-steps.ts onboardingSteps: the iPhone's rule (ios/HealthRoadmap/Onboarding/OnboardingSteps.swift) and the web's (mappings.ts computeFormStage with the saved rows, as HealthTool.tsx calls it, and opensFullForm and the reached stage of widget-src/src/hooks/useOnboarding.ts). phone.birthFault: why the iPhone asks a stored birth again (US-54 AC11), the web's birthKept. Rows named 'difference N' hold the same record on each client where they differ today; none is picked.",
   "cases": [
     {
       "name": "phone: sex, birth and height held skips the flow (US-54 AC1)",
@@ -1099,19 +1099,7 @@
       "answer": "measurements"
     },
     {
-      "name": "difference 3 (birth year floor), phone: any birth year held counts",
-      "ask": {
-        "rule": "phone.needsFlow",
-        "profile": {
-          "sex": true,
-          "birth": true,
-          "height": true
-        }
-      },
-      "answer": false
-    },
-    {
-      "name": "difference 3 (birth year floor), web: a birth year before 1900 is asked again",
+      "name": "web: a birth year before 1900 is asked again (US-62 AC13)",
       "ask": {
         "rule": "web.step",
         "inputs": {
@@ -1124,6 +1112,86 @@
         "today": "2026-10-26"
       },
       "answer": "birth"
+    },
+    {
+      "name": "phone: a birth year of 1900 is kept (US-54 AC11)",
+      "ask": {
+        "rule": "phone.birthFault",
+        "birthYear": 1900,
+        "birthMonth": 1,
+        "today": "2026-10-26"
+      },
+      "answer": null
+    },
+    {
+      "name": "phone: a birth year before 1900 is asked again, in the engine's words (US-54 AC11)",
+      "ask": {
+        "rule": "phone.birthFault",
+        "birthYear": 1899,
+        "birthMonth": 12,
+        "today": "2026-10-26"
+      },
+      "answer": "Birth year must be after 1900."
+    },
+    {
+      "name": "phone: a birth year before 1900 with no month is asked again",
+      "ask": {
+        "rule": "phone.birthFault",
+        "birthYear": 1850,
+        "birthMonth": null,
+        "today": "2026-10-26"
+      },
+      "answer": "Birth year must be after 1900."
+    },
+    {
+      "name": "phone: this month is kept",
+      "ask": {
+        "rule": "phone.birthFault",
+        "birthYear": 2026,
+        "birthMonth": 10,
+        "today": "2026-10-26"
+      },
+      "answer": null
+    },
+    {
+      "name": "phone: a birth month after this one is asked again, in the engine's words (US-54 AC11)",
+      "ask": {
+        "rule": "phone.birthFault",
+        "birthYear": 2026,
+        "birthMonth": 11,
+        "today": "2026-10-26"
+      },
+      "answer": "Your birth month cannot be in the future."
+    },
+    {
+      "name": "phone: a year alone reads January: this year is kept",
+      "ask": {
+        "rule": "phone.birthFault",
+        "birthYear": 2026,
+        "birthMonth": null,
+        "today": "2026-10-26"
+      },
+      "answer": null
+    },
+    {
+      "name": "phone: a year alone reads January: next year is a month in the future",
+      "ask": {
+        "rule": "phone.birthFault",
+        "birthYear": 2027,
+        "birthMonth": null,
+        "today": "2026-10-26"
+      },
+      "answer": "Your birth month cannot be in the future."
+    },
+    {
+      "name": "phone: December of last year is kept",
+      "ask": {
+        "rule": "phone.birthFault",
+        "birthYear": 2025,
+        "birthMonth": 12,
+        "today": "2026-10-26"
+      },
+      "answer": null
     },
     {
       "name": "difference 4 (old weight), phone: a weight over a year old is asked again after Health's answers",

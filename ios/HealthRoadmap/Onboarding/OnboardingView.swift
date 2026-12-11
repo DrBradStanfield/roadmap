@@ -115,7 +115,7 @@ struct OnboardingView: View {
         case .birth:
             OnboardingPage(symbol: "calendar", tint: .orange, title: "When were you born?",
                  detail: "Your age decides which checks you're due for, like bowel and breast cancer screening and bone density (DEXA) scans. We never ask for the day.",
-                 progress: step, fromHealth: fromHealth.contains(.birth), message: message) {
+                 progress: step, fromHealth: fromHealth.contains(.birth), message: message ?? profile.flatMap { OnboardingSteps.birthFault($0) }) {
                 HStack(spacing: 0) {
                     Picker("Month", selection: $answers.birthMonth) {
                         ForEach(DayText.birthMonths(year: answers.birthYear, now: .now), id: \.self) { Text(DayText.monthName($0)).tag($0) }
@@ -296,7 +296,7 @@ struct OnboardingView: View {
         mutating func forget(whatIsNotIn profile: MyData.Profile?) {
             let fresh = Answers()
             if profile?.sex == nil { sex = fresh.sex }
-            if profile?.birthYear == nil { (birthYear, birthMonth, birthAnswered) = (fresh.birthYear, fresh.birthMonth, false) }
+            if !(profile.map { OnboardingSteps.birthKept($0) } ?? false) { (birthYear, birthMonth, birthAnswered) = (fresh.birthYear, fresh.birthMonth, false) }
         }
     }
 
