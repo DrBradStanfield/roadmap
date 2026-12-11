@@ -14,7 +14,7 @@ final class SupplementSheetTableTests: XCTestCase {
     private let checkedCounts = ["doses": 20, "names": 18]
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "26f02d700c85a82d30e4de6d496fa942b0ff21d2dd06bcf2985f593f9cc48761"
+    static let tableSHA256 = "6f72f12996e20ded93a5961747e62732a380631ff87470532dcb464af9ae887d"
 
     private enum Unknown: Error { case name(String) }
 

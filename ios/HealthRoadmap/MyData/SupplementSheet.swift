@@ -164,9 +164,10 @@ struct AddSupplementSheet: View {
     private var typed: String { Self.typedName(search) }
 
     /// The name a typed search adds: trimmed, then its first 100 Unicode scalars, as health-core's
-    /// supplementNameCut counts them (US-06 AC31): an emoji counts once and is never cut in half.
+    /// supplementNameCut counts them (US-06 AC31): an emoji counts once and is never cut in half; then
+    /// trimmed again, as health-core's typedSupplementName.
     nonisolated static func typedName(_ search: String) -> String {
-        String(search.trimmingCharacters(in: .whitespaces).unicodeScalars.prefix(100))
+        String(search.trimmingCharacters(in: .whitespaces).unicodeScalars.prefix(100)).trimmingCharacters(in: .whitespaces)
     }
 
     /// What two supplement names are compared by, health-core's supplementNameKey (US-06 AC31): NFD, lower case, upper

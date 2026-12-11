@@ -2,7 +2,7 @@
 // the add search run, stated once and pinned by __fixtures__/supplement-sheet-cases.json. The web's SupplementsSection.tsx
 // calls them; the iPhone's twins are SupplementSheet.doseSave, AddSupplementSheet.typedName, .nameKey and .canAdd,
 // replayed against the table by SupplementSheetTableTests.swift.
-import { supplementNameCut } from './input-form';
+import { supplementNameCut, supplementNameKey } from './input-form';
 import { parseLocalisedNumber } from './parseNumber';
 import { isTypedSupplementDoseAllowed } from './supplement-dose';
 
@@ -22,14 +22,6 @@ export function supplementDoseSave(text: string, stored: number | null): DoseSav
  *  `customSupplementMatch` reads it. Pure. */
 export function typedSupplementName(search: string): string {
   return supplementNameCut(search.trim()).trim();
-}
-
-/** What two supplement names are compared by (US-06 AC31): canonical decomposition (NFD), so an accent typed as one
- *  character or as a letter and a combining mark is the same; then lower case and upper case, so case is ignored and
- *  "ß", "ẞ" and "ss" match; then NFD again. Accents are kept ("Cafeine" is not "Caféine") and nothing else folds.
- *  The iPhone's twin is AddSupplementSheet.nameKey; the case table pins both. Pure. */
-export function supplementNameKey(name: string): string {
-  return name.normalize('NFD').toLowerCase().toUpperCase().normalize('NFD');
 }
 
 /** Whether Add shows for a typed name: not empty, and not a listed choice or a supplement taken now by

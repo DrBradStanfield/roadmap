@@ -6,8 +6,8 @@ import { Fragment, useEffect, useId, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom';
 import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
 import { SUPPLEMENT_DOSE_MAX, SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
-import { SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, takenSupplementNames } from '@roadmap/health-core/input-form';
-import { canAddTypedSupplement, supplementDoseSave, supplementNameKey, typedSupplementName } from '@roadmap/health-core/supplement-sheet';
+import { SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
+import { canAddTypedSupplement, supplementDoseSave, typedSupplementName } from '@roadmap/health-core/supplement-sheet';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';

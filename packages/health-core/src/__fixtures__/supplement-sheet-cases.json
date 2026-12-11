@@ -378,7 +378,7 @@
       "canAdd": true
     },
     {
-      "name": "difference 1 (a space at the cap): the web trims the name cut at 100, the iPhone keeps the space",
+      "name": "a space at the cap is trimmed after the cut",
       "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b",
       "choices": [
         "Fish oil",
@@ -387,14 +387,10 @@
       ],
       "taken": [],
       "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "canAdd": true,
-      "phone": {
-        "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ",
-        "canAdd": true
-      }
+      "canAdd": true
     },
     {
-      "name": "difference 2 (a space at the cap, the name taken): the web finds it taken, the iPhone offers Add",
+      "name": "a space at the cap, the name trimmed after the cut taken: no Add",
       "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b",
       "choices": [
         "Fish oil",
@@ -405,11 +401,7 @@
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
       ],
       "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "canAdd": false,
-      "phone": {
-        "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ",
-        "canAdd": true
-      }
+      "canAdd": false
     }
   ]
 }

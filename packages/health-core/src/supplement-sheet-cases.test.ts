@@ -62,9 +62,8 @@ const NAMES: NameRow[] = [
   { name: 'two emoji at the cap: 100 code points are kept whole', search: `${'a'.repeat(98)}\u{1F44D}\u{1F44D}`, choices: LIST, taken: [] },
   { name: 'an emoji past the cap is left out, never cut in half', search: `${'a'.repeat(99)}\u{1F44D}\u{1F44D}`, choices: LIST, taken: [] },
   { name: 'an emoji joined from several code points is cut by code point at the cap', search: `${'a'.repeat(99)}\u{1F468}\u200D\u{1F469}`, choices: LIST, taken: [] },
-  // The iPhone trims before the cut only.
-  { name: 'difference 1 (a space at the cap): the web trims the name cut at 100, the iPhone keeps the space', search: `${'a'.repeat(99)} b`, choices: LIST, taken: [], phone: { typed: `${'a'.repeat(99)} `, canAdd: true } },
-  { name: 'difference 2 (a space at the cap, the name taken): the web finds it taken, the iPhone offers Add', search: `${'a'.repeat(99)} b`, choices: LIST, taken: ['a'.repeat(99)], phone: { typed: `${'a'.repeat(99)} `, canAdd: true } },
+  { name: 'a space at the cap is trimmed after the cut', search: `${'a'.repeat(99)} b`, choices: LIST, taken: [] },
+  { name: 'a space at the cap, the name trimmed after the cut taken: no Add', search: `${'a'.repeat(99)} b`, choices: LIST, taken: ['a'.repeat(99)] },
 ];
 
 function generate() {

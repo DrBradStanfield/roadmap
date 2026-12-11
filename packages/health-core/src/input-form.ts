@@ -288,6 +288,14 @@ export function supplementNameCut(name: string): string {
   return Array.from(name).slice(0, 100).join('');
 }
 
+/** What two supplement names are compared by (US-06 AC31): canonical decomposition (NFD), so an accent typed as one
+ *  character or as a letter and a combining mark is the same; then lower case and upper case, so case is ignored and
+ *  "ß", "ẞ" and "ss" match; then NFD again. Accents are kept ("Cafeine" is not "Caféine") and nothing else folds.
+ *  The iPhone's twin is AddSupplementSheet.nameKey; supplement-sheet-cases.json pins both. Pure. */
+export function supplementNameKey(name: string): string {
+  return name.normalize('NFD').toLowerCase().toUpperCase().normalize('NFD');
+}
+
 /** A typed supplement's key: `custom_` and its name in lowercase letters, digits and single underscores. */
 export function customSupplementKey(name: string): string {
   return `custom_${name.trim().toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '')}`;
@@ -295,11 +303,11 @@ export function customSupplementKey(name: string): string {
 
 type RecordedSupplement = { supplementKey: string; supplementName: string; status?: string; updatedAt?: string };
 
-/** The recorded row a typed name names (US-06 AC1a): both names trimmed, any case;
+/** The recorded row a typed name names (US-06 AC1a, AC31): both names trimmed, compared by `supplementNameKey`;
  *  an active row first, then a stopped one, the most recently changed of each. */
 export function customSupplementMatch<T extends RecordedSupplement>(name: string, supplements: readonly T[]): T | undefined {
-  const typed = supplementNameCut(name.trim()).trim().toLowerCase();
-  const named = supplements.filter(s => typeof s.supplementName === 'string' && s.supplementName.trim().toLowerCase() === typed);
+  const typed = supplementNameKey(supplementNameCut(name.trim()).trim());
+  const named = supplements.filter(s => typeof s.supplementName === 'string' && supplementNameKey(s.supplementName.trim()) === typed);
   const active = named.filter(s => s.status === 'active');
   // By instant: a stamp may carry an offset, so its text order is not its time order.
   const at = (s: T) => { const t = stampInstant(s.updatedAt); return Number.isNaN(t) ? -Infinity : t; };

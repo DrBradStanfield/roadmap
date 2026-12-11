@@ -2,7 +2,7 @@
 // as data, shared by the web form and the iPhone app.
 import { describe, expect, it } from 'vitest';
 import {
-  customSupplementAdd, customSupplementKey, customSupplementMatch, screeningForm, screeningMonths, screeningWrites,
+  customSupplementAdd, customSupplementKey, customSupplementMatch, screeningForm, screeningMonths, screeningWrites, supplementTaken,
   type FormField, type FormSection,
 } from './input-form';
 import { medicationForm, medicationWrites, type MedicationBasis } from './medication-form';
@@ -79,6 +79,22 @@ describe('customSupplementAdd', () => {
     expect(customSupplementAddKey(name.toUpperCase(), [{ supplementKey: 'custom_legacy', supplementName: stored }])).toBe('custom_legacy');
     expect(customSupplementAddKey(name, [{ supplementKey: 'custom_taurine', supplementName: name }])).toBe('custom_taurine_2');
     expect(customSupplementAddKey('  Lion\'s Mane  ', [])).toBe('custom_lion_s_mane');
+  });
+
+  it.each([['Straße Tonic', 'STRASSE TONIC'], ['Crème', 'crème'], ['Crème', 'CRÈME'], ['Taurine', 'tAURINE']])(
+    'a stopped %s typed as %s names that row, so the add reuses its key and spelling (US-06 AC31)', (stored, typed) => {
+      const rows = [{ supplementKey: 'custom_legacy', supplementName: stored, status: 'stopped' }];
+      expect(customSupplementAdd(typed, rows)).toEqual({ supplementKey: 'custom_legacy', supplementName: stored });
+    });
+
+  it('an active row named by the same key is the match over a stopped one, and accents still count (US-06 AC31)', () => {
+    const rows = [
+      { supplementKey: 'custom_old', supplementName: 'Straße Tonic', status: 'stopped' },
+      { supplementKey: 'custom_strasse_tonic', supplementName: 'Strasse Tonic', status: 'active' },
+    ];
+    expect(customSupplementMatch('STRASSE TONIC', rows)?.supplementKey).toBe('custom_strasse_tonic');
+    expect(supplementTaken('straße tonic', rows)).toBe(true);
+    expect(customSupplementMatch('Creme', [{ supplementKey: 'custom_cr_me', supplementName: 'Crème', status: 'stopped' }])).toBeUndefined();
   });
 
   it('stores a new name cut at 100 code points, an emoji kept whole or left out, as the iPhone sends it (US-06 AC31)', () => {
