@@ -113,20 +113,28 @@ enum Cover: Equatable {
     /// close can still hide it (S71). `uncounted`: the record shown is one the phone has not counted yet.
     static func onRecordChange(cover: Cover, offer: Offer, holding: Bool, sheetUp: Bool, erasedElsewhere: Bool, uncounted: Bool) -> RecordChange? {
         guard cover == .none, !holding else { return nil }
-        if erasedElsewhere { return offer != .idle ? .closeOffer : sheetUp ? .waitForSheets : .erase }
+        if erasedElsewhere { return offer.up ? .closeOffer : sheetUp ? .waitForSheets : .erase }
         return uncounted ? .takeCount : nil
     }
 }
 
 /// The backup offer after the person's third save (US-57 AC8; iPhone survey S16): idle, the
-/// prompt on screen (`backUp`: its Back up was tapped), or Sync open after it. Back up opens
-/// Sync only once the prompt has gone, so two sheets never overlap.
+/// one wait before it (`ask` counts the asks, so a newer ask restarts the wait), the prompt on
+/// screen (`backUp`: its Back up was tapped), or Sync open after it. Back up opens Sync only once
+/// the prompt has gone, so two sheets never overlap. The wait lets the sheet that saved, or the
+/// tip that closed, go first; an ask while the offer is up asks for nothing, since the prompt is
+/// then spent.
 enum Offer: Hashable {
     case idle
+    case waiting(ask: Int)
     case offering(backUp: Bool)
     case sync
 
     enum Event: Hashable {
+        /// A save, a closed sheet or the tour's end asks for the offer: the wait starts again.
+        case asked
+        /// The wait ran out without the offer (it was not due, or not at a quiet moment).
+        case waited
         /// The offer is due at a quiet moment (RootView.offerCloud's guards passed).
         case due
         case backUpTapped
@@ -137,15 +145,32 @@ enum Offer: Hashable {
     /// The prompt is on screen: not once Back up has closed it.
     var prompting: Bool { self == .offering(backUp: false) }
 
+    /// The prompt or Sync is up.
+    var up: Bool {
+        switch self {
+        case .idle, .waiting: false
+        case .offering, .sync: true
+        }
+    }
+
+    /// The ask the wait under way belongs to; nil when nothing waits.
+    var waiting: Int? {
+        if case .waiting(let ask) = self { ask } else { nil }
+    }
+
     static func transition(_ offer: Offer, _ event: Event) -> Offer {
         switch (offer, event) {
-        case (.idle, .due): .offering(backUp: false)
+        case (.idle, .asked): .waiting(ask: 1)
+        case (.waiting(let ask), .asked): .waiting(ask: ask + 1)
+        case (.waiting, .waited): .idle
+        case (.idle, .due), (.waiting, .due): .offering(backUp: false)
         case (.offering, .backUpTapped): .offering(backUp: true)
         case (.offering(let backUp), .promptClosed): backUp ? .sync : .idle
         case (.sync, .syncClosed): .idle
-        case (.idle, .backUpTapped), (.idle, .promptClosed), (.idle, .syncClosed),
-             (.offering, .due), (.offering, .syncClosed),
-             (.sync, .due), (.sync, .backUpTapped), (.sync, .promptClosed):
+        case (.idle, .waited), (.idle, .backUpTapped), (.idle, .promptClosed), (.idle, .syncClosed),
+             (.waiting, .backUpTapped), (.waiting, .promptClosed), (.waiting, .syncClosed),
+             (.offering, .asked), (.offering, .waited), (.offering, .due), (.offering, .syncClosed),
+             (.sync, .asked), (.sync, .waited), (.sync, .due), (.sync, .backUpTapped), (.sync, .promptClosed):
             offer
         }
     }

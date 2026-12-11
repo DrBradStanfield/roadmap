@@ -91,32 +91,40 @@ final class FirstRunTests: XCTestCase {
 
     // MARK: Offer (US-57 AC8)
 
-    /// Every offer x every event: 16 rows. Back up opens Sync only once the prompt has closed.
+    /// Every offer x every event: 30 rows. An ask starts the one wait and an ask again restarts it
+    /// (S16); an ask while the prompt or Sync is up changes nothing. Back up opens Sync only once
+    /// the prompt has closed. Any cell not listed keeps its state.
     func testEveryOfferAndEvent_US57_AC8() {
-        let all: [Offer] = [.idle, .offering(backUp: false), .offering(backUp: true), .sync]
+        let all: [Offer] = [.idle, .waiting(ask: 1), .offering(backUp: false), .offering(backUp: true), .sync]
         let listed: [Offer: [Offer.Event: Offer]] = [
-            .idle: [.due: .offering(backUp: false)],
+            .idle: [.asked: .waiting(ask: 1), .due: .offering(backUp: false)],
+            .waiting(ask: 1): [.asked: .waiting(ask: 2), .waited: .idle, .due: .offering(backUp: false)],
             .offering(backUp: false): [.backUpTapped: .offering(backUp: true), .promptClosed: .idle],
             .offering(backUp: true): [.promptClosed: .sync],
             .sync: [.syncClosed: .idle],
         ]
         for offer in all {
-            for event in [Offer.Event.due, .backUpTapped, .promptClosed, .syncClosed] {
+            for event in [Offer.Event.asked, .waited, .due, .backUpTapped, .promptClosed, .syncClosed] {
                 XCTAssertEqual(Offer.transition(offer, event), listed[offer]?[event] ?? offer, "\(offer) x \(event)")
             }
         }
         XCTAssertTrue(Offer.offering(backUp: false).prompting)
         XCTAssertFalse(Offer.offering(backUp: true).prompting, "Back up closes the prompt")
+        // RootView's wait runs for the ask it belongs to: an ask again moves it, so the wait restarts.
+        XCTAssertEqual(all.map(\.waiting), [nil, 1, nil, nil, nil])
+        XCTAssertNotEqual(Offer.transition(.waiting(ask: 1), .asked).waiting, Offer.waiting(ask: 1).waiting, "an ask again restarts the wait")
+        // Only the prompt and Sync are up: a wait is no sheet (the review prompt and an erase read it).
+        XCTAssertEqual(all.map(\.up), [false, false, true, true, true])
     }
 
     /// Every cover x offer x hold x sheet x erase x count (S48, S65). Only over the bare tabs with
     /// no hold from this phone's own erase: an erase from elsewhere closes the backup prompt or Sync
-    /// sheet first from every offer state but idle; with no offer up it waits while any other sheet
+    /// sheet first from every offer up (not idle, not its wait); with no offer up it waits while any other sheet
     /// is up, and raises the questions once none is; with no erase, a record not yet counted is
     /// counted, whatever the offer or sheet.
     func testAnEraseClosesTheOfferFirstAndWaitsForSheets_US25_AC16d() {
         let covers: [Cover] = [.deciding, .welcome, .questions(.fresh), .questions(.onlyMissing), .questions(.afterErase), .none]
-        let offers: [Offer] = [.idle, .offering(backUp: false), .offering(backUp: true), .sync]
+        let offers: [Offer] = [.idle, .waiting(ask: 1), .offering(backUp: false), .offering(backUp: true), .sync]
         for cover in covers {
             for offer in offers {
                 for holding in [false, true] {
@@ -125,7 +133,7 @@ final class FirstRunTests: XCTestCase {
                             for uncounted in [false, true] {
                                 var want: Cover.RecordChange?
                                 if cover == .none, !holding {
-                                    want = erased ? (offer != .idle ? .closeOffer : sheetUp ? .waitForSheets : .erase)
+                                    want = erased ? (offer.up ? .closeOffer : sheetUp ? .waitForSheets : .erase)
                                         : uncounted ? .takeCount : nil
                                 }
                                 let got = Cover.onRecordChange(cover: cover, offer: offer, holding: holding, sheetUp: sheetUp,
@@ -137,8 +145,8 @@ final class FirstRunTests: XCTestCase {
                 }
             }
         }
-        // closeOffer's two events land idle from every offer state (RootView.recordChanged).
-        for offer in offers {
+        // closeOffer's two events land idle from every offer up (RootView.recordChanged).
+        for offer in offers where offer.up {
             XCTAssertEqual([Offer.Event.promptClosed, .syncClosed].reduce(offer, Offer.transition), .idle, "\(offer)")
         }
     }
@@ -158,8 +166,6 @@ final class FirstRunTests: XCTestCase {
         var source = "", open = true, epoch = 0, profile = full
         /// One of My health's sheets is up (Settings, an edit sheet, the upload; S65).
         var sheetUp = false
-        /// RootView's asks for the backup offer (offerAsks).
-        var offerAsks = 0
         /// The phone's own erase holds remote erases (DataEraser.holdsRemoteErases).
         var holding = false
 
@@ -167,7 +173,7 @@ final class FirstRunTests: XCTestCase {
             let erased = source == counted.source && OnboardingSteps.erasedSince(counted.epoch, epoch: epoch, profile: profile)
             let uncounted = source != counted.source && open
             // The window has a sheet up while the offer's or one of My health's is (RootView's sheetUp).
-            let up = sheetUp || offer != .idle
+            let up = sheetUp || offer.up
             switch Cover.onRecordChange(cover: cover, offer: offer, holding: holding, sheetUp: up, erasedElsewhere: erased, uncounted: uncounted) {
             case .erase?: cover = Cover.transition(cover, .erased).0
             case .closeOffer?: offer = [.promptClosed, .syncClosed].reduce(offer, Offer.transition)
@@ -189,7 +195,7 @@ final class FirstRunTests: XCTestCase {
         /// RootView.closed, which SheetClosed runs as a section's or page's sheet or dialog closes (S65).
         mutating func sheetClosed(asksOffer: Bool) {
             recordChanged()
-            if asksOffer { offerAsks += 1 }
+            if asksOffer { offer = Offer.transition(offer, .asked) }
         }
         /// MyDataView's Settings onDismiss: the eraser hears the close first, which moves unseen words
         /// to RootView's alert and keeps the hold (DataEraser: done to held); then the action looks
@@ -289,7 +295,7 @@ final class FirstRunTests: XCTestCase {
             phone.sheetUp = false
             phone.sheetClosed(asksOffer: asksOffer)
             XCTAssertEqual(phone.cover, .questions(.afterErase), "asksOffer \(asksOffer): the close raises the questions")
-            XCTAssertEqual(phone.offerAsks, asksOffer ? 1 : 0, "asksOffer \(asksOffer): only a saving sheet asks for the offer")
+            XCTAssertEqual(phone.offer, asksOffer ? .waiting(ask: 1) : .idle, "asksOffer \(asksOffer): only a saving sheet asks for the offer")
         }
     }
 
@@ -306,7 +312,7 @@ final class FirstRunTests: XCTestCase {
         XCTAssertEqual(phone.cover, .none, "held under Settings")
         phone.settingsClosed()
         XCTAssertEqual(phone.cover, .none, "the close keeps the hold: the words show first")
-        XCTAssertEqual(phone.offerAsks, 1, "the close asks for the offer once")
+        XCTAssertEqual(phone.offer, .waiting(ask: 1), "the close asks for the offer once")
         phone.wordsSeen()
         XCTAssertEqual(phone.cover, .questions(.afterErase), "OK on the words lifts the hold; the look raises the questions")
     }

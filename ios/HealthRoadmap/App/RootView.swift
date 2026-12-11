@@ -26,8 +26,6 @@ struct RootView: View {
     /// The tour after onboarding (US-57), shown on My health.
     @State private var tour = TourGuide()
     @State private var offer = Offer.idle
-    /// Each ask for the backup offer bumps it: one wait, which a newer ask restarts (S16).
-    @State private var offerAsks = 0
     /// The app's window: the cloud prompt waits while any sheet is up in it.
     @State private var window: UIWindow?
     @Environment(\.requestReview) private var requestReview
@@ -82,7 +80,7 @@ struct RootView: View {
         .environment(\.sheetClosed, SheetClosed(run: closed))
         .onAppear {
             tour.analytics = analytics
-            tour.ended = { offerAsks += 1 }
+            tour.ended = { send(.asked) }
             health?.analytics = analytics
         }
         // Back up closes the prompt by leaving `prompting`; Sync opens once it has gone (onDismiss).
@@ -103,14 +101,18 @@ struct RootView: View {
             cloudPrompt.ownSaves(store.ownSaves)
             // The third own save ends a tour still running, so it never blocks the prompt (R2b).
             if cloudPrompt.endsTour { tour.send(.ended) }
-            offerAsks += 1
+            send(.asked)
         }
         // The one wait before the offer, so the sheet that saved, or the tip that closed, has
         // gone. A newer ask restarts it; nothing waits once the prompt is spent.
-        .task(id: offerAsks) {
-            guard offerAsks > 0, !cloudPrompt.isSpent else { return }
-            try? await Task.sleep(for: .seconds(1))
-            if !Task.isCancelled { offerCloud() }
+        .task(id: offer.waiting) {
+            guard offer.waiting != nil else { return }
+            if !cloudPrompt.isSpent {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                offerCloud()
+            }
+            send(.waited)
         }
         // Nothing inside the cover dismisses it: only `send` moves it.
         .fullScreenCover(isPresented: Binding(get: { cover.shown }, set: { _ in })) {
@@ -158,7 +160,7 @@ struct RootView: View {
             try? await Task.sleep(for: .seconds(2))
             // Never over the cloud prompt, a tour tip or any sheet (review R7): a later
             // visit asks instead, since planOpened is not used up here.
-            guard !Task.isCancelled, offer == .idle, quiet, !tour.state.isRunning else { return }
+            guard !Task.isCancelled, !offer.up, quiet, !tour.state.isRunning else { return }
             if reviewPrompt.planOpened() { requestReview() }
         }
     }
@@ -288,7 +290,7 @@ struct RootView: View {
     /// close has already handed any unseen erase words to the eraser (MyDataView), which show here.
     private func closed(asksOffer: Bool) {
         recordChanged()
-        if asksOffer { offerAsks += 1 }
+        if asksOffer { send(.asked) }
     }
 
     /// Offers the backup when it is due, at a quiet moment: no cover, no sheet up.
