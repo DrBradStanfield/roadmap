@@ -233,8 +233,9 @@ export const VALUE_THEN_METRIC_RE = new RegExp(
 const VALUE = '\\[value\\]';
 /** A number ends where no digit, letter or decimal follows ("7f3e" is an id). */
 const NUMBER_END = '(?![\\da-z]|[.,]\\d)';
-/** A name that starts with digits ("25(oh)d"): never read as a value. */
-const DIGIT_NAMES = `(?:${alternation(SCRUB_METRIC_WORDS.filter((w) => /^\d/.test(w)))})(?![a-z])`;
+/** A name that starts with digits ("25(oh)d"), or such a name's first word ("25-OH"): never read as a value. */
+const DIGIT_LED = SCRUB_METRIC_WORDS.filter((w) => /^\d/.test(w)).flatMap((w) => [w, w.split(' ')[0]]);
+const DIGIT_NAMES = `(?:${alternation([...new Set(DIGIT_LED.filter((w) => /[a-z]/.test(w)))])})(?![a-z])`;
 /** Digits that are not the end of a name such as "IGF 1". */
 const NOT_NAME_DIGITS = `(?<!(?<![a-z0-9])(?:${alternation(SCRUB_METRIC_WORDS.filter((w) => /\d$/.test(w)))}))`;
 /** A name, a line break, then its value ("LDL\n3.2"): up to 20 characters between. */
@@ -242,7 +243,7 @@ const NAME_BREAK_VALUE_RE = new RegExp(
   `(?<![a-z0-9])(${alternation(SCRUB_METRIC_WORDS)})(?![a-z])(?=[^\\d[]{0,20}\\d)([^\\d\\n[]*\\n[^\\d[]*?)(?<![a-z])(?!${DIGIT_NAMES})(${NUMBER})${NUMBER_END}`, 'gi');
 /** A value, a line break, then its name ("3.2\nLDL"): up to 20 characters between. */
 const VALUE_BREAK_NAME_RE = new RegExp(
-  `(?<![\\da-z.,])(${NUMBER})([^\\d\\n[]{0,20}\\n[^\\d[]{0,20}?)(?<=\\d[^\\d]{1,20})(?:(?<![a-z0-9])|(?![a-z0-9]))(${alternation(SCRUB_METRIC_WORDS)})(?:(?<![a-z0-9])|(?![a-z0-9]))`, 'gi');
+  `(?<![\\da-z.,])(?!${DIGIT_NAMES})(${NUMBER})([^\\d\\n[]{0,20}\\n[^\\d[]{0,20}?)(?<=\\d[^\\d]{1,20})(?:(?<![a-z0-9])|(?![a-z0-9]))(${alternation(SCRUB_METRIC_WORDS)})(?:(?<![a-z0-9])|(?![a-z0-9]))`, 'gi');
 /** The other number of a pair joined by " / " or "over" when one side is already
  *  a value ("[value] / 90", "140 over [value]"). A glued "140/90" is one number above. */
 const PLAIN = '\\d+(?:[.,]\\d+)?';

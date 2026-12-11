@@ -6,8 +6,8 @@
 import { describe, it, expect } from 'vitest';
 import { scrubBreadcrumb, scrubEvent } from './sentry';
 import { FINAL_PASSES } from '@roadmap/health-core/scrub-vocabulary';
-import { finalPasses, scrubText } from '@roadmap/health-core/sentry-scrub';
-import { scrubServerEvent } from '@roadmap/health-core/sentry-scrub-server';
+import { finalPasses, scrubEventText as browserLastScrub, scrubText } from '@roadmap/health-core/sentry-scrub';
+import { scrubEventText as serverLastScrub, scrubServerEvent } from '@roadmap/health-core/sentry-scrub-server';
 // @ts-expect-error -- plain .mjs script with no declarations; this parity test
 // only needs its runtime exports.
 import * as copy from '../../../instrument-scrub.mjs';
@@ -193,5 +193,24 @@ describe('US-09 AC7m: the final passes, end to end through both hooks', () => {
     // a pass changing them that a pass shortening text would show.
     expect(changed).toBeGreaterThan(1000);
     expect(atTheDrop).toBeGreaterThan(20);
+  });
+
+  // Every field the last scrub wraps, through each hook and each copy of scrubEventText
+  // (the hooks delete request.query_string first; only the server scrubs child spans).
+  it('every wrapped field gets the passes: no digit of a name, line break, value or a pair is sent', () => {
+    const url = (p: string) => `https://example.com/r/${p}`;
+    const event = (p: string): Record<string, unknown> => ({
+      message: p, logentry: { message: p, params: [p] }, exception: { values: [{ type: 'Error', value: p }] },
+      extra: { info: p, list: [p] }, tags: { step: p },
+      contexts: { trace: { op: 'http.server', data: { 'http.url': url(p), info: p } }, app: { info: p } },
+      breadcrumbs: [{ category: 'custom', message: p, data: { info: p } }, { category: 'navigation', data: { from: url(p), to: url(p) } }],
+      request: { url: url(p), query_string: `q=${p}` },
+    });
+    const lastScrubs = [browserLastScrub, serverLastScrub, copy.scrubEventText as typeof serverLastScrub];
+    for (const p of ['LDL\n3.2', 'BP 140 / 90', '7.4 \nLDL']) {
+      const sent = [...hooks.map(([name, hook]) => hook(name === 'browser' ? event(p) : { ...event(p), spans: [{ op: 'db', data: { info: p } }] })),
+        ...lastScrubs.map((scrub) => { const e = event(p); scrub(e as never); return e; })];
+      for (const e of sent) expect(JSON.stringify(e), JSON.stringify(p)).not.toMatch(/\d/);
+    }
   });
 });

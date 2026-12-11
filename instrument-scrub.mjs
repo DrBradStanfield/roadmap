@@ -1109,14 +1109,15 @@ var VALUE_THEN_METRIC_RE = new RegExp(
 );
 var VALUE = "\\[value\\]";
 var NUMBER_END = "(?![\\da-z]|[.,]\\d)";
-var DIGIT_NAMES = `(?:${alternation(SCRUB_METRIC_WORDS.filter((w) => /^\d/.test(w)))})(?![a-z])`;
+var DIGIT_LED = SCRUB_METRIC_WORDS.filter((w) => /^\d/.test(w)).flatMap((w) => [w, w.split(" ")[0]]);
+var DIGIT_NAMES = `(?:${alternation([...new Set(DIGIT_LED.filter((w) => /[a-z]/.test(w)))])})(?![a-z])`;
 var NOT_NAME_DIGITS = `(?<!(?<![a-z0-9])(?:${alternation(SCRUB_METRIC_WORDS.filter((w) => /\d$/.test(w)))}))`;
 var NAME_BREAK_VALUE_RE = new RegExp(
   `(?<![a-z0-9])(${alternation(SCRUB_METRIC_WORDS)})(?![a-z])(?=[^\\d[]{0,20}\\d)([^\\d\\n[]*\\n[^\\d[]*?)(?<![a-z])(?!${DIGIT_NAMES})(${NUMBER})${NUMBER_END}`,
   "gi"
 );
 var VALUE_BREAK_NAME_RE = new RegExp(
-  `(?<![\\da-z.,])(${NUMBER})([^\\d\\n[]{0,20}\\n[^\\d[]{0,20}?)(?<=\\d[^\\d]{1,20})(?:(?<![a-z0-9])|(?![a-z0-9]))(${alternation(SCRUB_METRIC_WORDS)})(?:(?<![a-z0-9])|(?![a-z0-9]))`,
+  `(?<![\\da-z.,])(?!${DIGIT_NAMES})(${NUMBER})([^\\d\\n[]{0,20}\\n[^\\d[]{0,20}?)(?<=\\d[^\\d]{1,20})(?:(?<![a-z0-9])|(?![a-z0-9]))(${alternation(SCRUB_METRIC_WORDS)})(?:(?<![a-z0-9])|(?![a-z0-9]))`,
   "gi"
 );
 var PLAIN = "\\d+(?:[.,]\\d+)?";

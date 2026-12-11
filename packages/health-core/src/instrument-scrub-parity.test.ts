@@ -680,7 +680,9 @@ describe('free-text scrub parity', () => {
 
   it('US-09 AC7m: a value, a line break, then its name is scrubbed at the last scrub', () => {
     scrubsTo([['3.2\nLDL', '[value]\nLDL'], ['210 \n ferritin', '[value] \n ferritin'], ['12345678.9\nLDL', '[value][value]\nLDL'],
-      ['id 7f3e\nLDL', 'id 7f3e\nLDL']]);
+      ['id 7f3e\nLDL', 'id 7f3e\nLDL'],
+      // A name's own digits are never the value, as on main.
+      ['25(oh)d\nLDL', '25(oh)d\nLDL'], ['25-OH\nLDL 3', '25-OH\nLDL [value]']]);
   });
 
   it('US-09 AC7m: the other number of a blood-pressure pair is scrubbed when the rules took one side', () => {
