@@ -115,11 +115,16 @@ private struct SuggestionRow: View {
     /// Shown as a Dismiss button under the text when set.
     let dismiss: AlcoholDismiss?
     @State private var expanded = false
-    /// The open question's save, so its dialog's arrow points at this Dismiss.
-    @State private var answer: ((MyData.Alcohol) -> Void)?
-    /// "I still drink"'s line, shown in an alert once the dialog closes.
-    @State private var stillDrinks: String?
+    /// Dismiss's question and "I still drink"'s line, changed only through `send`.
+    @State private var dismissFlow = AlcoholDismissFlow.idle
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Takes the next Dismiss state; a chosen answer goes to the dialog's own save.
+    private func send(_ event: AlcoholDismissFlow.Event, save: ((MyData.Alcohol) -> Void)? = nil) {
+        let next = AlcoholDismissFlow.transition(dismissFlow, event)
+        dismissFlow = next.state
+        if let answer = next.saves { save?(answer) }
+    }
 
     /// A quiet mark that the card cites sources (App Review 1.4.1), shown closed and open so nothing reflows.
     @ViewBuilder
@@ -184,23 +189,18 @@ private struct SuggestionRow: View {
             }
 
             if let dismiss {
-                Button("Dismiss") { answer = dismiss.question.ask() }
+                Button("Dismiss") { send(.tap(save: dismiss.question.ask())) }
                     .font(.subheadline.weight(.medium))
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .confirmationDialog(dismiss.words.title, isPresented: Binding(get: { answer != nil }, set: { if !$0 { answer = nil } }), titleVisibility: .visible, presenting: answer) { save in
+                    .confirmationDialog(dismiss.words.title, isPresented: Binding(get: { dismissFlow.asking != nil }, set: { if !$0 { send(.dialogClosed) } }), titleVisibility: .visible, presenting: dismissFlow.asking) { save in
                         ForEach(dismiss.question.choices, id: \.label) { choice in
-                            Button(choice.label) {
-                                switch choice.action {
-                                case .save(let answer): save(answer)
-                                case .explain: stillDrinks = dismiss.words.stillDrinks
-                                }
-                            }
+                            Button(choice.label) { send(.choose(choice.action, stillDrinks: dismiss.words.stillDrinks), save: save) }
                         }
                     } message: { _ in
                         Text(dismiss.words.message)
                     }
-                    .messageAlert("", $stillDrinks)
+                    .messageAlert("", Binding(get: { dismissFlow.telling }, set: { if $0 == nil { send(.alertClosed) } }))
                     .padding(.leading, showsIcon ? 54 : 0)
                     .accessibilityHint(dismiss.question.hint)
                     .accessibilityIdentifier("plan.dismissAlcohol")
