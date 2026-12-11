@@ -54,6 +54,8 @@ async function settle(reloads: unknown[], count: number) {
 const flushSteps = async () => { for (let i = 0; i < 20; i++) await act(async () => { await Promise.resolve(); }); };
 /** Each write as [metric, day]. */
 const writes = () => vi.mocked(addMeasurement).mock.calls.map(c => [c[0], String(c[2]).slice(0, 10)]);
+/** Each PSA write as [value, day]. */
+const psaWrites = () => vi.mocked(addMeasurement).mock.calls.filter(c => c[0] === 'psa').map(c => [c[1], String(c[2]).slice(0, 10)]);
 
 beforeEach(() => {
   vi.mocked(addMeasurement).mockReset();
@@ -199,7 +201,7 @@ describe('US-06 AC15: the PSA row commit', () => {
     expect(writes().map(w => w[0])).toEqual(['weight', 'psa', 'weight']);
   });
 
-  it('US-06 AC15: a committed PSA dated after today saves nothing and spends the commit; the day stays', async () => {
+  it('US-06 AC15: a PSA committed under a day after today saves nothing and the day stays; fixing the day and leaving the row saves it', async () => {
     const { hook, reloads } = setup({ psa: 1.2 });
     act(() => { hook.result.current.setPsaDate(FUTURE); });
     act(() => { hook.result.current.commitPsa(true); });
@@ -210,7 +212,10 @@ describe('US-06 AC15: the PSA row commit', () => {
     act(() => { hook.result.current.setPsaDate(PAST); });
     act(() => { void hook.result.current.handleSaveLongitudinal(); });
     await flushSteps();
-    expect(writes()).toEqual([]); // the commit went with the refused day
+    expect(writes()).toEqual([]); // a day picked is not a commit
+    act(() => { hook.result.current.commitPsa(false); }); // the row is left
+    act(() => { hook.result.current.stagePendingSave(); });
+    expect(psaWrites()).toEqual([[1.2, PAST]]);
   });
 
   it('US-06 AC15: a refused PSA keeps its picked day', async () => {
@@ -244,18 +249,140 @@ describe('US-06 AC15: the PSA row commit', () => {
     expect(writes()).toEqual([['psa', PAST]]); // staged before stagePendingSave returned
   });
 
-  // Today's behaviour, pinned as it is: a stacked change dates this PSA by the picked day instead.
-  it('today: a form save asked before the commit, running after it, takes the PSA under the day as it was asked', async () => {
+  it('US-06 AC15: a form save asked before the commit, running after it, dates the PSA by the day picked', async () => {
     const { hook, reloads } = setup({ weightKg: 80, psa: 1.2 });
     act(() => { void hook.result.current.handleSaveLongitudinal([task(PAST, 79)]); }); // holds the queue
     act(() => { void hook.result.current.handleSaveLongitudinal(); }); // asked with no day picked
     act(() => { hook.result.current.setPsaDate(PAST); });
-    act(() => { hook.result.current.commitPsa(false); });
+    act(() => { hook.result.current.commitPsa(true); }); // the commit's own save queues behind it
     await settle(reloads, 1);
     await act(async () => { reloads[0].resolve(); });
     await settle(reloads, 2);
+    await act(async () => { reloads[1].resolve(); });
+    await flushSteps();
     const today = writes()[1][1];
-    expect(writes()).toEqual([['weight', PAST], ['weight', today], ['psa', today]]);
-    expect(today).not.toBe(PAST);
+    expect(writes().slice(0, 3)).toEqual([['weight', PAST], ['weight', today], ['psa', PAST]]); // the queued save takes it
+    expect(writes().filter(w => w[0] === 'psa')).toEqual([['psa', PAST]]); // once: the commit's own save finds it spent
+  });
+
+  it('US-06 AC15: a form save asked before the PSA was typed writes the committed PSA once', async () => {
+    const { hook, reloads } = setup({ weightKg: 80 });
+    act(() => { void hook.result.current.handleSaveLongitudinal([task(PAST, 79)]); }); // holds the queue
+    act(() => { void hook.result.current.handleSaveLongitudinal(); }); // asked before the PSA was typed
+    hook.rerender({ inputs: { weightKg: 80, psa: 1.2 } });
+    act(() => { hook.result.current.setPsaDate(PAST); });
+    act(() => { hook.result.current.commitPsa(true); });
+    await settle(reloads, 1);
+    await act(async () => { reloads[0].resolve(); });
+    await settle(reloads, 2);
+    await act(async () => { reloads[1].resolve(); });
+    await settle(reloads, 3);
+    expect(writes().filter(w => w[0] === 'psa')).toEqual([['psa', PAST]]);
+  });
+
+  it('US-06 AC15: a PSA edited after a form save was queued saves as committed, under the day picked, once', async () => {
+    const { hook, reloads } = setup({ weightKg: 80, psa: 1.2 });
+    act(() => { void hook.result.current.handleSaveLongitudinal([task(PAST, 79)]); }); // holds the queue
+    act(() => { void hook.result.current.handleSaveLongitudinal(); }); // asked while the box held 1.2
+    hook.rerender({ inputs: { weightKg: 80, psa: 2.5 } });
+    act(() => { hook.result.current.setPsaDate(PAST); });
+    act(() => { hook.result.current.commitPsa(true); });
+    await settle(reloads, 1);
+    await act(async () => { reloads[0].resolve(); });
+    await settle(reloads, 2);
+    await act(async () => { reloads[1].resolve(); });
+    await flushSteps();
+    expect(psaWrites()).toEqual([[2.5, PAST]]);
+  });
+
+  it('US-06 AC15: a PSA cleared after a form save was queued saves no PSA', async () => {
+    const { hook, reloads } = setup({ weightKg: 80, psa: 1.2 });
+    act(() => { void hook.result.current.handleSaveLongitudinal([task(PAST, 79)]); }); // holds the queue
+    act(() => { void hook.result.current.handleSaveLongitudinal(); }); // asked while the box held 1.2
+    hook.rerender({ inputs: { weightKg: 80 } });
+    act(() => { hook.result.current.setPsaDate(PAST); });
+    act(() => { hook.result.current.commitPsa(true); }); // an empty row: no commit
+    await settle(reloads, 1);
+    await act(async () => { reloads[0].resolve(); });
+    await settle(reloads, 2);
+    await act(async () => { reloads[1].resolve(); });
+    await flushSteps();
+    expect(psaWrites()).toEqual([]);
+  });
+
+  it('US-06 AC15: a PSA out of range is no commit; corrected and committed again, it saves once', async () => {
+    const { hook, reloads } = setup({ psa: 99999 });
+    act(() => { void hook.result.current.handleSaveLongitudinal([task(PAST, 79)]); }); // holds the queue
+    act(() => { hook.result.current.commitPsa(true); }); // out of range: its save waits in the queue
+    hook.rerender({ inputs: { psa: 2.5 } });
+    act(() => { hook.result.current.setPsaDate(PAST); });
+    act(() => { hook.result.current.commitPsa(true); });
+    await settle(reloads, 1);
+    await act(async () => { reloads[0].resolve(); });
+    await settle(reloads, 2);
+    await act(async () => { reloads[1].resolve(); });
+    await flushSteps();
+    expect(psaWrites()).toEqual([[2.5, PAST]]);
+  });
+
+  it('US-06 AC15: a commit, then the box cleared and the row left inside the wait: the later commit withdraws it, nothing is written', async () => {
+    const { hook } = setup({ psa: 4.1 });
+    act(() => { hook.result.current.commitPsa(false); }); // its save waits on the timer
+    hook.rerender({ inputs: {} });
+    act(() => { hook.result.current.commitPsa(false); }); // the empty row is left
+    act(() => { hook.result.current.stagePendingSave(); });
+    await flushSteps();
+    expect(writes()).toEqual([]);
+  });
+
+  it('US-06 AC15: a commit under today, then a day after today picked and the row left: nothing is written, the day stays; fixed and left, it saves', async () => {
+    const { hook } = setup({ psa: 4.1 });
+    act(() => { hook.result.current.commitPsa(false); });
+    act(() => { hook.result.current.setPsaDate(FUTURE); });
+    act(() => { hook.result.current.commitPsa(false); });
+    act(() => { hook.result.current.stagePendingSave(); });
+    await flushSteps();
+    expect(writes()).toEqual([]);
+    expect(hook.result.current.psaDate).toBe(FUTURE);
+    act(() => { hook.result.current.setPsaDate(PAST); });
+    act(() => { hook.result.current.commitPsa(false); });
+    act(() => { hook.result.current.stagePendingSave(); });
+    expect(psaWrites()).toEqual([[4.1, PAST]]);
+  });
+
+  it('US-16 AC2a, US-06 AC15: an erase drops a waiting commit; a later form save writes no PSA', async () => {
+    const { hook, reloads } = setup({ psa: 4.1 });
+    act(() => { hook.result.current.setPsaDate(PAST); });
+    act(() => { hook.result.current.commitPsa(false); });
+    act(() => { hook.result.current.cancelPendingSave(); }); // the erase lands (usePageRecord forgetRecord)
+    act(() => { void hook.result.current.handleSaveLongitudinal(); }); // even with the box still holding it
+    await flushSteps();
+    expect(psaWrites()).toEqual([]);
+    expect(reloads).toHaveLength(0);
+  });
+
+  it('US-16 AC2a, US-06 AC15: an erase while the commit\'s save waits in the queue: that save writes no PSA', async () => {
+    const { hook, reloads } = setup({ psa: 4.1 });
+    act(() => { void hook.result.current.handleSaveLongitudinal([task(PAST, 79)]); }); // holds the queue
+    act(() => { hook.result.current.commitPsa(true); }); // its save queues
+    act(() => { hook.result.current.cancelPendingSave(); });
+    await settle(reloads, 1);
+    await act(async () => { reloads[0].resolve(); });
+    await flushSteps();
+    expect(psaWrites()).toEqual([]);
+  });
+
+  it('US-06 AC15: an empty PSA row left is no commit; a value typed after it waits for its own commit', async () => {
+    const { hook, reloads } = setup({ weightKg: 80 });
+    act(() => { hook.result.current.commitPsa(false); }); // the empty row is left: the weight's save waits
+    hook.rerender({ inputs: { weightKg: 80, psa: 1.2 } }); // typed, no day chosen yet
+    act(() => { hook.result.current.stagePendingSave(); }); // the waiting save runs
+    expect(writes()).toEqual([['weight', writes()[0]?.[1]]]);
+    await settle(reloads, 1);
+    await act(async () => { reloads[0].resolve(); });
+    act(() => { hook.result.current.setPsaDate(PAST); });
+    act(() => { hook.result.current.commitPsa(true); });
+    await settle(reloads, 2);
+    expect(psaWrites()).toEqual([[1.2, PAST]]);
   });
 });
