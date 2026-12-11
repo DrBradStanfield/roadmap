@@ -76,7 +76,26 @@ Classification:",
       "matched": null,
       "max_tokens": 200,
       "model": "claude-haiku-5-5",
-      "output_config": undefined,
+      "output_config": {
+        "format": {
+          "schema": {
+            "additionalProperties": false,
+            "properties": {
+              "handles": {
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+            },
+            "required": [
+              "handles",
+            ],
+            "type": "object",
+          },
+          "type": "json_schema",
+        },
+      },
       "platformHasBody": false,
       "systemBlocks": 2,
       "thinking": {
@@ -175,7 +194,26 @@ Classification:",
       "matched": null,
       "max_tokens": 200,
       "model": "claude-haiku-5-5",
-      "output_config": undefined,
+      "output_config": {
+        "format": {
+          "schema": {
+            "additionalProperties": false,
+            "properties": {
+              "handles": {
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+            },
+            "required": [
+              "handles",
+            ],
+            "type": "object",
+          },
+          "type": "json_schema",
+        },
+      },
       "platformHasBody": false,
       "systemBlocks": 2,
       "thinking": {
@@ -250,7 +288,26 @@ Classification:",
       "matched": null,
       "max_tokens": 200,
       "model": "claude-haiku-5-5",
-      "output_config": undefined,
+      "output_config": {
+        "format": {
+          "schema": {
+            "additionalProperties": false,
+            "properties": {
+              "handles": {
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+            },
+            "required": [
+              "handles",
+            ],
+            "type": "object",
+          },
+          "type": "json_schema",
+        },
+      },
       "platformHasBody": false,
       "systemBlocks": 2,
       "thinking": {
