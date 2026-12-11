@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/pressure-correction.ts pressurePairSent: the numbers a blood pressure's boxes send (the iPhone's BloodPressureSheet.pair). `opened`: the saved pair a correction opened on, each half as printed and as stored; null for a new reading. `sent`: pressurePairSent's answer, null while Save waits. `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
+  "reference": "packages/health-core/src/cell-input.ts readTypedValue and sameAsSaved, as widget-src/src/lib/matrix-save.ts applies them: the numbers a blood pressure's boxes send (the iPhone's BloodPressureSheet.pair). `opened`: the saved pair a correction opened on, each half as printed and as stored; null for a new reading. `sent`: what the web saves, a half sameAsSaved with the one opened on at its stored value; null while Save waits. `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
   "cases": [
     {
       "name": "new reading: both typed",

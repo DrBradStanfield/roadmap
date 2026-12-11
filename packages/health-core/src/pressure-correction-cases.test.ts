@@ -1,7 +1,9 @@
 /**
  * US-03 AC13 (the web) and AC14 (the iPhone): what a blood pressure's boxes send, for a new reading and for a correction
- * of a saved day, as one table generated from pressure-correction.ts, never written by hand. Each row's `sent` is
- * pressurePairSent's answer. A row named "difference N (...)" is one where the iPhone's sheet (BloodPressureSheet.pair)
+ * of a saved day, as one table generated from the web's own rule, never written by hand. Each row's `sent` is what the
+ * web saves: each half's text read as its box holds it (`readTypedValue`, ASCII digits), and a half `sameAsSaved` with
+ * the half it opened on left at its stored value (matrix-save.ts writes nothing for it); null until both read. The
+ * iPhone sends that pair and its engine leaves a half sent at its stored value alone. A row named "difference N (...)" is one where the iPhone's sheet (BloodPressureSheet.pair)
  * answers otherwise; its `phone` holds the iPhone's answer, so neither client is picked here. Every typed text is one the
  * blood pressure boxes take (the shared typing rule, `acceptsTyped`).
  *
@@ -13,8 +15,13 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { pressurePairSent, type OpenedPair } from './pressure-correction';
+import { readTypedValue, sameAsSaved } from './cell-input';
+import { asciiDigits } from './parseNumber';
 import { acceptsTyped } from './typed-number';
+
+/** The day's saved pair a correction opened on: each half as printed, and as stored (null: a missing half, or an
+ *  older iPhone engine that sends no stored value). */
+interface OpenedPair { systolic: string | null; diastolic: string | null; systolicValue: number | null; diastolicValue: number | null }
 
 type Sent = { systolic: number; diastolic: number } | null;
 interface Row { name: string; systolic: string; diastolic: string; opened: OpenedPair | null; phone?: Sent }
@@ -49,10 +56,23 @@ const ROWS: Row[] = [
   { name: 'difference 2 (Arabic-Indic digits over a decimal half): the web keeps it as stored, the iPhone sends the typed number', systolic: '128', diastolic: '٨٠', opened: saved('128', '80', 128, 80.4), phone: { systolic: 128, diastolic: 80 } },
 ];
 
+/** One half as the web saves it: the typed number, or the stored half when the typed one is `sameAsSaved` with it. */
+function halfSent(metric: 'systolic_bp' | 'diastolic_bp', text: string, shown: string | null, stored: number | null): number | null {
+  const typed = readTypedValue(metric, asciiDigits(text), 'si');
+  if (typed === undefined) return null;
+  return shown !== null && stored !== null && sameAsSaved(typed, shown, typed, stored) ? stored : typed;
+}
+
+function sent({ systolic, diastolic, opened }: Row): Sent {
+  const s = halfSent('systolic_bp', systolic, opened?.systolic ?? null, opened?.systolicValue ?? null);
+  const d = halfSent('diastolic_bp', diastolic, opened?.diastolic ?? null, opened?.diastolicValue ?? null);
+  return s === null || d === null ? null : { systolic: s, diastolic: d };
+}
+
 function generate() {
   return {
-    reference: 'packages/health-core/src/pressure-correction.ts pressurePairSent: the numbers a blood pressure\'s boxes send (the iPhone\'s BloodPressureSheet.pair). `opened`: the saved pair a correction opened on, each half as printed and as stored; null for a new reading. `sent`: pressurePairSent\'s answer, null while Save waits. `phone`: on a row named "difference N", the iPhone\'s answer where it differs.',
-    cases: ROWS.map(({ phone, ...row }) => ({ ...row, sent: pressurePairSent(row.systolic, row.diastolic, row.opened), ...(phone !== undefined && { phone }) })),
+    reference: 'packages/health-core/src/cell-input.ts readTypedValue and sameAsSaved, as widget-src/src/lib/matrix-save.ts applies them: the numbers a blood pressure\'s boxes send (the iPhone\'s BloodPressureSheet.pair). `opened`: the saved pair a correction opened on, each half as printed and as stored; null for a new reading. `sent`: what the web saves, a half sameAsSaved with the one opened on at its stored value; null while Save waits. `phone`: on a row named "difference N", the iPhone\'s answer where it differs.',
+    cases: ROWS.map(({ phone, ...row }) => ({ ...row, sent: sent(row), ...(phone !== undefined && { phone }) })),
   };
 }
 
