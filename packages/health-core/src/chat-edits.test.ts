@@ -502,7 +502,7 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
   });
 
   it.each([
-    ['statin', 'not taking'], ['glp1', 'stopped'], ['sglt2i', 'N/A'], ['statin', '   '], ['glp1', 'never'],
+    ['glp1', 'stopped'], ['sglt2i', 'N/A'], ['statin', '   '], ['glp1', 'never'],
     ['statin', 'no statin'], ['sglt2i', 'taking it'], ['glp1', '20mg'], ['statin', 'not yet tried'],
   ])('US-16 AC3 R1: %s answered "%s" is no drug name: not saved, and the model is told to ask', (key, name) => {
     expect(parseProposedEdit(MED, { medicationKey: key, drugName: name })).toBeNull();
@@ -612,7 +612,7 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
     });
 
   it.each([
-    ['glp1', 'Other GLP-1', 'other'], ['statin', "Haven't tried yet", 'none'], ['ezetimibe', 'Haven’t tried yet', 'not_yet'],
+    ['glp1', 'Other GLP-1', 'other'], ['statin', 'Not taking', 'none'], ['ezetimibe', 'Haven’t tried yet', 'not_yet'],
     ['bempedoic_acid', 'Not taking', 'none'], ['statin_escalation', 'Not tried', 'not_yet'], ['glp1_escalation', "Didn't tolerate", 'not_tolerated'],
     ['metformin', 'XR 1000mg/day', 'xr_1000'],
   ])('US-16 AC3 F1: %s answered with its option’s own label "%s" saves as %s', (key, name, value) => {

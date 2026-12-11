@@ -19,7 +19,7 @@ export const STATIN_DRUGS: Record<string, { doses: number[]; unit: string }> = {
  * Statin names for dropdown selection.
  */
 export const STATIN_NAMES = [
-  { value: 'none', label: "Haven't tried yet" },
+  { value: 'none', label: 'Not taking' }, // US-06 AC30 (Brad 2026-12-12)
   { value: 'atorvastatin', label: 'Atorvastatin' },
   { value: 'pitavastatin', label: 'Pitavastatin' },
   { value: 'pravastatin', label: 'Pravastatin' },

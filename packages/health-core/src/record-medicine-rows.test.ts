@@ -35,6 +35,9 @@ describe('the medicine sheet writes the rows the record already holds (table)', 
     [{ key: 'bempedoic_acid', status: 'notTaking', drug: null, dose: null }, row('none')],
     [{ key: 'glp1', status: 'taking', drug: 'semaglutide_injection', dose: 1 }, row('semaglutide_injection', 1)],
     [{ key: 'glp1', status: 'notTolerated', drug: null, dose: null }, row('not_tolerated')],
+    // US-77 AC24 (Brad 2026-12-12): "Not taking" on a weight medicine is the decided "No" ('no'), as the web's picker saves it.
+    [{ key: 'glp1', status: 'notTaking', drug: null, dose: null }, row('no')],
+    [{ key: 'sglt2i', status: 'notTaking', drug: null, dose: null }, row('no')],
     [{ key: 'sglt2i', status: 'taking', drug: 'empagliflozin', dose: null }, row('empagliflozin')],
     [{ key: 'metformin', status: 'taking', drug: null, dose: 500 }, null],
   ];
@@ -76,6 +79,17 @@ describe('the rows read back what the record holds', () => {
     expect(rows).toMatchObject({ statin: 'Not tolerated', pcsk9i: null });
     const after = write(file, { key: 'glp1', status: 'taking', drug: 'tirzepatide', dose: 5 });
     expect(after.medications.filter((m) => m.medicationKey !== 'glp1')).toEqual(file.medications);
+  });
+
+  it('US-77 AC24: a weight medicine stored as \'none\' (written before) or \'no\' reads "Not taking", and saving it writes \'no\'', () => {
+    for (const stored of ['none', 'no']) {
+      let file = upsertMedication(baseRecord(), { medicationKey: 'glp1', drugName: stored, doseValue: null, doseUnit: null }, NOW).file;
+      file = upsertMedication(file, { medicationKey: 'sglt2i', drugName: stored, doseValue: null, doseUnit: null }, NOW).file;
+      const rows = recordMedicineRows(file.medications).filter((r) => r.key === 'glp1' || r.key === 'sglt2i');
+      expect(rows.map((r) => [r.key, r.status, r.summary])).toEqual([['glp1', 'notTaking', 'Not taking'], ['sglt2i', 'notTaking', 'Not taking']]);
+      const saved = write(file, { key: 'glp1', status: 'notTaking', drug: null, dose: null });
+      expect(saved.medications.find((m) => m.medicationKey === 'glp1')?.drugName).toBe('no');
+    }
   });
 });
 

@@ -43,7 +43,8 @@ export const LIPID_METRICS = ['ldl', 'total_cholesterol', 'hdl', 'triglycerides'
 
 /** A decision against a medicine: "No", "Not tolerated", or bempedoic acid's
  *  'none', the one picker where 'none' is labelled "Not taking" (types.ts
- *  BEMPEDOIC_ACID_OPTIONS); on every other picker 'none' is "Haven't tried yet". */
+ *  BEMPEDOIC_ACID_OPTIONS). The statin's 'none' also reads "Not taking" (US-06 AC30)
+ *  but decides nothing, as 'none' ("Haven't tried yet") on every other picker. */
 export function isDeclinedMedicine(m: { medicationKey: string; drugName: string }): boolean {
   return m.drugName === 'no' || m.drugName === 'not_tolerated' || (m.medicationKey === 'bempedoic_acid' && m.drugName === 'none');
 }

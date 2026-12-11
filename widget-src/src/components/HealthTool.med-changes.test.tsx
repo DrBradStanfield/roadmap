@@ -243,7 +243,16 @@ describe('US-06 AC5: a select shows what the record holds', () => {
     ['an object', { nested: 'x' }],
   ])('%s for a statin name renders, and reads as no statin recorded', async (_what, name) => {
     const view = await pageWith(LDL_3, [['statin', name as unknown as string, 20]], '#statin-name');
-    expect(shown(view.container, '#statin-name')).toBe("Haven't tried yet");
+    expect(shown(view.container, '#statin-name')).toBe('Not taking');
+  });
+
+  // US-06 AC30 (Brad 2026-12-12): the statin's 'none' reads "Not taking"; the GLP-1's 'none' keeps "Haven't tried yet".
+  it.each([
+    ['statin', 'Not taking', LDL_3, '#statin-name'],
+    ['glp1', "Haven't tried yet", WEIGHT, '#glp1-name'],
+  ])('US-06 AC30: a %s recorded as none reads "%s"', async (key, label, measurements, selector) => {
+    const view = await pageWith(measurements, [[key, 'none']], selector);
+    expect(shown(view.container, selector)).toBe(label);
   });
 
   it('a legacy statin value reads "Other (recorded)"', async () => {

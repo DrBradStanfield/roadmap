@@ -244,8 +244,8 @@ describe('US-67 AC3: medications save at once, with Undo', () => {
     expect(med$(back.file, 'ezetimibe')!.drugName).toBe('not_yet');
   });
 
-  it('US-67 AC4: a statin\'s \'none\' reads as the form\'s "Haven\'t tried yet", and the same drug again shows nothing', () => {
-    expect(preview(onStatin(), [med('statin', 'none')]).medications!.lines).toEqual([{ text: "Statin: Haven't tried yet" }]);
+  it('US-67 AC4: a statin\'s \'none\' reads as the form\'s "Not taking" (US-06 AC30), and the same drug again shows nothing', () => {
+    expect(preview(onStatin(), [med('statin', 'none')]).medications!.lines).toEqual([{ text: 'Statin: Not taking' }]);
     expect(preview(onStatin(), [med('statin', 'atorvastatin', 10)]).medications).toBeNull();
   });
 
@@ -491,7 +491,7 @@ describe('US-67 AC4: unreadable rows in the pair and the escalation, and a medic
 
 describe("US-67 AC3: the medication banner names each answer in its form's own words", () => {
   it.each([
-    ['statin', 'none', "Statin: Haven't tried yet"],
+    ['statin', 'none', 'Statin: Not taking'],
     ['statin', 'not_tolerated', 'Statin: Not tolerated'],
     ['statin', 'rosuvastatin', 'Statin: Rosuvastatin'],
     ['ezetimibe', 'not_yet', "Ezetimibe: Haven't tried yet"],
@@ -525,7 +525,7 @@ describe("US-67 AC3: the medication banner names each answer in its form's own w
   });
 
   it('US-67 AC3: the user\'s words read as the answer they save: "not yet" a statin, "not taking" ezetimibe', () => {
-    expect(preview(metric(), [med('statin', 'not yet')]).medications!.lines).toEqual([{ text: "Statin: Haven't tried yet" }]);
+    expect(preview(metric(), [med('statin', 'not yet')]).medications!.lines).toEqual([{ text: 'Statin: Not taking' }]);
     expect(preview(metric(), [med('ezetimibe', 'not taking')]).medications!.lines).toEqual([{ text: 'Ezetimibe: No' }]);
   });
 

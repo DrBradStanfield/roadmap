@@ -54,10 +54,11 @@ const MEDICINE_CLASSES: readonly Spec[] = [
   { key: 'bempedoic_acid', topic: 'cholesterol', label: T.bempedoicAcidLabel, typedDose: false,
     choices: BEMPEDOIC_ACID_OPTIONS.filter((o) => o.value.startsWith('bempedoic')).map((o) => ({ value: o.value, label: o.label, doses: [180] })),
     values: { notTaking: 'none', notTolerated: 'not_tolerated' } },
+  // A weight medicine's "Not taking" is the decided "No" (US-77 AC24, Brad 2026-12-12): its card stops and the review counts it.
   { key: 'glp1', topic: 'weight', label: 'GLP-1', choices: drugs(GLP1_NAMES, GLP1_DRUGS), typedDose: true,
-    values: { notTaking: 'none', notTolerated: 'not_tolerated' } },
+    values: { notTaking: 'no', notTolerated: 'not_tolerated' } },
   { key: 'sglt2i', topic: 'weight', label: 'SGLT2 inhibitor', choices: drugs(SGLT2I_NAMES, SGLT2I_DRUGS), typedDose: true,
-    values: { notTaking: 'none', notTolerated: 'not_tolerated' } },
+    values: { notTaking: 'no', notTolerated: 'not_tolerated' } },
 ];
 
 const mg = (dose: number) => `${dose} mg`;
@@ -67,7 +68,7 @@ function rowOf(spec: Spec, held: FileMedication | undefined): MedicineRow {
   const base = { key: spec.key, topic: spec.topic, label: spec.label, choices: spec.choices, typedDose: spec.typedDose };
   const value = held?.drugName ?? '';
   const nothing = { ...base, status: null, summary: null, drug: null, dose: null };
-  // 'none' and 'no' are each list's "not taking" (the full form's "Haven't tried yet" and "No" read the same here).
+  // 'none' and 'no' are each list's "not taking" (the full form's 'none' and "No" read the same here).
   if (value === 'none' || value === 'no') return { ...base, status: 'notTaking', summary: 'Not taking', drug: null, dose: null };
   if (value === spec.values.notTolerated) return { ...base, status: 'notTolerated', summary: 'Not tolerated', drug: null, dose: null };
   const stored = value === 'yes' && spec.key === 'ezetimibe' ? 'ezetimibe' : value;

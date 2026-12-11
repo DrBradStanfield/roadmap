@@ -923,11 +923,11 @@ describe('US-67 AC3: the app\'s words for the form tools', () => {
   // again with US-06 AC22 (Brad 2026-11-23): glp1, sglt2i and metformin list 'no' (No). It moved again with
   // US-07 AC19 (Brad 2026-11-27, "Capitals everywhere"): the bempedoic acid answers read "Nexletol (Bempedoic
   // acid 180mg)" and "Nexlizet (Bempedoic acid + Ezetimibe)". It moved again with US-07 AC27 (Brad 2026-11-30, doses and
-  // brands off): they read "Bempedoic acid (Nexletol)" and "Bempedoic acid with Ezetimibe (Nexlizet)". Any other move is a
-  // cache-prefix change to explain.
+  // brands off): they read "Bempedoic acid (Nexletol)" and "Bempedoic acid with Ezetimibe (Nexlizet)". It moved again with
+  // US-06 AC30 (Brad 2026-12-12): the statin's 'none' reads "Not taking". Any other move is a cache-prefix change to explain.
   it('US-67 AC3: the web\'s tools are byte-identical to the pinned ones (prompt cache prefix)', () => {
     const sha = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
-    expect(sha(CHAT_TOOLS)).toBe('9907341f5640992b1bca944dd0b490ac3d875fcbfc791a15e0eb27940a814fff');
+    expect(sha(CHAT_TOOLS)).toBe('32d9a56b6bdb91e14cc39c66a0ad8fef1064eb74955e6635094219afe7ec57aa');
     expect(chatToolsFor()).toBe(CHAT_TOOLS);
     expect(chatToolsFor(true, false)).toBe(CHAT_TOOLS);
   });
@@ -1090,7 +1090,7 @@ describe('US-16 AC3: a medication answer the question does not offer is asked ab
     expect(turn.refused).toBe(0);
   });
 
-  it.each(['not taking', 'stopped', 'N/A', '   '])('US-16 AC3 R1: a statin "%s" is asked about in a second call, and counted as refused', async (drugName) => {
+  it.each(['no statin', 'stopped', 'N/A', '   '])('US-16 AC3 R1: a statin "%s" is asked about in a second call, and counted as refused', async (drugName) => {
     const send = vi.fn().mockResolvedValueOnce(reply(use('m', 'propose_medication_edit', { medicationKey: 'statin', drugName }))).mockResolvedValueOnce(asked);
     const turn = await withRoadmapRound(said, send, PROFILE);
     expect(send).toHaveBeenCalledTimes(2);

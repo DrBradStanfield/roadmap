@@ -151,7 +151,7 @@ function undoMedications(file: RoadmapFile, rows: ChatMedicationRow[], now: stri
   return { ok: true, file: next };
 }
 
-/** "Statin: Atorvastatin 20 mg". The answer reads as its own question's form option ("Haven't tried yet" for a
+/** "Statin: Atorvastatin 20 mg". The answer reads as its own question's form option ("Not taking" for a
  *  statin's 'none', "No" for ezetimibe's 'no'); an unlisted drug the form takes reads as its name. */
 function medicationLine(edit: ProposedMedicationEdit): string {
   const own = MEDICATION_ANSWERS[edit.medicationKey].find((o) => o.value === edit.drugName)?.label;
