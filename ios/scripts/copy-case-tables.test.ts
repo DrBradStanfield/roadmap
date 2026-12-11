@@ -39,6 +39,8 @@ describe('copyCaseTables (US-71 AC14)', () => {
       'document-key-cases.json',
       'document-original-cases.json',
       'engine-failure-cases.json',
+      'medicine-sheet-cases.json',
+      'onboarding-steps-cases.json',
       'trend-range-cases.json',
       'typed-number-cases.json',
     ]) {

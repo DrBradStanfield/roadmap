@@ -6,6 +6,7 @@
  * listed dose is one the phone can reach: a strength of the medicine it belongs to. A pin of the iPhone's sheet
  * (MedicationsSection.swift); a later PR replays the table in Swift.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -69,5 +70,13 @@ describe('the medicine sheet table (US-77, AC19)', () => {
   it('built and then refused: the over-10000 mg typed dose, and a held dose off the list for a class without a typed dose', () => {
     expect(cases.filter((c) => c.answer && !c.written).map((c) => c.name)).toEqual(['statin: a typed dose above 10000 mg is built, and the write refuses it']);
     expect(openings.filter((o) => o.answer && !o.written).map((o) => o.key)).toEqual(['ezetimibe']);
+  });
+
+  // CI runs no Swift: a table changed without replaying it on the phone fails here.
+  it('matches the hash the iPhone replay was checked against (MedicineSheetTableTests.swift)', () => {
+    const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/medicine-sheet-cases.json'))).digest('hex');
+    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/MedicineSheetTableTests.swift'), 'utf8');
+    const pinned = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
+    expect(pinned, 'the table changed: check the Swift against each changed row, then update tableSHA256').toBe(hash);
   });
 });

@@ -80,9 +80,8 @@ const before = (a: PhoneStep, b: PhoneStep): boolean => PHONE_STEPS.indexOf(a) <
 const skipped = (skip: readonly PhoneQuestion[], s: PhoneStep): boolean => (skip as readonly PhoneStep[]).includes(s);
 
 /** A weight day within the last year: on or after the same day a year before today (US-54 AC3b, guard a). The year
- *  is a Gregorian year: a 29 February today counts from 28 February. The phone subtracts a year with the person's
- *  own calendar (`Calendar.current`), so this states its rule for a Gregorian calendar only, and a Swift replay
- *  must pin `Calendar(identifier: .gregorian)`. No parity is claimed for any other calendar. */
+ *  is a Gregorian year: a 29 February today counts from 28 February. The phone counts the same
+ *  Gregorian year whatever calendar it is set to, taking only the time zone from that calendar (US-54 AC9). */
 function fresh(day: string | null, today: string): boolean {
   if (!day) return false;
   const [y, m, d] = today.split('-').map(Number);
