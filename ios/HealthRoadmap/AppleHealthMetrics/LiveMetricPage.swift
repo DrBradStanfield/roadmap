@@ -38,12 +38,11 @@ struct LiveMetricPage: View {
     @State private var days: [LivePoint] = []
     /// The days grouped as each range draws them, made on `LiveHistory` off the main thread (adversary R5).
     @State private var grouped: [Calendar.Component: [LivePoint]] = [:]
-    @State private var daysRead = false
-    /// D's hours, for each day read so far (`hoursRead`), read as the person moves to a day.
+    /// D's hours, for each day read so far (`progress.hours`), read as the person moves to a day.
     @State private var hours: [LivePoint] = []
-    @State private var hoursRead: Set<Date> = []
-    /// The wake and appearance the reads above belong to; a newer one reads again.
-    @State private var readFor: ReadFor?
+    /// The wake and appearance the reads above belong to, the days read and whether the days are
+    /// read; a newer wake or appearance reads again.
+    @State private var progress = LiveRead.unasked
     /// The range's bars, rebuilt after a read or a range change, never on a redraw (E2).
     @State private var points: [LivePoint] = []
     @State private var scrolledTo: Date
@@ -118,7 +117,7 @@ struct LiveMetricPage: View {
 
     /// Read and drew nothing. A page opened from a card holds its reading, so it is never empty.
     private var isEmpty: Bool {
-        (range == .day ? !hoursRead.isEmpty : daysRead) && points.isEmpty
+        (range == .day ? !progress.hours.isEmpty : progress.isRead) && points.isEmpty
     }
 
     /// D reads the hours of each day in view it has not read; the other ranges read the days, once the
@@ -126,18 +125,17 @@ struct LiveMetricPage: View {
     private func load(_ wanted: Wanted, shows: Int, under ticket: LiveHealth.Ticket) async {
         let (store, now, calendar) = (live.reader(ticket), live.now(), live.calendar)
         let fresh = ReadFor(wakes: wanted.wakes, shows: shows, removals: wanted.removals)
-        if fresh != readFor {
+        if fresh != progress.asked {
             // The history was removed (access off, Health emptied): nothing old stays drawn (Codex R2).
-            if let readFor, readFor.removals != fresh.removals {
+            let clears = LiveRead.removed(since: progress.asked, fresh)
+            if clears {
                 days = []
                 grouped = [:]
                 hours = []
                 selected = nil
                 rebuild()
             }
-            readFor = fresh
-            hoursRead = []
-            daysRead = false
+            progress = LiveRead.transition(progress, .asked(fresh, clears: clears))
             if let moved = geometry.following(scrolledTo, wasToday: today) { scrolledTo = moved }
             today = calendar.startOfDay(for: now)
         }
@@ -149,13 +147,13 @@ struct LiveMetricPage: View {
                 hours = kept
                 rebuild()
             }
-            for day in wanted.days where !hoursRead.contains(day) {
+            for day in wanted.days where !progress.hours.contains(day) {
                 guard let read = try? await live.history.refreshHours(store, metric, day: day, now: now, calendar: calendar), live.holds(ticket) else { return }
                 let merged = (hours.filter { calendar.startOfDay(for: $0.start) != day } + read).sorted { $0.start < $1.start }
                 if merged != hours { hours = merged }
-                hoursRead.insert(day)
+                progress = LiveRead.transition(progress, .dayRead(day))
             }
-        } else if !daysRead {
+        } else if !progress.isRead {
             // The kept history draws at once (a first visit: 400 days), then what changed in Health
             // is read and kept (AC7a). Reading, merging and grouping run off the main thread.
             if days.isEmpty, let first = await live.firstDays(metric, reaching: reading, under: ticket), live.holds(ticket) {
@@ -163,7 +161,7 @@ struct LiveMetricPage: View {
             }
             guard let read = try? await live.history.refreshDays(store, metric, now: now, calendar: calendar), live.holds(ticket) else { return }
             if read != days { await show(read, calendar: calendar, under: ticket) }
-            daysRead = true
+            if let asked = progress.asked { progress = LiveRead.transition(progress, .refreshed(asked)) }
         }
         rebuild()
     }
@@ -251,15 +249,6 @@ struct LiveMetricPage: View {
         }
         return tint.opacity(opacity)
     }
-}
-
-/// The wake and the appearance a page's reads belong to: a new one of either reads again
-/// (AC2: each showing reads; Codex R1). Scrolling within one keeps its per-day reads.
-struct ReadFor: Equatable {
-    let wakes: Int
-    let shows: Int
-    /// The metric's history removals (Codex R2).
-    var removals = 0
 }
 
 /// What both pages share (AC7, AC9): the range picker, the chart or its empty line, the

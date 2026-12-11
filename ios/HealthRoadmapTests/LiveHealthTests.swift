@@ -1214,7 +1214,7 @@ final class LiveHealthTests: XCTestCase {
         }
         let live = try FileManager.default.contentsOfDirectory(at: app.appending(path: "AppleHealthMetrics"), includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" }
-        XCTAssertEqual(live.count, 11, "LiveHistory.swift is the eighth (US-56 AC7a), LiveAccess.swift the ninth (AC5d), LiveChartGeometry.swift the tenth (moved out of LiveMetricPage.swift), HealthConnectCard.swift the eleventh (US-77)")
+        XCTAssertEqual(live.count, 12, "LiveHistory.swift is the eighth (US-56 AC7a), LiveAccess.swift the ninth (AC5d), LiveChartGeometry.swift the tenth (moved out of LiveMetricPage.swift), HealthConnectCard.swift the eleventh (US-77), LiveRead.swift the twelfth (the pages' read state)")
         for file in live {
             // Code only: comments may name what is not done.
             let text = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
