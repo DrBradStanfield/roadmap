@@ -275,7 +275,7 @@ struct SuggestionDetails: View {
     }
 }
 
-/// The evidence behind a suggestion or a summary tile, as the web shows it: guideline
+/// The evidence behind a suggestion, as the web shows it: guideline
 /// tags, the reason, then the references, which open in the browser.
 struct EvidenceDetails: View {
     let reason: String?

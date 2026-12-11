@@ -2,7 +2,7 @@ import SwiftUI
 
 /// How My health draws one value (US-25 AC17, AC17d): a row, or an Apple Health card for
 /// a vital, with its trend line and a bounce when a new value lands. `CardValue` is
-/// shared with the plan's summary tiles, `LabelValue` with the metric page. The web
+/// shared with Apple Health's cards, `LabelValue` with the metric page. The web
 /// twin of the row is MyDataRows.tsx's MetricRow (US-62 AC8).
 
 /// One row, as the web's phone rows (MyDataRows.tsx, US-62 AC8): the label with its date (and a lab
@@ -59,7 +59,7 @@ struct ValueRow: View {
     /// The card's day as Apple Health's cards write it: Today, Yesterday, then the date (AC17).
     private func cardBody(_ value: String) -> some View {
         CardShell(label: label, when: day.map { DayText.when(day: $0, now: .now, calendar: .autoupdatingCurrent) }, trend: trend, tint: tint) {
-            CardValue(value: value, unit: unit, bounces: bounces, color: nil, spoken: spokenLabel(value, previous: nil))
+            CardValue(value: value, unit: unit, bounces: bounces, spoken: spokenLabel(value, previous: nil))
         }
     }
 
@@ -259,12 +259,12 @@ extension ValueRow {
 
     /// What VoiceOver says for this row's value (the hidden column's copies say it too, unheard).
     func spokenLabel(_ value: String, previous: String?) -> String {
-        Self.spoken(value, grade: nil, previous: previous)
+        Self.spoken(value, previous: previous)
     }
 
-    /// What VoiceOver says for a value: "3.4, above optimal, previous 2.9" (MyDataRows.tsx MetricRow).
-    nonisolated static func spoken(_ value: String, grade: String?, previous: String? = nil) -> String {
-        [value, grade, previous.map { "previous \($0)" }].compactMap { $0 }.joined(separator: ", ")
+    /// What VoiceOver says for a value: "3.4, previous 2.9" (MyDataRows.tsx MetricRow).
+    nonisolated static func spoken(_ value: String, previous: String? = nil) -> String {
+        [value, previous.map { "previous \($0)" }].compactMap { $0 }.joined(separator: ", ")
     }
 }
 
@@ -304,23 +304,21 @@ struct CardShell<Value: View>: View {
     }
 }
 
-/// A card's value, large, with its unit: My health's vitals cards and the plan's summary tiles.
+/// A card's value, large, with its unit: My health's vitals cards and Apple Health's cards.
 struct CardValue: View {
     let value: String
     /// Empty for a value with no unit (BMI).
     let unit: String
     /// Counts new values, for My health's bounce.
     var bounces = 0
-    /// A vital's grade colour (`ValueRow.gradeColor`); nil draws it plain.
-    var color: Color? = nil
-    /// What VoiceOver says for the value, its grade included; nil says the value.
+    /// What VoiceOver says for the value; nil says the value.
     var spoken: String? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(value)
                 .font(.system(.title, design: .rounded).weight(.semibold))
-                .foregroundStyle(color ?? .primary)
+                .foregroundStyle(.primary)
                 .accessibilityLabel(spoken ?? value)
                 .monospacedDigit()
                 .contentTransition(.numericText())
