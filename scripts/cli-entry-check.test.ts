@@ -20,6 +20,7 @@ const KNOWN_UNSAFE = [
   'tools/check-newer-model.ts',
   'tools/flake-watch.mjs',
   'tools/generate-instrument-scrub.mjs',
+  'tools/harness-measure.mjs',
   'tools/knowledge-batch-check.ts',
   'tools/knowledge-lint-compare.ts',
   'tools/mcp-reviewer-check.mjs',
@@ -51,27 +52,34 @@ const FIXED = [
 ];
 
 const ARGV1 = /\bprocess\.argv\[1\]/;
+// The module's own path: import.meta.url, or import.meta.filename on newer Node.
+const META = /\bimport\.meta\.(?:url|filename)\b/;
 // realpath (or realpathSync, either with .native) applied straight to argv[1].
 const REALPATH_ARGV1 = /\brealpath(?:Sync)?(?:\.native)?\(\s*process\.argv\[1\]/;
 const COMPARE = /[!=]==?/;
 
 type EntryCheck = { line: number; safe: boolean };
 
-// Finds the lines that compare import.meta.url with argv[1], on one line, either directly or through a variable set
-// from argv[1] (`const entry = ...`). A check is safe when argv[1] goes through realpath. Comment lines are skipped.
-// Limit: a compare split across lines, or argv taken apart by destructuring, is not seen.
+// Finds the lines that compare import.meta.url or import.meta.filename with argv[1], on one line, either directly or
+// through a variable set from either side (`const entry = ...`, `const __filename = fileURLToPath(import.meta.url)`).
+// A check is safe when argv[1] goes through realpath. Comment lines are skipped.
+// Limit: a compare split across lines, argv taken apart by destructuring or read other than as process.argv[1], and a
+// second plain compare in a listed file are not seen.
 function entryChecks(source: string): EntryCheck[] {
   const lines = source.split('\n');
   const code = (l: string) => !/^\s*(\/\/|\/\*|\*)/.test(l);
   const fromArgv = new Map<string, boolean>();
+  const fromMeta: string[] = [];
   for (const l of lines.filter(code)) {
     const m = /\b(?:const|let|var)\s+(\w+)\s*=(.*)$/.exec(l);
     if (m && ARGV1.test(m[2])) fromArgv.set(m[1], REALPATH_ARGV1.test(m[2]));
+    else if (m && META.test(m[2])) fromMeta.push(m[1]);
   }
+  const named = (l: string, name: string) => new RegExp(`\\b${name}\\b`).test(l);
   const checks: EntryCheck[] = [];
   lines.forEach((l, i) => {
-    if (!code(l) || !l.includes('import.meta.url') || !COMPARE.test(l)) return;
-    const vars = [...fromArgv].filter(([name]) => new RegExp(`\\b${name}\\b`).test(l));
+    if (!code(l) || !COMPARE.test(l) || !(META.test(l) || fromMeta.some((n) => named(l, n)))) return;
+    const vars = [...fromArgv].filter(([name]) => named(l, name));
     if (ARGV1.test(l)) checks.push({ line: i + 1, safe: REALPATH_ARGV1.test(l) });
     else if (vars.length) checks.push({ line: i + 1, safe: vars.every(([, safe]) => safe) });
   });
@@ -91,7 +99,7 @@ describe('CLI entry check ratchet (US-32 AC56, AC56a)', () => {
   it('no file off the list compares import.meta.url with argv[1] as typed', () => {
     const fresh = [...unsafeNow]
       .filter(([f]) => !KNOWN_UNSAFE.includes(f))
-      .map(([f, bad]) => `${f}:${bad.map((c) => c.line).join(',')}: compares import.meta.url with process.argv[1] as typed, ` +
+      .map(([f, bad]) => `${f}:${bad.map((c) => c.line).join(',')}: compares import.meta.url (or .filename) with process.argv[1] as typed, ` +
         'so the CLI does nothing when started through a symlinked folder. Resolve both sides, as tools/get-plan.ts does.');
     expect(fresh, fresh.join('\n')).toEqual([]);
   });
@@ -104,6 +112,7 @@ describe('CLI entry check ratchet (US-32 AC56, AC56a)', () => {
 
   it('the scanner sees the safe check in the files AC56 and AC56a fixed', () => {
     for (const f of FIXED) {
+      expect(scanned.includes(f), `${f}: not in git any more, remove it from FIXED`).toBe(true);
       const checks = checksOf(f);
       expect(checks.length, `${f}: no entry check found, so the detector is broken`).toBeGreaterThan(0);
       expect(checks.every((c) => c.safe), `${f}: its realpath check reads as unsafe`).toBe(true);
@@ -118,6 +127,9 @@ describe('CLI entry check ratchet (US-32 AC56, AC56a)', () => {
     ['path.resolve(argv) on the right', 'if (ARGV && fileURLToPath(import.meta.url) === path.resolve(ARGV)) {', [false]],
     ["argv ?? ''", "if (import.meta.url !== pathToFileURL(ARGV ?? '').href) return;", [false]],
     ['a variable from argv, no realpath', 'const entry = ARGV;\nif (import.meta.url === pathToFileURL(entry).href) {', [false]],
+    ['import.meta.filename === argv', 'if (import.meta.filename === ARGV) main();', [false]],
+    ['argv === a variable from import.meta.url', 'const __filename = fileURLToPath(import.meta.url);\nif (ARGV === __filename) main();', [false]],
+    ['realpath argv === a variable from import.meta.url', 'const self = realpathSync(fileURLToPath(import.meta.url));\nif (realpathSync(ARGV) === self) {', [true]],
     ['realpath on argv in the compare', 'if (ARGV && import.meta.url === pathToFileURL(realpathSync(ARGV)).href) {', [true]],
     ['fs.realpathSync on argv in the compare', "try { d = fs.realpathSync(ARGV ?? '') === realpathSync(fileURLToPath(import.meta.url)); } catch {}", [true]],
     ['AC56 three lines', "const entry = ARGV && existsSync(ARGV) ? realpathSync(ARGV) : '';\nif (entry === realpathSync(fileURLToPath(import.meta.url))) {", [true]],
