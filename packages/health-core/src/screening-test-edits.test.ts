@@ -3,6 +3,7 @@
  * them through unchanged (ios/engine/screening-tests.test.ts covers its door). Synthetic records only.
  */
 import { describe, expect, it } from 'vitest';
+import { saveRecordScreening } from './record-writes';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import { recordScreeningTest, screeningHistory } from './screening-history';
 import { applyScreeningTestEdit, type ScreeningTestEdit } from './screening-test-edits';
@@ -14,6 +15,7 @@ const base = (): RoadmapFile => {
 };
 const fit = (date: string) => ({ screening: 'colorectal' as const, method: 'fit_annual', date, result: 'normal' });
 const withTest = () => recordScreeningTest(base(), fit('2026-03'), NOW);
+const lines = (f: RoadmapFile) => screeningHistory(f, 'colorectal').map((e) => `${e.date} ${e.method} ${e.result ?? '-'}`);
 const rowId = (f: RoadmapFile) => f.screeningHistory.find((r) => r.status === 'active')!.id;
 
 const NOT_A_TEST = { ok: false, reason: 'invalid-value', message: 'That is not a test this screening offers.' };
@@ -49,8 +51,6 @@ describe('applyScreeningTestEdit refusals (US-77 AC10)', () => {
 });
 
 describe('applyScreeningTestEdit writes (US-77 AC10)', () => {
-  const lines = (f: RoadmapFile) => screeningHistory(f, 'colorectal').map((e) => `${e.date} ${e.method} ${e.result ?? '-'}`);
-
   it('records a test the screening offers in an offered month', () => {
     const out = applyScreeningTestEdit(base(), { kind: 'screeningTest', ...fit('2026-03') }, NOW);
     expect(out.ok && lines(out.file)).toEqual(['2026-03 fit_annual normal']);
@@ -70,6 +70,33 @@ describe('applyScreeningTestEdit writes (US-77 AC10)', () => {
 
   it('lets a null id through to the derived entry', () => {
     const out = applyScreeningTestEdit(base(), { kind: 'screeningTestRetract', screening: 'colorectal', id: null }, NOW);
+    expect(out.ok && lines(out.file)).toEqual([]);
+  });
+});
+
+describe('a null id names only the derived entry (US-77 AC10)', () => {
+  /** The form's answers with no history row: the reader shows them as the derived entry. */
+  const formOnly = () => [['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2026-03'], ['colorectal_result', 'normal']]
+    .reduce((f, [k, v]) => saveRecordScreening(f, k, v, NOW), base());
+
+  it.each<[string, ScreeningTestEdit]>([
+    ['a correction', { kind: 'screeningTestCorrect', id: null, ...fit('2026-02') }],
+    ['a removal', { kind: 'screeningTestRetract', screening: 'colorectal', id: null }],
+  ])('refuses %s with a null id while a row holds the test', (_name, edit) => {
+    const f = withTest();
+    expect(screeningHistory(f, 'colorectal').some((e) => e.derived)).toBe(false);
+    expect(applyScreeningTestEdit(f, edit, NOW)).toEqual(NO_SUCH_TEST);
+  });
+
+  it('corrects the derived entry with a null id when no row holds it', () => {
+    const f = formOnly();
+    expect(screeningHistory(f, 'colorectal').map((e) => e.derived)).toEqual([true]);
+    const out = applyScreeningTestEdit(f, { kind: 'screeningTestCorrect', id: null, ...fit('2026-02') }, NOW);
+    expect(out.ok && lines(out.file)).toEqual(['2026-02 fit_annual normal']);
+  });
+
+  it('removes the derived entry with a null id when no row holds it', () => {
+    const out = applyScreeningTestEdit(formOnly(), { kind: 'screeningTestRetract', screening: 'colorectal', id: null }, NOW);
     expect(out.ok && lines(out.file)).toEqual([]);
   });
 });
