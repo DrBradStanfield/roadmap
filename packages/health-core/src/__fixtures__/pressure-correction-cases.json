@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/cell-input.ts readTypedValue and sameAsSaved, as widget-src/src/lib/matrix-save.ts applies them: the numbers a blood pressure's boxes send (the iPhone's BloodPressureSheet.pair). `opened`: the saved pair a correction opened on, each half as printed and as stored; null for a new reading. `sent`: what the web saves, a half sameAsSaved with the one opened on at its stored value; null while Save waits. `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
+  "reference": "widget-src/src/lib/pressure-correction-cases.test.ts: what the web saves for a blood pressure's boxes (pressureBoxText, vitalsCellsOf, routeTasksToSaves), and the iPhone's BloodPressureSheet.pair. `opened`: the saved pair a correction opened on, each half as printed and as stored; null for a new reading. `sent`: the web's pair, a half not written at its stored value; null when nothing is saved. `phone`: on a row named \"difference N\", the iPhone's sheet's pair where it differs.",
   "cases": [
     {
       "name": "new reading: both typed",
@@ -63,16 +63,6 @@
       }
     },
     {
-      "name": "new reading: a number out of range is still sent (the record judges it)",
-      "systolic": "400",
-      "diastolic": "0",
-      "opened": null,
-      "sent": {
-        "systolic": 400,
-        "diastolic": 0
-      }
-    },
-    {
       "name": "correction: both left as shown, whole numbers",
       "systolic": "128",
       "diastolic": "82",
@@ -88,7 +78,7 @@
       }
     },
     {
-      "name": "correction: a decimal systolic left as shown is sent as stored",
+      "name": "correction: a decimal systolic left as shown is kept as stored",
       "systolic": "128",
       "diastolic": "82",
       "opened": {
@@ -118,7 +108,7 @@
       }
     },
     {
-      "name": "correction: a number typed over a decimal systolic is sent as typed",
+      "name": "correction: a number typed over a decimal systolic is saved as typed",
       "systolic": "129",
       "diastolic": "82",
       "opened": {
@@ -163,7 +153,7 @@
       }
     },
     {
-      "name": "correction: a half emptied sends nothing",
+      "name": "correction: a half emptied saves nothing",
       "systolic": "",
       "diastolic": "82",
       "opened": {
@@ -173,21 +163,6 @@
         "diastolicValue": 82
       },
       "sent": null
-    },
-    {
-      "name": "correction: no stored values (an older engine) sends the printed half",
-      "systolic": "128",
-      "diastolic": "85",
-      "opened": {
-        "systolic": "128",
-        "diastolic": "82",
-        "systolicValue": null,
-        "diastolicValue": null
-      },
-      "sent": {
-        "systolic": 128,
-        "diastolic": 85
-      }
     },
     {
       "name": "correction: a missing half typed in",
@@ -270,6 +245,55 @@
       "phone": {
         "systolic": 128,
         "diastolic": 80
+      }
+    },
+    {
+      "name": "difference 3 (both halves out of range): the web saves nothing, the iPhone sends the pair",
+      "systolic": "400",
+      "diastolic": "0",
+      "opened": null,
+      "sent": null,
+      "phone": {
+        "systolic": 400,
+        "diastolic": 0
+      }
+    },
+    {
+      "name": "difference 4 (one half out of range): the web saves nothing, the iPhone sends the pair",
+      "systolic": "400",
+      "diastolic": "80",
+      "opened": null,
+      "sent": null,
+      "phone": {
+        "systolic": 400,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "difference 5 (a pair the wrong way up): the web saves nothing, the iPhone sends the pair",
+      "systolic": "80",
+      "diastolic": "120",
+      "opened": null,
+      "sent": null,
+      "phone": {
+        "systolic": 80,
+        "diastolic": 120
+      }
+    },
+    {
+      "name": "difference 6 (a correction the wrong way up): the web saves nothing, the iPhone sends the pair",
+      "systolic": "80",
+      "diastolic": "120",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": 128,
+        "diastolicValue": 82
+      },
+      "sent": null,
+      "phone": {
+        "systolic": 80,
+        "diastolic": 120
       }
     }
   ]
