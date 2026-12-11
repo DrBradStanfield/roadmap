@@ -1554,7 +1554,7 @@ cannot part:
 - Reminders: the full schedule, routine and follow-up (`reminder-schedule.ts`), as the iPhone sent them before the
   record build, but a screening reminder is kept only when it is a follow-up, or the record plan shows a card for that
   screening (routine, follow-up or raised-PSA), or the screening is inside its named authority's age and sex (14.2;
-  `ios/engine/reminders.ts` `recordSchedule`). A reminder after a result that opens a follow-up or a raised PSA follows
+  `record-reminders.ts` `recordReminderSchedule`, which `ios/engine/reminders.ts` calls). A reminder after a result that opens a follow-up or a raised PSA follows
   the full plan's ages. The web's schedule is unchanged.
 
 The cards that follow an abnormal result, and the repeat after a raised PSA, carry the same text and reasons as the full
