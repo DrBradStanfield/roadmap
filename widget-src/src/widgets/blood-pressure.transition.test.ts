@@ -11,7 +11,7 @@
  *   property failed on 196 of 200 seeds (`expected 'typing' to be 'settled'`).
  */
 import { describe, expect, it } from 'vitest';
-import { NO_SAVES, transition, type SavesEvent } from './blood-pressure';
+import { savesFrom, transition, type SavesEvent } from './blood-pressure';
 
 /** mulberry32: a small seeded generator, so a failure names its seed and replays. */
 function random(seed: number): () => number {
@@ -30,13 +30,14 @@ function nextEvent(rand: () => number, typed: number): SavesEvent {
   const pick = rand();
   if (typed === 0 || pick < 0.5) return { type: 'typed' };
   const seq = 1 + Math.floor(rand() * typed);
-  return pick < 0.75 ? { type: 'kept', seq } : { type: 'dropped', seq };
+  return pick < 0.75 ? { type: 'kept', seq, day: '2026-11-17', ids: { sys: 's', dia: 'd' } } : { type: 'dropped', seq };
 }
 
 /** The oracle: counts from the events alone. */
 interface Model { edits: number; kept: number; dropped: number }
 function step(m: Model, e: SavesEvent): Model {
   if (e.type === 'typed') return { ...m, edits: m.edits + 1 };
+  if (e.type !== 'kept' && e.type !== 'dropped') return m;
   return e.type === 'kept' ? { ...m, kept: Math.max(m.kept, e.seq) } : { ...m, dropped: Math.max(m.dropped, e.seq) };
 }
 
@@ -46,7 +47,7 @@ const LENGTH = 60;
 /** Every step of one seeded sequence: the state after the event, and the oracle after it. */
 function* walk(seed: number) {
   const rand = random(seed);
-  let state = NO_SAVES;
+  let state = savesFrom({ day: '2026-11-16', ids: { sys: null, dia: null }, asOf: 0 });
   let model: Model = { edits: 0, kept: 0, dropped: 0 };
   for (let i = 0; i < LENGTH; i++) {
     const event = nextEvent(rand, model.edits);

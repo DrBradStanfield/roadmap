@@ -124,17 +124,34 @@ export function rowsOn(day: string): Ids {
   return { sys: at('sys'), dia: at('dia') };
 }
 
+/** The day's rows this page may replace, as of edit `asOf`: the rows it showed or wrote itself. After a drop, a
+ *  newer edit takes the record's rows as they are then (the person typed again after the change, as US-74 AC4). */
+export interface Shown { day: string; ids: Ids; asOf: number }
+
 /** The widget's saves (AC5): each edit is numbered; `kept` is the newest the store kept, `dropped` the newest
  *  whose save met a changed row or a newer erase, so it and every save asked before it go. Typing while an edit
- *  waits on neither; settled otherwise. */
-export type Saves = { kind: 'settled' | 'typing'; edits: number; kept: number; dropped: number };
-export type SavesEvent = { type: 'typed' } | { type: 'kept'; seq: number } | { type: 'dropped'; seq: number };
-export const NO_SAVES: Saves = { kind: 'settled', edits: 0, kept: 0, dropped: 0 };
+ *  waits on neither; settled otherwise. `shown`: the rows the next save expects. */
+export type Saves = { kind: 'settled' | 'typing'; edits: number; kept: number; dropped: number; shown: Shown };
+export type SavesEvent =
+  | { type: 'typed' }
+  | { type: 'reread'; seq: number; day: string; ids: Ids } // a save starting after a drop: the day's rows now
+  | { type: 'kept'; seq: number; day: string; ids: Ids }
+  | { type: 'failed'; seq: number; day: string; ids: Ids } // not kept, but these rows are this page's own
+  | { type: 'dropped'; seq: number };
+/** No edit yet, the page showing `shown`. */
+export const savesFrom = (shown: Shown): Saves => ({ kind: 'settled', edits: 0, kept: 0, dropped: 0, shown });
+/** True when a save starting now must read the day's rows again: a drop came after the rows it holds. */
+export const stale = (s: Saves) => s.dropped > s.shown.asOf;
+/** The rows a save on `day` expects; none for another day. */
+export const expectedOn = (s: Saves, day: string): Ids => (s.shown.day === day ? s.shown.ids : { sys: null, dia: null });
 
 export function transition(s: Saves, e: SavesEvent): Saves {
-  if (e.type === 'typed') return { kind: 'typing', edits: s.edits + 1, kept: s.kept, dropped: s.dropped };
+  if (e.type === 'typed') return { ...s, kind: 'typing', edits: s.edits + 1 };
+  if (e.type === 'reread') return stale(s) ? { ...s, shown: { day: e.day, ids: e.ids, asOf: e.seq } } : s;
+  if (e.type === 'failed') return { ...s, shown: { day: e.day, ids: e.ids, asOf: e.seq } };
+  const shown = e.type === 'kept' ? { day: e.day, ids: e.ids, asOf: e.seq } : s.shown;
   const counts = { edits: s.edits, kept: e.type === 'kept' ? Math.max(s.kept, e.seq) : s.kept, dropped: e.type === 'dropped' ? Math.max(s.dropped, e.seq) : s.dropped };
-  return { ...counts, kind: counts.edits > Math.max(counts.kept, counts.dropped) ? 'typing' : 'settled' };
+  return { ...counts, kind: counts.edits > Math.max(counts.kept, counts.dropped) ? 'typing' : 'settled', shown };
 }
 
 /** How a save ended: kept (with the rows now holding the pair), a slot changed since the page showed it, or
