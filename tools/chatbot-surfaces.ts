@@ -18,7 +18,7 @@
  * Not covered: the classifier gate before the answer (SILENT_ON_YOUTUBE), and
  * the router (fixed handles only). The harness lowercases and strips markdown
  * before matching, so `skip_no_reply` or `**SKIP_NO_REPLY**` passes a skip
- * check here, though production skips only on the exact SKIP_NO_REPLY.
+ * check here, though production skips only on a reply that starts with SKIP_NO_REPLY (US-15 AC104).
  *
  * `saved_chat` (C1) adds the SAVED-CHAT block production sends right after the
  * posture, imported from app/lib/chat-save-answers.ts: 'none' (the iPhone app),

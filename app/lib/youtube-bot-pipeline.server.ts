@@ -248,7 +248,7 @@ export function completionOutcome(completion: ChatCompletionResult, latencyMs: n
   }
   const replyText = completion.content.trim();
   // SKIP_NO_REPLY is still a real, deliberate model decision — worth keeping as training signal.
-  if (replyText === 'SKIP_NO_REPLY') return { posted: false, skipReason: 'main-LLM returned SKIP_NO_REPLY' };
+  if (replyText.startsWith('SKIP_NO_REPLY')) return { posted: false, skipReason: 'main-LLM returned SKIP_NO_REPLY' };
   return { posted: true, replyText };
 }
 

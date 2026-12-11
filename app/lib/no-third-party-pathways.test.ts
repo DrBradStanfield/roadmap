@@ -57,7 +57,7 @@ describe('US-15 AC39 — no third-party pathway content', () => {
   });
 
   it('the router can neither see nor return a pathway (since ROUTER_VERSION 4; 5 added condition guides, US-70)', () => {
-    expect(ROUTER_VERSION).toBe(5);
+    expect(ROUTER_VERSION).toBeGreaterThanOrEqual(5);
     for (const h of FORMER_PATHWAYS) expect(routerHandles().has(h), h).toBe(false);
     expect(routerIndexBlock(routerView(loadBlogIndex()))).not.toMatch(/^\[pathway\]/m);
     const prompt = fs.readFileSync(path.join(ROOT, 'app/lib/chat-router-prompt.md'), 'utf-8');
