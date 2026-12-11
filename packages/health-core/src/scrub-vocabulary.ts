@@ -227,3 +227,43 @@ export const METRIC_THEN_VALUE_RE = new RegExp(
 // run (US-09 AC7f).
 export const VALUE_THEN_METRIC_RE = new RegExp(
   `(?<!\\d)(${NUMBER})([^\\d\\n]{0,20}?)(?:(?<![a-z0-9])|(?![a-z0-9]))(${alternation(SCRUB_METRIC_WORDS)})(?:(?<![a-z0-9])|(?![a-z0-9]))`, 'gi');
+
+// The last scrub's passes (US-09 AC7m), run on what the rules above wrote; they only
+// turn more digits into "[value]". A "[value]" already written is one value here.
+const VALUE = '\\[value\\]';
+/** A number ends where no digit, letter or decimal follows ("7f3e" is an id). */
+const NUMBER_END = '(?![\\da-z]|[.,]\\d)';
+/** A name that starts with digits ("25(oh)d"), or such a name's first word ("25-OH"): never read as a value. */
+const DIGIT_LED = SCRUB_METRIC_WORDS.filter((w) => /^\d/.test(w)).flatMap((w) => [w, w.split(' ')[0]]);
+const DIGIT_NAMES = `(?:${alternation([...new Set(DIGIT_LED.filter((w) => /[a-z]/.test(w)))])})(?![a-z])`;
+/** Digits that are not the end of a name such as "IGF 1". */
+const NOT_NAME_DIGITS = `(?<!(?<![a-z0-9])(?:${alternation(SCRUB_METRIC_WORDS.filter((w) => /\d$/.test(w)))}))`;
+/** A character of a line-break gap: no digit, and not the start of a "[value]"
+ *  already written. Any other bracket may sit in it ("LDL [mmol/L]\n3.2"). */
+const GAP = `(?:(?!${VALUE})\\D)`;
+const LINE_GAP = `(?:(?!${VALUE})[^\\d\\n])`;
+/** A name, a line break, then its value ("LDL\n3.2"): up to 20 characters between. */
+const NAME_BREAK_VALUE_RE = new RegExp(
+  `(?<![a-z0-9])(${alternation(SCRUB_METRIC_WORDS)})(?![a-z])(?=${GAP}{0,20}\\d)(${LINE_GAP}*\\n${GAP}*?)(?<![a-z])(?!${DIGIT_NAMES})(${NUMBER})${NUMBER_END}`, 'gi');
+/** A value, a line break, then its name ("3.2\nLDL"): up to 20 characters between. */
+const VALUE_BREAK_NAME_RE = new RegExp(
+  `(?<![\\da-z.,])(?!${DIGIT_NAMES})(${NUMBER})(${LINE_GAP}{0,20}\\n${GAP}{0,20}?)(?<=\\d[^\\d]{1,20})(?:(?<![a-z0-9])|(?![a-z0-9]))(${alternation(SCRUB_METRIC_WORDS)})(?:(?<![a-z0-9])|(?![a-z0-9]))`, 'gi');
+/** The other number of a pair joined by " / " or "over" when one side is already
+ *  a value ("[value] / 90", "140 over [value]"), or a range there ("120-140 / [value]").
+ *  A glued "140/90" is one number above. The "[value]" after a number is only looked
+ *  at, so it can still start the next pair ("120 / [value] / 80"). */
+const PLAIN = '\\d+(?:[.,]\\d+)?';
+const PAIR_JOIN = '(?:[ \\t]{1,3}/[ \\t]{0,3}|/[ \\t]{1,3}|[ \\t]{1,3}over[ \\t]{1,3})';
+const PAIR_PARTS_RE = new RegExp(
+  `${VALUE}${PAIR_JOIN}(?!${DIGIT_NAMES})${PLAIN}${NUMBER_END}|(?<![\\da-z.,-])${PLAIN}(?:-${PLAIN})?${NOT_NAME_DIGITS}(?=${PAIR_JOIN}${VALUE})`, 'gi');
+/** What a pass writes for a number: "[value]", repeated until it is at least as long
+ *  as the number, and it keeps the rest of what it read, so text never gets shorter
+ *  (the hooks drop an `extra` string over 200 characters after the scrub). */
+const asValue = (number: string): string => '[value]'.repeat(Math.ceil(number.length / 7));
+/** The passes in order, each with what it writes and the character it cannot
+ *  match without (skipped without it, so no compile). */
+export const FINAL_PASSES: ReadonlyArray<readonly [RegExp, (taken: string, ...parts: string[]) => string, string?]> = [
+  [NAME_BREAK_VALUE_RE, (_, name, gap, number) => name + gap + asValue(number), '\n'],
+  [VALUE_BREAK_NAME_RE, (_, number, gap, name) => asValue(number) + gap + name, '\n'],
+  [PAIR_PARTS_RE, (taken) => taken.replace(/\d+(?:[.,]\d+)?/g, asValue), '['],
+];
