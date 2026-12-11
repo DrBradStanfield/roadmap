@@ -11,6 +11,7 @@ import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
 import { type UnitSystem } from '@roadmap/health-core/units';
 import { getDisplayRange, cmToFeetInches, feetInchesToCm } from '@roadmap/health-core/units-display';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { typedFeetInches } from '@roadmap/health-core/typed-profile';
 
 /** What the feet and inches boxes show (US-02 AC11, H433): a height from the form, or the digits typed in
  *  them with the height those digits wrote. Changed only by `transition`. */
@@ -24,8 +25,10 @@ export type HeightPairEvent =
   | { type: 'height'; heightCm: number | undefined; unitSystem: UnitSystem };
 
 /** The height the boxes' digits write; none once both are empty. */
-export const typedHeightCm = (feet: string, inches: string): number | undefined =>
-  feet === '' && inches === '' ? undefined : feetInchesToCm(parseInt(feet, 10) || 0, parseInt(inches, 10) || 0);
+export const typedHeightCm = (feet: string, inches: string): number | undefined => {
+  const typed = typedFeetInches(feet, inches);
+  return typed ? feetInchesToCm(typed.feet, typed.inches) : undefined;
+};
 
 const EMPTY: HeightPairState = { shows: 'height', feet: '', inches: '' };
 
