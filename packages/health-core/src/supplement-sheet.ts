@@ -1,7 +1,7 @@
 // US-06 AC26, AC27 (a supplement's dose) and AC1a, AC29 (a typed supplement's name): the rules a supplement's dose box and
-// the add search run, stated once from the web's helpers and pinned by __fixtures__/supplement-sheet-cases.json. A pin
-// only: no client reads this file yet; the iPhone's twins are SupplementSheet.doseSave, AddSupplementSheet.typedName and
-// AddSupplementSheet.canAdd, replayed against the table by SupplementSheetTableTests.swift.
+// the add search run, stated once and pinned by __fixtures__/supplement-sheet-cases.json. The web's SupplementsSection.tsx
+// calls them; the iPhone's twins are SupplementSheet.doseSave, AddSupplementSheet.typedName and AddSupplementSheet.canAdd,
+// replayed against the table by SupplementSheetTableTests.swift.
 import { parseLocalisedNumber } from './parseNumber';
 import { isTypedSupplementDoseAllowed } from './supplement-dose';
 
