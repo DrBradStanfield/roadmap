@@ -203,10 +203,10 @@ describe('US-15 AC33: run_roadmap in the Pages chat', () => {
     });
   });
 
-  it('offers run_roadmap with the form tools only when the message has a digit; its guidance is in the tool, not the prompt', async () => {
+  it('offers run_roadmap with the form tools on every turn, digit or not (US-15 AC33); its guidance is in the tool, not the prompt', async () => {
     await sendMessage('hi', null, SNAPSHOT);
     await sendMessage('my LDL is 4.1 mmol/L', null, SNAPSHOT);
-    expect(state.bodies[0].tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
+    expect(state.bodies[0].tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
     expect(state.bodies[1].tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
     expect(state.bodies[1].tools[3].description).toContain('Answer only from the result');
     expect(state.bodies[1].system).not.toContain('run_roadmap');
