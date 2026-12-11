@@ -32,4 +32,9 @@ describe('uploadVerdictsJson (optional door)', () => {
     for (const ext of ['txt', 'gif', 'zip.txt']) expect(fileVerdict({ name: `a.${ext}`, bytes: 1, platform: 'phone' }), ext).toBe('unsupported');
     expect(answer.limits).toMatchObject({ pdfPages: 20, textPageChars: 100_000, photoPx: 2000, filesPerPick: 200 });
   });
+
+  // US-52 AC24: the PDF text threshold travels with the limits; the phone reads 50 when an older engine sends none.
+  it('answers the PDF page-text threshold with the limits', () => {
+    expect(JSON.parse(uploadVerdictsJson('{}')).limits.textPageThreshold).toBe(50);
+  });
 });
