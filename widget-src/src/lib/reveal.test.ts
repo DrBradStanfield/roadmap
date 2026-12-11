@@ -1,0 +1,67 @@
+// @vitest-environment jsdom
+// US-62 AC56: a jump up clears a theme header that hides on the way down and comes back on the way up.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { revealAndFocus, scrollToTop } from './reveal';
+
+const rect = (top: number, height: number) => ({ top, bottom: top + height, height } as DOMRect);
+
+/** A Shopify header-group section, sticky, its box at `top` (negative while the theme hides it). */
+function themeHeader(top: number, height: number) {
+  const bar = document.body.appendChild(document.createElement('div'));
+  bar.className = 'shopify-section shopify-section-group-header-group section-header';
+  bar.style.position = 'sticky';
+  vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(rect(top, height));
+  // Only a header on screen is hit at the viewport's top.
+  Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: () => (top + height > 1 ? [bar] : []) });
+  return bar;
+}
+
+function target(top: number) {
+  const el = document.body.appendChild(document.createElement('section'));
+  el.scrollIntoView = vi.fn();
+  vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(rect(top, 400));
+  return el;
+}
+
+afterEach(() => {
+  document.body.innerHTML = '';
+  delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+  vi.restoreAllMocks();
+});
+
+describe('US-62 AC56: a theme header hidden on the way down', () => {
+  it('a value page above the screen lands 12px under the 57px header the jump up brings back', () => {
+    themeHeader(-57, 57);
+    const page = target(-700);
+    scrollToTop(page);
+    expect(page.style.scrollMarginTop).toBe('69px');
+    expect(page.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
+  });
+
+  it('a heading above the screen, revealed and focused, leaves the same room', () => {
+    themeHeader(-57, 57);
+    const heading = target(-300);
+    revealAndFocus(heading, 'start');
+    expect(heading.style.scrollMarginTop).toBe('69px');
+  });
+
+  it('a jump down keeps the header hidden, so it lands 12px under the top', () => {
+    themeHeader(-57, 57);
+    const page = target(900);
+    scrollToTop(page);
+    expect(page.style.scrollMarginTop).toBe('12px');
+  });
+
+  it('a header on screen is measured where it sits, as before', () => {
+    themeHeader(-1, 60);
+    const page = target(-700);
+    scrollToTop(page);
+    expect(page.style.scrollMarginTop).toBe('71px');
+  });
+
+  it('no theme header (localhost, Pages): 12px under the top', () => {
+    const page = target(-700);
+    scrollToTop(page);
+    expect(page.style.scrollMarginTop).toBe('12px');
+  });
+});
