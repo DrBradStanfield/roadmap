@@ -156,7 +156,7 @@ describe('US-06 AC1b: supplement dose autosave', () => {
     expect(dose(view.container).value).toBe('-5');
   });
 
-  it('an incomplete number stays as typed and is never an explicit clear (a text box since US-06 AC30)', async () => {
+  it('an incomplete number stays as typed and is never an explicit clear (a text box since US-06 AC32)', async () => {
     const view = await page(25);
     fireEvent.change(dose(view.container), { target: { value: '2.' } });
     await settle();

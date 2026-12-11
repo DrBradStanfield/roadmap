@@ -21,7 +21,7 @@ export function SupplementsSection({ supplements, onSupplementChange, onSuppleme
 
 const [supplementDoseDrafts, setSupplementDoseDrafts] = useState<Record<string, { text: string; save: DoseSave } | undefined>>({});
 /** A row's typed text: shown while refused, or while it reads as the saved dose, so "2," stays as typed under a saved 2
- *  (US-06 AC30); a dose saved from elsewhere replaces it. */
+ *  (US-06 AC32); a dose saved from elsewhere replaces it. */
 const typedDose = (s: ApiSupplement) => {
   const draft = supplementDoseDrafts[s.supplementKey];
   return draft && (draft.save.kind === 'refused' || draft.save.dose === s.doseValue) ? draft.text : undefined;
@@ -105,7 +105,7 @@ useEffect(() => {
             <div className="supplement-row">
               <span className="supplement-name" id={nameId(row)}>{s.supplementName}</span>
               <input
-                // A text box, as NumericInputCell's: a number box can join "2,5" into 25 before the shared reader sees it (US-06 AC30).
+                // A text box, as NumericInputCell's: a number box can join "2,5" into 25 before the shared reader sees it (US-06 AC32).
                 type="text"
                 inputMode="decimal"
                 className="supplement-dose"

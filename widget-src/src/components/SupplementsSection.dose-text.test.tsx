@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** US-06 AC30: the dose box keeps the text typed while it reads as the saved dose, and a dose saved from elsewhere
+/** US-06 AC32: the dose box keeps the text typed while it reads as the saved dose, and a dose saved from elsewhere
  *  replaces it. Synthetic supplements. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -11,7 +11,7 @@ afterEach(cleanup);
 const row = (doseValue: number | null): ApiSupplement =>
   ({ id: 's-test', supplementKey: 'custom_test', supplementName: 'Test', doseValue, doseUnit: 'mg', status: 'active', startedAt: null, updatedAt: '2026-01-02T00:00:00.000Z' });
 
-it('US-06 AC30: "2,5" is sent as 2.5; the typed text stays while it reads as the dose, and a new dose replaces it', () => {
+it('US-06 AC32: "2,5" is sent as 2.5; the typed text stays while it reads as the dose, and a new dose replaces it', () => {
   const onSupplementChange = vi.fn();
   const view = render(<SupplementsSection supplements={[row(25)]} onSupplementChange={onSupplementChange} onSupplementDelete={vi.fn()}/>);
   const box = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Test dose' });

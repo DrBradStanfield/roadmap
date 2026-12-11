@@ -92,7 +92,7 @@ describe('US-06 AC25: the web dose box uses the shared limit', () => {
   });
 
   it.each([['2,5', 2.5], ['0,25', 0.25], ['2,50', 2.5]])(
-    'US-06 AC30: a decimal comma reads as a decimal point: %s saves %s, never the digits joined', async (typed, saved) => {
+    'US-06 AC32: a decimal comma reads as a decimal point: %s saves %s, never the digits joined', async (typed, saved) => {
       const view = await page(25);
       // Key by key, as a person types: each prefix stays in the box as typed ("2," under a saved 2).
       for (let n = 1; n <= typed.length; n++) {
