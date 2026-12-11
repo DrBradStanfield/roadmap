@@ -12,7 +12,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// SHA-256 of the table file's bytes these copies were checked against. After a regenerated
     /// table, check the copies against each changed value, then update this pin.
-    static let tableSHA256 = "883ee4b8f7fecdbef4d68d80061ee1074a16f3461c153d768099292cb74b4eba"
+    static let tableSHA256 = "022ea7b6d6c3f43e9c91a2666ae93c88e6080c21a49cfa30f843a2ef3da163c2"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -56,6 +56,36 @@ final class SharedConstantsTableTests: XCTestCase {
     @MainActor func testTheLpaUnitsAreHealthCores_US25_AC43() throws {
         let units = RecordStore.lpaUnits
         XCTAssertEqual(units, try XCTUnwrap(try table()["lpaUnits"] as? [String]), "LPA_UNITS")
+    }
+
+    /// US-25 AC55: My health's topics are health-core's TOPICS, in order, and the headings that
+    /// carry "Upload labs" are UPLOAD_LABS_PLACEMENTS. (The lipid rows are an inline list in
+    /// TopicPlan; shared-constants.test.ts reads that source against the table.)
+    func testTheTopicsAndUploadPlacementsAreHealthCores_US25_AC55() throws {
+        let table = try table()
+        XCTAssertEqual(HealthTopic.allCases.map(\.rawValue), try XCTUnwrap(table["topicIds"] as? [String]), "TOPICS")
+        XCTAssertEqual(HealthTopic.allCases.filter { $0.uploadLabsEvent != nil }.map(\.rawValue),
+                       try XCTUnwrap(table["uploadLabsPlacements"] as? [String]), "UPLOAD_LABS_PLACEMENTS")
+    }
+
+    /// US-25 AC55: the three save words the web says too, for each provider.
+    func testTheSaveWordsAreTheWebs_US25_AC55() throws {
+        let words = try XCTUnwrap(try table()["syncWords"] as? [String: String])
+        for provider in CloudProvider.allCases {
+            let named = { (key: String) in try XCTUnwrap(words[key]).replacingOccurrences(of: "{provider}", with: provider.label) }
+            XCTAssertEqual(SyncStatusText.headline(.saving, provider: provider), try named("saving"), provider.label)
+            XCTAssertEqual(SyncStatusText.headline(.synced(.now), provider: provider), try named("synced"), provider.label)
+            XCTAssertEqual(SyncStatusText.headline(.problem(SyncProblem(kind: .unreachable)), provider: provider), try named("notSynced"), provider.label)
+        }
+    }
+
+    /// US-25 AC55: the chat's "record changed" line and the erase's chat line are health-core's words.
+    @MainActor func testTheChatAndEraseLinesAreHealthCores_US25_AC55() throws {
+        let table = try table()
+        XCTAssertEqual(ChatEdits.moved, try XCTUnwrap(table["recordChangedSinceAsked"] as? String), "RECORD_CHANGED_SINCE_ASKED")
+        let line = " " + (try XCTUnwrap(table["chatDeleted"] as? String))
+        XCTAssertTrue(EraseText.failed("Reason.", chatErased: true, cloudChatErased: false, provider: .dropbox).hasSuffix(line))
+        XCTAssertTrue(EraseText.notWritten("Reason.", chatErased: true).hasSuffix(line))
     }
 
     /// Only the light values: the web defines no dark ones, and the phone keeps its own.
