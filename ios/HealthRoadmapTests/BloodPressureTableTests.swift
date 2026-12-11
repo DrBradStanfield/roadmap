@@ -12,10 +12,10 @@ import XCTest
 final class BloodPressureTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// Rows this replay was checked against; a table with more or fewer fails.
-    private let checkedCount = 23
+    private let checkedCount = 30
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "85567ceaf46c21a9d5a6c53d520d9371188a28a1ddf5fc472e936dd4eff74884"
+    static let tableSHA256 = "ef2dae66d0a44fb052b890b75b209a8dadbed0911d60ed13ea99a834000142bf"
 
     private var folder: URL!
 
@@ -87,6 +87,11 @@ final class BloodPressureTableTests: XCTestCase {
         XCTAssertNil(line("1", "", .systolic), "\"1\" may become 120: it waits while the box is typed in")
         XCTAssertNotNil(line("1", "", nil), "and shows once the box is left")
         XCTAssertNil(line("120", "80", .diastolic))
+        // A box still being typed in waits only while more digits could still give a pair Save takes.
+        XCTAssertEqual(line("120", "15", .diastolic), "Min 40 mmHg", "only 150 fits the range, and it is not below 120: shown at once")
+        XCTAssertNil(line("200", "15", .diastolic), "150 would do under 200: it waits")
+        XCTAssertNil(line("120", "4", .diastolic), "40 to 49 would do under 120: it waits")
+        XCTAssertNil(line("2", "", .systolic), "no other half yet: it waits as before")
         XCTAssertNil(line("", "", .systolic))
         for (s, d) in [("400", "0"), ("120", "0"), ("80", "120"), ("120", "120")] {
             XCTAssertNil(BloodPressureSheet.pair(systolic: s, diastolic: d, ranges: ranges), "Save waits: \(s)/\(d)")

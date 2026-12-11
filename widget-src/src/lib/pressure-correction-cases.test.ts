@@ -60,6 +60,14 @@ const ROWS: Row[] = [
   // A half out of range or a pair the wrong way up is refused at the boxes, before saving.
   { name: 'new reading: both halves out of range saves nothing', systolic: '400', diastolic: '0', opened: null },
   { name: 'new reading: one half out of range saves nothing', systolic: '400', diastolic: '80', opened: null },
+  // Each half's range, at and just past each end (systolic 60 to 250, diastolic 40 to 150 mmHg).
+  { name: 'new reading: the top number at its maximum, 250', systolic: '250', diastolic: '80', opened: null },
+  { name: 'new reading: the top number past its maximum, 251', systolic: '251', diastolic: '80', opened: null },
+  { name: 'new reading: the bottom number at its maximum, 150', systolic: '200', diastolic: '150', opened: null },
+  { name: 'new reading: the bottom number past its maximum, 151', systolic: '200', diastolic: '151', opened: null },
+  { name: 'new reading: both numbers at their minimums, 60 and 40', systolic: '60', diastolic: '40', opened: null },
+  { name: 'new reading: the top number below its minimum, 59', systolic: '59', diastolic: '40', opened: null },
+  { name: 'new reading: the bottom number below its minimum, 39', systolic: '120', diastolic: '39', opened: null },
   { name: 'new reading: a pair the wrong way up saves nothing', systolic: '80', diastolic: '120', opened: null },
   { name: 'correction: a pair the wrong way up saves nothing', systolic: '80', diastolic: '120', opened: saved('128', '82', 128, 82) },
 ];

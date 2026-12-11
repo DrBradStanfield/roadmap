@@ -130,12 +130,31 @@ struct BloodPressureSheet: View {
 
     /// The red line under the boxes before Save, as the web's boxes say it (useBpPair.ts): a half's
     /// range words, the top's first, held back while that box is typed in and more digits could still
-    /// bring it in (US-02 AC9); else a pair the wrong way up (US-02 AC8), in health-core's words.
+    /// give a pair Save takes (US-02 AC9), so Save never sits off with no reason shown; else a pair the
+    /// wrong way up (US-02 AC8), in health-core's words.
     static func boxError(systolic: String, diastolic: String, ranges: Ranges, editing: Field?) -> String? {
-        if let words = ValueEntrySheet.footer(nil, text: systolic, range: ranges.systolic, editing: editing == .systolic)
-            ?? ValueEntrySheet.footer(nil, text: diastolic, range: ranges.diastolic, editing: editing == .diastolic) { return words }
+        let waits = { (field: Field, text: String, range: MyData.InputRange?, other: String) in
+            editing == field && stillSaves(text, range: range, other: TypedNumber.read(other), top: field == .systolic)
+        }
+        if let words = ValueEntrySheet.footer(nil, text: systolic, range: ranges.systolic, editing: waits(.systolic, systolic, ranges.systolic, diastolic))
+            ?? ValueEntrySheet.footer(nil, text: diastolic, range: ranges.diastolic, editing: waits(.diastolic, diastolic, ranges.diastolic, systolic)) { return words }
         guard let s = TypedNumber.read(systolic), let d = TypedNumber.read(diastolic), s <= d else { return nil }
         return pressureOrder
+    }
+
+    /// Whether more digits typed after `text` could still give a half inside `range` on the right side
+    /// of the other half as it reads (any, while that box is empty): `TypedNumber.mayStillFit`'s walk,
+    /// with the pair's order.
+    static func stillSaves(_ text: String, range: MyData.InputRange?, other: Double?, top: Bool) -> Bool {
+        guard let range, TypedNumber.mayStillFit(text, min: range.min, max: range.max), let n = Double(text) else { return false }
+        var low = n * 10, span = 10.0
+        while low <= range.max {
+            let from = Swift.max(low, range.min), to = Swift.min(low + span - 1, range.max)
+            if from <= to, other.map({ top ? to > $0 : from < $0 }) ?? true { return true }
+            low *= 10
+            span *= 10
+        }
+        return false
     }
 
     /// health-core's PRESSURE_ORDER (SharedConstantsTableTests pins it).
