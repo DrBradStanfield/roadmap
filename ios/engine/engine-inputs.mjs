@@ -55,7 +55,7 @@ export const IPHONE_INPUTS = {
     'input-form.ts', 'medication-annotations.ts', 'medication-change.ts', 'medication-fields.ts',
     'medication-options.ts', 'one-line.ts', 'phone-units.ts', 'plan-sections.ts', 'plan-series.ts',
     'profile-edits.ts', 'profile-fields.ts', 'record-edits-pressure.ts', 'record-medication-form.ts', 'record-medicine-rows.ts',
-    'record-screening-form.ts', 'record-writes.ts', 'reminders.ts', 'screening-history.ts', 'screening-note.ts', 'screening-test-edits.ts', 'screening-followup-info.ts', 'stat-tile-about.ts',
+    'record-screening-form.ts', 'record-writes.ts', 'reminders.ts', 'screening-history.ts', 'screening-note.ts', 'screening-test-edits.ts', 'screening-test-sheet.ts', 'screening-followup-info.ts', 'stat-tile-about.ts',
     'state-edits.ts', 'supplement-dose.ts', 'typed-number.ts', 'types.ts',
     'us-products.ts', 'vo2max-bands.ts', 'whtr-series.ts',
   ],

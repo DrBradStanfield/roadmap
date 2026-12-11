@@ -1,0 +1,6253 @@
+{
+  "reference": "packages/health-core/src/screening-test-sheet.ts: `transitions` is transitionTestEntry with the state's shownStep, isBusy and canSaveTest (the iPhone's TestEntry.transition, shown, busy, canSave); `starts` is startTestEntry and editTestEntry (TestEntry.start, editing); `latestAndPast` gives entry indexes (MyData.swift latestAndPast); `lines` is testLineParts, the month raw (ScreeningRecord.line); `choices` is testChoices (ScreeningRecord.methods, the engine's results, resultQuestion); `screeningResults` and `screeningResultQuestions` are what the engine sends. `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
+  "transitions": [
+    {
+      "name": "method, nothing picked + method",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, nothing picked + month",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-10",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, nothing picked + monthDone",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, nothing picked + result",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, nothing picked + save",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, nothing picked + remove",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "method, nothing picked + landed saved",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, nothing picked + landed refused",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, nothing picked + removed saved",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, nothing picked + removed refused",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, a refusal shown + method",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, a refusal shown + month",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-10",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, a refusal shown + monthDone",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, a refusal shown + result",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, a refusal shown + save",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, a refusal shown + remove",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "method, a refusal shown + landed saved",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, a refusal shown + landed refused",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, a refusal shown + removed saved",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, a refusal shown + removed refused",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, method picked + method",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, method picked + month",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-10",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, method picked + monthDone",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, method picked + result",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, method picked + save",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, method picked + remove",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "month, method picked + landed saved",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, method picked + landed refused",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, method picked + removed saved",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, method picked + removed refused",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no method + method",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no method + month",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-10",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no method + monthDone",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no method + result",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no method + save",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no method + remove",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "month, no method + landed saved",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no method + landed refused",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no method + removed saved",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no method + removed refused",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no month + method",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no month + month",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-10",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no month + monthDone",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no month + result",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no month + save",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no month + remove",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "month, no month + landed saved",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no month + landed refused",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no month + removed saved",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no month + removed refused",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "result, no result + method",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "result, no result + month",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-10",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "result, no result + monthDone",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "result, no result + result",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": "abnormal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, no result + save",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "result, no result + remove",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "result, no result + landed saved",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "result, no result + landed refused",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "result, no result + removed saved",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "result, no result + removed refused",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "result, a result picked + method",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "result, a result picked + month",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-10",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a result picked + monthDone",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a result picked + result",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "abnormal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a result picked + save",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "result, a result picked + remove",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "result, a result picked + landed saved",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a result picked + landed refused",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a result picked + removed saved",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a result picked + removed refused",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a refusal shown + method",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "result, a refusal shown + month",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-10",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a refusal shown + monthDone",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a refusal shown + result",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "abnormal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a refusal shown + save",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "result, a refusal shown + remove",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "result, a refusal shown + landed saved",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a refusal shown + landed refused",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a refusal shown + removed saved",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "result, a refusal shown + removed refused",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "saving + method",
+      "from": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "saving + month",
+      "from": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "saving + monthDone",
+      "from": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "saving + result",
+      "from": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "saving + save",
+      "from": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "saving + remove",
+      "from": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "saving + landed saved",
+      "from": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "saving + landed refused",
+      "from": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "No."
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "saving + removed saved",
+      "from": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "saving + removed refused",
+      "from": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from method + method",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from method + month",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from method + monthDone",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from method + result",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from method + save",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from method + remove",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from method + landed saved",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from method + landed refused",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from method + removed saved",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "removing from method + removed refused",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "No."
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "removing from month + method",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from month + month",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from month + monthDone",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from month + result",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from month + save",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from month + remove",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from month + landed saved",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from month + landed refused",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from month + removed saved",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "removing from month + removed refused",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": "No."
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "removing from result + method",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from result + month",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from result + monthDone",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from result + result",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from result + save",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from result + remove",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from result + landed saved",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from result + landed refused",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from result + removed saved",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "removing from result + removed refused",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "No."
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "done + method",
+      "from": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "method",
+        "value": "colonoscopy_10yr"
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "done + month",
+      "from": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "month",
+        "value": "2025-10"
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "done + monthDone",
+      "from": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "done + result",
+      "from": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "result",
+        "value": "abnormal"
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "done + save",
+      "from": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "save"
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "done + remove",
+      "from": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "remove"
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "done + landed saved",
+      "from": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "done + landed refused",
+      "from": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "landed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "done + removed saved",
+      "from": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": true
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "done + removed refused",
+      "from": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "removed",
+        "landing": {
+          "ok": false,
+          "message": "No."
+        }
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    }
+  ],
+  "starts": [
+    {
+      "name": "a new test, several methods, starts at the method",
+      "start": {
+        "methods": [
+          "fit_annual",
+          "colonoscopy_10yr",
+          "other"
+        ],
+        "month": "2026-11"
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "a new test, one method, starts at the month with it taken",
+      "start": {
+        "methods": [
+          "annual_ldct"
+        ],
+        "month": "2026-11"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "annual_ldct",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "a new test, no method offered, starts at the method",
+      "start": {
+        "methods": [],
+        "month": "2026-11"
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "a new test, no month offered",
+      "start": {
+        "methods": [
+          "fit_annual",
+          "colonoscopy_10yr"
+        ],
+        "month": ""
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "an edit with a result opens at the result, Save open",
+      "edit": {
+        "method": "fit_annual",
+        "date": "2025-09",
+        "result": "normal"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "an edit with no result opens at the result, Save shut",
+      "edit": {
+        "method": "hpv_every_5yr",
+        "date": "2024-01",
+        "result": null
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "hpv_every_5yr",
+          "month": "2024-01",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": false
+    }
+  ],
+  "latestAndPast": [
+    {
+      "name": "no tests",
+      "entries": [],
+      "latest": null,
+      "past": []
+    },
+    {
+      "name": "one test, current",
+      "entries": [
+        {
+          "id": "r1",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "2025-09",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": true
+        }
+      ],
+      "latest": 0,
+      "past": []
+    },
+    {
+      "name": "the newest is current",
+      "entries": [
+        {
+          "id": "r2",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "2025-09",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": true
+        },
+        {
+          "id": "r1",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2023-09",
+          "dateLabel": "2023-09",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": false
+        }
+      ],
+      "latest": 0,
+      "past": [
+        1
+      ]
+    },
+    {
+      "name": "an older test is current",
+      "entries": [
+        {
+          "id": "r2",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "2025-09",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": false
+        },
+        {
+          "id": "r1",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2023-09",
+          "dateLabel": "2023-09",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": true
+        },
+        {
+          "id": "r0",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2021-09",
+          "dateLabel": "2021-09",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": false
+        }
+      ],
+      "latest": 1,
+      "past": [
+        0,
+        2
+      ]
+    },
+    {
+      "name": "none current: no latest, every test past",
+      "entries": [
+        {
+          "id": "r2",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "2025-09",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": false
+        },
+        {
+          "id": "r1",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2023-09",
+          "dateLabel": "2023-09",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": false
+        }
+      ],
+      "latest": null,
+      "past": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "the derived entry is current",
+      "entries": [
+        {
+          "id": null,
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "2025-09",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": true,
+          "current": true
+        },
+        {
+          "id": "r1",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2023-09",
+          "dateLabel": "2023-09",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": false
+        }
+      ],
+      "latest": 0,
+      "past": [
+        1
+      ]
+    },
+    {
+      "name": "two rows alike in every value, the second current",
+      "entries": [
+        {
+          "id": "r2",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "2025-09",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": false
+        },
+        {
+          "id": "r3",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "2025-09",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": true
+        }
+      ],
+      "latest": 1,
+      "past": [
+        0
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "name": "Past tests: month, method, result",
+      "entry": {
+        "id": "r1",
+        "method": "fit_annual",
+        "methodLabel": "FIT test (annual)",
+        "date": "2025-09",
+        "dateLabel": "2025-09",
+        "result": "normal",
+        "resultLabel": "Normal",
+        "derived": false,
+        "current": false
+      },
+      "methodCount": 3,
+      "dateFirst": true,
+      "parts": [
+        "2025-09",
+        "FIT test (annual)",
+        "Normal"
+      ]
+    },
+    {
+      "name": "My health row: method, month, result",
+      "entry": {
+        "id": "r1",
+        "method": "fit_annual",
+        "methodLabel": "FIT test (annual)",
+        "date": "2025-09",
+        "dateLabel": "2025-09",
+        "result": "normal",
+        "resultLabel": "Normal",
+        "derived": false,
+        "current": true
+      },
+      "methodCount": 3,
+      "dateFirst": false,
+      "parts": [
+        "FIT test (annual)",
+        "2025-09",
+        "Normal"
+      ]
+    },
+    {
+      "name": "two methods still name it",
+      "entry": {
+        "id": "r1",
+        "method": "biennial",
+        "methodLabel": "Every 2 years",
+        "date": "2025-09",
+        "dateLabel": "2025-09",
+        "result": "normal",
+        "resultLabel": "Normal",
+        "derived": false,
+        "current": false
+      },
+      "methodCount": 2,
+      "dateFirst": true,
+      "parts": [
+        "2025-09",
+        "Every 2 years",
+        "Normal"
+      ]
+    },
+    {
+      "name": "one method leaves it out",
+      "entry": {
+        "id": "r1",
+        "method": "annual_ldct",
+        "methodLabel": "Annual low-dose CT",
+        "date": "2024-03",
+        "dateLabel": "2024-03",
+        "result": "normal",
+        "resultLabel": "Normal",
+        "derived": false,
+        "current": false
+      },
+      "methodCount": 1,
+      "dateFirst": true,
+      "parts": [
+        "2024-03",
+        "Normal"
+      ]
+    },
+    {
+      "name": "no method asked at this age leaves it out",
+      "entry": {
+        "id": "r1",
+        "method": "hpv_every_5yr",
+        "methodLabel": "HPV test every 5 years (preferred)",
+        "date": "2024-12",
+        "dateLabel": "2024-12",
+        "result": "awaiting",
+        "resultLabel": "Awaiting results",
+        "derived": false,
+        "current": false
+      },
+      "methodCount": 0,
+      "dateFirst": true,
+      "parts": [
+        "2024-12",
+        "Awaiting results"
+      ]
+    },
+    {
+      "name": "no result leaves it out",
+      "entry": {
+        "id": "r1",
+        "method": "fit_annual",
+        "methodLabel": "FIT test (annual)",
+        "date": "2025-09",
+        "dateLabel": "2025-09",
+        "result": null,
+        "resultLabel": null,
+        "derived": false,
+        "current": false
+      },
+      "methodCount": 3,
+      "dateFirst": false,
+      "parts": [
+        "FIT test (annual)",
+        "2025-09"
+      ]
+    }
+  ],
+  "choices": [
+    {
+      "name": "woman 55, nothing answered: colorectal",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "woman 55, nothing answered: breast",
+      "group": {
+        "id": "breast",
+        "title": "Breast",
+        "notes": [
+          "Annual or biennial mammograms are recommended at your age (55+)."
+        ],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "breast_frequency",
+            "label": "Screening frequency",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "annual",
+                "label": "Annual"
+              },
+              {
+                "value": "biennial",
+                "label": "Every 2 years"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "annual",
+            "label": "Annual"
+          },
+          {
+            "value": "biennial",
+            "label": "Every 2 years"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "woman 55, nothing answered: cervical",
+      "group": {
+        "id": "cervical",
+        "title": "Cervical",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "cervical_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "hpv_every_5yr",
+                "label": "HPV test every 5 years (preferred)"
+              },
+              {
+                "value": "pap_every_3yr",
+                "label": "Pap test every 3 years"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "hpv_every_5yr",
+            "label": "HPV test every 5 years (preferred)"
+          },
+          {
+            "value": "pap_every_3yr",
+            "label": "Pap test every 3 years"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "woman 55, nothing answered: lung",
+      "group": {
+        "id": "lung",
+        "title": "Lung",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "lung_smoking_history",
+            "label": "Smoking history",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "never_smoked",
+                "label": "Never smoked"
+              },
+              {
+                "value": "former_smoker",
+                "label": "Former smoker"
+              },
+              {
+                "value": "current_smoker",
+                "label": "Current smoker"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": null
+    },
+    {
+      "name": "woman 55, nothing answered: endometrial",
+      "group": {
+        "id": "endometrial",
+        "title": "Endometrial",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "endometrial_discussion",
+            "label": "Discussed endometrial cancer risk at menopause?",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "not_yet",
+                "label": "Not yet"
+              },
+              {
+                "value": "discussed",
+                "label": "Yes, discussed"
+              }
+            ],
+            "value": ""
+          },
+          {
+            "kind": "choice",
+            "key": "endometrial_abnormal_bleeding",
+            "label": "Any abnormal uterine bleeding?",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "yes_reported",
+                "label": "Yes, reported to doctor"
+              },
+              {
+                "value": "yes_need_to_report",
+                "label": "Yes, need to report to doctor"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": null
+    },
+    {
+      "name": "woman 55, nothing answered: dexa",
+      "group": {
+        "id": "dexa",
+        "title": "",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "dexa_screening",
+            "label": "DEXA scan status",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "dexa_scan",
+                "label": "Had a DEXA scan"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "woman 60 with tests: colorectal",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "fit_annual"
+          },
+          {
+            "kind": "month",
+            "key": "colorectal_last_date",
+            "label": "Date of last screening",
+            "value": "2025-09",
+            "when": "past"
+          },
+          {
+            "kind": "choice",
+            "key": "colorectal_result",
+            "label": "Result",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "normal",
+                "label": "Normal"
+              },
+              {
+                "value": "abnormal",
+                "label": "Abnormal"
+              },
+              {
+                "value": "awaiting",
+                "label": "Awaiting results"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "woman 60 with tests: breast",
+      "group": {
+        "id": "breast",
+        "title": "Breast",
+        "notes": [
+          "Annual or biennial mammograms are recommended at your age (55+)."
+        ],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "breast_frequency",
+            "label": "Screening frequency",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "annual",
+                "label": "Annual"
+              },
+              {
+                "value": "biennial",
+                "label": "Every 2 years"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "annual",
+            "label": "Annual"
+          },
+          {
+            "value": "biennial",
+            "label": "Every 2 years"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "woman 60 with tests: cervical",
+      "group": {
+        "id": "cervical",
+        "title": "Cervical",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "cervical_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "hpv_every_5yr",
+                "label": "HPV test every 5 years (preferred)"
+              },
+              {
+                "value": "pap_every_3yr",
+                "label": "Pap test every 3 years"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "other"
+          },
+          {
+            "kind": "month",
+            "key": "cervical_last_date",
+            "label": "Date of last screening",
+            "value": "2024-01",
+            "when": "past"
+          },
+          {
+            "kind": "choice",
+            "key": "cervical_result",
+            "label": "Result",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "normal",
+                "label": "Normal"
+              },
+              {
+                "value": "abnormal",
+                "label": "Abnormal"
+              },
+              {
+                "value": "awaiting",
+                "label": "Awaiting results"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "hpv_every_5yr",
+            "label": "HPV test every 5 years (preferred)"
+          },
+          {
+            "value": "pap_every_3yr",
+            "label": "Pap test every 3 years"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "woman 60 with tests: lung",
+      "group": {
+        "id": "lung",
+        "title": "Lung",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "lung_smoking_history",
+            "label": "Smoking history",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "never_smoked",
+                "label": "Never smoked"
+              },
+              {
+                "value": "former_smoker",
+                "label": "Former smoker"
+              },
+              {
+                "value": "current_smoker",
+                "label": "Current smoker"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": null
+    },
+    {
+      "name": "woman 60 with tests: endometrial",
+      "group": {
+        "id": "endometrial",
+        "title": "Endometrial",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "endometrial_discussion",
+            "label": "Discussed endometrial cancer risk at menopause?",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "not_yet",
+                "label": "Not yet"
+              },
+              {
+                "value": "discussed",
+                "label": "Yes, discussed"
+              }
+            ],
+            "value": ""
+          },
+          {
+            "kind": "choice",
+            "key": "endometrial_abnormal_bleeding",
+            "label": "Any abnormal uterine bleeding?",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "yes_reported",
+                "label": "Yes, reported to doctor"
+              },
+              {
+                "value": "yes_need_to_report",
+                "label": "Yes, need to report to doctor"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": null
+    },
+    {
+      "name": "woman 60 with tests: dexa",
+      "group": {
+        "id": "dexa",
+        "title": "",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "dexa_screening",
+            "label": "DEXA scan status",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "dexa_scan",
+                "label": "Had a DEXA scan"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "dexa_scan"
+          },
+          {
+            "kind": "month",
+            "key": "dexa_last_date",
+            "label": "Date of last DEXA scan",
+            "value": "2024-01",
+            "when": "past"
+          },
+          {
+            "kind": "choice",
+            "key": "dexa_result",
+            "label": "Result",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "normal",
+                "label": "Normal"
+              },
+              {
+                "value": "osteopenia",
+                "label": "Osteopenia"
+              },
+              {
+                "value": "osteoporosis",
+                "label": "Osteoporosis"
+              },
+              {
+                "value": "awaiting",
+                "label": "Awaiting results"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "man 65, former smoker: colorectal",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "man 65, former smoker: lung",
+      "group": {
+        "id": "lung",
+        "title": "Lung",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "lung_smoking_history",
+            "label": "Smoking history",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "never_smoked",
+                "label": "Never smoked"
+              },
+              {
+                "value": "former_smoker",
+                "label": "Former smoker"
+              },
+              {
+                "value": "current_smoker",
+                "label": "Current smoker"
+              }
+            ],
+            "value": "former_smoker"
+          },
+          {
+            "kind": "number",
+            "key": "lung_pack_years",
+            "label": "Pack-years (packs/day \u00d7 years smoked)",
+            "hint": "Screening recommended if \u226520 pack-years",
+            "value": "30",
+            "min": 0,
+            "max": 200
+          },
+          {
+            "kind": "choice",
+            "key": "lung_screening",
+            "label": "Screening status",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "annual_ldct",
+                "label": "Annual low-dose CT"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "annual_ldct",
+            "label": "Annual low-dose CT"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "man 65, former smoker: prostate",
+      "group": {
+        "id": "prostate",
+        "title": "Prostate",
+        "notes": [
+          "PSA testing is an option after an informed discussion with your doctor."
+        ],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "prostate_discussion",
+            "label": "Discussed prostate screening with your doctor?",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "not_yet",
+                "label": "Not yet"
+              },
+              {
+                "value": "elected_not_to",
+                "label": "Yes, and I've elected not to screen"
+              },
+              {
+                "value": "will_screen",
+                "label": "Yes, and I will screen"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": null
+    },
+    {
+      "name": "man 65, former smoker: dexa",
+      "group": {
+        "id": "dexa",
+        "title": "",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "dexa_screening",
+            "label": "DEXA scan status",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "dexa_scan",
+                "label": "Had a DEXA scan"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "woman 70: colorectal",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "woman 70: breast",
+      "group": {
+        "id": "breast",
+        "title": "Breast",
+        "notes": [
+          "Annual or biennial mammograms are recommended at your age (55+)."
+        ],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "breast_frequency",
+            "label": "Screening frequency",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "annual",
+                "label": "Annual"
+              },
+              {
+                "value": "biennial",
+                "label": "Every 2 years"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "annual",
+            "label": "Annual"
+          },
+          {
+            "value": "biennial",
+            "label": "Every 2 years"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "woman 70: cervical",
+      "group": {
+        "id": "cervical",
+        "title": "Cervical",
+        "notes": [
+          "Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor."
+        ],
+        "fields": []
+      },
+      "choices": null
+    },
+    {
+      "name": "woman 70: lung",
+      "group": {
+        "id": "lung",
+        "title": "Lung",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "lung_smoking_history",
+            "label": "Smoking history",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "never_smoked",
+                "label": "Never smoked"
+              },
+              {
+                "value": "former_smoker",
+                "label": "Former smoker"
+              },
+              {
+                "value": "current_smoker",
+                "label": "Current smoker"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": null
+    },
+    {
+      "name": "woman 70: endometrial",
+      "group": {
+        "id": "endometrial",
+        "title": "Endometrial",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "endometrial_discussion",
+            "label": "Discussed endometrial cancer risk at menopause?",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "not_yet",
+                "label": "Not yet"
+              },
+              {
+                "value": "discussed",
+                "label": "Yes, discussed"
+              }
+            ],
+            "value": ""
+          },
+          {
+            "kind": "choice",
+            "key": "endometrial_abnormal_bleeding",
+            "label": "Any abnormal uterine bleeding?",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "yes_reported",
+                "label": "Yes, reported to doctor"
+              },
+              {
+                "value": "yes_need_to_report",
+                "label": "Yes, need to report to doctor"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": null
+    },
+    {
+      "name": "woman 70: dexa",
+      "group": {
+        "id": "dexa",
+        "title": "",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "dexa_screening",
+            "label": "DEXA scan status",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "dexa_scan",
+                "label": "Had a DEXA scan"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "a disabled method is not offered",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "value": "kept",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "kept",
+                "label": "Other (recorded)",
+                "disabled": true
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ]
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    }
+  ],
+  "screeningResults": {
+    "colorectal": [
+      {
+        "value": "normal",
+        "label": "Normal"
+      },
+      {
+        "value": "abnormal",
+        "label": "Abnormal"
+      },
+      {
+        "value": "awaiting",
+        "label": "Awaiting results"
+      }
+    ],
+    "breast": [
+      {
+        "value": "normal",
+        "label": "Normal"
+      },
+      {
+        "value": "abnormal",
+        "label": "Abnormal"
+      },
+      {
+        "value": "awaiting",
+        "label": "Awaiting results"
+      }
+    ],
+    "cervical": [
+      {
+        "value": "normal",
+        "label": "Normal"
+      },
+      {
+        "value": "abnormal",
+        "label": "Abnormal"
+      },
+      {
+        "value": "awaiting",
+        "label": "Awaiting results"
+      }
+    ],
+    "lung": [
+      {
+        "value": "normal",
+        "label": "Normal"
+      },
+      {
+        "value": "abnormal",
+        "label": "Abnormal"
+      },
+      {
+        "value": "awaiting",
+        "label": "Awaiting results"
+      }
+    ],
+    "prostate": [],
+    "dexa": [
+      {
+        "value": "normal",
+        "label": "Normal"
+      },
+      {
+        "value": "osteopenia",
+        "label": "Osteopenia"
+      },
+      {
+        "value": "osteoporosis",
+        "label": "Osteoporosis"
+      },
+      {
+        "value": "awaiting",
+        "label": "Awaiting results"
+      }
+    ]
+  },
+  "screeningResultQuestions": {
+    "colorectal": "Result",
+    "breast": "Result",
+    "cervical": "Result",
+    "lung": "Result",
+    "dexa": "Result"
+  }
+}
