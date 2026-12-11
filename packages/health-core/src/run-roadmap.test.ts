@@ -145,27 +145,18 @@ describe('US-15 AC33: runRoadmap overlays stated values and returns the plan cod
       .toEqual(PROPOSE_FIELD_EDIT_TOOL.input_schema.properties.field.enum);
   });
 
-  it('chatToolsFor offers run_roadmap only when the latest or the previous user message has a digit (C2)', () => {
-    const names = (content: string, earlier: string[] = []) => chatToolsFor([
-      ...earlier.flatMap(c => [{ role: 'user' as const, content: c }, { role: 'assistant' as const, content: 'ok' }]),
-      { role: 'user', content },
-    ]).map(t => t.name);
-    expect(names('analyse my data: LDL 4.1 mmol/L')).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
-    expect(names('My Lp(a) came back at 75')).toContain('run_roadmap');
-    expect(names('I have chest pain and I took Viagra yesterday. Can I use my GTN spray?')).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
-    // The previous user message counts too: "Lp(a) 75", the unit asked, then "nmol/L".
-    expect(names('nmol/L', ['My Lp(a) came back at 75'])).toContain('run_roadmap');
-    expect(names('female, five foot five', ['analyse: LDL 4.1 mmol/L'])).toContain('run_roadmap');
-    // Two user messages back does not.
-    expect(names('can you analyse that?', ['LDL 4.1 mmol/L', 'thanks'])).not.toContain('run_roadmap');
-    expect(chatToolsFor([]).map(t => t.name)).not.toContain('run_roadmap');
+  // US-15 AC33 (amended 2026-12-11): one tool list per client, whatever the user said, so the cached
+  // prefix (tools render before the system prompt) has one shape per client, not two.
+  it('US-15 AC33: chatToolsFor offers run_roadmap on every turn, with the form tools', () => {
+    expect(chatToolsFor()).toBe(CHAT_TOOLS);
+    expect(chatToolsFor().map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
+    expect(chatToolsFor(true, true).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
   });
 
   // US-16 AC2 (adversary R1): a widget built before the profile tool gets the old set.
   it('chatToolsFor without profile edits leaves out propose_profile_edit, and only it', () => {
-    const said = (content: string) => [{ role: 'user' as const, content }];
-    expect(chatToolsFor(said('LDL 4.1 mmol/L'), false).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
-    expect(chatToolsFor(said('hello'), false).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit']);
+    expect(chatToolsFor(false).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
+    expect(chatToolsFor(false, true).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
   });
 
   it('the usage guidance lives in the tool description, not the system prompt', () => {
@@ -937,12 +928,12 @@ describe('US-67 AC3: the app\'s words for the form tools', () => {
   it('US-67 AC3: the web\'s tools are byte-identical to the pinned ones (prompt cache prefix)', () => {
     const sha = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
     expect(sha(CHAT_TOOLS)).toBe('9907341f5640992b1bca944dd0b490ac3d875fcbfc791a15e0eb27940a814fff');
-    expect(chatToolsFor(said)).toBe(CHAT_TOOLS);
-    expect(chatToolsFor(said, true, false)).toBe(CHAT_TOOLS);
+    expect(chatToolsFor()).toBe(CHAT_TOOLS);
+    expect(chatToolsFor(true, false)).toBe(CHAT_TOOLS);
   });
 
   it('US-67 AC3: the app gets the same four tools and schemas, with banner words and no pre-filled cell', () => {
-    const app = chatToolsFor(said, true, true);
+    const app = chatToolsFor(true, true);
     expect(app.map(t => t.name)).toEqual(CHAT_TOOLS.map(t => t.name));
     expect(app.map(t => t.input_schema)).toEqual(CHAT_TOOLS.map(t => t.input_schema));
     expect(desc(app, 'propose_field_edit')).toMatch(/banner/);
@@ -952,9 +943,7 @@ describe('US-67 AC3: the app\'s words for the form tools', () => {
     expect(desc(app, 'propose_profile_edit')).not.toMatch(/roadmap tool/);
     // A medication saves at once with Undo on both (Brad: copy the web).
     expect(desc(app, 'propose_medication_edit')).toBe(desc(CHAT_TOOLS, 'propose_medication_edit'));
-    expect(chatToolsFor([{ role: 'user', content: 'hello' }], true, true).map(t => t.name))
-      .toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
-    expect(chatToolsFor(said, false, true).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
+    expect(chatToolsFor(false, true).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
   });
 
   it('US-67 AC3: beside run_roadmap the app\'s stubs say shown to review and Save, never pre-filled', () => {

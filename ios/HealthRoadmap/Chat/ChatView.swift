@@ -142,6 +142,7 @@ struct ChatView: View {
                 .onChange(of: edits.saved) { proxy.scrollTo("end", anchor: .bottom) }
             }
             Divider()
+            VStack(spacing: 6) {
             HStack(alignment: .bottom) {
                 QuestionField(draft: $draft, asking: $asking)
                 if sending && !transcript.finished {
@@ -161,6 +162,17 @@ struct ChatView: View {
                     .disabled(!canAsk || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("Send")
                 }
+            }
+            // Always under the box, as on the web (ChatPanel.tsx, chat-doctor-note): the answers
+            // carry no footer since 2026-12-11 (US-15 AC103), so the screen says it (US-52 AC22).
+            // One line at every text size: capped so the bar keeps AC6e's room for the conversation.
+            Text(EducationNote.chatDoctor)
+                .font(.caption)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding()
         }

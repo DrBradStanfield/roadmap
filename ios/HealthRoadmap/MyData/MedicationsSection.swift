@@ -89,6 +89,28 @@ struct MedicineSheet: View {
         row.choices.count == 1 ? row.choices.first : row.choices.first { $0.value == drug }
     }
 
+    private var layout: Layout { Self.layout(status: status, row: row, choice: choice) }
+
+    /// Where the engine's words show under the fields (US-77 AC19).
+    enum WordsPlace: Equatable { case status, medicine, dose }
+
+    /// The sections drawn below status, and the one whose footer carries the engine's words.
+    struct Layout: Equatable {
+        let medicine: Bool
+        let dose: Bool
+        let words: WordsPlace?
+    }
+
+    nonisolated static func layout(status: MyData.MedicineStatus, row: MyData.MedicineRow, choice: MyData.MedicineChoice?) -> Layout {
+        let medicine = status == .taking && row.choices.count > 1
+        let dose = status == .taking && choice.map { !$0.doses.isEmpty || row.typedDose } == true
+        return Layout(medicine: medicine, dose: dose, words: dose ? .dose : medicine ? .medicine : .status)
+    }
+
+    @ViewBuilder private func words(at place: WordsPlace) -> some View {
+        if layout.words == place, let message = state.message { Text(message).foregroundStyle(.red) }
+    }
+
     private var sheet: some View {
         NavigationStack {
             Form {
@@ -99,35 +121,39 @@ struct MedicineSheet: View {
                     .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
+                } footer: {
+                    words(at: .status)
                 }
-                if status == .taking {
-                    if row.choices.count > 1 {
-                        Section("Medicine") {
-                            Picker("Medicine", selection: $drug) {
-                                ForEach(row.choices) { Text($0.label).tag(Optional($0.value)) }
-                            }
-                            .pickerStyle(.inline)
-                            .labelsHidden()
+                if layout.medicine {
+                    Section {
+                        Picker("Medicine", selection: $drug) {
+                            ForEach(row.choices) { Text($0.label).tag(Optional($0.value)) }
                         }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    } header: {
+                        Text("Medicine")
+                    } footer: {
+                        words(at: .medicine)
                     }
-                    if let choice, !choice.doses.isEmpty || row.typedDose {
-                        Section {
-                            DoseChips(doses: choice.doses, typedDose: row.typedDose, dose: $dose)
-                            if dose == .typed {
-                                HStack {
-                                    TextField("Dose", text: $typed)
-                                        .keyboardType(.decimalPad)
-                                        .focused($typing)
-                                        .monospacedDigit()
-                                        .analyticsMasked() // a typed dose is a health value: Clarity never sees it (US-25 AC19)
-                                    Text("mg").foregroundStyle(.secondary)
-                                }
+                }
+                if layout.dose, let choice {
+                    Section {
+                        DoseChips(doses: choice.doses, typedDose: row.typedDose, dose: $dose)
+                        if dose == .typed {
+                            HStack {
+                                TextField("Dose", text: $typed)
+                                    .keyboardType(.decimalPad)
+                                    .focused($typing)
+                                    .monospacedDigit()
+                                    .analyticsMasked() // a typed dose is a health value: Clarity never sees it (US-25 AC19)
+                                Text("mg").foregroundStyle(.secondary)
                             }
-                        } header: {
-                            Text("Dose")
-                        } footer: {
-                            if let message = state.message { Text(message).foregroundStyle(.red) }
                         }
+                    } header: {
+                        Text("Dose")
+                    } footer: {
+                        words(at: .dose)
                     }
                 }
             }
@@ -139,8 +165,14 @@ struct MedicineSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: submit).disabled(state.busy || answer == nil) }
             }
             .onAppear(perform: start)
-            .onChange(of: drug) { if case .listed(let mg) = dose, choice?.doses.contains(mg) != true { dose = nil } }
-            .onChange(of: dose) { typing = dose == .typed }
+            // A changed answer clears the engine's words, as typing does in the value sheets (US-77 AC19).
+            .onChange(of: status) { SheetSave.send(&state, .wordsStale) }
+            .onChange(of: drug) {
+                SheetSave.send(&state, .wordsStale)
+                if case .listed(let mg) = dose, choice?.doses.contains(mg) != true { dose = nil }
+            }
+            .onChange(of: dose) { SheetSave.send(&state, .wordsStale); typing = dose == .typed }
+            .onChange(of: typed) { SheetSave.send(&state, .wordsStale) }
         }
         .interactiveDismissDisabled(state.busy)
     }

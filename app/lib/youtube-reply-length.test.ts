@@ -33,6 +33,7 @@ describe('startReplyLength and shortenEvent (US-27 AC8)', () => {
     ['a failed or refused call', null, { type: 'shorten-failed' }],
     ['empty', '  ', { type: 'shorten-failed' }],
     ['SKIP_NO_REPLY', 'SKIP_NO_REPLY', { type: 'shorten-failed' }],
+    ['US-15 AC104: SKIP_NO_REPLY with text after it', 'SKIP_NO_REPLY (no reply needed)', { type: 'shorten-failed' }],
   ])('%s', (_label, text, event) => expect(shortenEvent(text)).toEqual(event));
 });
 

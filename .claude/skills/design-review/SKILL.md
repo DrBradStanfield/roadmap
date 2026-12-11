@@ -34,7 +34,7 @@ and dropped the faux-UI parts (filler bars, cursors, framing a still).
 4. **Show Brad** the screenshots that matter, with what changed.
 
 Round cap as for every review (docs/review-format.md): one full review and one
-fix-scoped re-check. Then Brad.
+fix-scoped re-check. Then `helper`, then Brad.
 
 ## The reviewer's rules
 

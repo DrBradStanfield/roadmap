@@ -41,10 +41,10 @@ describe('US-59 AC7 — the subscription tool in getChatCompletion', () => {
     expect(r.subscriptionProposal).toBeUndefined();
   });
 
-  it('with the form tools too, both are sent', async () => {
+  it('with the form tools too, both are sent (run_roadmap on every turn, US-15 AC33)', async () => {
     const bodies = stubAnthropic([{ type: 'text', text: 'Press Confirm below.' }, proposal]);
     const r = await getChatCompletion([], messages, true, undefined, { purpose: 'CHAT', subscriptionTool: true, profileEdits: true });
-    expect(bodies()[0].tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'propose_subscription_change']);
+    expect(bodies()[0].tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap', 'propose_subscription_change']);
     expect(r.content).toBe('Press Confirm below.');
     expect(r.subscriptionProposal?.action).toBe('pause');
   });

@@ -1,4 +1,4 @@
-# Chat-Retrieval Learnings — append-only
+# Chat-Retrieval Learnings
 
 Durable, non-obvious learnings about how the chatbot's retrieval actually
 behaves and how to improve it. Maintained by the retrieval loop (see
