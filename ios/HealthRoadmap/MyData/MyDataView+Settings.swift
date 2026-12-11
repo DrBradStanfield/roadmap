@@ -53,7 +53,7 @@ extension MyDataView {
             }
             .disabled(picking)
 
-            Button { entry = .height(store.screen) } label: {
+            Button { send(.show(.entry(.height(store.screen)))) } label: {
                 ValueRow(label: "Height", value: data.profile.height, unit: data.profile.heightUnit, day: nil, feetInches: data.profile.feetInches, heightText: data.profile.heightText)
             }
             .tint(.primary)

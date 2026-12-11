@@ -65,14 +65,14 @@ extension MyDataView {
 
     /// The person button: the settings sheet. Also on the page for a record that cannot be drawn (UndrawnRecord.swift).
     var settingsButton: some View {
-        Button { showSettings = true } label: {
+        Button { send(.show(.sheet(.settings))) } label: {
             Label("Settings", systemImage: "person.crop.circle")
         }
     }
 
     /// The Sync sheet, with Disconnect. Also on the page for a record that cannot be drawn.
     var syncButton: some View {
-        Button { showSync = true } label: {
+        Button { send(.show(.sheet(.sync))) } label: {
             Label("Sync", systemImage: SyncStatusText.symbol(sync.status, provider: sync.provider))
         }
     }
