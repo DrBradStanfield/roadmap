@@ -111,10 +111,10 @@ extension OnboardingView {
     private func prefill(from health: HealthCharacteristics) async {
         answers.sex = profile?.sex ?? health.sex ?? answers.sex
         // A birth the plan would not keep is asked again on fresh wheels, never offered back (US-54 AC11).
-        let recorded = profile.flatMap { OnboardingSteps.birthKept($0) ? $0 : nil }
-        if let year = recorded?.birthYear ?? health.birthYear {
+        let kept = profile.flatMap { OnboardingSteps.birthKept($0) ? $0 : nil }
+        if let year = kept?.birthYear ?? health.birthYear {
             answers.birthYear = year
-            answers.birthMonth = recorded?.birthMonth ?? health.birthMonth ?? answers.birthMonth
+            answers.birthMonth = kept?.birthMonth ?? health.birthMonth ?? answers.birthMonth
             answers.birthAnswered = true
         }
         for (step, path) in [(OnboardingStep.height, \Answers.height), (.weight, \Answers.weight)] where !answers[keyPath: path].edited {
