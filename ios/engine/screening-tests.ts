@@ -2,46 +2,13 @@
 // and retract one test, each through applyEdit so it saves through the record session (cloudEdit or
 // applyEditJson), and the per-screening history screenJson's myData carries. Swift draws the entries and sends
 // the edits; it decides nothing clinical.
-import { localDay } from '../../packages/health-core/src/merge';
-import { SCREENING_LABELS, screeningMonths } from '../../packages/health-core/src/input-form';
+import { SCREENING_LABELS } from '../../packages/health-core/src/input-form';
 import { SCREENING_TEST_IDS, type RoadmapFile, type ScreeningTestId } from '../../packages/health-core/src/roadmap-file';
 import { ruleOf } from '../../packages/health-core/src/screening-rules';
-import {
-  correctScreeningTest, isScreeningTest, recordScreeningTest, retractScreeningTest, screeningHistory,
-  type ScreeningHistoryEntry, type ScreeningTest,
-} from '../../packages/health-core/src/screening-history';
-import type { FormEdit } from './contract';
-import type { EditOutcome } from './my-data';
+import { screeningHistory, type ScreeningHistoryEntry } from '../../packages/health-core/src/screening-history';
 
-export type ScreeningTestEdit = Extract<FormEdit, { kind: 'screeningTest' | 'screeningTestCorrect' | 'screeningTestRetract' }>;
-type Outcome = { ok: true; file: RoadmapFile } | Extract<EditOutcome, { ok: false }>;
-
-const isId = (s: string): s is ScreeningTestId => (SCREENING_TEST_IDS as readonly string[]).includes(s);
-const NOT_A_TEST: Outcome = { ok: false, reason: 'invalid-value', message: 'That is not a test this screening offers.' };
-const NO_SUCH_TEST: Outcome = { ok: false, reason: 'not-found', message: 'There is no such test to change.' };
-
-/** A test the screening offers, in a month the form offers (this month or up to ten years back), or a refusal. */
-function checked(edit: { screening: string; method: string; date: string; result: string | null }, now: string): ScreeningTest | null {
-  if (!isId(edit.screening)) return null;
-  const test: ScreeningTest = { screening: edit.screening, method: edit.method, date: edit.date, result: edit.result };
-  return isScreeningTest(test, now) && screeningMonths('past', localDay(new Date(now))).includes(edit.date) ? test : null;
-}
-
-/** An id that names an active row of this screening; null (a derived entry) passes. */
-const known = (file: RoadmapFile, screening: string, id: string | null) =>
-  id === null || file.screeningHistory.some((r) => r.id === id && r.status === 'active' && r.screening === screening);
-
-export function applyScreeningTestEdit(file: RoadmapFile, edit: ScreeningTestEdit, now: string): Outcome {
-  if (edit.kind === 'screeningTestRetract') {
-    if (!isId(edit.screening) || !known(file, edit.screening, edit.id)) return NO_SUCH_TEST;
-    return { ok: true, file: retractScreeningTest(file, edit.screening, edit.id, now) };
-  }
-  const test = checked(edit, now);
-  if (!test) return NOT_A_TEST;
-  if (edit.kind === 'screeningTest') return { ok: true, file: recordScreeningTest(file, test, now) };
-  if (!known(file, edit.screening, edit.id)) return NO_SUCH_TEST;
-  return { ok: true, file: correctScreeningTest(file, edit.id, test, now) };
-}
+// The edits' checks and refusal words are health-core's, so every client refuses alike.
+export { applyScreeningTestEdit } from '../../packages/health-core/src/screening-test-edits';
 
 /** Every screening's tests, newest first, as screenJson's myData.screeningHistory. */
 export function screeningHistories(file: RoadmapFile): Record<ScreeningTestId, ScreeningHistoryEntry[]> {
