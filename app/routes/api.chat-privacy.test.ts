@@ -196,3 +196,32 @@ describe('US-15 AC8 — a transcript past the 30-day purge', () => {
     expect(mocks.buildConversationMessages).toHaveBeenCalledWith([live], marker);
   });
 });
+
+// CLAUDE.md: health values never enter logs. The chat_timing line is the one
+// console.log every turn writes; the tests above send only the message, so this
+// one sends the client's own inputs on a turn that also reads stored history,
+// and reads every console line, at every level.
+describe('US-15: no console line of a chat turn holds health inputs or history', () => {
+  const guestInputs = { sex: 'male', heightCm: 181, weightKg: 87.654, ldlC: 4.21 };
+  const stored = [
+    { id: 'h1', role: 'user', content: 'HIST_SENTINEL synthetic HbA1c 7.9', created_at: '2026-09-09T00:00:00Z', is_fallback: false },
+    { id: 'h2', role: 'assistant', content: 'ok', created_at: '2026-09-09T00:01:00Z', is_fallback: false },
+  ];
+
+  // A bubble turn on a saved conversation: the bubble never reads a body
+  // history, so the history here is the stored one the route loads. (This
+  // file's chat-router mock has no redactForWidget, so a widget turn answers 500 here.)
+  it('logs the timing line without the guest inputs, the history or the answer', async () => {
+    mocks.selectRows['chat_messages:select'] = stored;
+    const others = (['info', 'warn', 'debug'] as const).map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
+    const res = await request('POST', { message: 'hello there', conversationId: id, guestInputs });
+    expect(res.status).toBe(200);
+    // The turn read the history: the sentinel reached the model's messages.
+    expect(JSON.stringify(mocks.buildConversationMessages.mock.calls)).toContain('HIST_SENTINEL');
+    const logged = JSON.stringify([consoleLog, consoleError, ...others].map((spy) => spy.mock.calls));
+    expect(logged).toContain('chat_timing');
+    expect(logged).not.toContain('87.654');
+    expect(logged).not.toContain('HIST_SENTINEL');
+    expect(logged).not.toContain('Synthetic answer');
+  });
+});
