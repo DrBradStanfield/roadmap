@@ -1,4 +1,4 @@
-# Product-Health Learnings — append-only
+# Product-Health Learnings
 
 Durable, non-obvious learnings about how the Health Roadmap tool is used and
 how to improve it. Maintained by the weekly loop (see [LOOP.md](LOOP.md)) and by
