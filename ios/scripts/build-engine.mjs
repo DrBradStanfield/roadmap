@@ -148,6 +148,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/chat-thread-read-cases.json'), join(fixtures, 'chat-thread-read-cases.json'));
   // The chat turn's case table, checked against chat-turn.ts (ChatTurnTableTests.swift; US-52 AC23).
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/chat-turn-cases.json'), join(fixtures, 'chat-turn-cases.json'));
+  // The medicine sheet's rules, generated from record-medicine-sheet.ts (MedicineSheetTableTests.swift; US-77).
+  copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/medicine-sheet-cases.json'), join(fixtures, 'medicine-sheet-cases.json'));
   // The number boxes' typing widths and readings, generated from health-core (TypedNumberTableTests.swift; US-25 AC33).
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/typed-number-cases.json'), join(fixtures, 'typed-number-cases.json'));
   // The iPhone's copied constants (picker bounds, pause, palette), generated from health-core (SharedConstantsTableTests.swift; US-25 AC42).
