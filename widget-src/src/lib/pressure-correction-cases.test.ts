@@ -6,8 +6,8 @@
  * with readTypedValue and refuses a pair the wrong way up; ValuePage.tsx's `parse` composes the same three checks); then
  * the save's routing against the saved rows (`routeTasksToSaves`, matrix-save.ts), which writes nothing for a half
  * `sameAsSaved` with the saved one. A half not written is given at its stored value; null: nothing is saved.
- * A row named "difference N (...)" is one where the iPhone's sheet (BloodPressureSheet.pair) answers otherwise; its
- * `phone` holds the number pair the iPhone's sheet sends, so neither client is picked here. Synthetic values.
+ * The iPhone's sheet (BloodPressureSheet.pair) sends the same pair for every row (the owner, 2026-12-12: the web's
+ * rule is the one rule). Synthetic values.
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift against each changed row
  * (`git diff` the table); (3) set `tableSHA256` (and the row count) in BloodPressureTableTests.swift to
@@ -29,7 +29,7 @@ const TABLE = join(__dirname, '../../../packages/health-core/src/__fixtures__/pr
 interface OpenedPair { systolic: string | null; diastolic: string | null; systolicValue: number | null; diastolicValue: number | null }
 
 type Sent = { systolic: number; diastolic: number } | null;
-interface Row { name: string; systolic: string; diastolic: string; opened: OpenedPair | null; phone?: Sent }
+interface Row { name: string; systolic: string; diastolic: string; opened: OpenedPair | null }
 
 const saved = (systolic: string | null, diastolic: string | null, systolicValue: number | null, diastolicValue: number | null): OpenedPair =>
   ({ systolic, diastolic, systolicValue, diastolicValue });
@@ -54,15 +54,14 @@ const ROWS: Row[] = [
   { name: 'correction: a missing half typed in', systolic: '128', diastolic: '80', opened: saved('128', null, 128.4, null) },
   { name: 'correction: a leading zero over a whole half', systolic: '128', diastolic: '080', opened: saved('128', '80', 128, 80) },
   { name: 'correction: Arabic-Indic digits over a whole half', systolic: '128', diastolic: '٨٠', opened: saved('128', '80', 128, 80) },
-  // The iPhone keeps a half as stored only while its box holds the printed text itself.
-  { name: 'difference 1 (a leading zero over a decimal half): the web keeps it as stored, the iPhone sends the typed number', systolic: '128', diastolic: '080', opened: saved('128', '80', 128, 80.4), phone: { systolic: 128, diastolic: 80 } },
-  { name: 'difference 2 (Arabic-Indic digits over a decimal half): the web keeps it as stored, the iPhone sends the typed number', systolic: '128', diastolic: '٨٠', opened: saved('128', '80', 128, 80.4), phone: { systolic: 128, diastolic: 80 } },
-  // The web's boxes refuse a half out of range and a pair the wrong way up before saving; the iPhone's sheet sends both
-  // numbers and leaves them to the record's write.
-  { name: 'difference 3 (both halves out of range): the web saves nothing, the iPhone sends the pair', systolic: '400', diastolic: '0', opened: null, phone: { systolic: 400, diastolic: 0 } },
-  { name: 'difference 4 (one half out of range): the web saves nothing, the iPhone sends the pair', systolic: '400', diastolic: '80', opened: null, phone: { systolic: 400, diastolic: 80 } },
-  { name: 'difference 5 (a pair the wrong way up): the web saves nothing, the iPhone sends the pair', systolic: '80', diastolic: '120', opened: null, phone: { systolic: 80, diastolic: 120 } },
-  { name: 'difference 6 (a correction the wrong way up): the web saves nothing, the iPhone sends the pair', systolic: '80', diastolic: '120', opened: saved('128', '82', 128, 82), phone: { systolic: 80, diastolic: 120 } },
+  // A half typed as the number shown, in any spelling, is the half as stored.
+  { name: 'correction: a leading zero over a decimal half keeps it as stored', systolic: '128', diastolic: '080', opened: saved('128', '80', 128, 80.4) },
+  { name: 'correction: Arabic-Indic digits over a decimal half keep it as stored', systolic: '128', diastolic: '٨٠', opened: saved('128', '80', 128, 80.4) },
+  // A half out of range or a pair the wrong way up is refused at the boxes, before saving.
+  { name: 'new reading: both halves out of range saves nothing', systolic: '400', diastolic: '0', opened: null },
+  { name: 'new reading: one half out of range saves nothing', systolic: '400', diastolic: '80', opened: null },
+  { name: 'new reading: a pair the wrong way up saves nothing', systolic: '80', diastolic: '120', opened: null },
+  { name: 'correction: a pair the wrong way up saves nothing', systolic: '80', diastolic: '120', opened: saved('128', '82', 128, 82) },
 ];
 
 const DAY = '2026-10-20';
@@ -89,8 +88,8 @@ async function webSent({ systolic, diastolic, opened }: Row): Promise<Sent> {
 
 async function generate() {
   return {
-    reference: 'widget-src/src/lib/pressure-correction-cases.test.ts: what the web saves for a blood pressure\'s boxes (pressureBoxText, vitalsCellsOf, routeTasksToSaves), and the iPhone\'s BloodPressureSheet.pair. `opened`: the saved pair a correction opened on, each half as printed and as stored; null for a new reading. `sent`: the web\'s pair, a half not written at its stored value; null when nothing is saved. `phone`: on a row named "difference N", the iPhone\'s sheet\'s pair where it differs.',
-    cases: await Promise.all(ROWS.map(async ({ phone, ...row }) => ({ ...row, sent: await webSent(row), ...(phone !== undefined && { phone }) }))),
+    reference: 'widget-src/src/lib/pressure-correction-cases.test.ts: what the web saves for a blood pressure\'s boxes (pressureBoxText, vitalsCellsOf, routeTasksToSaves), and the iPhone\'s BloodPressureSheet.pair sends the same. `opened`: the saved pair a correction opened on, each half as printed and as stored; null for a new reading. `sent`: the pair, a half not written at its stored value; null when nothing is saved.',
+    cases: await Promise.all(ROWS.map(async (row) => ({ ...row, sent: await webSent(row) }))),
   };
 }
 
@@ -111,13 +110,6 @@ describe('the blood pressure correction table (US-03 AC13, AC14)', () => {
       return stored === null ? shown === null : shown === cellText(metric, stored, 'si');
     }) : []);
     expect(printed.every(Boolean)).toBe(true);
-  });
-
-  it('names each client difference, and only those differ', async () => {
-    const { cases } = await generate();
-    const differing = cases.filter((c) => 'phone' in c && JSON.stringify(c.phone) !== JSON.stringify(c.sent)).map((c) => c.name);
-    expect(differing).toEqual(cases.filter((c) => /^difference \d+ \(/.test(c.name)).map((c) => c.name));
-    expect(cases.filter((c) => 'phone' in c).length).toBe(differing.length);
   });
 
   // CI runs no Swift: a table changed without replaying it on the phone fails here.
