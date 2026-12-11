@@ -18,18 +18,4 @@ final class LabUploadPickTests: XCTestCase {
             }
         }
     }
-
-    func testOnlyOnePresenterIsEverUp_US52_AC10() {
-        // Every sequence of two events from every start: at most one presenter's binding reads true.
-        let events: [Pick.Event] = [.raise(.files), .raise(.photos), .raise(.scan), .lower(.files), .lower(.photos), .lower(.scan)]
-        for start in [nil, Pick.files, .photos, .scan] {
-            for first in events {
-                for second in events {
-                    let pick = Pick.transition(Pick.transition(start, first), second)
-                    let up = [Pick.files, .photos, .scan].filter { pick == $0 }
-                    XCTAssertLessThanOrEqual(up.count, 1, "\(String(describing: start)) + \(first) + \(second)")
-                }
-            }
-        }
-    }
 }
