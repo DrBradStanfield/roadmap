@@ -10,10 +10,13 @@
  * Each entry's Safari version is from MDN browser-compat-data 6.0.0
  * (safari and safari_ios agree for all of these). Scanned: non-test files in
  * the four trees that ship to a browser or the iPhone engine. Comment lines
- * are skipped. Not covered: CSS, and generic
+ * are skipped. Not covered: CSS; generic
  * method names this scan cannot tell apart (Set `.union` / `.difference` vs
- * zod's, `.bytes()` vs our own, `.transfer()`). Dependencies are covered only
- * as built into the committed storefront bundles (the last describe below).
+ * zod's, `.bytes()` vs our own, `.transfer()`); iterator helpers on anything
+ * but `.values()` / `.keys()` / `.entries()` (a generator's `.map().toArray()`);
+ * and destructured statics (`const { withResolvers } = Promise`). Dependencies
+ * are covered only as built into the committed storefront bundles (the last
+ * describe below).
  */
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -33,6 +36,8 @@ const ABOVE_FLOOR: Array<{ api: string; safari: string; pattern: RegExp; sample:
   { api: 'Element.checkVisibility', safari: '17.4', pattern: /\.checkVisibility\s*\(/, sample: 'el.checkVisibility()' },
   { api: 'Set methods', safari: '17.0', pattern: /\.(symmetricDifference|isSubsetOf|isSupersetOf|isDisjointFrom|intersection)\s*\(/, sample: 'a.isSubsetOf(b)' },
   { api: 'URL.canParse', safari: '17.0', pattern: /\bURL\.canParse\s*\(/, sample: 'URL.canParse(s)' },
+  { api: 'RegExp v flag', safari: '17.0', pattern: /\bnew RegExp\((?:[^()]|\([^()]*\))*?,\s*["'`][dgimsuy]*v[dgimsuy]*["'`]\s*\)/, sample: "new RegExp(s, 'v')" }, // esbuild prints a `/.../v` literal this way below Safari 17
+  { api: 'RegExp v flag (literal)', safari: '17.0', pattern: /(?:^|[=(,:!&|?{};[]\s*)\/(?![*/])(?:[^/\\\n[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[dgimsuy]*v[dgimsuy]*(?![\w$>])/, sample: 'const r = /[\\p{L}--[a-z]]/v;' },
   { api: 'Response.json (static)', safari: '17.0', pattern: /\bResponse\.json\s*\(/, sample: 'Response.json({})' },
   { api: 'URL.parse', safari: '18.0', pattern: /\bURL\.parse\s*\(/, sample: 'URL.parse(s)' },
   { api: 'Document.startViewTransition', safari: '18.0', pattern: /\.startViewTransition\s*\(/, sample: 'document.startViewTransition(f)' },
@@ -101,23 +106,36 @@ const SITE_GUARD: Record<string, RegExp> = {
 };
 /** Fallbacks installed for a whole chunk, its inlined pdf.js worker included. */
 const CHUNK_GUARD: Record<string, RegExp> = {
-  'Promise.withResolvers': /typeof ([\w$]+)\.withResolvers\s*!==?\s*["']function["']\s*&&\s*\(\1\.withResolvers\s*=/, // promise-with-resolvers.ts
+  'Promise.withResolvers': /const ([\w$]+)=Promise;typeof \1\.withResolvers\s*!==?\s*["']function["']\s*&&\s*\(\1\.withResolvers\s*=/, // promise-with-resolvers.ts, bound to Promise
   'Promise.try': /(typeof Promise\.try\s*!==?\s*["']function["']|["']function["']\s*!==?\s*typeof Promise\.try)\s*&&\s*\(Promise\.try\s*=/, // pdf.js's own
 };
-/** Unguarded pdf.js uses our reader never runs (read in pdfjs-dist 4.10.38, not run on an old Safari). A new count is a new site to read. */
-const UNREACHED: Record<string, number> = {
-  'AbortSignal.any': 3, // the annotation editor (AnnotationEditorUIManager, TouchManager): only pdf.js's viewer builds it, and we do not bundle the viewer
-  'Iterator helpers': 1, // the worker's SaveDocument handler: we never call saveDocument
-};
+/**
+ * The pdf.js worker runs in its own realm, so the chunk that builds it from a
+ * Blob must prepend the same installer: `const X=`(${installer})();\n``, then
+ * `new Blob([X, worker])`. Checked in every chunk that inlines the worker.
+ */
+const WORKER_PREFIX = /function ([\w$]+)\(\)\{const ([\w$]+)=Promise;typeof \2\.withResolvers[\s\S]*?const ([\w$]+)=`\(\$\{\1\}\)\(\);\n`[\s\S]*new Blob\(\[\3,/;
+const PDF_CHUNK = 'health-plan-v2-pdf-extract.js';
+/**
+ * Unguarded pdf.js uses our reader never runs, each pinned by its chunk and a
+ * name near it that minifying keeps (read in pdfjs-dist 4.10.38, not run on an
+ * old Safari). A new, moved or missing site fails and asks to be read.
+ */
+const UNREACHED: Array<{ file: string; api: string; near: string }> = [
+  { file: PDF_CHUNK, api: 'AbortSignal.any', near: 'combinedSignal(' }, // AnnotationEditorUIManager: only pdf.js's viewer builds it, and we do not bundle the viewer
+  { file: PDF_CHUNK, api: 'AbortSignal.any', near: '"touchstart"' }, // TouchManager constructor, same viewer-only editor
+  { file: PDF_CHUNK, api: 'AbortSignal.any', near: '"touchmove"' }, // TouchManager pinch handler, same
+  { file: PDF_CHUNK, api: 'Iterator helpers', near: 'needAppearances' }, // the worker's SaveDocument handler: we never call saveDocument
+];
 
-function builtHits(): Array<{ file: string; api: string; guarded: boolean; at: string }> {
-  const out: Array<{ file: string; api: string; guarded: boolean; at: string }> = [];
+function builtHits(): Array<{ file: string; api: string; guarded: boolean; at: string; near: string }> {
+  const out: Array<{ file: string; api: string; guarded: boolean; at: string; near: string }> = [];
   for (const file of readdirSync(join(ROOT, BUILT)).filter((f) => f.endsWith('.js'))) {
     const code = readFileSync(join(ROOT, BUILT, file), 'utf8');
     for (const { api, pattern } of ABOVE_FLOOR) {
       for (const m of code.matchAll(new RegExp(pattern.source, 'g'))) {
         const guarded = !!(SITE_GUARD[api]?.test(code.slice(Math.max(0, m.index - 80), m.index)) || CHUNK_GUARD[api]?.test(code));
-        out.push({ file, api, guarded, at: code.slice(Math.max(0, m.index - 40), m.index + 40) });
+        out.push({ file, api, guarded, at: code.slice(Math.max(0, m.index - 40), m.index + 40), near: code.slice(Math.max(0, m.index - 100), m.index + 120) });
       }
     }
   }
@@ -131,11 +149,17 @@ describe('US-09 AC41a: the built widget bundles, dependencies included, use no A
     expect(found.filter((h) => h.api === 'Promise.withResolvers' && h.guarded).length).toBeGreaterThan(0);
   });
 
+  it('every chunk that inlines the pdf.js worker prepends the Promise.withResolvers fallback to it', () => {
+    const workers = readdirSync(join(ROOT, BUILT)).filter((f) => f.endsWith('.js') && readFileSync(join(ROOT, BUILT, f), 'utf8').includes('class WorkerMessageHandler'));
+    expect(workers.length, 'no bundle inlines the pdf.js worker; read how it is loaded now').toBeGreaterThan(0);
+    for (const f of workers) expect(readFileSync(join(ROOT, BUILT, f), 'utf8'), f).toMatch(WORKER_PREFIX);
+  });
+
   it('every use is feature-detected, has its fallback in its chunk, or is a pinned pdf.js site our reader never runs', () => {
     const unguarded = found.filter((h) => !h.guarded);
-    const counts: Record<string, number> = {};
-    for (const h of unguarded) counts[h.api] = (counts[h.api] ?? 0) + 1;
-    const sites = unguarded.map((h) => `${BUILT}/${h.file} uses ${h.api} (floor 16.4, US-09 AC41): ...${h.at}...`);
-    expect(counts, sites.join('\n')).toEqual(UNREACHED);
+    const pinsOf = (h: (typeof found)[number]) => UNREACHED.filter((p) => p.file === h.file && p.api === h.api && h.near.includes(p.near));
+    const unexplained = unguarded.filter((h) => pinsOf(h).length !== 1).map((h) => `${BUILT}/${h.file} uses ${h.api} (floor 16.4, US-09 AC41): ...${h.at}...`);
+    const perPin = UNREACHED.map((p) => `${p.file} ${p.api} near ${p.near}: ${unguarded.filter((h) => pinsOf(h).includes(p)).length}`);
+    expect({ unexplained, perPin }).toEqual({ unexplained: [], perPin: UNREACHED.map((p) => `${p.file} ${p.api} near ${p.near}: 1`) });
   });
 });
