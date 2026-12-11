@@ -70,13 +70,13 @@ final class MyHealthTests: XCTestCase {
         let engine = try HealthEngine()
         let empty = try engine.blocking { try $0.newRecord(now: .now, deviceId: "test") }
         return [
-            ("sample", try text(sample())), ("urgent", try urgent()), ("kidneys", try kidneysAndWaist()), ("empty", empty),
+            ("sample", try text(sample())), ("crisis reading", try urgent()), ("kidneys", try kidneysAndWaist()), ("empty", empty),
             ("no sex", try record { $0.removeValue(forKey: "sex") }),
             ("minor", try record { $0["birthYear"] = year - 15 }),
             ("male", try record { $0["sex"] = "male" }),
             ("older man", try record { $0["sex"] = "male"; $0["birthYear"] = year - 62 }),
             ("no height", try record { $0.removeValue(forKey: "heightCm") }),
-            ("urgent man", try record(measurements: [Self.measurement("u1", "systolic_bp", 185, today), Self.measurement("u2", "diastolic_bp", 125, today)]) { $0["sex"] = "male"; $0["birthYear"] = year - 62 }),
+            ("crisis reading, man", try record(measurements: [Self.measurement("u1", "systolic_bp", 185, today), Self.measurement("u2", "diastolic_bp", 125, today)]) { $0["sex"] = "male"; $0["birthYear"] = year - 62 }),
         ]
     }
 
@@ -115,7 +115,7 @@ final class MyHealthTests: XCTestCase {
     }
 
     func testWithinASectionAttentionLeadsAndAResultLeadsAdvice_US73_AC4() throws {
-        let rank = ["urgent": 0, "attention": 1, "info": 2]
+        let rank = ["attention": 1, "info": 2]
         for (name, json) in try records() {
             let page = try page(json)
             for topic in HealthTopic.allCases {
@@ -154,8 +154,7 @@ final class MyHealthTests: XCTestCase {
 
     /// Every suggestion the plan holds is drawn exactly once (Codex R4, adversary R8): in one card,
     /// or on one row (a medicine question the two medicine sections ask, a screening group with a
-    /// question); an urgent one in exactly one card, and on its row too when it sits on one. The
-    /// page holds nothing the plan does not.
+    /// question). The page holds nothing the plan does not.
     func testEverySuggestionIsDrawnExactlyOnce_US73_AC3() throws {
         var checked = 0
         for (name, json) in try records() {
@@ -166,12 +165,8 @@ final class MyHealthTests: XCTestCase {
             for suggestion in planned {
                 let cards = drawn.cards.filter { $0.id == suggestion.id }.count
                 let rows = drawn.rows.filter { $0.id == suggestion.id }.count
-                if suggestion.priority == "urgent" {
-                    XCTAssertEqual(cards, 1, "\(name): urgent \(suggestion.id) is one card")
-                    XCTAssertLessThanOrEqual(rows, 1, "\(name): urgent \(suggestion.id) on one row at most")
-                } else {
-                    XCTAssertEqual(cards + rows, 1, "\(name): \(suggestion.id) is drawn \(cards) times as a card and \(rows) on a row")
-                }
+                // The record plan holds no urgent card (US-77 AC15), so each is drawn once.
+                XCTAssertEqual(cards + rows, 1, "\(name): \(suggestion.id) is drawn \(cards) times as a card and \(rows) on a row")
                 checked += 1
             }
             let ids = Set(planned.map(\.id))

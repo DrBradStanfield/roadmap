@@ -2385,7 +2385,7 @@ app" (Brad 2026-11-23). Pinned by
   are excluded from the engine; Weight keeps its BMI as a plain number). The record plan shows no card raised by a
   value or a symptom answer (the crisis, follow-up, raised-PSA and bleeding cards stay on the web), so no card is
   urgent and My health has no "Needs attention" banner. A result that opens a follow-up withholds the routine due
-  card. Reminders keep the routine ones only (D7). The retinoid card names no prescription medicine. The bridge id
+  card while the follow-up is open. Reminders keep the routine ones only (D7). The retinoid card, its reason and its sources name no prescription medicine. The bridge id
   did not change: `target` stays a nullable row field, and `firstSeen` an optional answer field.
 
 ### D19 · The bridge contract also generates Kotlin (orchestrator, 2026-12-11, US-25 AC54)

@@ -1507,7 +1507,7 @@ answer, and no reminder an abnormal or raised result drives (14.5). Its rules, a
 | `reduce-alcohol` | "Reduce and ideally completely stop alcohol intake." Left out when the record says the person does not drink. | The full plan's guideline sentence only: the ISH recommends reducing or eliminating alcohol intake for blood pressure and metabolic health. |
 | `exercise-cardio`, `exercise-strength`, `exercise-movement` | In place of the one exercise card: weekly cardio (150 minutes moderate, or 75 vigorous, or a mix), 2 to 3 resistance sessions a week, and daily steps and movement. | Cardio and strength: the exercise card's. Movement: Paluch 2022 (steps and mortality) with the WHO 2020 guideline. |
 | `sleep-schedule`, `sleep-cool-room`, `sleep-dark-room`, `sleep-light-evening` | In place of the one sleep card: 7 to 9 hours on a steady schedule; a cool room (18 to 20 °C, or 64 to 68 °F); a dark room; morning light, calm evenings, no caffeine 3 to 4 hours after waking. | Schedule: the sleep card's reason plus Watson 2015 (AASM and SRS, at least 7 hours). The other three carry no reason. |
-| Skin and supplements | Section 9's cards, unchanged, but the retinoid card's text leaves out "or Tretinoin" and its last sentence, "Tretinoin needs a prescription." | Unchanged. |
+| Skin and supplements | Section 9's cards, unchanged, but the retinoid card's text leaves out "or Tretinoin" and its last sentence, "Tretinoin needs a prescription." | Unchanged, but the retinoid card's reason leaves out the sentence on the trial against Tretinoin, and its sources leave out that trial (Bagatin 2018). |
 
 A known minor gets only the adults-only card, as in the full plan. The record plan shows no medicine card.
 
@@ -1518,7 +1518,8 @@ card names the authority. Colorectal: American Cancer Society, 45 to 75 (FIT eve
 as equal options). Breast: ACS, from 40. Cervical: ACS, 25 to 65. Lung: ACS 2023, 50 to 80 with 20 pack-years or more.
 Prostate: ACS 2026, 45 to 69. Endometrial: ACS, information at menopause. Bone density: USPSTF 2025 for women from 65;
 Bone Health and Osteoporosis Foundation 2022 for men from 70. A result that opens a follow-up withholds the routine
-due card: the record works out no date after it. Dr Brad's view, where his rule differs (colorectal,
+due card while the follow-up is open; once it is completed the due card shows again, dated as the schedule dates its
+reminder (section 11: the colonoscopy schedule, else the earlier of the routine and post-follow-up dates). Dr Brad's view, where his rule differs (colorectal,
 bone density), is shown to everyone as a fixed note, never chosen by age, sex or a value
 (`RECORD_SCREENING_VIEWS`). Recorded tests are kept in `screeningHistory` (schema version 4).
 

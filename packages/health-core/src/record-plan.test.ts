@@ -3,7 +3,7 @@
 process.env.TZ = 'Pacific/Auckland';
 
 import { RECORD_SHORTER_REASONS, recordLipidDietCard, recordLowSaltCard } from './suggestions-lifestyle-always';
-import { SCOPE_AND_LIFESTYLE_EVIDENCE } from './evidence-general';
+import { SCOPE_AND_LIFESTYLE_EVIDENCE, SUPPLEMENT_AND_SKIN_EVIDENCE } from './evidence-general';
 import { RECORD_RETINOID_TEXT, RETINOID_TEXT } from './card-wording-general';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -86,7 +86,7 @@ function fullCounterpart(plan: Plan): RecordPlan {
       // The record's blood pressure prompt has no goal sentence (Brad 2026-12-10).
       .map((s) => (s.id === 'measure-bp' ? { ...s, description: s.description.replace(' Dr Brad aims for below 120/80 (130/80 if you\'re frail).', ''), ...RECORD_SHORTER_REASONS['measure-bp'] } : s))
       // The record's retinoid card names no prescription medicine (US-77 AC8).
-      .map((s) => (s.id === 'skin-retinoid' ? { ...s, description: RECORD_RETINOID_TEXT } : s)),
+      .map((s) => (s.id === 'skin-retinoid' ? { ...s, description: RECORD_RETINOID_TEXT, reason: s.reason?.replace(' A randomised trial found Adapalene 0.3% comparable in efficacy to Tretinoin 0.05% for treating photoaging, with a similar safety profile.', ''), references: s.references?.filter((r) => !r.label.startsWith('Bagatin')) } : s)),
     screeningViews: RECORD_SCREENING_VIEWS,
   };
 }
@@ -236,6 +236,15 @@ describe('US-77 AC3: every kept card and number equals the full plan\'s', () => 
     expect(RECORD_RETINOID_TEXT).not.toMatch(/tretinoin|prescription/i);
     const record = computeRecordPlan(baseRecord(), GOLDEN_NOW)?.suggestions.find((s) => s.id === 'skin-retinoid');
     expect(record?.description).toBe(RECORD_RETINOID_TEXT);
+    // The whole card, its reason, references and tags included, names neither (US-77 AC8).
+    expect(JSON.stringify(record)).not.toMatch(/tretinoin|prescription/i);
+    expect(record?.reason).toBe(SUPPLEMENT_AND_SKIN_EVIDENCE['skin-retinoid'].reason.replace(' A randomised trial found Adapalene 0.3% comparable in efficacy to Tretinoin 0.05% for treating photoaging, with a similar safety profile.', ''));
+    expect(record?.references).toEqual(SUPPLEMENT_AND_SKIN_EVIDENCE['skin-retinoid'].references.filter((r) => !r.label.startsWith('Bagatin')));
+    expect(record?.references?.length).toBeGreaterThan(0);
+    // The full plan keeps its reason and references.
+    const full = fullPlan(baseRecord())?.results.suggestions.find((s) => s.id === 'skin-retinoid');
+    expect(full?.reason).toBe(SUPPLEMENT_AND_SKIN_EVIDENCE['skin-retinoid'].reason);
+    expect(full?.references).toEqual(SUPPLEMENT_AND_SKIN_EVIDENCE['skin-retinoid'].references);
     expect(fullPlan(baseRecord())?.results.suggestions.find((s) => s.id === 'skin-retinoid')?.description).toBe(RETINOID_TEXT);
     // skin-advanced is the full plan's, word for word.
     const advanced = (ss: Suggestion[] | undefined) => ss?.find((s) => s.id === 'skin-advanced');

@@ -5,8 +5,8 @@
 // (RECORD_SCREENING_VIEWS), never a card picked by age or sex. No card here is raised by a result or a symptom answer
 // (US-77 AC9, AC16). Imports: the screening table, the month label and the library's static pages; never
 // suggestions-screening.ts (record-plan-bundle.test.ts holds that).
-import { monthLabel } from './colonoscopy-schedule';
-import { getScreeningNextDueDate } from './followup-due';
+import { monthLabel, nextColonoscopyDue, onColonoscopySchedule } from './colonoscopy-schedule';
+import { getPostFollowupDueDate, getScreeningNextDueDate } from './followup-due';
 import { COLORECTAL_PAGE } from './library/screening-cancer';
 import { BONE_DENSITY_PAGE, LUNG_PAGE, PROSTATE_PAGE } from './library/screening-more';
 import { VIEW_LABEL, type LibraryPage } from './library/types';
@@ -176,13 +176,20 @@ function routineCards(row: RecordScreeningRow, authority: Authority, age: number
     const { priority, ...text } = startCard(row, age, sex, s);
     return [{ id: `screening-${row.id}`, category: 'screening', priority, ...text, ...named }];
   }
-  // A result that opens a follow-up: the record works out no date after it, so no routine card (as before US-77 AC16's
-  // follow-up cards; the web shows the full plan's follow-up card).
-  if (opensFollowup(rule, rule.result ? answer(s, rule.result.key) : undefined)) return [];
+  // A result that opens a follow-up: while the follow-up is open the record works out no date, so no routine card
+  // (the web shows the full plan's follow-up card). Once it is completed the due card shows again, dated as the
+  // schedule dates its reminder (reminder-schedule.ts): the colonoscopy schedule, else the earlier of the routine date
+  // and the post-follow-up date (US-77 AC9).
+  const result = rule.result ? answer(s, rule.result.key) : undefined;
+  const status = answer(s, `${row.id}_followup_status`);
+  const raised = opensFollowup(rule, result);
+  if (raised && status !== 'completed') return [];
   const months = methodMonths(row)[method];
   const last = rule.dateKey ? answer(s, rule.dateKey) : '';
   // The recorded month plus the method's months, as the full plan counts it; null without both.
-  const due = getScreeningNextDueDate(last, months);
+  const routine = getScreeningNextDueDate(last, months);
+  const after = raised && routine ? getPostFollowupDueDate(row.id, method, result, status, answer(s, `${row.id}_followup_date`)) : null;
+  const due = raised && row.id === 'colorectal' && onColonoscopySchedule(s) ? nextColonoscopyDue(s) : after && routine && after < routine ? after : routine;
   if (!due) return [];
   const overdue = now > due;
   const text = overdue ? rule.cards.overdue! : rule.cards.upToDate!;

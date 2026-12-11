@@ -134,11 +134,8 @@ export interface MedicationMarker {
 /** The edits this file answers: contract.ts's FORM_EDIT, part of its EDIT (I-2). */
 export type { FormEdit } from './contract';
 
-/** The record plan (health-core computeRecordPlan, US-77). */
-export type Planned = RecordPlan;
-
 /** The record plan for `now` and `choices`; null when it cannot be made (no usable height; US-07 AC8). */
-export function planOf(file: RoadmapFile, now: string, choices: UnitChoices): Planned | null {
+export function planOf(file: RoadmapFile, now: string, choices: UnitChoices): RecordPlan | null {
   try {
     return computeRecordPlan(file, new Date(now), choices);
   } catch {

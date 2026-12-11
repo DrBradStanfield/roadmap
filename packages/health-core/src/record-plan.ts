@@ -26,8 +26,18 @@ import type { HealthResults, Suggestion } from './types';
 import type { MetricType, UnitSystem } from './units';
 import { validateHealthInputs } from './validation';
 
+/** The retinoid card's reason and sources without the prescription medicine (US-77 AC8): the full plan's, less the
+ *  sentence and the source that name it. */
+const RETINOID = SUPPLEMENT_AND_SKIN_EVIDENCE['skin-retinoid'];
+const RECORD_RETINOID_EVIDENCE = {
+  ...RETINOID,
+  reason: RETINOID.reason.replace(' A randomised trial found Adapalene 0.3% comparable in efficacy to Tretinoin 0.05% for treating photoaging, with a similar safety profile.', ''),
+  references: RETINOID.references.filter((r) => !/tretinoin/i.test(r.label)),
+};
+
 /** The reasons of the cards the record plan shows: the general families only. */
-const RECORD_EVIDENCE = { ...SCOPE_AND_LIFESTYLE_EVIDENCE, ...WAIST_EVIDENCE, ...BP_MEASURE_EVIDENCE, ...SUPPLEMENT_AND_SKIN_EVIDENCE, ...RECORD_ALCOHOL_EVIDENCE, ...RECORD_SLEEP_FITNESS_EVIDENCE, ...RECORD_SHORTER_REASONS };
+const RECORD_EVIDENCE = { ...SCOPE_AND_LIFESTYLE_EVIDENCE, ...WAIST_EVIDENCE, ...BP_MEASURE_EVIDENCE, ...SUPPLEMENT_AND_SKIN_EVIDENCE, ...RECORD_ALCOHOL_EVIDENCE, ...RECORD_SLEEP_FITNESS_EVIDENCE, ...RECORD_SHORTER_REASONS,
+  'skin-retinoid': RECORD_RETINOID_EVIDENCE };
 
 /** The plain numbers the record plan shows, each equal to the full plan's result of the same name. A known minor's
  *  ideal body weight and protein target are withheld, as the full plan's payload withholds them (US-07 AC6). */
