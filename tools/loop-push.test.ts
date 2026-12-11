@@ -297,6 +297,17 @@ describe('loop-push: scope (US-64 AC39)', () => {
     expect(r.out).toMatch(/docs\/loops\/x\/sub \(a gitlink\)/);
   });
 
+  // .gitmodules is read from the work tree, not git config, so the config allow-list cannot refuse it; only
+  // diff-tree's --ignore-submodules=none keeps its ignore = all from hiding the gitlink.
+  it('names a gitlink inside docs/loops even when .gitmodules says ignore = all', () => {
+    const before = remoteMain();
+    writeFileSync(join(work, '.gitmodules'), '[submodule "s"]\n\tpath = docs/loops/x/sub\n\turl = ./s\n\tignore = all\n');
+    g(work, 'add', '.gitmodules');
+    g(work, 'update-index', '--add', '--cacheinfo', `160000,${before},docs/loops/x/sub`);
+    g(work, 'commit', '-q', '-m', 'gitlink');
+    expectRefused(run(work), before, /docs\/loops\/x\/sub \(a gitlink\)/);
+  });
+
   it('refuses a symlink inside docs/loops', () => {
     const before = remoteMain();
     symlinkSync('../../../app/a.ts', join(work, 'docs/loops/x/link.md'));

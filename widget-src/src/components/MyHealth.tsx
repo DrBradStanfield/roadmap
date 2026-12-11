@@ -19,7 +19,7 @@ import type { StatTile } from '@roadmap/health-core/stat-tiles';
 import { DocumentLightbox } from './DocumentLightbox';
 import { formatDocumentDate } from '../lib/document-format';
 import type { ApiLabValue } from '../lib/api-types';
-import { revealAndFocus, stickyTop } from '../lib/reveal';
+import { revealAndFocus, topMargin } from '../lib/reveal';
 import { trackProductEvent } from '../lib/server-api';
 import { observeVisibility } from '../lib/observe-visibility';
 import { MetricRows, TopicHeading, rowModels, type RowContext, type RowModel } from './MyDataRows';
@@ -321,7 +321,7 @@ function PlanReadyCard({ onDismiss, settled, titleRef }: { onDismiss: () => void
   useEffect(() => {
     const card = ref.current;
     if (!settled || !card) return;
-    card.style.scrollMarginTop = `${stickyTop() + 12}px`;
+    card.style.scrollMarginTop = topMargin(card);
     card.scrollIntoView?.({ behavior: 'instant', block: 'nearest' });
   }, [settled]);
   return (
