@@ -292,7 +292,7 @@ export function answerRequest(q: TestQuery, handles: string[]) {
     { surfaceContext: POSTURES.get(surfaceOf(q)), savedChat: SAVED_CHATS.get(q) ?? '', blogArticles: matchedContent || null });
   const messages = youtube ? youtube.messages : [...q.history ?? [], { role: 'user' as const, content: q.query }];
   // As production: the tools change what the model writes. The YouTube bot has none (US-15 AC19).
-  return { system, messages, tools: video ? undefined : chatToolsFor(messages) };
+  return { system, messages, tools: video ? undefined : chatToolsFor() };
 }
 
 if (estimateOnly) {
