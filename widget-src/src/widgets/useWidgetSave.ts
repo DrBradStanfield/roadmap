@@ -6,7 +6,7 @@
 // before it, until the person types again. A valid entry that did not save
 // goes with the next save (review R8). Nothing is said on the page about any of it (Brad 2026-11-18);
 // a save resolves true only once every pending entry is kept, which the next-step link waits for.
-import { useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useCallback, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import { trackProductEvent } from '../lib/server-api';
 import { recordDays, recordMeasured, resultsFor, saveMeasured, seenAfterFailure, seenNow, seenWith, type Seen } from './body-measures';
@@ -31,7 +31,7 @@ export function useWidgetSave(args: {
   // The queue's one state (widget-save-state.ts): what was seen, the order of asking, what waits, what was kept.
   const state = useRef<WidgetSave | null>(null);
   state.current ??= start(seenNow());
-  const step = (event: WidgetSaveEvent) => (state.current = transition(state.current!, event));
+  const step = useCallback((event: WidgetSaveEvent) => (state.current = transition(state.current!, event)), []);
   // Saves run one after another: the queue's tail, as useLongitudinalSave's savesRef, not a mode.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 

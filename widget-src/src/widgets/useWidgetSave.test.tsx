@@ -147,6 +147,53 @@ describe('US-74 AC4: the widget save queue', () => {
     void hook.result.current(['waist']); // the person typed again
     await steps();
     expect(calls.map(c => c.fields)).toEqual([['waist'], ['waist']]);
+    expect(calls[1].seen).toBe('now+with(waist)+with()'); // it may replace the row the conflict showed
+  });
+
+  it('review R2: a save of two fields asked before a conflict on one writes only the other, as its own', async () => {
+    const calls = storeCalls();
+    const { hook } = setup();
+    void hook.result.current(['weight', 'waist']);
+    const before = hook.result.current(['weight', 'waist']);
+    await steps();
+    await act(async () => { calls[0].done.resolve(stored({ saved: ['weight'], changed: ['waist'] })); });
+    await steps();
+    expect(calls[1].fields).toEqual(['weight']);
+    expect(calls[1].seen).toBe('now+with(weight)');
+    await act(async () => { calls[1].done.resolve(stored({ saved: ['weight'] })); });
+    await expect(before).resolves.toBe(true);
+  });
+
+  it('review R2, R8: a save left with nothing to write resolves false while an entry still waits', async () => {
+    const calls = storeCalls();
+    const { hook, now } = setup();
+    void hook.result.current(['height']);
+    await steps();
+    await act(async () => { calls[0].done.resolve({ kind: 'failed', staged: { saved: [], inserted: [] } }); });
+    now.current = { boxes: { ...FILLED, waist: box('90') }, system: 'si' }; // the height box no longer holds an entry
+    const first = hook.result.current(['waist']);
+    const second = hook.result.current(['waist']);
+    await steps();
+    await act(async () => { calls[1].done.resolve(stored({ changed: ['waist'] })); });
+    await expect(first).resolves.toBe(false);
+    await expect(second).resolves.toBe(false);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('A3: a save queued before the first fails writes its own field, with what the failure staged', async () => {
+    const calls = storeCalls();
+    const { hook } = setup();
+    const first = hook.result.current(['weight']);
+    const second = hook.result.current(['waist']);
+    await steps();
+    await act(async () => { calls[0].done.resolve({ kind: 'failed', staged: { saved: ['weight'], inserted: ['row-1'] } }); });
+    await expect(first).resolves.toBe(false);
+    await steps();
+    expect(calls[1].fields).toEqual(['waist']);
+    expect(calls[1].seen).toBe('now+with()');
+    expect(calls[1].pending).toEqual({ saved: ['weight'], inserted: ['row-1'] });
+    await act(async () => { calls[1].done.resolve(stored({ saved: ['waist'] })); });
+    await expect(second).resolves.toBe(false); // the weight still waits
   });
 
   it('A3, R8: a failed save resolves false, keeps the entries, and the next save carries them with what was staged', async () => {
