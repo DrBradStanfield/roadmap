@@ -5,9 +5,10 @@
 import { Fragment, useEffect, useId, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
-import { SUPPLEMENT_DOSE_MAX, SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
+import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
 import { SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
-import { canAddTypedSupplement, supplementDoseSave, typedSupplementName } from '@roadmap/health-core/supplement-sheet';
+import { canAddTypedSupplement, supplementDoseSave, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
+import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
@@ -19,7 +20,15 @@ export function SupplementsSection({ supplements, onSupplementChange, onSuppleme
   onSupplementDelete: (key: string) => void;
 }) {
 
-const [supplementDoseDrafts, setSupplementDoseDrafts] = useState<Record<string, string | undefined>>({});
+/** Each row's typed text, what it reads as, and the stored dose from before this edit began (`start`). */
+const [supplementDoseDrafts, setSupplementDoseDrafts] = useState<Record<string, { text: string; save: DoseSave; start: number | null } | undefined>>({});
+/** A row's typed text: shown while refused, or while it reads as the saved dose, so "2," stays as typed under a saved 2
+ *  (US-06 AC32); a dose saved from elsewhere replaces it. */
+const typedDose = (s: ApiSupplement) => {
+  const draft = supplementDoseDrafts[s.supplementKey];
+  return draft && (draft.save.kind === 'refused' || draft.save.dose === s.doseValue) ? draft.text : undefined;
+};
+const refusedDose = (s: ApiSupplement) => supplementDoseDrafts[s.supplementKey]?.save.kind === 'refused';
 // A row's element ids come from its place, never its key (US-09 AC7k).
 const idPrefix = useId();
 const doseErrorId = (row: number) => `${idPrefix}dose-error-${row}`;
@@ -98,28 +107,40 @@ useEffect(() => {
             <div className="supplement-row">
               <span className="supplement-name" id={nameId(row)}>{s.supplementName}</span>
               <input
-                type="number"
+                // A text box, as NumericInputCell's: a number box can join "2,5" into 25 before the shared reader sees it (US-06 AC32).
+                type="text"
+                inputMode="decimal"
                 className="supplement-dose"
                 aria-labelledby={`${nameId(row)} ${wordId('dose')}`}
                 placeholder="Dose"
-                min={Number.MIN_VALUE}
-                max={SUPPLEMENT_DOSE_MAX}
-                step="any"
                 onKeyDown={blockBadNumericKeys}
-                value={supplementDoseDrafts[s.supplementKey] ?? s.doseValue ?? ''}
-                aria-invalid={supplementDoseDrafts[s.supplementKey] !== undefined || undefined}
-                aria-describedby={supplementDoseDrafts[s.supplementKey] !== undefined ? doseErrorId(row) : undefined}
+                value={typedDose(s) ?? s.doseValue ?? ''}
+                aria-invalid={refusedDose(s) || undefined}
+                aria-describedby={refusedDose(s) ? doseErrorId(row) : undefined}
                 onChange={e => {
                   const raw = e.target.value;
+                  const draft = supplementDoseDrafts[s.supplementKey];
+                  const stored = s.doseValue ?? null;
+                  // An edit lasts until the box loses focus (onBlur) or a dose arrives from elsewhere; it keeps its start.
+                  const start = draft && typedDose(s) !== undefined ? draft.start : stored;
                   // Each change saves, so a box left as it loaded sends nothing: no stored dose to compare.
                   const save = supplementDoseSave(raw, null);
-                  // Autosave bypasses native form validation. Keep invalid drafts
-                  // out of the accepted row, including badInput's empty value.
-                  const invalid = e.target.validity.badInput || save.kind === 'refused';
-                  setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: invalid ? raw : undefined }));
-                  if (invalid) return;
+                  setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start } }));
+                  if (save.kind === 'refused') {
+                    // Text that reads as no number at all ("5,000", "2,5,1"): a partial dose this edit sent on the way
+                    // ("5") meant something else, so the dose from before the edit goes back, unless a dose from elsewhere
+                    // has replaced it since (US-06 AC32). A number past the rule ("100000") keeps the last one (AC1b).
+                    if (parseLocalisedNumber(raw) === undefined && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
+                      onSupplementChange(s.supplementKey, s.supplementName, start, s.doseUnit);
+                    }
+                    return;
+                  }
                   onSupplementChange(s.supplementKey, s.supplementName, save.dose, s.doseUnit);
                 }}
+                onBlur={() => setSupplementDoseDrafts(prev => {
+                  const draft = prev[s.supplementKey];
+                  return draft ? { ...prev, [s.supplementKey]: { ...draft, start: s.doseValue ?? null } } : prev;
+                })}
               />
               <select
                 className="supplement-unit"
@@ -140,7 +161,7 @@ useEffect(() => {
                 ×
               </button>
             </div>
-            {supplementDoseDrafts[s.supplementKey] !== undefined && (
+            {refusedDose(s) && (
               <span className="error-message" id={doseErrorId(row)} role="alert">{SUPPLEMENT_DOSE_REFUSED}</span>
             )}
           </Fragment>

@@ -14,12 +14,26 @@ export function stickyTop(): number {
   return Math.max(0, Math.round(bottom));
 }
 
+/** A jump up brings back a theme header that hides on the way down (Dawn's "on scroll up", on
+ *  microvitamin.com): above the screen at the jump, so not in stickyTop. Room for it, 12px under. */
+export function topMargin(el: HTMLElement): string {
+  let hidden = 0;
+  if (el.getBoundingClientRect().top < 0) {
+    for (const header of document.querySelectorAll('.shopify-section-group-header-group')) {
+      const { position } = getComputedStyle(header);
+      const box = header.getBoundingClientRect();
+      if ((position === 'sticky' || position === 'fixed') && box.bottom <= 0) hidden = Math.max(hidden, box.height);
+    }
+  }
+  return `${Math.max(stickyTop(), Math.round(hidden)) + 12}px`;
+}
+
 /** Scroll an element to the top of the viewport, clear of the theme's sticky header, 12px below it.
  *  Not smooth means at once: 'auto' would take the theme's `scroll-behavior: smooth`, which on
  *  drstanfield.com slid a value page in from 7000px away for up to a second. */
 export function scrollToTop(el: HTMLElement | null | undefined, smooth = false): void {
   if (!el) return;
-  el.style.scrollMarginTop = `${stickyTop() + 12}px`;
+  el.style.scrollMarginTop = topMargin(el);
   el.scrollIntoView?.({ behavior: smooth ? 'smooth' : 'instant', block: 'start' });
 }
 
@@ -27,7 +41,7 @@ export function scrollToTop(el: HTMLElement | null | undefined, smooth = false):
  *  a pill's section, the banner's card, the page's title (US-62 AC17, AC19, AC25),
  *  never under the theme's sticky header. */
 export function revealAndFocus(el: HTMLElement | null | undefined, block: ScrollLogicalPosition, smooth = true): void {
-  if (el) el.style.scrollMarginTop = `${stickyTop() + 12}px`;
+  if (el) el.style.scrollMarginTop = topMargin(el);
   el?.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant', block });
   el?.focus({ preventScroll: true });
 }
