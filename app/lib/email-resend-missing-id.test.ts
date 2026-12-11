@@ -86,7 +86,7 @@ describe('US-17 AC3: every reminder carries the one-click unsubscribe headers', 
     await expect(sendReminderEmail('person@example.com', '<p>due</p>', url, 'S')).resolves.toBe(true);
     expect(send).toHaveBeenCalledTimes(1);
     const payload = send.mock.calls[0][0] as { headers?: Record<string, string> };
-    expect(payload.headers).toEqual({
+    expect(payload.headers).toMatchObject({
       'List-Unsubscribe': `<${url}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     });

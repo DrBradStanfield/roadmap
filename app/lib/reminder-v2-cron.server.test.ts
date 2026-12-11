@@ -459,6 +459,8 @@ describe('reminder v2 cron: what a pass sends and records', () => {
     const { cron, sendMock } = await loadPass([
       row({ id: 'row-new', email: 'new@example.com', created_at: '2026-12-09T10:00:00Z' }), // enrolled yesterday
       row({ id: 'row-old', email: 'old@example.com', created_at: '2026-12-07T10:00:00Z' }), // 3 days ago: out of it
+      // 3 calendar days, not 72 hours: enrolled 00:30 UTC two days ago is still quiet.
+      row({ id: 'row-edge', email: 'edge@example.com', created_at: '2026-12-08T00:30:00Z' }),
     ]);
     // The real rule, so the test holds the pass's call and its arguments.
     const real = await vi.importActual<typeof import('./reminder-v2.server')>('./reminder-v2.server');
@@ -469,7 +471,7 @@ describe('reminder v2 cron: what a pass sends and records', () => {
     expect(sendMock.mock.calls.map((c) => c[0])).toEqual(['old@example.com']);
   });
 
-  it('US-23 AC7 cooldowns: a send keeps the last_sent dates of the items it did not send', async () => {
+  it('US-17 AC15: a send keeps the per-category cooldowns of the items it did not send', async () => {
     const { cron, recordSent, sendMock } = await loadPass([row({
       // The colonoscopy has arrived but is in its cooldown: emailed two weeks ago.
       schedule: [LIPIDS, { category: 'screening_colorectal', label: 'Colonoscopy', dueAt: '2026-11-01' }],
@@ -483,14 +485,18 @@ describe('reminder v2 cron: what a pass sends and records', () => {
   });
 
   it('US-23 AC3: the email lists as due only what is due; the full schedule goes as the schedule', async () => {
-    const schedule = [LIPIDS, { category: 'screening_colorectal', label: 'Colonoscopy', dueAt: '2027-06-01' }];
+    const schedule = [
+      LIPIDS,
+      { category: 'screening_colorectal', label: 'Colonoscopy', dueAt: '2026-11-01' }, // arrived too
+      { category: 'annual_checkin', label: 'Annual health check-in', dueAt: '2027-06-01' },
+    ];
     const { cron, buildHtml } = await loadPass([row({ schedule })]);
 
     expect(await cron.processV2Reminders(TODAY, held)).toBe(1);
     expect(buildHtml).toHaveBeenCalledTimes(1);
     const [due, , opts] = buildHtml.mock.calls[0] as unknown as [{ label: string }[], string, { fullSchedule: unknown }];
     // A future item in the due list reads "due ... Please book this with your doctor."
-    expect(due.map((i) => i.label)).toEqual(['Lipid panel']);
+    expect(due.map((i) => i.label)).toEqual(['Lipid panel', 'Colonoscopy']);
     expect(opts.fullSchedule).toEqual(schedule);
   });
 });
