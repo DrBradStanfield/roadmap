@@ -492,7 +492,7 @@ export type AddLabValueResult =
   | { ok: false; reason: 'invalid-value' | 'invalid-date' | 'unknown-unit' | 'slot-occupied' | 'core-metric' | 'not-found'; message: string; existingId?: string; refused?: LabUnitRefusal; bound?: 'above' | 'below' };
 
 /** Blood pressure's own names, loosely folded: no lab test, though no one core metric either. */
-const BLOOD_PRESSURE_NAMES = new Set(['blood pressure', 'bp', 'blood pressure systolic', 'blood pressure diastolic', 'bp systolic', 'bp diastolic']);
+export const BLOOD_PRESSURE_NAMES = new Set(['blood pressure', 'bp', 'blood pressure systolic', 'blood pressure diastolic', 'bp systolic', 'bp diastolic']);
 
 /** Why a value of a catalogued test is refused (US-21 AC26), or null inside its bounds, with
  *  none, or in a unit it does not take: a value past its plausible range, in the stored SI unit, is
