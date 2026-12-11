@@ -1,0 +1,341 @@
+{
+  "reference": "packages/health-core/src/supplement-sheet.ts: `doses` is supplementDoseSave over the stored dose (the iPhone's SupplementSheet.doseSave); `names` is typedSupplementName and canAddTypedSupplement (AddSupplementSheet.typedName, canAdd). `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
+  "doses": [
+    {
+      "name": "an empty box with no dose stored is no dose",
+      "text": "",
+      "stored": null,
+      "save": {
+        "kind": "send",
+        "dose": null
+      }
+    },
+    {
+      "name": "a box emptied over a stored dose is no dose",
+      "text": "",
+      "stored": 5,
+      "save": {
+        "kind": "send",
+        "dose": null
+      }
+    },
+    {
+      "name": "a box still showing a whole stored dose sends it",
+      "text": "5",
+      "stored": 5,
+      "save": {
+        "kind": "send",
+        "dose": 5
+      }
+    },
+    {
+      "name": "a box still showing a decimal stored dose sends it",
+      "text": "2.5",
+      "stored": 2.5,
+      "save": {
+        "kind": "send",
+        "dose": 2.5
+      }
+    },
+    {
+      "name": "a stored dose above the limit, left as shown, is sent as stored",
+      "text": "100000",
+      "stored": 100000,
+      "save": {
+        "kind": "send",
+        "dose": 100000
+      }
+    },
+    {
+      "name": "a stored dose with three decimals, left as shown, is sent as stored",
+      "text": "1.234",
+      "stored": 1.234,
+      "save": {
+        "kind": "send",
+        "dose": 1.234
+      }
+    },
+    {
+      "name": "the smallest dose the box shows as JavaScript does, left as shown",
+      "text": "0.0001",
+      "stored": 0.0001,
+      "save": {
+        "kind": "send",
+        "dose": 0.0001
+      }
+    },
+    {
+      "name": "the stored dose typed another way is read",
+      "text": "5.0",
+      "stored": 5,
+      "save": {
+        "kind": "send",
+        "dose": 5
+      }
+    },
+    {
+      "name": "a new dose typed over the stored one",
+      "text": "10",
+      "stored": 5,
+      "save": {
+        "kind": "send",
+        "dose": 10
+      }
+    },
+    {
+      "name": "a dose typed with a decimal comma",
+      "text": "3,5",
+      "stored": null,
+      "save": {
+        "kind": "send",
+        "dose": 3.5
+      }
+    },
+    {
+      "name": "a dose typed with spaces around it",
+      "text": " 5 ",
+      "stored": null,
+      "save": {
+        "kind": "send",
+        "dose": 5
+      }
+    },
+    {
+      "name": "Arabic-Indic digits read as ASCII",
+      "text": "\u0665",
+      "stored": null,
+      "save": {
+        "kind": "send",
+        "dose": 5
+      }
+    },
+    {
+      "name": "the limit is allowed",
+      "text": "99999",
+      "stored": null,
+      "save": {
+        "kind": "send",
+        "dose": 99999
+      }
+    },
+    {
+      "name": "two decimals are allowed",
+      "text": "12.34",
+      "stored": null,
+      "save": {
+        "kind": "send",
+        "dose": 12.34
+      }
+    },
+    {
+      "name": "a fraction above the limit is refused",
+      "text": "99999.99",
+      "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    },
+    {
+      "name": "above the limit is refused",
+      "text": "100000",
+      "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    },
+    {
+      "name": "three decimals typed are refused",
+      "text": "1.234",
+      "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    },
+    {
+      "name": "zero is refused",
+      "text": "0",
+      "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    },
+    {
+      "name": "a negative dose is refused",
+      "text": "-5",
+      "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    },
+    {
+      "name": "a comma before three digits is refused (1,000 or 1.000)",
+      "text": "1,000",
+      "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    }
+  ],
+  "names": [
+    {
+      "name": "an empty search adds nothing",
+      "search": "",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "",
+      "canAdd": false
+    },
+    {
+      "name": "spaces alone add nothing",
+      "search": "   ",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "",
+      "canAdd": false
+    },
+    {
+      "name": "a new name, trimmed",
+      "search": "  Glycine  ",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "Glycine",
+      "canAdd": true
+    },
+    {
+      "name": "tabs and no-break and ideographic spaces are trimmed",
+      "search": "\t\u00a0Zinc\u3000",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "Zinc",
+      "canAdd": true
+    },
+    {
+      "name": "a listed choice in another case is not added",
+      "search": "fish OIL",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "fish OIL",
+      "canAdd": false
+    },
+    {
+      "name": "a supplement taken now, in another case, is not added",
+      "search": "TAURINE",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Taurine"
+      ],
+      "typed": "TAURINE",
+      "canAdd": false
+    },
+    {
+      "name": "a supplement not taken now can be added",
+      "search": "Taurine",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "Taurine",
+      "canAdd": true
+    },
+    {
+      "name": "a name longer than 100 characters is cut to 100",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "canAdd": true
+    },
+    {
+      "name": "a name cut at 100 keeps an inner space",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ",
+      "canAdd": true
+    },
+    {
+      "name": "difference 1 (sharp s): the web adds STRASSE beside a taken Strasse spelled with sharp s, the iPhone does not",
+      "search": "STRASSE TONIC",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Stra\u00dfe Tonic"
+      ],
+      "typed": "STRASSE TONIC",
+      "canAdd": true,
+      "phone": {
+        "typed": "STRASSE TONIC",
+        "canAdd": false
+      }
+    },
+    {
+      "name": "difference 2 (an accent typed as two characters): the web adds it beside the listed one, the iPhone does not",
+      "search": "Cafe\u0301ine",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "Cafe\u0301ine",
+      "canAdd": true,
+      "phone": {
+        "typed": "Cafe\u0301ine",
+        "canAdd": false
+      }
+    },
+    {
+      "name": "difference 3 (emoji at the cap): the web keeps 100 code units, the iPhone 100 characters",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d\ud83d\udc4d",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d",
+      "canAdd": true,
+      "phone": {
+        "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d\ud83d\udc4d",
+        "canAdd": true
+      }
+    }
+  ]
+}
