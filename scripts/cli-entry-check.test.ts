@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ROOT } from './file-size-baseline.mjs';
 
-// Files that still compare with argv[1] as typed. Fix them in small PRs; a fixed file must be removed from this
-// list, and the test fails while a listed file no longer has the plain compare, so the list only shrinks.
+// Files that still compare with argv[1] as typed. Fix them in small PRs. Only growth fails: a new file with the plain
+// compare. A listed file that was fixed or deleted passes, keeps its entry until someone removes it by hand, and prints
+// a note asking for that (Brad 2026-11-28, as in scripts/file-size-ratchet.test.ts).
 const KNOWN_UNSAFE = [
   'scripts/explicit-any-baseline.mjs',
   'scripts/file-size-baseline.mjs',
@@ -95,19 +96,37 @@ const unsafeNow = new Map(
   scanned.map((f) => [f, checksOf(f).filter((c) => !c.safe)] as const).filter(([, bad]) => bad.length > 0),
 );
 
+/** Files off the list with a plain compare. These fail. */
+const fresh = (known: string[], unsafe: Map<string, EntryCheck[]>): string[] => [...unsafe]
+  .filter(([f]) => !known.includes(f))
+  .map(([f, bad]) => `${f}:${bad.map((c) => c.line).join(',')}: compares import.meta.url (or .filename) with process.argv[1] as typed, ` +
+    'so the CLI does nothing when started through a symlinked folder. Resolve both sides, as tools/get-plan.ts does.');
+
+/** Listed files without a plain compare now (fixed or deleted). These pass; the note asks for the entry to be removed by hand. */
+const fixedSince = (known: string[], unsafe: Map<string, EntryCheck[]>): string[] => known
+  .filter((f) => !unsafe.has(f))
+  .map((f) => `${f} no longer compares argv[1] as typed. Not a failure: please remove it from KNOWN_UNSAFE in scripts/cli-entry-check.test.ts by hand.`);
+
 describe('CLI entry check ratchet (US-32 AC56, AC56a)', () => {
-  it('no file off the list compares import.meta.url with argv[1] as typed', () => {
-    const fresh = [...unsafeNow]
-      .filter(([f]) => !KNOWN_UNSAFE.includes(f))
-      .map(([f, bad]) => `${f}:${bad.map((c) => c.line).join(',')}: compares import.meta.url (or .filename) with process.argv[1] as typed, ` +
-        'so the CLI does nothing when started through a symlinked folder. Resolve both sides, as tools/get-plan.ts does.');
-    expect(fresh, fresh.join('\n')).toEqual([]);
+  it('no file off the list compares import.meta.url with argv[1] as typed (a fixed listed file passes with a note)', () => {
+    const notes = fixedSince(KNOWN_UNSAFE, unsafeNow);
+    if (notes.length) console.log(notes.join('\n'));
+    const problems = fresh(KNOWN_UNSAFE, unsafeNow);
+    expect(problems, problems.join('\n')).toEqual([]);
   });
 
-  it('every listed file still has the plain compare: a fixed or deleted file comes off the list', () => {
-    const stale = KNOWN_UNSAFE.filter((f) => !unsafeNow.has(f))
-      .map((f) => `${f} no longer compares argv[1] as typed: remove it from KNOWN_UNSAFE.`);
-    expect(stale, stale.join('\n')).toEqual([]);
+  it('the growth check on a made-up list: a new file fails; a fixed or deleted listed file passes with a note', () => {
+    const bad: EntryCheck[] = [{ line: 3, safe: false }];
+    const unsafe = new Map([['a.mjs', bad], ['new.ts', bad]]);
+    expect(fresh(['a.mjs', 'b.mjs'], unsafe)).toEqual([
+      'new.ts:3: compares import.meta.url (or .filename) with process.argv[1] as typed, ' +
+        'so the CLI does nothing when started through a symlinked folder. Resolve both sides, as tools/get-plan.ts does.',
+    ]);
+    expect(fixedSince(['a.mjs', 'b.mjs'], unsafe)).toEqual([
+      'b.mjs no longer compares argv[1] as typed. Not a failure: please remove it from KNOWN_UNSAFE in scripts/cli-entry-check.test.ts by hand.',
+    ]);
+    expect(fresh(['a.mjs', 'b.mjs', 'new.ts'], unsafe)).toEqual([]);
+    expect(fixedSince(['a.mjs', 'new.ts'], unsafe)).toEqual([]);
   });
 
   it('the scanner sees the safe check in the files AC56 and AC56a fixed', () => {
