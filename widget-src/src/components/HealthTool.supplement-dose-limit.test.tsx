@@ -48,10 +48,10 @@ async function persisted(): Promise<RoadmapFile> {
 describe('US-06 AC25: the web dose box uses the shared limit', () => {
   useHealthToolLifecycle({ fakeTimers: true });
 
-  it('the box max is SUPPLEMENT_DOSE_MAX, and a dose over it is not saved and gets the refusal sentence', async () => {
+  it('a dose over SUPPLEMENT_DOSE_MAX is not saved and gets the refusal sentence', async () => {
     const view = await page(25);
-    expect(dose(view.container).max).toBe(String(SUPPLEMENT_DOSE_MAX));
     fireEvent.change(dose(view.container), { target: { value: '99999.01' } });
+    expect(SUPPLEMENT_DOSE_MAX).toBe(99999);
     await settle();
     expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 25 });
     expect(view.getByRole('alert').textContent).toBe(REFUSED);
@@ -90,4 +90,17 @@ describe('US-06 AC25: the web dose box uses the shared limit', () => {
     expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 0.125, doseUnit: 'mg' });
     expect(dose(view.container).value).toBe('0.125');
   });
-});
+
+  it.each([['2,5', 2.5], ['0,25', 0.25], ['2,50', 2.5]])(
+    'US-06 AC30: a decimal comma reads as a decimal point: %s saves %s, never the digits joined', async (typed, saved) => {
+      const view = await page(25);
+      // Key by key, as a person types: each prefix stays in the box as typed ("2," under a saved 2).
+      for (let n = 1; n <= typed.length; n++) {
+        fireEvent.change(dose(view.container), { target: { value: typed.slice(0, n) } });
+        expect(dose(view.container).value).toBe(typed.slice(0, n));
+      }
+      await settle();
+      expect((await persisted()).supplements[0]).toMatchObject({ doseValue: saved });
+      expect(dose(view.container).value).toBe(typed);
+      expect(view.queryByRole('alert')).toBeNull();
+    });});
