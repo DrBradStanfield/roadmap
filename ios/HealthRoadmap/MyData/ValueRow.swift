@@ -88,7 +88,7 @@ struct ValueRow: View {
         LabelValue.layout(textSize).callAsFunction {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
-                let meta = [target, day.map(DayText.monthYear)].compactMap { $0 }
+                let meta = [target, day.map { DayText.monthYear($0) }].compactMap { $0 }
                 if !meta.isEmpty {
                     // One line when it fits; else the target over the date, so "Oct 2026" never
                     // breaks in two (a 375-pt phone at large text, no sex: "Normal 60–110/45–90").
