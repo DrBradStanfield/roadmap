@@ -211,7 +211,7 @@ struct ScreeningHistoryEntry: Decodable, Hashable, Sendable {
     /// True on the record's current test, the one the plan uses; nil from an engine before the mark.
     var current: Bool? = nil
 
-    var test: ScreeningTest { ScreeningTest(method: method, date: date, result: result ?? "") }
+    var test: ScreeningTest { ScreeningTest(method: method, date: date, result: result ?? "", id: id) }
 }
 
 extension Array where Element == ScreeningHistoryEntry {

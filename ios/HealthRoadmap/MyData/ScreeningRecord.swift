@@ -155,6 +155,9 @@ struct ScreeningTest: Hashable, Sendable {
     let method: String
     let date: String
     let result: String
+    /// The engine's history row this test is; nil for a new test and for the derived entry (the answers no row
+    /// holds). Edit and Remove name it, so two rows alike in every value stay two tests (US-77 AC22).
+    var id: String? = nil
 }
 
 /// How a test is recorded and the tests read back. Today: the engine's form answers, one after another
@@ -174,21 +177,20 @@ struct ScreeningTests {
     var latestAndPast: (@MainActor (_ screening: ScreeningRecord) -> (latest: ScreeningTest?, past: [ScreeningTest]))? = nil
 
     /// The engine's test history (screening-history.ts): a test is recorded, corrected and retracted as its own row,
-    /// and read back newest first. A correction or removal names the entry's id (nil for the derived entry).
+    /// and read back newest first. A correction or removal names the id the test carries (nil for the derived entry).
     @MainActor static func history(store: RecordStore, saved: @escaping (RecordStore.ApplyResult) -> RecordStore.ApplyResult) -> Self {
         let entries: @MainActor (ScreeningRecord) -> [ScreeningHistoryEntry] = { screening in store.myData?.screeningHistory?.value?[screening.id] ?? [] }
-        let entry: @MainActor (ScreeningRecord, ScreeningTest) -> ScreeningHistoryEntry? = { screening, test in entries(screening).first { $0.test == test } }
         let result = { (test: ScreeningTest) in test.result.isEmpty ? nil : test.result }
         return Self(
             record: { screening, test in
                 saved(await store.apply(.screeningTest(screening: screening.id, method: test.method, date: test.date, result: result(test))))
             },
             correct: { screening, old, new in
-                saved(await store.apply(.screeningTestCorrect(id: entry(screening, old)?.id, screening: screening.id, method: new.method, date: new.date, result: result(new))))
+                saved(await store.apply(.screeningTestCorrect(id: old.id, screening: screening.id, method: new.method, date: new.date, result: result(new))))
             },
             history: { screening in entries(screening).map(\.test) },
             retract: { screening, test in
-                saved(await store.apply(.screeningTestRetract(screening: screening.id, id: entry(screening, test)?.id)))
+                saved(await store.apply(.screeningTestRetract(screening: screening.id, id: test.id)))
             },
             latestAndPast: { screening in entries(screening).latestAndPast })
     }
