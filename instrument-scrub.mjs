@@ -1112,25 +1112,27 @@ var NUMBER_END = "(?![\\da-z]|[.,]\\d)";
 var DIGIT_LED = SCRUB_METRIC_WORDS.filter((w) => /^\d/.test(w)).flatMap((w) => [w, w.split(" ")[0]]);
 var DIGIT_NAMES = `(?:${alternation([...new Set(DIGIT_LED.filter((w) => /[a-z]/.test(w)))])})(?![a-z])`;
 var NOT_NAME_DIGITS = `(?<!(?<![a-z0-9])(?:${alternation(SCRUB_METRIC_WORDS.filter((w) => /\d$/.test(w)))}))`;
+var GAP = `(?:(?!${VALUE})\\D)`;
+var LINE_GAP = `(?:(?!${VALUE})[^\\d\\n])`;
 var NAME_BREAK_VALUE_RE = new RegExp(
-  `(?<![a-z0-9])(${alternation(SCRUB_METRIC_WORDS)})(?![a-z])(?=[^\\d[]{0,20}\\d)([^\\d\\n[]*\\n[^\\d[]*?)(?<![a-z])(?!${DIGIT_NAMES})(${NUMBER})${NUMBER_END}`,
+  `(?<![a-z0-9])(${alternation(SCRUB_METRIC_WORDS)})(?![a-z])(?=${GAP}{0,20}\\d)(${LINE_GAP}*\\n${GAP}*?)(?<![a-z])(?!${DIGIT_NAMES})(${NUMBER})${NUMBER_END}`,
   "gi"
 );
 var VALUE_BREAK_NAME_RE = new RegExp(
-  `(?<![\\da-z.,])(?!${DIGIT_NAMES})(${NUMBER})([^\\d\\n[]{0,20}\\n[^\\d[]{0,20}?)(?<=\\d[^\\d]{1,20})(?:(?<![a-z0-9])|(?![a-z0-9]))(${alternation(SCRUB_METRIC_WORDS)})(?:(?<![a-z0-9])|(?![a-z0-9]))`,
+  `(?<![\\da-z.,])(?!${DIGIT_NAMES})(${NUMBER})(${LINE_GAP}{0,20}\\n${GAP}{0,20}?)(?<=\\d[^\\d]{1,20})(?:(?<![a-z0-9])|(?![a-z0-9]))(${alternation(SCRUB_METRIC_WORDS)})(?:(?<![a-z0-9])|(?![a-z0-9]))`,
   "gi"
 );
 var PLAIN = "\\d+(?:[.,]\\d+)?";
 var PAIR_JOIN = "(?:[ \\t]{1,3}/[ \\t]{0,3}|/[ \\t]{1,3}|[ \\t]{1,3}over[ \\t]{1,3})";
 var PAIR_PARTS_RE = new RegExp(
-  `${VALUE}${PAIR_JOIN}(?!${DIGIT_NAMES})${PLAIN}${NUMBER_END}|(?<![\\da-z.,-])${PLAIN}${NOT_NAME_DIGITS}${PAIR_JOIN}${VALUE}`,
+  `${VALUE}${PAIR_JOIN}(?!${DIGIT_NAMES})${PLAIN}${NUMBER_END}|(?<![\\da-z.,-])${PLAIN}(?:-${PLAIN})?${NOT_NAME_DIGITS}(?=${PAIR_JOIN}${VALUE})`,
   "gi"
 );
 var asValue = (number) => "[value]".repeat(Math.ceil(number.length / 7));
 var FINAL_PASSES = [
   [NAME_BREAK_VALUE_RE, (_, name, gap, number) => name + gap + asValue(number), "\n"],
   [VALUE_BREAK_NAME_RE, (_, number, gap, name) => asValue(number) + gap + name, "\n"],
-  [PAIR_PARTS_RE, (taken) => taken.replace(/\d+(?:[.,]\d+)?/g, asValue)]
+  [PAIR_PARTS_RE, (taken) => taken.replace(/\d+(?:[.,]\d+)?/g, asValue), "["]
 ];
 
 // packages/health-core/src/sentry-scrub.ts
