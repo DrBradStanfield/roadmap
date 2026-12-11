@@ -222,8 +222,7 @@ describe('DropboxAdapter.writeDocument — a non-ASCII path (US-13 AC1)', () => 
 describe('DropboxAdapter.accountEmail: only a verified address (US-17 AC7)', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  // The reminders opt-in sends this address and nothing that proves it, so the
-  // adapter is the only place that checks Dropbox has verified it.
+  // US-17 AC7: only an address Dropbox reports as verified goes to the reminders opt-in.
   const account = (body: object) => {
     const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify(body), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
@@ -236,6 +235,13 @@ describe('DropboxAdapter.accountEmail: only a verified address (US-17 AC7)', () 
 
     await expect(adapter.accountEmail()).rejects.toThrow('Dropbox has not verified');
     expect(String(fetchMock.mock.calls[0][0])).toBe('https://api.dropboxapi.com/2/users/get_current_account');
+  });
+
+  it('refuses an address when the verified flag is missing', async () => {
+    const adapter = connectedAdapter();
+    account({ email: 'person@example.test' });
+
+    await expect(adapter.accountEmail()).rejects.toThrow('Dropbox has not verified');
   });
 
   it('returns a verified address, lower-cased', async () => {
