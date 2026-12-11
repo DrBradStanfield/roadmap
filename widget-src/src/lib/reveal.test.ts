@@ -5,11 +5,11 @@ import { revealAndFocus, scrollToTop } from './reveal';
 
 const rect = (top: number, height: number) => ({ top, bottom: top + height, height } as DOMRect);
 
-/** A Shopify header-group section, sticky, its box at `top` (negative while the theme hides it). */
-function themeHeader(top: number, height: number) {
+/** A Shopify header-group section, sticky unless told, its box at `top` (negative while the theme hides it). */
+function themeHeader(top: number, height: number, position = 'sticky') {
   const bar = document.body.appendChild(document.createElement('div'));
   bar.className = 'shopify-section shopify-section-group-header-group section-header';
-  bar.style.position = 'sticky';
+  bar.style.position = position;
   vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(rect(top, height));
   // Only a header on screen is hit at the viewport's top.
   Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: () => (top + height > 1 ? [bar] : []) });
@@ -57,6 +57,24 @@ describe('US-62 AC56: a theme header hidden on the way down', () => {
     const page = target(-700);
     scrollToTop(page);
     expect(page.style.scrollMarginTop).toBe('71px');
+  });
+
+  it('a static header scrolled above the screen stays there on the way up, so it adds nothing', () => {
+    themeHeader(-57, 57, 'static');
+    const page = target(-700);
+    scrollToTop(page);
+    expect(page.style.scrollMarginTop).toBe('12px');
+  });
+
+  it('a header group of an announcement bar and a header, both hidden: the taller one counts, not the sum', () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    bar.className = 'shopify-section shopify-section-group-header-group announcement-bar-section';
+    bar.style.position = 'sticky';
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(rect(-93, 36));
+    themeHeader(-57, 57);
+    const page = target(-700);
+    scrollToTop(page);
+    expect(page.style.scrollMarginTop).toBe('69px');
   });
 
   it('no theme header (localhost, Pages): 12px under the top', () => {

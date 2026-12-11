@@ -16,7 +16,7 @@ export function stickyTop(): number {
 
 /** A jump up brings back a theme header that hides on the way down (Dawn's "on scroll up", on
  *  microvitamin.com): above the screen at the jump, so not in stickyTop. Room for it, 12px under. */
-function topMargin(el: HTMLElement): string {
+export function topMargin(el: HTMLElement): string {
   let hidden = 0;
   if (el.getBoundingClientRect().top < 0) {
     for (const header of document.querySelectorAll('.shopify-section-group-header-group')) {
