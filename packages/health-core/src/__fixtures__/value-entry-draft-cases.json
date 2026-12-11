@@ -6,7 +6,6 @@
    "state": {
     "opened": null,
     "form": 0,
-    "press": 0,
     "entry": {
      "phase": "blank",
      "day": "2026-08-10"
@@ -54,7 +53,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -87,7 +85,6 @@
    "state": {
     "opened": null,
     "form": 0,
-    "press": 0,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -145,7 +142,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -186,7 +182,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -258,7 +253,6 @@
      }
     },
     "form": 2,
-    "press": 2,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -299,7 +293,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -371,7 +364,6 @@
      }
     },
     "form": 1,
-    "press": 2,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -407,7 +399,6 @@
    "state": {
     "opened": null,
     "form": 0,
-    "press": 0,
     "entry": {
      "phase": "blank",
      "day": "2026-08-10"
@@ -439,7 +430,6 @@
    "next": {
     "opened": null,
     "form": 0,
-    "press": 0,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -480,7 +470,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -541,7 +530,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -582,7 +570,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -643,7 +630,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -684,7 +670,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -748,7 +733,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -784,7 +768,6 @@
    "state": {
     "opened": null,
     "form": 0,
-    "press": 0,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -840,7 +823,6 @@
    "next": {
     "opened": null,
     "form": 0,
-    "press": 0,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -884,7 +866,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -948,7 +929,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -984,7 +964,6 @@
    "state": {
     "opened": null,
     "form": 0,
-    "press": 0,
     "entry": {
      "phase": "blank",
      "day": "2026-08-10"
@@ -1004,7 +983,6 @@
    "next": {
     "opened": null,
     "form": 0,
-    "press": 0,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -1034,7 +1012,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -1097,7 +1074,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -1141,7 +1117,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -1207,7 +1182,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -1251,7 +1225,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -1296,7 +1269,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -1337,7 +1309,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -1382,7 +1353,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -1426,7 +1396,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -1468,7 +1437,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -1509,7 +1477,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -1573,7 +1540,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -1609,7 +1575,6 @@
    "state": {
     "opened": null,
     "form": 0,
-    "press": 0,
     "entry": {
      "phase": "blank",
      "day": "2026-08-10"
@@ -1641,7 +1606,6 @@
    "next": {
     "opened": null,
     "form": 0,
-    "press": 0,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -1682,7 +1646,6 @@
      }
     },
     "form": 2,
-    "press": 2,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -1743,7 +1706,6 @@
      }
     },
     "form": 2,
-    "press": 2,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -1784,7 +1746,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -1817,13 +1778,11 @@
    "event": {
     "type": "saved",
     "form": 1,
-    "press": 1,
     "today": "2026-08-10"
    },
    "next": {
     "opened": null,
     "form": 2,
-    "press": 1,
     "entry": {
      "phase": "blank",
      "day": "2026-08-10"
@@ -1835,7 +1794,6 @@
    "state": {
     "opened": null,
     "form": 0,
-    "press": 0,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -1868,13 +1826,11 @@
    "event": {
     "type": "saved",
     "form": 0,
-    "press": 0,
     "today": "2026-08-10"
    },
    "next": {
     "opened": null,
     "form": 0,
-    "press": 0,
     "entry": {
      "phase": "blank",
      "day": "2026-08-10"
@@ -1882,7 +1838,7 @@
    }
   },
   {
-   "name": "an ok save landing after the same reading's Correct again clears the entry, the reading kept",
+   "name": "US-03 AC15: an ok save landing after the same reading's Correct again closes the form too, built again",
    "state": {
     "opened": {
      "day": "2026-08-02",
@@ -1894,7 +1850,6 @@
      }
     },
     "form": 1,
-    "press": 2,
     "entry": {
      "phase": "typed",
      "seen": {
@@ -1927,21 +1882,11 @@
    "event": {
     "type": "saved",
     "form": 1,
-    "press": 1,
     "today": "2026-08-10"
    },
    "next": {
-    "opened": {
-     "day": "2026-08-02",
-     "id": "sa",
-     "value": 1,
-     "dia": {
-      "id": "da",
-      "value": 1
-     }
-    },
-    "form": 1,
-    "press": 2,
+    "opened": null,
+    "form": 2,
     "entry": {
      "phase": "blank",
      "day": "2026-08-10"
@@ -1961,7 +1906,6 @@
      }
     },
     "form": 2,
-    "press": 2,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -1991,7 +1935,6 @@
    "event": {
     "type": "saved",
     "form": 1,
-    "press": 1,
     "today": "2026-08-10"
    },
    "next": {
@@ -2005,7 +1948,6 @@
      }
     },
     "form": 2,
-    "press": 2,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -2046,7 +1988,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "seen",
      "seen": {
@@ -2076,7 +2017,6 @@
    "event": {
     "type": "saved",
     "form": 0,
-    "press": 0,
     "today": "2026-08-10"
    },
    "next": {
@@ -2090,7 +2030,6 @@
      }
     },
     "form": 1,
-    "press": 1,
     "entry": {
      "phase": "seen",
      "seen": {

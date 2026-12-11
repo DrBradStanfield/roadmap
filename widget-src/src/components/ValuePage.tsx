@@ -377,7 +377,7 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
     say(unchanged ? 'No change.' : taken ? 'Corrected.' : 'Added.');
     const focused = document.activeElement;
     const focusInForm = !!formRef.current && (formRef.current.contains(focused) || focusDropped(formRef.current));
-    sendDraft({ type: 'saved', form: draft.form, press: draft.press, today });
+    sendDraft({ type: 'saved', form: draft.form, today });
     onDone(date, focusInForm);
   });
 
