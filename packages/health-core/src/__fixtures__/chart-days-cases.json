@@ -1,0 +1,827 @@
+{
+  "reference": "packages/health-core/src/chart-days.ts and record-time.ts localDay",
+  "days": [
+    {
+      "locale": "en-GB",
+      "day": "2026-10-20",
+      "short": "20 Oct 2026",
+      "monthYear": "Oct 2026"
+    },
+    {
+      "locale": "en-GB",
+      "day": "2026-01-05",
+      "short": "5 Jan 2026",
+      "monthYear": "Jan 2026"
+    },
+    {
+      "locale": "en-GB",
+      "day": "2025-03-31",
+      "short": "31 Mar 2025",
+      "monthYear": "Mar 2025"
+    },
+    {
+      "locale": "en-GB",
+      "day": "2024-02-29",
+      "short": "29 Feb 2024",
+      "monthYear": "Feb 2024"
+    },
+    {
+      "locale": "en-GB",
+      "day": "2026-12-01",
+      "short": "1 Dec 2026",
+      "monthYear": "Dec 2026"
+    },
+    {
+      "locale": "en-GB",
+      "day": "",
+      "short": "",
+      "monthYear": ""
+    },
+    {
+      "locale": "en-GB",
+      "day": "2026-10",
+      "short": "2026-10",
+      "monthYear": "2026-10"
+    },
+    {
+      "locale": "en-GB",
+      "day": "Oct 2026",
+      "short": "Oct 2026",
+      "monthYear": "Oct 2026"
+    },
+    {
+      "locale": "en-GB",
+      "day": "20/10/2026",
+      "short": "20/10/2026",
+      "monthYear": "20/10/2026"
+    },
+    {
+      "locale": "en-US",
+      "day": "2026-10-20",
+      "short": "Oct 20, 2026",
+      "monthYear": "Oct 2026"
+    },
+    {
+      "locale": "en-US",
+      "day": "2026-01-05",
+      "short": "Jan 5, 2026",
+      "monthYear": "Jan 2026"
+    },
+    {
+      "locale": "en-US",
+      "day": "2025-03-31",
+      "short": "Mar 31, 2025",
+      "monthYear": "Mar 2025"
+    },
+    {
+      "locale": "en-US",
+      "day": "2024-02-29",
+      "short": "Feb 29, 2024",
+      "monthYear": "Feb 2024"
+    },
+    {
+      "locale": "en-US",
+      "day": "2026-12-01",
+      "short": "Dec 1, 2026",
+      "monthYear": "Dec 2026"
+    },
+    {
+      "locale": "en-US",
+      "day": "",
+      "short": "",
+      "monthYear": ""
+    },
+    {
+      "locale": "en-US",
+      "day": "2026-10",
+      "short": "2026-10",
+      "monthYear": "2026-10"
+    },
+    {
+      "locale": "en-US",
+      "day": "Oct 2026",
+      "short": "Oct 2026",
+      "monthYear": "Oct 2026"
+    },
+    {
+      "locale": "en-US",
+      "day": "20/10/2026",
+      "short": "20/10/2026",
+      "monthYear": "20/10/2026"
+    },
+    {
+      "locale": "en-NZ",
+      "day": "2026-10-20",
+      "short": "20 Oct 2026",
+      "monthYear": "Oct 2026"
+    },
+    {
+      "locale": "en-NZ",
+      "day": "2026-01-05",
+      "short": "5 Jan 2026",
+      "monthYear": "Jan 2026"
+    },
+    {
+      "locale": "en-NZ",
+      "day": "2025-03-31",
+      "short": "31 Mar 2025",
+      "monthYear": "Mar 2025"
+    },
+    {
+      "locale": "en-NZ",
+      "day": "2024-02-29",
+      "short": "29 Feb 2024",
+      "monthYear": "Feb 2024"
+    },
+    {
+      "locale": "en-NZ",
+      "day": "2026-12-01",
+      "short": "1 Dec 2026",
+      "monthYear": "Dec 2026"
+    },
+    {
+      "locale": "en-NZ",
+      "day": "",
+      "short": "",
+      "monthYear": ""
+    },
+    {
+      "locale": "en-NZ",
+      "day": "2026-10",
+      "short": "2026-10",
+      "monthYear": "2026-10"
+    },
+    {
+      "locale": "en-NZ",
+      "day": "Oct 2026",
+      "short": "Oct 2026",
+      "monthYear": "Oct 2026"
+    },
+    {
+      "locale": "en-NZ",
+      "day": "20/10/2026",
+      "short": "20/10/2026",
+      "monthYear": "20/10/2026"
+    }
+  ],
+  "localDays": [
+    {
+      "moment": "2026-10-20T11:30:00Z",
+      "timeZone": "UTC",
+      "day": "2026-10-20"
+    },
+    {
+      "moment": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Auckland",
+      "day": "2026-10-21"
+    },
+    {
+      "moment": "2026-10-20T11:30:00Z",
+      "timeZone": "America/Los_Angeles",
+      "day": "2026-10-20"
+    },
+    {
+      "moment": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Kiritimati",
+      "day": "2026-10-21"
+    },
+    {
+      "moment": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "day": "2026-10-20"
+    },
+    {
+      "moment": "2026-10-20T23:59:59Z",
+      "timeZone": "UTC",
+      "day": "2026-10-20"
+    },
+    {
+      "moment": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Auckland",
+      "day": "2026-10-21"
+    },
+    {
+      "moment": "2026-10-20T23:59:59Z",
+      "timeZone": "America/Los_Angeles",
+      "day": "2026-10-20"
+    },
+    {
+      "moment": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Kiritimati",
+      "day": "2026-10-21"
+    },
+    {
+      "moment": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "day": "2026-10-20"
+    },
+    {
+      "moment": "2026-04-04T13:30:00Z",
+      "timeZone": "UTC",
+      "day": "2026-04-04"
+    },
+    {
+      "moment": "2026-04-04T13:30:00Z",
+      "timeZone": "Pacific/Auckland",
+      "day": "2026-04-05"
+    },
+    {
+      "moment": "2026-04-04T13:30:00Z",
+      "timeZone": "America/Los_Angeles",
+      "day": "2026-04-04"
+    },
+    {
+      "moment": "2026-04-04T13:30:00Z",
+      "timeZone": "Pacific/Kiritimati",
+      "day": "2026-04-05"
+    },
+    {
+      "moment": "2026-04-04T13:30:00Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "day": "2026-04-04"
+    },
+    {
+      "moment": "2026-01-01T00:00:00Z",
+      "timeZone": "UTC",
+      "day": "2026-01-01"
+    },
+    {
+      "moment": "2026-01-01T00:00:00Z",
+      "timeZone": "Pacific/Auckland",
+      "day": "2026-01-01"
+    },
+    {
+      "moment": "2026-01-01T00:00:00Z",
+      "timeZone": "America/Los_Angeles",
+      "day": "2025-12-31"
+    },
+    {
+      "moment": "2026-01-01T00:00:00Z",
+      "timeZone": "Pacific/Kiritimati",
+      "day": "2026-01-01"
+    },
+    {
+      "moment": "2026-01-01T00:00:00Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "day": "2025-12-31"
+    }
+  ],
+  "whens": [
+    {
+      "day": "2026-10-19",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "UTC",
+      "when": "Yesterday"
+    },
+    {
+      "day": "2026-10-20",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "UTC",
+      "when": "Today"
+    },
+    {
+      "day": "2026-10-21",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "UTC",
+      "when": null
+    },
+    {
+      "day": "2026-10-22",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "UTC",
+      "when": null
+    },
+    {
+      "day": "2025-10-20",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "UTC",
+      "when": null
+    },
+    {
+      "day": "2026-10-19",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Auckland",
+      "when": null
+    },
+    {
+      "day": "2026-10-20",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Auckland",
+      "when": "Yesterday"
+    },
+    {
+      "day": "2026-10-21",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Auckland",
+      "when": "Today"
+    },
+    {
+      "day": "2026-10-22",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Auckland",
+      "when": null
+    },
+    {
+      "day": "2025-10-20",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Auckland",
+      "when": null
+    },
+    {
+      "day": "2026-10-19",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "America/Los_Angeles",
+      "when": "Yesterday"
+    },
+    {
+      "day": "2026-10-20",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "America/Los_Angeles",
+      "when": "Today"
+    },
+    {
+      "day": "2026-10-21",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "America/Los_Angeles",
+      "when": null
+    },
+    {
+      "day": "2026-10-22",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "America/Los_Angeles",
+      "when": null
+    },
+    {
+      "day": "2025-10-20",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "America/Los_Angeles",
+      "when": null
+    },
+    {
+      "day": "2026-10-19",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Kiritimati",
+      "when": null
+    },
+    {
+      "day": "2026-10-20",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Kiritimati",
+      "when": "Yesterday"
+    },
+    {
+      "day": "2026-10-21",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Kiritimati",
+      "when": "Today"
+    },
+    {
+      "day": "2026-10-22",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Kiritimati",
+      "when": null
+    },
+    {
+      "day": "2025-10-20",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Kiritimati",
+      "when": null
+    },
+    {
+      "day": "2026-10-19",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "when": "Yesterday"
+    },
+    {
+      "day": "2026-10-20",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "when": "Today"
+    },
+    {
+      "day": "2026-10-21",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "when": null
+    },
+    {
+      "day": "2026-10-22",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "when": null
+    },
+    {
+      "day": "2025-10-20",
+      "now": "2026-10-20T11:30:00Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "when": null
+    },
+    {
+      "day": "2026-10-19",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "UTC",
+      "when": "Yesterday"
+    },
+    {
+      "day": "2026-10-20",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "UTC",
+      "when": "Today"
+    },
+    {
+      "day": "2026-10-21",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "UTC",
+      "when": null
+    },
+    {
+      "day": "2026-10-22",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "UTC",
+      "when": null
+    },
+    {
+      "day": "2025-10-20",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "UTC",
+      "when": null
+    },
+    {
+      "day": "2026-10-19",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Auckland",
+      "when": null
+    },
+    {
+      "day": "2026-10-20",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Auckland",
+      "when": "Yesterday"
+    },
+    {
+      "day": "2026-10-21",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Auckland",
+      "when": "Today"
+    },
+    {
+      "day": "2026-10-22",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Auckland",
+      "when": null
+    },
+    {
+      "day": "2025-10-20",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Auckland",
+      "when": null
+    },
+    {
+      "day": "2026-10-19",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "America/Los_Angeles",
+      "when": "Yesterday"
+    },
+    {
+      "day": "2026-10-20",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "America/Los_Angeles",
+      "when": "Today"
+    },
+    {
+      "day": "2026-10-21",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "America/Los_Angeles",
+      "when": null
+    },
+    {
+      "day": "2026-10-22",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "America/Los_Angeles",
+      "when": null
+    },
+    {
+      "day": "2025-10-20",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "America/Los_Angeles",
+      "when": null
+    },
+    {
+      "day": "2026-10-19",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Kiritimati",
+      "when": null
+    },
+    {
+      "day": "2026-10-20",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Kiritimati",
+      "when": "Yesterday"
+    },
+    {
+      "day": "2026-10-21",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Kiritimati",
+      "when": "Today"
+    },
+    {
+      "day": "2026-10-22",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Kiritimati",
+      "when": null
+    },
+    {
+      "day": "2025-10-20",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Kiritimati",
+      "when": null
+    },
+    {
+      "day": "2026-10-19",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "when": "Yesterday"
+    },
+    {
+      "day": "2026-10-20",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "when": "Today"
+    },
+    {
+      "day": "2026-10-21",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "when": null
+    },
+    {
+      "day": "2026-10-22",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "when": null
+    },
+    {
+      "day": "2025-10-20",
+      "now": "2026-10-20T23:59:59Z",
+      "timeZone": "Pacific/Pago_Pago",
+      "when": null
+    }
+  ],
+  "ranges": [
+    {
+      "range": "W",
+      "spoken": "Week"
+    },
+    {
+      "range": "M",
+      "spoken": "Month"
+    },
+    {
+      "range": "6M",
+      "spoken": "Six months"
+    },
+    {
+      "range": "Y",
+      "spoken": "Year"
+    }
+  ],
+  "starts": [
+    {
+      "range": "W",
+      "last": "2026-10-20",
+      "start": "2026-10-14"
+    },
+    {
+      "range": "W",
+      "last": "2026-03-31",
+      "start": "2026-03-25"
+    },
+    {
+      "range": "W",
+      "last": "2024-02-29",
+      "start": "2024-02-23"
+    },
+    {
+      "range": "W",
+      "last": "2026-01-05",
+      "start": "2025-12-30"
+    },
+    {
+      "range": "W",
+      "last": "2025-12-31",
+      "start": "2025-12-25"
+    },
+    {
+      "range": "W",
+      "last": "2026-08-31",
+      "start": "2026-08-25"
+    },
+    {
+      "range": "W",
+      "last": "2028-08-31",
+      "start": "2028-08-25"
+    },
+    {
+      "range": "W",
+      "last": "2026-03-01",
+      "start": "2026-02-23"
+    },
+    {
+      "range": "M",
+      "last": "2026-10-20",
+      "start": "2026-09-20"
+    },
+    {
+      "range": "M",
+      "last": "2026-03-31",
+      "start": "2026-02-28"
+    },
+    {
+      "range": "M",
+      "last": "2024-02-29",
+      "start": "2024-01-29"
+    },
+    {
+      "range": "M",
+      "last": "2026-01-05",
+      "start": "2025-12-05"
+    },
+    {
+      "range": "M",
+      "last": "2025-12-31",
+      "start": "2025-11-30"
+    },
+    {
+      "range": "M",
+      "last": "2026-08-31",
+      "start": "2026-07-31"
+    },
+    {
+      "range": "M",
+      "last": "2028-08-31",
+      "start": "2028-07-31"
+    },
+    {
+      "range": "M",
+      "last": "2026-03-01",
+      "start": "2026-02-01"
+    },
+    {
+      "range": "6M",
+      "last": "2026-10-20",
+      "start": "2026-04-20"
+    },
+    {
+      "range": "6M",
+      "last": "2026-03-31",
+      "start": "2025-09-30"
+    },
+    {
+      "range": "6M",
+      "last": "2024-02-29",
+      "start": "2023-08-29"
+    },
+    {
+      "range": "6M",
+      "last": "2026-01-05",
+      "start": "2025-07-05"
+    },
+    {
+      "range": "6M",
+      "last": "2025-12-31",
+      "start": "2025-06-30"
+    },
+    {
+      "range": "6M",
+      "last": "2026-08-31",
+      "start": "2026-02-28"
+    },
+    {
+      "range": "6M",
+      "last": "2028-08-31",
+      "start": "2028-02-29"
+    },
+    {
+      "range": "6M",
+      "last": "2026-03-01",
+      "start": "2025-09-01"
+    },
+    {
+      "range": "Y",
+      "last": "2026-10-20",
+      "start": "2025-10-20"
+    },
+    {
+      "range": "Y",
+      "last": "2026-03-31",
+      "start": "2025-03-31"
+    },
+    {
+      "range": "Y",
+      "last": "2024-02-29",
+      "start": "2023-02-28"
+    },
+    {
+      "range": "Y",
+      "last": "2026-01-05",
+      "start": "2025-01-05"
+    },
+    {
+      "range": "Y",
+      "last": "2025-12-31",
+      "start": "2024-12-31"
+    },
+    {
+      "range": "Y",
+      "last": "2026-08-31",
+      "start": "2025-08-31"
+    },
+    {
+      "range": "Y",
+      "last": "2028-08-31",
+      "start": "2027-08-31"
+    },
+    {
+      "range": "Y",
+      "last": "2026-03-01",
+      "start": "2025-03-01"
+    }
+  ],
+  "openings": [
+    {
+      "days": [],
+      "opening": "Y"
+    },
+    {
+      "days": [
+        "2026-10-20"
+      ],
+      "opening": "W"
+    },
+    {
+      "days": [
+        "2026-10-14",
+        "2026-10-20"
+      ],
+      "opening": "W"
+    },
+    {
+      "days": [
+        "2026-10-13",
+        "2026-10-20"
+      ],
+      "opening": "M"
+    },
+    {
+      "days": [
+        "2026-02-28",
+        "2026-03-31"
+      ],
+      "opening": "M"
+    },
+    {
+      "days": [
+        "2026-02-27",
+        "2026-03-31"
+      ],
+      "opening": "6M"
+    },
+    {
+      "days": [
+        "2026-04-20",
+        "2026-10-20"
+      ],
+      "opening": "6M"
+    },
+    {
+      "days": [
+        "2026-04-19",
+        "2026-10-20"
+      ],
+      "opening": "Y"
+    },
+    {
+      "days": [
+        "2025-10-20",
+        "2026-10-20"
+      ],
+      "opening": "Y"
+    },
+    {
+      "days": [
+        "2025-10-19",
+        "2026-10-20"
+      ],
+      "opening": "Y"
+    },
+    {
+      "days": [
+        "2026-10-20",
+        "2026-10-01",
+        "2026-10-15"
+      ],
+      "opening": "M"
+    }
+  ]
+}
