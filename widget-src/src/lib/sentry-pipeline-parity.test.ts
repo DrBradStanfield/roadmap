@@ -199,16 +199,24 @@ describe('US-09 AC7m: the final passes, end to end through both hooks', () => {
   // (the hooks delete request.query_string first; only the server scrubs child spans).
   it('every wrapped field gets the passes: no digit of a name, line break, value or a pair is sent', () => {
     const url = (p: string) => `https://example.com/r/${p}`;
-    const event = (p: string): Record<string, unknown> => ({
+    // A URL carries a line break percent-encoded (URL parsing drops a raw one). Each hook
+    // gets it encoded in the URL fields it reads as URLs: the request URL, the browser's
+    // navigation breadcrumbs, the server's trace URL.
+    const encoded = (p: string) => url(encodeURIComponent(p));
+    expect(encoded('LDL\n3.2')).toContain('%0A');
+    type Urls = Partial<Record<'request' | 'navigation' | 'trace', (p: string) => string>>;
+    const event = (p: string, urls: Urls = {}): Record<string, unknown> => ({
       message: p, logentry: { message: p, params: [p] }, exception: { values: [{ type: 'Error', value: p }] },
       extra: { info: p, list: [p] }, tags: { step: p },
-      contexts: { trace: { op: 'http.server', data: { 'http.url': url(p), info: p } }, app: { info: p } },
-      breadcrumbs: [{ category: 'custom', message: p, data: { info: p } }, { category: 'navigation', data: { from: url(p), to: url(p) } }],
-      request: { url: url(p), query_string: `q=${p}` },
+      contexts: { trace: { op: 'http.server', data: { 'http.url': (urls.trace ?? url)(p), info: p } }, app: { info: p } },
+      breadcrumbs: [{ category: 'custom', message: p, data: { info: p } },
+        { category: 'navigation', data: { from: (urls.navigation ?? url)(p), to: (urls.navigation ?? url)(p) } }],
+      request: { url: (urls.request ?? url)(p), query_string: `q=${p}` },
     });
+    const urlsOf = (name: string): Urls => (name === 'browser' ? { request: encoded, navigation: encoded } : { request: encoded, trace: encoded });
     const lastScrubs = [browserLastScrub, serverLastScrub, copy.scrubEventText as typeof serverLastScrub];
-    for (const p of ['LDL\n3.2', 'BP 140 / 90', '7.4 \nLDL']) {
-      const sent = [...hooks.map(([name, hook]) => hook(name === 'browser' ? event(p) : { ...event(p), spans: [{ op: 'db', data: { info: p } }] })),
+    for (const p of ['LDL\n3.2', 'BP 140 / 90', '7.4 \nLDL', 'LDL [mmol/L]\n3.2']) {
+      const sent = [...hooks.map(([name, hook]) => hook(name === 'browser' ? event(p, urlsOf(name)) : { ...event(p, urlsOf(name)), spans: [{ op: 'db', data: { info: p } }] })),
         ...lastScrubs.map((scrub) => { const e = event(p); scrub(e as never); return e; })];
       for (const e of sent) expect(JSON.stringify(e), JSON.stringify(p)).not.toMatch(/\d/);
     }
