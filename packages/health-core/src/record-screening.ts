@@ -8,6 +8,7 @@
 // evidence (screening-followups.ts). Imports: the screening table, the month label, the library's static pages and
 // that shared file; never suggestions-screening.ts (record-plan-bundle.test.ts holds that).
 import { monthLabel } from './colonoscopy-schedule';
+import { getScreeningNextDueDate } from './followup-due';
 import { COLORECTAL_PAGE } from './library/screening-cancer';
 import { BONE_DENSITY_PAGE, LUNG_PAGE, PROSTATE_PAGE } from './library/screening-more';
 import { VIEW_LABEL, type LibraryPage } from './library/types';
@@ -156,12 +157,6 @@ function startCard(row: RecordScreeningRow, age: number, sex: string | undefined
   }
 }
 
-/** The next due date: the recorded month plus the method's months, as the full plan counts it; null without both. */
-export function recordNextDue(lastDate: string, months: number): Date | null {
-  const [year, month] = lastDate.split('-').map(Number);
-  return year && month ? new Date(year, month - 1 + months) : null;
-}
-
 /** A row's methods with their months, from the screening table. */
 export function methodMonths(row: RecordScreeningRow): Record<string, number> {
   const options = ruleOf(row.id).choice.options as ReadonlyArray<{ value: string; months?: number }>;
@@ -197,7 +192,8 @@ function routineCards(row: RecordScreeningRow, authority: Authority, age: number
   }
   const months = methodMonths(row)[method];
   const last = rule.dateKey ? answer(s, rule.dateKey) : '';
-  const due = months === undefined || !last ? null : recordNextDue(last, months);
+  // The recorded month plus the method's months, as the full plan counts it; null without both.
+  const due = getScreeningNextDueDate(last, months);
   if (!due) return [];
   const overdue = now > due;
   const text = overdue ? rule.cards.overdue! : rule.cards.upToDate!;
