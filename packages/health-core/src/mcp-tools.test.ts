@@ -2501,6 +2501,18 @@ describe('US-35 AC6 — prepareImport slots every candidate against the record',
     expect(prepareImport(old, bundleOf([extracted('a.pdf', ldlOnly(3.1, '2025-01-01'))]), { ...IMPORT_CTX, maxCorrectionAgeDays: undefined }).payload.candidates[0].slot.replaceable).toBe(true);
   });
 
+  // AC6: replaceable "inside the hosted 90-day correction window", the window correct_value uses,
+  // which refuses only a value more than 90 days old. So 90 days is inside and 91 is not.
+  it('the age limit takes a value exactly 90 days old and refuses one 91 days old', () => {
+    const slotOn = (day: string) => {
+      const file = base();
+      file.labValues.find((r) => r.id === 'm1')!.recordedAt = day;
+      return prepareImport(file, bundleOf([extracted('a.pdf', ldlOnly(3.1, day))]), IMPORT_CTX).payload.candidates[0].slot;
+    };
+    expect(slotOn('2026-06-03')).toMatchObject({ state: 'held_different', replaceable: true }); // 90 days before NOW
+    expect(slotOn('2026-06-02')).toMatchObject({ state: 'held_different', replaceable: false }); // 91 days before NOW
+  });
+
   it('drops what the record would refuse — out of range, a future day, a core value in a unit it does not take — with the reason', () => {
     const { payload, files, unrecognized } = prepareImport(base(), bundleOf([
       extracted('bad.pdf', labReport({
