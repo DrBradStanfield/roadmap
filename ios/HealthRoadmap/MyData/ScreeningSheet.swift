@@ -84,7 +84,7 @@ struct ScreeningSheet: View {
             if !past.isEmpty {
                 Section(ScreeningText.pastTests) {
                     ForEach(past, id: \.self) { test in
-                        Button { route = .edit(test) } label: {
+                        Button { route = .edit(test.test) } label: {
                             Text(screening.line(test, dateFirst: true)).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
                         }
                         .tint(.primary)
