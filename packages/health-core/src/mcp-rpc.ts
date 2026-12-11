@@ -67,8 +67,13 @@ export async function dispatchRpc(incoming: unknown, surface: RpcSurface): Promi
   if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
     return rpcFailure(null, INVALID_REQUEST, 'A request must be a JSON object');
   }
-  const message = incoming as { id?: RpcId; method?: unknown; params?: unknown };
-  const id = message.id ?? null;
+  const message = incoming as { id?: unknown; method?: unknown; params?: unknown };
+  // JSON-RPC 2.0 allows a string, a number or null as an id; anything else is
+  // refused before any method runs, on id null as the spec says (US-32 AC68).
+  if (message.id !== undefined && message.id !== null && typeof message.id !== 'string' && typeof message.id !== 'number') {
+    return rpcFailure(null, INVALID_REQUEST, 'A request must be a JSON object');
+  }
+  const id = (message.id ?? null) as RpcId;
   const isNotification = message.id === undefined;
   const method = typeof message.method === 'string' ? message.method : '';
   const params = (message.params ?? {}) as Record<string, unknown>;
