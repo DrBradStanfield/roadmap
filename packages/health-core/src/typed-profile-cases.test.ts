@@ -1,7 +1,9 @@
 /**
  * US-54 AC6 (the iPhone's onboarding) and US-02 AC11 (the web's height boxes): a typed height or weight, read in the units
- * it was typed in and saved in the record's, as one table generated from typed-profile.ts, never written by hand. Each
- * row's `answer` is typedProfileValue's. A row named "difference N (...)" is one where the iPhone's box (TypedAnswer:
+ * it was typed in and saved in the record's, as one table generated from health-core, never written by hand. Each row's
+ * `answer`: a US height's feet and inches (typedFeetInches, as the web's boxes read them), the box's number in its own
+ * units (a US height in inches; else parseLocalisedNumber), and that number in `recordUnits` by health-core's factors
+ * (toCanonicalValue, fromCanonicalValue: the engine's convertJson). A row named "difference N (...)" is one where the iPhone's box (TypedAnswer:
  * feetInches, value, saved) answers otherwise; its `phone` holds the iPhone's answer, so neither client is picked here.
  * Synthetic values.
  *
@@ -13,8 +15,22 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { typedProfileValue, type TypedProfileEntry, type TypedProfileValue } from './typed-profile';
-import type { UnitSystem } from './units';
+import { parseLocalisedNumber } from './parseNumber';
+import { typedFeetInches } from './typed-profile';
+import { fromCanonicalValue, toCanonicalValue, type UnitSystem } from './units';
+
+/** What a height or weight box holds: the units it was typed in (`us`), the cm or weight text, a US height's two boxes. */
+interface TypedProfileEntry { metric: 'height' | 'weight'; us: boolean; text: string; feet: string; inches: string }
+interface TypedProfileValue { feetInches: { feet: number; inches: number } | null; value: number | null; saved: number | null }
+
+/** A typed height or weight, read and saved in `recordUnits`. */
+function typedProfileValue(entry: TypedProfileEntry, recordUnits: UnitSystem): TypedProfileValue {
+  const from: UnitSystem = entry.us ? 'conventional' : 'si';
+  const feetInches = entry.metric === 'height' && entry.us ? typedFeetInches(entry.feet, entry.inches) : null;
+  const value = entry.metric === 'height' && entry.us ? feetInches && feetInches.feet * 12 + feetInches.inches : parseLocalisedNumber(entry.text) ?? null;
+  const saved = value === null ? null : from === recordUnits ? value : fromCanonicalValue(entry.metric, toCanonicalValue(entry.metric, value, from), recordUnits);
+  return { feetInches, value, saved };
+}
 
 interface Row { name: string; entry: TypedProfileEntry; recordUnits: UnitSystem; phone?: TypedProfileValue }
 
@@ -50,7 +66,7 @@ const ROWS: Row[] = [
 
 function generate() {
   return {
-    reference: 'packages/health-core/src/typed-profile.ts typedProfileValue: a typed height or weight (the iPhone\'s onboarding TypedAnswer: feetInches, value, saved) in the units it was typed in (`us`) and saved in `recordUnits`. `phone`: on a row named "difference N", the iPhone\'s answer where it differs.',
+    reference: 'packages/health-core/src/typed-profile.ts typedFeetInches, parseNumber.ts parseLocalisedNumber, units.ts toCanonicalValue and fromCanonicalValue: a typed height or weight (the iPhone\'s onboarding TypedAnswer: feetInches, value, saved) in the units it was typed in (`us`) and saved in `recordUnits`. `phone`: on a row named "difference N", the iPhone\'s answer where it differs.',
     cases: ROWS.map(({ phone, ...row }) => ({ ...row, answer: typedProfileValue(row.entry, row.recordUnits), ...(phone !== undefined && { phone }) })),
   };
 }

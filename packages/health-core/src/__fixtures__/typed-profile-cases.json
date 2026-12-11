@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/typed-profile.ts typedProfileValue: a typed height or weight (the iPhone's onboarding TypedAnswer: feetInches, value, saved) in the units it was typed in (`us`) and saved in `recordUnits`. `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
+  "reference": "packages/health-core/src/typed-profile.ts typedFeetInches, parseNumber.ts parseLocalisedNumber, units.ts toCanonicalValue and fromCanonicalValue: a typed height or weight (the iPhone's onboarding TypedAnswer: feetInches, value, saved) in the units it was typed in (`us`) and saved in `recordUnits`. `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
   "cases": [
     {
       "name": "kg on a metric record",
