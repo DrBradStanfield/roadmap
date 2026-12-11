@@ -160,21 +160,20 @@ struct ScreeningTest: Hashable, Sendable {
     var id: String? = nil
 }
 
-/// How a test is recorded and the tests read back. Today: the engine's form answers, one after another
-/// (each through `applyFormEdit` and its clears), and the record holds only the current test. The engine's
-/// test history (`recordScreeningTest`, `screeningHistory`) plugs in here when its branch lands.
+/// How a test is recorded, corrected and removed, and the tests read back: the engine's test history
+/// (`history(store:saved:)`, screening-history.ts).
 struct ScreeningTests {
     /// Records a new test for a screening; the record then shows it as current.
     let record: @MainActor (_ screening: ScreeningRecord, _ test: ScreeningTest) async -> RecordStore.ApplyResult
-    /// Changes the latest test (`old`) to `new`: a correction of that test, never a second one. With the engine's
-    /// history rows, a new row that corrects the old, which turns entered-in-error.
+    /// Changes a test (`old`) to `new`: a correction of that test, never a second one; a new row that corrects the
+    /// old, which turns entered-in-error.
     let correct: @MainActor (_ screening: ScreeningRecord, _ old: ScreeningTest, _ new: ScreeningTest) async -> RecordStore.ApplyResult
     /// The screening's tests, newest first.
     let history: @MainActor (_ screening: ScreeningRecord) -> [ScreeningTest]
-    /// Removes a test (`test`); nil where this seam keeps no history.
-    var retract: (@MainActor (_ screening: ScreeningRecord, _ test: ScreeningTest) async -> RecordStore.ApplyResult)? = nil
-    /// The sheet's latest test and past tests (`latestAndPast`); nil where this seam keeps no history.
-    var latestAndPast: (@MainActor (_ screening: ScreeningRecord) -> (latest: ScreeningTest?, past: [ScreeningTest]))? = nil
+    /// Removes a test (`test`).
+    let retract: @MainActor (_ screening: ScreeningRecord, _ test: ScreeningTest) async -> RecordStore.ApplyResult
+    /// The sheet's latest test and past tests (`latestAndPast`).
+    let latestAndPast: @MainActor (_ screening: ScreeningRecord) -> (latest: ScreeningTest?, past: [ScreeningTest])
 
     /// The engine's test history (screening-history.ts): a test is recorded, corrected and retracted as its own row,
     /// and read back newest first. A correction or removal names the id the test carries (nil for the derived entry).
