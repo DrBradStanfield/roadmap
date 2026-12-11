@@ -32,6 +32,7 @@ vi.mock('../lib/chat-classifier.server', () => ({ classifyMessage: async () => (
 
 import { action, loader } from './api.chat';
 import { proxyPairs, signedQuery, TEST_PROXY_SECRET } from '../lib/app-proxy.test-helpers';
+import { numberPaths } from '../../packages/health-core/src/number-leak.test-helpers';
 
 process.env.SHOPIFY_API_SECRET = TEST_PROXY_SECRET;
 
@@ -220,7 +221,7 @@ describe('US-15: no console line of a chat turn holds health inputs or history',
     expect(JSON.stringify(mocks.buildConversationMessages.mock.calls)).toContain('HIST_SENTINEL');
     const logged = JSON.stringify([consoleLog, consoleError, ...others].map((spy) => spy.mock.calls));
     expect(logged).toContain('chat_timing');
-    expect(logged).not.toContain('87.654');
+    expect(numberPaths(logged, guestInputs.weightKg), 'the guest weight reached a console line').toEqual([]);
     expect(logged).not.toContain('HIST_SENTINEL');
     expect(logged).not.toContain('Synthetic answer');
   });
