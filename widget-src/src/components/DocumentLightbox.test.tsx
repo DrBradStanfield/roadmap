@@ -7,7 +7,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { DocumentLightbox, deleteTransition, originalTransition, type DeleteStep, type OriginalView } from './DocumentLightbox';
+import { DocumentLightbox } from './DocumentLightbox';
+import { deleteTransition, originalTransition, type DeleteStep, type OriginalView } from '@roadmap/health-core/document-original';
 import { deleteDocument, readDocumentFile } from '../lib/roadmap-data';
 import type { DocumentView } from '@roadmap/health-core/document-save';
 
