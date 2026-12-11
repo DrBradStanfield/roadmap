@@ -331,6 +331,12 @@ describe('US-15 AC15: a refusal skips the comment and keeps the claim', () => {
     expect(completionOutcome({ content: 'An answer. ', usage, isFallback: false }, 1))
       .toMatchObject({ posted: true, replyText: 'An answer.' });
   });
+
+  it('US-15 AC104: SKIP_NO_REPLY with text after it is a skip, never posted', () => {
+    const skip = completionOutcome({ content: 'SKIP_NO_REPLY\n\nThis comment needs no reply.', usage, isFallback: false }, 1);
+    expect(skip).toMatchObject({ posted: false, skipReason: 'main-LLM returned SKIP_NO_REPLY' });
+    expect(skip.replyText).toBeUndefined();
+  });
 });
 
 describe('US-15 AC27: stored text cuts keep surrogate pairs whole (Sentry 6Y)', () => {

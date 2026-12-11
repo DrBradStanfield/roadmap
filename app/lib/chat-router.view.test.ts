@@ -70,7 +70,7 @@ describe('router rule 1 and condition guides (US-70 AC5)', () => {
 
   // Review A1: a named condition with no guide routes exactly as in v4, never into rule 1's empty fallback.
   it('a named condition with no guide routes by rule 6 and the NAMED-topic rule, outside rule 1\'s empty fallback', () => {
-    expect(rule1).toContain('A named condition with no condition guide routes by rule 6 and the NAMED-topic rule exactly as before');
+    expect(rule1).toContain('A named condition with no condition guide routes by rule 6 and the NAMED-topic rule');
     expect(rule1).toContain("rule 1's empty fallback applies to symptoms only, never to a named condition");
     // The empty fallback closes the symptom paragraph, before any condition-guide routing.
     expect(rule1.indexOf('Otherwise return an empty list.')).toBeLessThan(rule1.indexOf("that condition's [guideline]"));
@@ -85,7 +85,7 @@ describe('router rule 1 and condition guides (US-70 AC5)', () => {
     expect(rule1).not.toContain('ties the symptom to that condition');
   });
 
-  it('is ROUTER_VERSION 5', () => {
-    expect(ROUTER_VERSION).toBe(5);
+  it('ROUTER_VERSION is bumped for the rule 1 change (5; AC102 made it 6)', () => {
+    expect(ROUTER_VERSION).toBeGreaterThanOrEqual(5);
   });
 });

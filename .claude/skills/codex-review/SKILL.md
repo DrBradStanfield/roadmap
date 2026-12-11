@@ -1,14 +1,17 @@
 ---
 name: codex-review
-description: Cross-model adversarial review of a change, run as a plain command against docs/review-format.md. Neon (gemini-4-neon-medium, via agy) runs beside every fresh Opus adversary; Codex gpt-6.2-astra is the further review, only when needed (a disputed blocking finding, a re-check that still refutes the fix, or a design note or high-risk change that needs a third reader). REQUIRED before committing clinical, merge/FHIR, security or agent-contract changes whatever their size; skip ONLY outside those classes (doc/blog sweeps, one-liners). Runs only on Brad's Mac on his subscriptions, never an API key. Loops, cloud sessions and CI never run, request or wait on it. Also whenever asked for a "cross-model review", Neon or Astra. Advisory only.
+description: Cross-model adversarial review of a change, run as a plain command against docs/review-format.md. Neon (gemini-4-neon-medium, via agy) runs beside the fresh Opus adversary on clinical, record save/merge/FHIR, security, privacy and agent-contract changes and at checkpoints (tooling gets the adversary alone, US-40 AC23; hooks, guards and merge or ship tooling count as agent contract, docs/git-workflow.md § Reviews); Codex gpt-6.2-astra is the further review, only when needed (a disputed blocking finding, a re-check that still refutes the fix, or a design note or high-risk change that needs a third reader). REQUIRED before committing clinical, merge/FHIR, security or agent-contract changes whatever their size; skip ONLY outside those classes (doc/blog sweeps, one-liners). Runs only on Brad's Mac on his subscriptions, never an API key. Loops, cloud sessions and CI never run, request or wait on it. Also whenever asked for a "cross-model review", Neon or Astra. Advisory only.
 ---
 
 # Cross-model review
 
-**When.** Neon runs beside every adversarial Claude check (the fresh
-`adversary`, `/code-review`, the skeptic pass). Always before committing a
-change to clinical logic, merge or FHIR semantics, a security surface, or an
-agent-facing contract, whatever its size. Skip it only outside those classes:
+**When.** Neon runs beside the fresh `adversary` on clinical, record
+save/merge/FHIR, security, privacy and agent-contract changes, and at
+checkpoints; tooling gets the `adversary` alone (US-40 AC23), but hooks,
+guards and merge or ship tooling count as agent contract (docs/git-workflow.md
+§ Reviews). Always before
+committing a change to clinical logic, merge or FHIR semantics, a security
+surface, or an agent-facing contract, whatever its size. Skip it only outside those classes:
 doc and blog sweeps, one-line fixes. Neon and Astra run only on Brad's Mac,
 on his subscriptions, never an API key. Loops, cloud sessions and CI never
 run, request or wait on either; their fresh adversary is the whole review
@@ -23,7 +26,7 @@ and privacy, security, agent contract) that you judge needs a third reader.
 them exactly, with no extra flags:
 
 ```bash
-# Neon: beside every adversary
+# Neon: beside the adversary, on the classes above
 agy -p "<prompt>" --project claude_business --model gemini-4-neon-medium
 # Astra: the further review, only when needed
 /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex exec -m gpt-6.2-astra -c model_reasoning_effort="medium" "<prompt>"
@@ -64,7 +67,7 @@ as its `adversary`, never one after the other.
    scoped to the fix diff (`docs/review-format.md` round cap). A disputed
    blocking finding stays blocking until withdrawn, fixed, decided by Brad, or
    ruled "noted, not realistic" (never for clinical, FHIR/merge or auth).
-   Unresolved after the re-check goes to Brad, both positions.
+   Unresolved after the re-check goes to `helper`, then Brad, both positions.
 4. Report the model and the subject with the verdict.
 
 Contract both models share: [docs/review-format.md](../../../docs/review-format.md).
