@@ -1310,7 +1310,8 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   follow-up after an abnormal result as its plan card does ("Follow-up to organize:
   repeat colonoscopy", "Follow-up check-in: colposcopy"; US-17 AC15 and US-25 AC27, approved by Brad 2026-11-05), from
   `followupKinds` on the phone's own record; the lock screen stays generic (Brad
-  2026-11-05) and the pushed web schedule keeps the plain label.
+  2026-11-05) and the pushed web schedule keeps the plain label. Since version 0.5 (build 18, US-77 AC17) the record
+  build keeps no follow-up or raised-PSA reminder, so the app names none.
 - **Follow-ups fire the first morning they are seen** (US-17 AC15, Brad 2026-11-05). A
   follow-up's due day is already past, so counting from it would wait up to 90 days. The
   app keeps the day each follow-up was first seen in `reminders-first-seen`, beside the
@@ -1320,6 +1321,8 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   day if later, and every 90 days from it. Cleared whenever reminders are off, refused or
   erased, even if the engine failed; an item no longer a follow-up drops its entry; a lost
   entry fires once more, never in a loop; a kept day in the future heals. Never sent anywhere.
+  Since version 0.5 (build 18, US-77 AC17) the record build has no follow-up reminder: the engine answers
+  `firstSeen: {}` when the app sends its days, so every kept entry clears; the door keeps its shape.
 - **Rebuilt from scratch** on launch, on return to the foreground and on every record
   change: remove our pending ones (ids start `reminder.`), add the soonest 64. One
   notification a day, however many things fall due on it (the words are generic, so two
@@ -2377,6 +2380,13 @@ app" (Brad 2026-11-23). Pinned by
   build that writes the array; an older reader refuses a version-4 file rather than drop its rows.
 - **Demo:** the sample record and its launch flags (`--demo-record`, `--demo-sample`, `--demo-live-health`) are DEBUG
   and simulator only (`DemoRecord.swift`).
+- **Version 0.5 (build 18, 2026-12-12; US-77 AC7, AC8, AC15 to AC17):** the rows show a person's own values and the
+  range their lab printed. A core row carries no target or cut-off line (`row-target.ts` and `reference-hints.ts`
+  are excluded from the engine; Weight keeps its BMI as a plain number). The record plan shows no card raised by a
+  value or a symptom answer (the crisis, follow-up, raised-PSA and bleeding cards stay on the web), so no card is
+  urgent and My health has no "Needs attention" banner. A result that opens a follow-up withholds the routine due
+  card. Reminders keep the routine ones only (D7). The retinoid card names no prescription medicine. The bridge id
+  did not change: `target` stays a nullable row field, and `firstSeen` an optional answer field.
 
 ### D19 · The bridge contract also generates Kotlin (orchestrator, 2026-12-11, US-25 AC54)
 

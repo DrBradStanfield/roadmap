@@ -1,11 +1,8 @@
-// The blood pressure crisis card (Brad 2026-12-10, "restore all"): its trigger, words and evidence in one light file,
-// read by the full plan (suggestions-metabolic.ts, evidence-flags.ts, bp-tier.ts) and by the record plan
-// (record-plan.ts, US-77), so the two cannot part. A kept safety exception in the record: the one card a blood
-// pressure reading raises there.
+// The blood pressure crisis card: its trigger, words and evidence in one light file, read by the full plan
+// (suggestions-metabolic.ts, evidence-flags.ts, bp-tier.ts). The record plan shows none (US-77 AC15).
 import type { SuggestionEvidence } from './evidence';
 import { GUIDELINES_BP, REFS_BP_LIFESTYLE, REFS_BP_TRIALS } from './evidence-general';
-import { limitOf, limitSIText } from './lab-limits';
-import type { HealthInputs, Suggestion } from './types';
+import type { Suggestion } from './types';
 import { BP_THRESHOLDS } from './units';
 
 export const BP_CRISIS_ID = 'bp-crisis';
@@ -13,12 +10,6 @@ export const BP_CRISIS_TITLE = 'Blood pressure in the crisis range';
 
 /** The crisis line, the higher half deciding: a systolic of 180 or more, or a diastolic of 120 or more. */
 export const isBpCrisis = (sys: number, dia: number): boolean => sys >= BP_THRESHOLDS.crisisSys || dia >= BP_THRESHOLDS.crisisDia;
-
-/** A reading as the card prints it: a limit as printed (US-12 AC20), else the whole number. */
-export const bpBare = (inputs: Pick<Partial<HealthInputs>, 'limits'>, field: 'systolicBp' | 'diastolicBp', value: number): string => {
-  const limit = limitOf(inputs, field);
-  return limit ? limitSIText(field, limit) : String(Math.round(value));
-};
 
 /** The card, for a pair in the crisis range. `bare` prints each half. */
 export const bpCrisisCard = (sys: number, dia: number, bare: (field: 'systolicBp' | 'diastolicBp', value: number) => string): Suggestion => ({

@@ -16,9 +16,9 @@ export const IPHONE_INPUTS = {
     'library/care.ts', 'library/everyday.ts', 'library/heart.ts', 'library/index.ts',
     'library/metabolic.ts',
   ],
-  /** Reminders, a kept exception (Brad 2026-12-10, "restore all"): main's schedule, both kinds, routine and
-   *  follow-up, read by ios/engine/reminders.ts as on main's iPhone; record-reminders.ts holds the record's gate. */
-  reminders: ['record-reminders.ts', 'reminder-schedule.ts'],
+  /** Reminders: main's schedule less the follow-up and raised-PSA items (US-77 AC17), read by ios/engine/reminders.ts;
+   *  record-reminders.ts holds the record's gate. psa-schedule.ts is the routine PSA date's. */
+  reminders: ['psa-schedule.ts', 'record-reminders.ts', 'reminder-schedule.ts'],
   /** Chat with record access: the payload builder the chat door sends (not chat-context.ts, the server half), the saved conversations, and the chat's proposed edits with their escalation answer lists. */
   chat: [
     'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',
@@ -44,10 +44,6 @@ export const IPHONE_INPUTS = {
     'upload-rules.ts', 'upload-save.ts', 'upload-schema.ts', 'upload-screening.ts',
     'upload-text.ts', 'upload-usage.ts', 'upload-view.ts',
   ],
-  /** The rows' reference ranges and targets (Brad 2026-12-10: "we still need the reference ranges"): the line each
-   *  core row prints under its name, as the web's rows print it, the same whatever the value. Text only: the grade of
-   *  a value (row-grade.ts) stays excluded. */
-  rowTargets: ['reference-hints.ts', 'row-target.ts'],
   /** My health's rows, edits and forms: the record writes, the plain medicine form, profile and value edits, Apple Health and Health Records, units and typed numbers, the plain tiles, the plan layout, the US product overlay, reminder words. */
   myHealth: [
     'alcohol-question-words.ts', 'bp-advance.ts', 'cell-input.ts', 'cell-unit.ts', 'device-export.ts',
@@ -64,15 +60,15 @@ export const IPHONE_INPUTS = {
 /** Every health-core file the iPhone bundle may read. */
 export const ALLOWED_INPUTS = [...RECORD_PLAN_INPUTS, ...Object.values(IPHONE_INPUTS).flat()].sort();
 
-/** The record plan's excluded parts the iPhone reads through its other doors: rowTargets, reminders, uploads. */
-export const PLAN_EXCLUDED_THE_IPHONE_ALLOWS = ['row-target.ts', 'reminder-schedule.ts', 'lab-extraction.ts', 'lab-extraction-contract.ts'];
+/** The record plan's excluded parts the iPhone reads through its other doors: reminders, uploads. */
+export const PLAN_EXCLUDED_THE_IPHONE_ALLOWS = ['psa-schedule.ts', 'reminder-schedule.ts', 'lab-extraction.ts', 'lab-extraction-contract.ts'];
 
 /** The full plan's parts, a second line behind ALLOWED_INPUTS: the record plan's, less what the iPhone allows, plus
- *  three the record plan never reaches. screening-rules.ts and colonoscopy-schedule.ts are not here: types.ts and
+ *  four the record plan never reaches (reference-hints.ts: the core rows' cut-offs, US-77 AC7). screening-rules.ts and colonoscopy-schedule.ts are not here: types.ts and
  *  screening-inputs.ts import them, as data the engine never runs for a card. */
 export const EXCLUDED_INPUTS = [
   ...RECORD_PLAN_EXCLUDED.filter((path) => !PLAN_EXCLUDED_THE_IPHONE_ALLOWS.includes(path)),
-  'plan-forms.ts', 'egfr-links.ts', 'medication-hints.ts',
+  'plan-forms.ts', 'egfr-links.ts', 'medication-hints.ts', 'reference-hints.ts',
 ];
 
 /** Text only an excluded part writes: the record plan's shared text (card ids, grade and eGFR stage words), plus

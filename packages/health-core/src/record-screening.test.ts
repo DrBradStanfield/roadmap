@@ -187,11 +187,10 @@ describe('US-77: due or up to date, by the authority\'s interval from the record
   });
 });
 
-/** The result cards the record keeps (Brad 2026-12-10, "restore all, including the PSA"): the full plan's follow-up
- *  cards and raised-PSA cards (screening-followups.ts). No other screening card is driven by a result value. */
-const KEPT_RESULT_CARD = /^screening-(colorectal|breast|cervical|lung|dexa)-followup$|^screening-prostate-(repeat|elevated)$/;
+/** The full plan's result cards, which the record never shows (US-77 AC16): its follow-up and raised-PSA cards. */
+const RESULT_CARD = /^screening-(colorectal|breast|cervical|lung|dexa)-followup$|^screening-prostate-(repeat|elevated)$/;
 
-describe('US-77: no card id or text is driven by a result value, but the kept result cards', () => {
+describe('US-77 AC9, AC16: no card id or text is driven by a result value', () => {
   /** Every result a row offers, each follow-up status, and a raised PSA and an abnormal bleeding answer. */
   const RESULT_CASES: Array<[string, ScreeningInputs, number, string]> = [
     ...(['colorectal', 'breast', 'cervical', 'lung'] as const).flatMap((id) => {
@@ -207,24 +206,25 @@ describe('US-77: no card id or text is driven by a result value, but the kept re
     ['bleeding to report', { endometrialAbnormalBleeding: 'yes_need_to_report' }, 55, 'female'],
   ];
 
-  it.each(RESULT_CASES)('%s: every card but a kept result card is one the answers without a result give, word for word', (_name, s, age, sex) => {
+  it.each(RESULT_CASES)('%s: every card is one the answers without a result give, word for word', (_name, s, age, sex) => {
     const strip = (x: ScreeningInputs) => Object.fromEntries(Object.entries(x).filter(([k]) => !/Result$|Followup|Psa|Bleeding/.test(k))) as ScreeningInputs;
     const without = cards(age, sex, strip(s));
-    for (const c of cards(age, sex, s).filter((c) => !KEPT_RESULT_CARD.test(c.id))) expect(without, c.id).toContainEqual(c);
+    for (const c of cards(age, sex, s)) expect(without, c.id).toContainEqual(c);
   });
 
-  it('every organise, follow-up or raised-PSA card is a kept result card; the bleeding card is not raised here', () => {
+  it('no organise, follow-up, raised-PSA or bleeding card shows', () => {
     const all = RESULT_CASES.flatMap(([, s, age, sex]) => cards(age, sex, s));
-    expect(all.filter((c) => KEPT_RESULT_CARD.test(c.id)).length).toBeGreaterThan(10);
-    expect(all.filter((c) => !KEPT_RESULT_CARD.test(c.id) && !/^screening-(colorectal|breast|cervical|lung|prostate|endometrial|dexa)(-overdue|-upcoming)?$/.test(c.id))).toEqual([]);
-    expect(all.filter((c) => !KEPT_RESULT_CARD.test(c.id) && /Organi[sz]e|follow-up|Following your|Elevated|Repeat PSA|bleeding/i.test(`${c.title} ${c.description}`))).toEqual([]);
+    expect(all.length).toBeGreaterThan(10);
+    expect(all.filter((c) => RESULT_CARD.test(c.id))).toEqual([]);
+    expect(all.filter((c) => !/^screening-(colorectal|breast|cervical|lung|prostate|endometrial|dexa)(-overdue|-upcoming)?$/.test(c.id))).toEqual([]);
+    expect(all.filter((c) => /Organi[sz]e|follow-up|Following your|Elevated|Repeat PSA|bleeding/i.test(`${c.title} ${c.description}`))).toEqual([]);
   });
 
-  it('a result that opens a follow-up shows the full plan\'s follow-up card in place of the routine date', () => {
+  it('a result that opens a follow-up withholds the routine date, whatever the follow-up\'s status; a normal one keeps it', () => {
     const s: ScreeningInputs = { colorectalMethod: 'fit_annual', colorectalLastDate: '2026-06' };
     expect(ids(50, 'male', s)).toEqual(['screening-colorectal-upcoming', 'screening-prostate']);
-    expect(ids(50, 'male', { ...s, colorectalResult: 'abnormal' })).toEqual(['screening-colorectal-followup', 'screening-prostate']);
-    expect(ids(50, 'male', { ...s, colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed', colorectalFollowupDate: '2026-08' })).toEqual(['screening-colorectal-followup', 'screening-prostate']);
+    expect(ids(50, 'male', { ...s, colorectalResult: 'abnormal' })).toEqual(['screening-prostate']);
+    expect(ids(50, 'male', { ...s, colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed', colorectalFollowupDate: '2026-08' })).toEqual(['screening-prostate']);
     expect(ids(50, 'male', { ...s, colorectalResult: 'normal' })).toEqual(['screening-colorectal-upcoming', 'screening-prostate']);
   });
 });

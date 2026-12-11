@@ -10,7 +10,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BLOOD_RESULT_EVIDENCE, BP_RESULT_EVIDENCE } from '../../packages/health-core/src/evidence-flags';
 import { addCreatinine, addLabEgfr, baseRecord, recordGrid } from '../../packages/health-core/src/record-plan.fixtures';
-import { screenJson } from './entry';
+import { createEmptyFile, createLabValue, createMeasurement } from '../../packages/health-core/src/roadmap-file';
+import { historyJson, screenJson } from './entry';
 import { RECORD_TILE_ABOUT } from './record-tiles';
 import { STAT_TILE_ABOUT } from '../../packages/health-core/src/stat-tile-about';
 
@@ -21,7 +22,7 @@ const STATUS_WORDS = /prediabet|diabetes range|optimal|borderline|elevated|norma
 const swift = readFileSync(join(__dirname, '../HealthRoadmap/App/DemoSample.swift'), 'utf8');
 const demo = swift.slice(swift.indexOf('#"""\n') + 5, swift.indexOf('\n"""#'));
 
-type Row = { metric: string; series?: string | null; target?: string | null; status?: string; note?: string };
+type Row = { metric: string; latest?: unknown; series?: string | null; target?: string | null; status?: string; note?: string };
 type Field = { kind: string; hint?: string };
 type Screen = {
   myData: { vitals: Row[]; bloodTests: Row[]; labTests?: Row[]; psa: Row; screenings: Array<{ groups: Array<{ fields: Field[] }> }> };
@@ -33,48 +34,40 @@ type Screen = {
  *  more, as the protein card's kidney step lowers its grams. Nothing else may be chosen by a value. */
 const KEPT_SAFETY_WITHHOLDS = ['high-potassium'] as const;
 
-/** Cards a person's own answer raises, never a result (Brad's standing ruling, US-77 AC9): the full plan's
- *  abnormal-uterine-bleeding card, shown only when the endometrial answer says there is bleeding to report. */
-const KEPT_ANSWER_CARDS = ['screening-endometrial-bleeding'] as const;
-
-/** Cards a result raises in the record, named here on purpose (Brad 2026-12-10, "restore all, including the PSA"),
- *  each the full plan's own card, trigger, words and evidence (health-core record-plan-restored.test.ts):
- *  - bp-crisis: a reading of 180/120 or more needs action today;
- *  - screening-<id>-followup: a result that opens a follow-up keeps it in view until it is done;
- *  - screening-prostate-repeat and screening-prostate-elevated: a PSA of 4.0 or more is repeated every 3 months.
- *  No other flag card may show. */
-const KEPT_RESULT_CARDS = [
+/** Cards the record never shows (US-77 AC15, AC16): the full plan's crisis, follow-up, raised-PSA and
+ *  abnormal-uterine-bleeding cards, each raised by a value or a symptom answer. The full plan keeps them. */
+const RAISED_CARDS = [
   'bp-crisis', 'screening-colorectal-followup', 'screening-breast-followup', 'screening-cervical-followup', 'screening-lung-followup',
-  'screening-dexa-followup', 'screening-prostate-repeat', 'screening-prostate-elevated',
+  'screening-dexa-followup', 'screening-prostate-repeat', 'screening-prostate-elevated', 'screening-endometrial-bleeding',
 ] as const;
-const kept = new Set<string>(KEPT_RESULT_CARDS);
 
-/** The only lines a core row may print under its name (Brad 2026-12-10: "we still need the reference ranges, because
- *  otherwise people don't know what they're targeting"): health-core rowTarget's, as the web's rows print them, with or
- *  without the unit. Each is the same for every reading; sex, height and age set some (creatinine, HDL, waist, weight,
- *  blood pressure), never the value. A grade word ("High", "Above optimal") matches none. */
-const ROW_TARGET_LINES: Record<string, RegExp> = {
-  weight: /^Target \d+(\.\d)?( kg| lbs)?$/,
-  waist: /^Target <\d+(\.\d)?( cm| in)?$/,
-  blood_pressure: /^Target <1[23]0\/80( mmHg)?$/,
-  hba1c: /^Normal <(39|5\.7)( mmol\/mol|%)?$/,
-  creatinine: /^Normal (60–110|45–90|60–110\/45–90|0\.7–1\.2|0\.5–1\.0|0\.7–1\.2\/0\.5–1\.0)( µmol\/L| mg\/dL)?$/,
-  apob: /^Optimal <(0\.50|50)( g\/L| mg\/dL)?$/,
-  ldl: /^Optimal <(1\.4|55)( mmol\/L| mg\/dL)?$/,
-  total_cholesterol: /^Optimal <(3\.5|135)( mmol\/L| mg\/dL)?$/,
-  hdl: /^Optimal (>1\.0|>1\.3|>1\.0\/>1\.3|>40|>50|>40\/>50)( mmol\/L| mg\/dL)?$/,
-  triglycerides: /^Normal <(1\.7|150)( mmol\/L| mg\/dL)?$/,
-  lpa: /^Normal <\d+(\.\d+)?( nmol\/L| mg\/dL| mg\/L)?$/,
-};
+/** Words of an app-authored cut-off: no core row, and nowhere in My health's answer, prints one (US-77 AC7). */
+const CUT_OFF_WORDS = ['Optimal', 'Target <', 'Normal <'];
+
+/** The core rows: every vital and blood test, PSA included. */
+const coreRows = (data: Screen['myData']) => [...data.vitals, ...data.bloodTests, data.psa];
+
+/** A record with every core value, a lab eGFR and a catalogue test whose report printed a range. */
+function filled(profile: Partial<ReturnType<typeof baseRecord>['profile']>) {
+  const file = addLabEgfr(baseRecord(profile), 70);
+  const at = (id: string, metricType: string, value: number) => createMeasurement({ id, metricType, value, recordedAt: '2026-08-01', createdAt: '2026-08-01T08:00:00Z' });
+  file.measurements = [...file.measurements, at('waist', 'waist', 94), at('a1c', 'hba1c', 40), at('apob', 'apob', 0.9), at('ldl', 'ldl', 2.6),
+    at('tc', 'total_cholesterol', 5), at('hdl', 'hdl', 1.2), at('tg', 'triglycerides', 1.5), at('lpa', 'lpa', 60), at('cr', 'creatinine', 85), at('psa', 'psa', 1.1)];
+  file.labValues = [...file.labValues, createLabValue({ id: 'ferritin', metricName: 'ferritin', value: 120, unit: 'µg/L', recordedAt: '2026-08-01', createdAt: '2026-08-01T08:00:00Z', referenceLow: 30, referenceHigh: 400 })];
+  return file;
+}
+
+/** Both sexes, under and over 65, metric and US units. */
+const PEOPLE = (['male', 'female'] as const).flatMap((sex) => [1980, 1955].flatMap((birthYear) => (['si', 'conventional'] as const).map((unitSystem) => ({ sex, birthYear, unitSystem }))));
 
 /** Every key a record row, its latest value, a tile and a tile's status may carry: a new key fails here, so a grade,
- *  tone or word cannot come back unseen (US-77 AC7). `target` is a core row's ROW_TARGET_LINES line or a lab test's printed range. */
+ *  tone or word cannot come back unseen (US-77 AC7). `target` is null on a core row and a lab test's printed range. */
 const ROW_KEYS = ['label', 'latest', 'metric', 'previous', 'series', 'switchable', 'target', 'trend', 'unit'];
 const LATEST_KEYS = ['day', 'id', 'value'];
 const TILE_KEYS = ['about', 'key', 'label', 'status', 'unit', 'value'];
 const TILE_STATUS_KEYS = ['label'];
 
-/** US units, a height and no weight saved: weight's line stands alone with its unit, "Target 163 lbs" (review R1). */
+/** US units, a height and no weight saved: weight's row has no line (US-77 AC7). */
 const usNoWeight = baseRecord({ unitSystem: 'conventional' });
 usNoWeight.measurements = usNoWeight.measurements.filter((m) => m.metricType !== 'weight');
 const records: Array<[string, string]> = [['demo sample', demo], ['US units, no weight', JSON.stringify(usNoWeight)], ...recordGrid().map(([name, file]): [string, string] => [name, JSON.stringify(file)])];
@@ -83,8 +76,8 @@ describe('US-77: no result-driven label reaches the record screen', () => {
   it.each(records)('%s', (_name, json) => {
     const screen: Screen = JSON.parse(screenJson(json, NOW, 'demo', '{}'));
     const ids = (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
-    expect(ids.filter((id) => FLAG_IDS.has(id) && !kept.has(id))).toEqual([]);
-    expect(ids.filter((id) => /followup|prostate-(repeat|elevated)/.test(id) && !kept.has(id))).toEqual([]);
+    expect(ids.filter((id) => FLAG_IDS.has(id))).toEqual([]);
+    expect(ids.filter((id) => /followup|prostate-(repeat|elevated)|bleeding/.test(id))).toEqual([]);
     for (const tile of screen.plan.tiles ?? []) {
       expect(tile.status?.tone ?? null, tile.key).toBeNull();
       expect(STATUS_WORDS.test(tile.status?.label ?? ''), `${tile.key}: ${tile.status?.label}`).toBe(false);
@@ -94,12 +87,8 @@ describe('US-77: no result-driven label reaches the record screen', () => {
       expect(row.status ?? null, row.metric).toBeNull();
       expect(row.note ?? null, row.metric).toBeNull();
     }
-    // A core row's line is only its reference range or target (ROW_TARGET_LINES); PSA has none.
-    for (const row of core) {
-      if (row.target == null) continue;
-      expect(ROW_TARGET_LINES[row.metric], `${row.metric}: ${row.target}`).toBeDefined();
-      expect(row.target, row.metric).toMatch(ROW_TARGET_LINES[row.metric]);
-    }
+    // A core row prints no app-authored line (US-77 AC7).
+    for (const row of core) expect(row.target ?? null, row.metric).toBeNull();
     // A recorded value in the screening questions (PSA) has no reference line beside it either.
     const measured = screen.myData.screenings.flatMap((s) => s.groups.flatMap((g) => g.fields)).filter((f) => f.kind === 'measurement');
     expect(measured.map((f) => f.hint ?? null).filter(Boolean)).toEqual([]);
@@ -172,19 +161,6 @@ describe('US-77: no result-driven label reaches the record screen', () => {
     }
   });
 
-  it('kept answer card: the bleeding card shows only where the person\'s answer says there is bleeding to report', () => {
-    for (const [name, json] of records) {
-      const file = JSON.parse(json);
-      const screen: Screen = JSON.parse(screenJson(json, NOW, 'demo', '{}'));
-      const ids = (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
-      if (file.screenings?.endometrialAbnormalBleeding !== 'yes_need_to_report') expect(ids, name).not.toContain(KEPT_ANSWER_CARDS[0]);
-    }
-    const woman = { ...baseRecord({ sex: 'female', birthYear: 1975 }) };
-    woman.screenings = { ...woman.screenings, endometrialAbnormalBleeding: 'yes_need_to_report' };
-    const screen: Screen = JSON.parse(screenJson(JSON.stringify(woman), NOW, 'demo', '{}'));
-    expect((screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)))).toContain(KEPT_ANSWER_CARDS[0]);
-  });
-
   it.each(records)('%s: every row\'s line is the same with every value raised: none is chosen by a value', (_name, json) => {
     const lines = (text: string) => {
       const { myData }: Screen = JSON.parse(screenJson(text, NOW, 'demo', '{}'));
@@ -196,28 +172,43 @@ describe('US-77: no result-driven label reaches the record screen', () => {
     expect(lines(JSON.stringify(raised))).toEqual(lines(json));
   });
 
-  it('the core rows carry their lines across the grid, so the line checks are not vacuous', () => {
-    const shown = new Set<string>();
-    for (const [, json] of records) {
-      const { myData }: Screen = JSON.parse(screenJson(json, NOW, 'demo', '{}'));
-      for (const row of [...myData.vitals, ...myData.bloodTests]) if (row.target) shown.add(row.metric);
-    }
-    expect([...shown].sort()).toEqual(Object.keys(ROW_TARGET_LINES).sort());
-  });
-
   it('the grid is not empty, so the checks above are not vacuous', () => {
     expect(records.length).toBeGreaterThan(5);
   });
 
-  it('kept result cards: the crisis card at 180/120 or more, never below; every kept id is the full plan\'s', () => {
-    const at = (sys: number, dia: number) => {
-      const file = baseRecord();
-      file.measurements = file.measurements.map((m) => (m.metricType === 'systolic_bp' ? { ...m, value: sys } : m.metricType === 'diastolic_bp' ? { ...m, value: dia } : m));
+  it.each([['empty', null], ...PEOPLE.map((p) => [`filled, ${p.sex} born ${p.birthYear}, ${p.unitSystem}`, p] as const)] as const)(
+    'US-77 AC7: %s record: no core row has a line, and no cut-off word anywhere in My health', (_name, person) => {
+      const file = person ? filled(person) : createEmptyFile({ deviceId: 'demo', now: NOW });
       const screen: Screen = JSON.parse(screenJson(JSON.stringify(file), NOW, 'demo', '{}'));
-      return (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
-    };
-    expect(at(185, 100)).toContain(KEPT_RESULT_CARDS[0]);
-    expect(at(179, 119)).not.toContain(KEPT_RESULT_CARDS[0]);
-    expect(KEPT_RESULT_CARDS.filter((id) => id === 'bp-crisis' && !FLAG_IDS.has(id))).toEqual([]);
+      const core = coreRows(screen.myData);
+      if (person) expect(core.filter((row) => row.latest).length).toBe(core.length);
+      for (const row of core) expect(row.target, row.metric).toBeNull();
+      const text = JSON.stringify(screen.myData);
+      for (const word of CUT_OFF_WORDS) expect(text, word).not.toContain(word);
+      // The catalogue test keeps the range its report printed, as shown today.
+      if (person) expect(screen.myData.labTests?.find((row) => row.metric.includes('ferritin'))?.target).toMatch(/30.*400/);
+    });
+
+  it('US-77 AC7: the waist-to-height row prints no cut-off either', () => {
+    const history = JSON.parse(historyJson(JSON.stringify(filled(PEOPLE[0])), 'waist', NOW, 'demo', '{}', 'whtr'));
+    expect(history.rows.length).toBeGreaterThan(0);
+    expect(history.target ?? null).toBeNull();
+    for (const word of CUT_OFF_WORDS) expect(JSON.stringify(history), word).not.toContain(word);
+  });
+
+  it('US-77 AC15, AC16: a pressure of 186/122, a PSA of 6.0 and a bleeding answer raise no card on the record', () => {
+    const woman = filled({ sex: 'female', birthYear: 1966, unitSystem: 'si' });
+    woman.measurements = woman.measurements.map((m) => (m.metricType === 'systolic_bp' ? { ...m, value: 186 } : m.metricType === 'diastolic_bp' ? { ...m, value: 122 } : m));
+    woman.screenings = { ...woman.screenings, endometrialAbnormalBleeding: 'yes_need_to_report' };
+    const man = filled({ sex: 'male', birthYear: 1966, unitSystem: 'si' });
+    man.measurements = man.measurements.map((m) => (m.metricType === 'psa' ? { ...m, value: 6 } : m.metricType === 'systolic_bp' ? { ...m, value: 186 } : m.metricType === 'diastolic_bp' ? { ...m, value: 122 } : m));
+    man.screenings = { ...man.screenings, prostateDiscussion: 'will_screen', prostateLastDate: '2026-08' };
+    for (const file of [woman, man]) {
+      const screen: Screen = JSON.parse(screenJson(JSON.stringify(file), NOW, 'demo', '{}'));
+      const cards = (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions)) as Array<{ id: string; priority?: string }>;
+      expect(cards.length).toBeGreaterThan(5);
+      expect(cards.filter((c) => (RAISED_CARDS as readonly string[]).includes(c.id))).toEqual([]);
+      expect(cards.filter((c) => c.priority === 'urgent')).toEqual([]);
+    }
   });
 });

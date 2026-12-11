@@ -4,6 +4,7 @@ process.env.TZ = 'Pacific/Auckland';
 
 import { RECORD_SHORTER_REASONS, recordLipidDietCard, recordLowSaltCard } from './suggestions-lifestyle-always';
 import { SCOPE_AND_LIFESTYLE_EVIDENCE } from './evidence-general';
+import { RECORD_RETINOID_TEXT, RETINOID_TEXT } from './card-wording-general';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GOLDEN_NOW } from './blood-table.fixtures';
@@ -83,7 +84,9 @@ function fullCounterpart(plan: Plan): RecordPlan {
     suggestions: withRecordAlcohol(plan.results.suggestions.filter((s: Suggestion) => KEPT(s.id)), plan.inputs.alcohol)
       .flatMap((s) => recordSwap(s, plan.unitSystem))
       // The record's blood pressure prompt has no goal sentence (Brad 2026-12-10).
-      .map((s) => (s.id === 'measure-bp' ? { ...s, description: s.description.replace(' Dr Brad aims for below 120/80 (130/80 if you\'re frail).', ''), ...RECORD_SHORTER_REASONS['measure-bp'] } : s)),
+      .map((s) => (s.id === 'measure-bp' ? { ...s, description: s.description.replace(' Dr Brad aims for below 120/80 (130/80 if you\'re frail).', ''), ...RECORD_SHORTER_REASONS['measure-bp'] } : s))
+      // The record's retinoid card names no prescription medicine (US-77 AC8).
+      .map((s) => (s.id === 'skin-retinoid' ? { ...s, description: RECORD_RETINOID_TEXT } : s)),
     screeningViews: RECORD_SCREENING_VIEWS,
   };
 }
@@ -218,21 +221,25 @@ describe('US-77 AC3: every kept card and number equals the full plan\'s', () => 
     expect(has(fullPlan(file)?.results.suggestions.map((s) => s.id))).toBe(shown);
   });
 
-  // A kept exception, driven by the person's own answer, not a result (Brad's standing ruling): the full plan's
-  // abnormal-uterine-bleeding card, its id, words and evidence, under the full plan's own trigger.
-  it('the bleeding card shows as the full plan shows it, when the person says there is bleeding to report (US-77 AC9)', () => {
+  // US-77 AC15: the full plan's abnormal-uterine-bleeding card, raised by a symptom answer, stays on the web only.
+  it('the bleeding card shows on the full plan when the person says there is bleeding to report, never on the record (US-77 AC15)', () => {
     const woman = (answer: string) => ({ ...baseRecord({ sex: 'female', birthYear: 1975 }), screenings: { ...baseRecord().screenings, endometrialAbnormalBleeding: answer } }) as RoadmapFile;
     const pick = (ss: Suggestion[] | undefined) => ss?.find((x) => x.id === 'screening-endometrial-bleeding');
-    const record = pick(computeRecordPlan(woman('yes_need_to_report'), GOLDEN_NOW)?.suggestions);
-    expect(record).toEqual(pick(fullPlan(woman('yes_need_to_report'))!.results.suggestions));
-    expect(record).toMatchObject({ priority: 'urgent', title: 'Report abnormal uterine bleeding' });
-    expect(record?.reason).toBeTruthy();
-    for (const answer of ['no', 'yes_reported']) {
+    expect(pick(fullPlan(woman('yes_need_to_report'))!.results.suggestions)).toMatchObject({ priority: 'urgent', title: 'Report abnormal uterine bleeding' });
+    for (const answer of ['yes_need_to_report', 'no', 'yes_reported']) {
       expect(pick(computeRecordPlan(woman(answer), GOLDEN_NOW)?.suggestions), answer).toBeUndefined();
-      expect(pick(fullPlan(woman(answer))!.results.suggestions), answer).toBeUndefined();
     }
-    const man = { ...baseRecord(), screenings: { ...baseRecord().screenings, endometrialAbnormalBleeding: 'yes_need_to_report' } } as RoadmapFile;
-    expect(pick(computeRecordPlan(man, GOLDEN_NOW)?.suggestions)).toBeUndefined();
+  });
+
+  it('the record retinoid card names no prescription medicine: the full plan\'s words less "or Tretinoin" and its prescription sentence (US-77 AC8)', () => {
+    expect(RECORD_RETINOID_TEXT).toBe(RETINOID_TEXT.replace(' or Tretinoin', '').replace(' Tretinoin needs a prescription.', ''));
+    expect(RECORD_RETINOID_TEXT).not.toMatch(/tretinoin|prescription/i);
+    const record = computeRecordPlan(baseRecord(), GOLDEN_NOW)?.suggestions.find((s) => s.id === 'skin-retinoid');
+    expect(record?.description).toBe(RECORD_RETINOID_TEXT);
+    expect(fullPlan(baseRecord())?.results.suggestions.find((s) => s.id === 'skin-retinoid')?.description).toBe(RETINOID_TEXT);
+    // skin-advanced is the full plan's, word for word.
+    const advanced = (ss: Suggestion[] | undefined) => ss?.find((s) => s.id === 'skin-advanced');
+    expect(advanced(computeRecordPlan(baseRecord(), GOLDEN_NOW)?.suggestions)).toEqual(advanced(fullPlan(baseRecord())?.results.suggestions));
   });
 
   it('the record low-salt reason keeps only the sodium paragraph: the card shows no salt-substitute line (US-77 AC8)', () => {
