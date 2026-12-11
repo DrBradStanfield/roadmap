@@ -1,0 +1,276 @@
+{
+  "reference": "packages/health-core/src/pressure-correction.ts pressurePairSent: the numbers a blood pressure's boxes send (the iPhone's BloodPressureSheet.pair). `opened`: the saved pair a correction opened on, each half as printed and as stored; null for a new reading. `sent`: pressurePairSent's answer, null while Save waits. `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
+  "cases": [
+    {
+      "name": "new reading: both typed",
+      "systolic": "128",
+      "diastolic": "82",
+      "opened": null,
+      "sent": {
+        "systolic": 128,
+        "diastolic": 82
+      }
+    },
+    {
+      "name": "new reading: the diastolic still empty",
+      "systolic": "128",
+      "diastolic": "",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: the systolic still empty",
+      "systolic": "",
+      "diastolic": "82",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: both empty",
+      "systolic": "",
+      "diastolic": "",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: a leading zero reads as the number",
+      "systolic": "120",
+      "diastolic": "080",
+      "opened": null,
+      "sent": {
+        "systolic": 120,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "new reading: Arabic-Indic digits read as ASCII",
+      "systolic": "\u0661\u0662\u0660",
+      "diastolic": "\u0668\u0660",
+      "opened": null,
+      "sent": {
+        "systolic": 120,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "new reading: extended Arabic-Indic digits read as ASCII",
+      "systolic": "\u06f1\u06f2\u06f0",
+      "diastolic": "\u06f8\u06f0",
+      "opened": null,
+      "sent": {
+        "systolic": 120,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "new reading: a number out of range is still sent (the record judges it)",
+      "systolic": "400",
+      "diastolic": "0",
+      "opened": null,
+      "sent": {
+        "systolic": 400,
+        "diastolic": 0
+      }
+    },
+    {
+      "name": "correction: both left as shown, whole numbers",
+      "systolic": "128",
+      "diastolic": "82",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": 128,
+        "diastolicValue": 82
+      },
+      "sent": {
+        "systolic": 128,
+        "diastolic": 82
+      }
+    },
+    {
+      "name": "correction: a decimal systolic left as shown is sent as stored",
+      "systolic": "128",
+      "diastolic": "82",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": 128.4,
+        "diastolicValue": 82
+      },
+      "sent": {
+        "systolic": 128.4,
+        "diastolic": 82
+      }
+    },
+    {
+      "name": "correction: a decimal systolic left, the diastolic changed",
+      "systolic": "128",
+      "diastolic": "85",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": 128.4,
+        "diastolicValue": 82
+      },
+      "sent": {
+        "systolic": 128.4,
+        "diastolic": 85
+      }
+    },
+    {
+      "name": "correction: a number typed over a decimal systolic is sent as typed",
+      "systolic": "129",
+      "diastolic": "82",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": 128.4,
+        "diastolicValue": 82
+      },
+      "sent": {
+        "systolic": 129,
+        "diastolic": 82
+      }
+    },
+    {
+      "name": "correction: a decimal half printed rounded up, left as shown",
+      "systolic": "128",
+      "diastolic": "83",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "83",
+        "systolicValue": 127.6,
+        "diastolicValue": 82.6
+      },
+      "sent": {
+        "systolic": 127.6,
+        "diastolic": 82.6
+      }
+    },
+    {
+      "name": "correction: both decimal halves changed",
+      "systolic": "130",
+      "diastolic": "84",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "83",
+        "systolicValue": 127.6,
+        "diastolicValue": 82.6
+      },
+      "sent": {
+        "systolic": 130,
+        "diastolic": 84
+      }
+    },
+    {
+      "name": "correction: a half emptied sends nothing",
+      "systolic": "",
+      "diastolic": "82",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": 128.4,
+        "diastolicValue": 82
+      },
+      "sent": null
+    },
+    {
+      "name": "correction: no stored values (an older engine) sends the printed half",
+      "systolic": "128",
+      "diastolic": "85",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": null,
+        "diastolicValue": null
+      },
+      "sent": {
+        "systolic": 128,
+        "diastolic": 85
+      }
+    },
+    {
+      "name": "correction: a missing half typed in",
+      "systolic": "128",
+      "diastolic": "80",
+      "opened": {
+        "systolic": "128",
+        "diastolic": null,
+        "systolicValue": 128.4,
+        "diastolicValue": null
+      },
+      "sent": {
+        "systolic": 128.4,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "correction: a leading zero over a whole half",
+      "systolic": "128",
+      "diastolic": "080",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "80",
+        "systolicValue": 128,
+        "diastolicValue": 80
+      },
+      "sent": {
+        "systolic": 128,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "correction: Arabic-Indic digits over a whole half",
+      "systolic": "128",
+      "diastolic": "\u0668\u0660",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "80",
+        "systolicValue": 128,
+        "diastolicValue": 80
+      },
+      "sent": {
+        "systolic": 128,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "difference 1 (a leading zero over a decimal half): the web keeps it as stored, the iPhone sends the typed number",
+      "systolic": "128",
+      "diastolic": "080",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "80",
+        "systolicValue": 128,
+        "diastolicValue": 80.4
+      },
+      "sent": {
+        "systolic": 128,
+        "diastolic": 80.4
+      },
+      "phone": {
+        "systolic": 128,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "difference 2 (Arabic-Indic digits over a decimal half): the web keeps it as stored, the iPhone sends the typed number",
+      "systolic": "128",
+      "diastolic": "\u0668\u0660",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "80",
+        "systolicValue": 128,
+        "diastolicValue": 80.4
+      },
+      "sent": {
+        "systolic": 128,
+        "diastolic": 80.4
+      },
+      "phone": {
+        "systolic": 128,
+        "diastolic": 80
+      }
+    }
+  ]
+}
