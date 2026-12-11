@@ -7,7 +7,7 @@ import { flushSync } from 'react-dom';
 import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
 import { SUPPLEMENT_DOSE_MAX, SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
 import { SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, takenSupplementNames } from '@roadmap/health-core/input-form';
-import { canAddTypedSupplement, supplementDoseSave, typedSupplementName } from '@roadmap/health-core/supplement-sheet';
+import { canAddTypedSupplement, supplementDoseSave, supplementNameKey, typedSupplementName } from '@roadmap/health-core/supplement-sheet';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
@@ -66,9 +66,9 @@ useEffect(() => {
     opt => !activeSupplements.some(s => s.supplementKey === opt.key),
   );
   const filteredOptions = supplementSearch
-    ? allOptions.filter(opt => opt.name.toLowerCase().includes(supplementSearch.toLowerCase()))
+    ? allOptions.filter(opt => supplementNameKey(opt.name).includes(supplementNameKey(supplementSearch)))
     : allOptions;
-  // The box takes 100 characters (maxLength), so the name is the search trimmed.
+  // The name is the search trimmed and cut to 100 code points, as on the iPhone, whose search box has no limit either (US-06 AC31).
   const trimmedSearch = typedSupplementName(supplementSearch);
   // A typed name with no exact preset match can always be added as a custom
   // supplement — this must NOT be gated on filteredOptions having matches, or
@@ -168,14 +168,13 @@ useEffect(() => {
             type="text"
             placeholder={SUPPLEMENT_TEXT.addPlaceholder}
             value={supplementSearch}
-            maxLength={100}
             onFocus={() => send({ type: 'focused' })}
             onChange={e => send({ type: 'typed', query: e.target.value })}
             onKeyDown={e => {
               // Return adds the exact match, else the list's first option, else the typed name (AC30e).
               if (e.key !== 'Enter' || e.nativeEvent.isComposing || !trimmedSearch) return;
               e.preventDefault();
-              const pick = filteredOptions.find(o => o.name.toLowerCase() === trimmedSearch.toLowerCase()) ?? filteredOptions[0];
+              const pick = filteredOptions.find(o => supplementNameKey(o.name) === supplementNameKey(trimmedSearch)) ?? filteredOptions[0];
               if (pick) addSupplement(pick.key, pick.name, pick.defaultDose, pick.defaultUnit);
               else if (canAddCustomSupplement) addCustomSupplement();
             }}

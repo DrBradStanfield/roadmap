@@ -163,9 +163,17 @@ struct AddSupplementSheet: View {
 
     private var typed: String { Self.typedName(search) }
 
-    /// The name a typed search adds: trimmed, then its first 100 characters.
+    /// The name a typed search adds: trimmed, then its first 100 Unicode scalars, as health-core's
+    /// supplementNameCut counts them (US-06 AC31): an emoji counts once and is never cut in half.
     nonisolated static func typedName(_ search: String) -> String {
-        String(search.trimmingCharacters(in: .whitespaces).prefix(100))
+        String(search.trimmingCharacters(in: .whitespaces).unicodeScalars.prefix(100))
+    }
+
+    /// What two supplement names are compared by, health-core's supplementNameKey (US-06 AC31): NFD, lower case, upper
+    /// case, NFD again. An accent typed either way is the same, case is ignored, "ß", "ẞ" and "ss" match; accents are
+    /// kept. Stated here, not left to Foundation's caseInsensitiveCompare, so both clients fold the same letters.
+    nonisolated static func nameKey(_ name: String) -> String {
+        name.decomposedStringWithCanonicalMapping.lowercased().uppercased().decomposedStringWithCanonicalMapping
     }
 
     private var matches: [SupplementsView.Choice] {
@@ -175,9 +183,11 @@ struct AddSupplementSheet: View {
     private var canAddTyped: Bool { Self.canAdd(typed, choices: choices, taken: taken) }
 
     /// The web's rule: a typed name can be added unless it is a choice on the list or a supplement
-    /// already taken (`taken`, the engine's takenNames, US-06 AC29), whose add would change nothing.
+    /// already taken (`taken`, the engine's takenNames, US-06 AC29), whose add would change nothing,
+    /// compared by `nameKey` (AC31).
     nonisolated static func canAdd(_ typed: String, choices: [SupplementsView.Choice], taken: [String]) -> Bool {
-        !typed.isEmpty && !(choices.map(\.name) + taken).contains { $0.caseInsensitiveCompare(typed) == .orderedSame }
+        let key = nameKey(typed)
+        return !typed.isEmpty && !(choices.map(\.name) + taken).contains { nameKey($0) == key }
     }
 
     private func submit(_ edit: FormEdit) {

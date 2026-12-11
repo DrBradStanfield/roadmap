@@ -282,6 +282,12 @@ export const SUPPLEMENT_TEXT = {
 /** The dose units a supplement row offers. */
 export const SUPPLEMENT_DOSE_UNITS = ['mg', 'mcg', 'g', 'IU', 'capsules', 'scoop'] as const;
 
+/** A supplement name's first 100 code points, as the iPhone counts them (`unicodeScalars.prefix(100)`, US-06 AC31): an
+ *  emoji counts once and is never cut in half. Pure. */
+export function supplementNameCut(name: string): string {
+  return Array.from(name).slice(0, 100).join('');
+}
+
 /** A typed supplement's key: `custom_` and its name in lowercase letters, digits and single underscores. */
 export function customSupplementKey(name: string): string {
   return `custom_${name.trim().toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '')}`;
@@ -292,7 +298,7 @@ type RecordedSupplement = { supplementKey: string; supplementName: string; statu
 /** The recorded row a typed name names (US-06 AC1a): both names trimmed, any case;
  *  an active row first, then a stopped one, the most recently changed of each. */
 export function customSupplementMatch<T extends RecordedSupplement>(name: string, supplements: readonly T[]): T | undefined {
-  const typed = name.trim().slice(0, 100).trim().toLowerCase();
+  const typed = supplementNameCut(name.trim()).trim().toLowerCase();
   const named = supplements.filter(s => typeof s.supplementName === 'string' && s.supplementName.trim().toLowerCase() === typed);
   const active = named.filter(s => s.status === 'active');
   // By instant: a stamp may carry an offset, so its text order is not its time order.
@@ -317,7 +323,7 @@ export function takenSupplementNames(supplements: readonly RecordedSupplement[])
 export function customSupplementAdd(name: string, supplements: readonly RecordedSupplement[]): { supplementKey: string; supplementName: string } {
   const existing = customSupplementMatch(name, supplements);
   if (existing) return { supplementKey: existing.supplementKey, supplementName: existing.supplementName };
-  const supplementName = name.trim().slice(0, 100);
+  const supplementName = supplementNameCut(name.trim());
   const base = customSupplementKey(supplementName).slice(0, 100);
   let key = base;
   for (let suffix = 2; supplements.some(s => s.supplementKey === key); suffix++) {

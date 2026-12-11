@@ -81,6 +81,13 @@ describe('customSupplementAdd', () => {
     expect(customSupplementAddKey('  Lion\'s Mane  ', [])).toBe('custom_lion_s_mane');
   });
 
+  it('stores a new name cut at 100 code points, an emoji kept whole or left out, as the iPhone sends it (US-06 AC31)', () => {
+    expect(customSupplementAdd(`${'a'.repeat(98)}\u{1F44D}\u{1F44D}`, []).supplementName).toBe(`${'a'.repeat(98)}\u{1F44D}\u{1F44D}`);
+    expect(customSupplementAdd(`${'a'.repeat(99)}\u{1F44D}\u{1F44D}`, []).supplementName).toBe(`${'a'.repeat(99)}\u{1F44D}`);
+    const kept = `${'b'.repeat(99)}\u{1F44D}`;
+    expect(customSupplementMatch(`${kept}\u{1F44D}`, [{ supplementKey: 'custom_b', supplementName: kept }])?.supplementKey).toBe('custom_b');
+  });
+
   it.each([90, 91, 92])('reserves suffix space at the 99/100/101-character candidate boundary (%i letters)', length => {
     const name = 'a'.repeat(length);
     const base = customSupplementKey(name);
