@@ -2377,6 +2377,17 @@ app" (Brad 2026-11-23). Pinned by
 - **Demo:** the sample record and its launch flags (`--demo-record`, `--demo-sample`, `--demo-live-health`) are DEBUG
   and simulator only (`DemoRecord.swift`).
 
+### D19 · The bridge contract also generates Kotlin (orchestrator, 2026-12-11, US-25 AC54)
+
+- **What:** `ios/engine/contract-kotlin.ts` reads the neutral `contract.schema.json`, as `contract-swift.ts` does,
+  and writes `android/bridge/generated/EngineContract.kt` (bridge id, contract hash, required doors, natives,
+  kotlinx.serialization types) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
+  `gen-contract.ts` writes it with the Swift; `contract-kotlin.test.ts` holds it to the contract.
+- **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists
+  (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
+- **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
+  its structure. Typing the opaque door answers is the second half, not done. Android follows the three forms above.
+
 ## Phases
 
 0. **Readiness (Brad, in progress 2026-10-21):** macOS upgrade, Xcode 26, Apple Developer
