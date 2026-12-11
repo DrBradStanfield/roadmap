@@ -24,9 +24,7 @@ share one plan-usage pool with the claude_business fleet — Brad ruling
 2026-08-12: loop usage lands at the weekend, outside his working week, so
 Monday's plan capacity is his. sentry-fix stays DAILY: it triages production
 errors, so weekend-only would be a functional downgrade, and its 5:13am NZ
-slot is clear of working hours anyway. repo-health is the second daily loop
-(2026-09-11) and sits at 4:07am NZ for the same reason, ahead of sentry-fix
-rather than after it: the slot must stay clear of Brad's morning in BOTH DST
-states, and at Tier 0 it races nothing for the day's ship lane. If runs
+slot is clear of working hours anyway. repo-health has no slot of its own:
+product-health runs its triage weekly (Brad 2026-10-14). If runs
 truncate, stagger further across the weekend. The Default cloud environment
 carries the read-only data credentials (see product-health charter).
