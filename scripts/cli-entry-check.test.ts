@@ -37,19 +37,17 @@ const KNOWN_UNSAFE = [
   'tools/test-time-budget.mjs',
 ];
 
-// The files AC56 and AC56a fixed, and the one that had the safe form first. Each must read as safe, so a detector
-// that matches nothing, or calls the fix unsafe, fails here.
-const FIXED = [
-  'scripts/build-master-html.mjs',
-  'scripts/build-user-stories-html.ts',
-  'scripts/test-all-locked.mjs',
-  'tools/agent-channel.mjs',
-  'tools/edit-record.ts',
-  'tools/get-plan.ts',
-  'tools/knowledge-lint.ts',
-  'tools/mcp-server.ts',
-  'tools/search-knowledge.ts',
-  'tools/webkit-verify.mjs',
+// The entry checks in the files AC56 and AC56a fixed, and in the one that had the safe form first, copied with ARGV for
+// process.argv[1]. Each must read as safe, so a detector that matches nothing, or calls the fix unsafe, fails here.
+// Copies, so deleting or rewriting one of those CLIs cannot fail this test.
+const AC56 = "const entry = ARGV && existsSync(ARGV) ? realpathSync(ARGV) : '';\nif (entry === realpathSync(fileURLToPath(import.meta.url))) {";
+const FIXED: Array<[string, string]> = [
+  ['scripts/build-master-html.mjs', "const entry = ARGV && existsSync(ARGV) ? realpathSync(ARGV) : '';\nif (entry === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2));"],
+  ['scripts/build-user-stories-html.ts', "const root = join(dirname(fileURLToPath(import.meta.url)), '..');\nconst entry = ARGV && existsSync(ARGV) ? realpathSync(ARGV) : '';\nif (entry === realpathSync(fileURLToPath(import.meta.url))) main();"],
+  ['scripts/test-all-locked.mjs', "const entry = ARGV && fs.existsSync(ARGV) ? fs.realpathSync(ARGV) : '';\nif (entry === fs.realpathSync(fileURLToPath(import.meta.url))) {"],
+  ['tools/knowledge-lint.ts', `${AC56}\n  const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');`],
+  // tools/agent-channel.mjs, edit-record.ts, get-plan.ts, mcp-server.ts, search-knowledge.ts and webkit-verify.mjs.
+  ['the AC56 lines', AC56],
 ];
 
 const ARGV1 = /\bprocess\.argv\[1\]/;
@@ -91,9 +89,8 @@ const scanned = execFileSync('git', ['ls-files', '-z', 'tools', 'scripts'], { cw
   .toString()
   .split('\0')
   .filter((f) => /\.(ts|mts|mjs|js)$/.test(f));
-const checksOf = (f: string) => entryChecks(readFileSync(join(ROOT, f), 'utf8'));
 const unsafeNow = new Map(
-  scanned.map((f) => [f, checksOf(f).filter((c) => !c.safe)] as const).filter(([, bad]) => bad.length > 0),
+  scanned.map((f) => [f, entryChecks(readFileSync(join(ROOT, f), 'utf8')).filter((c) => !c.safe)] as const).filter(([, bad]) => bad.length > 0),
 );
 
 /** Files off the list with a plain compare. These fail. */
@@ -129,14 +126,12 @@ describe('CLI entry check ratchet (US-32 AC56, AC56a)', () => {
     expect(fixedSince(['a.mjs', 'new.ts'], unsafe)).toEqual([]);
   });
 
-  it('the scanner sees the safe check in the files AC56 and AC56a fixed', () => {
-    for (const f of FIXED) {
-      expect(scanned.includes(f), `${f}: not in git any more, remove it from FIXED`).toBe(true);
-      const checks = checksOf(f);
-      expect(checks.length, `${f}: no entry check found, so the detector is broken`).toBeGreaterThan(0);
-      expect(checks.every((c) => c.safe), `${f}: its realpath check reads as unsafe`).toBe(true);
-    }
-  });
+  for (const [name, copy] of FIXED) {
+    it(`reads the fixed check in ${name} as safe (a copy, so a real fix or deletion cannot trip it)`, () => {
+      expect(entryChecks(copy.replaceAll('ARGV', 'process.argv[1]')), 'the detector misreads a fixed CLI: fix it, do not edit FIXED')
+        .toEqual([expect.objectContaining({ safe: true })]);
+    });
+  }
 
   // ARGV stands for process.argv[1], so these rows do not trip the scan of this file.
   const rows: Array<[string, string, boolean[]]> = [
