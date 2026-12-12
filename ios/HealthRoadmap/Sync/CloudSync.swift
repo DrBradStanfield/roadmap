@@ -95,7 +95,7 @@ final class CloudSync: CloudPort {
         self.store = store
         self.oauth = oauth
         files = SyncFiles(folder: store.file.deletingLastPathComponent())
-        phone = PhoneFiles(record: store.file, pending: files.pending)
+        phone = PhoneFiles(record: store.file, pending: files.pending, sync: files)
         let onFile = files.read(files.provider).flatMap(CloudProvider.init(rawValue:))
         // The provider file is the decision; without it, what a Disconnect or a failed
         // connect left behind goes now (AC11m).

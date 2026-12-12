@@ -365,8 +365,6 @@ export class RecordSession {
     return visibleContentOf(merged) === seen ? null : { erase: erasedElsewhere ? eraseIdentityOf(merged) : null };
   }
 
-  /** The marker's release after a cloud save: `releaseMarkerSession` (record-session-mirror.ts, US-09 AC4). */
-  private releaseMarker(mirror: DeviceMirror): void { releaseMarkerSession(this, mirror); }
   /** The device copy's removal after an erase from elsewhere: `releaseErasedCopySession` (record-session-mirror.ts, US-06 AC13). */
   private releaseErasedCopy(mirror: DeviceMirror, loaded = false): void { releaseErasedCopySession(this, mirror, loaded); }
   /** @internal */ coveredCopy(sync: SyncStorage, preErase = false): { version: string | null } | null { return coveredCopySession(this, sync, preErase); }
@@ -427,6 +425,7 @@ export class RecordSession {
       while (pass !== null) {
         // A closed device page fails the pass before its read, once awaited: the claim is set by then.
         const result = await (this.deviceClosed() ? Promise.reject(new StorageError('Device files closed', undefined, undefined, undefined, 'writes-stopped', 'refused')) : this.sync.save(this.current));
+        if (this.host.tier === 'cloud' && result.verified) this.host.mirror.verified?.(result.verified.meta.eraseEpoch ?? 0);
         this.revisionSeen = result.version; // what it wrote, never what its verify read
         if (result.warning) this.saveWarning = result.warning;
         const next = this.dispatch({ type: 'passLanded', from: pass });
@@ -443,7 +442,7 @@ export class RecordSession {
       announce(this.host, remoteFolded);
       // A skipped (unreadable) mirror holds data this save did NOT include —
       // keep its marker so the next load retries it.
-      if (this.host.tier === 'cloud' && !this.mirrorSkipped) this.releaseMarker(this.host.mirror);
+      if (this.host.tier === 'cloud' && !this.mirrorSkipped) releaseMarkerSession(this, this.host.mirror);
       return true;
     } catch (error) {
       // A throw once the last pass landed and its claim ended (an adopt() or a
