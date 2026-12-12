@@ -1232,7 +1232,7 @@ VO2 max shows FRIEND fitness bands for the person's age and sex (the bands note 
   `SleepPage` (D's stages over the night, W/M/6M stacked nights with stage averages, its chart its
   own view, E3). Both pages share `LivePageFrame` (picker, empty line, footnote, read, range
   reset), `ScrollingChart` (axes, scroll, scrub, haptic, calendar) with `SelectionRule`, and
-  `PageHeadline`, which `MetricDetailView` uses too. Every metric page, MetricDetailView's included, takes `metricPageList` (inset grouped, inline title, an 8 pt top margin so the picker sits under the title; Brad 2026-10-25). While the sheet is still due for the four and Apple Health is connected (so only for someone connected before 2026-10-26) Vitals shows `LiveReconnectRow` with **Turn On** (US-56 AC5; the "Show from Apple Health" card is gone; not connected, the Apple Health row in the app's Settings is the one way in), and after "Don't Allow" (or an empty Health) the same row with **Open Settings** (AC5b; "Reconnect" until 2026-11-01, AC5c). Turn On runs `connect()` on the known answer; Open Settings checks the status afresh and runs it while the sheet is due, else opens Settings (`LiveReconnectRow.action`); Settings opens at its top and iOS 27's app page there has no Health row, so the row names the path, chosen by OS (`LiveFooter.healthPath`: Settings › Apps › Health › Data Access & Devices › Health Roadmap from iOS 18, Settings › Health › … on iOS 17). **A page always shows its card's reading
+  `PageHeadline`, which `MetricDetailView` uses too. Every metric page, MetricDetailView's included, takes `metricPageList` (inset grouped, inline title, an 8 pt top margin so the picker sits under the title; Brad 2026-10-25). While Sleep's or Fitness's readings cannot show, that place draws `HealthConnectCard` (it replaced the Turn On and Open Settings rows of US-56 AC5 and AC5b; `LiveReconnectRow` now holds only the button's words and action): before Apple's sheet, **Continue** runs `connect()`; after "Don't Allow" (or an empty Health), **Open Settings** (AC5b; "Reconnect" until 2026-11-01, AC5c), which checks the status afresh and runs the connect while the sheet is due, else opens Settings (`LiveReconnectRow.action`); Settings opens at its top and iOS 27's app page there has no Health row, so the card names the path, chosen by OS (`LiveFooter.healthPath`: Settings › Apps › Health › Data Access & Devices › Health Roadmap from iOS 18, Settings › Health › … on iOS 17). **A page always shows its card's reading
   (Codex R2, adversary R7):** it holds the metric's whole history, from its oldest sample
   (`LiveHealthStore.earliest`, never before 2014), by day as HealthKit sums or averages it, so a
   decade is about 3,650 points; sleep keeps every night's samples. **Decision, 2026-11-03 (US-56
@@ -1310,7 +1310,8 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   follow-up after an abnormal result as its plan card does ("Follow-up to organize:
   repeat colonoscopy", "Follow-up check-in: colposcopy"; US-17 AC15 and US-25 AC27, approved by Brad 2026-11-05), from
   `followupKinds` on the phone's own record; the lock screen stays generic (Brad
-  2026-11-05) and the pushed web schedule keeps the plain label.
+  2026-11-05) and the pushed web schedule keeps the plain label. Since version 0.5 (build 18, US-77 AC17) the record
+  build keeps no follow-up or raised-PSA reminder, so the app names none.
 - **Follow-ups fire the first morning they are seen** (US-17 AC15, Brad 2026-11-05). A
   follow-up's due day is already past, so counting from it would wait up to 90 days. The
   app keeps the day each follow-up was first seen in `reminders-first-seen`, beside the
@@ -1320,6 +1321,8 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   day if later, and every 90 days from it. Cleared whenever reminders are off, refused or
   erased, even if the engine failed; an item no longer a follow-up drops its entry; a lost
   entry fires once more, never in a loop; a kept day in the future heals. Never sent anywhere.
+  Since version 0.5 (build 18, US-77 AC17) the record build has no follow-up reminder: the engine answers
+  `firstSeen: {}` when the app sends its days, so every kept entry clears; the door keeps its shape.
 - **Rebuilt from scratch** on launch, on return to the foreground and on every record
   change: remove our pending ones (ids start `reminder.`), add the soonest 64. One
   notification a day, however many things fall due on it (the words are generic, so two
@@ -2377,6 +2380,13 @@ app" (Brad 2026-11-23). Pinned by
   build that writes the array; an older reader refuses a version-4 file rather than drop its rows.
 - **Demo:** the sample record and its launch flags (`--demo-record`, `--demo-sample`, `--demo-live-health`) are DEBUG
   and simulator only (`DemoRecord.swift`).
+- **Version 0.5 (build 18, 2026-12-12; US-77 AC7, AC8, AC15 to AC17):** the rows show a person's own values and the
+  range their lab printed. A core row carries no target or cut-off line (`row-target.ts` and `reference-hints.ts`
+  are excluded from the engine; Weight keeps its BMI as a plain number). The record plan shows no card raised by a
+  value or a symptom answer (the crisis, follow-up, raised-PSA and bleeding cards stay on the web), so no card is
+  urgent and My health has no "Needs attention" banner. A result that opens a follow-up withholds the routine due
+  card while the follow-up is open. Reminders keep the routine ones only (D7). The retinoid card, its reason and its sources name no prescription medicine. The bridge id
+  did not change: `target` stays a nullable row field, and `firstSeen` an optional answer field.
 
 ### D19 · The bridge contract also generates Kotlin (orchestrator, 2026-12-11, US-25 AC54)
 

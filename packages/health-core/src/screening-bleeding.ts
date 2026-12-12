@@ -1,6 +1,6 @@
 // The abnormal-uterine-bleeding card (Brad's standing ruling: the one screening card the person's own answer
 // raises): its words and evidence in one light file, read by the full plan (suggestions-screening.ts,
-// evidence-screening.ts) and by the record plan (record-screening.ts, US-77 AC9), so the two cannot part.
+// evidence-screening.ts). The record plan shows none (US-77 AC15).
 import type { SuggestionEvidence, SuggestionReference } from './evidence';
 import type { Suggestion } from './types';
 

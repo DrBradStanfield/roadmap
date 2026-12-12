@@ -14,8 +14,10 @@ struct ChatView: View {
     @State private var conversationId = UUID().uuidString.lowercased()
     @State private var transcript = ChatTranscript()
     @State private var draft = ""
-    /// The turn in flight, for Stop (US-52 AC6d).
-    @State private var turn: Task<Void, Never>?
+    /// The turn: idle, sending, streaming, answered or orphaned (US-52 AC6d, AC23).
+    @State private var chat = ChatTurn.idle(turn: 0)
+    /// The request the turn runs, kept only so Stop can cancel it; never read as the mode.
+    @State private var request: Task<Void, Never>?
     @State private var showingHistory = false
     /// The question box. Sending, dragging or tapping the conversation lowers the keyboard,
     /// so the tab bar under it is back (US-52 AC6c).
@@ -54,6 +56,7 @@ struct ChatView: View {
             history.leave()
             transcript = ChatTranscript()
             conversationId = UUID().uuidString.lowercased()
+            chat = ChatTurn.transition(chat, .erase)
         }
         // An erase here or by sync drops an unanswered banner and the Undo (US-67 AC5).
         .onChange(of: store.mark) { edits.follow(store.mark) }
@@ -145,7 +148,7 @@ struct ChatView: View {
             VStack(spacing: 6) {
             HStack(alignment: .bottom) {
                 QuestionField(draft: $draft, asking: $asking)
-                if sending && !transcript.finished {
+                if chat.canStop {
                     // Stop cancels the turn at once; the question comes back to the box (US-52 AC6d).
                     Button(action: stop) {
                         Image(systemName: "stop.circle.fill").font(.title)
@@ -182,7 +185,7 @@ struct ChatView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Button("History") { Task { await history.refresh() }; showingHistory = true }
-                .disabled(sending) // a turn in flight keeps its own conversation
+                .disabled(chat.busy) // a turn in flight keeps its own conversation
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
@@ -194,7 +197,7 @@ struct ChatView: View {
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
-            .disabled(sending)
+            .disabled(chat.busy)
         }
     }
 
@@ -228,9 +231,8 @@ struct ChatView: View {
         }
     }
 
-    private var sending: Bool { turn != nil }
     /// No turn in flight, and no conversation being read or failed to read (US-52 AC17).
-    private var canAsk: Bool { !sending && history.thread.canAsk }
+    private var canAsk: Bool { !chat.busy && history.thread.canAsk }
 
     private func ask(_ question: String) {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -245,28 +247,31 @@ struct ChatView: View {
         let erasures = store.erasures
         // The record it is asked on: a reply's edits apply only to it (US-67 AC5).
         let asked = store.mark
-        turn = Task { await send(question, earlier: earlier, answerIndex: answerIndex, erasures: erasures, asked: asked) }
+        chat = ChatTurn.transition(chat, .send)
+        let number = chat.turn
+        request = Task { await send(question, turn: number, earlier: earlier, answerIndex: answerIndex, erasures: erasures, asked: asked) }
     }
 
     /// Cancels the turn in flight. The screen moves on now, not when the request unwinds:
-    /// the cancelled turn changes nothing more (its guards check `Task.isCancelled`).
+    /// the cancelled turn changes nothing more (its guards check that the turn still shows).
     /// Once the answer is in, it is too late: the turn ends as answered (review R3).
     private func stop() {
-        guard !transcript.finished else { return }
-        turn?.cancel()
-        turn = nil
+        guard chat.canStop else { return }
+        request?.cancel()
+        chat = ChatTurn.transition(chat, .stop)
         if let question = transcript.stop(), draft.isEmpty { draft = question }
     }
 
-    private func send(_ question: String, earlier: [ChatClient.Turn], answerIndex: Int, erasures: Int, asked: RecordStore.Mark) async {
+    private func send(_ question: String, turn: Int, earlier: [ChatClient.Turn], answerIndex: Int, erasures: Int, asked: RecordStore.Mark) async {
         let isNew = earlier.isEmpty
         let conversation = conversationId
         let askedAt = ChatHistoryStore.erasures
         // A stopped or erased turn changes nothing more on screen.
-        func live() -> Bool { store.erasures == erasures && !Task.isCancelled }
+        func live() -> Bool { store.erasures == erasures && chat.shows(turn) }
         asking = false
-        // A stopped turn leaves this to Stop, and to the turn that may follow it.
-        defer { if !Task.isCancelled { turn = nil } }
+        // The turn ends here unless Stop ended it first; a stopped turn's end lands on a newer number and changes nothing.
+        var finished = false
+        defer { chat = ChatTurn.transition(chat, finished ? .done(turn: turn) : .failed(turn: turn)) }
 
         do {
             guard let json = store.readable?.json else { throw ChatClient.ContextRefused() }
@@ -274,15 +279,16 @@ struct ChatView: View {
             // Stopped or erased while the context was built: nothing is sent (review R5).
             guard live() else { return }
             let body = try ChatClient.body(message: question, conversationId: conversation, history: earlier, contextJSON: context)
-            var finished = false
             for try await event in ChatClient().ask(body: body) {
                 guard live() else { return }
                 transcript.stream(event, into: answerIndex)
+                chat = ChatTurn.transition(chat, .delta(turn: turn))
                 if case .done(let content, let isFallback, let failure, let proposed) = event {
                     if let failure { throw AppAttestClient.Failure.server(status: 500, message: failure) }
                     // The answer is in: Stop goes, and it is saved (review R3).
                     let answer = transcript.finish(answerIndex, content: content)
                     finished = true
+                    chat = ChatTurn.transition(chat, .answered(turn: turn))
                     await history.record(ChatExchange(conversationId: conversation, isNew: isNew, userText: question, assistantText: answer, isFallback: isFallback), askedAt: askedAt)
                     if let proposed, live() { await edits.take(proposed, asked: asked) }
                 }

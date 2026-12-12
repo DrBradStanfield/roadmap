@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// US-56's cards on My health: the Turn On row until Apple's sheet is done (AC4, AC5), then
 /// sleep under Sleep and VO2 max, resting heart rate and steps under Fitness (AC6, US-73),
@@ -47,14 +46,12 @@ enum LiveFooter {
     static var access: String { "To change what Dr Brad can read: \(healthPath)." }
     /// The settings sheet's line on the cards: kept on this iPhone, and where to change access.
     static var cards: String { "\(shownOnly) \(access)" }
-    /// The Turn On and Open Settings row's words (AC5, AC5b).
-    static let reconnect = "Resting heart rate, sleep, VO2 max and steps can show here from Apple Health."
-    /// The line under the row's button: these are Apple Health's settings, and where (AC5c, Brad 2026-11-01).
+    /// The line under the Open Settings button: these are Apple Health's settings, and where (AC5c, Brad 2026-11-01).
     static var healthSettings: String { "The Apple Health settings for this app are in \(healthPath)." }
 }
 
 /// One topic's Apple Health cards (AC5, AC6), each its own section, under the topic's heading
-/// and urgent cards (`header`) and over its other plan cards (`footer`). On My health (US-73):
+/// (`header`) and over its plan cards (`footer`). On My health (US-73):
 /// sleep under Sleep; under Fitness VO2 max, resting heart rate and steps, or the Turn On or
 /// Open Settings row. It reads `LiveHealth` here, not in My health's list, so a live refresh
 /// redraws this section alone; the heading shows when the topic has plan cards or this has rows.
@@ -136,23 +133,13 @@ enum LiveShown: Equatable {
     }
 }
 
-/// After "Don't Allow", or with nothing in Health (AC5b, Brad 2026-10-25): one calm row in
-/// normal text with an Open Settings button and, under it, where Apple Health's settings for the app are (AC5c).
-/// For a person who connected Apple Health before 2026-10-26 and was never asked for the five,
-/// the same row says Turn On (AC5). Either button runs the app's one Health connect while iOS
-/// would still show the sheet, else opens Settings. VoiceOver reads the words as one
-/// element, then the button.
-struct LiveReconnectRow: View {
+/// The Turn On and Open Settings button's words and action (AC5, AC5b, AC5c), which `HealthConnectCard` draws.
+/// Either runs the app's one Health connect while iOS would still show the sheet, else opens Settings.
+@MainActor enum LiveReconnectRow {
     /// The button's words. iOS asks only once, so after the sheet the button almost always
     /// opens Settings, and says so (AC5c, Brad 2026-11-01: "Reconnect" reconnected nothing).
     /// While the sheet would still show (a stale answer), the same tap shows it instead.
     static func title(turnOn: Bool) -> String { turnOn ? "Turn On" : "Open Settings" }
-
-    let live: LiveHealth
-    let turnOn: Bool
-    @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
-    @State private var asking = false
-    @Environment(\.openURL) private var openURL
 
     /// What the button does: the one connect, or Settings.
     enum Action { case connect, settings }
@@ -162,35 +149,6 @@ struct LiveReconnectRow: View {
     static func action(turnOn: Bool, due: () async throws -> Bool) async -> Action {
         if turnOn { return .connect }
         return (try? await due()) == true ? .connect : .settings
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(LiveFooter.reconnect)
-                .font(.subheadline)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel("\(LiveFooter.reconnect) \(LiveFooter.healthSettings)")
-            Button {
-                asking = true
-                Task {
-                    switch await Self.action(turnOn: turnOn, due: { try await live.store.needsRequest() }) {
-                    case .connect: await health?.connect()
-                    case .settings: if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
-                    }
-                    asking = false
-                }
-            } label: {
-                Text(Self.title(turnOn: turnOn)).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .disabled(asking)
-            Text(LiveFooter.healthSettings)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityHidden(true)
-        }
-        .padding(.vertical, 4)
     }
 }
 

@@ -50,12 +50,11 @@ struct DocumentRow: View {
 struct DocumentPage: View {
     let store: RecordStore
     let document: MyData.Document
-    /// The read of the original under way: cancelled when the page goes, so nothing is written
+    /// "View original file": one state (US-14 AC9), changed only through `send`.
+    @State private var original: DocumentOriginal = .idle
+    /// The read's effect handle, not its mode: cancelled when the page goes, so nothing is written
     /// or shown after (review R2).
     @State private var reading: Task<Void, Never>?
-    /// The original, written to a temporary file for Quick Look; removed when the preview closes.
-    @State private var preview: URL?
-    @State private var problem: String?
 
     var body: some View {
         List {
@@ -71,12 +70,12 @@ struct DocumentPage: View {
                         Button(action: openOriginal) {
                             HStack(spacing: 8) {
                                 Label("View original file", systemImage: "doc.viewfinder")
-                                if reading != nil { ProgressView() }
+                                if original == .opening { ProgressView() }
                             }
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .disabled(reading != nil)
+                        .disabled(original == .opening)
                         .padding(.top, 6)
                     }
                 }
@@ -92,26 +91,36 @@ struct DocumentPage: View {
         .navigationTitle(document.typeLabel)
         .navigationBarTitleDisplayMode(.inline)
         // An alert, not a footer: a footer under the letter sat behind the tab bar (design review).
-        .messageAlert("Original not opened", $problem)
-        .quickLookPreview($preview)
-        .onChange(of: preview) { old, _ in Self.remove(old) }
+        .messageAlert("Original not opened", Binding(
+            get: { if case .failed(let words) = original { words } else { nil } },
+            set: { if $0 == nil { send(.dismissed) } }))
+        .quickLookPreview(Binding(
+            get: { if case .showing(let url) = original { url } else { nil } },
+            set: { if $0 == nil { send(.closed) } }))
+        // The copy Quick Look read goes when it closes.
+        .onChange(of: original) { old, _ in if case .showing(let url) = old { Self.remove(url) } }
         // Copies a closed app left behind go when a page opens with none of its own (review R2).
-        .onAppear { if preview == nil, reading == nil { Self.sweep() } }
+        .onAppear { if !original.keepsCopies { Self.sweep() } }
         .onDisappear { reading?.cancel() }
     }
 
+    private func send(_ event: DocumentOriginal.Event) {
+        original = DocumentOriginal.transition(original, event)
+    }
+
     private func openOriginal() {
-        guard let original = document.original else { return }
-        problem = nil
+        guard let file = document.original else { return }
+        let next = DocumentOriginal.transition(original, .open)
+        guard next != original else { return }
+        original = next
         let id = document.id
         reading = Task {
-            defer { reading = nil }
-            let opened = await Self.fetch(original) { [store] in await store.original(of: id) }
+            let opened = await Self.fetch(file) { [store] in await store.original(of: id) }
             switch opened {
-            case .preview(let url)?:
-                if Task.isCancelled { Self.remove(url) } else { preview = url }
-            case .problem(let words)?: problem = words
-            case nil: break
+            case .preview(let url)? where !Task.isCancelled: send(.opened(url))
+            case .preview(let url)?: Self.remove(url); send(.cancelled)
+            case .problem(let words)?: send(.missing(words))
+            case nil: send(.cancelled)
             }
         }
     }
