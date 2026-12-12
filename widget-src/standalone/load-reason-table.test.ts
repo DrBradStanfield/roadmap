@@ -16,7 +16,7 @@ import { startOnBackend, type ResolvedBackend } from './connect';
 vi.mock('../src/lib/sentry', () => ({ Sentry: { captureException: () => {} } }));
 
 const OUTCOMES: StorageOutcome[] = ['refused', 'may-have-landed', 'no-answer'];
-const REASONS: Array<StorageFailureReason | undefined> = [undefined, 'auth', 'reconnect', 'forbidden', 'rate-limited', 'storage-full', 'not-found'];
+const REASONS = [undefined, ...Object.keys({ auth: 1, reconnect: 1, forbidden: 1, 'rate-limited': 1, 'storage-full': 1, 'not-found': 1, 'writes-stopped': 1 } satisfies Record<StorageFailureReason, 1>)] as Array<StorageFailureReason | undefined>;
 const SIGN_IN_AGAIN: ReadonlySet<StorageFailureReason | undefined> = new Set(['auth', 'reconnect']);
 
 /** The sign-in state the load ends in when the cloud's first open throws `error`. */

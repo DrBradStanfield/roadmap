@@ -110,20 +110,23 @@ describe('US-06 AC4: the history lightbox once its reads land together (pins)', 
     expect(view.getByText('No measurements recorded yet.')).toBeTruthy();
   });
 
-  it('US-21 AC3b failed: a failed vitals read shows the heading only, even when labs land, and reports tags only', async () => {
+  it('US-21 AC3b shows reload guidance without charts when vitals fail and labs arrive', async () => {
     const error = new Error('read failed');
     const view = render(<HistoryPanel />);
     await act(async () => { reads.vitals.reject(error); reads.labs.resolve(LABS); reads.meds.resolve(STATIN); });
-    expect(view.container.querySelector('.history-panel')!.textContent).toBe('Health History');
+    expect(view.getByRole('heading', { name: 'Health History' })).toBeTruthy();
+    expect(view.getByText('Your history could not be shown. Reload the page to try again.')).toBeTruthy();
+    expect(mocks.charts).toHaveLength(0);
     expect(mocks.captureException).toHaveBeenCalledOnce();
     expect(mocks.captureException).toHaveBeenCalledWith(error, { tags: { area: 'cloud-sync', op: 'load' } });
   });
 
-  it('a failed lab read leaves the vitals charted and no lab section', async () => {
+  it('US-21 AC3b a failed lab read leaves the vitals charted and no lab section', async () => {
     const view = render(<HistoryPanel />);
     await act(async () => { reads.vitals.resolve(VITALS); reads.labs.reject(new Error('read failed')); reads.meds.resolve([]); });
     expect(ticked(view)).toEqual(['LDL cholesterol', 'Weight']);
     expect(view.queryByText('Additional Blood Tests')).toBeNull();
+    expect(view.queryByText(/Your history could not be shown/)).toBeNull();
     expect(mocks.captureException).toHaveBeenCalledOnce();
   });
 

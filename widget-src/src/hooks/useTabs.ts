@@ -43,6 +43,14 @@ export function useTabs(rootRef: RefObject<HTMLDivElement | null>, isPhone: bool
     // At once: the theme's smooth scrolling would slide the page from the top.
     if (saved !== undefined) window.scrollTo({ top: saved, behavior: 'instant' });
     else if (top !== 0) window.scrollTo({ top: window.scrollY + top, behavior: 'instant' });
+    if (saved !== undefined || top === 0 || !panel) return;
+    // A panel that shrinks can clamp the page at its end. The next frame checks the landing once
+    // and scrolls once more; a switch or unmount before it cancels it, so it never runs later.
+    const frame = requestAnimationFrame(() => {
+      const offset = panel.getBoundingClientRect().top - stickyTop();
+      if (Math.abs(offset) > 1) window.scrollTo({ top: window.scrollY + offset, behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [activeTab]);
   // The card fits the screen only with the page at its panel. The theme's rows above the widget (a
   // 80px promo on drstanfield.com) push it lower when the page is scrolled up to them or when they

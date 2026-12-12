@@ -13,11 +13,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { render } from '@testing-library/react';
+import { render, fireEvent } from '@testing-library/react';
 
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('../lib/chat-api', () => ({ getChatGate: () => null }));
-vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 vi.mock('./ChatKeyGate', () => ({ ChatKeyGate: () => null }));
 vi.mock('./ChatMessageBubble', () => ({ ChatMessageBubble: () => null }));
 vi.mock('./ChatThreadList', () => ({ ChatThreadList: () => null }));
@@ -45,13 +44,12 @@ const src = (relative: string) =>
 
 describe('Clarity masking — health values never reach a session recording', () => {
   it('masks the chat, which portals to <body> when floating', () => {
-    const collapsed = render(<ChatSection isLoggedIn />);
-    expect(collapsed.container.querySelector('.chat-section')!
-      .getAttribute('data-clarity-mask')).toBe('true');
-
-    const expanded = render(<ChatSection isLoggedIn startExpanded />);
-    expect(expanded.container.querySelector('.chat-section')!
-      .getAttribute('data-clarity-mask')).toBe('true');
+    const { container, getByText } = render(<ChatSection isLoggedIn />);
+    const mask = () => container.querySelector('.chat-section')?.getAttribute('data-clarity-mask');
+    expect(mask()).toBe('true');
+    fireEvent.click(getByText('History'));
+    expect(getByText('Back')).toBeTruthy();
+    expect(mask()).toBe('true');
   });
 
   it('masks the widget root that the storefront theme mounts', () => {

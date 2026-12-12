@@ -40,23 +40,29 @@ export function assertReadyHeading(data) {
 export function collectChatPlace() {
   const box = document.querySelector('.hr-tabpanel:not([hidden]) .chat-embed textarea')?.getBoundingClientRect();
   const bar = document.querySelector('.hr-tabbar').getBoundingClientRect();
+  const scrollHeight = document.documentElement.scrollHeight;
   return {
+    scrollY: window.scrollY, scrollHeight, maxScrollY: Math.max(0, scrollHeight - window.innerHeight),
     barTop: bar.top, barBottom: bar.bottom,
     inputTop: box ? box.top : NaN, inputBottom: box ? box.bottom : NaN, viewportHeight: window.innerHeight,
   };
 }
 
+function scrollDetails(m) {
+  return `scrollY=${m.scrollY}, scrollHeight=${m.scrollHeight}, maxScrollY=${m.maxScrollY}`;
+}
+
 /** US-20 AC6: on the Chat tab the bar and the message box are whole inside the viewport, both edges bound. */
 export function assertChatOnScreen(m, when) {
-  assert(m.barTop >= -0.5 && m.barBottom <= m.viewportHeight + 0.5, `the tab bar is off screen ${when} (${m.barTop} to ${m.barBottom} of ${m.viewportHeight})`);
-  assert(m.inputTop >= -0.5 && m.inputBottom <= m.viewportHeight + 0.5, `the chat's message box is off screen ${when} (${m.inputTop} to ${m.inputBottom} of ${m.viewportHeight})`);
+  assert(m.barTop >= -0.5 && m.barBottom <= m.viewportHeight + 0.5, `the tab bar is off screen ${when} (${m.barTop} to ${m.barBottom} of ${m.viewportHeight}) ${scrollDetails(m)}`);
+  assert(m.inputTop >= -0.5 && m.inputBottom <= m.viewportHeight + 0.5, `the chat's message box is off screen ${when} (${m.inputTop} to ${m.inputBottom} of ${m.viewportHeight}) ${scrollDetails(m)}`);
 }
 
 /** US-20 AC6: the chat's message box is on screen and whole above the tab bar, at every reading. */
 export function assertChatInput(data) {
   for (const [when, m] of Object.entries(data)) {
     assertChatOnScreen(m, when);
-    assert(m.inputBottom <= m.barTop + 0.5, `the chat's message box runs under the tab bar ${when} (${m.inputBottom} > ${m.barTop})`);
+    assert(m.inputBottom <= m.barTop + 0.5, `the chat's message box runs under the tab bar ${when} (${m.inputBottom} > ${m.barTop}) ${scrollDetails(m)}`);
   }
 }
 

@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 /**
  * US-15 AC46a: "+ New Chat" in the History list closes the list and shows the
- * new, empty chat with its input, as opening a saved thread does. The bubble
- * (ChatSection) left its History list open, so the new chat and its input
- * stayed hidden until the person pressed Back; the chat beside the plan
- * (ChatEmbed) already closed its drawer. The real useChatState and
- * ChatThreadList run; chat-api, chat-sync, server-api, observe-visibility
- * and FeedbackForm are stubbed.
+ * new, empty chat with its input, as opening a saved thread does, in the
+ * bubble (ChatSection) and in the chat beside the plan (ChatEmbed). The real
+ * useChatState and ChatThreadList run; chat-api, chat-sync, server-api and
+ * observe-visibility are stubbed.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act } from 'react';
@@ -27,7 +25,6 @@ vi.mock('../lib/chat-sync', () => ({
 }));
 vi.mock('../lib/observe-visibility', () => ({ observeVisibility: (_el: Element, onChange: (v: boolean) => void) => { onChange(true); return () => {}; } }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
-vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 
 import { ChatSection } from './ChatSection';
 import { ChatEmbed } from './ChatEmbed';
@@ -36,7 +33,7 @@ afterEach(cleanup);
 
 describe('US-15 AC46a: + New Chat closes the History list (ChatSection, the bubble)', () => {
   async function openHistory() {
-    const view = render(<ChatSection isLoggedIn={false} startExpanded />);
+    const view = render(<ChatSection isLoggedIn={false} />);
     await screen.findByText('A answer'); // the guest's latest thread opens by itself
     fireEvent.click(screen.getByRole('button', { name: 'History' }));
     await screen.findByText('Thread A');
