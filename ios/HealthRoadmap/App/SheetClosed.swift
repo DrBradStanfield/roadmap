@@ -14,6 +14,18 @@ extension EnvironmentValues {
 }
 
 extension View {
+    /// A sheet's inline title and its Done button, which runs `dismiss`.
+    func doneToolbar(_ dismiss: DismissAction) -> some View {
+        navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+    }
+
+    /// Detents for a sheet that can stop part way up, on a solid grouped ground: at a part
+    /// height the default glass showed the page behind through the sheet.
+    func partSheetDetents(_ detents: Set<PresentationDetent>) -> some View {
+        presentationDetents(detents).presentationBackground(Color(.systemGroupedBackground))
+    }
+
     /// `.sheet(isPresented:)` whose close runs the environment's `sheetClosed`.
     func sheet<Content: View>(isPresented: Binding<Bool>, closeAsksOffer asksOffer: Bool,
                               @ViewBuilder content: @escaping () -> Content) -> some View {

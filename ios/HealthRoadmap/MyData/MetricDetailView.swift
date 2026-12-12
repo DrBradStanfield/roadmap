@@ -363,7 +363,7 @@ private struct EditingSheet: View {
     let reopen: (MetricDetailView.Editing) -> Void
 
     var body: some View {
-        content.presentationDetents([.medium, .large])
+        content.partSheetDetents([.medium, .large])
     }
 
     // The row as it was tapped: its unit is the one a typed value is read in (AC17e).

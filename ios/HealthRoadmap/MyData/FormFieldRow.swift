@@ -65,13 +65,13 @@ struct FormFieldRow: View {
                 let future = when == "future"
                 MonthPickerSheet(title: label, months: (future ? months.future : months.past).filter { $0 >= (min ?? "") },
                                  future: future, current: value, save: answer)
-                    .presentationDetents([.medium])
+                    .partSheetDetents([.medium])
             case (.number, .number(_, let label, _, let value)):
                 ValueEntrySheet(title: label, unit: "", current: value.isEmpty ? nil : value, asksForDay: false) { number, _ in
                     // Sent as typed; the engine refuses what the question does not offer (a whole number in range).
                     await answer(SupplementSheet.doseText(number))
                 }
-                .presentationDetents([.medium])
+                .partSheetDetents([.medium])
             default:
                 EmptyView()
             }

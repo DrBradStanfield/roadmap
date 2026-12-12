@@ -428,11 +428,10 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                     );
                   }
                   // c.kind === 'batch' here — the 'draft' branch returned above
-                  const comparator = c.kind === 'batch' ? c.comparators[row.metric] : undefined;
+                  const comparator = c.comparators[row.metric];
                   const status = savedStatus(row.metric, v, comparator, grading);
                   const isPinned = colIdx === columns.length - 2;
                   const cellId = `${c.date}.${row.metric}`;
-                  const rowId = c.kind === 'batch' ? c.ids[row.metric] : undefined;
                   return (
                     <ValueCell
                       key={cellId}
@@ -441,7 +440,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                       grading={grading}
                       value={v}
                       comparator={comparator}
-                      rowId={rowId}
+                      rowId={c.ids[row.metric]}
                       status={status}
                       pinned={isPinned}
                       onActivate={() => {

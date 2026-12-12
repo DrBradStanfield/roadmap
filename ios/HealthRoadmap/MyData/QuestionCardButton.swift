@@ -3,18 +3,19 @@ import SwiftUI
 /// A topic's question card buttons on My health: one card of quiet rows in the list's own style, each question
 /// beside a small "?" square in the section's tint, a chevron at the end (Brad 2026-12-09: the weight and protein
 /// questions in one card, ApoB in another; Lp(a) is explained on its own row's page, Brad 2026-12-10). A tap opens
-/// that card in a sheet. The same rows for every reader, whatever the record holds.
+/// that card in a sheet, held by MyDataView (US-73 AC17). The same rows for every reader, whatever the record holds.
 struct QuestionCardButton: View {
     let cards: [QuestionCard]
     var tint: Color = .accentColor
-    @State private var showing: QuestionCard?
+    /// Opens a card's sheet.
+    let show: (QuestionCard) -> Void
 
     var body: some View {
         Section {
             // One card, its rows divided as every grouped card's are (CardRows).
             VStack(spacing: 0) {
                 CardRows(cards) { card in
-                    Button { showing = card } label: { QuestionRowLabel(text: card.label, tint: tint).padding(.horizontal, 16).padding(.vertical, 6) }
+                    Button { show(card) } label: { QuestionRowLabel(text: card.label, tint: tint).padding(.horizontal, 16).padding(.vertical, 6) }
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens a short guide")
                 }
@@ -25,13 +26,6 @@ struct QuestionCardButton: View {
             .listRowSeparator(.hidden)
         }
         .listSectionSpacing(.compact)
-        .sheet(item: $showing) { card in
-            NavigationStack {
-                QuestionCardSheet(card: card)
-            }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
-        }
     }
 }
 

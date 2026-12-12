@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { ASSETS_DIR, gitHash, release, sharedResolve } from './vite.shared';
+import { ASSETS_DIR, release, sharedResolve } from './vite.shared';
 
 // The LOCAL-FIRST production Shopify widget, built straight into the
 // production theme extension (extensions/health-tool-widget/assets). Same
@@ -20,7 +20,6 @@ export default defineConfig({
   plugins: [react()],
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
-    'import.meta.env.VITE_GIT_HASH': JSON.stringify(gitHash),
     '__SENTRY_RELEASE__': JSON.stringify(release),
     'import.meta.env.VITE_LOCAL_FIRST': JSON.stringify('true'),
     // Distinguishes the drstanfield.com (Shopify) local-first surface from the
