@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 9fa8589276d81d75
+// contractHash: 577c102713e40b64
 
 import Foundation
 
@@ -26,11 +26,6 @@ struct ChatEditsPreview: Decodable, Equatable, Sendable {
     var review: ChatEditReview?
 }
 
-struct HistoryEgfr: Decodable, Equatable, Sendable {
-    let day: String
-    let source: String
-}
-
 struct HistoryMarker: Decodable, Equatable, Sendable {
     let id: String
     let day: String
@@ -43,7 +38,6 @@ struct MetricHistory: Decodable, Equatable, Sendable {
     let unit: String
     let rows: [MetricHistoryRow]
     var unitsNote: String?
-    var plan: HistoryEgfr?
     var trend: [Double]?
     let excluded: Bool
     var markers: Lenient<[Lenient<HistoryMarker>]>?
@@ -64,10 +58,8 @@ struct MetricHistoryRow: Decodable, Equatable, Sendable {
     var diastolicValue: Double?
     var pairIds: [String]?
     var bound: Double?
-    var note: String?
     var unit: String?
     var number: Double?
-    var source: String?
 }
 
 struct PhoneReminders: Decodable, Equatable, Sendable {

@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 9fa8589276d81d75
+// contractHash: 577c102713e40b64
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -54,7 +54,6 @@ sealed interface FormField {
     data class Choice(
         val key: String,
         val label: String,
-        val hint: String? = null,
         val options: List<FormOption>,
         val value: String
     ) : FormField
@@ -82,8 +81,7 @@ sealed interface FormField {
     @SerialName("measurement")
     data class Measurement(
         val metric: String,
-        val label: String,
-        val hint: String? = null
+        val label: String
     ) : FormField
 
     /** A case this build does not list (a later engine added it), by its tag. */
@@ -417,8 +415,7 @@ data class SupplementsView(
 
 @Serializable
 data class TileStatus(
-    val label: String,
-    val tone: String? = null
+    val label: String
 )
 
 @Serializable

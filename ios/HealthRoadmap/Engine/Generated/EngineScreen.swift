@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 9fa8589276d81d75
+// contractHash: 577c102713e40b64
 
 import Foundation
 
@@ -26,28 +26,28 @@ struct EgfrRow: Decodable, Hashable, Sendable {
 }
 
 enum FormField: Codable, Equatable, Hashable, Sendable {
-    case choice(key: String, label: String, hint: String? = nil, options: [FormOption], value: String)
+    case choice(key: String, label: String, options: [FormOption], value: String)
     case month(key: String, label: String, value: String, when: String, min: String? = nil)
     case number(key: String, label: String, hint: String? = nil, value: String)
-    case measurement(metric: String, label: String, hint: String? = nil)
+    case measurement(metric: String, label: String)
     /// A case this build does not list (a later engine added it), by its tag.
     case unknown(String)
 
     private enum Key: String, CodingKey {
-        case kind, key, label, hint, options, value, when, min, metric
+        case kind, key, label, options, value, when, min, hint, metric
     }
 
     init(from decoder: Decoder) throws {
         let json = try decoder.container(keyedBy: Key.self)
         switch try json.decode(String.self, forKey: .kind) {
         case "choice":
-            self = try .choice(key: json.decode(String.self, forKey: .key), label: json.decode(String.self, forKey: .label), hint: json.decodeIfPresent(String.self, forKey: .hint), options: json.decode([FormOption].self, forKey: .options), value: json.decode(String.self, forKey: .value))
+            self = try .choice(key: json.decode(String.self, forKey: .key), label: json.decode(String.self, forKey: .label), options: json.decode([FormOption].self, forKey: .options), value: json.decode(String.self, forKey: .value))
         case "month":
             self = try .month(key: json.decode(String.self, forKey: .key), label: json.decode(String.self, forKey: .label), value: json.decode(String.self, forKey: .value), when: json.decode(String.self, forKey: .when), min: json.decodeIfPresent(String.self, forKey: .min))
         case "number":
             self = try .number(key: json.decode(String.self, forKey: .key), label: json.decode(String.self, forKey: .label), hint: json.decodeIfPresent(String.self, forKey: .hint), value: json.decode(String.self, forKey: .value))
         case "measurement":
-            self = try .measurement(metric: json.decode(String.self, forKey: .metric), label: json.decode(String.self, forKey: .label), hint: json.decodeIfPresent(String.self, forKey: .hint))
+            self = try .measurement(metric: json.decode(String.self, forKey: .metric), label: json.decode(String.self, forKey: .label))
         case let tag:
             self = .unknown(tag)
         }
@@ -56,11 +56,10 @@ enum FormField: Codable, Equatable, Hashable, Sendable {
     func encode(to encoder: Encoder) throws {
         var json = encoder.container(keyedBy: Key.self)
         switch self {
-        case .choice(let key, let label, let hint, let options, let value):
+        case .choice(let key, let label, let options, let value):
             try json.encode("choice", forKey: .kind)
             try json.encode(key, forKey: .key)
             try json.encode(label, forKey: .label)
-            try json.encode(hint, forKey: .hint)
             try json.encode(options, forKey: .options)
             try json.encode(value, forKey: .value)
         case .month(let key, let label, let value, let when, let min):
@@ -76,11 +75,10 @@ enum FormField: Codable, Equatable, Hashable, Sendable {
             try json.encode(label, forKey: .label)
             try json.encode(hint, forKey: .hint)
             try json.encode(value, forKey: .value)
-        case .measurement(let metric, let label, let hint):
+        case .measurement(let metric, let label):
             try json.encode("measurement", forKey: .kind)
             try json.encode(metric, forKey: .metric)
             try json.encode(label, forKey: .label)
-            try json.encode(hint, forKey: .hint)
         case .unknown(let tag):
             try json.encode(tag, forKey: .kind)
         }
@@ -380,7 +378,6 @@ struct SupplementsView: Decodable, Equatable, Sendable {
 
 struct TileStatus: Decodable, Equatable, Sendable {
     let label: String
-    var tone: String?
 }
 
 struct TopicLayout: Decodable, Equatable, Sendable {

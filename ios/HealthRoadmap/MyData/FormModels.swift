@@ -11,7 +11,7 @@ extension FormField {
     /// Its id in a list: two fields of one kind this build does not know stay apart by place.
     func id(at index: Int) -> String {
         switch self {
-        case .measurement(let metric, _, _): "measurement:\(metric)"
+        case .measurement(let metric, _): "measurement:\(metric)"
         case .unknown(let kind): "other:\(kind):\(index)"
         default: key
         }
@@ -20,8 +20,8 @@ extension FormField {
     /// The key its answer and the plan's suggestions on it go by: a dated value's metric.
     var key: String {
         switch self {
-        case .choice(let key, _, _, _, _), .month(let key, _, _, _, _), .number(let key, _, _, _): key
-        case .measurement(let metric, _, _): metric
+        case .choice(let key, _, _, _), .month(let key, _, _, _, _), .number(let key, _, _, _): key
+        case .measurement(let metric, _): metric
         case .unknown(let kind): kind
         }
     }
@@ -53,7 +53,6 @@ extension SupplementEntry: Identifiable {
 /// Every value recorded for one metric, newest first (US-25 AC9).
 extension MetricHistory {
     typealias Row = MetricHistoryRow
-    typealias PlanEgfr = HistoryEgfr
     typealias MedicationMarker = HistoryMarker
 
     /// Skip a malformed marker without losing the chart.

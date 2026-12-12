@@ -13,10 +13,10 @@ export const HEIGHT = z.object({ feet: integer, inches: integer }).check(z.meta(
 
 const option = z.object({ value: text, label: text, disabled: maybe(flag) }).check(z.meta({ id: 'FormOption' }));
 const field = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('choice'), key: text, label: text, hint: word, options: z.array(option), value: text }),
+  z.object({ kind: z.literal('choice'), key: text, label: text, options: z.array(option), value: text }),
   z.object({ kind: z.literal('month'), key: text, label: text, value: text, when: text, min: word }),
   z.object({ kind: z.literal('number'), key: text, label: text, hint: word, value: text }),
-  z.object({ kind: z.literal('measurement'), metric: text, label: text, hint: word }),
+  z.object({ kind: z.literal('measurement'), metric: text, label: text }),
 ]).check(z.meta({ id: 'FormField', open: true }));
 const group = z.object({ id: text, title: text, notes: strings, fields: z.array(field) }).check(z.meta({ id: 'FormGroup' }));
 const forms = z.array(z.object({ id: text, title: text, intro: text, groups: z.array(group) }).check(z.meta({ id: 'FormSection' })));
@@ -92,7 +92,7 @@ const topics = z.object({
 }).check(z.meta({ id: 'TopicLayout' }));
 const tile = z.object({
   key: text, label: text, value: text, unit: text,
-  status: maybe(z.object({ label: text, tone: word }).check(z.meta({ id: 'TileStatus' }))), about: text,
+  status: maybe(z.object({ label: text }).check(z.meta({ id: 'TileStatus' }))), about: text,
 }).check(z.meta({ id: 'StatTile' }));
 const view = z.object({ screening: text, label: text, paragraphs: strings }).check(z.meta({ id: 'ScreeningView' }));
 // The plan has no tag. A failed plan sends only error and planError.
@@ -105,12 +105,11 @@ export const SCREEN = z.object({ myData: data, plan, movedRecord: word }).check(
 const historyRow = z.object({
   id: text, value: text, day: text, status: text, current: flag, correction: flag,
   systolic: word, diastolic: word, systolicLimit: word, diastolicLimit: word, systolicValue: maybe(number), diastolicValue: maybe(number),
-  pairIds: maybe(strings), bound: maybe(number), note: word, unit: word, number: maybe(number), source: word,
+  pairIds: maybe(strings), bound: maybe(number), unit: word, number: maybe(number),
 }).check(z.meta({ id: 'MetricHistoryRow' }));
 const marker = z.object({ id: text, day: text, label: text }).check(z.meta({ id: 'HistoryMarker' }));
 export const HISTORY = z.object({
   metric: text, label: text, unit: text, rows: z.array(historyRow), unitsNote: word,
-  plan: maybe(z.object({ day: text, source: text }).check(z.meta({ id: 'HistoryEgfr' }))),
   trend: maybe(numbers), excluded: flag, markers: maybe(z.array(marker)),
 }).check(z.meta({ id: 'MetricHistory' }));
 

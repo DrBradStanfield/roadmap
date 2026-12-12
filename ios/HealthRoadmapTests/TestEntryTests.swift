@@ -15,12 +15,12 @@ final class TestEntryTests: XCTestCase {
 
     /// The result step's heading: the form's question once it asks, else the engine's words for it, never empty.
     func testTheResultStepHasAHeadingBeforeTheFormAsks_US77_AC10() {
-        let method = FormField.choice(key: "colorectal_method", label: "Screening method", hint: nil, options: [], value: "")
+        let method = FormField.choice(key: "colorectal_method", label: "Screening method", options: [], value: "")
         let before = ScreeningRecord(group: FormGroup(id: "colorectal", title: "Colorectal", notes: [], fields: [method]))
         XCTAssertNil(before.resultField)
         XCTAssertEqual(before.resultQuestion(["colorectal": "Result"]), "Result")
         XCTAssertEqual(before.resultQuestion(nil), "", "an older engine sends none")
-        let result = FormField.choice(key: "colorectal_result", label: "Result of the test", hint: nil, options: [], value: "")
+        let result = FormField.choice(key: "colorectal_result", label: "Result of the test", options: [], value: "")
         let after = ScreeningRecord(group: FormGroup(id: "colorectal", title: "Colorectal", notes: [], fields: [method, result]))
         XCTAssertEqual(after.resultQuestion(["colorectal": "Result"]), "Result of the test")
     }

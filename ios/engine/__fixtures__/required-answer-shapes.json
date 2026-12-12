@@ -30,7 +30,7 @@
   "FormField": {
     "type": "union",
     "discriminator": "kind",
-    "cases": [{"tag":"choice","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"hint","type":"string","optional":true,"nullable":true},{"name":"options","type":"array","items":{"type":"ref","ref":"FormOption"}},{"name":"value","type":"string"}]},{"tag":"month","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"value","type":"string"},{"name":"when","type":"string"},{"name":"min","type":"string","optional":true,"nullable":true}]},{"tag":"number","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"hint","type":"string","optional":true,"nullable":true},{"name":"value","type":"string"}]},{"tag":"measurement","fields":[{"name":"metric","type":"string"},{"name":"label","type":"string"},{"name":"hint","type":"string","optional":true,"nullable":true}]}],
+    "cases": [{"tag":"choice","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"options","type":"array","items":{"type":"ref","ref":"FormOption"}},{"name":"value","type":"string"}]},{"tag":"month","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"value","type":"string"},{"name":"when","type":"string"},{"name":"min","type":"string","optional":true,"nullable":true}]},{"tag":"number","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"hint","type":"string","optional":true,"nullable":true},{"name":"value","type":"string"}]},{"tag":"measurement","fields":[{"name":"metric","type":"string"},{"name":"label","type":"string"}]}],
     "open": true
   },
   "FormGroup": {
@@ -49,10 +49,6 @@
     "type": "object",
     "fields": [{"name":"feet","type":"int"},{"name":"inches","type":"int"}]
   },
-  "HistoryEgfr": {
-    "type": "object",
-    "fields": [{"name":"day","type":"string"},{"name":"source","type":"string"}]
-  },
   "HistoryMarker": {
     "type": "object",
     "fields": [{"name":"id","type":"string"},{"name":"day","type":"string"},{"name":"label","type":"string"}]
@@ -63,11 +59,11 @@
   },
   "MetricHistory": {
     "type": "object",
-    "fields": [{"name":"metric","type":"string"},{"name":"label","type":"string"},{"name":"unit","type":"string"},{"name":"rows","type":"array","items":{"type":"ref","ref":"MetricHistoryRow"}},{"name":"unitsNote","type":"string","optional":true,"nullable":true},{"name":"plan","type":"ref","ref":"HistoryEgfr","optional":true,"nullable":true},{"name":"trend","type":"array","items":{"type":"number"},"optional":true,"nullable":true},{"name":"excluded","type":"bool"},{"name":"markers","type":"array","items":{"type":"ref","ref":"HistoryMarker"},"optional":true,"nullable":true}]
+    "fields": [{"name":"metric","type":"string"},{"name":"label","type":"string"},{"name":"unit","type":"string"},{"name":"rows","type":"array","items":{"type":"ref","ref":"MetricHistoryRow"}},{"name":"unitsNote","type":"string","optional":true,"nullable":true},{"name":"trend","type":"array","items":{"type":"number"},"optional":true,"nullable":true},{"name":"excluded","type":"bool"},{"name":"markers","type":"array","items":{"type":"ref","ref":"HistoryMarker"},"optional":true,"nullable":true}]
   },
   "MetricHistoryRow": {
     "type": "object",
-    "fields": [{"name":"id","type":"string"},{"name":"value","type":"string"},{"name":"day","type":"string"},{"name":"status","type":"string"},{"name":"current","type":"bool"},{"name":"correction","type":"bool"},{"name":"systolic","type":"string","optional":true,"nullable":true},{"name":"diastolic","type":"string","optional":true,"nullable":true},{"name":"systolicLimit","type":"string","optional":true,"nullable":true},{"name":"diastolicLimit","type":"string","optional":true,"nullable":true},{"name":"systolicValue","type":"number","optional":true,"nullable":true},{"name":"diastolicValue","type":"number","optional":true,"nullable":true},{"name":"pairIds","type":"array","items":{"type":"string"},"optional":true,"nullable":true},{"name":"bound","type":"number","optional":true,"nullable":true},{"name":"note","type":"string","optional":true,"nullable":true},{"name":"unit","type":"string","optional":true,"nullable":true},{"name":"number","type":"number","optional":true,"nullable":true},{"name":"source","type":"string","optional":true,"nullable":true}]
+    "fields": [{"name":"id","type":"string"},{"name":"value","type":"string"},{"name":"day","type":"string"},{"name":"status","type":"string"},{"name":"current","type":"bool"},{"name":"correction","type":"bool"},{"name":"systolic","type":"string","optional":true,"nullable":true},{"name":"diastolic","type":"string","optional":true,"nullable":true},{"name":"systolicLimit","type":"string","optional":true,"nullable":true},{"name":"diastolicLimit","type":"string","optional":true,"nullable":true},{"name":"systolicValue","type":"number","optional":true,"nullable":true},{"name":"diastolicValue","type":"number","optional":true,"nullable":true},{"name":"pairIds","type":"array","items":{"type":"string"},"optional":true,"nullable":true},{"name":"bound","type":"number","optional":true,"nullable":true},{"name":"unit","type":"string","optional":true,"nullable":true},{"name":"number","type":"number","optional":true,"nullable":true}]
   },
   "MetricInputRange": {
     "type": "object",
@@ -181,7 +177,7 @@
   },
   "TileStatus": {
     "type": "object",
-    "fields": [{"name":"label","type":"string"},{"name":"tone","type":"string","optional":true,"nullable":true}]
+    "fields": [{"name":"label","type":"string"}]
   },
   "TopicLayout": {
     "type": "object",

@@ -124,10 +124,7 @@ it('the synthetic records send every declared field at least once', () => {
     : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields.map((f) => `${name}.${c.tag}.${f.name}`)) : []);
   const reached = new Set(Object.keys(JSON.parse(readFileSync(join(__dirname, '__fixtures__/required-answer-shapes.json'), 'utf8'))));
   const sent = sentFields();
-  // Declared because the app's earlier readers read them; this engine sends none of them.
-  const NOT_SENT = ['FormField.choice.hint', 'FormField.measurement.hint', 'HistoryEgfr.day', 'HistoryEgfr.source', 'MetricHistory.plan',
-    'MetricHistoryRow.note', 'MetricHistoryRow.source', 'TileStatus.tone'];
-  expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path))).toEqual(NOT_SENT);
+  expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path))).toEqual([]);
 });
 
 it('screenJson keeps My health when the plan needs details', () => {

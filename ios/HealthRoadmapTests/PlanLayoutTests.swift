@@ -104,7 +104,6 @@ final class PlanLayoutTests: XCTestCase {
         XCTAssertEqual(tiles.map(\.label), ["BMI", "Ideal body weight", "Daily protein"])
         XCTAssertNil(tiles[0].status)
         XCTAssertEqual(tiles[1].status?.label, "for 165 cm height", "ideal body weight names the height it is for")
-        XCTAssertNil(tiles[1].status?.tone)
         XCTAssertNil(tiles[2].status)
         for tile in tiles { XCTAssertFalse(tile.about.isEmpty, tile.key) }
     }

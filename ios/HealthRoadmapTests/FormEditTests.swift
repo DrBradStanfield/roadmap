@@ -33,10 +33,9 @@ final class FormEditTests: XCTestCase {
         XCTAssertEqual(data.screenings.first?.groups.map(\.id), ["colorectal", "lung", "prostate"])
         // US-77 AC11: the record form asks both medicine sections of everyone, with no hint (ios/engine/my-data.test.ts).
         XCTAssertEqual(data.medications.map(\.title), ["Your cholesterol medications", "Weight & blood sugar medications"])
-        guard case .choice(let key, let label, let hint, let options, _) = data.medications[0].groups[0].fields[0] else { return XCTFail("statin is a choice") }
+        guard case .choice(let key, let label, let options, _) = data.medications[0].groups[0].fields[0] else { return XCTFail("statin is a choice") }
         XCTAssertEqual(key, "statin")
         XCTAssertEqual(label, "Statin")
-        XCTAssertNil(hint)
         XCTAssertTrue(options.contains { $0.value == "atorvastatin" })
         XCTAssertNil(data.screeningNote)
         XCTAssertEqual(data.months.past.last, "2026-10")
@@ -196,7 +195,6 @@ final class FormEditTests: XCTestCase {
         let history = try engine.blocking { [now] in try $0.history(recordJSON: record, metric: "ldl", now: now, deviceId: "test") }
         XCTAssertEqual(history.rows.map(\.value), ["< 2.0", "2.9", "3.1"])
         XCTAssertEqual(history.rows.map(\.bound), [2, nil, nil])
-        XCTAssertNil(history.rows.first?.note, "the record profile adds no grading note (US-77)")
 
         let points = ChartData(history).points
         XCTAssertEqual(points.map(\.value), [2, 2.9, 3.1], "the limit is plotted at its bound")
@@ -210,7 +208,6 @@ final class FormEditTests: XCTestCase {
         let json = #"{"metric":"ldl","label":"LDL","unit":"mmol/L","excluded":false,"rows":[{"id":"l","value":"< 2.0","day":"2026-10-01","status":"active","current":true,"correction":false},{"id":"e","value":"2.9","day":"2026-09-15","status":"active","current":false,"correction":false}]}"#
         let history = try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8))
         XCTAssertEqual(ChartData(history).points.map(\.id), ["e"])
-        XCTAssertNil(history.rows.first?.note)
     }
 
     /// US-07 AC1j: a month field carries the engine's `min` (colorectal's follow-up date: the last screening's
