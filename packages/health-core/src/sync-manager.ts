@@ -123,8 +123,11 @@ export class SyncManager<T extends SyncedFile> {
   /**
    * Persist `local`, merging in any concurrent remote changes. Returns the
    * merged file actually written (the new source of truth for this device).
+   * `opts.everyCopy`: this is the erase's own save (US-10 AC4a).
    */
-  async save(local: T, signal?: AbortSignal, options?: WriteOptions): Promise<SaveResult<T>> {
+  async save(local: T, signal?: AbortSignal, opts: { everyCopy?: boolean } = {}): Promise<SaveResult<T>> {
+    // The adapter's contract (`WriteOptions`) gets only what is its own.
+    const writeOptions: WriteOptions | undefined = opts.everyCopy ? { everyCopy: true } : undefined;
     let lastError: unknown;
     let mayHaveWritten = false;
     // The adapter's note on a landed write, kept for a failure that follows it.
@@ -135,7 +138,7 @@ export class SyncManager<T extends SyncedFile> {
         const base = this.doc.migrate(remoteRaw, this.ctx());
         const merged = this.doc.merge(local, base, this.ctx());
         try {
-          const { version: newVersion, warning } = await this.adapter.write(this.doc.fileName, merged, version, signal, options);
+          const { version: newVersion, warning } = await this.adapter.write(this.doc.fileName, merged, version, signal, writeOptions);
           mayHaveWritten = true;
           landedWarning = warning;
           const verified = this.doc.verify !== false ? await this.verifyAfterWrite(merged, signal) : undefined;

@@ -92,6 +92,21 @@ describe('US-10 AC4a Drive record erase', () => {
     expect(ids(files[1].content)).toEqual([]);
   });
 
+  it('with an unreadable copy, the erase retry after its winner landed passes the hold and writes the copy that moved', async () => {
+    const contents = ['{', ...['A', 'B'].map(id => JSON.stringify(record(id)))];
+    const { files, uploads } = fakeDrive(contents, once('1', (copies) => {
+      copies[2].content = JSON.stringify(record('D'));
+      copies[2].version++;
+    }));
+    const result = await (await open()).deleteAllData();
+    expect(result.success).toBe(true);
+    expect(result.warning).toContain('left it untouched');
+    expect(result.warning).not.toContain(UNREACHABLE_HINT);
+    expect(uploads).toEqual(['1', '1', '2']);
+    expect(files[0].content).toBe('{');
+    expect(files[2].content).toBe(files[1].content);
+  });
+
   it('a non-winning copy whose upload Drive refuses is left as it was and reported; the others are erased', async () => {
     const contents = ['A', 'B', 'C'].map(id => JSON.stringify(record(id)));
     const { files, uploads } = fakeDrive(contents, undefined, '1');
