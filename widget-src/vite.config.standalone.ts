@@ -62,6 +62,8 @@ export default defineConfig(({ command }) => ({
     sourcemap: true,
     // One stylesheet: the upload window's rules (a lazy chunk, US-12 AC34) stay in it, so no chunk loads its own.
     cssCodeSplit: false,
+    // No chunk preloads another: a lazy chunk's one dependency is the entry, already loaded (vite.config.shopify-prod.ts).
+    modulePreload: { resolveDependencies: () => [] },
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'standalone/index.html'),

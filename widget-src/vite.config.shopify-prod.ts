@@ -36,6 +36,9 @@ export default defineConfig({
     sourcemap: 'hidden',
     // One stylesheet: the upload window's rules (a lazy chunk, US-12 AC34) stay in it, so no chunk loads its own.
     cssCodeSplit: false,
+    // No chunk preloads another. A lazy chunk's one dependency is this entry (JSZip's chunk takes the CommonJS
+    // helpers from it, US-12 AC36), always loaded first; Vite would preload it from the store's root, not the CDN.
+    modulePreload: { resolveDependencies: () => [] },
     rollupOptions: {
       input: resolve(__dirname, 'standalone/app.tsx'),
       output: {
