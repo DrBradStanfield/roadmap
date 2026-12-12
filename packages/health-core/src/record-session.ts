@@ -57,8 +57,8 @@ export class RecordSession {
    *  (the cloud's check, or the device copy's merge). An erase's teardown and the opt-in writer read it (US-11 AC15). */
   landedOptIn: ReturnType<typeof landedOf> | undefined;
   /** @internal An erase's observed opt-in rows, from its start through its final save (I1, record-session-erase.ts); else null. */ eraseSeen: { optIn: RoadmapFile['reminderOptIn'] } | null = null;
-  /** Each read while erasing goes to `observeEraseRead` (record-session-erase.ts, US-11 AC15). */ private observeEraseRead = (file: RoadmapFile): void => {
-    if (this.mode.mode === 'erasing') observeEraseRead(this, file, this.mode.phase === 'writing');
+  /** Each read while erasing goes to `observeEraseRead` (record-session-erase.ts, US-11 AC15). */ private observeEraseRead = (file: RoadmapFile, local = this.current): void => {
+    if (this.mode.mode === 'erasing') observeEraseRead(this, file, this.mode.phase === 'writing', local);
   };
   /** The save mode (lead A1), changed only by `dispatch`; below, the debounce
    *  handle, and `running`, the claim set and cleared with the saving mode. */
@@ -426,7 +426,7 @@ export class RecordSession {
     try {
       while (pass !== null) {
         // A closed device page fails the pass before its read, once awaited: the claim is set by then.
-        const result = await (this.deviceClosed() ? Promise.reject(new StorageError('Device files closed', undefined, undefined, undefined, 'writes-stopped', 'refused')) : this.sync.save(this.current, undefined, this.observeEraseRead));
+        const result = await (this.deviceClosed() ? Promise.reject(new StorageError('Device files closed', undefined, undefined, undefined, 'writes-stopped', 'refused')) : this.sync.save(this.current, undefined, { everyCopy: this.mode.mode === 'erasing' && this.mode.phase === 'writing', observe: this.observeEraseRead }));
         this.revisionSeen = result.version; // what it wrote, never what its verify read
         if (result.warning) this.saveWarning = result.warning;
         const next = this.dispatch({ type: 'passLanded', from: pass });

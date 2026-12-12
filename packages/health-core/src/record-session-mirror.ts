@@ -151,6 +151,6 @@ export function coveredCopySession(s: RecordSession, sync: SyncStorage, preErase
  * (file budget); it asks `recordSync` through the module, so a test can
  * watch the builder; it answers what landed, for the erase's teardown (US-11 AC15).
  */
-export async function saveRecordInto(target: StorageAdapter, body: unknown, ctx: SyncContext, observe?: (file: RoadmapFile) => void): Promise<SaveResult<RoadmapFile>> {
-  return recordSync(target, ctx.deviceId, ctx.now).save(ROADMAP_DOC.migrate(body, ctx), undefined, observe);
+export async function saveRecordInto(target: StorageAdapter, body: unknown, ctx: SyncContext, observe?: (read: RoadmapFile, local: RoadmapFile) => void): Promise<SaveResult<RoadmapFile>> {
+  return recordSync(target, ctx.deviceId, ctx.now).save(ROADMAP_DOC.migrate(body, ctx), undefined, { observe });
 }

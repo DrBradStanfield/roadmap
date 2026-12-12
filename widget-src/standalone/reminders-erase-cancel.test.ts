@@ -216,6 +216,29 @@ describe('US-11 AC4c: an erase cancels every active reminders token it sees (lea
     expect(t.data.getReminderOptIn()?.status).toBe('cancelled');
   });
 
+  it('US-11 AC15 an opt-in first met in the device copy while the cloud erase write fails: the mirrored erase carries the marker', async () => {
+    const t = await eraseSetUp(false);
+    const { LocalStorageAdapter } = await import('../src/storage/local-storage-adapter');
+    const { StorageError } = await import('@roadmap/health-core/adapter');
+    const { createEmptyFile } = await import('@roadmap/health-core/roadmap-file');
+    t.held.hold = async () => {
+      t.held.hold = null;
+      // Another tab's Turn on waits in this browser's device copy; the cloud is unavailable.
+      const device = new LocalStorageAdapter();
+      const read = device.readSync(ROADMAP_FILE_NAME);
+      const file = (read.body as RoadmapFile | null) ?? createEmptyFile({ deviceId: 'dev_tab', now: new Date().toISOString() });
+      file.reminderOptIn = { status: 'active', token: TOKEN_B, email: ADDRESS, provider: 'dropbox', updatedAt: new Date().toISOString(), lamport: 1 };
+      await device.write(ROADMAP_FILE_NAME, file, read.version);
+      throw new StorageError('Provider unavailable', undefined, undefined, 503, undefined, 'refused');
+    };
+    await t.data.deleteUserData();
+    expect(t.posts).toEqual([{ op: 'cancel', token: TOKEN_B }]);
+    const mirrored = new LocalStorageAdapter().readSync(ROADMAP_FILE_NAME).body as RoadmapFile;
+    expect(mirrored.meta.eraseEpoch).toBe(1);
+    expect(mirrored.reminderOptIn).toMatchObject({ status: 'cancelled', token: '', email: '' });
+    expect(JSON.stringify(mirrored)).not.toContain(ADDRESS);
+  });
+
   it('W1: token B, merged in while the erase waits on the Drive proof, is cancelled too', async () => {
     const t = await eraseSetUp();
     let adopted = false;

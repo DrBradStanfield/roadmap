@@ -57,15 +57,14 @@ export interface EraseSteps {
 /** A read while erasing joins the observed set (I1); once the erase is swapped in (`writing`), only a
  *  copy at an earlier epoch joins, since one at the erase's epoch or later was written after it. A
  *  decision first seen then still leaves the erased copy reminders off (I2): the marker goes into the
- *  working copy before the save's merge takes it in (US-11 AC15). */
-export function observeEraseRead(s: RecordSession, file: RoadmapFile, writing: boolean): void {
+ *  record being saved (`local`: the working copy, or the device copy's migrated one) before that save's
+ *  merge takes it in, and into the working copy for any later save (US-11 AC15). */
+export function observeEraseRead(s: RecordSession, file: RoadmapFile, writing: boolean, local: RoadmapFile): void {
   const seen = s.eraseSeen;
   if (!seen || (writing && (file.meta.eraseEpoch ?? 0) >= (s.current.meta.eraseEpoch ?? 0))) return;
   seen.optIn = mergeOptIn(seen.optIn, file.reminderOptIn);
-  if (writing && !s.current.reminderOptIn) {
-    const marker = cancelledMarker(seen.optIn, s.ctx().now);
-    if (marker) s.current.reminderOptIn = marker;
-  }
+  const marker = writing ? cancelledMarker(seen.optIn, s.ctx().now) : undefined;
+  for (const target of marker ? new Set([local, s.current]) : []) target.reminderOptIn ??= marker;
 }
 
 /**
