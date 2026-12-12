@@ -67,25 +67,35 @@ describe('eraseOnPhone (US-25 AC16, US-11)', () => {
   });
 });
 
-describe('US-25 AC-NEW, US-11 AC9: phone erase decision', () => {
+describe('US-25 AC68, US-11 AC9: what one read of the phone file lets the erase do', () => {
   const stored = recordWithWeight();
   const read = { kind: 'read', stored } as const;
   const newer = new Refusal('record-too-new', TOO_NEW_RECORD);
   const shape = new RecordShapeError('rows');
   const invalid = new SyntaxError();
+  const notRecord = new Refusal('invalid-record', 'This file is not a health record.');
   const fault = new Error('read failed');
 
   it.each([
     [read, { kind: 'erase', stored }],
-    [{ kind: 'failed', error: newer }, { kind: 'confirmLocal', reason: 'record-too-new', error: newer }],
-    [{ kind: 'failed', error: shape, schemaVersion: 999 }, { kind: 'confirmLocal', reason: 'record-too-new', error: newer }],
-    [{ kind: 'failed', error: shape, schemaVersion: 1 }, { kind: 'confirmLocal', reason: 'invalid-record', error: shape }],
-    [{ kind: 'failed', error: invalid }, { kind: 'confirmLocal', reason: 'invalid-record', error: invalid }],
+    // A newer app's record keeps its own refusal and is never offered local removal.
+    [{ kind: 'failed', error: newer }, { kind: 'blocked', error: newer }],
+    [{ kind: 'failed', error: shape, schemaVersion: 999 }, { kind: 'blocked', error: newer }],
+    [{ kind: 'failed', error: shape, schemaVersion: 1 }, { kind: 'confirmLocal', error: shape }],
+    [{ kind: 'failed', error: shape }, { kind: 'confirmLocal', error: shape }],
+    [{ kind: 'failed', error: invalid }, { kind: 'confirmLocal', error: invalid }],
+    [{ kind: 'failed', error: notRecord }, { kind: 'confirmLocal', error: notRecord }],
     [{ kind: 'failed', error: fault }, { kind: 'blocked', error: fault }],
-  ] as const)('keeps the decision for one read (%#)', (event, expected) => {
+  ] as const)('decides once per read (%#)', (event, expected) => {
     const result = transition({ kind: 'reading' }, event);
     expect(result).toEqual(expected);
     expect(transition(result, read)).toBe(result);
     expect(transition(result, { kind: 'failed', error: fault })).toBe(result);
+  });
+
+  it('the door answers what Swift reads: invalid-record for bytes it cannot interpret, record-too-new for a newer app', async () => {
+    await expect(eraseOnPhone('{ not a record', null, LATER, 'ios-1')).rejects.toBeInstanceOf(SyntaxError);
+    const newerOddRows = JSON.stringify({ ...recordWithWeight(), schemaVersion: 999, measurements: {} });
+    await expect(eraseOnPhone(newerOddRows, null, LATER, 'ios-1')).rejects.toMatchObject({ reason: 'record-too-new' });
   });
 });

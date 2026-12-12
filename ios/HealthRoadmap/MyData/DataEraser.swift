@@ -32,9 +32,12 @@ final class DataEraser {
     /// One erase at a time, then its words until the person has seen them (US-25 AC16d). The
     /// words live here, not in the page: `done` shows them on the Delete page; `held` once
     /// the Settings sheet has closed on them, where RootView shows them. `erasingClosed`: still
-    /// erasing, but the sheet has closed, so the words go straight to RootView.
-    enum Phase: Equatable { case idle, erasing, erasingClosed, done(Outcome), held(Outcome) }
-    enum Event { case started, finished(Outcome), settingsClosed, seen }
+    /// erasing, but the sheet has closed, so the words go straight to RootView. `confirmingLocal`:
+    /// the phone-only file the app cannot interpret, waiting on its own confirmation (US-25 AC68).
+    enum Phase: Equatable { case idle, erasing, erasingClosed, confirmingLocal(LocalRemoval), done(Outcome), held(Outcome) }
+    /// `asks`: the erase found that file and changed nothing. `confirmed`: the person confirmed its
+    /// removal; `seen` on its question is the Cancel.
+    enum Event { case started, finished(Outcome), asks(LocalRemoval), confirmed, settingsClosed, seen }
 
     static func transition(_ phase: Phase, _ event: Event) -> Phase {
         switch (phase, event) {
@@ -43,6 +46,11 @@ final class DataEraser {
         case (.erasing, .finished(let outcome)): .done(outcome)
         case (.erasing, .settingsClosed): .erasingClosed
         case (.erasingClosed, .finished(let outcome)): .held(outcome)
+        case (.erasing, .asks(let removal)): .confirmingLocal(removal)
+        // No page is left to ask on: the refusal's words, and the person may try again.
+        case (.erasingClosed, .asks): .held(.refused(EraseText.unreadable))
+        case (.confirmingLocal, .confirmed): .erasing
+        case (.confirmingLocal, .seen), (.confirmingLocal, .settingsClosed): .idle
         case (.done(let outcome), .settingsClosed): .held(outcome)
         case (.done, .seen), (.held, .seen): .idle
         default: phase
@@ -62,8 +70,12 @@ final class DataEraser {
     var outcome: Outcome? {
         switch phase {
         case .done(let outcome), .held(let outcome): outcome
-        case .idle, .erasing, .erasingClosed: nil
+        case .idle, .erasing, .erasingClosed, .confirmingLocal: nil
         }
+    }
+    /// The file whose removal waits on the person's confirmation, for the Delete page to ask.
+    var localRemoval: LocalRemoval? {
+        if case .confirmingLocal(let removal) = phase { removal } else { nil }
     }
     /// The words the Settings sheet closed on, for RootView to show.
     var held: Outcome? {
@@ -118,28 +130,42 @@ final class DataEraser {
     /// Whether the confirmation names Apple Health.
     var appleHealthConnected: Bool { health?.everConnected ?? false }
 
+    /// The erase's words; nil when it stopped to ask about a file it cannot interpret (`localRemoval`).
     @discardableResult
-    func eraseAll() async -> Outcome {
+    func eraseAll() async -> Outcome? {
         guard Self.transition(phase, .started) == .erasing, !erasing else {
             return .refused(erasing ? "Your data is already being deleted." : "The result of the last deletion has not been seen yet.")
         }
         send(.started)
-        let outcome = await erase()
-        send(.finished(outcome))
+        send(await erase(removing: nil))
         return outcome
     }
 
-    private func erase() async -> Outcome {
+    /// The person confirmed removing the file the app cannot interpret (US-25 AC68): it goes only
+    /// while it holds the same bytes and no cloud is connected, then the erase's other steps run.
+    /// The phase moves now, so the question closes on the tap; the task answers the erase's words.
+    @discardableResult
+    func removeLocal() -> Task<Outcome?, Never>? {
+        guard case .confirmingLocal(let removal) = phase else { return nil }
+        send(.confirmed)
+        return Task {
+            send(await erase(removing: removal))
+            return outcome
+        }
+    }
+
+    private func erase(removing removal: LocalRemoval?) async -> Event {
         #if DEBUG
         await DemoRecord.slowErase()
         #endif
         let units = store.myData?.unitSystem
         let healthWasConnected = appleHealthConnected
-        let outcome = if let provider = sync.provider { await eraseInCloud(provider) } else { await eraseOnPhone() }
+        let step = if removal == nil, let provider = sync.provider { Event.finished(await eraseInCloud(provider)) } else { await eraseOnPhone(removal) }
+        guard case .finished(let outcome) = step else { return step }
         // Either way, the chat list is read again: its file may have been erased, even by a
         // refused erase that got as far as the chat step.
         await chat.refresh()
-        if case .refused = outcome { return outcome }
+        if case .refused = outcome { return step }
         // After the record: an erase refused there must change nothing (Health stays connected,
         // its anchors where they were), and Health's copies of typed values are only copies (D6).
         // Then Health disconnects (US-72 AC10).
@@ -149,32 +175,29 @@ final class DataEraser {
         await reminders?.refresh()
         let after = (healthWasConnected ? EraseText.healthDisconnected : "") + (healthErased ? "" : EraseText.healthNotErased)
         switch outcome {
-        case .erased(let text): return .erased(text + after)
-        case .notSent(let text): return .notSent(text + after)
-        case .refused: return outcome
+        case .erased(let text): return .finished(.erased(text + after))
+        case .notSent(let text): return .finished(.notSent(text + after))
+        case .refused: return step
         }
     }
 
-    private func eraseOnPhone() async -> Outcome {
-        let (history, chatReadable) = chatText()
+    private func eraseOnPhone(_ removal: LocalRemoval?) async -> Event {
         // One step in the store's line: an edit asked for meanwhile lands after the erase.
         // The chat file is written on the engine's queue, in line with the chat's own writes.
-        let writeErased = chat.writeErased
-        switch await store.erasePhone(historyJSON: history, keepChat: { tombstoned, engineErased in
-            chatReadable && engineErased && writeErased(tombstoned)
-        }) {
-        case .unreadable: return .refused(EraseText.unreadable)
-        case .notWritten(let why, let chatErased): return .refused(EraseText.notWritten(why, chatErased: chatErased))
-        case .erased(let chatErased): return .erased(EraseText.done(provider: nil, chatErased: chatErased, cloudChat: nil))
+        switch await store.erasePhone(historyJSON: chat.textForErase(), removing: removal, keepChat: chat.writeErased) {
+        case .unreadable: return .finished(.refused(EraseText.unreadable))
+        case .uninterpretable(let found): return .asks(found)
+        case .notWritten(let why, let chatErased): return .finished(.refused(EraseText.notWritten(why, chatErased: chatErased)))
+        case .erased(let chatErased): return .finished(.erased(EraseText.done(provider: nil, chatErased: chatErased, cloudChat: nil)))
         }
     }
 
     private func eraseInCloud(_ provider: CloudProvider) async -> Outcome {
-        let (history, chatReadable) = chatText()
-        // Written on the engine's queue, inside the erase; read here once it is over.
-        let written = OSAllocatedUnfairLock(initialState: false)
+        let history = chat.textForErase()
+        // Written on the engine's queue, inside the erase; read here once it is over. Nil: never asked.
+        let written = OSAllocatedUnfairLock<Bool?>(initialState: nil)
         let writeErased = chat.writeErased
-        var chatWritten: Bool { written.withLock { $0 } }
+        var chatWritten: Bool { written.withLock { $0 } ?? false }
         let answer: HealthEngine.CloudErase?
         do {
             answer = try await sync.erase(chatHistory: history) { json in
@@ -196,20 +219,11 @@ final class DataEraser {
                 : EraseText.refusal(answer?.error, provider: provider)
             return .refused(words)
         }
-        let chatErased = chatReadable && result.chatErased
+        // Asked nothing: no chat text, or text the engine could not read. The file goes (US-52 AC26).
+        let chatErased = written.withLock { $0 } ?? writeErased(nil)
         return result.success
             ? .erased(EraseText.done(provider: provider, chatErased: chatErased, cloudChat: result.cloudChat, warning: result.warning))
             : .notSent(EraseText.notSent(provider: provider, chatErased: chatErased, cloudChat: result.cloudChat))
-    }
-
-    /// The chat file's text, and whether it could be read: one that is there but
-    /// cannot be read is left alone, and the erase says so.
-    private func chatText() -> (String?, Bool) {
-        do {
-            return (try chat.textForErase(), true)
-        } catch {
-            return (nil, false)
-        }
     }
 
     /// The units are a setting, not a health value: the web keeps its unit

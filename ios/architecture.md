@@ -807,15 +807,26 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
     same file, and there is no device mirror). A cloud open: `RecordSession.deleteAllData`
     (`cloudErase`), so the cloud file keeps the erase and the web's guard applies. A cloud
     connected but not open: refused, as the web refuses in its on-device fallback.
-  - **An unreadable phone record refuses the erase.** The web's guest erase replaces a record
+  - **An unreadable phone record refuses the erase, unless the person confirms removing it
+    (2026-12-13, US-25 AC68, lead H122, owner-approved).** The web's guest erase replaces a record
     it cannot read with the erased record, at the revision it found unreadable (US-11 AC9); the
-    app has no working copy then, and never writes over a record it cannot read (US-25 AC4).
-    The user sees why.
+    app has no working copy then, so an ordinary erase never writes over it (US-25 AC4). A
+    phone-only file the engine calls `invalid-record` (or bytes that are not text) gets its own
+    question instead: `DataEraser.Phase.confirmingLocal` holds the file's SHA-256 digest, and the
+    confirmed step (`HealthEngine.readForErase`, in the store's line) checks the bytes, the
+    classification and that no cloud is linked again before a fresh record replaces the file. Why
+    a fresh record (epoch 0) and not the engine's erased one: an erase with no readable record has
+    no rows to list, and a raised epoch with an empty list would carry a claim into a cloud merge
+    that no one designed; the question says cloud copies may return instead. A newer app's record
+    keeps its refusal: `ios/engine/erase.ts` reads the raw `schemaVersion` before calling a row
+    failure uninterpretable. A storage failure, an engine fault or a cloud connection refuses.
   - **After a cloud erase the phone copy is the erased record**, not absent: the session wipes
     the pre-erase copy and the pending marker, then the erased record goes in its place, so an
     offline launch opens on it, as every other cloud change reaches the phone copy.
   - **Chat history** (a phone-only file) is tombstoned by the engine's `ChatSession.eraseAll`
-    and written only when that step ran. With a cloud open, the `chat-history.json` the
+    and written only when that step ran. A file the erase cannot read (not text, or not a chat
+    file) is removed, in either erase, so History works again (2026-12-13, US-52 AC26); before, it
+    was left and the words said so. Only an erase removes it. With a cloud open, the `chat-history.json` the
     website saved there is tombstoned first, by `ChatSession` on the cloud host, as the web's
     erase does (2026-10-22). The cloud chat erase also writes an erase mark (US-11 AC2h); the
     phone's own chat file gets none. It is best effort and reported on its own (`cloudChatErased`):

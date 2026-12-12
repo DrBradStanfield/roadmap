@@ -254,7 +254,7 @@ final class ChatEditsTests: XCTestCase {
         await edits.take(try json(medication), asked: store.mark, today: today)
         await edits.take(try json(values), asked: store.mark, today: today)
         let mark = store.mark
-        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _, _ in true }) else { return XCTFail("not erased") }
+        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else { return XCTFail("not erased") }
         XCTAssertNotEqual(store.mark, mark, "ChatView drops the banners when the mark moves")
         let erased = store.recordJSON
 
@@ -274,7 +274,7 @@ final class ChatEditsTests: XCTestCase {
     func testAReplyToAQuestionAskedBeforeAnEraseAppliesNothing_US67_AC5() async throws {
         let (store, edits, engine) = try setUpEdits()
         let asked = store.mark
-        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _, _ in true }) else { return XCTFail("not erased") }
+        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else { return XCTFail("not erased") }
         let erased = store.recordJSON
         await edits.take(try json(medication), asked: asked, today: today)
         await edits.take(try json(values), asked: asked, today: today)
@@ -391,7 +391,7 @@ final class ChatEditsTests: XCTestCase {
         edits.follow(RecordStore.Mark(erase: "e1", epoch: mark.epoch, erasures: mark.erasures))
         XCTAssertNotNil(edits.saved, "a cloud connect keeps the Undo")
         XCTAssertNotNil(edits.review, "and the banner")
-        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _, _ in true }) else { return XCTFail("not erased") }
+        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else { return XCTFail("not erased") }
         edits.follow(store.mark)
         XCTAssertNil(edits.saved)
         XCTAssertNil(edits.review)
@@ -416,7 +416,7 @@ final class ChatEditsTests: XCTestCase {
     func testAnEraseRightAfterTheWriteLeavesNoUndo_US67_AC5() async throws {
         let (store, edits, _) = try setUpEdits()
         let taking = Task { await edits.take(try! json(medication), asked: store.mark, today: today) }
-        let erasing = Task { await store.erasePhone(historyJSON: nil, keepChat: { _, _ in true }) }
+        let erasing = Task { await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) }
         await taking.value
         _ = await erasing.value
         edits.follow(store.mark)
@@ -464,7 +464,7 @@ final class ChatEditsTests: XCTestCase {
         let mark = store.mark
         edits.follow(RecordStore.Mark(erase: "e1", epoch: mark.epoch, erasures: mark.erasures))
         XCTAssertNotNil(edits.problem, "a cloud connect keeps it")
-        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _, _ in true }) else { return XCTFail("not erased") }
+        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else { return XCTFail("not erased") }
         edits.follow(store.mark)
         XCTAssertNil(edits.problem)
     }

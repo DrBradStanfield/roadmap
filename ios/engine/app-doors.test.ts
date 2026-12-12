@@ -97,7 +97,7 @@ describe('US-25 AC6b: a settled door marks words meant for the person (review R8
     expect(await door(() => erasePhoneJson('{"hello":1}', null, NOW, DEVICE))).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record' });
   });
 
-  it('US-25 AC-NEW: a newer phone record keeps its version refusal across row shapes', async () => {
+  it('US-25 AC68: a newer phone record keeps its version refusal across row shapes', async () => {
     const text = JSON.stringify({ ...record(), schemaVersion: 999, measurements: {} });
     expect(await door(() => erasePhoneJson(text, null, NOW, DEVICE)))
       .toMatchObject({ ok: false, kind: 'refused', reason: 'record-too-new' });

@@ -8,9 +8,8 @@ extension HealthEngine {
     struct PhoneErase: Decodable {
         /// The erased record, to write over the phone's file.
         let record: String
-        /// False when the chat file could not be read; it is left as it was.
-        let chatErased: Bool
-        /// The tombstoned chat file to write; nil when there is none.
+        /// The tombstoned chat file to write; nil when there is none, or the engine could not
+        /// read it: the erase then removes whatever file is there (US-52 AC26).
         let chatHistory: String?
     }
 
@@ -28,9 +27,6 @@ extension HealthEngine {
         let error: String?
         /// The session's working copy is the erased record, sent or not.
         let erased: Bool
-        /// The phone's chat tombstones were made and written (by `keepChat`). CloudSync
-        /// sets it from Swift's own side once the erase landed (US-25 AC16h).
-        var chatErased: Bool
         /// The website's chat history in the cloud was tombstoned (or there was none).
         let cloudChatErased: Bool
         /// Why not, when the step ran and failed: "unreadable" or "unreachable".
@@ -47,7 +43,7 @@ extension HealthEngine {
         var view: CloudView?
 
         private enum CodingKeys: String, CodingKey {
-            case success, error, erased, chatErased, cloudChatErased, cloudChatProblem, warning, view
+            case success, error, erased, cloudChatErased, cloudChatProblem, warning, view
         }
 
         /// Only `success` and `erased` must read (US-25 AC16h): the engine has already erased
@@ -58,7 +54,6 @@ extension HealthEngine {
             success = try c.decode(Bool.self, forKey: .success)
             erased = try c.decode(Bool.self, forKey: .erased)
             error = try? c.decode(String.self, forKey: .error)
-            chatErased = (try? c.decode(Bool.self, forKey: .chatErased)) ?? false
             cloudChatErased = (try? c.decode(Bool.self, forKey: .cloudChatErased)) ?? false
             cloudChatProblem = try? c.decode(String.self, forKey: .cloudChatProblem)
             warning = try? c.decode(String.self, forKey: .warning)

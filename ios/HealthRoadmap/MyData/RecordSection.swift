@@ -67,6 +67,14 @@ private struct EraseView: View {
         } message: {
             Text(EraseText.finalMessage)
         }
+        // A phone-only record the app cannot interpret goes only after its own question (US-25 AC68).
+        // Each button moves the eraser's phase at once, which closes the question.
+        .alert(EraseText.finalTitle, isPresented: Binding(get: { eraser.localRemoval != nil }, set: { _ in })) {
+            Button(EraseText.deleteButton, role: .destructive) { eraser.removeLocal() }
+            Button("Cancel", role: .cancel) { eraser.seen() }
+        } message: {
+            Text(EraseText.confirmLocal)
+        }
         // The eraser's words, so an erase finished while this page was gone shows here next time.
         .alert(EraseText.title, isPresented: Binding(get: { eraser.outcome != nil }, set: { if !$0 { finish() } })) {
             Button("OK", role: .cancel) {}

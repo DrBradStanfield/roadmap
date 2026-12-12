@@ -15,7 +15,7 @@ import { checkArgs } from './contract';
 export interface PhoneErase {
   /** The erased record, as text, for Swift to write over the phone's file. */
   record: string;
-  /** False when the chat history could not be read: it is left as it was. */
+  /** False when the chat history could not be read; Swift then removes the file (US-52 AC26). */
   chatErased: boolean;
   /** The tombstoned chat history to write; null when there is nothing to write. */
   chatHistory: string | null;
@@ -26,22 +26,24 @@ type Read =
   | { kind: 'failed'; error: unknown; schemaVersion?: unknown };
 type Decision =
   | { kind: 'erase'; stored: RoadmapFile }
-  | { kind: 'confirmLocal'; reason: 'record-too-new' | 'invalid-record'; error: unknown }
+  | { kind: 'confirmLocal'; error: unknown }
   | { kind: 'blocked'; error: unknown };
 
-// Only Swift can bind separate confirmation to the file on disk. The ordinary
-// door returns the read failure in both cases and prepares no writes.
+// What one read of the phone's file lets "Delete all my data" do (US-25 AC68). A record
+// it reads is erased. One it cannot interpret (not JSON, not a record, rows of a shape
+// this version refuses) fails invalid-record: Swift may then ask, separately, to remove
+// those same bytes from the phone (confirmLocal). A newer app's record keeps its own
+// refusal, even when the row check fails before migration sees the version (US-11 AC9),
+// and any other failure blocks. The door throws the decision's error either way and
+// prepares no writes: only Swift can bind the confirmation to the file on disk.
 export function transition(state: { kind: 'reading' } | Decision, event: Read): Decision {
   if (state.kind !== 'reading') return state;
   if (event.kind === 'read') return { kind: 'erase', stored: event.stored };
   const { error, schemaVersion } = event;
   if (error instanceof RecordShapeError && typeof schemaVersion === 'number' && schemaVersion > CURRENT_SCHEMA_VERSION) {
-    return { kind: 'confirmLocal', reason: 'record-too-new', error: new Refusal('record-too-new', TOO_NEW_RECORD) };
+    return { kind: 'blocked', error: new Refusal('record-too-new', TOO_NEW_RECORD) };
   }
-  const { reason } = failureOf(error);
-  return reason === 'record-too-new' || reason === 'invalid-record'
-    ? { kind: 'confirmLocal', reason, error }
-    : { kind: 'blocked', error };
+  return failureOf(error).reason === 'invalid-record' ? { kind: 'confirmLocal', error } : { kind: 'blocked', error };
 }
 
 function readForErase(text: string, now: string, deviceId: string): Read {

@@ -158,17 +158,159 @@ final class DataEraserTests: XCTestCase {
         XCTAssertFalse(exists(chatFile))
     }
 
-    func testThePhoneEraseRefusesARecordItCannotReadAndChangesNothing() async throws {
+    /// A newer app's record, with rows this version would refuse: its own refusal, never the
+    /// separate question (US-25 AC68, US-11 AC9). Nothing changes, chat included.
+    func testThePhoneEraseRefusesANewerAppsRecordAndChangesNothing_US25_AC68() async throws {
         let first = try app(connected: false)
         await seedChat(first.chat)
-        try Data("{ not a record".utf8).write(to: phoneFile)
+        try Data(newerRecord.utf8).write(to: phoneFile)
         let app = try app(connected: false)
         XCTAssertNotNil(app.store.problem)
         let chatBefore = try String(contentsOf: chatFile, encoding: .utf8)
 
-        guard case .refused = await app.eraser.eraseAll() else { return XCTFail("an unreadable record must refuse the erase") }
+        guard case .refused(let words) = await app.eraser.eraseAll() else { return XCTFail("a newer app's record must refuse the erase") }
+        XCTAssertEqual(words, EraseText.unreadable)
+        XCTAssertNil(app.eraser.localRemoval, "no question offers to remove a newer app's record")
+        XCTAssertEqual(try String(contentsOf: phoneFile, encoding: .utf8), newerRecord)
+        XCTAssertEqual(try String(contentsOf: chatFile, encoding: .utf8), chatBefore)
+    }
+
+    // MARK: A phone-only record the app cannot interpret (US-25 AC68, H122)
+
+    /// Written by a newer app (schema 999), its measurements in a shape this version refuses.
+    private let newerRecord = #"{"schemaVersion":999,"measurements":{}}"#
+
+    /// The erase stops to ask and changes nothing; the confirmation removes the file, erases the
+    /// chat and runs the erase's other steps; a fresh record is shown.
+    func testAnUninterpretableRecordGoesOnlyAfterItsOwnQuestion_US25_AC68() async throws {
+        let first = try app(connected: false)
+        await seedChat(first.chat)
+        let optedIn = await first.reminders.optIn()
+        XCTAssertTrue(optedIn)
+        try Data("{ not a record".utf8).write(to: phoneFile)
+        let app = try app(connected: false)
+        await app.chat.refresh()
+        let chatBefore = try String(contentsOf: chatFile, encoding: .utf8)
+
+        let asked = await app.eraser.eraseAll()
+        XCTAssertNil(asked, "no words yet: the erase stopped to ask")
+        XCTAssertNotNil(app.eraser.localRemoval, "the Delete page asks its own question")
+        XCTAssertFalse(app.eraser.erasing)
+        XCTAssertEqual(try String(contentsOf: phoneFile, encoding: .utf8), "{ not a record", "nothing removed before the confirmation")
+        XCTAssertEqual(try String(contentsOf: chatFile, encoding: .utf8), chatBefore, "nor the chat")
+        XCTAssertEqual(app.store.erasures, 0)
+
+        guard case .erased(let words) = await app.eraser.removeLocal()?.value else { return XCTFail("the confirmed removal was refused") }
+        XCTAssertTrue(words.contains("chat history and reminders are deleted"), words)
+        XCTAssertNil(app.eraser.localRemoval)
+        let onDisk = try String(contentsOf: phoneFile, encoding: .utf8)
+        XCTAssertNotEqual(onDisk, "{ not a record")
+        XCTAssertEqual(rows(object(onDisk)), 0, "a fresh record in its place")
+        XCTAssertEqual(app.store.recordJSON, onDisk, "the screen shows what is on disk")
+        XCTAssertNil(app.store.problem, "the record reads now")
+        XCTAssertNotNil(app.store.myData)
+        XCTAssertEqual(app.store.erasures, 1, "views holding health data are told")
+        XCTAssertFalse(try String(contentsOf: chatFile, encoding: .utf8).contains(question), "the chat is erased")
+        XCTAssertTrue(app.chat.conversations.isEmpty)
+        XCTAssertFalse(app.reminders.optedIn, "the reminders step ran")
+        XCTAssertEqual(center.pending, [])
+        app.eraser.seen()
+        XCTAssertEqual(app.eraser.startsOver, 1, "the new-user questions start again, as after any erase")
+    }
+
+    /// A file that is not text at all is asked about and removed the same way.
+    func testARecordThatIsNotTextIsAskedAboutToo_US25_AC68() async throws {
+        try Data([0xFF, 0xFE, 0x00, 0x81]).write(to: phoneFile)
+        let app = try app(connected: false)
+        XCTAssertNotNil(app.store.problem)
+        let asked = await app.eraser.eraseAll()
+        XCTAssertNil(asked)
+        XCTAssertNotNil(app.eraser.localRemoval)
+        guard case .erased = await app.eraser.removeLocal()?.value else { return XCTFail("the confirmed removal was refused") }
+        XCTAssertNil(app.store.problem)
+    }
+
+    /// Cancel leaves everything as it was, and the person may ask again.
+    func testCancelOnTheQuestionChangesNothing_US25_AC68() async throws {
+        try Data("{ not a record".utf8).write(to: phoneFile)
+        let app = try app(connected: false)
+        _ = await app.eraser.eraseAll()
+        XCTAssertNotNil(app.eraser.localRemoval)
+        app.eraser.seen() // Cancel
+        XCTAssertNil(app.eraser.localRemoval)
+        XCTAssertNil(app.eraser.removeLocal(), "nothing confirmed after Cancel")
+        XCTAssertEqual(try String(contentsOf: phoneFile, encoding: .utf8), "{ not a record")
+        XCTAssertEqual(app.eraser.startsOver, 0)
+        _ = await app.eraser.eraseAll()
+        XCTAssertNotNil(app.eraser.localRemoval, "asked again")
+    }
+
+    /// The confirmation is for the bytes asked about: a file changed since refuses and stays.
+    func testAFileChangedSinceTheQuestionIsNotRemoved_US25_AC68() async throws {
+        try Data("{ not a record".utf8).write(to: phoneFile)
+        let app = try app(connected: false)
+        _ = await app.eraser.eraseAll()
+        try Data("{ another bad record".utf8).write(to: phoneFile)
+        guard case .refused(let words) = await app.eraser.removeLocal()?.value else { return XCTFail("a changed file must not be removed") }
+        XCTAssertEqual(words, EraseText.unreadable)
+        XCTAssertEqual(try String(contentsOf: phoneFile, encoding: .utf8), "{ another bad record")
+        XCTAssertEqual(app.store.erasures, 0)
+    }
+
+    /// Phone-only: a cloud connected since the question (the store's link) refuses the removal.
+    func testACloudConnectedSinceTheQuestionRefusesTheRemoval_US25_AC68() async throws {
+        let seeded = try app(connected: false)
+        await seedChat(seeded.chat)
+        try Data("{ not a record".utf8).write(to: phoneFile)
+        let app = try app(connected: false)
+        _ = await app.eraser.eraseAll()
+        let chatBefore = try String(contentsOf: chatFile, encoding: .utf8)
+        app.store.link(.init(account: "dropbox:A", pending: PhoneFiles(record: nil, pending: nil)))
+        guard case .refused = await app.eraser.removeLocal()?.value else { return XCTFail("a connected cloud must refuse the removal") }
         XCTAssertEqual(try String(contentsOf: phoneFile, encoding: .utf8), "{ not a record")
         XCTAssertEqual(try String(contentsOf: chatFile, encoding: .utf8), chatBefore)
+    }
+
+    /// With a cloud linked, the phone's unreadable file is never asked about.
+    func testALinkedCloudIsNeverAskedAbout_US25_AC68() async throws {
+        try Data("{ not a record".utf8).write(to: phoneFile)
+        let app = try app(connected: false)
+        app.store.link(.init(account: "dropbox:A", pending: PhoneFiles(record: nil, pending: nil)))
+        let erased = await app.store.erasePhone(historyJSON: nil) { _ in true }
+        XCTAssertEqual(erased, .unreadable)
+        XCTAssertEqual(try String(contentsOf: phoneFile, encoding: .utf8), "{ not a record")
+    }
+
+    // MARK: A chat file the erase cannot read (US-52 AC26)
+
+    /// Not text, or text that is not a chat file: the erase removes it, says the chat is deleted,
+    /// and History saves and lists again afterwards.
+    func testThePhoneEraseRemovesAChatFileThatIsNotAChatFile_US52_AC26() async throws {
+        try await phoneEraseRemoves(Data("{ not a chat file".utf8))
+    }
+
+    func testThePhoneEraseRemovesAChatFileThatIsNotText_US52_AC26() async throws {
+        try await phoneEraseRemoves(Data([0xFF, 0xFE, 0x00, 0x81]))
+    }
+
+    private func phoneEraseRemoves(_ bytes: Data) async throws {
+        let app = try app(connected: false)
+        await XCTAssertSaved(await app.store.apply(.add(metric: "weight", value: 80, day: "2026-10-01")))
+        try bytes.write(to: chatFile)
+
+        guard case .erased(let words) = await app.eraser.eraseAll() else { return XCTFail("the erase was refused") }
+        XCTAssertTrue(words.contains("chat history and reminders are deleted"), words)
+        XCTAssertFalse(exists(chatFile), "the file the erase could not read is gone")
+        await seedChat(app.chat) // History saves and lists again
+    }
+
+    /// Only an erase removes it: a swipe-delete and a reply leave a chat file the engine cannot read.
+    func testAReplyOrASwipeLeavesAnUnreadableChatFile_US52_AC26() async throws {
+        let app = try app(connected: false)
+        try Data("{ not a chat file".utf8).write(to: chatFile)
+        await app.chat.delete("c1").value
+        await app.chat.record(ChatExchange(conversationId: "c2", isNew: true, userText: "Q", assistantText: "A.", isFallback: false), askedAt: ChatHistoryStore.erasures)
+        XCTAssertEqual(try String(contentsOf: chatFile, encoding: .utf8), "{ not a chat file")
     }
 
     // MARK: In the cloud
@@ -426,18 +568,25 @@ final class DataEraserTests: XCTestCase {
         XCTAssertFalse(words.contains("could not be deleted"), words)
     }
 
-    /// The phone's chat file cannot be read, so the erase leaves it; a reply that claims the chat
-    /// went is not believed. On main the words took the reply's flag and said it was deleted.
-    func testAChatNotDeletedIsNeverClaimed_US25_AC16h() async throws {
-        let app = try await connectedApp(rewrite: "a => ({ ...a, chatErased: true })")
+    /// The phone's chat file cannot be read: since US-52 AC26 a cloud erase that landed removes it,
+    /// as the phone erase does, whatever the reply's flag says. Before, the erase left it and said so.
+    func testAChatFileTheCloudEraseCannotReadIsRemoved_US52_AC26() async throws {
+        try await cloudEraseRemoves(Data("{ not a chat file".utf8))
+    }
+
+    func testAChatFileThatIsNotTextIsRemovedByTheCloudErase_US52_AC26() async throws {
+        try await cloudEraseRemoves(Data([0xFF, 0xFE, 0x00, 0x81]))
+    }
+
+    private func cloudEraseRemoves(_ bytes: Data) async throws {
+        let app = try await connectedApp(rewrite: "a => ({ ...a, chatErased: false })")
         await seedChat(app.chat)
-        try Data("{ not a chat file".utf8).write(to: chatFile)
+        try bytes.write(to: chatFile)
 
         guard case .erased(let words) = await app.eraser.eraseAll() else { return XCTFail("the erase landed, so it was not refused") }
 
-        XCTAssertFalse(words.contains("chat history and reminders are deleted"), words)
-        XCTAssertTrue(words.contains("Your chat history could not be deleted"), words)
-        XCTAssertEqual(try String(contentsOf: chatFile, encoding: .utf8), "{ not a chat file")
+        XCTAssertTrue(words.contains("chat history and reminders are deleted"), words)
+        XCTAssertFalse(exists(chatFile), "the file the erase could not read is gone")
     }
 
     /// The phone refuses to write the erased chat (its folder is read-only), and the reply claims
@@ -607,6 +756,7 @@ final class DataEraserTests: XCTestCase {
     func testThePhaseTable_US25_AC16d() {
         let erased = DataEraser.Outcome.erased("Done.")
         let refused = DataEraser.Outcome.refused("No.")
+        let removal = LocalRemoval(digest: Data([1, 2, 3]))
         let rows: [(DataEraser.Phase, DataEraser.Event, DataEraser.Phase)] = [
             (.idle, .started, .erasing),
             (.idle, .finished(erased), .idle),
@@ -634,6 +784,19 @@ final class DataEraserTests: XCTestCase {
             (.held(erased), .settingsClosed, .held(erased)),
             (.held(erased), .seen, .idle),
             (.held(refused), .started, .erasing),
+            // US-25 AC68: a phone-only file the app cannot interpret waits on its own question.
+            (.erasing, .asks(removal), .confirmingLocal(removal)),
+            (.erasingClosed, .asks(removal), .held(.refused(EraseText.unreadable))),
+            (.idle, .asks(removal), .idle),
+            (.done(erased), .asks(removal), .done(erased)),
+            (.confirmingLocal(removal), .confirmed, .erasing),
+            (.confirmingLocal(removal), .seen, .idle),
+            (.confirmingLocal(removal), .settingsClosed, .idle),
+            (.confirmingLocal(removal), .started, .confirmingLocal(removal)),
+            (.confirmingLocal(removal), .finished(erased), .confirmingLocal(removal)),
+            (.idle, .confirmed, .idle),
+            (.erasing, .confirmed, .erasing),
+            (.done(refused), .confirmed, .done(refused)),
         ]
         for (phase, event, next) in rows {
             XCTAssertEqual(DataEraser.transition(phase, event), next, "\(phase) + \(event)")
@@ -691,7 +854,7 @@ final class DataEraserTests: XCTestCase {
     }
 
     func testARefusalLeftWhenSettingsClosesIsShownButRestartsNothing_US25_AC16d() async throws {
-        try Data("{ not a record".utf8).write(to: phoneFile)
+        try Data(newerRecord.utf8).write(to: phoneFile)
         let app = try app(connected: false)
         await app.eraser.eraseAll()
         app.eraser.settingsClosed()
@@ -705,14 +868,14 @@ final class DataEraserTests: XCTestCase {
     /// if the own erase is refused, the hold lifts as it ends, which is RootView's cue
     /// (`.onChange(of: eraser.holdLifts)`) to look at the record again.
     func testARefusedEraseLiftsTheHoldAsItEnds_US25_AC16d() async throws {
-        try Data("{ not a record".utf8).write(to: phoneFile)
+        try Data(newerRecord.utf8).write(to: phoneFile)
         let app = try app(connected: false)
         app.engine.queue.async { Thread.sleep(forTimeInterval: 0.3) } // the erase waits on the engine
         let erase = Task { await app.eraser.eraseAll() }
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertTrue(app.eraser.holdsRemoteErases, "a remote erase waits while this one runs")
         XCTAssertEqual(app.eraser.holdLifts, 0)
-        guard case .refused = await erase.value else { return XCTFail("an unreadable record refuses") }
+        guard case .refused = await erase.value else { return XCTFail("a newer app's record refuses") }
         XCTAssertFalse(app.eraser.holdsRemoteErases, "the refusal changed nothing, so the remote erase is heard now")
         XCTAssertEqual(app.eraser.holdLifts, 1, "RootView's cue to look at the record again, as the erase ends")
         guard case .refused = app.eraser.outcome else { return XCTFail("its words wait to be seen") }
