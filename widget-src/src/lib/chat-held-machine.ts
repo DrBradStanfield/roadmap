@@ -1,7 +1,7 @@
 /**
- * What chat history this device holds, as Settings know it (US-11 AC10, AC15): one
+ * What chat history this device holds, as Settings know it (US-11 AC10, AC16): one
  * named state, changed only through the pure `transition`. MyHealth sends the events
- * and runs the read (chat-api.ts `cloudHistory`) while Settings show with no record held.
+ * and runs the read (chat-history-access.ts `getChatHistory`) while Settings show with no record held.
  *
  * - idle: no read runs (Settings hidden, or a record held, which offers Delete anyway).
  * - unknown: a read runs; `read` names it, so an answer from an earlier read changes nothing.
