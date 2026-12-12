@@ -43,7 +43,7 @@ final class ChatEditsTests: XCTestCase {
                   } : null
                 });
               };
-              o.applyEditJson = function (record, edit, now, device, units) {
+              o.phoneEdit = function (record, edit, epoch, system, lpa, now, device, units) {
                 var sent = JSON.parse(edit);
                 if (sent.kind === 'chatEdits' || sent.kind === 'chatUndo') {
                   __sent.push(sent);
@@ -51,7 +51,7 @@ final class ChatEditsTests: XCTestCase {
                     : sent.part === 'medications' ? { kind: 'add', metric: 'waist', value: 90, day: '2026-01-01' }
                     : { kind: 'add', metric: 'weight', value: 80, day: sent.today });
                 }
-                return e.applyEditJson(record, edit, now, device, units);
+                return e.phoneEdit(record, edit, epoch, system, lpa, now, device, units);
               };
               return o;
             })(HealthEngine);

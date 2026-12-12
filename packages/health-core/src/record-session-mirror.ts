@@ -22,7 +22,7 @@ export function deviceCopyRevision(host: RecordHost): string | null | undefined 
 }
 
 /** What the erase's teardown reads of the copy a write landed in (US-11 AC15). */
-export const landedOf = (file: RoadmapFile) => ({ epoch: file.meta.eraseEpoch ?? 0, optIn: file.reminderOptIn });
+export const landedOf = (file: RoadmapFile) => ({ identity: eraseIdentityOf(file), epoch: file.meta.eraseEpoch ?? 0, optIn: file.reminderOptIn });
 
 /** After a failed device write past an erase's swap: whether the device copy
  *  may carry this erase or a later one, read from the copy itself so a retry
@@ -151,6 +151,6 @@ export function coveredCopySession(s: RecordSession, sync: SyncStorage, preErase
  * (file budget); it asks `recordSync` through the module, so a test can
  * watch the builder; it answers what landed, for the erase's teardown (US-11 AC15).
  */
-export async function saveRecordInto(target: StorageAdapter, body: unknown, ctx: SyncContext): Promise<SaveResult<RoadmapFile>> {
-  return recordSync(target, ctx.deviceId, ctx.now).save(ROADMAP_DOC.migrate(body, ctx));
+export async function saveRecordInto(target: StorageAdapter, body: unknown, ctx: SyncContext, observe?: (read: RoadmapFile, local: RoadmapFile) => void): Promise<SaveResult<RoadmapFile>> {
+  return recordSync(target, ctx.deviceId, ctx.now).save(ROADMAP_DOC.migrate(body, ctx), undefined, { observe });
 }

@@ -27,6 +27,7 @@ import {
   UNREACHABLE_HINT,
   type StorageAdapter,
   type StorageBackendId,
+  type WriteOptions,
 } from './adapter';
 import { RecordShapeError, SchemaTooNewError } from './migrate';
 import { afterWrite, mayHaveLanded } from './write-refusal';
@@ -122,8 +123,13 @@ export class SyncManager<T extends SyncedFile> {
   /**
    * Persist `local`, merging in any concurrent remote changes. Returns the
    * merged file actually written (the new source of truth for this device).
+   * `opts.everyCopy`: this is the erase's own save (US-10 AC4a).
    */
-  async save(local: T, signal?: AbortSignal): Promise<SaveResult<T>> {
+  async save(local: T, signal?: AbortSignal, opts: { everyCopy?: boolean; observe?: (read: T, local: T) => void } = {}): Promise<SaveResult<T>> {
+    // The adapter's contract (`WriteOptions`) gets only what is its own; the observer never reaches an adapter.
+    const writeOptions: WriteOptions | undefined = opts.everyCopy ? { everyCopy: true } : undefined;
+    const { observe: watch } = opts;
+    const observe = watch && ((read: T) => watch(read, local));
     let lastError: unknown;
     let mayHaveWritten = false;
     // The adapter's note on a landed write, kept for a failure that follows it.
@@ -132,12 +138,13 @@ export class SyncManager<T extends SyncedFile> {
       try {
         const { body: remoteRaw, version } = await this.adapter.read(this.doc.fileName, signal);
         const base = this.doc.migrate(remoteRaw, this.ctx());
+        observe?.(base);
         const merged = this.doc.merge(local, base, this.ctx());
         try {
-          const { version: newVersion, warning } = await this.adapter.write(this.doc.fileName, merged, version, signal);
+          const { version: newVersion, warning } = await this.adapter.write(this.doc.fileName, merged, version, signal, writeOptions);
           mayHaveWritten = true;
           landedWarning = warning;
-          const verified = this.doc.verify !== false ? await this.verifyAfterWrite(merged, signal) : undefined;
+          const verified = this.doc.verify !== false ? await this.verifyAfterWrite(merged, signal, observe) : undefined;
           return { file: merged, version: newVersion, attempts: attempt, ...(warning ? { warning } : {}), ...(verified ? { verified } : {}) };
         } catch (error) {
           lastError = error;
@@ -196,7 +203,7 @@ export class SyncManager<T extends SyncedFile> {
    * concurrent newer write (lamport advanced) — that's not corruption. Throws
    * only if the file is gone, unparseable, or its lamport regressed below ours.
    */
-  private async verifyAfterWrite(expected: T, signal?: AbortSignal): Promise<T> {
+  private async verifyAfterWrite(expected: T, signal?: AbortSignal, observe?: (file: T) => void): Promise<T> {
     const { body } = await this.adapter.read(this.doc.fileName, signal);
     if (body == null) {
       throw new StorageError(
@@ -214,6 +221,7 @@ export class SyncManager<T extends SyncedFile> {
     } catch (error) {
       throw new StorageError('Verify-after-write failed: the written file did not parse', VERIFY_HINT, error, undefined, undefined, 'may-have-landed');
     }
+    observe?.(parsed);
     verifyPersistedFile(this.doc, expected, parsed, this.ctx());
     return parsed;
   }

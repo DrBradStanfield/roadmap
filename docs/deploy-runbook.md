@@ -8,13 +8,13 @@
 
 **Preferred path (since 2026-08-10): the CI pipeline.** `.github/workflows/deploy.yml`
 runs the whole sequence below deterministically — gate → GitHub Pages WebKit smoke →
-full test suite (in America/Los_Angeles; PRs test in UTC only; skipped when ci.yml's push run on main already passed the exact commit being deployed, every suite job green, US-64 AC45; the `run_tests` input forces it) → tsc typecheck (widget-src + health-core) → builds → Sentry maps → Shopify deploy ×2 → Fly deploy ×2
-(`--strategy canary`) → health gates → live WebKit verify — with all deploy
+full test suite (in America/Los_Angeles; PRs test in UTC only; skipped when ci.yml's push run on main already passed the exact commit being deployed, every suite job green, US-64 AC45; the `run_tests` input forces it) → typecheck:all (skipped with the suite, since that CI run's `checks` job ran it on the same commit, US-64 AC49) → builds → Sentry maps → Shopify deploy ×2 → Fly deploy ×2
+(`--strategy canary`) → health gates → live WebKit verify of both stores' tool pages (US-46 AC22) — with all deploy
 credentials in GitHub Actions secrets (proven end-to-end: run 31332275404,
 fly-only, shipped v396/v30). Trigger: Actions → Deploy → Run workflow (choose
 surfaces; main's CI must be green first: it is the only UTC run of a merged
 tree), or by auto-ship, which dispatches it on `main` after its own
-reviewer, green checks and 30-minute veto window (the Tier 3 loop pipeline,
+reviewer, green checks and 30-minute veto window, for a PR labelled `auto-ship` (US-46 AC21) (the Tier 3 loop pipeline,
 docs/loops/deploy-pipeline-proposal.md). There is no PR-merge trigger since
 2026-11-02 (US-46 AC13). **The gate is the only check in this workflow:** it
 runs only for a dispatch on `refs/heads/main`, and the `production`
@@ -24,8 +24,9 @@ has no required reviewer either. The notification issue is a heads-up, not a
 veto; to stop a deploy, cancel the run. CI ships the exact main-tip commit.
 Two traps: `tsx` is pinned to `4.23.13` (do not float it), and the gate trims
 output with `sed -n`, never `head`. The manual
-sequence below remains valid for local/emergency use; agents cannot trigger
-the workflow (auto-mode blocks production deploys — a human clicks Run).
+sequence below remains valid for local/emergency use. The main session may run
+`gh workflow run deploy.yml` once per merge batch at the checkpoint after CI
+passes and required reviews are complete, then report the SHA, result and live checks to Brad.
 
 **A red Deploy run: read which step failed first** (2026-11-27; entries in docs/gotchas.md). Three failures seen
 that day, each fixed by running the Deploy again:

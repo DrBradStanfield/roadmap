@@ -15,6 +15,7 @@ import type { LpaUnit, UnitSystem } from '@roadmap/health-core/units';
 import type { CellUnit } from './blood-test-cell';
 import { DRAFTS_CLEARED_EVENT, ownLogOffHasBegun, pageOnChosenRecord, safeGetItem, safeRemoveItem, safeSetItem } from './storage';
 import type { SaveTask } from './matrix-save';
+import { entryValue } from './stamped-storage';
 
 type Typed<K extends string> = Partial<Record<K, string>>;
 /** The rows a cell expects under its slots (`SaveTask.expected`). */
@@ -65,7 +66,7 @@ const refusalOf = (column: string | null, day: string, typed: unknown, meta: Cel
  *  not shaped like a draft is ignored. */
 function loadDraft<K extends string>(storageKey: string): MatrixDraft<K> | null {
   try {
-    const kept = JSON.parse(safeGetItem(storageKey) ?? 'null');
+    const kept: unknown = entryValue(JSON.parse(safeGetItem(storageKey) ?? 'null'));
     if (!isObject(kept)) return null;
     const { draft, backfills, meta } = kept as Partial<MatrixDraft<K>>;
     return {

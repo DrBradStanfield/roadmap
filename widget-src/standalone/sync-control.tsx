@@ -14,9 +14,11 @@
  */
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { gisReady, GoogleDriveAdapter, isSyncPending, markSyncPending, preloadGis, SAVE_STATUS_EVENT, savePopupGrant, SYNC_PENDING_EVENT } from '../src/storage';
-import { currentRetryDue, currentSaveStatus } from '../src/lib/roadmap-data';
-import { deviceCopyReadable, driveRecordMissing, driveSignInNow } from '../src/storage/drive-reconnect-check';
+import { currentRetryCanHelp, currentSaveStatus } from '../src/lib/roadmap-data';
+import { trackProductEvent } from '../src/lib/server-api';
+import { checkDriveRecord, deviceCopyReadable, driveSignInNow } from '../src/storage/drive-reconnect-check';
 import type { SaveStatus } from '@roadmap/health-core/save-state';
+import { didNotConnect } from './switch-stop';
 import { googleDriveConfig } from './google-config';
 import { adapterFor, connectRefusal, copySessionToDevice, flushBeforeExit, exitChoice, forgetBackend, liftLocalInto, rememberSignIn, storageState, type Backend } from './connect';
 import { askBeforeExit, currentSignIn, exitAnswered, lostSignIn, subscribeSignIn, type ExitQuestion, type LostSignIn, type SignIn } from '../src/storage/sign-in-state';
@@ -46,15 +48,15 @@ export function pickerTransition(state: PickerState, event: PickerEvent): Picker
 }
 
 /** What a connected record's save is doing: the session's save status (US-09
- *  AC30), whether a retry of a failed save will come, and the store's
+ *  AC30), whether a retry can help, and the store's
  *  pending-sync marker ("still waiting to sync"), set by a failed cloud save or
  *  a failed connect-time lift and cleared by the next successful cloud save.
  *  Each fires its event on every change; no polling. */
-interface SaveFacts { status: SaveStatus; pendingSync: boolean; retry: boolean }
-const readSaveFacts = (): SaveFacts => ({ status: currentSaveStatus(), pendingSync: isSyncPending(), retry: currentRetryDue() });
+interface SaveFacts { status: SaveStatus; pendingSync: boolean; retryCanHelp: boolean }
+const readSaveFacts = (): SaveFacts => ({ status: currentSaveStatus(), pendingSync: isSyncPending(), retryCanHelp: currentRetryCanHelp() });
 function useSaveFacts(backend: Backend): SaveFacts {
   // Read at mount, so the first frame never says a false Synced.
-  const [facts, setFacts] = useState<SaveFacts>(() => (backend === 'local' ? { status: 'saved', pendingSync: false, retry: false } : readSaveFacts()));
+  const [facts, setFacts] = useState<SaveFacts>(() => (backend === 'local' ? { status: 'saved', pendingSync: false, retryCanHelp: false } : readSaveFacts()));
   useEffect(() => {
     if (backend === 'local') return;
     const check = () => setFacts(readSaveFacts());
@@ -209,10 +211,17 @@ function useReconnect(lost?: LostSignIn) {
           throw error;
         });
       if (!isCurrentRun(run)) return; // a popup answer after the reconnect stopped saves nothing
-      const missing = !!token && !!signIn.fileId && unchanged() && await driveRecordMissing(token.accessToken, signIn.fileId);
+      const result = !token || !unchanged() ? 'incomplete'
+        : signIn.fileId ? await checkDriveRecord(token.accessToken, signIn.fileId) : 'skipped';
       if (!isCurrentRun(run)) return;
       const current = unchanged();
-      if (current && missing) {
+      const outcome = current ? result : 'incomplete';
+      trackProductEvent('drive_reconnect_check', { outcome });
+      // A lookup of the remembered record that failed keeps nothing; the device copy and its pending state stay.
+      if (outcome === 'failed') {
+        throw new Error(didNotConnect(PROVIDERS['google-drive'].label));
+      }
+      if (outcome === 'missing') {
         await copySessionToDevice('google-drive'); // this browser keeps the page's record; nothing is sent
         if (!deviceCopyReadable()) throw new Error(FULL); // the way on named must find the record here
         throw new Error(CANNOT_OPEN_RECORD);
@@ -221,7 +230,7 @@ function useReconnect(lost?: LostSignIn) {
         dispatch({ type: 'saved', run }); // from here it runs to the reload: Stop is gone
         markSyncPending();
         await flushBeforeExit();
-        await liftLocalInto(new GoogleDriveAdapter(googleDriveConfig(), gen), 'google-drive');
+        await liftLocalInto(new GoogleDriveAdapter(googleDriveConfig(), gen, signIn.fileId), 'google-drive');
       }
       if (!isCurrentRun(run)) return;
       navigating();
@@ -377,10 +386,8 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
           </button>
         </span>
         {deviceHolds(facts) && (
-          // " It will upload automatically." between the two sentences while facts.retry is held out
-          // pending Brad's approval of the wording (US-09 AC30, 2026-11-14); the retry itself is unchanged.
           <span className="hr-sync-detail">
-            Some data in this browser is still waiting to sync to your {provider}.
+            Some data in this browser is still waiting to sync to your {provider}.{facts.retryCanHelp && ' It will upload automatically.'}{' '}
             Your data is safe in this browser meanwhile.
           </span>
         )}

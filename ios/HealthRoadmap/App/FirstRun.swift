@@ -94,6 +94,15 @@ enum Cover: Equatable {
         }
     }
 
+    /// A drawn copy still belongs to the cloud whose count we took before Disconnect (S71).
+    static func erasedElsewhere(connection: CloudConnection, open: Bool, countedSource: String,
+                                countedEpoch: Int, epoch: Int?, profile: MyData.Profile) -> Bool {
+        if (connection.provider?.rawValue ?? "") != countedSource {
+            guard open, case .phone(_, let copiedFrom) = connection, copiedFrom?.rawValue == countedSource else { return false }
+        }
+        return OnboardingSteps.erasedSince(countedEpoch, epoch: epoch, profile: profile)
+    }
+
     /// What a record change asks of RootView (S48).
     enum RecordChange: Equatable {
         /// Raise the questions: send `.erased`.
@@ -109,8 +118,8 @@ enum Cover: Equatable {
     /// Only over the bare tabs, with no hold from this phone's own erase. An erase from elsewhere
     /// closes the backup offer's sheet first; with any other sheet up (`sheetUp`) it waits, so the
     /// cover never presents under a sheet (S48, S65). Each sheet's close works the erase out
-    /// again, so a Disconnect confirmed just before the pull that reaches showPhone during the
-    /// close can still hide it (S71). `uncounted`: the record shown is one the phone has not counted yet.
+    /// again before taking the count of a newly drawn record. `uncounted`: the record shown is one
+    /// the phone has not counted yet.
     static func onRecordChange(cover: Cover, offer: Offer, holding: Bool, sheetUp: Bool, erasedElsewhere: Bool, uncounted: Bool) -> RecordChange? {
         guard cover == .none, !holding else { return nil }
         if erasedElsewhere { return offer.up ? .closeOffer : sheetUp ? .waitForSheets : .erase }

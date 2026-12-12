@@ -9,6 +9,8 @@ import {
   type ValueCellEvent, type ValueCellState, type Step, type Verdict,
 } from './value-cell-state';
 
+const erasing = 'Your data is being deleted. Try again in a moment.';
+const erased = 'That change was not saved: your data was just deleted, here or on another device.';
 // openAt: the erase the page showed as the editor opened (US-16 AC2a).
 const at = { row: 'r1', unit: 'si' as const, openAt: 'erase-at-open', typed: '3.4' };
 const STATES = {
@@ -51,6 +53,8 @@ const EVENTS = {
   okFocused: { type: 'result', status: 'ok', hadFocus: true }, // the editor, or the page, still held the focus
   changed: { type: 'result', status: 'changed', hadFocus: true },
   changedUnfocused: { type: 'result', status: 'changed', hadFocus: false }, // the focus was placed elsewhere
+  erasing: { type: 'result', status: 'erasing', hadFocus: true },
+  erased: { type: 'result', status: 'erased', hadFocus: true },
   failed: { type: 'result', status: 'error', hadFocus: true },
   failedUnfocused: { type: 'result', status: 'error', hadFocus: false },
   refusedByEngine: { type: 'result', status: { refused: 'The engine said no.' }, hadFocus: true },
@@ -89,6 +93,8 @@ const savingRow: Partial<Record<E, Step>> = {
   okFocused: to(CLOSED),
   changed: closedWith(SAVE_ERRORS.changed),
   changedUnfocused: closedWith(SAVE_ERRORS.changed),
+  erasing: to({ kind: 'editing', ...at, error: erasing }),
+  erased: to({ kind: 'editing', ...at, error: erased }),
   failed: to({ kind: 'editing', ...at, error: SAVE_ERRORS.error }),
   failedUnfocused: to({ kind: 'editing', ...at, error: SAVE_ERRORS.error }),
   refusedByEngine: to({ kind: 'editing', ...at, error: 'The engine said no.' }),
@@ -147,6 +153,8 @@ const TABLE: Record<S, Partial<Record<E, Step>>> = {
     ...savingRow,
     okFocused: closedRefocused(),
     changed: closedRefocused(SAVE_ERRORS.changed),
+    erasing: to({ kind: 'editing', ...at, error: erasing, refocus: true }),
+    erased: to({ kind: 'editing', ...at, error: erased, refocus: true }),
     failed: to({ kind: 'editing', ...at, error: SAVE_ERRORS.error, refocus: true }),
     refusedByEngine: to({ kind: 'editing', ...at, error: 'The engine said no.', refocus: true }),
   },
@@ -155,13 +163,15 @@ const TABLE: Record<S, Partial<Record<E, Step>>> = {
     okFocused: to(CLOSED),
     changed: closedWith(SAVE_ERRORS.changed),
     changedUnfocused: closedWith(SAVE_ERRORS.changed),
+    erasing: closedWith(erasing),
+    erased: closedWith(erased),
     failed: closedWith(SAVE_ERRORS.error),
     failedUnfocused: closedWith(SAVE_ERRORS.error),
     refusedByEngine: closedWith('The engine said no.'),
   },
 };
 
-describe('value-cell-state transition: every state x event', () => {
+describe('US-04 AC9: value-cell-state transition: every state x event', () => {
   for (const s of Object.keys(STATES) as S[]) {
     for (const e of Object.keys(EVENTS) as E[]) {
       const expected = TABLE[s][e];

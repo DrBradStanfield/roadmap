@@ -12,6 +12,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 // SIM_RUN_SCRIPT runs these tests against another copy (how an older version was shown to fail them).
 const SCRIPT = process.env.SIM_RUN_SCRIPT ?? join(__dirname, 'sim-run.sh');
 const UDID = '11111111-2222-3333-4444-555555555555';
+// Slot 2's device, "HR Shared iPhone 2": the fake keeps it in $FAKE/udid2 and $FAKE/state2.
+const UDID2 = '22222222-3333-4444-5555-666666666666';
 const OTHER = 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE';
 const XCRUN = `#!/bin/bash
 echo "$*" >> "$FAKE/xcrun.log"
@@ -31,21 +33,24 @@ case "$1" in
     fi
     echo "== Devices =="
     # $FAKE/hang-list: a booted-device list that hangs (a child keeps the pipe open, as a hung simctl would).
-    [ "\${3:-}" = booted ] && [ -f "$FAKE/hang-list" ] && sleep 20
+    [ "\${3:-}" = booted ] && [ -f "$FAKE/hang-list" ] && { echo $$ >> "$FAKE/hung"; exec sleep 60; }
     # $FAKE/hang-default: the same, in the default set only. $FAKE/linger-list: the list exits at once but
     # leaves a child holding its output open (a stuck helper of a finished simctl).
     [ "\${3:-}" = booted ] && [ -z "$devset" ] && [ -f "$FAKE/hang-default" ] && sleep 20
     [ "\${3:-}" = booted ] && [ -f "$FAKE/linger-list" ] && { sleep 60 & echo $! >> "$FAKE/linger.pids"; exit 0; }
     # Other booted devices: $FAKE/booted (the default set) and $FAKE/booted-testing (--set testing).
     [ "$devset" = testing ] && { cat "$FAKE/booted-testing" 2>/dev/null; exit 0; }
-    if [ -f "$FAKE/udid" ]; then
-      st=$(cat "$FAKE/state")
-      [ "\${3:-}" = booted ] && [ "$st" != Booted ] || echo "    HR Shared iPhone ($(cat "$FAKE/udid")) ($st) "
-    fi
+    for s in "" 2; do
+      [ -f "$FAKE/udid$s" ] || continue
+      st=$(cat "$FAKE/state$s")
+      [ "\${3:-}" = booted ] && [ "$st" != Booted ] || echo "    HR Shared iPhone\${s:+ $s} ($(cat "$FAKE/udid$s")) ($st) "
+    done
     cat "$FAKE/booted" 2>/dev/null || true;;
-  create) echo ${UDID} > "$FAKE/udid"; echo Shutdown > "$FAKE/state"; echo ${UDID};;
-  bootstatus) [ -f "$FAKE/hang-boot" ] && { echo $$ > "$FAKE/boot.pid"; exec sleep 60; }; echo Booted > "$FAKE/state";;
-  shutdown) echo Shutdown > "$FAKE/state";;
+  create) case "$2" in *" 2") s=2 u=${UDID2};; *) s="" u=${UDID};; esac
+    echo $u > "$FAKE/udid$s"; echo Shutdown > "$FAKE/state$s"; echo $u;;
+  bootstatus) [ -f "$FAKE/hang-boot" ] && { echo $$ > "$FAKE/boot.pid"; exec sleep 60; }
+    [ "$2" = ${UDID2} ] && s=2 || s=""; echo Booted > "$FAKE/state$s";;
+  shutdown) [ "$2" = ${UDID2} ] && s=2 || s=""; echo Shutdown > "$FAKE/state$s";;
 esac
 `;
 const XCODEBUILD = '#!/bin/bash\necho "$*" >> "$FAKE/xcodebuild.log"\n';
@@ -206,6 +211,8 @@ const start = (args: string[], extra: Record<string, string> = {}) => {
 /** A command that runs until release() (or the test's end). */
 const HOLD = ['sh', '-c', 'until [ -f "$0" ]; do sleep 0.1; done'];
 const hold = () => [...HOLD, join(dir, 'release')];
+/** A command that runs until its own release file, or release(). */
+const holdOn = (name: string) => ['sh', '-c', 'until [ -f "$0" ] || [ -f "$1" ]; do sleep 0.1; done', join(dir, name), join(dir, 'release')];
 const release = () => writeFileSync(join(dir, 'release'), '');
 const log = (name: string) => (existsSync(join(fake, name)) ? readFileSync(join(fake, name), 'utf8') : '');
 const info = (name: string) => readFileSync(join(home, 'holder'), 'utf8').match(new RegExp(`^${name}=(.*)$`, 'm'))?.[1] ?? '';
@@ -217,14 +224,14 @@ const until = async (check: () => boolean, ms = 10_000) => {
 /** The queue's waiting.<start>.<pid> markers, in name order. */
 const markers = () => (existsSync(home) ? readdirSync(home).filter((f) => f.startsWith('waiting.')).sort() : []);
 const alive = (pid: number) => spawnSync('kill', ['-0', String(pid)]).status === 0;
-/** True while the lock is taken: lockf on the lock file cannot take it at once (75). Changes nothing. */
-const busy = () => existsSync(join(home, 'lock'))
-  && spawnSync('/bin/bash', ['-c', 'exec 9>>"$1"; lockf -s -t 0 9', '_', join(home, 'lock')]).status === 75;
-/** Another process holding the lock, not through sim-run, until release(). */
-const holdLock = () => {
+/** True while a slot's lock (slot 1: lock, slot 2: lock2) is taken: lockf cannot take it at once (75). Changes nothing. */
+const busy = (lock = 'lock') => existsSync(join(home, lock))
+  && spawnSync('/bin/bash', ['-c', 'exec 9>>"$1"; lockf -s -t 0 9', '_', join(home, lock)]).status === 75;
+/** Another process holding slots' locks (both by default), not through sim-run, until release(). */
+const holdLock = (locks = ['lock', 'lock2']) => {
   mkdirSync(home, { recursive: true });
-  const p = spawn('/bin/bash', ['-c', 'exec 9>>"$1"; lockf -s -t 0 9 || exit 1; until [ -f "$2" ]; do sleep 0.1; done',
-    '_', join(home, 'lock'), join(dir, 'release')]);
+  const p = spawn('/bin/bash', ['-c', 'fd=8; for l in "${@:2}"; do eval "exec $fd>>\\"\\$l\\""; lockf -s -t 0 $fd || exit 1; fd=$((fd + 1)); done; until [ -f "$1" ]; do sleep 0.1; done',
+    '_', join(dir, 'release'), ...locks.map((l) => join(home, l))]);
   const done = new Promise((res) => p.on('exit', res));
   live.push({ p, done });
   return { p, done };
@@ -265,27 +272,33 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       expect(busy()).toBe(false);
     });
 
-    it('makes a second caller wait, naming the holder, then run', async () => {
+    it('makes a third caller wait while both slots are held, naming both holders, then run', async () => {
       const a = start(['--', ...hold()]);
-      await until(busy);
+      await until(() => busy());
+      const a2 = start(['--', ...hold()]);
+      await until(() => busy('lock2'));
       const b = start(['--', 'true']);
       await until(() => b.err().includes('waiting up to'));
       expect(b.p.exitCode).toBe(null);
       release();
       const rb = await b.done;
       expect(rb.code).toBe(0);
-      expect(rb.err).toMatch(/in use by pid \d+ for \d+m\d+s \(.*\): sh -c until .*release/);
+      expect(rb.err).toMatch(/both shared simulators are busy: HR Shared iPhone in use by pid \d+ for \d+m\d+s \(.*\): sh -c until .*release.*; HR Shared iPhone 2 in use by pid \d+/);
       expect((await a.done).code).toBe(0);
+      expect((await a2.done).code).toBe(0);
     });
 
-    it('gives up after the wait limit with exit 75, naming the holder', async () => {
+    it('gives up after the wait limit with exit 75, naming both holders', async () => {
       const a = start(['--', ...hold()]);
-      await until(busy);
+      await until(() => busy());
+      const a2 = start(['--', ...hold()]);
+      await until(() => busy('lock2'));
       const r = run(['--', 'true'], { HR_SIM_WAIT_SECONDS: '1' });
       expect(r.status).toBe(75);
-      expect(r.stderr).toMatch(/gave up after 1s: the simulator is still in use by pid \d+ .*: sh -c until .*release/);
+      expect(r.stderr).toMatch(/gave up after 1s: both shared simulators are still busy: HR Shared iPhone in use by pid \d+ .*: sh -c until .*release.*; HR Shared iPhone 2 in use by pid \d+ .*: sh -c until .*release/);
       release();
       expect((await a.done).code).toBe(0);
+      expect((await a2.done).code).toBe(0);
     });
 
     // macOS lockf in its fd form spins a core while it waits (lockf -s -t 5 9 used 4.97 s of CPU in 5 s).
@@ -301,22 +314,23 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       expect(used).toBeLessThan(0.3);
     });
 
-    it('a waiter takes the lock within about a second of it freeing', async () => {
+    it('US-71 AC12: a waiter requests a short retry and takes the freed lock', async () => {
       const h = holdLock();
       await until(busy);
+      writeFileSync(join(fake, 'sleep'), '#!/bin/sh\necho "$1" >> "$FAKE/retries"\nexec /bin/sleep "$@"', { mode: 0o755 });
       const b = start(['--', 'true'], { HR_SIM_WAIT_SECONDS: '30' });
-      await until(() => b.err().includes('waiting up to'));
-      await sleep(1500);
+      await until(() => !!log('retries'));
+      expect(log('retries').split('\n')[0]).toBe('0.2');
       release();
       await h.done;
-      const freed = Date.now();
-      await until(() => existsSync(join(home, 'holder')) && info('pid') === String(b.p.pid));
-      expect(Date.now() - freed).toBeLessThan(1500);
       expect((await b.done).code).toBe(0);
     });
 
     it('a caller that reruns straight after its own run does not starve a waiter queued behind it', async () => {
-      // Six back-to-back runs; the waiter queues during the first and must run before the sixth.
+      // Six back-to-back runs; the waiter queues during the first and must run before the sixth. Slot 2 is
+      // held throughout, so the chain and the waiter compete for slot 1.
+      holdLock(['lock2']);
+      await until(() => busy('lock2'));
       const chain = spawn('bash', ['-c', 'for i in 1 2 3 4 5 6; do bash "$0" -- sh -c \'echo c >> "$FAKE/order"; sleep 0.5\'; done', SCRIPT],
         { env: env(), cwd: work, detached: true });
       const chainDone = new Promise((res) => chain.on('exit', res));
@@ -448,11 +462,10 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
     });
 
     it('stops a run at the whole-run time limit with exit 124 and frees the lock', () => {
-      const t = Date.now();
-      const r = run(['--', 'sleep', '20'], { HR_SIM_RUN_LIMIT_SECONDS: '1' });
+      const r = run(['--', 'sh', '-c', 'sleep 60; touch "$FAKE/finished"'], { HR_SIM_RUN_LIMIT_SECONDS: '1' });
       expect(r.status).toBe(124);
       expect(r.stderr).toContain('stopped at the time limit (1s');
-      expect(Date.now() - t).toBeLessThan(15_000);
+      expect(existsSync(join(fake, 'finished'))).toBe(false);
       expect(busy()).toBe(false);
     });
 
@@ -492,6 +505,8 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       const a = start(['--', ...hold()]);
       // The holder file names the new run a moment after the lock is taken.
       await until(() => busy() && info('token') !== old);
+      start(['--', ...hold()]);
+      await until(() => busy('lock2'));
       expect(run(['--', 'true'], { HR_SIM_LEASE: old, HR_SIM_WAIT_SECONDS: '1' }).status).toBe(75);
       release();
       expect((await a.done).code).toBe(0);
@@ -680,23 +695,26 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       expect(log('ran')).toBe('other\nran\n');
     });
 
-    it('caps the guard wait plus the lock wait at the wait limit', async () => {
-      const a = start(['--', 'sleep', '15']);
-      // The holder has read the load twice (before the lock and after it), so it cannot read the 9s below.
-      await until(() => busy() && log('sysctl.log').trim().split('\n').length >= 2);
-      // Trips at 0, 1 and 2 s, clears at 3 s; the lock then gets what is left of 4 s, not 4 s more.
+    it('US-71 AC12: caps the guard wait plus the lock wait at the wait limit', async () => {
+      const holder = holdLock();
+      await until(busy);
+      // Only the waiter sees this clock. Five lock retries advance it by one second.
+      writeFileSync(join(fake, 'date'), '#!/bin/sh\necho $((100 + $(wc -l < "$FAKE/ticks") / 5))', { mode: 0o755 });
+      writeFileSync(join(fake, 'ticks'), '');
+      writeFileSync(join(fake, 'sleep'), `#!/bin/sh
+case "$1" in
+  1) printf 'g\\n%.0s' 1 2 3 4 5 ;;
+  0.2) echo l ;;
+  *) exit 1 ;;
+esac >> "$FAKE/ticks"`, { mode: 0o755 });
       setLoads('9.00', '9.00', '9.00', '2.00');
-      const t = Date.now();
       const r = run(['--', 'true'], { HR_SIM_GUARD_POLL_SECONDS: '1', HR_SIM_WAIT_SECONDS: '4' });
-      const took = Date.now() - t;
+      release();
+      await holder.done;
       expect(r.status).toBe(75);
       expect(r.stderr).toContain('waiting (load guard)');
-      expect(r.stderr).toMatch(/gave up after 4s: the simulator is still in use/);
-      expect(took).toBeGreaterThanOrEqual(3000);
-      // A lock wait of 4 s more would take at least 3 + 4 = 7 s.
-      expect(took).toBeLessThan(7000);
-      a.p.kill('SIGTERM');
-      await a.done;
+      expect(r.stderr).toMatch(/gave up after 4s: both shared simulators are still busy/);
+      expect(log('ticks')).toBe('g\n'.repeat(15) + 'l\n'.repeat(5));
     });
 
     it('HR_SIM_IGNORE_LOAD=1 proceeds at any load', () => {
@@ -881,51 +899,44 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       expect(leftovers()).toEqual([]);
     });
 
+    // US-71 AC12: allow 20 s for scheduling and cleanup. The injected hangs last 60 s.
     // Review of PR 1435 (R1): a hung `simctl list devices booted` held the lock with no bound, 41 s at a 3 s limit.
     it('a hung booted-device list before the run ends within about the run limit, and the lock is free', async () => {
       run(['--', 'true']);
       writeFileSync(join(fake, 'hang-list'), '');
-      const t0 = Date.now();
       const r = await start(['--', 'true'], { HR_SIM_RUN_LIMIT_SECONDS: '3', HR_SIM_GUARD_SECONDS: '1' }).done;
-      const secs = (Date.now() - t0) / 1000;
       expect(r.code).toBe(0);
-      expect(secs).toBeLessThan(11);
+      expect(r.err).toContain(SKIPPED);
       expect(busy()).toBe(false);
-    }, 60_000);
+    }, 20_000);
 
     it('a hung booted-device list mid-run ends within about the run limit, and the lock is free', async () => {
       const a = start(['--', 'sh', '-c', 'touch "$1"; until [ -f "$0" ]; do sleep 0.1; done', join(dir, 'release'), join(dir, 'started')],
         { HR_SIM_RUN_LIMIT_SECONDS: '3', HR_SIM_GUARD_SECONDS: '1' });
       // The lock is taken before the booted-device check, so wait for the command itself.
       await until(() => existsSync(join(dir, 'started')));
-      const t0 = Date.now();
       writeFileSync(join(fake, 'hang-list'), '');
       const r = await a.done;
-      const secs = (Date.now() - t0) / 1000;
       expect(r.code).toBe(124);
-      expect(secs).toBeLessThan(7);
+      expect(log('hung')).toMatch(/\d/);
       expect(busy()).toBe(false);
-    }, 60_000);
+    }, 20_000);
 
     // R5: a list whose own process exited while a child kept its output open held the lock with no bound.
     it('a list that exits leaving a child holding its output ends within about the run limit, lock free, child gone', async () => {
       run(['--', 'true']);
       writeFileSync(join(fake, 'linger-list'), '');
-      const t0 = Date.now();
       const a = start(['--', 'true'], { HR_SIM_RUN_LIMIT_SECONDS: '3', HR_SIM_GUARD_SECONDS: '1' });
       const pids = () => log('linger.pids').trim().split('\n').filter(Boolean).map(Number);
       try {
-        const r = await Promise.race([a.done, sleep(12_000).then(() => null)]);
-        const secs = (Date.now() - t0) / 1000;
-        expect(r?.code).toBe(0);
-        expect(secs).toBeLessThan(8);
+        expect((await a.done).code).toBe(0);
         expect(busy()).toBe(false);
         expect(pids().length).toBeGreaterThan(0);
         expect(pids().filter(alive)).toEqual([]);
       } finally {
         for (const pid of pids()) if (alive(pid)) process.kill(pid, 'SIGKILL');
       }
-    }, 30_000);
+    }, 20_000);
 
     // R6: the watchdog's list subshell outlived it, holding sim-run's stderr open well after the lock was free.
     it('with a hung list mid-run, a reader of sim-run\'s stderr gets EOF within a few seconds of the command ending', async () => {
@@ -935,12 +946,11 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       live.push({ p, done });
       await until(() => existsSync(join(dir, 'started')));
       writeFileSync(join(fake, 'hang-list'), '');
-      await sleep(2500);
-      const t0 = Date.now();
+      await until(() => !!log('hung'));
       release();
-      await done;
-      expect((Date.now() - t0) / 1000).toBeLessThan(5);
-    }, 60_000);
+      // A surviving reader holds the pipe until the list's 15 s alarm.
+      expect(await Promise.race([done, sleep(10_000)])).toBe(0);
+    }, 20_000);
 
     // R8a: a list that timed out failed open without a word.
     const SKIPPED = 'sim-run: the booted-device list timed out; the one-simulator check is skipped this time';
@@ -1038,6 +1048,159 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       await sleep(2500);
       expect(named()).toEqual([]);
       expect(existsSync(reached())).toBe(false);
+    });
+  });
+
+  // Brad 2026-12-13: "You can use two simulators". Two slots, each its own lock, holder, udid and device.
+  describe('two slots', () => {
+    const slotOf = ['sh', '-c', 'echo "$SIM_SLOT $SIM_UDID" >> "$FAKE/slots"; until [ -f "$0" ] || [ -f "$1" ]; do sleep 0.1; done'];
+    const slots = () => log('slots').trim().split('\n').filter(Boolean);
+
+    it('two concurrent runs take different slots and devices and both proceed, neither stopped by the other\'s device', async () => {
+      const a = start(['--', ...slotOf, join(dir, 'release-a'), join(dir, 'release')], { HR_SIM_GUARD_SECONDS: '1' });
+      await until(() => slots().length === 1);
+      const b = start(['--', ...slotOf, join(dir, 'release-b'), join(dir, 'release')], { HR_SIM_GUARD_SECONDS: '1' });
+      await until(() => slots().length === 2);
+      expect(busy() && busy('lock2')).toBe(true);
+      expect(slots()).toEqual([`1 ${UDID}`, `2 ${UDID2}`]);
+      expect(log('xcrun.log')).toContain('simctl create HR Shared iPhone 2 com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-2\n');
+      expect(readFileSync(join(home, 'udid2'), 'utf8').trim()).toBe(UDID2);
+      // Both devices booted through two watchdog ticks: neither run treats the other's device as a second simulator.
+      await sleep(2500);
+      expect([a.p.exitCode, b.p.exitCode]).toEqual([null, null]);
+      expect(b.err()).not.toContain('waiting up to');
+      release();
+      expect((await a.done).code).toBe(0);
+      expect((await b.done).code).toBe(0);
+      expect(log('xcrun.log')).not.toContain('shutdown');
+    });
+
+    it('a third caller waits and takes the first slot freed', async () => {
+      const a = start(['--', ...holdOn('release-a')]);
+      await until(() => busy());
+      const b = start(['--', ...holdOn('release-b')]);
+      await until(() => busy('lock2'));
+      const c = start(['--', 'sh', '-c', 'echo "$SIM_SLOT $SIM_UDID" > "$FAKE/c-slot"'], { HR_SIM_WAIT_SECONDS: '30' });
+      await until(() => c.err().includes('waiting up to'));
+      expect(c.err()).toMatch(/both shared simulators are busy: HR Shared iPhone in use by pid \d+ .*release-a.*; HR Shared iPhone 2 in use by pid \d+ .*release-b/);
+      writeFileSync(join(dir, 'release-b'), '');
+      expect((await b.done).code).toBe(0);
+      expect((await c.done).code).toBe(0);
+      expect(log('c-slot')).toBe(`2 ${UDID2}\n`);
+      expect(a.p.exitCode).toBe(null);
+      expect(busy()).toBe(true);
+    });
+
+    it('a nested call carrying a lease stays on its lease\'s slot, whichever is free', async () => {
+      const inner = ['bash', SCRIPT, '--', 'sh', '-c', 'echo "inner $SIM_SLOT $SIM_UDID"'];
+      // Slot 2 free: a call under slot 1's lease stays on slot 1.
+      const one = run(['--', ...inner], { HR_SIM_WAIT_SECONDS: '1' });
+      expect(one.status).toBe(0);
+      expect(one.stdout).toContain(`inner 1 ${UDID}`);
+      // Slot 1 held by another run: a call under slot 2's lease runs at once on slot 2.
+      const a = start(['--', ...hold()]);
+      await until(() => busy());
+      const two = run(['--', ...inner], { HR_SIM_WAIT_SECONDS: '1' });
+      expect(two.status).toBe(0);
+      expect(two.stdout).toContain(`inner 2 ${UDID2}`);
+      release();
+      expect((await a.done).code).toBe(0);
+    });
+
+    it('{slot} names the slot taken, so two builds in one checkout get their own derivedDataPath', async () => {
+      run(['--', 'xcodebuild', 'build', '-derivedDataPath', '/tmp/dd-{slot}']);
+      const a = start(['--', ...hold()]);
+      await until(() => busy());
+      run(['--', 'xcodebuild', 'build', '-derivedDataPath', '/tmp/dd-{slot}']);
+      expect(log('xcodebuild.log').trim().split('\n')).toEqual([
+        `build -derivedDataPath /tmp/dd-1 -destination id=${UDID}`,
+        `build -derivedDataPath /tmp/dd-2 -destination id=${UDID2}`,
+      ]);
+      release();
+      expect((await a.done).code).toBe(0);
+    });
+
+    it('a slot shuts down only its own device when idle', async () => {
+      const a = start(['--', ...hold()]);
+      await until(() => busy());
+      expect(run(['--', 'true'], { HR_SIM_IDLE_SECONDS: '1' }).status).toBe(0);
+      await until(() => log('xcrun.log').includes(`simctl shutdown ${UDID2}`), 15_000);
+      expect(log('xcrun.log')).not.toContain(`simctl shutdown ${UDID}`);
+      release();
+      expect((await a.done).code).toBe(0);
+    });
+
+    it('with both shared devices booted, any third device still refuses a run (75)', () => {
+      run(['--', 'true']);
+      writeFileSync(join(fake, 'udid2'), UDID2);
+      writeFileSync(join(fake, 'state2'), 'Booted');
+      writeFileSync(join(home, 'udid2'), UDID2);
+      expect(run(['--', 'true']).status).toBe(0);
+      writeFileSync(join(fake, 'booted'), `    iPad Air 13-inch (M3) (${OTHER}) (Booted) \n`);
+      const r = run(['--', 'sh', '-c', 'echo ran >> "$FAKE/ran"']);
+      expect(r.status).toBe(75);
+      expect(r.stderr).toContain(`xcrun simctl shutdown ${OTHER}`);
+      expect(log('ran')).toBe('');
+    });
+
+    // Two simulators in total, at most (Brad 2026-12-13): fresh-sim.sh refuses a demo device as a third.
+    // It runs from a copy, with a fake node beside the fake xcrun and xcodebuild, so nothing builds or boots.
+    const freshSim = () => {
+      const scripts = join(dir, 'ios', 'scripts');
+      mkdirSync(scripts, { recursive: true });
+      for (const f of ['fresh-sim.sh', 'sim-guard.sh']) writeFileSync(join(scripts, f), readFileSync(join(__dirname, f)), { mode: 0o755 });
+      writeFileSync(join(fake, 'node'), '#!/bin/sh\necho "node $*" >> "$FAKE/node.log"\n', { mode: 0o755 });
+      // The demo device exists already: fresh-sim.sh cannot make it under pipefail when none is listed.
+      writeFileSync(join(fake, 'booted'), `    HR Demo iPhone (${OTHER}) (Shutdown) \n`);
+      return spawnSync('bash', [join(scripts, 'fresh-sim.sh')], { encoding: 'utf8', timeout: 30_000, cwd: work,
+        env: env({ ALLOW_EXTRA_SIMULATOR: 'other-device', TMPDIR: dir }) });
+    };
+    const bootShared = (slot: '' | '2', udid: string) => {
+      mkdirSync(home, { recursive: true });
+      writeFileSync(join(fake, `udid${slot}`), udid);
+      writeFileSync(join(fake, `state${slot}`), 'Booted');
+      writeFileSync(join(home, `udid${slot}`), udid);
+    };
+
+    it('fresh-sim.sh refuses (75) while both shared devices are booted, before building anything', () => {
+      bootShared('', UDID);
+      bootShared('2', UDID2);
+      const r = freshSim();
+      expect(r.status).toBe(75);
+      expect(r.stderr).toContain('both shared simulators, HR Shared iPhone and HR Shared iPhone 2, are booted');
+      expect(r.stderr).toContain('up to 20 idle minutes');
+      expect(log('node.log')).toBe('');
+      expect(log('xcodebuild.log')).toBe('');
+      expect(log('xcrun.log')).not.toMatch(/simctl (create|bootstatus|install|launch)/);
+    });
+
+    it('fresh-sim.sh with one shared device booted, or none, builds and launches the demo device as before', () => {
+      expect(freshSim().status).toBe(0);
+      bootShared('', UDID);
+      writeFileSync(join(fake, 'state2'), 'Shutdown');
+      writeFileSync(join(fake, 'udid2'), UDID2);
+      writeFileSync(join(home, 'udid2'), UDID2);
+      const r = freshSim();
+      expect(r.status).toBe(0);
+      expect(log('node.log').trim().split('\n')).toHaveLength(2);
+      expect(log('xcodebuild.log').trim().split('\n')).toHaveLength(2);
+      expect(log('xcrun.log')).toContain(`simctl launch ${OTHER} com.drstanfield.healthroadmap`);
+    });
+
+    it('status shows both devices and both holders', async () => {
+      const a = start(['--', ...hold()]);
+      await until(() => busy());
+      const b = start(['--', ...hold()]);
+      await until(() => busy('lock2'));
+      await until(() => existsSync(join(home, 'udid2')) && log('state2').startsWith('Booted'));
+      const r = run(['status']);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain(`Shared device 1: HR Shared iPhone (${UDID}) Booted`);
+      expect(r.stdout).toContain(`Shared device 2: HR Shared iPhone 2 (${UDID2}) Booted`);
+      expect(r.stdout.match(/ {2}Holder: in use by pid \d+ .*: sh -c until .*release/g)).toHaveLength(2);
+      release();
+      expect((await a.done).code).toBe(0);
+      expect((await b.done).code).toBe(0);
     });
   });
 

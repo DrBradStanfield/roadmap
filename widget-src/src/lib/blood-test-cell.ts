@@ -45,6 +45,13 @@ export function blockNonIntegerKeys(e: React.KeyboardEvent<HTMLInputElement>) {
   blockKeysOutside(/[0-9]/, e);
 }
 
+// Number inputs expose no caret. Check the result of a typed character
+// and let React restore the controlled value on refusal (US-25 AC67).
+export function refuseTypedNumber(e: React.ChangeEvent<HTMLInputElement>, old: string): boolean {
+  const { inputType, data } = e.nativeEvent as InputEvent;
+  return inputType === 'insertText' && data?.length === 1 && refusesTypedChange('value', old, e.target.value);
+}
+
 /** A text box's `onBeforeInput` for `field`: typed text that would break health-core's
  *  typing rule (one decimal mark, the field's digit widths; US-25 AC39) is not inserted,
  *  as the iPhone's boxes undo it. Only one typed character is judged: a paste or drop

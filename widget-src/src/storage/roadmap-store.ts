@@ -31,7 +31,6 @@ import { medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { computeReminderSchedule, type ReminderScheduleItem } from '@roadmap/health-core/reminder-schedule';
 import { diffInputsToMeasurements, measurementsToInputs, PREFILL_FIELDS, type ApiMeasurement, type ApiMedication } from '@roadmap/health-core/mappings';
 import { fileProfileToApi, fileScreeningRows } from '@roadmap/health-core/file-inputs';
-import { isClinicalDay } from '@roadmap/health-core/measurement-history';
 import { planCurrentRows } from '@roadmap/health-core/day-readings';
 import { localDay } from '@roadmap/health-core/merge';
 import type { FileDocument, FileReminderOptIn, FileSupplement, RoadmapFile } from '@roadmap/health-core/roadmap-file';
@@ -137,7 +136,7 @@ export class RoadmapStore {
   get backendId() { return this.session.backendId; }
   /** What the storage line says of the save (US-09 AC30); see the session. */
   get saveStatus() { return this.session.saveStatus; }
-  get retryDue() { return this.session.retryDue; } // US-09 AC30: Settings says an upload will come
+  get retryCanHelp() { return this.session.retryCanHelp; }
 
   /** Which erase this copy is at, as one comparable string (US-16 AC2a). */
   get eraseIdentity(): string {
@@ -222,12 +221,11 @@ export class RoadmapStore {
     // No date picked = today, in the USER'S timezone and at the day granularity
     // the picked-date path already stores — otherwise an evening entry lands on
     // the previous UTC day and the two paths fight over one slot.
-    const when = recordedAt ?? ensureIsoDatetime(localDay(new Date()));
-    // US-29 AC4a: the reader drops a row without a real day; storing one fails every later save.
-    if (!isClinicalDay(when)) return { status: 'error' };
-    // health-core's slot rule and row (record-edits placeMeasurement, shared
-    // with every other writer): one active value per (metric, day).
-    const result = placeMeasurement(this.file, { metricType, value, recordedAt: when, now: new Date().toISOString() });
+    const now = new Date();
+    const when = recordedAt ?? ensureIsoDatetime(localDay(now));
+    const result = placeMeasurement(this.file, { metricType, value, recordedAt: when, now: now.toISOString() });
+    if (!result.ok && result.reason === 'invalid-date') return { status: 'error' };
+    if (!result.ok && result.reason === 'future-date') return { status: 'future' };
     if (!result.ok) return { status: result.reason === 'slot-occupied' ? 'duplicate' : 'invalid' };
     this.session.edit(() => result.file, erase);
     return { status: 'inserted', row: valueView(result.row) };
@@ -237,7 +235,8 @@ export class RoadmapStore {
    *  the new number on the SAME day with `correctsId`, flip the old row.
    *  `newValue` is in the unit the row is stored in (SI for a core metric). */
   correctValue(id: string, newValue: number, erase: string): CorrectStatus {
-    if (this.refuses(erase)) return 'error';
+    // Only a running erase refuses the record's own stamp, even after the copy swaps.
+    if (this.refuses(erase)) return this.refuses(this.eraseIdentity) ? 'erasing' : 'erased';
     const result = correctRecordValue(this.file, { id, newValue, now: new Date().toISOString() });
     if (!result.ok) {
       if (result.reason === 'not-found' || result.reason === 'not-active') return 'changed';
@@ -319,7 +318,7 @@ export class RoadmapStore {
     if (result.saved.length) this.session.edit(() => result.file, erase);
     // A refused number is the caller's to SHOW, like a refused lab unit: no
     // retry can change it, so it is not an error (US-12 AC6, US-35 AC17).
-    return { saved: result.saved.map(valueView), skippedDuplicates: result.skippedDuplicates, errorCount: 0, refused: result.measurementRefusals, labRows: writtenLabRows(result) };
+    return { saved: result.saved.map(valueView), skippedDuplicates: result.skippedDuplicates, errorCount: 0, refused: result.measurementRefusals, futureRows: result.futureRows.size, labRows: writtenLabRows(result) };
   }
 
   /** One lab value a person adds, by health-core's one lab add (`addLabValue`, the iPhone's too):
@@ -392,6 +391,10 @@ export class RoadmapStore {
   setLpaUnit(unit: LpaUnit, erase: string): boolean {
     if (this.file.profile.lpaUnit === unit) return true;
     return this.session.edit((file) => stampProfile(file, { lpaUnit: unit }, new Date().toISOString()), erase);
+  }
+
+  landedReminder() {
+    return this.session.landedOptIn;
   }
 
   getReminderOptIn(): FileReminderOptIn | undefined {

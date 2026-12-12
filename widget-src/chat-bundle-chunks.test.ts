@@ -49,6 +49,14 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the chat bundle as buil
     expect(chat.code).not.toMatch(/health-site-chat\.js[?#]/);
   });
 
+  it('US-15 AC99 keeps the feedback form and its request out of both scripts', () => {
+    const chunks = output.filter((o): o is Rollup.OutputChunk => o.type === 'chunk');
+    const modules = chunks.flatMap(c => c.moduleIds);
+    expect(modules.some(id => id.endsWith('/ChatSection.tsx'))).toBe(true);
+    expect(modules.filter(id => id.endsWith('/FeedbackForm.tsx'))).toEqual([]);
+    for (const chunk of chunks) expect(chunk.code).not.toContain('/api/feedback');
+  });
+
   describe('its stylesheet (US-15 AC99)', () => {
     let css = '';
     beforeAll(() => {

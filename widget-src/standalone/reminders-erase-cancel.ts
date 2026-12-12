@@ -4,7 +4,7 @@
  *
  * What the erase saw is not decided here: the record session keeps the erase's
  * observed set, every opt-in row seen in any copy or merge from the erase's
- * start to its swap (I1), and hands it to the commit. This state says only
+ * start through its final save (I1), and hands it to the commit. This state says only
  * whether the prepare ran and holds the Drive proof it fetched, in memory, for
  * the erase's span: it lives in the one erase's closure (cancelRemindersForErase),
  * so a refused erase, whose commit never runs, drops it with the closure. The commit decides what to cancel from the freshest rows,

@@ -1,10 +1,11 @@
 /**
  * US-64 AC26: tools/wait-run.sh waits for a run or a PR's checks and exits by the verdict. A stub `gh` and `curl`
  * on PATH play GitHub and the live app: the first status poll answers "in progress", later ones "done". A stub
- * `sleep` and `date` share a fake clock, so the 60 s floor, the backoff and the rate-limit sleep run instantly.
+ * `sleep` and `date` share a fake clock, so the 15 s floor, the backoff and the rate-limit sleep run instantly.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, onTestFinished } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -29,9 +30,9 @@ jqf=; prev=
 for a in "$@"; do [ "$prev" = --jq ] && jqf=$a; prev=$a; done
 json() { printf '%s\\n' "$1" | jq -r "$jqf"; }
 poll_n() { n=$((n+1)); echo $n > "$STATE"; [ "$n" = "\${FAIL_AT:-}" ] && exit 1; [ $n -ge "\${DONE_AT:-2}" ]; }
-# BLOCK_END_BUDGET: the second budget-line read (the EXIT trap's) says so in a file, then waits for the test's go.
+# The second budget read runs inside the EXIT trap.
 case "$*" in *rate_limit*graphql=*) if [ -n "\${BLOCK_END_BUDGET:-}" ]; then
-  if [ -e "$STATE.budget1" ]; then : > "$STATE.inend"; until [ -e "$STATE.go" ]; do /bin/sleep 0.05; done
+  if [ -e "$STATE.budget1" ]; then echo budget >&3; read -r release <&4 || :
   else : > "$STATE.budget1"; fi; fi ;; esac
 case "$*" in
   # The PR's files (US-64 AC43): PR_FILES, a JSON array of {filename}; none by default.
@@ -43,9 +44,9 @@ case "$*" in
     # MERGE_SEQ: one mergeability per poll, '|'-separated; the last repeats.
     if [ -n "\${MERGE_SEQ:-}" ]; then rest=$MERGE_SEQ; i=$((n+1))
       while [ $i -gt 1 ]; do case $rest in *'|'*) rest=\${rest#*|} ;; esac; i=$((i-1)); done; MERGE=\${rest%%|*}; fi
-    [ -n "\${MERGE:-}" ] && { poll_n; json "{$MERGE,\\"statusCheckRollup\\":$pend}"; exit; }
-    if poll_n; then json '{"statusCheckRollup":[{"__typename":"CheckRun","name":"t","workflowName":"CI","status":"COMPLETED","conclusion":"SUCCESS"}]}'
-    else json "{\\"statusCheckRollup\\":$pend}"; fi ;;
+    if poll_n && [ -z "\${MERGE:-}" ]; then pend='[{"name":"t","status":"COMPLETED","conclusion":"SUCCESS"}]'; fi
+    head=abc123; [ -z "\${VIEW_FAIL:-}" ] || head=
+    json "{\\"headRefOid\\":\\"$head\\",\\"state\\":\\"OPEN\\",\\"mergeable\\":\\"MERGEABLE\\",\\"mergeStateStatus\\":\\"CLEAN\\",\${MERGE:+$MERGE,}\\"statusCheckRollup\\":$pend}" ;;
   # After the rollup case: its filter names the runs path too.
   *actions/runs/*) if poll_n; then json "{\\"status\\":\\"completed\\",\\"conclusion\\":\\"\${RUN_CONCLUSION:-success}\\"}"; else json "{\\"status\\":\\"\${RUN_STATUS:-in_progress}\\"}"; fi ;;
   *"pass="*) [ -n "\${CHECKS_FAIL:-}" ] && exit 1
@@ -55,7 +56,6 @@ case "$*" in
     k=$(cat "$STATE.ck" 2>/dev/null || echo 0); k=$((k+1)); echo $k > "$STATE.ck"
     [ -n "\${CHECKS_UNTIL:-}" ] && [ $k -gt "$CHECKS_UNTIL" ] && CHECKS=
     json "\${CHECKS:-[$c]}" ;;
-  *headRefOid*) [ -n "\${VIEW_FAIL:-}" ] && exit 1; echo "head=abc123"; echo "state=OPEN mergeable=MERGEABLE mergeState=CLEAN" ;;
 esac
 `);
   // The fake clock starts at 1,000,000 s; each sleep logs its length and moves the clock on.
@@ -65,7 +65,7 @@ cat "$STATE.clock" 2>/dev/null || echo 1000000
 `);
   writeFileSync(join(S, 'sleep'), `#!/bin/sh
 echo "$1" >> "$STATE.sleeps"
-[ -n "\${SLEEP_REAL:-}" ] && exec /bin/sleep "$SLEEP_REAL"
+if [ -n "\${BLOCK_SLEEP:-}" ]; then echo sleep >&3; read -r release <&4; exit 0; fi
 t=$(cat "$STATE.clock" 2>/dev/null || echo 1000000); echo $((t + $1)) > "$STATE.clock"
 `);
   chmodSync(join(S, 'date'), 0o755);
@@ -284,25 +284,25 @@ describe('wait-run.sh (US-64 AC26)', () => {
     expect(run([]).status).toBe(2);
     expect(run(['deploy', '1'], { WAIT_RUN_INTERVAL: 'x' }).status).toBe(2);
   });
-  it('polls every 60 s by default and never faster, whatever WAIT_RUN_INTERVAL asks', () => {
-    expect(run(['deploy', '123']).sleeps).toEqual([60]);
-    expect(run(['deploy', '123'], { WAIT_RUN_INTERVAL: '5' }).sleeps).toEqual([60]);
-    expect(run(['pr', '42'], { WAIT_RUN_INTERVAL: '0' }).sleeps).toEqual([60]);
+  it('polls every 20 s by default and floors WAIT_RUN_INTERVAL at 15 s', () => {
+    expect(run(['deploy', '123']).sleeps).toEqual([20]);
+    expect(run(['deploy', '123'], { WAIT_RUN_INTERVAL: '5' }).sleeps).toEqual([15]);
+    expect(run(['pr', '42'], { WAIT_RUN_INTERVAL: '0' }).sleeps).toEqual([15]);
     expect(run(['deploy', '123'], { WAIT_RUN_INTERVAL: '90' }).sleeps).toEqual([90]);
   });
-  it('backs off: 120 s after 10 min of waiting, 300 s after 30 min', () => {
-    const r = run(['deploy', '123'], { DONE_AT: '25' });
+  it('backs off: 60 s after 10 min of waiting, 300 s after 30 min', () => {
+    const r = run(['deploy', '123'], { DONE_AT: '55' });
     expect(r.status).toBe(0);
-    expect(r.sleeps).toEqual([...Array(10).fill(60), ...Array(10).fill(120), ...Array(4).fill(300)]);
+    expect(r.sleeps).toEqual([...Array(30).fill(20), ...Array(20).fill(60), ...Array(4).fill(300)]);
   });
   it('makes one gh call per poll in each mode, plus a free rate-limit read every 10th poll', () => {
     for (const mode of ['deploy', 'pr']) {
       const r = run([mode, '42'], { DONE_AT: '25' });
       const polls = r.calls.filter((c) => /actions\/runs\/|statusCheckRollup/.test(c));
       expect(polls.length).toBe(25);
-      expect(loopRateReads(r.calls)).toBe(3);
+      expect(loopRateReads(r.calls)).toBe(2);
       // + the final reads (pr: and its one files read first, AC43), + start and end budget lines
-      expect(r.calls.length).toBe(25 + 3 + (mode === 'deploy' ? 1 : 3) + 2);
+      expect(r.calls.length).toBe(25 + 2 + (mode === 'deploy' ? 1 : 2) + 2);
     }
   });
   it('sleeps until the reset when under 200 requests are left, saying so once', () => {
@@ -313,8 +313,8 @@ describe('wait-run.sh (US-64 AC26)', () => {
     expect(r.stdout).toContain('conclusion=success');
   });
   it('checks only the budget its mode spends: core for deploy, graphql for pr', () => {
-    expect(run(['deploy', '123'], { RL_GQL: '50', RL_RESET: '1001000' }).sleeps).toEqual([60]);
-    expect(run(['pr', '42'], { RL_CORE: '50', RL_RESET: '1001000' }).sleeps).toEqual([60]);
+    expect(run(['deploy', '123'], { RL_GQL: '50', RL_RESET: '1001000' }).sleeps).toEqual([20]);
+    expect(run(['pr', '42'], { RL_CORE: '50', RL_RESET: '1001000' }).sleeps).toEqual([20]);
     const r = run(['pr', '42'], { RL_GQL: '50', RL_RESET: '1001000' });
     expect(r.sleeps).toEqual([1005]);
     expect(r.stdout).toContain('pass=3 fail=0');
@@ -327,8 +327,8 @@ describe('wait-run.sh (US-64 AC26)', () => {
   it('reads the rate limit after a gh error, not only every 10th poll', () => {
     const rl = (env: Record<string, string>) =>
       loopRateReads(run(['deploy', '123'], { DONE_AT: '5', ...env }).calls);
-    expect(rl({})).toBe(1);
-    expect(rl({ FAIL_AT: '3' })).toBe(2);
+    expect(rl({})).toBe(0);
+    expect(rl({ FAIL_AT: '3' })).toBe(1);
   });
   // Fixture JSON runs through the script's own jq filters, so these pin what counts as finished.
   const pending = (status: string, conclusion = '') =>
@@ -365,7 +365,7 @@ describe('wait-run.sh (US-64 AC26)', () => {
       const r = run(['pr', '42'], { MERGE: merge, ROLLUP: '[]' });
       expect(r.status).toBe(1);
       expect(beforeStatus(r.stdout)).toBe(CONFLICT_LINE);
-      expect(r.sleeps).toEqual([60]);
+      expect(r.sleeps).toEqual([20]);
     }
     // Mergeable, or not yet known: keep waiting as before.
     const r = run(['pr', '42'], { MERGE: '"mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN"', ROLLUP: '[]', WAIT_RUN_MAX_MIN: '2' });
@@ -380,7 +380,7 @@ describe('wait-run.sh (US-64 AC26)', () => {
     const reset = run(['pr', '42'], { MERGE_SEQ: `${C}|${M}|${C}|${C}`, ROLLUP: '[]' });
     expect(reset.status).toBe(1);
     expect(beforeStatus(reset.stdout)).toBe(CONFLICT_LINE);
-    expect(reset.sleeps).toEqual([60, 60, 60]);
+    expect(reset.sleeps).toEqual([20, 20, 20]);
     const polls = reset.calls.filter((c) => c.includes('statusCheckRollup'));
     expect(polls.length).toBe(4); // one gh call per poll
   });
@@ -390,7 +390,7 @@ describe('wait-run.sh (US-64 AC26)', () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('pass=3 fail=0');
     expect(r.stdout).toContain('head=abc123');
-    expect(r.stdout).toContain('mergeable=');
+    expect(r.stdout).toContain('state=OPEN mergeable=CONFLICTING mergeState=DIRTY');
     expect(r.stdout).not.toContain('conflicts with main');
     expect(r.sleeps).toEqual([]);
   });
@@ -426,12 +426,12 @@ describe('wait-run.sh (US-64 AC26)', () => {
       expect(r.status).toBe(0);
       expect(status(r.stdout).wait_run).toBe('success');
       expect(r.stdout).toContain('pass=3 fail=0');
-      expect(r.sleeps).toEqual([60, 60, 60]);
+      expect(r.sleeps).toEqual([20, 20, 20]);
     });
     it('a draft PR (its `test` check SKIPPED) is still untested at once, with no extra wait', () => {
       const skipped = JSON.stringify(['review', 'test'].map((name) => ({ name, bucket: 'skipping' })));
       const r = run(['pr', '42'], { CHECKS: skipped });
-      expect(r.sleeps).toEqual([60]); // the one pending poll before the stub's checks finish
+      expect(r.sleeps).toEqual([20]); // the one pending poll before the stub's checks finish
       expect(status(r.stdout).detail).toBe('no successful test check (a draft PR?)');
     });
     it('an empty rollup past the limit is untested, not a wait to the time limit', () => {
@@ -461,7 +461,7 @@ describe('wait-run.sh (US-64 AC26)', () => {
       expect(r.status).toBe(0);
       expect(status(r.stdout)).toMatchObject({ wait_run: 'success', sha: 'abc123',
         detail: 'a check read in progress after its conclusion; CI run 777 completed: success' });
-      expect(r.sleeps).toEqual([60]);
+      expect(r.sleeps).toEqual([20]);
       expect(runReads(r.calls)).toBe(2);
     });
     it('a run that did not succeed is checks_failed', () => {
@@ -593,53 +593,45 @@ describe('wait-run.sh (US-64 AC26)', () => {
     expect(s.wait_run).toBe('run_failed');
     expect(s.detail).toBe('conclusion=fail�ed healthz=200');
   });
-  // CI's sh is dash, which skips the EXIT trap on a signal it does not trap; macOS sh is bash.
-  const shells = ['sh', ...(existsSync('/bin/dash') ? ['dash'] : [])];
-  for (const shell of shells) {
+  // US-71 AC12. Each stub signals readiness on fd 3 and waits for EOF on fd 4.
+  // The sleep holds its inherited pipes until the caller has seen stdout close.
+  function waitForTerm(shell: string, env: Record<string, string>) {
+    const child = spawn(shell, [SCRIPT, 'deploy', '123'], {
+      env: envFor(join(S, `state-${Math.random()}`), env),
+      stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe'],
+    });
+    const { stdout, stdio: [, , , signal, gate] } = child;
+    if (!stdout || !signal || !gate) throw new Error('Missing wait-run pipes');
+    const release = () => { gate.destroy(); };
+    onTestFinished(release);
+    let out = '';
+    stdout.on('data', (d) => { out += d; });
+    const done = Promise.all([once(child, 'exit'), once(stdout, 'end')])
+      .then(([[code]]) => ({ code, out }));
+    const ready = once(signal, 'data').then(([line]) => String(line).trim());
+    return { child, ready, done, release };
+  }
+
+  // CI uses dash. macOS uses bash for sh.
+  for (const shell of ['sh', ...(existsSync('/bin/dash') ? ['dash'] : [])]) {
     it(`US-64 AC26: TERM during the wait prints the interrupted line last and exits 143 (${shell})`, async () => {
-      const state = join(S, `state-${Math.random()}`);
-      // A long nap: the stub sleep keeps whatever stdout it inherits, so a caller's pipe must not wait on it.
-      const child = spawn(shell, [SCRIPT, 'deploy', '123'], { env: envFor(state, { SLEEP_REAL: '120' }) });
-      let out = '';
-      child.stdout.on('data', (d) => { out += d; });
-      const eof = new Promise<string>((res) => child.stdout.on('end', () => res('eof')));
-      const done = new Promise<number | null>((res) => child.on('exit', (code) => res(code)));
-      const t = Date.now();
-      while (!existsSync(`${state}.sleeps`)) {
-        expect(Date.now() - t).toBeLessThan(10_000);
-        await new Promise((r) => setTimeout(r, 20));
-      }
-      await new Promise((r) => setTimeout(r, 100));
-      const sent = Date.now();
+      const { child, ready, done } = waitForTerm(shell, { BLOCK_SLEEP: '1' });
+      expect(await ready).toBe('sleep');
       child.kill('SIGTERM');
-      expect(await done).toBe(143);
-      const late = new Promise<string>((res) => setTimeout(() => res('pipe still open'), 5_000));
-      expect(await Promise.race([eof, late])).toBe('eof'); // not after the 120 s sleep
-      expect(Date.now() - sent).toBeLessThan(5_000);
+      const { code, out } = await done;
+      expect(code).toBe(143);
       expect(statusLines(out)).toHaveLength(1);
-      const s = status(out);
-      expect(s.wait_run).toBe('interrupted');
-      expect(s.run).toBe(123);
+      expect(status(out)).toMatchObject({ wait_run: 'interrupted', run: 123 });
     }, 20_000);
     it(`US-64 AC26: TERM while the EXIT trap prints still yields a complete status line (${shell})`, async () => {
-      const state = join(S, `state-${Math.random()}`);
-      const child = spawn(shell, [SCRIPT, 'deploy', '123'], { env: envFor(state, { BLOCK_END_BUDGET: '1' }) });
-      let out = '';
-      child.stdout.on('data', (d) => { out += d; });
-      const done = new Promise<number | null>((res) => child.on('close', (code) => res(code)));
-      const t = Date.now();
-      while (!existsSync(`${state}.inend`)) {
-        expect(Date.now() - t).toBeLessThan(10_000);
-        await new Promise((r) => setTimeout(r, 20));
-      }
-      child.kill('SIGTERM'); // pending while the end budget read blocks, so it lands inside the EXIT trap
-      writeFileSync(`${state}.go`, '');
-      await done;
+      const { child, ready, done, release } = waitForTerm(shell, { BLOCK_END_BUDGET: '1' });
+      expect(await ready).toBe('budget');
+      child.kill('SIGTERM');
+      release();
+      const { code, out } = await done;
+      expect(code).toBe(0);
       expect(statusLines(out)).toHaveLength(1);
-      const s = status(out);
-      expect(s.wait_run).toBe('success');
-      expect(s.run).toBe(123);
-      expect(s.sha).toBe('abc123');
+      expect(status(out)).toMatchObject({ wait_run: 'success', run: 123, sha: 'abc123' });
     }, 20_000);
   }
 });

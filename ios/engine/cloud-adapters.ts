@@ -4,7 +4,7 @@
 // device mirror. Both are built from the natives Swift supplies. Web twins:
 // widget-src/src/storage/dropbox.ts and drive.ts (the cloud) and
 // local-storage-adapter.ts (the mirror). Also: how a cloud failure is named for Swift.
-import { ROADMAP_FILE_NAME, StorageError, ConflictError, LostUpdateError, UNREACHABLE_HINT, type ReadResult, type StorageAdapter, type WriteResult } from '../../packages/health-core/src/adapter';
+import { ROADMAP_FILE_NAME, StorageError, ConflictError, LostUpdateError, UNREACHABLE_HINT, type ReadResult, type StorageAdapter, type WriteOptions, type WriteResult } from '../../packages/health-core/src/adapter';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
@@ -38,7 +38,7 @@ export interface CloudNatives {
    *  generation: 0 when it is not set, and a higher number at every 'set'.
    *  'clear-if:<n>' clears it only while it is still at generation n, so a session
    *  never clears a marker set after it read the phone. Answers the generation after. */
-  pending(op: 'get' | 'set' | `clear-if:${number}`): number;
+  pending(op: 'get' | 'set' | `clear-if:${number}`, erase?: { read?: string } | { expected: string; write: string }): number;
   /** Tells Swift what happened in session `session`: 'saving', 'saved',
    *  'synced', 'failed' or 'changed'. Swift drops news from any session but the
    *  one it shows. Never a log: 'changed' carries the record, which Swift only shows. */
@@ -150,8 +150,7 @@ export class PhoneCloudAdapter implements StorageAdapter {
   /** Drive's record copies, kept across token refreshes (US-10 AC4a). */
   private readonly recordIds = new Set<string>();
 
-  /** Record writes that reached or may have reached the cloud, landed or not: only ever counts up.
-   *  An erase held by cloud.ts compares it with the count before the erase (US-25 AC34). */
+  /** Record writes that reached or may have reached the cloud since the erase began (US-25 AC34). */
   writesOut = 0;
 
   constructor(private readonly provider: Provider, private readonly session: number) {
@@ -169,11 +168,11 @@ export class PhoneCloudAdapter implements StorageAdapter {
     return result;
   }
 
-  async write(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal): Promise<WriteResult> {
+  async write(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal, options?: WriteOptions): Promise<WriteResult> {
     // Sync status is the record's: the chat file's writes say nothing (adversary R3).
     const record = fileName === ROADMAP_FILE_NAME;
     if (record) __native.notify('saving', '', this.session);
-    const written = await this.run((cloud) => cloud.write(fileName, body, expectedVersion, signal)).catch((error: unknown) => {
+    const written = await this.run((cloud) => cloud.write(fileName, body, expectedVersion, signal, options)).catch((error: unknown) => {
       // Drive's LostUpdateError follows a write that landed; a plain conflict carries no outcome, stored nothing.
       if (record && (error instanceof LostUpdateError || mayHaveLanded(error))) this.writesOut += 1;
       throw error;

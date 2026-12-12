@@ -27,6 +27,7 @@ import { isCoreRow } from '../packages/health-core/src/core-rows';
 import { BACKUPS_KEPT, FileAdapter } from '../packages/health-core/src/file-adapter';
 import { comparatorOf, formatGradedOrLimit } from '../packages/health-core/src/lab-limits';
 import { readableSlotRow } from '../packages/health-core/src/mcp-tool-contract';
+import { latestDayOnEarth } from '../packages/health-core/src/merge';
 import { asText } from '../packages/health-core/src/readable-rows';
 import { oneLine, PlanError } from '../packages/health-core/src/plan';
 import {
@@ -210,19 +211,21 @@ function runAdd(args: Args, record: RoadmapFile, now: string): Change {
     throw new PlanError('Give either --metric (a core metric) or --test (a blood test by name)', 'Run with --help for the list.');
   }
   const value = numberFlag(args, '--value');
+  // A command line has no screen of its own: its day follows the record's rule (US-03 AC18).
+  const ctx = { now, latestDay: latestDayOnEarth(now) };
 
   if (metric) {
     const diastolic = args.flags['--diastolic'] === undefined ? undefined : numberFlag(args, '--diastolic');
     if (diastolic !== undefined && metric !== 'systolic_bp') throw new PlanError('--diastolic goes with --metric systolic_bp', BOTH_FLAGS);
     const result = diastolic === undefined
-      ? appendMeasurement(record, { metricType: metric, value, unit, recordedAt: date, now })
-      : appendPressurePair(record, { systolic: value, diastolic, unit, recordedAt: date, now });
+      ? appendMeasurement(record, { metricType: metric, value, unit, recordedAt: date, ...ctx })
+      : appendPressurePair(record, { systolic: value, diastolic, unit, recordedAt: date, ...ctx });
     if (!result.ok) refuse(result, args.path);
     const [row, paired] = 'rows' in result ? result.rows : [result.row];
     return { file: result.file, row, paired, unit: UNIT_DEFS[metric as MetricType]?.canonical ?? '' };
   }
   if (!unit) throw new PlanError('--test needs --unit', 'Give the unit the lab reported, e.g. `--unit "µg/L"`.');
-  const result = appendLabValue(record, { metricName: test as string, value, unit, recordedAt: date, now });
+  const result = appendLabValue(record, { metricName: test as string, value, unit, recordedAt: date, ...ctx });
   if (!result.ok) refuse(result, args.path);
   // The unit the row was STORED in, which a catalogued test converts into —
   // echoing the flag back would name a unit the record does not hold.

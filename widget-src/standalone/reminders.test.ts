@@ -48,7 +48,7 @@ const githubAccountEmail = vi.fn<() => Promise<string | null>>(async () => 'gh@e
 
 vi.mock('../src/lib/roadmap-data', () => ({
   getReminderOptIn: () => getReminderOptIn(),
-  getEraseObserved: () => undefined, // no erase reading: the prepare reads this copy's rows
+  getEraseObserved: () => undefined, getLandedReminder: () => undefined,
   // Each row of an edit, as the one-row writer saw it (US-17 AC19); the edit is refused if any row is.
   setReminderRows: (rows: Parameters<typeof setReminderOptIn>[0][], erase?: string) => rows.map((row) => setReminderOptIn(row, erase)).every(Boolean),
   getShownErase: () => getShownErase(),

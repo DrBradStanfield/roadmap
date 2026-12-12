@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { iifeBuild, release, sharedResolve } from './vite.shared';
+import { iifeBuild, release } from './vite.shared';
 
 /** The full app's field styles (src/components/fields.css), scoped to the
  *  widget's root on the way into this bundle, so they never reach the store's
@@ -43,5 +43,4 @@ export default defineConfig({
     'import.meta.env.VITE_SHOPIFY_SURFACE': JSON.stringify('true'),
   },
   build: iifeBuild('standalone/widgets.tsx', 'HealthWidgets', 'health-widgets'),
-  resolve: sharedResolve,
 });

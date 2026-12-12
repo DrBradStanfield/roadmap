@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+H436,web chat,The open chat panel shows a conversation or History,implicit state,done,"US-15 AC2 and AC46a. FloatingChat.tsx and site-chat.tsx mount ChatSection on open and unmount it on close. ChatSection.tsx changes ChatPanelMode through transition. ChatSection.test.tsx checks both modes and reopening. ChatSection.new-chat.test.tsx checks selection and new chat. chat-panel-pins.test.tsx checks the key field.",,no

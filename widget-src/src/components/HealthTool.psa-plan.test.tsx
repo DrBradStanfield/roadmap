@@ -16,6 +16,7 @@ import { localDay } from '@roadmap/health-core/merge';
 import { loadGuestInputs } from '../lib/storage';
 import { addMeasurement, flushRoadmapStore, saveScreening, getShownErase } from '../lib/roadmap-data';
 import { seedGuest, useHealthToolLifecycle } from '../testing/health-tool-harness';
+import { seedOpenMeasurements } from '../testing/seed-record';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/server-api', async importOriginal => ({
@@ -37,7 +38,11 @@ async function plan(answers: Array<[string, string]>, psa?: [number, string], ..
   await seedGuest({ sex: 'male', heightCm: 178, birthYear: 1960, birthMonth: 1, unitSystem: 'si' }, [['hba1c', 40]]);
   await saveScreening('prostate_discussion', 'will_screen', getShownErase());
   for (const [k, v] of answers) await saveScreening(k, v, getShownErase());
-  for (const [value, day] of psa ? [psa, ...more] : []) expect((await addMeasurement('psa', value, day, getShownErase())).status).toBe('inserted');
+  for (const [value, day] of psa ? [psa, ...more] : []) {
+    // A day after today reaches the record only from another writer (US-03 AC18), so the fixture seeds it.
+    if (day > TODAY) seedOpenMeasurements([{ metricType: 'psa', value, recordedAt: day }]);
+    else expect((await addMeasurement('psa', value, day, getShownErase())).status).toBe('inserted');
+  }
   await flushRoadmapStore();
   const view = render(<HealthTool />);
   await waitFor(() => expect(view.container.querySelector('.suggestion-title')).not.toBeNull());

@@ -26,6 +26,7 @@ import { latestDayOnEarth } from './merge';
 import { resolveRecordedAt } from './record-edits';
 import { isKnownMinorOnDay, knownMinorOf } from './calculations';
 import { buildChatContextJson, creatinineDayOf } from './chat-context';
+import { formToolStub } from './chat-tools';
 import { dropLimits } from './lab-limits';
 import {
   EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL, medicationAnswerMisfit, parseProposedEdit, parseProposedEdits,
@@ -319,21 +320,6 @@ export interface RoadmapRoundCounts { applied: number; rejected: number }
 /** A transport's own tool_result for a tool health-core does not know (US-59's subscription tool); undefined for the rest. */
 export type ToolResultFor = (b: ChatContentBlock, blocks: readonly ChatContentBlock[]) => string | undefined;
 
-/** Stub results for a form tool called beside run_roadmap: the client applies a valid one after the answer.
- *  The iPhone app's (US-67 AC3) show a value in a Save banner rather than pre-fill a form. */
-const STUBS = {
-  web: {
-    field: 'Pre-filled for the user to review and Save.',
-    medication: 'Sent to the user\'s form; medications save at once.',
-    notApplied: 'Not applied: the edit did not pass the form\'s checks, so nothing was pre-filled or saved.',
-  },
-  app: {
-    field: 'Shown to the user to review and Save; nothing is saved until they press Save.',
-    medication: 'Saved to the user\'s medications at once.',
-    notApplied: 'Not applied: the edit did not pass the checks, so nothing was shown or saved.',
-  },
-};
-const PROFILE_STUB = 'Shown to the user to confirm; nothing is saved until they press Save.';
 const NOT_RUN = 'Not run: one run_roadmap per turn; use the first result.';
 /** The tool_result for a proposed value that looks like the wrong unit (US-67 AC2, US-16). The check is the same
  *  on every turn, so a value the user confirms (a real LDL of 0.25 mmol/L) goes to the user to enter, never a loop. */
@@ -354,13 +340,6 @@ function unitSuspect(b: ChatContentBlock): boolean {
 function askFirst(b: ChatContentBlock): string | null {
   if (unitSuspect(b)) return UNIT_SUSPECT;
   return b.type === 'tool_use' && b.name ? medicationAnswerMisfit(b.name, b.input) : null;
-}
-
-/** The tool_result for a form tool: pre-filled or saved only when the client will apply it (parseProposedEdit accepts it). */
-function formToolStub(b: ChatContentBlock, app: boolean): string {
-  const edit = b.name ? parseProposedEdit(b.name, b.input) : null;
-  const stub = app ? STUBS.app : STUBS.web;
-  return !edit ? stub.notApplied : edit.kind === 'medication' ? stub.medication : edit.kind === 'profile' ? PROFILE_STUB : stub.field;
 }
 
 /** Every run_roadmap call of one reply as one input: the values in order, each profile field from the first call that gives it. */

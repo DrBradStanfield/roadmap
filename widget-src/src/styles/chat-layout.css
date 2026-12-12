@@ -54,17 +54,6 @@
   min-height: 0;
 }
 
-/* Inline chat fills the column instead of floating at bottom-right */
-.chat-expanded.chat-expanded--inline {
-  position: static;
-  width: auto;
-  height: auto;
-  right: auto;
-  bottom: auto;
-  z-index: auto;
-  max-height: none;
-}
-
 /* Mobile: the chat tab is a screen tall, less the top and tab bars, so its
    tab bar sits at the foot of the screen as on the iPhone. */
 @media (max-width: 768px) {

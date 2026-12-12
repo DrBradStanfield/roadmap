@@ -16,7 +16,8 @@ compose() { swift scripts/app-store-compose.swift build/app-store-shots build/ap
 if [ "${1:-}" = "--compose-only" ]; then compose; exit; fi
 [ "${HR_SIM_INNER:-}" = "$$" ] || exec scripts/sim-run.sh -- scripts/app-store-shots.sh
 APP_ID=com.drstanfield.healthroadmap
-DERIVED="${HR_DERIVED_DATA:-${TMPDIR:-/tmp}/HealthRoadmap-$(pwd | shasum | cut -c1-8)}"
+# One DerivedData per sim-run slot: two runs in one checkout must not share it.
+DERIVED="${HR_DERIVED_DATA:-${TMPDIR:-/tmp}/HealthRoadmap-$(pwd | shasum | cut -c1-8)}-${SIM_SLOT:-1}"
 OUT=build/app-store-shots
 ID=$SIM_UDID
 

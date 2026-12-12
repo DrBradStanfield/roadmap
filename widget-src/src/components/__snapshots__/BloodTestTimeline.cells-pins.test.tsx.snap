@@ -38,6 +38,8 @@ exports[`BloodTestTimeline cell pins > the refusal words 1`] = `
 {
   "SAVE_ERRORS": {
     "changed": "This value changed on another device, so your edit was not saved.",
+    "erased": "That change was not saved: your data was just deleted, here or on another device.",
+    "erasing": "Your data is being deleted. Try again in a moment.",
     "error": "Could not save. Check your connection and try again.",
     "invalid": "That value is outside the range this record takes.",
   },

@@ -90,6 +90,31 @@ async function failedSession(error: Error, stopped?: { value: boolean }) {
 }
 
 describe('RecordSession.retry (US-09 AC30, lead A1 step e)', () => {
+  it.each([
+    ['offline', OFFLINE(), true, true],
+    ['offline read', new StorageError('offline', undefined, new TypeError(), undefined, undefined, 'no-answer'), true, true],
+    ['invalid record', new StorageError('invalid', undefined, new SyntaxError(), undefined, undefined, 'no-answer'), true, false],
+    ['rate limit on upload', new StorageError('limit', undefined, undefined, 429, undefined, 'may-have-landed'), true, true],
+    ['provider timeout', new StorageError('timeout', undefined, undefined, 408, undefined, 'no-answer'), true, true],
+    ['busy provider', new StorageError('busy', undefined, undefined, 503, undefined, 'may-have-landed'), true, true],
+    ['full WebDAV store (507)', new StorageError('full', undefined, undefined, 507, undefined, 'may-have-landed'), true, false],
+    ['verify read offline after a write', new StorageError('verify', undefined, OFFLINE(), undefined, undefined, 'may-have-landed'), true, true],
+    ['deadline passed', new StorageError('no answer', undefined, new DOMException('The deadline has passed', 'TimeoutError'), undefined, undefined, 'no-answer'), true, true],
+    ['aborted by the caller', new StorageError('no answer', undefined, new DOMException('aborted', 'AbortError'), undefined, undefined, 'no-answer'), true, false],
+    ['rate limit', new StorageError('limit', undefined, undefined, 403, 'rate-limited', 'refused'), true, true],
+    ['public repository', new StorageError('public', undefined, undefined, undefined, undefined, 'refused'), true, false],
+    ['access refused', new StorageError('access', undefined, undefined, 403, undefined, 'refused'), true, false],
+    ['full store', new StorageError('full', undefined, undefined, 403, 'storage-full', 'refused'), true, false],
+    ['refused token after a write', new StorageError('token', undefined, undefined, 401, undefined, 'may-have-landed'), true, false],
+    ['refused sign-in', REVOKED(), false, false],
+    ['revoked grant', new StorageError('grant', undefined, undefined, undefined, 'reconnect', 'refused'), false, false],
+    ['unknown failure', new Error('unknown'), true, false],
+  ] as const)('US-09 AC30: automatic upload after %s', async (_, error, due, canHelp) => {
+    const { session } = await failedSession(error);
+    expect(session.retryDue).toBe(due);
+    expect(session.retryCanHelp).toBe(canHelp);
+  });
+
   it('after a failed save (offline), starts one save of its changes, which lands', async () => {
     const { store, session } = await failedSession(OFFLINE());
     store.fail = null;
@@ -119,6 +144,7 @@ describe('RecordSession.retry (US-09 AC30, lead A1 step e)', () => {
     store.held = new Promise<void>((resolve) => { release = resolve; });
     const first = session.retry();
     expect(first).not.toBeNull();
+    expect(session.retryCanHelp).toBe(false);
     expect(session.retry()).toBeNull(); // saving: not owed
     release();
     expect(await first).toBe(true);
@@ -214,7 +240,7 @@ it('RecordSession.retry: never due on the device tier, even with its files open'
   expect(session.retry()).toBeNull();
 });
 
-describe('the session tells the host when a retry becomes owed or stops being owed (US-09 AC30)', () => {
+describe('the session tells the host when a retry starts or stops being able to help (US-09 AC30)', () => {
   async function told(error: Error) {
     const store = new TestCloud(new MemoryCloud());
     const calls: unknown[][] = [];
@@ -225,7 +251,7 @@ describe('the session tells the host when a retry becomes owed or stops being ow
     return { calls, session, store };
   }
 
-  it('a failed save (offline) tells its status with a retry owed, and the session says so', async () => {
+  it('a failed save (offline) tells its status with a retry that can help, and the session says so', async () => {
     const { calls, session } = await told(OFFLINE());
     expect(calls.at(-1)).toEqual(['not-saved-on-device', true]);
     expect(session.retryDue).toBe(true);
@@ -235,6 +261,19 @@ describe('the session tells the host when a retry becomes owed or stops being ow
     const { calls, session } = await told(REVOKED());
     expect(calls.at(-1)).toEqual(['not-saved-on-device', false]);
     expect(session.retryDue).toBe(false);
+  });
+
+  // W2-17: a retry still due but no longer able to help is told, so Settings drops its sentence.
+  it('US-09 AC30: offline, then a retry refused: the host hears that the retry can no longer help', async () => {
+    const { calls, session, store } = await told(OFFLINE());
+    expect(calls.at(-1)).toEqual(['not-saved-on-device', true]);
+    store.fail = new StorageError('access', undefined, undefined, 403, undefined, 'refused');
+    expect(await session.retry()).toBe(false);
+    expect(session.retryDue).toBe(true);
+    expect(calls.at(-1)).toEqual(['not-saved-on-device', false]);
+    store.fail = OFFLINE();
+    expect(await session.retry()).toBe(false);
+    expect(calls.at(-1)).toEqual(['not-saved-on-device', true]);
   });
 
   it('an erase over a failed save tells the same status with no retry owed while it runs', async () => {

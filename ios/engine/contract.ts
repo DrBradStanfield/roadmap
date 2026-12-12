@@ -270,6 +270,8 @@ export const DOORS = {
     envelope: true,
     args: [['historyText', nullableText], ['exchangeJson', text], ['nowIso', text], ['deviceId', text]],
     returns: "settle handle; read with settledJson",
+    optionalAt: 5,
+    optionalReturns: "saved (US-15 AC108): a boolean beside value in the settled answer, true when the file in value holds the reply (health-core ChatSession.recordExchange said it saved), false when the session took no reply (for example one to a deleted conversation), and value is then the file unchanged. The app shows the reply's not-saved line on false and writes nothing. An engine before it sends none, and the app reads its absence as saved, as before; an app before it ignores the key and writes value back as before.",
   },
   cloudClose: {
     kind: 'promise',
@@ -440,6 +442,15 @@ export const DOORS = {
     returns: "the last settled async door's answer as the envelope: {ok: true, value} or its failure",
   },
   ...OPTIONAL_DOORS,
+  phoneEdit: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    result: EDIT_OUTCOME,
+    args: [['recordJson', text], ['editJson', text], ['shownEpoch', z.int()], ['shownUnits', text], ['shownLpaUnit', text],
+      ['nowIso', text], ['deviceId', text], ['unitsJson', text]],
+    returns: "US-25 AC11g, AC17e. EditOutcome for the phone file in the sheet's units and per-test choices. An unchanged edit returns the original text. A refusal carries its reason and any occupied row id. The app keeps its own pin, hold and erase-count checks; this door adds the units, Lp(a) unit and epoch checks. With the door absent the app makes those too and calls applyEditJson.",
+  },
 } satisfies Record<string, Door>;
 
 export type DoorName = keyof typeof DOORS;

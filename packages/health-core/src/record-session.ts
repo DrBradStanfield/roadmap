@@ -10,15 +10,14 @@
 import { ROADMAP_FILE_NAME, StorageError } from './adapter';
 import { clearOwed, eraseIdentityOf } from './erase-identity';
 import { mergeFiles } from './merge';
-import { mergeOptIn } from './reminder-rows';
 import { SchemaTooNewError } from './migrate';
 import { announce, clearedAtOpen, clearOffFile, keepCleared, laterChange, liftMissed, reportSaveFailure, tellSaveStatus, type DeviceMirror, type SaveReportKey, type RecordHost, type RemoteChange, type SaveTold, type SyncStorage } from './record-host';
 import { contentOf, visibleContentOf } from './record-session-content';
-import { deleteAllDataSession, eraseSession, replaceUnreadableSession, type EraseResult, type EraseSteps } from './record-session-erase';
+import { deleteAllDataSession, eraseSession, observeEraseRead, replaceUnreadableSession, type EraseResult, type EraseSteps } from './record-session-erase';
 import { coveredCopySession, deviceCopyHoldsErase, deviceCopyRevision, landedOf, mirrorNowSession, saveRecordInto, releaseErasedCopySession, releaseMarkerSession } from './record-session-mirror';
 import { refreshDue, type RefreshReason } from './refresh-pause';
 import { recordSync, ROADMAP_DOC } from './roadmap-doc';
-import { changesOf, retryOwed, SAVE_START, saveFailureCause, saveStatus, transition, unsaved, writePending, writtenNowhere, type SaveEvent, type SaveState, type SaveStatus } from './save-state';
+import { changesOf, classifySaveFailure, retryOwed, SAVE_START, saveStatus, transition, unsaved, writePending, writtenNowhere, type SaveEvent, type SaveState, type SaveStatus } from './save-state';
 import type { RoadmapFile } from './roadmap-file';
 import type { SyncContext, SyncManager } from './sync-manager';
 import { mayHaveLanded } from './write-refusal';
@@ -54,10 +53,13 @@ export { saveRecordInto } from './record-session-mirror';
  */
 export class RecordSession {
   /** @internal */ current!: RoadmapFile; // set by open()
-  /** @internal The erase epoch and opt-in of the copy this session's last write landed in, as read back
-   *  (the cloud's check, or the device copy's merge). Only an erase's teardown reads it (US-11 AC15). */
-  landedOptIn: { epoch: number; optIn: RoadmapFile['reminderOptIn'] } | undefined;
-  /** @internal An erase's observed opt-in rows, from its start to its swap (I1, record-session-erase.ts); else null. */ eraseSeen: { optIn: RoadmapFile['reminderOptIn'] } | null = null;
+  /** @internal The erase identity, epoch and opt-in of the copy this session's last write landed in, as read back
+   *  (the cloud's check, or the device copy's merge). An erase's teardown and the opt-in writer read it (US-11 AC15). */
+  landedOptIn: ReturnType<typeof landedOf> | undefined;
+  /** @internal An erase's observed opt-in rows, from its start through its final save (I1, record-session-erase.ts); else null. */ eraseSeen: { optIn: RoadmapFile['reminderOptIn'] } | null = null;
+  /** Each read while erasing goes to `observeEraseRead` (record-session-erase.ts, US-11 AC15). */ private observeEraseRead = (file: RoadmapFile, local = this.current): void => {
+    if (this.mode.mode === 'erasing') observeEraseRead(this, file, this.mode.phase === 'writing', local);
+  };
   /** The save mode (lead A1), changed only by `dispatch`; below, the debounce
    *  handle, and `running`, the claim set and cleared with the saving mode. */
   private mode: SaveState = SAVE_START;
@@ -171,23 +173,17 @@ export class RecordSession {
   get saveStatus(): SaveStatus { return saveStatus(this.mode); }
   /** @internal The mode's name, for the erase; `mode` stays private. */ get saveMode(): SaveState['mode'] { return this.mode.mode; }
   /** @internal The last pass failed, wrote nothing and reached no device copy (lead S57). */ get writtenNowhere(): boolean { return writtenNowhere(this.mode); }
-  /** A retry of a failed save would start one (US-09 AC30): a cloud's, one is owed, and the page
-   *  may still save, not stopped by a log-off elsewhere (US-09 AC2c). Never on the device tier. */
-  get retryDue(): boolean {
-    return this.host.tier === 'cloud' && retryOwed(this.mode) && !this.host.mirror.writesStopped();
-  }
+  /** US-09 AC30: a cloud retry is due while this page can still save. */
+  get retryDue(): boolean { return this.host.tier === 'cloud' && retryOwed(this.mode) && !this.host.mirror.writesStopped(); }
+  get retryCanHelp(): boolean { return this.mode.mode === 'failed' && !!this.mode.retryCanHelp && this.retryDue; }
   /** Retry a failed save (LiveRefresh's triggers): the whole save's answer, or null when none is due. */
   retry(): Promise<boolean> | null { return this.retryDue ? this.persist() : null; }
 
   /** Device tier: the stored revision this session last took in (US-34 AC6). */
-  get seenRevision(): string | null {
-    return this.revisionSeen;
-  }
+  get seenRevision(): string | null { return this.revisionSeen; }
 
   /** Which erase this copy is at, as one comparable string (US-16 AC2a). */
-  get eraseIdentity(): string {
-    return eraseIdentityOf(this.current);
-  }
+  get eraseIdentity(): string { return eraseIdentityOf(this.current); }
 
   /** The erase the page shows: the stamp of a write that brings none. */
   showErase(identity: string): void {
@@ -360,15 +356,13 @@ export class RecordSession {
     // merge, and a clear that throws never leaves the pre-erase copy nor
     // hides the erase from the page (US-11 AC7).
     this.current = merged;
-    if (this.eraseSeen) this.eraseSeen.optIn = mergeOptIn(this.eraseSeen.optIn, merged.reminderOptIn);
+    this.observeEraseRead(merged);
     this.settleClear();
     // Nor a full pre-erase copy of the record on this device (US-06 AC13).
     if (erasedElsewhere && this.host.tier === 'cloud' && !unsaved(this.mode)) this.releaseErasedCopy(this.host.mirror);
     return visibleContentOf(merged) === seen ? null : { erase: erasedElsewhere ? eraseIdentityOf(merged) : null };
   }
 
-  /** The marker's release after a cloud save: `releaseMarkerSession` (record-session-mirror.ts, US-09 AC4). */
-  private releaseMarker(mirror: DeviceMirror): void { releaseMarkerSession(this, mirror); }
   /** The device copy's removal after an erase from elsewhere: `releaseErasedCopySession` (record-session-mirror.ts, US-06 AC13). */
   private releaseErasedCopy(mirror: DeviceMirror, loaded = false): void { releaseErasedCopySession(this, mirror, loaded); }
   /** @internal */ coveredCopy(sync: SyncStorage, preErase = false): { version: string | null } | null { return coveredCopySession(this, sync, preErase); }
@@ -385,7 +379,7 @@ export class RecordSession {
       const fire = () => { this.persistTimer = null; void this.persist(); };
       this.persistTimer = effect.type === 'arm' ? this.host.timers.set(fire, PERSIST_DEBOUNCE_MS) : null;
     }
-    this.told = tellSaveStatus(this.host, this.told, { status: saveStatus(this.mode), retry: this.retryDue }); // once the effects run
+    this.told = tellSaveStatus(this.host, this.told, { status: saveStatus(this.mode), retry: this.retryCanHelp }); // once the effects run
     return pass;
   }
 
@@ -428,7 +422,8 @@ export class RecordSession {
     try {
       while (pass !== null) {
         // A closed device page fails the pass before its read, once awaited: the claim is set by then.
-        const result = await (this.deviceClosed() ? Promise.reject(new StorageError('Device files closed', undefined, undefined, undefined, 'writes-stopped', 'refused')) : this.sync.save(this.current));
+        const result = await (this.deviceClosed() ? Promise.reject(new StorageError('Device files closed', undefined, undefined, undefined, 'writes-stopped', 'refused')) : this.sync.save(this.current, undefined, { everyCopy: this.mode.mode === 'erasing' && this.mode.phase === 'writing', observe: this.observeEraseRead }));
+        if (this.host.tier === 'cloud' && result.verified) this.host.mirror.verified?.(result.verified.meta.eraseEpoch ?? 0);
         this.revisionSeen = result.version; // what it wrote, never what its verify read
         if (result.warning) this.saveWarning = result.warning;
         const next = this.dispatch({ type: 'passLanded', from: pass });
@@ -445,7 +440,7 @@ export class RecordSession {
       announce(this.host, remoteFolded);
       // A skipped (unreadable) mirror holds data this save did NOT include —
       // keep its marker so the next load retries it.
-      if (this.host.tier === 'cloud' && !this.mirrorSkipped) this.releaseMarker(this.host.mirror);
+      if (this.host.tier === 'cloud' && !this.mirrorSkipped) releaseMarkerSession(this, this.host.mirror);
       return true;
     } catch (error) {
       // A throw once the last pass landed and its claim ended (an adopt() or a
@@ -455,7 +450,7 @@ export class RecordSession {
         this.host.report(error, { op: 'after-save', repeat: false });
         return true;
       }
-      this.dispatch({ type: 'passFailed', cause: saveFailureCause(error), ...(mayHaveLanded(error) ? { landed: true } : {}) });
+      this.dispatch({ type: 'passFailed', ...classifySaveFailure(error), ...(mayHaveLanded(error) ? { landed: true } : {}) });
       this.running = null;
       // A pass that landed before this one failed may have folded a remote
       // change in: the page must still hear of it (adversary R3).
@@ -483,7 +478,7 @@ export class RecordSession {
         try {
           const ctx = this.ctx();
           if (ctx.now > this.current.meta.updatedAt) this.current.meta.updatedAt = ctx.now;
-          const write = () => saveRecordInto(mirror.adapter, this.current, ctx);
+          const write = () => saveRecordInto(mirror.adapter, this.current, ctx, this.observeEraseRead);
           const landed = await write().catch(write); // one retry: a passing refusal (lead S54)
           this.landedOptIn = landedOf(landed.verified ?? landed.file);
           this.dispatch({ type: 'mirrored', changes: held });

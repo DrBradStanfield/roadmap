@@ -43,10 +43,17 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    until this is true. While a background subagent of your session is still running (Claude Code's
    `background_tasks`), uncommitted files are skipped: they are its half-written work, never yours to commit; the
    next turn's end checks again (US-64 AC25). Unpushed
-   commits and a missing PR still block. **Add the `hold` label** (`gh pr edit <n> --add-label hold`) to any PR that waits on Brad,
-   on more fixes or a review, or whose merge order you are managing (shared files, a deploy in flight):
-   auto-ship merges any `claude/` PR 30 minutes after a Claude Review approval and a green `test` unless it
-   carries `hold` (PRs 677 and 734 merged early, 2026-11-02/03; PR 850 mid-deploy, 2026-11-05). It never merges
+   commits and a missing PR still block. **Auto-ship is opt-in** (Brad 2026-12-13, US-46 AC21): it merges a `claude/`
+   PR 30 minutes after a Claude Review approval and a green `test` only while the PR carries the `auto-ship` label
+   and not `hold`, read again after the window, after each branch update and just before the merge. A PR without
+   `auto-ship` never ships on its own (it used to ship unless it carried `hold`: PRs 677 and 734 merged early,
+   2026-11-02/03; PR 850 mid-deploy, 2026-11-05). Only a Tier 3 loop's PR, or a PR Brad wants shipped that way,
+   gets `auto-ship`; removing it, or adding `hold`, before the merge is a veto. Put the label on before the Claude
+   Review run ends (`gh pr create --label auto-ship`): auto-ship starts only when that run finishes, so a label added
+   later does nothing until the next push starts a new review. **Add the `hold` label**
+   (`gh pr edit <n> --add-label hold`) to any PR that waits on Brad, on more fixes or a review, or whose merge order
+   you are managing (shared files, a deploy in flight): it vetoes auto-ship even beside `auto-ship`, and it skips
+   the automatic Claude Review. Auto-ship never merges
    a PR that touches any path under `ios/`, in any case (Brad 2026-11-27, US-46 AC20): that PR is merged by hand
    through the session merge gate, and the simulator run comes at the checkpoint; the auto-ship run says so in its log. Remove `hold`, or
    merge with it on, when you merge by hand. A PR that carries `hold` gets no automatic Claude Review (its run ends green
@@ -99,7 +106,9 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    a re-run of an older run can sit under newer ones), and a cancelled run is passed over, so the run
    before it is judged; a skipped run does not stop the line. Fork pull_request runs on a branch named main
    cannot crowd main's own runs out: it also reads the newest push, nightly and manual runs separately. The nightly shuffled run (`ci-shuffle.yml`, TA-X03)
-   is its own workflow, so its red run never stops the line: read its seed and fix the order-dependent test. `fix-main` is only for the PR that fixes main:
+   is its own workflow, so its red run never stops the line: read its seed and fix the order-dependent test. So is
+   the nightly iOS UI run (`ios-ui-nightly.yml`, US-64 AC50): a failure opens or updates one issue, "iOS UI tests
+   nightly failed", naming the tests; repeat one with `ios/scripts/ui-test.sh <Class/test>`. `fix-main` is only for the PR that fixes main:
    that PR merges on a red main, and the script posts one comment on it naming the run's id and whether it was
    red or re-running. When main has
    moved since the PR's merge base, it prints one note with how many commits; it never refuses for that, but
@@ -302,9 +311,10 @@ and Brad merges them. One at a time, each merge made the rest conflict and re-ru
    runs during review, and a fresh adversary plus Neon review that built branch (each PR's pinned head plus
    the conflict fixes). A group holds at most three PRs, grouped by the files they share, not by broad
    topic: on 2026-11-04 one rejected PR forced a hand rebuild of three groups out of five.
-4. **Open the batch PR with the `hold` label, always** (`gh pr create --label hold`). A `claude/` branch in this
-   repo gets the CI reviewer and auto-ship, and auto-ship would merge contributor code after 30 minutes with
-   no Neon and no human merge. The label stops it; Brad's session merges by hand, `hold` still on. List each
+4. **Open the batch PR with the `hold` label, always** (`gh pr create --label hold`), and never `auto-ship`. A
+   `claude/` branch in this repo gets the CI reviewer, and auto-ship would merge contributor code after 30 minutes
+   with no Neon and no human merge if the PR carried `auto-ship`. `hold` skips the review and vetoes auto-ship
+   whatever other label is added; Brad's session merges by hand, `hold` still on. List each
    PR and its reviewed SHA in the body.
 5. **One CI run, one merge.** Wait for CI, merge with `--match-head-commit`; the batch ships with the next
    checkpoint's Deploy, which starts only after any running Deploy finishes (deploy.yml's later jobs check out
@@ -342,7 +352,7 @@ checked on the simulator.
 | Stranded-branch watch | `.github/workflows/stranded-branch-watch.yml` | Issue for a branch with unmerged commits, no PR, idle 20h+ |
 | Stale-PR watch | `.github/workflows/stale-pr-watch.yml` | One refreshed issue listing open PRs idle 48h+ (drafts 7 days+), daily. These two watches are the only exception to Brad's Claude-app-only notification rule (Brad 2026-11-01) |
 | Test worker cap | both `vitest.config.ts` (`scripts/test-workers.mjs`) | Every local vitest run, targeted ones too, takes max(2, cpus/4) workers unless a `--maxWorkers` flag says otherwise; CI unchanged (US-71 AC5) |
-| Simulator guard | `.claude/hooks/simulator-guard.cjs` (PreToolUse Bash) | Refuses `xcodebuild test` without `-parallel-testing-enabled NO`, a simulator boot, create or clone while 2 are booted (fails open if that check errors), and any other simulator use outside `ios/scripts/sim-run.sh` (`ALLOW_EXTRA_SIMULATOR=other-device` lifts the last two, for a demo device only); best effort (US-71 AC6, AC7) |
+| Simulator guard | `.claude/hooks/simulator-guard.cjs` (PreToolUse Bash) | Refuses `xcodebuild test` without `-parallel-testing-enabled NO`, a simulator boot, create or clone while 2 are booted (fails open if that check errors), and any other simulator use outside `ios/scripts/sim-run.sh`, which lends two shared devices, one run each (2026-12-13) (`ALLOW_EXTRA_SIMULATOR=other-device` lifts the last two, for a demo device only); best effort (US-71 AC6, AC7) |
 | Broad-test guard | `.claude/hooks/broad-test-guard.cjs` (PreToolUse Bash) | Refuses `npm test`, `npm run test:all` and the other whole-suite scripts, `vitest related`, and vitest with no file argument; run only the test files you touched, CI runs the rest. `ALLOW_BROAD_TESTS=<reason>` lets one through; off in CI and outside macOS (cloud sessions); best effort, the simulator guard's parser (US-71 AC10) |
 | File-size ratchet | `scripts/file-size-ratchet.test.ts`, `scripts/file-size-baseline.json` | A production file over 500 lines never grows; a new one starts at 500 or under; only growth fails, so a file that shrinks passes with its entry unchanged, and `node scripts/file-size-baseline.mjs --write` tightens the baseline by hand; raising a number by hand is caught only by review (US-64 AC23) |
 | Live-write gate | `tools/write-gate.mjs` | Live writes only from the main checkout or a session worktree, at exactly `origin/main` with no tracked change |
