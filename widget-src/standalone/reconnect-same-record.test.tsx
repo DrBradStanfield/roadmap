@@ -34,8 +34,6 @@ import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { saveRecordInto } from '@roadmap/health-core/record-session';
 import { createEmptyFile, createMeasurement } from '@roadmap/health-core/roadmap-file';
 import { trackProductEvent } from '../src/lib/server-api';
-import { GoogleDriveAdapter } from '../src/storage/drive';
-import { googleDriveConfig } from './google-config';
 import { SyncControl } from './sync-control';
 import { dispatch, getSwitchFlow, resetSwitchFlow } from './switch-flow';
 import { bootSignIn, resetSignIn } from '../src/storage/sign-in-state';
@@ -58,7 +56,7 @@ const fullRecord = () => ({ ...freshRecord(), measurements: [createMeasurement({
 const deviceRowIds = () => (JSON.parse(localStorage.getItem(DEVICE_FILE)!) as { measurements: { id: string }[] }).measurements.map((m) => m.id);
 
 /** How the fake Drive answers the popup token's lookup of the cached file. */
-type Lookup = 'visible' | 'notFound' | 'serverError' | 'forbidden' | 'unauthorized' | 'network' | 'trashed';
+type Lookup = 'visible' | 'notFound' | 'serverError' | 'forbidden' | 'unauthorized' | 'network' | 'trashed' | 'renamed';
 let lookup: Lookup;
 /** While set, the lookup's answer waits for the test. */
 let hold: { release: () => void } | null;
@@ -72,8 +70,9 @@ let popupsOpened: number;
 const json = (status: number, body: object) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 function answer(): Response {
   switch (lookup) {
-    case 'visible': return json(200, { version: '7' });
-    case 'trashed': return json(200, { version: '8' }); // Drive serves a trashed file by id to an account that can see it
+    case 'visible': return json(200, { id: CACHED_ID, name: ROADMAP_FILE_NAME, trashed: false });
+    case 'trashed': return json(200, { id: CACHED_ID, name: ROADMAP_FILE_NAME, trashed: true }); // Drive serves a trashed file by id
+    case 'renamed': return json(200, { id: CACHED_ID, name: 'health-roadmap-backup.json', trashed: false });
     case 'notFound': return json(404, { error: { code: 404, message: 'File not found' } });
     case 'forbidden': return json(403, { error: { code: 403, errors: [{ reason: 'userRateLimitExceeded' }] } });
     case 'unauthorized': return json(401, { error: { code: 401, message: 'Invalid Credentials' } });
@@ -106,10 +105,10 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     fetchCalls.push(url);
-    if (!url.includes(`/drive/v3/files/${CACHED_ID}?fields=version`)) throw new TypeError('Failed to fetch');
+    if (!url.includes(`/drive/v3/files/${CACHED_ID}?fields=id,name,trashed`)) throw new TypeError('Failed to fetch');
     const bearer = String((init?.headers as Record<string, string> | undefined)?.Authorization ?? '');
     lookups.push(bearer);
-    if (bearer !== `Bearer ${POPUP_TOKEN}`) return json(200, { version: '1' }); // the old sign-in still sees its file
+    if (bearer !== `Bearer ${POPUP_TOKEN}`) return json(200, { id: CACHED_ID, name: ROADMAP_FILE_NAME, trashed: false }); // the old sign-in still sees its file
     if (holdNext) await new Promise<void>((release) => { hold = { release }; });
     return answer();
   }));
@@ -195,6 +194,19 @@ describe('US-09 AC65: a Drive popup reconnect confirms the record file', () => {
     expect(reconnectButton().disabled).toBe(false);
   });
 
+  it.each(['trashed', 'renamed'] as const)('the cached file %s counts as not found, as a 404 does', async (answer) => {
+    seed({ device: fullRecord() });
+    lookup = answer;
+    const before = storedState();
+    await reconnect();
+    expect(storedState()).toEqual(before);
+    expect(toDevice.copy).toHaveBeenCalledTimes(1);
+    expect(lift).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    expectCheck('missing');
+    expect(error()).toBe(CANNOT_OPEN);
+  });
+
   it('nothing entered yet: a 404 is refused the same way', async () => {
     seed();
     page.live = freshRecord();
@@ -251,26 +263,25 @@ describe('US-09 AC65: a Drive popup reconnect confirms the record file', () => {
     expect(error()).toBe(FULL);
   });
 
-  it.each(['network', 'serverError', 'forbidden', 'unauthorized', 'noId'] as const)(
-    '%s keeps the device copy pending and the stored sign-in intact', async (result) => {
-      seed({ device: fullRecord(), cachedId: result !== 'noId' });
+  it.each(['network', 'serverError', 'forbidden', 'unauthorized'] as const)(
+    'a lookup that fails (%s) keeps the device copy pending and the stored sign-in intact; a retry that finds the file connects', async (result) => {
+      seed({ device: fullRecord() });
       localStorage.setItem(PENDING, 'pending');
       const before = storedState();
       const copy = localStorage.getItem(DEVICE_FILE);
-      if (result !== 'noId') lookup = result;
+      lookup = result;
       await reconnect();
       expect(storedState()).toEqual(before);
       expect(localStorage.getItem(DEVICE_FILE)).toBe(copy);
       expect(localStorage.getItem(PENDING)).toBe('pending');
-      expect(fetchCalls).toHaveLength(result === 'noId' ? 0 : 1);
-      expectCheck(result === 'noId' ? 'skipped' : 'failed');
+      expect(fetchCalls).toHaveLength(1);
+      expectCheck('failed');
       expect(lift).not.toHaveBeenCalled();
       expect(toDevice.copy).not.toHaveBeenCalled();
       expect(toDevice.flush).not.toHaveBeenCalled();
       expect(reload).not.toHaveBeenCalled();
       expect(error()).toBe('Google Drive did not connect, so nothing changed. Please try again.');
       expect(reconnectButton().disabled).toBe(false);
-      if (result === 'noId') return;
       lookup = 'visible';
       fireEvent.click(reconnectButton());
       await act(async () => { gisAnswer!({ access_token: POPUP_TOKEN, expires_in: 3600, scope: DRIVE_SCOPE }); });
@@ -297,19 +308,19 @@ describe('US-09 AC65: a Drive popup reconnect confirms the record file', () => {
       }
       if (url.searchParams.get('alt') === 'media') return json(200, freshRecord());
       if (url.searchParams.get('fields') === 'version') return json(200, { version: '1' });
+      // The reconnect's check finds the remembered file; by the transfer, it has left the record's copies.
+      if (url.searchParams.get('fields') === 'id,name,trashed') return json(200, { id: CACHED_ID, name: ROADMAP_FILE_NAME, trashed: false });
       return json(404, {});
     }));
     await reconnect();
     expect(searches).toBeGreaterThanOrEqual(step === 'write' ? 2 : 1);
-    const next = new GoogleDriveAdapter(googleDriveConfig());
-    await expect(next.read(ROADMAP_FILE_NAME)).rejects.toMatchObject({ outcome: 'no-answer' });
     expect(writes).toEqual([]);
     expect(JSON.parse(localStorage.getItem(DRIVE_CONFIG)!).fileIds[ROADMAP_FILE_NAME]).toBe(CACHED_ID);
     expect(localStorage.getItem(PENDING)).not.toBeNull();
     expect(deviceRowIds()).toEqual(['m1']);
   });
 
-  it.each([null, freshRecord()])('no cached file and an empty device: kept without a lookup (%#)', async (device) => {
+  it.each([null, freshRecord(), fullRecord()])('no cached file: kept without a lookup, whatever this browser holds (%#)', async (device) => {
     seed({ cachedId: false, device });
     lookup = 'notFound';
     await reconnect();
@@ -320,7 +331,6 @@ describe('US-09 AC65: a Drive popup reconnect confirms the record file', () => {
 
   it.each<[string, Lookup]>([
     ['the cached file is found by the popup sign-in', 'visible'],
-    ['the cached file is trashed (Drive still serves it by id to an account that can see it)', 'trashed'],
   ])('%s: kept after one lookup with the popup token', async (_name, answer) => {
     seed({ device: fullRecord() });
     lookup = answer;

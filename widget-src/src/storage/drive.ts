@@ -31,7 +31,6 @@ import { codeGrantReply, postRefreshGrant } from './drive-token-reply';
 import { heldGrant, refreshOnce } from './token-flight';
 import { isSignedOut, signInEnded } from './sign-in-state';
 import { driveWatchLoop } from './drive-watch';
-import { isSyncPending } from './web-record-host';
 import { spentGrant } from './drive-popup-grant';
 import { gis, gisReady, loadGis } from './drive-gis';
 export { gisReady, preloadGis } from './drive-gis';
@@ -69,8 +68,6 @@ export class GoogleDriveAdapter implements SignInAdapter {
     // lag still finds the record, and never creates a second one (US-10 AC4a).
     const cached = this.cachedFileId(ROADMAP_FILE_NAME);
     if (cached) this.recordIds.add(cached);
-    // A pending popup transfer keeps its membership check across a reload.
-    if (this.tokens && !this.tokens.refreshToken && isSyncPending()) this.expectedId ??= cached;
   }
 
   isConnected(): boolean {
@@ -260,7 +257,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
   private async readFile(fileName: string, signal?: AbortSignal): Promise<ReadResult> {
     if (fileName === ROADMAP_FILE_NAME) {
       const result = await readDriveRecord(await this.getToken(), this.recordIds, signal, this.expectedId);
-      if (!this.expectedId) this.rememberRecord();
+      this.rememberRecord();
       return result;
     }
     // Search first, oldest copy first, so every device reads the same copy of

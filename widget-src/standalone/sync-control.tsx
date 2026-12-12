@@ -16,7 +16,7 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { gisReady, GoogleDriveAdapter, isSyncPending, markSyncPending, preloadGis, SAVE_STATUS_EVENT, savePopupGrant, SYNC_PENDING_EVENT } from '../src/storage';
 import { currentRetryDue, currentSaveStatus } from '../src/lib/roadmap-data';
 import { trackProductEvent } from '../src/lib/server-api';
-import { checkDriveRecord, deviceCopyReadable, deviceRecordWaiting, driveSignInNow } from '../src/storage/drive-reconnect-check';
+import { checkDriveRecord, deviceCopyReadable, driveSignInNow } from '../src/storage/drive-reconnect-check';
 import type { SaveStatus } from '@roadmap/health-core/save-state';
 import { didNotConnect } from './switch-stop';
 import { googleDriveConfig } from './google-config';
@@ -217,8 +217,8 @@ function useReconnect(lost?: LostSignIn) {
       const current = unchanged();
       const outcome = current ? result : 'incomplete';
       trackProductEvent('drive_reconnect_check', { outcome });
-      // An answer that does not confirm the remembered record keeps nothing; the device copy and its pending state stay.
-      if (outcome === 'failed' || (outcome === 'skipped' && deviceRecordWaiting(currentSaveStatus()))) {
+      // A lookup of the remembered record that failed keeps nothing; the device copy and its pending state stay.
+      if (outcome === 'failed') {
         throw new Error(didNotConnect(PROVIDERS['google-drive'].label));
       }
       if (outcome === 'missing') {
