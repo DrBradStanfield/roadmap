@@ -274,7 +274,7 @@ final class CloudSync: CloudPort {
         forgetEmail()
         files.remove(files.pending)
         let shown = store.showPhone()
-        send(.disconnectEnded(attempt: closing.attempt))
+        send(.disconnectEnded(attempt: closing.attempt, close: closed))
         if !forSwitch { await shown.value }
         return .done(copied: closed == .copied)
     }

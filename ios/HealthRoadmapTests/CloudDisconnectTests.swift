@@ -489,7 +489,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         await sync.background()
         XCTAssertEqual(sync.status, derived())
         await sync.disconnect()
-        XCTAssertEqual(sync.connection, .phone(attempt: 2))
+        XCTAssertEqual(sync.connection, .phone(attempt: 2, copiedFrom: .dropbox))
         XCTAssertEqual(sync.status, derived())
     }
 }
