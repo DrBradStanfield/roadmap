@@ -51,7 +51,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     fetchCalls.push(url);
-    if (url.includes(`/drive/v3/files/${CACHED_ID}?fields=version`)) return new Response(JSON.stringify({ error: { code: 404 } }), { status: 404 });
+    if (url.includes(`/drive/v3/files/${CACHED_ID}?fields=id,name,trashed`)) return new Response(JSON.stringify({ error: { code: 404 } }), { status: 404 });
     throw new TypeError('Failed to fetch');
   }));
   Object.assign(window, { google: { accounts: { oauth2: { initTokenClient: (options: { callback: (r: object) => void }) => ({
