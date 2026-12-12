@@ -237,7 +237,8 @@ export class RoadmapStore {
    *  the new number on the SAME day with `correctsId`, flip the old row.
    *  `newValue` is in the unit the row is stored in (SI for a core metric). */
   correctValue(id: string, newValue: number, erase: string): CorrectStatus {
-    if (this.refuses(erase)) return 'error';
+    // Only a running erase refuses the record's own stamp, even after the copy swaps.
+    if (this.refuses(erase)) return this.refuses(this.eraseIdentity) ? 'erasing' : 'erased';
     const result = correctRecordValue(this.file, { id, newValue, now: new Date().toISOString() });
     if (!result.ok) {
       if (result.reason === 'not-found' || result.reason === 'not-active') return 'changed';
