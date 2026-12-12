@@ -185,7 +185,7 @@ export function InputPanel({
   const unsavedCue = (shown: boolean) => !tableShown && shown && (
     <button type="button" className="md-unsaved" onClick={() => showTable(true)}>Unsaved values: review</button>
   );
-  const { aboutRef, pressedInside, leavePending, leaveProfile } = useAboutCardMove(aboutYouLow, onProfileLeft, panelRef);
+  const aboutCardProps = useAboutCardMove(aboutYouLow, onProfileLeft, panelRef);
   // Something is on record (height and weight, or more): the sex question and the storage notice (US-09 AC5).
   const valueShown = fullForm || reached >= 2;
   // The onboarding asks the weight beside the height (US-62 AC13). A weight
@@ -397,12 +397,7 @@ export function InputPanel({
   };
 
   const aboutCard = (
-    <div key="about" ref={aboutRef} className={`section-card about-card${aboutYouLow ? ' md-about-you' : ''}`}
-         onBlurCapture={aboutYouLow ? undefined : leaveProfile}
-         onPointerDownCapture={() => { pressedInside.current = true; }}
-         onPointerUpCapture={() => { setTimeout(() => { pressedInside.current = false; }, 0); }}
-         onPointerCancelCapture={() => { pressedInside.current = false; }}
-         onFocusCapture={() => { pressedInside.current = false; leavePending.current = false; }}>
+    <div key="about" {...aboutCardProps} className={`section-card about-card${aboutYouLow ? ' md-about-you' : ''}`}>
       {renderProfile()}
     </div>
   );
