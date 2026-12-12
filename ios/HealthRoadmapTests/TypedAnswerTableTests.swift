@@ -14,7 +14,7 @@ final class TypedAnswerTableTests: XCTestCase {
     private let checkedCount = 22
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "32603e5d111295095409b98d74842c6adea1dcbaa2cff010966f4e68b11f3ac4"
+    static let tableSHA256 = "e8b5b0f706bf65345a61666ced0ea0d0fdb11119cfba8d6202dacebb5a7914c3"
 
     private let engine = try! HealthEngine()
     private func convert(_ value: Double, _ metric: String, _ from: String, _ to: String) async -> UnitConversion? {
