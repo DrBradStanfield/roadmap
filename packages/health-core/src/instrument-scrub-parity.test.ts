@@ -492,6 +492,7 @@ describe('free-text scrub parity', () => {
     const ROUNDS = 7;
     const FLOOR_MS = 1; // below this a timer reading is noise, not a cost
     const HANG_MS = 10_000; // last-resort backstop, whatever the machine
+    const SLOW_MS = 1_000; // a linear run takes about 12 ms
     for (const impl of [source, copy]) {
       for (const char of ['1', 'a']) {
         const name = `${impl === copy ? 'copy' : 'source'} ${char}`;
@@ -509,6 +510,7 @@ describe('free-text scrub parity', () => {
           bestSmall = Math.min(bestSmall, time(small));
           bestLarge = Math.min(bestLarge, time(large));
           expect(bestLarge, `${name} at ${LARGE}`).toBeLessThan(HANG_MS);
+          if (bestLarge > SLOW_MS) break; // far past linear already: fail on the ratio now, not on the timeout
         }
         expect(bestLarge / Math.max(bestSmall, FLOOR_MS), `${name}: growth from ${SMALL} to ${LARGE} characters`)
           .toBeLessThan(GROWTH_LIMIT);
