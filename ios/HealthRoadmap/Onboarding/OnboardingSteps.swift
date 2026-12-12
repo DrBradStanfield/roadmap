@@ -32,14 +32,14 @@ enum OnboardingSteps {
     }
 
     /// US-54 AC11: why the record's birth is asked again, in the words the engine refuses it with
-    /// (health-core onboarding-steps.ts `birthFault`, the web's `birthKept`): a year before 1900, else
-    /// a month after this one as the zone furthest ahead counts it (a year alone reads January). Nil
-    /// when there is no birth, or it is kept.
+    /// (health-core onboarding-steps.ts `birthFault`, the web's `birthKept`): a year before 1900 or after
+    /// this one, else a month after this one, as the zone furthest ahead counts them (a year alone reads
+    /// January). Nil when there is no birth, or it is kept.
     static func birthFault(_ profile: MyData.Profile, now: Date = .now) -> String? {
         guard let year = profile.birthYear else { return nil }
         if year < DayText.earliestBirthYear { return "Birth year must be after \(DayText.earliestBirthYear)." }
-        let future = year > DayText.latestBirthYear(now: now) || (profile.birthMonth ?? 1) > DayText.latestBirthMonth(year: year, now: now)
-        return future ? "Your birth month cannot be in the future." : nil
+        if year > DayText.latestBirthYear(now: now) { return "Birth year cannot be in the future." }
+        return (profile.birthMonth ?? 1) > DayText.latestBirthMonth(year: year, now: now) ? "Your birth month cannot be in the future." : nil
     }
 
     /// The record holds a birth the plan keeps (US-54 AC11).

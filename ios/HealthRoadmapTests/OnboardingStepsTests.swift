@@ -31,7 +31,7 @@ final class OnboardingStepsTests: XCTestCase {
         }
         XCTAssertEqual(OnboardingSteps.birthFault(early, now: now), "Birth year must be after 1900.")
         XCTAssertEqual(OnboardingSteps.birthFault(future, now: now), "Your birth month cannot be in the future.")
-        XCTAssertEqual(OnboardingSteps.birthFault(nextYear, now: now), "Your birth month cannot be in the future.")
+        XCTAssertEqual(OnboardingSteps.birthFault(nextYear, now: now), "Birth year cannot be in the future.", "the engine's words for a later year")
         XCTAssertEqual(OnboardingSteps.next(after: .sex, profile: early, onlyMissing: true), .birth, "after a connect too")
         XCTAssertFalse(OnboardingSteps.needsFlow(kept, now: now))
         XCTAssertNil(OnboardingSteps.birthFault(kept, now: now))
@@ -42,6 +42,12 @@ final class OnboardingStepsTests: XCTestCase {
         (answers.birthYear, answers.birthMonth, answers.birthAnswered) = (1980, 5, true)
         answers.forget(whatIsNotIn: early)
         XCTAssertFalse(answers.birthAnswered, "Continue waits for a birth chosen again")
+        // The words follow the wheels: the stored birth's fault while they stand in for it, none once they
+        // hold an answer (Apple Health's birth after a connect, or a wheel moved).
+        XCTAssertEqual(answers.birthFault(stored: early, now: now), "Birth year must be after 1900.")
+        (answers.birthYear, answers.birthMonth, answers.birthAnswered) = (1975, 4, true) // prefill(from: Health)
+        XCTAssertNil(answers.birthFault(stored: early, now: now))
+        XCTAssertNil(OnboardingView.Answers().birthFault(stored: kept, now: now), "a kept birth has no words")
     }
 
     /// An erase on any device raises the record's erase count; with the answers gone,

@@ -1174,14 +1174,24 @@
       "answer": null
     },
     {
-      "name": "phone: a year alone reads January: next year is a month in the future",
+      "name": "phone: a later year alone is asked again, in the engine's words for a year (US-54 AC11)",
       "ask": {
         "rule": "phone.birthFault",
         "birthYear": 2027,
         "birthMonth": null,
         "today": "2026-10-26"
       },
-      "answer": "Your birth month cannot be in the future."
+      "answer": "Birth year cannot be in the future."
+    },
+    {
+      "name": "phone: a later year with a month is asked again, in the words for a year",
+      "ask": {
+        "rule": "phone.birthFault",
+        "birthYear": 2027,
+        "birthMonth": 3,
+        "today": "2026-10-26"
+      },
+      "answer": "Birth year cannot be in the future."
     },
     {
       "name": "phone: December of last year is kept",
@@ -1517,19 +1527,71 @@
       "answer": "measurements"
     },
     {
-      "name": "difference 9 (a birth month in the future), phone: any birth year held counts, the month unchecked",
+      "name": "phone: a stored birth month in the future needs the flow (US-54 AC11)",
       "ask": {
         "rule": "phone.needsFlow",
         "profile": {
           "sex": true,
-          "birth": true,
+          "birth": {
+            "year": 2026,
+            "month": 12,
+            "today": "2026-06-15"
+          },
+          "height": true
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "phone: the same birth month once today reaches it needs no flow",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": true,
+          "birth": {
+            "year": 2026,
+            "month": 12,
+            "today": "2026-12-01"
+          },
           "height": true
         }
       },
       "answer": false
     },
     {
-      "name": "difference 9 (a birth month in the future), web: the birth date is asked again",
+      "name": "phone: a stored birth year before 1900 needs the flow (US-54 AC11)",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": true,
+          "birth": {
+            "year": 1899,
+            "month": 5,
+            "today": "2026-10-26"
+          },
+          "height": true
+        }
+      },
+      "answer": true
+    },
+    {
+      "name": "phone: a stored birth year of 1900 needs no flow",
+      "ask": {
+        "rule": "phone.needsFlow",
+        "profile": {
+          "sex": true,
+          "birth": {
+            "year": 1900,
+            "month": null,
+            "today": "2026-10-26"
+          },
+          "height": true
+        }
+      },
+      "answer": false
+    },
+    {
+      "name": "web: a birth month in the future is asked again (US-62 AC13)",
       "ask": {
         "rule": "web.step",
         "inputs": {

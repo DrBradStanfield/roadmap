@@ -12,10 +12,10 @@ import XCTest
 final class OnboardingStepsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// `phone.*` rows this replay was checked against; a table with more or fewer fails.
-    private let phoneRows = 74
+    private let phoneRows = 78
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "891d8762d9ce46d2972ebb67663dad9ebb8fc8157bc08be8e89dcdf8cd4319a7"
+    static let tableSHA256 = "06c8fe595aba5cd05eeb5543efc04ad10662cf38204a18a352b5c82edce97a52"
 
     private enum Unknown: Error { case name(String) }
 
@@ -51,11 +51,21 @@ final class OnboardingStepsTableTests: XCTestCase {
         Set(try XCTUnwrap(names as? [Any], "a list of steps").map(step))
     }
 
-    /// The table holds whether each answer is held, never a value; any value stands for "held".
+    /// The table holds whether each answer is held; any value stands for "held". A birth may be stated
+    /// instead (year, month and the day it is judged on, US-54 AC11), so the rule decides whether it is held.
     private func profile(_ row: Any?) throws -> MyData.Profile {
-        let held = try XCTUnwrap(row as? [String: Bool], "a profile")
-        return MyData.Profile(sex: held["sex"] == true ? "female" : nil, birthYear: held["birth"] == true ? 1970 : nil, birthMonth: nil,
-                              height: held["height"] == true ? "170" : nil, heightUnit: "cm", feetInches: nil)
+        let held = try XCTUnwrap(row as? Row, "a profile")
+        let birth = held["birth"] as? Row
+        return MyData.Profile(sex: held["sex"] as? Bool == true ? "female" : nil,
+                              birthYear: birth.map { $0["year"] as? Int } ?? (held["birth"] as? Bool == true ? 1970 : nil),
+                              birthMonth: birth?["month"] as? Int,
+                              height: held["height"] as? Bool == true ? "170" : nil, heightUnit: "cm", feetInches: nil)
+    }
+
+    /// The start of a stated birth's day, the moment health-core reads it as; nil for a plain "held".
+    private func birthDay(_ row: Any?) throws -> Date? {
+        guard let birth = (row as? Row)?["birth"] as? Row else { return nil }
+        return try now(birth["today"], hour: 0)
     }
 
     /// Noon on the table's `YYYY-MM-DD`, in the replay's Gregorian calendar; `hour` 0 for its start, the moment
@@ -71,9 +81,11 @@ final class OnboardingStepsTableTests: XCTestCase {
 
     /// The Swift's answer to one row's ask, in the table's terms: a step name, a step set, yes or no, or nil.
     private func answer(_ ask: Row) throws -> AnyHashable? {
+        // A stated birth is judged on its own day: only needsFlow takes that day yet; another rule's row fails here.
+        if ask["rule"] as? String != "phone.needsFlow", try birthDay(ask["profile"]) != nil { throw Unknown.name("a stated birth in \(ask)") }
         switch ask["rule"] as? String {
         case "phone.needsFlow":
-            return OnboardingSteps.needsFlow(try profile(ask["profile"]))
+            return OnboardingSteps.needsFlow(try profile(ask["profile"]), now: try birthDay(ask["profile"]) ?? .now)
         case "phone.erasedSince":
             return OnboardingSteps.erasedSince(try XCTUnwrap(ask["onboardedEpoch"] as? Int), epoch: ask["epoch"] as? Int, profile: try profile(ask["profile"]))
         case "phone.fresh":

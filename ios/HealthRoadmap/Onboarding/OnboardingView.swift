@@ -115,7 +115,7 @@ struct OnboardingView: View {
         case .birth:
             OnboardingPage(symbol: "calendar", tint: .orange, title: "When were you born?",
                  detail: "Your age decides which checks you're due for, like bowel and breast cancer screening and bone density (DEXA) scans. We never ask for the day.",
-                 progress: step, fromHealth: fromHealth.contains(.birth), message: message ?? profile.flatMap { OnboardingSteps.birthFault($0) }) {
+                 progress: step, fromHealth: fromHealth.contains(.birth), message: message ?? answers.birthFault(stored: profile)) {
                 HStack(spacing: 0) {
                     Picker("Month", selection: $answers.birthMonth) {
                         ForEach(DayText.birthMonths(year: answers.birthYear, now: .now), id: \.self) { Text(DayText.monthName($0)).tag($0) }
@@ -289,6 +289,12 @@ struct OnboardingView: View {
         /// moved. A wheel's starting value is never taken as an answer (AC4). Height and
         /// weight are typed: their answer is a number in the box.
         var birthAnswered = false
+
+        /// US-54 AC11: why the record's birth is asked again, while the wheels stand in for it; none once
+        /// they hold an answer (Apple Health's, or a wheel moved), so the words always match the wheels.
+        func birthFault(stored profile: MyData.Profile?, now: Date = .now) -> String? {
+            birthAnswered ? nil : profile.flatMap { OnboardingSteps.birthFault($0, now: now) }
+        }
 
         /// The record moved under the flow (US-54 AC5d): a sex or birth it no longer holds, an
         /// erase elsewhere, starts again, never offered back one tap from saving (S6 re-check F1).
