@@ -22,8 +22,9 @@ describe('customSupplementAdd', () => {
   it('picks the most recently changed of several stopped same-name rows (US-06 AC1a)', () => {
     const older = { supplementKey: 'custom_taurine', supplementName: 'Taurine', status: 'stopped', updatedAt: '2026-01-01T00:00:00.000Z' };
     const newer = { supplementKey: 'custom_taurine_2', supplementName: 'taurine', status: 'stopped', updatedAt: '2026-05-01T00:00:00.000Z' };
-    expect(customSupplementMatch('Taurine', [older, newer])).toBe(newer);
-    expect(customSupplementMatch('Taurine', [newer, older])).toBe(newer);
+    // Typed as neither row is stored (AC31 picks a row stored exactly as typed first).
+    expect(customSupplementMatch('TAURINE', [older, newer])).toBe(newer);
+    expect(customSupplementMatch('TAURINE', [newer, older])).toBe(newer);
     const active = { ...older, status: 'active' };
     expect(customSupplementMatch('Taurine', [active, newer])).toBe(active);
   });
@@ -95,6 +96,17 @@ describe('customSupplementAdd', () => {
     expect(customSupplementMatch('STRASSE TONIC', rows)?.supplementKey).toBe('custom_strasse_tonic');
     expect(supplementTaken('straße tonic', rows)).toBe(true);
     expect(customSupplementMatch('Creme', [{ supplementKey: 'custom_cr_me', supplementName: 'Crème', status: 'stopped' }])).toBeUndefined();
+  });
+
+  it('among stopped rows with one key, the one stored exactly as typed wins, then the latest changed (US-06 AC31)', () => {
+    const rows = [
+      { supplementKey: 'custom_stra_e_tonic', supplementName: 'Straße Tonic', status: 'stopped', updatedAt: '2026-01-01T00:00:00.000Z' },
+      { supplementKey: 'custom_strasse_tonic', supplementName: 'STRASSE TONIC', status: 'stopped', updatedAt: '2026-02-01T00:00:00.000Z' },
+    ];
+    expect(customSupplementMatch(' Straße Tonic ', rows)?.supplementKey).toBe('custom_stra_e_tonic');
+    expect(customSupplementMatch('STRASSE TONIC', rows)?.supplementKey).toBe('custom_strasse_tonic');
+    expect(customSupplementMatch('strasse tonic', rows)?.supplementKey).toBe('custom_strasse_tonic');
+    expect(customSupplementMatch('strasse tonic', [...rows].reverse().map((r, i) => ({ ...r, updatedAt: `2026-0${i + 1}-01T00:00:00.000Z` })))?.supplementKey).toBe('custom_stra_e_tonic');
   });
 
   it('stores a new name cut at 100 code points, an emoji kept whole or left out, as the iPhone sends it (US-06 AC31)', () => {

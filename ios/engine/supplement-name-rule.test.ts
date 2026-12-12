@@ -1,10 +1,13 @@
 // US-06 AC31: the engine's typed add decides "same name" by health-core supplementNameKey, the rule both add sheets
-// use: a stopped supplement typed again in another case restarts that row under its key and stored spelling, and an
-// active one blocks the add. The engine's name check (upsert-schemas.ts) takes ASCII names only, so the sharp s and
-// accent variants are pinned in input-form.test.ts and supplement-held-name.test.ts. Synthetic names.
+// use. A stopped supplement typed again in another case, with SS for its sharp s, or with its accent typed the other
+// way restarts that row under its key and stored spelling, with no second key; an active one blocks the add. The
+// stored names here hold characters the engine's own name check refuses, so they are added as the web form adds them.
+// Synthetic names.
 import { describe, expect, it } from 'vitest';
 import { applyEdit, newRecord } from './my-data';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { customSupplementAdd } from '../../packages/health-core/src/input-form';
+import { upsertSupplement } from '../../packages/health-core/src/state-edits';
 
 const NOW = '2026-10-21T08:00:00.000Z';
 const LATER = '2026-10-22T08:00:00.000Z';
@@ -13,12 +16,14 @@ const saved = (outcome: ReturnType<typeof applyEdit>): RoadmapFile => {
   return outcome.file;
 };
 
-/** A record holding `name`, added and then stopped (or left active). */
+/** A record holding `name`, added as the web form adds it, then stopped with the row's own edit (or left active). */
 function holding(name: string, status: 'active' | 'stopped'): { file: RoadmapFile; key: string } {
-  const added = saved(applyEdit(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'customSupplement', name }, NOW));
+  const empty = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
+  const added = upsertSupplement(empty, { ...customSupplementAdd(name, empty.supplements), doseValue: null, doseUnit: null, status: 'active' }, NOW).file;
   const key = added.supplements[0].supplementKey;
   if (status === 'active') return { file: added, key };
-  return { file: saved(applyEdit(added, { kind: 'supplement', supplementKey: key, supplementName: name, status: 'stopped' }, NOW)), key };
+  const edit = { kind: 'supplement' as const, supplementKey: key, supplementName: name, doseValue: null, doseUnit: null, status: 'stopped' };
+  return { file: saved(applyEdit(added, edit, NOW)), key };
 }
 
 const current = (file: RoadmapFile) => {
@@ -28,15 +33,23 @@ const current = (file: RoadmapFile) => {
 };
 
 describe('a typed add names a recorded supplement by supplementNameKey (US-06 AC31)', () => {
-  it.each([['Taurine', 'tAURINE'], ['Fish oil', '  FISH OIL ']])(
-    'a stopped %s typed as %s restarts that row, under its key and spelling, and makes no second key', (stored, typed) => {
-      const { file, key } = holding(stored, 'stopped');
-      const after = saved(applyEdit(file, { kind: 'customSupplement', name: typed }, LATER));
-      expect(current(after)).toEqual([{ supplementKey: key, supplementName: stored, status: 'active' }]);
-    });
+  it.each([
+    ['Straße Tonic', 'STRASSE TONIC'],
+    ['Crème', 'Crème'],
+    ['Crème', 'CRÈME'],
+    ['Taurine', 'tAURINE'],
+  ])('a stopped %s typed as %s restarts that row, under its key and spelling, and makes no second key', (stored, typed) => {
+    const { file, key } = holding(stored, 'stopped');
+    const after = saved(applyEdit(file, { kind: 'customSupplement', name: typed }, LATER));
+    expect(current(after)).toEqual([{ supplementKey: key, supplementName: stored, status: 'active' }]);
+  });
 
-  it('an active name typed in another case changes nothing', () => {
-    const { file } = holding('Taurine', 'active');
-    expect(applyEdit(file, { kind: 'customSupplement', name: 'TAURINE' }, LATER)).toEqual({ ok: true, file });
+  it.each([
+    ['Straße Tonic', 'STRASSE TONIC'],
+    ['Crème', 'crème'],
+    ['Taurine', 'TAURINE'],
+  ])('an active %s typed as %s changes nothing', (stored, typed) => {
+    const { file } = holding(stored, 'active');
+    expect(applyEdit(file, { kind: 'customSupplement', name: typed }, LATER)).toEqual({ ok: true, file });
   });
 });

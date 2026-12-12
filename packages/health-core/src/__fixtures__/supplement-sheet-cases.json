@@ -330,6 +330,46 @@
       "canAdd": false
     },
     {
+      "name": "a ligature fi matches the listed name spelled with f and i",
+      "search": "\ufb01sh oil",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "\ufb01sh oil",
+      "canAdd": false
+    },
+    {
+      "name": "the Kelvin sign matches the letter K",
+      "search": "\u212aelp",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Kelp"
+      ],
+      "typed": "\u212aelp",
+      "canAdd": false
+    },
+    {
+      "name": "the micro sign matches the Greek letter mu",
+      "search": "\u00b5-Biotic",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "\u03bc-Biotic"
+      ],
+      "typed": "\u00b5-Biotic",
+      "canAdd": false
+    },
+    {
       "name": "accents are kept: a name without the accent can be added",
       "search": "Cafeine",
       "choices": [

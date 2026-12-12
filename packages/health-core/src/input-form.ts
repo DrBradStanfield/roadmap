@@ -288,10 +288,12 @@ export function supplementNameCut(name: string): string {
   return Array.from(name).slice(0, 100).join('');
 }
 
-/** What two supplement names are compared by (US-06 AC31): canonical decomposition (NFD), so an accent typed as one
- *  character or as a letter and a combining mark is the same; then lower case and upper case, so case is ignored and
- *  "ß", "ẞ" and "ss" match; then NFD again. Accents are kept ("Cafeine" is not "Caféine") and nothing else folds.
- *  The iPhone's twin is AddSupplementSheet.nameKey; supplement-sheet-cases.json pins both. Pure. */
+/** What two supplement names are compared by (US-06 AC31): canonical decomposition (NFD), then lower case, then upper
+ *  case, then NFD again. The table tests these folds: case, an accent typed as one character or as a letter and a
+ *  combining mark, and "ß", "ẞ" and "ss". Unicode case mapping also folds a few look-alike letters, the same way on
+ *  both clients (the ligature "ﬁ" matches "fi", the Kelvin sign "K", the micro sign "µ" the Greek "μ"). Accents
+ *  themselves are kept: "Cafeine" is not "Caféine". The iPhone's twin is AddSupplementSheet.nameKey;
+ *  supplement-sheet-cases.json pins both. Pure. */
 export function supplementNameKey(name: string): string {
   return name.normalize('NFD').toLowerCase().toUpperCase().normalize('NFD');
 }
@@ -304,14 +306,18 @@ export function customSupplementKey(name: string): string {
 type RecordedSupplement = { supplementKey: string; supplementName: string; status?: string; updatedAt?: string };
 
 /** The recorded row a typed name names (US-06 AC1a, AC31): both names trimmed, compared by `supplementNameKey`;
- *  an active row first, then a stopped one, the most recently changed of each. */
+ *  an active row first, then a stopped one; among those, one stored exactly as typed first, then the most recently
+ *  changed. */
 export function customSupplementMatch<T extends RecordedSupplement>(name: string, supplements: readonly T[]): T | undefined {
-  const typed = supplementNameKey(supplementNameCut(name.trim()).trim());
-  const named = supplements.filter(s => typeof s.supplementName === 'string' && supplementNameKey(s.supplementName.trim()) === typed);
+  const typed = supplementNameCut(name.trim()).trim();
+  const key = supplementNameKey(typed);
+  const named = supplements.filter(s => typeof s.supplementName === 'string' && supplementNameKey(s.supplementName.trim()) === key);
   const active = named.filter(s => s.status === 'active');
+  const pool = active.length ? active : named;
+  const exact = pool.filter(s => s.supplementName.trim() === typed);
   // By instant: a stamp may carry an offset, so its text order is not its time order.
   const at = (s: T) => { const t = stampInstant(s.updatedAt); return Number.isNaN(t) ? -Infinity : t; };
-  return (active.length ? active : named).reduce<T | undefined>((best, s) => !best || at(s) > at(best) ? s : best, undefined);
+  return (exact.length ? exact : pool).reduce<T | undefined>((best, s) => !best || at(s) > at(best) ? s : best, undefined);
 }
 
 /** A typed name whose add would change nothing: it names an active supplement, whose dose an add
