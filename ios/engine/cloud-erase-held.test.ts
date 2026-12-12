@@ -51,6 +51,8 @@ describe('US-25 AC16i: only a verified save covering the owed epoch releases it'
     [owed, { type: 'verified', epoch: 1 }, owed],
     [owed, { type: 'verified', epoch: 2 }, none],
     [owed, { type: 'verified', epoch: 3 }, none],
+    [owed, { type: 'cleared' }, none],
+    [{ ...none, failure: 'transient' }, { type: 'cleared' }, { ...none, failure: 'transient' }],
   ] as const)('%j with %j', (state, event, next) => expect(transition(state, event)).toEqual(next));
 });
 

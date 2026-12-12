@@ -59,7 +59,7 @@ final class PhoneFiles: Sendable {
             case "set":
                 highest = max(highest, marker.generation) + 1
                 marker.generation = highest
-            case "clear-if:\(marker.generation)" where marker.erase == nil:
+            case "clear-if:\(marker.generation)":
                 marker.generation = 0
             default:
                 break

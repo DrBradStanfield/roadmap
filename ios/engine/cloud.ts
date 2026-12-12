@@ -52,8 +52,12 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
         // The session clears the marker only when a save has landed and been
         // verified: the one moment the record is in sync (re-check R3), and only
         // the generation it holds.
+        // A clear with no save behind it (a stale or unreadable phone copy) drops the erase too:
+        // the phone no longer holds a copy that could carry it (owner, 2026-12-13).
         clear: () => {
-          if (__native.pending(`clear-if:${held}`) === 0) __native.notify('synced', '', id);
+          if (__native.pending(`clear-if:${held}`) > 0) return;
+          erase({ type: 'cleared' });
+          __native.notify('synced', '', id);
         },
       },
       // The phone never logs off underneath an open session: Disconnect closes

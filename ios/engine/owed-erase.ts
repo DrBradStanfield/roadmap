@@ -15,12 +15,15 @@ type State = { kind: 'none'; failure?: Owed['failure'] } | Owed;
 type Event =
   | { type: 'failed'; failure: Owed['failure']; writes: number }
   | { type: 'unsent'; provider: Provider; epoch: number; since: number; writes: number }
-  | { type: 'verified'; epoch: number };
+  | { type: 'verified'; epoch: number }
+  | { type: 'cleared' };
 
 export function transition(state: State, event: Event): State {
   switch (event.type) {
     case 'verified':
       return state.kind === 'owed' && event.epoch >= state.epoch ? { kind: 'none' } : state;
+    case 'cleared':
+      return state.kind === 'owed' ? { kind: 'none' } : state;
     case 'failed':
       if (state.kind === 'none') return { kind: 'none', failure: event.failure };
       return { ...state, failure: event.failure, delivery: event.writes ? 'possible' : state.delivery };

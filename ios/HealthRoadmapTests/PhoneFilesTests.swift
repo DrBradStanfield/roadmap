@@ -18,6 +18,8 @@ final class PhoneFilesTests: XCTestCase {
     private var marker: URL { folder.appending(path: "sync-pending") }
     private func files() -> PhoneFiles { PhoneFiles(record: folder.appending(path: "health-roadmap.json"), pending: marker) }
 
+    /// The erase stays through later edits and a stale clear; the marker's own clear takes it with
+    /// the file (owner, 2026-12-13: no phone copy is left to carry it).
     func testPendingEraseFollowsTheAccountAndSurvivesLaterEdits_US25_AC16i() throws {
         let sync = SyncFiles(folder: folder)
         try sync.write("dropbox", to: sync.provider)
@@ -27,7 +29,7 @@ final class PhoneFilesTests: XCTestCase {
         _ = phone.pendingErase("owed", replacing: "")
         let later = phone.pending("set")
         let next = PhoneFiles(record: nil, pending: marker, sync: sync)
-        XCTAssertEqual(next.pending("clear-if:\(later)"), later)
+        XCTAssertEqual(next.pending("clear-if:\(later - 1)"), later)
         XCTAssertEqual(next.pendingErase(), "owed")
         try sync.write("second", to: sync.account)
         XCTAssertEqual(next.pendingErase(), "")
@@ -39,7 +41,10 @@ final class PhoneFilesTests: XCTestCase {
         XCTAssertEqual(next.pendingErase("", replacing: "earlier"), "owed")
         _ = next.pendingErase("", replacing: "owed")
         XCTAssertEqual(next.pending("get"), later)
+        _ = next.pendingErase("owed", replacing: "")
         XCTAssertEqual(next.pending("clear-if:\(later)"), 0)
+        XCTAssertEqual(next.pendingErase(), "")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path(percentEncoded: false)))
     }
 
     /// Both directions of an app update (US-25 AC16i). An older app reads the marker as

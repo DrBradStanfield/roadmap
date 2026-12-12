@@ -235,3 +235,26 @@ describe('US-25 AC16i: an app whose marker native ignores the erase argument', (
     expect(await next.engine.cloudEraseHeld()).toBe('none');
   });
 });
+
+// Owner ruling 2026-12-13: a marker cleared with no save behind it takes the erase with it, since the
+// phone holds no copy that could carry it. The cloud keeps its unerased record (US-25 AC16i).
+describe('US-25 AC16i: a clear with no save drops the owed erase', () => {
+  it.each([
+    ['the marker is stale: no phone copy', null],
+    ['the phone copy cannot be read', 'not a record'],
+  ])('%s', async (_, phoneText) => {
+    const { dropbox, engine, state } = await dropboxOpen();
+    dropbox.uploadsWork = false;
+    expect(JSON.parse(await engine.cloudErase(null, NOW, () => ''))).toMatchObject({ success: false, erased: true });
+    expect(state.owed).not.toBe('');
+    const next = await phone(dropbox, phoneText);
+    Object.assign(next.state, { pending: true, owed: state.owed });
+    expect(await next.engine.cloudEraseHeld()).toBe('transient');
+    dropbox.uploadsWork = true;
+    await next.engine.cloudOpen('dropbox', 'ios-1', false, false);
+    expect(next.state.pending).toBe(false);
+    expect(next.state.owed).toBe('');
+    expect(await next.engine.cloudEraseHeld()).toBe('none');
+    expect(dropbox.record.meta.eraseEpoch ?? 0).toBe(0);
+  });
+});
