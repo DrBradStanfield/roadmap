@@ -112,6 +112,85 @@ describe('beforeSend pipeline parity (browser ↔ server)', () => {
 });
 
 // ---------------------------------------------------------------------------
+// US-09 AC75: the trace context's data gets the span-data rule on both sides (a
+// key ending in `query` goes; a URL under a key naming `url` or `target`, in
+// any case, goes through scrubUrl), and a navigation breadcrumb's `from` and
+// `to` go through scrubUrl. A made-up URL with a query and an encoded line
+// break in its path comes out of each field exactly as from `request.url`.
+describe('US-09 AC75: trace and navigation URL fields use the request URL rule', () => {
+  const URL_IN = `https://example.com/r/${encodeURIComponent('page\nnine')}?a=one&b=two`;
+  const URL_OUT = 'https://example.com/r/page\nnine';
+  const TRACE_KEYS = ['http.url', 'url', 'url.full', 'http.target', 'HTTP.URL', 'url.original'];
+  const QUERY_KEYS = ['http.query', 'url.query'];
+  const event = () => ({
+    contexts: { trace: { op: 'http.server', data: {
+      ...Object.fromEntries(TRACE_KEYS.map((key) => [key, URL_IN])),
+      ...Object.fromEntries(QUERY_KEYS.map((key) => [key, 'a=one&b=two'])),
+    } } },
+    breadcrumbs: [{ category: 'navigation', data: { from: URL_IN, to: URL_IN } }],
+    request: { url: URL_IN, headers: {} },
+  });
+  type Sent = { request: { url: string }; contexts: { trace: { data: Record<string, unknown> } }; breadcrumbs: Array<{ data: unknown }> };
+  type Hook = (e: Record<string, unknown>) => unknown;
+  const hooks: Array<[string, Hook]> = [
+    ['browser', (e) => scrubEvent(e as never)],
+    ['server', scrubServerEvent],
+    ['server copy', copy.scrubServerEvent],
+  ];
+
+  it.each(hooks)('%s: the request URL drops its query and keeps the decoded path', (_name, hook) => {
+    expect((hook(event()) as Sent).request.url).toBe(URL_OUT);
+  });
+
+  it.each(hooks)('%s: each trace URL key comes out as the request URL does', (_name, hook) => {
+    const sent = hook(event()) as Sent;
+    for (const key of TRACE_KEYS) expect(sent.contexts.trace.data[key], key).toBe(sent.request.url);
+  });
+
+  it.each(hooks)('%s: a trace key ending in query is dropped', (_name, hook) => {
+    const data = (hook(event()) as Sent).contexts.trace.data;
+    for (const key of QUERY_KEYS) expect(data, key).not.toHaveProperty([key]);
+  });
+
+  it.each(hooks)('%s: a navigation breadcrumb\'s from and to come out as the request URL does', (_name, hook) => {
+    const sent = hook(event()) as Sent;
+    expect(sent.breadcrumbs[0].data).toEqual({ from: sent.request.url, to: sent.request.url });
+  });
+
+  // A navigation breadcrumb whose data is not a plain object gets the text pass
+  // alone, as a breadcrumb of any other category does.
+  const TEXT = 'page for jo@example.com, item 12';
+  it.each(hooks)('%s: navigation data that is a string or an array gets the text pass only', (_name, hook) => {
+    for (const data of [TEXT, [TEXT, 'item 7']]) {
+      const crumbs = (category: string) => ({ breadcrumbs: [{ category, data }] });
+      const sent = (hook(crumbs('navigation')) as Sent).breadcrumbs[0].data;
+      expect(sent).toEqual((hook(crumbs('custom')) as Sent).breadcrumbs[0].data);
+      expect(JSON.stringify(sent)).toContain('page for [email], item 12');
+    }
+  });
+
+  // Trace and span data that is not a plain object gets the text pass alone, as
+  // the same value in any other context does.
+  type Ctx = { contexts: Record<string, { data: unknown }> };
+  it.each(hooks)('%s: trace data that is a string or an array gets the text pass only', (_name, hook) => {
+    for (const op of ['http.server', 'http.client']) {
+      for (const data of [TEXT, [TEXT, 'item 7']]) {
+        const sent = (hook({ contexts: { trace: { op, data }, other: { data } } }) as Ctx).contexts;
+        expect(sent.trace.data, op).toEqual(sent.other.data);
+        expect(JSON.stringify(sent.trace.data), op).toContain('page for [email], item 12');
+      }
+    }
+  });
+
+  it.each(hooks.slice(1))('%s: child span data that is a string or an array gets the text pass only', (_name, hook) => {
+    expect((hook({ spans: [{ op: 'db', data: TEXT }] }) as { spans: Array<{ data: unknown }> }).spans[0].data)
+      .toBe('page for [email], item 12');
+    expect((hook({ spans: [{ op: 'db', data: [TEXT, 'item 7'] }] }) as { spans: Array<{ data: unknown }> }).spans[0].data)
+      .toEqual(['page for [email], item 12', 'item 7']);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // US-09 AC7m: the passes a field's last scrub adds never send more than the hooks
 // without them, judged on the event each hook sends (after its drop of `extra`
 // strings over 200 characters). Test-only seam: `finalPasses` reads FINAL_PASSES
@@ -200,8 +279,8 @@ describe('US-09 AC7m: the final passes, end to end through both hooks', () => {
   it('every wrapped field gets the passes: no digit of a name, line break, value or a pair is sent', () => {
     const url = (p: string) => `https://example.com/r/${p}`;
     // A URL carries a line break percent-encoded (URL parsing drops a raw one). Each hook
-    // gets it encoded in the URL fields it reads as URLs: the request URL, the browser's
-    // navigation breadcrumbs, the server's trace URL.
+    // gets it encoded in the URL fields it reads as URLs: the request URL, the navigation
+    // breadcrumbs and the trace URL (US-09 AC75).
     const encoded = (p: string) => url(encodeURIComponent(p));
     expect(encoded('LDL\n3.2')).toContain('%0A');
     type Urls = Partial<Record<'request' | 'navigation' | 'trace', (p: string) => string>>;
@@ -213,10 +292,10 @@ describe('US-09 AC7m: the final passes, end to end through both hooks', () => {
         { category: 'navigation', data: { from: (urls.navigation ?? url)(p), to: (urls.navigation ?? url)(p) } }],
       request: { url: (urls.request ?? url)(p), query_string: `q=${p}` },
     });
-    const urlsOf = (name: string): Urls => (name === 'browser' ? { request: encoded, navigation: encoded } : { request: encoded, trace: encoded });
+    const urls: Urls = { request: encoded, navigation: encoded, trace: encoded };
     const lastScrubs = [browserLastScrub, serverLastScrub, copy.scrubEventText as typeof serverLastScrub];
     for (const p of ['LDL\n3.2', 'BP 140 / 90', '7.4 \nLDL', 'LDL [mmol/L]\n3.2']) {
-      const sent = [...hooks.map(([name, hook]) => hook(name === 'browser' ? event(p, urlsOf(name)) : { ...event(p, urlsOf(name)), spans: [{ op: 'db', data: { info: p } }] })),
+      const sent = [...hooks.map(([name, hook]) => hook(name === 'browser' ? event(p, urls) : { ...event(p, urls), spans: [{ op: 'db', data: { info: p } }] })),
         ...lastScrubs.map((scrub) => { const e = event(p); scrub(e as never); return e; })];
       for (const e of sent) expect(JSON.stringify(e), JSON.stringify(p)).not.toMatch(/\d/);
     }
