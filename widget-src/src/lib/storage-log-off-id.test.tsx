@@ -210,17 +210,32 @@ describe('US-09 AC2c: document originals on a page that runs on its device copy'
 });
 
 describe('US-09 AC2h: a page whose record is still opening', () => {
-  it('writes no health data after a log-off elsewhere, before it knows it is a device page', async () => {
+  /** A page that learns it is a device page only when its record opens; `logOff` runs while it is still opening. */
+  async function devicePageOpening(logOff: boolean) {
+    localStorage.removeItem(BACKEND_KEY); // this browser's own record is the chosen one
     const { writeMirror } = await import('./chat-mirror');
     const { keepLpaAsIs } = await import('./lpa-unit');
-    logOffElsewhere();
+    const { initRoadmapStore } = await import('./roadmap-data');
+    const { LocalStorageAdapter } = await import('../storage/local-storage-adapter');
+    if (logOff) logOffElsewhere();
+    await initRoadmapStore(new LocalStorageAdapter());
     writeMirror({ medications: [med] });
     keepLpaAsIs('lpa-row-1');
+  }
+
+  it('writes no health data after a log-off elsewhere, before it knows it is a device page', async () => {
+    await devicePageOpening(true);
     expect(localStorage.getItem(MIRROR_KEY)).toBeNull();
     expect(localStorage.getItem(LPA_KEPT_KEY)).toBeNull();
   });
 
-  it('allows device writes while loading and publishes context only for an open record', async () => {
+  it('control: the same page with no log-off writes the mirror and the kept answer', async () => {
+    await devicePageOpening(false);
+    expect(localStorage.getItem(MIRROR_KEY)).not.toBeNull();
+    expect(localStorage.getItem(LPA_KEPT_KEY)).not.toBeNull();
+  });
+
+  it('publishes no context while the record is still opening', async () => {
     const { writeMirror } = await import('./chat-mirror');
     writeMirror({ medications: [med] });
     expect((await import('./storage')).healthWritesAllowed()).toBe(true);

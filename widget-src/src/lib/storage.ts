@@ -8,6 +8,7 @@ import { sanitizeInputs } from '@roadmap/health-core/validation';
 import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { isComparator } from '@roadmap/health-core/lab-limits';
 import { isClinicalDay } from '@roadmap/health-core/measurement-history';
+import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { clearedEraseFor } from './cleared-erase';
 import { randomId } from './random-id';
 
@@ -161,7 +162,15 @@ export function saveToLocalStorage(erase: string, saved: LoadedData): void {
   if (!provider || !erase || !healthWritesAllowed()) return;
   try {
     tabSnapshot = { ...saved, provider, generation: logOffIdAtLoad, erase };
-    if (clearedEraseFor(provider) !== erase) return;
+    const kept = clearedEraseFor(provider);
+    if (kept !== erase) {
+      // A later erase than the one kept as cleared: the shared copy is an earlier record's, so it goes.
+      if (kept !== null && eraseLater(erase, kept)) {
+        safeRemoveItem(MIRROR_KEY);
+        window.dispatchEvent(new Event(MIRROR_CHANGED_EVENT));
+      }
+      return;
+    }
     const { labEgfr } = saved;
     // A printed limit keeps only its day and bound (US-12 AC20).
     const data = {

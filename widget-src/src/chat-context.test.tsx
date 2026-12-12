@@ -15,7 +15,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { buildChatContextJson, type ChatContextPayload } from '@roadmap/health-core/chat-context';
 import type { ApiMeasurement, ApiMedication, ApiScreening } from '@roadmap/health-core/mappings';
 import {
-  clearLocalStorage, loadFromLocalStorage, loadGuestInputs, saveUnitPreference,
+  clearLocalStorage, loadFromLocalStorage, loadGuestInputs, saveToLocalStorage, saveUnitPreference,
   MIRROR_CHANGED_EVENT, MIRROR_KEY,
 } from './lib/storage';
 import { initRoadmapStore } from './lib/roadmap-data';
@@ -226,6 +226,26 @@ describe('US-15 AC10: the mirror has one meaning and one signal', () => {
     const fresh = await import('./site-chat');
     fresh.siteChat(document.createElement('div'), vi.fn()).open();
     expect(read()).toBeNull();
+  });
+
+  it('US-15 AC10: a write under a later erase than the one kept as cleared removes the shared copy', () => {
+    saveGuestMirror(PROFILE, SAVED, [STATIN], []);
+    expect(loadGuestInputs()).toMatchObject({ weightKg: 82 });
+    const seen = vi.fn();
+    window.addEventListener(MIRROR_CHANGED_EVENT, seen);
+    try {
+      // The kept erase did not advance to [1,null]: the copy written under [0,null] must not stay readable.
+      saveToLocalStorage('[1,null]', { inputs: PROFILE, previousMeasurements: [], medications: [], screenings: [], labEgfr: null, psa: null });
+      expect(localStorage.getItem(MIRROR_KEY)).toBeNull();
+      expect(loadGuestInputs()).toBeNull();
+      expect(seen).toHaveBeenCalledTimes(1);
+      // An earlier erase than the kept one leaves the shared copy alone.
+      saveGuestMirror(PROFILE, SAVED, [STATIN], []);
+      saveToLocalStorage('[-1,null]', { inputs: {}, previousMeasurements: [], medications: [], screenings: [], labEgfr: null, psa: null });
+      expect(loadGuestInputs()).toMatchObject({ weightKg: 82 });
+    } finally {
+      window.removeEventListener(MIRROR_CHANGED_EVENT, seen);
+    }
   });
 
   it('US-15 AC10: every write to the mirror tells an embed on the page', async () => {
