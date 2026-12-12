@@ -264,7 +264,7 @@ describe('US-21 AC28 — review round: the claimed key, re-imports and a legacy 
 describe('US-21 AC28 — the import review (US-13 AC13) keys a % row as the write does', () => {
   it('US-21 AC28 — Neutrophils in % and in count classify as two new values and both save', () => {
     // Names as printed, not routed by the extraction, so the review's own slot rule is what keeps them apart.
-    const file = lab({ additionalValues: [extra({ name: 'Neutrophils', value: 55, unit: '%' }), extra({ name: 'Neutrophils', value: 3.1, unit: '×10⁹/L' })] });
+    const file = lab({ additionalValues: [extra({ name: 'Neutrophils', value: 55, unit: '%' }), extra({ name: 'Neutrophils', value: 3.1, unit: '×10⁹/L' })] }, { day: DAY });
     const { values, rows } = classifyImportValues([file], base(), NOW);
     expect(values.map((v) => [v.ref, v.group, v.writes])).toEqual([['a0', 'sure', true], ['a1', 'sure', true]]);
     const run = bulkAppendValues(base(), rows, NOW);

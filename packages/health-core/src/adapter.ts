@@ -257,6 +257,11 @@ export interface ReadResult {
   version: string | null;
 }
 
+/** Said by the caller, never inferred: the erase's own save sets `everyCopy`,
+ *  so a provider that can hold duplicate record files writes the erase to each
+ *  readable one (Google Drive, US-10 AC4a). Every other write leaves it unset. */
+export interface WriteOptions { everyCopy?: boolean }
+
 export interface WriteResult {
   version: string;
   /** What the user should hear about a write that landed (US-10 AC4a). */
@@ -298,8 +303,9 @@ export interface StorageAdapter {
    * Write the named record file with an optimistic-concurrency precondition.
    * @param expectedVersion the `version` from the read this write is based on,
    *   or null for a first-ever create. Throws ConflictError if the remote moved.
+   * @param options `everyCopy`: this write is the erase's own save (US-10 AC4a).
    */
-  write(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal): Promise<WriteResult>;
+  write(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal, options?: WriteOptions): Promise<WriteResult>;
 
   /** Read an uploaded document blob (e.g. 'documents/doc_1.pdf'). */
   readDocument(ref: string, signal?: AbortSignal): Promise<Blob>;

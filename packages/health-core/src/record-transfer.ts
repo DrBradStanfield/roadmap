@@ -40,7 +40,8 @@ export async function liftDeviceCopy(host: CloudHost): Promise<'lifted' | 'empty
     return 'empty';
   }
   try {
-    await saveRecordInto(host.store, body, ctxOf(host));
+    const { verified } = await saveRecordInto(host.store, body, ctxOf(host));
+    if (verified) host.mirror.verified?.(verified.meta.eraseEpoch ?? 0);
   } catch (error) {
     host.mirror.pending.set();
     throw error;

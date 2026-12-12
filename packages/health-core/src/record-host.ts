@@ -151,6 +151,8 @@ export interface DeviceMirror {
    *  web): a page going away writes its unsaved changes there at once, since
    *  it cannot wait for the cloud save (US-06 AC13). */
   sync?: SyncStorage;
+  /** Each cloud save's read-back, including a pass followed by more edits. */
+  verified?(epoch: number): void;
   pending: { get(): boolean; set(): void; clear(): void };
   /** The device copy's revision a connect's lift uploaded ('' for none), kept
    *  until the new cloud's first session opens (US-06 AC13, #974). Absent: no
@@ -270,7 +272,7 @@ export type RecordHost =
  * (another tab's departure, US-06 AC13) is marked for this session to take in,
  * whatever became of the shared marker meanwhile: an old-cloud tab's save may
  * have cleared it (#974). Once the new cloud is remembered, no old-cloud tab
- * clears the marker again (RecordSession.releaseMarker). Only a session on the
+ * clears the marker again (releaseMarkerSession, record-session-mirror.ts). Only a session on the
  * remembered cloud reads the record, and then it goes.
  */
 export function liftMissed(mirror: DeviceMirror, copyRevision: string | null | undefined): boolean {

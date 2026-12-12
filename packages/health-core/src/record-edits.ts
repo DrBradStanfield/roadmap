@@ -36,9 +36,9 @@ import { bloodTestKeyOf, coreStored, createCoreRow, isActive, isBloodTestKey, is
 import { bulkRowTarget, outcomeLog, type BulkRowOutcome } from './bulk-row-target';
 import { METRIC_TO_FIELD } from './mappings';
 import { resolveCoreMetricName } from './lab-extraction-units';
-import { dayOf, latestStamp, localDay, rootIdOf } from './merge';
+import { dayOf, latestDayOnEarth, latestStamp, localDay, rootIdOf } from './merge';
 import { slotKeeps } from './merge-rows';
-import { isCalendarDay, isClinicalDay } from './measurement-history';
+import { canWriteDay, isCalendarDay, isClinicalDay } from './measurement-history';
 import { CORE_BLOOD_UNITS, createLabValue, createMeasurement, recordSchemaVersion, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import { UNIT_DEFS, type MetricType } from './units';
 import { canonicalToReported, reportedToCanonical } from './units-reported';
@@ -52,10 +52,10 @@ import type { MEASUREMENT_REFUSAL_REASONS } from './product-events';
 /**
  * What the writer's clock means. `now` stamps the row; `latestDay` is the
  * latest calendar day this writer will accept as not-future, and defaults to
- * the writer's own LOCAL day — right where the writer runs on the user's
- * machine (the CLI, the widget). A server in UTC cannot know the user's
- * timezone and passes `latestDayOnEarth(now)` instead, so it does not refuse
- * the day an Auckland user is living in (US-31 AC6/AC11).
+ * the writer's own LOCAL day: a screen's today (the widget, the iPhone engine,
+ * US-03 AC18). A writer with no screen (the agent tools, the CLI, the hosted
+ * server) passes `latestDayOnEarth(now)`, so it does not refuse the day an
+ * Auckland user is living in (US-31 AC6/AC11).
  */
 export interface EditContext {
   /** ISO 8601 write clock — stamped on the row AND on `meta.updatedAt`. */
@@ -399,22 +399,19 @@ export function appendMeasurement(file: RoadmapFile, request: AppendMeasurementR
   if (invalid) return invalid;
   const recordedAt = resolveRecordedAt(request.recordedAt, request);
   if (typeof recordedAt !== 'string') return recordedAt;
-  return placeMeasurement(file, { metricType, value, recordedAt, now, source: request.source });
+  return insertMeasurement(file, { metricType, value, recordedAt, now, source: request.source });
 }
 
-/**
- * Rule 3 and the row, for a value already checked: refuse a slot an active
- * row holds, else append a fresh row (rule 5) and move the file clock (rule
- * 6). `appendMeasurement` reaches it after its own checks (metric, unit,
- * range, a past day). The web form reaches it directly, after only its
- * clinical-day check, so its rows keep the timestamp it stores and no range
- * refusal it never had (D4b, 2026-10-21): the slot rule is the one both
- * share, and the blood pressure pair rule (US-02 AC8).
- */
-export function placeMeasurement(
-  file: RoadmapFile,
-  request: { metricType: string; value: number; recordedAt: string; now: string; source?: MeasurementSource },
-): EditResult<FileMeasurement | FileLabValue> {
+type Placement = EditContext & { metricType: string; value: number; recordedAt: string; source?: MeasurementSource };
+
+/** The web form's write: its own timestamp, no range refusal (D4b), a real day (US-29 AC4a) no later than the record takes (US-03 AC18). */
+export function placeMeasurement(file: RoadmapFile, request: Placement): EditResult<FileMeasurement | FileLabValue> {
+  const day = resolveRecordedAt(dayOf(request.recordedAt), { now: request.now, latestDay: latestDayOnEarth(request.now) });
+  return typeof day === 'string' ? insertMeasurement(file, request) : day;
+}
+
+/** Rule 3 and the row, for a checked value: a held slot refuses, else a new row (rules 5, 6; pairs: US-02 AC8). */
+function insertMeasurement(file: RoadmapFile, request: Placement): EditResult<FileMeasurement | FileLabValue> {
   const { metricType, value, recordedAt, now, source } = request;
   const taken = findActiveInSlot(file, 'measurement', metricType, recordedAt);
   if (taken) {
@@ -887,6 +884,7 @@ export interface BulkAppendResult {
   refused: LabUnitRefusal[];
   /** Invalid core rows, distinct from occupied slots and lab-unit refusals. */
   measurementRefusals: MeasurementRefusal[];
+  futureRows: ReadonlySet<number>; // Indices of rows refused for their day.
   outcomes: BulkRowOutcome[]; // each submitted row's outcome, by its index (US-13 AC13)
 }
 
@@ -907,6 +905,7 @@ export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string
   const labValues = [...file.labValues];
   const saved: Array<FileMeasurement | FileLabValue> = [];
   let skippedDuplicates = 0;
+  const futureRows = new Set<number>();
   const held = slotIndex(file);
   const taken = new Set(held.keys());
   // One index per list: a `correctsId` of the other kind must miss, not land on that list's row at the same position.
@@ -923,6 +922,7 @@ export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string
     // not flip the active row it was going to replace.
     let makeRow: (recordedAt: string, correctsId: string | null) => FileMeasurement | FileLabValue;
     if (index > 0) settle();
+    if (!input.correctsId && !canWriteDay(dayOf(input.recordedAt), now)) { futureRows.add(index); continue; } // a correction keeps its day (US-03 AC18)
     const { named, asLab, metric, slot: slotKind } = bulkRowTarget(input); // Brad D5 (US-66 AC6)
     if (input.kind === 'lab' && asLab) {
       const entry = resolveLabCatalogEntry(metric);
@@ -983,5 +983,5 @@ export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string
   }
   if (rows.length) settle();
   const next = saved.length ? stampUpdatedAt({ ...file, measurements, labValues }, now) : file;
-  return { file: next, saved, skippedDuplicates, refused, measurementRefusals, outcomes };
+  return { file: next, saved, skippedDuplicates, refused, measurementRefusals, futureRows, outcomes };
 }

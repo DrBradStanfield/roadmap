@@ -3,8 +3,9 @@
  * on PATH play GitHub and the live app: the first status poll answers "in progress", later ones "done". A stub
  * `sleep` and `date` share a fake clock, so the 15 s floor, the backoff and the rate-limit sleep run instantly.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, onTestFinished } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -29,9 +30,9 @@ jqf=; prev=
 for a in "$@"; do [ "$prev" = --jq ] && jqf=$a; prev=$a; done
 json() { printf '%s\\n' "$1" | jq -r "$jqf"; }
 poll_n() { n=$((n+1)); echo $n > "$STATE"; [ "$n" = "\${FAIL_AT:-}" ] && exit 1; [ $n -ge "\${DONE_AT:-2}" ]; }
-# BLOCK_END_BUDGET: the second budget-line read (the EXIT trap's) says so in a file, then waits for the test's go.
+# The second budget read runs inside the EXIT trap.
 case "$*" in *rate_limit*graphql=*) if [ -n "\${BLOCK_END_BUDGET:-}" ]; then
-  if [ -e "$STATE.budget1" ]; then : > "$STATE.inend"; until [ -e "$STATE.go" ]; do /bin/sleep 0.05; done
+  if [ -e "$STATE.budget1" ]; then echo budget >&3; read -r release <&4 || :
   else : > "$STATE.budget1"; fi; fi ;; esac
 case "$*" in
   # The PR's files (US-64 AC43): PR_FILES, a JSON array of {filename}; none by default.
@@ -64,7 +65,7 @@ cat "$STATE.clock" 2>/dev/null || echo 1000000
 `);
   writeFileSync(join(S, 'sleep'), `#!/bin/sh
 echo "$1" >> "$STATE.sleeps"
-[ -n "\${SLEEP_REAL:-}" ] && exec /bin/sleep "$SLEEP_REAL"
+if [ -n "\${BLOCK_SLEEP:-}" ]; then echo sleep >&3; read -r release <&4; exit 0; fi
 t=$(cat "$STATE.clock" 2>/dev/null || echo 1000000); echo $((t + $1)) > "$STATE.clock"
 `);
   chmodSync(join(S, 'date'), 0o755);
@@ -592,53 +593,45 @@ describe('wait-run.sh (US-64 AC26)', () => {
     expect(s.wait_run).toBe('run_failed');
     expect(s.detail).toBe('conclusion=fail�ed healthz=200');
   });
-  // CI's sh is dash, which skips the EXIT trap on a signal it does not trap; macOS sh is bash.
-  const shells = ['sh', ...(existsSync('/bin/dash') ? ['dash'] : [])];
-  for (const shell of shells) {
+  // US-71 AC12. Each stub signals readiness on fd 3 and waits for EOF on fd 4.
+  // The sleep holds its inherited pipes until the caller has seen stdout close.
+  function waitForTerm(shell: string, env: Record<string, string>) {
+    const child = spawn(shell, [SCRIPT, 'deploy', '123'], {
+      env: envFor(join(S, `state-${Math.random()}`), env),
+      stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe'],
+    });
+    const { stdout, stdio: [, , , signal, gate] } = child;
+    if (!stdout || !signal || !gate) throw new Error('Missing wait-run pipes');
+    const release = () => { gate.destroy(); };
+    onTestFinished(release);
+    let out = '';
+    stdout.on('data', (d) => { out += d; });
+    const done = Promise.all([once(child, 'exit'), once(stdout, 'end')])
+      .then(([[code]]) => ({ code, out }));
+    const ready = once(signal, 'data').then(([line]) => String(line).trim());
+    return { child, ready, done, release };
+  }
+
+  // CI uses dash. macOS uses bash for sh.
+  for (const shell of ['sh', ...(existsSync('/bin/dash') ? ['dash'] : [])]) {
     it(`US-64 AC26: TERM during the wait prints the interrupted line last and exits 143 (${shell})`, async () => {
-      const state = join(S, `state-${Math.random()}`);
-      // A long nap: the stub sleep keeps whatever stdout it inherits, so a caller's pipe must not wait on it.
-      const child = spawn(shell, [SCRIPT, 'deploy', '123'], { env: envFor(state, { SLEEP_REAL: '120' }) });
-      let out = '';
-      child.stdout.on('data', (d) => { out += d; });
-      const eof = new Promise<string>((res) => child.stdout.on('end', () => res('eof')));
-      const done = new Promise<number | null>((res) => child.on('exit', (code) => res(code)));
-      const t = Date.now();
-      while (!existsSync(`${state}.sleeps`)) {
-        expect(Date.now() - t).toBeLessThan(10_000);
-        await new Promise((r) => setTimeout(r, 20));
-      }
-      await new Promise((r) => setTimeout(r, 100));
-      const sent = Date.now();
+      const { child, ready, done } = waitForTerm(shell, { BLOCK_SLEEP: '1' });
+      expect(await ready).toBe('sleep');
       child.kill('SIGTERM');
-      expect(await done).toBe(143);
-      const late = new Promise<string>((res) => setTimeout(() => res('pipe still open'), 5_000));
-      expect(await Promise.race([eof, late])).toBe('eof'); // not after the 120 s sleep
-      expect(Date.now() - sent).toBeLessThan(5_000);
+      const { code, out } = await done;
+      expect(code).toBe(143);
       expect(statusLines(out)).toHaveLength(1);
-      const s = status(out);
-      expect(s.wait_run).toBe('interrupted');
-      expect(s.run).toBe(123);
+      expect(status(out)).toMatchObject({ wait_run: 'interrupted', run: 123 });
     }, 20_000);
     it(`US-64 AC26: TERM while the EXIT trap prints still yields a complete status line (${shell})`, async () => {
-      const state = join(S, `state-${Math.random()}`);
-      const child = spawn(shell, [SCRIPT, 'deploy', '123'], { env: envFor(state, { BLOCK_END_BUDGET: '1' }) });
-      let out = '';
-      child.stdout.on('data', (d) => { out += d; });
-      const done = new Promise<number | null>((res) => child.on('close', (code) => res(code)));
-      const t = Date.now();
-      while (!existsSync(`${state}.inend`)) {
-        expect(Date.now() - t).toBeLessThan(10_000);
-        await new Promise((r) => setTimeout(r, 20));
-      }
-      child.kill('SIGTERM'); // pending while the end budget read blocks, so it lands inside the EXIT trap
-      writeFileSync(`${state}.go`, '');
-      await done;
+      const { child, ready, done, release } = waitForTerm(shell, { BLOCK_END_BUDGET: '1' });
+      expect(await ready).toBe('budget');
+      child.kill('SIGTERM');
+      release();
+      const { code, out } = await done;
+      expect(code).toBe(0);
       expect(statusLines(out)).toHaveLength(1);
-      const s = status(out);
-      expect(s.wait_run).toBe('success');
-      expect(s.run).toBe(123);
-      expect(s.sha).toBe('abc123');
+      expect(status(out)).toMatchObject({ wait_run: 'success', run: 123, sha: 'abc123' });
     }, 20_000);
   }
 });

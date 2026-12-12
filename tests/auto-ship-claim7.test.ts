@@ -25,7 +25,7 @@ const FAKE_GH = `#!/usr/bin/env bash
 echo "$*" >> "$LOG"
 q() { jq -r "$1" "$SCEN"; }
 case "$1" in
-  issue) if [ "$2" = create ]; then while [ $# -gt 0 ]; do [ "$1" = --body ] && printf '%s' "$2" > "$LOG.body"; shift; done; echo "https://x/issues/99"; fi; exit 0;;
+  issue) if [ "$2" = create ]; then touch "$LOG.issued"; while [ $# -gt 0 ]; do [ "$1" = --body ] && printf '%s' "$2" > "$LOG.body"; shift; done; echo "https://x/issues/99"; fi; exit 0;;
   pr) [ "$2" = merge ] && touch "$LOG.merged"; exit 0;;
   workflow) [ "$2" = run ] && [ "$3" = deploy.yml ] && [ "$(q .failDeploy)" = true ] && exit 1
     [ "$2" = run ] && [ "$3" = pages.yml ] && [ "$(q .failPages)" = true ] && exit 1; exit 0;;
@@ -43,7 +43,13 @@ case "$p" in
   pulls/7) k=0; [ -f "$LOG.merged" ] && { k=$(( $(cat "$LOG.reads" 2>/dev/null || echo 0) + 1 )); echo "$k" > "$LOG.reads"; }
     [ -f "$LOG.merged" ] && { [ "$(q .failMergeRead)" = true ] || [ "$k" -le "$(q '.failMergeReads // 0')" ]; } && { echo "HTTP 502" >&2; exit 1; }
     m=0; [ -f "$LOG.merged" ] && [ "$(q .staleMergeRead)" != true ] && [ "$k" -gt "$(q '.staleMergeReads // 0')" ] && m=1
-    jq -c --argjson u $upd --argjson m $m '{state:"open",merged:($m==1),title:"t",body:(.prBody // "b"),user:{login:"u"},labels:[],
+    # US-46 AC21: the PR's labels, as they stand at this read (opted in unless the scenario says otherwise).
+    iss=0; [ -f "$LOG.issued" ] && iss=1; cmp=$(cat "$LOG.cmp" 2>/dev/null || echo 0)
+    jq -c --argjson u $upd --argjson m $m --argjson i $iss --argjson c "$cmp" '{state:"open",merged:($m==1),title:"t",body:(.prBody // "b"),user:{login:"u"},
+    labels:(if $u==1 and has("labelsAfterUpdate") then .labelsAfterUpdate
+      elif has("labelsAfterCompare") and $c >= .labelsAfterCompare.n then .labelsAfterCompare.labels
+      elif $i==1 and has("labelsInWindow") then .labelsInWindow
+      elif has("labels") then .labels else [{name:"auto-ship"}] end),
     commits:(.prCommitCount // ((.commits // [1]) | length)), merge_commit_sha:.mergeSha,
     changed_files:(.prChangedFiles // ((.prFiles // []) | length)),
     head:{ref:"claude/x",repo:{full_name:"o/r"},sha:(if $u==1 then .newSha else .head end)}}' "$SCEN" | out;;
@@ -57,7 +63,7 @@ case "$p" in
   compare/*...main) left=\${p#compare/}; left=\${left%%...*}
     jq -c --arg b "$left" '{status:(if ((.mainAncestors // []) | index($b)) != null then "ahead" else "diverged" end)}' "$SCEN" | out;;
   compare/*) left=\${p#compare/}; left=\${left%%...*}
-    if [ "$left" = "$(q .main)" ]; then jq -c --argjson u $upd '{behind_by:(if $u==1 then 0 else .behind end)}' "$SCEN" | out
+    if [ "$left" = "$(q .main)" ]; then echo $(( $(cat "$LOG.cmp" 2>/dev/null || echo 0) + 1 )) > "$LOG.cmp"; jq -c --argjson u $upd '{behind_by:(if $u==1 then 0 else .behind end)}' "$SCEN" | out
     else jq -c '{files:[{filename:(if .workflowTouched then ".github/workflows/ci.yml" else "a.ts" end)}]}' "$SCEN" | out; fi;;
   actions/runs*) echo '{"workflow_runs":[{"path":".github/workflows/ci.yml"}]}' | out;;
   *) echo "unexpected: $p" >&2; exit 9;;
@@ -470,6 +476,63 @@ describe("auto-ship claim 7 (US-46 AC5)", { timeout: 60_000 }, () => {
         expect(deploys(r.calls)).toEqual([`${DEPLOY} -f surfaces=all -f pages_sha=`]);
       }
       expect(afterMerge(run({}).calls)).toEqual([READ]);
+    });
+  });
+
+  // US-46 AC21 (Brad 2026-12-13, auto-ship becomes opt-in): a PR ships only while it carries
+  // `auto-ship` and not `hold`, read live at the start, after the window, after each branch
+  // update and just before the merge. No label, or labels that cannot be read, is no opt-in.
+  describe("opt-in by the auto-ship label (US-46 AC21)", () => {
+    const issueOpened = (c: string) => c.split("\n").some((l) => l.startsWith("issue create"));
+    const START = "No 'auto-ship' label, or 'hold' present — not shipping.";
+
+    it("a PR without the auto-ship label never opens the veto issue or merges", () => {
+      for (const labels of [[], [{ name: "docs" }], [{ name: "auto-ship-later" }], [{ name: "ship" }]]) {
+        const r = run({ labels });
+        expect(r.code).toBe(0);
+        expect(issueOpened(r.calls)).toBe(false);
+        expect(merged(r.calls)).toEqual([]);
+        expect(r.calls).not.toContain("workflow run");
+        expect(r.out).toContain(START);
+      }
+    });
+    it("hold vetoes even with auto-ship on", () => {
+      const r = run({ labels: [{ name: "auto-ship" }, { name: "hold" }] });
+      expect(issueOpened(r.calls)).toBe(false);
+      expect(merged(r.calls)).toEqual([]);
+      expect(r.out).toContain(START);
+    });
+    it("labels that cannot be read are no opt-in", () => {
+      const r = run({ labels: null });
+      expect(r.code).toBe(0);
+      expect(merged(r.calls)).toEqual([]);
+      expect(r.out).toContain(START);
+    });
+    it("auto-ship and no hold opens the veto issue and merges", () => {
+      const r = run({ labels: [{ name: "docs" }, { name: "auto-ship" }] });
+      expect(issueOpened(r.calls)).toBe(true);
+      expect(merged(r.calls)).toEqual(["pr merge 7 -R o/r --merge --match-head-commit aaaa"]);
+      expect(r.issueBody).toContain("remove the `auto-ship` label");
+    });
+    it("removing auto-ship or adding hold during the window stops the merge", () => {
+      for (const labelsInWindow of [[], [{ name: "auto-ship" }, { name: "hold" }]]) {
+        const r = run({ labelsInWindow });
+        expect(merged(r.calls)).toEqual([]);
+        expect(closed(r.calls)[0]).toContain("NOT merged — 'auto-ship' label removed or 'hold' label added.");
+      }
+    });
+    it("removing auto-ship or adding hold while the branch updates stops the merge", () => {
+      for (const labelsAfterUpdate of [[], [{ name: "auto-ship" }, { name: "hold" }]]) {
+        const r = run({ behind: 1, labelsAfterUpdate });
+        expect(merged(r.calls)).toEqual([]);
+        expect(closed(r.calls)[0]).toContain("'auto-ship' label removed or 'hold' label added while updating");
+      }
+    });
+    it("removing auto-ship just before the merge stops it", () => {
+      const r = run({ labelsAfterCompare: { n: 2, labels: [] } });
+      expect(merged(r.calls)).toEqual([]);
+      expect(r.calls).not.toContain("workflow run");
+      expect(closed(r.calls)[0]).toContain("'auto-ship' label removed or 'hold' label added before the merge");
     });
   });
 

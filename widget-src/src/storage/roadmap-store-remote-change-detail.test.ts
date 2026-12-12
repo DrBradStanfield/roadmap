@@ -111,7 +111,7 @@ describe('Fix 4 transport (US-16 AC2a, US-34): REMOTE_CHANGED says which erase a
     await anotherWriterErases(new MemoryAdapter(cloud));
     let n = 0;
     const write = MemoryAdapter.prototype.write;
-    vi.spyOn(MemoryAdapter.prototype, 'write').mockImplementation(async function (this: MemoryAdapter, ...args: Parameters<StorageAdapter['write']>) {
+    vi.spyOn(MemoryAdapter.prototype, 'write').mockImplementation(async function (this: MemoryAdapter, ...args: Parameters<MemoryAdapter['write']>) {
       if (args[0] === ROADMAP_FILE_NAME && this.constructor === MemoryAdapter) {
         n += 1;
         if (n === 1) store.addMeasurement('ldl', 3.1, '2026-09-03', store.shownErase); // sends the loop round again

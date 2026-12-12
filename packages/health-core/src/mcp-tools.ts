@@ -12,7 +12,7 @@
  * Nothing here reads the clock, the filesystem or the network.
  */
 import { deadlineSignal } from './adapter';
-import { localDay } from './merge';
+import { latestDayOnEarth } from './merge';
 import { appendLabValue, appendMeasurement, type EditContext, correctValue } from './record-edits';
 import { appendPressurePair } from './record-edits-pressure';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
@@ -201,7 +201,7 @@ async function runImport(
   const signal = deadlineSignal(deadline);
   const file = await sync.load(signal);
   options.onLoad?.(file);
-  const latestDay = options.latestDay ?? localDay(now);
+  const latestDay = options.latestDay ?? latestDayOnEarth(now);
 
   if (request.commit) {
     const opened = await surface.open(request.commit, file, now, deadline);
@@ -394,7 +394,8 @@ export interface RunToolOptions {
   /**
    * The latest calendar day this surface accepts as not-future. The hosted
    * server, which runs in UTC and cannot know the user's timezone, passes
-   * `latestDayOnEarth(now)`; a local surface omits it and gets its own day.
+   * `latestDayOnEarth(now)`; a local surface omits it and gets the same day: an agent has
+   * no screen of its own, so its writes follow the record's rule (US-03 AC18).
    */
   latestDay?: string;
   /**
@@ -440,7 +441,7 @@ export async function runToolOverSync(
     // A malformed call is worded in one place: `callTool` parses and refuses.
     const outcome = filer && parsed?.ok
       ? await fileFeedback(parsed.data, now, filer)
-      : callTool(name, args, { file: undefined, now, latestDay: options.latestDay, dryRun: options.dryRun, canFile: Boolean(options.fileFeedback) });
+      : callTool(name, args, { file: undefined, now, latestDay: options.latestDay ?? latestDayOnEarth(now), dryRun: options.dryRun, canFile: Boolean(options.fileFeedback) });
     // A file to save with nothing opened would be a write dropped in silence.
     if (outcome.status === 'ok' && outcome.file) {
       throw new ToolContractError(`${name} produced a file without opening one`);
@@ -458,7 +459,7 @@ export async function runToolOverSync(
   const refusal = options.beforeCall?.(file);
   if (refusal) return { ...refusal, isError: true };
 
-  const outcome = callTool(name, args, { file, now, latestDay: options.latestDay });
+  const outcome = callTool(name, args, { file, now, latestDay: options.latestDay ?? latestDayOnEarth(now) });
   if (outcome.status !== 'ok') return refusalAnswer(outcome);
   if (!outcome.file) return { text: outcome.text, isError: false, structured: outcome.data };
   // The rows the text names were never saved: the write that follows assigns its own ids.
