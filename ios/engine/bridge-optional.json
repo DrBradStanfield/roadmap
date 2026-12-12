@@ -121,6 +121,19 @@
         "regionMeasurement"
       ],
       "returns": "US-05 AC8: one bare word, never JSON (health-core phoneUnitSystem): \"conventional\" or \"si\", the units a new record starts in, for the phone's BCP 47 tag, IANA time zone, measurement system and its region's own one (CLDR's ms values: \"metric\", \"ussystem\", \"uksystem\"). The US system gives \"conventional\"; another system chosen over the region's gives \"si\"; else health-core detectUnitSystem, the web's first-visit rule. An app runs only an engine at least as new as its bundled one, so the door is there; without it (a broken engine) optionalCall answers nil, and the app takes newRecordJson's region answer."
+    },
+    "phoneEdit": {
+      "args": [
+        "recordJson",
+        "editJson",
+        "shownEpoch",
+        "shownUnits",
+        "shownLpaUnit",
+        "nowIso",
+        "deviceId",
+        "unitsJson"
+      ],
+      "returns": "US-25 AC11g, AC17e. EditOutcome for the phone file in the sheet's units and per-test choices. An unchanged edit returns the original text. A refusal carries its reason and any occupied row id. Only an absent door calls for the older app checks and applyEditJson."
     }
   },
   "optionalFields": {

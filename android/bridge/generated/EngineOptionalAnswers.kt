@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 8a33bdf8df32a8cc
+// contractHash: 9b5fff7527b26e0f
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
