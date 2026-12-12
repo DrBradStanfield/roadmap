@@ -1,0 +1,22 @@
+/* A phone: every control a 44px target (Brad 2026-11-06). These small text links keep their look;
+   a transparent area laid over each one, centred on it, takes a press 44px tall (and at least
+   44px wide), as the unit pills' does (fields.css). Layout does not move. */
+@media (max-width: 768px) {
+  .health-tool .evidence-toggle,
+  .health-tool .hr-storage-link,
+  .health-tool .source-code-link,
+  .health-tool .privacy-notice-link a {
+    position: relative;
+  }
+  .health-tool .evidence-toggle::after,
+  .health-tool .hr-storage-link::after,
+  .health-tool .source-code-link::after,
+  .health-tool .privacy-notice-link a::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 22px);
+    bottom: calc(50% - 22px);
+    left: min(0px, calc(50% - 22px));
+    right: min(0px, calc(50% - 22px));
+  }
+}

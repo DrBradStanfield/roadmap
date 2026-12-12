@@ -436,3 +436,54 @@ describe('H89 (US-62 AC10b): the lab focus ring probes, advisory until one produ
   });
 });
 
+
+// Design review 2026-12-13 (US-20 AC9, US-62 AC11, AC58): the phone probes' checks. The probes are advisory until a
+// deploy passes them; these hold what each check accepts and refuses.
+import { assertChatInput, assertGridLanding, assertHitAreas, assertReadyHeading, assertSupplementControls, assertTabRing, collectHitAreas } from './webkit-phone-probes.mjs';
+describe('the phone probes (design review 2026-12-13)', () => {
+  it('a press area under 44px either way fails; a missing control is skipped', () => {
+    expect(() => assertHitAreas([{ selector: '.a', width: 46, height: 46 }, { selector: '.gone', missing: true }])).not.toThrow();
+    expect(() => assertHitAreas([{ selector: '.a', width: 43, height: 46 }])).toThrow(/\.a 43x46/);
+    expect(() => assertHitAreas([{ selector: '.a', width: 141, height: 23 }])).toThrow(/\.a 141x23/);
+  });
+  it('the hit area is read where a press lands, so a transparent area over a small link counts', () => {
+    const { document } = new JSDOM('<p><a class="link">x</a></p>').window;
+    const link = document.querySelector('.link')!;
+    link.scrollIntoView = () => {};
+    link.getBoundingClientRect = () => ({ left: 100, top: 100, width: 60, height: 20 }) as DOMRect;
+    // A finger lands on the link within 22px of its centre (110), and 30px either side of 130.
+    document.elementFromPoint = (x: number, y: number) => (Math.abs(y - 110) <= 22 && Math.abs(x - 130) <= 30 ? link : document.body);
+    const area = (globalThis as { document?: Document }).document;
+    (globalThis as { document?: Document }).document = document;
+    try {
+      expect(collectHitAreas(['.link', '.none'])).toEqual([{ selector: '.link', width: 61, height: 45 }, { selector: '.none', missing: true }]);
+    } finally {
+      (globalThis as { document?: Document }).document = area;
+    }
+  });
+  it('the plan-ready heading: focused, the tool\'s font, no shadow or outline', () => {
+    const ok = { focused: true, fontFamily: '-apple-system', textFontFamily: '-apple-system', boxShadow: 'none', outlineStyle: 'none' };
+    expect(() => assertReadyHeading(ok)).not.toThrow();
+    expect(() => assertReadyHeading({ ...ok, fontFamily: 'Montserrat, sans-serif' })).toThrow(/font/);
+    expect(() => assertReadyHeading({ ...ok, boxShadow: 'rgb(255, 255, 255) 0px 0px 0px 3px' })).toThrow(/shadow/);
+    expect(() => assertReadyHeading({ ...ok, focused: false })).toThrow(/focus/);
+  });
+  it('the chat\'s message box must end above the tab bar at every reading', () => {
+    expect(() => assertChatInput({ open: { inputBottom: 555, barTop: 613 }, top: { inputBottom: 555, barTop: 613 } })).not.toThrow();
+    expect(() => assertChatInput({ open: { inputBottom: 555, barTop: 613 }, top: { inputBottom: 695, barTop: 613 } })).toThrow(/top \(695 > 613\)/);
+  });
+  it('a grid opening with a date column cut under its names fails', () => {
+    expect(() => assertGridLanding([{ grid: 'vitals', firstLeft: 0 }, { grid: 'blood', firstLeft: 0 }])).not.toThrow();
+    expect(() => assertGridLanding([{ grid: 'blood', firstLeft: -63 }])).toThrow(/blood grid opens with a date column cut 63px/);
+  });
+  it('supplement controls: under 16px text or 44px tall fails', () => {
+    expect(() => assertSupplementControls([{ selector: '.d', fontSize: 16, height: 44 }])).not.toThrow();
+    expect(() => assertSupplementControls([{ selector: '.d', fontSize: 13, height: 44 }])).toThrow(/zooms/);
+    expect(() => assertSupplementControls([{ selector: '.d', fontSize: 16, height: 31 }])).toThrow(/31px/);
+  });
+  it('a keyboard\'s tab ring must sit inside the tab', () => {
+    expect(() => assertTabRing({ focusVisible: true, outlineStyle: 'solid', outlineOffset: '-4px' })).not.toThrow();
+    expect(() => assertTabRing({ focusVisible: true, outlineStyle: 'solid', outlineOffset: '2px' })).toThrow(/not inside/);
+    expect(() => assertTabRing({ focusVisible: false, outlineStyle: 'solid', outlineOffset: '-4px' })).toThrow(/keyboard/);
+  });
+});

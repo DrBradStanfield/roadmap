@@ -101,7 +101,18 @@
     color: var(--color-gray-medium);
     background: none;
     border: none;
+    border-radius: 10px;
     cursor: pointer;
+  }
+  /* A keyboard's focus only, drawn inside the tab so the screen's edge never cuts it; a tap
+     shows none (the theme's own :focus outline is a square past the tab's edge). */
+  .hr-tab:focus {
+    outline: none;
+    box-shadow: none;
+  }
+  .hr-tab:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: -4px;
   }
 
   .hr-tab--active {

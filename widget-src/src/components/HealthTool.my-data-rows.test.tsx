@@ -385,7 +385,8 @@ describe('US-62 AC11: All results as a table', () => {
   // column under the name column and showed a clipped sliver of it. Where Trend
   // scrolls with the data (a phone), it snaps to whole columns; where Trend is
   // sticky (desktop), it keeps the right edge, so New never slides under Trend.
-  // The blood grid always opens at its right edge.
+  // The blood grid lands the same way since 2026-12-13 (US-62 AC11): it opened at its right edge,
+  // with a sliver of its newest saved column beside the names.
   async function openedAt(view: ReturnType<typeof render>, scrollWidth: number, clientWidth: number) {
     await new Promise(r => setTimeout(r, 600)); // the hidden grids' mount scroll has given up
     const scrollers = new Map<string, HTMLElement>();
@@ -411,17 +412,17 @@ describe('US-62 AC11: All results as a table', () => {
     return { vitals: scrollers.get('vitals')!.scrollLeft, blood: scrollers.get('blood')?.scrollLeft };
   }
 
-  it('H79: at 390 the vitals grid opens on whole columns (0) and the blood grid at its right edge (63)', async () => {
+  it('H79, US-62 AC11: at 390 both grids open on whole columns (0); the blood grid opened at its right edge (63)', async () => {
     await seed();
-    expect(await openedAt(await renderTool(), 397, 334)).toEqual({ vitals: 0, blood: 63 });
+    expect(await openedAt(await renderTool(), 397, 334)).toEqual({ vitals: 0, blood: 0 });
   });
 
-  it('H79: with more than a column of overflow (154), the vitals grid scrolls whole columns (91)', async () => {
+  it('H79, US-62 AC11: with more than a column of overflow (154), both grids scroll whole columns (91)', async () => {
     await seed();
-    expect(await openedAt(await renderTool(), 488, 334)).toEqual({ vitals: 91, blood: 154 });
+    expect(await openedAt(await renderTool(), 488, 334)).toEqual({ vitals: 91, blood: 91 });
   });
 
-  it('H79: where Trend is sticky (desktop CSS), the vitals grid keeps its right edge, so New stays clear of Trend', async () => {
+  it('H79: where Trend is sticky (desktop CSS), both grids keep their right edge, so New stays clear of Trend', async () => {
     await seed();
     const view = await renderTool();
     const real = window.getComputedStyle;
