@@ -51,7 +51,7 @@ final class MyHealthTests: XCTestCase {
         return try text(record)
     }
 
-    /// A crisis blood pressure today: an urgent card (US-73 AC5).
+    /// A crisis blood pressure today: on the web an urgent card; on the record none (US-77 AC15).
     private func urgent() throws -> String {
         try record(measurements: [Self.measurement("u1", "systolic_bp", 185, today), Self.measurement("u2", "diastolic_bp", 125, today)])
     }
@@ -70,13 +70,13 @@ final class MyHealthTests: XCTestCase {
         let engine = try HealthEngine()
         let empty = try engine.blocking { try $0.newRecord(now: .now, deviceId: "test") }
         return [
-            ("sample", try text(sample())), ("urgent", try urgent()), ("kidneys", try kidneysAndWaist()), ("empty", empty),
+            ("sample", try text(sample())), ("crisis reading", try urgent()), ("kidneys", try kidneysAndWaist()), ("empty", empty),
             ("no sex", try record { $0.removeValue(forKey: "sex") }),
             ("minor", try record { $0["birthYear"] = year - 15 }),
             ("male", try record { $0["sex"] = "male" }),
             ("older man", try record { $0["sex"] = "male"; $0["birthYear"] = year - 62 }),
             ("no height", try record { $0.removeValue(forKey: "heightCm") }),
-            ("urgent man", try record(measurements: [Self.measurement("u1", "systolic_bp", 185, today), Self.measurement("u2", "diastolic_bp", 125, today)]) { $0["sex"] = "male"; $0["birthYear"] = year - 62 }),
+            ("crisis reading, man", try record(measurements: [Self.measurement("u1", "systolic_bp", 185, today), Self.measurement("u2", "diastolic_bp", 125, today)]) { $0["sex"] = "male"; $0["birthYear"] = year - 62 }),
         ]
     }
 
@@ -114,25 +114,23 @@ final class MyHealthTests: XCTestCase {
         XCTAssertEqual(carried.map { $0.1.rawValue }, ["Upload labs weight", "Upload labs cholesterol", "Upload labs blood tests"])
     }
 
-    func testWithinASectionUrgentLeadsAndAResultLeadsAdvice_US73_AC4() throws {
-        let rank = ["urgent": 0, "attention": 1, "info": 2]
+    func testWithinASectionAttentionLeadsAndAResultLeadsAdvice_US73_AC4() throws {
+        let rank = ["attention": 1, "info": 2]
         for (name, json) in try records() {
             let page = try page(json)
             for topic in HealthTopic.allCases {
-                let order = (page[topic].urgent + page[topic].cards).map { (rank[$0.priority] ?? 3) * 2 + ($0.suggestions.contains { ["bloodwork", "blood_pressure"].contains($0.category) } ? 0 : 1) }
-                XCTAssertEqual(order, order.sorted(), "\(name) \(topic): urgent, attention, info; results first within each")
+                let order = page[topic].cards.map { (rank[$0.priority] ?? 3) * 2 + ($0.suggestions.contains { ["bloodwork", "blood_pressure"].contains($0.category) } ? 0 : 1) }
+                XCTAssertEqual(order, order.sorted(), "\(name) \(topic): attention, info; results first within each")
             }
         }
-        XCTAssertEqual(try page(try urgent())[.bloodPressure].urgent.first?.priority, "urgent", "the crisis card leads Blood pressure")
     }
 
-    func testTheBannerScrollsToTheUrgentCard_US73_AC5() throws {
-        let page = try page(try urgent())
-        let card = try XCTUnwrap(page[.bloodPressure].urgent.first)
-        let banner = try XCTUnwrap(page.urgent)
-        XCTAssertEqual(banner.anchor, card.anchor)
-        XCTAssertEqual(banner.title, card.suggestions.first { $0.priority == "urgent" }?.title)
-        XCTAssertNil(try self.page(try text(sample())).urgent, "no urgent card, no banner")
+    /// US-77 AC15: a crisis reading raises no card on the record, so no urgent card and no banner.
+    func testACrisisReadingRaisesNoCard_US77_AC15() throws {
+        for json in [try urgent(), try text(sample())] {
+            let drawn = try page(json).drawn
+            XCTAssertFalse((drawn.cards + drawn.rows).contains { $0.id == "bp-crisis" || $0.priority == "urgent" })
+        }
     }
 
     /// US-57 AC2: each tour tip's anchor is one the page draws: the waist row, the first
@@ -145,7 +143,7 @@ final class MyHealthTests: XCTestCase {
             let targets = MyDataView.tourTargets(page)
             XCTAssertEqual(targets[.bloodTests], TourTarget(id: HealthTopic.bloodTests.anchor, atTop: true), "\(name): Blood tests' heading, scrolled to the top")
             XCTAssertEqual(targets[.snapshot], page.waist == nil ? nil : TourTarget(id: MyDataView.firstRow, atTop: false), "\(name): the first row, when the waist row draws")
-            XCTAssertEqual(targets[.foundation]?.id, (page[.weight].urgent + page[.weight].cards).first?.anchor, "\(name): the first weight card")
+            XCTAssertEqual(targets[.foundation]?.id, page[.weight].cards.first?.anchor, "\(name): the first weight card")
             if targets.count == 3 { full += 1 }
         }
         XCTAssertGreaterThan(full, 0, "some record has all three anchors")
@@ -156,8 +154,7 @@ final class MyHealthTests: XCTestCase {
 
     /// Every suggestion the plan holds is drawn exactly once (Codex R4, adversary R8): in one card,
     /// or on one row (a medicine question the two medicine sections ask, a screening group with a
-    /// question); an urgent one in exactly one card, and on its row too when it sits on one. The
-    /// page holds nothing the plan does not.
+    /// question). The page holds nothing the plan does not.
     func testEverySuggestionIsDrawnExactlyOnce_US73_AC3() throws {
         var checked = 0
         for (name, json) in try records() {
@@ -168,12 +165,8 @@ final class MyHealthTests: XCTestCase {
             for suggestion in planned {
                 let cards = drawn.cards.filter { $0.id == suggestion.id }.count
                 let rows = drawn.rows.filter { $0.id == suggestion.id }.count
-                if suggestion.priority == "urgent" {
-                    XCTAssertEqual(cards, 1, "\(name): urgent \(suggestion.id) is one card")
-                    XCTAssertLessThanOrEqual(rows, 1, "\(name): urgent \(suggestion.id) on one row at most")
-                } else {
-                    XCTAssertEqual(cards + rows, 1, "\(name): \(suggestion.id) is drawn \(cards) times as a card and \(rows) on a row")
-                }
+                // The record plan holds no urgent card (US-77 AC15), so each is drawn once.
+                XCTAssertEqual(cards + rows, 1, "\(name): \(suggestion.id) is drawn \(cards) times as a card and \(rows) on a row")
                 checked += 1
             }
             let ids = Set(planned.map(\.id))
@@ -209,23 +202,25 @@ final class MyHealthTests: XCTestCase {
         let json = try kidneysAndWaist()
         let page = try page(json)
         let whtr = try XCTUnwrap(page.whtr)
-        XCTAssertEqual(whtr.history.target, "Normal <0.5", "the row keeps its reference line (US-77 AC7)")
         XCTAssertEqual(whtr.history.rows.count, 2, "one ratio a waist day")
         XCTAssertEqual(whtr.latest.value, page.tiles["whtr"]?.value, "the row's value is the tile's")
         XCTAssertNotNil(whtr.previous)
         XCTAssertEqual(whtr.trend.count, 2)
     }
 
-    /// US-77 AC7 (Brad 2026-12-10): each row keeps the web's reference range or target under its name, the same line
-    /// whatever the value; weight's line stays its BMI, as before.
-    func testTheRowsKeepTheirReferenceLines_US77_AC7() throws {
+    /// US-77 AC7: a core row prints no target or cut-off under its name, whatever the value; weight's line stays its
+    /// BMI, a plain number, and with no BMI it has none.
+    func testTheCoreRowsPrintNoLine_US77_AC7() throws {
         let shown = try page(try text(sample()))
-        XCTAssertEqual(shown.hba1c?.target, "Normal <39")
-        XCTAssertEqual(shown.pressure?.target, "Target <120/80")
-        XCTAssertEqual(shown.lipids.map(\.target), ["Optimal <0.50 g/L", "Optimal <1.4", "Optimal <3.5 mmol/L", "Optimal >1.3", "Normal <1.7 mmol/L", "Normal <75 nmol/L"])
+        XCTAssertNil(shown.hba1c?.target)
+        XCTAssertNil(shown.pressure?.target)
+        XCTAssertEqual(shown.lipids.map(\.target), Array(repeating: nil, count: shown.lipids.count))
+        XCTAssertFalse(shown.lipids.isEmpty)
         XCTAssertEqual(shown.weightTarget?.hasPrefix("BMI "), true)
         let high = try page(try record(measurements: [Self.measurement("h1", "hba1c", 90, today)]))
-        XCTAssertEqual(high.hba1c?.target, "Normal <39", "a high value reads against the same line")
+        XCTAssertNil(high.hba1c?.target, "a high value has no line either")
+        let noHeight = try page(try record { $0.removeValue(forKey: "heightCm") })
+        XCTAssertNil(noHeight.weightTarget, "no BMI, no line under weight")
     }
 
     /// US-62 AC43: the row draws the engine's trend, the web's window, not the newest seven rows.
@@ -388,7 +383,7 @@ final class MyHealthTests: XCTestCase {
     func testOnlyTheReduceAlcoholCardAsks_US60() throws {
         let page = try page(try text(sample()))
         let question = AlcoholQuestion(answered: nil) { { _ in } }
-        for card in HealthTopic.allCases.flatMap({ page[$0].urgent + page[$0].cards }) {
+        for card in HealthTopic.allCases.flatMap({ page[$0].cards }) {
             XCTAssertEqual(card.asking(question) != nil, card.suggestions.contains { $0.id == Suggestion.reduceAlcohol }, card.id)
         }
     }

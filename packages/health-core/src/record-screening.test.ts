@@ -13,8 +13,10 @@ import {
 } from './record-screening';
 import { recordScreeningForms } from './record-screening-form';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
-import { BREAST_RECOMMENDED_FROM, COLORECTAL_GUIDELINE_FROM, LUNG_PACK_YEARS, ruleOf, screeningAge, type AgeRange, type ScreeningId } from './screening-rules';
+import { BREAST_RECOMMENDED_FROM, COLORECTAL_GUIDELINE_FROM, LUNG_PACK_YEARS, opensFollowup, ruleOf, screeningAge, type AgeRange, type ScreeningId } from './screening-rules';
 import { migrateFile } from './migrate';
+import { recordReminderSchedule } from './record-reminders';
+import { monthLabel } from './colonoscopy-schedule';
 import { SCREENING_INTERVALS, type ScreeningInputs } from './types';
 
 /** Mid-month and mid-day, so no zone moves the month. */
@@ -187,11 +189,10 @@ describe('US-77: due or up to date, by the authority\'s interval from the record
   });
 });
 
-/** The result cards the record keeps (Brad 2026-12-10, "restore all, including the PSA"): the full plan's follow-up
- *  cards and raised-PSA cards (screening-followups.ts). No other screening card is driven by a result value. */
-const KEPT_RESULT_CARD = /^screening-(colorectal|breast|cervical|lung|dexa)-followup$|^screening-prostate-(repeat|elevated)$/;
+/** The full plan's result cards, which the record never shows (US-77 AC16): its follow-up and raised-PSA cards. */
+const RESULT_CARD = /^screening-(colorectal|breast|cervical|lung|dexa)-followup$|^screening-prostate-(repeat|elevated)$/;
 
-describe('US-77: no card id or text is driven by a result value, but the kept result cards', () => {
+describe('US-77 AC9, AC16: no card id or text is driven by a result value', () => {
   /** Every result a row offers, each follow-up status, and a raised PSA and an abnormal bleeding answer. */
   const RESULT_CASES: Array<[string, ScreeningInputs, number, string]> = [
     ...(['colorectal', 'breast', 'cervical', 'lung'] as const).flatMap((id) => {
@@ -207,24 +208,31 @@ describe('US-77: no card id or text is driven by a result value, but the kept re
     ['bleeding to report', { endometrialAbnormalBleeding: 'yes_need_to_report' }, 55, 'female'],
   ];
 
-  it.each(RESULT_CASES)('%s: every card but a kept result card is one the answers without a result give, word for word', (_name, s, age, sex) => {
+  it.each(RESULT_CASES)('%s: every card is one the answers without a result give, word for word (a completed follow-up\'s due date aside)', (_name, s, age, sex) => {
     const strip = (x: ScreeningInputs) => Object.fromEntries(Object.entries(x).filter(([k]) => !/Result$|Followup|Psa|Bleeding/.test(k))) as ScreeningInputs;
     const without = cards(age, sex, strip(s));
-    for (const c of cards(age, sex, s).filter((c) => !KEPT_RESULT_CARD.test(c.id))) expect(without, c.id).toContainEqual(c);
+    const completed = Object.entries(s).some(([k, v]) => k.endsWith('FollowupStatus') && v === 'completed');
+    // A completed follow-up dates its due card as the reminder does (US-77 AC9): the same card, maybe another month.
+    for (const c of cards(age, sex, s)) {
+      if (completed && /-(overdue|upcoming)$/.test(c.id)) expect(without.map((x) => x.id.replace(/-(overdue|upcoming)$/, '')), c.id).toContain(c.id.replace(/-(overdue|upcoming)$/, ''));
+      else expect(without, c.id).toContainEqual(c);
+    }
   });
 
-  it('every organise, follow-up or raised-PSA card is a kept result card; the bleeding card is not raised here', () => {
+  it('no organise, follow-up, raised-PSA or bleeding card shows', () => {
     const all = RESULT_CASES.flatMap(([, s, age, sex]) => cards(age, sex, s));
-    expect(all.filter((c) => KEPT_RESULT_CARD.test(c.id)).length).toBeGreaterThan(10);
-    expect(all.filter((c) => !KEPT_RESULT_CARD.test(c.id) && !/^screening-(colorectal|breast|cervical|lung|prostate|endometrial|dexa)(-overdue|-upcoming)?$/.test(c.id))).toEqual([]);
-    expect(all.filter((c) => !KEPT_RESULT_CARD.test(c.id) && /Organi[sz]e|follow-up|Following your|Elevated|Repeat PSA|bleeding/i.test(`${c.title} ${c.description}`))).toEqual([]);
+    expect(all.length).toBeGreaterThan(10);
+    expect(all.filter((c) => RESULT_CARD.test(c.id))).toEqual([]);
+    expect(all.filter((c) => !/^screening-(colorectal|breast|cervical|lung|prostate|endometrial|dexa)(-overdue|-upcoming)?$/.test(c.id))).toEqual([]);
+    expect(all.filter((c) => /Organi[sz]e|follow-up|Following your|Elevated|Repeat PSA|bleeding/i.test(`${c.title} ${c.description}`))).toEqual([]);
   });
 
-  it('a result that opens a follow-up shows the full plan\'s follow-up card in place of the routine date', () => {
+  it('a result that opens a follow-up withholds the routine date while the follow-up is open; completed or normal keeps it', () => {
     const s: ScreeningInputs = { colorectalMethod: 'fit_annual', colorectalLastDate: '2026-06' };
     expect(ids(50, 'male', s)).toEqual(['screening-colorectal-upcoming', 'screening-prostate']);
-    expect(ids(50, 'male', { ...s, colorectalResult: 'abnormal' })).toEqual(['screening-colorectal-followup', 'screening-prostate']);
-    expect(ids(50, 'male', { ...s, colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed', colorectalFollowupDate: '2026-08' })).toEqual(['screening-colorectal-followup', 'screening-prostate']);
+    expect(ids(50, 'male', { ...s, colorectalResult: 'abnormal' })).toEqual(['screening-prostate']);
+    expect(ids(50, 'male', { ...s, colorectalResult: 'abnormal', colorectalFollowupStatus: 'scheduled' })).toEqual(['screening-prostate']);
+    expect(ids(50, 'male', { ...s, colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed', colorectalFollowupDate: '2026-08' })).toEqual(['screening-colorectal-upcoming', 'screening-prostate']);
     expect(ids(50, 'male', { ...s, colorectalResult: 'normal' })).toEqual(['screening-colorectal-upcoming', 'screening-prostate']);
   });
 });
@@ -299,5 +307,45 @@ describe('US-77: the record screening questions', () => {
 
   it('the note where no question applies', () => {
     expect(recordScreeningForms(record(20, 'male'), NOW)).toEqual({ screenings: [], screeningNote: 'No screening questions apply at your age and sex yet.' });
+  });
+});
+
+// US-77 AC9: the withhold holds only while a follow-up is open. Once the follow-up is completed, the due card shows
+// again, dated as the iPhone's kept reminder for that screening (recordReminderSchedule), so the card and the reminder
+// cannot part.
+describe('US-77 AC9: a completed follow-up shows the due card again, on the reminder\'s date', () => {
+  const NOW_FILE = new Date('2026-12-15T00:00:00Z');
+  const fileWith = (sex: 'female' | 'male', birthYear: number, s: Record<string, unknown>): RoadmapFile => {
+    const file = baseRecord({ sex, birthYear, birthMonth: 1, heightCm: 165 });
+    return { ...file, screenings: { ...file.screenings, ...s } as RoadmapFile['screenings'] };
+  };
+  const CASES: Array<[ScreeningId, Record<string, unknown>]> = [
+    ['colorectal', { colorectalMethod: 'fit_annual', colorectalLastDate: '2024-01', colorectalResult: 'abnormal', colorectalFollowupDate: '2024-03' }],
+    ['breast', { breastFrequency: 'annual', breastLastDate: '2024-06', breastResult: 'abnormal', breastFollowupDate: '2024-08' }],
+    ['cervical', { cervicalMethod: 'pap_every_3yr', cervicalLastDate: '2024-01', cervicalResult: 'abnormal', cervicalFollowupDate: '2024-03' }],
+    ['lung', { ...SMOKER, lungScreening: 'annual_ldct', lungLastDate: '2026-01', lungResult: 'abnormal', lungFollowupDate: '2026-03' }],
+  ];
+
+  it.each(CASES)('%s: open follow-up withholds the due card; completed shows it on the reminder\'s month', (id, s) => {
+    const rule = ruleOf(id);
+    expect(opensFollowup(rule, String(s[`${id}Result`]))).toBe(true);
+    const card = (status: string) => (computeRecordPlan(fileWith('female', 1966, { ...s, [`${id}FollowupStatus`]: status }), NOW_FILE)?.suggestions ?? [])
+      .find((c) => c.id.startsWith(`screening-${id}-`));
+    for (const open of ['not_organized', 'scheduled']) expect(card(open), open).toBeUndefined();
+    const completed = fileWith('female', 1966, { ...s, [`${id}FollowupStatus`]: 'completed' });
+    const shown = card('completed');
+    expect(shown?.id).toMatch(new RegExp(`^screening-${id}-(overdue|upcoming)$`));
+    const reminder = recordReminderSchedule(completed, NOW_FILE).find((r) => r.category === `screening_${id}`);
+    expect(reminder).toBeDefined();
+    const [y, m] = reminder!.dueAt.split('-').map(Number);
+    expect(shown!.description).toContain(monthLabel(new Date(y, m - 1)));
+  });
+
+  it('DEXA: a completed follow-up after osteoporosis shows what a normal scan shows (the record dates no DEXA card)', () => {
+    const dexa = (result: string, status?: string) => (computeRecordPlan(fileWith('female', 1955, { dexaScreening: 'dexa_scan', dexaLastDate: '2024-01', dexaResult: result,
+      ...(status ? { dexaFollowupStatus: status, dexaFollowupDate: '2024-03' } : {}) }), NOW_FILE)?.suggestions ?? []).map((c) => c.id).filter((x) => x.startsWith('screening-dexa'));
+    expect(opensFollowup(ruleOf('dexa'), 'osteoporosis')).toBe(true);
+    expect(dexa('osteoporosis', 'completed')).toEqual(dexa('normal'));
+    expect(dexa('osteoporosis', 'not_organized')).toEqual(dexa('normal'));
   });
 });

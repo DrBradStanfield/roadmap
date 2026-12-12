@@ -20,28 +20,25 @@ extension MyDataView {
         }
     }
 
-    /// One topic as every section draws it: its heading, its urgent cards over its rows (Brad
-    /// 2026-11-05: an urgent suggestion on a row shows there too), its rows, its other cards
-    /// (with `footer` under them), then anything after (a section's medicines).
+    /// One topic as every section draws it: its heading, its rows, its cards (with `footer` under
+    /// them), then anything after (a section's medicines).
     @ViewBuilder
     func topicSection(_ topic: HealthTopic, _ page: HealthPage, footer: String? = nil,
                               @ViewBuilder rows: () -> some View = { EmptyView() },
                               @ViewBuilder after: () -> some View = { EmptyView() }) -> some View {
         heading(topic)
-        cardSection(page[topic].urgent, page: page)
         rows()
         cardSection(page[topic].cards, page: page, footer: footer)
         after()
     }
 
-    /// Sleep or Fitness: the Apple Health cards between the topic's urgent and other cards. The
+    /// Sleep or Fitness: the Apple Health cards between the topic's heading and its cards. The
     /// section reads Health itself, so a live refresh never rebuilds this list (/simplify, efficiency).
     func liveTopic(_ topic: HealthTopic, _ page: HealthPage, bands: [LiveMetric: Vo2MaxBands] = [:]) -> some View {
         LiveCardsSection(metrics: topic.liveMetrics, bands: bands, keepsReconnect: topic == .fitness, hasCards: !page[topic].isEmpty) {
             liveDetail = $0
         } header: {
             heading(topic)
-            cardSection(page[topic].urgent, page: page)
         } footer: {
             cardSection(page[topic].cards, page: page)
         }
@@ -99,7 +96,7 @@ extension MyDataView {
             Group {
                 if let ratio = page.whtr, let waist = page.waist {
                     metric(waist, label: ValueRow(label: ratio.history.label, value: ratio.latest.value, unit: "", day: ratio.latest.day,
-                                                  target: ratio.history.target, previous: ratio.previous, trend: ratio.trend, tint: MetricChart.colors(for: "waist")[0], column: page.weightColumn))
+                                                  previous: ratio.previous, trend: ratio.trend, tint: MetricChart.colors(for: "waist")[0], column: page.weightColumn))
                 } else if let waist = page.waist {
                     metric(waist, column: page.weightColumn)
                 }

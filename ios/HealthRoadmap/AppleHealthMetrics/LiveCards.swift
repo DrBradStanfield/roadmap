@@ -51,7 +51,7 @@ enum LiveFooter {
 }
 
 /// One topic's Apple Health cards (AC5, AC6), each its own section, under the topic's heading
-/// and urgent cards (`header`) and over its other plan cards (`footer`). On My health (US-73):
+/// (`header`) and over its plan cards (`footer`). On My health (US-73):
 /// sleep under Sleep; under Fitness VO2 max, resting heart rate and steps, or the Turn On or
 /// Open Settings row. It reads `LiveHealth` here, not in My health's list, so a live refresh
 /// redraws this section alone; the heading shows when the topic has plan cards or this has rows.
