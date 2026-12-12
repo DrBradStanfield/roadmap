@@ -5,6 +5,7 @@
  */
 import { answerOutcome, ROADMAP_FILE_NAME, sleepUntilAborted, catchUpAfterFailure, StorageError, jsonBody, fetchOrFail } from '@roadmap/health-core/adapter';
 import { DRIVE_API } from '@roadmap/health-core/drive-rest';
+import { ready, transition } from './watch-retry';
 import { isSignedOut } from './sign-in-state';
 
 /** What the loop reads from the adapter, and nothing more. */
@@ -22,9 +23,6 @@ export interface DriveWatchHost {
  *  while the tab is visible. Three seconds is a page that keeps up without
  *  spending a request a second. */
 const CHANGES_POLL_MS = 3_000;
-/** First retry after a failed changes read, doubling to this ceiling. */
-const RETRY_MIN_MS = 3_000;
-const RETRY_MAX_MS = 60_000;
 
 /** One page of Drive's changes feed — the fields the watch asks for. */
 interface DriveChangesPage {
@@ -34,14 +32,14 @@ interface DriveChangesPage {
 }
 
 export async function driveWatchLoop(host: DriveWatchHost, fileName: string, onChange: () => void, signal: AbortSignal): Promise<void> {
-  let retryMs = 0;
+  let retry = ready;
   // The outer loop owns the page token: a failure drops it, and the next
   // turn asks Drive for a fresh one. A sign-in this page knows has ended stops it
   // until a reload: no request can succeed (US-09 AC48).
   while (!signal.aborted && !isSignedOut('google-drive')) {
     try {
       let token = await startPageToken(host, signal);
-      catchUpAfterFailure(retryMs, signal, onChange);
+      catchUpAfterFailure(retry.ms, signal, onChange);
       while (!signal.aborted && !isSignedOut('google-drive')) { // the raise stops an established watch too (Codex R2)
         const url = `${DRIVE_API}/changes?pageToken=${encodeURIComponent(token)}&pageSize=100`
           + '&fields=newStartPageToken,nextPageToken,changes(fileId)';
@@ -54,14 +52,14 @@ export async function driveWatchLoop(host: DriveWatchHost, fileName: string, onC
         // read again on the next beat rather than looping the pages here,
         // because the answer is already "something changed".
         token = page.nextPageToken ?? page.newStartPageToken ?? token;
-        retryMs = 0;
+        retry = transition(retry, 'success');
         await sleepUntilAborted(CHANGES_POLL_MS, signal);
       }
     } catch {
       // An expired token, a 401 the refresh could not fix, a dead network:
       // wait longer each time, then start over from a fresh page token.
-      retryMs = Math.min(retryMs ? retryMs * 2 : RETRY_MIN_MS, RETRY_MAX_MS);
-      await sleepUntilAborted(retryMs, signal);
+      retry = transition(retry, { failed: 'google-drive' });
+      await sleepUntilAborted(retry.ms, signal);
     }
   }
 }

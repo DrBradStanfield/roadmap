@@ -86,14 +86,14 @@ final class ScreeningTestSheetTableTests: XCTestCase {
 
     private func methodRecord(_ count: Int) -> ScreeningRecord {
         let options = (0..<count).map { FormOption(value: "m\($0)", label: "M\($0)", disabled: nil) }
-        let method = FormField.choice(key: "colorectal_method", label: "", hint: nil, options: options, value: "")
+        let method = FormField.choice(key: "colorectal_method", label: "", options: options, value: "")
         return ScreeningRecord(group: FormGroup(id: "colorectal", title: "", notes: [], fields: [method]))
     }
 
     private func pairs(_ options: [FormOption]) -> [String] { options.map { "\($0.value)=\($0.label)" } }
 
     func testCurrentTestUsesTheHistoryWhenPresent_US77_AC30() {
-        let method = FormField.choice(key: "colorectal_method", label: "", hint: nil, options: [], value: "fit_annual")
+        let method = FormField.choice(key: "colorectal_method", label: "", options: [], value: "fit_annual")
         let date = FormField.month(key: "colorectal_last_date", label: "", value: "2025-09-01", future: false, min: nil)
         let record = ScreeningRecord(group: FormGroup(id: "colorectal", title: "", notes: [], fields: [method, date]))
         let derived = ScreeningHistoryEntry(id: nil, method: "fit_annual", methodLabel: "", date: "2025-09",
@@ -111,9 +111,9 @@ final class ScreeningTestSheetTableTests: XCTestCase {
     /// The engine may answer an empty history while the form holds a test (a screening month after the record's
     /// save stamp): the sheet reads the form's test, as with no history.
     func testAnEmptyHistoryReadsTheFormsTest_US77_AC30() {
-        let method = FormField.choice(key: "colorectal_method", label: "", hint: nil, options: [], value: "fit_annual")
+        let method = FormField.choice(key: "colorectal_method", label: "", options: [], value: "fit_annual")
         let date = FormField.month(key: "colorectal_last_date", label: "", value: "2025-09-01", future: false, min: nil)
-        let other = FormField.choice(key: "colorectal_followup", label: "", hint: nil, options: [], value: "")
+        let other = FormField.choice(key: "colorectal_followup", label: "", options: [], value: "")
         let record = ScreeningRecord(group: FormGroup(id: "colorectal", title: "", notes: [], fields: [method, date, other]))
         let sheet = record.sheet([])
         XCTAssertEqual(sheet.latest, ScreeningTest(method: "fit_annual", date: "2025-09-01", result: ""))

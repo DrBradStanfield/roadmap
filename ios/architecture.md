@@ -1893,6 +1893,9 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   `scripts/engine-signing.mjs`: signed over-the-air releases into `engine-release/` (D3).
   `engine/bridge-contract.json` is the native bridge's contract; its hash is the bridge id.
   `engine/bridge-optional.json` holds the both-way additions that keep it (D3, D14).
+  The bridge id moves when a door or an answer's wire shape changes, not when an existing answer gains a
+  declaration (US-25 AC64): the screen, history, chat edits and reminders answers are declared for the
+  generated readers (`unhashedResult`) and frozen, append-only, in `engine/__fixtures__/required-answer-shapes.json`.
   Both are generated from `engine/contract.ts`, the one source (I-2, 2026-11-13):
   edit it, then `npx tsx ios/scripts/gen-contract.ts`; `engine/contract.test.ts` fails
   when either file differs from what it generates. Its optional doors live in
@@ -2392,12 +2395,15 @@ app" (Brad 2026-11-23). Pinned by
 
 - **What:** `ios/engine/contract-kotlin.ts` reads the neutral `contract.schema.json`, as `contract-swift.ts` does,
   and writes `android/bridge/generated/EngineContract.kt` (bridge id, contract hash, required doors, natives,
-  required types), `EngineOptionalAnswers.kt` (types only optional answers reach) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
-  `gen-contract.ts` writes them with the Swift. `contract-kotlin.test.ts` checks them against the contract.
+  required types), `EngineScreen.kt` and `EngineAnswers.kt` (the required doors' typed answers), `EngineOptionalAnswers.kt`
+  (types only optional answers reach) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
+  The Swift generator splits its files the same way. `gen-contract.ts` writes them with the Swift. `contract-kotlin.test.ts` checks them against the contract.
 - **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists
   (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
 - **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
   its structure. Swift and Kotlin type lab search, upload verdicts, the view, planned letter text, usage and the save result (US-25 AC59 and AC60). Swift keeps the raw text methods and stamps saves locally. The step still separates opaque state from effects.
+  US-25 AC64 types the screen, history, chat edits and reminders answers. Their wire is unchanged, so the bridge id
+  stays; the declarations sit outside the hashed file. The record format stays the same.
 
 ## Phases
 
