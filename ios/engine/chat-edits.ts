@@ -8,9 +8,9 @@
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import {
   MEDICATION_ANSWERS,
-  type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit,
+  type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit,
 } from '../../packages/health-core/src/chat-edits';
-import { chatMedicationChange, readProposedEdits, unsavedProfile, type ChatMedicationRow } from '../../packages/health-core/src/chat-edits-apply';
+import { chatMedicationChange, chatProfileRows, readProposedEdits, statedProfile, unsavedProfile, type ChatMedicationRow } from '../../packages/health-core/src/chat-edits-apply';
 import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 import { FIELD_TO_METRIC, METRIC_LABELS } from '../../packages/health-core/src/mappings';
 import { latestDayOnEarth } from '../../packages/health-core/src/merge';
@@ -23,14 +23,13 @@ import { MEDICATION_NAMES } from '../../packages/health-core/src/medication-anno
 import { PRESSURE_ORDER } from '../../packages/health-core/src/validation';
 import { medicationSchema } from '../../packages/health-core/src/upsert-schemas';
 import { toCanonicalValue, type MetricType } from '../../packages/health-core/src/units';
-import { formatHeightDisplay, getDisplayLabel } from '../../packages/health-core/src/units-display';
-import { sexLabel } from '../../packages/health-core/src/input-form';
+import { getDisplayLabel } from '../../packages/health-core/src/units-display';
 import { cellLabel, cellText } from '../../packages/health-core/src/cell-unit';
 import { sameAsTyped } from '../../packages/health-core/src/typed-number';
 import { applyPressure } from './blood-pressure';
 import { cellUnitFor, unitsOf, type UnitChoices } from './unit-choices';
 import { isReadableRow, readableView } from '../../packages/health-core/src/readable-rows';
-import { partRefusal } from '../../packages/health-core/src/chat-edit-refusals';
+import { chatRefusalLines, partRefusal, refuseUnreadableEdits } from '../../packages/health-core/src/chat-edit-refusals';
 import type { ChatEdit, RefusalReason } from './contract';
 
 /** The chat's edits, as Swift passes them back to cloudEdit or applyEditJson: contract.ts's CHAT_EDIT (I-2). */
@@ -70,13 +69,13 @@ function guarded<T>(work: () => T, failed: T): T {
 
 /** What each part of a reply would do to `file`. Nothing is written. */
 export function chatEditsPreview(file: RoadmapFile, rawEdits: unknown, now: string, today: string, choices: UnitChoices = {}): ChatEditsPreview {
-  const read = readProposedEdits(rawEdits);
-  const meds = guarded(() => medicationPart(file, read.edits, read.invalid, now), { ok: false as const, message: NOT_PREPARED });
-  const review = guarded(() => reviewPart(file, read.edits, read.invalid, today, now, choices), { file, lines: [], seen: [], refusal: NOT_PREPARED });
+  const { edits, refusals } = refuseUnreadableEdits(readProposedEdits(rawEdits));
+  const refused = chatRefusalLines(refusals);
+  const meds = guarded(() => medicationPart(file, edits, refused.medications, now), { ok: false as const, message: NOT_PREPARED });
+  const review = guarded(() => reviewPart(file, edits, refused.review, today, now, choices), { file, lines: [], seen: [], refusal: NOT_PREPARED });
   return {
-    // A list that is not one is the review part's refusal alone, so the person reads it once.
     medications: !meds.ok
-      ? (read.invalid.includes('list') ? null : { lines: [], undo: null, refusal: meds.message })
+      ? { lines: [], undo: null, refusal: meds.message }
       : meds.lines.length > 0 ? { lines: meds.lines, undo: meds.undo && { kind: 'chatUndo', medications: meds.undo }, refusal: null } : null,
     review: review.lines.length > 0 || review.refusal ? { lines: review.lines, refusal: review.refusal, seen: review.seen } : null,
   };
@@ -87,11 +86,11 @@ export function applyChatEdit(file: RoadmapFile, edit: ChatEdit, now: string, ch
   if (edit.kind === 'chatUndo') return undoMedications(file, edit.medications, now);
   const read = readProposedEdits(edit.edits);
   if (edit.part === 'medications') {
-    const meds = guarded(() => medicationPart(file, read.edits, read.invalid, now), { ok: false as const, message: NOT_PREPARED });
+    const meds = guarded(() => medicationPart(file, read.edits, partRefusal(read.invalid, 'medications'), now), { ok: false as const, message: NOT_PREPARED });
     return meds.ok ? { ok: true, file: meds.file } : { ok: false, reason: 'invalid-value', message: meds.message };
   }
   if (edit.part !== 'review') return { ok: false, reason: 'invalid-value', message: UNREADABLE };
-  const review = guarded(() => reviewPart(file, read.edits, read.invalid, edit.today, now, choices), { file, lines: [], seen: [], refusal: NOT_PREPARED });
+  const review = guarded(() => reviewPart(file, read.edits, partRefusal(read.invalid, 'review'), edit.today, now, choices), { file, lines: [], seen: [], refusal: NOT_PREPARED });
   // The banner named values another device has since changed: its "replaces" would be wrong.
   if (edit.seen !== undefined && JSON.stringify(edit.seen) !== JSON.stringify(review.seen)) {
     return { ok: false, reason: 'record-changed', message: STALE };
@@ -111,9 +110,8 @@ export function applyChatEdit(file: RoadmapFile, edit: ChatEdit, now: string, ch
  * build cannot read, `undo` is null (US-67 N3): Undo could not put it back,
  * and one Undo covers the whole reply. The changes still save.
  */
-function medicationPart(file: RoadmapFile, edits: ProposedEdit[], invalid: string[], now: string):
+function medicationPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | null, now: string):
   { ok: true; file: RoadmapFile; lines: ChatLine[]; undo: ChatMedicationRow[] | null } | { ok: false; message: string } {
-  const refusal = partRefusal(invalid, 'medications');
   if (refusal) return { ok: false, message: refusal };
   const meds = edits.filter((e): e is ProposedMedicationEdit => e.kind === 'medication');
   const stated = new Set(meds.map((e) => e.medicationKey));
@@ -177,16 +175,15 @@ const BP_FIELDS = new Set(['systolicBp', 'diastolicBp']);
  * Writes and `seen` read the raw record; the words read what this build can
  * read (US-65), so a row it cannot read is named, never shown or compared.
  */
-function reviewPart(file: RoadmapFile, edits: ProposedEdit[], invalid: string[], today: string, now: string, choices: UnitChoices):
+function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | null, today: string, now: string, choices: UnitChoices):
   { file: RoadmapFile; lines: ChatReviewLine[]; refusal: string | null; seen: Seen } {
   const lines: ChatReviewLine[] = [];
   const seen: Seen = [];
   const refuse = (message: string) => ({ file, lines, seen, refusal: `${message} ${NOTHING_SAVED}` });
-  const refusal = partRefusal(invalid, 'review');
   if (refusal) return { file, lines, seen, refusal };
   const fields = edits.filter((e): e is ProposedFieldEdit => e.kind === 'field');
-  const profiles = edits.filter((e): e is ProposedProfileEdit => e.kind === 'profile');
-  if (fields.length === 0 && profiles.length === 0) return { file, lines, seen, refusal: null };
+  const stated = statedProfile(edits);
+  if (fields.length === 0 && !stated) return { file, lines, seen, refusal: null };
   if (!isRealDay(today) || today > latestDayOnEarth(now)) return refuse('This iPhone\'s date could not be read.');
 
   // One value per metric and day, the later stated winning; the first one's place in the reply kept.
@@ -277,24 +274,18 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], invalid: string[],
     seen.push([key, held?.id ?? null]);
   }
 
-  if (profiles.length > 0) {
-    const stated = profiles.reduce((a, e) => ({ kind: 'profile', sex: e.sex ?? a.sex, heightCm: e.heightCm ?? a.heightCm }));
+  if (stated) {
     const system = unitsOf(view);
     const pending = unsavedProfile(stated, view.profile, system);
     if (pending) {
       const outcome = updateProfile(next, { ...(pending.sex ? { sex: pending.sex } : null), ...(pending.heightCm !== null ? { heightCm: pending.heightCm } : null) }, now);
       if (outcome.status !== 'ok') return refuse('Your height is outside what the record accepts.');
       next = outcome.file ?? next;
-      const { sex, heightCm } = view.profile;
-      const raw = file.profile as { sex?: unknown; heightCm?: unknown };
-      const held = (value: unknown, words: string | null) => words ?? (value != null ? UNREADABLE_HELD : null);
-      if (pending.sex) {
-        lines.push({ text: `Sex: ${sexLabel(pending.sex)}`, replaces: held(raw.sex, sex ? sexLabel(sex) : null) });
-        seen.push(['profile:sex', raw.sex ?? null]);
-      }
-      if (pending.heightCm !== null) {
-        lines.push({ text: `Height ${formatHeightDisplay(pending.heightCm, system)}`, replaces: held(raw.heightCm, typeof heightCm === 'number' ? formatHeightDisplay(heightCm, system) : null) });
-        seen.push(['profile:heightCm', raw.heightCm ?? null]);
+      for (const { field, value, replaces } of chatProfileRows(pending, view.profile, system)) {
+        const raw = file.profile[field] ?? null;
+        const text = field === 'sex' ? `Sex: ${value}` : `Height ${value}`;
+        lines.push({ text, replaces: replaces ?? (raw !== null ? UNREADABLE_HELD : null) });
+        seen.push([`profile:${field}`, raw]);
       }
     }
   }
