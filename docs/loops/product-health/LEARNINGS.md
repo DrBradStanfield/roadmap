@@ -48,15 +48,10 @@ duplicates.
   ratio, never a per-recipient CTR (21 clicks could be one person), and the
   numerator is uncohorted (a W34 click may be on a W33 send). Trend only
   while computed identically week-to-week.
-- **2026-08-22 [tooling]** Clarity session counts can be ~99% synthetic:
-  W34's drstanfield pull showed 357k sessions/3d (~79× normal) that were one
-  fingerprint — Chrome+macOS+PC+no-referrer, ~22s engagement, US/BR/VN/MX —
-  a scraper wave, with Clarity's own bot filter catching only ~3%. Before
-  trusting a Clarity session count, check Browser/OS/referrer concentration;
-  a flooded pull is a named gap, not a data point. Confirmed 08-29 (200k/3d,
-  same fingerprint). **Receded by 2026-09-05:** 4,133 sessions/3d, organic
-  mobile/Google-led shape, `/pages/roadmap` extractable again — floods can
-  end on their own; re-check shape every pull rather than carrying the gap.
+- **2026-08-22 [tooling]** Clarity session counts can be ~99% synthetic (W34: 357k sessions/3d, one
+  Chrome+macOS+no-referrer fingerprint, ~22s engagement; Clarity's bot filter caught ~3%). Check
+  Browser/OS/referrer concentration before trusting a count; a flooded pull is a named gap. Floods
+  end on their own (gone by 09-05): re-check shape every pull rather than carrying the gap.
 - **2026-08-16 [usage]** The typed reminder lane outdraws cloud (~10:1 all-time, W40). A partial
   first week fakes a "doubling": compare per-day rates across a series' first two weeks.
 - **2026-08-29 [tooling]** git approxidate reads `--since=8d` as "the 8th of the month", not
@@ -196,3 +191,7 @@ duplicates.
 - **2026-12-06 [instrumentation]** `onboarding_step` fires when a step is ANSWERED (`useOnboarding.ts`),
   so `step=measurements` counts finished height/weight, not starts. Split tool openers into new
   (first event that day) and returning before reading a share: almost all openers are new.
+- **2026-12-13 [instrumentation]** Scripted visitors show in step timing: 12-06's two scripted waves (149 visitors)
+  answered all three onboarding steps within 1 s (92%; real visitors 2%, median 10 s) and never came back.
+  Check that gap before reading any funnel spike. And desktop's "opened only" share fell 70% → 30% on
+  11-25 because `chat_panel_shown` went live (in view at load), not because engagement rose.

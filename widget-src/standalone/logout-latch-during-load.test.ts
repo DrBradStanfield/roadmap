@@ -128,7 +128,7 @@ describe('US-09 AC2h: a tab still loading when another tab logs off', () => {
     expect(localStorage.getItem(UNRELATED_KEY)).toBe('keep');
 
     // The latch is AC2e's shared flag, so the chat-and-plan mirror stays gone too.
-    other.lib.saveToLocalStorage({ heightCm: 180 });
+    other.lib.saveToLocalStorage(store.eraseIdentity, { inputs: { heightCm: 180 }, previousMeasurements: [], medications: [], screenings: [], labEgfr: null, psa: null });
     expect(localStorage.getItem(other.lib.MIRROR_KEY)).toBeNull();
   });
 

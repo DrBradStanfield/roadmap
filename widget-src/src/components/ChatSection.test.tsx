@@ -1,18 +1,16 @@
 // @vitest-environment jsdom
 /**
- * US-15 AC2: opening the chat emits the `chat_opened` product event —
- * on EVERY entry path.
+ * US-15 AC2: each opening of the pop-up chat emits the `chat_opened` product
+ * event once. Both live bubbles (the tool's FloatingChat and the store-wide
+ * site chat) mount ChatSection on open and unmount it on close, so the event
+ * fires on mount. US-15 AC46a: the panel shows a conversation or History,
+ * one mode changed through `transition`.
  *
- * Bug (product-health W32, 2026-08-10): the only emit site was handleExpand
- * (collapsed→expand click), but both live surfaces mount <ChatSection
- * startExpanded> (HealthTool desktop FAB + site-chat FAB), so chat_opened
- * had never fired once despite 158 chat messages in the same week.
- *
- * First component test in widget-src — mocks the data/hook seams so only
- * ChatSection's own mount/expand behavior is under test.
+ * Mocks the data and hook seams so only ChatSection's own behaviour is under test.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
+import { useState } from 'react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, fireEvent, cleanup } from '@testing-library/react';
 
 const trackProductEvent = vi.fn();
 const loadConversationsIfNeeded = vi.fn();
@@ -20,10 +18,8 @@ const shownMessages: unknown[] = [];
 
 vi.mock('../lib/server-api', () => ({ trackProductEvent: (...a: unknown[]) => trackProductEvent(...a) }));
 vi.mock('../lib/chat-api', () => ({ getChatGate: () => null }));
-vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 vi.mock('./ChatKeyGate', () => ({ ChatKeyGate: () => null }));
 vi.mock('./ChatMessageBubble', () => ({ ChatMessageBubble: () => null }));
-vi.mock('./ChatThreadList', () => ({ ChatThreadList: () => null }));
 vi.mock('../hooks/useChatState', () => ({
   MAX_CHARS: 2000,
   useChatState: () => ({
@@ -53,9 +49,12 @@ vi.mock('../hooks/useChatState', () => ({
   }),
 }));
 
-import { ChatSection } from './ChatSection';
+import { FloatingChat } from './FloatingChat';
+import { ChatSection, transition } from './ChatSection';
 import { setAssistantName } from '../lib/assistant-config';
 import { DEFAULT_ASSISTANT_NAME } from '../lib/host-page';
+
+afterEach(cleanup);
 
 beforeEach(() => {
   setAssistantName(DEFAULT_ASSISTANT_NAME);
@@ -63,24 +62,49 @@ beforeEach(() => {
   loadConversationsIfNeeded.mockClear();
 });
 
-describe('US-15 AC2 — chat_opened fires on every chat entry path', () => {
-  it('emits chat_opened when mounted already expanded (the live FAB path)', () => {
-    render(<ChatSection isLoggedIn startExpanded />);
-    expect(trackProductEvent).toHaveBeenCalledWith('chat_opened');
-    // and the existing lazy-load behavior is preserved
-    expect(loadConversationsIfNeeded).toHaveBeenCalled();
+describe('US-15 AC46a chat panel transitions', () => {
+  it.each([
+    ['conversation', 'history', 'history'],
+    ['conversation', 'back', 'conversation'],
+    ['conversation', 'select', 'conversation'],
+    ['conversation', 'new', 'conversation'],
+    ['history', 'history', 'history'],
+    ['history', 'back', 'conversation'],
+    ['history', 'select', 'conversation'],
+    ['history', 'new', 'conversation'],
+  ] as const)('%s + %s shows %s', (kind, event, next) => {
+    expect(transition({ kind }, event)).toEqual({ kind: next });
   });
+});
 
-  it('emits chat_opened on collapsed→expand click (pre-existing path, no regression)', () => {
+function ToolChat() {
+  const [open, setOpen] = useState(false);
+  return <FloatingChat floatingChat floatingChatOpen={open} setFloatingChatOpen={setOpen} formStage={4}
+    chatSectionProps={{ isLoggedIn: true, guestInputs: () => null, prefetchedData: null,
+      onProposeEdit: { ask: () => '', take: vi.fn(), leave: vi.fn() } }} />;
+}
+
+describe('US-15 AC2 chat_opened counts each opening', () => {
+  it('mounts directly into the conversation and loads the list once', () => {
     const { container } = render(<ChatSection isLoggedIn />);
-    expect(trackProductEvent).not.toHaveBeenCalled(); // not on collapsed mount
-    fireEvent.click(container.querySelector('.chat-collapsed')!);
+    expect(container.querySelector('textarea')).not.toBeNull();
     expect(trackProductEvent).toHaveBeenCalledWith('chat_opened');
+    expect(loadConversationsIfNeeded).toHaveBeenCalledTimes(1);
   });
 
-  it('does NOT emit on a collapsed mount with no interaction', () => {
-    render(<ChatSection isLoggedIn />);
+  it('the tool button opens a fresh conversation view after closing History', () => {
+    const { getByRole } = render(<ToolChat />);
+    const press = (name: string) => fireEvent.click(getByRole('button', { name }));
     expect(trackProductEvent).not.toHaveBeenCalled();
+    press('Open chat');
+    press('History');
+    expect(getByRole('button', { name: '+ New Chat' })).toBeTruthy();
+    expect(getByRole('dialog').querySelector('textarea')).toBeNull();
+    press('Close chat');
+    press('Open chat');
+    expect(getByRole('dialog').querySelector('textarea')).not.toBeNull();
+    expect(trackProductEvent.mock.calls).toEqual([['chat_opened'], ['chat_opened']]);
+    expect(loadConversationsIfNeeded).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -88,18 +112,17 @@ describe('US-15 AC2 — chat_opened fires on every chat entry path', () => {
 // page, so its chat names products; the doctor store keeps the plan wording.
 describe('US-15 AC12 — chat copy follows the store surface', () => {
   it('doctor surface (default) keeps the plan wording', () => {
-    const { container } = render(<ChatSection isLoggedIn startExpanded />);
+    const { container } = render(<ChatSection isLoggedIn />);
     const expanded = container.textContent;
     expect(container.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Health by Dr Brad Chat');
     expect(expanded).toContain('Discuss your health');
     expect(expanded).toContain('Answers cite your plan & the guidelines above');
     expect(expanded).toContain('Ask about your personalized suggestions based on your health data, clinical research, and the preventative care algorithm.');
-    expect(render(<ChatSection isLoggedIn />).container.textContent).toContain('Ask about your health suggestions');
   });
 
   it('brand surface names products, not a plan', () => {
     setAssistantName('MicroVitamin');
-    const { container } = render(<ChatSection isLoggedIn startExpanded surface="brand" />);
+    const { container } = render(<ChatSection isLoggedIn surface="brand" />);
     const expanded = container.textContent;
     expect(container.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('MicroVitamin chat');
     expect(expanded).toContain('Ask MicroVitamin');
@@ -108,13 +131,12 @@ describe('US-15 AC12 — chat copy follows the store surface', () => {
     expect(expanded).not.toMatch(/\bplan\b|Discuss your health/);
     // Design review 2026-11-06: nothing to follow up yet.
     expect(container.querySelector('textarea')?.getAttribute('placeholder')).toBe('Ask a question');
-    expect(render(<ChatSection isLoggedIn surface="brand" />).container.textContent).toContain('Ask about our products');
   });
 
   it('the composer asks a question first, a follow-up once there is a reply', () => {
     shownMessages.push({ id: 'm1', role: 'assistant', content: 'Synthetic reply' });
     try {
-      const { container } = render(<ChatSection isLoggedIn startExpanded />);
+      const { container } = render(<ChatSection isLoggedIn />);
       expect(container.querySelector('textarea')?.getAttribute('placeholder')).toBe('Ask a follow-up…');
     } finally { shownMessages.length = 0; }
   });

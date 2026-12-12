@@ -34,7 +34,6 @@ export function FloatingChat({ floatingChat, floatingChatOpen, setFloatingChatOp
       )}
       {floatingChat && floatingChatOpen && createPortal(
         <ChatSection
-          startExpanded
           muted={formStage < 4}
           onClose={() => setFloatingChatOpen(false)}
           {...chatSectionProps}

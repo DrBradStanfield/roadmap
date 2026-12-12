@@ -147,7 +147,7 @@ export class DriveAdapter implements StorageAdapter {
   /** Step 2 of design §7 (`driveUpdateIfVersion`); its `ConflictError` sends
    *  `SyncManager.save` round again. */
   async write(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal, options?: WriteOptions): Promise<WriteResult> {
-    if (fileName === ROADMAP_FILE_NAME) return writeDriveRecord(this.accessToken, body, expectedVersion, () => this.folderId(signal), this.recordIds, signal, options?.everyCopy);
+    if (fileName === ROADMAP_FILE_NAME) return writeDriveRecord(this.accessToken, body, expectedVersion, () => this.folderId(signal), this.recordIds, signal, { everyCopy: options?.everyCopy });
     const json = JSON.stringify(body);
     const fileId = await this.findFile(fileName, signal);
 

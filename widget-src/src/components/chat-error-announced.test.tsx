@@ -3,7 +3,7 @@
  * US-15 AC17e: the chat's error line is an alert (role="alert"). It carries a refused turn, a failed send and the paste-cut
  * notice, and it was a plain line, so nothing marked the line for a screen reader when the turn ended in an
  * error after "Thinking…". The real hook and the real chat-api run. fetch is stubbed. Mocked: chat-sync,
- * chat-history-access, observe-visibility, trackProductEvent, Sentry, FeedbackForm, ChatKeyGate and ChatThreadList.
+ * chat-history-access, observe-visibility, trackProductEvent, Sentry, ChatKeyGate and ChatThreadList.
  * ChatSection and ChatEmbed each draw the line, so both are checked. Synthetic questions.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -20,7 +20,6 @@ vi.mock('../lib/chat-sync', () => ({
   postSync: vi.fn(), postInputSync: vi.fn(), subscribeSync: () => () => {}, generateInstanceId: () => 'test',
 }));
 vi.mock('../lib/observe-visibility', () => ({ observeVisibility: () => () => {} }));
-vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 vi.mock('./ChatKeyGate', () => ({ ChatKeyGate: () => null }));
 vi.mock('./ChatThreadList', () => ({ ChatThreadList: () => null }));
 
@@ -30,7 +29,7 @@ import { CHAT_LIMIT_MESSAGE } from '../lib/chat-api';
 import { MAX_CHARS } from '../hooks/useChatState';
 
 const surfaces = [
-  ['ChatSection', () => <ChatSection isLoggedIn={false} startExpanded />],
+  ['ChatSection', () => <ChatSection isLoggedIn={false} />],
   ['ChatEmbed', () => <ChatEmbed isLoggedIn={false} />],
 ] as const;
 
