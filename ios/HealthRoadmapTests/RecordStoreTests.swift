@@ -424,7 +424,7 @@ final class RecordStoreTests: XCTestCase {
         guard case .needsDetails = store.plan else { return XCTFail("an empty record: health-core's PlanError") }
 
         await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: 1975, birthMonth: 6, height: 178)))
-        XCTAssertEqual(try doors(), "applyEditJson screenJson")
+        XCTAssertEqual(try doors(), "phoneEdit screenJson")
         guard case .planned = store.plan else { return XCTFail("the edit's one call planned the new record") }
 
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))

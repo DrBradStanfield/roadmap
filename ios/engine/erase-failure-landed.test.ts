@@ -7,7 +7,7 @@ import { answerOutcome, StorageError, type StorageAdapter } from '../../packages
 import { SyncManager } from '../../packages/health-core/src/sync-manager';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import { eraseFailure } from './cloud-adapters';
-import { add, FakeDrive, FakeDropbox, NOW, phone, recordWith } from './cloud.test-helpers';
+import { add, FakeDrive, FakeDropbox, NOW, phone, recordWith, relaunch } from './cloud.test-helpers';
 
 const CTX = { deviceId: 'ios-1', now: '2026-12-02T00:00:00.000Z' };
 
@@ -134,17 +134,20 @@ describe('US-25 AC34: across the saves of one erase', () => {
     expect(await engine.cloudEraseHeld()).toBe('definite');
   });
 
-  it('B: a pass carries the erase and lands, an edit made meanwhile is refused in the next pass: unknown', async () => {
-    const { dropbox, engine } = await dropboxOpen();
+  it.each(['full', '500'])('US-25 AC16i: verified erase, later edit pending (%s): none', async (failure) => {
+    const { dropbox, engine, state } = await dropboxOpen();
     dropbox.full = true; // the erase is refused, nothing written: held
     const result = JSON.parse(await engine.cloudErase(null, NOW, () => '')) as Erased;
     expect(result).toMatchObject({ success: false, erased: true });
     dropbox.full = false;
     dropbox.beforeNextUpload = () => {
       expect((JSON.parse(engine.cloudEdit(add('2026-10-05'), result.view!.erase, 'si', NOW)) as { ok: boolean }).ok).toBe(true);
-      dropbox.full = true; // the next pass, the edit's, is refused
+      if (failure === 'full') dropbox.full = true;
+      else dropbox.uploadsWork = false;
     };
-    expect(await engine.cloudEraseHeld()).toBe('unknown');
+    expect(await engine.cloudEraseHeld()).toBe('none');
+    expect(state.pending).toBe(true);
+    expect(state.owed).toBe('');
     expect(dropbox.record.meta.eraseEpoch).toBe(1); // the erase is in the cloud
   });
 
@@ -216,5 +219,77 @@ describe('US-25 AC34: Google Drive', () => {
     expect(state.events.some(([event, payload]) => event === 'failed' && /conflict/i.test(payload))).toBe(true);
     state.signedOut = true;
     expect(await engine.cloudEraseHeld()).toBe('definite');
+  });
+});
+
+describe('US-25 AC16i: an app whose marker native ignores the erase argument', () => {
+  it('holds the unsent erase in the open session, and a relaunch reads none, as before', async () => {
+    const { dropbox, engine, state } = await dropboxOpen();
+    state.eraseIgnored = true;
+    dropbox.uploadsWork = false;
+    expect(JSON.parse(await engine.cloudErase(null, NOW, () => ''))).toMatchObject({ success: false, erased: true });
+    expect(await engine.cloudEraseHeld()).toBe('transient');
+    expect(state.owed).toBe('');
+    expect(state.pending).toBe(true);
+    const next = await relaunch(dropbox, state);
+    expect(await next.engine.cloudEraseHeld()).toBe('none');
+  });
+});
+
+// Owner ruling 2026-12-13: a marker cleared with no save behind it takes the erase with it, since the
+// phone holds no copy that could carry it. The cloud keeps its unerased record (US-25 AC16i).
+describe('US-25 AC16i: a clear with no save drops the owed erase', () => {
+  it.each([
+    ['the marker is stale: no phone copy', null],
+    ['the phone copy cannot be read', 'not a record'],
+  ])('%s', async (_, phoneText) => {
+    const { dropbox, engine, state } = await dropboxOpen();
+    dropbox.uploadsWork = false;
+    expect(JSON.parse(await engine.cloudErase(null, NOW, () => ''))).toMatchObject({ success: false, erased: true });
+    expect(state).toMatchObject({ pending: true, owed: expect.stringContaining('"owed"') });
+    const next = await relaunch(dropbox, state, phoneText);
+    expect(await next.engine.cloudEraseHeld()).toBe('transient');
+    dropbox.uploadsWork = true;
+    await next.engine.cloudOpen('dropbox', 'ios-1', false, false);
+    expect(next.state.pending).toBe(false);
+    expect(next.state.owed).toBe('');
+    expect(await next.engine.cloudEraseHeld()).toBe('none');
+    expect(dropbox.record.meta.eraseEpoch ?? 0).toBe(0);
+  });
+});
+
+// With no session open (a relaunch whose open failed), the ask at a Disconnect tap tries to send the
+// owed erase before it answers (US-25 AC16i).
+describe('US-25 AC16i: no session open, an owed erase is tried at the ask', () => {
+  async function relaunchedOffline() {
+    const { dropbox, engine, state } = await dropboxOpen();
+    dropbox.uploadsWork = false;
+    expect(JSON.parse(await engine.cloudErase(null, NOW, () => ''))).toMatchObject({ success: false, erased: true });
+    const next = await relaunch(dropbox, state);
+    dropbox.online = false;
+    expect(JSON.parse(await next.engine.cloudOpen('dropbox', 'ios-1', false, false))).toMatchObject({ reason: 'unreachable' });
+    dropbox.online = true;
+    return { dropbox, next };
+  }
+
+  it('a cloud that answers takes it: none', async () => {
+    const { dropbox, next } = await relaunchedOffline();
+    dropbox.uploadsWork = true;
+    expect(await next.engine.cloudEraseHeld()).toBe('none');
+    expect(dropbox.record.meta.eraseEpoch).toBe(1);
+    expect(next.state.owed).toBe('');
+  });
+
+  it('a send that fails again holds: transient, after an upload was tried', async () => {
+    const { dropbox, next } = await relaunchedOffline();
+    let tried = 0;
+    const answer = dropbox.answer.bind(dropbox);
+    dropbox.answer = (url, headers, body) => {
+      if (url.endsWith('/files/upload')) tried += 1;
+      return answer(url, headers, body);
+    };
+    expect(await next.engine.cloudEraseHeld()).toBe('transient');
+    expect(tried).toBeGreaterThan(0);
+    expect(dropbox.record.meta.eraseEpoch ?? 0).toBe(0);
   });
 });

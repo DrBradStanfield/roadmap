@@ -27,7 +27,8 @@ if [ "${HR_SIM_INNER:-}" != "$$" ]; then
   node scripts/build-engine.mjs
   exec scripts/sim-run.sh -- scripts/ui-test.sh "$@"
 fi
-DERIVED="${HR_DERIVED_DATA:-${TMPDIR:-/tmp}/HealthRoadmap-$(pwd | shasum | cut -c1-8)}"
+# One DerivedData per sim-run slot: two runs in one checkout must not share it.
+DERIVED="${HR_DERIVED_DATA:-${TMPDIR:-/tmp}/HealthRoadmap-$(pwd | shasum | cut -c1-8)}-${SIM_SLOT:-1}"
 ID=$SIM_UDID
 xcodebuild build-for-testing -project HealthRoadmap.xcodeproj -scheme HealthRoadmap \
   -destination "id=$ID" -derivedDataPath "$DERIVED" -quiet

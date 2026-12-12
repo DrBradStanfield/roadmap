@@ -142,9 +142,10 @@ unacted for a quarter, say so in the retro and propose the fleet review.
   `packages/health-core/src/models.ts` (this run's one Tier 3 PR). **It ships
   automatically** through the Tier 3 pipeline (Brad, 2026-10-14: "B: fully
   automatic") when every harness ran and the candidate scored at least the
-  pinned model on each. Anything less (a lower score, a failure, a harness that
+  pinned model on each: open it with the `auto-ship` label (US-46 AC21; a PR
+  without it never ships on its own). Anything less (a lower score, a failure, a harness that
   could not run, the test workspace's spend limit included) opens the PR
-  labelled `hold` for Brad. The PR body gives both models' numbers and says the
+  labelled `hold` and not `auto-ship`, for Brad. The PR body gives both models' numbers and says the
   harness cannot catch a fabricated citation, so the veto issue tells Brad what
   he accepts by waiting. The next run compares live chat (misses, fallbacks)
   with the prior week; a regression is a revert PR through the same pipeline.
@@ -177,9 +178,10 @@ Named area: `widget-src/**` and `packages/health-core/src/**` — MINUS the
 constitution's standing exclusions (clinical: `packages/health-core/src/evidence*.ts` + the three-file sync
 set; merge.ts, merge-rows.ts, merge-fields.ts; sync-manager.ts; security surfaces), which sit above every tier. Process is the
 constitution's Tier 3 verbatim: `claude/` branch, failing test citing the
-US-id, /simplify, PR with evidence; the pipeline (claude-review.yml →
+US-id, /simplify, PR with evidence, opened with the `auto-ship` label (US-46
+AC21: auto-ship is opt-in); the pipeline (claude-review.yml →
 auto-ship.yml 30-min veto window → deploy.yml) does the rest — fully
-zero-click (Brad, 2026-08-10). Never self-merge or label `ship`; never touch
+zero-click (Brad, 2026-08-10). Never self-merge or remove `hold`; never touch
 `.github/workflows/**`; at most ONE Tier 3 PR per run — a weekly report that
 also ships a fix is a good run, a run that ships three fixes and no report is
 a failed one.
