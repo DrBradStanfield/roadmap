@@ -10,7 +10,7 @@ import type { useAutoAdvance } from '../lib/useAutoAdvance';
 import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
 import { type UnitSystem } from '@roadmap/health-core/units';
 import { getDisplayRange, cmToFeetInches, feetInchesToCm } from '@roadmap/health-core/units-display';
-import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { typedFeetInches } from '@roadmap/health-core/typed-profile';
 
 /** What the feet and inches boxes show (US-02 AC11, H433): a height from the form, or the digits typed in
@@ -71,8 +71,9 @@ const heightMayFit = (feet: string, inches: string, inFeet: boolean) => {
 export interface HeightIds { cm: string; feet: string; inches: string }
 const APP_IDS: HeightIds = { cm: 'heightCm', feet: 'heightFeet', inches: 'heightInches' };
 
-/** Feet and inches take digits only, as typed (US-02 AC4). */
-const digits = (text: string) => text.replace(/[^0-9]/g, '');
+/** Feet and inches take digits only, as typed (US-02 AC4); Arabic-Indic digits read as their ASCII twins, as on
+ *  the iPhone (US-02 AC23). */
+const digits = (text: string) => asciiDigits(text).replace(/[^0-9]/g, '');
 
 export interface HeightBoxesProps {
   unitSystem: UnitSystem;
@@ -118,7 +119,7 @@ export function HeightBoxes(props: HeightBoxesProps) {
   const whole = (part: 'feet' | 'inches') => onRefused && ((e: React.ClipboardEvent<HTMLInputElement> | React.DragEvent<HTMLInputElement>) => {
     const input = e.currentTarget, given = ('clipboardData' in e ? e.clipboardData : e.dataTransfer).getData('text');
     const next = input.value.slice(0, input.selectionStart ?? input.value.length) + given + input.value.slice(input.selectionEnd ?? input.value.length);
-    if ((part === 'feet' ? /^\d$/ : /^\d{1,2}$/).test(next)) return;
+    if ((part === 'feet' ? /^\d$/ : /^\d{1,2}$/).test(asciiDigits(next))) return;
     e.preventDefault();
     onRefused(part, next);
   });

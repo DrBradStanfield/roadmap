@@ -50,6 +50,12 @@ struct ScreeningRecord: Identifiable, Equatable {
     /// The results a test can have, once the engine asks for one (after a date is recorded).
     var results: [FormOption]? { resultField.map { Self.pickable($0) } }
 
+    /// The results the sheet's result step offers: the engine's list for this screening, else the form's question's
+    /// once it asks (US-77 AC26).
+    func resultOptions(_ engine: [String: [FormOption]]?) -> [FormOption]? {
+        engine?[id] ?? results
+    }
+
     /// The result step's heading: the form's question once it asks, else the engine's words for it.
     func resultQuestion(_ engine: [String: String]?) -> String {
         resultField.map { Self.question($0) } ?? engine?[id] ?? ""

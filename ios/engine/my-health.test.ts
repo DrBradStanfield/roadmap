@@ -48,14 +48,14 @@ describe('no worked-out eGFR series on the record profile (US-77)', () => {
 });
 
 describe('the waist-to-height row\'s history (US-73 AC7)', () => {
-  it('is each day\'s waist over the current height, to two places, newest first, as a plain number with its target "Normal <0.5" (US-77 AC7)', () => {
+  it('is each day\'s waist over the current height, to two places, newest first, as a plain number with no cut-off (US-77 AC7)', () => {
     const file = record({ measurements: [
       measurement('w1', 'waist', 88, '2026-01-01'), measurement('w2', 'waist', 92.7, '2026-06-01'),
       measurement('w3', 'waist', 120, '2026-07-01', { status: 'entered-in-error' }), measurement('w4', 'waist', 95, '2026-08-01', { comparator: '>' } as Partial<FileMeasurement>),
     ] });
     const whtr = history(file, 'whtr');
     expect(whtr).toMatchObject({ metric: 'whtr', label: 'Waist-to-height', unit: '', excluded: false, markers: [] });
-    expect(whtr.target).toBe('Normal <0.5');
+    expect(whtr.target).toBeUndefined();
     expect(whtr.rows.map((r: { id: string; value: string; day: string; number: number; current: boolean }) => [r.id, r.value, r.day, r.number, r.current])).toEqual([
       ['whtr:w2', '0.52', '2026-06-01', 0.52, true],
       ['whtr:w1', '0.49', '2026-01-01', 0.49, false],
@@ -148,7 +148,7 @@ describe('screenJson plan.topics (US-73 AC3)', () => {
     out.noSex = { ...clone(), profile: { ...clone().profile, sex: undefined } };
     out.empty = record();
     out.older = { ...clone(), profile: { ...clone().profile, birthYear: 1950 } };
-    // An abnormal colonoscopy with no follow-up: an urgent suggestion on its screening row.
+    // An abnormal colonoscopy with no follow-up: on the web an urgent suggestion; on the record none (US-77 AC16).
     out.followup = { ...clone(), profile: { ...clone().profile, birthYear: 1970 }, screenings: { ...clone().screenings, colorectalMethod: 'colonoscopy_10yr', colorectalLastDate: '2026-09', colorectalResult: 'abnormal', colorectalFollowupStatus: 'not_organized' } as RoadmapFile['screenings'] };
     return out;
   })();
@@ -182,10 +182,10 @@ describe('screenJson plan.topics (US-73 AC3)', () => {
     }
   });
 
-  // US-77: the record plan holds no medicine card, so no medicine row holds a card, whatever the values. Its urgent
-  // cards are the kept result cards (Brad 2026-12-10): the crisis blood pressure card, and the abnormal
-  // colonoscopy's follow-up card, which sits on its screening row as on main's iPhone.
-  it('the records above reach no medicine row; their urgent suggestions are the kept crisis and follow-up cards, one in a row', () => {
+  // US-77: the record plan holds no medicine card, so no medicine row holds a card, whatever the values. It holds no
+  // urgent card either (US-77 AC15, AC16): the crisis, follow-up, raised-PSA and bleeding cards stay on the web, so
+  // a crisis reading, a raised PSA and an abnormal colonoscopy with no follow-up raise nothing here.
+  it('the records above reach no medicine row and no urgent suggestion', () => {
     const seen = { medicine: 0, urgent: new Set<string>(), urgentInRow: 0 };
     for (const name of Object.keys(records)) {
       for (const isUS of [false, true]) {
@@ -199,8 +199,8 @@ describe('screenJson plan.topics (US-73 AC3)', () => {
       }
     }
     expect(seen.medicine).toBe(0);
-    expect([...seen.urgent].sort()).toEqual(['bp-crisis', 'screening-colorectal-followup']);
-    expect(seen.urgentInRow).toBeGreaterThan(0);
+    expect([...seen.urgent]).toEqual([]);
+    expect(seen.urgentInRow).toBe(0);
   });
 
   it('a record that cannot be planned has no topics', () => {

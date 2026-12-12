@@ -13,6 +13,7 @@
  * that match the iPhone's headline (sync-control.tsx, SyncStatusText.headline), `{provider}` for the
  * provider's name; `recordChangedSinceAsked` is RECORD_CHANGED_SINCE_ASKED (ChatEdits.moved);
  * `chatDeleted` is the chat step's line beside a record not erased (EraseText.failed, notWritten).
+ * US-03 AC14: `pressureOrder` is PRESSURE_ORDER (BloodPressureSheet.pressureOrder, the line under its boxes).
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift
  * copies against the changed values; (3) set `tableSHA256` in SharedConstantsTableTests.swift
@@ -31,7 +32,7 @@ import { planTopics } from './plan-topics';
 import { UPLOAD_LABS_PLACEMENTS } from './upload-events';
 import { LPA_UNITS, UNIT_DEFS } from './units';
 import { cmToFeetInches } from './units-display';
-import { BIRTH_YEAR_MIN, birthInFuture } from './validation';
+import { BIRTH_YEAR_MIN, PRESSURE_ORDER, birthInFuture } from './validation';
 
 /** Moments either side of a month's and a year's start at UTC+14, where `birthInFuture` judges them. */
 const MOMENTS = [
@@ -85,6 +86,7 @@ function generate() {
     syncWords: { saving: webSaveWord('SAVING_TO'), synced: webSaveWord('SYNCED_TO'), notSynced: webSaveWord('NOT_SYNCED') },
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
+    pressureOrder: PRESSURE_ORDER,
   };
 }
 
@@ -171,6 +173,10 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       expect(match('Chat/ChatEdits.swift', /^\s*static let moved = "(.*)"$/m)[1]).toBe(table.recordChangedSinceAsked);
       expect(match('MyData/EraseText.swift', /if chatErased \{ text \+= " (.*)" \}/)[1]).toBe(table.chatDeleted);
       expect(match('MyData/EraseText.swift', /\(chatErased \? " (.*)" : ""\)/)[1]).toBe(table.chatDeleted);
+    });
+
+    it('US-03 AC14: BloodPressureSheet.pressureOrder is PRESSURE_ORDER', () => {
+      expect(match('MyData/BloodPressureSheet.swift', /^\s*static let pressureOrder = "(.*)"$/m)[1]).toBe(table.pressureOrder);
     });
   });
 });

@@ -552,6 +552,18 @@ describe('US-74 fourth review round', () => {
     expect(persisted().profile.heightCm).toBeCloseTo(177.8, 1);
   });
 
+  it('US-02 AC23: a paste of Arabic-Indic digits that fit goes in and reads as 5 ft 10 in; a non-digit is still refused', async () => {
+    render(<WaistToHeightWidget />);
+    toUS();
+    expect(paste(/^Feet/, '\u0665')).toBe(true);
+    expect(paste(/^Inches/, '\u0661x')).toBe(false);
+    type(/^Inches/, '');
+    expect(paste(/^Inches/, '\u06F1\u06F0')).toBe(true);
+    expect([box(/^Feet/).value, box(/^Inches/).value]).toEqual(['5', '10']);
+    await saved();
+    expect(persisted().profile.heightCm).toBeCloseTo(177.8, 1);
+  });
+
   it('Codex 1871b R7: two waist blocks on one page are one page view: one viewed event, one saved event', async () => {
     const { container } = render(<><WaistToHeightWidget /><WaistToHeightWidget /></>);
     expect(calls('waist_widget_viewed')).toHaveLength(1);

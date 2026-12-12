@@ -30,3 +30,5 @@ export const MULTIVITAMIN_VIEW_US = 'This suggestion is not from a guideline.';
 // ---------------------------------------------------------------- Skin (K1)
 
 export const RETINOID_TEXT = 'Consider discussing a topical retinoid, such as Adapalene or Tretinoin, with your doctor or pharmacist. Retinoids are well studied for skin texture and collagen, and are used at night with daily sunscreen. They must not be used during pregnancy. Tretinoin needs a prescription.';
+/** The record plan's (US-77 AC8): RETINOID_TEXT without the prescription medicine and its sentence. */
+export const RECORD_RETINOID_TEXT = 'Consider discussing a topical retinoid, such as Adapalene, with your doctor or pharmacist. Retinoids are well studied for skin texture and collagen, and are used at night with daily sunscreen. They must not be used during pregnancy.';

@@ -2,7 +2,7 @@
 // as data, shared by the web form and the iPhone app.
 import { describe, expect, it } from 'vitest';
 import {
-  customSupplementAdd, customSupplementKey, customSupplementMatch, screeningForm, screeningMonths, screeningWrites,
+  customSupplementAdd, customSupplementKey, customSupplementMatch, screeningForm, screeningMonths, screeningWrites, supplementTaken,
   type FormField, type FormSection,
 } from './input-form';
 import { medicationForm, medicationWrites, type MedicationBasis } from './medication-form';
@@ -22,8 +22,9 @@ describe('customSupplementAdd', () => {
   it('picks the most recently changed of several stopped same-name rows (US-06 AC1a)', () => {
     const older = { supplementKey: 'custom_taurine', supplementName: 'Taurine', status: 'stopped', updatedAt: '2026-01-01T00:00:00.000Z' };
     const newer = { supplementKey: 'custom_taurine_2', supplementName: 'taurine', status: 'stopped', updatedAt: '2026-05-01T00:00:00.000Z' };
-    expect(customSupplementMatch('Taurine', [older, newer])).toBe(newer);
-    expect(customSupplementMatch('Taurine', [newer, older])).toBe(newer);
+    // Typed as neither row is stored (AC31 picks a row stored exactly as typed first).
+    expect(customSupplementMatch('TAURINE', [older, newer])).toBe(newer);
+    expect(customSupplementMatch('TAURINE', [newer, older])).toBe(newer);
     const active = { ...older, status: 'active' };
     expect(customSupplementMatch('Taurine', [active, newer])).toBe(active);
   });
@@ -79,6 +80,42 @@ describe('customSupplementAdd', () => {
     expect(customSupplementAddKey(name.toUpperCase(), [{ supplementKey: 'custom_legacy', supplementName: stored }])).toBe('custom_legacy');
     expect(customSupplementAddKey(name, [{ supplementKey: 'custom_taurine', supplementName: name }])).toBe('custom_taurine_2');
     expect(customSupplementAddKey('  Lion\'s Mane  ', [])).toBe('custom_lion_s_mane');
+  });
+
+  it.each([['Straße Tonic', 'STRASSE TONIC'], ['Crème', 'crème'], ['Crème', 'CRÈME'], ['Taurine', 'tAURINE']])(
+    'a stopped %s typed as %s names that row, so the add reuses its key and spelling (US-06 AC31)', (stored, typed) => {
+      const rows = [{ supplementKey: 'custom_legacy', supplementName: stored, status: 'stopped' }];
+      expect(customSupplementAdd(typed, rows)).toEqual({ supplementKey: 'custom_legacy', supplementName: stored });
+    });
+
+  it('an active row named by the same key is the match over a stopped one, and accents still count (US-06 AC31)', () => {
+    const rows = [
+      { supplementKey: 'custom_old', supplementName: 'Straße Tonic', status: 'stopped' },
+      { supplementKey: 'custom_strasse_tonic', supplementName: 'Strasse Tonic', status: 'active' },
+    ];
+    expect(customSupplementMatch('STRASSE TONIC', rows)?.supplementKey).toBe('custom_strasse_tonic');
+    expect(supplementTaken('straße tonic', rows)).toBe(true);
+    expect(customSupplementMatch('Creme', [{ supplementKey: 'custom_cr_me', supplementName: 'Crème', status: 'stopped' }])).toBeUndefined();
+  });
+
+  it('among stopped rows with one key, the one stored exactly as typed wins, then the latest changed (US-06 AC31)', () => {
+    const rows = [
+      { supplementKey: 'custom_stra_e_tonic', supplementName: 'Straße Tonic', status: 'stopped', updatedAt: '2026-01-01T00:00:00.000Z' },
+      { supplementKey: 'custom_strasse_tonic', supplementName: 'STRASSE TONIC', status: 'stopped', updatedAt: '2026-02-01T00:00:00.000Z' },
+    ];
+    expect(customSupplementMatch(' Straße Tonic ', rows)?.supplementKey).toBe('custom_stra_e_tonic');
+    expect(customSupplementMatch('STRASSE TONIC', rows)?.supplementKey).toBe('custom_strasse_tonic');
+    expect(customSupplementMatch('strasse tonic', rows)?.supplementKey).toBe('custom_strasse_tonic');
+    expect(customSupplementMatch('strasse tonic', [...rows].reverse().map((r, i) => ({ ...r, updatedAt: `2026-0${i + 1}-01T00:00:00.000Z` })))?.supplementKey).toBe('custom_stra_e_tonic');
+  });
+
+  it('stores a new name cut at 100 code points, an emoji kept whole or left out, as the iPhone sends it (US-06 AC31)', () => {
+    expect(customSupplementAdd(`${'a'.repeat(98)}\u{1F44D}\u{1F44D}`, []).supplementName).toBe(`${'a'.repeat(98)}\u{1F44D}\u{1F44D}`);
+    expect(customSupplementAdd(`${'a'.repeat(99)}\u{1F44D}\u{1F44D}`, []).supplementName).toBe(`${'a'.repeat(99)}\u{1F44D}`);
+    expect(customSupplementAdd(`${'a'.repeat(99)} b`, []).supplementName, 'trimmed after the cut').toBe('a'.repeat(99));
+    expect(customSupplementAdd(`${'a'.repeat(99)}e\u0301`, []).supplementName, 'never between a letter and its accent').toBe('a'.repeat(99));
+    const kept = `${'b'.repeat(99)}\u{1F44D}`;
+    expect(customSupplementMatch(`${kept}\u{1F44D}`, [{ supplementKey: 'custom_b', supplementName: kept }])?.supplementKey).toBe('custom_b');
   });
 
   it.each([90, 91, 92])('reserves suffix space at the 99/100/101-character candidate boundary (%i letters)', length => {

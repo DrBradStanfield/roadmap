@@ -13,8 +13,15 @@ import { fmtMetric, type SuggestionContext } from './suggestions-context';
 // Metric-specific aliases for readability
 const fmtWeight = (v: number, us: UnitSystem) => fmtMetric('weight', v, us);
 
+type MeasureContext = Pick<SuggestionContext, 'inputs'> & { results: Pick<SuggestionContext['results'], 'waistToHeightRatio'> };
+
 /** The missing-measurement prompts, waist then blood pressure, that open the plan. */
-export function measurementPrompts({ inputs, results }: Pick<SuggestionContext, 'inputs'> & { results: Pick<SuggestionContext['results'], 'waistToHeightRatio'> }, record = false): Suggestion[] {
+export const measurementPrompts = (ctx: MeasureContext): Suggestion[] =>
+  prompts(ctx, `${MEASURE_BP_TEXT} Dr Brad aims for below 120/80 (130/80 if you're frail).`);
+/** The record plan's prompts (US-77): the blood pressure prompt leaves out the goal sentence (Brad 2026-12-10). */
+export const recordMeasurementPrompts = (ctx: MeasureContext): Suggestion[] => prompts(ctx, MEASURE_BP_TEXT);
+
+function prompts({ inputs, results }: MeasureContext, measureBpText: string): Suggestion[] {
   const suggestions: Suggestion[] = [];
 
   // === Missing measurements first (US-07 AC11, Brad 2026-11-02): waist, then blood pressure ===
@@ -35,8 +42,7 @@ export function measurementPrompts({ inputs, results }: Pick<SuggestionContext, 
       priority: 'attention',
       ...(inputs.pressureOrder
         ? { title: 'Check your blood pressure reading', description: 'Your last reading looks swapped: the top number (systolic) should be higher than the bottom (diastolic). Check it and add it again.' }
-        // The record plan (US-77) leaves out the goal sentence (Brad 2026-12-10).
-        : { title: 'Measure your blood pressure', description: `${MEASURE_BP_TEXT}${record ? '' : ' Dr Brad aims for below 120/80 (130/80 if you\'re frail).'}` }),
+        : { title: 'Measure your blood pressure', description: measureBpText }),
     });
   }
   return suggestions;
