@@ -180,11 +180,78 @@ function logTickError(err: unknown): void {
   Sentry.captureException(err, { tags: { feature: 'youtube-bot' } });
 }
 
+type Tally = { posted: number; unknown: number; skipped: number };
+type FollowUp = { reply: YouTubeReply; replies: YouTubeReply[]; original: { author: string; text: string } };
+
+// The follow-up scan checks eligibility and the video cap before claiming.
+// A top-level comment keeps its claim even when it fails those checks.
+async function runCandidate(
+  token: string,
+  thread: YouTubeThread,
+  tally: Tally,
+  videoPostCounts: Map<string, number>,
+  posting: Posting,
+  followUp?: FollowUp,
+): Promise<Posting> {
+  const id = followUp?.reply.id ?? thread.topLevelCommentId;
+  let rowId: number | null;
+  try {
+    rowId = await claimComment(id);
+  } catch (err) {
+    logTickError(err);
+    return posting;
+  }
+  if (rowId === null) return posting;
+
+  if (!followUp && !filterThread(thread).pass) {
+    tally.skipped++;
+    return posting;
+  }
+  const video = loadVideoBody(thread.videoId);
+  if (!video || (!followUp && (videoPostCounts.get(thread.videoId) ?? 0) >= PER_VIDEO_REPLY_CAP)) {
+    if (followUp) await finishClaim(id, rowId, 'NO_VIDEO');
+    tally.skipped++;
+    return posting;
+  }
+
+  const history = followUp && buildThreadHistory(followUp.original, followUp.replies, CHANNEL_ID!, id);
+  let outcome: PipelineOutcome | undefined;
+  try {
+    const context = followUp
+      ? [history, buildRouterThreadHistory(followUp.original.text, followUp.replies, followUp.reply)]
+      : [];
+    outcome = await runPipeline(thread, video.entry, video.body, ...context);
+  } catch (err) {
+    logTickError(err);
+  }
+
+  if (!outcome?.posted) {
+    // Save the reason before releasing: cleanupSkippedRows() deletes unposted log rows.
+    // A thrown pipeline or a main-model fallback is transient, so its claim is released
+    // for the next tick. Any other skip keeps its claim, so the model does not run again;
+    // a follow-up's is finished, letting the next addressed reply through (US-15 AC68).
+    if (outcome) await persistYouTubeTurn({ thread, outcome, postedYoutubeId: null, followUpCommentId: followUp?.reply.id });
+    if (!outcome || shouldUnclaim(outcome)) await unclaimComment(id, rowId);
+    else if (followUp) await finishClaim(id, rowId, outcome.classification ?? 'ERROR');
+    tally.skipped++;
+    return posting;
+  }
+
+  let text = outcome.replyText!;
+  if (followUp) {
+    const handle = thread.authorChannelId ? await resolveHandle(token, thread.authorChannelId) : null;
+    text = addressReply(text, handle);
+  }
+  const sent = await postClaimed(token, thread, { id, rowId }, text, outcome);
+  countSent(sent, tally, videoPostCounts, thread.videoId);
+  return nextPosting(posting, sent);
+}
+
 // ---------------------------------------------------------------------------
 // Follow-up scan — runs after the top-level loop, inside the same daily cap
 // ---------------------------------------------------------------------------
 
-type FollowUpTally = { posted: number; unknown: number; skipped: number; gates: Record<string, number>; posting: Posting };
+type FollowUpTally = Tally & { gates: Record<string, number>; posting: Posting };
 
 async function processFollowUps(
   token: string,
@@ -239,63 +306,14 @@ async function processFollowUps(
 
     if ((videoPostCounts.get(meta.videoId) ?? 0) >= PER_VIDEO_REPLY_CAP) { gate('video-cap'); continue; }
 
-    let claimRowId: number | null;
-    try {
-      claimRowId = await claimComment(reply.id);
-    } catch (err) {
-      logTickError(err);
-      continue;
-    }
-    if (claimRowId === null) continue;
-
-    const video = loadVideoBody(meta.videoId);
-    if (!video) {
-      await finishClaim(reply.id, claimRowId, 'NO_VIDEO'); // internal marker: done, so it does not hold the thread
-      tally.skipped++;
-      continue;
-    }
-
-    const history = buildThreadHistory(
-      { author: meta.originalAuthor, text: meta.originalComment },
-      replies,
-      CHANNEL_ID!,
-      reply.id,
-    );
-    const pseudoThread: YouTubeThread = {
-      topLevelCommentId: threadId,
-      videoId: meta.videoId,
-      authorDisplayName: reply.authorDisplayName,
-      authorChannelId: reply.authorChannelId,
-      text: reply.text,
-      publishedAt: reply.publishedAt,
+    const thread = {
+      topLevelCommentId: threadId, videoId: meta.videoId,
+      authorDisplayName: reply.authorDisplayName, authorChannelId: reply.authorChannelId,
+      text: reply.text, publishedAt: reply.publishedAt,
     };
-
-    let outcome: PipelineOutcome;
-    try {
-      outcome = await runPipeline(pseudoThread, video.entry, video.body, history, buildRouterThreadHistory(meta.originalComment, replies, reply));
-    } catch (err) {
-      logTickError(err);
-      await unclaimComment(reply.id, claimRowId);
-      tally.skipped++;
-      continue;
-    }
-
-    if (!outcome.posted) {
-      await persistYouTubeTurn({ thread: pseudoThread, outcome, postedYoutubeId: null, followUpCommentId: reply.id });
-      if (shouldUnclaim(outcome)) await unclaimComment(reply.id, claimRowId);
-      else await finishClaim(reply.id, claimRowId, outcome.classification ?? 'ERROR');
-      tally.skipped++;
-      continue;
-    }
-
-    // Address the asker by @handle — see addressReply() for why follow-ups are
-    // tagged and top-level replies are not.
-    const askerHandle = reply.authorChannelId ? await resolveHandle(token, reply.authorChannelId) : null;
-    const replyText = addressReply(outcome.replyText!, askerHandle);
-
-    const sent = await postClaimed(token, pseudoThread, { id: reply.id, rowId: claimRowId }, replyText, outcome);
-    countSent(sent, tally, videoPostCounts, meta.videoId);
-    posting = nextPosting(posting, sent);
+    posting = await runCandidate(token, thread, tally, videoPostCounts, posting, {
+      reply, replies, original: { author: meta.originalAuthor, text: meta.originalComment },
+    });
     if (posting.kind === 'halted') break;
   }
 
@@ -352,64 +370,7 @@ async function tick(): Promise<void> {
       break;
     }
 
-    let claimRowId: number | null;
-    try {
-      claimRowId = await claimComment(thread.topLevelCommentId);
-    } catch (err) {
-      logTickError(err);
-      continue;
-    }
-    if (claimRowId === null) continue;
-
-    const filt = filterThread(thread);
-    if (!filt.pass) {
-      tally.skipped++;
-      continue;
-    }
-
-    const video = loadVideoBody(thread.videoId);
-    if (!video) {
-      tally.skipped++;
-      continue;
-    }
-
-    if ((videoPostCounts.get(thread.videoId) ?? 0) >= PER_VIDEO_REPLY_CAP) {
-      tally.skipped++;
-      continue;
-    }
-
-    let outcome: PipelineOutcome;
-    try {
-      outcome = await runPipeline(thread, video.entry, video.body);
-    } catch (err) {
-      // Unhandled pipeline exception. Likely transient (Anthropic 529 / timeout) —
-      // un-claim so the next tick can retry. Persistent failures will be visible
-      // via Sentry on the underlying call.
-      logTickError(err);
-      await unclaimComment(thread.topLevelCommentId, claimRowId);
-      tally.skipped++;
-      continue;
-    }
-
-    if (!outcome.posted) {
-      // Record the skip BEFORE unclaiming. cleanupSkippedRows() deletes the
-      // youtube_bot_log row for non-posted comments, so without this the reason
-      // a comment was passed over is lost entirely.
-      await persistYouTubeTurn({ thread, outcome, postedYoutubeId: null });
-
-      // Main-LLM failure (fallback path inside getChatCompletion) is transient —
-      // un-claim so the next tick can retry once Anthropic recovers. Genuine
-      // SKIP_NO_REPLY / GREETING or SPAM / unreadable classifier answer (US-15
-      // AC48) / blog-missing / refusal cases leave the claim intact so we don't
-      // waste LLM tokens re-evaluating the same comment.
-      if (shouldUnclaim(outcome)) await unclaimComment(thread.topLevelCommentId, claimRowId);
-      tally.skipped++;
-      continue;
-    }
-
-    const sent = await postClaimed(token, thread, { id: thread.topLevelCommentId, rowId: claimRowId }, outcome.replyText!, outcome);
-    countSent(sent, tally, videoPostCounts, thread.videoId);
-    posting = nextPosting(posting, sent);
+    posting = await runCandidate(token, thread, tally, videoPostCounts, posting);
     if (posting.kind === 'halted') break;
   }
 
