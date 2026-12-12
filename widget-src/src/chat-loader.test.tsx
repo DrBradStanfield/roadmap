@@ -18,7 +18,6 @@ vi.mock('./lib/chat-api', () => ({ getChatGate: () => null, listConversations: v
   sendMessage: vi.fn(() => new Promise(() => {})), deleteConversation: vi.fn() }));
 vi.mock('./lib/chat-sync', () => ({ postSync: vi.fn(), postInputSync: vi.fn(), subscribeSync: () => () => {}, generateInstanceId: () => 'test' }));
 vi.mock('./lib/server-api', () => ({ trackProductEvent: vi.fn() }));
-vi.mock('./components/FeedbackForm', () => ({ FeedbackForm: () => null }));
 vi.mock('./components/ChatEmbed', () => ({ ChatEmbed: () => <div className="test-embed" /> }));
 // The lift itself has its own checks (real layout only exists in a browser); here, when it is bound.
 const lift = vi.hoisted(() => ({ binds: 0 }));

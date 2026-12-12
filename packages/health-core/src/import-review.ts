@@ -223,6 +223,7 @@ function groupsOf(rows: Array<{ row: BulkRow; reasons: UnsureReason[] }>, record
     const outcome = run.outcomes[k];
     if (outcome === 'written') return { ...all([]), writes: true };
     if (outcome === 'skipped') return holder && !differs && !row.correctsId ? { group: 'saved', writes: false } : all(['conflict']);
+    if (run.futureRows.has(k)) return { group: 'notSaved', reason: row.kind === 'measurement' ? 'futureCoreDay' : 'futureDay', writes: false };
     const range = run.measurementRefusals.find((r) => r.index === k);
     if (range) return { ...all(['outOfRange']), refusal: { measurement: range } };
     const refused = run.refused[lab++];

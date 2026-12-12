@@ -11,7 +11,6 @@ const SURFACE_COPY = {
     heading: 'Ask about your plan',
     subtitle: 'Answers cite your plan & the guidelines above',
     empty: 'Ask about your personalized suggestions based on your health data, clinical research, and the preventative care algorithm.',
-    collapsed: 'Ask about your health suggestions',
   },
   brand: {
     get label() { return `${getAssistantName()} chat`; },
@@ -19,7 +18,6 @@ const SURFACE_COPY = {
     heading: 'Ask about our products',
     subtitle: 'Products, ingredients, and the research behind them',
     empty: "Ask what's in a product, how to take it, or what the evidence says about an ingredient. For orders and subscriptions, sign in to your account.",
-    collapsed: 'Ask about our products',
   },
 };
 

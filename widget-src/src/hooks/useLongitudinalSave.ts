@@ -10,6 +10,7 @@ import type { HealthInputs } from '@roadmap/health-core/types';
 import { METRIC_TO_FIELD, type ApiMeasurement } from '@roadmap/health-core/mappings';
 import { inputRangeFault } from '@roadmap/health-core/validation';
 import { localDay } from '@roadmap/health-core/merge';
+import { DAY_NOT_HAPPENED } from '@roadmap/health-core/lab-series';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import { activeRowIndex, routeTasksToSaves, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import { addMeasurement, bulkSaveMeasurements, correctValue, getBackendKind, getShownErase, loadAllHistorySync } from '../lib/roadmap-data';
@@ -37,7 +38,7 @@ export function saveTasksToStore(tasks: SaveTask[], erase: string, onCorrect: Co
     loadAllHistorySync(),
     async (date, metric, value) => {
       const { status } = await addMeasurement(metric, value, ensureIsoDatetime(date), erase, counted);
-      return status === 'inserted' ? 'ok' : status === 'duplicate' ? 'changed' : status;
+      return status === 'inserted' ? 'ok' : status === 'duplicate' ? 'changed' : status === 'future' ? { refused: DAY_NOT_HAPPENED } : status;
     },
     (id, newValue) => onCorrect(id, newValue, erase),
     // Both halves of a new blood pressure in one batch, as the widget saves its pair (US-02 AC16).
@@ -45,7 +46,7 @@ export function saveTasksToStore(tasks: SaveTask[], erase: string, onCorrect: Co
       const recordedAt = ensureIsoDatetime(date);
       const row = (metricType: string, value: number) => ({ metricType, value, recordedAt, source: 'manual' as const });
       const written = await bulkSaveMeasurements([row('systolic_bp', systolic), row('diastolic_bp', diastolic)], erase, counted);
-      return written.saved.length === 2 ? 'ok' : written.errorCount ? 'error' : written.skippedDuplicates ? 'changed' : 'invalid';
+      return written.saved.length === 2 ? 'ok' : written.futureRows ? { refused: DAY_NOT_HAPPENED } : written.errorCount ? 'error' : written.skippedDuplicates ? 'changed' : 'invalid';
     },
   );
 }

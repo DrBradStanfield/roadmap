@@ -9,7 +9,7 @@ import { groupLabHistory } from './lab-rows';
  *   the vital the lightbox was opened on (the prop, or ?metric=).
  * - ready: all three have landed. The ticks are taken once, here, so the order
  *   the reads land in never changes them, and only the person changes them after.
- * - failed: the vitals read failed. The heading alone; later reads change nothing.
+ * - failed: the vitals read failed. Later reads leave this state unchanged.
  */
 export type HistoryRead =
   | { phase: 'loading'; metric: string | null; measurements?: ApiMeasurement[]; labVals?: ApiLabValue[]; medHistory?: ApiMedicationHistory[] }

@@ -541,11 +541,11 @@ describe('Fix 4 D2 (US-16 AC2a, US-34 AC1): the two-pass fold\'s window, between
       expect(heightShown(view)).toBe(height);
       expect(ldlRow(view)!.querySelector('.bt-cell-correcting input')).not.toBeNull();
 
-      // A correction asked in the window carries the old erase: refused, and no own-save read follows.
       const valueReads = reads.values;
       reads.corrections.length = 0;
       await act(async () => { fireEvent.keyDown(ldlRow(view)!.querySelector('.bt-cell-correcting input')!, { key: 'Enter' }); await drain(); });
-      expect(reads.corrections).toEqual(['error']); // asked, and refused by the store
+      expect(reads.corrections).toEqual(['erased']); // US-04 AC9
+      expect(ldlRow(view)!.textContent).toContain('That change was not saved: your data was just deleted, here or on another device.');
       expect(reads.values).toBe(valueReads);
       expect(getShownErase()).toBe(before);
       expect(heard).toEqual([]);

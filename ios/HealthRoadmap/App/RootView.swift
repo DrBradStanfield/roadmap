@@ -215,9 +215,9 @@ struct RootView: View {
 
     /// Erased since the count was taken, by this record's own count.
     private var erasedElsewhere: Bool {
-        // Not only after the questions: an existing user whose full record skipped them too (Codex re-check R3).
-        source == onboardedSource
-            && (store.myData.map { OnboardingSteps.erasedSince(onboardedEpoch, epoch: $0.eraseEpoch, profile: $0.profile) } ?? false)
+        guard let data = store.myData else { return false }
+        return Cover.erasedElsewhere(connection: sync.connection, open: countable, countedSource: onboardedSource,
+                                     countedEpoch: onboardedEpoch, epoch: data.eraseEpoch, profile: data.profile)
     }
 
     /// The count for a record the phone has not counted yet (a cloud just connected or

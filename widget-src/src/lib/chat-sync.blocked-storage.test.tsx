@@ -19,7 +19,6 @@ vi.mock('./chat-api', () => ({
 vi.mock('./server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('./sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('./observe-visibility', () => ({ observeVisibility: () => () => {} }));
-vi.mock('../components/FeedbackForm', () => ({ FeedbackForm: () => null }));
 vi.mock('../components/ChatKeyGate', () => ({ ChatKeyGate: () => null }));
 
 /** The constructor as Firefox runs it with the site's storage blocked. */

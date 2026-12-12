@@ -8,6 +8,8 @@ import { sanitizeInputs } from '@roadmap/health-core/validation';
 import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { isComparator } from '@roadmap/health-core/lab-limits';
 import { isClinicalDay } from '@roadmap/health-core/measurement-history';
+import { eraseLater } from '@roadmap/health-core/erase-identity';
+import { clearedEraseFor } from './cleared-erase';
 import { randomId } from './random-id';
 
 /** The mirror: HealthTool's copy of the saved record, which the chatbot embed
@@ -125,22 +127,13 @@ export function ownsOffFileData(storeId: string): boolean {
  *  fallback page, the cloud whose record opened last on a cloud. A page still loading is on no record yet and owns
  *  nothing. useMatrixDraft reads and writes its draft key, and keepLpaAsIs writes its answer, only while it holds. */
 export function pageOnChosenRecord(): boolean {
-  const record = healthWrites.mode === 'device' ? 'local' : healthWrites.mode === 'fallback' ? healthWrites.backend
-    : healthWrites.mode === 'cloud' ? healthWrites.storeId : null;
+  const record = pageRecord();
   return record !== null && ownsOffFileData(record);
 }
 
-interface StoredData {
-  inputs: Partial<HealthInputs>;
-  previousMeasurements?: ApiMeasurement[];
-  medications?: ApiMedication[];
-  screenings?: ApiScreening[];
-  /** The saved lab eGFR candidate (US-07 AC7): the other chats hold no lab rows. */
-  labEgfr?: LabEgfr | null;
-  /** The newest usable saved PSA (US-06 AC14): the newest row per metric may be one the plan cannot use.
-   *  `raisedBefore` (US-06 AC21 item 6): planPsa's flag from the full record; the device keeps it. */
-  psa?: MirrorPsa | null;
-  savedAt: string;
+function pageRecord(): string | null {
+  return healthWrites.mode === 'device' ? 'local' : healthWrites.mode === 'fallback' ? healthWrites.backend
+    : healthWrites.mode === 'cloud' ? healthWrites.storeId : null;
 }
 
 export interface LoadedData {
@@ -154,25 +147,35 @@ export interface LoadedData {
 
 type MirrorPsa = ApiMeasurement & { raisedBefore?: true };
 
-/**
- * Write the mirror: the saved profile as `inputs`, the newest saved row per
- * metric, the medications and screenings on record, and the saved lab eGFR
- * (labEgfrOf over the record's lab rows). Tells the page.
- */
-export function saveToLocalStorage(inputs: Partial<HealthInputs>, previousMeasurements?: ApiMeasurement[], medications?: ApiMedication[], screenings?: ApiScreening[], labEgfr?: LabEgfr | null, psa?: MirrorPsa | null): void {
-  // After log-off the mirror stays gone: a cloud tab's later saves end here
-  // (writeMirror too) and would put the health copy back (US-09 AC2e).
-  if (!healthWritesAllowed()) return;
+type Snapshot = LoadedData & { provider: string; generation: LogOffId; erase: string };
+let tabSnapshot: Snapshot | null = null;
+
+/** A held read and a partial save use this tab's saved copy (US-34 AC10). */
+export function tabMirror(erase: string): LoadedData | null {
+  return tabSnapshot?.provider === pageRecord() && tabSnapshot.erase === erase ? tabSnapshot : null;
+}
+
+/** Only the chosen record publishes its copy to the storefront (US-15 AC10). */
+export function saveToLocalStorage(erase: string, saved: LoadedData): void {
+  const provider = pageRecord();
+  // After log-off the mirror stays gone: a cloud tab's later saves end here (US-09 AC2e).
+  if (!provider || !erase || !healthWritesAllowed()) return;
   try {
-    const data: StoredData = {
-      inputs,
-      previousMeasurements,
-      medications,
-      screenings,
-      // A lab eGFR printed as a limit keeps its limit and drops the plan's
-      // representative, which an older embed would read as exact (US-12 AC20).
+    tabSnapshot = { ...saved, provider, generation: logOffIdAtLoad, erase };
+    const kept = clearedEraseFor(provider);
+    if (kept !== erase) {
+      // A later erase than the one kept as cleared: the shared copy is an earlier record's, so it goes.
+      if (kept !== null && eraseLater(erase, kept)) {
+        safeRemoveItem(MIRROR_KEY);
+        window.dispatchEvent(new Event(MIRROR_CHANGED_EVENT));
+      }
+      return;
+    }
+    const { labEgfr } = saved;
+    // A printed limit keeps only its day and bound (US-12 AC20).
+    const data = {
+      ...tabSnapshot,
       labEgfr: labEgfr?.labEgfrLimit ? { labEgfrDate: labEgfr.labEgfrDate, labEgfrLimit: labEgfr.labEgfrLimit } : labEgfr,
-      psa: psa ?? null,
       savedAt: new Date().toISOString(),
     };
     localStorage.setItem(MIRROR_KEY, JSON.stringify(data));
@@ -190,7 +193,9 @@ export function loadFromLocalStorage(): LoadedData | null {
     const stored = localStorage.getItem(MIRROR_KEY);
     if (!stored) return null;
 
-    const data: StoredData = JSON.parse(stored);
+    const data: Snapshot = JSON.parse(stored);
+    if (data.generation !== logOffIdAtLoad || typeof data.provider !== 'string'
+      || typeof data.erase !== 'string' || clearedEraseFor(data.provider) !== data.erase) return null;
 
     // Validate ALL input fields against the Zod schema (single source of truth).
     // localStorage is an untrusted boundary — extensions, corrupted writes, or
@@ -241,6 +246,7 @@ export function loadFromLocalStorage(): LoadedData | null {
  * Clear stored health data from localStorage
  */
 export function clearLocalStorage(): void {
+  tabSnapshot = null;
   try {
     localStorage.removeItem(MIRROR_KEY);
     localStorage.removeItem('health_roadmap_authenticated');

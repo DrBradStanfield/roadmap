@@ -227,7 +227,16 @@ final class EngineNatives {
             owner.value.phone?.remove()
         }
         let pending: @convention(block) (String) -> Int = { op in
-            owner.value.phone?.pending(op) ?? 0
+            guard let phone = owner.value.phone else { return 0 }
+            // An optional second argument carries the erase with the marker (US-25 AC16i).
+            if op == "get", let exchange = JSContext.currentArguments()?.dropFirst().first as? JSValue, exchange.isObject {
+                let write = exchange.objectForKeyedSubscript("write")
+                let expected = exchange.objectForKeyedSubscript("expected")
+                let saved = phone.pendingErase(write?.isString == true ? write?.toString() : nil,
+                                               replacing: expected?.isString == true ? expected?.toString() : nil)
+                exchange.setValue(saved, forProperty: "read")
+            }
+            return phone.pending(op)
         }
         // In order, never waited for: the engine's queue must not block on the main thread.
         // Decoded here, so main only draws (US-25 AC21).

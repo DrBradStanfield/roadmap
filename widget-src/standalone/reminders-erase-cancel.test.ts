@@ -107,7 +107,7 @@ async function until(done: () => boolean): Promise<void> {
   expect(done()).toBe(true);
 }
 
-async function eraseSetUp() {
+async function eraseSetUp(own = true) {
   const data = await import('../src/lib/roadmap-data');
   const reminders = await import('./reminders');
   const { RoadmapStore } = await import('../src/storage/roadmap-store');
@@ -125,8 +125,10 @@ async function eraseSetUp() {
   const held = await heldCloud(cloud);
   await data.initRoadmapStore(held);
   data.setPreEraseHook(reminders.cancelRemindersForErase); // as standalone/app.tsx registers it
-  expect(data.setReminderRows([{ status: 'active', token: TOKEN_A, email: ADDRESS, provider: 'google-drive' }], data.getShownErase())).toBe(true);
-  await data.flushRoadmapStore();
+  if (own) {
+    expect(data.setReminderRows([{ status: 'active', token: TOKEN_A, email: ADDRESS, provider: 'google-drive' }], data.getShownErase())).toBe(true);
+    await data.flushRoadmapStore();
+  }
 
   const posts: Posted[] = [];
   const keepalive: boolean[] = [];
@@ -184,6 +186,58 @@ async function eraseSetUp() {
 describe('US-11 AC4c: an erase cancels every active reminders token it sees (lead S59b)', () => {
   beforeEach(() => vi.clearAllMocks()); // the Sentry and event mocks outlive resetModules
   afterEach(() => vi.restoreAllMocks());
+
+  it.each(['first read', 'conflict retry'])('US-11 AC15 cancels a token first seen on the final save’s %s', async (when) => {
+    const t = await eraseSetUp();
+    if (when === 'first read') {
+      t.proof.mockImplementation(async () => { await t.otherDeviceWrites(); return PROOF; });
+    } else {
+      t.held.hold = async () => {
+        t.held.hold = null;
+        await t.otherDeviceWrites();
+      };
+    }
+    expect((await t.data.deleteUserData()).success).toBe(true);
+    expect(t.posts).toEqual([{ op: 'cancel', token: TOKEN_B }, { op: 'cancel', token: TOKEN_A, idToken: PROOF }]);
+    expect(t.keepalive).toEqual([true, true]);
+  });
+
+  it('US-11 AC15 an opt-in first met on the final save leaves the landed erased record with the cancelled marker', async () => {
+    const t = await eraseSetUp(false); // this device never saw an opt-in before the swap
+    t.held.hold = async () => {
+      t.held.hold = null;
+      await t.otherDeviceWrites();
+    };
+    expect((await t.data.deleteUserData()).success).toBe(true);
+    expect(t.posts).toEqual([{ op: 'cancel', token: TOKEN_B }]);
+    const stored = JSON.parse(t.cloud.files.get(ROADMAP_FILE_NAME)!.json) as RoadmapFile;
+    expect(stored.reminderOptIn).toMatchObject({ status: 'cancelled', token: '', email: '', provider: 'dropbox' });
+    expect(JSON.stringify(stored)).not.toContain(ADDRESS);
+    expect(t.data.getReminderOptIn()?.status).toBe('cancelled');
+  });
+
+  it('US-11 AC15 an opt-in first met in the device copy while the cloud erase write fails: the mirrored erase carries the marker', async () => {
+    const t = await eraseSetUp(false);
+    const { LocalStorageAdapter } = await import('../src/storage/local-storage-adapter');
+    const { StorageError } = await import('@roadmap/health-core/adapter');
+    const { createEmptyFile } = await import('@roadmap/health-core/roadmap-file');
+    t.held.hold = async () => {
+      t.held.hold = null;
+      // Another tab's Turn on waits in this browser's device copy; the cloud is unavailable.
+      const device = new LocalStorageAdapter();
+      const read = device.readSync(ROADMAP_FILE_NAME);
+      const file = (read.body as RoadmapFile | null) ?? createEmptyFile({ deviceId: 'dev_tab', now: new Date().toISOString() });
+      file.reminderOptIn = { status: 'active', token: TOKEN_B, email: ADDRESS, provider: 'dropbox', updatedAt: new Date().toISOString(), lamport: 1 };
+      await device.write(ROADMAP_FILE_NAME, file, read.version);
+      throw new StorageError('Provider unavailable', undefined, undefined, 503, undefined, 'refused');
+    };
+    await t.data.deleteUserData();
+    expect(t.posts).toEqual([{ op: 'cancel', token: TOKEN_B }]);
+    const mirrored = new LocalStorageAdapter().readSync(ROADMAP_FILE_NAME).body as RoadmapFile;
+    expect(mirrored.meta.eraseEpoch).toBe(1);
+    expect(mirrored.reminderOptIn).toMatchObject({ status: 'cancelled', token: '', email: '' });
+    expect(JSON.stringify(mirrored)).not.toContain(ADDRESS);
+  });
 
   it('W1: token B, merged in while the erase waits on the Drive proof, is cancelled too', async () => {
     const t = await eraseSetUp();
