@@ -162,7 +162,7 @@ struct MetricHistory: Decodable, Equatable {
         var note: String? = nil
         /// A lab test's row: the unit it was reported in, as displayed (US-25 AC25); nil otherwise.
         var unit: String? = nil
-        /// A lab test's exact value, unrounded, for the chart (`value` is for reading); nil otherwise.
+        /// The unrounded chart value in the displayed unit. A limit carries bound instead.
         var number: Double? = nil
         /// An eGFR series row's: "lab" or "calculated" (US-73 AC7); nil elsewhere, or from an older engine.
         var source: String? = nil
