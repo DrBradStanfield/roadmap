@@ -105,6 +105,17 @@ describe('US-12 AC17: one IP may send as many files a day as one upload takes', 
       expect((await action({ request: single({}, ip) } as never)).status).toBe(429);
     } finally { vi.useRealTimers(); machineFiles.reset(); }
   });
+
+  it('a declined read and a timed-out read each keep the charge: nothing is refunded', async () => {
+    const ip = '10.4.0.3';
+    const machineLeft = machineFiles.remaining('machine');
+    extractOrClassify.mockRejectedValueOnce(new ExtractionStopError('refused', 'general_harms'));
+    expect((await action({ request: single({}, ip) } as never)).status).toBe(422);
+    extractOrClassify.mockRejectedValueOnce(Object.assign(new Error('timed out'), { name: 'TimeoutError' }));
+    expect((await action({ request: single({}, ip) } as never)).status).toBe(500);
+    expect(await remaining(ip)).toBe(198);
+    expect(machineFiles.remaining('machine')).toBe(machineLeft - 2);
+  });
 });
 
 // US-15 AC34: Haiku 5.5 can decline a file, or stop at its token cap, and the
