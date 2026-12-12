@@ -11,7 +11,7 @@
  */
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { ChatSection } from './components/ChatSection';
+import { ChatWindow } from './components/ChatSection';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { loadGuestInputs } from './lib/storage';
 import { setAssistantName, resolveChatArticle } from './lib/assistant-config';
@@ -41,7 +41,7 @@ export function siteChat(container: HTMLElement, onClose: () => void): { open: (
     open: () => flushSync(() => root.render(
       <ErrorBoundary>
         {/* The chat context, read as each message is sent: see useChatState. */}
-        <ChatSection
+        <ChatWindow
           isLoggedIn={isLoggedIn}
           startExpanded
           onClose={close}

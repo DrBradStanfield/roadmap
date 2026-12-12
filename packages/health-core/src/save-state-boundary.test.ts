@@ -4,8 +4,8 @@
  * `writePending` and `unsaved`, and the `SaveStatus` type; a client that
  * switched on a mode would break the day a mode folds away (held, lead A6).
  *
- * An exports map cannot enforce this: package.json exports `./*`, the vite
- * aliases point `@roadmap/health-core` at the source folder, and ios/engine
+ * An exports map cannot enforce this: package.json exports `./*`, the
+ * workspace link points `@roadmap/health-core` at the source folder, and ios/engine
  * imports by relative path. So this reads the client source, comments
  * stripped, as engine-portability.test.ts does.
  */
