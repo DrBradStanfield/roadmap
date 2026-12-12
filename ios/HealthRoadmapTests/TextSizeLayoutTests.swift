@@ -249,7 +249,7 @@ final class TextSizeLayoutTests: XCTestCase {
     func testARowsTrendIsDrawnOverItsTitleAndDateLine_US62_AC8a() throws {
         for category in [UIContentSizeCategory.large, .extraExtraExtraLarge] {
             let row = ValueRow(label: "Waist-to-height", value: "0.53", unit: "", day: "2025-02-01",
-                               target: "Normal <0.5", previous: "0.50", trend: [1, 3, 2], tint: .red)
+                               previous: "0.50", trend: [1, 3, 2], tint: .red)
             let drawn = try inkAndRed(row.frame(width: 362), at: category)
             let red = try XCTUnwrap(drawn.red, "\(category.rawValue): the trend is drawn")
             let ink = try XCTUnwrap(drawn.ink, "\(category.rawValue): the words are drawn")
@@ -355,7 +355,7 @@ final class TextSizeLayoutTests: XCTestCase {
     func testAWordThatOnlyJustFitsKeepsItsTrendAndItsLine_US62_AC8a() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let se = screens[0].size
-        let targets = [nil, "Normal <35"]
+        let targets = [nil, "Ref <35"]
         let list = { (target: String?) in
             List { ValueRow(label: "Thyroglobulin", value: "4.2", unit: "ng/mL", day: "2026-07-14", target: target, previous: "3.9", trend: [1, 2, 3], tint: .red) }
                 .listStyle(.insetGrouped)
@@ -393,7 +393,8 @@ final class TextSizeLayoutTests: XCTestCase {
                                                                         ("iPad", CGSize(width: 820, height: 1180), true)]
     private let styles: [UIUserInterfaceStyle] = [.light, .dark]
 
-    /// A store holding the sample record and today's crisis blood pressure, so a card is urgent (the record plan's kept crisis card, US-77 AC15).
+    /// A store holding the sample record and today's crisis blood pressure. The record plan raises no card for it (US-77 AC15),
+    /// so My health draws no banner: the page is laid out as for any record.
     private func urgentStore() throws -> (RecordStore, HealthEngine) {
         let folder = FileManager.default.temporaryDirectory.appending(path: "My Health Banner \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -449,64 +450,11 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// US-73 (build 12): the Needs-attention banner's four corners are drawn alike, as rounded as
-    /// the cards under it. As the last row of the title's section its top corners were its own
-    /// 12 pt and its bottom ones the list's larger section radius. Read from the drawn red: two
-    /// points in from its top edge and from its bottom edge, the red starts the same way in. The
-    /// room over it (from the pills) and under it (to the next heading) stays as main drew it.
-    func testTheNeedsAttentionBannersFourCornersMatch_US73() throws {
-        let (store, engine) = try urgentStore()
-        let cases = looks.flatMap { look in styles.flatMap { style in [UIContentSizeCategory.large, largest].map { (look, style, $0) } } }
-        // The screen's width, tall enough to hold the whole banner at the largest size.
-        let windows = try settled(cases.map { look, style, category in
-            (MyHealthHost.view(store: store, engine: engine), CGSize(width: look.size.width, height: 1400), look.regular, style, category)
-        })
-        defer { for window in windows { window.isHidden = true } }
-        for ((look, style, category), window) in zip(cases, windows) {
-            let name = "\(look.name) \(style == .dark ? "dark" : "light") \(category.rawValue)"
-            let drawn = try Drawn(window)
-            // The banner: the first run of rows whose red spans over half the width.
-            func reds(_ y: Int) -> ClosedRange<Int>? {
-                let xs = (0..<drawn.width).filter { let p = drawn.rgb($0, y); return p.r - max(p.g, p.b) > 80 }
-                guard let first = xs.first, let last = xs.last, last - first > drawn.width / 2 else { return nil }
-                return first...last
-            }
-            guard let top = (0..<drawn.height).first(where: { reds($0) != nil }) else { XCTFail("\(name): the banner is drawn"); continue }
-            let bottom = (top..<drawn.height).first { reds($0) == nil }.map { $0 - 1 } ?? drawn.height - 1
-            XCTAssertGreaterThan(CGFloat(bottom - top) / drawn.scale, 30, "\(name): the banner's height")
-            let inset = Int(2 * drawn.scale)
-            let (upper, lower, middle) = try (XCTUnwrap(reds(top + inset)), XCTUnwrap(reds(bottom - inset)), XCTUnwrap(reds((top + bottom) / 2)))
-            let curve = { (row: ClosedRange<Int>) in CGFloat(row.lowerBound - middle.lowerBound) / drawn.scale }
-            XCTAssertGreaterThan(curve(upper), 1, "\(name): the corners are rounded")
-            XCTAssertEqual(curve(upper), curve(lower), accuracy: 1, "\(name): the top and bottom left corners match")
-            XCTAssertEqual(CGFloat(middle.upperBound - upper.upperBound) / drawn.scale,
-                           CGFloat(middle.upperBound - lower.upperBound) / drawn.scale, accuracy: 1, "\(name): the right corners match")
-            // The room over it (from the pills) and under it (to Weight & diabetes): the
-            // first row drawn past the page's background, its colour at the window's left edge.
-            func drawnRow(_ ys: some Sequence<Int>) -> Int? {
-                ys.first { y in
-                    let bg = drawn.rgb(1, y)
-                    return (drawn.width / 20..<drawn.width * 19 / 20).contains { let p = drawn.rgb($0, y); return abs(p.r - bg.r) + abs(p.g - bg.g) + abs(p.b - bg.b) > 24 }
-                }
-            }
-            let pills = try XCTUnwrap(drawnRow(stride(from: top - 1, through: 0, by: -1)), "\(name): the pills over it")
-            let heading = try XCTUnwrap(drawnRow(bottom + 1..<drawn.height), "\(name): the heading under it")
-            let (over, under) = (CGFloat(top - pills - 1) / drawn.scale, CGFloat(heading - bottom - 1) / drawn.scale)
-            // As main drew them before the fix (Brad: the room between the pills, the banner and
-            // the heading is right), measured here on 2026-11-13; measured again on 2026-12-10 for the
-            // record build's filled pills (their fill reaches their frame, 3 pt lower than the bordered
-            // capsule's) and its longer weight heading, which goes over Upload labs on an SE and wraps
-            // in the plain label style at the largest size (US-77).
-            let wide = look.regular, big = category == largest, se = look.name == "SE"
-            XCTAssertEqual(over, big ? 8 : 13, accuracy: 1, "\(name): the room over the banner, as measured")
-            XCTAssertEqual(under, big ? 40.67 : (wide ? 43.67 : se ? 37.67 : 38.67), accuracy: 1, "\(name): the room under it, as measured")
-        }
-    }
-
     /// US-73: a topic's Upload labs button is drawn whole wherever it sits. On an SE at the default size it goes under
     /// the weight title, at the foot of the heading's row, and the row's rounded bottom corner cut the stem of its "U".
-    /// Read from the drawn green under the banner: the first run of green rows is the button's words, and its leftmost
-    /// column (the U's stem) is drawn down most of their height.
+    /// Read from the drawn green under the jump pills: the pills are rows with a faint green fill across a quarter of the
+    /// width or more; the first block of green words after them that sits on no such row is the button's words, and its
+    /// leftmost column (the U's stem) is drawn down most of their height. A crisis reading draws no red banner (US-77 AC15).
     func testUploadLabsIsDrawnWhole_US73() throws {
         let (store, engine) = try urgentStore()
         let cases = looks.flatMap { look in [UIContentSizeCategory.large, largest].map { (look, $0) } }
@@ -520,10 +468,18 @@ final class TextSizeLayoutTests: XCTestCase {
             let isRed = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return p.r - max(p.g, p.b) > 80 }
             let isGreen = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return p.g - p.r > 40 && p.g - p.b > 15 }
             let greens = { (y: Int) in (0..<drawn.width).filter { isGreen($0, y) } }
-            // Below the banner (the last row with a wide run of red), the first green words are Upload labs.
-            let banner = try XCTUnwrap((0..<drawn.height).last { y in (0..<drawn.width).filter { isRed($0, y) }.count > drawn.width / 2 }, "\(name): the banner")
-            let top = try XCTUnwrap((banner + 1..<drawn.height).first { !greens($0).isEmpty }, "\(name): Upload labs is drawn")
-            let bottom = ((top..<drawn.height).first { greens($0).isEmpty } ?? drawn.height) - 1
+            XCTAssertNil((0..<drawn.height).first { y in (0..<drawn.width).filter { isRed($0, y) }.count > drawn.width / 2 }, "\(name): no banner")
+            // The pills' fill: the accent at 11% over the page, a faint green on a quarter of the row or more.
+            let isFaint = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return (8...40).contains(p.g - p.r) }
+            let pillRow = (0..<drawn.height).map { y in (0..<drawn.width).filter { isFaint($0, y) }.count > drawn.width / 4 }
+            let firstPill = try XCTUnwrap(pillRow.firstIndex(of: true), "\(name): the pills")
+            // Blocks of rows holding green words after the first pill row; the first that touches no pill row is Upload labs.
+            var blocks: [ClosedRange<Int>] = []
+            for y in firstPill..<drawn.height where !greens(y).isEmpty {
+                if let last = blocks.last, last.upperBound == y - 1 { blocks[blocks.count - 1] = last.lowerBound...y } else { blocks.append(y...y) }
+            }
+            let words = try XCTUnwrap(blocks.first { block in !block.contains { pillRow[$0] } }, "\(name): Upload labs is drawn")
+            let (top, bottom) = (words.lowerBound, words.upperBound)
             let left = try XCTUnwrap((top...bottom).compactMap { greens($0).first }.min())
             let stem = left...(left + Int(2 * drawn.scale))
             let drawnDown = (top...bottom).filter { y in stem.contains { isGreen($0, y) } }.count

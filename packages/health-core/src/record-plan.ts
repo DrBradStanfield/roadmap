@@ -6,20 +6,17 @@
 // built by the same functions (record-plan.test.ts), but for screening: its cards follow a named authority's rule
 // by age and sex (record-screening.ts), and Dr Brad's view, where his rule differs, rides on every plan as fixed
 // notes. Its own too: short sleep and fitness cards in place of the one sleep and one exercise card, and the
-// protein card's words (same grams). Kept exceptions a value raises (Brad 2026-12-10, "restore all"): the blood
-// pressure crisis card (bp-crisis.ts), the screening follow-up and raised-PSA cards (screening-followups.ts), each the
-// full plan's own. Reminders are not composed here.
-import { BP_CRISIS_EVIDENCE, BP_CRISIS_ID, bpBare, bpCrisisCard, isBpCrisis } from './bp-crisis';
+// protein card's words (same grams), and the retinoid card's words without the prescription medicine. No card here is
+// raised by a value or a symptom answer: the full plan's crisis, follow-up, raised-PSA and bleeding cards stay on the
+// web (US-77 AC15, AC16). Reminders are not composed here.
+import { RECORD_RETINOID_TEXT } from './card-wording-general';
 import { BP_MEASURE_EVIDENCE, SCOPE_AND_LIFESTYLE_EVIDENCE, SUPPLEMENT_AND_SKIN_EVIDENCE, WAIST_EVIDENCE } from './evidence-general';
-import { withPsaMeasurement, type ApiMeasurement } from './mappings';
-import { currentValueRows } from './blood-tests';
-import { planPsa } from './measurement-history';
+import type { ApiMeasurement } from './mappings';
 import { localDay } from './merge';
 import { derivePlanInputs, derivePlanLabs, excludedFields, planInputsFrom, type PlanLab } from './plan-inputs';
 import { planMeasures } from './plan-measures';
 import type { RoadmapFile } from './roadmap-file';
-import { RECORD_SCREENING_VIEWS, recordBleedingCards, recordScreeningCards, type ScreeningView } from './record-screening';
-import { ENDOMETRIAL_BLEEDING_EVIDENCE, ENDOMETRIAL_BLEEDING_ID } from './screening-bleeding';
+import { RECORD_SCREENING_VIEWS, recordScreeningCards, type ScreeningView } from './record-screening';
 import { adultsOnlyCard, attachEvidence } from './suggestions-context';
 import {
   RECORD_ALCOHOL_EVIDENCE, RECORD_SHORTER_REASONS, RECORD_SLEEP_FITNESS_EVIDENCE, fiberCard, measurementPrompts, recordAlcoholCards, recordFitnessCards, recordLipidDietCard, recordLowSaltCard, recordPotassiumCards, recordProteinCards, recordSleepCards,
@@ -29,9 +26,18 @@ import type { HealthResults, Suggestion } from './types';
 import type { MetricType, UnitSystem } from './units';
 import { validateHealthInputs } from './validation';
 
+/** The retinoid card's reason and sources without the prescription medicine (US-77 AC8): the full plan's, less the
+ *  sentence and the source that name it. */
+const RETINOID = SUPPLEMENT_AND_SKIN_EVIDENCE['skin-retinoid'];
+const RECORD_RETINOID_EVIDENCE = {
+  ...RETINOID,
+  reason: RETINOID.reason.replace(' A randomised trial found Adapalene 0.3% comparable in efficacy to Tretinoin 0.05% for treating photoaging, with a similar safety profile.', ''),
+  references: RETINOID.references.filter((r) => !/tretinoin/i.test(r.label)),
+};
+
 /** The reasons of the cards the record plan shows: the general families only. */
 const RECORD_EVIDENCE = { ...SCOPE_AND_LIFESTYLE_EVIDENCE, ...WAIST_EVIDENCE, ...BP_MEASURE_EVIDENCE, ...SUPPLEMENT_AND_SKIN_EVIDENCE, ...RECORD_ALCOHOL_EVIDENCE, ...RECORD_SLEEP_FITNESS_EVIDENCE, ...RECORD_SHORTER_REASONS,
-  [ENDOMETRIAL_BLEEDING_ID]: ENDOMETRIAL_BLEEDING_EVIDENCE, [BP_CRISIS_ID]: BP_CRISIS_EVIDENCE };
+  'skin-retinoid': RECORD_RETINOID_EVIDENCE };
 
 /** The plain numbers the record plan shows, each equal to the full plan's result of the same name. A known minor's
  *  ideal body weight and protein target are withheld, as the full plan's payload withholds them (US-07 AC6). */
@@ -82,14 +88,9 @@ export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverr
     ...recordAlcoholCards(inputs.alcohol),
     ...recordFitnessCards(),
     ...recordSleepCards(derived.unitSystem),
-    // The crisis card, a kept safety exception (Brad 2026-12-10): the full plan's own, where the full plan puts it.
-    ...(inputs.systolicBp !== undefined && inputs.diastolicBp !== undefined && isBpCrisis(inputs.systolicBp, inputs.diastolicBp)
-      ? [bpCrisisCard(inputs.systolicBp, inputs.diastolicBp, (field, value) => bpBare(inputs, field, value))] : []),
     // Screening cards stand here, in the full plan's order: by the named authority's rule (record-screening.ts).
-    ...recordBleedingCards(inputs, inputs.sex, derived.screenings, now),
-    // The screening cards read the newest usable PSA, as the full plan's do (US-06 AC14): its raised-PSA cards.
-    ...recordScreeningCards(inputs, inputs.sex, withPsaMeasurement(derived.screenings, planPsa(currentValueRows(file) as ApiMeasurement[], now, derived.screenings)), now),
-    ...buildSupplementSuggestions({ unitSystem: derived.unitSystem }),
+    ...recordScreeningCards(inputs, inputs.sex, derived.screenings, now),
+    ...buildSupplementSuggestions({ unitSystem: derived.unitSystem }).map((card) => (card.id === 'skin-retinoid' ? { ...card, description: RECORD_RETINOID_TEXT } : card)),
   ];
   // The eGFR the protein step and the potassium gate read is never shown.
   const { eGFR: _eGFR, eGFRFromLab: _fromLab, idealBodyWeight, proteinTarget, ...shown } = measures;
@@ -104,8 +105,7 @@ export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverr
     excluded: excludedFields(validation),
     ...(inputs.pressureOrder ? { pressureOrder: true } : {}),
     measures: { heightCm: inputs.heightCm, ...adult, ...shown },
-    // A screening card carries its authority's reason, or a result card the full plan's; neither has an entry in
-    // RECORD_EVIDENCE, so attachEvidence keeps it.
+    // A screening card carries its authority's reason, which has no entry in RECORD_EVIDENCE, so attachEvidence keeps it.
     suggestions: attachEvidence(cards, RECORD_EVIDENCE),
     screeningViews: RECORD_SCREENING_VIEWS,
   };
