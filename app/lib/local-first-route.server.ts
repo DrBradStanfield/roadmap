@@ -219,9 +219,10 @@ export function crossOriginPostOnly(request: Request) {
  * The cross-origin JSON routes' shared front (api.google-token, api.reminders-v2), in this
  * order: method, origin, the route's own `admit` (its rate limits and configuration), the
  * capped body, the schema. Every answer carries `corsHeaders`.
+ * `admit` may answer later: its answer is awaited, so a refusal from an async check still refuses.
  */
-export async function crossOriginJsonRoute<Input, Context extends object>(
-  request: Request, schema: ZodType<Input>, admit: (error: (status: number, message: string) => Response) => Context | Response,
+export async function crossOriginJsonRoute<Input, Context extends object & { then?: never }>(
+  request: Request, schema: ZodType<Input>, admit: (error: (status: number, message: string) => Response) => Context | Response | Promise<Context | Response>,
 ) {
   const headers = corsHeaders(request);
   const json = (body: object, status = 200) => Response.json(body, { status, headers });
@@ -233,7 +234,7 @@ export async function crossOriginJsonRoute<Input, Context extends object>(
   const origin = request.headers.get('Origin');
   if (!origin || !ALLOWED_ORIGINS.has(origin)) return error(403, 'Origin not allowed');
 
-  const context = admit(error);
+  const context = await admit(error);
   if (context instanceof Response) return context;
   const body = await parseSimpleRequestJson(request);
   if (body === BODY_TOO_LARGE) return error(413, 'Request too large');

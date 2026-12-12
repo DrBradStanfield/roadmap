@@ -67,3 +67,10 @@ it('US-64 AC46 / US-09 AC25: the shared route returns only the validated fields 
   expect(Object.fromEntries(res.headers)).toEqual({ ...cors, 'content-type': 'application/json' });
   expect(await res.text()).toBe('{"op":"update"}');
 });
+
+it('US-09 AC25: an async admit that refuses still refuses', async () => {
+  const request = new Request('https://example.test/api', { method: 'POST', headers: { Origin: origin }, body: '{"op":"update"}' });
+  const route = await crossOriginJsonRoute(request, z.object({ op: z.literal('update') }), async error => error(429, 'Too many requests'));
+  expect(route).toBeInstanceOf(Response);
+  expect((route as Response).status).toBe(429);
+});
