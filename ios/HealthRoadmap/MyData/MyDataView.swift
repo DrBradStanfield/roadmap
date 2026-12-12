@@ -125,7 +125,7 @@ struct MyDataView: View {
         view
             .sheet(item: entryShown, onDismiss: { gone(asksOffer: true) }) { entry in
                 sheet(for: entry)
-                    .presentationDetents([.medium, .large])
+                    .partSheetDetents([.medium, .large])
             }
             .refusalAlert(refusalShown)
             .sensoryFeedback(.success, trigger: saves)
