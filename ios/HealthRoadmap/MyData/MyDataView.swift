@@ -53,7 +53,6 @@ struct MyDataView: View {
     @State var picking = false
     /// US-56: Apple Health's sleep and fitness metrics, read live; the one whose page is pushed.
     @Environment(LiveHealth.self) private var live: LiveHealth?
-    @Environment(AppleHealthSync.self) private var healthSync: AppleHealthSync?
     @State var liveDetail: LiveMetric?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.analytics) var analytics
@@ -80,7 +79,6 @@ struct MyDataView: View {
             .navigationDestination(item: $liveDetail) { metric in
                 if let live { LiveHealthPage(live: live, metric: metric, bands: metric == .vo2Max ? store.myData?.vo2Bands?.value : nil) }
             }
-            .libraryPages(engine: engine)
             // Read from Health each time My health shows and on return to the app; nothing is kept (US-56 AC2).
             .task { await live?.refresh() }
             .onChange(of: scenePhase) { if scenePhase == .active { live?.wake() } }
@@ -110,10 +108,7 @@ struct MyDataView: View {
     private var settings: some View {
         editing(settingsList(store.myData))
             .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .doneToolbar(dismiss)
     }
 
     /// The record's list, or why it cannot be shown with Settings and Sync still in reach (lead H114).

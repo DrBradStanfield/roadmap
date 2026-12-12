@@ -18,7 +18,8 @@
 import { METRIC_TO_FIELD } from './mappings';
 import type { HealthInputs, ScreeningInputs } from './types';
 import { comparatorOf, limitRepresentative, type Comparator } from './lab-limits';
-import { cmpStr, stampInstant } from './merge';
+// latestDayOnEarth: a server runs in UTC, so a day the person has already reached can be its tomorrow (US-06 AC14).
+import { cmpStr, latestDayOnEarth, stampInstant } from './merge';
 import { PSA_THRESHOLDS, UNIT_DEFS } from './units';
 import { ISO_DATE } from './validation';
 
@@ -94,13 +95,6 @@ export function buildMeasurementHistory(
   }
   return out;
 }
-
-/**
- * The latest calendar day anywhere on Earth at `now` (UTC+14). A server runs
- * in UTC, so a day the person has already reached can be its tomorrow; the
- * old screening answers allowed the same (US-06 AC14).
- */
-const latestDayOnEarth = (now: Date) => new Date(now.getTime() + 14 * 3600_000).toISOString().slice(0, 10);
 
 /** A PSA point the plan can use: in the PSA range, on a real day not after `latestDay`. */
 const usablePsa = (r: { value: number; recordedAt?: string | null }, latestDay: string) =>

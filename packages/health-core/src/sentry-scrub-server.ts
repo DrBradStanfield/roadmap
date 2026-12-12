@@ -11,7 +11,8 @@
  */
 
 import { REDACTED, SENSITIVE_EXACT_KEYS, SENSITIVE_SUBSTRINGS } from './scrub-vocabulary';
-import { dropLongStrings, finalPasses, scrubBreadcrumbData, scrubStrings, scrubText, scrubUrl } from './sentry-scrub';
+// keepIds: the SDK's trace and span ids kept at their paths only, any other value scrubbed (US-09 AC7h).
+import { dropLongStrings, finalPasses, keepIds, scrubBreadcrumbData, scrubStrings, scrubText, scrubUrl } from './sentry-scrub';
 
 /** A Sentry event, span or context: SDK data of any shape, read as the .mjs reads it. */
 type Loose = any;
@@ -34,17 +35,6 @@ export function scrubSensitiveData(input: unknown, maxDepth = 10, currentDepth =
   return result;
 }
 
-// The SDK's trace and span ids, each in the one shape it takes: kept at these
-// paths only, any other value scrubbed (mirror of sentry-scrub.ts, US-09 AC7h).
-const ID_SHAPE: Record<string, RegExp> = { trace_id: /^[0-9a-f]{32}$/, span_id: /^[0-9a-f]{16}$/, parent_span_id: /^[0-9a-f]{16}$/ };
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
-function keepIds(raw: unknown, out: unknown, keys: string[]): void {
-  if (!isObject(raw) || !isObject(out)) return;
-  for (const key of keys) {
-    const id = raw[key];
-    if (typeof id === 'string' && typeof out[key] === 'string' && ID_SHAPE[key].test(id)) out[key] = id;
-  }
-}
 function scrubContexts(contexts: Loose): unknown {
   const out: Loose = scrubStrings(contexts);
   keepIds(contexts?.trace, out?.trace, ['trace_id', 'span_id', 'parent_span_id']);

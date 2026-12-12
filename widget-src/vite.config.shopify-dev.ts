@@ -82,7 +82,6 @@ export default defineConfig({
   server: { port: 5174, strictPort: true },
   define: {
     'process.env.NODE_ENV': JSON.stringify('development'),
-    'import.meta.env.VITE_GIT_HASH': JSON.stringify('dev'),
     // As the storefront build (vite.config.shopify-prod.ts): local-first, Shopify surface.
     'import.meta.env.VITE_LOCAL_FIRST': JSON.stringify('true'),
     'import.meta.env.VITE_SHOPIFY_SURFACE': JSON.stringify('true'),

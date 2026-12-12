@@ -14,6 +14,12 @@ extension EnvironmentValues {
 }
 
 extension View {
+    /// A sheet's inline title and its Done button, which runs `dismiss`.
+    func doneToolbar(_ dismiss: DismissAction) -> some View {
+        navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+    }
+
     /// `.sheet(isPresented:)` whose close runs the environment's `sheetClosed`.
     func sheet<Content: View>(isPresented: Binding<Bool>, closeAsksOffer asksOffer: Bool,
                               @ViewBuilder content: @escaping () -> Content) -> some View {
