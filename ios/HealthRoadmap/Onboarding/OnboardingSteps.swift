@@ -25,9 +25,26 @@ enum OnboardingStep: Int, CaseIterable, Comparable {
 
 enum OnboardingSteps {
     /// A record that lacks any of sex, birth year or height needs the flow (AC1).
-    /// One that holds all three, an existing user's or a tester's, skips it.
-    static func needsFlow(_ profile: MyData.Profile) -> Bool {
-        profile.sex == nil || profile.birthYear == nil || profile.height == nil
+    /// One that holds all three, an existing user's or a tester's, skips it. A birth with a fault
+    /// (`birthFault`) is not held, as the web's birth step reads it (US-54 AC11).
+    static func needsFlow(_ profile: MyData.Profile, now: Date = .now) -> Bool {
+        profile.sex == nil || !birthKept(profile, now: now) || profile.height == nil
+    }
+
+    /// US-54 AC11: why the record's birth is asked again, in the words the engine refuses it with
+    /// (health-core onboarding-steps.ts `birthFault`, the web's `birthKept`): a year before 1900 or after
+    /// this one, else a month after this one, as the zone furthest ahead counts them (a year alone reads
+    /// January). Nil when there is no birth, or it is kept.
+    static func birthFault(_ profile: MyData.Profile, now: Date = .now) -> String? {
+        guard let year = profile.birthYear else { return nil }
+        if year < DayText.earliestBirthYear { return "Birth year must be after \(DayText.earliestBirthYear)." }
+        if year > DayText.latestBirthYear(now: now) { return "Birth year cannot be in the future." }
+        return (profile.birthMonth ?? 1) > DayText.latestBirthMonth(year: year, now: now) ? "Your birth month cannot be in the future." : nil
+    }
+
+    /// The record holds a birth the plan keeps (US-54 AC11).
+    static func birthKept(_ profile: MyData.Profile, now: Date = .now) -> Bool {
+        profile.birthYear != nil && birthFault(profile, now: now) == nil
     }
 
     /// The record was erased since the questions were finished, on this phone or any
@@ -46,7 +63,7 @@ enum OnboardingSteps {
                       weightDay: String? = nil, now: Date = .now, calendar: Calendar = .current) -> OnboardingStep {
         if !healthAsked { return .health }
         if profile.sex == nil { return .sex }
-        if profile.birthYear == nil { return .birth }
+        if !birthKept(profile, now: now) { return .birth }
         if profile.height == nil { return .height }
         return !skip.isEmpty && fresh(weightDay, now: now, calendar: calendar) ? .review : .weight
     }
@@ -60,9 +77,12 @@ enum OnboardingSteps {
             : start(profile, healthAsked: healthAsked, skip: skip, weightDay: weightDay)
     }
 
-    /// A weight day within the last year (AC3b, guard a).
+    /// A weight day within the last year (AC3b, guard a). The year is a Gregorian one whatever calendar the phone
+    /// uses, so every client keeps one cutoff (US-54 AC9, health-core onboarding-steps.ts); `calendar` gives the zone.
     static func fresh(_ day: String?, now: Date, calendar: Calendar) -> Bool {
-        let yearAgo = calendar.date(byAdding: .year, value: -1, to: now).map { DayText.iso($0, calendar: calendar) } ?? ""
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let yearAgo = gregorian.date(byAdding: .year, value: -1, to: now).map { DayText.iso($0, calendar: gregorian) } ?? ""
         return day.map { $0 >= yearAgo } ?? false
     }
 
@@ -78,7 +98,7 @@ enum OnboardingSteps {
             switch candidate {
             case .health: continue
             case .sex where profile.sex != nil: continue
-            case .birth where profile.birthYear != nil: continue
+            case .birth where birthKept(profile): continue
             case .height where profile.height != nil: continue
             case .weight where hasWeight: continue
             default: return candidate
@@ -97,7 +117,7 @@ enum OnboardingSteps {
     /// less a weight whose newest day is more than a year before today (guard a), which is
     /// asked again. Worked out from the record each time, so a relaunch keeps it (adversary R2).
     static func supplied(fromHealth: Set<OnboardingStep>, profile: MyData.Profile, weightDay: String?, now: Date, calendar: Calendar = .current) -> Set<OnboardingStep> {
-        let held: [OnboardingStep: Bool] = [.sex: profile.sex != nil, .birth: profile.birthYear != nil, .height: profile.height != nil,
+        let held: [OnboardingStep: Bool] = [.sex: profile.sex != nil, .birth: birthKept(profile, now: now), .height: profile.height != nil,
                                             .weight: fresh(weightDay, now: now, calendar: calendar)]
         return fromHealth.filter { held[$0] == true }
     }

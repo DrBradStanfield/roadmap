@@ -56,8 +56,8 @@ struct MyData: Decodable {
         let trend: [Double]?
         /// Whether this test has its own Metric/US choice (AC17e); nil from an older engine.
         let switchable: Bool?
-        /// The line the value is read against: a core row's reference range or target, as the web prints it
-        /// ("Normal <39", US-77 AC7), or a lab test's printed range ("Ref 3.5–5.0"); nil when there is none.
+        /// A lab test's printed range ("Ref 3.5–5.0"), as its report gave it; nil on a core row (US-77 AC7) and when
+        /// the report printed none.
         var target: String? = nil
         /// The value before the latest, in the same units, shown in brackets (US-62 AC8); nil
         /// with one reading, or from an older engine.
@@ -211,16 +211,16 @@ struct ScreeningHistoryEntry: Decodable, Hashable, Sendable {
     /// True on the record's current test, the one the plan uses; nil from an engine before the mark.
     var current: Bool? = nil
 
-    var test: ScreeningTest { ScreeningTest(method: method, date: date, result: result ?? "") }
+    var test: ScreeningTest { ScreeningTest(method: method, date: date, result: result ?? "", id: id) }
 }
 
 extension Array where Element == ScreeningHistoryEntry {
     /// The sheet's "Latest test" (the entry the engine marks current; with no mark at all, an older engine, the first)
     /// and its "Past tests" (the others, newest first) (US-77 AC10).
-    var latestAndPast: (latest: ScreeningTest?, past: [ScreeningTest]) {
+    var latestAndPast: (latest: ScreeningTest?, past: [ScreeningHistoryEntry]) {
         let marked = contains { $0.current != nil }
         let latest = marked ? first { $0.current == true } : first
-        return (latest?.test, filter { $0 != latest }.map(\.test))
+        return (latest?.test, filter { $0 != latest })
     }
 }
 

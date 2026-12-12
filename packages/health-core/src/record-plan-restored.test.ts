@@ -1,7 +1,7 @@
-// US-77 (Brad 2026-12-10, "restore all, including the PSA. have our prior functionality"): the record plan shows
-// the full plan's blood pressure crisis card, its screening follow-up cards and its raised-PSA cards, under the full
-// plan's own triggers, with the same ids, words and evidence. Card for card, these ids equal the full plan's across
-// the golden records, the grid and a grid of results, follow-up answers, PSA values and blood pressures.
+// US-77 AC15, AC16: the record plan shows none of the full plan's cards a value or a symptom answer raises: the blood
+// pressure crisis card, the screening follow-up cards, the raised-PSA cards and the abnormal-uterine-bleeding card.
+// The full plan (the web) keeps each, under its own trigger, unchanged. Checked across the golden records, the grid and
+// a grid of results, follow-up answers, PSA values, bleeding answers and blood pressures.
 process.env.TZ = 'Pacific/Auckland';
 
 import { describe, expect, it } from 'vitest';
@@ -13,7 +13,7 @@ import { baseRecord, recordGoldenRecords, recordGrid } from './record-plan.fixtu
 import { createMeasurement, type RoadmapFile } from './roadmap-file';
 import type { Suggestion } from './types';
 
-const RESTORED = /^(bp-crisis|screening-(colorectal|breast|cervical|lung|dexa)-followup|screening-prostate-(repeat|elevated))$/;
+const RESTORED = /^(bp-crisis|screening-(colorectal|breast|cervical|lung|dexa)-followup|screening-prostate-(repeat|elevated)|screening-endometrial-bleeding)$/;
 const pick = (ss: Suggestion[] | undefined) => (ss ?? []).filter((s) => RESTORED.test(s.id));
 const full = (file: RoadmapFile) => { try { return pick(computePlan(file, GOLDEN_NOW).results.suggestions); } catch { return []; } };
 const record = (file: RoadmapFile) => pick(computeRecordPlan(file, GOLDEN_NOW)?.suggestions);
@@ -82,6 +82,7 @@ function restoreGrid(): Array<[string, RoadmapFile]> {
       out.push([`${who}, PSA 9 then < 5 ${discussion ?? '-'}`, withPsa(withPsa(answered, 9, '2025-01-10'), 5, '2026-03-10', '<')]);
       out.push([`${who}, PSA > 10 ${discussion ?? '-'}`, withPsa(answered, 10, '2026-03-10', '>')]);
     }
+    for (const bleeding of ['yes_need_to_report', 'yes_reported', 'no']) out.push([`${who}, bleeding ${bleeding}`, withScreenings(base, { endometrialAbnormalBleeding: bleeding })]);
     for (const [sys, dia] of [[182, 95], [150, 121], [180, 119], [179, 120], [179, 119], [200, 130]]) out.push([`${who}, BP ${sys}/${dia}`, withBp(base, sys, dia)]);
     // A systolic printed as a limit: "> 180" is in the crisis range and prints as printed; "< 120" is not.
     out.push([`${who}, BP > 180/95`, withBpLimit(base, 180, 95, '>')], [`${who}, BP < 120/80`, withBpLimit(base, 120, 80, '<')]);
@@ -96,72 +97,43 @@ const CASES: Array<[string, RoadmapFile]> = [
   ...restoreGrid(),
 ];
 
-describe('US-77: the restored cards equal the full plan\'s, card for card, under its own triggers', () => {
+describe('US-77 AC15, AC16: the record shows none of the full plan\'s raised cards; the full plan keeps them', () => {
   it.each(CASES)('%s', (_name, file) => {
-    expect(record(file)).toEqual(full(file));
+    expect(record(file)).toEqual([]);
   });
 
-  it('every restored card shows somewhere, with its reason, so the equality is not vacuous', () => {
-    const seen = new Map<string, number>();
-    for (const [, file] of CASES) for (const card of record(file)) {
+  it('the full plan shows every one of them somewhere in the grid, with its reason, so the check is not vacuous', () => {
+    const seen = new Set<string>();
+    for (const [, file] of CASES) for (const card of full(file)) {
       expect(card.reason, card.id).toBeTruthy();
-      seen.set(card.id, (seen.get(card.id) ?? 0) + 1);
+      seen.add(card.id);
     }
-    expect([...seen.keys()].sort()).toEqual(['bp-crisis', 'screening-breast-followup', 'screening-cervical-followup', 'screening-colorectal-followup',
-      'screening-dexa-followup', 'screening-lung-followup', 'screening-prostate-elevated', 'screening-prostate-repeat']);
-  });
-});
-
-describe('US-77: the blood pressure crisis card (a kept safety exception)', () => {
-  it.each([[180, 80, true], [150, 120, true], [182, 95, true], [179, 119, false], [140, 90, false]] as const)('%d/%d shows it: %s', (sys, dia, shown) => {
-    const card = record(withBp(baseRecord(), sys, dia)).find((s) => s.id === 'bp-crisis');
-    expect(Boolean(card)).toBe(shown);
-    if (card) expect(card).toMatchObject({ priority: 'urgent', title: 'Blood pressure in the crisis range' });
+    expect([...seen].sort()).toEqual(['bp-crisis', 'screening-breast-followup', 'screening-cervical-followup', 'screening-colorectal-followup',
+      'screening-dexa-followup', 'screening-endometrial-bleeding', 'screening-lung-followup', 'screening-prostate-elevated', 'screening-prostate-repeat']);
   });
 
-  it('sits where the full plan puts it among the record\'s kept cards: after sleep, before screening', () => {
-    const ids = computeRecordPlan(withBp(baseRecord(), 185, 100), GOLDEN_NOW)!.suggestions.map((s) => s.id);
-    expect(ids.indexOf('bp-crisis')).toBe(ids.indexOf('sleep-light-evening') + 1);
+  it('a pressure of 186/122, a PSA of 6.0 and a bleeding answer: the full plan raises its cards, the record none and no urgent card', () => {
+    const man = withPsa(withBp(baseRecord(), 186, 122), 6.0, '2026-09-10');
+    const woman = withScreenings(withBp(baseRecord({ sex: 'female', birthYear: 1966, heightCm: 165 }), 186, 122), { endometrialAbnormalBleeding: 'yes_need_to_report' });
+    expect(full(man).map((c) => c.id)).toEqual(expect.arrayContaining(['bp-crisis', 'screening-prostate-elevated']));
+    expect(full(woman).map((c) => c.id)).toEqual(expect.arrayContaining(['bp-crisis', 'screening-endometrial-bleeding']));
+    for (const file of [man, woman]) {
+      const cards = computeRecordPlan(file, GOLDEN_NOW)!.suggestions;
+      expect(cards.filter((c) => RESTORED.test(c.id) || c.priority === 'urgent')).toEqual([]);
+    }
   });
-});
 
-describe('US-77: an abnormal result shows its follow-up card in the record', () => {
-  it('an abnormal FIT with no follow-up answer: "Organize colonoscopy", urgent, in place of the routine card', () => {
+  it('an abnormal result shows no routine due card in the record: no date is worked out after it', () => {
     const file = withScreenings(baseRecord(), { colorectalMethod: 'fit_annual', colorectalLastDate: '2026-06', colorectalResult: 'abnormal' });
-    const ids = computeRecordPlan(file, GOLDEN_NOW)!.suggestions.map((s) => s.id);
-    expect(ids).toContain('screening-colorectal-followup');
-    expect(ids).not.toContain('screening-colorectal-upcoming');
-    expect(record(file)[0]).toMatchObject({ priority: 'urgent', title: 'Organize colonoscopy' });
+    const ids = computeRecordPlan(file, GOLDEN_NOW)!.suggestions.map((s) => s.id).filter((id) => id.startsWith('screening-colorectal'));
+    expect(ids).toEqual([]);
+    const normal = withScreenings(baseRecord(), { colorectalMethod: 'fit_annual', colorectalLastDate: '2026-06', colorectalResult: 'normal' });
+    expect(computeRecordPlan(normal, GOLDEN_NOW)!.suggestions.map((s) => s.id)).toContain('screening-colorectal-upcoming');
   });
 
-  it('while the PSA is raised, "Elevated PSA" shows without the prostate start card, as in the full plan', () => {
-    const file = withPsa(baseRecord(), 9, '2026-09-10');
-    const ids = computeRecordPlan(file, GOLDEN_NOW)!.suggestions.map((s) => s.id);
-    expect(ids).toContain('screening-prostate-elevated');
-    expect(ids).not.toContain('screening-prostate');
-  });
-});
-
-describe('US-77: the restored cards on their boundaries and limits', () => {
-  const ids = (file: RoadmapFile) => record(file).map((c) => c.id);
-  it('a PSA of 3.9 raises nothing; 4.0 raises "Elevated PSA", as in the full plan', () => {
-    expect(ids(withPsa(baseRecord(), 3.9, '2026-09-10'))).toEqual([]);
-    expect(ids(withPsa(baseRecord(), 4.0, '2026-09-10'))).toEqual(['screening-prostate-elevated']);
-    expect(record(withPsa(baseRecord(), 4.0, '2026-09-10'))).toEqual(full(withPsa(baseRecord(), 4.0, '2026-09-10')));
-  });
-
-  it('"< 5" after a raised PSA keeps the repeat once due, with no "Elevated PSA"; "> 10" is raised and prints as printed', () => {
-    const vague = withPsa(withPsa(baseRecord(), 9, '2025-01-10'), 5, '2026-03-10', '<');
-    expect(ids(vague)).toEqual(['screening-prostate-repeat']);
-    expect(record(vague)).toEqual(full(vague));
-    const over = record(withPsa(baseRecord(), 10, '2026-03-10', '>')).find((c) => c.id === 'screening-prostate-elevated');
-    expect(over?.description).toContain('> 10.0 ng/mL');
-  });
-
-  it('a systolic printed as "> 180" shows the crisis card with the limit as printed; "< 120" does not', () => {
-    const crisis = record(withBpLimit(baseRecord(), 180, 95, '>')).find((c) => c.id === 'bp-crisis');
-    expect(crisis?.description).toMatch(/^Your BP of > ?180\/95 mmHg/);
-    expect(record(withBpLimit(baseRecord(), 180, 95, '>'))).toEqual(full(withBpLimit(baseRecord(), 180, 95, '>')));
-    expect(ids(withBpLimit(baseRecord(), 120, 80, '<'))).toEqual([]);
+  it('a raised PSA does not withhold the prostate start card: the record\'s cards follow age and sex alone', () => {
+    const ids = computeRecordPlan(withPsa(baseRecord(), 9, '2026-09-10'), GOLDEN_NOW)!.suggestions.map((s) => s.id);
+    expect(ids).toContain('screening-prostate');
+    expect(ids).not.toContain('screening-prostate-elevated');
   });
 });

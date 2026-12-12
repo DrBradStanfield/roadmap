@@ -48,7 +48,7 @@ const methodsOf = (s: ScreeningTestId) => (ruleOf(s).choice.options as readonly 
 const resultsOf = (s: ScreeningTestId) => (ruleOf(s).result?.options ?? []) as readonly Option[];
 
 /** A screening that keeps a test history: its test has a method, a month and a result. Prostate records a discussion. */
-const keepsHistory = (s: ScreeningTestId) => !!ruleOf(s)?.dateKey && !!ruleOf(s).result;
+export const keepsHistory = (s: ScreeningTestId) => !!ruleOf(s)?.dateKey && !!ruleOf(s).result;
 
 /** The latest month a test can be in at `now`: today's month in the furthest-ahead zone (UTC+14), as screeningDate
  *  reads a "last done" date, so no phone's picker offers a month this refuses. */

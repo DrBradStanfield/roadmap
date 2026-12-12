@@ -14,9 +14,8 @@ struct LabUploadSheet: View {
     @Environment(\.analytics) private var analytics
     /// The sheet's one named state, moved only by `send(_:)` (LabUploadFlow).
     @State private var step = LabUploadFlow.Step.choose
-    @State private var importing = false
-    @State private var scanning = false
-    @State private var picking = false
+    /// The source picker on screen, if any: Files, Photos or Scan, never two (`Pick.transition`).
+    @State private var pick: Pick?
     @State private var photo: PhotosPickerItem?
     /// The pick being read into bytes, cancelled when the sheet closes.
     @State private var work: Task<Void, Never>?
@@ -49,23 +48,23 @@ struct LabUploadSheet: View {
         }
         .interactiveDismissDisabled(closeHeld)
         .onDisappear { leave() }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.folder, .pdf, .jpeg, .png, .zip], allowsMultipleSelection: false) { result in
+        .fileImporter(isPresented: presented(.files), allowedContentTypes: [.folder, .pdf, .jpeg, .png, .zip], allowsMultipleSelection: false) { result in
             if case .success(let urls) = result, let url = urls.first {
-                pick { [engine] in try await LabFileReader.picked(url, ask: { await engine.uploadRules(files: $0, members: $1) }) }
+                start { [engine] in try await LabFileReader.picked(url, ask: { await engine.uploadRules(files: $0, members: $1) }) }
             }
         }
         // Presented from the sheet's root, like Files: an inline PhotosPicker row took
         // the whole sheet down with it when a photo was picked (iOS 27, seen 2026-10-22).
-        .photosPicker(isPresented: $picking, selection: $photo, matching: .images)
+        .photosPicker(isPresented: presented(.photos), selection: $photo, matching: .images)
         .onChange(of: photo) {
             guard let item = photo else { return }
             photo = nil
-            pick { [try await LabFileReader.picked(photoLoad: { try await item.loadTransferable(type: Data.self) })] }
+            start { [try await LabFileReader.picked(photoLoad: { try await item.loadTransferable(type: Data.self) })] }
         }
-        .fullScreenCover(isPresented: $scanning) {
+        .fullScreenCover(isPresented: presented(.scan)) {
             DocumentScanner { pages in
-                scanning = false
-                if !pages.isEmpty { pick { [engine] in [try await LabFileReader.picked(scan: pages, ask: { await engine.uploadRules(files: $0, members: $1) })] } }
+                pick = Pick.transition(pick, .lower(.scan))
+                if !pages.isEmpty { start { [engine] in [try await LabFileReader.picked(scan: pages, ask: { await engine.uploadRules(files: $0, members: $1) })] } }
             }
             .ignoresSafeArea()
         }
@@ -157,7 +156,7 @@ struct LabUploadSheet: View {
         List {
             Section { LabUploadExplainer() }
             Section {
-                Button { importing = true } label: {
+                Button { pick = Pick.transition(pick, .raise(.files)) } label: {
                     SourceRow(title: "Files", symbol: "folder", detail: "A PDF, photo, ZIP or folder")
                 }
                 .accessibilityIdentifier("labSource.files")
@@ -167,12 +166,12 @@ struct LabUploadSheet: View {
                 Text("Files reaches Dropbox, Google Drive and iCloud Drive when their apps are on this iPhone. The app gets only the file you pick.")
             }
             Section {
-                Button { picking = true } label: {
+                Button { pick = Pick.transition(pick, .raise(.photos)) } label: {
                     SourceRow(title: "Photos", symbol: "photo.on.rectangle", detail: "A photo of a paper report")
                 }
                 .accessibilityIdentifier("labSource.photos")
                 if DocumentScanner.isAvailable {
-                    Button { scanning = true } label: {
+                    Button { pick = Pick.transition(pick, .raise(.scan)) } label: {
                         SourceRow(title: "Scan", symbol: "doc.viewfinder", detail: "Use the camera, one page at a time")
                     }
                     .accessibilityIdentifier("labSource.scan")
@@ -185,7 +184,7 @@ struct LabUploadSheet: View {
     /// read by the engine. Only from the sources: a second pick while one is under way (a double
     /// tap) is ignored. A pick the reader refuses says why in its words; an engine without the
     /// shared upload's doors cannot read it.
-    private func pick(_ files: @escaping @Sendable () async throws -> [UploadRunner.Picked]) {
+    private func start(_ files: @escaping @Sendable () async throws -> [UploadRunner.Picked]) {
         guard case .choose = step else { return }
         let session = UploadSession(engine: engine, store: store, analytics: analytics)
         send(.sharedPicked(session))
@@ -197,6 +196,31 @@ struct LabUploadSheet: View {
             case .running: break
             case .refused(let message): send(.failed(message))
             case .fallback: send(.failed(Self.notRead))
+            }
+        }
+    }
+
+    /// A presenter's binding, read from and written to the one pick: SwiftUI lowers it when it closes.
+    private func presented(_ source: Pick) -> Binding<Bool> {
+        Binding(get: { pick == source }, set: { pick = Pick.transition(pick, $0 ? .raise(source) : .lower(source)) })
+    }
+
+    /// Which source picker is up (US-52 AC10). One optional state, so two presenters can never be up at once.
+    enum Pick: Equatable {
+        case files, photos, scan
+
+        enum Event: Equatable {
+            /// A source's row tapped, or SwiftUI raising its presenter.
+            case raise(Pick)
+            /// Its presenter closed: picked, cancelled or swiped away.
+            case lower(Pick)
+        }
+
+        /// A raise replaces any picker up; a lower closes only its own, never another that took its place.
+        static func transition(_ pick: Pick?, _ event: Event) -> Pick? {
+            switch event {
+            case .raise(let source): source
+            case .lower(let source): pick == source ? nil : pick
             }
         }
     }

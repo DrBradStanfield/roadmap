@@ -91,9 +91,9 @@ describe('what the phone still refuses (US-06 AC1d)', () => {
     const split = 'Cre\u0301atine';
     expect(split.normalize('NFC')).toBe(row.supplementName);
     expect(applyEdit(file, { ...rowEdit(file, { doseValue: 2, doseUnit: 'mg' }), supplementName: split }, LATER)).toEqual(REFUSED);
-    // So typing it that way does not start a stopped row again. The row's own edit, with the stored name, does.
+    // The row's own edit, with the stored name, starts it again. Typing the name that way does too (US-06 AC31,
+    // supplement-name-rule.test.ts).
     const stopped = applied(file, rowEdit(file, { status: 'stopped' }));
-    expect(applyEdit(stopped, { kind: 'customSupplement', name: split }, LATER)).toEqual(REFUSED);
     const restarted = applied(stopped, rowEdit(stopped, { status: 'active' }), '2026-10-21T10:00:00.000Z');
     expect(restarted.supplements).toHaveLength(1);
     expect(restarted.supplements[0]).toMatchObject({ id: row.id, supplementName: row.supplementName, status: 'active' });

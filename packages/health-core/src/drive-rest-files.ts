@@ -17,7 +17,8 @@ import { documentUploadMs, TRANSFER_DEADLINE_MS } from './transfer-deadline';
 
 /** Exported for the browser adapter's two cosmetic PATCHes (rename, re-parent). */
 export const DRIVE_API = 'https://www.googleapis.com/drive/v3';
-const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+/** Exported for the engine's route table (ios/engine/engine-routes-cases.test.ts). */
+export const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 
 /** Everything the app creates lives here (parity with Dropbox's app folder). */
 export const DRIVE_FOLDER_NAME = 'Health Plan by Dr Brad';

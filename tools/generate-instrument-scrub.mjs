@@ -38,6 +38,8 @@ export { dropLongStrings, scrubBreadcrumbData, scrubStrings, scrubText, scrubUrl
 export { scrubEventText, scrubSensitiveData, scrubServerEvent } from './sentry-scrub-server';
 import { EMAIL_SOURCE, METRIC_THEN_VALUE_RE, UNIT_VALUE_RE, VALUE_THEN_METRIC_RE } from './scrub-vocabulary';
 export const TEST_ONLY_VOCABULARY = { EMAIL_SOURCE, METRIC_THEN_VALUE_RE, UNIT_VALUE_RE, VALUE_THEN_METRIC_RE };
+import { FINAL_PASSES } from './scrub-vocabulary';
+export const TEST_ONLY_FINAL_PASSES = FINAL_PASSES;
 `;
 
 const PINNED = {

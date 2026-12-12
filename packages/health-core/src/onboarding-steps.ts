@@ -8,6 +8,9 @@
 // that rule here (useOnboarding.ts calls no function for it), so its rows pin a restatement, not the hook itself.
 import { computeFormStage, opensFullForm, type ApiMeasurement, type FormStage, type RecordHoldings } from './mappings';
 import type { HealthInputs } from './types';
+import { BIRTH_IN_FUTURE, BIRTH_YEAR_MIN, birthInFuture, healthInputSchema } from './validation';
+import { latestDayOnEarth } from './record-time';
+import { zod3Message } from './zod-message';
 
 /** The iPhone's pages, in order: Apple Health, the four questions, then the summary of what Health gave. */
 export const PHONE_STEPS = ['health', 'sex', 'birth', 'height', 'weight', 'review'] as const;
@@ -16,8 +19,12 @@ export type PhoneStep = (typeof PHONE_STEPS)[number];
 export const QUESTIONS = ['sex', 'birth', 'height', 'weight'] as const;
 export type PhoneQuestion = (typeof QUESTIONS)[number];
 
-/** What the iPhone reads of the record's profile: whether each answer is held, never its value. */
-export interface PhoneProfile { sex: boolean; birth: boolean; height: boolean }
+/** What the iPhone reads of the record's profile: whether each answer is held. A birth is held only when
+ *  `phone.birthFault` finds no fault in it, as the web's birth step reads it (US-54 AC11): a row may state the stored
+ *  birth and its day (`StoredBirth`) so the rule decides, in place of `true`. */
+export interface PhoneProfile { sex: boolean; birth: boolean | StoredBirth; height: boolean }
+/** A stored birth year and month, judged on `today` (`YYYY-MM-DD`). */
+export interface StoredBirth { year: number; month: number | null; today: string }
 
 /** The web's step: the first answer the record lacks (computeFormStage's 1-3), or done (4). */
 export const WEB_STEPS = ['measurements', 'sex', 'birth', 'done'] as const;
@@ -42,11 +49,12 @@ export type OnboardingAsk =
   | { rule: 'phone.next'; after: PhoneStep; profile: PhoneProfile; hasWeight: boolean; onlyMissing: boolean; skip: PhoneQuestion[] }
   | { rule: 'phone.previous'; before: PhoneStep; onlyMissing: boolean; skip: PhoneQuestion[] }
   | { rule: 'phone.supplied'; fromHealth: PhoneQuestion[]; profile: PhoneProfile; weightDay: string | null; today: string }
+  | { rule: 'phone.birthFault'; birthYear: number; birthMonth: number | null; today: string }
   | ({ rule: 'web.step' } & WebRecord)
   | ({ rule: 'web.reached'; reached: WebStep | null } & WebRecord)
   | { rule: 'web.fullForm'; reached: WebStep; holdings: RecordHoldings };
 
-export type OnboardingAnswer = PhoneStep | WebStep | PhoneQuestion[] | boolean | null;
+export type OnboardingAnswer = PhoneStep | WebStep | PhoneQuestion[] | boolean | string | null;
 
 /** The rule's answer to one question: the step, the steps, or yes or no. Pure. */
 export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
@@ -61,9 +69,10 @@ export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
     case 'phone.next': return next(ask.after, ask.profile, ask.hasWeight, ask.onlyMissing, ask.skip);
     case 'phone.previous': return [...PHONE_STEPS].reverse().find((s) => before(s, ask.before) && !skipped(ask.skip, s) && !(ask.onlyMissing && s === 'health')) ?? null;
     case 'phone.supplied': {
-      const held: Record<PhoneQuestion, boolean> = { ...ask.profile, weight: fresh(ask.weightDay, ask.today) };
+      const held: Record<PhoneQuestion, boolean> = { ...ask.profile, birth: birthHeld(ask.profile), weight: fresh(ask.weightDay, ask.today) };
       return QUESTIONS.filter((q) => ask.fromHealth.includes(q) && held[q]);
     }
+    case 'phone.birthFault': return birthFault(ask.birthYear, ask.birthMonth, ask.today);
     case 'web.step': return WEB_STEPS[webStage(ask) - 1];
     // A new record or a new erase starts from the record's stage (`reached` null); after that the larger one stays.
     case 'web.reached': return WEB_STEPS[Math.max(webStage(ask), ask.reached ? WEB_STEPS.indexOf(ask.reached) + 1 : 0) - 1];
@@ -73,16 +82,29 @@ export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
 
 const webStage = (r: WebRecord): FormStage => computeFormStage(r.inputs, r.saved, r.today);
 
+/** Why a stored birth is asked again, in the words the engine refuses it with (`profileFault`): a year before 1900 or
+ *  after this one, else a month after this one (a year alone reads January); null when the web's birth step would
+ *  keep it (`birthKept`, US-54 AC11). The iPhone's twin is OnboardingSteps.birthFault. */
+function birthFault(year: number, month: number | null, today: string): string | null {
+  if (year < BIRTH_YEAR_MIN) return yearWords(year);
+  // The schema's words for a later year; the year is judged on `today`, never the clock the schema reads.
+  if (year > Number(latestDayOnEarth(today).slice(0, 4))) return yearWords(Number.MAX_SAFE_INTEGER);
+  return birthInFuture(year, month ?? 1, today) ? BIRTH_IN_FUTURE : null;
+}
+const yearWords = (year: number) => `${healthInputSchema.shape.birthYear.safeParse(year, { error: zod3Message }).error?.issues[0]?.message}.`;
+
+/** The profile holds a birth the plan keeps. */
+const birthHeld = ({ birth }: PhoneProfile): boolean => (typeof birth === 'boolean' ? birth : birthFault(birth.year, birth.month, birth.today) === null);
+
 /** A record lacking any of sex, birth year or height needs the flow; the weight is not asked for (US-54 AC1). */
-const needsFlow = (p: PhoneProfile): boolean => !p.sex || !p.birth || !p.height;
+const needsFlow = (p: PhoneProfile): boolean => !p.sex || !birthHeld(p) || !p.height;
 
 const before = (a: PhoneStep, b: PhoneStep): boolean => PHONE_STEPS.indexOf(a) < PHONE_STEPS.indexOf(b);
 const skipped = (skip: readonly PhoneQuestion[], s: PhoneStep): boolean => (skip as readonly PhoneStep[]).includes(s);
 
 /** A weight day within the last year: on or after the same day a year before today (US-54 AC3b, guard a). The year
- *  is a Gregorian year: a 29 February today counts from 28 February. The phone subtracts a year with the person's
- *  own calendar (`Calendar.current`), so this states its rule for a Gregorian calendar only, and a Swift replay
- *  must pin `Calendar(identifier: .gregorian)`. No parity is claimed for any other calendar. */
+ *  is a Gregorian year: a 29 February today counts from 28 February. The phone counts the same
+ *  Gregorian year whatever calendar it is set to, taking only the time zone from that calendar (US-54 AC9). */
 function fresh(day: string | null, today: string): boolean {
   if (!day) return false;
   const [y, m, d] = today.split('-').map(Number);
@@ -96,7 +118,7 @@ function fresh(day: string | null, today: string): boolean {
 function start(p: PhoneProfile, healthAsked: boolean, skip: readonly PhoneQuestion[], weightDay: string | null, today: string): PhoneStep {
   if (!healthAsked) return 'health';
   if (!p.sex) return 'sex';
-  if (!p.birth) return 'birth';
+  if (!birthHeld(p)) return 'birth';
   if (!p.height) return 'height';
   return skip.length > 0 && fresh(weightDay, today) ? 'review' : 'weight';
 }
@@ -108,7 +130,7 @@ function next(step: PhoneStep, p: PhoneProfile, hasWeight: boolean, onlyMissing:
     if (!before(step, s) || skipped(skip, s)) continue;
     if (s === 'review') return skip.length === 0 ? null : 'review';
     if (!onlyMissing) return s;
-    const held = s === 'health' || (s === 'sex' && p.sex) || (s === 'birth' && p.birth) || (s === 'height' && p.height) || (s === 'weight' && hasWeight);
+    const held = s === 'health' || (s === 'sex' && p.sex) || (s === 'birth' && birthHeld(p)) || (s === 'height' && p.height) || (s === 'weight' && hasWeight);
     if (!held) return s;
   }
   return null;
