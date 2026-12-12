@@ -20,7 +20,7 @@ vi.mock('./components/ChatEmbed', async () => {
   const { useEffect } = await import('react');
   return { ChatEmbed: () => { useEffect(() => { live.embeds++; return () => { live.embeds--; }; }, []); return <div className="test-embed" />; } };
 });
-vi.mock('./components/ChatSection', () => ({ ChatSection: () => <div className="test-section" /> }));
+vi.mock('./components/ChatSection', () => ({ ChatWindow: () => <div className="test-section" /> }));
 
 const ROOTS = { bubble: `<div id="${HOST_ROOT.siteChat}" style="display:none"></div>`, embed: `<div id="${HOST_ROOT.chatbotEmbed}"></div>` };
 
