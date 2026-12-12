@@ -9,7 +9,7 @@ import { ACTIVE_CELL } from './NumericInputCell';
 // ── BP input cell — dual sys/dia input in one column ─────────────────────
 // ONE guarded BP input shared by the draft column (today's reading) AND the
 // historical backfill cells (a past empty BP slot). Both commit only a
-// complete in-range pair (`bpPairReady`, applied by the caller's save fold);
+// complete in-range pair (`bpPairOf`, applied by the caller's save fold);
 // moving systolic → diastolic never saves, because nothing inside the matrix
 // does. `backfill`/`pinned` only swap the wrapper classes so it matches the
 // surrounding empty-cell vs draft-cell styling.

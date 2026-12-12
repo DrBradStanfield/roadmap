@@ -1,0 +1,386 @@
+{
+  "reference": "packages/health-core/src/pressure-box-cases.test.ts: whether a blood pressure box being typed in holds back its words (pressureStillSaves): `text` typed in the box, `range` its input range in mmHg (null: none served), `other` the other half as it reads (null: that box empty), `top` the systolic. The iPhone's BloodPressureSheet.stillSaves answers the same.",
+  "cases": [
+    {
+      "name": "top \"1\", the bottom empty: 100 to 199 fit",
+      "text": "1",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": null,
+      "top": true,
+      "stillSaves": true
+    },
+    {
+      "name": "top \"6\", the bottom empty: 60 to 69 fit",
+      "text": "6",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": null,
+      "top": true,
+      "stillSaves": true
+    },
+    {
+      "name": "top \"25\", the bottom empty: 250 fits",
+      "text": "25",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": null,
+      "top": true,
+      "stillSaves": true
+    },
+    {
+      "name": "top \"26\", the bottom empty: 260 is past 250",
+      "text": "26",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": null,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "top \"250\", the bottom empty: a fourth digit is past 250",
+      "text": "250",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": null,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "bottom \"5\", the top empty: 50 to 59 fit",
+      "text": "5",
+      "range": {
+        "min": 40,
+        "max": 150
+      },
+      "other": null,
+      "top": false,
+      "stillSaves": true
+    },
+    {
+      "name": "bottom \"4\", the top empty: 40 to 49 fit",
+      "text": "4",
+      "range": {
+        "min": 40,
+        "max": 150
+      },
+      "other": null,
+      "top": false,
+      "stillSaves": true
+    },
+    {
+      "name": "nothing typed waits for nothing",
+      "text": "",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": null,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "top \"1\" over 80: 100 to 199 are above it",
+      "text": "1",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": true
+    },
+    {
+      "name": "top \"12\" over 80",
+      "text": "12",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": true
+    },
+    {
+      "name": "top \"13\" over 80",
+      "text": "13",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": true
+    },
+    {
+      "name": "top \"9\" over 80: 90 to 99 are above it",
+      "text": "9",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": true
+    },
+    {
+      "name": "top \"2\" over 150: 200 to 250 are above it",
+      "text": "2",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 150,
+      "top": true,
+      "stillSaves": true
+    },
+    {
+      "name": "top \"100\" over 120: no fourth digit stays in range",
+      "text": "100",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 120,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "top \"1\" over 200: 100 to 199 are not above it",
+      "text": "1",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 200,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "bottom \"15\" under 120: only 150 fits, and it is not below 120",
+      "text": "15",
+      "range": {
+        "min": 40,
+        "max": 150
+      },
+      "other": 120,
+      "top": false,
+      "stillSaves": false
+    },
+    {
+      "name": "bottom \"15\" under 200: 150 is below it",
+      "text": "15",
+      "range": {
+        "min": 40,
+        "max": 150
+      },
+      "other": 200,
+      "top": false,
+      "stillSaves": true
+    },
+    {
+      "name": "bottom \"4\" under 120: 40 to 49 are below it",
+      "text": "4",
+      "range": {
+        "min": 40,
+        "max": 150
+      },
+      "other": 120,
+      "top": false,
+      "stillSaves": true
+    },
+    {
+      "name": "bottom \"13\" under 120: 130 to 139 are not below it",
+      "text": "13",
+      "range": {
+        "min": 40,
+        "max": 150
+      },
+      "other": 120,
+      "top": false,
+      "stillSaves": false
+    },
+    {
+      "name": "bottom \"130\" under 120: a longer bottom number only grows",
+      "text": "130",
+      "range": {
+        "min": 40,
+        "max": 150
+      },
+      "other": 120,
+      "top": false,
+      "stillSaves": false
+    },
+    {
+      "name": "top \"0\" over 80",
+      "text": "0",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "top \"00\" over 80",
+      "text": "00",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "top \"000\" over 80",
+      "text": "000",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "bottom \"0\" under 120",
+      "text": "0",
+      "range": {
+        "min": 40,
+        "max": 150
+      },
+      "other": 120,
+      "top": false,
+      "stillSaves": false
+    },
+    {
+      "name": "bottom \"000\" under 120",
+      "text": "000",
+      "range": {
+        "min": 40,
+        "max": 150
+      },
+      "other": 120,
+      "top": false,
+      "stillSaves": false
+    },
+    {
+      "name": "top Arabic-Indic \"1\" over 80",
+      "text": "\u0661",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": true
+    },
+    {
+      "name": "top Arabic-Indic \"12\" over 80",
+      "text": "\u0661\u0662",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": true
+    },
+    {
+      "name": "top Arabic-Indic \"100\" over 120",
+      "text": "\u0661\u0660\u0660",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 120,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "bottom Arabic-Indic \"8\" under 120",
+      "text": "\u0668",
+      "range": {
+        "min": 40,
+        "max": 150
+      },
+      "other": 120,
+      "top": false,
+      "stillSaves": true
+    },
+    {
+      "name": "bottom extended Arabic-Indic \"8\" under 120",
+      "text": "\u06f8",
+      "range": {
+        "min": 40,
+        "max": 150
+      },
+      "other": 120,
+      "top": false,
+      "stillSaves": true
+    },
+    {
+      "name": "top Arabic-Indic \"0\" over 80",
+      "text": "\u0660",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "no range: top \"1\" over 80",
+      "text": "1",
+      "range": null,
+      "other": 80,
+      "top": true,
+      "stillSaves": true
+    },
+    {
+      "name": "no range: top \"100\" over 120",
+      "text": "100",
+      "range": null,
+      "other": 120,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "no range: top \"99\" over 120: 990 to 999 are above it",
+      "text": "99",
+      "range": null,
+      "other": 120,
+      "top": true,
+      "stillSaves": true
+    },
+    {
+      "name": "no range: bottom \"0\" under 120",
+      "text": "0",
+      "range": null,
+      "other": 120,
+      "top": false,
+      "stillSaves": false
+    },
+    {
+      "name": "no range: bottom \"13\" under 120: 130 to 139 are not below it",
+      "text": "13",
+      "range": null,
+      "other": 120,
+      "top": false,
+      "stillSaves": false
+    }
+  ]
+}

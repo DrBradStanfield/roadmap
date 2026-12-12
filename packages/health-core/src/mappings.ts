@@ -5,10 +5,10 @@
  * records and HealthInputs objects.
  *
  * Demographics (sex, birthYear, birthMonth, unitSystem) are stored on the
- * profiles table, not as measurements. Use diffProfileFields() for those.
+ * profiles table, not as measurements.
  */
 import type { AlcoholAnswer, HealthInputs } from './types';
-import { encodeSex, decodeSex, encodeUnitSystem, decodeUnitSystem, isAlcoholAnswer, isSex } from './profile-codes';
+import { decodeSex, decodeUnitSystem, isAlcoholAnswer, isSex } from './profile-codes';
 import { CANONICAL_UNITS, PSA_THRESHOLDS, rangeFault, UNIT_DEFS, type MetricType, type ValidationRange } from './units';
 import { birthKept } from './validation';
 import { comparatorOf, limitOf, limitRepresentative, withRowValue } from './lab-limits';
@@ -335,7 +335,7 @@ export function measurementsToInputs(
 
 /**
  * Determine which health measurement fields changed and return them as metric/value pairs
- * ready for the API. Only includes health metrics — use diffProfileFields() for demographics.
+ * ready for the API. Only includes health metrics, never demographics.
  */
 export function diffInputsToMeasurements(
   current: Partial<HealthInputs>,
@@ -353,37 +353,6 @@ export function diffInputsToMeasurements(
   }
 
   return changes;
-}
-
-/**
- * Determine which profile fields changed and return them as API-ready numeric values.
- * Encodes sex (1=male, 2=female) and unitSystem (1=si, 2=conventional).
- * Height is stored directly in cm.
- * Returns null if nothing changed.
- */
-export function diffProfileFields(
-  current: Partial<HealthInputs>,
-  previous: Partial<HealthInputs>,
-): { sex?: number; birthYear?: number; birthMonth?: number; unitSystem?: number; height?: number } | null {
-  const changes: Record<string, number> = {};
-
-  if (current.sex !== undefined && current.sex !== previous.sex) {
-    changes.sex = encodeSex(current.sex);
-  }
-  if (current.birthYear !== undefined && current.birthYear !== previous.birthYear) {
-    changes.birthYear = current.birthYear;
-  }
-  if (current.birthMonth !== undefined && current.birthMonth !== previous.birthMonth) {
-    changes.birthMonth = current.birthMonth;
-  }
-  if (current.unitSystem !== undefined && current.unitSystem !== previous.unitSystem) {
-    changes.unitSystem = encodeUnitSystem(current.unitSystem);
-  }
-  if (current.heightCm !== undefined && current.heightCm !== previous.heightCm) {
-    changes.height = current.heightCm;
-  }
-
-  return Object.keys(changes).length > 0 ? changes : null;
 }
 
 /** The onboarding step the form is on: 1–3, or 4 once it is done. */

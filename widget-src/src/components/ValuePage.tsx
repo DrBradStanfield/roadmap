@@ -12,6 +12,8 @@ import type { MetricType } from '@roadmap/health-core/units';
 import { RANGE_NOT_DIAGNOSIS, rangeShown, type StatTile } from '@roadmap/health-core/stat-tiles';
 import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
 import { pressureBoxText, sameAsTyped, typedText } from '@roadmap/health-core/typed-number';
+import { pressureStillSaves } from '@roadmap/health-core/pressure-box-wait';
+import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { localDay } from '@roadmap/health-core/merge';
 import { groupLabValues, savedLabText } from '@roadmap/health-core/lab-series';
 import { limitText, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
@@ -293,17 +295,23 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
   // The number typed is in the unit shown as it was typed. Another device's
   // unit choice (Lp(a)'s is in the record) would read it in the new one, so
   // the form clears and says so, as the grid's editor does (US-05 AC2).
-  // Each box's range error as it is typed, the table cell's words and wait (US-02 AC9, AC18).
+  // Each box's range error as it is typed, the table cell's words and wait (US-02 AC9, AC18); a blood pressure half
+  // waits by the grid's rule, beside the other half as it reads now (`pressureStillSaves`, US-03 AC16).
   const rangeWait = useRangeWait();
   const errorId = useId();
   const check = (box: Box, typedText: string) => validateTypedValue(box === 'value' ? metric! : BOX_METRIC[box], typedText, box === 'value' ? unit : 'si');
+  const stillFits = (box: Box, typedText: string) => {
+    const { range } = check(box, typedText);
+    return box === 'value' ? mayStillFit(typedText, range.min, range.max)
+      : pressureStillSaves(typedText, range, parseLocalisedNumber(box === 'sys' ? dia : text), box === 'sys');
+  };
+  const waits = (box: Box, typedText: string) => rangeWait.waits(box, typedText) && (box === 'value' || stillFits(box, typedText));
   const boxError = (box: Box, typedText: string) => {
     const { error } = check(box, typedText);
-    return error && !rangeWait.waits(box, typedText) ? error : null;
+    return error && !waits(box, typedText) ? error : null;
   };
   const typed = (box: Box, value: string) => {
-    const { range } = check(box, value);
-    rangeWait.typed(box, value, mayStillFit(value, range.min, range.max));
+    rangeWait.typed(box, value, stillFits(box, value));
     sendDraft({ type: 'typed', box: box === 'dia' ? 'dia' : 'text', value, rows: rowsOn(date), erase: getShownErase(), unit });
     send({ type: 'edited' });
   };
@@ -385,7 +393,9 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
   // clear on ok wipes nothing typed after the press (H301, US-03 AC2b).
   const saving = form.kind === 'saving';
   // The refusal Add answered, then each box's own error, each said once; a box is described by its line.
-  const [valueError, sysError, diaError] = metric ? [boxError('value', text), null, null] : [null, boxError('sys', text), boxError('dia', dia)];
+  // A pair the wrong way up shows before Add, as in the grid, and waits as a range error does (US-03 AC16).
+  const order = !metric && !waits('sys', text) && !waits('dia', dia) && pressureInverted(parseLocalisedNumber(text), parseLocalisedNumber(dia)) ? PRESSURE_ORDER : null;
+  const [valueError, sysError, diaError] = metric ? [boxError('value', text), null, null] : [null, boxError('sys', text) ?? order, boxError('dia', dia) ?? order];
   const alert = form.kind === 'ready' ? form.message : null;
   const lines = [...new Set([alert, valueError, sysError, diaError].filter((m): m is string => !!m))];
   const box = (error: string | null) => ({ 'aria-invalid': !!error, 'aria-describedby': error ? `${errorId}${lines.indexOf(error)}` : undefined, onBlur: rangeWait.settle });

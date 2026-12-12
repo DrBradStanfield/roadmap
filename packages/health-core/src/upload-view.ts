@@ -84,8 +84,8 @@ export interface UploadView {
   /** A read file's soft reasons (cut short, nothing in it), only where the screen draws notices beside the Files rows
    *  (FILE_REASON_DRAWN): there the row reads "Read". Invariant (US-12 AC9): on every screen, each file refused, failed or
    *  stopped, and each read file cut short or with nothing in it, shows its one reason exactly once over the channels that
-   *  screen draws; any other file (read in full, already in the record, in flight) shows none. The one exception:
-   *  FILE_REASON_TWICE. */
+   *  screen draws; any other file (read in full, already in the record, in flight) shows none. The one exception: the
+   *  iPhone's review names a failed file in its failed section (with Try again) and again in its collapsed Files row. */
   notices: Array<{ fileId: string; name: string; line: string }>;
   /** `error`: a failed save's message; Save then retries. `blockers`: each thing Save waits on (`saveBlockers`), with the
    *  control that removes it; `why` is the first, or what else holds Save. */
@@ -123,9 +123,6 @@ export const FILE_REASON_DRAWN: Record<UploadPlatform, Record<'review' | 'done',
   web: { review: ['files'], done: ['files'] },
   phone: { review: ['failed', 'notices', 'files'], done: ['files'] },
 };
-/** The one cell that shows a reason twice: the iPhone's review names a failed file in its failed section (with Try again)
- *  and again in its collapsed Files row; the web's review draws the same rows with no failed section. */
-export const FILE_REASON_TWICE = { platform: 'phone', screen: 'review', status: 'failed' } as const;
 
 /** A read file's soft reasons, in order: cut short, then nothing in it. Never for a file not read: it never was, so
  *  "only its first part was read" would be false. */
