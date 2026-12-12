@@ -319,6 +319,9 @@ struct QuestionField: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 19, style: .continuous))
+            // A tap anywhere on the pill, its rim too, opens the keyboard, as the bordered field's did.
+            .contentShape(.rect(cornerRadius: 19, style: .continuous))
+            .simultaneousGesture(TapGesture().onEnded { asking.wrappedValue = true })
             .focused(asking)
     }
 }
