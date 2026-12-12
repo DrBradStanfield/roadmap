@@ -1,0 +1,71 @@
+{
+  "about": "labSearchJson synthetic answers",
+  "answers": {
+    "blank": [],
+    "core": [
+      {
+        "name": "Creatinine",
+        "key": "creatinine",
+        "kind": "core",
+        "units": [
+          "µmol/L",
+          "mg/dL"
+        ]
+      },
+      {
+        "name": "Urine creatinine",
+        "key": "urine_creatinine",
+        "kind": "catalogue",
+        "units": [
+          "mmol/L",
+          "mg/dL",
+          "µmol/L"
+        ]
+      },
+      {
+        "name": "eGFR (creatinine-cystatin C)",
+        "key": "egfr_combined",
+        "kind": "catalogue",
+        "units": [
+          "mL/min/1.73m²",
+          "mL/min/1.73 m²",
+          "mL/min/1.73"
+        ]
+      },
+      {
+        "name": "Urine ACR",
+        "key": "urine_acr",
+        "kind": "catalogue",
+        "units": [
+          "mg/mmol",
+          "mg/g",
+          "mg/g creat",
+          "mg/g creatinine"
+        ]
+      },
+      {
+        "name": "Urine PCR",
+        "key": "urine_pcr",
+        "kind": "catalogue",
+        "units": [
+          "mg/mmol",
+          "mg/g",
+          "mg/g creat",
+          "mg/g creatinine",
+          "mg/mg"
+        ]
+      }
+    ],
+    "catalogue": [
+      {
+        "name": "Ferritin",
+        "key": "ferritin",
+        "kind": "catalogue",
+        "units": [
+          "µg/L",
+          "ng/mL"
+        ]
+      }
+    ]
+  }
+}

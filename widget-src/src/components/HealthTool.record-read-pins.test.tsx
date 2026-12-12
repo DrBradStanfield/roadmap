@@ -95,7 +95,7 @@ vi.mock('../hooks/useRecordReads', async original => {
     ...real,
     mirrorRecord: (...args: Parameters<typeof real.mirrorRecord>) => {
       if (failMirror.next) { Object.assign(failMirror, { next: false, threw: true }); return Promise.reject(new Error('Synthetic test: mirror failed')); }
-      return real.mirrorRecord(...args);
+      return failMirror.always ? Promise.reject(new Error('Synthetic test: lab read failed')) : real.mirrorRecord(...args);
     },
   };
 });

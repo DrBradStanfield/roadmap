@@ -172,6 +172,7 @@ export class RoadmapStore {
 
     return {
       inputs,
+      history: measurements,
       previousMeasurements: planCurrentRows(measurements),
       medications: this.view.medications as ApiMedication[],
       screenings: fileScreeningRows(this.view.screenings),

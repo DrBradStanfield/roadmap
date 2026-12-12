@@ -1,0 +1,41 @@
+{
+  "about": "uploadSavePlanJson synthetic answers",
+  "answers": {
+    "open": {
+      "labRows": [],
+      "documents": [
+        {
+          "fileId": "letter",
+          "fields": {
+            "documentType": "clinic_letter",
+            "title": "Letter",
+            "documentDate": null,
+            "contentMd": "# Letter",
+            "metadata": {},
+            "sourceFileName": "letter.pdf"
+          }
+        }
+      ],
+      "labArchives": [],
+      "archiveOnly": [],
+      "counts": {
+        "values": 0,
+        "documents": 1,
+        "archived": 0,
+        "originals": 0
+      }
+    },
+    "empty": {
+      "labRows": [],
+      "documents": [],
+      "labArchives": [],
+      "archiveOnly": [],
+      "counts": {
+        "values": 0,
+        "documents": 0,
+        "archived": 0,
+        "originals": 0
+      }
+    }
+  }
+}

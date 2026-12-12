@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 396652aa288919f4
+// contractHash: 8a33bdf8df32a8cc
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -12,7 +12,7 @@ enum class DoorKind { SYNC, PROMISE, SETTLE }
  * Every door: its name in the engine, its kind, whether it is optional (outside the bridge id: an
  * engine without it reads as the feature unavailable), whether it answers the failure envelope,
  * whether its answer is bytes, its contract arguments, its optional trailing arguments, and its
- * typed answer (a type in EngineContract.kt), or null for an answer read as JSON text.
+ * typed answer (a generated type), or null for an answer read as JSON text.
  */
 enum class EngineDoor(
     val wireName: String,
@@ -56,17 +56,17 @@ enum class EngineDoor(
     SECTIONS_JSON("sectionsJson", DoorKind.SYNC, false, true, false, listOf("planJson"), listOf(), null),
     FILE_NAMES_JSON("fileNamesJson", DoorKind.SYNC, false, true, false, listOf("filesJson"), listOf(), null),
     SETTLED_JSON("settledJson", DoorKind.SYNC, false, false, false, listOf(), listOf(), null),
-    LAB_SEARCH_JSON("labSearchJson", DoorKind.SYNC, true, true, false, listOf("text"), listOf(), null),
+    LAB_SEARCH_JSON("labSearchJson", DoorKind.SYNC, true, true, false, listOf("text"), listOf(), "List<LabSearchMatch>"),
     BP_SYS_ADVANCE("bpSysAdvance", DoorKind.SYNC, true, true, false, listOf("systolic", "diastolic"), listOf(), null),
     DOCUMENT_ORIGINAL("documentOriginal", DoorKind.PROMISE, true, true, true, listOf("id"), listOf(), null),
-    UPLOAD_VERDICTS_JSON("uploadVerdictsJson", DoorKind.SYNC, true, true, false, listOf("request"), listOf(), null),
+    UPLOAD_VERDICTS_JSON("uploadVerdictsJson", DoorKind.SYNC, true, true, false, listOf("request"), listOf(), "UploadVerdicts"),
     CLOUD_ONLINE("cloudOnline", DoorKind.SYNC, true, true, false, listOf(), listOf(), null),
     CLOUD_ERASE_HELD("cloudEraseHeld", DoorKind.PROMISE, true, true, false, listOf(), listOf(), null),
     UPLOAD_START_JSON("uploadStartJson", DoorKind.SYNC, true, true, false, listOf("platform"), listOf(), null),
     UPLOAD_STEP_JSON("uploadStepJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "eventJson", "recordJson", "deviceId"), listOf(), null),
     UPLOAD_VIEW_JSON("uploadViewJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "recordJson", "nowIso", "cloudConnected", "deviceId"), listOf(), "UploadView"),
-    UPLOAD_SAVE_PLAN_JSON("uploadSavePlanJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "recordJson", "nowIso", "cloudConnected", "deviceId"), listOf(), null),
-    UPLOAD_USAGE_JSON("uploadUsageJson", DoorKind.SYNC, true, true, false, listOf("stateJson"), listOf(), null),
-    UPLOAD_SAVE_JSON("uploadSaveJson", DoorKind.PROMISE, true, true, false, listOf("stateJson", "recordJson", "erase", "nowIso", "deviceId", "originalsJson", "readOriginal"), listOf(), null),
+    UPLOAD_SAVE_PLAN_JSON("uploadSavePlanJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "recordJson", "nowIso", "cloudConnected", "deviceId"), listOf(), "UploadSavePlan"),
+    UPLOAD_USAGE_JSON("uploadUsageJson", DoorKind.SYNC, true, true, false, listOf("stateJson"), listOf(), "UploadUsage"),
+    UPLOAD_SAVE_JSON("uploadSaveJson", DoorKind.PROMISE, true, true, false, listOf("stateJson", "recordJson", "erase", "nowIso", "deviceId", "originalsJson", "readOriginal"), listOf(), "UploadSaveResult"),
     PHONE_UNIT_SYSTEM("phoneUnitSystem", DoorKind.SYNC, true, true, false, listOf("locale", "timeZone", "measurement", "regionMeasurement"), listOf(), null);
 }

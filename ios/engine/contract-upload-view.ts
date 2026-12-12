@@ -6,7 +6,7 @@
 import * as z from '../../packages/health-core/src/zod';
 
 /** A field an app reads as none when it is absent or null. */
-const maybe = <T extends z.ZodMiniType>(type: T) => z.optional(z.nullable(type));
+export const maybe = <T extends z.ZodMiniType>(type: T) => z.optional(z.nullable(type));
 const words = z.string();
 
 /** One read value: its test, the number and unit as printed, the read's question and unit note, its
