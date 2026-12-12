@@ -13,7 +13,6 @@ import { BT_TIMELINE_DRAFT_KEY } from '../lib/storage';
 import { useMatrixDraft } from '../lib/useMatrixDraft';
 import { useBloodDraftUnits, type FieldUnitToggle, type UnitSwitchSource } from '../lib/useBloodDraftUnits';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
-import { useScrollToRightOnMount } from '../lib/useScrollToRightOnMount';
 import { usePrefillRef } from '../lib/usePrefillRef';
 import { withClaim } from '../lib/sync-claim';
 import { UPLOAD_INTENT } from '../lib/upload-loader';
@@ -245,12 +244,6 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
   // A refused cell on screen (one off it has nothing left to fix).
   const refused = cells.some(c => refusal([c.column, c.metric]));
 
-  // Single scroll container for the whole matrix. Native horizontal scroll
-  // moves all rows in lockstep — sticky name + trend cells stay in place.
-  // Draft column visible by default (matrix scrolls to its rightmost edge
-  // on first mount).
-  const scrollRef = useScrollToRightOnMount<HTMLDivElement>([columns.length]);
-
   // Each cell is stamped with the unit it is typed in (US-04 AC1, US-05 AC2).
   const unitStamp = (metric: MetricType) => fieldUnit(METRIC_TO_FIELD[metric]);
   const setDraftValue = (metric: MetricType, typed: string) => type([null, metric], typed, unitStamp(metric));
@@ -344,7 +337,9 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
       <div className="bt-timeline-divider"/>
 
       <div className="bt-timeline-body">
-        <div ref={scrollRef} className="bt-timeline-scroll">
+        {/* Single scroll container for the whole matrix. Native horizontal scroll moves all rows in lockstep;
+            sticky name + trend cells stay in place. The table places it as it shows (useValuePage). */}
+        <div className="bt-timeline-scroll">
           {/* Pixel-width wrapper so rows can use `width: 100%` instead of
               `width: max-content` — the latter breaks `position: sticky`
               on iOS WebKit. CSS calc consumes `--bt-col-count`. */}

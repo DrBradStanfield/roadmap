@@ -89,6 +89,24 @@ describe('US-21 AC1 — expanded group renders as a blood-test-style matrix', ()
     expect(headerCells[0].classList.contains('bt-cell-pinned')).toBe(false);
     expect(headerCells[1].classList.contains('bt-cell-pinned')).toBe(true);
   });
+
+  // US-62 AC11: a group opens while the table shows, after the table placed its grids, so the matrix
+  // lands itself. jsdom has no layout: the scroller is 546px wider than its box (WebKit, 390 wide).
+  it('opens scrolled to its newest date, at the right edge', () => {
+    let left = 0;
+    const width = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')!;
+    const scroll = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')!;
+    Object.defineProperty(Element.prototype, 'scrollWidth', { configurable: true, get() { return 880; } });
+    Object.defineProperty(Element.prototype, 'scrollLeft', { configurable: true, get() { return left; },
+      set(this: Element, v: number) { if (this.matches('.alr-matrix .bt-timeline-scroll')) left = Math.min(v, 546); } });
+    try {
+      renderExpandedRenal();
+    } finally {
+      Object.defineProperty(Element.prototype, 'scrollWidth', width);
+      Object.defineProperty(Element.prototype, 'scrollLeft', scroll);
+    }
+    expect(left).toBe(546);
+  });
 });
 
 /**
