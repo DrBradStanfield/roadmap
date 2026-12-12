@@ -1,0 +1,97 @@
+# iOS UI tests, every night (US-64 AC50, Brad 2026-12-13). ios-compile builds the app and its test targets
+# on pull requests but runs no test, so a broken screen reached main unseen until a session ran
+# ios/scripts/ui-test.sh by hand. This runs every UI test, one at a time on a fresh install, on a hosted Mac.
+#
+# It runs the repo's script unmodified. ui-test.sh builds the engine, then runs itself under
+# ios/scripts/sim-run.sh, which creates "HR Shared iPhone" on the newest installed runtime and holds its lock.
+# The lock and the one-simulator guard exist for Brad's Mac, where sessions share one device; this runner is a
+# fresh machine with no other session, so the job turns off the load guard (HR_SIM_IGNORE_LOAD) and the
+# second-device check (HR_SIM_ALLOW_SECOND) through their documented settings, here only. The scripts and their
+# defaults on the Mac are unchanged.
+#
+# Its own file on purpose, never a job in ci.yml: tools/merge-gated.sh stops the line (exit 18) when main's newest
+# ci.yml run failed, and a red nightly run should be looked at, not block every merge (as ci-shuffle.yml). It never
+# runs on a pull request and has no job named `test` or `ios-compile`, so no merge gate waits on it. On failure the
+# report job opens one issue, or comments on the one still open, assigned to Brad so the email reaches him.
+# No secrets: the app runs against nothing but the simulator. Fallback if the xcode-27 label will not start:
+# runs-on macos-26 with Xcode 26.6, as ios-compile.yml.
+name: iOS UI tests nightly
+
+on:
+  schedule:
+    - cron: '17 13 * * *' # 13:17 UTC: 1-2 am in Auckland, after the day's merges
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ui-nightly
+  cancel-in-progress: false
+
+jobs:
+  ui-tests:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    outputs:
+      failed: ${{ steps.summary.outputs.failed }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      - run: xcodebuild -version
+      - name: Every UI test, one at a time, each on a fresh install
+        env:
+          HR_SIM_IGNORE_LOAD: '1'
+          HR_SIM_ALLOW_SECOND: '1'
+          HR_SIM_IDLE_MIN: '0'
+          HR_SIM_RUN_LIMIT_SECONDS: '4800'
+        run: |
+          set -o pipefail
+          ios/scripts/ui-test.sh 2>&1 | tee "${RUNNER_TEMP}/ui-test.log"
+      - name: Name the failed tests
+        id: summary
+        if: always()
+        run: |
+          failed=$(grep -E '^FAILED: ' "${RUNNER_TEMP}/ui-test.log" 2>/dev/null | sed 's/^FAILED: //' | head -40 | tr '\n' ' ' || true)
+          passed=$(grep -cE '^passed: ' "${RUNNER_TEMP}/ui-test.log" 2>/dev/null || true)
+          echo "failed=${failed}" >> "$GITHUB_OUTPUT"
+          echo "UI tests passed: ${passed:-0}. Failed: ${failed:-none}" >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    needs: ui-tests
+    if: always() && needs.ui-tests.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the nightly failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.ui-tests.result }}
+          FAILED: ${{ needs.ui-tests.outputs.failed }}
+        run: |
+          set -euo pipefail
+          title="iOS UI tests nightly failed"
+          url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          body="$(printf '%s\n' \
+            "@DrBradStanfield, the nightly iOS UI test run on \`${GITHUB_SHA}\` ended ${RESULT}." \
+            "" \
+            "Failed tests: ${FAILED:-none named (the build, the simulator or the time limit failed first)}" \
+            "" \
+            "Run: ${url}" \
+            "Repeat one locally: ios/scripts/ui-test.sh <Class/test>")"
+          n=$(gh issue list -R "${GITHUB_REPOSITORY}" --state open --search "\"${title}\" in:title" \
+            --json number,title --jq "[.[] | select(.title == \"${title}\")][0].number // empty")
+          if [ -n "${n}" ]; then
+            gh issue comment "${n}" -R "${GITHUB_REPOSITORY}" --body "${body}"
+          else
+            gh issue create -R "${GITHUB_REPOSITORY}" --title "${title}" --assignee DrBradStanfield --body "${body}"
+          fi

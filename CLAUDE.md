@@ -151,7 +151,7 @@ round-trip test. Miss a step = the value silently fails to round-trip.
   orchestrator's own judgment) → build with AC-mapped tests → Lane A steps 3–5.
 - **Loops fleet:** [docs/loops/LOOP.md](docs/loops/LOOP.md) constitution +
   thin charters + [REGISTRY.md](docs/loops/REGISTRY.md). Loops are features:
-  registry row + success signal before first run. Tier 3 ships via auto-ship's 30-min veto.
+  registry row + success signal before first run. Tier 3 ships via auto-ship's 30-min veto, opt-in by its `auto-ship` label.
 - **No staging — production is the acceptance environment.** Small changes,
   deploy each batch promptly, verify at once; lean on funnel events, Clarity, Sentry.
 
@@ -160,7 +160,7 @@ round-trip test. Miss a step = the value silently fails to round-trip.
 - **Every change: its own worktree, `claude/` branch and PR (HARD, Brad 2026-10-31)**: `sh tools/worktree-new.sh <name>`,
   EnterWorktree `path`. Merge gate per PR = CI green on its head sha, one review by class, citation numbering, the owner's word on that
   sha; merge main in only as docs/git-workflow.md step 4 says (PR 150). Only `gh pr merge <n> --merge --match-head-commit <sha>`
-  (or auto-ship). Deploy, simulator run and live checks wait for the checkpoint (a bridge PR's simulator run excepted: docs/git-workflow.md § Checkpoints). Contributor PRs: Brad's sessions, batches, `hold` on.
+  (or auto-ship, only on a PR labelled `auto-ship`). Deploy, simulator run and live checks wait for the checkpoint (a bridge PR's simulator run excepted: docs/git-workflow.md § Checkpoints). Contributor PRs: Brad's sessions, batches, `hold` on.
   Live writes and deploys run merged code only. Steps, and what each hook enforces: docs/git-workflow.md.
 - **One owner per PR (HARD):** whoever opens it merges or closes it before ending, or the final report names
   it. Work found uncommitted in the main checkout goes in its own PR, "Swept, unreviewed: <what>" (name failing tests), never in yours.

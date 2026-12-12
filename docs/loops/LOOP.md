@@ -160,13 +160,16 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
     evidence (+ /simplify) → an INDEPENDENT reviewer (fresh context, diff-only,
     correctness-only mandate) posts a sha-pinned APPROVE → `auto-ship.yml`
     opens Brad's veto issue, waits 30 min, merges, dispatches `deploy.yml`.
+    Auto-ship is opt-in (Brad 2026-12-13, US-46 AC21): the loop opens its Tier 3
+    PR with the `auto-ship` label (`gh pr create --label auto-ship`); a PR
+    without it never ships on its own.
     It never merges a PR that touches `ios/` (Brad 2026-11-27, US-46 AC20).
     That 30 min is the ONLY window: since 2026-09-02 the `production`
     environment has no wait timer and no required reviewer, so `deploy.yml`
     runs straight through once its gate passes (veto = close PR / `hold`
-    label / cancel run) → the author AND an independent run verify live
-    (zero-credential paths). A Tier 3 loop never self-merges or labels
-    `ship`, never edits `.github/workflows/**` or repo settings (Brad-only,
+    label / remove `auto-ship` / cancel run) → the author AND an independent run verify live
+    (zero-credential paths). A Tier 3 loop never self-merges, adds
+    `auto-ship` only to its own Tier 3 PR, never removes `hold`, never edits `.github/workflows/**` or repo settings (Brad-only,
     same class as this section), and never holds a deploy credential.
     Design: deploy-pipeline-proposal.md.
 - Write scope: `docs/loops/<name>/**` by default, plus whatever the charter
