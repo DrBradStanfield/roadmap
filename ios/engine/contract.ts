@@ -5,10 +5,11 @@
 // then regenerate: npx tsx ios/scripts/gen-contract.ts
 //
 // Per door: how it answers (kind), its arguments in order with their wire types, and the
-// prose the app reads (returns). Results are opaque for now (step 1). A door's optionalArgs and
+// prose the app reads (returns). A door's optionalArgs and
 // optionalReturns are bridge-optional.json's both-way additions; optionalAt is the door's place
 // in that file. An optionalDoor is exported but left out of the hashed file.
 import * as z from '../../packages/health-core/src/zod';
+import { CHAT_EDITS, HEIGHT, HISTORY, REMINDERS, SCREEN } from './contract-required-answers';
 import { OPTIONAL_DOORS } from './contract-optional-doors';
 import { flag, maybeCallback, maybeFlag, maybeText, nullableBytes, nullableText, number, provider, text } from './contract-wire';
 
@@ -24,6 +25,9 @@ export interface Door {
   returns: string;
   /** The answer's wire type, for the generated Swift; left out (opaque text) until it is typed. */
   result?: z.ZodMiniType;
+  /** The result is declared for the generated readers but kept out of the hashed file, since the
+   *  answer's wire is unchanged; required-answer-shapes.test.ts freezes it instead (US-25 AC64). */
+  unhashedResult?: true;
   /** Answers `answerOf` (I-10): `{ok: true, value}`, value the door's text, or FAILURE; never a throw.
    *  A promise door resolves it and never rejects; a settle door answers `{ok: true, value: ''}` or
    *  its failure, and `settledJson`'s text is the work's envelope, its value JSON (US-25 AC51).
@@ -155,7 +159,7 @@ export const EDIT_OUTCOME = z.object({
 /** convertJson's answer: `value` unrounded, for an edit; `text` as the record shows it; `feetInches` for a height. */
 export const CONVERSION = z.object({
   value: z.number(), text: z.string(),
-  feetInches: z.nullable(z.object({ feet: z.int(), inches: z.int() }).check(z.meta({ id: 'HeightFeetInches' }))),
+  feetInches: z.nullable(HEIGHT),
 }).check(z.meta({ id: 'UnitConversion' }));
 
 // --- Failure: one shape for every door's refusal or fault (I-10) -------------------------------
@@ -234,6 +238,8 @@ export const DOORS = {
     returns: "chat context JSON; the app forwards every top-level key it holds, labEgfrOutdated included (US-07 AC8: true when a newer creatinine outdates the lab eGFR, so the server's chat plan withholds potassium advice as the engine does); and limits (US-12 AC20: a lab result printed as a limit, by input field, {comparator, bound, graded}; the field itself never holds the plan's representative, and the server grades the limit again); an app whose allow-list lacks a key the engine produces must not run this engine",
   },
   chatEditsJson: {
+    result: CHAT_EDITS,
+    unhashedResult: true,
     kind: 'sync',
     envelope: true,
     args: [['recordJson', text], ['editsJson', text], ['nowIso', text], ['deviceId', text], ['today', text], ['unitsJson', maybeText]],
@@ -335,6 +341,8 @@ export const DOORS = {
     returns: "[HealthWrite] JSON",
   },
   historyJson: {
+    result: HISTORY,
+    unhashedResult: true,
     kind: 'sync',
     envelope: true,
     args: [['recordJson', text], ['metric', text], ['nowIso', text], ['deviceId', text], ['unitsJson', maybeText]],
@@ -393,6 +401,8 @@ export const DOORS = {
     returns: "{id, title} JSON of a measure's library page by the measure's key alone, or null when it has none (US-77); takes no record or value",
   },
   remindersJson: {
+    result: REMINDERS,
+    unhashedResult: true,
     kind: 'sync',
     envelope: true,
     args: [['recordJson', text], ['nowIso', text], ['deviceId', text]],
@@ -402,6 +412,8 @@ export const DOORS = {
     optionalReturns: "firstSeen (US-17 AC15): the day each follow-up reminder was first seen on this phone, keyed <category>:<organize|checkin|repeat>:<due day>, so a moved due date starts a new reminder, returned only when the app sent firstSeenJson; the app keeps it on the phone and sends it back, so a follow-up fires the first morning it is seen and then every 90 days from that day. An app before it sends none and gets none, and its follow-ups repeat from the due day as before; an engine before it ignores the argument and sends no firstSeen, and the app leaves what it keeps unchanged. Also notifications[].hour (US-25 AC32): the hour on the phone's clock each notification shows, the engine's NOTIFY_HOUR (9), so the app keeps no copy of it; the list was already cut to iOS's 64, soonest first, and the app keeps no copy of that either. An app before it ignores the field and shows them at its own 9:00, the same hour; an engine before it sends none (a stale bundled engine; anti-rollback keeps older delivered ones off the phone), and the app shows it at its fallback 9:00, kept equal to NOTIFY_HOUR by a test, so no reminder is dropped.",
   },
   screenJson: {
+    result: SCREEN,
+    unhashedResult: true,
     kind: 'sync',
     envelope: true,
     args: [['recordJson', text], ['nowIso', text], ['deviceId', text], ['unitsJson', maybeText]],

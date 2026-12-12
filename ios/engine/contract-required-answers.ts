@@ -1,0 +1,131 @@
+// US-25 AC64. The fields the phone reads. A missing or null optional value reads as nil.
+// These schemas describe the answers. The engine still returns the original text.
+import * as z from '../../packages/health-core/src/zod';
+import { text, flag, number } from './contract-wire';
+import { maybe } from './contract-upload-view';
+
+const map = <T extends z.ZodMiniType>(type: T) => z.record(text, type);
+const strings = z.array(text);
+const numbers = z.array(number);
+const word = maybe(text);
+const integer = z.int();
+export const HEIGHT = z.object({ feet: integer, inches: integer }).check(z.meta({ id: 'HeightFeetInches' }));
+
+const option = z.object({ value: text, label: text, disabled: maybe(flag) }).check(z.meta({ id: 'FormOption' }));
+const field = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('choice'), key: text, label: text, options: z.array(option), value: text }),
+  z.object({ kind: z.literal('month'), key: text, label: text, value: text, when: text, min: word }),
+  z.object({ kind: z.literal('number'), key: text, label: text, hint: word, value: text }),
+  z.object({ kind: z.literal('measurement'), metric: text, label: text }),
+]).check(z.meta({ id: 'FormField', open: true }));
+const group = z.object({ id: text, title: text, notes: strings, fields: z.array(field) }).check(z.meta({ id: 'FormGroup' }));
+const forms = z.array(z.object({ id: text, title: text, intro: text, groups: z.array(group) }).check(z.meta({ id: 'FormSection' })));
+const supplement = z.object({
+  key: text, name: text, dose: maybe(number), unit: word, startedDay: text, stoppedDay: word,
+}).check(z.meta({ id: 'SupplementEntry' }));
+const choice = z.object({ key: text, name: text, featured: flag, dose: maybe(number), unit: word }).check(z.meta({ id: 'SupplementChoice' }));
+const supplements = z.object({
+  active: z.array(supplement), stopped: z.array(supplement), choices: z.array(choice), units: strings, takenNames: maybe(strings),
+}).check(z.meta({ id: 'SupplementsView' }));
+const medicineChoice = z.object({ value: text, label: text, doses: numbers }).check(z.meta({ id: 'RecordMedicineChoice' }));
+const medicine = z.object({
+  key: text, topic: text, label: text, status: word, summary: word, drug: word, dose: maybe(number),
+  choices: z.array(medicineChoice), typedDose: flag,
+}).check(z.meta({ id: 'RecordMedicineRow' }));
+const screening = z.object({
+  id: word, method: text, methodLabel: text, date: text, dateLabel: text, result: word, resultLabel: word, derived: flag, current: maybe(flag),
+}).check(z.meta({ id: 'ScreeningHistoryEntry' }));
+
+const profile = z.object({
+  sex: word, birthYear: maybe(integer), birthMonth: maybe(integer), height: word, heightUnit: text,
+  feetInches: maybe(HEIGHT), heightText: word, alcohol: word,
+}).check(z.meta({ id: 'MyDataProfile' }));
+const latest = z.object({ id: text, value: text, day: text }).check(z.meta({ id: 'LatestValue' }));
+const row = z.object({
+  metric: text, label: text, unit: text, latest: maybe(latest), trend: maybe(numbers), switchable: maybe(flag),
+  target: word, previous: word, series: word,
+}).check(z.meta({ id: 'MyDataRow' }));
+const egfr = z.object({ value: text, unit: text, day: text, source: text, previous: word, trend: numbers }).check(z.meta({ id: 'EgfrRow' }));
+const range = z.object({
+  min: number, max: number, minExclusive: maybe(flag), above: word, below: word,
+}).check(z.meta({ id: 'MetricInputRange' }));
+const band = z.object({ band: text, label: text, from: maybe(number), below: maybe(number) }).check(z.meta({ id: 'Vo2MaxBand' }));
+const bands = z.object({
+  sex: text, fromAge: integer, toAge: integer, bands: z.array(band), note: text,
+}).check(z.meta({ id: 'Vo2MaxBands' }));
+
+const numberedItem = z.object({ marker: text, text }).check(z.meta({ id: 'ShelfNumberedItem' }));
+const block = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('heading'), level: integer, text }),
+  z.object({ kind: z.literal('paragraph'), text }),
+  z.object({ kind: z.literal('bullets'), items: strings }),
+  z.object({ kind: z.literal('numbered'), items: z.array(numberedItem) }),
+  z.object({ kind: z.literal('table'), rows: z.array(strings) }),
+]).check(z.meta({ id: 'ShelfBlock', open: true }));
+const original = z.object({ name: text, mimeType: text, previewName: word }).check(z.meta({ id: 'DocumentFile' }));
+const document = z.object({
+  id: text, title: text, typeLabel: text, day: word, content: text, blocks: maybe(z.array(block)), sourceFileName: word, original: maybe(original),
+}).check(z.meta({ id: 'ShelfDocument' }));
+const documents = z.object({ scans: z.array(document), others: z.array(document) }).check(z.meta({ id: 'ShelfDocuments' }));
+const data = z.object({
+  unitSystem: text, lpaUnit: word, eraseEpoch: maybe(integer), unreadableNote: word, profile,
+  vitals: z.array(row), bloodTests: z.array(row), psa: row, labTests: maybe(z.array(row)),
+  medications: forms, medicines: maybe(z.array(medicine)), egfr: maybe(egfr),
+  screeningHistory: maybe(map(z.array(screening))), screeningResults: maybe(map(z.array(option))), screeningResultQuestions: maybe(map(text)),
+  screenings: forms, screeningNote: word, supplements,
+  months: z.object({ past: strings, future: strings }).check(z.meta({ id: 'ScreeningMonths' })),
+  vo2Bands: maybe(bands), inputRanges: maybe(map(map(range))), documents: maybe(documents),
+}).check(z.meta({ id: 'MyData' }));
+
+const reference = z.object({ label: text, url: text }).check(z.meta({ id: 'PlanReference' }));
+const product = z.object({ name: text, line: text, url: text }).check(z.meta({ id: 'USProduct' }));
+const question = z.object({ title: text, message: text, stillDrinks: text }).check(z.meta({ id: 'AlcoholWords' }));
+const suggestions = z.array(z.object({
+  id: text, category: text, priority: text, title: text, description: text, link: word, reason: word, guidelines: maybe(strings),
+  references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word,
+}).check(z.meta({ id: 'Suggestion' })));
+const cards = z.array(z.object({ category: text, priority: text, suggestions }).check(z.meta({ id: 'PlanCard' })));
+const sections = z.array(z.object({ key: text, title: text, cards, ownershipLine: word }).check(z.meta({ id: 'PlanSection' })));
+const topics = z.object({
+  sections: z.array(z.object({ topic: text, cards, ownershipLine: word }).check(z.meta({ id: 'TopicSection' }))),
+  screenings: z.array(z.object({ group: word, suggestions }).check(z.meta({ id: 'PlacedSuggestions' }))),
+}).check(z.meta({ id: 'TopicLayout' }));
+const tile = z.object({
+  key: text, label: text, value: text, unit: text,
+  status: maybe(z.object({ label: text }).check(z.meta({ id: 'TileStatus' }))), about: text,
+}).check(z.meta({ id: 'StatTile' }));
+const view = z.object({ screening: text, label: text, paragraphs: strings }).check(z.meta({ id: 'ScreeningView' }));
+// The plan has no tag. A failed plan sends only error and planError.
+const plan = z.object({
+  sections: maybe(sections), tiles: maybe(z.array(tile)), error: word, planError: maybe(flag),
+  usProducts: maybe(sections), topics: maybe(topics), screeningViews: maybe(z.array(view)),
+}).check(z.meta({ id: 'ScreenPlan' }));
+export const SCREEN = z.object({ myData: data, plan, movedRecord: word }).check(z.meta({ id: 'ScreenAnswer' }));
+
+const historyRow = z.object({
+  id: text, value: text, day: text, status: text, current: flag, correction: flag,
+  systolic: word, diastolic: word, systolicLimit: word, diastolicLimit: word, systolicValue: maybe(number), diastolicValue: maybe(number),
+  pairIds: maybe(strings), bound: maybe(number), unit: word, number: maybe(number),
+}).check(z.meta({ id: 'MetricHistoryRow' }));
+const marker = z.object({ id: text, day: text, label: text }).check(z.meta({ id: 'HistoryMarker' }));
+export const HISTORY = z.object({
+  metric: text, label: text, unit: text, rows: z.array(historyRow), unitsNote: word,
+  trend: maybe(numbers), excluded: flag, markers: maybe(z.array(marker)),
+}).check(z.meta({ id: 'MetricHistory' }));
+
+// Undo and seen go back to the engine unchanged.
+const lines = z.array(z.object({ text, replaces: word }).check(z.meta({ id: 'ChatEditLine' })));
+export const CHAT_EDITS = z.object({
+  medications: maybe(z.object({ lines, undo: maybe(z.unknown()), refusal: word }).check(z.meta({ id: 'ChatEditMedications' }))),
+  review: maybe(z.object({ lines, refusal: word, seen: maybe(z.unknown()) }).check(z.meta({ id: 'ChatEditReview' }))),
+}).check(z.meta({ id: 'ChatEditsPreview' }));
+
+const item = z.object({
+  category: text, group: text, label: text, dueAt: text, overdue: flag, dueText: text,
+}).check(z.meta({ id: 'ReminderItem' }));
+const notification = z.object({
+  id: text, fireDay: text, categories: strings, hour: maybe(integer),
+}).check(z.meta({ id: 'ReminderNotification' }));
+export const REMINDERS = z.object({
+  eraseEpoch: integer, upcoming: z.array(item), notifications: z.array(notification), firstSeen: maybe(map(text)),
+}).check(z.meta({ id: 'PhoneReminders' }));

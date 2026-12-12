@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 8a33bdf8df32a8cc
+// contractHash: 577c102713e40b64
 
 import Foundation
 import JavaScriptCore
@@ -18,8 +18,8 @@ extension HealthEngine {
     }
 
     /// `chatEditsJson`: answers at once.
-    func doorChatEditsJson(recordJson: String, editsJson: String, nowIso: String, deviceId: String, today: String, unitsJson: String) throws -> String {
-        try call("chatEditsJson", [recordJson, editsJson, nowIso, deviceId, today, unitsJson])
+    func doorChatEditsJson(recordJson: String, editsJson: String, nowIso: String, deviceId: String, today: String, unitsJson: String) throws -> ChatEditsPreview {
+        try JSONDecoder().decode(ChatEditsPreview.self, from: Data(call("chatEditsJson", [recordJson, editsJson, nowIso, deviceId, today, unitsJson]).utf8))
     }
 
     /// `chatDeleteJson`: a settle door, read through settledJson.
@@ -128,10 +128,10 @@ extension HealthEngine {
     }
 
     /// `historyJson`: answers at once.
-    func doorHistoryJson(recordJson: String, metric: String, nowIso: String, deviceId: String, unitsJson: String, series: String? = nil) throws -> String {
+    func doorHistoryJson(recordJson: String, metric: String, nowIso: String, deviceId: String, unitsJson: String, series: String? = nil) throws -> MetricHistory {
         var arguments: [Any] = [recordJson, metric, nowIso, deviceId, unitsJson]
         if let series { arguments.append(series) }
-        return try call("historyJson", arguments)
+        return try JSONDecoder().decode(MetricHistory.self, from: Data(call("historyJson", arguments).utf8))
     }
 
     /// `mergeJson`: answers at once.
@@ -175,17 +175,17 @@ extension HealthEngine {
     }
 
     /// `remindersJson`: answers at once.
-    func doorRemindersJson(recordJson: String, nowIso: String, deviceId: String, firstSeenJson: String? = nil) throws -> String {
+    func doorRemindersJson(recordJson: String, nowIso: String, deviceId: String, firstSeenJson: String? = nil) throws -> PhoneReminders {
         var arguments: [Any] = [recordJson, nowIso, deviceId]
         if let firstSeenJson { arguments.append(firstSeenJson) }
-        return try call("remindersJson", arguments)
+        return try JSONDecoder().decode(PhoneReminders.self, from: Data(call("remindersJson", arguments).utf8))
     }
 
     /// `screenJson`: answers at once.
-    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil) throws -> String {
+    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil) throws -> ScreenAnswer {
         var arguments: [Any] = [recordJson, nowIso, deviceId, unitsJson]
         if let isUS { arguments.append(isUS) }
-        return try call("screenJson", arguments)
+        return try JSONDecoder().decode(ScreenAnswer.self, from: Data(call("screenJson", arguments).utf8))
     }
 
     /// `sectionsJson`: answers at once.

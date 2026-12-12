@@ -330,23 +330,19 @@ struct DocumentText: View {
 struct SentBlocks: Decodable, Hashable, Sendable {
     let blocks: [DocumentText.Block]?
 
-    init(from decoder: Decoder) throws { blocks = (try? [Group](from: decoder))?.flatMap(\.blocks) }
-
-    private struct Group: Decodable {
-        let blocks: [DocumentText.Block]
-        private struct Item: Decodable { let marker: String; let text: String }
-        private enum Key: String, CodingKey { case kind, level, text, items, rows }
-
-        init(from decoder: Decoder) throws {
-            let group = try decoder.container(keyedBy: Key.self)
-            switch try group.decode(String.self, forKey: .kind) {
-            case "heading": blocks = [.heading(level: try group.decode(Int.self, forKey: .level), text: try group.decode(String.self, forKey: .text))]
-            case "paragraph": blocks = [.paragraph(try group.decode(String.self, forKey: .text))]
-            case "bullets": blocks = try group.decode([String].self, forKey: .items).map { .bullet($0) }
-            case "numbered": blocks = try group.decode([Item].self, forKey: .items).map { .numbered($0.marker, $0.text) }
-            case "table": blocks = [.table(try group.decode([[String]].self, forKey: .rows))]
-            default: throw DecodingError.dataCorruptedError(forKey: .kind, in: group, debugDescription: "a block kind this app does not know")
+    init(from decoder: Decoder) throws {
+        guard let groups = try? [ShelfBlock](from: decoder) else { blocks = nil; return }
+        var rows: [DocumentText.Block] = []
+        for group in groups {
+            switch group {
+            case .heading(let level, let text): rows.append(.heading(level: level, text: text))
+            case .paragraph(let text): rows.append(.paragraph(text))
+            case .bullets(let items): rows += items.map { .bullet($0) }
+            case .numbered(let items): rows += items.map { .numbered($0.marker, $0.text) }
+            case .table(let cells): rows.append(.table(cells))
+            case .unknown: blocks = nil; return
             }
         }
+        blocks = rows
     }
 }

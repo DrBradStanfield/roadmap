@@ -2,7 +2,7 @@
 // contract-swift.ts does the Swift side, for a later Android client (no Android app yet). Checked
 // in, never built here: no Kotlin compiler runs in this repo, so the output keeps to plain
 // kotlinx.serialization and contract-kotlin.test.ts checks its structure.
-import { contractHash, contractSchema, chunk, optionalOnly, requiredDoors, type DoorSchema } from './contract-swift';
+import { contractHash, contractSchema, chunk, typeGroup, requiredDoors, type DoorSchema, type Group } from './contract-swift';
 import type { Named, WireField, WireType } from './contract-json';
 
 const PACKAGE = 'com.drstanfield.healthroadmap.bridge';
@@ -11,8 +11,10 @@ const FOLDER = 'android/bridge/generated';
 /** Every Kotlin file generated from the contract, by its path from the repo root. */
 export function kotlinFiles(): Record<string, string> {
   return {
-    [`${FOLDER}/EngineContract.kt`]: engineContractKotlin(),
-    [`${FOLDER}/EngineOptionalAnswers.kt`]: engineContractKotlin(true),
+    [`${FOLDER}/EngineContract.kt`]: engineContractKotlin('contract'),
+    [`${FOLDER}/EngineScreen.kt`]: engineContractKotlin('screen'),
+    [`${FOLDER}/EngineAnswers.kt`]: engineContractKotlin('answers'),
+    [`${FOLDER}/EngineOptionalAnswers.kt`]: engineContractKotlin('optional'),
     [`${FOLDER}/EngineDoors.kt`]: engineDoorsKotlin(),
   };
 }
@@ -23,7 +25,7 @@ const HEADER = (hash: string) => `// Generated from ios/engine/contract.ts, thro
 // contractHash: ${hash}
 `;
 
-// Kotlin's hard keywords: a wire name among them would need backticks, so the generator refuses it.
+// Kotlin's hard keywords: quote a field such as a month's `when` with backticks.
 const KEYWORDS = new Set(['as', 'break', 'class', 'continue', 'do', 'else', 'false', 'for', 'fun', 'if', 'in', 'interface', 'is',
   'null', 'object', 'package', 'return', 'super', 'this', 'throw', 'true', 'try', 'typealias', 'typeof', 'val', 'var', 'when', 'while']);
 
@@ -40,7 +42,7 @@ function kotlinType(type: WireType): string {
     case 'int': return 'Long'; // a JavaScript safe integer can pass Int's 32 bits
     case 'bool': return 'Boolean';
     case 'unknown': return 'JsonElement';
-    case 'stringMap': return 'Map<String, String>';
+    case 'map': return `Map<String, ${kotlinType(type.items!)}>`;
     case 'array': return `List<${kotlinType(type.items!)}>`;
     case 'ref': return type.ref!;
     case 'bytes': case 'callback': throw new Error(`a ${type.type} is an argument only, never in a wire type`);
@@ -49,20 +51,20 @@ function kotlinType(type: WireType): string {
 
 /** A field as a constructor property. Optional: nullable with a null default, so a field an older
  *  engine leaves out still decodes. Nullable only: the key is always sent, maybe as null. */
-function property(owner: string, field: WireField): string {
-  if (KEYWORDS.has(field.name)) throw new Error(`${owner}.${field.name}: a Kotlin keyword`);
-  if (field.const !== undefined) return `@EncodeDefault val ${field.name}: ${kotlinType(field)} = ${JSON.stringify(field.const)}`;
-  return `val ${field.name}: ${kotlinType(field)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
+function property(field: WireField): string {
+  const name = KEYWORDS.has(field.name) ? '`' + field.name + '`' : field.name;
+  if (field.const !== undefined) return `@EncodeDefault val ${name}: ${kotlinType(field)} = ${JSON.stringify(field.const)}`;
+  return `val ${name}: ${kotlinType(field)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
 }
 
-const params = (owner: string, fields: WireField[], indent: string) => fields.map((f, at) => `${indent}${property(owner, f)}${at < fields.length - 1 ? ',' : ''}`);
+const params = (fields: WireField[], indent: string) => fields.map((f, at) => `${indent}${property(f)}${at < fields.length - 1 ? ',' : ''}`);
 
 /** EngineContract.kt: the bridge's facts and its wire types. */
-export function engineContractKotlin(optional = false): string {
+function engineContractKotlin(group: Group): string {
   const schema = contractSchema();
   const list = (names: readonly string[]) => chunk(names.map(quote), 6).map((row, at, rows) => `        ${row.join(', ')}${at < rows.length - 1 ? ',' : ''}`);
-  const only = optionalOnly(schema);
-  const types = Object.entries(schema.types).filter(([name]) => only.has(name) === optional);
+  const file = typeGroup(schema);
+  const types = Object.entries(schema.types).filter(([name]) => file(name) === group);
   const open = types.some(([, shape]) => shape.type === 'union' && shape.open);
   const lines = [HEADER(contractHash()), '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
     ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
@@ -73,7 +75,7 @@ export function engineContractKotlin(optional = false): string {
     ...(open ? ['import kotlinx.serialization.json.contentOrNull', 'import kotlinx.serialization.json.jsonObject', 'import kotlinx.serialization.json.jsonPrimitive'] : []), '',
     '// Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.', '',
   ];
-  if (!optional) lines.push('object EngineBridge {',
+  if (group === 'contract') lines.push('object EngineBridge {',
     '    /** The native bridge: the first 16 hex digits of the SHA-256 of ios/engine/bridge-contract.json. */',
     `    const val BRIDGE = ${quote(schema.bridge)}`,
     '    /** The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json. */',
@@ -95,7 +97,7 @@ export function engineContractKotlin(optional = false): string {
 
 function kotlinClass(name: string, fields: WireField[]): string[] {
   if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
-  return ['@Serializable', `data class ${name}(`, ...params(name, fields, '    '), ')'];
+  return ['@Serializable', `data class ${name}(`, ...params(fields, '    '), ')'];
 }
 
 /** A closed enum as an enum class; an open one as a string value class, so a value a later engine
@@ -121,7 +123,7 @@ function kotlinUnion(name: string, union: Extract<Named, { type: 'union' }>): st
     const refs = c.fields.flatMap((f) => [f.ref, f.items?.ref]).filter((ref) => ref && caseNames.has(ref));
     if (refs.length) throw new Error(`${name}.${c.tag}: a case would hide the type ${refs[0]}`);
     lines.push('', '    @Serializable', `    @SerialName(${quote(c.tag)})`);
-    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(`${name}.${c.tag}`, c.fields, '        '), `    ) : ${name}`]
+    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(c.fields, '        '), `    ) : ${name}`]
       : [`    object ${pascal(c.tag)} : ${name}`]));
   }
   if (!union.open) return [...lines, '}'];

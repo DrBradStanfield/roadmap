@@ -21,8 +21,8 @@ struct FormFieldRow: View {
     var body: some View {
         Group {
             switch field {
-            case .choice(_, let label, let hint, let options, let value):
-                choice(label: label, hint: hint, options: options, value: value)
+            case .choice(_, let label, let options, let value):
+                choice(label: label, options: options, value: value)
             case .month(_, let label, let value, _, _):
                 Button { send(.ask(.month)) } label: {
                     labelled(label, hint: nil) {
@@ -40,9 +40,11 @@ struct FormFieldRow: View {
                     }
                 }
                 .tint(.primary)
-            case .measurement(_, let label, let hint):
+            case .unknown:
+                EmptyView()
+            case .measurement(_, let label):
                 Button(action: openMeasurement) {
-                    labelled(label, hint: hint) {
+                    labelled(label, hint: nil) {
                         if let latest = measurement?.latest {
                             VStack(alignment: .trailing, spacing: 2) {
                                 Text(latest.value).font(.body.weight(.semibold)).monospacedDigit()
@@ -59,7 +61,8 @@ struct FormFieldRow: View {
         // An answer sheet saves, so its close also asks for a due backup offer (S65).
         .sheet(item: Binding(get: { mode.sheet }, set: { if $0 == nil { send(.closed) } }), closeAsksOffer: true) { asking in
             switch (asking, field) {
-            case (.month, .month(_, let label, let value, let future, let min)):
+            case (.month, .month(_, let label, let value, let when, let min)):
+                let future = when == "future"
                 MonthPickerSheet(title: label, months: (future ? months.future : months.past).filter { $0 >= (min ?? "") },
                                  future: future, current: value, save: answer)
                     .partSheetDetents([.medium])
@@ -80,13 +83,13 @@ struct FormFieldRow: View {
         mode = FormFieldAsk.transition(mode, event)
     }
 
-    /// A choice: the question, the recorded answer as a menu, and the hint beneath.
+    /// A choice: the question and the recorded answer as a menu.
     /// "Not recorded" and "Other (recorded)" show only while they are the answer.
-    private func choice(label: String, hint: String?, options: [FormOption], value: String) -> some View {
+    private func choice(label: String, options: [FormOption], value: String) -> some View {
         let pickable = options.filter { $0.disabled != true }
         // A blank answer an option names ("Not given", US-07 AC1j) shows that name; "Select..." stays the empty prompt.
         let shown = options.first { $0.value == value && (!$0.value.isEmpty || $0.label != "Select...") }?.label ?? "Select..."
-        return labelled(label, hint: hint) {
+        return labelled(label, hint: nil) {
             Menu {
                 Picker(label, selection: Binding(get: { value }, set: { picked in
                     guard picked != value, mode == .idle else { return }

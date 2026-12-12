@@ -104,9 +104,9 @@ struct ScreeningRecord: Identifiable, Equatable {
     /// The question's label, for the plain rows of the record.
     static func question(_ field: FormField?) -> String {
         switch field {
-        case .choice(_, let label, _, _, _), .month(_, let label, _, _, _), .number(_, let label, _, _): label
-        case .measurement(_, let label, _): label
-        case nil: ""
+        case .choice(_, let label, _, _), .month(_, let label, _, _, _), .number(_, let label, _, _): label
+        case .measurement(_, let label): label
+        case .unknown, nil: ""
         }
     }
 
@@ -114,7 +114,7 @@ struct ScreeningRecord: Identifiable, Equatable {
     static func label(_ field: FormField?, _ value: String) -> String {
         guard !value.isEmpty else { return "" }
         switch field {
-        case .choice(_, _, _, let options, _): return options.first { $0.value == value }?.label ?? value
+        case .choice(_, _, let options, _): return options.first { $0.value == value }?.label ?? value
         case .month: return shortMonth(value)
         default: return value
         }
@@ -130,7 +130,7 @@ struct ScreeningRecord: Identifiable, Equatable {
 
     func value(_ field: FormField?) -> String {
         switch field {
-        case .choice(_, _, _, _, let value), .month(_, _, let value, _, _), .number(_, _, _, let value): value
+        case .choice(_, _, _, let value), .month(_, _, let value, _, _), .number(_, _, _, let value): value
         default: ""
         }
     }
@@ -141,7 +141,7 @@ struct ScreeningRecord: Identifiable, Equatable {
     }
 
     private static func pickable(_ field: FormField?) -> [FormOption] {
-        guard case .choice(_, _, _, let options, _) = field else { return [] }
+        guard case .choice(_, _, let options, _) = field else { return [] }
         return options.filter { !$0.value.isEmpty && $0.disabled != true }
     }
 }
