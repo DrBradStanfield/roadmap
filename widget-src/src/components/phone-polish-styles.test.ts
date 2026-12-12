@@ -7,7 +7,7 @@
  */
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cascaded, compare, nest, parseRules, specificity, withImports } from '../testing/css-cascade';
+import { cascaded, compare, focusOn, nest, parseRules, specificity, withImports } from '../testing/css-cascade';
 
 const PHONE = 390;
 afterEach(() => { document.body.replaceChildren(); });
@@ -106,5 +106,67 @@ describe('US-62 AC58: the theme\'s rules stay off the tool, and small controls a
     expect(own).toMatch(/top:\s*-10px/);
     expect(own).toMatch(/bottom:\s*min\(0px, calc\(100% - 34px\)\)/); // 10px + its height + (34px - its height) = 44px
     expect(blocks(/\.feedback-actions\s*$/).join('')).toMatch(/margin-bottom:\s*12px/);
+  });
+});
+
+describe('US-62 AC59: text controls stay at 16px on a phone, including on focus', () => {
+  const standalone = withImports(resolve(__dirname, '../../standalone/standalone.css'));
+  const rules = parseRules(SOURCE + standalone + THEME).filter(r => /font(-size)?\s*:/.test(r.body));
+  const chat = parseRules(withImports(resolve(__dirname, '../chat-styles.css')) + THEME);
+  const controlSize = cascaded(document.documentElement, '--control-font-size', PHONE);
+  const cases = [
+    ['health-tool', 'supplement-add mh-add-test', 'input|', 'text', '16px'],
+    ['health-tool', 'supplement-add', 'input|', 'text', '13px'],
+    ['health-tool', 'alr-add-form', 'select|alr-add-select', '', '13px'],
+    ...['name', 'value', 'unit', 'date'].map(key =>
+      ['health-tool', 'alr-add-form', 'input|alr-add-input alr-add-' + key, key === 'date' ? 'date' : 'text', '13px']),
+    ['health-tool', 'email-capture-row', 'input|', 'email', '15px'],
+    ['health-tool', 'feedback-form', 'input|feedback-input', 'email', '14px'],
+    ['health-tool', 'feedback-form', 'textarea|feedback-textarea', '', '14px'],
+    ['health-tool', 'chat-key-gate-form', 'input|', 'password', '13px'],
+    ['health-tool', 'chat-input-shell', 'textarea|chat-input', '', '14px'],
+    ['health-tool', 'bt-cell-draft-date', 'input|bt-date-hidden-icon', 'date', 'inherit'],
+    ['health-tool', 'bt-cell-movable', 'input|bt-date-hidden-icon', 'date', 'inherit'],
+    ['upload-modal', 'upload-list-picker', 'input|bt-date-hidden-icon', 'date', 'inherit'],
+    ['health-tool', 'hr-sync-form', 'input|', 'email', '13px'],
+    ['hr-modal', 'hr-sync-form', 'input|', '', '13px'],
+    ['hr-modal', 'hr-sync-form', 'input|', 'password', '13px'],
+    ...['text', 'number', 'email', 'search', 'date', 'tel'].map(type => ['health-tool', '', 'input|', type, 'inherit']),
+    ['health-tool', '', 'select|', '', 'inherit'],
+    ['health-tool', '', 'textarea|', '', 'inherit'],
+  ];
+  it.each(cases)('%s / %s / %s %s', (root, parent, control, type, desktop) => {
+    const el = nest(root, parent, control);
+    if (type) el.setAttribute('type', type);
+    for (const states of [[], focusOn(el)]) {
+      for (const width of [PHONE, 768]) {
+        const size = cascaded(el, 'font-size', { width, states }, rules);
+        expect(size === 'var(--control-font-size)' ? controlSize : size).toBe('16px');
+      }
+      expect(cascaded(el, 'font-size', { width: 769, states }, rules)).toBe(desktop);
+    }
+  });
+
+  it('an email box with under 120px beside its button takes its own line', () => {
+    expect(blocks(/\.email-capture-row\s*$/).join('')).toMatch(/flex-wrap:\s*wrap/);
+    expect(blocks(/\.email-capture-row input\[type="email"\]\s*$/).join('')).toMatch(/flex:\s*1 1 120px/);
+  });
+
+  it('the store\'s own controls outside the tool keep the theme\'s size', () => {
+    for (const [root, control] of [['search-modal', 'input|search__input'], ['newsletter-form', 'input|field__input'], ['modal', 'textarea|'], ['', 'select|']]) {
+      const el = nest(root, control);
+      for (const sheet of [rules, chat]) expect(cascaded(el, 'font-size', { width: PHONE, states: focusOn(el) }, sheet)).toBe('inherit');
+    }
+  });
+
+  it('the separate chat sheet also covers the focused composer and key field', () => {
+    for (const root of ['chat-section', 'chat-embed']) {
+      const key = nest(root, 'chat-key-gate-form', 'input|');
+      key.setAttribute('type', 'password');
+      for (const el of [key, nest(root, 'chat-input-shell', 'textarea|chat-input')]) {
+        expect(cascaded(el, 'font-size', PHONE, chat)).toBe('16px');
+        expect(cascaded(el, 'font-size', { width: PHONE, states: focusOn(el) }, chat)).toBe('16px');
+      }
+    }
   });
 });

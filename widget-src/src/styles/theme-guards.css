@@ -23,3 +23,14 @@
   color: var(--color-text-secondary);
   opacity: 1;
 }
+
+/* US-62 AC59. Safari zooms on focus below 16px. Both dialogs live outside the tool. */
+@media (max-width: 768px) {
+  .health-tool input:not([type="checkbox"], [type="radio"], [type="file"]),
+  .health-tool select,
+  .health-tool textarea,
+  .upload-modal input[type="date"],
+  .hr-modal .hr-sync-form input {
+    font-size: var(--control-font-size);
+  }
+}
