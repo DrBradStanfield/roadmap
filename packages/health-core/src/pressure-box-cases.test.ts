@@ -51,6 +51,14 @@ const ROWS: Row[] = [
   top('top "000" over 80', '000', 80),
   bottom('bottom "0" under 120', '0', 120),
   bottom('bottom "000" under 120', '000', 120),
+  // A box holds three digits, leading zeros counted (US-03 AC17): the wait walks only the slots left.
+  top('top "01" over 80: one slot left, 010 to 019 are not above it', '01', 80),
+  top('top "012" over 80: the box is full', '012', 80),
+  top('top "001" over 80: the box is full', '001', 80),
+  top('top "025" over 80: the box is full', '025', 80),
+  bottom('bottom "015" under 200: the box is full, 15 is out of range', '015', 200),
+  top('top "01", the bottom empty: 010 to 019 are below 60', '01', null),
+  top('no range: top "01" over 8: 010 to 019 are above it', '01', 8, null),
   // Arabic-Indic digits wait as ASCII ones.
   top('top Arabic-Indic "1" over 80', '١', 80),
   top('top Arabic-Indic "12" over 80', '١٢', 80),

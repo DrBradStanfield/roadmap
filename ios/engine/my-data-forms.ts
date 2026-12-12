@@ -104,7 +104,7 @@ export interface HistoryRow {
   bound?: number;
   /** A lab test's row: the unit it was reported in, as displayed (US-25 AC25). */
   unit?: string;
-  /** A lab test's exact value, unrounded, for the chart (`value` is for reading). */
+  /** The unrounded chart value in the displayed unit. A limit carries bound instead. */
   number?: number;
 }
 
@@ -374,11 +374,12 @@ function egfrRow(file: RoadmapFile, now: string): EgfrRow | null {
   };
 }
 
-export function derivedHistory(file: RoadmapFile, now: string): MetricHistory {
+/** `summary`: only the newest two rows, with the same trend (US-25 AC61). */
+export function derivedHistory(file: RoadmapFile, now: string, summary: boolean): MetricHistory {
   const points = whtrSeries(file);
   return {
     metric: 'whtr', label: 'Waist-to-height', unit: '', excluded: false, markers: [],
-    rows: points.map((p, i) => ({
+    rows: (summary ? points.slice(0, 2) : points).map((p, i) => ({
       id: `whtr:${p.id}`, value: p.ratio.toFixed(2), day: p.day, status: 'active' as const, current: i === 0, correction: false, number: p.ratio,
     })),
     trend: recentTrend(points, new Date(now)).map((p) => p.ratio),
@@ -429,7 +430,7 @@ export function metricHistory(file: RoadmapFile, metric: string, now = new Date(
         current: row.id === current?.id,
         // A legacy row may lack the key: only a named row is a correction.
         correction: !!row.correctsId,
-        ...(isComparator(row.comparator) ? { bound: cellFromSI(metric as MetricType, row.value, shown) } : null),
+        [isComparator(row.comparator) ? 'bound' : 'number']: cellFromSI(metric as MetricType, row.value, shown),
       })),
   };
 }

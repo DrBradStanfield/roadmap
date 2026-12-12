@@ -25,9 +25,9 @@ final class PromiseDoorEnvelopeTests: XCTestCase {
     /// `settle` (drop `answered`), and the answer is the envelope object's text, which does not decode.
     func testASavedUploadIsReadFromTheEnvelopesValue_US25_AC51() async throws {
         let answer = try await save(try engine(), state: Self.saving)
-        XCTAssertEqual(answer?.ok, true)
-        XCTAssertEqual(answer?.outcome?.values, 1)
-        XCTAssertNotNil(answer?.record)
+        XCTAssertEqual(answer?.result.ok, true)
+        XCTAssertEqual(answer?.result.outcome?.values, 1)
+        XCTAssertNotNil(answer?.result.record)
         XCTAssertNotNil(answer?.order, "stamped as it resolved")
     }
 
@@ -36,9 +36,9 @@ final class PromiseDoorEnvelopeTests: XCTestCase {
     func testARefusedSaveAnswersNotSavedInItsWords_US25_AC51() async throws {
         let engine = try engine()
         let answer = try await save(engine, state: Self.choosing)
-        XCTAssertEqual(answer?.ok, false)
-        XCTAssertEqual(answer?.message, "The upload is not saving.")
-        XCTAssertNil(answer?.record, "nothing to write")
+        XCTAssertEqual(answer?.result.ok, false)
+        XCTAssertEqual(answer?.result.message, "The upload is not saving.")
+        XCTAssertNil(answer?.result.record, "nothing to write")
         let probed = await engine.runsSharedUpload()
         XCTAssertTrue(probed, "the probe's refused Save still shows the door is there")
     }

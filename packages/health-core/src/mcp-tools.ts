@@ -207,7 +207,8 @@ async function runImport(
     const opened = await surface.open(request.commit, file, now, deadline);
     if ('refusal' in opened) return { text: opened.refusal, isError: true, reason: 'import' };
     const outcome = importDocumentsCommit(file, opened, request.commit, now, surface.client);
-    if (outcome.status !== 'ok') return refusalAnswer(outcome);
+    // US-32 AC29a: the commit's own word (too-old for the 90-day rule), else import, as the import tools' other refusals are.
+    if (outcome.status !== 'ok') return { text: outcome.text, isError: true, reason: ('reason' in outcome && outcome.reason) || 'import' };
     const saved = outcome.file ? await sync.save(outcome.file, signal) : null;
     await surface.discard(opened, deadline);
     return {

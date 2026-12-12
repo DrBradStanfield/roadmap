@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 8ab021a20875374a
+// contractHash: fc15bdc084bb2bf2
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -21,6 +21,85 @@ import kotlinx.serialization.json.jsonPrimitive
 
 // Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.
 
+
+@Serializable
+data class LabSearchMatch(
+    val name: String,
+    val key: String,
+    val kind: String,
+    val units: List<String>
+)
+
+@Serializable
+data class UploadLetter(
+    val fileId: String,
+    val fields: UploadLetterFields
+)
+
+@Serializable
+data class UploadLetterFields(
+    val contentMd: String
+)
+
+@Serializable
+data class UploadLimits(
+    val fileBytes: Long,
+    val zipMembers: Long,
+    val folderBytes: Long,
+    val pdfPages: Long? = null,
+    val textPageChars: Long? = null,
+    val photoPx: Long? = null,
+    val filesPerPick: Long? = null,
+    val textPageThreshold: Long? = null
+)
+
+@Serializable
+data class UploadSaveOutcome(
+    val values: Long,
+    val documents: Long,
+    val archived: Long,
+    val unstored: Long? = null,
+    val skippedValues: Long? = null,
+    val skippedLabValues: Long? = null,
+    val refused: List<Map<String, String>>? = null
+)
+
+@Serializable
+data class UploadSavePlan(
+    val documents: List<UploadLetter>
+)
+
+@Serializable
+data class UploadSaveResult(
+    val ok: Boolean,
+    val record: String? = null,
+    val erase: String? = null,
+    val message: String? = null,
+    val outcome: UploadSaveOutcome? = null
+)
+
+@Serializable
+data class UploadUsage(
+    val known: Long? = null,
+    val failedFinal: Long? = null,
+    val firstReadSeconds: Long? = null
+)
+
+@Serializable
+enum class UploadVerdict {
+    @SerialName("keep") KEEP,
+    @SerialName("tooLarge") TOO_LARGE,
+    @SerialName("unsupported") UNSUPPORTED,
+    @SerialName("hidden") HIDDEN
+}
+
+@Serializable
+data class UploadVerdicts(
+    val limits: UploadLimits,
+    val files: List<UploadVerdict>,
+    val zipMembers: List<UploadVerdict>,
+    val fileTypes: Map<String, String>? = null
+)
 
 @Serializable
 data class UploadView(

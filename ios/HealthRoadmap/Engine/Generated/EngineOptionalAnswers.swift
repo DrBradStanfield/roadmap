@@ -1,8 +1,77 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 8ab021a20875374a
+// contractHash: fc15bdc084bb2bf2
 
 import Foundation
+
+struct LabSearchMatch: Codable, Equatable, Hashable, Sendable {
+    let name: String
+    let key: String
+    let kind: String
+    let units: [String]
+}
+
+struct UploadLetter: Codable, Equatable, Hashable, Sendable {
+    let fileId: String
+    let fields: UploadLetterFields
+}
+
+struct UploadLetterFields: Codable, Equatable, Hashable, Sendable {
+    let contentMd: String
+}
+
+struct UploadLimits: Codable, Equatable, Hashable, Sendable {
+    let fileBytes: Int
+    let zipMembers: Int
+    let folderBytes: Int
+    let pdfPages: Int?
+    let textPageChars: Int?
+    let photoPx: Int?
+    let filesPerPick: Int?
+    let textPageThreshold: Int?
+}
+
+struct UploadSaveOutcome: Codable, Equatable, Hashable, Sendable {
+    let values: Int
+    let documents: Int
+    let archived: Int
+    let unstored: Int?
+    let skippedValues: Int?
+    let skippedLabValues: Int?
+    let refused: [[String: String]]?
+}
+
+struct UploadSavePlan: Codable, Equatable, Hashable, Sendable {
+    let documents: [UploadLetter]
+}
+
+struct UploadSaveResult: Codable, Equatable, Hashable, Sendable {
+    let ok: Bool
+    let record: String?
+    let erase: String?
+    let message: String?
+    let outcome: UploadSaveOutcome?
+}
+
+struct UploadUsage: Codable, Equatable, Hashable, Sendable {
+    let known: Int?
+    let failedFinal: Int?
+    let firstReadSeconds: Int?
+}
+
+enum UploadVerdict: String, Codable, CaseIterable, Sendable {
+    case keep = "keep"
+    case tooLarge = "tooLarge"
+    case unsupported = "unsupported"
+    case hidden = "hidden"
+}
+
+struct UploadVerdicts: Codable, Equatable, Hashable, Sendable {
+    let limits: UploadLimits
+    let files: [UploadVerdict]
+    let zipMembers: [UploadVerdict]
+    let fileTypes: [String: String]?
+}
 
 struct UploadView: Codable, Equatable, Hashable, Sendable {
     let progress: UploadViewProgress?

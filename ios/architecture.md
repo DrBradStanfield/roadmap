@@ -2279,7 +2279,7 @@ review round 2), with the two series below, and `MyDataView` only maps the page 
 is drawn (each suggestion exactly once; an urgent one in its card and on its row). An unknown
 topic goes under Other, and with no layout every card does, so nothing is dropped. An urgent
 card leads its section and the red banner scrolls to it. The waist-to-height row reads
-`historyJson`'s `whtr` series; the eGFR row is the plan's current eGFR (its tile, on the day and
+`historyJson`'s `whtr` series with metric `whtr-summary` for the newest two rows and the trend (US-25 AC61). Older engines ignore the metric and return all rows. The eGFR row is the plan's current eGFR (its tile, on the day and
 from the source the `egfr` series' `plan` names, a lab limit included), the series giving only
 the previous value and the trend. Both series read the plan for the day drawn, so
 `RecordStore.chart` keeps them per draw as well as per `revision` (review round 3); until the
@@ -2392,12 +2392,15 @@ app" (Brad 2026-11-23). Pinned by
 
 - **What:** `ios/engine/contract-kotlin.ts` reads the neutral `contract.schema.json`, as `contract-swift.ts` does,
   and writes `android/bridge/generated/EngineContract.kt` (bridge id, contract hash, required doors, natives,
-  kotlinx.serialization types) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
-  Both generators split out `EngineScreen`, `EngineAnswers` and `EngineOptionalAnswers`. `contract-kotlin.test.ts` checks the Kotlin.
+  required types), `EngineScreen.kt` and `EngineAnswers.kt` (the required doors' typed answers), `EngineOptionalAnswers.kt`
+  (types only optional answers reach) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
+  The Swift generator splits its files the same way. `gen-contract.ts` writes them with the Swift. `contract-kotlin.test.ts` checks them against the contract.
 - **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists
   (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
 - **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
-  its structure. US-25 AC60 moves the bridge to `e743124ff76f2d59` for the next iPhone build. Screen, history, chat edits and reminders now have typed answers. Earlier builds keep their own bridge releases. The record format stays the same.
+  its structure. Swift and Kotlin type lab search, upload verdicts, the view, planned letter text, usage and the save result (US-25 AC59 and AC60). Swift keeps the raw text methods and stamps saves locally. The step still separates opaque state from effects.
+  US-25 AC64 types the screen, history, chat edits and reminders answers and moves the bridge to a new id for the next
+  iPhone build; earlier builds keep their own bridge releases. The record format stays the same.
 
 ## Phases
 

@@ -45,13 +45,14 @@ export function mirrorOf(saved: MirrorSources, now: Date) {
 export function writeMirror(saved: Partial<MirrorSources>): void {
   try {
     const cached = loadFromLocalStorage();
+    const record = saved.latest ? null : loadLatestMeasurementsSync();
     const m = mirrorOf({
       profile: saved.profile ?? cached?.inputs ?? {},
       medications: saved.medications ?? cached?.medications ?? [],
       screenings: saved.screenings ?? cached?.screenings ?? [],
-      latest: saved.latest ?? loadLatestMeasurementsSync()?.previousMeasurements ?? [],
+      latest: saved.latest ?? record?.previousMeasurements ?? [],
       labRows: saved.labRows ?? loadLabValuesSync() ?? [],
-      history: saved.history ?? loadAllHistorySync(),
+      history: saved.history ?? record?.history ?? loadAllHistorySync(),
     }, new Date());
     saveToLocalStorage(m.inputs, m.previousMeasurements, m.medications, m.screenings, m.labEgfr, m.psa);
   } catch (error) {

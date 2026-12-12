@@ -1,4 +1,4 @@
-// US-25 AC60. Capture the phone's answers before decoding. Only the plan clock varies.
+// US-25 AC64. Capture the phone's answers before decoding. Only the plan clock varies.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,7 +41,7 @@ function capture(name: string, record: string) {
 }
 const rows = Object.entries(records).map(([name, file]) => ({ name, ...capture(name, JSON.stringify(file)) }));
 
-it('US-25 AC60 captures the same answers for XCTest', () => {
+it('US-25 AC64 captures the same answers for XCTest', () => {
   const path = join(__dirname, '__fixtures__/required-answers.json');
   const text = JSON.stringify(rows, null, 2) + '\n';
   if (process.env.WRITE_REQUIRED_ANSWERS) writeFileSync(path, text);

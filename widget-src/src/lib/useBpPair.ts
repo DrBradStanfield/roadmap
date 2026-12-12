@@ -71,5 +71,6 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   const sysError = rangeError('sys', sys, sysWaits) ?? pairError;
   const diaError = rangeError('dia', dia, diaWaits) ?? pairError;
   // Each half takes health-core's typed blood pressure: three digits (US-25 AC39).
-  return { diaRef, onKey, onBeforeInput: refuseTypedPast('pressure'), settle: rangeWait.settle, handleSysChange, handleDiaChange, pairError, sysError, diaError };
+  // `waiting`: either half holds its words back, so the pair as typed is not a reading yet (US-03 AC17).
+  return { diaRef, onKey, onBeforeInput: refuseTypedPast('pressure'), settle: rangeWait.settle, handleSysChange, handleDiaChange, pairError, sysError, diaError, waiting: sysWaits || diaWaits };
 }

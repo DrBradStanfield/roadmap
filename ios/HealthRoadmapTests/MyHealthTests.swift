@@ -198,6 +198,23 @@ final class MyHealthTests: XCTestCase {
 
     // MARK: AC7
 
+    func testWaistSummaryMatchesTheFullHistory_US25_AC61() async throws {
+        let rows = (1...9).map { Self.measurement("w\($0)", "waist", Double(80 + $0), "2025-0\($0)-01") }
+        let store = try store(try record(measurements: rows))
+        _ = await store.chart(for: HealthPage.whtrSummary, series: "whtr")
+        let summary = try XCTUnwrap(HealthPage(store).whtr)
+        let chart = await store.chart(for: "whtr", series: "whtr")
+        let full = try XCTUnwrap(DerivedRow(chart?.history))
+        XCTAssertEqual(full.history.rows.count, 9)
+        XCTAssertEqual(summary.history.rows.count, 2)
+        XCTAssertEqual(summary.history.label, full.history.label)
+        XCTAssertEqual(summary.history.unit, full.history.unit)
+        XCTAssertEqual(summary.latest.value, full.latest.value)
+        XCTAssertEqual(summary.latest.day, full.latest.day)
+        XCTAssertEqual(summary.previous, full.previous)
+        XCTAssertEqual(summary.trend, full.trend)
+    }
+
     func testTheWaistToHeightRowIsTheEnginesSeries_US73_AC7() throws {
         let json = try kidneysAndWaist()
         let page = try page(json)
@@ -254,17 +271,17 @@ final class MyHealthTests: XCTestCase {
     /// does; a history read for the record alone stays current.
     private func redrawReadsTheWorkedOutSeriesAgain() async throws {
         let store = try store(try kidneysAndWaist())
-        for series in HealthPage.series { _ = await store.chart(for: series, series: series) }
+        _ = await store.chart(for: HealthPage.whtrSummary, series: "whtr")
         _ = await store.chart(for: "waist")
-        for series in HealthPage.series { XCTAssertNotNil(store.shownHistory(for: series, series: series), "\(series) read for this screen") }
+        XCTAssertNotNil(store.shownHistory(for: HealthPage.whtrSummary, series: "whtr"))
         let revision = store.revision
         await store.redraw().value
         XCTAssertEqual(store.revision, revision, "a redraw moves no revision")
-        for series in HealthPage.series { XCTAssertNil(store.shownHistory(for: series, series: series), "\(series) trails the redraw") }
+        XCTAssertNil(store.shownHistory(for: HealthPage.whtrSummary, series: "whtr"))
         XCTAssertNotNil(store.shownHistory(for: "waist"), "a record's own history needs no second read")
-        XCTAssertNotNil(store.shownChart(for: "whtr", series: "whtr"), "until it is read again, the page draws the last one")
-        for series in HealthPage.series { _ = await store.chart(for: series, series: series) }
-        for series in HealthPage.series { XCTAssertNotNil(store.shownHistory(for: series, series: series), "\(series) read again for the redraw") }
+        XCTAssertNotNil(store.shownChart(for: HealthPage.whtrSummary, series: "whtr"), "until it is read again, the page draws the last one")
+        _ = await store.chart(for: HealthPage.whtrSummary, series: "whtr")
+        XCTAssertNotNil(store.shownHistory(for: HealthPage.whtrSummary, series: "whtr"))
     }
 
     /// Review round 2: the core creatinine and a kept-apart lab "creatinine" series share a name,

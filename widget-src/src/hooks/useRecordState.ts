@@ -11,8 +11,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import { BLOOD_TEST_METRICS, VITAL_METRICS, type ApiMeasurement, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
 import type { DocumentView } from '@roadmap/health-core/document-save';
-import type { ApiLabValue, ApiSupplement } from '../lib/api-types';
-import { loadAllHistorySync, loadLabValuesSync } from '../lib/roadmap-data';
+import type { ApiLabValue, ApiSupplement, LatestMeasurementsResult } from '../lib/api-types';
+import { loadLabValuesSync } from '../lib/roadmap-data';
 
 const sameRows = (a: ApiMeasurement[], b: ApiMeasurement[]) =>
   a.length === b.length && a.every((r, i) => r.id === b[i].id && r.value === b[i].value && r.recordedAt === b[i].recordedAt);
@@ -31,14 +31,14 @@ function upsert<T>(rows: T[], match: (r: T) => boolean, build: (old: T | undefin
   return i >= 0 ? [...rows.slice(0, i), build(rows[i]), ...rows.slice(i + 1)] : [...rows, build(undefined)];
 }
 
-export function useRecordState(initialPrevious: () => ApiMeasurement[]) {
-  const [previousMeasurements, setPreviousMeasurementsRaw] = useState<ApiMeasurement[]>(initialPrevious);
+export function useRecordState(initial: LatestMeasurementsResult | null | undefined) {
+  const [previousMeasurements, setPreviousMeasurementsRaw] = useState<ApiMeasurement[]>(() => initial?.previousMeasurements ?? []);
   const setPreviousMeasurements = useCallback((next: ApiMeasurement[]) => setPreviousMeasurementsRaw(prev => (sameRows(prev, next) ? prev : next)), []);
   // Every active measurement, re-read after each save. The blood-test matrix
   // and the vitals matrix (StartingInfoVitals) each read their own metrics.
   // Read at mount too, with the record, so the phone's rows never show Add
   // for a saved value while the first load runs (US-62 AC8).
-  const [history, setHistory] = useState<ApiMeasurement[]>(loadAllHistorySync);
+  const [history, setHistory] = useState<ApiMeasurement[]>(() => initial?.history ?? []);
   const bloodTestHistory = useMemo(() => history.filter(r => BLOOD_TEST_METRICS.includes(r.metricType)), [history]);
   const vitalsHistory = useMemo(() => history.filter(r => VITAL_METRICS.includes(r.metricType)), [history]);
   const [documentHistory, setDocumentHistory] = useState<DocumentView[]>([]);

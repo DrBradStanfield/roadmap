@@ -80,15 +80,15 @@ export function engineContractSwift(): string {
 
 /** EngineOptionalAnswers.swift: the types only an optional door's typed answer reaches (US-25 AC59),
  *  outside the hashed file, kept apart so each file stays small. */
-export function engineOptionalAnswersSwift(): string {
-  return answerFile('optional');
+export function engineOptionalAnswersSwift(schema = contractSchema()): string {
+  return answerFile('optional', schema);
 }
 
 type Schema = ReturnType<typeof contractSchema>;
 const typedAnswers = (schema: Schema, optional: boolean) => Object.values(schema.doors)
-  .flatMap((door) => ('result' in door && door.result?.ref && !!('optionalDoor' in door) === optional ? [door.result.ref] : []));
+  .flatMap((door) => ('result' in door && door.result && !!door.optionalDoor === optional ? [door.result] : []));
 /** The named types no contract door's argument or answer nor the failure reaches: an optional door's alone. */
-function optionalOnly(schema: Schema): Set<string> {
+export function optionalOnly(schema: Schema): Set<string> {
   const contract = reached([metaOf(EDIT)!.id!, metaOf(FAILURE)!.id!, ...typedAnswers(schema, false)], schema.types);
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
@@ -103,8 +103,8 @@ export function typeGroup(schema: Schema) {
   return (name: string): Group => core.has(name) ? 'contract' : optional.has(name) ? 'optional' : screen.has(name) ? 'screen' : 'answers';
 }
 
-function answerFile(group: Group): string {
-  return [HEADER(contractHash()), 'import Foundation', ...swiftTypes(contractSchema(), group)].join('\n') + '\n';
+function answerFile(group: Group, schema = contractSchema()): string {
+  return [HEADER(contractHash()), 'import Foundation', ...swiftTypes(schema, group)].join('\n') + '\n';
 }
 
 function swiftTypes(schema: Schema, group: Group): string[] {
@@ -123,7 +123,7 @@ function swiftTypes(schema: Schema, group: Group): string[] {
 
 const OPAQUE = '(opaque)';
 /** The named types `from` reach through their fields, themselves included; OPAQUE when one holds opaque JSON. */
-function reached(from: string[], types: Record<string, Named>): Set<string> {
+function reached(from: (string | WireType)[], types: Record<string, Named>): Set<string> {
   const seen = new Set<string>();
   const visit = (type: WireType): void => {
     if (type.type === 'unknown') seen.add(OPAQUE);
@@ -134,7 +134,7 @@ function reached(from: string[], types: Record<string, Named>): Set<string> {
       (shape.type === 'object' ? shape.fields : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields) : []).forEach(visit);
     }
   };
-  for (const name of from) visit({ type: 'ref', ref: name });
+  for (const root of from) visit(typeof root === 'string' ? { type: 'ref', ref: root } : root);
   return seen;
 }
 
@@ -180,7 +180,7 @@ function swiftStruct(name: string, fields: WireField[], hashable: boolean): stri
  *  also has `unknown(text)` for any value it does not list; `allCases` lists the known ones. */
 function swiftEnum(name: string, values: string[], open?: true): string[] {
   const caseName = (value: string) => {
-    if (!/^[a-z]+(-[a-z]+)*$/.test(value)) throw new Error(`${name}: "${value}" is not lower-case words joined by dashes`);
+    if (!/^[a-z][a-zA-Z]*(-[a-z]+)*$/.test(value)) throw new Error(`${name}: "${value}" is not a camel-case or dashed name`);
     return value.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
   };
   if (!open) return [`enum ${name}: String, Codable, CaseIterable, Sendable {`, ...values.map((v) => `    case ${caseName(v)} = ${quote(v)}`), '}'];
@@ -268,7 +268,14 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
   const doc = `    /// \`${name}\`: ${door.kind === 'settle' ? 'a settle door, read through settledJson' : door.kind === 'promise' ? 'answers a Promise' : 'answers at once'}${door.optionalDoor ? '; nil from an engine without it' : ''}.`;
   const signature = (generic: string, extra: string, returns: string, effects: string) =>
     `    func ${method}${generic}(${[...(extra.startsWith('_') ? [extra] : []), ...params, ...(extra && !extra.startsWith('_') ? [extra] : [])].join(', ')}) ${effects} -> ${returns} {`;
-  if (door.result && door.kind !== 'sync') throw new Error(`${name}: only a sync door's answer is typed yet`);
+  if (door.result && door.kind !== 'sync' && !(door.optionalDoor && door.kind === 'promise' && !door.bytes)) {
+    throw new Error(`${name}: only sync doors and optional text promises support typed answers`);
+  }
+  const type = door.result && swiftType(door.result);
+  const reader = type && door.optionalDoor ? [
+    '', `    /// \`${name}\`'s answer read as ${type}: a field this build does not know is ignored, an optional one left out is nil.`,
+    `    static func read${name[0].toUpperCase()}${name.slice(1)}(_ text: String) throws -> ${type} {`,
+    `        try JSONDecoder().decode(${type}.self, from: Data(text.utf8))`, '    }'] : [];
   if (door.kind === 'settle') {
     return ['', doc, signature('<T: Decodable>', '_ type: T.Type', 'T', 'throws'), ...body, `        ${ret}try settled(type, ${quote(name)}, ${args})`, '    }'];
   }
@@ -277,20 +284,10 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
     const text = door.bytes ? [] : ['', doc, signature('', '', `String${answer}`, 'async throws'), ...body, `        ${ret}try await ${call}(${quote(name)}, ${args}${door.optionalDoor ? ', read: HealthEngine.text' : ''})`, '    }'];
     return [...text,
       '', `    /// \`${name}\`, its settled value read by \`read\` on the engine's queue.`,
-      signature('<T: Sendable>', 'read: @escaping (JSValue) throws -> T', `T${answer}`, 'async throws'), ...body, `        ${ret}try await ${call}(${quote(name)}, ${args}, read: read)`, '    }'];
+      signature('<T: Sendable>', 'read: @escaping (JSValue) throws -> T', `T${answer}`, 'async throws'), ...body, `        ${ret}try await ${call}(${quote(name)}, ${args}, read: read)`, '    }', ...reader];
   }
-  // A typed answer is decoded here, so the app never reads that door's JSON by hand.
-  if (door.result && door.optionalDoor) {
-    // An optional door keeps its text, which the app may hold as it was sent; its reader types it.
-    const type = swiftType(door.result);
-    return ['', doc, signature('', '', `String${answer}`, 'throws'), ...body, `        ${ret}try ${call}(${quote(name)}, ${args})`, '    }',
-      '', `    /// \`${name}\`'s answer read as ${type}: a field this build does not know is ignored, an optional one left out is nil.`,
-      `    static func read${name[0].toUpperCase()}${name.slice(1)}(_ text: String) throws -> ${type} {`,
-      `        try JSONDecoder().decode(${type}.self, from: Data(text.utf8))`, '    }'];
-  }
-  if (door.result) {
-    const type = swiftType(door.result);
+  if (type && !door.optionalDoor) {
     return ['', doc, signature('', '', type, 'throws'), ...body, `        ${ret}try JSONDecoder().decode(${type}.self, from: Data(call(${quote(name)}, ${args}).utf8))`, '    }'];
   }
-  return ['', doc, signature('', '', `String${answer}`, 'throws'), ...body, `        ${ret}try ${call}(${quote(name)}, ${args})`, '    }'];
+  return ['', doc, signature('', '', `String${answer}`, 'throws'), ...body, `        ${ret}try ${call}(${quote(name)}, ${args})`, '    }', ...reader];
 }

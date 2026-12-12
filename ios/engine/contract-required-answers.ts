@@ -1,9 +1,9 @@
-// US-25 AC60. The fields the phone reads. A missing or null optional value reads as nil.
+// US-25 AC64. The fields the phone reads. A missing or null optional value reads as nil.
 // These schemas describe the answers. The engine still returns the original text.
 import * as z from '../../packages/health-core/src/zod';
 import { text, flag, number } from './contract-wire';
+import { maybe } from './contract-upload-view';
 
-const maybe = <T extends z.ZodMiniType>(type: T) => z.optional(z.nullable(type));
 const map = <T extends z.ZodMiniType>(type: T) => z.record(text, type);
 const strings = z.array(text);
 const numbers = z.array(number);

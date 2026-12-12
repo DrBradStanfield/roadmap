@@ -1,0 +1,123 @@
+{
+  "cases": [
+    {
+      "name": "case and substring",
+      "choices": [
+        "Cr\u00e8me",
+        "Omega Blend",
+        "Omega  Plus",
+        "Mega"
+      ],
+      "search": "mEgA",
+      "expected": [
+        "Omega Blend",
+        "Omega  Plus",
+        "Mega"
+      ]
+    },
+    {
+      "name": "outer spaces",
+      "choices": [
+        "Cr\u00e8me",
+        "Omega Blend",
+        "Omega  Plus",
+        "Mega"
+      ],
+      "search": " omega ",
+      "expected": [
+        "Omega Blend",
+        "Omega  Plus"
+      ]
+    },
+    {
+      "name": "single space",
+      "choices": [
+        "Cr\u00e8me",
+        "Omega Blend",
+        "Omega  Plus",
+        "Mega"
+      ],
+      "search": "a b",
+      "expected": [
+        "Omega Blend"
+      ]
+    },
+    {
+      "name": "double space",
+      "choices": [
+        "Cr\u00e8me",
+        "Omega Blend",
+        "Omega  Plus",
+        "Mega"
+      ],
+      "search": "a  p",
+      "expected": [
+        "Omega  Plus"
+      ]
+    },
+    {
+      "name": "missing space",
+      "choices": [
+        "Cr\u00e8me",
+        "Omega Blend",
+        "Omega  Plus",
+        "Mega"
+      ],
+      "search": "aplus",
+      "expected": []
+    },
+    {
+      "name": "spaces only",
+      "choices": [
+        "Cr\u00e8me",
+        "Omega Blend",
+        "Omega  Plus",
+        "Mega"
+      ],
+      "search": "   ",
+      "expected": [
+        "Cr\u00e8me",
+        "Omega Blend",
+        "Omega  Plus",
+        "Mega"
+      ]
+    },
+    {
+      "name": "composed accent",
+      "choices": [
+        "Cr\u00e8me",
+        "Omega Blend",
+        "Omega  Plus",
+        "Mega"
+      ],
+      "search": "R\u00c8M",
+      "expected": [
+        "Cr\u00e8me"
+      ]
+    },
+    {
+      "name": "decomposed accent",
+      "choices": [
+        "Cr\u00e8me",
+        "Omega Blend",
+        "Omega  Plus",
+        "Mega"
+      ],
+      "search": "re\u0300m",
+      "expected": [
+        "Cr\u00e8me"
+      ]
+    },
+    {
+      "name": "without accent",
+      "choices": [
+        "Cr\u00e8me",
+        "Omega Blend",
+        "Omega  Plus",
+        "Mega"
+      ],
+      "search": "reme",
+      "expected": []
+    }
+  ]
+}

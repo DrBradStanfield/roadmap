@@ -63,7 +63,9 @@ const params = (fields: WireField[], indent: string) => fields.map((f, at) => `$
 function engineContractKotlin(group: Group): string {
   const schema = contractSchema();
   const list = (names: readonly string[]) => chunk(names.map(quote), 6).map((row, at, rows) => `        ${row.join(', ')}${at < rows.length - 1 ? ',' : ''}`);
-  const open = Object.values(schema.types).some((shape) => shape.type === 'union' && shape.open);
+  const file = typeGroup(schema);
+  const types = Object.entries(schema.types).filter(([name]) => file(name) === group);
+  const open = types.some(([, shape]) => shape.type === 'union' && shape.open);
   const lines = [HEADER(contractHash()), '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
     ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
@@ -87,9 +89,7 @@ function engineContractKotlin(group: Group): string {
     '    /** The values the engine publishes (its version, the record schema it writes). */',
     '    val VALUES: List<String> = listOf(', ...list(schema.values), '    )',
     '}');
-  const file = typeGroup(schema);
-  for (const [name, shape] of Object.entries(schema.types)) {
-    if (file(name) !== group) continue;
+  for (const [name, shape] of types) {
     lines.push('', ...(shape.type === 'object' ? kotlinClass(name, shape.fields) : shape.type === 'enum' ? kotlinEnum(name, shape.values, shape.open) : kotlinUnion(name, shape)));
   }
   return lines.join('\n') + '\n';
@@ -103,7 +103,7 @@ function kotlinClass(name: string, fields: WireField[]): string[] {
 /** A closed enum as an enum class; an open one as a string value class, so a value a later engine
  *  adds still decodes, with the values this build knows as constants. */
 function kotlinEnum(name: string, values: string[], open?: true): string[] {
-  for (const value of values) if (!/^[a-z]+(-[a-z]+)*$/.test(value)) throw new Error(`${name}: "${value}" is not lower-case words joined by dashes`);
+  for (const value of values) if (!/^[a-z][a-zA-Z]*(-[a-z]+)*$/.test(value)) throw new Error(`${name}: "${value}" is not a camel-case or dashed name`);
   if (!open) return ['@Serializable', `enum class ${name} {`, ...values.map((v, at) => `    @SerialName(${quote(v)}) ${constant(v)}${at < values.length - 1 ? ',' : ''}`), '}'];
   return ['@Serializable', '@JvmInline', `value class ${name}(val value: String) {`, '    companion object {',
     ...values.map((v) => `        val ${constant(v)} = ${name}(${quote(v)})`),

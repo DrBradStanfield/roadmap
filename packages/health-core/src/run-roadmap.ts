@@ -26,7 +26,7 @@ import { latestDayOnEarth } from './merge';
 import { resolveRecordedAt } from './record-edits';
 import { isKnownMinorOnDay, knownMinorOf } from './calculations';
 import { buildChatContextJson, creatinineDayOf } from './chat-context';
-import { withoutLimit, type InputLimits } from './lab-limits';
+import { dropLimits } from './lab-limits';
 import {
   EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL, medicationAnswerMisfit, parseProposedEdit, parseProposedEdits,
   type EditableField, type ProposedEdit,
@@ -236,6 +236,7 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
   const payload: Record<string, unknown> = { ...base, ...overlay, ...birth };
   if (payload.birthMonth === undefined) delete payload.birthMonth;
   for (const f of unusable) delete payload[f];
+  dropLimits(payload, [...stated.keys(), ...unusable]); // US-15 AC33a: or buildChatContextJson reads each back over its field
   // US-07 AC7: a stated creatinine, used or not, from after the lab eGFR's day outdates it (with no
   // age or sex to read it by, lostEgfr below withholds the protein card and asks). So does the creatinine
   // in use (the client's marked draft's day, else the newest saved point's: creatinineDayOf, the plan's
@@ -259,8 +260,7 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
       delete payload.labEgfrDate;
       delete payload.labEgfrOutdated;
       // Its limit goes too, or buildChatContextJson would read the lab eGFR back from it (withRowValue).
-      delete payload.limits;
-      Object.assign(payload, withoutLimit(base.limits as InputLimits | undefined, 'labEgfr'));
+      dropLimits(payload, ['labEgfr']);
     }
   }
   if (unusable.size > 0 && base.measurementHistory !== undefined) {

@@ -52,11 +52,11 @@ describe('US-62 AC56: a theme header hidden on the way down', () => {
     expect(page.style.scrollMarginTop).toBe('12px');
   });
 
-  it('a header on screen is measured where it sits, as before', () => {
+  it('a sticky header that starts above the screen counts at its full height', () => {
     themeHeader(-1, 60);
     const page = target(-700);
     scrollToTop(page);
-    expect(page.style.scrollMarginTop).toBe('71px');
+    expect(page.style.scrollMarginTop).toBe('72px');
   });
 
   it('a static header scrolled above the screen stays there on the way up, so it adds nothing', () => {
@@ -75,6 +75,18 @@ describe('US-62 AC56: a theme header hidden on the way down', () => {
     const page = target(-700);
     scrollToTop(page);
     expect(page.style.scrollMarginTop).toBe('69px');
+  });
+
+  // A jump up can land while the theme slides its header back in: 2px of it on screen.
+  it.each([
+    ['fully on screen', 0],
+    ['sliding into view, 2px on screen', -67],
+    ['fully hidden', -69],
+  ])('a 69px header %s: the page lands 12px under the whole header', (_state, top) => {
+    themeHeader(top, 69);
+    const page = target(-700);
+    scrollToTop(page);
+    expect(page.style.scrollMarginTop).toBe('81px');
   });
 
   it('no theme header (localhost, Pages): 12px under the top', () => {

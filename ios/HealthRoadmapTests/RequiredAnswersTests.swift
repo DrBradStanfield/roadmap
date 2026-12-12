@@ -2,7 +2,7 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC60. Replay the engine's captured text with the types used by the generated doors.
+/// US-25 AC64. Replay the engine's captured text with the types used by the generated doors.
 final class RequiredAnswersTests: XCTestCase {
     private struct Capture: Decodable {
         let name: String
@@ -16,7 +16,7 @@ final class RequiredAnswersTests: XCTestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "required-answers", withExtension: "json"))
         let data = try Data(contentsOf: url)
         XCTAssertEqual(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(),
-                       "19f57eb138f138e89d5559b9bf304312e5f321623af8d13aaaa11be1eebc8e42")
+                       "9503d2b70e0e56aa6e36f36c913afb1ff661b5caf4a7c77dc096c6126d0e8efd")
         let rows = try JSONDecoder().decode([Capture].self, from: data)
         XCTAssertEqual(rows.map(\.name), ["empty", "typical", "long", "conventional", "erased"])
         return rows

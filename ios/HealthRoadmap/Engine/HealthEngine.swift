@@ -202,7 +202,7 @@ actor HealthEngine {
     /// `labSearchJson`); nil from an engine without that door: no search.
     func labSearch(_ text: String) throws -> [LabSearchMatch]? {
         guard let json = try doorLabSearchJson(text: text) else { return nil }
-        return try JSONDecoder().decode([LabSearchMatch].self, from: Data(json.utf8))
+        return try Self.readLabSearchJson(json)
     }
 
     /// Whether a typed systolic moves the focus on (US-02 AC12, the optional door
