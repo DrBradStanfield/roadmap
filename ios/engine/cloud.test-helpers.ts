@@ -192,9 +192,10 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
     },
     // The marker as Swift keeps it (PhoneFiles): a generation that rises at every set.
     pending(op: string, erase?: { read?: string; expected?: string; write?: string }) {
+      // As PhoneFiles.pendingErase: no marker, no erase to read or write.
       if (erase && !state.eraseIgnored) {
-        if (erase.write !== undefined && erase.expected === state.owed) state.owed = erase.write;
-        erase.read = state.owed;
+        if (state.pending && erase.write !== undefined && erase.expected === state.owed) state.owed = erase.write;
+        erase.read = state.pending ? state.owed : '';
       }
       if (op === 'set') {
         state.pending = true;
@@ -230,6 +231,15 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
   })) as unknown as Engine;
   opened.push(engine);
   return { engine, state, advance, doors };
+}
+
+/** The next launch: a fresh engine over what Swift kept on disk, the phone's copy and the marker
+ *  with any erase it carries, as the last engine left them. `phoneText` stands in for a copy changed since. */
+export async function relaunch(dropbox: Server, kept: Awaited<ReturnType<typeof phone>>['state'], phoneText = kept.phoneText) {
+  const next = await phone(dropbox, phoneText);
+  const { pending, generation, owed, eraseIgnored } = kept;
+  Object.assign(next.state, { pending, generation, owed, eraseIgnored });
+  return next;
 }
 
 /** A record with one weight row per day given, written by `device`. */

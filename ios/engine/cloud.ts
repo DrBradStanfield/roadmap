@@ -71,7 +71,7 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
     clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
     deviceRecord: () => phone.body(),
     deviceId: () => deviceId,
-    clock: { now: () => Date.now() },
+    clock,
     timers: {
       set: (run, ms) => setTimeout(run, ms),
       clear: (handle) => clearTimeout(handle as number),
@@ -109,6 +109,10 @@ export let open: Open | null = null; // read by entry.ts documentOriginal (US-73
  *  open or a close began is out of date: it closes itself and rejects, so two
  *  opens racing never leave one session orphaned and the other shown. */
 let latest = 0;
+/** The device id the last open was asked with: an erase owed with no session open is sent under it. */
+let device: string | null = null;
+/** The engine's clock, every session's (`RecordHost.clock`) and the hold's. */
+const clock = { now: () => Date.now() };
 
 /** The record, the erase it is at and the session, as Swift keeps them; eraseEpoch is the
  *  record's own, so the app can tell a new session's record at another erase (lead H200). */
@@ -144,6 +148,7 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   // The number is taken before any await, so the order of the calls decides
   // which open wins, never the order their awaits finish in (re-check R2).
   const id = ++latest;
+  device = deviceId;
   const superseded = () => id !== latest;
   const previous = open;
   open = null;
@@ -374,17 +379,34 @@ export async function cloudFlush(): Promise<string> {
  * marker keeps for the connected account (owed-erase.ts). A refusal once a write may have landed
  * reads 'unknown' (AC34). A transient failure 24 hours or more after the first failed send
  * answers 'expired' (holdsStill), and the Disconnect goes ahead as before.
+ * With none open and an erase owed, it first tries to send the phone's copy (`sendOwed`).
  */
 export async function eraseHeld(): Promise<'none' | 'transient' | 'definite' | 'unknown' | 'expired'> {
   const at = open;
   if (at) {
     if (at.host.erase().kind === 'none') return 'none';
     await flush(at);
+  } else {
+    await sendOwed();
   }
   const held = at ? at.host.erase() : readErase();
   if (held.kind === 'none') return 'none';
   if (held.failure === 'definite' && held.delivery === 'possible') return 'unknown';
-  return held.failure === 'transient' && !holdsStill(held.since, Date.now()) ? 'expired' : held.failure;
+  return held.failure === 'transient' && !holdsStill(held.since, clock.now()) ? 'expired' : held.failure;
+}
+
+/** With no session open (a relaunch whose open failed), an owed erase is sent as a first connect's
+ *  lift sends the phone's copy: merged into the cloud and verified, which releases it; a failure
+ *  is kept as a session's would be. Session 0, whose news Swift never shows. */
+async function sendOwed(): Promise<void> {
+  const owed = readErase();
+  if (owed.kind === 'none' || device === null) return;
+  const host = hostFor(owed.provider, device, new PhoneFileAdapter(), 0);
+  try {
+    await liftDeviceCopy(host);
+  } catch (error) {
+    host.erase({ type: 'failed', failure: eraseFailure(error), writes: host.store.writesOut });
+  }
 }
 
 /** How long an unsent erase holds Disconnect, from its first failed send (owner, 2026-11-14). */

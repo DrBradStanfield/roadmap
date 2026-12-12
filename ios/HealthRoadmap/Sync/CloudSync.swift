@@ -253,7 +253,7 @@ final class CloudSync: CloudPort {
         // Asked before anything closes; it flushes, so a cloud that answers now takes the erase.
         // A refused erase that never reached the cloud: Disconnect and a switch ask the person first
         // and a yes asks again (AC35, AC36).
-        switch await eraseHeld() {
+        switch try? await engine.eraseHeld() {
         case .transient?: return .eraseUnsent
         case .definite? where !acknowledging: return .eraseRefused
         default: break

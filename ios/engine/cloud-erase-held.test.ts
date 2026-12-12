@@ -14,7 +14,7 @@ import { eraseFailure, nativeOutcome } from './cloud-adapters';
 import { NativeError, type NativeFailure } from './shim';
 import { transition } from './owed-erase';
 import { HOLD_MS, holdsStill } from './cloud';
-import { add, FakeDrive, FakeDropbox, NOW, phone, recordWith } from './cloud.test-helpers';
+import { add, FakeDrive, FakeDropbox, NOW, phone, recordWith, relaunch } from './cloud.test-helpers';
 
 interface Erased { success: boolean; erased: boolean; view: { erase: string } | null }
 
@@ -129,8 +129,8 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
 
   it('US-25 AC16i: a relaunch keeps the first failure time through a failed open', async () => {
     const { dropbox, state } = await eraseNotSent((d) => { d.uploadsWork = false; });
-    const next = await phone(dropbox, state.phoneText);
-    Object.assign(next.state, { pending: true, owed: state.owed });
+    expect(state).toMatchObject({ pending: true, owed: expect.stringContaining('"owed"') });
+    const next = await relaunch(dropbox, state);
     dropbox.online = false;
     next.advance(HOLD_MS - 60_000);
     expect(JSON.parse(await next.engine.cloudOpen('dropbox', 'ios-1', false, false))).toMatchObject({ reason: 'unreachable' });
@@ -146,8 +146,8 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
 
   it('US-25 AC34: a possible write stays uncertain after a relaunch and a refused retry', async () => {
     const { dropbox, state } = await eraseNotSent((d) => { d.uploadsWork = false; });
-    const next = await phone(dropbox, state.phoneText);
-    Object.assign(next.state, { pending: true, owed: state.owed });
+    expect(state).toMatchObject({ pending: true, owed: expect.stringContaining('"owed"') });
+    const next = await relaunch(dropbox, state);
     expect(await next.engine.cloudEraseHeld()).toBe('transient');
     dropbox.uploadsWork = dropbox.full = true;
     await next.engine.cloudOpen('dropbox', 'ios-1', false, false);
@@ -156,8 +156,8 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
 
   it('US-25 AC16i: the first connect lift verifies the erase before a later edit waits', async () => {
     const { dropbox, state } = await eraseNotSent((d) => { d.uploadsWork = false; });
-    const next = await phone(dropbox, state.phoneText);
-    Object.assign(next.state, { pending: true, owed: state.owed });
+    expect(state).toMatchObject({ pending: true, owed: expect.stringContaining('"owed"') });
+    const next = await relaunch(dropbox, state);
     dropbox.uploadsWork = true;
     dropbox.beforeNextUpload = () => { dropbox.uploadsWork = false; };
     await next.engine.cloudOpen('dropbox', 'ios-1', true, false);

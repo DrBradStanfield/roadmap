@@ -106,6 +106,7 @@ final class PhoneFiles: Sendable {
             var marker = pending.map(readMarker) ?? state.marker
             let found = marker
             change(&marker, &state.highest)
+            if marker.generation == 0 { marker.erase = nil } // a cleared marker carries no erase
             guard marker != found else { return marker.generation }
             if let pending {
                 if marker.generation == 0 {

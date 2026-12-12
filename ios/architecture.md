@@ -653,7 +653,9 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   devices may be missing. Before Disconnect closes anything it asks the engine about an erase
   made here (`cloudEraseHeld`, US-25 AC16i, AC35). The pending marker keeps the erase epoch,
   first failure time and delivery status for the connected provider and account. The optional
-  argument to `pending` lets the engine read that state even without an open session. Each
+  argument to `pending` lets the engine read that state even without an open session; then the
+  ask first tries to send the phone's copy as a first connect's lift does (`sendOwed`, under the
+  device id of the last open), so a cloud that answers takes the erase at the tap. Each
   verified cloud save releases the erase it covers. Later edits keep their own pending generation.
   The marker file stays a plain number unless an erase is owed; then it is JSON, which an older
   app reads as generation 1 (pending). A clear with no save behind it (a stale marker with no

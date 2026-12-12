@@ -66,6 +66,19 @@ final class PhoneFilesTests: XCTestCase {
         XCTAssertEqual(phone.pendingErase(), "owed")
     }
 
+    /// A marker kept in memory (no file) clears its erase as the file-backed one does.
+    func testAnInMemoryClearDropsTheErase_US25_AC16i() throws {
+        let sync = SyncFiles(folder: folder)
+        try sync.write("dropbox", to: sync.provider)
+        let phone = PhoneFiles(record: nil, pending: nil, sync: sync)
+        let set = phone.pending("set")
+        _ = phone.pendingErase("owed", replacing: "")
+        XCTAssertEqual(phone.pendingErase(), "owed")
+        XCTAssertEqual(phone.pending("clear-if:\(set)"), 0)
+        _ = phone.pending("set")
+        XCTAssertEqual(phone.pendingErase(), "")
+    }
+
     func testAGenerationOnDiskIsRaisedAfterARelaunch() throws {
         try Data("7".utf8).write(to: marker)
         let relaunched = files()
