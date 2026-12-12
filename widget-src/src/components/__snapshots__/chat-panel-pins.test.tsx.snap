@@ -3726,45 +3726,6 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > another tab is replyin
 </DocumentFragment>
 `;
 
-exports[`US-64 W1-7 pins: ChatSection DOM in each state > collapsed (guest, with feedback open) 1`] = `
-<DocumentFragment>
-  <div
-    class="chat-section no-print"
-    data-clarity-mask="true"
-  >
-    <div
-      class="chat-collapsed-row"
-    >
-      <div
-        class="chat-collapsed"
-        role="button"
-        tabindex="0"
-      >
-        <span
-          class="chat-icon"
-        >
-          💬
-        </span>
-        <span
-          class="chat-placeholder"
-        >
-          Ask about your health suggestions
-        </span>
-      </div>
-      <button
-        class="chat-feedback-link"
-        type="button"
-      >
-        Send feedback
-      </button>
-    </div>
-    <div
-      class="feedback-form-stub"
-    />
-  </div>
-</DocumentFragment>
-`;
-
 exports[`US-64 W1-7 pins: ChatSection DOM in each state > empty 1`] = `
 <DocumentFragment>
   <div
