@@ -1,10 +1,10 @@
 /**
- * US-06 AC26, AC27 (a supplement's dose box) and AC1a, AC29 (a typed supplement's name): the rules as one table, generated
- * from supplement-sheet.ts, never written by hand. `doses`: what Save does with the dose box's text over the stored dose
- * (supplementDoseSave). `names`: the name a typed search adds (typedSupplementName) and whether Add shows for it
- * (canAddTypedSupplement). A row named "difference N (...)" is one where the iPhone's sheet (SupplementSheet.doseSave,
- * AddSupplementSheet.typedName, AddSupplementSheet.canAdd) answers otherwise; its `phone` holds the iPhone's answer, so
- * neither client is picked here. Synthetic names and doses.
+ * US-06 AC26, AC27 (a supplement's dose box) and AC1a, AC29, AC31 (a typed supplement's name): the rules as one table,
+ * generated from supplement-sheet.ts, never written by hand. `doses`: what Save does with the dose box's text over the
+ * stored dose (supplementDoseSave). `names`: the name a typed search adds (typedSupplementName) and whether Add shows for
+ * it (canAddTypedSupplement, comparing by supplementNameKey). A row named "difference N (...)" is one where the iPhone's
+ * sheet (SupplementSheet.doseSave, AddSupplementSheet.typedName, .nameKey, .canAdd) answers otherwise; its `phone` holds
+ * the iPhone's answer, so neither client is picked here. Synthetic names and doses.
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift against each changed row
  * (`git diff` the table); (3) set `tableSHA256` (and the row counts) in SupplementSheetTableTests.swift to
@@ -52,12 +52,27 @@ const NAMES: NameRow[] = [
   { name: 'a supplement taken now, in another case, is not added', search: 'TAURINE', choices: LIST, taken: ['Taurine'] },
   { name: 'a supplement not taken now can be added', search: 'Taurine', choices: LIST, taken: [] },
   { name: 'a name longer than 100 characters is cut to 100', search: 'a'.repeat(120), choices: LIST, taken: [] },
-  // The iPhone compares and counts by what a reader sees, JavaScript by code units.
-  { name: 'difference 1 (sharp s): the web adds STRASSE beside a taken Strasse spelled with sharp s, the iPhone does not', search: 'STRASSE TONIC', choices: LIST, taken: ['Straße Tonic'], phone: { typed: 'STRASSE TONIC', canAdd: false } },
-  { name: 'difference 2 (an accent typed as two characters): the web adds it beside the listed one, the iPhone does not', search: 'Caféine', choices: LIST, taken: [], phone: { typed: 'Caféine', canAdd: false } },
-  { name: 'difference 4 (a space at the cap): the web trims the name cut at 100, the iPhone keeps the space', search: `${'a'.repeat(99)} b`, choices: LIST, taken: [], phone: { typed: `${'a'.repeat(99)} `, canAdd: true } },
-  { name: 'difference 5 (a space at the cap, the name taken): the web finds it taken, the iPhone offers Add', search: `${'a'.repeat(99)} b`, choices: LIST, taken: ['a'.repeat(99)], phone: { typed: `${'a'.repeat(99)} `, canAdd: true } },
-  { name: 'difference 3 (emoji at the cap): the web keeps 100 code units, the iPhone 100 characters', search: `${'a'.repeat(98)}\u{1F44D}\u{1F44D}`, choices: LIST, taken: [], phone: { typed: `${'a'.repeat(98)}\u{1F44D}\u{1F44D}`, canAdd: true } },
+  // US-06 AC31: one rule on both clients. Names compare by supplementNameKey (NFD, lower, upper, NFD) and are cut at 100
+  // code points.
+  { name: 'a name taken with sharp s is not added again as SS', search: 'STRASSE TONIC', choices: LIST, taken: ['Straße Tonic'] },
+  { name: 'a capital sharp s matches ss', search: 'STRAẞE TONIC', choices: LIST, taken: ['Strasse Tonic'] },
+  { name: 'an accent typed as two characters matches the listed one typed as one', search: 'Cafe\u0301ine', choices: LIST, taken: [] },
+  { name: 'an accent typed as one character matches a taken one typed as two', search: 'CRÈME', choices: LIST, taken: ['Cre\u0300me'] },
+  { name: 'a ligature fi matches the listed name spelled with f and i', search: '\uFB01sh oil', choices: LIST, taken: [] },
+  { name: 'the Kelvin sign matches the letter K', search: '\u212Aelp', choices: LIST, taken: ['Kelp'] },
+  { name: 'the micro sign matches the Greek letter mu', search: '\u00B5-Biotic', choices: LIST, taken: ['\u03BC-Biotic'] },
+  { name: 'accents are kept: a name without the accent can be added', search: 'Cafeine', choices: LIST, taken: [] },
+  { name: 'two emoji at the cap: 100 code points are kept whole', search: `${'a'.repeat(98)}\u{1F44D}\u{1F44D}`, choices: LIST, taken: [] },
+  { name: 'an emoji past the cap is left out, never cut in half', search: `${'a'.repeat(99)}\u{1F44D}\u{1F44D}`, choices: LIST, taken: [] },
+  { name: 'a letter and its combining accent across the cap are left out together', search: `${'a'.repeat(99)}e\u0301x`, choices: LIST, taken: [] },
+  { name: 'a composed accented letter at the cap is kept', search: `${'a'.repeat(99)}\u00e9x`, choices: LIST, taken: [] },
+  { name: 'a line break after the name is trimmed', search: 'Taurine\n', choices: LIST, taken: ['Taurine'] },
+  { name: 'a byte order mark before the name is trimmed', search: '\uFEFFTaurine', choices: LIST, taken: ['Taurine'] },
+  { name: 'a line break alone adds nothing', search: '\n', choices: LIST, taken: [] },
+  { name: 'a next-line character (U+0085) is not trimmed, as JavaScript trim() keeps it', search: 'Taurine\u0085', choices: LIST, taken: ['Taurine'] },
+  { name: 'an emoji joined from several code points is cut by code point at the cap', search: `${'a'.repeat(99)}\u{1F468}\u200D\u{1F469}`, choices: LIST, taken: [] },
+  { name: 'a space at the cap is trimmed after the cut', search: `${'a'.repeat(99)} b`, choices: LIST, taken: [] },
+  { name: 'a space at the cap, the name trimmed after the cut taken: no Add', search: `${'a'.repeat(99)} b`, choices: LIST, taken: ['a'.repeat(99)] },
 ];
 
 function generate() {
@@ -75,7 +90,7 @@ function generate() {
 const asciiJson = (value: unknown) =>
   `${JSON.stringify(value, null, 2).replace(/[\u007f-￿]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}\n`;
 
-describe('the supplement sheet table (US-06 AC26, AC27, AC1a, AC29)', () => {
+describe('the supplement sheet table (US-06 AC26, AC27, AC1a, AC29, AC31)', () => {
   it('equals the committed table', async () => {
     expect(new Set([...DOSES, ...NAMES].map((r) => r.name)).size, 'each row named once').toBe(DOSES.length + NAMES.length);
     await expect(asciiJson(generate())).toMatchFileSnapshot('./__fixtures__/supplement-sheet-cases.json');
