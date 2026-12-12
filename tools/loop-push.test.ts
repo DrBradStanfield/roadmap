@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gitEnv, pushArgs, configProblems, parseRaw } from './loop-push.mjs';
+import { gitEnv, pushArgs, configProblems, parseRaw, capProblems } from './loop-push.mjs';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'loop-push.mjs');
 const ID = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'init.defaultBranch=main', '-c', 'commit.gpgsign=false'];
@@ -617,5 +617,74 @@ describe('loop-push: the push and the config rules (US-64 AC39)', () => {
     }
     expect(configProblems(rec('system', 'credential.helper\nosxkeychain'))).toEqual([]);
     expect(configProblems(rec('system', 'credential.helper\nstore'))).toEqual(['system credential.helper']);
+  });
+});
+
+// US-64 AC48: loops push to main directly, so a doc over its line cap is refused here, before the push,
+// rather than turning main's CI red after it.
+describe('loop-push: line caps (US-64 AC48)', () => {
+  const nLines = (n: number) => 'x\n'.repeat(n);
+  const at = (path: string, n: number) => capProblems([path], () => Buffer.from(nLines(n)));
+
+  it('pushes a weekly report at 150 lines, a note at 500 and a LEARNINGS.md at 200, each exactly at its cap', () => {
+    const sha = commit(work, {
+      'docs/loops/x/2026-W50.md': nLines(150), 'docs/loops/x/notes/topic.md': nLines(500), 'docs/loops/x/LEARNINGS.md': nLines(200),
+    });
+    const r = run(work);
+    expect(r.status, r.out).toBe(0);
+    expect(remoteMain()).toBe(sha);
+  });
+
+  it('refuses a 151-line weekly report before it pushes, naming the file, its count and its cap', () => {
+    const before = remoteMain();
+    commit(work, { 'docs/loops/x/2026-W50.md': nLines(151) });
+    expectRefused(run(work), before, /over a line cap .*docs\/loops\/x\/2026-W50\.md: 151 lines \(cap 150\)/);
+  });
+
+  it('refuses a 501-line note and a LEARNINGS.md one byte over 25 KB on one line', () => {
+    const before = remoteMain();
+    commit(work, { 'docs/loops/x/notes/topic.md': nLines(501) });
+    expectRefused(run(work), before, /docs\/loops\/x\/notes\/topic\.md: 501 lines \(cap 500\)/);
+    g(work, 'reset', '-q', '--hard', before);
+    commit(work, { 'docs/loops/x/LEARNINGS.md': `${'x'.repeat(25 * 1024)}\n` });
+    expectRefused(run(work), before, /docs\/loops\/x\/LEARNINGS\.md: 25601 bytes \(cap 25600\)/);
+  });
+
+  it('reads the file as pushed: a report over its cap in one commit and trimmed to it in the next lands', () => {
+    commit(work, { 'docs/loops/x/2026-W50.md': nLines(151) });
+    const sha = commit(work, { 'docs/loops/x/2026-W50.md': nLines(150) });
+    const r = run(work);
+    expect(r.status, r.out).toBe(0);
+    expect(remoteMain()).toBe(sha);
+  });
+
+  it('CLAUDE.md: 270 lines pass (250 is the target), 271 are over', () => {
+    expect(at('CLAUDE.md', 270)).toEqual([]);
+    expect(at('CLAUDE.md', 271)).toEqual(['CLAUDE.md: 271 lines (cap 270)']);
+  });
+
+  it('ios/CLAUDE.md: 100 lines pass, 101 are over', () => {
+    expect(at('ios/CLAUDE.md', 100)).toEqual([]);
+    expect(at('ios/CLAUDE.md', 101)).toEqual(['ios/CLAUDE.md: 101 lines (cap 100)']);
+  });
+
+  it('every other cap passes at the cap and names one over; an unterminated last line counts', () => {
+    const caps: [string, number][] = [
+      ['.claude/skills/a/SKILL.md', 500], ['docs/reference.md', 500], ['docs/deploy-runbook.md', 500],
+      ['docs/loops/LOOP.md', 200], ['docs/loops/x/LOOP.md', 200], ['docs/loops/x/RULES.md', 200],
+      ['docs/loops/x/LEARNINGS.md', 200], ['docs/loops/x/notes/a.md', 500], ['docs/loops/x/2026-W50.md', 150],
+    ];
+    for (const [path, cap] of caps) {
+      expect(at(path, cap), path).toEqual([]);
+      expect(at(path, cap + 1), path).toEqual([`${path}: ${cap + 1} lines (cap ${cap})`]);
+    }
+    expect(capProblems(['docs/loops/x/2026-W50.md'], () => Buffer.from(`${nLines(150)}y`)))
+      .toEqual(['docs/loops/x/2026-W50.md: 151 lines (cap 150)']);
+  });
+
+  it('changelogs, CSVs, dated run reports and docs/user-stories.md have no cap', () => {
+    for (const path of ['docs/loops/x/changelog.md', 'docs/loops/x/ledger.csv', 'docs/loops/x/2026-12-11.md', 'docs/user-stories.md']) {
+      expect(at(path, 5000), path).toEqual([]);
+    }
   });
 });
