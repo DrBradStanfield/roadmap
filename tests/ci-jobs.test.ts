@@ -9,10 +9,11 @@ import { describe, it, expect } from 'vitest';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { basename, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import { interpolate, evalExpr } from './gh-expr';
+import { checks, runChecks } from '../scripts/typecheck-all.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ciText = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
@@ -166,12 +167,27 @@ describe('one typecheck list (CI tidy, 2026-11-26)', () => {
     .join('\n');
 
   it('typecheck:all runs the four projects CI and Deploy each listed before', () => {
-    expect(pkg.scripts['typecheck:all'].split(' && ')).toEqual([
+    expect(pkg.scripts['typecheck:all']).toBe('node scripts/typecheck-all.mjs');
+    expect(pkg.scripts['typecheck:server']).toBe('tsc --noEmit -p tsconfig.server.json');
+    expect(Object.values(checks).map(([bin, ...args]) => [basename(bin), ...args].join(' '))).toEqual([
       'tsc --noEmit -p widget-src/tsconfig.json',
       'tsc --noEmit -p packages/health-core/tsconfig.json',
-      'npm run typecheck:server',
-      'npm run typecheck:engine',
+      'tsc --noEmit -p tsconfig.server.json',
+      'tsc --noEmit -p tsconfig.engine.json',
     ]);
+  });
+
+  it('waits for all checks and reports both failures with their names', async () => {
+    const lines: string[] = [];
+    const pass = ['-e', 'process.exit(0)'];
+    expect(await runChecks({ pass })).toBe(0);
+    expect(await runChecks({ fail: ['-e', 'process.exit(1)'], pass })).toBe(1);
+    expect(await runChecks({
+      pass,
+      first: ['-e', 'console.error("one"); process.exitCode = 1'],
+      last: ['-e', 'setTimeout(() => console.log("two"), 20); process.exitCode = 2'],
+    }, (line: string) => lines.push(line))).toBe(1);
+    expect(lines.sort()).toEqual(['[first] one', '[last] two']);
   });
 
   it('ci.yml and deploy.yml both run typecheck:all and no tsc project of their own', () => {
