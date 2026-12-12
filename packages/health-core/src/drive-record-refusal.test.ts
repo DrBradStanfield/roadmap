@@ -169,8 +169,6 @@ describe('US-10 AC12 (S62b): an erase that Drive refuses before its upload is pu
       tier: 'cloud',
       store: new DriveAdapter('test-token-good'),
       clearOffFileData: () => {},
-      clearedErase: () => null,
-      noteCleared: () => {},
       deviceId: () => 'phone',
       clock: { now: () => Date.parse(NOW) },
       timers: { set: () => ({}), clear: () => {} },

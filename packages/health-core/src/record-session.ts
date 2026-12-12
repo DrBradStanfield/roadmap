@@ -8,11 +8,11 @@
  * No DOM and no Node: engine-portability.test.ts checks.
  */
 import { ROADMAP_FILE_NAME, StorageError } from './adapter';
-import { clearOwed, eraseIdentityOf } from './erase-identity';
+import { eraseIdentityOf } from './erase-identity';
 import { mergeFiles } from './merge';
 import { mergeOptIn } from './reminder-rows';
 import { SchemaTooNewError } from './migrate';
-import { announce, clearedAtOpen, clearOffFile, keepCleared, laterChange, liftMissed, reportSaveFailure, tellSaveStatus, type DeviceMirror, type SaveReportKey, type RecordHost, type RemoteChange, type SaveTold, type SyncStorage } from './record-host';
+import { announce, clearOffFile, laterChange, liftMissed, reportSaveFailure, tellSaveStatus, type DeviceMirror, type SaveReportKey, type RecordHost, type RemoteChange, type SaveTold, type SyncStorage } from './record-host';
 import { contentOf, visibleContentOf } from './record-session-content';
 import { deleteAllDataSession, eraseSession, replaceUnreadableSession, type EraseResult, type EraseSteps } from './record-session-erase';
 import { coveredCopySession, deviceCopyHoldsErase, deviceCopyRevision, landedOf, mirrorNowSession, saveRecordInto, releaseErasedCopySession, releaseMarkerSession } from './record-session-mirror';
@@ -86,8 +86,6 @@ export class RecordSession {
   private shown: string | null = null;
   /** The latest save's `SaveResult.warning`, for the erase to pass on. */
   /** @internal */ saveWarning: string | undefined;
-  /** The erase this tab's off-file data is cleared up to: a later one owes a clear (US-11 AC6, AC7). */
-  /** @internal */ clearedFor = '';
   private clearReportedFor = ''; // the erase whose failed clear was reported
 
   private constructor(
@@ -148,8 +146,8 @@ export class RecordSession {
         }
       }
     }
-    session.clearedFor = clearedAtOpen(host, session.current);
-    session.settleClear();
+    host.adoptLegacyOffFile?.(session.eraseIdentity);
+    session.tryClear();
     return session;
   }
 
@@ -262,7 +260,7 @@ export class RecordSession {
     // change nobody made.
     if (contentOf(merged) === before) {
       this.revisionSeen = revision;
-      this.settleClear();
+      this.tryClear();
       return false;
     }
     // A local edit that landed during the read would be lost by taking the
@@ -311,19 +309,13 @@ export class RecordSession {
   /** The departure write: `mirrorNowSession` (record-session-mirror.ts, US-06 AC13). */
   private mirrorNow(mirror: DeviceMirror): void { mirrorNowSession(this, mirror); }
 
-  /** Clear this device's off-file health data for this copy's erase, and keep it once the clear worked; the page
-   *  calls it after an erase whose write failed (record-host `clearOffFile`). */
+  /** Clear this device's off-file health data written before this copy's erase (record-host `clearOffFile`). */
   clearOffFileData(): void {
-    clearOffFile(this.host, this.current, this.ctx());
-    keepCleared(this.host, this.eraseIdentity);
-    this.clearedFor = this.eraseIdentity;
+    clearOffFile(this.host, this.current, this.ctx(), this.shown);
   }
 
-  /** The clear a later erase owes this tab: tried at each load, save and re-read until it lands (US-11 AC6, AC7). */
-  private settleClear(): void {
-    if (clearOwed(this.eraseIdentity, this.clearedFor)) this.tryClear();
-  }
-  /** Clear, reporting a failure once per erase per session; the kept erase then stays, so the next load clears again. */
+  /** Clear at each load, re-read and erase, reporting a failure once per erase per session: a clear removes only
+   *  what is older than the erase, so the next one is the retry (US-11 AC6, AC7). */
   tryClear(): void {
     try { this.clearOffFileData(); } catch (error) {
       this.host.report(error, { op: 'clear-off-file', repeat: this.clearReportedFor === this.eraseIdentity });
@@ -361,7 +353,7 @@ export class RecordSession {
     // hides the erase from the page (US-11 AC7).
     this.current = merged;
     if (this.eraseSeen) this.eraseSeen.optIn = mergeOptIn(this.eraseSeen.optIn, merged.reminderOptIn);
-    this.settleClear();
+    this.tryClear();
     // Nor a full pre-erase copy of the record on this device (US-06 AC13).
     if (erasedElsewhere && this.host.tier === 'cloud' && !unsaved(this.mode)) this.releaseErasedCopy(this.host.mirror);
     return visibleContentOf(merged) === seen ? null : { erase: erasedElsewhere ? eraseIdentityOf(merged) : null };

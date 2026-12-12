@@ -26,15 +26,20 @@ describe('US-11 AC17: a stored original reads in both shapes', () => {
   });
 });
 
-describe('US-11 AC17: a matrix draft restores in both shapes', () => {
+describe('US-11 AC17, AC18: a matrix draft restores in both shapes, and only under the erase the page shows', () => {
   const draft = { draft: { values: { hdl: '1.4' } }, backfills: {}, meta: {} };
-  it.each([['plain', JSON.stringify(draft)], ['stamped', stamped(draft)]])('%s', (_, stored) => {
+  // No record is open here: the page shows no erase (''), so a draft this page stored carries that.
+  it.each([
+    ['plain', JSON.stringify(draft), '1.4'],
+    ['stamped under the erase the page shows', JSON.stringify({ erase: '', value: draft }), '1.4'],
+    ['stamped under another erase', stamped(draft), ''],
+  ])('%s', (_, stored, shown) => {
     localStorage.setItem(BT_TIMELINE_DRAFT_KEY, stored);
     const view = render(<BloodTestTimeline bloodTestHistory={[]} unitSystem="si" unitOverrides={{}} onToggleFieldUnit={() => ({ from: 'si', to: 'conventional' })}
       onSaveBatch={vi.fn()} onCorrectValue={vi.fn()} isSaving={false} grading={{}} hasApiResponse/>);
     const hdl = [...view.container.querySelectorAll('.bt-row')]
       .find((r) => r.querySelector('.bt-name-label')?.textContent === 'HDL cholesterol')!.querySelector('.bt-cell-draft input') as HTMLInputElement;
-    expect(hdl.value).toBe('1.4');
+    expect(hdl.value).toBe(shown);
   });
 });
 

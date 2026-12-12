@@ -17,8 +17,9 @@ import {
   stopRoadmapLocalWrites,
 } from './local-storage-adapter';
 import { getDeviceId } from './device-id';
-import { BACKEND_KEY, clearOffFileHealthData, dropDraftsOnScreen, healthWritesAllowed, logOffId, noteCloudPage, noteDevicePage, ownsOffFileData, safeGetItem, safeRemoveItem, safeSetItem, type LogOffId } from '../lib/storage';
-import { clearedEraseFor, noteClearedFor } from '../lib/cleared-erase';
+import { adoptLegacyEntries, BACKEND_KEY, clearOffFileHealthData, dropDraftsOnScreen, healthWritesAllowed, logOffId, noteCloudPage, noteDevicePage, ownsOffFileData, safeGetItem, safeRemoveItem, safeSetItem, type LogOffId } from '../lib/storage';
+import { legacyErase } from '../lib/stamped-storage';
+import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { Sentry } from '../lib/sentry';
 import { trackProductEvent } from '../lib/server-api';
 import type { SaveRetry } from '@roadmap/health-core/save-retry-words';
@@ -116,15 +117,18 @@ function sameSignInAndProvider(store: StorageAdapter, openedUnder: LogOffId): bo
 export function webRecordHost(store: StorageAdapter): RecordHost {
   const base = {
     store,
-    // Another tab takes an erase in without clearing, dropping only the drafts on its screen, and its own erase
-    // is refused first (US-11 AC6).
-    // An owner's clear that does not read back throws, so the erase cleared for stays and the next load clears again.
-    clearOffFileData: (keepOriginals: ReadonlySet<string>) => {
-      if (!ownsOffFileData(store.id)) return dropDraftsOnScreen();
-      if (!clearOffFileHealthData((ref) => keepOriginals.has(ref))) throw new Error('Off-file data still stored');
+    // A later erase than the page shows drops what its screen holds, in every tab; a page still loading shows none,
+    // so what it holds was typed after. Only the owner clears what is stored: each entry written under an earlier
+    // erase. Another tab's own erase is refused first (US-11 AC6).
+    // An owner's clear that does not read back throws; the next re-read or load clears again.
+    clearOffFileData: (keepOriginals: ReadonlySet<string>, erase: string, shown: string | null) => {
+      if (shown !== null && eraseLater(erase, shown)) dropDraftsOnScreen();
+      if (ownsOffFileData(store.id) && !clearOffFileHealthData(keepOriginals, erase, legacyErase(store.id))) throw new Error('Off-file data still stored');
     },
-    clearedErase: () => clearedEraseFor(store.id),
-    noteCleared: (identity: string) => noteClearedFor(store.id, identity),
+    // Entries from before they carried their erase take the one this browser kept for this store, or the record's.
+    adoptLegacyOffFile: (erase: string) => {
+      if (ownsOffFileData(store.id)) adoptLegacyEntries(legacyErase(store.id) ?? erase);
+    },
     ownsOffFileData: () => ownsOffFileData(store.id),
     // The localStorage record: a guest or on-device fallback tab keeps its
     // documents there, whatever record the erase came in on (US-09 AC23).

@@ -22,7 +22,7 @@ const draftCell = (root: HTMLElement, label: string) => [...root.querySelectorAl
 /** The New column's header as a person reads it: its day and month. */
 const header = (root: HTMLElement) => root.querySelector('.bt-cell-draft-date .bt-date-day')?.textContent;
 /** The day the device keeps with the draft: none for an unpicked column, which is today's on every load (AC1). */
-const keptDate = (key: string) => JSON.parse(localStorage.getItem(key)!).draft.date;
+const keptDate = (key: string) => JSON.parse(localStorage.getItem(key)!).value.draft.date;
 
 function bloodGrid() {
   const onSaveBatch: Mock = vi.fn().mockResolvedValue(new Map());
@@ -66,7 +66,7 @@ describe('US-03 AC5a: a kept draft whose day the calendar does not have comes ba
     const backfills = { '2026-08-15': { hdl: '1.4' } };
     localStorage.setItem(BT_TIMELINE_DRAFT_KEY, JSON.stringify({ backfills, meta: {} }));
     const { date } = bloodGrid();
-    expect([date.value, JSON.parse(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!).backfills]).toEqual([TODAY, backfills]);
+    expect([date.value, JSON.parse(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!).value.backfills]).toEqual([TODAY, backfills]);
   });
 
   it('vitals, 29 February of a year that has none: the column is today\'s and the weight typed is kept and saved under today', async () => {

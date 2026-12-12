@@ -1161,9 +1161,11 @@ describe('RoadmapStore.deleteUserData clears off-file health data (US-11 AC1)', 
     vi.setSystemTime(new Date('2026-09-01T10:00:00.000Z'));
     const cloud = new MemoryCloud();
     const page = await RoadmapStore.create(new MemoryAdapter(cloud));
+    page.showErase(page.eraseIdentity); // what the page shows, as roadmap-data marks it at open
     page.addMeasurement('weight', 80, '2024-01-01T00:00:00.000Z', page.shownErase);
     await page.flush();
     const otherPage = await RoadmapStore.create(new MemoryAdapter(cloud));
+    otherPage.showErase(otherPage.eraseIdentity);
 
     vi.setSystemTime(new Date('2026-09-01T10:01:00.000Z'));
     await (await RoadmapStore.create(new MemoryAdapter(cloud))).deleteAllData(); // the other device

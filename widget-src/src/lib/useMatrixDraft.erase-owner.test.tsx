@@ -86,12 +86,14 @@ describe('US-11 AC6 — matrix drafts belong to the record this browser has chos
   it('a guest page off the chosen record takes an erase in: its draft leaves the screen, nothing commits on leaving, and the other record\'s draft stays', async () => {
     const cloud = await erasedCloud();
     const guest = await RecordSession.open(webRecordHost(new LocalStorageAdapter()));
+    guest.showErase(guest.eraseIdentity); // what the page shows, as roadmap-data marks it at open
     const m = vitals();
     typeInto(m.weight, '80');
     // Another tab signs in to the erased cloud, types its own draft, saves and hides.
     localStorage.setItem(BACKEND_KEY, 'memory');
     const signedIn = await (await otherTab()).openCloud(cloud);
-    localStorage.setItem(VITALS_DRAFT_KEY, THEIRS);
+    const theirs = JSON.stringify({ erase: signedIn.eraseIdentity, value: JSON.parse(THEIRS) }); // as that tab's matrix stores it
+    localStorage.setItem(VITALS_DRAFT_KEY, theirs);
     add(signedIn, 'new');
     signedIn.flushSync();
 
@@ -103,7 +105,7 @@ describe('US-11 AC6 — matrix drafts belong to the record this browser has chos
     press(m.elsewhere);
     await act(async () => {});
     expect(m.onSave.mock.calls.every(([tasks]) => tasks.length === 0)).toBe(true);
-    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBe(THEIRS);
+    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBe(theirs);
   });
 
   it('a guest page typing after another tab signed in writes no draft and removes none', async () => {
@@ -121,12 +123,13 @@ describe('US-11 AC6 — matrix drafts belong to the record this browser has chos
 
   it('control: the page on the chosen record keeps its draft on the device, and its erase clears it', async () => {
     const guest = await RecordSession.open(webRecordHost(new LocalStorageAdapter()));
+    guest.showErase(guest.eraseIdentity); // what the page shows, as roadmap-data marks it at open
     add(guest, 'mine');
     await guest.flush();
     const m = vitals();
 
     typeInto(m.weight, '82');
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).draft.values).toEqual({ weight: '82' });
+    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ weight: '82' });
 
     await act(async () => { expect((await guest.erase()).success).toBe(true); });
     expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();

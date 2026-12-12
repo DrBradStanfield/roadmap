@@ -38,8 +38,6 @@ function cloudHost(store: TestCloud, stopped = { value: false }): RecordHost {
       opened: () => {},
     },
     clearOffFileData: () => {},
-    clearedErase: () => null,
-    noteCleared: () => {},
     deviceId: () => 'web-1',
     clock: { now: () => clock },
     timers: { set: () => ({}), clear: () => {} }, // the debounce never fires: each test saves by flush or retry

@@ -93,9 +93,12 @@ describe('US-11 AC6 — only the tab on the chosen record clears off-file data',
     localStorage.removeItem(BACKEND_KEY);
     await RecordSession.open(webRecordHost(new LocalStorageAdapter()));
     later();
-    await guest.refreshFromRemote(); // nothing new: a clear owed would run here
+    await guest.refreshFromRemote(); // nothing new: the clear for the same erase removes nothing
 
-    expect(drafts()).toEqual([GUEST_DRAFT, CLOUD_DRAFT]);
+    // The reload stamped them, as written before entries carried their erase, with the record's erase (US-11 AC6).
+    expect(drafts().map((raw) => JSON.parse(raw!))).toEqual(
+      [GUEST_DRAFT, CLOUD_DRAFT].map((raw) => ({ erase: guest.eraseIdentity, value: JSON.parse(raw) })),
+    );
   });
 
   it('a cloud tab left on its cloud after another tab chose another backend takes in an erase there and clears nothing', async () => {

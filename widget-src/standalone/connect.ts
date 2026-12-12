@@ -27,7 +27,7 @@ import { clearAutoEnrolBlock } from './reminders';
 import { didNotConnect, signInRefused, switchStopCause, switchStopMessage } from './switch-stop';
 import { PROVIDERS, SIGN_IN_KEYS, providerOf, type CloudBackend } from './providers';
 import { clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, IDENTITY_DAY_KEY, removeByPrefix, safeGetItem, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../src/lib/storage';
-import { CLEARED_ERASE_KEY } from '../src/lib/cleared-erase';
+import { CLEARED_ERASE_KEY } from '../src/lib/stamped-storage';
 import { failureTags, recordFailure } from '../src/lib/error-diagnostics';
 import { deviceRecordStored, FULL } from '../src/storage/local-storage-adapter';
 import { trackProductEvent } from '../src/lib/server-api';
@@ -289,7 +289,7 @@ export async function logOff(backend: Backend): Promise<void> {
   // HealthTool source still writes these), so a shared device leaks nothing.
   clearLocalStorage();
   clearOffFileHealthData();
-  safeRemoveItem(CLEARED_ERASE_KEY); // the next sign-in's record adopts its own erase (US-11 AC6)
+  safeRemoveItem(CLEARED_ERASE_KEY); // the erase older pages kept as cleared for (US-11 AC6)
   removeByPrefix(IDENTITY_DAY_KEY); // a sign-in after this log-off is measured the same day (US-09 AC67)
   // The chat's guest session, a connect's lift record and the Anthropic key (US-09 AC68).
   clearGuestSessionToken();

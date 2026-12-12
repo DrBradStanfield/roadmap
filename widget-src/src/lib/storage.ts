@@ -9,6 +9,7 @@ import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { isComparator } from '@roadmap/health-core/lab-limits';
 import { isClinicalDay } from '@roadmap/health-core/measurement-history';
 import { randomId } from './random-id';
+import { adoptEntry, clearEntry, type EntryKind } from './stamped-storage';
 
 /** The mirror: HealthTool's copy of the saved record, which the chatbot embed
  *  and the blog bubble read (US-15 AC10). It holds what is saved, never a
@@ -266,28 +267,34 @@ export const LPA_CHECK_KEPT_KEY = 'health_roadmap_lpa_check_kept';
 /** US-09 AC67: followed by the provider; holds the UTC day of the last cloud id count. Log-off removes them. */
 export const IDENTITY_DAY_KEY = 'hr_cloud_identity_day_';
 
-/**
- * Remove the stored document blobs, both matrices' unsaved drafts and the
- * Lp(a) check's kept answers — the on-device health data an erase would
- * otherwise leave behind. `keepDocument` spares the blobs of documents an
- * erase did not remove (US-09 AC20, AC23): by default none is spared.
- * Answers whether every key it removed reads back as gone: safeRemoveItem
- * drops the error of a remove the storage refused (US-11 AC6). The check reads
- * strictly: a read or a listing that throws is not clean.
- */
-export function clearOffFileHealthData(keepDocument: (ref: string) => boolean = () => false): boolean {
-  const keep = (key: string) => keepDocument(key.slice(DOC_KEY_PREFIX.length));
-  safeRemoveItem(BT_TIMELINE_DRAFT_KEY);
-  safeRemoveItem(VITALS_DRAFT_KEY);
-  dropDraftsOnScreen();
-  removeByPrefix(DOC_KEY_PREFIX, keep);
-  safeRemoveItem(LPA_CHECK_KEPT_KEY);
+/** Visit each off-file entry: both matrices' drafts, the Lp(a) check's kept
+ *  answers and every stored original. True when every visit answered true;
+ *  a read or a listing that throws is not (US-11 AC6). */
+function visitEntries(visit: (key: string, kind: EntryKind) => boolean): boolean {
+  const run = (key: string, kind: EntryKind) => { try { return visit(key, kind); } catch { return false; } };
+  let clean = [run(BT_TIMELINE_DRAFT_KEY, 'draft'), run(VITALS_DRAFT_KEY, 'draft'), run(LPA_CHECK_KEPT_KEY, 'answers')].every(Boolean);
   try {
-    return Object.keys(localStorage).filter((key) => key.startsWith(DOC_KEY_PREFIX)).every(keep)
-      && [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY].every((key) => localStorage.getItem(key) === null);
-  } catch {
-    return false;
-  }
+    for (const key of Object.keys(localStorage)) if (key.startsWith(DOC_KEY_PREFIX) && !run(key, 'document')) clean = false;
+  } catch { return false; }
+  return clean;
+}
+
+/** At a session's open, each entry written before entries carried their erase takes `erase` (US-11 AC6). */
+export function adoptLegacyEntries(erase: string): void {
+  visitEntries((key, kind) => { adoptEntry(key, kind, erase); return true; });
+}
+
+/**
+ * The on-device health data outside the record: at log-off (no erase) every
+ * entry goes and the screen drops its drafts; for an erase, each entry written
+ * under an earlier one goes, except the originals `keepOriginals` names, of
+ * documents the erase did not remove (US-09 AC20, AC23). A plain entry counts
+ * as written under `legacy`. Answers whether what it meant to remove reads
+ * back as gone (US-11 AC6).
+ */
+export function clearOffFileHealthData(keepOriginals: ReadonlySet<string> = new Set(), erase?: string, legacy: string | null = null): boolean {
+  if (erase === undefined) dropDraftsOnScreen();
+  return visitEntries((key, kind) => (kind === 'document' && keepOriginals.has(key.slice(DOC_KEY_PREFIX.length))) || clearEntry(key, kind, erase, legacy));
 }
 
 /** Fired by `dropDraftsOnScreen`: a matrix on screen drops its own copy of
@@ -300,19 +307,11 @@ export function dropDraftsOnScreen(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(DRAFTS_CLEARED_EVENT));
 }
 
-/** Remove every stored key under `prefix` (document blobs, named record
- *  files), except those `keep` names. */
-export function removeByPrefix(prefix: string, keep: (key: string) => boolean = () => false): void {
-  for (const key of keysUnder(prefix)) if (!keep(key)) safeRemoveItem(key);
-}
-
-/** The stored keys under `prefix`; none when storage is unavailable. */
-function keysUnder(prefix: string): string[] {
+/** Remove every stored key under `prefix` (document blobs, named record files); none when storage is unavailable. */
+export function removeByPrefix(prefix: string): void {
   try {
-    return Object.keys(localStorage).filter((key) => key.startsWith(prefix));
-  } catch {
-    return [];
-  }
+    for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) safeRemoveItem(key);
+  } catch { /* storage unavailable */ }
 }
 
 /**

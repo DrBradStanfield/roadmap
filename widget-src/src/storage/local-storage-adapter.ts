@@ -13,7 +13,7 @@ import {
 } from '../lib/storage';
 import { ConflictError, ROADMAP_FILE_NAME, StorageError, type ReadResult, type StorageAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { WritesStoppedError } from '../lib/error-diagnostics';
-import { documentUrl } from '../lib/stamped-storage';
+import { documentUrl, shownErase } from '../lib/stamped-storage';
 
 // The roadmap file keeps its ORIGINAL keys (existing users' device data lives
 // under them); other named files (chat-history.json, …) get namespaced keys.
@@ -219,13 +219,14 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 
   async writeDocument(ref: string, bytes: Blob): Promise<void> {
+    const erase = shownErase(); // the erase the upload was asked under, read before the wait (US-11 AC6)
     const dataUrl = await blobToDataUrl(bytes);
     // The record's write rule (US-09 AC2c): every device document's bytes pass here.
     if (roadmapLocalWritesStopped()) throw new WritesStoppedError(); // raised refused by its constructor
     try {
       // Direct setItem (not safeSetItem) so a quota overflow surfaces instead of
       // silently dropping the document — no silent data loss.
-      localStorage.setItem(DOC_KEY_PREFIX + ref, dataUrl);
+      localStorage.setItem(DOC_KEY_PREFIX + ref, JSON.stringify({ erase, value: dataUrl }));
     } catch (error) {
       throw new StorageError(
         'Could not store the document in this browser (its storage is likely full). Connect a cloud backend for documents.',

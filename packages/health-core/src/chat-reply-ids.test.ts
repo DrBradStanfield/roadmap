@@ -14,7 +14,7 @@ let clock = Date.parse('2026-12-02T10:00:00.000Z');
 const host = (store: MemoryAdapter) => ({
   store, deviceId: () => 'laptop', clock: { now: () => (clock += 1000) },
   timers: { set: () => 0, clear: () => {} }, remoteChanged: () => {}, failureCause: () => 'other', report: () => {},
-  clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {}, tier: 'cloud',
+  clearOffFileData: () => {}, tier: 'cloud',
   mirror: { adapter: new MemoryAdapter(), pending: { get: () => false, set: () => {}, clear: () => {} }, writesStopped: () => false, wipe: async () => {}, opened: () => {} },
 }) as RecordHost;
 const turn = (s: ChatSession, n: number, assistantMessageId: string | null) =>

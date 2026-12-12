@@ -475,7 +475,7 @@ describe('US-05 AC3 — a double click answers one question', () => {
     fireEvent.click(neither(m), { detail: 1 });
     fireEvent.click(neither(m), { detail: 2 });
     await wait(0);
-    expect(JSON.parse(localStorage.getItem('health_roadmap_lpa_check_kept')!)).toEqual(['row0']);
+    expect(JSON.parse(localStorage.getItem('health_roadmap_lpa_check_kept')!)).toEqual([{ id: 'row0', erase: getShownErase() }]);
     expect(m.notices()).toHaveLength(1);
     expect(m.answers()).toEqual([{ answer: 'keep' }]);
   });

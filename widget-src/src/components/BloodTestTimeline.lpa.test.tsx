@@ -286,7 +286,7 @@ describe('US-05 AC2 — legacy: an Lp(a) draft restored with no unit is never gu
     expect(within(m.lpa()).getByText(UNCLEAR)).toBeTruthy();
     await m.leave();
     expect(m.sent(0)).toEqual([expect.objectContaining({ values: { ldl: 3.2 } })]);
-    expect(JSON.parse(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!).draft.values).toEqual({ lpa: '156' });
+    expect(JSON.parse(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!).value.draft.values).toEqual({ lpa: '156' });
 
     typeInto(m.draft(), '15'); // retyped, a key at a time
     typeInto(m.draft(), '156');

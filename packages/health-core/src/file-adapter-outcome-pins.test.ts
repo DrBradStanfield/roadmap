@@ -87,7 +87,7 @@ async function eraseOutcome(shape: Shape): Promise<{ erase: 'put back' | 'kept';
   const { adapter, arm } = failing(path, shape);
   const host: RecordHost = {
     tier: 'cloud', store: adapter,
-    clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
+    clearOffFileData: () => {},
     deviceId: () => 'cli', clock: { now: () => Date.parse(NOW) },
     timers: { set: () => ({}), clear: () => {} }, remoteChanged: () => {},
     failureCause: () => 'other', report: () => {},
