@@ -7,16 +7,16 @@ import XCTest
 /// screening-test-sheet-cases.test.ts from screening-test-sheet.ts and copied here by ios/scripts/build-engine.mjs):
 /// `transitions` and `starts` against `TestEntry.transition`, `start`, `editing`, `shown`, `busy` and `canSave`;
 /// `latestAndPast` against MyData.swift's `latestAndPast`; `lines` against `ScreeningRecord.line` (the month written by
-/// the phone's own formatter); `choices` against `ScreeningRecord.methods`, the engine's results and `resultQuestion`;
+/// the phone's own formatter); `choices` against `ScreeningRecord.methods`, `resultOptions` (with the engine's list and without it) and `resultQuestion`;
 /// a row named as a client difference against its `phone`. Row counts and a table hash other than the ones checked
 /// here fail, so a changed table never passes unread; screening-test-sheet-cases.test.ts checks the same hash in CI.
 final class ScreeningTestSheetTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// Rows of each section this replay was checked against; a table with more or fewer fails.
-    private let checkedCounts = ["transitions": 130, "starts": 6, "latestAndPast": 7, "lines": 6, "choices": 23]
+    private let checkedCounts = ["transitions": 133, "starts": 6, "latestAndPast": 7, "lines": 6, "choices": 33]
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "c811f7a5e14c7b70db41de0d6199778867a86abd028871635917d5246ba64bff"
+    static let tableSHA256 = "1dae841ed6ab0ac7e2003eb4b588051d737b0bc1a0d4a633d2767b25c7819c92"
 
     private enum Unknown: Error { case name(String) }
 
@@ -90,7 +90,7 @@ final class ScreeningTestSheetTableTests: XCTestCase {
         return ScreeningRecord(group: FormGroup(id: "colorectal", title: "", notes: [], fields: [method]))
     }
 
-    private func pairs(_ options: [FormOption]?) -> [String] { (options ?? []).map { "\($0.value)=\($0.label)" } }
+    private func pairs(_ options: [FormOption]) -> [String] { options.map { "\($0.value)=\($0.label)" } }
 
     func testEveryRowOfTheTable_US77_AC26() throws {
         let table = try table()
@@ -145,8 +145,17 @@ final class ScreeningTestSheetTableTests: XCTestCase {
             }
             XCTAssertTrue(screening.recordsTests, name)
             XCTAssertEqual(pairs(screening.methods), pairs(try decode([FormOption].self, choices["methods"])), "methods: \(name)")
-            // The sheet's own rule (RecordScreeningTestView.results): the engine's list, else the form's.
-            XCTAssertEqual(pairs(engineResults[screening.id] ?? screening.results), pairs(try decode([FormOption].self, choices["results"])), "results: \(name)")
+            let results = pairs(try decode([FormOption].self, choices["results"]))
+            // The sheet's own rule (ScreeningRecord.resultOptions, which RecordScreeningTestView draws).
+            XCTAssertEqual(screening.resultOptions(engineResults).map(pairs), results, "results: \(name)")
+            // With no engine list for the screening the sheet falls back to the form's result question: the same answers
+            // once the form asks it, none before.
+            let fallback = screening.resultOptions([:])
+            if screening.resultField != nil {
+                XCTAssertEqual(fallback.map(pairs), results, "fallback, the form's own results: \(name)")
+            } else {
+                XCTAssertNil(fallback, "fallback before the form asks: \(name)")
+            }
             XCTAssertEqual(screening.resultQuestion(engineQuestions), try XCTUnwrap(choices["resultQuestion"] as? String), "resultQuestion: \(name)")
         }
     }

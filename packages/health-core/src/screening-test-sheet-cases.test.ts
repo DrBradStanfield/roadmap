@@ -18,6 +18,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { screeningForm, type FormGroup } from './input-form';
+import { recordScreeningForms } from './record-screening-form';
+import { createEmptyFile } from './roadmap-file';
 import type { ScreeningHistoryEntry } from './screening-history';
 import {
   canSaveTest, editTestEntry, isBusy, latestAndPast, screeningResultQuestions, screeningResults, shownStep,
@@ -56,6 +58,13 @@ const EVENTS: Array<[string, TestEvent]> = [
   ['landed refused', { kind: 'landed', landing: { ok: false, message: 'No.' } }],
   ['removed saved', { kind: 'removed', landing: { ok: true } }],
   ['removed refused', { kind: 'removed', landing: { ok: false, message: 'No.' } }],
+];
+
+// What the rule does today at its edges, kept as named rows so a change to any of them is seen on both clients.
+const KEPT: Array<[string, TestEntry, TestEvent]> = [
+  ['kept: at the result, an empty month leaves Save open', at({ kind: 'result' }, FULL), { kind: 'month', value: '' }],
+  ['kept: an empty method still moves to the month', at({ kind: 'method' }, EMPTY), { kind: 'method', value: '' }],
+  ['kept: monthDone carries a refusal\'s words onto the result step', at({ kind: 'month' }, NO_RESULT, 'Refused.'), { kind: 'monthDone' }],
 ];
 
 type Start = { name: string; start?: { methods: string[]; month: string }; edit?: { method: string; date: string; result: string | null } };
@@ -98,11 +107,24 @@ const PEOPLE: Array<[string, number, string, ScreeningInputs]> = [
   ['man 65, former smoker', 65, 'male', { lungSmokingHistory: 'former_smoker', lungPackYears: 30 }],
   ['woman 70', 70, 'female', {}],
 ];
+// The form the iPhone draws (the record build's questions), beside the full plan's above.
+const born = (age: number) => ({ birthYear: 2026 - age, birthMonth: 1 });
+const RECORDS: Array<[string, number, 'male' | 'female', ScreeningInputs]> = [
+  ['record form, woman 66 with a cervical test', 66, 'female', { cervicalMethod: 'hpv_every_5yr', cervicalLastDate: '2024-12', cervicalResult: 'awaiting' }],
+  ['record form, man 65, former smoker', 65, 'male', { lungSmokingHistory: 'former_smoker', lungPackYears: 30 }],
+];
+const recordGroups = ([who, age, sex, scr]: (typeof RECORDS)[number]) => {
+  const file = createEmptyFile({ deviceId: 'sheet', now: '2026-12-10T00:00:00.000Z' });
+  file.profile = { ...file.profile, sex, ...born(age), heightCm: 170 };
+  file.screenings = { ...file.screenings, ...scr };
+  return recordScreeningForms(file, new Date('2026-12-10T00:00:00.000Z')).screenings.flatMap((s) => s.groups.map((group) => ({ name: `${who}: ${group.id}`, group })));
+};
 const DISABLED: FormGroup = { id: 'colorectal', title: 'Colorectal', notes: [], fields: [{ kind: 'choice', key: 'colorectal_method', label: 'Screening method', value: 'kept', options: [
   { value: '', label: 'Select...' }, { value: 'fit_annual', label: 'FIT test (annual)' }, { value: 'kept', label: 'Other (recorded)', disabled: true }, { value: 'not_yet_started', label: 'Not yet started' },
 ] }] };
 const GROUPS: Array<{ name: string; group: FormGroup }> = [
   ...PEOPLE.flatMap(([who, age, sex, scr]) => screeningForm(age, sex, scr).flatMap((s) => s.groups.map((group) => ({ name: `${who}: ${group.id}`, group })))),
+  ...RECORDS.flatMap(recordGroups),
   { name: 'a disabled method is not offered', group: DISABLED },
 ];
 
@@ -114,6 +136,9 @@ function generate() {
     transitions: STATES.flatMap(([state, from]) => EVENTS.map(([event, e]) => {
       const to = transitionTestEntry(from, e);
       return { name: `${state} + ${event}`, from, event: e, to, ...facts(to) };
+    })).concat(KEPT.map(([name, from, e]) => {
+      const to = transitionTestEntry(from, e);
+      return { name, from, event: e, to, ...facts(to) };
     })),
     starts: STARTS.map((row) => {
       const to = row.start ? startTestEntry(row.start.methods, row.start.month) : editTestEntry(row.edit!);
@@ -160,6 +185,12 @@ describe('the screening test sheet table (US-77 AC26)', () => {
     expect(row('saving + landed refused')).toMatchObject({ to: { step: { kind: 'result' }, message: 'No.' }, busy: false, canSave: true });
     expect(row('saving + removed saved')).toMatchObject({ to: { step: { kind: 'saving' } }, shown: 'result', busy: true, canSave: false });
     expect(row('done + remove').to.step).toEqual({ kind: 'done' });
+    expect(row('kept: at the result, an empty month leaves Save open')).toMatchObject({ to: { step: { kind: 'result' }, draft: { month: '' } }, canSave: true });
+    expect(row('kept: an empty method still moves to the month').to.step).toEqual({ kind: 'month' });
+    expect(row('kept: monthDone carries a refusal\'s words onto the result step').to).toMatchObject({ step: { kind: 'result' }, message: 'Refused.' });
+    const choices = (name: string) => generate().choices.find((r) => r.name === name)!.choices;
+    expect(choices('record form, woman 66 with a cervical test: cervical'), 'no method asked at 66: no test can be added').toBeNull();
+    expect(choices('record form, man 65, former smoker: lung')!.methods.map((m) => m.value)).toEqual(['annual_ldct']);
     expect(generate().choices.find((r) => r.name === 'a disabled method is not offered')!.choices!.methods).toEqual([{ value: 'fit_annual', label: 'FIT test (annual)' }]);
   });
 

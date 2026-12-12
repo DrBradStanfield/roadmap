@@ -4313,6 +4313,101 @@
       "shown": "done",
       "busy": false,
       "canSave": false
+    },
+    {
+      "name": "kept: at the result, an empty month leaves Save open",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "month",
+        "value": ""
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": true
+    },
+    {
+      "name": "kept: an empty method still moves to the month",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "method",
+        "value": ""
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "kept: monthDone carries a refusal's words onto the result step",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "shown": "result",
+      "busy": false,
+      "canSave": false
     }
   ],
   "starts": [
@@ -6052,6 +6147,546 @@
     },
     {
       "name": "woman 70: dexa",
+      "group": {
+        "id": "dexa",
+        "title": "",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "dexa_screening",
+            "label": "DEXA scan status",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "dexa_scan",
+                "label": "Had a DEXA scan"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "record form, woman 66 with a cervical test: colorectal",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "record form, woman 66 with a cervical test: breast",
+      "group": {
+        "id": "breast",
+        "title": "Breast",
+        "notes": [
+          "Annual or biennial mammograms are recommended at your age (55+)."
+        ],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "breast_frequency",
+            "label": "Screening frequency",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "annual",
+                "label": "Annual"
+              },
+              {
+                "value": "biennial",
+                "label": "Every 2 years"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "annual",
+            "label": "Annual"
+          },
+          {
+            "value": "biennial",
+            "label": "Every 2 years"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "record form, woman 66 with a cervical test: cervical",
+      "group": {
+        "id": "cervical",
+        "title": "Cervical",
+        "notes": [
+          "Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor."
+        ],
+        "fields": []
+      },
+      "choices": null
+    },
+    {
+      "name": "record form, woman 66 with a cervical test: lung",
+      "group": {
+        "id": "lung",
+        "title": "Lung",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "lung_smoking_history",
+            "label": "Smoking history",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "never_smoked",
+                "label": "Never smoked"
+              },
+              {
+                "value": "former_smoker",
+                "label": "Former smoker"
+              },
+              {
+                "value": "current_smoker",
+                "label": "Current smoker"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": null
+    },
+    {
+      "name": "record form, woman 66 with a cervical test: endometrial",
+      "group": {
+        "id": "endometrial",
+        "title": "Endometrial",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "endometrial_discussion",
+            "label": "Discussed endometrial cancer risk at menopause?",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "not_yet",
+                "label": "Not yet"
+              },
+              {
+                "value": "discussed",
+                "label": "Yes, discussed"
+              }
+            ],
+            "value": ""
+          },
+          {
+            "kind": "choice",
+            "key": "endometrial_abnormal_bleeding",
+            "label": "Any abnormal uterine bleeding?",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "yes_reported",
+                "label": "Yes, reported to doctor"
+              },
+              {
+                "value": "yes_need_to_report",
+                "label": "Yes, need to report to doctor"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": null
+    },
+    {
+      "name": "record form, woman 66 with a cervical test: dexa",
+      "group": {
+        "id": "dexa",
+        "title": "",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "dexa_screening",
+            "label": "DEXA scan status",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "dexa_scan",
+                "label": "Had a DEXA scan"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "dexa_scan",
+            "label": "Had a DEXA scan"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "osteopenia",
+            "label": "Osteopenia"
+          },
+          {
+            "value": "osteoporosis",
+            "label": "Osteoporosis"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "record form, man 65, former smoker: colorectal",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "fit_annual",
+            "label": "FIT test (annual)"
+          },
+          {
+            "value": "colonoscopy_10yr",
+            "label": "Colonoscopy (every 10 years)"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "record form, man 65, former smoker: lung",
+      "group": {
+        "id": "lung",
+        "title": "Lung",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "lung_smoking_history",
+            "label": "Smoking history",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "never_smoked",
+                "label": "Never smoked"
+              },
+              {
+                "value": "former_smoker",
+                "label": "Former smoker"
+              },
+              {
+                "value": "current_smoker",
+                "label": "Current smoker"
+              }
+            ],
+            "value": "former_smoker"
+          },
+          {
+            "kind": "number",
+            "key": "lung_pack_years",
+            "label": "Pack-years (packs/day \u00d7 years smoked)",
+            "hint": "Screening recommended if \u226520 pack-years",
+            "value": "30",
+            "min": 0,
+            "max": 200
+          },
+          {
+            "kind": "choice",
+            "key": "lung_screening",
+            "label": "Screening status",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "annual_ldct",
+                "label": "Annual low-dose CT"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": {
+        "methods": [
+          {
+            "value": "annual_ldct",
+            "label": "Annual low-dose CT"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
+    },
+    {
+      "name": "record form, man 65, former smoker: prostate",
+      "group": {
+        "id": "prostate",
+        "title": "Prostate",
+        "notes": [
+          "PSA testing is an option after an informed discussion with your doctor."
+        ],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "prostate_discussion",
+            "label": "Discussed prostate screening with your doctor?",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "not_yet",
+                "label": "Not yet"
+              },
+              {
+                "value": "elected_not_to",
+                "label": "Yes, and I've elected not to screen"
+              },
+              {
+                "value": "will_screen",
+                "label": "Yes, and I will screen"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "choices": null
+    },
+    {
+      "name": "record form, man 65, former smoker: dexa",
       "group": {
         "id": "dexa",
         "title": "",
