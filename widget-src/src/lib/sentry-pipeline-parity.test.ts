@@ -4,7 +4,10 @@
  * has rootDir=src and must not reach outside it.
  */
 import { describe, it, expect } from 'vitest';
-import { scrubEvent } from './sentry';
+import { scrubBreadcrumb, scrubEvent } from './sentry';
+import { FINAL_PASSES } from '@roadmap/health-core/scrub-vocabulary';
+import { finalPasses, scrubEventText as browserLastScrub, scrubText } from '@roadmap/health-core/sentry-scrub';
+import { scrubEventText as serverLastScrub, scrubServerEvent } from '@roadmap/health-core/sentry-scrub-server';
 // @ts-expect-error -- plain .mjs script with no declarations; this parity test
 // only needs its runtime exports.
 import * as copy from '../../../instrument-scrub.mjs';
@@ -105,5 +108,117 @@ describe('beforeSend pipeline parity (browser ↔ server)', () => {
     expect(request.url).toBe('https://content.dropboxapi.com/2/files/download');
     expect(request.url).not.toContain('?');
     expect(request.query_string).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// US-09 AC7m: the passes a field's last scrub adds never send more than the hooks
+// without them, judged on the event each hook sends (after its drop of `extra`
+// strings over 200 characters). Test-only seam: `finalPasses` reads FINAL_PASSES
+// when it runs, so emptying the list for one call makes it return what it was
+// given, and each hook is then the hook without the passes; it is restored after.
+describe('US-09 AC7m: the final passes, end to end through both hooks', () => {
+  const seeded = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const events = (count: number, seed: number) => {
+    const rnd = seeded(seed);
+    const pick = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];
+    const int = (lo: number, hi: number) => lo + Math.floor(rnd() * (hi - lo + 1));
+    const names = ['LDL', 'BP', 'blood pressure', 'T4', 'ferritin', 'height', 'HbA1c', 'IGF 1', 'ft4', '25(oh)d'];
+    const numbers = [() => String(int(1, 999)), () => `${int(0, 20)}.${int(0, 9)}`, () => String(int(10_000_000, 99_999_999)),
+      () => `${int(90, 200)}${pick([' / ', '/ ', ' over '])}${int(40, 120)}`, () => `${int(4, 7)}${pick(["'", ' ft ', 'ft'])}${int(0, 11)}`];
+    const seps = [' ', ': ', ' was ', '\n', '\r\n', ' \n ', '\t', ' - ', ', ', ' / ', ' over ', '%', '-'];
+    const origins = ['https://example.com', 'http://127.0.0.1:3000', 'https://bp.example.org', 'https://ft4.example.net'];
+    const text = () => {
+      let out = '';
+      for (let i = int(2, 6); i > 0; i -= 1) out += (out ? pick(seps) : '') + (rnd() < 0.45 ? pick(names) : pick(numbers)());
+      return out;
+    };
+    // 190 to 212 characters once scrubText has run, with numbers no rule reads at the end.
+    const long = () => {
+      const head = `${text()}; seen ${int(1, 99)} times since build ${int(100, 999)}; `;
+      return head + 'x'.repeat(Math.max(0, int(190, 212) - scrubText(head).length));
+    };
+    const url = () => `${pick(origins)}/p/${encodeURIComponent(text())}`;
+    return Array.from({ length: count }, () => JSON.stringify({
+      message: text(),
+      exception: { values: [{ type: 'Error', value: text() }] },
+      breadcrumbs: [{ category: 'custom', message: text(), data: { info: text(), list: [text(), long()] } },
+        { category: 'navigation', data: { from: url(), to: url() } }],
+      extra: { info: long(), detail: text(), items: [long(), text()], deep: { a: { b: [long(), { c: text() }] } }, count: int(1, 9) },
+      contexts: { trace: { op: 'http.server', data: { 'http.url': url(), 'url.full': url(), note: text() } } },
+      spans: [{ op: 'db', data: { statement: text() } }],
+      tags: { area: 'chat', step: text() },
+      request: { url: url(), headers: {} },
+    }));
+  };
+  /** Every leaf of a sent event by its key path. */
+  const leaves = (value: unknown, path = '$', out = new Map<string, unknown>()) => {
+    if (value !== null && typeof value === 'object') {
+      for (const [key, child] of Object.entries(value)) leaves(child, `${path}.${key}`, out);
+    } else out.set(path, value);
+    return out;
+  };
+  const digitsIn = (value: unknown) => String(value).replace(/\D/g, '');
+  const within = (shown: string, hidden: string) => { let i = 0; for (const c of hidden) if (c === shown[i]) i += 1; return i === shown.length; };
+  const withoutPasses = <T,>(passes: unknown[], run: () => T): T => {
+    const saved = passes.splice(0);
+    try { return run(); } finally { passes.push(...saved); }
+  };
+  type Hook = (event: Record<string, unknown>) => unknown;
+  const hooks: Array<[string, Hook, unknown[]]> = [
+    // The browser's beforeBreadcrumb runs as each breadcrumb is recorded, before beforeSend.
+    ['browser', (event) => scrubEvent({ ...event, breadcrumbs: (event.breadcrumbs as never[]).map((crumb) => scrubBreadcrumb(crumb)) } as never),
+      FINAL_PASSES as unknown as unknown[]],
+    ['server', scrubServerEvent, FINAL_PASSES as unknown as unknown[]],
+    ['server copy', copy.scrubServerEvent, copy.TEST_ONLY_FINAL_PASSES],
+  ];
+
+  it('no hook sends a digit, or keeps a key, that it would not without the passes', () => {
+    let changed = 0;
+    let atTheDrop = 0;
+    for (const json of events(400, 20261212)) {
+      const info = scrubText((JSON.parse(json) as { extra: { info: string } }).extra.info);
+      if (info.length > 200 && finalPasses(info) !== info) atTheDrop += 1;
+      for (const [name, hook, passes] of hooks) {
+        const base = leaves(withoutPasses(passes, () => hook(JSON.parse(json))));
+        const full = leaves(hook(JSON.parse(json)));
+        for (const [path, value] of full) {
+          expect(base.has(path), `${name} keeps ${path}, which it drops without the passes: ${json}`).toBe(true);
+          expect(within(digitsIn(value), digitsIn(base.get(path))), `${name} ${path}: ${JSON.stringify(value)} vs ${JSON.stringify(base.get(path))}`).toBe(true);
+          if (value !== base.get(path)) changed += 1;
+        }
+      }
+    }
+    // The passes change what is sent, and enough `extra` strings sit just over the drop with
+    // a pass changing them that a pass shortening text would show.
+    expect(changed).toBeGreaterThan(1000);
+    expect(atTheDrop).toBeGreaterThan(20);
+  });
+
+  // Every field the last scrub wraps, through each hook and each copy of scrubEventText
+  // (the hooks delete request.query_string first; only the server scrubs child spans).
+  it('every wrapped field gets the passes: no digit of a name, line break, value or a pair is sent', () => {
+    const url = (p: string) => `https://example.com/r/${p}`;
+    // A URL carries a line break percent-encoded (URL parsing drops a raw one). Each hook
+    // gets it encoded in the URL fields it reads as URLs: the request URL, the browser's
+    // navigation breadcrumbs, the server's trace URL.
+    const encoded = (p: string) => url(encodeURIComponent(p));
+    expect(encoded('LDL\n3.2')).toContain('%0A');
+    type Urls = Partial<Record<'request' | 'navigation' | 'trace', (p: string) => string>>;
+    const event = (p: string, urls: Urls = {}): Record<string, unknown> => ({
+      message: p, logentry: { message: p, params: [p] }, exception: { values: [{ type: 'Error', value: p }] },
+      extra: { info: p, list: [p] }, tags: { step: p },
+      contexts: { trace: { op: 'http.server', data: { 'http.url': (urls.trace ?? url)(p), info: p } }, app: { info: p } },
+      breadcrumbs: [{ category: 'custom', message: p, data: { info: p } },
+        { category: 'navigation', data: { from: (urls.navigation ?? url)(p), to: (urls.navigation ?? url)(p) } }],
+      request: { url: (urls.request ?? url)(p), query_string: `q=${p}` },
+    });
+    const urlsOf = (name: string): Urls => (name === 'browser' ? { request: encoded, navigation: encoded } : { request: encoded, trace: encoded });
+    const lastScrubs = [browserLastScrub, serverLastScrub, copy.scrubEventText as typeof serverLastScrub];
+    for (const p of ['LDL\n3.2', 'BP 140 / 90', '7.4 \nLDL', 'LDL [mmol/L]\n3.2']) {
+      const sent = [...hooks.map(([name, hook]) => hook(name === 'browser' ? event(p, urlsOf(name)) : { ...event(p, urlsOf(name)), spans: [{ op: 'db', data: { info: p } }] })),
+        ...lastScrubs.map((scrub) => { const e = event(p); scrub(e as never); return e; })];
+      for (const e of sent) expect(JSON.stringify(e), JSON.stringify(p)).not.toMatch(/\d/);
+    }
   });
 });

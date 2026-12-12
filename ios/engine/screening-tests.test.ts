@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Edit } from './contract';
 import { screeningResultQuestions, screeningResults } from './screening-tests';
+import { screeningResultQuestions as sheetQuestions, screeningResults as sheetResults } from '../../packages/health-core/src/screening-test-sheet';
 import { ruleOf } from '../../packages/health-core/src/screening-rules';
 import { SCREENING_TEST_IDS, createEmptyFile } from '../../packages/health-core/src/roadmap-file';
 import { applyEditJson, newRecordJson, screenJson } from './entry';
@@ -103,6 +104,17 @@ describe('screeningResults: each screening\'s result answers, for the add sheet'
     const screen = JSON.parse(screenJson(JSON.stringify(createEmptyFile({ deviceId: 'd', now: '2026-12-10T00:00:00.000Z' })), '2026-12-10T09:00:00.000Z', 'd', '{}'));
     expect(screen.myData.screeningResults).toEqual(screeningResults());
     expect(screen.myData.screeningResultQuestions).toEqual(screeningResultQuestions());
+  });
+
+  // US-77 AC26: the lists moved to health-core (screening-test-sheet.ts), the web sheet's own; the engine sends the same.
+  it('re-exports health-core\'s lists, whose values are as before the move', () => {
+    expect(screeningResults).toBe(sheetResults);
+    expect(screeningResultQuestions).toBe(sheetQuestions);
+    const cancer = [{ value: 'normal', label: 'Normal' }, { value: 'abnormal', label: 'Abnormal' }, { value: 'awaiting', label: 'Awaiting results' }];
+    expect(screeningResults()).toEqual({
+      colorectal: cancer, breast: cancer, cervical: cancer, lung: cancer, prostate: [],
+      dexa: [{ value: 'normal', label: 'Normal' }, { value: 'osteopenia', label: 'Osteopenia' }, { value: 'osteoporosis', label: 'Osteoporosis' }, { value: 'awaiting', label: 'Awaiting results' }],
+    });
   });
 
   it('names the result question, the form\'s own words, for every screening that has one, so the step has a heading before the form asks', () => {

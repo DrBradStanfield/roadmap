@@ -52,6 +52,21 @@ describe('labRangeMessage (US-66 AC6)', () => {
     expect(labRangeMessage('ldl', 'mmol/L', 'below')).toMatch(/ mmol\/L$/);
     expect(labRangeMessage('ldl', 'furlongs', 'above')).toBeNull();
   });
+
+  // US-66 AC6 (US-73 AC8): ApoB typed in mg/L (a thousandth of g/L) is told its limit in mg/L, as a
+  // whole number with no floating-point tail, the unit named as typed and trimmed.
+  it('names ApoB\'s range in mg/L when typed in mg/L, and in g/L or mg/dL as before', () => {
+    expect(labRangeMessage('apob', 'mg/L', 'above')).toBe('Max 3000 mg/L');
+    expect(labRangeMessage('apob', 'mg/L', 'below')).toBe('Must be above 0 mg/L');
+    expect(labRangeMessage('apob', ' mg/l ', 'above')).toBe('Max 3000 mg/l');
+    expect(labRangeMessage('apob', 'g/L', 'above')).toBe('Max 3 g/L');
+    expect(labRangeMessage('apob', 'mg/dL', 'above')).toBe('Max 300 mg/dL');
+  });
+
+  it('keeps Lp(a)\'s and PSA\'s words as they were', () => {
+    expect(labRangeMessage('lpa', 'mg/L', 'below')).toBe('Min 0 mg/L');
+    expect(labRangeMessage('psa', 'µg/L', 'above')).toBe('Max 10000 ng/mL');
+  });
 });
 
 // US-25 AC44: a number typed past an end of its range, in the words the web's cells show, in the

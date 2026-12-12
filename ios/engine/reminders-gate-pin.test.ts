@@ -1,6 +1,7 @@
 // US-77 AC18, US-25 AC12: the reminders door gives the same answer through health-core's recordReminderSchedule as
 // through the engine's own gate it replaced, for every fixture record, with and without first-seen days. The old gate
-// is kept below, frozen as it stood in ios/engine/reminders.ts (recordSchedule), as the reference.
+// is kept below as it stood in ios/engine/reminders.ts (recordSchedule), as the reference, but for US-77 AC17: an open
+// follow-up or a raised PSA's repeat is left out, no longer kept.
 import { describe, expect, it } from 'vitest';
 import { phoneReminders } from './reminders';
 import { newRecord } from './my-data';
@@ -16,7 +17,7 @@ import { RECORD_SCREENING_ROWS, recordScreeningApplies } from '../../packages/he
 import { screeningsToInputs } from '../../packages/health-core/src/screening-inputs';
 import { screeningAge } from '../../packages/health-core/src/screening-rules';
 
-/** The engine's gate before it moved to health-core, verbatim. */
+/** The engine's gate before it moved to health-core, verbatim but for US-77 AC17's follow-up line. */
 function oldSchedule(file: RoadmapFile, now: Date): ReminderScheduleItem[] {
   const followups = followupKinds(file, now);
   const cards = (computeRecordPlan(file, now)?.suggestions ?? []).map((s) => s.id);
@@ -24,7 +25,8 @@ function oldSchedule(file: RoadmapFile, now: Date): ReminderScheduleItem[] {
   const sex = file.profile.sex ?? undefined;
   const answers = screeningsToInputs(fileScreeningRows(file.screenings), now);
   return computeReminderSchedule(file, now, (item) => {
-    if (!item.category.startsWith('screening_') || followups[item.category]) return true;
+    if (!item.category.startsWith('screening_')) return true;
+    if (followups[item.category]) return false;
     const id = item.category.slice('screening_'.length);
     if (cards.some((c) => c === `screening-${id}` || c.startsWith(`screening-${id}-`))) return true;
     const row = RECORD_SCREENING_ROWS.find((r) => r.id === id);
@@ -70,20 +72,20 @@ const RECORDS: Array<[string, RoadmapFile]> = [
 ];
 
 describe('the reminders door is unchanged by the health-core gate (US-77 AC18)', () => {
-  it('the records hold an open follow-up kept, a routine screening reminder kept and one left out', () => {
+  it('the records hold an open follow-up left out (US-77 AC17), a routine screening reminder kept and one left out', () => {
     const screening = (items: Array<{ category: string }>) => items.map((i) => i.category).filter((c) => c.startsWith('screening_'));
+    const followupOpen = RECORDS.some(([, f]) => Object.keys(followupKinds(f, at)).length > 0);
     const followupKept = RECORDS.some(([, f]) => {
       const open = Object.keys(followupKinds(f, at));
       return open.length > 0 && screening(recordReminderSchedule(f, at)).some((c) => open.includes(c));
     });
     const routineKept = RECORDS.some(([, f]) => screening(recordReminderSchedule(f, at)).some((c) => !(c in followupKinds(f, at))));
     const leftOut = RECORDS.some(([, f]) => screening(computeReminderSchedule(f, at)).some((c) => !screening(recordReminderSchedule(f, at)).includes(c)));
-    expect({ followupKept, routineKept, leftOut }).toEqual({ followupKept: true, routineKept: true, leftOut: true });
+    expect({ followupOpen, followupKept, routineKept, leftOut }).toEqual({ followupOpen: true, followupKept: false, routineKept: true, leftOut: true });
   });
 
   it.each(RECORDS)('%s', (_name, file) => {
-    const seens: Array<Record<string, string> | undefined> = [undefined, {}, { 'screening_colorectal:organize:2026-09-01': '2026-10-01' }];
-    for (const seen of seens) {
+    for (const seen of [false, true]) {
       expect(phoneReminders(file, at, undefined, seen)).toEqual(phoneReminders(file, at, undefined, seen, oldSchedule));
     }
     expect(recordReminderSchedule(file, at)).toEqual(oldSchedule(file, at));

@@ -156,18 +156,13 @@ describe('US-06 AC1b: supplement dose autosave', () => {
     expect(dose(view.container).value).toBe('-5');
   });
 
-  it('does not treat the browser badInput empty value as an explicit clear', async () => {
+  it('an incomplete number stays as typed and is never an explicit clear (a text box since US-06 AC32)', async () => {
     const view = await page(25);
-    const before = await persisted();
-    // jsdom cannot type an incomplete number. Model only the browser validity
-    // boundary; all React events, callers and persistence remain real.
-    const badInput = vi.spyOn(dose(view.container).validity, 'badInput', 'get').mockReturnValue(true);
-    fireEvent.change(dose(view.container), { target: { value: '' } });
+    fireEvent.change(dose(view.container), { target: { value: '2.' } });
     await settle();
-    expect((await persisted()).supplements).toEqual(before.supplements);
-    expect((await persisted()).supplementHistory).toEqual(before.supplementHistory);
-    expect(dose(view.container).getAttribute('aria-invalid')).toBe('true');
-    badInput.mockRestore();
+    expect(dose(view.container).value).toBe('2.');
+    expect((await persisted()).supplements[0].doseValue).toBe(2);
+    expect(dose(view.container).getAttribute('aria-invalid')).not.toBe('true');
     fireEvent.change(dose(view.container), { target: { value: '0.5' } });
     await settle();
     expect((await persisted()).supplements[0].doseValue).toBe(0.5);

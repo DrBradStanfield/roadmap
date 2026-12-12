@@ -54,11 +54,6 @@ struct RecordScreeningTestView: View {
         .onChange(of: entry?.step) { _, step in if step == .done { dismiss() } }
     }
 
-    /// The results a test can have: the engine's list for this screening, else the form's question once it asks.
-    private func results(_ screening: ScreeningRecord) -> [FormOption]? {
-        store.myData?.screeningResults?.value?[screening.id] ?? screening.results
-    }
-
     @ViewBuilder
     private func steps(_ screening: ScreeningRecord, _ entry: TestEntry) -> some View {
         if screening.methods.count > 1 {
@@ -85,7 +80,7 @@ struct RecordScreeningTestView: View {
                 }
             }
         }
-        if entry.shown == .result, let results = results(screening) {
+        if entry.shown == .result, let results = screening.resultOptions(store.myData?.screeningResults?.value) {
             Section(screening.resultQuestion(store.myData?.screeningResultQuestions?.value)) {
                 options(results, picked: entry.draft.result) { send(.result($0)) }
                     .disabled(entry.busy)
