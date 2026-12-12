@@ -132,7 +132,8 @@ export function retryOwed(s: SaveState): boolean {
  *  at the retry's first read. Either way the retries end (US-10 AC19). A 403 (`forbidden`,
  *  `rate-limited`) is 'other': a rate or daily limit passes, so it is retried,
  *  a true refusal included (owner, 2026-11-13). `retryCanHelp`: the failure
- *  is temporary (no network, a timeout, a rate limit, a 408, 429 or 5xx), so a
+ *  is temporary (no network, a timeout, a rate limit, a 408, 429 or a 5xx
+ *  other than 507), so a
  *  scheduled retry can mend it; Settings says so only then (US-09 AC30). */
 export function classifySaveFailure(error: unknown): SaveFailure {
   if (!(error instanceof StorageError)) return { cause: 'other' };
@@ -140,13 +141,13 @@ export function classifySaveFailure(error: unknown): SaveFailure {
   if (reason === 'reconnect' || (reason === 'auth' && outcome !== 'may-have-landed')) return { cause: 'auth' };
 
   // Settings promises an upload only for a temporary failure (US-09 AC30).
-  if (reason === 'rate-limited' || (reason === 'transient' && outcome !== 'refused')) return { cause: 'other', retryCanHelp: true };
+  if (reason === 'rate-limited') return { cause: 'other', retryCanHelp: true };
   if (reason || outcome === 'refused') return { cause: 'other' };
   // A verify read can wrap a network failure after a write.
   const cause = error.cause instanceof StorageError ? error.cause.cause : error.cause;
   const temporary = status === undefined
     ? cause instanceof TypeError || (cause instanceof Error && cause.name === 'TimeoutError')
-    : status === 408 || status === 429 || (status >= 500 && status < 600);
+    : status === 408 || status === 429 || (status >= 500 && status < 600 && status !== 507); // 507: the store is full
   return temporary ? { cause: 'other', retryCanHelp: true } : { cause: 'other' };
 }
 

@@ -194,11 +194,12 @@ describe('Google Drive (US-09 AC30)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
     const error = await readError(new GoogleDriveAdapter(CONFIG));
     expect(error.status).toBeUndefined();
-    expect(error.message).toBe('Google Drive needs to be reconnected.');
-    expect(error.reason).toBe('transient');
+    expect(error.message).toBe('Google Drive needs to be reconnected.'); // the revoked grant's words, but no reason
+    expect(error.reason).toBeUndefined();
+    // Retried, but Settings names no automatic upload: its words ask for a reconnect (US-09 AC30 limit).
     const result = await afterFailedSave(new GoogleDriveAdapter(CONFIG));
     expect(result.run).not.toBeNull();
-    expect(result.canHelp).toBe(true);
+    expect(result.canHelp).toBe(false);
   });
 
   it('an access token Drive refuses (401 on the record lookup) is never retried', async () => {

@@ -118,7 +118,7 @@ describe('classifySaveFailure (US-09 AC30): auth only for a 401 or a revoked gra
 
 describe('US-10 AC19 (S57c): the retry reads the typed reason with the typed outcome', () => {
   const OUTCOMES = ['refused', 'may-have-landed', 'no-answer'] as const;
-  const REASONS = ['auth', 'reconnect', 'forbidden', 'rate-limited', 'transient', 'storage-full', 'not-found', undefined] as const;
+  const REASONS = ['auth', 'reconnect', 'forbidden', 'rate-limited', 'storage-full', 'not-found', undefined] as const;
   /** Only a refused grant stops the retry; a token refused after a write that may have landed does not. */
   const expected = (reason: (typeof REASONS)[number], outcome: (typeof OUTCOMES)[number]): Cause =>
     reason === 'reconnect' || (reason === 'auth' && outcome !== 'may-have-landed') ? 'auth' : 'other';
