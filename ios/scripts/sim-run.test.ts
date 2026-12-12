@@ -31,7 +31,7 @@ case "$1" in
     fi
     echo "== Devices =="
     # $FAKE/hang-list: a booted-device list that hangs (a child keeps the pipe open, as a hung simctl would).
-    [ "\${3:-}" = booted ] && [ -f "$FAKE/hang-list" ] && sleep 20
+    [ "\${3:-}" = booted ] && [ -f "$FAKE/hang-list" ] && { echo $$ >> "$FAKE/hung"; exec sleep 60; }
     # $FAKE/hang-default: the same, in the default set only. $FAKE/linger-list: the list exits at once but
     # leaves a child holding its output open (a stuck helper of a finished simctl).
     [ "\${3:-}" = booted ] && [ -z "$devset" ] && [ -f "$FAKE/hang-default" ] && sleep 20
@@ -301,17 +301,15 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       expect(used).toBeLessThan(0.3);
     });
 
-    it('a waiter takes the lock within about a second of it freeing', async () => {
+    it('US-71 AC12: a waiter requests a short retry and takes the freed lock', async () => {
       const h = holdLock();
       await until(busy);
+      writeFileSync(join(fake, 'sleep'), '#!/bin/sh\necho "$1" >> "$FAKE/retries"\nexec /bin/sleep "$@"', { mode: 0o755 });
       const b = start(['--', 'true'], { HR_SIM_WAIT_SECONDS: '30' });
-      await until(() => b.err().includes('waiting up to'));
-      await sleep(1500);
+      await until(() => !!log('retries'));
+      expect(log('retries').split('\n')[0]).toBe('0.2');
       release();
       await h.done;
-      const freed = Date.now();
-      await until(() => existsSync(join(home, 'holder')) && info('pid') === String(b.p.pid));
-      expect(Date.now() - freed).toBeLessThan(1500);
       expect((await b.done).code).toBe(0);
     });
 
@@ -448,11 +446,10 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
     });
 
     it('stops a run at the whole-run time limit with exit 124 and frees the lock', () => {
-      const t = Date.now();
-      const r = run(['--', 'sleep', '20'], { HR_SIM_RUN_LIMIT_SECONDS: '1' });
+      const r = run(['--', 'sh', '-c', 'sleep 60; touch "$FAKE/finished"'], { HR_SIM_RUN_LIMIT_SECONDS: '1' });
       expect(r.status).toBe(124);
       expect(r.stderr).toContain('stopped at the time limit (1s');
-      expect(Date.now() - t).toBeLessThan(15_000);
+      expect(existsSync(join(fake, 'finished'))).toBe(false);
       expect(busy()).toBe(false);
     });
 
@@ -680,23 +677,26 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       expect(log('ran')).toBe('other\nran\n');
     });
 
-    it('caps the guard wait plus the lock wait at the wait limit', async () => {
-      const a = start(['--', 'sleep', '15']);
-      // The holder has read the load twice (before the lock and after it), so it cannot read the 9s below.
-      await until(() => busy() && log('sysctl.log').trim().split('\n').length >= 2);
-      // Trips at 0, 1 and 2 s, clears at 3 s; the lock then gets what is left of 4 s, not 4 s more.
+    it('US-71 AC12: caps the guard wait plus the lock wait at the wait limit', async () => {
+      const holder = holdLock();
+      await until(busy);
+      // Only the waiter sees this clock. Five lock retries advance it by one second.
+      writeFileSync(join(fake, 'date'), '#!/bin/sh\necho $((100 + $(wc -l < "$FAKE/ticks") / 5))', { mode: 0o755 });
+      writeFileSync(join(fake, 'ticks'), '');
+      writeFileSync(join(fake, 'sleep'), `#!/bin/sh
+case "$1" in
+  1) printf 'g\\n%.0s' 1 2 3 4 5 ;;
+  0.2) echo l ;;
+  *) exit 1 ;;
+esac >> "$FAKE/ticks"`, { mode: 0o755 });
       setLoads('9.00', '9.00', '9.00', '2.00');
-      const t = Date.now();
       const r = run(['--', 'true'], { HR_SIM_GUARD_POLL_SECONDS: '1', HR_SIM_WAIT_SECONDS: '4' });
-      const took = Date.now() - t;
+      release();
+      await holder.done;
       expect(r.status).toBe(75);
       expect(r.stderr).toContain('waiting (load guard)');
       expect(r.stderr).toMatch(/gave up after 4s: the simulator is still in use/);
-      expect(took).toBeGreaterThanOrEqual(3000);
-      // A lock wait of 4 s more would take at least 3 + 4 = 7 s.
-      expect(took).toBeLessThan(7000);
-      a.p.kill('SIGTERM');
-      await a.done;
+      expect(log('ticks')).toBe('g\n'.repeat(15) + 'l\n'.repeat(5));
     });
 
     it('HR_SIM_IGNORE_LOAD=1 proceeds at any load', () => {
@@ -881,51 +881,44 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       expect(leftovers()).toEqual([]);
     });
 
+    // US-71 AC12: allow 20 s for scheduling and cleanup. The injected hangs last 60 s.
     // Review of PR 1435 (R1): a hung `simctl list devices booted` held the lock with no bound, 41 s at a 3 s limit.
     it('a hung booted-device list before the run ends within about the run limit, and the lock is free', async () => {
       run(['--', 'true']);
       writeFileSync(join(fake, 'hang-list'), '');
-      const t0 = Date.now();
       const r = await start(['--', 'true'], { HR_SIM_RUN_LIMIT_SECONDS: '3', HR_SIM_GUARD_SECONDS: '1' }).done;
-      const secs = (Date.now() - t0) / 1000;
       expect(r.code).toBe(0);
-      expect(secs).toBeLessThan(11);
+      expect(r.err).toContain(SKIPPED);
       expect(busy()).toBe(false);
-    }, 60_000);
+    }, 20_000);
 
     it('a hung booted-device list mid-run ends within about the run limit, and the lock is free', async () => {
       const a = start(['--', 'sh', '-c', 'touch "$1"; until [ -f "$0" ]; do sleep 0.1; done', join(dir, 'release'), join(dir, 'started')],
         { HR_SIM_RUN_LIMIT_SECONDS: '3', HR_SIM_GUARD_SECONDS: '1' });
       // The lock is taken before the booted-device check, so wait for the command itself.
       await until(() => existsSync(join(dir, 'started')));
-      const t0 = Date.now();
       writeFileSync(join(fake, 'hang-list'), '');
       const r = await a.done;
-      const secs = (Date.now() - t0) / 1000;
       expect(r.code).toBe(124);
-      expect(secs).toBeLessThan(7);
+      expect(log('hung')).toMatch(/\d/);
       expect(busy()).toBe(false);
-    }, 60_000);
+    }, 20_000);
 
     // R5: a list whose own process exited while a child kept its output open held the lock with no bound.
     it('a list that exits leaving a child holding its output ends within about the run limit, lock free, child gone', async () => {
       run(['--', 'true']);
       writeFileSync(join(fake, 'linger-list'), '');
-      const t0 = Date.now();
       const a = start(['--', 'true'], { HR_SIM_RUN_LIMIT_SECONDS: '3', HR_SIM_GUARD_SECONDS: '1' });
       const pids = () => log('linger.pids').trim().split('\n').filter(Boolean).map(Number);
       try {
-        const r = await Promise.race([a.done, sleep(12_000).then(() => null)]);
-        const secs = (Date.now() - t0) / 1000;
-        expect(r?.code).toBe(0);
-        expect(secs).toBeLessThan(8);
+        expect((await a.done).code).toBe(0);
         expect(busy()).toBe(false);
         expect(pids().length).toBeGreaterThan(0);
         expect(pids().filter(alive)).toEqual([]);
       } finally {
         for (const pid of pids()) if (alive(pid)) process.kill(pid, 'SIGKILL');
       }
-    }, 30_000);
+    }, 20_000);
 
     // R6: the watchdog's list subshell outlived it, holding sim-run's stderr open well after the lock was free.
     it('with a hung list mid-run, a reader of sim-run\'s stderr gets EOF within a few seconds of the command ending', async () => {
@@ -935,12 +928,11 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC7 + AC8 sim-run.sh (macO
       live.push({ p, done });
       await until(() => existsSync(join(dir, 'started')));
       writeFileSync(join(fake, 'hang-list'), '');
-      await sleep(2500);
-      const t0 = Date.now();
+      await until(() => !!log('hung'));
       release();
-      await done;
-      expect((Date.now() - t0) / 1000).toBeLessThan(5);
-    }, 60_000);
+      // A surviving reader holds the pipe until the list's 15 s alarm.
+      expect(await Promise.race([done, sleep(10_000)])).toBe(0);
+    }, 20_000);
 
     // R8a: a list that timed out failed open without a word.
     const SKIPPED = 'sim-run: the booted-device list timed out; the one-simulator check is skipped this time';

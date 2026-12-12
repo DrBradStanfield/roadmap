@@ -165,6 +165,7 @@ export const PRODUCT_EVENT_NAMES = [
   // US-09 AC67: whether the cloud account id can be read, and how many record copies Drive lists as owned.
   // Closed words only (cloud-identity.ts): never an id, an email, a file id or a body.
   'cloud_identity_read', 'drive_record_copies',
+  'drive_reconnect_check',
 ] as const;
 
 /** The `measurement_added` counter's words (US-07 AC11): which prompted measure was saved. */
@@ -221,7 +222,7 @@ export const SERVER_ONLY_EVENT_NAMES = [
  * a distinct user action whose count is the signal (US-12 AC10, one per upload
  * run). The events route's per-visitor and per-IP limits still bound them.
  */
-export const PER_ACTION_EVENT_NAMES = ['upload_outcome', 'upload_review', 'save_retry', 'waist_widget_viewed', 'waist_widget_saved', 'bp_widget_viewed', 'bp_widget_saved', 'reminder_optout', 'reminder_cancel_many', 'cloud_identity_read', 'drive_record_copies'] as const satisfies readonly ProductEventName[]; // US-74: once per page view, which the widget itself ensures; US-17 AC19: once per Turn off; US-09 AC67: once per day per provider, by its own day key
+export const PER_ACTION_EVENT_NAMES = ['upload_outcome', 'upload_review', 'save_retry', 'waist_widget_viewed', 'waist_widget_saved', 'bp_widget_viewed', 'bp_widget_saved', 'reminder_optout', 'reminder_cancel_many', 'cloud_identity_read', 'drive_record_copies', 'drive_reconnect_check'] as const satisfies readonly ProductEventName[]; // US-74: once per page view, which the widget itself ensures; US-17 AC19: once per Turn off; US-09 AC67: once per day per provider, by its own day key
 
 /** The `mcp_import` counter's three closed vocabularies (US-35 usage signal). */
 export const MCP_IMPORT_ROUTES = ['dropbox', 'drive_refused', 'assistant'] as const;
@@ -243,6 +244,10 @@ export const MCP_IMPORT_PHASES = ['extract', 'commit', 'nudge'] as const;
 export const MCP_IMPORT_FILE_BUCKETS = ['0', '1', '2-5', '6-20'] as const;
 export type McpImportRoute = (typeof MCP_IMPORT_ROUTES)[number];
 export type McpImportFileBucket = (typeof MCP_IMPORT_FILE_BUCKETS)[number];
+
+// US-09 AC78: how an AC65 record-file check ended. No cached file skips the lookup. A changed sign-in leaves the check incomplete.
+export const DRIVE_RECONNECT_OUTCOMES = ['ok', 'missing', 'failed', 'skipped', 'incomplete'] as const;
+export type DriveReconnectOutcome = (typeof DRIVE_RECONNECT_OUTCOMES)[number];
 
 import { MCP_REFUSAL_REASONS } from './mcp-vocab';
 import { MCP_OAUTH_REASONS } from './mcp-oauth-events';
