@@ -47,13 +47,14 @@ const DRIVE_CONFIG = 'health_roadmap_gdrive';
 const DRIVE_SCOPE = 'openid email https://www.googleapis.com/auth/drive.file';
 const GOOD_TOKEN = 'test-token-good';
 const DRIVE_FOLDER = 'folder';
+const CANNOT_OPEN = 'Google Drive did not connect: this sign-in cannot open the record saved in this browser. Nothing was sent. To keep working, choose Use this browser only.';
 
 // ---------------------------------------------------------------- the clouds
 
 /** Each cloud keeps what is written to it; a cloud that is `down` refuses every request. */
 let dropboxFile: { body: string; rev: number } | null;
 let githubFile: { body: string; sha: number } | null;
-let driveFiles: Array<{ id: string; name: string; content: string; version: number }>;
+let driveFiles: Array<{ id: string; name: string; content: string; version: number; trashed?: boolean }>;
 let dropboxDown: boolean;
 let driveDown: boolean;
 
@@ -65,7 +66,7 @@ async function driveFetch(url: URL, init?: RequestInit): Promise<Response> {
     const q = url.searchParams.get('q') ?? '';
     if (q.includes('mimeType=')) return Response.json({ files: [{ id: DRIVE_FOLDER, name: 'Health Plan by Dr Brad' }] });
     const name = /name='([^']+)'/.exec(q)?.[1];
-    return Response.json({ files: driveFiles.filter((f) => f.name === name).map(({ id }) => ({ id, createdTime: '2026-06-01T00:00:00.000Z' })) });
+    return Response.json({ files: driveFiles.filter((f) => f.name === name && !f.trashed).map(({ id }) => ({ id, createdTime: '2026-06-01T00:00:00.000Z' })) });
   }
   if (url.pathname === '/upload/drive/v3/files' && method === 'POST') {
     const text = await new Response(init!.body as BodyInit).text();
@@ -82,7 +83,7 @@ async function driveFetch(url: URL, init?: RequestInit): Promise<Response> {
   if (file && method === 'GET') {
     return url.searchParams.get('alt') === 'media'
       ? new Response(file.content)
-      : Response.json({ id: file.id, name: file.name, version: String(file.version), createdTime: '2026-06-01T00:00:00.000Z', trashed: false });
+      : Response.json({ id: file.id, name: file.name, version: String(file.version), createdTime: '2026-06-01T00:00:00.000Z', trashed: file.trashed === true });
   }
   if (!file && method === 'GET' && id) return new Response('not found', { status: 404 });
   if (file && method === 'PATCH' && url.pathname.startsWith('/upload/')) {
@@ -235,14 +236,18 @@ const BOTH = { [PANEL_EDIT.day]: PANEL_EDIT.value, [DEBOUNCED_EDIT.day]: DEBOUNC
 const PANEL_ONLY = { [PANEL_EDIT.day]: PANEL_EDIT.value };
 
 /** The first load, on a cloud that cannot be read: the session runs on this browser (US-09 AC13). */
-async function openReconnectPanel(cloud: Cloud): Promise<Page> {
+async function openReconnectPanel(cloud: Cloud, remembered?: { name?: string; trashed?: boolean }): Promise<Page> {
   localStorage.setItem(BACKEND_KEY, cloud);
+  if (remembered) {
+    driveFiles.push({ id: 'remembered', name: remembered.name ?? ROADMAP_FILE_NAME, content: '', version: 1, trashed: remembered.trashed });
+    localStorage.setItem(DRIVE_CONFIG, JSON.stringify({ fileIds: { [ROADMAP_FILE_NAME]: 'remembered' } }));
+  }
   if (cloud === 'dropbox') {
     dropboxDown = true;
     localStorage.setItem(DROPBOX_TOKENS, JSON.stringify({ accessToken: 'test-token-old', refreshToken: 'test-refresh-old', expiresAt: Date.now() + 3_600_000 }));
   } else {
     // A grant whose access token expired and whose refresh cannot be reached.
-    localStorage.setItem(DRIVE_CONFIG, JSON.stringify({}));
+    if (!remembered) localStorage.setItem(DRIVE_CONFIG, JSON.stringify({}));
     localStorage.setItem(DRIVE_TOKENS, JSON.stringify({ accessToken: 'test-token-old', refreshToken: 'test-refresh-old', expiresAt: Date.now() - 1_000 }));
   }
   const p = await loadPage();
@@ -485,6 +490,52 @@ describe('US-09 AC48 (Q6 pins), lead A3: exit (c) the reconnect puts every edit 
     await openReconnectPanel('google-drive');
     await panelEdit();
     expect(await reconnectDrive()).toEqual(PANEL_ONLY);
+  });
+
+  // US-09 AC65 through the real check, lift and record discovery.
+  it('US-09 AC65: with the remembered record file live, the reconnect puts the edit in that file and makes no second copy', async () => {
+    await openReconnectPanel('google-drive', {});
+    await panelEdit();
+    expect(await reconnectDrive()).toEqual(PANEL_ONLY);
+    expect(driveFiles.map((f) => f.id)).toEqual(['remembered']);
+  });
+
+  it.each([
+    ['trashed', { trashed: true }],
+    ['renamed', { name: 'health-roadmap-backup.json' }],
+  ])('US-09 AC65: a remembered record file that is %s counts as not found: nothing kept or sent, the edit stays here', async (_name, remembered) => {
+    await openReconnectPanel('google-drive', remembered);
+    await panelEdit();
+    fireEvent.click(document.querySelector<HTMLButtonElement>('button.hr-sync-btn')!);
+    await act(async () => { gisAnswer!({ access_token: GOOD_TOKEN, expires_in: 3600, scope: DRIVE_SCOPE }); });
+    await until(() => document.querySelector('.hr-sync-error') !== null, 'the refusal');
+    expect(document.querySelector('.hr-sync-error')?.textContent).toBe(CANNOT_OPEN);
+    expect(driveFiles).toEqual([expect.objectContaining({ id: 'remembered', content: '', version: 1 })]);
+    expect(localStorage.getItem(DRIVE_TOKENS)).not.toContain(GOOD_TOKEN);
+    expect(reload).not.toHaveBeenCalled();
+    expect(await deviceWeights()).toEqual(PANEL_ONLY);
+  });
+
+  it('US-09 AC65: no remembered file and an empty Drive (a new user): an edit made while signed out connects and lifts', async () => {
+    await openReconnectPanel('google-drive');
+    expect(driveFiles).toEqual([]);
+    await panelEdit();
+    expect(await reconnectDrive()).toEqual(PANEL_ONLY);
+  });
+
+  it('US-09 AC65: no remembered file after a first lift that failed: the waiting device copy connects and lifts', async () => {
+    const { LocalStorageAdapter } = await import('../src/storage/local-storage-adapter');
+    const { saveRecordInto } = await import('@roadmap/health-core/record-session');
+    const { createEmptyFile, createMeasurement } = await import('@roadmap/health-core/roadmap-file');
+    const now = '2026-05-01T00:00:00.000Z';
+    const before = { ...createEmptyFile({ deviceId: 'd', now }), measurements: [createMeasurement({ id: 'm0', metricType: 'weight', value: 79, recordedAt: now, createdAt: now })] };
+    await saveRecordInto(new LocalStorageAdapter(), before, { deviceId: 'd', now });
+    localStorage.setItem('health_roadmap_pending_cloud_sync', '9999-12-31T23:59:59.999Z');
+    await openReconnectPanel('google-drive');
+    await edit(PANEL_EDIT);
+    await advance(PERSIST_DEBOUNCE_MS);
+    expect(await deviceWeights()).toEqual({ '2026-05-01': 79, ...PANEL_ONLY });
+    expect(await reconnectDrive()).toEqual({ '2026-05-01': 79, ...PANEL_ONLY });
   });
 
   it('dropbox, pin 1: an edit still on the save debounce is in the Dropbox file', async () => {

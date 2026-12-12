@@ -30,7 +30,7 @@ vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../storage/roadmap-store', () => ({ REMOTE_CHANGED_EVENT: 'hr:remote-changed' }));
 // The chat mirror's saved lists: a statin at 10 mg (US-15 AC10).
 const MIRRORED = vi.hoisted(() => ({ medications: [{ medicationKey: 'statin', doseValue: 10 }], screenings: [{ screeningKey: 'psa_last_date' }] }));
-vi.mock('../lib/storage', async (original) => ({ ...(await original<typeof import('../lib/storage')>()), loadFromLocalStorage: () => MIRRORED }));
+vi.mock('../lib/storage', async (original) => ({ ...(await original<typeof import('../lib/storage')>()), tabMirror: () => MIRRORED }));
 
 import { trackProductEvent } from '../lib/server-api';
 import * as recordApply from './useRecordApply';

@@ -1,2 +1,2 @@
 id,section,title,status,evidence,pr,durability_check,needs_brad
-T-2,"S1 tools, scripts, CI",Pages smoke check moves from a deploy heredoc into webkit-verify,not started,deploy.yml:241 still writes pages-smoke.tmp.mjs from a heredoc,,,yes
+T-2,"S1 tools, scripts, CI",Pages smoke check moves from a deploy heredoc into webkit-verify,closed,"Closed 2026-12-13 (owner ruled, realism pass; evidence checked at 9c5c68c0e): Covered by the existing WebKit deploy smoke check: .github/workflows/deploy.yml:242-262 boots the Pages app in WebKit (iPhone 13), waits for the widget to mount and fails on any page error. Moving the script into webkit-verify is optional tooling work. Was: deploy.yml:241 still writes pages-smoke.tmp.mjs from a heredoc",,,no (owner ruled 2026-12-13)
