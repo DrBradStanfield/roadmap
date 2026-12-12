@@ -387,8 +387,10 @@ describe('US-62 AC11: All results as a table', () => {
   // sticky (desktop), it keeps the right edge, so New never slides under Trend.
   // The blood grid lands the same way since 2026-12-13 (US-62 AC11): it opened at its right edge,
   // with a sliver of its newest saved column beside the names.
-  async function openedAt(view: ReturnType<typeof render>, scrollWidth: number, clientWidth: number) {
-    await new Promise(r => setTimeout(r, 600)); // the hidden grids' mount scroll has given up
+  // `quick`: the table opens while the grids' own mount scroll is still pending, read once it is over.
+  async function openedAt(view: ReturnType<typeof render>, scrollWidth: number, clientWidth: number, quick = false) {
+    const wait = () => new Promise(r => setTimeout(r, 600)); // the hidden grids' mount scroll has given up
+    if (!quick) await wait();
     const scrollers = new Map<string, HTMLElement>();
     for (const sel of ['.bt-vitals-card .bt-timeline-scroll', '.bt-timeline:not(.bt-vitals-card) .bt-timeline-scroll']) {
       const el = view.container.querySelector<HTMLElement>(`.md-table ${sel}`);
@@ -409,6 +411,7 @@ describe('US-62 AC11: All results as a table', () => {
     } finally {
       Object.defineProperty(HTMLElement.prototype, 'offsetWidth', offsetWidth);
     }
+    if (quick) await wait();
     return { vitals: scrollers.get('vitals')!.scrollLeft, blood: scrollers.get('blood')?.scrollLeft };
   }
 
@@ -420,6 +423,11 @@ describe('US-62 AC11: All results as a table', () => {
   it('H79, US-62 AC11: with more than a column of overflow (154), both grids scroll whole columns (91)', async () => {
     await seed();
     expect(await openedAt(await renderTool(), 488, 334)).toEqual({ vitals: 91, blood: 91 });
+  });
+
+  it('US-62 AC11: the table opened at once, before the grids\' own mount scroll ends, keeps its landing (91, not the right edge 154)', async () => {
+    await seed();
+    expect(await openedAt(await renderTool(), 488, 334, true)).toEqual({ vitals: 91, blood: 91 });
   });
 
   it('H79: where Trend is sticky (desktop CSS), both grids keep their right edge, so New stays clear of Trend', async () => {

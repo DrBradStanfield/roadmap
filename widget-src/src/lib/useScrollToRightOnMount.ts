@@ -22,8 +22,11 @@ export function useScrollToRightOnMount<T extends HTMLElement>(deps: unknown[]) 
     // Idempotent: each tick bails once `didRef` is set and only ever pins to
     // the right edge, so the user is never yanked away after they scroll.
     const timers: number[] = [];
+    // A scroller mounted hidden (My health's table before it shows) is left to whoever shows it
+    // (useValuePage lands it on a whole column): a later tick would pin it back to the right edge.
     const apply = () => {
       if (didRef.current) return;
+      if (!el.getClientRects().length) { didRef.current = true; return; }
       const max = el.scrollWidth - el.clientWidth;
       if (max <= 0) return;
       el.scrollLeft = max;
