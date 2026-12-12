@@ -1,2 +1,2 @@
 id,area,title,kind,status,evidence,pr,needs_brad
-R6,record read,Lists may be empty on the first commit for a returning user,possible bug,cannot tell,Needs a WebKit check,,no
+R6,record read,Lists may be empty on the first commit for a returning user,possible bug,cannot tell,"Left (checked 2026-12-13 at 4413b6875): in code the lists start empty on the first commit: widget-src/src/hooks/useRecordState.ts:44-48 (documents, medications, screenings and supplements start empty; measurements, history and lab values start from the mount read), filled by usePageRecord.ts's loadData effect (:46-70). Left: whether a returning user sees it, which needs a WebKit check. Was: Needs a WebKit check",,no
