@@ -20,6 +20,7 @@
     "shopify": "shopify",
     "vite": "vite",
     "check:symlinks": "node scripts/check-symlinks.mjs",
+    "check:clinical-sync": "node tools/clinical-sync-check.mjs",
     "test": "npm run check:symlinks && npm run test:core && npm run test:server",
     "typecheck:server": "tsc --noEmit -p tsconfig.server.json",
     "typecheck:engine": "tsc --noEmit -p tsconfig.engine.json",

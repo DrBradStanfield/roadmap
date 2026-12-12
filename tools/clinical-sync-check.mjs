@@ -1,0 +1,71 @@
+// US-07 AC1. Reviewers judge the reason and the clinical meaning.
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { JSDOM } from 'jsdom';
+
+const page = 'roadmap_text.html';
+const algorithm = 'health_roadmap_algorithm.md';
+const evidence = 'packages/health-core/src/evidence*.ts';
+const sources = [algorithm, evidence, page];
+
+function checkCitations(html) {
+  const doc = JSDOM.fragment(html);
+  const heading = doc.querySelector('#references');
+  const list = heading?.nextElementSibling;
+  if (!list?.matches('ol:not([reversed])') || list.start !== 1 || !list.children.length ||
+      [...list.children].some(item => !item.matches('li:not([value])') || !item.textContent.trim())) {
+    return ['Expected a nonempty ordered reference list numbered from 1.'];
+  }
+
+  // Only the article cites this edition. The changelog describes earlier editions.
+  doc.querySelectorAll('script, style').forEach(node => node.remove());
+  const article = doc.ownerDocument.createRange();
+  article.selectNodeContents(doc);
+  article.setEndBefore(heading);
+  const text = article.toString();
+  const count = list.children.length;
+  const groups = [...text.matchAll(/\[([^\[\]]*)\]/g)];
+  if (!groups.length || groups.length * 2 !== text.match(/[\[\]]/g)?.length) {
+    return ['Expected bracketed citation numbers in the article.'];
+  }
+  for (const [index, [, group]] of groups.entries()) {
+    for (const part of group.split(',')) {
+      const match = /^([1-9]\d*)(?:\s*[-–]\s*([1-9]\d*))?$/.exec(part.trim());
+      const first = Number(match?.[1]);
+      const last = Number(match?.[2] ?? first);
+      if (!match || last < first || last > count) {
+        return [`Invalid citation in group ${index + 1}. Expected numbers from 1 to ${count}.`];
+      }
+    }
+  }
+  return [];
+}
+
+export function checkClinicalSync(changedFiles, trailers, html) {
+  const paths = changedFiles.map(path =>
+    /^packages\/health-core\/src\/evidence[^/]*\.ts$/.test(path) && !path.endsWith('.test.ts') ? evidence : path);
+  const missing = sources.filter(name => !paths.includes(name));
+  const errors = checkCitations(html);
+  if (missing.length && missing.length < sources.length && !/^clinical-sync-skip:[ \t]*\S/im.test(trailers)) {
+    errors.push(`Missing ${missing.join(', ')}. Explain why in a "clinical-sync-skip: <reason>" line, ` +
+      'the last paragraph of a commit message.');
+  }
+  return errors;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const base = process.argv[2];
+  if (process.argv.length !== 3 || !/^[0-9a-f]{40}$/.test(base)) {
+    console.error('Usage: npm run check:clinical-sync -- <base commit SHA>');
+    process.exitCode = 2;
+  } else {
+    const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
+    // Include both paths of a rename.
+    const files = git('diff', '--no-renames', '--name-only', '-z', base, 'HEAD', '--').split('\0');
+    const trailers = git('log', '--format=%(trailers:key=clinical-sync-skip)', base + '..HEAD', '--');
+    const errors = checkClinicalSync(files, trailers, readFileSync(page, 'utf8'));
+    for (const error of errors) console.error(error);
+    process.exitCode = errors.length ? 1 : 0;
+  }
+}
