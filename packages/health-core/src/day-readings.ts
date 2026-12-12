@@ -72,7 +72,7 @@ type SlotRow = Pick<DayRow, 'id' | 'metricType' | 'recordedAt' | 'createdAt' | '
 
 /** Each day both halves of a blood pressure were read, newest first: the day's active systolic and
  *  diastolic rows, each its slot's as `activeBySlot` picks it, returned as given. A half-pair is no
- *  reading (BP is atomic, `bpPairReady`), and halves from two days never make one (US-07 AC30). */
+ *  reading (BP is atomic, `bpPairOf`), and halves from two days never make one (US-07 AC30). */
 function pressurePairs<R extends SlotRow>(rows: readonly R[]): Array<{ day: string; sys: R; dia: R }> {
   const slots = activeBySlot(rows);
   const pairs: Array<{ day: string; sys: R; dia: R }> = [];

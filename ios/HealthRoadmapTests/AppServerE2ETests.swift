@@ -62,7 +62,7 @@ final class AppServerE2ETests: XCTestCase {
         let engine = store.engine
         let started = await upload.start({ try await LabFileReader.picked(file) { await engine.uploadRules(files: $0, members: $1) } }, needsConsent: false)
         XCTAssertEqual(started, .running)
-        func page() -> UploadPage? { if case .drawn(let text) = upload.model.state { upload.page(text) } else { nil } }
+        func page() -> UploadView? { if case .drawn(let text) = upload.model.state { upload.page(text) } else { nil } }
         try await UploadTestKit.until("read", timeout: 120) { page()?.save.enabled == true }
         upload.send(.save)
         try await UploadTestKit.until("saved") { page()?.done != nil }

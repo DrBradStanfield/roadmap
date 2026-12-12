@@ -146,13 +146,12 @@ enum LabFileReader {
         for index in 0..<count {
             guard let page = pdf.page(at: index) else { continue }
             let text = (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.count > limits.textPageThreshold {
+            if isTextPage(text, threshold: limits.textPageThreshold) {
                 let label = "[Page \(index + 1)/\(pdf.pageCount)]\n"
                 // The server counts UTF-16 units, as JavaScript does.
                 let limit = max(0, limits.textPageChars - label.utf16.count)
-                var kept = String(text.prefix(limit))
-                while kept.utf16.count > limit { kept.removeLast() }
-                cut = cut || kept.count < text.count
+                let (kept, truncated) = cutText(text, limit: limit)
+                cut = cut || truncated
                 pages.append(Page(type: "text", content: label + kept, mimeType: nil))
             } else if let image = render(page), let jpeg = jpegPage(image, longSide: limits.photoPx) {
                 pages.append(jpeg)
@@ -161,6 +160,35 @@ enum LabFileReader {
         guard !pages.isEmpty else { throw Failure.empty }
         return Document(name: name, pages: pages, truncated: cut || pdf.pageCount > count)
     }
+
+    static func isTextPage(_ text: String, threshold: Int) -> Bool { text.count > threshold }
+
+    /// Text cut to at most `limit` UTF-16 units on the web's boundary (widget-src/src/lib/cut-text.ts, US-12 AC13):
+    /// the last line end, else the last space, else the limit backed out of a number and a surrogate pair.
+    static func cutText(_ text: String, limit: Int) -> (String, Bool) {
+        let units = Array(text.utf16)
+        guard units.count > limit else { return (text, false) }
+        let head = units[...limit]
+        var end = limit
+        if let line = head.lastIndex(of: 10), line > 0 {
+            end = line
+        } else if let space = head.lastIndex(where: isSpace), space > 0 {
+            end = space
+        } else {
+            while end > 0, isNumberPart(units[end - 1]), isNumberPart(units[end]) { end -= 1 }
+            if end > 0, UTF16.isLeadSurrogate(units[end - 1]) { end -= 1 }
+        }
+        return (String(decoding: units[..<end], as: UTF16.self), true)
+    }
+
+    /// JavaScript's `\s`: its white space and line ends, so no next-line character.
+    private static func isSpace(_ unit: UInt16) -> Bool {
+        (9...13).contains(unit) || (0x2000...0x200A).contains(unit)
+            || [32, 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF].contains(unit)
+    }
+
+    /// JavaScript's `[\d.,]`.
+    private static func isNumberPart(_ unit: UInt16) -> Bool { (48...57).contains(unit) || unit == 46 || unit == 44 }
 
     /// A scanned page at 1.5x, as the web renders it.
     private static func render(_ page: PDFPage) -> UIImage? {

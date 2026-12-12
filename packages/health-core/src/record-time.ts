@@ -63,7 +63,7 @@ export function clockOf(stamp: SyncStamp): Clock {
 
 /** A stamp's time as the merge orders it: the instant, or -Infinity for a
  *  time that is unknown (`""` after migrate) or does not parse. */
-export function timeOf(iso: string | undefined): number {
+export function timeOf(iso: string | null | undefined): number {
   const t = stampInstant(iso);
   return Number.isNaN(t) ? -Infinity : t;
 }

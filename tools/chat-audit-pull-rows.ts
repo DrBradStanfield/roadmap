@@ -2,6 +2,7 @@
 // the widget turns kept only as routing rows, and the markdown renderer. These change together
 // whenever a row field or a surface changes (see git log). Moved verbatim from chat-audit-pull.ts.
 import path from 'path';
+import { getArg } from '../packages/health-core/src/models';
 
 // ---------------------------------------------------------------------------
 // CLI args
@@ -19,14 +20,10 @@ export const assistantBadge = (m: { platform: string; is_fallback: boolean | nul
     : route?.router_context?.posted === false ? `NOT POSTED · ${route.router_context.skipReason ?? 'no reason'}` : null;
 
 const args = process.argv.slice(2);
-function getArg(flag: string, defaultValue: string): string {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : defaultValue;
-}
 
-export const days = parseInt(getArg('--days', '5'), 10);
-export const fromExisting: string | null = args.includes('--from-existing') ? getArg('--from-existing', '') : null;
-export const outputDir = getArg('--output-dir', fromExisting ?? path.join(process.cwd(), 'tmp', `chat-audit-${new Date().toISOString().slice(0, 10)}`));
+export const days = parseInt(getArg(args, '--days', '5'), 10);
+export const fromExisting: string | null = args.includes('--from-existing') ? getArg(args, '--from-existing', '') : null;
+export const outputDir = getArg(args, '--output-dir', fromExisting ?? path.join(process.cwd(), 'tmp', `chat-audit-${new Date().toISOString().slice(0, 10)}`));
 export const skipHtml = args.includes('--no-html');
 
 // ---------------------------------------------------------------------------

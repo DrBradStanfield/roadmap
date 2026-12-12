@@ -67,7 +67,7 @@ export type VitalsPrefillFn = (
 export function StartingInfoVitals({
   vitalsHistory, unitSystem, onSave, onCorrectValue,
   formStage, plan, knownMinor, onWeightAnswered, weightRef, rested, withoutWeight, unitOverrides, onToggleFieldUnit, startUnitOf,
-  prefillRef, flushRef, onHoldsText,
+  prefillRef, flushRef, onHoldsText, drawSaved = true,
 }: StartingInfoVitalsProps) {
   const rows = withoutWeight ? ROWS.filter(r => r.kind !== 'simple' || r.metric !== 'weight') : ROWS;
   // The plan's systolic target; none, and no BP colours, with no plan. A known
@@ -175,6 +175,7 @@ export function StartingInfoVitals({
     [dateColumns],
   );
   const colCount = columns.length;
+  const drawn = drawSaved ? columns : columns.slice(-1); // the New column alone until the table shows (US-62 AC57)
 
   const scrollRef = useScrollToRightOnMount<HTMLDivElement>([colCount]);
 
@@ -297,7 +298,7 @@ export function StartingInfoVitals({
             {/* Header row — Metric | dates… | draft | Trend */}
             <div className="bt-row bt-header-row">
               <div className="bt-cell-name bt-cell-header">Metric</div>
-              {columns.map((c, i) => {
+              {drawn.map((c, i) => {
                 if (c.kind === 'draft') {
                   return <DraftDateCell key="draft" date={draft.date} onChange={setDate}
                                         label="New" ariaLabel="Choose draft date"/>;
@@ -337,7 +338,7 @@ export function StartingInfoVitals({
                 return (
                   <div key={row.metric} className={`bt-row${last}`} data-metric={row.metric}>
                     {nameCell}
-                    {columns.map((c, colIdx) => {
+                    {drawn.map((c, colIdx) => {
                       if (c.kind === 'draft') {
                         const cellId = `draft.${row.metric}`;
                         return (
@@ -418,7 +419,7 @@ export function StartingInfoVitals({
               return (
                 <div key="bp" className={`bt-row${last}`}>
                   {nameCell}
-                  {columns.map((c, colIdx) => {
+                  {drawn.map((c, colIdx) => {
                     if (c.kind === 'draft') {
                       const { sys = '', dia = '' } = draft.values;
                       return (

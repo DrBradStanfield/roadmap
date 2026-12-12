@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 390d5ae6ae52eadf
+// contractHash: 8a33bdf8df32a8cc
 
 import Foundation
 import JavaScriptCore
@@ -208,6 +208,11 @@ extension HealthEngine {
         try optionalCall("labSearchJson", [text])
     }
 
+    /// `labSearchJson`'s answer read as [LabSearchMatch]: a field this build does not know is ignored, an optional one left out is nil.
+    static func readLabSearchJson(_ text: String) throws -> [LabSearchMatch] {
+        try JSONDecoder().decode([LabSearchMatch].self, from: Data(text.utf8))
+    }
+
     /// `bpSysAdvance`: answers at once; nil from an engine without it.
     func doorBpSysAdvance(systolic: String, diastolic: String) throws -> String? {
         try optionalCall("bpSysAdvance", [systolic, diastolic])
@@ -221,6 +226,11 @@ extension HealthEngine {
     /// `uploadVerdictsJson`: answers at once; nil from an engine without it.
     func doorUploadVerdictsJson(request: String) throws -> String? {
         try optionalCall("uploadVerdictsJson", [request])
+    }
+
+    /// `uploadVerdictsJson`'s answer read as UploadVerdicts: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadVerdictsJson(_ text: String) throws -> UploadVerdicts {
+        try JSONDecoder().decode(UploadVerdicts.self, from: Data(text.utf8))
     }
 
     /// `cloudOnline`: answers at once; nil from an engine without it.
@@ -253,14 +263,29 @@ extension HealthEngine {
         try optionalCall("uploadViewJson", [stateJson, recordJson, nowIso, cloudConnected, deviceId])
     }
 
+    /// `uploadViewJson`'s answer read as UploadView: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadViewJson(_ text: String) throws -> UploadView {
+        try JSONDecoder().decode(UploadView.self, from: Data(text.utf8))
+    }
+
     /// `uploadSavePlanJson`: answers at once; nil from an engine without it.
     func doorUploadSavePlanJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String) throws -> String? {
         try optionalCall("uploadSavePlanJson", [stateJson, recordJson, nowIso, cloudConnected, deviceId])
     }
 
+    /// `uploadSavePlanJson`'s answer read as UploadSavePlan: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadSavePlanJson(_ text: String) throws -> UploadSavePlan {
+        try JSONDecoder().decode(UploadSavePlan.self, from: Data(text.utf8))
+    }
+
     /// `uploadUsageJson`: answers at once; nil from an engine without it.
     func doorUploadUsageJson(stateJson: String) throws -> String? {
         try optionalCall("uploadUsageJson", [stateJson])
+    }
+
+    /// `uploadUsageJson`'s answer read as UploadUsage: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadUsageJson(_ text: String) throws -> UploadUsage {
+        try JSONDecoder().decode(UploadUsage.self, from: Data(text.utf8))
     }
 
     /// `uploadSaveJson`: answers a Promise; nil from an engine without it.
@@ -271,6 +296,11 @@ extension HealthEngine {
     /// `uploadSaveJson`, its settled value read by `read` on the engine's queue.
     func doorUploadSaveJson<T: Sendable>(stateJson: String, recordJson: String, erase: String, nowIso: String, deviceId: String, originalsJson: String, readOriginal: AnyObject, read: @escaping (JSValue) throws -> T) async throws -> T? {
         try await optionalCall("uploadSaveJson", [stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal], read: read)
+    }
+
+    /// `uploadSaveJson`'s answer read as UploadSaveResult: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadSaveJson(_ text: String) throws -> UploadSaveResult {
+        try JSONDecoder().decode(UploadSaveResult.self, from: Data(text.utf8))
     }
 
     /// `phoneUnitSystem`: answers at once; nil from an engine without it.

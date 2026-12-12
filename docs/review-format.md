@@ -3,7 +3,7 @@
 The shared mandate for every adversarial reviewer in this repo, whichever
 model runs it: the CI reviewer (`claude-review.yml`), the fresh Opus 5.5
 adversarial check (the `adversary` agent), and the local cross-model
-reviewers (Neon beside the adversary where the class needs it, Codex gpt-6.2-astra as the further review; plain commands:
+reviewers (Neon beside the adversary where the class needs it, Codex gpt-6.3-astra as the further review; plain commands:
 `.claude/skills/codex-review/SKILL.md`).
 One contract, so findings from different models are comparable.
 
@@ -195,7 +195,7 @@ and never extends it. CLAUDE.md's rule stands as written: "Review rounds capped:
 fix-scoped re-check, then `helper`, then Brad".
 
 1. **Call Astra where the stakes are.** A design note, a plan before code or a high-risk change that needs a third
-   reader gets Codex gpt-6.2-astra as the further review (`.claude/skills/codex-review/SKILL.md`, US-40 AC22).
+   reader gets Codex gpt-6.3-astra as the further review (`.claude/skills/codex-review/SKILL.md`, US-40 AC22).
 2. **When pass after pass finds a blocking issue, stop patching.** Get an independent diagnosis of the structure
    (`helper`, or a fresh adversary asked about the shape, not the last finding). Prefer removing what the fix
    added over adding a guard: in PR 2218 the fix that held deleted the refused phase and let the form alone

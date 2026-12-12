@@ -14,7 +14,8 @@
  */
 import type { DocumentType } from './validation';
 import { isCalendarDay } from './measurement-history';
-import { localDay, stampInstant } from './merge';
+import { localDay } from './merge';
+import { timeOf } from './record-time';
 
 /**
  * Title of the row the website's upload writes for a lab PDF it archives
@@ -61,13 +62,8 @@ export function byNewestDocument(
     if (dayB === null) return -1;
     return dayB.localeCompare(dayA);
   }
-  const [filedA, filedB] = [filedAt(a.createdAt), filedAt(b.createdAt)];
+  const [filedA, filedB] = [timeOf(a.createdAt), timeOf(b.createdAt)];
   return filedA === filedB ? 0 : filedB > filedA ? 1 : -1;
-}
-
-function filedAt(stamp: string | null | undefined): number {
-  const at = stampInstant(stamp);
-  return Number.isNaN(at) ? -Infinity : at;
 }
 
 /** Longest file name we'll generate (excluding folder), extension included. */

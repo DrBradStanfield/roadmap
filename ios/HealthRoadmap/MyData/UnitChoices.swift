@@ -29,9 +29,12 @@ struct UnitChoices: Equatable {
 
     private static let key = "unitChoices.v1"
 
+    /// The saved choices, kept only where they name a real system. The engine decides which tests
+    /// switch (`row.switchable`), so a choice for a test it does not list is kept.
     static func saved(_ defaults: UserDefaults = .app) -> UnitChoices {
         var choices = UnitChoices()
-        choices.byMetric = (defaults.dictionary(forKey: key) as? [String: String]) ?? [:]
+        choices.byMetric = (defaults.dictionary(forKey: key) ?? [:]).compactMapValues { $0 as? String }
+            .filter { ["si", "conventional"].contains($0.value) }
         return choices
     }
 

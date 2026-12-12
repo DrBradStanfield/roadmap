@@ -26,22 +26,32 @@ import type * as z from './zod';
  * ending with a full stop: the app's own ranges, then a birth month after this
  * one (US-54 AC5b, `birthInFuture`). A year alone is judged with the stored
  * month, and a month alone with the stored year.
+ *
+ * Its counter word (US-32 AC29), as the record layer counts its own: a value of
+ * the wrong kind (not a number, not one of the two sexes) is `invalid-value`,
+ * anything past the range `out-of-range`. The tool's schema refuses the wrong
+ * kinds first, so over MCP only `out-of-range` arrives here.
  */
 function profileFault(
   file: RoadmapFile,
   request: Partial<Record<(typeof PROFILE_FIELDS)[number], unknown>>,
   now: string,
-): { field: (typeof PROFILE_FIELDS)[number]; message: string } | undefined {
+): { field: (typeof PROFILE_FIELDS)[number]; message: string; reason: 'invalid-value' | 'out-of-range' } | undefined {
   for (const field of PROFILE_FIELDS) {
     if (request[field] === undefined) continue;
     const parsed = healthInputSchema.shape[field].safeParse(request[field], { error: zod3Message });
-    if (!parsed.success) return { field, message: `${oneLine(parsed.error.issues[0]?.message ?? 'out of range')}.` };
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const reason = issue?.code === 'invalid_type' || issue?.code === 'invalid_value' ? 'invalid-value' : 'out-of-range';
+      return { field, message: `${oneLine(issue?.message ?? 'out of range')}.`, reason };
+    }
   }
   if (request.birthYear === undefined && request.birthMonth === undefined) return undefined;
   const year = (request.birthYear ?? file.profile.birthYear) as number | undefined;
   const month = (request.birthMonth ?? file.profile.birthMonth ?? 1) as number;
   if (year === undefined || !birthInFuture(year, month, now)) return undefined;
-  return { field: request.birthMonth === undefined ? 'birthYear' : 'birthMonth', message: BIRTH_IN_FUTURE };
+  // A birth after this month: the range at month grain, as a birth year after this year is.
+  return { field: request.birthMonth === undefined ? 'birthYear' : 'birthMonth', message: BIRTH_IN_FUTURE, reason: 'out-of-range' };
 }
 
 /**
@@ -64,7 +74,8 @@ export function updateProfile(
 ): ToolOutcome {
   const named = PROFILE_FIELDS.filter((field) => request[field] !== undefined);
   if (named.length === 0) {
-    return { status: 'rejected', text: `Name at least one of ${PROFILE_FIELDS.join(', ')}. Nothing was written.` };
+    // US-32 AC29: a call that names nothing to change is counted as a malformed call.
+    return { status: 'rejected', reason: 'malformed', text: `Name at least one of ${PROFILE_FIELDS.join(', ')}. Nothing was written.` };
   }
 
   const stored = file.profile;
@@ -73,14 +84,14 @@ export function updateProfile(
     if (request.expected && field in request.expected && claim !== (stored[field] ?? undefined)) {
       // The refusal must not become a read: an agent that guessed wrong learns
       // nothing about what the record actually holds (design §3).
-      return { status: 'rejected', text: `The record does not hold the ${field} you expected. Read the record, then update. Nothing was written.` };
+      return { status: 'rejected', reason: 'value-changed', text: `The record does not hold the ${field} you expected. Read the record, then update. Nothing was written.` };
     }
   }
 
   // After the expectations: the future-month rule reads stored fields (US-32 AC5/AC22).
   // The agent gets the field key and tail; the iPhone shows `message` as it is (US-54 AC5c).
   const fault = profileFault(file, request, now);
-  if (fault) return { status: 'rejected', text: `${fault.field}: ${fault.message} Nothing was written.`, message: fault.message };
+  if (fault) return { status: 'rejected', reason: fault.reason, text: `${fault.field}: ${fault.message} Nothing was written.`, message: fault.message };
 
   const changed = named.filter((field) => request[field] !== stored[field]);
   if (changed.length === 0) {

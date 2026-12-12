@@ -1,32 +1,8 @@
 import Foundation
 import JavaScriptCore
 
-/// The shared upload's one Save (design PR 15, US-52 AC8c, AC13d, US-14 AC10): health-core
-/// `uploadSave` through the `uploadSaveJson` door writes the values, documents and originals in
-/// one step; the record it answers is written as a document save's is, before the page says saved.
-struct UploadSaveAnswer: Decodable, Sendable {
-    struct Outcome: Decodable, Equatable, Sendable {
-        let values: Int
-        let documents: Int
-        let archived: Int
-        let unstored: Int?
-        /// Reviewed values another writer beat to their slot (US-12 AC6a), a core value or another lab; nil is none.
-        var skippedValues: Int? = nil
-        var skippedLabValues: Int? = nil
-        /// Values the final commit refused, each {label, reason} or {line}, carried to the done view as they came.
-        var refused: [[String: String]]? = nil
-    }
-    let ok: Bool
-    let record: String?
-    /// The erase the cloud record is at after the save; nil on the phone's file.
-    let erase: String?
-    let outcome: Outcome?
-    let message: String?
-    /// The engine's stamp on the answer (`stamped`), set in Swift.
-    var order: Int?
-
-    private enum CodingKeys: String, CodingKey { case ok, record, erase, outcome, message }
-}
+/// The order comes from the engine queue, never from the JSON.
+typealias UploadSaveAnswer = (result: UploadSaveResult, order: Int?)
 
 extension HealthEngine {
     /// Saves an upload in the `saving` phase; nil from an engine without the door. `originals`:
@@ -46,12 +22,10 @@ extension HealthEngine {
                                                          readOriginal: unsafeBitCast(reader, to: AnyObject.self), read: stamped)
         } catch EngineError.refused(let words, _, _) {
             // The envelope's refusal (US-25 AC51), in the Save's words, the answer its {ok: false} text gave before. A failed Save still throws.
-            return UploadSaveAnswer(ok: false, record: nil, erase: nil, outcome: nil, message: words)
+            return (UploadSaveResult(ok: false, record: nil, erase: nil, message: words, outcome: nil), nil)
         }
         guard let (json, order) = stampedAnswer else { return nil }
-        var answer = try JSONDecoder().decode(UploadSaveAnswer.self, from: Data(json.utf8))
-        answer.order = order
-        return answer
+        return (try Self.readUploadSaveJson(json), order)
     }
 
     /// This engine runs the shared upload as the page draws it: its doors answer, its view carries
@@ -66,14 +40,8 @@ extension HealthEngine {
     }
 
     /// The upload's usage counts (health-core uploadUsageCounts): files known, failed, and seconds to the first read.
-    struct UploadUsage: Decodable, Sendable {
-        let known: Int?
-        let failedFinal: Int?
-        let firstReadSeconds: Int?
-    }
-
     func uploadUsage(state: String) throws -> UploadUsage? {
         guard case .answered(let json)? = try UploadDoors.answer({ try doorUploadUsageJson(stateJson: state) }) else { return nil }
-        return try JSONDecoder().decode(UploadUsage.self, from: Data(json.utf8))
+        return try Self.readUploadUsageJson(json)
     }
 }

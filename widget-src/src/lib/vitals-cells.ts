@@ -14,15 +14,12 @@ import { readTypedValue, validateTypedValue } from './blood-test-cell';
  *  no error for (`validateTypedValue`: in range, a whole mmHg, US-02 AC20), the
  *  right way up (US-02 AC8) — the gate that stops a commit from saving a
  *  half-entered, swapped or refused BP pair. */
-function bpPairOf(sys: string, dia: string): { systolic_bp: number; diastolic_bp: number } | null {
+export function bpPairOf(sys: string, dia: string): { systolic_bp: number; diastolic_bp: number } | null {
   const read = (metric: 'systolic_bp' | 'diastolic_bp', text: string) =>
     (validateTypedValue(metric, text, 'si').error ? undefined : readTypedValue(metric, text, 'si'));
   const s = read('systolic_bp', sys), d = read('diastolic_bp', dia);
   return s !== undefined && d !== undefined && !pressureInverted(s, d) ? { systolic_bp: s, diastolic_bp: d } : null;
 }
-
-/** Whether the pair can be saved as it stands (`bpPairOf`). */
-export const bpPairReady = (sys: string, dia: string): boolean => bpPairOf(sys, dia) !== null;
 
 /** What is typed in a vitals cell: a weight, a waist, or one half of a
  *  blood pressure (sys and dia share one cell). */

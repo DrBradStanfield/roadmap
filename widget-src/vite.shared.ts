@@ -12,7 +12,7 @@ function shortHash(): string {
     return 'dev'; // not a git checkout
   }
 }
-export const gitHash = shortHash();
+const gitHash = shortHash();
 /** The release the deploy uploads the source maps under (US-49 AC4). */
 export const release = `health-tool-widget@${gitHash}`;
 

@@ -33,10 +33,7 @@ struct ScreeningSheet: View {
                 }
             }
             .firmTopEdge()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .doneToolbar(dismiss)
             .navigationDestination(item: $route) { route in
                 switch route {
                 case .new: RecordScreeningTestView(store: store, screeningId: screeningId, tests: tests, saved: saved)
@@ -53,11 +50,8 @@ struct ScreeningSheet: View {
                     ForEach(suggestions) { ScreeningPlanLine(suggestion: $0, full: true) }
                 }
             }
-            // The latest test is the record's current test, the one the plan uses (the engine marks it), not the newest
-            // month; with no history, the record's current answers. Past tests are the others, newest first.
-            let history = tests.history(screening)
-            let (latest, past) = tests.latestAndPast(screening)
-            if let current = latest ?? (history.isEmpty ? screening.current : nil) {
+            let (latest, past, others) = screening.sheet(data.screeningHistory?.value?[screening.id])
+            if let current = latest {
                 Section(ScreeningText.latest) {
                     plain(screening.methodField, current.method, shown: screening.methods.count > 1)
                     plain(screening.dateField, current.date)
@@ -94,7 +88,6 @@ struct ScreeningSheet: View {
             }
             // Every other question the engine's form asks, as on main: with no test recorded, the method
             // ("Not yet started" too), its date and result as well; with one, those sit in the latest test.
-            let others = screening.current == nil ? screening.fields : screening.otherFields
             if !others.isEmpty || !screening.notes.isEmpty {
                 Section {
                     ForEach(screening.notes, id: \.self) { note in

@@ -162,7 +162,7 @@ struct WelcomeView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { send(.close) } }
             }
         }
-        .presentationDetents([.medium])
+        .partSheetDetents([.medium])
     }
 
     /// A spinner row and what it waits on.
