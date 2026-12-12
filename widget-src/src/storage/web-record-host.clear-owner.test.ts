@@ -97,7 +97,7 @@ describe('US-11 AC6 — only the tab on the chosen record clears off-file data',
 
     // The reload stamped them, as written before entries carried their erase, with the record's erase (US-11 AC6).
     expect(drafts().map((raw) => JSON.parse(raw!))).toEqual(
-      [GUEST_DRAFT, CLOUD_DRAFT].map((raw) => ({ erase: guest.eraseIdentity, value: JSON.parse(raw) })),
+      [GUEST_DRAFT, CLOUD_DRAFT].map((raw) => ({ erase: guest.eraseIdentity, record: JSON.stringify(['local', localStorage.getItem('health_roadmap_log_off_id')]), value: JSON.parse(raw) })),
     );
   });
 

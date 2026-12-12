@@ -9,7 +9,7 @@
  * be evicted by the browser. The cloud file is the durable store; this is a cache.
  */
 import {
-  DOC_KEY_PREFIX, healthWritesAllowed, newLogOffId, noteLogOffHeard, removeByPrefix, safeGetItem, safeRemoveItem, safeSetItem, stopLocalHealthWrites, storageFull,
+  chosenRecord, DOC_KEY_PREFIX, healthWritesAllowed, newLogOffId, noteLogOffHeard, removeByPrefix, safeGetItem, safeRemoveItem, safeSetItem, stopLocalHealthWrites, storageFull,
 } from '../lib/storage';
 import { ConflictError, ROADMAP_FILE_NAME, StorageError, type ReadResult, type StorageAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { WritesStoppedError } from '../lib/error-diagnostics';
@@ -226,7 +226,7 @@ export class LocalStorageAdapter implements StorageAdapter {
     try {
       // Direct setItem (not safeSetItem) so a quota overflow surfaces instead of
       // silently dropping the document — no silent data loss.
-      localStorage.setItem(DOC_KEY_PREFIX + ref, JSON.stringify({ erase, value: dataUrl }));
+      localStorage.setItem(DOC_KEY_PREFIX + ref, JSON.stringify({ erase, record: chosenRecord(), value: dataUrl }));
     } catch (error) {
       throw new StorageError(
         'Could not store the document in this browser (its storage is likely full). Connect a cloud backend for documents.',

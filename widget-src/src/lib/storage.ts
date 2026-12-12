@@ -122,6 +122,11 @@ function chosenStore(): string {
 export function ownsOffFileData(storeId: string): boolean {
   return healthWritesAllowed() && logOffId() === logOffIdAtLoad && chosenStore() === storeId;
 }
+/** Which record this browser has chosen, as an off-file entry names it: the store and the log-off id of its sign-in
+ *  (US-11 AC6). A switch of store, or a log-off, names another record. */
+export function chosenRecord(): string {
+  return JSON.stringify([chosenStore(), logOffId()]);
+}
 /** The same rule for the record this page is on: the device record for a guest, the cloud it fell back from for a
  *  fallback page, the cloud whose record opened last on a cloud. A page still loading is on no record yet and owns
  *  nothing. useMatrixDraft reads and writes its draft key, and keepLpaAsIs writes its answer, only while it holds. */
@@ -279,22 +284,24 @@ function visitEntries(visit: (key: string, kind: EntryKind) => boolean): boolean
   return clean;
 }
 
-/** At a session's open, each entry written before entries carried their erase takes `erase` (US-11 AC6). */
+/** At a session's open, each entry written before entries carried their erase takes `erase` and the chosen record (US-11 AC6). */
 export function adoptLegacyEntries(erase: string): void {
-  visitEntries((key, kind) => { adoptEntry(key, kind, erase); return true; });
+  const record = chosenRecord();
+  visitEntries((key, kind) => { adoptEntry(key, kind, erase, record); return true; });
 }
 
 /**
  * The on-device health data outside the record: at log-off (no erase) every
- * entry goes and the screen drops its drafts; for an erase, each entry written
- * under an earlier one goes, except the originals `keepOriginals` names, of
- * documents the erase did not remove (US-09 AC20, AC23). A plain entry counts
- * as written under `legacy`. Answers whether what it meant to remove reads
- * back as gone (US-11 AC6).
+ * entry goes and the screen drops its drafts; for an erase, each entry another
+ * record wrote goes, and each this record wrote under an earlier erase, except
+ * the originals `keepOriginals` names, of documents the erase did not remove
+ * (US-09 AC20, AC23). A plain entry counts as this record's, written under
+ * `legacy`. Answers whether what it meant to remove reads back as gone (US-11 AC6).
  */
 export function clearOffFileHealthData(keepOriginals: ReadonlySet<string> = new Set(), erase?: string, legacy: string | null = null): boolean {
   if (erase === undefined) dropDraftsOnScreen();
-  return visitEntries((key, kind) => (kind === 'document' && keepOriginals.has(key.slice(DOC_KEY_PREFIX.length))) || clearEntry(key, kind, erase, legacy));
+  const record = chosenRecord();
+  return visitEntries((key, kind) => (kind === 'document' && keepOriginals.has(key.slice(DOC_KEY_PREFIX.length))) || clearEntry(key, kind, erase, legacy, record));
 }
 
 /** Fired by `dropDraftsOnScreen`: a matrix on screen drops its own copy of

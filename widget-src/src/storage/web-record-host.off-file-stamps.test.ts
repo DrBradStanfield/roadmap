@@ -72,11 +72,13 @@ function legacyData() {
   localStorage.setItem(LPA_CHECK_KEPT_KEY, '["row"]');
   localStorage.setItem(DOC_KEY, URL);
 }
-/** The three kinds as this page writes them, under `erase`. */
-function stampedData(erase: string) {
-  localStorage.setItem(VITALS_DRAFT_KEY, JSON.stringify({ erase, value: { draft: 1 } }));
-  localStorage.setItem(LPA_CHECK_KEPT_KEY, JSON.stringify([{ id: 'row', erase }]));
-  localStorage.setItem(DOC_KEY, JSON.stringify({ erase, value: URL }));
+/** The record this browser has chosen in these tests: the memory cloud, before any log-off. */
+const RECORD = JSON.stringify(['memory', null]);
+/** The three kinds as this page writes them, under `erase`, on `record`. */
+function stampedData(erase: string, record = RECORD) {
+  localStorage.setItem(VITALS_DRAFT_KEY, JSON.stringify({ erase, record, value: { draft: 1 } }));
+  localStorage.setItem(LPA_CHECK_KEPT_KEY, JSON.stringify([{ id: 'row', erase, record }]));
+  localStorage.setItem(DOC_KEY, JSON.stringify({ erase, record, value: URL }));
 }
 const gone = () => [VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY, DOC_KEY].every((key) => localStorage.getItem(key) === null);
 /** Each kind's stored erase. */
@@ -112,7 +114,7 @@ describe('US-11 AC6: legacy entries take the erase older pages kept for this sto
     legacyData();
     await RecordSession.open(webRecordHost(new MemoryAdapter(cloud)));
     expect(stamps()).toEqual([ERASED, ERASED, ERASED]);
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value).toEqual({ draft: 1 });
+    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!)).toEqual({ erase: ERASED, record: RECORD, value: { draft: 1 } });
   });
 
   it('a kept erase for another store counts as none', async () => {
@@ -200,7 +202,7 @@ describe('US-11 AC6: a clear whose read-back fails, on the web', () => {
     const refusing = refuseRemoving(VITALS_DRAFT_KEY);
     expect(() => host.clearOffFileData(new Set(), ERASED, null)).toThrow();
     refusing.mockRestore();
-    localStorage.setItem('health_roadmap_doc_v2:kept.pdf', JSON.stringify({ erase: '[0,null]', value: URL }));
+    localStorage.setItem('health_roadmap_doc_v2:kept.pdf', JSON.stringify({ erase: '[0,null]', record: RECORD, value: URL }));
     expect(() => host.clearOffFileData(new Set(['kept.pdf']), ERASED, null)).not.toThrow();
     expect(gone()).toBe(true);
     expect(localStorage.getItem('health_roadmap_doc_v2:kept.pdf')).not.toBeNull();
@@ -239,7 +241,7 @@ describe('US-11 AC6: a clear whose read-back fails, on the web', () => {
     })), session.shownErase);
     await session.flush();
     const fence = localStorage.getItem(ERASE_FENCE_KEY);
-    stampedData(session.shownErase);
+    stampedData(session.shownErase, JSON.stringify(['local', null]));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     refuseRemoving(VITALS_DRAFT_KEY);
     const result = await session.erase();

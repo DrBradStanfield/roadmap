@@ -80,10 +80,10 @@ Not independent today: R1, R3, R19, R33 (blocked above), R15 (the iPhone half's 
    - Design: docs/drafts/s59a-chat-erase-order-design.md
 4. **R5** Every store write takes its erase as a required argument, then the store mark goes; pins first, then types, then delete the mark (3 PRs). Design: docs/drafts/h18-h24-erase-by-type-design.md. [record save/erase] `roadmap-store.ts`, `record-session.ts`, `standalone/reminders.ts`, upload and list-save hooks, `roadmap-data.ts`, `HealthTool.tsx`, `MatrixSavedCells.tsx`
    - H18 H18b H18c H18d H19 H20 H21 H22 H23 H24 H107 H109
-5. **R4** Each off-file leftover (matrix draft, stored original, Lp(a) answer) carries the erase it was written under; a clear removes only older ones; one report per failed clear. [record erase] `record-session.ts`, `record-session-erase.ts`, `cleared-erase.ts`, `roadmap-data.ts`, `roadmap-store.ts`
+5. **R4** Each off-file leftover (matrix draft, stored original, Lp(a) answer) carries the erase it was written under; a clear removes only older ones; one report per failed clear. [record erase] `record-session.ts`, `record-session-erase.ts`, the per-browser cursor (deleted), `roadmap-data.ts`, `roadmap-store.ts`
    - A23
    - Design: docs/drafts/r4-leftover-stamps-design.md
-   - Status: PR 1 done (US-11 AC12); PR 2, test-only pins of what each clear removes, in review (PR 2182); PRs 3 and 4 wait for R5.
+   - Status: done: PR 1 (US-11 AC12), PR 2 (PR 2182), the readers (PR 2849, AC17), and PRs 3 and 4 as one (PR 2853, AC18).
 6. **R6** Every storage failure carries a typed reason, set where it is raised (definite, may have landed, no answer); nothing reads words. Two halves. [record save/merge] health-core: `write-refusal.ts`, `save-state.ts`, `drive-rest-*.ts`, `sync-manager.ts`, `dropbox.ts`; phone: `ios/engine/cloud-adapters.ts`, `shim.ts`, `EngineNatives.swift`, `OAuthClient.swift`
    - health-core half: S62b S57c H127 M8 (web)
    - phone half: H134 M6 M8 (phone) S57d

@@ -6,7 +6,7 @@ import { cleanup, render } from '@testing-library/react';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { BloodTestTimeline } from '../components/BloodTestTimeline';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
-import { BT_TIMELINE_DRAFT_KEY, DOC_KEY_PREFIX, LPA_CHECK_KEPT_KEY, noteDevicePage } from './storage';
+import { BT_TIMELINE_DRAFT_KEY, chosenRecord, DOC_KEY_PREFIX, LPA_CHECK_KEPT_KEY, noteDevicePage } from './storage';
 
 // This page's record is open, on this device: the drafts it keeps are its own (US-11 AC6).
 noteDevicePage();
@@ -31,7 +31,8 @@ describe('US-11 AC17, AC18: a matrix draft restores in both shapes, and only und
   // No record is open here: the page shows no erase (''), so a draft this page stored carries that.
   it.each([
     ['plain', JSON.stringify(draft), '1.4'],
-    ['stamped under the erase the page shows', JSON.stringify({ erase: '', value: draft }), '1.4'],
+    ['stamped under the erase the page shows, on this record', JSON.stringify({ erase: '', record: chosenRecord(), value: draft }), '1.4'],
+    ['stamped under that erase on another record', JSON.stringify({ erase: '', record: JSON.stringify(['memory', null]), value: draft }), ''],
     ['stamped under another erase', stamped(draft), ''],
   ])('%s', (_, stored, shown) => {
     localStorage.setItem(BT_TIMELINE_DRAFT_KEY, stored);
@@ -64,7 +65,8 @@ describe('US-11 AC17: keeping an Lp(a) answer keeps the stamps already stored', 
     (await import('./storage')).noteDevicePage(); // this page is on the chosen record
     const { keepLpaAsIs } = await import('./lpa-unit');
     keepLpaAsIs('r1');
-    expect(JSON.parse(localStorage.getItem(LPA_CHECK_KEPT_KEY)!)).toEqual([theirs, 'r1']);
+    // This version stamps the new answer with its erase (none shown here) and record (US-11 AC18).
+    expect(JSON.parse(localStorage.getItem(LPA_CHECK_KEPT_KEY)!)).toEqual([theirs, { id: 'r1', erase: '', record: chosenRecord() }]);
   });
 
   it('a draft or an original with more keys beside erase and value still reads', async () => {

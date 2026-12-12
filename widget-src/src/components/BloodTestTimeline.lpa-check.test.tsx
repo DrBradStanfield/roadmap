@@ -19,7 +19,7 @@ import { formatShortDate } from '../lib/constants';
 import { getShownErase } from '../lib/roadmap-data';
 import { slotOf } from '../lib/matrix-save';
 import { press, turnFrom } from '../testing/matrix-gestures';
-import { noteDevicePage } from '../lib/storage';
+import { chosenRecord, noteDevicePage } from '../lib/storage';
 
 // This page's record is open, on this device: the drafts and Lp(a) answers it keeps are its own (US-11 AC6).
 noteDevicePage();
@@ -475,7 +475,7 @@ describe('US-05 AC3 — a double click answers one question', () => {
     fireEvent.click(neither(m), { detail: 1 });
     fireEvent.click(neither(m), { detail: 2 });
     await wait(0);
-    expect(JSON.parse(localStorage.getItem('health_roadmap_lpa_check_kept')!)).toEqual([{ id: 'row0', erase: getShownErase() }]);
+    expect(JSON.parse(localStorage.getItem('health_roadmap_lpa_check_kept')!)).toEqual([{ id: 'row0', erase: getShownErase(), record: chosenRecord() }]);
     expect(m.notices()).toHaveLength(1);
     expect(m.answers()).toEqual([{ answer: 'keep' }]);
   });

@@ -13,7 +13,7 @@ import { DAY_NOT_HAPPENED } from '@roadmap/health-core/lab-series';
 import { isCalendarDay } from '@roadmap/health-core/measurement-history';
 import type { LpaUnit, UnitSystem } from '@roadmap/health-core/units';
 import type { CellUnit } from './blood-test-cell';
-import { DRAFTS_CLEARED_EVENT, ownLogOffHasBegun, pageOnChosenRecord, safeGetItem, safeRemoveItem, safeSetItem } from './storage';
+import { chosenRecord, DRAFTS_CLEARED_EVENT, ownLogOffHasBegun, pageOnChosenRecord, safeGetItem, safeRemoveItem, safeSetItem } from './storage';
 import type { SaveTask } from './matrix-save';
 import { draftShownUnder, laterDraft } from './stamped-storage';
 import { getShownErase } from './roadmap-data';
@@ -67,8 +67,8 @@ const refusalOf = (column: string | null, day: string, typed: unknown, meta: Cel
  *  not shaped like a draft is ignored. */
 function loadDraft<K extends string>(storageKey: string): MatrixDraft<K> | null {
   try {
-    // One written under another erase than the page shows is not this page's (US-11 AC6).
-    const kept = draftShownUnder(safeGetItem(storageKey), getShownErase());
+    // One written on another record, or under another erase than the page shows, is not this page's (US-11 AC6).
+    const kept = draftShownUnder(safeGetItem(storageKey), getShownErase(), chosenRecord());
     if (!isObject(kept)) return null;
     const { draft, backfills, meta } = kept as Partial<MatrixDraft<K>>;
     return {
@@ -157,10 +157,11 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
     // or a page still loading) keeps typed values on screen only and leaves the
     // key alone: it may hold the chosen record's draft (US-11 AC6, AC2c).
     if (ownLogOffHasBegun()) { safeRemoveItem(storageKey); return; }
-    // The draft is stored with the erase this render showed; a draft another
-    // tab stored under a later erase stays that tab's (US-11 AC6).
-    if (!pageOnChosenRecord() || erase !== getShownErase() || laterDraft(safeGetItem(storageKey), erase)) return;
-    if (holdsText(state)) safeSetItem(storageKey, JSON.stringify({ erase, value: state }));
+    // The draft is stored with its record and the erase this render showed; a
+    // draft another tab of this record stored under a later erase stays that tab's (US-11 AC6).
+    const record = chosenRecord();
+    if (!pageOnChosenRecord() || erase !== getShownErase() || laterDraft(safeGetItem(storageKey), erase, record)) return;
+    if (holdsText(state)) safeSetItem(storageKey, JSON.stringify({ erase, record, value: state }));
     else safeRemoveItem(storageKey);
   }, [storageKey, state]);
 

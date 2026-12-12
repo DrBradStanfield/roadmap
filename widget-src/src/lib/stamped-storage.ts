@@ -1,15 +1,16 @@
 /**
  * US-11 AC6, AC17, AC18. The browser's off-file entries (a matrix draft, a
- * stored original, an Lp(a) kept answer) are stored with the erase shown when
- * they were written: a draft or an original as `{ erase, value }`, a kept
- * answer as `{ id, erase }`. A clear for an erase removes only the entries
- * written under an earlier one. Each reader here takes that shape and the
- * plain one written before entries carried their erase.
+ * stored original, an Lp(a) kept answer) are stored with the record and the
+ * erase shown when they were written: a draft or an original as
+ * `{ erase, record, value }`, a kept answer as `{ id, erase, record }`. A clear
+ * for a record's erase removes the entries of any other record and those of
+ * its own written under an earlier erase. Each reader here takes that shape
+ * and the plain one written before entries carried their erase.
  */
 import { eraseLater, readErase } from '@roadmap/health-core/erase-identity';
 
 /** The value of a stamped entry; any other entry as it is. */
-export function entryValue(entry: unknown): unknown {
+function entryValue(entry: unknown): unknown {
   return entry && typeof entry === 'object' && 'erase' in entry && 'value' in entry ? entry.value : entry;
 }
 
@@ -35,17 +36,20 @@ const stamped = (entry: unknown): entry is { erase: unknown } => !!entry && type
 function entryErase(entry: unknown): string | null {
   return stamped(entry) && typeof entry.erase === 'string' && readErase(entry.erase) ? entry.erase : null;
 }
+/** Whether a stamped entry was written on another record than `record`. */
+const foreign = (entry: unknown, record: string) => stamped(entry) && (!('record' in entry) || entry.record !== record);
 
-/** A stored draft written under a later erase than `erase`: another tab's, which this page leaves alone. */
-export function laterDraft(raw: string | null, erase: string): boolean {
-  const written = raw === null ? null : entryErase(parse(raw));
-  return written !== null && eraseLater(written, erase);
+/** A stored draft this record wrote under a later erase than `erase`: another tab's, which this page leaves alone. */
+export function laterDraft(raw: string | null, erase: string, record: string): boolean {
+  const entry = raw === null ? null : parse(raw);
+  const written = entryErase(entry);
+  return written !== null && !foreign(entry, record) && eraseLater(written, erase);
 }
 
-/** A stored draft's value, unless it was written under another erase than the one the page shows. */
-export function draftShownUnder(raw: string | null, shown: string): unknown {
+/** A stored draft's value, unless it was written on another record or under another erase than the page shows. */
+export function draftShownUnder(raw: string | null, shown: string, record: string): unknown {
   const entry = raw === null ? null : parse(raw);
-  return stamped(entry) && entry.erase !== shown ? null : entryValue(entry);
+  return stamped(entry) && (entry.erase !== shown || foreign(entry, record)) ? null : entryValue(entry);
 }
 
 /** The erase the page shows, for the store layer, which cannot import the data layer (web-record-host.ts). */
@@ -69,46 +73,48 @@ export function legacyErase(storeId: string): string | null {
 
 export type EntryKind = 'draft' | 'document' | 'answers';
 
-function answers(raw: string): Array<{ id: string; erase: string | null }> {
+function answers(raw: string): Array<{ entry: unknown; id: string }> {
   const list = parse(raw);
   return (Array.isArray(list) ? list : []).flatMap((entry: unknown) => {
     const id = answerId(entry);
-    return typeof id === 'string' ? [{ id, erase: entryErase(entry) }] : [];
+    return typeof id === 'string' ? [{ entry, id }] : [];
   });
 }
 
-/** Stamp a plain entry with `erase` (US-11 AC6). A write the storage refuses leaves it plain and readable. */
-export function adoptEntry(key: string, kind: EntryKind, erase: string): void {
+/** Stamp a plain entry with `erase` and `record`, the current one (US-11 AC6). A write the storage refuses leaves it plain and readable. */
+export function adoptEntry(key: string, kind: EntryKind, erase: string, record: string): void {
   const raw = localStorage.getItem(key);
   if (raw === null) return;
   if (kind === 'answers') {
     const list = answers(raw);
-    if (list.some((a) => a.erase === null)) localStorage.setItem(key, JSON.stringify(list.map((a) => ({ id: a.id, erase: a.erase ?? erase }))));
+    if (list.some((a) => !stamped(a.entry))) localStorage.setItem(key, JSON.stringify(list.map((a) => (stamped(a.entry) ? a.entry : { id: a.id, erase, record }))));
     return;
   }
   const entry = parse(raw);
   if (stamped(entry)) return;
   const value = kind === 'document' ? raw : entry;
-  if (value !== null) localStorage.setItem(key, JSON.stringify({ erase, value }));
+  if (value !== null) localStorage.setItem(key, JSON.stringify({ erase, record, value }));
 }
 
 /**
- * Remove an entry written under an erase earlier than `erase`; with no erase
- * (log-off) remove it whatever it was written under. A plain entry counts as
- * written under `legacy`, or as the earliest when there is none. Answers
- * whether what it meant to remove reads back as gone.
+ * Remove an entry another record wrote, and one `record` wrote under an erase
+ * earlier than `erase`; with no erase (log-off) remove it whatever it was
+ * written under. A plain entry counts as this record's, written under
+ * `legacy`, or as the earliest when there is none. Answers whether what it
+ * meant to remove reads back as gone.
  */
-export function clearEntry(key: string, kind: EntryKind, erase: string | undefined, legacy: string | null): boolean {
+export function clearEntry(key: string, kind: EntryKind, erase: string | undefined, legacy: string | null, record: string): boolean {
   const raw = localStorage.getItem(key);
   if (raw === null) return true;
-  const earlier = (written: string | null) => erase === undefined || eraseLater(erase, written ?? legacy ?? '');
+  const written = (entry: unknown) => (stamped(entry) ? entryErase(entry) : legacy) ?? '';
+  const goes = (entry: unknown) => erase === undefined || foreign(entry, record) || eraseLater(erase, written(entry));
   let next: string | null = null;
   if (kind === 'answers') {
     const list = answers(raw);
-    const kept = list.filter((a) => !earlier(a.erase));
+    const kept = list.filter((a) => !goes(a.entry));
     if (kept.length > 0 && kept.length === list.length) return true;
-    if (kept.length > 0) next = JSON.stringify(kept.map((a) => ({ id: a.id, erase: a.erase ?? legacy })));
-  } else if (!earlier(entryErase(parse(raw)))) {
+    if (kept.length > 0) next = JSON.stringify(kept.map((a) => (stamped(a.entry) ? a.entry : { id: a.id, erase: legacy, record })));
+  } else if (!goes(parse(raw))) {
     return true;
   }
   if (next === null) localStorage.removeItem(key);

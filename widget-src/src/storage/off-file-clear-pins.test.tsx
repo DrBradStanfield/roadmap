@@ -378,3 +378,78 @@ describe('US-11 AC18, US-09 AC23: a full store meets a stamped write as it met a
     expect(originalKeys()).toEqual([]);
   });
 });
+
+describe('US-11 AC18: an entry another record wrote is not this record\'s', () => {
+  /** What a tab on another record of this browser stored, under a later erase than any here. */
+  const elsewhere = () => {
+    const stamp = { erase: JSON.stringify([9, null]), record: JSON.stringify(['local', null]) };
+    localStorage.setItem(BT_TIMELINE_DRAFT_KEY, JSON.stringify({ ...stamp, value: { draft: { values: { ldl: 'other' } }, backfills: {}, meta: {} } }));
+    localStorage.setItem(LPA_CHECK_KEPT_KEY, JSON.stringify([{ id: 'row-other', ...stamp }]));
+    localStorage.setItem(`${DOC_KEY_PREFIX}other.pdf`, JSON.stringify({ ...stamp, value: 'data:application/pdf;base64,AAAA' }));
+  };
+
+  it('a draft it stored is not shown here and does not stop this record\'s page writing its own', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    elsewhere();
+    expect(tab.restoredDraft()).toBeNull();
+    tab.typeDraft('mine');
+    expect(tab.restoredDraft()).toBe('mine');
+  });
+
+  it('"Delete all my data" made here removes its draft, answer and original, though stamped under a later erase', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    elsewhere();
+    expect((await tab.store.deleteAllData()).success).toBe(true);
+    expect(draftKeys()).toEqual([null, null]);
+    expect(localStorage.getItem(LPA_CHECK_KEPT_KEY)).toBeNull();
+    expect(originalKeys()).toEqual([]);
+  });
+
+  it('this record\'s next clear, at a re-read, removes them too', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    elsewhere();
+    later();
+    await tab.store.refreshFromRemote();
+    expect(draftKeys()).toEqual([null, null]);
+    expect(localStorage.getItem(LPA_CHECK_KEPT_KEY)).toBeNull();
+    expect(originalKeys()).toEqual([]);
+  });
+});
+
+describe('US-11 AC6, US-05 AC3: an Lp(a) answer kept on the page only', () => {
+  /** The browser refuses to store the answers while `refuse` runs. */
+  const refusingAnswers = (refuse: () => void) => {
+    const write = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === LPA_CHECK_KEPT_KEY) throw new DOMException('full', 'QuotaExceededError');
+      write.call(this, key, value);
+    });
+    try { refuse(); } finally { full.mockRestore(); }
+  };
+  const storedIds = () => (JSON.parse(localStorage.getItem(LPA_CHECK_KEPT_KEY) ?? '[]') as Array<{ id: string }>).map((a) => a.id);
+
+  it('is written with the next answer once, and not again after it', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    refusingAnswers(() => tab.keepLpa('row-a'));
+    tab.keepLpa('row-b');
+    tab.keepLpa('row-c');
+    expect(storedIds()).toEqual(['row-a', 'row-b', 'row-c']);
+  });
+
+  it('kept before an erase this page takes in, it is never written after it', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    refusingAnswers(() => tab.keepLpa('row-before'));
+    await eraseElsewhere(cloud);
+    later();
+    expect(await tab.store.refreshFromRemote()).toBe(true);
+    tab.store.showErase(tab.store.eraseIdentity); // the page shows the erase
+    tab.keepLpa('row-after');
+    expect(storedIds()).toEqual(['row-after']);
+    expect(tab.lpaAsks(['row-before'])).toEqual(['row-before']);
+  });
+});

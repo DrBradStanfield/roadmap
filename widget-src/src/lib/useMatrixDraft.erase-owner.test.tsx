@@ -92,7 +92,8 @@ describe('US-11 AC6 — matrix drafts belong to the record this browser has chos
     // Another tab signs in to the erased cloud, types its own draft, saves and hides.
     localStorage.setItem(BACKEND_KEY, 'memory');
     const signedIn = await (await otherTab()).openCloud(cloud);
-    const theirs = JSON.stringify({ erase: signedIn.eraseIdentity, value: JSON.parse(THEIRS) }); // as that tab's matrix stores it
+    const record = JSON.stringify(['memory', localStorage.getItem('health_roadmap_log_off_id')]); // the record that tab is on
+    const theirs = JSON.stringify({ erase: signedIn.eraseIdentity, record, value: JSON.parse(THEIRS) }); // as that tab's matrix stores it
     localStorage.setItem(VITALS_DRAFT_KEY, theirs);
     add(signedIn, 'new');
     signedIn.flushSync();

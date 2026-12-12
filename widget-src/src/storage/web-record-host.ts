@@ -115,14 +115,20 @@ function sameSignInAndProvider(store: StorageAdapter, openedUnder: LogOffId): bo
  *  else a cloud with localStorage as its mirror. Every global is read at each
  *  call, never captured, so tests' fake timers and clocks apply. */
 export function webRecordHost(store: StorageAdapter): RecordHost {
+  // The latest erase the screen was told to drop its drafts for: once per erase, since a value page open then
+  // goes back one history entry for each drop (useValuePage).
+  let droppedFor = '';
   const base = {
     store,
-    // A later erase than the page shows drops what its screen holds, in every tab; a page still loading shows none,
-    // so what it holds was typed after. Only the owner clears what is stored: each entry written under an earlier
-    // erase. Another tab's own erase is refused first (US-11 AC6).
-    // An owner's clear that does not read back throws; the next re-read or load clears again.
+    // A later erase than the page shows drops what its screen holds, once, in every tab; a page still loading shows
+    // none, so what it holds was typed after. Only the owner clears what is stored: every other record's entries, and
+    // this record's written under an earlier erase. Another tab's own erase is refused first (US-11 AC6).
+    // An owner's clear that does not read back throws; the next save, re-read or load clears again.
     clearOffFileData: (keepOriginals: ReadonlySet<string>, erase: string, shown: string | null) => {
-      if (shown !== null && eraseLater(erase, shown)) dropDraftsOnScreen();
+      if (shown !== null && eraseLater(erase, shown) && eraseLater(erase, droppedFor)) {
+        droppedFor = erase;
+        dropDraftsOnScreen();
+      }
       if (ownsOffFileData(store.id) && !clearOffFileHealthData(keepOriginals, erase, legacyErase(store.id))) throw new Error('Off-file data still stored');
     },
     // Entries from before they carried their erase take the one this browser kept for this store, or the record's.
