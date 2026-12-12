@@ -388,7 +388,7 @@ describe('US-34 AC7: a unit system another device chose shows here at once', () 
     await addMeasurement('weight', 70, '2026-09-01', getShownErase());
     await flushRoadmapStore();
     const view = await open();
-    const weightRow = () => q(view, '.bt-vitals-card [data-metric="weight"]')?.textContent ?? '';
+    const weightRow = () => { showTables(view.container); return q(view, '.bt-vitals-card [data-metric="weight"]')?.textContent ?? ''; }; // saved days drawn once shown (US-62 AC57)
     await waitFor(() => expect(weightRow()).toContain(formatDisplayValue('weight', 70, 'si')));
     await anotherWriter(() => saveChangedMeasurements({ unitSystem: 'conventional' }, { unitSystem: 'si' }, getShownErase()));
     await waitFor(() => expect(weightRow()).toContain(formatDisplayValue('weight', 70, 'conventional')), { timeout: 3000 });
@@ -400,7 +400,7 @@ describe('US-04 AC1, US-34 AC7: a unit switch from another device never changes 
   // focus, and applies once it is left. A matrix draft cell carries the unit
   // it was typed in, so it keeps its quantity, shown in the new unit, with no
   // hold. PR 1135's reviewers found both scenarios below.
-  const weightRow = (view: RenderResult) => q(view, '.bt-vitals-card [data-metric="weight"]')?.textContent ?? '';
+  const weightRow = (view: RenderResult) => { showTables(view.container); return q(view, '.bt-vitals-card [data-metric="weight"]')?.textContent ?? ''; }; // saved days drawn once shown (US-62 AC57)
   const lb180 = () => toCanonicalValue('weight', 180, 'conventional');
   /** Scenario A: a first-time weight typed in lb; the phone switches the record to SI mid-number. */
   async function weightTypedAcrossASwitch(): Promise<RenderResult> {
@@ -820,7 +820,7 @@ describe('US-04 AC1, US-34 AC7: a unit switch from another device never changes 
       expect(await pillSays(view)).toBe(US);
       return view;
     }
-    const weightRow = (view: RenderResult) => q(view, '.bt-vitals-card [data-metric="weight"]')?.textContent ?? '';
+    const weightRow = (view: RenderResult) => { showTables(view.container); return q(view, '.bt-vitals-card [data-metric="weight"]')?.textContent ?? ''; }; // saved days drawn once shown (US-62 AC57)
 
     it('US-34 AC4, AC7a (H2): another writer adds a weight inside the switch\'s 500 ms: US units stay and save, and the weight shows, counted once', async () => {
       const view = await switchedToUs();
@@ -996,6 +996,7 @@ describe('US-34 AC4a: the page\'s own save re-reads the values, and a held chang
       expect((await activeWeights()).length).toBe(1);
     }, true],
     ['a correction from the saved-value editor (handleCorrectValue)', async (view) => {
+      showTables(view.container); // the saved days are drawn once the table shows (US-62 AC57)
       const cells = ldlRow(view).querySelectorAll('.bt-cell-clickable');
       fireEvent.click(cells[cells.length - 1]);
       const editor = ldlRow(view).querySelector('.bt-cell-correcting input') as HTMLInputElement;

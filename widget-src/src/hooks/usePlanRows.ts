@@ -34,6 +34,8 @@ export function usePlanRows({ inputs, results, unitSystem, metricUnitOverrides, 
   // The day and source of the plan's eGFR, for its row (the plan's own pick, withLabEgfr).
   const egfrFromLab = !!(results?.eGFRFromLab || results?.limits?.labEgfr);
   const egfrDay = egfrFromLab ? planInputs.labEgfrDate : results?.eGFR !== undefined ? planInputs.creatinineDay ?? localDay(new Date()) : undefined;
-  const egfrCurrent = egfrDay ? { day: egfrDay, source: egfrFromLab ? 'lab' as const : 'calculated' as const } : null;
+  // One object while the day and source hold, so the rows memoised on it stay put (US-62 AC57).
+  const egfrSource = egfrFromLab ? 'lab' as const : 'calculated' as const;
+  const egfrCurrent = useMemo(() => (egfrDay ? { day: egfrDay, source: egfrSource } : null), [egfrDay, egfrSource]);
   return { sex, tiles, series, egfrCurrent };
 }

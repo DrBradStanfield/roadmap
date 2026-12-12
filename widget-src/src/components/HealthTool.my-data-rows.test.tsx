@@ -397,11 +397,17 @@ describe('US-62 AC11: All results as a table', () => {
       Object.defineProperty(el, 'clientWidth', { configurable: true, get: () => clientWidth });
       Object.defineProperty(el, 'scrollLeft', { configurable: true, get: () => left,
         set: (v: number) => { left = Math.min(Math.max(v, 0), scrollWidth - clientWidth); } });
-      el.querySelectorAll<HTMLElement>('.bt-header-row .bt-cell-value').forEach(cell =>
-        Object.defineProperty(cell, 'offsetWidth', { configurable: true, get: () => 91 }));
       scrollers.set(sel.startsWith('.bt-vitals') ? 'vitals' : 'blood', el);
     }
-    fireEvent.click(view.getByRole('button', { name: 'All results as a table' }));
+    // A header cell's width, on the cells the table draws as it first shows (US-62 AC57).
+    const offsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true,
+      get(this: HTMLElement) { return this.matches('.bt-header-row .bt-cell-value') ? 91 : offsetWidth.get!.call(this); } });
+    try {
+      fireEvent.click(view.getByRole('button', { name: 'All results as a table' }));
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', offsetWidth);
+    }
     return { vitals: scrollers.get('vitals')!.scrollLeft, blood: scrollers.get('blood')?.scrollLeft };
   }
 
