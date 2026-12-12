@@ -277,6 +277,80 @@
       "stillSaves": false
     },
     {
+      "name": "top \"01\" over 80: one slot left, 010 to 019 are not above it",
+      "text": "01",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "top \"012\" over 80: the box is full",
+      "text": "012",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "top \"001\" over 80: the box is full",
+      "text": "001",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "top \"025\" over 80: the box is full",
+      "text": "025",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": 80,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "bottom \"015\" under 200: the box is full, 15 is out of range",
+      "text": "015",
+      "range": {
+        "min": 40,
+        "max": 150
+      },
+      "other": 200,
+      "top": false,
+      "stillSaves": false
+    },
+    {
+      "name": "top \"01\", the bottom empty: 010 to 019 are below 60",
+      "text": "01",
+      "range": {
+        "min": 60,
+        "max": 250
+      },
+      "other": null,
+      "top": true,
+      "stillSaves": false
+    },
+    {
+      "name": "no range: top \"01\" over 8: 010 to 019 are above it",
+      "text": "01",
+      "range": null,
+      "other": 8,
+      "top": true,
+      "stillSaves": true
+    },
+    {
       "name": "top Arabic-Indic \"1\" over 80",
       "text": "\u0661",
       "range": {
