@@ -5,6 +5,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { webkit, devices } from 'playwright';
 import { probeDateCellRing, probeFocusRing, probeLabFocusRing } from './webkit-focus-probes.mjs';
+import { probeChatAndTabs, probeFirstVisit, probeGridLanding, probeMyHealthTargets, syntheticVisitRoute } from './webkit-phone-probes.mjs';
 export { assertFocusRing, collectFocus, probeDateCellRing, probeFocusRing, probeLabFocusRing } from './webkit-focus-probes.mjs';
 
 export function assertMatrixLayout(data) {
@@ -331,13 +332,7 @@ async function inspect(browser, deviceName, viewport) {
     serviceWorkers: 'block',
   });
   try {
-    // No submissions, telemetry, or third-party tracking from a synthetic visit.
-    await ctx.route('**/*', route => {
-      const request = route.request();
-      const url = new URL(request.url());
-      const tracking = /sentry|clarity|google-analytics|googletagmanager|facebook|hotjar|klaviyo/.test(url.hostname);
-      return tracking || !['GET', 'HEAD'].includes(request.method()) ? route.abort() : route.continue();
-    });
+    await ctx.route('**/*', syntheticVisitRoute);
     const page = await ctx.newPage();
     const sleep = (ms) => page.waitForTimeout(ms);
     await page.addInitScript(() => {
@@ -379,6 +374,7 @@ async function inspect(browser, deviceName, viewport) {
       const phone = await page.evaluate(collectPhoneLayout);
       assertPhoneLayout(phone);
       console.log(`${deviceName}: My health verified`, JSON.stringify(phone));
+      await probeMyHealthTargets(page, deviceName); // ADVISORY (design review 2026-12-13)
     } else {
       // The theme's scripts have run (goto waits only for the DOM), as for a person who scrolls.
       const loaded = await page.waitForLoadState('load', { timeout: 15000 }).then(() => true, () => false);
@@ -423,6 +419,7 @@ async function inspect(browser, deviceName, viewport) {
     console.log(`${deviceName ?? 'desktop'}: matrix verified`, JSON.stringify(data));
     // TODO(H110): advisory; make it enforcing after one green production deploy.
     await probeDateCellRing(matrix, deviceName ?? `desktop ${viewport.width}`);
+    if (deviceName) await probeGridLanding(page, deviceName); // ADVISORY (design review 2026-12-13)
     await page.screenshot({ path: `/tmp/webkit-${deviceName ?? `desktop-${viewport.width}`}.png` });
     if (deviceName) {
       const bar = page.locator('.hr-tabbar');
@@ -435,6 +432,7 @@ async function inspect(browser, deviceName, viewport) {
         barTopOnChat: document.querySelector('.hr-tabbar').getBoundingClientRect().top,
         chatViewportWidth: window.innerWidth,
       })));
+      await probeChatAndTabs(page, deviceName); // ADVISORY (design review 2026-12-13)
       await bar.getByRole('tab', { name: 'Account' }).tap();
       tabBar.shownAfterAccountTap = await bar.evaluate(shownPanels);
       Object.assign(tabBar, await page.evaluate(() => {
@@ -463,6 +461,7 @@ if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   const browser = await webkit.launch();
   try {
     await inspect(browser, 'iPhone 13');
+    await probeFirstVisit(browser, process.env.WEBKIT_VERIFY_URL || 'https://drstanfield.com/pages/roadmap', 'iPhone 13 first visit');
     await inspect(browser, 'iPhone SE');
     await inspect(browser, null, { width: 1440, height: 900 });
     await inspect(browser, null, { width: 1200, height: 900 });

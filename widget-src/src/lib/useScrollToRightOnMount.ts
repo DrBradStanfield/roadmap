@@ -5,8 +5,10 @@ import { useEffect, useRef } from 'react';
  * once. Subsequent dep changes don't re-yank the scroll so the user isn't
  * pulled away from their current view when new data arrives.
  *
- * Used by the BloodTestTimeline matrix and StartingInfoVitals card to
- * default the view to the newest column (draft / right edge).
+ * Defaults a grid that mounts visible to its newest column (draft / right
+ * edge). The vitals and blood grids (StartingInfoVitals, BloodTestTimeline)
+ * mount inside My health's hidden table, so this leaves them alone; the
+ * table's landing places them when it shows.
  */
 export function useScrollToRightOnMount<T extends HTMLElement>(deps: unknown[]) {
   const ref = useRef<T | null>(null);
@@ -22,8 +24,11 @@ export function useScrollToRightOnMount<T extends HTMLElement>(deps: unknown[]) 
     // Idempotent: each tick bails once `didRef` is set and only ever pins to
     // the right edge, so the user is never yanked away after they scroll.
     const timers: number[] = [];
+    // A scroller mounted hidden (My health's table before it shows) is left to whoever shows it
+    // (useValuePage lands it on a whole column): a later tick would pin it back to the right edge.
     const apply = () => {
       if (didRef.current) return;
+      if (!el.getClientRects().length) { didRef.current = true; return; }
       const max = el.scrollWidth - el.clientWidth;
       if (max <= 0) return;
       el.scrollLeft = max;

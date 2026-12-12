@@ -1,0 +1,25 @@
+/* The store themes' global rules kept off the tool's own elements. They only show live, on the
+   storefront, so each rule names the theme rule it answers (read in WebKit, 2026-12-13). */
+
+/* "Your plan is ready." (US-62 AC31) is an h3 the page focuses by script. microvitamin.com's
+   `h1, h2, h3 { font-family: var(--font-heading-family); letter-spacing: … }` and
+   `:focus-visible { box-shadow: var(--focused-base-box-shadow) }` drew it in the theme's heading
+   font inside a white focus box; drstanfield.com's `h3` gave it its own font. */
+.health-tool .mh-ready-title {
+  font-family: var(--font-family-base);
+  letter-spacing: normal;
+  line-height: 1.3;
+}
+.health-tool .mh-ready-title:focus,
+.health-tool .mh-ready-title:focus-visible {
+  outline: none;
+  box-shadow: none;
+  background: none;
+  border: 0;
+}
+
+/* The reminder email box: the theme's placeholder is its full text colour. */
+.health-tool .email-capture-row input[type="email"]::placeholder {
+  color: var(--color-text-secondary);
+  opacity: 1;
+}

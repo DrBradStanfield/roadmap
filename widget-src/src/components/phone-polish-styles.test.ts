@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+/**
+ * US-62 AC58 (design review 2026-12-13): phone styles jsdom cannot compute, resolved from styles.css
+ * (testing/css-cascade.ts) on synthetic elements, with the store themes' rules loaded AFTER ours, the worst
+ * case, so each check holds wherever a theme's sheet lands. The theme rules are the two stores' own, read live
+ * in WebKit (values made concrete); the picture itself is checked by tools/webkit-phone-probes.mjs after a deploy.
+ */
+import { resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { cascaded, compare, nest, parseRules, specificity, withImports } from '../testing/css-cascade';
+
+const PHONE = 390;
+afterEach(() => { document.body.replaceChildren(); });
+
+const THEME = `
+  h1, h2, h3, h4, h5, .h0, .h1, .h2, .h3, .h4, .h5 { font-family: Montserrat, sans-serif; letter-spacing: 0.6px; }
+  :focus { outline: 2px solid currentcolor; outline-offset: 2px; }
+  :focus-visible { outline: 2px solid currentcolor; box-shadow: 0 0 0 3px #fff, 0 0 5px 4px rgba(18, 18, 18, .3); }
+  input, textarea, select { font-size: inherit; line-height: inherit; font-family: inherit; }
+  textarea, input:not([type="checkbox"], [type="radio"]) { background-color: #fff; border-color: #000; }
+`;
+const SOURCE = withImports(resolve(__dirname, '../styles.css')); // fields.css inlined, as the build does
+const RULES = parseRules(SOURCE + THEME);
+const at = (el: Element, property: string, states: string[] = []) =>
+  cascaded(el, property, { width: PHONE, states: [[el, states]] }, RULES);
+/** Every declaration block whose selector list names `selector`. */
+const blocks = (selector: RegExp) => [...SOURCE.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, sel]) => selector.test(sel)).map(([, , body]) => body);
+
+describe('US-62 AC58: the theme\'s rules stay off the tool, and small controls are 44px targets', () => {
+  it('"Your plan is ready." keeps the tool\'s font and draws no focus box when the page focuses it', () => {
+    const title = nest('health-tool', 'h3|mh-ready-title');
+    expect(at(title, 'font-family')).toBe('var(--font-family-base)');
+    expect(at(title, 'letter-spacing')).toBe('normal');
+    for (const states of [[':focus'], [':focus', ':focus-visible']]) {
+      expect(at(title, 'box-shadow', states)).toBe('none');
+      expect(at(title, 'outline', states)).toBe('none');
+      expect(at(title, 'border', states)).toBe('0');
+      expect(at(title, 'background', states)).toBe('none');
+    }
+  });
+
+  it('a tab draws no ring on a tap, and a keyboard\'s ring in the text green inside its own rounded edge (kept where :focus-visible is unknown)', () => {
+    const tab = nest('health-tool', 'hr-tabbar', 'button|hr-tab');
+    expect(at(tab, 'outline', [':focus'])).toBe('none');
+    expect(at(tab, 'box-shadow', [':focus'])).toBe('none');
+    expect(at(tab, 'outline', [':focus', ':focus-visible'])).toBe('2px solid var(--color-brand-text)');
+    expect(at(tab, 'outline-offset', [':focus', ':focus-visible'])).toBe('-4px');
+    // A browser without :focus-visible drops the rule that names it, and the plain :focus ring stays.
+    expect(blocks(/:not\(:focus-visible\)/).join('')).not.toMatch(/box-shadow|outline-offset/);
+    expect(blocks(/\.hr-tab:focus\s*$/).join('')).toMatch(/outline: 2px solid var\(--color-brand-text\);\s*outline-offset: -4px/);
+    expect(at(tab, 'border-radius')).toBe('10px');
+  });
+
+  it('the supplement dose and unit: 16px text, 44px tall, the tool\'s own border, not the theme\'s', () => {
+    const row = nest('health-tool', 'supplement-row');
+    const dose = row.appendChild(Object.assign(document.createElement('input'), { className: 'supplement-dose' }));
+    const unit = row.appendChild(Object.assign(document.createElement('select'), { className: 'supplement-unit' }));
+    for (const el of [dose, unit]) {
+      expect(at(el, 'font-size')).toBe('var(--control-font-size)');
+      expect(at(el, 'min-height')).toBe('44px');
+      expect(at(el, 'border')).toBe('var(--control-border)');
+    }
+    expect(SOURCE).toMatch(/--control-font-size:\s*16px/);
+    // The theme sets only the border's colour, which the helper does not set against our shorthand: ours outranks it.
+    for (const ours of ['.health-tool .supplement-dose', '.health-tool .supplement-unit']) {
+      expect(compare(specificity(ours), specificity('input:not([type="checkbox"], [type="radio"])'))).toBeGreaterThan(0);
+    }
+    expect(at(unit, 'width')).toBe('96px'); // "capsules" at 16px beside the chevron
+  });
+
+  it('Account\'s storage button keeps 10px above and below its words', () => {
+    const btn = nest('health-tool', 'mh-account', 'mh-settings', 'hr-sync', 'button|hr-sync-btn hr-sync-btn-full');
+    expect(at(btn, 'padding-top')).toBe('10px');
+    expect(at(btn, 'padding-bottom')).toBe('10px');
+  });
+
+  it('the reminder email\'s placeholder is the tool\'s secondary text colour', () => {
+    const placeholder = blocks(/\.email-capture-row input\[type="email"\]::placeholder/).join('');
+    expect(placeholder).toMatch(/color:\s*var\(--color-text-secondary\)/);
+    expect(placeholder).toMatch(/opacity:\s*1/);
+  });
+
+  it('the unit pills and the small links take a press 44px tall and at least 44px wide, centred, on a phone', () => {
+    const areas = [
+      ...blocks(/\.unit-toggle-pill::after/),
+      ...blocks(/\.evidence-toggle::after/),
+    ];
+    expect(areas).toHaveLength(2);
+    for (const body of areas) {
+      expect(body).toMatch(/position:\s*absolute/);
+      expect(body).toMatch(/top:\s*calc\(50% - 22px\)/);
+      expect(body).toMatch(/bottom:\s*calc\(50% - 22px\)/);
+      expect(body).toMatch(/left:\s*min\(-?\d+px, calc\(50% - 22px\)\)/);
+      expect(body).toMatch(/right:\s*min\(-?\d+px, calc\(50% - 22px\)\)/);
+    }
+    // The four links share the area rule, and each is its positioned parent.
+    for (const link of ['.evidence-toggle', '.hr-storage-link', '.source-code-link', '.privacy-notice-link a']) {
+      expect(SOURCE).toContain(`.health-tool ${link}::after`);
+      const el = link === '.privacy-notice-link a' ? nest('health-tool', 'privacy-notice-link', 'a|') : nest('health-tool', `span|${link.slice(1)}`);
+      expect(at(el, 'position')).toBe('relative');
+    }
+  });
+
+  it('"View source code" reaches 10px up, short of Send and Cancel 12px above it, and 44px down', () => {
+    const own = blocks(/\.health-tool \.source-code-link::after\s*$/).join('');
+    expect(own).toMatch(/top:\s*-10px/);
+    expect(own).toMatch(/bottom:\s*min\(0px, calc\(100% - 34px\)\)/); // 10px + its height + (34px - its height) = 44px
+    expect(blocks(/\.feedback-actions\s*$/).join('')).toMatch(/margin-bottom:\s*12px/);
+  });
+});

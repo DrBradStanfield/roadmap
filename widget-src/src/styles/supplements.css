@@ -18,20 +18,28 @@
   white-space: nowrap;
 }
 
-.supplement-dose {
-  width: 70px;
-  padding: 4px 6px;
-  border: 1px solid var(--color-border, #d1d9e6);
-  border-radius: 4px;
-  font-size: 13px;
+/* The tool's own control box (fields.css), scoped so the theme's input border loses; 16px text,
+   so iOS Safari does not zoom the page on focus, and a 44px target. */
+.health-tool .supplement-dose,
+.health-tool .supplement-unit {
+  box-sizing: border-box;
+  min-height: 44px;
+  border: var(--control-border);
+  border-radius: var(--control-radius);
+  background-color: #fff;
+  font-size: var(--control-font-size);
+  line-height: normal;
 }
 
-.supplement-unit {
-  width: 80px;
-  padding: 4px 2px;
-  border: 1px solid var(--color-border, #d1d9e6);
-  border-radius: 4px;
-  font-size: 13px;
+.health-tool .supplement-dose {
+  width: 70px;
+  padding: 4px 8px;
+}
+
+/* 96px holds "capsules" at 16px beside the chevron's 20px inset (base.css). */
+.health-tool .supplement-unit {
+  width: 96px;
+  padding: 4px 8px;
 }
 
 .supplement-remove {

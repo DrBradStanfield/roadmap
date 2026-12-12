@@ -175,14 +175,68 @@ describe('US-20 AC6: the bottom tab bar', () => {
     const view = await renderPhone();
     const [, chat] = within(view.getByRole('tablist')).getAllByRole('tab');
     const panel = panelOf(view, chat);
-    vi.spyOn(panel, 'getBoundingClientRect').mockImplementation(() => ({ top: 250 } as DOMRect));
-    vi.spyOn(panel.querySelector('.chat-embed')!, 'getBoundingClientRect').mockImplementation(() => ({ top: 267 } as DOMRect));
+    // Tops move with the page's scroll, as on screen: the switch scrolls the panel to the top.
+    vi.spyOn(panel, 'getBoundingClientRect').mockImplementation(() => ({ top: 250 - scrollY } as DOMRect));
+    vi.spyOn(panel.querySelector('.chat-embed')!, 'getBoundingClientRect').mockImplementation(() => ({ top: 267 - scrollY } as DOMRect));
     vi.spyOn(view.container.querySelector('.hr-tabbar')!, 'getBoundingClientRect').mockImplementation(() => ({ height: 60 } as DOMRect)); // not the 51px fallback: the bar itself is measured
     fireEvent.click(chat);
     const root = view.container.querySelector<HTMLElement>('.health-tool')!;
     expect(root.style.getPropertyValue('--hr-chat-top')).toBe('17px'); // no theme header here: the card's own inset
     expect(root.style.getPropertyValue('--hr-tabbar-h')).toBe('60px');
     expect(cascaded(panel.querySelector('.chat-embed')!, 'height', 390)).toBe('calc(100svh - var(--hr-chat-top, 0px) - var(--hr-tabbar-h, 51px) - 12px)');
+  });
+
+  // US-20 AC6 (design review 2026-12-13, live in WebKit): with the page scrolled up to the theme's
+  // 80px promo row above the widget, the card's foot and its message box sat under the tab bar.
+  it('the chat card is sized again from its top as the page moves or the rows above it change, never taller than at the switch', async () => {
+    const view = await renderPhone();
+    const [health, chat] = within(view.getByRole('tablist')).getAllByRole('tab');
+    const panel = panelOf(view, chat);
+    let above = 250; // the page above the chat's panel: the plan's title block and the theme's rows
+    vi.spyOn(panel, 'getBoundingClientRect').mockImplementation(() => ({ top: above - scrollY } as DOMRect));
+    vi.spyOn(panel.querySelector('.chat-embed')!, 'getBoundingClientRect').mockImplementation(() => ({ top: above + 17 - scrollY } as DOMRect));
+    fireEvent.click(chat);
+    const root = view.container.querySelector<HTMLElement>('.health-tool')!;
+    const chatTop = () => root.style.getPropertyValue('--hr-chat-top');
+    expect(chatTop()).toBe('17px');
+
+    scrollY = 170; fireEvent.scroll(window); // scrolled up 80px: the card starts 80px lower, so it is 80px shorter
+    expect(chatTop()).toBe('97px');
+    scrollY = 600; fireEvent.scroll(window); // down past the panel's top: never taller than at the switch
+    expect(chatTop()).toBe('17px');
+    scrollY = 250; above = 330; fireEvent(window, new Event('resize')); // a row above grew by 80px after the switch
+    expect(chatTop()).toBe('97px');
+
+    fireEvent.click(health); // only while the chat shows: My health's switch sets its own, and a scroll leaves it
+    const onHealth = chatTop();
+    scrollY = 0; fireEvent.scroll(window);
+    expect(chatTop()).toBe(onHealth);
+  });
+
+  // US-20 AC9 (review of PR 2812): WebKit's bounce past the page's top reads as the top, and a desktop width
+  // (no rule reads --hr-chat-top there) does no sizing work until the page is a phone again.
+  it('the chat card holds still on a bounce past the top, and is sized only at a phone width', async () => {
+    const view = await renderPhone();
+    const [, chat] = within(view.getByRole('tablist')).getAllByRole('tab');
+    // Every chat card the layout draws (a width change remounts it) sits 80px below its panel.
+    const rect = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.classList.contains('hr-tabpanel')) return { top: 250 - scrollY } as DOMRect;
+      return this.classList.contains('chat-embed') ? { top: 330 - scrollY } as DOMRect : rect.call(this);
+    });
+    fireEvent.click(chat);
+    const root = view.container.querySelector<HTMLElement>('.health-tool')!;
+    const chatTop = () => root.style.getPropertyValue('--hr-chat-top');
+    expect(chatTop()).toBe('80px'); // the switch scrolled the panel to the top
+
+    turn(false);
+    scrollY = 0; fireEvent.scroll(window); fireEvent(window, new Event('resize')); // on a phone: 330px
+    expect(chatTop()).toBe('80px');
+    turn(true); // a phone again: the card is sized at once
+    expect(chatTop()).toBe('330px');
+
+    scrollY = -60; fireEvent.scroll(window); // the rubber band: the page drawn 60px lower, scrollY -60
+    expect(chatTop()).toBe('330px');
   });
 
   it('the bar lives inside the widget, sticky, opaque, never fixed', async () => {
