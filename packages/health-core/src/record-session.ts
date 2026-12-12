@@ -10,11 +10,10 @@
 import { ROADMAP_FILE_NAME, StorageError } from './adapter';
 import { clearOwed, eraseIdentityOf } from './erase-identity';
 import { mergeFiles } from './merge';
-import { mergeOptIn } from './reminder-rows';
 import { SchemaTooNewError } from './migrate';
 import { announce, clearedAtOpen, clearOffFile, keepCleared, laterChange, liftMissed, reportSaveFailure, tellSaveStatus, type DeviceMirror, type SaveReportKey, type RecordHost, type RemoteChange, type SaveTold, type SyncStorage } from './record-host';
 import { contentOf, visibleContentOf } from './record-session-content';
-import { deleteAllDataSession, eraseSession, replaceUnreadableSession, type EraseResult, type EraseSteps } from './record-session-erase';
+import { deleteAllDataSession, eraseSession, observeEraseRead, replaceUnreadableSession, type EraseResult, type EraseSteps } from './record-session-erase';
 import { coveredCopySession, deviceCopyHoldsErase, deviceCopyRevision, landedOf, mirrorNowSession, saveRecordInto, releaseErasedCopySession, releaseMarkerSession } from './record-session-mirror';
 import { refreshDue, type RefreshReason } from './refresh-pause';
 import { recordSync, ROADMAP_DOC } from './roadmap-doc';
@@ -58,8 +57,8 @@ export class RecordSession {
    *  (the cloud's check, or the device copy's merge). An erase's teardown and the opt-in writer read it (US-11 AC15). */
   landedOptIn: ReturnType<typeof landedOf> | undefined;
   /** @internal An erase's observed opt-in rows, from its start through its final save (I1, record-session-erase.ts); else null. */ eraseSeen: { optIn: RoadmapFile['reminderOptIn'] } | null = null;
-  /** A read joins the erase's observed set; once swapped in, only a copy at an earlier epoch (US-11 AC15). */ private observeEraseRead = (file: RoadmapFile): void => {
-    if (this.eraseSeen && this.mode.mode === 'erasing' && (this.mode.phase === 'reading' || (file.meta.eraseEpoch ?? 0) < (this.current.meta.eraseEpoch ?? 0))) this.eraseSeen.optIn = mergeOptIn(this.eraseSeen.optIn, file.reminderOptIn);
+  /** Each read while erasing goes to `observeEraseRead` (record-session-erase.ts, US-11 AC15). */ private observeEraseRead = (file: RoadmapFile): void => {
+    if (this.mode.mode === 'erasing') observeEraseRead(this, file, this.mode.phase === 'writing');
   };
   /** The save mode (lead A1), changed only by `dispatch`; below, the debounce
    *  handle, and `running`, the claim set and cleared with the saving mode. */

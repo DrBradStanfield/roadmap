@@ -227,9 +227,14 @@ export async function optInToReminders(
     return newer.length > 0 && !newer.some((copy) => holdsActive(copy.optIn));
   };
   if (written) {
-    await flushRoadmapStore(); // the token must reach the cloud file
+    // The token must reach the cloud file. A failed save checks too: its device copy's merge may have
+    // taken in a newer erase that dropped the token.
+    const failed = await flushRoadmapStore().then(() => null, (error: unknown) => ({ error }));
     // reminder_optin is counted by the SERVER when the row lands (every lane).
-    if (!supersededByErase()) return { email: reply.email, refreshed: false };
+    if (!supersededByErase()) {
+      if (failed) throw failed.error;
+      return { email: reply.email, refreshed: false };
+    }
   }
   const refused = new Error('Reminder enrolment superseded by a decision made meanwhile.');
   if (!written && holdsActive(now)) throw refused;
@@ -237,11 +242,9 @@ export async function optInToReminders(
   const proof = await cancelProofFor(backend);
   // Check consent again after the proof lookup, just before sending (I3).
   if (written ? !supersededByErase() : holdsActive(getReminderOptIn())) throw refused;
-  const cancel = await postCancel(reply.token, proof);
-  if (!cancel.ok) {
-    const failure = new Error(`Superseded reminder row cancel failed (${cancel.status}).`);
-    Sentry.captureException(failure, { tags: { area: 'reminders', op: 'superseded-cancel' } });
-  }
+  // Reported by its HTTP status alone, or 'unsent' when no answer came, as the erase's cancel is.
+  const status = await postCancel(reply.token, proof).then((res) => (res.ok ? null : String(res.status)), () => 'unsent');
+  if (status) Sentry.captureException(new Error(`Superseded reminder row cancel failed (${status}).`), { tags: { area: 'reminders', op: 'superseded-cancel' } });
   throw refused;
 }
 

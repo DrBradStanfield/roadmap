@@ -107,7 +107,7 @@ async function until(done: () => boolean): Promise<void> {
   expect(done()).toBe(true);
 }
 
-async function eraseSetUp() {
+async function eraseSetUp(own = true) {
   const data = await import('../src/lib/roadmap-data');
   const reminders = await import('./reminders');
   const { RoadmapStore } = await import('../src/storage/roadmap-store');
@@ -125,8 +125,10 @@ async function eraseSetUp() {
   const held = await heldCloud(cloud);
   await data.initRoadmapStore(held);
   data.setPreEraseHook(reminders.cancelRemindersForErase); // as standalone/app.tsx registers it
-  expect(data.setReminderRows([{ status: 'active', token: TOKEN_A, email: ADDRESS, provider: 'google-drive' }], data.getShownErase())).toBe(true);
-  await data.flushRoadmapStore();
+  if (own) {
+    expect(data.setReminderRows([{ status: 'active', token: TOKEN_A, email: ADDRESS, provider: 'google-drive' }], data.getShownErase())).toBe(true);
+    await data.flushRoadmapStore();
+  }
 
   const posts: Posted[] = [];
   const keepalive: boolean[] = [];
@@ -198,6 +200,20 @@ describe('US-11 AC4c: an erase cancels every active reminders token it sees (lea
     expect((await t.data.deleteUserData()).success).toBe(true);
     expect(t.posts).toEqual([{ op: 'cancel', token: TOKEN_B }, { op: 'cancel', token: TOKEN_A, idToken: PROOF }]);
     expect(t.keepalive).toEqual([true, true]);
+  });
+
+  it('US-11 AC15 an opt-in first met on the final save leaves the landed erased record with the cancelled marker', async () => {
+    const t = await eraseSetUp(false); // this device never saw an opt-in before the swap
+    t.held.hold = async () => {
+      t.held.hold = null;
+      await t.otherDeviceWrites();
+    };
+    expect((await t.data.deleteUserData()).success).toBe(true);
+    expect(t.posts).toEqual([{ op: 'cancel', token: TOKEN_B }]);
+    const stored = JSON.parse(t.cloud.files.get(ROADMAP_FILE_NAME)!.json) as RoadmapFile;
+    expect(stored.reminderOptIn).toMatchObject({ status: 'cancelled', token: '', email: '', provider: 'dropbox' });
+    expect(JSON.stringify(stored)).not.toContain(ADDRESS);
+    expect(t.data.getReminderOptIn()?.status).toBe('cancelled');
   });
 
   it('W1: token B, merged in while the erase waits on the Drive proof, is cancelled too', async () => {

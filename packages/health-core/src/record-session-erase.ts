@@ -5,7 +5,7 @@
  * No DOM and no Node: engine-portability.test.ts checks.
  */
 import { ConflictError, ROADMAP_FILE_NAME } from './adapter';
-import { buildErasedFile } from './erase';
+import { buildErasedFile, cancelledMarker } from './erase';
 import { mergeFiles } from './merge';
 import { SchemaTooNewError } from './migrate';
 import type { SyncStorage } from './record-host';
@@ -52,6 +52,20 @@ export interface EraseSteps {
    *  check, or the device copy's merge; undefined when none was read). For the
    *  caller's teardown, which cancels each active row's token (US-11 AC15). */
   reminders?: (observed: FileReminderOptIn | undefined, landed?: FileReminderOptIn) => void;
+}
+
+/** A read while erasing joins the observed set (I1); once the erase is swapped in (`writing`), only a
+ *  copy at an earlier epoch joins, since one at the erase's epoch or later was written after it. A
+ *  decision first seen then still leaves the erased copy reminders off (I2): the marker goes into the
+ *  working copy before the save's merge takes it in (US-11 AC15). */
+export function observeEraseRead(s: RecordSession, file: RoadmapFile, writing: boolean): void {
+  const seen = s.eraseSeen;
+  if (!seen || (writing && (file.meta.eraseEpoch ?? 0) >= (s.current.meta.eraseEpoch ?? 0))) return;
+  seen.optIn = mergeOptIn(seen.optIn, file.reminderOptIn);
+  if (writing && !s.current.reminderOptIn) {
+    const marker = cancelledMarker(seen.optIn, s.ctx().now);
+    if (marker) s.current.reminderOptIn = marker;
+  }
 }
 
 /**
@@ -131,7 +145,12 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
     s.dispatch({ type: 'eraseSwapped' });
   } finally {
     s.dispatch({ type: 'eraseAborted' }); // a no-op in the swap's turn: only an erase stopped short gives its save back
-    if (s.saveMode !== 'erasing') s.eraseSeen = null; // an erase stopped short; a swapped one observes through its final save
+    // An erase stopped short hands over what it saw now (another device's erase may have moved the
+    // record meanwhile); a swapped one observes through its final save.
+    if (s.saveMode !== 'erasing') {
+      s.eraseSeen = null;
+      reminders?.(seen.optIn);
+    }
   }
   // Once the flush lands the record IS erased: a later cleanup failure is a
   // warning, so the caller still clears its screen and mirror (US-11 AC3b).
