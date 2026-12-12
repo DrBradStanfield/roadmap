@@ -1,8 +1,9 @@
 // How a test shows that work grows linearly with its input, on any machine (docs/gotchas.md, 2026-12-13).
 // It times growth, not speed: an absolute budget measures the machine as much as the code. One wide step
 // (16x by default: linear grows about 16x, quadratic about 256x) against a limit at their geometric mean
-// (64), so each side has 4x of room. Each input runs once, untimed, as a warm-up (the first call compiles
-// patterns and code), then the two are timed in turn, seven rounds, and each keeps its fastest: a slow spell
+// (64), so each side has 4x of room. The small input runs once, untimed, as a warm-up (the first call
+// compiles patterns and code; the large one is not, so a regression pays for no large run before the checks),
+// then the two are timed in turn, seven rounds, and each keeps its fastest: a slow spell
 // on a shared runner slows both, and noise, which only adds time, drops out. Under a millisecond a reading
 // is timer noise, so the smaller time counts as at least that. Size the small input so it takes a few
 // milliseconds, or a quadratic large run can stay under the limit. LINEAR_GROWTH_LOG=1 prints each reading.
@@ -21,13 +22,12 @@ const timed = async <T>(run: (input: T) => unknown, input: T): Promise<number> =
 };
 
 /**
- * The fastest of ROUNDS timed runs of each of two inputs, taken in turn after a warm-up of each, and their
+ * The fastest of ROUNDS timed runs of each of two inputs, taken in turn after a warm-up of the first, and their
  * ratio (`slow` over `fast`, the fast time floored at FLOOR_MS). When the slow input is already far past
  * `limit` after two rounds, the rounds stop, so a regression fails on its ratio, not on the test's timeout.
  */
 export async function fastestInTurn<T>(name: string, [fast, slow]: readonly [T, T], run: (input: T) => unknown, limit: number) {
   await timed(run, fast);
-  await timed(run, slow);
   let bestFast = Infinity;
   let bestSlow = Infinity;
   for (let round = 0; round < ROUNDS; round += 1) {
