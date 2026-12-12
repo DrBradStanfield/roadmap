@@ -31,10 +31,10 @@ final class UploadPageTests: XCTestCase {
             self.state = next.state
         }
 
-        func page(cloud: Bool = false) throws -> UploadPage {
+        func page(cloud: Bool = false) throws -> UploadView {
             let (state, record) = (state, record)
             guard case .answered(let text)?? = try engine.blocking({ try $0.uploadView(state: state, record: record, now: .now, cloudConnected: cloud, deviceId: "test") }),
-                  let page = UploadPage.decoded(text) else { throw XCTSkip("no view") }
+                  let page = UploadView.decoded(text) else { throw XCTSkip("no view") }
             return page
         }
 
@@ -71,8 +71,8 @@ final class UploadPageTests: XCTestCase {
     }
 
     /// The rows of the page's "check these values" section.
-    static func unsure(_ page: UploadPage) -> [UploadPage.ValueRow] {
-        page.sections.flatMap { section -> [UploadPage.ValueRow] in
+    static func unsure(_ page: UploadView) -> [UploadViewValueRow] {
+        page.sections.flatMap { section -> [UploadViewValueRow] in
             if case .unsure(_, _, let rows) = section { return rows }
             return []
         }
@@ -136,12 +136,12 @@ final class UploadPageTests: XCTestCase {
         drive.pick(["u"])
         drive.read("u", Self.lab(reportDate: nil, values: Self.ldl))
         var page = try drive.page()
-        XCTAssertEqual(page.sections.first, .undated(.init(fileId: "u", title: "This report has no date", label: "Day of the test", name: "u.png", choose: "Choose the day of the test", chosen: nil)))
+        XCTAssertEqual(page.sections.first, .undated(fileId: "u", title: "This report has no date", label: "Day of the test", name: "u.png", choose: "Choose the day of the test", chosen: nil))
         XCTAssertFalse(page.save.enabled)
         drive.step(UploadAction.testDay(fileId: "u", day: "2026-10-02").event(now: Self.now))
         page = try drive.page()
         // The picked day stays on the page, to be seen and changed.
-        XCTAssertEqual(page.sections.first, .undated(.init(fileId: "u", title: "This report has no date", label: "Day of the test", name: "u.png", choose: "Choose the day of the test", chosen: "2026-10-02")))
+        XCTAssertEqual(page.sections.first, .undated(fileId: "u", title: "This report has no date", label: "Day of the test", name: "u.png", choose: "Choose the day of the test", chosen: "2026-10-02"))
         XCTAssertTrue(page.save.enabled)
     }
 

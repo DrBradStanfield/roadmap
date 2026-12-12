@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 390d5ae6ae52eadf
+// contractHash: 396652aa288919f4
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -64,7 +64,7 @@ enum class EngineDoor(
     CLOUD_ERASE_HELD("cloudEraseHeld", DoorKind.PROMISE, true, true, false, listOf(), listOf(), null),
     UPLOAD_START_JSON("uploadStartJson", DoorKind.SYNC, true, true, false, listOf("platform"), listOf(), null),
     UPLOAD_STEP_JSON("uploadStepJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "eventJson", "recordJson", "deviceId"), listOf(), null),
-    UPLOAD_VIEW_JSON("uploadViewJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "recordJson", "nowIso", "cloudConnected", "deviceId"), listOf(), null),
+    UPLOAD_VIEW_JSON("uploadViewJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "recordJson", "nowIso", "cloudConnected", "deviceId"), listOf(), "UploadView"),
     UPLOAD_SAVE_PLAN_JSON("uploadSavePlanJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "recordJson", "nowIso", "cloudConnected", "deviceId"), listOf(), null),
     UPLOAD_USAGE_JSON("uploadUsageJson", DoorKind.SYNC, true, true, false, listOf("stateJson"), listOf(), null),
     UPLOAD_SAVE_JSON("uploadSaveJson", DoorKind.PROMISE, true, true, false, listOf("stateJson", "recordJson", "erase", "nowIso", "deviceId", "originalsJson", "readOriginal"), listOf(), null),

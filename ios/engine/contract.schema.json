@@ -744,7 +744,11 @@
           "name": "deviceId",
           "type": "string"
         }
-      ]
+      ],
+      "result": {
+        "type": "ref",
+        "ref": "UploadView"
+      }
     },
     "uploadSavePlanJson": {
       "kind": "sync",
@@ -1541,6 +1545,617 @@
           "name": "feetInches",
           "type": "ref",
           "ref": "HeightFeetInches",
+          "nullable": true
+        }
+      ]
+    },
+    "UploadView": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "progress",
+          "type": "ref",
+          "ref": "UploadViewProgress",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "summary",
+          "type": "string"
+        },
+        {
+          "name": "sections",
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "UploadViewSection"
+          }
+        },
+        {
+          "name": "sure",
+          "type": "ref",
+          "ref": "UploadViewSure",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "documents",
+          "type": "ref",
+          "ref": "UploadViewDocuments",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "files",
+          "type": "ref",
+          "ref": "UploadViewFiles"
+        },
+        {
+          "name": "notices",
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "UploadViewFileLine"
+          }
+        },
+        {
+          "name": "save",
+          "type": "ref",
+          "ref": "UploadViewSave"
+        },
+        {
+          "name": "stop",
+          "type": "ref",
+          "ref": "UploadViewStop",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "done",
+          "type": "ref",
+          "ref": "UploadViewDone",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "alreadySaved",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "phase",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "refused",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "closeEnabled",
+          "type": "bool",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "doneLabel",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "engineError",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "editable",
+          "type": "bool",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "reviewed",
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "UploadViewReviewed"
+          },
+          "optional": true,
+          "nullable": true
+        }
+      ]
+    },
+    "UploadViewDocument": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "fileId",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "string"
+        },
+        {
+          "name": "date",
+          "type": "string"
+        },
+        {
+          "name": "dateKnown",
+          "type": "bool"
+        },
+        {
+          "name": "kindKey",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "day",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        }
+      ]
+    },
+    "UploadViewDocuments": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "line",
+          "type": "string"
+        },
+        {
+          "name": "rows",
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "UploadViewDocument"
+          }
+        },
+        {
+          "name": "kinds",
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "UploadViewKind"
+          },
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "setDate",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "removeDate",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        }
+      ]
+    },
+    "UploadViewDone": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "line",
+          "type": "string"
+        },
+        {
+          "name": "archived",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "unstored",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "skipped",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "notSaved",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "optional": true,
+          "nullable": true
+        }
+      ]
+    },
+    "UploadViewFileLine": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "fileId",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "line",
+          "type": "string"
+        }
+      ]
+    },
+    "UploadViewFileRow": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "fileId",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "status",
+          "type": "string"
+        }
+      ]
+    },
+    "UploadViewFiles": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "row",
+          "type": "string"
+        },
+        {
+          "name": "rows",
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "UploadViewFileRow"
+          }
+        }
+      ]
+    },
+    "UploadViewKind": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "key",
+          "type": "string"
+        },
+        {
+          "name": "word",
+          "type": "string"
+        }
+      ]
+    },
+    "UploadViewProgress": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "done",
+          "type": "int"
+        },
+        {
+          "name": "total",
+          "type": "int"
+        },
+        {
+          "name": "line",
+          "type": "string"
+        },
+        {
+          "name": "zip",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        }
+      ]
+    },
+    "UploadViewReviewed": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "file",
+          "type": "string"
+        },
+        {
+          "name": "ref",
+          "type": "string"
+        },
+        {
+          "name": "lab",
+          "type": "bool"
+        }
+      ]
+    },
+    "UploadViewSave": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "enabled",
+          "type": "bool"
+        },
+        {
+          "name": "why",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        }
+      ]
+    },
+    "UploadViewSection": {
+      "type": "union",
+      "discriminator": "kind",
+      "cases": [
+        {
+          "tag": "undated",
+          "fields": [
+            {
+              "name": "fileId",
+              "type": "string"
+            },
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "label",
+              "type": "string"
+            },
+            {
+              "name": "name",
+              "type": "string"
+            },
+            {
+              "name": "choose",
+              "type": "string",
+              "optional": true,
+              "nullable": true
+            },
+            {
+              "name": "chosen",
+              "type": "string",
+              "optional": true,
+              "nullable": true
+            }
+          ]
+        },
+        {
+          "tag": "unsure",
+          "fields": [
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "footer",
+              "type": "string"
+            },
+            {
+              "name": "rows",
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "UploadViewValueRow"
+              }
+            }
+          ]
+        },
+        {
+          "tag": "failed",
+          "fields": [
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "rows",
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "UploadViewFileLine"
+              }
+            },
+            {
+              "name": "retry",
+              "type": "string",
+              "optional": true,
+              "nullable": true
+            }
+          ]
+        },
+        {
+          "tag": "notSaved",
+          "fields": [
+            {
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "name": "lines",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "footer",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "open": true
+    },
+    "UploadViewStop": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "label",
+          "type": "string"
+        }
+      ]
+    },
+    "UploadViewSure": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "line",
+          "type": "string"
+        },
+        {
+          "name": "showAll",
+          "type": "string"
+        },
+        {
+          "name": "rows",
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "UploadViewValueRow"
+          }
+        },
+        {
+          "name": "hide",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        }
+      ]
+    },
+    "UploadViewValueRow": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "fileId",
+          "type": "string"
+        },
+        {
+          "name": "ref",
+          "type": "string"
+        },
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "unit",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "question",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "unitNote",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "day",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "dayLine",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "held",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "conflict",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "ticked",
+          "type": "bool"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "replace",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "replaceLabel",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "replaces",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "replacing",
+          "type": "bool",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "copy",
+          "type": "string",
+          "optional": true,
           "nullable": true
         }
       ]
