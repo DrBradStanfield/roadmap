@@ -230,8 +230,9 @@ network tab recording and use the widget.
   provider's version history.
 - Telemetry is a closed allow-list of event names in
   `packages/health-core/src/product-events.ts`. An event is a name plus an
-  anonymous visitor UUID and, for some names, a few allow-listed labels (such as
-  which measure was saved); the server rejects any name off the list.
+  anonymous visitor UUID and, for some names, a few allow-listed labels and
+  counts (such as which measure was saved, a lab test's catalogue name, or how
+  many values an upload read); the server rejects any name off the list.
 - Nothing else we call carries a value. `/api/google-token` forwards an OAuth
   code or refresh token to Google and stores nothing. `/api/reminders-v2` sends
   your reminder schedule, which is a label such as "Colonoscopy" and a due
