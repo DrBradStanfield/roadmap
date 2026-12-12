@@ -97,6 +97,12 @@ describe('US-25 AC6b: a settled door marks words meant for the person (review R8
     expect(await door(() => erasePhoneJson('{"hello":1}', null, NOW, DEVICE))).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record' });
   });
 
+  it('US-25 AC-NEW: a newer phone record keeps its version refusal across row shapes', async () => {
+    const text = JSON.stringify({ ...record(), schemaVersion: 999, measurements: {} });
+    expect(await door(() => erasePhoneJson(text, null, NOW, DEVICE)))
+      .toMatchObject({ ok: false, kind: 'refused', reason: 'record-too-new' });
+  });
+
   // US-25 AC51 review: settledJson reads its answer once, as Swift does right after each settle call,
   // so a door that fails before it reaches settle never hands back the earlier door's answer.
   it('a door that throws before its work starts leaves no earlier door\'s answer in settledJson', async () => {

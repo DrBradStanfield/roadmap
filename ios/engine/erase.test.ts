@@ -3,9 +3,10 @@
 // history's is ChatSession.eraseAll; this door only runs them in the web's
 // order. The cloud erase is in cloud.test.ts.
 import { describe, expect, it } from 'vitest';
-import { eraseOnPhone } from './erase';
+import { eraseOnPhone, transition } from './erase';
 import { chatRecordExchangeJson, settledJson } from './app-doors';
-import { applyEdit, newRecord } from './my-data';
+import { applyEdit, newRecord, Refusal, TOO_NEW_RECORD } from './my-data';
+import { RecordShapeError } from '../../packages/health-core/src/migrate';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 
 const NOW = '2026-10-21T08:00:00.000Z';
@@ -63,5 +64,28 @@ describe('eraseOnPhone (US-25 AC16, US-11)', () => {
   it('refuses a record it cannot read: nothing is listed, so nothing is erased', async () => {
     await expect(eraseOnPhone('{not json', await historyWithOneChat(), LATER, 'ios-1')).rejects.toThrow();
     await expect(eraseOnPhone('[]', null, LATER, 'ios-1')).rejects.toThrow();
+  });
+});
+
+describe('US-25 AC-NEW, US-11 AC9: phone erase decision', () => {
+  const stored = recordWithWeight();
+  const read = { kind: 'read', stored } as const;
+  const newer = new Refusal('record-too-new', TOO_NEW_RECORD);
+  const shape = new RecordShapeError('rows');
+  const invalid = new SyntaxError();
+  const fault = new Error('read failed');
+
+  it.each([
+    [read, { kind: 'erase', stored }],
+    [{ kind: 'failed', error: newer }, { kind: 'confirmLocal', reason: 'record-too-new', error: newer }],
+    [{ kind: 'failed', error: shape, schemaVersion: 999 }, { kind: 'confirmLocal', reason: 'record-too-new', error: newer }],
+    [{ kind: 'failed', error: shape, schemaVersion: 1 }, { kind: 'confirmLocal', reason: 'invalid-record', error: shape }],
+    [{ kind: 'failed', error: invalid }, { kind: 'confirmLocal', reason: 'invalid-record', error: invalid }],
+    [{ kind: 'failed', error: fault }, { kind: 'blocked', error: fault }],
+  ] as const)('keeps the decision for one read (%#)', (event, expected) => {
+    const result = transition({ kind: 'reading' }, event);
+    expect(result).toEqual(expected);
+    expect(transition(result, read)).toBe(result);
+    expect(transition(result, { kind: 'failed', error: fault })).toBe(result);
   });
 });
