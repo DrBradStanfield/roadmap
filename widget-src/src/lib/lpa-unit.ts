@@ -9,6 +9,7 @@ import type { LpaUnit, UnitSystem } from '@roadmap/health-core/units';
 import { getLpaUnit, getShownErase, setLpaUnit } from './roadmap-data';
 import { trackProductEvent } from './server-api';
 import { getJson, LPA_CHECK_KEPT_KEY, pageOnChosenRecord, safeGetItem, setJson } from './storage';
+import { answerId } from './stamped-storage';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
 
 /**
@@ -89,7 +90,7 @@ const keptHere = new Set<string>();
 // page's rows, and gating the read would only make a page off the chosen record ask again.
 const keptIds = (): unknown[] => {
   const kept = getJson<unknown>(LPA_CHECK_KEPT_KEY);
-  return [...(Array.isArray(kept) ? kept : []), ...keptHere];
+  return [...(Array.isArray(kept) ? kept.map(answerId) : []), ...keptHere];
 };
 
 /** The row asked about, and the number the user would have typed into the
