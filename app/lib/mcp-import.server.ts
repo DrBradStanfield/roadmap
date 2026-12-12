@@ -249,11 +249,11 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
 
       // Off the critical path: it overlaps the reads below and is awaited at the end.
 
-      /** Files whose model call timed out on less than the whole EXTRACT_TIMEOUT_MS, started after three others had. */
+      /** Files whose model call timed out on less than the whole EXTRACT_TIMEOUT_MS, started after three others had, in a ZIP opened with all of it left. */
       const cutShort = new Set<string>();
       let modelCalls = 0;
       /** One file through the model, inside what is left of the budget. */
-      const extractOne = async (name: string, bytes: Uint8Array, mimeType: SniffedType): Promise<ExtractedFile> => {
+      const extractOne = async (name: string, bytes: Uint8Array, mimeType: SniffedType, zipLeft = 0): Promise<ExtractedFile> => {
         const left = ioDeadline - Date.now();
         const timeoutMs = Math.min(EXTRACT_TIMEOUT_MS, left);
         if (left <= 0) return fail(name, 'skipped', 'time');
@@ -278,7 +278,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
           if (reason === 'time') {
             // The model never answered, so the file was not read: its day's charge comes back.
             refundFile();
-            if (timeoutMs < EXTRACT_TIMEOUT_MS && startedBefore >= EXTRACT_CONCURRENCY) cutShort.add(name);
+            if (timeoutMs < EXTRACT_TIMEOUT_MS && startedBefore >= EXTRACT_CONCURRENCY && zipLeft >= EXTRACT_TIMEOUT_MS) cutShort.add(name);
           } else if (error instanceof ExtractionStopError) {
             // Declined or cut off: the code and category, as on the website (US-15 AC34).
             reportExtractionStop(error.code, error.refusalCategory, 'connector');
@@ -361,7 +361,8 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
           const inZip = (read: ExtractedFile): ExtractedFile => ({ ...read, zip: unit.name });
           const inside: ExtractedFile[] = new Array<ExtractedFile>(opened.entries.length);
           results[i] = inside;
-          opened.entries.forEach((entry, k) => queue.push(async () => { inside[k] = inZip(await extractOne(member(entry.name), entry.bytes, entry.mimeType)); }));
+          const zipLeft = ioDeadline - Date.now();
+          opened.entries.forEach((entry, k) => queue.push(async () => { inside[k] = inZip(await extractOne(member(entry.name), entry.bytes, entry.mimeType, zipLeft)); }));
           startRunners();
           for (const skip of opened.skipped) inside.push(inZip(fail(member(skip.name), 'skipped', skip.reason)));
           for (const { reason, count } of opened.more) inside.push(inZip(fail(member(`(and ${count} more)`), 'skipped', reason)));
@@ -402,11 +403,11 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
       const files = results.flat();
       // What time cut off is `remaining`, and the assistant is told (AC2): it names those files in `fileNames`.
       // A ZIP's entry is not in the folder root, so the ZIP's own name stands for it (filed entries are
-      // skipped by hash on the re-read). A member that timed out names its ZIP only when its call started
-      // after three others had and on less than the whole model timeout, so one of the first three never does.
+      // skipped by hash on the re-read). A member that timed out names its ZIP only when its ZIP opened with the whole
+      // model timeout left and its call started after three others had, on less: the time it lost went to waiting.
       results.forEach((r, i) => {
         for (const f of [r].flat()) {
-          if (f.reason !== 'time' || (f.status !== 'skipped' && !(Array.isArray(r) && cutShort.has(f.name)))) continue;
+          if (f.reason !== 'time' || (f.status !== 'skipped' && !cutShort.has(f.name))) continue;
           const name = Array.isArray(r) ? units[i].name : f.name;
           if (!remaining.includes(name)) remaining.push(name);
         }
