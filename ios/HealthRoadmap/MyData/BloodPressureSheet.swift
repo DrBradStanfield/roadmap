@@ -173,7 +173,8 @@ struct BloodPressureSheet: View {
     /// digits with no range) on the right side of the other half as it reads (any, while that box is
     /// empty): `TypedNumber.mayStillFit`'s walk, read as `pair` reads, with the pair's order. Nothing
     /// typed, or 0 in any spelling, waits for nothing: no digit after a zero makes a larger number
-    /// than the digit alone, and the walk would never end.
+    /// than the digit alone, and the walk would never end. health-core's `pressureStillSaves`, which the
+    /// web's boxes call; BloodPressureBoxTableTests holds this copy to its table.
     static func stillSaves(_ text: String, range: MyData.InputRange?, other: Double?, top: Bool) -> Bool {
         guard let n = TypedNumber.read(text), n > 0 else { return false }
         let (min, max) = range.map { ($0.min, $0.max) } ?? (0, 999)
