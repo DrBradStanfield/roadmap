@@ -16,6 +16,7 @@ import { toOldShape } from '@roadmap/health-core/blood-tests';
 import { addMeasurement, flushRoadmapStore, getShownErase } from '../lib/roadmap-data';
 import { VITALS_DRAFT_KEY } from '../lib/storage';
 import { recordOnDisk, seedGuest, showTables, useHealthToolLifecycle } from '../testing/health-tool-harness';
+import { hidePage, showPage } from '../testing/matrix-gestures';
 
 const hooks = vi.hoisted(() => ({
   onStart: null as null | (() => Promise<void>),
@@ -155,4 +156,48 @@ describe('US-62 AC57: the hidden grids draw their saved days once the table firs
     await waitFor(async () => expect((await rowsOf('weight')).filter((r) => r[2] === 'active')).toEqual(
       [[83, SAVED_DAY, 'active'], [81, '2026-09-02', 'active'], [80, '2026-09-03', 'active']]));
   });
+
+  it('chat prefill: a chat HDL for a saved day, the table never shown, opens the table on that day\'s blood-test cell, and Enter saves it there', async () => {
+    const view = await returning();
+    act(() => hooks.proposeEdit!([{ kind: 'field', field: 'hdlC', displayValue: 1.4, unitSystem: 'si', date: SAVED_DAY }]));
+    await waitFor(() => expect(table(view).hidden).toBe(false));
+    const [cell] = savedDayInputs(blood(view), 'hdl');
+    expect(cell.value).toBe('1.4');
+    expect(cell.classList.contains('bt-input-active')).toBe(true);
+    expect(await rowsOf('hdl')).toEqual([]);
+    fireEvent.keyDown(cell, { key: 'Enter' });
+    await waitFor(async () => expect(await rowsOf('hdl')).toEqual([[1.4, SAVED_DAY, 'active']]));
+  });
+
+  it('chat prefill: a blood pressure pair for a saved day, the table never shown, fills that day\'s pair cell, and Enter saves both halves there', async () => {
+    const view = await returning();
+    act(() => hooks.proposeEdit!([
+      { kind: 'field', field: 'systolicBp', displayValue: 124, unitSystem: 'si', date: SAVED_DAY },
+      { kind: 'field', field: 'diastolicBp', displayValue: 78, unitSystem: 'si', date: SAVED_DAY },
+    ]));
+    await waitFor(() => expect(table(view).hidden).toBe(false));
+    const bp = vitals(view).querySelector<HTMLElement>('.bt-row:not([data-metric]):not(.bt-header-row)')!;
+    const sys = bp.querySelector<HTMLInputElement>('.bt-cell-backfill input[aria-label="Systolic blood pressure"]')!;
+    const dia = bp.querySelector<HTMLInputElement>('.bt-cell-backfill input[aria-label="Diastolic blood pressure"]')!;
+    expect([sys.value, dia.value]).toEqual(['124', '78']);
+    expect(await rowsOf('systolic_bp')).toEqual([]);
+    fireEvent.keyDown(dia, { key: 'Enter' });
+    await waitFor(async () => expect(await rowsOf('systolic_bp')).toEqual([[124, SAVED_DAY, 'active']]));
+    expect(await rowsOf('diastolic_bp')).toEqual([[78, SAVED_DAY, 'active']]);
+  });
+
+  // US-03 AC5: a hide never commits a grid's draft; it waits on the device. The same with the table never shown.
+  it.each([['never shown', false], ['shown', true]] as const)(
+    'the page hides with a saved day\'s value kept, the table %s: nothing is written and the draft stays on the device', async (_, shown) => {
+      const view = await returning(WAIST_KEPT);
+      if (shown) showTables(view.container);
+      try {
+        hidePage();
+        await settled();
+        expect(await rowsOf('waist')).toEqual([]);
+        expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!)).toMatchObject({ backfills: { [SAVED_DAY]: { waist: '90' } } });
+      } finally {
+        showPage();
+      }
+    });
 });
