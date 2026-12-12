@@ -299,7 +299,7 @@ final class RecordStore {
             let (file, deviceId) = (self.file, self.deviceId)
             // The file is read on the engine's queue, in the same step as the erase.
             guard let result = try? await self.engine.perform({ engine -> HealthEngine.PhoneErase? in
-                guard let record = try? Self.phoneText(file) else { return nil }
+                guard let record = try? ChatHistoryStore.stored(file) else { return nil }
                 return try engine.eraseOnPhone(recordJSON: record, historyJSON: historyJSON, now: .now, deviceId: deviceId)
             }) else { return .unreadable }
             let chatErased = await self.engine.perform { _ in keepChat(result.chatHistory, result.chatErased) }
@@ -336,12 +336,6 @@ final class RecordStore {
             if self.erasures == counted, !(view.map { self.countedErases.contains($0.erase) } ?? false) { self.erasures += 1 }
             if shown != .failed { self.screenErasures = self.erasures }
         }
-    }
-
-    /// The phone's file as text, nil when there is none.
-    nonisolated private static func phoneText(_ file: URL) throws -> String? {
-        guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return nil }
-        return try String(contentsOf: file, encoding: .utf8)
     }
 
     /// Drops every kept chart and running read, on an erase or a unit change: a page opened

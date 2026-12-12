@@ -13,7 +13,8 @@ import table from '../../../packages/health-core/src/__fixtures__/upload-decisio
 import { IMPORT_LIMITS } from '@roadmap/health-core/import-hints';
 import { zipMemberName } from '@roadmap/health-core/lab-extraction';
 import { inFlight } from '@roadmap/health-core/upload-flow';
-import { MAX_FILE_SIZE, type FileNotice } from './upload-pipeline';
+import type { FileNotice } from './upload-pipeline';
+import { UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 import { getZipEntries } from './zip-extract';
 import { isPdf, isZip } from './file-kinds';
 import { isImage } from './image-resize';
@@ -64,7 +65,7 @@ function words(notice: FileNotice): string {
 describe('upload decisions: web limits (D8)', () => {
   it('reads with the limits the table names', () => {
     const web = table.limits.web;
-    expect(MAX_FILE_SIZE).toBe(web.fileBytes);
+    expect(UPLOAD_LIMITS.web.fileBytes).toBe(web.fileBytes);
     expect(MAX_FILES).toBe(web.filesPerPick);
     expect(IMPORT_LIMITS.websiteFiles).toBe(web.zipMembers);
     expect(IMPORT_LIMITS.websitePdfPages).toBe(web.pdfPages);
