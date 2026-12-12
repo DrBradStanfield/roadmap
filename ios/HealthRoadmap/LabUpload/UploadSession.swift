@@ -224,7 +224,7 @@ final class UploadSession {
     }
 
     /// What the save door answered, as the engine's event: `saved` with its outcome, or `saveFailed`.
-    nonisolated static func event(_ saved: Result<UploadSaveAnswer.Outcome, LabRefusal>, run: Int, attempt: Int) -> String {
+    nonisolated static func event(_ saved: Result<UploadSaveOutcome, LabRefusal>, run: Int, attempt: Int) -> String {
         switch saved {
         case .success(let o):
             var outcome: [String: Any] = ["values": o.values, "documents": o.documents, "archived": o.archived]
@@ -245,12 +245,7 @@ extension HealthEngine {
         guard case .answered(let plan)? = try UploadDoors.answer({
             try doorUploadSavePlanJson(stateJson: state, recordJson: record, nowIso: Date.now.formatted(Self.iso), cloudConnected: cloudConnected, deviceId: deviceId)
         }) else { return nil }
-        struct Plan: Decodable {
-            struct Entry: Decodable { let fileId: String; let fields: Fields }
-            struct Fields: Decodable { let contentMd: String }
-            let documents: [Entry]
-        }
-        let documents = try JSONDecoder().decode(Plan.self, from: Data(plan.utf8)).documents
+        let documents = try Self.readUploadSavePlanJson(plan).documents
         return Dictionary(documents.map { ($0.fileId, $0.fields.contentMd) }, uniquingKeysWith: { first, _ in first })
     }
 }

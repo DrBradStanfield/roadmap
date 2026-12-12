@@ -1,0 +1,346 @@
+{
+  "cases": [
+    {
+      "name": "height first in reply",
+      "profile": {
+        "updatedAt": "2026-11-02T08:00:00.000Z",
+        "lamport": 0,
+        "unitSystem": "si"
+      },
+      "edits": [
+        {
+          "kind": "profile",
+          "sex": null,
+          "heightCm": 178
+        },
+        {
+          "kind": "profile",
+          "sex": "male",
+          "heightCm": null
+        }
+      ],
+      "rows": [
+        {
+          "field": "sex",
+          "value": "Male",
+          "replaces": null
+        },
+        {
+          "field": "heightCm",
+          "value": "178 cm",
+          "replaces": null
+        }
+      ],
+      "refused": {
+        "medications": null,
+        "review": null
+      },
+      "phone": {
+        "medications": [],
+        "review": [
+          {
+            "text": "Sex: Male",
+            "replaces": null
+          },
+          {
+            "text": "Height 178 cm",
+            "replaces": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "last stated field wins",
+      "profile": {
+        "updatedAt": "2026-11-02T08:00:00.000Z",
+        "lamport": 0,
+        "unitSystem": "si",
+        "sex": "female",
+        "heightCm": 172
+      },
+      "edits": [
+        {
+          "kind": "profile",
+          "sex": null,
+          "heightCm": 180
+        },
+        {
+          "kind": "profile",
+          "sex": "male",
+          "heightCm": null
+        },
+        {
+          "kind": "profile",
+          "sex": null,
+          "heightCm": 178
+        }
+      ],
+      "rows": [
+        {
+          "field": "sex",
+          "value": "Male",
+          "replaces": "Female"
+        },
+        {
+          "field": "heightCm",
+          "value": "178 cm",
+          "replaces": "172 cm"
+        }
+      ],
+      "refused": {
+        "medications": null,
+        "review": null
+      },
+      "phone": {
+        "medications": [],
+        "review": [
+          {
+            "text": "Sex: Male",
+            "replaces": "Female"
+          },
+          {
+            "text": "Height 178 cm",
+            "replaces": "172 cm"
+          }
+        ]
+      }
+    },
+    {
+      "name": "US replacements",
+      "profile": {
+        "updatedAt": "2026-11-02T08:00:00.000Z",
+        "lamport": 0,
+        "unitSystem": "conventional",
+        "sex": "female",
+        "heightCm": 172
+      },
+      "edits": [
+        {
+          "kind": "profile",
+          "sex": null,
+          "heightCm": 178
+        },
+        {
+          "kind": "profile",
+          "sex": "male",
+          "heightCm": null
+        }
+      ],
+      "rows": [
+        {
+          "field": "sex",
+          "value": "Male",
+          "replaces": "Female"
+        },
+        {
+          "field": "heightCm",
+          "value": "5'10\"",
+          "replaces": "5'8\""
+        }
+      ],
+      "refused": {
+        "medications": null,
+        "review": null
+      },
+      "phone": {
+        "medications": [],
+        "review": [
+          {
+            "text": "Sex: Male",
+            "replaces": "Female"
+          },
+          {
+            "text": "Height 5'10\"",
+            "replaces": "5'8\""
+          }
+        ]
+      }
+    },
+    {
+      "name": "same displayed values",
+      "profile": {
+        "updatedAt": "2026-11-02T08:00:00.000Z",
+        "lamport": 0,
+        "unitSystem": "si",
+        "sex": "female",
+        "heightCm": 172
+      },
+      "edits": [
+        {
+          "kind": "profile",
+          "sex": "female",
+          "heightCm": 172.1
+        }
+      ],
+      "rows": [],
+      "refused": {
+        "medications": null,
+        "review": null
+      },
+      "phone": {
+        "medications": [],
+        "review": []
+      }
+    },
+    {
+      "name": "one pending field",
+      "profile": {
+        "updatedAt": "2026-11-02T08:00:00.000Z",
+        "lamport": 0,
+        "unitSystem": "si",
+        "sex": "male"
+      },
+      "edits": [
+        {
+          "kind": "profile",
+          "sex": null,
+          "heightCm": 178
+        },
+        {
+          "kind": "profile",
+          "sex": "male",
+          "heightCm": null
+        }
+      ],
+      "rows": [
+        {
+          "field": "heightCm",
+          "value": "178 cm",
+          "replaces": null
+        }
+      ],
+      "refused": {
+        "medications": null,
+        "review": null
+      },
+      "phone": {
+        "medications": [],
+        "review": [
+          {
+            "text": "Height 178 cm",
+            "replaces": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "medication saves beside refused review",
+      "profile": {
+        "updatedAt": "2026-11-02T08:00:00.000Z",
+        "lamport": 0,
+        "unitSystem": "si"
+      },
+      "edits": [
+        {
+          "kind": "medication",
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        },
+        {
+          "kind": "profile",
+          "sex": null,
+          "heightCm": 178
+        },
+        {
+          "kind": "field"
+        }
+      ],
+      "rows": [],
+      "refused": {
+        "medications": null,
+        "review": "The chat's suggested values could not be read, so none of them were saved."
+      },
+      "phone": {
+        "medications": [
+          {
+            "text": "Statin: Atorvastatin 20 mg"
+          }
+        ],
+        "review": []
+      }
+    },
+    {
+      "name": "refused medication beside profile",
+      "profile": {
+        "updatedAt": "2026-11-02T08:00:00.000Z",
+        "lamport": 0,
+        "unitSystem": "si"
+      },
+      "edits": [
+        {
+          "kind": "medication"
+        },
+        {
+          "kind": "profile",
+          "sex": "male",
+          "heightCm": null
+        }
+      ],
+      "rows": [
+        {
+          "field": "sex",
+          "value": "Male",
+          "replaces": null
+        }
+      ],
+      "refused": {
+        "medications": "The chat's medication change could not be read, so it was not saved.",
+        "review": null
+      },
+      "phone": {
+        "medications": [],
+        "review": [
+          {
+            "text": "Sex: Male",
+            "replaces": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "both refused",
+      "profile": {
+        "updatedAt": "2026-11-02T08:00:00.000Z",
+        "lamport": 0,
+        "unitSystem": "si"
+      },
+      "edits": [
+        {
+          "kind": "field"
+        },
+        {
+          "kind": "medication"
+        }
+      ],
+      "rows": [],
+      "refused": {
+        "medications": "The chat's medication change could not be read, so it was not saved.",
+        "review": "The chat's suggested values could not be read, so none of them were saved."
+      },
+      "phone": {
+        "medications": [],
+        "review": []
+      }
+    },
+    {
+      "name": "unreadable list",
+      "profile": {
+        "updatedAt": "2026-11-02T08:00:00.000Z",
+        "lamport": 0,
+        "unitSystem": "si"
+      },
+      "edits": {},
+      "rows": [],
+      "refused": {
+        "medications": null,
+        "review": "The chat's suggested values could not be read, so none of them were saved."
+      },
+      "phone": {
+        "medications": [],
+        "review": []
+      }
+    }
+  ]
+}

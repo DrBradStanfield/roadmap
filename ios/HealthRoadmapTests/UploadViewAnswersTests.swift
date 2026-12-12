@@ -41,7 +41,7 @@ final class UploadViewAnswersTests: XCTestCase {
         }
         let open = try read(try XCTUnwrap(answers["open"]))
         // The web-only section is read as unknown, and draws nothing; every other kind is listed.
-        XCTAssertEqual(open.sections.map(\.id), ["undated:undated", "other", "unsure", "failed", "notSaved"])
+        XCTAssertEqual(open.identifiedSections.map(\.id), ["undated:undated", "other:undatedPrevious:1", "unsure", "failed", "notSaved"])
         XCTAssertEqual(open.sections[1], .unknown("undatedPrevious"))
         guard case .undated(let fileId, _, _, _, let choose, let chosen) = open.sections[0] else { return XCTFail("\(open.sections)") }
         XCTAssertEqual(fileId, "undated")
@@ -60,6 +60,12 @@ final class UploadViewAnswersTests: XCTestCase {
         XCTAssertNotNil(try read(try XCTUnwrap(answers["done"])).done)
         XCTAssertNotNil(try read(try XCTUnwrap(answers["failed"])).refused)
         XCTAssertEqual(try read(try XCTUnwrap(answers["saving"])).closeEnabled, false)
+    }
+
+    func testRepeatedUnknownSectionsHaveDistinctIdentities() {
+        let section = UploadViewSection.unknown("later")
+        XCTAssertNotEqual(section.id(at: 1), section.id(at: 2))
+        XCTAssertNotEqual(section.id(at: 1), UploadViewSection.unknown("another").id(at: 1))
     }
 
     /// A newer engine may add a field anywhere: this build reads the same view.

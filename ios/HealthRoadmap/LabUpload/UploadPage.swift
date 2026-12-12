@@ -25,15 +25,21 @@ extension UploadViewDocument: Identifiable { var id: String { fileId } }
 extension UploadViewKind: Identifiable { var id: String { key } }
 extension UploadViewFileRow: Identifiable { var id: String { fileId } }
 
-extension UploadViewSection: Identifiable {
+extension UploadView {
+    var identifiedSections: [(id: String, section: UploadViewSection)] {
+        sections.enumerated().map { ($1.id(at: $0), $1) }
+    }
+}
+
+extension UploadViewSection {
     /// Stable as files fill in, so a section's own controls keep their state.
-    var id: String {
+    func id(at index: Int) -> String {
         switch self {
         case .undated(let fileId, _, _, _, _, _): "undated:\(fileId)"
         case .unsure: "unsure"
         case .failed: "failed"
         case .notSaved: "notSaved"
-        case .unknown: "other"
+        case .unknown(let tag): "other:\(tag):\(index)"
         }
     }
 }
