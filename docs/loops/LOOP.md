@@ -35,8 +35,7 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   `notes/<slug>.md` ≤500 lines (one topic per file, SPLIT at the cap); reports
   ≤150. Changelogs keep their last ~10 entries (git is the archive); CSV
   ledgers are append-only data, uncapped, never inside an operative file.
-- **Within 20 lines of the cap: one-in-one-out** — amendments delete/compress
-  at least as many lines as they add.
+- **Within 20 lines of the cap: one-in-one-out** — amendments delete/compress at least as many lines as they add.
 - **Outgrowing the cap means SPLIT, never raise**: push detail to a linked
   on-demand file; the operative file stays a router of binding rules.
 - **Prefer distillation over accretion**: sharpen an existing entry rather than
@@ -69,12 +68,10 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   ruling of Brad's) lives in `docs/loops/<name>/RULES.md`, Brad's file, which every run reads right after its charter,
   before any fast path or early exit. Pruning and compaction may delete or merge LEARNINGS facts but never reword, merge
   or delete a rule or a ruling: one still in LEARNINGS.md stays as written until Brad moves it to RULES.md.
-- **Mechanical dedup rule**: before appending, search existing entries for the
-  same tag + subsystem. On a match, UPDATE that entry (a fact, never a rule) in place ("confirmed
-  again <date>", sharpen the wording) — never append a paraphrase.
-- **Compaction is a standing constraint**: within 20 lines of the cap, compact
-  in the same run — merge near-duplicates, drop superseded entries, demote
-  aged-obvious ones to that week's report, push depth out to `notes/` files.
+- **Mechanical dedup rule**: before appending, search existing entries for the same tag + subsystem. On a match,
+  UPDATE that entry (a fact, never a rule) in place ("confirmed again <date>", sharpen the wording) — never append a paraphrase.
+- **Compaction is a standing constraint**: within 20 lines of the cap, compact in the same run — merge near-duplicates,
+  drop superseded entries, demote aged-obvious ones to that week's report, push depth out to `notes/` files.
 - **Raw pulls are worker-local**: subagent output (query dumps, issue lists)
   never lands in learnings — only the distilled fact does.
 

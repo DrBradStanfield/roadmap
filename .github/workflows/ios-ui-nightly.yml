@@ -1,6 +1,7 @@
 # iOS UI tests, every night (US-64 AC50, Brad 2026-12-13). ios-compile builds the app and its test targets
 # on pull requests but runs no test, so a broken screen reached main unseen until a session ran
-# ios/scripts/ui-test.sh by hand. This runs every UI test, one at a time on a fresh install, on a hosted Mac.
+# ios/scripts/ui-test.sh by hand. This runs every UI test but those UI_TEST_SKIP names, one at a time on a fresh
+# install, on a hosted Mac.
 #
 # It runs the repo's script unmodified. ui-test.sh builds the engine, then runs itself under
 # ios/scripts/sim-run.sh, which creates "HR Shared iPhone" on the newest installed runtime and holds its lock.
@@ -12,8 +13,11 @@
 # Its own file on purpose, never a job in ci.yml: tools/merge-gated.sh stops the line (exit 18) when main's newest
 # ci.yml run failed, and a red nightly run should be looked at, not block every merge (as ci-shuffle.yml). It never
 # runs on a pull request and has no job named `test` or `ios-compile`, so no merge gate waits on it. On failure the
-# report job opens one issue, or comments on the one still open, assigned to Brad so the email reaches him.
-# No secrets: the app runs against nothing but the simulator. Fallback if the xcode-27 label will not start:
+# report job opens one issue, or comments on its own one still open, assigned to Brad so the email reaches him.
+# No secrets, and no Brad server: UI_TEST_SKIP leaves out the one UI test that sends a chat turn to the
+# production chat server (ChatKeyboardUITests' send test), so no night makes an unattended model call. Every
+# other test reaches no Brad server (the App Store and film tests skip unless their scripts' flags are set);
+# the app may still read the public engine-release list on raw.githubusercontent.com at launch. Fallback if the xcode-27 label will not start:
 # runs-on macos-26 with Xcode 26.6, as ios-compile.yml.
 name: iOS UI tests nightly
 
@@ -52,9 +56,19 @@ jobs:
           HR_SIM_ALLOW_SECOND: '1'
           HR_SIM_IDLE_MIN: '0'
           HR_SIM_RUN_LIMIT_SECONDS: '4800'
+          # Class/test names left out of the nightly run (US-64 AC50): this one sends a real chat turn.
+          UI_TEST_SKIP: ChatKeyboardUITests/testSendingLowersTheKeyboard_US52_AC6c
         run: |
           set -o pipefail
-          ios/scripts/ui-test.sh 2>&1 | tee "${RUNNER_TEMP}/ui-test.log"
+          # Every UI test as Class/test, as ui-test.sh lists them, less UI_TEST_SKIP, passed as names.
+          all=$(grep -H -o -E 'func test[A-Za-z0-9_]+\(' ios/HealthRoadmapUITests/*.swift |
+            sed -E 's#^ios/HealthRoadmapUITests/([^/]+)\.swift:func (test[A-Za-z0-9_]+)\(#\1/\2#')
+          for name in ${UI_TEST_SKIP}; do
+            printf '%s\n' "${all}" | grep -qxF "${name}" \
+              || { echo "::error::UI_TEST_SKIP names ${name}, which is no UI test now: update the list."; exit 1; }
+          done
+          run=$(printf '%s\n' "${all}" | grep -vxF -f <(printf '%s\n' ${UI_TEST_SKIP}))
+          ios/scripts/ui-test.sh ${run} 2>&1 | tee "${RUNNER_TEMP}/ui-test.log"
       - name: Name the failed tests
         id: summary
         if: always()
@@ -66,7 +80,7 @@ jobs:
 
   report:
     needs: ui-tests
-    if: always() && needs.ui-tests.result != 'success'
+    if: always() && needs.ui-tests.result == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -88,7 +102,7 @@ jobs:
             "" \
             "Run: ${url}" \
             "Repeat one locally: ios/scripts/ui-test.sh <Class/test>")"
-          n=$(gh issue list -R "${GITHUB_REPOSITORY}" --state open --search "\"${title}\" in:title" \
+          n=$(gh issue list -R "${GITHUB_REPOSITORY}" --state open --author app/github-actions --search "\"${title}\" in:title" \
             --json number,title --jq "[.[] | select(.title == \"${title}\")][0].number // empty")
           if [ -n "${n}" ]; then
             gh issue comment "${n}" -R "${GITHUB_REPOSITORY}" --body "${body}"

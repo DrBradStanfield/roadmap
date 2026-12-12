@@ -48,7 +48,9 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    and not `hold`, read again after the window, after each branch update and just before the merge. A PR without
    `auto-ship` never ships on its own (it used to ship unless it carried `hold`: PRs 677 and 734 merged early,
    2026-11-02/03; PR 850 mid-deploy, 2026-11-05). Only a Tier 3 loop's PR, or a PR Brad wants shipped that way,
-   gets `auto-ship`; removing it, or adding `hold`, before the merge is a veto. **Add the `hold` label**
+   gets `auto-ship`; removing it, or adding `hold`, before the merge is a veto. Put the label on before the Claude
+   Review run ends (`gh pr create --label auto-ship`): auto-ship starts only when that run finishes, so a label added
+   later does nothing until the next push starts a new review. **Add the `hold` label**
    (`gh pr edit <n> --add-label hold`) to any PR that waits on Brad, on more fixes or a review, or whose merge order
    you are managing (shared files, a deploy in flight): it vetoes auto-ship even beside `auto-ship`, and it skips
    the automatic Claude Review. Auto-ship never merges

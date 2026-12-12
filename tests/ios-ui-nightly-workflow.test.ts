@@ -1,7 +1,7 @@
 // US-64 AC50: the nightly iOS UI run. Pins its triggers, runner, per-job permissions and settings, and runs
 // the real report step under a fake `gh`: a failed night comments on the open issue, or opens one for Brad.
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import yaml from "js-yaml";
@@ -14,6 +14,7 @@ const wf = yaml.load(text) as { on: Record<string, unknown>; permissions: Record
 const ui = wf.jobs["ui-tests"];
 const report = wf.jobs.report;
 const TITLE = "iOS UI tests nightly failed";
+const SEND = "ChatKeyboardUITests/testSendingLowersTheKeyboard_US52_AC6c";
 
 function runReport(openIssues: { number: number; title: string }[], failed = "OnboardingUITests.testA") {
   const dir = mkdtempSync(join(tmpdir(), "ios-ui-report-"));
@@ -56,16 +57,56 @@ describe("nightly iOS UI tests (US-64 AC50)", () => {
   it("runs the repo's UI test script unmodified on the hosted Xcode runner, with the runner-only settings", () => {
     expect(ui["runs-on"]).toBe("xcode-27");
     const run = ui.steps.find((s) => s.run?.includes("ios/scripts/ui-test.sh"))!;
-    expect(run.env).toEqual({ HR_SIM_IGNORE_LOAD: "1", HR_SIM_ALLOW_SECOND: "1", HR_SIM_IDLE_MIN: "0", HR_SIM_RUN_LIMIT_SECONDS: "4800" });
+    expect(run.env).toEqual({ HR_SIM_IGNORE_LOAD: "1", HR_SIM_ALLOW_SECOND: "1", HR_SIM_IDLE_MIN: "0", HR_SIM_RUN_LIMIT_SECONDS: "4800",
+      UI_TEST_SKIP: SEND });
     expect(run.run).toContain("set -o pipefail");
     expect(Number(run.env!.HR_SIM_RUN_LIMIT_SECONDS) / 60).toBeLessThan(ui["timeout-minutes"]);
   });
   it("no job is named test or ios-compile, so no merge gate waits on it", () => {
     expect(Object.keys(wf.jobs).sort()).toEqual(["report", "ui-tests"]);
   });
-  it("the report runs whenever the UI job did not succeed", () => {
+  it("the report runs only when the UI job failed, not when a run was cancelled", () => {
     expect(report.needs).toBe("ui-tests");
-    expect(report.if).toBe("always() && needs.ui-tests.result != 'success'");
+    expect(report.if).toBe("always() && needs.ui-tests.result == 'failure'");
+  });
+  it("looks only at issues the workflow token opened, as the other watch workflows do", () => {
+    const r = runReport([]);
+    expect(r.calls.find((c) => c.startsWith("issue list"))).toContain("--state open --author app/github-actions ");
+  });
+
+  // The chat send test reaches the production chat server: a night never runs it (no unattended model call).
+  describe("the tests it leaves out", () => {
+    function runTests(skip: string) {
+      const dir = mkdtempSync(join(tmpdir(), "ios-ui-run-"));
+      mkdirSync(join(dir, "ios", "scripts"), { recursive: true });
+      symlinkSync(join(__dirname, "..", "ios", "HealthRoadmapUITests"), join(dir, "ios", "HealthRoadmapUITests"));
+      writeFileSync(join(dir, "ios", "scripts", "ui-test.sh"), '#!/bin/sh\nprintf "%s\\n" "$@" > "$ARGS"\n');
+      chmodSync(join(dir, "ios", "scripts", "ui-test.sh"), 0o755);
+      const args = join(dir, "args");
+      writeFileSync(args, "");
+      const r = spawnSync("bash", ["-e", "-c", ui.steps.find((s) => s.env?.UI_TEST_SKIP)!.run!], {
+        cwd: dir, env: { PATH: process.env.PATH, ARGS: args, RUNNER_TEMP: dir, UI_TEST_SKIP: skip }, encoding: "utf8",
+      });
+      return { code: r.status, names: readFileSync(args, "utf8").trim().split("\n").filter(Boolean), out: r.stdout + r.stderr };
+    }
+    it("passes every UI test but the chat send test to ui-test.sh, by name", () => {
+      const r = runTests(SEND);
+      expect(r.code).toBe(0);
+      expect(r.names).not.toContain(SEND);
+      expect(r.names).toContain("ChatKeyboardUITests/testDraggingTheConversationLowersTheKeyboard_US52_AC6c");
+      expect(r.names.length).toBeGreaterThan(30);
+      expect(r.names.every((n) => /^[A-Za-z]+\/test[A-Za-z0-9_]+$/.test(n))).toBe(true);
+    });
+    it("the send test's file still says it reaches the chat server", () => {
+      expect(readFileSync(join(__dirname, "..", "ios", "HealthRoadmapUITests", "ChatKeyboardUITests.swift"), "utf8"))
+        .toContain("Sending reaches the real chat server");
+    });
+    it("a skipped name that is no UI test any more fails the run before any test starts", () => {
+      const r = runTests("ChatKeyboardUITests/testRenamed");
+      expect(r.code).not.toBe(0);
+      expect(r.names).toEqual([]);
+      expect(r.out).toContain("UI_TEST_SKIP names ChatKeyboardUITests/testRenamed, which is no UI test now");
+    });
   });
   it("a failed night with no open issue opens one assigned to Brad, naming the failed tests", () => {
     const r = runReport([{ number: 3, title: "something else" }]);
