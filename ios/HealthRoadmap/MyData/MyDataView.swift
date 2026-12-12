@@ -206,7 +206,7 @@ struct MyDataView: View {
         // the page is built from them.
         .task(id: Self.pageKey(store)) {
             let key = Self.pageKey(store)
-            for series in HealthPage.series { _ = await store.chart(for: series, series: series) }
+            _ = await store.chart(for: HealthPage.whtrSummary, series: "whtr")
             guard !Task.isCancelled, key == Self.pageKey(store) else { return }
             self.page = HealthPage(store)
             pageBuiltFor = key
