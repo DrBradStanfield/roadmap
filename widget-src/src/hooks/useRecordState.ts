@@ -41,11 +41,11 @@ export function useRecordState(initial: LatestMeasurementsResult | null | undefi
   const [history, setHistory] = useState<ApiMeasurement[]>(() => initial?.history ?? []);
   const bloodTestHistory = useMemo(() => history.filter(r => BLOOD_TEST_METRICS.includes(r.metricType)), [history]);
   const vitalsHistory = useMemo(() => history.filter(r => VITAL_METRICS.includes(r.metricType)), [history]);
-  const [documentHistory, setDocumentHistory] = useState<DocumentView[]>([]);
+  const [documentHistory, setDocumentHistory] = useState<DocumentView[]>(() => initial?.documents ?? []);
   const [labValueHistory, setLabValueHistory] = useState<ApiLabValue[]>(() => loadLabValuesSync() ?? []);
-  const [medications, setMedications] = useState<ApiMedication[]>([]);
-  const [screenings, setScreenings] = useState<ApiScreening[]>([]);
-  const [supplements, setSupplements] = useState<ApiSupplement[]>([]);
+  const [medications, setMedications] = useState<ApiMedication[]>(() => initial?.medications ?? []);
+  const [screenings, setScreenings] = useState<ApiScreening[]>(() => initial?.screenings ?? []);
+  const [supplements, setSupplements] = useState<ApiSupplement[]>(() => initial?.supplements ?? []);
 
   const applyLists = useCallback((r: RecordLists) => {
     setMedications(r.medications);
