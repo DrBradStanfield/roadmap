@@ -1,0 +1,40 @@
+{
+  "about": "uploadSaveJson synthetic answers",
+  "answers": {
+    "local": {
+      "ok": true,
+      "record": "{\"schemaVersion\":1,\"meta\":{\"createdAt\":\"2026-10-21T08:00:00.000Z\",\"updatedAt\":\"2026-10-21T08:00:00.000Z\",\"lastDeviceId\":\"phone\",\"lamport\":0},\"profile\":{\"updatedAt\":\"2026-10-21T08:00:00.000Z\",\"lamport\":0},\"measurements\":[],\"medications\":[],\"medicationHistory\":[],\"supplements\":[],\"supplementHistory\":[],\"screenings\":{\"updatedAt\":\"2026-10-21T08:00:00.000Z\",\"lamport\":0},\"screeningHistory\":[],\"labValues\":[],\"documents\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"title\":\"Blood test results\",\"type\":\"pathology_report\",\"date\":\"2026-10-01\",\"fileRef\":\"\",\"contentHash\":\"h-report\",\"mimeType\":\"\",\"extractedText\":\"\",\"addedAt\":\"2026-10-21T08:00:00.000Z\",\"metadata\":{\"labArchive\":true},\"sourceFileName\":\"report.pdf\"}],\"reminderPreferences\":[],\"recommendationSnapshots\":[]}",
+      "outcome": {
+        "values": 0,
+        "documents": 0,
+        "archived": 0,
+        "unstored": 0,
+        "skippedValues": 1,
+        "skippedLabValues": 1,
+        "refused": [
+          {
+            "label": "LDL cholesterol",
+            "reason": "misread"
+          }
+        ]
+      }
+    },
+    "refused": {
+      "kind": "refused",
+      "ok": false,
+      "reason": "not-saving",
+      "message": "The upload is not saving."
+    },
+    "cloud": {
+      "ok": true,
+      "record": "{\"schemaVersion\":1,\"meta\":{\"createdAt\":\"2026-10-21T08:00:00.000Z\",\"updatedAt\":\"2026-10-21T08:00:00.000Z\",\"lastDeviceId\":\"phone\",\"lamport\":0},\"profile\":{\"updatedAt\":\"2026-10-21T08:00:00.000Z\",\"lamport\":0,\"unitSystem\":\"si\"},\"measurements\":[],\"medications\":[],\"medicationHistory\":[],\"supplements\":[],\"supplementHistory\":[],\"screenings\":{\"updatedAt\":\"2026-10-21T08:00:00.000Z\",\"lamport\":0},\"screeningHistory\":[],\"labValues\":[],\"documents\":[],\"reminderPreferences\":[],\"recommendationSnapshots\":[]}",
+      "erase": "[0,null]",
+      "outcome": {
+        "values": 0,
+        "documents": 0,
+        "archived": 0,
+        "unstored": 0
+      }
+    }
+  }
+}

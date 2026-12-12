@@ -3,7 +3,8 @@ import * as z from '../../packages/health-core/src/zod-classic';
 // Deep relative import (not '@roadmap/health-core'): the Docker build runs
 // `npm ci` before COPY, so the workspace symlink never exists in the image —
 // same reason chat.server.ts / email.server.ts import health-core this way.
-import { CHAT_PROFILE_CHOICES, CHAT_PROFILE_FIELDS, EVENT_REASONS, GUIDE_PLACEMENTS, isLabKeyWord, LPA_CHECK_ANSWERS, isLabUnitWord, MEASURES, LAB_UNIT_BLANK, MCP_IMPORT_FILE_BUCKETS, MCP_OAUTH_DETAILS, MEASUREMENT_REFUSAL_REASONS, MEASUREMENT_REFUSALS_WITH_METRIC, MCP_IMPORT_PHASES, MCP_IMPORT_ROUTES, ONBOARDING_STEPS, PRODUCT_EVENT_NAMES, REMOTE_CHANGE_BACKENDS, SERVER_ONLY_EVENT_NAMES, SIGNIN_PLACEMENTS, TOOL_DEVICES, UPLOAD_LABS_PLACEMENTS, UPLOAD_OUTCOME_KEYS, UPLOAD_OUTCOME_MAX, UPLOAD_REVIEW_FLAGS, UPLOAD_REVIEW_KEYS, type McpOAuthDetail, type McpOAuthReason, type ProductEventName, type UploadOutcomeKey, type UploadReviewKey } from '../../packages/health-core/src/product-events';
+import { CHAT_PROFILE_CHOICES, CHAT_PROFILE_FIELDS, DRIVE_RECONNECT_OUTCOMES, GUIDE_PLACEMENTS, isLabKeyWord, LPA_CHECK_ANSWERS, isLabUnitWord, MEASURES, LAB_UNIT_BLANK, MCP_IMPORT_FILE_BUCKETS, MCP_OAUTH_DETAILS, MEASUREMENT_REFUSAL_REASONS, MEASUREMENT_REFUSALS_WITH_METRIC, MCP_IMPORT_PHASES, MCP_IMPORT_ROUTES, ONBOARDING_STEPS, PRODUCT_EVENT_NAMES, REMOTE_CHANGE_BACKENDS, SERVER_ONLY_EVENT_NAMES, SIGNIN_PLACEMENTS, TOOL_DEVICES, UPLOAD_LABS_PLACEMENTS, UPLOAD_OUTCOME_KEYS, UPLOAD_OUTCOME_MAX, UPLOAD_REVIEW_FLAGS, UPLOAD_REVIEW_KEYS, type McpOAuthDetail, type McpOAuthReason, type ProductEventName, type UploadOutcomeKey, type UploadReviewKey } from '../../packages/health-core/src/product-events';
+import { checkMetadata, MCP_TOOL_OUTCOMES, MCP_TOOL_STEPS } from '../../packages/health-core/src/product-event-rules';
 import { MCP_KNOWLEDGE_TOOL_NAMES, MCP_TOOL_NAMES, type McpRefusalReason } from '../../packages/health-core/src/mcp-vocab';
 import { LPA_UNITS } from '../../packages/health-core/src/units';
 import { REMINDER_PROVIDERS } from '../../packages/health-core/src/roadmap-file';
@@ -14,9 +15,6 @@ import { METRIC_TYPES } from '../../packages/health-core/src/validation';
 import { LIMIT_TEST_WORDS } from '../../packages/health-core/src/lab-extraction';
 import { MCP_CLIENT_LABELS } from './mcp-clients.server';
 import { supabaseAdmin } from './supabase-client.server';
-
-/** US-32: how a hosted tool call ended, on `mcp_tool_call`. */
-const MCP_TOOL_OUTCOMES = ['ok', 'refused', 'error'] as const;
 
 /** US-12 AC10: one upload run's counts. A whole number in range, never text. */
 const uploadOutcomeCount = z.number().int().min(0).max(UPLOAD_OUTCOME_MAX).optional();
@@ -34,8 +32,8 @@ const metadataSchema = z
     count: z.number().int().min(0).max(1000).optional(),
     tool: z.enum([...MCP_TOOL_NAMES, ...MCP_KNOWLEDGE_TOOL_NAMES]).optional(),
     client: z.enum(MCP_CLIENT_LABELS).optional(),
-    /** mcp_tool_call's words, save_retry's (US-09 AC30), or US-09 AC67's two counters': judged against the event in checkEventKeys. */
-    outcome: z.enum([...new Set([...MCP_TOOL_OUTCOMES, ...SAVE_RETRY_OUTCOMES, ...IDENTITY_OUTCOMES, ...COPIES_OUTCOMES])]).optional(),
+    /** checkMetadata narrows these words to the event that owns them. */
+    outcome: z.enum([...new Set([...MCP_TOOL_OUTCOMES, ...SAVE_RETRY_OUTCOMES, ...IDENTITY_OUTCOMES, ...COPIES_OUTCOMES, ...DRIVE_RECONNECT_OUTCOMES])]).optional(),
     /** US-09 AC67: how the page's cloud token was granted. Owned by `cloud_identity_read`. */
     grant: z.enum(IDENTITY_GRANTS).optional(),
     /** US-09 AC67: whether Dropbox's redirect token reply carried an account id. Owned by `cloud_identity_read`; Dropbox only (checkEventKeys). */
@@ -63,7 +61,7 @@ const metadataSchema = z
      * carried — the signal that says which spelling to add next. The words are
      * judged by health-core's own predicates, the same ones the producer uses,
      * so a unit that is really a number (the shape a health VALUE arrives in)
-     * never reaches the column, and EVENT_KEY_OWNERS keeps both off every
+     * never reaches the column, and checkMetadata keeps both off every
      * other event.
      */
     key: z.string().refine(isLabKeyWord).optional(),
@@ -99,8 +97,6 @@ const metadataSchema = z
   })
   .strict();
 
-/** US-36 AC9: the two halves of a two-phase write, on `mcp_tool_call`. */
-const MCP_TOOL_STEPS = ['propose', 'confirm'] as const;
 /** US-36 AC9 (H59): which kind of refused confirm, beside `reason: confirm` on `mcp_tool_call`. Fixed words, never the receipt. */
 export const MCP_CONFIRM_REASONS = ['confirm-invalid', 'confirm-expired', 'confirm-early', 'confirm-approval', 'confirm-spent', 'confirm-unavailable'] as const;
 export type McpConfirmReason = (typeof MCP_CONFIRM_REASONS)[number];
@@ -133,105 +129,6 @@ const serverMetadataSchema = metadataSchema.extend({
   skipped: z.number().int().min(0).max(100_000).optional(),
 });
 
-/** The event a metadata key belongs to, where the key has no vocabulary of its
- *  own to be judged against (`reason` has EVENT_REASONS). Without this a
- *  `unit` could ride on any counter. */
-const EVENT_KEY_OWNERS: Record<string, readonly string[]> = {
-  key: ['lab_unit_refused'],
-  unit: ['lab_unit_refused', 'lpa_unit_selected'],
-  from: ['lpa_unit_selected'],
-  answer: ['lpa_check_answered'],
-  metric: ['measurement_refused'],
-  refusal: ['measurement_refused'],
-  via: ['mcp_connect'],
-  confirmReason: ['mcp_tool_call'],
-  detail: ['mcp_authorize_refused', 'mcp_connect_failed'],
-  rejected: ['chat_run_roadmap'],
-  eligible: ['chat_question_archived'],
-  kept: ['chat_question_archived'],
-  skipped: ['chat_question_archived'],
-  moved: ['blood_tests_unified'],
-  folded: ['blood_tests_unified'],
-  keptApart: ['blood_tests_unified'],
-  field: ['chat_profile_edit'],
-  choice: ['chat_profile_edit'],
-  product: ['us_product_shown', 'us_product_link_clicked'],
-  device: ['tool_opened'],
-  measure: ['measurement_added'],
-  trigger: ['save_retry'],
-  grant: ['cloud_identity_read'],
-  tokenReply: ['cloud_identity_read'],
-  owned: ['drive_record_copies'],
-  notOwned: ['drive_record_copies'],
-  ...Object.fromEntries(UPLOAD_OUTCOME_KEYS.map(k => [k, ['upload_outcome']])),
-  limitUngradedTests: ['upload_outcome'],
-  ...Object.fromEntries(UPLOAD_REVIEW_KEYS.map(k => [k, ['upload_review']])),
-};
-
-/** Keys whose words depend on the event that carries them: a sign-in
- *  placement on a guide row, or a connector step on an onboarding row, would
- *  split both counts. The key is owned by exactly the events listed. */
-const EVENT_WORDS: Record<string, Partial<Record<string, readonly string[]>>> = {
-  placement: { guide_opened: GUIDE_PLACEMENTS, signin_opened: SIGNIN_PLACEMENTS, upload_labs_opened: UPLOAD_LABS_PLACEMENTS },
-  step: { mcp_tool_call: MCP_TOOL_STEPS, onboarding_step: ONBOARDING_STEPS },
-  outcome: { mcp_tool_call: MCP_TOOL_OUTCOMES, save_retry: SAVE_RETRY_OUTCOMES, cloud_identity_read: IDENTITY_OUTCOMES, drive_record_copies: COPIES_OUTCOMES },
-};
-
-/** Events that mean nothing without their key: a tool tab with no device, or
- *  a step with no name, would be a row no breakdown can place (US-62 AC1). */
-const EVENT_REQUIRED_KEY: Partial<Record<string, string | readonly string[]>> = {
-  tool_opened: 'device',
-  onboarding_step: 'step',
-  signin_opened: 'placement',
-  upload_labs_opened: 'placement', // US-73 AC14: which heading's button
-  us_product_shown: 'product', // US-61 AC8: a row without its product counts nothing
-  us_product_link_clicked: 'product',
-  measurement_added: 'measure', // US-07 AC11
-  save_retry: ['trigger', 'outcome'], // US-09 AC30: how it started and how it ended
-  upload_review: 'saved', // US-13 AC13: a review that ended neither way counts nothing
-  reminder_cancel_many: ['provider', 'count'], // US-17 AC19
-  cloud_identity_read: ['provider', 'grant', 'outcome'], // US-09 AC67
-  drive_record_copies: 'outcome',
-};
-
-/** Events whose metadata is ONLY their own keys: a shared key such as
- *  `provider` or `count` would make a counts-only row carry something else. */
-const EVENT_ONLY_KEYS: Partial<Record<string, readonly string[]>> = {
-  upload_outcome: [...UPLOAD_OUTCOME_KEYS, 'limitUngradedTests'],
-  upload_review: UPLOAD_REVIEW_KEYS, // US-13 AC13: counts only
-  lpa_unit_selected: ['unit', 'from'],
-  lpa_check_answered: ['answer'],
-  measurement_refused: ['metric', 'refusal'],
-  chat_run_roadmap: ['count', 'rejected'],
-  chat_question_archived: ['eligible', 'kept', 'skipped'],
-  chat_profile_edit: ['field', 'choice'],
-  cloud_connect_cancelled: ['provider'],
-  reminder_cancel_many: ['provider', 'count'], // US-17 AC19: counts only, never a token or address
-  blood_test_moved: [], // US-04 AC5: the name alone
-  chat_panel_shown: [], // US-15 AC77: the name alone
-  alcohol_question_answered: [], // US-60: the name alone, never the answer
-  us_product_shown: ['product'], // US-61 AC8: the product alone, never the card
-  us_product_link_clicked: ['product'],
-  tool_opened: ['device'], // US-62 AC1
-  onboarding_step: ['step'],
-  onboarding_done: [],
-  plan_ready_shown: [], // US-62 AC31: the names alone
-  plan_ready_dismissed: [],
-  signin_opened: ['placement'],
-  guide_opened: ['placement'],
-  upload_labs_opened: ['placement'], // US-73 AC14: the heading alone, never a value
-  record_unreadable_kept: ['count'], // US-65 AC6: how many entries, nothing else
-  blood_tests_unified: ['moved', 'folded', 'keptApart'], // US-66 AC13: counts only
-  measurement_added: ['measure'], // US-07 AC11: the measure alone, never the value
-  save_retry: ['trigger', 'outcome'], // US-09 AC30: how a retry started and ended, never a value
-  waist_widget_viewed: [], // US-74: the names alone, never a value, grade or unit
-  waist_widget_saved: [],
-  bp_widget_viewed: [], // US-75: as US-74's
-  bp_widget_saved: [],
-  cloud_identity_read: ['provider', 'grant', 'outcome', 'tokenReply'], // US-09 AC67: closed words, never an id or a body
-  drive_record_copies: ['owned', 'notOwned', 'outcome'],
-};
-
 /**
  * Metadata held against the EVENT that carries it — the pairing both schemas
  * check, because neither a `reason` nor a `unit` means anything on its own. A
@@ -240,30 +137,14 @@ const EVENT_ONLY_KEYS: Partial<Record<string, readonly string[]>> = {
  * Only words this file already declares are ever named in an issue.
  */
 function checkEventKeys(
-  event: { eventName: string; metadata?: Record<string, unknown> },
+  event: { eventName: ProductEventName; metadata?: Record<string, unknown> },
   ctx: z.RefinementCtx,
 ): void {
   const metadata = event.metadata;
-  for (const required of [EVENT_REQUIRED_KEY[event.eventName] ?? []].flat()) {
-    if (metadata?.[required] === undefined) ctx.addIssue({ code: 'custom', path: ['metadata', required], message: 'this event needs its key' });
-  }
+  checkMetadata(event.eventName, metadata, (key, message) => {
+    ctx.addIssue({ code: 'custom', path: ['metadata', key], message });
+  });
   if (!metadata) return;
-  for (const [key, owners] of Object.entries(EVENT_KEY_OWNERS)) {
-    if (metadata[key] !== undefined && !owners.includes(event.eventName)) {
-      ctx.addIssue({ code: 'custom', path: ['metadata', key], message: 'key is not one this event may carry' });
-    }
-  }
-  for (const [key, byEvent] of Object.entries(EVENT_WORDS)) {
-    if (metadata[key] !== undefined && !(byEvent[event.eventName] ?? []).includes(metadata[key] as string)) {
-      ctx.addIssue({ code: 'custom', path: ['metadata', key], message: 'word is not one this event may carry' });
-    }
-  }
-  const only = EVENT_ONLY_KEYS[event.eventName];
-  for (const key of Object.keys(metadata)) {
-    if (only && !only.includes(key)) {
-      ctx.addIssue({ code: 'custom', path: ['metadata', key], message: 'key is not one this event may carry' });
-    }
-  }
   // A metric beside an out-of-range refusal would say this visitor's value is past a bound.
   if (metadata.metric !== undefined && !(MEASUREMENT_REFUSALS_WITH_METRIC as readonly unknown[]).includes(metadata.refusal)) {
     ctx.addIssue({ code: 'custom', path: ['metadata', 'metric'], message: 'key is not one this event may carry' });
@@ -301,11 +182,6 @@ function checkEventKeys(
   // A confirm's kind rides only on a refused confirm (H59).
   if (metadata.confirmReason !== undefined && reason !== 'confirm') {
     ctx.addIssue({ code: 'custom', path: ['metadata', 'confirmReason'], message: 'confirmReason is not one this reason may carry' });
-  }
-  if (reason === undefined) return;
-  const allowed: readonly string[] = EVENT_REASONS[event.eventName as keyof typeof EVENT_REASONS] ?? [];
-  if (!allowed.includes(reason as string)) {
-    ctx.addIssue({ code: 'custom', path: ['metadata', 'reason'], message: 'reason is not one this event may carry' });
   }
 }
 

@@ -1,0 +1,112 @@
+{
+  "cases": [
+    {
+      "name": "missing",
+      "saved": null,
+      "metric": "weight",
+      "record": "si",
+      "expected": "si"
+    },
+    {
+      "name": "empty",
+      "saved": {},
+      "metric": "weight",
+      "record": "conventional",
+      "expected": "conventional"
+    },
+    {
+      "name": "other metric",
+      "saved": {
+        "waist": "conventional"
+      },
+      "metric": "weight",
+      "record": "si",
+      "expected": "si"
+    },
+    {
+      "name": "weight override",
+      "saved": {
+        "weight": "conventional"
+      },
+      "metric": "weight",
+      "record": "si",
+      "expected": "conventional"
+    },
+    {
+      "name": "blood test override",
+      "saved": {
+        "ldl": "si"
+      },
+      "metric": "ldl",
+      "record": "conventional",
+      "expected": "si"
+    },
+    {
+      "name": "array",
+      "saved": [
+        "si"
+      ],
+      "metric": "weight",
+      "record": "si",
+      "expected": "si"
+    },
+    {
+      "name": "non-string choice",
+      "saved": {
+        "weight": 1
+      },
+      "metric": "weight",
+      "record": "si",
+      "expected": "si"
+    },
+    {
+      "name": "unknown system",
+      "saved": {
+        "weight": "unknown"
+      },
+      "metric": "weight",
+      "record": "si",
+      "expected": "si"
+    },
+    {
+      "name": "one choice not a string",
+      "saved": {
+        "weight": "conventional",
+        "waist": 1
+      },
+      "metric": "weight",
+      "record": "si",
+      "expected": "conventional"
+    },
+    {
+      "name": "a test with a choice beside one without",
+      "saved": {
+        "retired": "conventional",
+        "weight": "conventional"
+      },
+      "metric": "weight",
+      "record": "si",
+      "expected": "conventional"
+    },
+    {
+      "name": "difference 1 (test with no unit choice)",
+      "saved": {
+        "retired": "conventional"
+      },
+      "metric": "retired",
+      "record": "si",
+      "expected": "si",
+      "phone": "conventional"
+    },
+    {
+      "name": "difference 2 (Lp(a) has its own unit control)",
+      "saved": {
+        "lpa": "si"
+      },
+      "metric": "lpa",
+      "record": "conventional",
+      "expected": "conventional",
+      "phone": "si"
+    }
+  ]
+}

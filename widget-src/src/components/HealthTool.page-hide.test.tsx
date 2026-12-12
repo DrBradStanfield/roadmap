@@ -20,7 +20,7 @@ import { addMeasurement, flushRoadmapStore, initRoadmapStore, saveChangedMeasure
 import { VITALS_DRAFT_KEY } from '../lib/storage';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { registerPageDeparture } from '../../standalone/page-departure';
-import { openAboutYou, recordOnDisk, stopLiveRefresh, trackLiveRefresh } from '../testing/health-tool-harness';
+import { openAboutYou, recordOnDisk, showTables, stopLiveRefresh, trackLiveRefresh } from '../testing/health-tool-harness';
 import { showPage, typeInto } from '../testing/matrix-gestures';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -135,6 +135,7 @@ function typeHeight(view: RenderResult, value: string) {
 }
 /** The saved LDL clicked open and retyped; `leave` blurs it, so its click-away save is asked for. */
 function retypeLdl(view: RenderResult, value: string, { leave }: { leave: boolean }): HTMLInputElement {
+  showTables(view.container); // a saved value is drawn once the table shows (US-62 AC57)
   const ldl = row(bloodMatrix(view), 'LDL cholesterol');
   fireEvent.click(ldl.querySelector('.bt-cell-clickable')!);
   const editor = ldl.querySelector('.bt-cell-correcting input') as HTMLInputElement;

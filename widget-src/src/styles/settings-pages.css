@@ -88,6 +88,8 @@
   width: 100%;
   text-wrap: balance;
   min-height: 44px;
+  padding-top: 10px; /* room above and below its words when they wrap to two lines */
+  padding-bottom: 10px;
   font-size: 16px;
 }
 /* A phone's Account is the iPhone's inset grouped list (US-62 AC35b, MyDataView.swift settingsList):

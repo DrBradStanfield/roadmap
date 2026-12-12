@@ -58,7 +58,7 @@ export const grown = (files, lines = (f) => (existsSync(join(ROOT, f)) ? lineCou
   .filter(([f, recorded]) => lines(f) > recorded)
   .map(([f, recorded]) => `${f}: recorded ${recorded}, now ${lines(f)}. Split it first, then it can only shrink.`);
 
-const sorted = (o) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)));
+export const sorted = (o) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)));
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);

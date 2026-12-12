@@ -2,6 +2,12 @@
 // out of the hashed file, so adding one keeps the bridge id. DOORS spreads them in at this place.
 import type { Door } from './contract';
 import { callback, flag, text } from './contract-wire';
+import { UPLOAD_VIEW } from './contract-upload-view';
+import { LAB_SEARCH } from './contract-lab-search';
+import { UPLOAD_VERDICTS } from './contract-upload-verdicts';
+import { UPLOAD_SAVE_PLAN } from './contract-upload-save-plan';
+import { UPLOAD_USAGE } from './contract-upload-usage';
+import { UPLOAD_SAVE } from './contract-upload-save';
 
 export const OPTIONAL_DOORS = {
   labSearchJson: {
@@ -9,6 +15,7 @@ export const OPTIONAL_DOORS = {
     envelope: true,
     optionalDoor: true,
     args: [['text', text]],
+    result: LAB_SEARCH,
     returns: "US-73 AC8: the core and catalogue blood tests a typed name finds, best first, as JSON [{name, key, kind (\"core\" or \"catalogue\"), units (the stored unit first)}] (health-core labSearch); [] for blank text. An engine before it has no such door: the app reads that as no search (optionalCall answers nil), never a crash.",
   },
   bpSysAdvance: {
@@ -31,6 +38,7 @@ export const OPTIONAL_DOORS = {
     envelope: true,
     optionalDoor: true,
     args: [['request', text]],
+    result: UPLOAD_VERDICTS,
     returns: "Shared upload PR 3 (US-52 AC7): the upload's verdicts for one pick, by health-core upload-rules (fileVerdict, zipMemberVerdict, UPLOAD_LIMITS.phone), as JSON {limits: {fileBytes, zipBytes, filesPerPick, zipMembers, pdfPages, textPageChars, folderBytes, photoPx, sendsInFlight, convertsInFlight}, files: [verdict], zipMembers: [verdict]} for request {files: [{name, bytes}], zipMembers: [path]}, in order; each verdict \"keep\", \"tooLarge\", \"unsupported\" or \"hidden\". An engine before it has no such door: the app reads that as unavailable (optionalCall answers nil) and keeps nothing: the shared upload runs only on an engine that has the door, and the app holds no Swift copy of these rules (lead U14). Also fileTypes (US-52 AC19, health-core PHONE_FILE_TYPES): {extension: MIME type} for each kind a picked file is read as; a folder's walk keeps these, so it keeps what a direct pick keeps. The app also reads limits' pdfPages, textPageChars, photoPx and filesPerPick, and (US-52 AC24) textPageThreshold: a PDF page with more characters than it is read as text, else as a scan. An engine before fileTypes sends none, and the app walks today's kinds (pdf, jpg, jpeg, png, heic); a limit missing reads as today's value; an app before them ignores both.",
   },
   cloudOnline: {
@@ -72,6 +80,7 @@ export const OPTIONAL_DOORS = {
     envelope: true,
     optionalDoor: true,
     args: [['stateJson', text], ['recordJson', text], ['nowIso', text], ['cloudConnected', flag], ['deviceId', text]],
+    result: UPLOAD_VIEW, // US-25 AC59: the generated readers type it; the door still answers its JSON text
     returns: "Shared upload (US-52 AC8c): the drawable view, health-core UploadView as JSON {progress, summary, sections, sure, documents, files, notices, save, stop, done, phase, refused, closeEnabled, doneLabel, editable, alreadySaved, reviewed (what this page would write, [{file, ref, lab}], for the app to send back on saveStarted)} plus engineError (this door's own engine-error words, for a later call that answers nothing), every string resolved and every count made; one uploadReview of the state against the record per call, so it counts what uploadSavePlanJson writes for the same inputs. cloudConnected: originals are stored and counted only with a cloud. deviceId: the app's own, as the screen doors take it. Costly for a large upload (entry.ts): at most one call per frame, coalesced, off the main thread.",
   },
   uploadSavePlanJson: {
@@ -79,6 +88,7 @@ export const OPTIONAL_DOORS = {
     envelope: true,
     optionalDoor: true,
     args: [['stateJson', text], ['recordJson', text], ['nowIso', text], ['cloudConnected', flag], ['deviceId', text]],
+    result: UPLOAD_SAVE_PLAN,
     returns: "Shared upload (US-52 AC8c): what one Save writes, health-core UploadSavePlan as JSON {labRows: [{fileId, rows}], documents: [{fileId, fields}], labArchives: [{fileId, sourceFileName, reportDate}], archiveOnly: [{fileId, fields}], counts: {values, documents, archived, originals}}, from the same review rule as uploadViewJson. Read only: the save itself goes through uploadSaveJson.",
   },
   uploadUsageJson: {
@@ -86,6 +96,7 @@ export const OPTIONAL_DOORS = {
     envelope: true,
     optionalDoor: true,
     args: [['stateJson', text]],
+    result: UPLOAD_USAGE,
     returns: "Shared upload (US-12 AC10): the run's usage counts for upload_outcome, health-core uploadUsageCounts as JSON {known?, failedFinal?, firstReadSeconds?}, each a whole number capped at 1000; {} before a pick. Counts only, never a name, hash or value.",
   },
   uploadSaveJson: {
@@ -93,6 +104,7 @@ export const OPTIONAL_DOORS = {
     envelope: true,
     optionalDoor: true,
     args: [['stateJson', text], ['recordJson', text], ['erase', text], ['nowIso', text], ['deviceId', text], ['originalsJson', text], ['readOriginal', callback]],
+    result: UPLOAD_SAVE,
     returns: "Shared upload (US-52 AC8c, US-14 AC10): a Promise of one Save, health-core uploadSave: the pick's values (bulkAppendValues) and its document and lab archive rows (saveDocuments, labArchivePayload listing the rows the values wrote) in one step, for a state in its saving phase. erase as documentSave takes it: with a cloud open, the engine first writes each original the save plan stores, once, reading its bytes by calling readOriginal(fileId) only for the files originalsJson ({fileId: mimeType}) names as its own, as it writes it; anything but a non-empty ArrayBuffer within the per-file cap (UPLOAD_LIMITS fileBytes) is no original. Then every row is written on the session's record as it stands at that moment (the phone's copy and its pending marker first), so an edit that landed meanwhile is kept and a value whose (metric, day) it took is skipped; nothing new commits nothing. The Save is held to the session open when it is asked: none open then, or another one open by the time it runs (even at the same erase), refuses as not-open. '' for no cloud: onto recordJson, keeping no original. One Save at a time, in documentSave's queue. The Promise resolves the envelope and never rejects (US-25 AC51): its value JSON {ok: true, record (the record as text), erase? (with a cloud), outcome: {values (rows written), documents (the letters and documents the review listed to be saved that were saved, as the Save label counts them: never a lab report's archive row nor an original filed behind a held row), archived (originals filed behind a held row), unstored (originals the plan stores that did not land: unreadable, over the cap, or refused by the cloud; their rows keep the hash alone), skippedValues and skippedLabValues (each present only when above 0: values the reviewed page would write, carried by saveStarted, whose slot another writer took before the commit, a core value or another lab; the done view names them), refused (present only when the commit refused a value because the record changed meanwhile: each {label, reason} in the review's not-saved reasons or {line}, the web's refusal words; the done view names them)}}, the app's saved event's outcome as it is (the done view then warns when unstored is above 0), or its refusal as the failure, refused with reason invalid-state, invalid-record, record-too-new, invalid-originals, not-saving, not-ready (a selected value Save would refuse, or a report waiting for its day, in the view's words; nothing written), not-open, erased, phone-write or engine-error; the app sends each as a saveFailed, which Save can try again. A repeat on the record it saved writes nothing and answers zero counts.",
   },
   phoneUnitSystem: {

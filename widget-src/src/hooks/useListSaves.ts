@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { saveMedication, saveScreening, saveSupplement, deleteSupplementApi, getShownErase, loadLatestMeasurements } from '../lib/roadmap-data';
+import { saveMedication, saveScreening, saveSupplement, deleteSupplementApi, getShownErase, loadLatestMeasurementsSync } from '../lib/roadmap-data';
 import { writeMirror } from '../lib/chat-mirror';
 import * as listSaves from '../lib/list-saves';
 import type { ListSaves } from '../lib/list-saves';
@@ -32,9 +32,9 @@ type RecordPatches = Pick<ReturnType<typeof useRecordState>, 'patchMedication' |
  *  form's: a failed save would leave a row the record lacks, and a re-read
  *  inside the debounce would put the old list back with nothing to undo it.
  *  The PSA flag is worked out again from them (US-34 AC11). */
-async function mirrorSavedLists(): Promise<void> {
-  const result = await loadLatestMeasurements();
-  if (result) writeMirror({ medications: result.medications, screenings: result.screenings, latest: result.previousMeasurements });
+function mirrorSavedLists(): void {
+  const result = loadLatestMeasurementsSync();
+  if (result) writeMirror({ medications: result.medications, screenings: result.screenings, latest: result.previousMeasurements, history: result.history });
 }
 export function useListSaves(record: RecordPatches, writeRefused: (erase?: string) => void) {
   const { patchMedication, patchScreening, patchSupplement, stopSupplement } = record;

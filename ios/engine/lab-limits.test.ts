@@ -112,3 +112,36 @@ describe('US-12 AC20 — lab limits on the phone', () => {
     expect(screen.myData.bloodTests.find((row: { metric: string }) => row.metric === 'ldl').latest.value).toBe('< 2.0');
   });
 });
+
+describe('US-25 AC62 chart numbers through historyJson', () => {
+  it.each([
+    ['si', 72.57, 0.5, 2.937],
+    ['conventional', 72.57 * 2.20462, 0.5 * 38.67, 2.937 * 38.67],
+  ] as const)('keeps exact values and limits in %s units', (system, weight, bound, exact) => {
+    const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
+      { kind: 'add', metric: 'weight', value: 72.57, day: '2026-09-01' },
+      { kind: 'add', metric: 'ldl', value: 2.937, day: '2026-09-01' },
+      { kind: 'add', metric: 'ldl', value: 0.5, day: '2026-09-02' });
+    file.labValues.find(row => row.value === 0.5)!.comparator = '<';
+    const rows = (metric: string): ReturnType<typeof metricHistory>['rows'] =>
+      JSON.parse(historyJson(JSON.stringify(file), metric, NOW, 'phone', JSON.stringify({ [metric]: system }))).rows;
+    const [limit, reading] = rows('ldl');
+    expect(limit.bound).toBe(bound);
+    expect(limit).not.toHaveProperty('number');
+    expect(reading.number).toBe(exact);
+    expect(reading).not.toHaveProperty('bound');
+    expect(rows('weight')[0].number).toBe(weight);
+    if (system === 'si') {
+      expect(limit.value).toBe('< 0.5');
+      expect(rows('weight')[0].value).toBe('72.6');
+    }
+  });
+
+  it('sends both pressure halves unrounded, including a limit', () => {
+    const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
+      { kind: 'bloodPressure', systolic: 128.4, diastolic: 81.7, day: '2026-09-01' });
+    file.measurements.find(row => row.metricType === 'diastolic_bp')!.comparator = '<';
+    const [pair] = JSON.parse(historyJson(JSON.stringify(file), 'blood_pressure', NOW, 'phone')).rows;
+    expect(pair).toMatchObject({ systolic: '128', systolicValue: 128.4, diastolicValue: 81.7, diastolicLimit: '< 81.7' });
+  });
+});

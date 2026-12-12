@@ -101,7 +101,18 @@
     color: var(--color-gray-medium);
     background: none;
     border: none;
+    border-radius: 10px;
     cursor: pointer;
+  }
+  /* The ring is drawn inside the tab so the screen's edge never cuts it (the theme's own :focus
+     outline is a square past the tab's edge); a tap shows none where :focus-visible is known. */
+  .hr-tab:focus {
+    outline: 2px solid var(--color-brand-text);
+    outline-offset: -4px;
+    box-shadow: none;
+  }
+  .hr-tab:focus:not(:focus-visible) {
+    outline: none;
   }
 
   .hr-tab--active {

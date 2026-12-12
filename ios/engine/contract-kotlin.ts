@@ -2,7 +2,7 @@
 // contract-swift.ts does the Swift side, for a later Android client (no Android app yet). Checked
 // in, never built here: no Kotlin compiler runs in this repo, so the output keeps to plain
 // kotlinx.serialization and contract-kotlin.test.ts checks its structure.
-import { contractHash, contractSchema, chunk, requiredDoors, type DoorSchema } from './contract-swift';
+import { contractHash, contractSchema, chunk, typeGroup, requiredDoors, type DoorSchema, type Group } from './contract-swift';
 import type { Named, WireField, WireType } from './contract-json';
 
 const PACKAGE = 'com.drstanfield.healthroadmap.bridge';
@@ -10,7 +10,13 @@ const FOLDER = 'android/bridge/generated';
 
 /** Every Kotlin file generated from the contract, by its path from the repo root. */
 export function kotlinFiles(): Record<string, string> {
-  return { [`${FOLDER}/EngineContract.kt`]: engineContractKotlin(), [`${FOLDER}/EngineDoors.kt`]: engineDoorsKotlin() };
+  return {
+    [`${FOLDER}/EngineContract.kt`]: engineContractKotlin('contract'),
+    [`${FOLDER}/EngineScreen.kt`]: engineContractKotlin('screen'),
+    [`${FOLDER}/EngineAnswers.kt`]: engineContractKotlin('answers'),
+    [`${FOLDER}/EngineOptionalAnswers.kt`]: engineContractKotlin('optional'),
+    [`${FOLDER}/EngineDoors.kt`]: engineDoorsKotlin(),
+  };
 }
 
 const HEADER = (hash: string) => `// Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
@@ -19,7 +25,7 @@ const HEADER = (hash: string) => `// Generated from ios/engine/contract.ts, thro
 // contractHash: ${hash}
 `;
 
-// Kotlin's hard keywords: a wire name among them would need backticks, so the generator refuses it.
+// Kotlin's hard keywords: quote a field such as a month's `when` with backticks.
 const KEYWORDS = new Set(['as', 'break', 'class', 'continue', 'do', 'else', 'false', 'for', 'fun', 'if', 'in', 'interface', 'is',
   'null', 'object', 'package', 'return', 'super', 'this', 'throw', 'true', 'try', 'typealias', 'typeof', 'val', 'var', 'when', 'while']);
 
@@ -36,6 +42,7 @@ function kotlinType(type: WireType): string {
     case 'int': return 'Long'; // a JavaScript safe integer can pass Int's 32 bits
     case 'bool': return 'Boolean';
     case 'unknown': return 'JsonElement';
+    case 'map': return `Map<String, ${kotlinType(type.items!)}>`;
     case 'array': return `List<${kotlinType(type.items!)}>`;
     case 'ref': return type.ref!;
     case 'bytes': case 'callback': throw new Error(`a ${type.type} is an argument only, never in a wire type`);
@@ -44,24 +51,31 @@ function kotlinType(type: WireType): string {
 
 /** A field as a constructor property. Optional: nullable with a null default, so a field an older
  *  engine leaves out still decodes. Nullable only: the key is always sent, maybe as null. */
-function property(owner: string, field: WireField): string {
-  if (KEYWORDS.has(field.name)) throw new Error(`${owner}.${field.name}: a Kotlin keyword`);
-  if (field.const !== undefined) return `@EncodeDefault val ${field.name}: ${kotlinType(field)} = ${JSON.stringify(field.const)}`;
-  return `val ${field.name}: ${kotlinType(field)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
+function property(field: WireField): string {
+  const name = KEYWORDS.has(field.name) ? '`' + field.name + '`' : field.name;
+  if (field.const !== undefined) return `@EncodeDefault val ${name}: ${kotlinType(field)} = ${JSON.stringify(field.const)}`;
+  return `val ${name}: ${kotlinType(field)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
 }
 
-const params = (owner: string, fields: WireField[], indent: string) => fields.map((f, at) => `${indent}${property(owner, f)}${at < fields.length - 1 ? ',' : ''}`);
+const params = (fields: WireField[], indent: string) => fields.map((f, at) => `${indent}${property(f)}${at < fields.length - 1 ? ',' : ''}`);
 
 /** EngineContract.kt: the bridge's facts and its wire types. */
-export function engineContractKotlin(): string {
+function engineContractKotlin(group: Group): string {
   const schema = contractSchema();
   const list = (names: readonly string[]) => chunk(names.map(quote), 6).map((row, at, rows) => `        ${row.join(', ')}${at < rows.length - 1 ? ',' : ''}`);
+  const file = typeGroup(schema);
+  const types = Object.entries(schema.types).filter(([name]) => file(name) === group);
+  const open = types.some(([, shape]) => shape.type === 'union' && shape.open);
   const lines = [HEADER(contractHash()), '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
+    ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
     'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
-    'import kotlinx.serialization.json.JsonClassDiscriminator', 'import kotlinx.serialization.json.JsonElement', '',
+    'import kotlinx.serialization.json.JsonClassDiscriminator',
+    ...(open ? ['import kotlinx.serialization.json.JsonContentPolymorphicSerializer'] : []), 'import kotlinx.serialization.json.JsonElement',
+    ...(open ? ['import kotlinx.serialization.json.contentOrNull', 'import kotlinx.serialization.json.jsonObject', 'import kotlinx.serialization.json.jsonPrimitive'] : []), '',
     '// Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.', '',
-    'object EngineBridge {',
+  ];
+  if (group === 'contract') lines.push('object EngineBridge {',
     '    /** The native bridge: the first 16 hex digits of the SHA-256 of ios/engine/bridge-contract.json. */',
     `    const val BRIDGE = ${quote(schema.bridge)}`,
     '    /** The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json. */',
@@ -74,8 +88,8 @@ export function engineContractKotlin(): string {
     '    val EVENTS: List<String> = listOf(', ...list(schema.events), '    )',
     '    /** The values the engine publishes (its version, the record schema it writes). */',
     '    val VALUES: List<String> = listOf(', ...list(schema.values), '    )',
-    '}'];
-  for (const [name, shape] of Object.entries(schema.types)) {
+    '}');
+  for (const [name, shape] of types) {
     lines.push('', ...(shape.type === 'object' ? kotlinClass(name, shape.fields) : shape.type === 'enum' ? kotlinEnum(name, shape.values, shape.open) : kotlinUnion(name, shape)));
   }
   return lines.join('\n') + '\n';
@@ -83,31 +97,44 @@ export function engineContractKotlin(): string {
 
 function kotlinClass(name: string, fields: WireField[]): string[] {
   if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
-  return ['@Serializable', `data class ${name}(`, ...params(name, fields, '    '), ')'];
+  return ['@Serializable', `data class ${name}(`, ...params(fields, '    '), ')'];
 }
 
 /** A closed enum as an enum class; an open one as a string value class, so a value a later engine
  *  adds still decodes, with the values this build knows as constants. */
 function kotlinEnum(name: string, values: string[], open?: true): string[] {
-  for (const value of values) if (!/^[a-z]+(-[a-z]+)*$/.test(value)) throw new Error(`${name}: "${value}" is not lower-case words joined by dashes`);
+  for (const value of values) if (!/^[a-z][a-zA-Z]*(-[a-z]+)*$/.test(value)) throw new Error(`${name}: "${value}" is not a camel-case or dashed name`);
   if (!open) return ['@Serializable', `enum class ${name} {`, ...values.map((v, at) => `    @SerialName(${quote(v)}) ${constant(v)}${at < values.length - 1 ? ',' : ''}`), '}'];
   return ['@Serializable', '@JvmInline', `value class ${name}(val value: String) {`, '    companion object {',
     ...values.map((v) => `        val ${constant(v)} = ${name}(${quote(v)})`),
     `        val KNOWN: List<${name}> = listOf(${values.map(constant).join(', ')})`, '    }', '}'];
 }
 
-/** A discriminated union as a sealed interface, each case a class nested in it under its tag. */
+/** A discriminated union as a sealed interface, each case a class nested in it under its tag. An open
+ *  one is read by its own serializer, which picks the case by its tag and reads a tag it does not list
+ *  as `Unknown`, so a case a later engine adds still decodes. */
 function kotlinUnion(name: string, union: Extract<Named, { type: 'union' }>): string[] {
-  const lines = ['@Serializable', `@JsonClassDiscriminator(${quote(union.discriminator)})`, `sealed interface ${name} {`];
+  const serializer = `${name}Serializer`;
+  const lines = union.open ? [`@Serializable(with = ${serializer}::class)`, `sealed interface ${name} {`]
+    : ['@Serializable', `@JsonClassDiscriminator(${quote(union.discriminator)})`, `sealed interface ${name} {`];
   const caseNames = new Set(union.cases.map((c) => pascal(c.tag)));
+  if (union.open && caseNames.has('Unknown')) throw new Error(`${name}: an open union has no case "unknown" of its own`);
   for (const c of union.cases) {
     const refs = c.fields.flatMap((f) => [f.ref, f.items?.ref]).filter((ref) => ref && caseNames.has(ref));
     if (refs.length) throw new Error(`${name}.${c.tag}: a case would hide the type ${refs[0]}`);
     lines.push('', '    @Serializable', `    @SerialName(${quote(c.tag)})`);
-    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(`${name}.${c.tag}`, c.fields, '        '), `    ) : ${name}`]
+    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(c.fields, '        '), `    ) : ${name}`]
       : [`    object ${pascal(c.tag)} : ${name}`]));
   }
-  lines.push('}');
+  if (!union.open) return [...lines, '}'];
+  lines.push('', '    /** A case this build does not list (a later engine added it), by its tag. */', '    @Serializable',
+    `    data class Unknown(val ${union.discriminator}: String) : ${name}`, '}', '',
+    `/** ${name} read by its ${quote(union.discriminator)}: a tag this build does not list reads as Unknown. */`,
+    `object ${serializer} : JsonContentPolymorphicSerializer<${name}>(${name}::class) {`,
+    `    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<${name}> =`,
+    `        when (element.jsonObject[${quote(union.discriminator)}]?.jsonPrimitive?.contentOrNull) {`,
+    ...union.cases.map((c) => `            ${quote(c.tag)} -> ${name}.${pascal(c.tag)}.serializer()`),
+    `            else -> ${name}.Unknown.serializer()`, '        }', '}');
   return lines;
 }
 
@@ -126,7 +153,7 @@ export function engineDoorsKotlin(): string {
     ' * Every door: its name in the engine, its kind, whether it is optional (outside the bridge id: an',
     ' * engine without it reads as the feature unavailable), whether it answers the failure envelope,',
     ' * whether its answer is bytes, its contract arguments, its optional trailing arguments, and its',
-    ' * typed answer (a type in EngineContract.kt), or null for an answer read as JSON text.',
+    ' * typed answer (a generated type), or null for an answer read as JSON text.',
     ' */',
     'enum class EngineDoor(',
     '    val wireName: String,', '    val kind: DoorKind,', '    val optional: Boolean,', '    val envelope: Boolean,',

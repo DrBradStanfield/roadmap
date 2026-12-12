@@ -13,7 +13,7 @@ import { RECORD_RETINOID_TEXT } from './card-wording-general';
 import { BP_MEASURE_EVIDENCE, SCOPE_AND_LIFESTYLE_EVIDENCE, SUPPLEMENT_AND_SKIN_EVIDENCE, WAIST_EVIDENCE } from './evidence-general';
 import type { ApiMeasurement } from './mappings';
 import { localDay } from './merge';
-import { derivePlanInputs, derivePlanLabs, excludedFields, planInputsFrom, type PlanLab } from './plan-inputs';
+import { derivePlanInputs, derivePlanLabs, excludedFields, planInputsFrom, type PlanInputs, type PlanLab } from './plan-inputs';
 import { planMeasures } from './plan-measures';
 import type { RoadmapFile } from './roadmap-file';
 import { RECORD_SCREENING_VIEWS, recordScreeningCards, type ScreeningView } from './record-screening';
@@ -66,10 +66,10 @@ export interface RecordPlan {
 /**
  * The record plan for `file` at `now`, or null when the record has no usable height (the full plan refuses
  * there too). Inputs are derived, validated and stripped exactly as the full plan does it. Pure: it reads the
- * record and writes nothing.
+ * record and writes nothing. `derived`: the record's inputs at `now`, when the caller has them already.
  */
-export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): RecordPlan | null {
-  const derived = derivePlanInputs(file, now);
+export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>,
+  derived: PlanInputs = derivePlanInputs(file, now)): RecordPlan | null {
   const validation = validateHealthInputs(derived.inputs, now);
   const inputs = planInputsFrom(derived.inputs, validation);
   if (!inputs) return null;

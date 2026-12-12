@@ -7,7 +7,7 @@
  * shapes they took before (FileResult, FileNotice). A transitional adapter: the review-page PR
  * (design PR 10) draws the web from health-core's uploadView instead.
  */
-import { inFlight, type FailReason, type UploadFile, type UploadState } from '@roadmap/health-core/upload-flow';
+import { badZip, inFlight, type FailReason, type UploadFile, type UploadState } from '@roadmap/health-core/upload-flow';
 import { zipMemberName } from '@roadmap/health-core/lab-extraction';
 import { UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 import type { KnownIndex } from '@roadmap/health-core/upload-known';
@@ -58,7 +58,6 @@ const UNREAD: Partial<Record<FailReason, { reason: FileNoticeReason; text?: stri
   keyRateLimit: { reason: 'limitError', text: FAIL_TEXT.keyRateLimit },
 };
 const reached = (f: UploadFile) => f.status.s === 'read' || (f.status.s === 'failed' && UNREAD[f.status.reason] !== undefined);
-const badZip = (f: UploadFile) => f.status.s === 'failed' && (f.status.reason === 'zipUnreadable' || f.status.reason === 'zipEmpty');
 const filesOf = (s: UploadState) => (s.phase === 'choosing' ? [] : s.files);
 
 /** The screen a state shows. `open` is reading while anything is in flight, then the review once a

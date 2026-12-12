@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 390d5ae6ae52eadf
+// contractHash: d01c5cf4d7f77737
 
 import Foundation
 import JavaScriptCore
@@ -18,8 +18,8 @@ extension HealthEngine {
     }
 
     /// `chatEditsJson`: answers at once.
-    func doorChatEditsJson(recordJson: String, editsJson: String, nowIso: String, deviceId: String, today: String, unitsJson: String) throws -> String {
-        try call("chatEditsJson", [recordJson, editsJson, nowIso, deviceId, today, unitsJson])
+    func doorChatEditsJson(recordJson: String, editsJson: String, nowIso: String, deviceId: String, today: String, unitsJson: String) throws -> ChatEditsPreview {
+        try JSONDecoder().decode(ChatEditsPreview.self, from: Data(call("chatEditsJson", [recordJson, editsJson, nowIso, deviceId, today, unitsJson]).utf8))
     }
 
     /// `chatDeleteJson`: a settle door, read through settledJson.
@@ -128,10 +128,10 @@ extension HealthEngine {
     }
 
     /// `historyJson`: answers at once.
-    func doorHistoryJson(recordJson: String, metric: String, nowIso: String, deviceId: String, unitsJson: String, series: String? = nil) throws -> String {
+    func doorHistoryJson(recordJson: String, metric: String, nowIso: String, deviceId: String, unitsJson: String, series: String? = nil) throws -> MetricHistory {
         var arguments: [Any] = [recordJson, metric, nowIso, deviceId, unitsJson]
         if let series { arguments.append(series) }
-        return try call("historyJson", arguments)
+        return try JSONDecoder().decode(MetricHistory.self, from: Data(call("historyJson", arguments).utf8))
     }
 
     /// `mergeJson`: answers at once.
@@ -175,17 +175,17 @@ extension HealthEngine {
     }
 
     /// `remindersJson`: answers at once.
-    func doorRemindersJson(recordJson: String, nowIso: String, deviceId: String, firstSeenJson: String? = nil) throws -> String {
+    func doorRemindersJson(recordJson: String, nowIso: String, deviceId: String, firstSeenJson: String? = nil) throws -> PhoneReminders {
         var arguments: [Any] = [recordJson, nowIso, deviceId]
         if let firstSeenJson { arguments.append(firstSeenJson) }
-        return try call("remindersJson", arguments)
+        return try JSONDecoder().decode(PhoneReminders.self, from: Data(call("remindersJson", arguments).utf8))
     }
 
     /// `screenJson`: answers at once.
-    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil) throws -> String {
+    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil) throws -> ScreenAnswer {
         var arguments: [Any] = [recordJson, nowIso, deviceId, unitsJson]
         if let isUS { arguments.append(isUS) }
-        return try call("screenJson", arguments)
+        return try JSONDecoder().decode(ScreenAnswer.self, from: Data(call("screenJson", arguments).utf8))
     }
 
     /// `sectionsJson`: answers at once.
@@ -208,6 +208,11 @@ extension HealthEngine {
         try optionalCall("labSearchJson", [text])
     }
 
+    /// `labSearchJson`'s answer read as [LabSearchMatch]: a field this build does not know is ignored, an optional one left out is nil.
+    static func readLabSearchJson(_ text: String) throws -> [LabSearchMatch] {
+        try JSONDecoder().decode([LabSearchMatch].self, from: Data(text.utf8))
+    }
+
     /// `bpSysAdvance`: answers at once; nil from an engine without it.
     func doorBpSysAdvance(systolic: String, diastolic: String) throws -> String? {
         try optionalCall("bpSysAdvance", [systolic, diastolic])
@@ -221,6 +226,11 @@ extension HealthEngine {
     /// `uploadVerdictsJson`: answers at once; nil from an engine without it.
     func doorUploadVerdictsJson(request: String) throws -> String? {
         try optionalCall("uploadVerdictsJson", [request])
+    }
+
+    /// `uploadVerdictsJson`'s answer read as UploadVerdicts: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadVerdictsJson(_ text: String) throws -> UploadVerdicts {
+        try JSONDecoder().decode(UploadVerdicts.self, from: Data(text.utf8))
     }
 
     /// `cloudOnline`: answers at once; nil from an engine without it.
@@ -253,14 +263,29 @@ extension HealthEngine {
         try optionalCall("uploadViewJson", [stateJson, recordJson, nowIso, cloudConnected, deviceId])
     }
 
+    /// `uploadViewJson`'s answer read as UploadView: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadViewJson(_ text: String) throws -> UploadView {
+        try JSONDecoder().decode(UploadView.self, from: Data(text.utf8))
+    }
+
     /// `uploadSavePlanJson`: answers at once; nil from an engine without it.
     func doorUploadSavePlanJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String) throws -> String? {
         try optionalCall("uploadSavePlanJson", [stateJson, recordJson, nowIso, cloudConnected, deviceId])
     }
 
+    /// `uploadSavePlanJson`'s answer read as UploadSavePlan: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadSavePlanJson(_ text: String) throws -> UploadSavePlan {
+        try JSONDecoder().decode(UploadSavePlan.self, from: Data(text.utf8))
+    }
+
     /// `uploadUsageJson`: answers at once; nil from an engine without it.
     func doorUploadUsageJson(stateJson: String) throws -> String? {
         try optionalCall("uploadUsageJson", [stateJson])
+    }
+
+    /// `uploadUsageJson`'s answer read as UploadUsage: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadUsageJson(_ text: String) throws -> UploadUsage {
+        try JSONDecoder().decode(UploadUsage.self, from: Data(text.utf8))
     }
 
     /// `uploadSaveJson`: answers a Promise; nil from an engine without it.
@@ -273,8 +298,23 @@ extension HealthEngine {
         try await optionalCall("uploadSaveJson", [stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal], read: read)
     }
 
+    /// `uploadSaveJson`'s answer read as UploadSaveResult: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadSaveJson(_ text: String) throws -> UploadSaveResult {
+        try JSONDecoder().decode(UploadSaveResult.self, from: Data(text.utf8))
+    }
+
     /// `phoneUnitSystem`: answers at once; nil from an engine without it.
     func doorPhoneUnitSystem(locale: String, timeZone: String, measurement: String, regionMeasurement: String) throws -> String? {
         try optionalCall("phoneUnitSystem", [locale, timeZone, measurement, regionMeasurement])
+    }
+
+    /// `phoneEdit`: answers at once; nil from an engine without it.
+    func doorPhoneEdit(recordJson: String, editJson: String, shownEpoch: Int, shownUnits: String, shownLpaUnit: String, nowIso: String, deviceId: String, unitsJson: String) throws -> String? {
+        try optionalCall("phoneEdit", [recordJson, editJson, shownEpoch, shownUnits, shownLpaUnit, nowIso, deviceId, unitsJson])
+    }
+
+    /// `phoneEdit`'s answer read as EditOutcome: a field this build does not know is ignored, an optional one left out is nil.
+    static func readPhoneEdit(_ text: String) throws -> EditOutcome {
+        try JSONDecoder().decode(EditOutcome.self, from: Data(text.utf8))
     }
 }

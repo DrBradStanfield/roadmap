@@ -1,0 +1,1099 @@
+{
+  "about": "uploadViewJson's answers by phase (ios/engine/upload-view-answers.test.ts), synthetic files.",
+  "answers": {
+    "choosing": {
+      "progress": null,
+      "summary": "0 files",
+      "sections": [],
+      "sure": null,
+      "documents": null,
+      "files": {
+        "row": "Files (0)",
+        "rows": []
+      },
+      "notices": [],
+      "save": {
+        "label": "Save 0 values",
+        "enabled": false,
+        "why": null,
+        "error": null,
+        "blockers": []
+      },
+      "stop": null,
+      "done": null,
+      "alreadySaved": null,
+      "reviewed": [],
+      "phase": "choosing",
+      "refused": null,
+      "closeEnabled": true,
+      "editable": false,
+      "doneLabel": "Done",
+      "engineError": "The upload could not go on."
+    },
+    "consent": {
+      "progress": null,
+      "summary": "1 file",
+      "sections": [],
+      "sure": null,
+      "documents": null,
+      "files": {
+        "row": "Files (1)",
+        "rows": [
+          {
+            "fileId": "lab",
+            "name": "lab.pdf",
+            "status": "Waiting",
+            "notFullyRead": false
+          }
+        ]
+      },
+      "notices": [],
+      "save": {
+        "label": "Save 0 values",
+        "enabled": false,
+        "why": null,
+        "error": null,
+        "blockers": []
+      },
+      "stop": null,
+      "done": null,
+      "alreadySaved": null,
+      "reviewed": [],
+      "phase": "consent",
+      "refused": null,
+      "closeEnabled": true,
+      "editable": false,
+      "doneLabel": "Done",
+      "engineError": "The upload could not go on."
+    },
+    "open": {
+      "progress": {
+        "done": 5,
+        "total": 6,
+        "line": "Reading 5 of 6 files",
+        "zip": "z.zip: 0 of 1 inside"
+      },
+      "summary": "6 files: 1 clinic letter, 3 lab reports",
+      "sections": [
+        {
+          "kind": "undated",
+          "key": "undated|test",
+          "fileId": "undated",
+          "title": "This report has no date",
+          "label": "Day of the test",
+          "name": "undated.pdf",
+          "choose": "Choose the day of the test",
+          "chosen": null
+        },
+        {
+          "kind": "undatedPrevious",
+          "key": "prev|previous",
+          "fileId": "prev",
+          "name": "prev.pdf",
+          "month": "2025-05",
+          "before": "2026-10-02"
+        },
+        {
+          "kind": "unsure",
+          "title": "Check this value",
+          "footer": "We were not sure about these. Check each against the report.",
+          "rows": [
+            {
+              "value": "1.2",
+              "unit": "mmol/L",
+              "question": null,
+              "unitNote": null,
+              "day": "2026-10-01",
+              "dayLine": "1 Oct 2026",
+              "fileId": "lab",
+              "ref": "v1",
+              "label": "HDL cholesterol",
+              "reasons": [
+                "confidence"
+              ],
+              "conflict": null,
+              "ticked": true,
+              "replaces": null,
+              "replacing": false,
+              "error": null,
+              "replace": null,
+              "replaceLabel": null,
+              "held": null,
+              "copy": null,
+              "saves": true
+            }
+          ]
+        },
+        {
+          "kind": "failed",
+          "title": "1 file not read",
+          "rows": [
+            {
+              "fileId": "bad",
+              "name": "bad.pdf",
+              "line": "The connection dropped before the answer finished. Please try again."
+            }
+          ],
+          "retry": "Try again"
+        },
+        {
+          "kind": "notSaved",
+          "title": "1 value not saved",
+          "lines": [
+            "Creatinine: no unit was printed"
+          ],
+          "footer": "To add one, use + Add a blood test after saving."
+        }
+      ],
+      "sure": {
+        "line": "1 value will be saved",
+        "showAll": "Show all 1",
+        "rows": [
+          {
+            "value": "3.1",
+            "unit": "mmol/L",
+            "question": null,
+            "unitNote": null,
+            "day": "2026-10-01",
+            "dayLine": "1 Oct 2026",
+            "fileId": "lab",
+            "ref": "v0",
+            "label": "LDL cholesterol",
+            "reasons": [],
+            "conflict": null,
+            "ticked": true,
+            "replaces": null,
+            "replacing": false,
+            "error": null,
+            "replace": null,
+            "replaceLabel": null,
+            "held": null,
+            "copy": null,
+            "saves": true
+          }
+        ],
+        "hide": "Hide"
+      },
+      "documents": {
+        "line": "1 letter or document will be saved",
+        "rows": [
+          {
+            "fileId": "letter",
+            "title": "Letter",
+            "kind": "clinic letter",
+            "date": "1 Jan 2026",
+            "dateKnown": true,
+            "kindKey": "clinic_letter",
+            "day": "2026-01-01"
+          }
+        ],
+        "kinds": [
+          {
+            "key": "scan_result",
+            "word": "scan result"
+          },
+          {
+            "key": "clinic_letter",
+            "word": "clinic letter"
+          },
+          {
+            "key": "discharge_summary",
+            "word": "discharge summary"
+          },
+          {
+            "key": "pathology_report",
+            "word": "pathology report"
+          },
+          {
+            "key": "vaccination_record",
+            "word": "vaccination record"
+          },
+          {
+            "key": "other",
+            "word": "other document"
+          }
+        ],
+        "setDate": "Set the date",
+        "removeDate": "Remove the date"
+      },
+      "files": {
+        "row": "Files (6)",
+        "rows": [
+          {
+            "fileId": "lab",
+            "name": "lab.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "undated",
+            "name": "undated.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "letter",
+            "name": "letter.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "bad",
+            "name": "bad.pdf",
+            "status": "The connection dropped before the answer finished. Please try again.",
+            "notFullyRead": true
+          },
+          {
+            "fileId": "go",
+            "name": "z.zip/go.pdf",
+            "status": "Reading",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "prev",
+            "name": "prev.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          }
+        ]
+      },
+      "notices": [],
+      "save": {
+        "label": "Save 2 values and 1 document",
+        "enabled": false,
+        "why": "Wait for 1 file to finish",
+        "error": null,
+        "blockers": [
+          {
+            "why": "Choose the day of the test",
+            "at": "undated|test"
+          },
+          {
+            "why": "Choose the day of the test",
+            "at": "prev|previous"
+          }
+        ]
+      },
+      "stop": {
+        "label": "Stop"
+      },
+      "done": null,
+      "alreadySaved": null,
+      "reviewed": [
+        {
+          "file": "lab",
+          "ref": "v0",
+          "lab": false
+        },
+        {
+          "file": "lab",
+          "ref": "v1",
+          "lab": false
+        }
+      ],
+      "phase": "open",
+      "refused": null,
+      "closeEnabled": true,
+      "editable": true,
+      "doneLabel": "Done",
+      "engineError": "The upload could not go on."
+    },
+    "saving": {
+      "progress": null,
+      "summary": "4 files: 1 clinic letter, 2 lab reports",
+      "sections": [
+        {
+          "kind": "undated",
+          "key": "undated|test",
+          "fileId": "undated",
+          "title": "This report has no date",
+          "label": "Day of the test",
+          "name": "undated.pdf",
+          "choose": "Choose the day of the test",
+          "chosen": null
+        },
+        {
+          "kind": "unsure",
+          "title": "Check this value",
+          "footer": "We were not sure about these. Check each against the report.",
+          "rows": [
+            {
+              "value": "1.2",
+              "unit": "mmol/L",
+              "question": null,
+              "unitNote": null,
+              "day": "2026-10-01",
+              "dayLine": "1 Oct 2026",
+              "fileId": "lab",
+              "ref": "v1",
+              "label": "HDL cholesterol",
+              "reasons": [
+                "confidence"
+              ],
+              "conflict": null,
+              "ticked": true,
+              "replaces": null,
+              "replacing": false,
+              "error": null,
+              "replace": null,
+              "replaceLabel": null,
+              "held": null,
+              "copy": null,
+              "saves": true
+            }
+          ]
+        },
+        {
+          "kind": "failed",
+          "title": "1 file not read",
+          "rows": [
+            {
+              "fileId": "bad",
+              "name": "bad.pdf",
+              "line": "The connection dropped before the answer finished. Please try again."
+            }
+          ],
+          "retry": null
+        },
+        {
+          "kind": "notSaved",
+          "title": "1 value not saved",
+          "lines": [
+            "Creatinine: no unit was printed"
+          ],
+          "footer": "To add one, use + Add a blood test after saving."
+        }
+      ],
+      "sure": {
+        "line": "1 value will be saved",
+        "showAll": "Show all 1",
+        "rows": [
+          {
+            "value": "3.1",
+            "unit": "mmol/L",
+            "question": null,
+            "unitNote": null,
+            "day": "2026-10-01",
+            "dayLine": "1 Oct 2026",
+            "fileId": "lab",
+            "ref": "v0",
+            "label": "LDL cholesterol",
+            "reasons": [],
+            "conflict": null,
+            "ticked": true,
+            "replaces": null,
+            "replacing": false,
+            "error": null,
+            "replace": null,
+            "replaceLabel": null,
+            "held": null,
+            "copy": null,
+            "saves": true
+          }
+        ],
+        "hide": "Hide"
+      },
+      "documents": {
+        "line": "1 letter or document will be saved",
+        "rows": [
+          {
+            "fileId": "letter",
+            "title": "Letter",
+            "kind": "clinic letter",
+            "date": "1 Jan 2026",
+            "dateKnown": true,
+            "kindKey": "clinic_letter",
+            "day": "2026-01-01"
+          }
+        ],
+        "kinds": [
+          {
+            "key": "scan_result",
+            "word": "scan result"
+          },
+          {
+            "key": "clinic_letter",
+            "word": "clinic letter"
+          },
+          {
+            "key": "discharge_summary",
+            "word": "discharge summary"
+          },
+          {
+            "key": "pathology_report",
+            "word": "pathology report"
+          },
+          {
+            "key": "vaccination_record",
+            "word": "vaccination record"
+          },
+          {
+            "key": "other",
+            "word": "other document"
+          }
+        ],
+        "setDate": "Set the date",
+        "removeDate": "Remove the date"
+      },
+      "files": {
+        "row": "Files (4)",
+        "rows": [
+          {
+            "fileId": "lab",
+            "name": "lab.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "undated",
+            "name": "undated.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "letter",
+            "name": "letter.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "bad",
+            "name": "bad.pdf",
+            "status": "The connection dropped before the answer finished. Please try again.",
+            "notFullyRead": true
+          }
+        ]
+      },
+      "notices": [],
+      "save": {
+        "label": "Saving...",
+        "enabled": false,
+        "why": null,
+        "error": null,
+        "blockers": []
+      },
+      "stop": null,
+      "done": null,
+      "alreadySaved": null,
+      "reviewed": [
+        {
+          "file": "lab",
+          "ref": "v0",
+          "lab": false
+        },
+        {
+          "file": "lab",
+          "ref": "v1",
+          "lab": false
+        }
+      ],
+      "phase": "saving",
+      "refused": null,
+      "closeEnabled": false,
+      "editable": false,
+      "doneLabel": "Done",
+      "engineError": "The upload could not go on."
+    },
+    "saveFailed": {
+      "progress": null,
+      "summary": "4 files: 1 clinic letter, 2 lab reports",
+      "sections": [
+        {
+          "kind": "undated",
+          "key": "undated|test",
+          "fileId": "undated",
+          "title": "This report has no date",
+          "label": "Day of the test",
+          "name": "undated.pdf",
+          "choose": "Choose the day of the test",
+          "chosen": null
+        },
+        {
+          "kind": "unsure",
+          "title": "Check this value",
+          "footer": "We were not sure about these. Check each against the report.",
+          "rows": [
+            {
+              "value": "1.2",
+              "unit": "mmol/L",
+              "question": null,
+              "unitNote": null,
+              "day": "2026-10-01",
+              "dayLine": "1 Oct 2026",
+              "fileId": "lab",
+              "ref": "v1",
+              "label": "HDL cholesterol",
+              "reasons": [
+                "confidence"
+              ],
+              "conflict": null,
+              "ticked": true,
+              "replaces": null,
+              "replacing": false,
+              "error": null,
+              "replace": null,
+              "replaceLabel": null,
+              "held": null,
+              "copy": null,
+              "saves": true
+            }
+          ]
+        },
+        {
+          "kind": "failed",
+          "title": "1 file not read",
+          "rows": [
+            {
+              "fileId": "bad",
+              "name": "bad.pdf",
+              "line": "The connection dropped before the answer finished. Please try again."
+            }
+          ],
+          "retry": null
+        },
+        {
+          "kind": "notSaved",
+          "title": "1 value not saved",
+          "lines": [
+            "Creatinine: no unit was printed"
+          ],
+          "footer": "To add one, use + Add a blood test after saving."
+        }
+      ],
+      "sure": {
+        "line": "1 value will be saved",
+        "showAll": "Show all 1",
+        "rows": [
+          {
+            "value": "3.1",
+            "unit": "mmol/L",
+            "question": null,
+            "unitNote": null,
+            "day": "2026-10-01",
+            "dayLine": "1 Oct 2026",
+            "fileId": "lab",
+            "ref": "v0",
+            "label": "LDL cholesterol",
+            "reasons": [],
+            "conflict": null,
+            "ticked": true,
+            "replaces": null,
+            "replacing": false,
+            "error": null,
+            "replace": null,
+            "replaceLabel": null,
+            "held": null,
+            "copy": null,
+            "saves": true
+          }
+        ],
+        "hide": "Hide"
+      },
+      "documents": {
+        "line": "1 letter or document will be saved",
+        "rows": [
+          {
+            "fileId": "letter",
+            "title": "Letter",
+            "kind": "clinic letter",
+            "date": "1 Jan 2026",
+            "dateKnown": true,
+            "kindKey": "clinic_letter",
+            "day": "2026-01-01"
+          }
+        ],
+        "kinds": [
+          {
+            "key": "scan_result",
+            "word": "scan result"
+          },
+          {
+            "key": "clinic_letter",
+            "word": "clinic letter"
+          },
+          {
+            "key": "discharge_summary",
+            "word": "discharge summary"
+          },
+          {
+            "key": "pathology_report",
+            "word": "pathology report"
+          },
+          {
+            "key": "vaccination_record",
+            "word": "vaccination record"
+          },
+          {
+            "key": "other",
+            "word": "other document"
+          }
+        ],
+        "setDate": "Set the date",
+        "removeDate": "Remove the date"
+      },
+      "files": {
+        "row": "Files (4)",
+        "rows": [
+          {
+            "fileId": "lab",
+            "name": "lab.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "undated",
+            "name": "undated.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "letter",
+            "name": "letter.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "bad",
+            "name": "bad.pdf",
+            "status": "The connection dropped before the answer finished. Please try again.",
+            "notFullyRead": true
+          }
+        ]
+      },
+      "notices": [],
+      "save": {
+        "label": "Save 2 values and 1 document",
+        "enabled": false,
+        "why": "Choose the day of the test",
+        "error": "Could not save.",
+        "blockers": [
+          {
+            "why": "Choose the day of the test",
+            "at": "undated|test"
+          }
+        ]
+      },
+      "stop": null,
+      "done": null,
+      "alreadySaved": null,
+      "reviewed": [
+        {
+          "file": "lab",
+          "ref": "v0",
+          "lab": false
+        },
+        {
+          "file": "lab",
+          "ref": "v1",
+          "lab": false
+        }
+      ],
+      "phase": "saveFailed",
+      "refused": null,
+      "closeEnabled": true,
+      "editable": true,
+      "doneLabel": "Done",
+      "engineError": "The upload could not go on."
+    },
+    "done": {
+      "progress": null,
+      "summary": "4 files: 1 clinic letter, 2 lab reports",
+      "sections": [
+        {
+          "kind": "undated",
+          "key": "undated|test",
+          "fileId": "undated",
+          "title": "This report has no date",
+          "label": "Day of the test",
+          "name": "undated.pdf",
+          "choose": "Choose the day of the test",
+          "chosen": null
+        },
+        {
+          "kind": "unsure",
+          "title": "Check this value",
+          "footer": "We were not sure about these. Check each against the report.",
+          "rows": [
+            {
+              "value": "1.2",
+              "unit": "mmol/L",
+              "question": null,
+              "unitNote": null,
+              "day": "2026-10-01",
+              "dayLine": "1 Oct 2026",
+              "fileId": "lab",
+              "ref": "v1",
+              "label": "HDL cholesterol",
+              "reasons": [
+                "confidence"
+              ],
+              "conflict": null,
+              "ticked": true,
+              "replaces": null,
+              "replacing": false,
+              "error": null,
+              "replace": null,
+              "replaceLabel": null,
+              "held": null,
+              "copy": null,
+              "saves": true
+            }
+          ]
+        },
+        {
+          "kind": "failed",
+          "title": "1 file not read",
+          "rows": [
+            {
+              "fileId": "bad",
+              "name": "bad.pdf",
+              "line": "The connection dropped before the answer finished. Please try again."
+            }
+          ],
+          "retry": null
+        },
+        {
+          "kind": "notSaved",
+          "title": "1 value not saved",
+          "lines": [
+            "Creatinine: no unit was printed"
+          ],
+          "footer": "To add one, use + Add a blood test after saving."
+        }
+      ],
+      "sure": {
+        "line": "1 value will be saved",
+        "showAll": "Show all 1",
+        "rows": [
+          {
+            "value": "3.1",
+            "unit": "mmol/L",
+            "question": null,
+            "unitNote": null,
+            "day": "2026-10-01",
+            "dayLine": "1 Oct 2026",
+            "fileId": "lab",
+            "ref": "v0",
+            "label": "LDL cholesterol",
+            "reasons": [],
+            "conflict": null,
+            "ticked": true,
+            "replaces": null,
+            "replacing": false,
+            "error": null,
+            "replace": null,
+            "replaceLabel": null,
+            "held": null,
+            "copy": null,
+            "saves": true
+          }
+        ],
+        "hide": "Hide"
+      },
+      "documents": {
+        "line": "1 letter or document will be saved",
+        "rows": [
+          {
+            "fileId": "letter",
+            "title": "Letter",
+            "kind": "clinic letter",
+            "date": "1 Jan 2026",
+            "dateKnown": true,
+            "kindKey": "clinic_letter",
+            "day": "2026-01-01"
+          }
+        ],
+        "kinds": [
+          {
+            "key": "scan_result",
+            "word": "scan result"
+          },
+          {
+            "key": "clinic_letter",
+            "word": "clinic letter"
+          },
+          {
+            "key": "discharge_summary",
+            "word": "discharge summary"
+          },
+          {
+            "key": "pathology_report",
+            "word": "pathology report"
+          },
+          {
+            "key": "vaccination_record",
+            "word": "vaccination record"
+          },
+          {
+            "key": "other",
+            "word": "other document"
+          }
+        ],
+        "setDate": "Set the date",
+        "removeDate": "Remove the date"
+      },
+      "files": {
+        "row": "Files (4)",
+        "rows": [
+          {
+            "fileId": "lab",
+            "name": "lab.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "undated",
+            "name": "undated.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "letter",
+            "name": "letter.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "bad",
+            "name": "bad.pdf",
+            "status": "The connection dropped before the answer finished. Please try again.",
+            "notFullyRead": true
+          }
+        ]
+      },
+      "notices": [],
+      "save": {
+        "label": "Save 2 values and 1 document",
+        "enabled": false,
+        "why": null,
+        "error": null,
+        "blockers": []
+      },
+      "stop": null,
+      "done": {
+        "line": "Saved 2 values and 1 document.",
+        "archived": "1 original file kept in your cloud.",
+        "unstored": "The original file couldn't be stored; its details are saved.",
+        "skipped": [
+          "1 blood test value was not added. Check your blood test table: a value was already recorded for that date, or changed during review."
+        ],
+        "notSaved": []
+      },
+      "alreadySaved": null,
+      "reviewed": [
+        {
+          "file": "lab",
+          "ref": "v0",
+          "lab": false
+        },
+        {
+          "file": "lab",
+          "ref": "v1",
+          "lab": false
+        }
+      ],
+      "phase": "done",
+      "refused": null,
+      "closeEnabled": true,
+      "editable": false,
+      "doneLabel": "Done",
+      "engineError": "The upload could not go on."
+    },
+    "failed": {
+      "progress": null,
+      "summary": "4 files: 1 clinic letter, 2 lab reports",
+      "sections": [
+        {
+          "kind": "undated",
+          "key": "undated|test",
+          "fileId": "undated",
+          "title": "This report has no date",
+          "label": "Day of the test",
+          "name": "undated.pdf",
+          "choose": "Choose the day of the test",
+          "chosen": null
+        },
+        {
+          "kind": "unsure",
+          "title": "Check this value",
+          "footer": "We were not sure about these. Check each against the report.",
+          "rows": [
+            {
+              "value": "1.2",
+              "unit": "mmol/L",
+              "question": null,
+              "unitNote": null,
+              "day": "2026-10-01",
+              "dayLine": "1 Oct 2026",
+              "fileId": "lab",
+              "ref": "v1",
+              "label": "HDL cholesterol",
+              "reasons": [
+                "confidence"
+              ],
+              "conflict": null,
+              "ticked": true,
+              "replaces": null,
+              "replacing": false,
+              "error": null,
+              "replace": null,
+              "replaceLabel": null,
+              "held": null,
+              "copy": null,
+              "saves": true
+            }
+          ]
+        },
+        {
+          "kind": "failed",
+          "title": "1 file not read",
+          "rows": [
+            {
+              "fileId": "bad",
+              "name": "bad.pdf",
+              "line": "The connection dropped before the answer finished. Please try again."
+            }
+          ],
+          "retry": null
+        },
+        {
+          "kind": "notSaved",
+          "title": "1 value not saved",
+          "lines": [
+            "Creatinine: no unit was printed"
+          ],
+          "footer": "To add one, use + Add a blood test after saving."
+        }
+      ],
+      "sure": {
+        "line": "1 value will be saved",
+        "showAll": "Show all 1",
+        "rows": [
+          {
+            "value": "3.1",
+            "unit": "mmol/L",
+            "question": null,
+            "unitNote": null,
+            "day": "2026-10-01",
+            "dayLine": "1 Oct 2026",
+            "fileId": "lab",
+            "ref": "v0",
+            "label": "LDL cholesterol",
+            "reasons": [],
+            "conflict": null,
+            "ticked": true,
+            "replaces": null,
+            "replacing": false,
+            "error": null,
+            "replace": null,
+            "replaceLabel": null,
+            "held": null,
+            "copy": null,
+            "saves": true
+          }
+        ],
+        "hide": "Hide"
+      },
+      "documents": {
+        "line": "1 letter or document will be saved",
+        "rows": [
+          {
+            "fileId": "letter",
+            "title": "Letter",
+            "kind": "clinic letter",
+            "date": "1 Jan 2026",
+            "dateKnown": true,
+            "kindKey": "clinic_letter",
+            "day": "2026-01-01"
+          }
+        ],
+        "kinds": [
+          {
+            "key": "scan_result",
+            "word": "scan result"
+          },
+          {
+            "key": "clinic_letter",
+            "word": "clinic letter"
+          },
+          {
+            "key": "discharge_summary",
+            "word": "discharge summary"
+          },
+          {
+            "key": "pathology_report",
+            "word": "pathology report"
+          },
+          {
+            "key": "vaccination_record",
+            "word": "vaccination record"
+          },
+          {
+            "key": "other",
+            "word": "other document"
+          }
+        ],
+        "setDate": "Set the date",
+        "removeDate": "Remove the date"
+      },
+      "files": {
+        "row": "Files (4)",
+        "rows": [
+          {
+            "fileId": "lab",
+            "name": "lab.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "undated",
+            "name": "undated.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "letter",
+            "name": "letter.pdf",
+            "status": "Read",
+            "notFullyRead": false
+          },
+          {
+            "fileId": "bad",
+            "name": "bad.pdf",
+            "status": "The connection dropped before the answer finished. Please try again.",
+            "notFullyRead": true
+          }
+        ]
+      },
+      "notices": [],
+      "save": {
+        "label": "Save 2 values and 1 document",
+        "enabled": false,
+        "why": null,
+        "error": null,
+        "blockers": []
+      },
+      "stop": null,
+      "done": null,
+      "alreadySaved": null,
+      "reviewed": [
+        {
+          "file": "lab",
+          "ref": "v0",
+          "lab": false
+        },
+        {
+          "file": "lab",
+          "ref": "v1",
+          "lab": false
+        }
+      ],
+      "phase": "failed",
+      "refused": "Daily upload limit reached. You can upload more tomorrow.",
+      "closeEnabled": true,
+      "editable": false,
+      "doneLabel": "Done",
+      "engineError": "The upload could not go on."
+    }
+  }
+}

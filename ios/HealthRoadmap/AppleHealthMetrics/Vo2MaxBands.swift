@@ -3,29 +3,16 @@ import Foundation
 /// A VO2 max fitness band (US-56 AC8), as the engine sends it (AC16, health-core vo2max-bands.ts):
 /// its name and its range in mL/kg/min, from its lower bound (nil for Low) to below the next
 /// one's (nil for High). The app keeps no cut-point rule and no band word of its own.
-struct Vo2MaxBand: Decodable, Hashable {
+extension Vo2MaxBand {
     enum Key: String, Decodable { case low, belowAverage, aboveAverage, high }
-    let band: Key
-    let label: String
-    let from: Double?
-    let below: Double?
 }
 
 /// The person's VO2 max bands (US-56 AC8, display only, AC1), served by the engine on My health
 /// (`vo2Bands`, ios/engine/my-data.ts) for their sex and age today: the bands with room, low to
 /// high, and the note under the legend. Only the bands come out of the engine: a VO2 max never
 /// goes in. An engine before AC16 sends no bands, so the row reads as none and no bands show.
-struct Vo2MaxBands: Decodable, Equatable {
-    /// "male" or "female"
-    let sex: String
-    let fromAge: Int
-    let toAge: Int
-    /// The bands with room, low to high: Low first, High last.
-    let present: [Vo2MaxBand]
-    /// The sentence under the legend.
-    let note: String
-
-    private enum CodingKeys: String, CodingKey { case sex, fromAge, toAge, present = "bands", note }
+extension Vo2MaxBands {
+    var present: [Vo2MaxBand] { bands }
 
     /// A value to one decimal: what the page shows, plots and places in a band, so a reading
     /// never shows on one side of a cut-point and is placed on the other.

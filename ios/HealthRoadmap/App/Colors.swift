@@ -90,9 +90,3 @@ struct StatusCapsule: View {
             .background(Color.status(tone).opacity(Color.statusFill), in: Capsule())
     }
 }
-
-extension CGFloat {
-    /// The inset list's corner radius, which draws the cards: 26 pt from iOS 26 (read from the
-    /// drawn cards, 2026-11-13), 10 before.
-    static var cardRadius: CGFloat { if #available(iOS 26, *) { 26 } else { 10 } }
-}

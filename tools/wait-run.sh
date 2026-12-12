@@ -33,7 +33,7 @@
 #
 # Cheap on purpose: many sessions run this at once on one GitHub account, and on 2026-11-10 they spent the
 # 5000/hour REST limit (US-64 AC26). Each poll is ONE gh call: deploy reads the run over REST, pr reads the checks
-# over GraphQL (a separate budget). Polls every WAIT_RUN_INTERVAL seconds (default 60, never less), every 120 s
+# over GraphQL (a separate budget). Polls every WAIT_RUN_INTERVAL seconds (default 20, minimum 15), every 60 s
 # after 10 min and every 300 s after 30 min. Every 10th poll, and after a gh error, it reads `gh api rate_limit`
 # (free); with under 200 left in the budget its mode spends (core for deploy, graphql for pr) it sleeps until the
 # reset instead of polling. It prints the budget left in both (one free `gh api rate_limit` read each) to stderr
@@ -43,7 +43,7 @@
 # the session is woken when it ends.
 set -u
 mode=${1:-}; id=${2:-}
-interval=${WAIT_RUN_INTERVAL:-60}
+interval=${WAIT_RUN_INTERVAL:-20}
 # Checked before the arithmetic, which would fail on 1.5 with a shell error and no status line. Leading zeros are
 # dropped, so 010 is ten minutes, not octal.
 max_min=${WAIT_RUN_MAX_MIN:-90}
@@ -78,7 +78,7 @@ key=run; [ "$mode" = pr ] && key=pr
 outcome=interrupted; sha=; detail="ended before a verdict"
 # Each exit path names its outcome; the EXIT trap prints the status line.
 finish() { outcome=$1; detail=$3; exit "$2"; }
-[ "$interval" -ge 60 ] || interval=60
+[ "$interval" -ge 15 ] || interval=15
 budget=core; [ "$mode" = pr ] && budget=graphql
 
 start=$(date +%s); errors=0; polls=0; conflicts=0
@@ -99,7 +99,8 @@ gh() {
     exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$T" gh "$@"
 }
 say_budget() {
-  b=$(gh api rate_limit --jq '"core=\(.resources.core.remaining) graphql=\(.resources.graphql.remaining)"' 2>/dev/null)
+  b=$(gh api rate_limit --jq '"core=\(.resources.core.remaining) graphql=\(.resources.graphql.remaining)|" + (.resources.'"$budget"' | "\(.remaining) \(.reset)")' 2>/dev/null)
+  low=${b#*|}; b=${b%%|*}
   case "$b" in core=[0-9]*" graphql="[0-9]*) echo "GitHub budget at $1: $b" >&2 ;; esac
 }
 say_budget start
@@ -117,9 +118,13 @@ give_up_if_late() {
 # resets instead, never past the time limit.
 nap() {
   polls=$((polls + 1))
-  if [ $((polls % 10)) -eq 1 ] || [ "$errors" -gt 0 ]; then
+  # Reuse the start read on the first poll. Refresh after errors or a failed start read.
+  if [ $((polls % 10)) -eq 0 ] || [ "$errors" -gt 0 ] || { [ "$polls" -eq 1 ] && [ -z "$low" ]; }; then
     low=$(gh api rate_limit --jq ".resources.$budget"' | "\(.remaining) \(.reset)"' 2>/dev/null)
+  fi
+  if [ -n "$low" ]; then
     left=${low% *}; reset=${low#* }
+    low=
     case "$left$reset" in ''|*[!0-9]*) ;; *)
       if [ "$left" -lt 200 ]; then
         s=$(( reset - $(date +%s) + 5 )); cap=$(( max_s - waited ))
@@ -132,7 +137,7 @@ nap() {
   fi
   s=$interval
   if [ "$waited" -ge 1800 ]; then [ "$s" -ge 300 ] || s=300
-  elif [ "$waited" -ge 600 ]; then [ "$s" -ge 120 ] || s=120; fi
+  elif [ "$waited" -ge 600 ]; then [ "$s" -ge 60 ] || s=60; fi
   # In the background: a trapped signal waits for a foreground command, but cuts a wait short. Off the caller's
   # pipes, so a sleep left behind when the script dies does not hold them open.
   sleep "$s" >/dev/null 2>&1 & wait $!
@@ -143,7 +148,8 @@ nap() {
 # resets the count (a gh error neither adds nor resets).
 poll() {
   while :; do
-    if state=$("$@" 2>/dev/null); then
+    if reply=$("$@" 2>/dev/null); then
+      state=${reply%%|*}; view=${reply#*|}
       errors=0
       case "$state" in done|"runs "*) conflicts=0; return 0 ;; esac
       if [ "$state" = conflict ]; then conflicts=$((conflicts + 1)); else conflicts=0; fi
@@ -179,26 +185,27 @@ run_state() { gh api "repos/{owner}/{repo}/actions/runs/$id" --jq 'if .status ==
 # yes|no> <run ids>"; any red check falls through to the counting main has. The function then reads each run
 # (one REST call, only in that state) and prints "runs <tested> <conclusion> <run ids>" once all have completed.
 pr_state() {
-  s=$(gh pr view "$id" --json statusCheckRollup,mergeable,mergeStateStatus --jq 'def fin: IN("SUCCESS", "SKIPPED", "NEUTRAL", "ERROR", "FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "CANCELLED"); def ok: IN("SUCCESS", "SKIPPED", "NEUTRAL");
-    (.mergeable == "CONFLICTING" or .mergeStateStatus == "DIRTY") as $c
+  s=$(gh pr view "$id" --json statusCheckRollup,mergeable,mergeStateStatus,headRefOid,state --jq 'def fin: IN("SUCCESS", "SKIPPED", "NEUTRAL", "ERROR", "FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "CANCELLED"); def ok: IN("SUCCESS", "SKIPPED", "NEUTRAL");
+    "head=\(.headRefOid // "")\nstate=\(.state) mergeable=\(.mergeable) mergeState=\(.mergeStateStatus)" as $view
+    | (.mergeable == "CONFLICTING" or .mergeStateStatus == "DIRTY") as $c
     | '"$iosreq"' as $req | [.statusCheckRollup // [] | .[] | select($req or (.name // .context) != "ios-compile")] | [group_by(.context // "\(.name)/\(.workflowName)") | .[] | max_by(.startedAt)]
     | ($req and all(.[]; (.name // .context) != "ios-compile")) as $miss
     | [.[] | select((.state // "") == "" and .status != "COMPLETED")] as $open
     | [$open[] | select((.conclusion // "") | fin) | (.detailsUrl // "") | split("/actions/runs/") | select(length > 1) | .[1] | split("/")[0] | select(test("^[0-9]+$"))] as $runs
     | [.[] | if (.state // "") != "" then .state elif .status == "COMPLETED" then .conclusion else .status end] as $s
-    | if ($miss | not) and ($s | length) > 0 and ($s | all(fin)) then "done"
+    | (if ($miss | not) and ($s | length) > 0 and ($s | all(fin)) then "done"
       elif ($miss | not) and ($open | length) > 0 and ($runs | length) == ($open | length) and ($open | all(.conclusion == "SUCCESS")) and ([$s[] | select(ok | not)] | length) == ($open | length)
       then "stuck \(if any(.[]; .name == "test" and .conclusion == "SUCCESS") then "yes" else "no" end) \($runs | unique | join(" "))"
-      elif $c then "conflict" elif ($s | length) == 0 then "nochecks" else "pending" end') || return 1
+      elif $c then "conflict" elif ($s | length) == 0 then "nochecks" else "pending" end) + "|" + $view') || return 1
   case "$s" in "stuck "*) ;; *) echo "$s"; return 0 ;; esac
-  set -- $s; tested=$2; shift 2; verdict=success
+  view=${s#*|}; set -- ${s%%|*}; tested=$2; shift 2; verdict=success
   for rid in "$@"; do
     case "$rid" in ''|*[!0-9]*) echo pending; return 0 ;; esac
     r=$(gh api "repos/{owner}/{repo}/actions/runs/$rid" --jq '"\(.status) \(.conclusion)"') || return 1
     case "$r" in "completed success") ;; "completed "*) verdict=${r#completed } ;; *) echo pending; return 0 ;; esac
   done
   case "$verdict" in ''|*[!a-z_]*) verdict=unknown ;; esac
-  echo "runs $tested $verdict $*"
+  echo "runs $tested $verdict $*|$view"
 }
 
 if [ "$mode" = deploy ]; then
@@ -259,11 +266,9 @@ while :; do
   nap
 done
 [ -n "$checks" ] && echo "$checks"
-view=$(gh pr view "$id" --json headRefOid,state,mergeable,mergeStateStatus \
-  --jq '"head=\(.headRefOid)", "state=\(.state) mergeable=\(.mergeable) mergeState=\(.mergeStateStatus)"') \
-  || { echo "could not read the PR's head and mergeability" >&2; finish head_unreadable 1 "could not read the PR's head and mergeability"; }
-echo "$view"
 sha=$(echo "$view" | sed -n 's/^head=//p')
+[ -n "$sha" ] || { echo "could not read the PR's head and mergeability" >&2; finish head_unreadable 1 "could not read the PR's head and mergeability"; }
+echo "$view"
 case "$state" in
   nochecks) echo "no checks appeared within $nc_min min"
     finish untested 1 "no checks appeared within $nc_min min (a draft PR?)" ;;

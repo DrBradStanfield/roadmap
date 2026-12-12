@@ -1,0 +1,62 @@
+{
+  "about": "uploadVerdictsJson synthetic answers",
+  "answers": {
+    "pick": {
+      "limits": {
+        "fileBytes": 10485760,
+        "zipBytes": 20971520,
+        "filesPerPick": 200,
+        "zipMembers": 200,
+        "pdfPages": 20,
+        "textPageChars": 100000,
+        "textPageThreshold": 50,
+        "folderBytes": 209715200,
+        "photoPx": 2000,
+        "sendsInFlight": 5,
+        "convertsInFlight": 3,
+        "listsInFlight": 2
+      },
+      "files": [
+        "keep",
+        "tooLarge",
+        "unsupported"
+      ],
+      "zipMembers": [
+        "hidden",
+        "keep"
+      ],
+      "fileTypes": {
+        "pdf": "application/pdf",
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+        "png": "image/png",
+        "heic": "image/heic"
+      }
+    },
+    "empty": {
+      "limits": {
+        "fileBytes": 10485760,
+        "zipBytes": 20971520,
+        "filesPerPick": 200,
+        "zipMembers": 200,
+        "pdfPages": 20,
+        "textPageChars": 100000,
+        "textPageThreshold": 50,
+        "folderBytes": 209715200,
+        "photoPx": 2000,
+        "sendsInFlight": 5,
+        "convertsInFlight": 3,
+        "listsInFlight": 2
+      },
+      "files": [],
+      "zipMembers": [],
+      "fileTypes": {
+        "pdf": "application/pdf",
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+        "png": "image/png",
+        "heic": "image/heic"
+      }
+    }
+  }
+}

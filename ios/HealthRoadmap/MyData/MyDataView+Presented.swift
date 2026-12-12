@@ -6,11 +6,11 @@ import SwiftUI
 /// not a presentation: it is `picking`, beside any sheet.
 extension MyDataView {
     /// A sheet that carries no data. A new one is one case here and its `.sheet` in the view.
-    enum Plain: Hashable { case sync, settings, labs }
+    enum Plain: Hashable { case sync, settings, labs, addSupplement }
 
     /// What a close names: a binding set to nil closes only what it drew.
     enum Shown: Hashable {
-        case sheet(Plain), entry, addingTest, refusal
+        case sheet(Plain), entry, screening, supplement, medicine, questionCard, addingTest, refusal
     }
 
     /// The one thing up.
@@ -19,6 +19,12 @@ extension MyDataView {
         case sheet(Plain)
         /// The entry sheet, for this value (`Entry`).
         case entry(Entry)
+        /// The sheets a row of the list opens, held here and drawn outside the list (US-73 AC17): a screening's, by
+        /// its id (`ScreeningSheet`); a supplement's (`SupplementSheet`); a medicine's (`MedicineSheet`); a question card.
+        case screening(String)
+        case supplement(SupplementsView.Row)
+        case medicine(MyData.MedicineRow)
+        case questionCard(QuestionCard)
         /// "Add blood test", and the test picked in it (round 7).
         case addingTest(PickedTest?)
         /// Add blood test has gone with a pick: its entry sheet opens next (`handedOff`).
@@ -31,6 +37,10 @@ extension MyDataView {
             switch self {
             case .sheet(let plain): .sheet(plain)
             case .entry: .entry
+            case .screening: .screening
+            case .supplement: .supplement
+            case .medicine: .medicine
+            case .questionCard: .questionCard
             case .addingTest: .addingTest
             case .refusal: .refusal
             case .none, .handingOff: nil
@@ -107,6 +117,18 @@ extension MyDataView {
         Binding(get: { if case .entry(let entry) = presented.up { entry } else { nil } },
                 set: { if $0 == nil { send(.closed(.entry)) } })
     }
+
+    /// A row's sheet's item, read from the one state; SwiftUI's close clears only that sheet.
+    func shown<Item: Identifiable>(_ shown: Shown, _ item: @escaping (Up) -> Item?) -> Binding<Item?> {
+        Binding(get: { item(presented.up) }, set: { if $0 == nil { send(.closed(shown)) } })
+    }
+
+    var screeningShown: Binding<ScreeningShown?> {
+        shown(.screening) { if case .screening(let id) = $0 { ScreeningShown(id: id) } else { nil } }
+    }
+
+    /// The screening sheet's item.
+    struct ScreeningShown: Identifiable { let id: String }
 
     var refusalShown: Binding<String?> {
         Binding(get: { if case .refusal(let words) = presented.up { words } else { nil } },

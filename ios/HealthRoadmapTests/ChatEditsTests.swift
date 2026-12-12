@@ -205,7 +205,9 @@ final class ChatEditsTests: XCTestCase {
         XCTAssertNil(edits.saved)
         XCTAssertEqual(events, [.chatEditProposed])
 
+        let first = Task { await edits.save() }
         await edits.save()
+        await first.value
         XCTAssertEqual(try sent(engine), [["kind": "chatEdits", "part": "review", "today": today, "edits": try JSONSerialization.jsonObject(with: Data(values.utf8)),
                                            "seen": ["revision": "r1", "at": [2, 0.5]]]], "the preview's seen goes back as it came")
         XCTAssertNotEqual(store.recordJSON, before)

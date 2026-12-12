@@ -252,7 +252,7 @@ export function importDocumentsCommit(
       // The age rule, enforced once: `replaceable` was computed at extract
       // against this surface's limit, and the receipt's hash keeps it honest.
       if (c.slot.replaceable === false) {
-        return { status: 'rejected', text: `${oneLine(id)} (${oneLine(c.metric)} on ${c.recordedAt}) is too old to replace here. Nothing was written. The user can correct older values in the app.` };
+        return { status: 'rejected', reason: 'too-old', text: `${oneLine(id)} (${oneLine(c.metric)} on ${c.recordedAt}) is too old to replace here. Nothing was written. The user can correct older values in the app.` };
       }
     }
     const correctsId = replace.has(id) ? c.slot.existingRowId : undefined;

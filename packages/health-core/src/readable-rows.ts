@@ -60,8 +60,6 @@ const ROWS = {
     && typeof r.date === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.date) && strings(r, ['result', 'createdAt', 'status', 'correctsId']),
 } as const satisfies Record<RowArray, (r: Row) => boolean>;
 
-export type { RowArray } from './roadmap-file';
-
 /** The profile fields readers use, and each one's test. */
 const PROFILE: Record<string, (v: unknown) => boolean> = {
   sex: opt(isSex),

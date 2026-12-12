@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { ROOT, generatedFiles } from './file-size-baseline.mjs';
+import { ROOT, generatedFiles, sorted } from './file-size-baseline.mjs';
 
 export const BASELINE_PATH = join(ROOT, 'scripts/explicit-any-baseline.json');
 
@@ -50,7 +50,6 @@ export const fresh = (files, now) => Object.entries(now)
   .filter(([f]) => !(f in files))
   .map(([f, n]) => `${f}: ${n} explicit any and not in the baseline. Give it a real type or unknown.`);
 
-const sorted = (o) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)));
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);

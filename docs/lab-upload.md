@@ -198,7 +198,7 @@ The upload modal (`UploadModal.tsx`) is a 5-state machine: `'select' | 'processi
 ### State 1: Select
 - Drag-and-drop zone + file browser
 - Accepts `.pdf`, `.jpg`, `.jpeg`, `.png`, `.zip`
-- `MAX_FILES = 200` per session; `MAX_FILE_SIZE` = `IMPORT_LIMITS.websiteFileMb` (10 MB), client-side; over-size files are listed by name with the limit, beside the files that were read, and never processed
+- `MAX_FILES = 200` per session; `UPLOAD_LIMITS.web.fileBytes` (10 MB, health-core `upload-rules.ts`), client-side; over-size files are listed by name with the limit, beside the files that were read, and never processed
 - Device-only users first see "Keep the original files too?" (connect a cloud) with a "Continue without keeping the files ›" skip, under the upload explainer (US-12 AC32)
 - "Extract Values" starts processing
 
@@ -273,7 +273,7 @@ The lipoprotein(a) PDF showed `93 mg/L`. The LLM correctly extracted `{ metric: 
 | Machine cap | `AI_DAILY_FILE_CAP` (default 2000/day/machine), SHARED with the connector's `import_documents` | `machineFiles` in `rate-limiter.ts`; the true ceiling is cap × machines × 2 Fly apps |
 | Max files | 200 per upload session (client) | `UploadModal.tsx` |
 | Max pages | 20 per PDF (client); 100 page blocks per request (`labImportRequestSchema`) | `pdf-extract.ts`, `validation.ts` |
-| Max file size | 10 MB per file (client only); server rejects bodies over 200 MB | `lib/upload-pipeline.ts` (`MAX_FILE_SIZE`), `api.lab-import-v2.ts` |
+| Max file size | 10 MB per file (client only); server rejects bodies over 200 MB | health-core `upload-rules.ts` (`UPLOAD_LIMITS.web.fileBytes`), `api.lab-import-v2.ts` |
 | Max tokens | 10000 (`'full'`, one file), 12288 (BYOK), 3072 (`'metadata'`) | `anthropic.server.ts`, `lab-extraction.ts` |
 | Worst-case cost | bounded by the machine cap, not the per-IP limit: about 2000 files a day per machine (`AI_DAILY_FILE_CAP`), 4x the old 500 cap and its worst-case cost, per machine and per Fly app (the figure the cap's comment in `api.lab-import-v2.ts` gives). Since the per-IP limit rose to 200, ten IPs can reach the cap in a day (three could reach the old 500). | |
 | Sentry | `feature: 'lab_import_v2'` and the error's name, never values, page count or types | `api.lab-import-v2.ts` |

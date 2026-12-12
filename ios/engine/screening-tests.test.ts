@@ -75,6 +75,20 @@ describe('screening test edits through applyEditJson', () => {
     expect(lines(corrected)).toEqual(['Sep 2025 · FIT test (annual) · Normal']);
   });
 
+  it.each([
+    ['fit_annual', '2025-09', '2025-09'],
+    ['fit_annual', '2025-09-01', '2025-09'],
+    ['fit_annual', '2025-13', null],
+    ['annual_ldct', '2025-09', null],
+    ['not_yet_started', '2025-09', null],
+  ])('US-77 AC30 current test from %s and %s', (method, date, expected) => {
+    const file = JSON.parse(start());
+    file.screenings = { ...file.screenings, colorectalMethod: method, colorectalLastDate: date };
+    const entries = history(JSON.stringify(file));
+    if (expected === null) expect(entries).toEqual([]);
+    else expect(entries).toMatchObject([{ id: null, method, date: expected, current: true, derived: true }]);
+  });
+
   it.each<[string, Edit, string]>([
     ['an unknown screening', { kind: 'screeningTest', screening: 'skin', method: 'fit_annual', date: '2025-09', result: null }, 'invalid-value'],
     ['a method the screening lacks', { kind: 'screeningTest', screening: 'colorectal', method: 'annual', date: '2025-09', result: null }, 'invalid-value'],

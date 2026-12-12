@@ -48,6 +48,44 @@ describe('no worked-out eGFR series on the record profile (US-77)', () => {
 });
 
 describe('the waist-to-height row\'s history (US-73 AC7)', () => {
+  it.each([365, 3650])('US-25 AC61: the summary stays under 1 KB for %i days', (days) => {
+    const measurements = Array.from({ length: days }, (_, i) => {
+      const day = new Date(Date.parse(NOW) - i * 86_400_000).toISOString().slice(0, 10);
+      return [measurement(`w${i}`, 'waist', 80 + i % 5, day), measurement(`kg${i}`, 'weight', 70 + i % 9, day)];
+    }).flat();
+    const text = JSON.stringify(record({ measurements }));
+    const read = (metric: string) => historyJson(text, metric, NOW, 'phone', '{}', 'whtr');
+    const full = JSON.parse(read('whtr'));
+    expect(full.rows).toHaveLength(days);
+    const summary = read('whtr-summary');
+    expect(Buffer.byteLength(summary)).toBeLessThan(1024);
+    expect(summary).toBe(JSON.stringify({ ...full, rows: full.rows.slice(0, 2) }));
+  });
+
+  const day = (i: number) => new Date(Date.parse(NOW) - i * 86_400_000).toISOString().slice(0, 10);
+  const waists = (n: number) => Array.from({ length: n }, (_, i) => measurement(`w${i}`, 'waist', 80 + (i * 7) % 13, day(i * 3)));
+  it.each([
+    ['no readings', [], undefined],
+    ['one reading', waists(1), 'whtr:w0'],
+    ['two readings', waists(2), 'whtr:w0'],
+    ['many readings, some outside the trend window', waists(40), 'whtr:w0'],
+    ['a withdrawn newest reading', [...waists(5), measurement('gone', 'waist', 99, day(0), { status: 'entered-in-error', createdAt: `${day(0)}T10:00:00.000Z` })], 'whtr:w0'],
+    ['a corrected newest reading', [...waists(5).map((m) => m.id === 'w0' ? { ...m, status: 'entered-in-error' as const } : m),
+      measurement('fix', 'waist', 77, day(0), { correctsId: 'w0', createdAt: `${day(0)}T10:00:00.000Z` })], 'whtr:fix'],
+    ['a reading dated after today', [measurement('ahead', 'waist', 85, '2026-10-25'), ...waists(3)], 'whtr:ahead'],
+  ] as const)('US-25 AC61: the summary of %s draws what the full history draws, in both unit systems', (_, measurements, newest) => {
+    for (const [unitSystem, units] of [['si', '{}'], ['conventional', '{"waist":"conventional","weight":"conventional"}']] as const) {
+      const text = JSON.stringify(record({ measurements: [...measurements] }, { unitSystem }));
+      const full = JSON.parse(historyJson(text, 'whtr', NOW, 'phone', units, 'whtr'));
+      const summary = JSON.parse(historyJson(text, 'whtr-summary', NOW, 'phone', units, 'whtr'));
+      expect(summary.rows[0]?.id).toBe(newest);
+      expect(summary).toEqual({ ...full, rows: full.rows.slice(0, 2) });
+      // The row reads the newest row's value and day, the one before it, the unit and the trend.
+      expect([summary.rows[0]?.value, summary.rows[0]?.day, summary.rows[1]?.value, summary.unit, summary.trend])
+        .toEqual([full.rows[0]?.value, full.rows[0]?.day, full.rows[1]?.value, full.unit, full.trend]);
+    }
+  });
+
   it('is each day\'s waist over the current height, to two places, newest first, as a plain number with no cut-off (US-77 AC7)', () => {
     const file = record({ measurements: [
       measurement('w1', 'waist', 88, '2026-01-01'), measurement('w2', 'waist', 92.7, '2026-06-01'),
@@ -91,7 +129,10 @@ describe('the waist-to-height row\'s history (US-73 AC7)', () => {
     const now = new Date(2026, 9, 21, 12); // noon on the 21st wherever the test runs
     const file = record({ measurements: days.map((day, i) => measurement(`w${i}`, 'waist', 90 + 2 * i, day)) });
     const ratio = new Map(whtrSeries(file).map((p) => [p.day, p.ratio]));
-    const phone = JSON.parse(historyJson(JSON.stringify(file), '', now.toISOString(), 'phone', '{}', 'whtr')).trend;
+    const read = (metric: string) => historyJson(JSON.stringify(file), metric, now.toISOString(), 'phone', '{}', 'whtr');
+    const full = JSON.parse(read(''));
+    expect(read('whtr-summary')).toBe(JSON.stringify({ ...full, rows: full.rows.slice(0, 2) }));
+    const phone = full.trend;
     expect(phone).toEqual(shown.map((day) => ratio.get(day)));
     expect(phone).toEqual(recentTrend(whtrSeries(file), now).map((p) => p.ratio));
   });

@@ -43,5 +43,4 @@ export const HISTORY_MSG_LIMIT = 20;                // cap per-conversation hist
 // loadRecentConversation() (discord-bot-history.server.ts) for why this is
 // user-scoped and deliberately short.
 export const RECENT_CONVERSATION_WINDOW_MS = 30 * 60_000; // 30 minutes
-const PLATFORM_SHOPIFY = 'shopify';
 export const PLATFORM_DISCORD = 'discord';

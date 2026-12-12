@@ -344,8 +344,7 @@ export class ChatSession {
       // The stored file too, not just this page's copy: another device may
       // have saved conversations since the open (US-11 AC2e). This page's are
       // tombstoned first, so if the read fails the next chat save still
-      // sends them. Not on the device tier: the web's record erase removes
-      // that file (AC3), and the iPhone opens the file it has just read.
+      // sends them. The device reads during the synchronous save below.
       // Read first, then merge the copy as it is now: a save during the read replaces it.
       for (const conv of this.file.conversations) tombstone(conv);
       const stored = await this.sync.load();
@@ -354,7 +353,6 @@ export class ChatSession {
       // (US-11 AC2h). Cloud only; the device tier's erase removes the file.
       this.file.conversations.push({ id: `${ERASE_MARK}${crypto.randomUUID()}`, title: '', createdAt: now, updatedAt: now, deleted: true, messages: [] });
     }
-    if (this.file.conversations.length === 0) return; // nothing to tombstone
     for (const conv of this.file.conversations) tombstone(conv, now);
     // Every attempt's merge erases what it read too: a conversation another
     // device saved after the read above, or wrote over this one.
@@ -387,10 +385,10 @@ export class ChatSession {
   /** Every save. A write that gets through settles the held replies against
    *  what it sent, taken as its merge finished; a failure rejects and leaves
    *  them held. */
-  private async persist(deleted = false, own?: MergeStep): Promise<'written' | 'closed'> {
+  private async persist(deleted = false, erase?: MergeStep): Promise<'written' | 'closed' | 'empty'> {
     let held: string[] = [];
     const step: MergeStep = (merged, remote) => {
-      own?.(merged, remote);
+      erase?.(merged, remote);
       held = this.checkPending(merged, remote);
     };
     if (this.sync) {
@@ -428,6 +426,9 @@ export class ChatSession {
       const { body, version } = sync.readSync(CHAT_HISTORY_DOC.fileName);
       const ctx = contextOf(this.host);
       const merged = mergeWithinCap(this.file, migrateChatHistoryFile(body, ctx), ctx, step);
+      // Another tab may have saved chat since open or cleared it before a retry.
+      // Only the merged copy tells us whether there is anything to erase.
+      if (erase && merged.conversations.length === 0) return 'empty';
       try {
         sync.writeSync(CHAT_HISTORY_DOC.fileName, merged, version);
         for (const id of held) this.pending.delete(id);

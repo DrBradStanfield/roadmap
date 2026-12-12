@@ -7,6 +7,7 @@ Two ledgers track the untangle work (method: `.claude/skills/untangle`).
 - `test-audit/`: the test-suite audit of 2026-11-13 (ledger row `leads/TA-1.csv`); its many rows live here, outside the one-row-per-file ledgers.
 - [ROOT-FIXES.md](ROOT-FIXES.md): the ranked root fixes from the owner's triage of 2026-11-25, each above the state leads it closes.
 - [sharing-scorecard-2026-12-07.md](sharing-scorecard-2026-12-07.md): what the web and iPhone share, and what an Android client would inherit (7 Dec 2026).
+- [sharing-scorecard-2026-12-12.md](sharing-scorecard-2026-12-12.md): the same counts redone on 12 Dec 2026, with the twelve moves' status.
 
 ## One file per lead
 

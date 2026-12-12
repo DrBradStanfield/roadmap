@@ -1,2 +1,2 @@
 id,section,title,status,evidence,pr,durability_check,needs_brad
-S-10,S2 server,One helper for cross-origin JSON routes and route errors,not started,No crossOriginJsonRoute; each route composes corsHeaders/parseSimpleRequestJson from local-first-route.server.ts itself,,,yes
+S-10,S2 server,One helper for cross-origin JSON routes and route errors,done,"app/lib/local-first-route.server.ts:223 crossOriginJsonRoute runs method, origin, the route's own admit (limits, configuration), capped body and schema in that order; api.google-token.ts:63 and api.reminders-v2.ts:96 call it and keep only their own limits and checks; both loaders answer through crossOriginPostOnly (:214).",,app/routes/cross-origin-json.test.ts,yes

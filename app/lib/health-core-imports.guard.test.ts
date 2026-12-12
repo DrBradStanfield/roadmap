@@ -3,7 +3,7 @@
  * Docker build has no workspace symlink, so an `@roadmap/health-core` import passes every local check
  * and breaks only at deploy. The repo-root `*.mjs` files the image runs with no build step
  * (instrument.server.mjs and its two siblings) are held too. Test and `.test-helpers.` files are
- * exempt: they run under vitest's alias, never in the image. A comment or string shaped like an import counts: reword it.
+ * exempt: they run under vitest through the workspace link, never in the image. A comment or string shaped like an import counts: reword it.
  * A source scan guards against accident, not intent: string building can get past it.
  */
 import { readFileSync } from 'node:fs';

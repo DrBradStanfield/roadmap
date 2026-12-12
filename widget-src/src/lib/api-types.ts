@@ -13,7 +13,8 @@ import type { DocumentView } from '@roadmap/health-core/document-save';
 import type { ApiMeasurement, ApiMedication, ApiScreening } from '@roadmap/health-core/mappings';
 import type { MedicationChange } from '@roadmap/health-core/medication-annotations';
 import type { MeasurementRefusal } from '@roadmap/health-core/record-edits';
-import type { RefusedLabValue, UnreadLabValue } from '@roadmap/health-core/lab-extraction';
+import type { AdditionalLabValue, RefusedLabValue, UnreadLabValue } from '@roadmap/health-core/lab-extraction';
+export type { AdditionalLabValue };
 import type { ExtractionStopCode } from '@roadmap/health-core/models';
 
 export interface ApiReminderPreference {
@@ -23,6 +24,7 @@ export interface ApiReminderPreference {
 
 /** Result from loading latest measurements: pre-fill inputs + raw measurements for "Previous:" labels. */
 export interface LatestMeasurementsResult {
+  history: ApiMeasurement[];
   /** Only demographic/height fields for pre-filling the form. */
   inputs: Partial<HealthInputs>;
   /** Raw latest measurements with dates, for "Previous:" labels and results fallback. */
@@ -95,23 +97,6 @@ export interface DocumentResult {
   documentDate: string | null;
   contentMarkdown: string;
   metadata: Record<string, unknown>;
-}
-
-/** A lab value outside the 11 core metrics — stored as-is (no unit conversion). */
-export interface AdditionalLabValue {
-  name: string;
-  value: number;
-  unit: string;
-  referenceLow?: number | null;
-  referenceHigh?: number | null;
-  /** As on `ExtractedValue` (US-12 AC12, AC14, AC20). */
-  recordedAt?: string;
-  printedMonth?: string;
-  comparator?: Comparator;
-  /** As on health-core's `AdditionalLabValue` (US-12 AC11a): the model's flag on a core-list row. */
-  printedName?: string;
-  confidence?: ExtractedValue['confidence'];
-  question?: string;
 }
 
 export interface LabImportResult {

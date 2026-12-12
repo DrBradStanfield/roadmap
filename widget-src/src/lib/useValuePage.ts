@@ -75,15 +75,16 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
   };
   const showTable = (show: boolean) => send({ type: 'table', open: show, reveal: revealCell });
   // A grid mounted hidden never scrolled to its newest column: do it on showing.
-  // The vitals grid scrolls whole date columns, so no clipped sliver shows beside its names (H79).
-  // Only where Trend scrolls with the data (a phone): a sticky Trend (desktop) would cover New.
+  // The vitals and blood-test grids scroll whole date columns, so no clipped sliver shows beside
+  // their names (H79, US-62 AC11). Only where Trend scrolls with the data (a phone): a sticky
+  // Trend (desktop) would cover New.
   useEffect(() => {
     if (!tableShown) return;
     panelRef.current?.querySelectorAll<HTMLElement>('.md-table .bt-timeline-scroll').forEach(el => {
       const trend = el.querySelector('.bt-header-row .bt-cell-trend');
-      const snap = el.closest('.bt-vitals-card') && trend && getComputedStyle(trend).position !== 'sticky';
-      const colW = snap ? el.querySelector<HTMLElement>('.bt-header-row .bt-cell-value')?.offsetWidth : 0;
-      el.scrollLeft = colW ? Math.floor((el.scrollWidth - el.clientWidth) / colW) * colW : el.scrollWidth;
+      const snap = !el.closest('.alr-matrix') && trend && getComputedStyle(trend).position !== 'sticky';
+      const colW = snap ? el.querySelector<HTMLElement>('.bt-header-row .bt-cell-value')?.offsetWidth ?? 0 : 0;
+      el.scrollLeft = tableLanding(el.scrollWidth, el.clientWidth, colW);
     });
   }, [tableShown]);
 
@@ -122,4 +123,11 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
   }, [revealing]);
 
   return { pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages };
+}
+
+/** Where a table's grid opens (US-62 AC11): at its right edge, or, given its date column's width, at the last whole
+ *  column before that edge, so the newest saved column shows whole beside the names, with New, and no sliver. */
+export function tableLanding(scrollWidth: number, clientWidth: number, columnWidth: number): number {
+  if (columnWidth <= 0) return scrollWidth;
+  return Math.max(0, Math.floor((scrollWidth - clientWidth) / columnWidth) * columnWidth);
 }

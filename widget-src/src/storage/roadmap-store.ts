@@ -137,7 +137,7 @@ export class RoadmapStore {
   get backendId() { return this.session.backendId; }
   /** What the storage line says of the save (US-09 AC30); see the session. */
   get saveStatus() { return this.session.saveStatus; }
-  get retryDue() { return this.session.retryDue; } // US-09 AC30: Settings says an upload will come
+  get retryCanHelp() { return this.session.retryCanHelp; }
 
   /** Which erase this copy is at, as one comparable string (US-16 AC2a). */
   get eraseIdentity(): string {
@@ -172,6 +172,7 @@ export class RoadmapStore {
 
     return {
       inputs,
+      history: measurements,
       previousMeasurements: planCurrentRows(measurements),
       medications: this.view.medications as ApiMedication[],
       screenings: fileScreeningRows(this.view.screenings),
@@ -236,7 +237,8 @@ export class RoadmapStore {
    *  the new number on the SAME day with `correctsId`, flip the old row.
    *  `newValue` is in the unit the row is stored in (SI for a core metric). */
   correctValue(id: string, newValue: number, erase: string): CorrectStatus {
-    if (this.refuses(erase)) return 'error';
+    // Only a running erase refuses the record's own stamp, even after the copy swaps.
+    if (this.refuses(erase)) return this.refuses(this.eraseIdentity) ? 'erasing' : 'erased';
     const result = correctRecordValue(this.file, { id, newValue, now: new Date().toISOString() });
     if (!result.ok) {
       if (result.reason === 'not-found' || result.reason === 'not-active') return 'changed';

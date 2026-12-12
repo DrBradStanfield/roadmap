@@ -12,18 +12,12 @@ function shortHash(): string {
     return 'dev'; // not a git checkout
   }
 }
-export const gitHash = shortHash();
+const gitHash = shortHash();
 /** The release the deploy uploads the source maps under (US-49 AC4). */
 export const release = `health-tool-widget@${gitHash}`;
 
 /** The production theme extension's assets: the Shopify bundles build straight into it. */
 export const ASSETS_DIR = resolve(__dirname, '../extensions/health-tool-widget/assets');
-
-export const sharedResolve = {
-  alias: {
-    '@roadmap/health-core': resolve(__dirname, '../packages/health-core/src'),
-  },
-};
 
 /** One storefront IIFE bundle in the assets dir, `<file>.js` and `<file>.css`. */
 export function iifeBuild(entry: string, name: string, file: string): BuildOptions {

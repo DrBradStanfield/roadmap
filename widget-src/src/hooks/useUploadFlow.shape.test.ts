@@ -37,7 +37,10 @@ describe('US-12 AC26: the upload adapter holds no mode beside the shared state',
   it('the data the refs hold has only bytes, pages, per-file words and the pick\'s counts: no run outcome, no failure, no flag', () => {
     expect(fieldsOf('Held')).toEqual(['run', 'leftOut', 'docx', 'known', 'files']);
     expect(fieldsOf('HeldFile')).toEqual(['file', 'entry', 'pages', 'note']);
-    expect(source).toMatch(/useRef<\{ run: number; ready: Promise<HealthUploadAPI \| null> \} \| null>\(null\)/);
+    // One run's preparation: promises of the bundle, its one PDF reader load, and the call that ends its
+    // listing wait, which the state decides (`listingEnded`); no flag (US-12 AC36).
+    expect(source).toMatch(/type Prepared = \{ run: number; open: Promise<HealthUploadAPI \| null>; ready: Promise<HealthUploadAPI \| null>; pdf: \(\) => Promise<void>; listed: \(\) => void \};/);
+    expect(source).toMatch(/useRef<Prepared \| null>\(null\)/);
     // The pending Save's counts only: no outcome of a Save is held beside the state (mount 3b).
     expect(source).toMatch(/useRef<ProductEventMetadata \| undefined>\(undefined\)/);
     expect(source).not.toMatch(/SaveOutcome/);

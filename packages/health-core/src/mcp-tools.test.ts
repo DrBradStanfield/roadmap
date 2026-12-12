@@ -916,6 +916,7 @@ describe('US-34 — update_profile changes who the record is about', () => {
     // The agent's words name the field; the person's words (US-54 AC5c) ride beside them.
     expect(updateProfile(base(), { birthYear: 2026, birthMonth: 10 }, NOW)).toEqual({
       status: 'rejected',
+      reason: 'out-of-range',
       text: 'birthMonth: Your birth month cannot be in the future. Nothing was written.',
       message: 'Your birth month cannot be in the future.',
     });
@@ -926,6 +927,7 @@ describe('US-34 — update_profile changes who the record is about', () => {
     const december = ok(updateProfile(base(), { birthYear: 2025, birthMonth: 12 }, NOW)).file!;
     expect(updateProfile(december, { birthYear: 2026 }, NOW)).toEqual({
       status: 'rejected',
+      reason: 'out-of-range',
       text: 'birthYear: Your birth month cannot be in the future. Nothing was written.',
       message: 'Your birth month cannot be in the future.',
     });
@@ -954,6 +956,7 @@ describe('US-34 — update_profile changes who the record is about', () => {
     const born2026 = ok(updateProfile(base(), { birthYear: 2026, birthMonth: 1 }, NOW)).file!;
     expect(updateProfile(born2026, { birthMonth: 12, expected: { birthYear: 1980 } }, NOW)).toEqual({
       status: 'rejected',
+      reason: 'value-changed',
       text: 'The record does not hold the birthYear you expected. Read the record, then update. Nothing was written.',
     });
     // A right expectation still meets the future-month rule.
@@ -1550,24 +1553,9 @@ describe('US-32 AC9 — report_feedback prepares an issue the user submits', () 
   // length. Each row is the worst case for one pattern: a long run of its own
   // characters with nothing that completes a match. None holds contact details
   // or a value, so the guard passes it and the URL cap refuses it as too long.
-  // The test times growth, not speed: a linear guard takes about 4x as long on
-  // 4x the text on any machine, a quadratic one about 16x. An absolute budget
-  // failed on a loaded Mac and in CI (docs/gotchas.md). Each size is the
-  // fastest of a few runs, so a load spike on one run does not count.
-  it('US-32 AC58 — judges the worst long run for each guard pattern in linear time', () => {
-    const SIZES = [12_500, 50_000, 200_000];
-    const GROWTH_LIMIT = 10; // per 4x step: linear ~4, quadratic ~16
-    const FLOOR_MS = 1; // below this a timer reading is noise, not a cost
-    const HANG_MS = 10_000; // last-resort backstop, whatever the machine
-    const fastest = (detail: string) => {
-      let best = Infinity;
-      for (let run = 0; run < 3; run += 1) {
-        const started = performance.now();
-        reportFeedback({ ...GOOD, detail }, NOW);
-        best = Math.min(best, performance.now() - started);
-      }
-      return best;
-    };
+  // The test times growth, not speed: 3,125 to 50,000 characters must take
+  // under 64x the time (linear-growth.test-helpers.ts).
+  it('US-32 AC58 — judges the worst long run for each guard pattern in linear time', async () => {
     for (const [name, make] of [
       ['plain letters', (n) => 'a'.repeat(n)],
       ['email', (n) => 'a'.repeat(n / 2) + '@' + 'a'.repeat(n / 2)],
@@ -1582,15 +1570,8 @@ describe('US-32 AC9 — report_feedback prepares an issue the user submits', () 
       // The scrub's rules, the guard's third check (US-32 AC9b): a number, then a gap with no name after it.
       ['scrub, number then gap', (n) => '1-x-'.repeat(n / 4)],
     ] as const satisfies ReadonlyArray<readonly [string, (n: number) => string]>) {
-      let previous = fastest(make(SIZES[0]));
-      for (const size of SIZES.slice(1)) {
-        const took = fastest(make(size));
-        expect(took, `${name} at ${size}`).toBeLessThan(HANG_MS);
-        expect(took / Math.max(previous, FLOOR_MS), `${name}: growth from ${size / 4} to ${size} characters`)
-          .toBeLessThan(GROWTH_LIMIT);
-        previous = took;
-      }
-      const outcome = reportFeedback({ ...GOOD, detail: make(SIZES[SIZES.length - 1]) }, NOW);
+      await expectLinearGrowth(name, 3_125, make, (detail) => reportFeedback({ ...GOOD, detail }, NOW));
+      const outcome = reportFeedback({ ...GOOD, detail: make(200_000) }, NOW);
       expect(outcome, name).toMatchObject({ status: 'rejected' });
       expect(outcome, name).not.toHaveProperty('reason');
       expect(outcome.text, name).toContain('too long');
@@ -4132,6 +4113,7 @@ describe('US-32 AC29 — a refusal says why, in a closed vocabulary', () => {
 // ---------------------------------------------------------------------------
 import { labSlotKey } from './lab-catalog';
 import { numberPaths } from './number-leak.test-helpers';
+import { expectLinearGrowth } from './linear-growth.test-helpers';
 
 /**
  * The bug this pins: the dry run that builds the receipt resolved the PRINTED

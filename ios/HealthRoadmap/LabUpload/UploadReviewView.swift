@@ -7,7 +7,7 @@ import SwiftUI
 /// DocumentText). Its local state is plain view state: what is open, a picker's date, a title
 /// being typed. The web twin is widget-src/src/components/UploadModal.tsx.
 struct UploadReviewView: View {
-    let page: UploadPage
+    let page: UploadView
     let send: (UploadAction) -> Void
     /// A letter's Markdown, as Save writes it; nil when it cannot be read.
     let letter: (String) async -> String?
@@ -30,7 +30,7 @@ struct UploadReviewView: View {
     @State private var letters: [String: String] = [:]
 
     /// `open`: Show all, the documents list and these letters start open (the design review's shots).
-    init(page: UploadPage, send: @escaping (UploadAction) -> Void, letter: @escaping (String) async -> String?,
+    init(page: UploadView, send: @escaping (UploadAction) -> Void, letter: @escaping (String) async -> String?,
          open letters: Set<String> = [], saveClaimed: Bool = false, finish: @escaping () -> Void) {
         self.page = page
         self.saveClaimed = saveClaimed
@@ -54,7 +54,7 @@ struct UploadReviewView: View {
                     ForEach(done.notSaved ?? [], id: \.self) { Text(verbatim: $0).foregroundStyle(Color.status("attention")) }
                 }
                 // What was not saved stays named on the done screen, in the review's own words.
-                ForEach(page.sections) { if case .notSaved = $0 { section($0) } }
+                ForEach(page.identifiedSections, id: \.id) { if case .notSaved = $0.section { section($0.section) } }
                 Section { filesRow }
             } else {
                 Section {
@@ -78,7 +78,7 @@ struct UploadReviewView: View {
                 if let progress = page.progress { progressSection(progress) }
                 // Every choice waits while a Save runs: a control shows only what the view says.
                 Group {
-                    ForEach(page.sections) { section($0) }
+                    ForEach(page.identifiedSections, id: \.id) { section($0.section) }
                     if !page.notices.isEmpty {
                         Section { ForEach(page.notices) { fileLine($0.name, $0.line) } }
                     }
@@ -103,7 +103,7 @@ struct UploadReviewView: View {
 
     // MARK: Progress
 
-    private func progressSection(_ progress: UploadPage.Progress) -> some View {
+    private func progressSection(_ progress: UploadViewProgress) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: progress.line)
@@ -123,21 +123,21 @@ struct UploadReviewView: View {
     // MARK: Sections that need a decision
 
     @ViewBuilder
-    private func section(_ section: UploadPage.Section) -> some View {
+    private func section(_ section: UploadViewSection) -> some View {
         switch section {
-        case .undated(let undated):
+        case .undated(let fileId, let title, let label, let name, let choose, let chosen):
             Section {
-                Text(verbatim: undated.name)
-                if let chosen = undated.chosen, let date = DayText.noon(chosen) {
+                Text(verbatim: name)
+                if let chosen, let date = DayText.noon(chosen) {
                     // The picked day, shown and changeable; a change goes to the engine at once.
-                    DatePicker(selection: Binding(get: { date }, set: { send(.testDay(fileId: undated.fileId, day: DayText.iso($0))) }),
-                               in: ...Date.now, displayedComponents: .date) { Text(verbatim: undated.label) }
+                    DatePicker(selection: Binding(get: { date }, set: { send(.testDay(fileId: fileId, day: DayText.iso($0))) }),
+                               in: ...Date.now, displayedComponents: .date) { Text(verbatim: label) }
                 } else {
-                    datePicker(key: "day:\(undated.fileId)", label: undated.label, opens: undated.choose ?? undated.label) {
-                        send(.testDay(fileId: undated.fileId, day: $0))
+                    datePicker(key: "day:\(fileId)", label: label, opens: choose ?? label) {
+                        send(.testDay(fileId: fileId, day: $0))
                     }
                 }
-            } header: { Text(verbatim: undated.title) }
+            } header: { Text(verbatim: title) }
         case .unsure(let title, let footer, let rows):
             Section {
                 ForEach(rows) { valueRow($0) }
@@ -156,14 +156,14 @@ struct UploadReviewView: View {
                     Text(verbatim: footer).font(.footnote).foregroundStyle(.secondary)
                 } label: { Text(verbatim: title) }
             }
-        case .other:
+        case .unknown:
             EmptyView()
         }
     }
 
     /// One value: its words, then its tick, or Replace when the record holds that day's value.
     @ViewBuilder
-    private func valueRow(_ row: UploadPage.ValueRow) -> some View {
+    private func valueRow(_ row: UploadViewValueRow) -> some View {
         if let replace = row.replace, let held = row.replaces {
             VStack(alignment: .leading, spacing: 8) {
                 valueText(row)
@@ -184,7 +184,7 @@ struct UploadReviewView: View {
         }
     }
 
-    private func valueText(_ row: UploadPage.ValueRow) -> some View {
+    private func valueText(_ row: UploadViewValueRow) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: row.label)
             if let value = row.value { Text(verbatim: [value, row.unit ?? ""].filter { !$0.isEmpty }.joined(separator: " ")).font(.body.monospacedDigit()) }
@@ -209,7 +209,7 @@ struct UploadReviewView: View {
 
     // MARK: What Save writes
 
-    private func sureRow(_ sure: UploadPage.Sure) -> some View {
+    private func sureRow(_ sure: UploadViewSure) -> some View {
         DisclosureGroup(isExpanded: opened($showAll, .labReviewShowAll)) {
             ForEach(sure.rows) { valueRow($0) }
         } label: {
@@ -223,7 +223,7 @@ struct UploadReviewView: View {
 
     /// Every new letter, saved by default (Q3 a): each opens to its title, kind, date and text, drawn
     /// as its saved page is (`DocumentText`), never raw Markdown.
-    private func documentsRow(_ documents: UploadPage.Documents) -> some View {
+    private func documentsRow(_ documents: UploadViewDocuments) -> some View {
         DisclosureGroup(isExpanded: $documentsOpen) {
             ForEach(documents.rows) { document in
                 DisclosureGroup(isExpanded: Binding(get: { openLetters.contains(document.fileId) }, set: { open in
@@ -243,7 +243,7 @@ struct UploadReviewView: View {
     }
 
     @ViewBuilder
-    private func letterBody(_ document: UploadPage.Document, _ documents: UploadPage.Documents) -> some View {
+    private func letterBody(_ document: UploadViewDocument, _ documents: UploadViewDocuments) -> some View {
         TextField(document.title, text: title(document))
             .onSubmit { commitTitles() }
             .onDisappear { if editable { commitTitles() } }
@@ -333,7 +333,7 @@ struct UploadReviewView: View {
 
     // MARK: Plain view state
 
-    private func title(_ document: UploadPage.Document) -> Binding<String> {
+    private func title(_ document: UploadViewDocument) -> Binding<String> {
         Binding(get: { titles[document.fileId] ?? document.title }, set: { titles[document.fileId] = $0 })
     }
 

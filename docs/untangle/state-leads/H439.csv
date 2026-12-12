@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+H439,matrix editor,One presentation rule chooses the blood-test save message and tick,implicit state,done,"US-03 AC4 and AC5. BloodTestTimeline.tsx uses matrix-save-line.ts for the visible draft. matrix-save-line.test.ts checks all combinations of saving, valid cells, invalid cells and refusals. BloodTestTimeline.test.tsx covers a refusal leaving the screen.",,no

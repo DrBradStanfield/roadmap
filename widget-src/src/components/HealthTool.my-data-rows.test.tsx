@@ -385,9 +385,12 @@ describe('US-62 AC11: All results as a table', () => {
   // column under the name column and showed a clipped sliver of it. Where Trend
   // scrolls with the data (a phone), it snaps to whole columns; where Trend is
   // sticky (desktop), it keeps the right edge, so New never slides under Trend.
-  // The blood grid always opens at its right edge.
-  async function openedAt(view: ReturnType<typeof render>, scrollWidth: number, clientWidth: number) {
-    await new Promise(r => setTimeout(r, 600)); // the hidden grids' mount scroll has given up
+  // The blood grid lands the same way since 2026-12-13 (US-62 AC11): it opened at its right edge,
+  // with a sliver of its newest saved column beside the names.
+  // `quick`: the table opens while the grids' own mount scroll is still pending, read once it is over.
+  async function openedAt(view: ReturnType<typeof render>, scrollWidth: number, clientWidth: number, quick = false) {
+    const wait = () => new Promise(r => setTimeout(r, 600)); // long enough for any scroll at mount to have run
+    if (!quick) await wait();
     const scrollers = new Map<string, HTMLElement>();
     for (const sel of ['.bt-vitals-card .bt-timeline-scroll', '.bt-timeline:not(.bt-vitals-card) .bt-timeline-scroll']) {
       const el = view.container.querySelector<HTMLElement>(`.md-table ${sel}`);
@@ -397,25 +400,40 @@ describe('US-62 AC11: All results as a table', () => {
       Object.defineProperty(el, 'clientWidth', { configurable: true, get: () => clientWidth });
       Object.defineProperty(el, 'scrollLeft', { configurable: true, get: () => left,
         set: (v: number) => { left = Math.min(Math.max(v, 0), scrollWidth - clientWidth); } });
-      el.querySelectorAll<HTMLElement>('.bt-header-row .bt-cell-value').forEach(cell =>
-        Object.defineProperty(cell, 'offsetWidth', { configurable: true, get: () => 91 }));
       scrollers.set(sel.startsWith('.bt-vitals') ? 'vitals' : 'blood', el);
     }
-    fireEvent.click(view.getByRole('button', { name: 'All results as a table' }));
+    // A header cell's width, on the cells the table draws as it first shows (US-62 AC57).
+    const offsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true,
+      get(this: HTMLElement) { return this.matches('.bt-header-row .bt-cell-value') ? 91 : offsetWidth.get!.call(this); } });
+    try {
+      fireEvent.click(view.getByRole('button', { name: 'All results as a table' }));
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', offsetWidth);
+    }
+    if (quick) await wait();
     return { vitals: scrollers.get('vitals')!.scrollLeft, blood: scrollers.get('blood')?.scrollLeft };
   }
 
-  it('H79: at 390 the vitals grid opens on whole columns (0) and the blood grid at its right edge (63)', async () => {
+  it('H79, US-62 AC11: at 390 both grids open on whole columns (0); the blood grid opened at its right edge (63)', async () => {
     await seed();
-    expect(await openedAt(await renderTool(), 397, 334)).toEqual({ vitals: 0, blood: 63 });
+    expect(await openedAt(await renderTool(), 397, 334)).toEqual({ vitals: 0, blood: 0 });
   });
 
-  it('H79: with more than a column of overflow (154), the vitals grid scrolls whole columns (91)', async () => {
+  it('H79, US-62 AC11: with more than a column of overflow (154), both grids scroll whole columns (91)', async () => {
     await seed();
-    expect(await openedAt(await renderTool(), 488, 334)).toEqual({ vitals: 91, blood: 154 });
+    expect(await openedAt(await renderTool(), 488, 334)).toEqual({ vitals: 91, blood: 91 });
   });
 
-  it('H79: where Trend is sticky (desktop CSS), the vitals grid keeps its right edge, so New stays clear of Trend', async () => {
+  // The grids mount hidden with My health; nothing of theirs scrolls them on mount, so the table's
+  // landing is the only one, however soon after load the table opens. The extra-lab matrix lands
+  // itself as its group opens: `AdditionalLabRows.test.tsx`.
+  it('US-62 AC11: the table opened at once after load keeps its landing (91, not the right edge 154)', async () => {
+    await seed();
+    expect(await openedAt(await renderTool(), 488, 334, true)).toEqual({ vitals: 91, blood: 91 });
+  });
+
+  it('H79: where Trend is sticky (desktop CSS), both grids keep their right edge, so New stays clear of Trend', async () => {
     await seed();
     const view = await renderTool();
     const real = window.getComputedStyle;

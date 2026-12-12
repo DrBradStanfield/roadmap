@@ -12,13 +12,7 @@ struct LibraryPageView: View {
     @Environment(\.analytics) private var analytics
 
     var body: some View {
-        Group {
-            switch load {
-            case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .failed: LibraryUnavailable()
-            case .loaded(let page): LibraryReader(page: page)
-            }
-        }
+        load.reading()
         .background(Color(.systemBackground))
         .navigationTitle(load.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -32,9 +26,20 @@ struct LibraryPageView: View {
     }
 }
 
-private extension LibraryLoad<LibraryPage> {
+extension LibraryLoad<LibraryPage> {
     /// The bar's title once the page is read.
     var title: String { if case .loaded(let page) = self { page.title } else { "" } }
+
+    /// The load drawn: a spinner, the page unavailable, or the page, as `shown` gives it, to read.
+    func reading(_ shown: (LibraryPage) -> LibraryPage = { $0 }) -> some View {
+        Group {
+            switch self {
+            case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .failed: LibraryUnavailable()
+            case .loaded(let page): LibraryReader(page: shown(page))
+            }
+        }
+    }
 }
 
 /// The page's text, laid out for reading.

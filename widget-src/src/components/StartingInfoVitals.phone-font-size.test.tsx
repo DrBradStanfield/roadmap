@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
  * US-20 AC8: on a phone every value box in the vitals matrix is at least 16px, so
- * iOS Safari does not zoom the page when one is tapped. The blood pressure
- * pair is the case that broke: its 13px rule has two classes and beat the
- * one-class phone guard. jsdom ignores media queries and computes no cascade,
+ * iOS Safari does not zoom the page when one is tapped. The size comes from the
+ * tool's shared phone rule in theme-guards.css (0,2,1), which outranks the blood
+ * pressure pair's two-class 13px rule (0,2,0). jsdom ignores media queries and computes no cascade,
  * so this resolves `font-size` from styles.css itself (testing/css-cascade.ts): the rules whose media
  * apply at the given width and whose selector matches the rendered input,
  * ranked by !important, specificity, then source order. Synthetic values.
@@ -11,13 +11,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { StartingInfoVitals } from './StartingInfoVitals';
-import { cascaded, mediaApplies, parseRules, specificity } from '../testing/css-cascade';
+import { cascaded, nest, mediaApplies, parseRules, specificity } from '../testing/css-cascade';
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
 /** The cascaded `font-size` of `el` at a screen `width`, in px. */
 function fontSizeAt(el: Element, width: number): number {
-  const value = cascaded(el, 'font-size', width);
+  const size = cascaded(el, 'font-size', width);
+  const value = size === 'var(--control-font-size)' ? cascaded(document.documentElement, '--control-font-size', width) : size;
   if (value === undefined) throw new Error(`no font-size rule matches ${el.outerHTML}`);
   const px = /^(\d+(?:\.\d+)?)px$/.exec(value);
   if (!px) throw new Error(`font-size is not in px: ${value}`);
@@ -26,9 +27,11 @@ function fontSizeAt(el: Element, width: number): number {
 
 function renderVitals() {
   return render(
-    <StartingInfoVitals vitalsHistory={[]} unitSystem="si"
-      onSave={vi.fn()} onCorrectValue={vi.fn()} formStage={3}
-      plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
+    <div className="health-tool">
+      <StartingInfoVitals vitalsHistory={[]} unitSystem="si"
+        onSave={vi.fn()} onCorrectValue={vi.fn()} formStage={3}
+        plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>
+    </div>,
   );
 }
 
@@ -63,8 +66,7 @@ describe('US-20 AC8: on a phone the vitals inputs are 16px, so iOS does not zoom
   });
 
   it('the resolver: specificity, media at each width, and a lone .bt-input on a phone', () => {
-    const input = document.body.appendChild(document.createElement('input'));
-    input.className = 'bt-input';
+    const input = nest('health-tool', 'input|bt-input');
     expect(specificity('.bt-vitals-bp-inputs .bt-input')).toEqual([0, 2, 0]);
     expect(specificity('.health-tool .health-field input')).toEqual([0, 2, 1]);
     expect(specificity('.bt-cell-value:has(> .bt-vitals-bp-inputs)')).toEqual([0, 2, 0]);
@@ -83,9 +85,8 @@ describe('US-20 AC8: on a phone the vitals inputs are 16px, so iOS does not zoom
     const rules = parseRules('.bt-input:focus-within { color: red } .x:focus-within .bt-input { color: green }');
     expect(cascaded(input, 'color', { width: PHONE, states: [[input, [':focus']]] }, rules)).toBeUndefined();
     expect(cascaded(input, 'color', { width: PHONE, states: [[input, [':focus-within']]] }, rules)).toBe('red');
-    const parent = document.body.appendChild(document.createElement('div'));
+    const parent = input.parentElement!;
     parent.className = 'x';
-    parent.appendChild(input);
     expect(cascaded(input, 'color', { width: PHONE, states: [[parent, [':focus-within']]] }, rules)).toBe('green');
     // A sibling shorthand the resolver does not model fails loudly.
     expect(() => cascaded(input, 'background', PHONE, parseRules('.bt-input { background-color: red }'))).toThrow(/does not model background-color/);

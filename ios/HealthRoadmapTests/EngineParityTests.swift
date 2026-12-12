@@ -45,7 +45,7 @@ final class EngineParityTests: XCTestCase {
                 let plan = try engine.blocking { [now] in try $0.plan(recordJSON: record, now: now, deviceId: Self.pinnedDevice) }
                 XCTAssertNil(golden.error, "\(name): the source refused to plan, the app did not")
                 XCTAssertEqual(plan, golden.plan, "\(name): the plan differs in \(zone)")
-                XCTAssertEqual(try engine.blocking { try $0.sectionsJSON(planJSON: plan) }, golden.sections, "\(name): the layout differs in \(zone)")
+                XCTAssertEqual(try engine.blocking { try $0.doorSectionsJson(planJson: plan) }, golden.sections, "\(name): the layout differs in \(zone)")
             } catch HealthEngine.EngineError.callFailed(let message, _) {
                 XCTAssertEqual(message, golden.error, "\(name): the refusal differs in \(zone)")
             }

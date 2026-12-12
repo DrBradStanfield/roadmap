@@ -38,7 +38,7 @@ final class UploadSourcesTests: XCTestCase {
         UploadSession(engine: store.engine, store: store, sender: LabReadSender(attest: Kit.client()), frame: .milliseconds(1))
     }
 
-    private func page(_ session: UploadSession) -> UploadPage? {
+    private func page(_ session: UploadSession) -> UploadView? {
         if case .drawn(let text) = session.model.state { session.page(text) } else { nil }
     }
 

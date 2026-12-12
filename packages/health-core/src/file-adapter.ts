@@ -43,6 +43,9 @@ function stampOf(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
+/** One leading byte order mark dropped, as `Response.text()` does for Dropbox and Drive; the version hashes the bytes on disk. */
+const unmarked = (text: string): string => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+
 /** The record's erase counter. Absent, or not a number, counts as never erased. */
 function epochOf(body: unknown): number {
   const epoch = (body as { meta?: { eraseEpoch?: unknown } } | null)?.meta?.eraseEpoch;
@@ -184,7 +187,7 @@ export class FileAdapter implements StorageAdapter {
     const text = this.bytes();
     let body: unknown;
     try {
-      body = JSON.parse(text);
+      body = JSON.parse(unmarked(text));
     } catch {
       throw new StorageError(
         `${basename(this.path)} is not valid JSON`,
@@ -361,7 +364,7 @@ export class FileAdapter implements StorageAdapter {
   /** The record as JSON, or null when the bytes are not JSON at all. */
   private parsed(text: string): unknown {
     try {
-      return JSON.parse(text);
+      return JSON.parse(unmarked(text));
     } catch {
       return null;
     }
@@ -438,7 +441,7 @@ export class FileAdapter implements StorageAdapter {
       try {
         const text = regularText(file);
         if (text === null) continue;
-        meta = (JSON.parse(text) as { meta?: unknown } | null)?.meta;
+        meta = (JSON.parse(unmarked(text)) as { meta?: unknown } | null)?.meta;
       } catch {
         continue;
       }

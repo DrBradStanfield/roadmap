@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-// Resolved to its source by the vitest, vite and tsconfig aliases, never from node_modules.
+// The workspace's own package: npm links it at the root, so it is declared by no dependency list.
 const ALIASES = new Set(['@roadmap/health-core']);
 const WORKSPACES = ['widget-src/', 'packages/health-core/', ''];
 

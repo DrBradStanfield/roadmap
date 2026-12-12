@@ -194,7 +194,7 @@ export const parityBundle = () => ({
   extractFromPdf: async (f: File) => ({ pages: [{ type: 'text', content: await f.text() }], truncated: false }),
   isPdf: (f: File) => f.name.endsWith('.pdf'), isZip: (f: File) => f.name.endsWith('.zip'), isImage: () => false,
   resizeImage: async () => 'base64', docxToText: async () => ({ text: '', truncated: false }),
-  uploadSave, uploadReview, loadPdfReader: async () => {}, // the PDF reader chunk, here already fetched (US-12 AC33)
+  uploadSave, uploadReview, loadPdfReader: async () => {}, loadZipReader: async () => {}, // the reader chunks, here already fetched (US-12 AC33)
   getZipEntries: async (zip: File) => (await zip.text()).slice('read:'.length).split(',').map((read, i) => ({
     name: `member-${i}-${read}.pdf`, bytes: 12, entry: { async: async () => new Blob([`read:${read}`]) },
   })),

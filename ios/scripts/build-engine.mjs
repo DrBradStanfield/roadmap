@@ -156,6 +156,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   // The iPhone's copied constants (picker bounds, pause, palette), generated from health-core (SharedConstantsTableTests.swift; US-25 AC42).
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/shared-constants.json'), join(fixtures, 'shared-constants.json'));
   copyCaseTables(join(repo, 'packages/health-core/src/__fixtures__'), fixtures);
+  // Door answers for the generated readers (US-25 AC59, AC60 and AC64).
+  for (const name of ['required', 'upload-view', 'lab-search', 'upload-verdicts', 'upload-save-plan', 'upload-usage', 'upload-save']) {
+    const file = `${name}-answers.json`;
+    copyFileSync(join(ios, 'engine/__fixtures__', file), join(fixtures, file));
+  }
   const facts = bundleFacts(engineOut);
   const sidecar = { bridge: bridgeId(), schemaVersion: facts.schemaVersion, version: facts.engineVersion };
   writeFileSync(join(dirname(engineOut), 'health-engine.json'), JSON.stringify(sidecar) + '\n');

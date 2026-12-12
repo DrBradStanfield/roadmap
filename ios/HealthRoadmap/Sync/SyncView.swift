@@ -29,10 +29,7 @@ struct SyncView: View {
                     }
                 }
                 .navigationTitle("Sync")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-                }
+                .doneToolbar(dismiss)
                 .messageAlert("Sync", $message)
                 .onChange(of: sync.provider) { _, connected in send(.providerChanged(connected)) }
                 // A question that opens below the fold is scrolled fully into view (US-25 AC36).

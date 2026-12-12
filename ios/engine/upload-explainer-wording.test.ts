@@ -30,6 +30,20 @@ describe('US-12 AC32: the web explainer draws the iPhone explainer', () => {
     expect(swift).toContain('reduceMotion ? 0.62');
   });
 
+  it('places the letter and the lab report at the same centres on both clients, apart enough that "Letter" shows (US-25 AC66)', () => {
+    const letterX = Number(/title: "Letter"\)\.rotationEffect\(\.degrees\(-?\d+\)\)\.offset\(x: (-?\d+)/.exec(swift)?.[1]);
+    const reportX = Number(/static let reportX = (-?[\d.]+)/.exec(swift)?.[1]);
+    // The report and its scan both read reportX: no second copy of the number.
+    expect(swift.match(/\.offset\(x: Self\.reportX, y: 6\)/g)).toHaveLength(2);
+    expect(swift).not.toMatch(/\.offset\(x: 38\b/);
+    const swiftX = [letterX, reportX];
+    // The web places each 66 px page by its left edge: its centre is left + 33.
+    const webX = ['letter', 'report'].map(name => Number(new RegExp(`\\.upload-explainer-${name} \\{ left: (-?\\d+)px`).exec(css)?.[1]) + 33);
+    expect(swiftX).toEqual([-30, 38]);
+    expect(webX).toEqual(swiftX);
+    expect(css).toMatch(/\.upload-explainer-text \{[^}]*text-align: left;/);
+  });
+
   it('flies each result at the times the web copies: from 0.3, then +0.15 per chip, for 0.25 of the loop', () => {
     const [, start, step] = /start: ([\d.]+) \+ Double\(index\) \* ([\d.]+)/.exec(swift) ?? [];
     const flight = /\(t - start\) \/ ([\d.]+)/.exec(swift)?.[1];

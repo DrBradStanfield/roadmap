@@ -1,0 +1,112 @@
+{
+  "cases": [
+    {
+      "name": "exact fit",
+      "text": "123.45",
+      "limit": 6,
+      "expected": {
+        "kept": "123.45",
+        "truncated": false
+      }
+    },
+    {
+      "name": "no room",
+      "text": "abc",
+      "limit": 0,
+      "expected": {
+        "kept": "",
+        "truncated": true
+      }
+    },
+    {
+      "name": "plain letters",
+      "text": "abcd",
+      "limit": 3,
+      "expected": {
+        "kept": "abc",
+        "truncated": true
+      }
+    },
+    {
+      "name": "backs out of a decimal",
+      "text": "123.45",
+      "limit": 3,
+      "expected": {
+        "kept": "",
+        "truncated": true
+      }
+    },
+    {
+      "name": "space before a number",
+      "text": "A 123.45",
+      "limit": 5,
+      "expected": {
+        "kept": "A",
+        "truncated": true
+      }
+    },
+    {
+      "name": "line end before a space",
+      "text": "A\nB CDE",
+      "limit": 5,
+      "expected": {
+        "kept": "A",
+        "truncated": true
+      }
+    },
+    {
+      "name": "before a combining mark",
+      "text": "Ae\u0301B",
+      "limit": 2,
+      "expected": {
+        "kept": "Ae",
+        "truncated": true
+      }
+    },
+    {
+      "name": "no-break space",
+      "text": "A\u00a0123.45",
+      "limit": 5,
+      "expected": {
+        "kept": "A",
+        "truncated": true
+      }
+    },
+    {
+      "name": "next line is no space",
+      "text": "A\u0085123.45",
+      "limit": 5,
+      "expected": {
+        "kept": "A\u0085",
+        "truncated": true
+      }
+    },
+    {
+      "name": "whole accent",
+      "text": "Ae\u0301B",
+      "limit": 3,
+      "expected": {
+        "kept": "Ae\u0301",
+        "truncated": true
+      }
+    },
+    {
+      "name": "between surrogates",
+      "text": "A\ud83d\ude00B",
+      "limit": 2,
+      "expected": {
+        "kept": "A",
+        "truncated": true
+      }
+    },
+    {
+      "name": "whole pair",
+      "text": "A\ud83d\ude00B",
+      "limit": 3,
+      "expected": {
+        "kept": "A\ud83d\ude00",
+        "truncated": true
+      }
+    }
+  ]
+}

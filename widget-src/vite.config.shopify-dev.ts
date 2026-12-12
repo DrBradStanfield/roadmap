@@ -2,7 +2,6 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { sharedResolve } from './vite.shared';
 import { composePage, EMPTY_SHELL, localiseBradServer, renderAppBlock, stubResponse, themeShell, type ThemeShell } from './shopify-dev/storefront';
 
 // The Shopify-like localhost (`npm run dev:shopify`, port 5174). It runs the
@@ -82,10 +81,8 @@ export default defineConfig({
   server: { port: 5174, strictPort: true },
   define: {
     'process.env.NODE_ENV': JSON.stringify('development'),
-    'import.meta.env.VITE_GIT_HASH': JSON.stringify('dev'),
     // As the storefront build (vite.config.shopify-prod.ts): local-first, Shopify surface.
     'import.meta.env.VITE_LOCAL_FIRST': JSON.stringify('true'),
     'import.meta.env.VITE_SHOPIFY_SURFACE': JSON.stringify('true'),
   },
-  resolve: sharedResolve,
 });

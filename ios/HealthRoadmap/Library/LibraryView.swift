@@ -35,13 +35,6 @@ enum LibraryLoad<Value: Equatable>: Equatable {
     init(_ value: Value?) { self = value.map(Self.loaded) ?? .failed }
 }
 
-extension View {
-    /// Registers the library's page route on this navigation stack: the Library tab's and My health's.
-    func libraryPages(engine: HealthEngine) -> some View {
-        navigationDestination(for: LibraryRoute.self) { LibraryPageView(engine: engine, id: $0.id) }
-    }
-}
-
 /// How many library pages are on screen, from any tab: while one is, Clarity's screen name is
 /// "Library", one fixed name for every page (US-77; no page id ever leaves the app).
 @MainActor @Observable

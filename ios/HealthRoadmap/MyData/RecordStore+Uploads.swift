@@ -10,20 +10,21 @@ extension RecordStore {
     /// the save began from, written to the file before it answers. `seen`: the record the page
     /// opened on, refused if the store no longer shows it. A Save that wrote a value is one own
     /// save (US-57 AC9); a document alone is not.
-    func saveUpload(state: String, originals: [String: String], read: @escaping @Sendable (String) -> Data?, as seen: Screen) async -> Result<UploadSaveAnswer.Outcome, LabRefusal> {
+    func saveUpload(state: String, originals: [String: String], read: @escaping @Sendable (String) -> Data?, as seen: Screen) async -> Result<UploadSaveOutcome, LabRefusal> {
         let saved = await chain { await self.saveUploadInTurn(state: state, originals: originals, read: read, as: seen) }.value
         if case .success(let outcome) = saved, outcome.values > 0 { ownSaves += 1 }
         return saved
     }
 
-    private func saveUploadInTurn(state: String, originals: [String: String], read: @escaping @Sendable (String) -> Data?, as seen: Screen) async -> Result<UploadSaveAnswer.Outcome, LabRefusal> {
+    private func saveUploadInTurn(state: String, originals: [String: String], read: @escaping @Sendable (String) -> Data?, as seen: Screen) async -> Result<UploadSaveOutcome, LabRefusal> {
         guard shows(seen) else { return .failure(LabRefusal(message: Self.recordChanged)) }
         if case .predatesErase = hold { return .failure(LabRefusal(message: Self.recordChanged)) }
         if seen.erase == nil, let problem { return .failure(LabRefusal(message: problem.words)) }
         let before = recordJSON
         do {
-            let answer = try await engine.uploadSave(state: state, recordJSON: seen.erase == nil ? before : "", erase: seen.erase ?? "",
+            let stamped = try await engine.uploadSave(state: state, recordJSON: seen.erase == nil ? before : "", erase: seen.erase ?? "",
                                                      now: .now, deviceId: deviceId, originals: originals, read: read)
+            let answer = stamped?.result
             guard let answer, answer.ok, let next = answer.record, let outcome = answer.outcome else {
                 return .failure(LabRefusal(message: answer?.message ?? Self.uploadNotSaved))
             }
@@ -31,7 +32,7 @@ extension RecordStore {
                 // The engine's session took it; the screen follows unless it has moved on to another record.
                 guard cloudErase == erase, let nextErase = answer.erase else { return .success(outcome) }
                 if next != recordJSON {
-                    await draw(next, order: answer.order, as: .cloudEdited(erase: nextErase), holdUndrawn: true)
+                    await draw(next, order: stamped?.order, as: .cloudEdited(erase: nextErase), holdUndrawn: true)
                     onEdit?()
                 }
                 return .success(outcome)

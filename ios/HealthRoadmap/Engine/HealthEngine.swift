@@ -124,10 +124,9 @@ actor HealthEngine {
     /// the plan. My health's rows the engine cannot draw throw the whole call.
     /// `units`: the phone's per-test units as JSON (UnitChoices, US-25 AC17e); "{}" for none.
     func screen(recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> Drawn {
-        let json = try doorScreenJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units, isUS: storefrontIsUS)
-        let answer = try JSONDecoder().decode(Drawn.Answer.self, from: Data(json.utf8))
+        let answer = try doorScreenJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units, isUS: storefrontIsUS)
         return Drawn(myData: answer.myData, plan: answer.plan.state, topics: answer.plan.topics, movedRecord: answer.movedRecord,
-                     screeningViews: answer.plan.screeningViews)
+                     screeningViews: answer.plan.screeningViews ?? [])
     }
 
     /// One record as the screens show it: My health's rows and the plan, from the same engine call.
@@ -143,59 +142,12 @@ actor HealthEngine {
         /// Dr Brad's screening views (US-77, `plan.screeningViews`): the same fixed notes for every record; none
         /// from an engine before them.
         var screeningViews: [ScreeningView] = []
-
-        fileprivate struct Answer: Decodable {
-            let myData: MyData
-            let plan: Plan
-            let movedRecord: String?
-        }
-
-        /// `{sections, tiles}` (the engine's `ms` is no longer read), or `{error, planError}` when the record cannot be planned.
-        fileprivate struct Plan: Decodable {
-            let sections: [PlanSection]?
-            let tiles: [StatTile]
-            let error: String?
-            let planError: Bool
-            /// US-61's sections ready to draw, with the blocks; ones Swift cannot read show none, never a broken plan.
-            let usProducts: [PlanSection]?
-            /// Read leniently: a layout Swift cannot read leaves the cards under Other, never a broken plan.
-            let topics: TopicLayout?
-            /// Read leniently: views Swift cannot read show none, never a broken plan.
-            let screeningViews: [ScreeningView]
-            enum CodingKeys: CodingKey { case sections, tiles, error, planError, usProducts, topics, screeningViews }
-            /// Sections decode strictly: sections Swift cannot read fail the plan, never My health.
-            /// A tile Swift cannot read leaves no tiles, never a blank plan.
-            init(from decoder: Decoder) throws {
-                let c = try decoder.container(keyedBy: CodingKeys.self)
-                tiles = (try? c.decode([StatTile].self, forKey: .tiles)) ?? []
-                planError = (try? c.decodeIfPresent(Bool.self, forKey: .planError)) == true
-                usProducts = (try? c.decodeIfPresent([PlanSection].self, forKey: .usProducts)) ?? nil
-                topics = (try? c.decodeIfPresent(TopicLayout.self, forKey: .topics)) ?? nil
-                screeningViews = (try? c.decodeIfPresent([ScreeningView].self, forKey: .screeningViews)) ?? []
-                do {
-                    (sections, error) = (try c.decodeIfPresent([PlanSection].self, forKey: .sections), try c.decodeIfPresent(String.self, forKey: .error))
-                } catch {
-                    (sections, self.error) = (nil, "the cards could not be read: \(error)")
-                }
-            }
-
-            var state: PlanState {
-                if let sections { return .planned(tiles: tiles, sections: usProducts ?? sections) }
-                if planError { return .needsDetails }
-                return .failed(EngineError.callFailed(error ?? "no cards").localizedDescription)
-            }
-        }
     }
 
     /// The plan for a record, as the engine's JSON.
     /// `units`: the phone's per-test units as JSON (UnitChoices, US-25 AC17e); "{}" for none.
     func plan(recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> String {
         try doorPlanJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units)
-    }
-
-    /// The layout as the engine's JSON, for the parity test to compare byte for byte.
-    func sectionsJSON(planJSON: String) throws -> String {
-        try doorSectionsJson(planJson: planJSON)
     }
 
     /// A first-launch record, as JSON. Units follow the phone's region, which health-core reads
@@ -243,15 +195,14 @@ actor HealthEngine {
     /// Every value recorded for one metric, newest first, corrections included (US-25 AC9).
     /// `series` "lab": `metric` is a lab test's series key, its page's history (US-25 AC25).
     func history(recordJSON: String, metric: String, now: Date, deviceId: String, units: String = "{}", series: String? = nil) throws -> MetricHistory {
-        let json = try doorHistoryJson(recordJson: recordJSON, metric: metric, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units, series: series)
-        return try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8))
+        try doorHistoryJson(recordJson: recordJSON, metric: metric, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units, series: series)
     }
 
     /// The core and catalogue blood tests a typed name finds, best first (US-73 AC8,
     /// `labSearchJson`); nil from an engine without that door: no search.
     func labSearch(_ text: String) throws -> [LabSearchMatch]? {
         guard let json = try doorLabSearchJson(text: text) else { return nil }
-        return try JSONDecoder().decode([LabSearchMatch].self, from: Data(json.utf8))
+        return try Self.readLabSearchJson(json)
     }
 
     /// Whether a typed systolic moves the focus on (US-02 AC12, the optional door
@@ -419,4 +370,29 @@ actor HealthEngine {
 
     /// The instant format JavaScript's `toISOString` writes, milliseconds included.
     static let iso = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+}
+
+extension ScreenPlan: Decodable {
+    enum CodingKeys: CodingKey { case sections, tiles, error, planError, usProducts, topics, screeningViews }
+    /// Sections decode strictly: sections Swift cannot read fail the plan, never My health.
+    /// A tile Swift cannot read leaves no tiles, never a blank plan.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        tiles = (try? c.decode([StatTile].self, forKey: .tiles)) ?? []
+        planError = (try? c.decodeIfPresent(Bool.self, forKey: .planError)) == true
+        usProducts = (try? c.decodeIfPresent([PlanSection].self, forKey: .usProducts)) ?? nil
+        topics = (try? c.decodeIfPresent(TopicLayout.self, forKey: .topics)) ?? nil
+        screeningViews = (try? c.decodeIfPresent([ScreeningView].self, forKey: .screeningViews)) ?? []
+        do {
+            (sections, error) = (try c.decodeIfPresent([PlanSection].self, forKey: .sections), try c.decodeIfPresent(String.self, forKey: .error))
+        } catch {
+            (sections, self.error) = (nil, "the cards could not be read: \(error)")
+        }
+    }
+
+    var state: PlanState {
+        if let sections { return .planned(tiles: tiles ?? [], sections: usProducts ?? sections) }
+        if planError == true { return .needsDetails }
+        return .failed(HealthEngine.EngineError.callFailed(error ?? "no cards").localizedDescription)
+    }
 }

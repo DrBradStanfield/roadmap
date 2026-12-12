@@ -8,14 +8,12 @@ import type { HealthInputs } from '@roadmap/health-core/types';
 import type { ApiMedication } from '@roadmap/health-core/mappings';
 import { FIELD_TO_METRIC } from '@roadmap/health-core/mappings';
 import { toCanonicalValue, type MetricType, type UnitSystem } from '@roadmap/health-core/units';
-import { formatHeightDisplay } from '@roadmap/health-core/units-display';
-import { sexLabel } from '@roadmap/health-core/input-form';
 import { VITALS_INPUT_FIELDS, type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit } from '@roadmap/health-core/chat-edits';
-import { chatMedicationChange, unsavedProfile, type ChatMedicationRow } from '@roadmap/health-core/chat-edits-apply';
+import { chatMedicationChange, chatProfileRows, statedProfile, unsavedProfile, type ChatMedicationRow } from '@roadmap/health-core/chat-edits-apply';
 import { ERASE_IN_PROGRESS, RECORD_CHANGED_SINCE_ASKED } from '@roadmap/health-core/erase';
 import { askedUnder, getEraseIdentity, loadLatestMeasurementsSync, holdsUnreadableMedication, stillShown } from '../lib/roadmap-data';
 import type { ChatEditTarget } from '../hooks/useChatState';
-import type { ChatEditRefusal } from '@roadmap/health-core/chat-edit-refusals';
+import { chatRefusalLines, type ChatEditRefusal } from '@roadmap/health-core/chat-edit-refusals';
 import { trackProductEvent } from '../lib/server-api';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import type { VitalsPrefillFn } from './StartingInfoVitals';
@@ -188,9 +186,9 @@ export function useChatEdits({
       return;
     }
     // A refused part saves nothing; its line takes the place of an earlier reply's Undo for medications.
-    const refused = (part: ChatEditRefusal['part']) => refusals.find(r => r.part === part)?.words ?? null;
-    setNotice(refusals.length > 0 ? { kind: 'unreadable', medications: refused('medications'), review: refused('review') } : null);
-    if (refused('medications')) setMedUndo(null);
+    const refused = chatRefusalLines(refusals);
+    setNotice(refusals.length > 0 ? { kind: 'unreadable', ...refused } : null);
+    if (refused.medications) setMedUndo(null);
     let editedField: string | null = null;
     let inGrid = false;
     const stated = new Set(edits.flatMap(e => (e.kind === 'medication' ? [e.medicationKey] : [])));
@@ -217,9 +215,8 @@ export function useChatEdits({
     // A reply's profile proposal replaces any pending one; within the reply, a
     // later stated field wins. A field already saved with the same value (as
     // the user sees it) needs no Save.
-    const profiles = edits.filter((e): e is ProposedProfileEdit => e.kind === 'profile');
-    if (profiles.length > 0) {
-      const profile = profiles.reduce((a, e) => ({ kind: 'profile', sex: e.sex ?? a.sex, heightCm: e.heightCm ?? a.heightCm }));
+    const profile = statedProfile(edits);
+    if (profile) {
       const pending = unsavedProfile(profile, inputsRef.current, unitSystem);
       setProfileProposal(pending);
       for (const field of pending ? profileFields(pending) : []) trackProductEvent('chat_profile_edit', { field, choice: 'shown' });
@@ -306,13 +303,9 @@ export function useChatEdits({
       {pendingProfile && (
         <div className="chat-med-undo chat-profile-proposal" role="status">
           <span className="chat-med-undo-text">
-            Save to your profile: {[
-              pendingProfile.sex && sexLabel(pendingProfile.sex)
-                + (inputs.sex ? ` (replaces ${sexLabel(inputs.sex)})` : ''),
-              pendingProfile.heightCm !== null && (inputs.heightCm != null
-                ? `height ${formatHeightDisplay(pendingProfile.heightCm, unitSystem)} (replaces ${formatHeightDisplay(inputs.heightCm, unitSystem)})`
-                : formatHeightDisplay(pendingProfile.heightCm, unitSystem)),
-            ].filter(Boolean).join(', ')}?
+            Save to your profile: {chatProfileRows(pendingProfile, inputs, unitSystem).map(({ field, value, replaces }) =>
+              replaces ? `${field === 'heightCm' ? 'height ' : ''}${value} (replaces ${replaces})` : value
+            ).join(', ')}?
           </span>
           <button type="button" className="chat-med-undo-btn" onClick={() => answerProfileProposal(true)}>Save</button>
           <button type="button" className="chat-med-undo-dismiss" onClick={() => answerProfileProposal(false)}>Not now</button>

@@ -23,8 +23,12 @@ export interface UploadPort {
   live: () => UploadState;
   held: () => Held;
   send: (event: UploadEvent) => void;
-  /** The run's quota check, draft flush and upload bundle, once per run; null when the run may not read. */
+  /** The run's quota check, draft flush and JSZip, once per run: a ZIP may be listed; null when the run may not read. */
+  open: (run: number) => Promise<HealthUploadAPI | null>;
+  /** That, every ZIP listed, and the PDF reader when the pick needs it: a file may be read; null when it may not. */
   prepare: (run: number) => Promise<HealthUploadAPI | null>;
+  /** A listed ZIP holds a PDF: starts the run's one PDF reader load, which `prepare` waits for. */
+  pdfReader: (run: number) => void;
   /** Reads in flight, by file id: `abort` stops them (US-12 AC28). */
   reads: Map<string, AbortController>;
   unitSystem: UnitSystem;
@@ -50,13 +54,18 @@ function knownOnWeb(held: Held, hash: string): Known | null {
   return knownAs(held.known, hash);
 }
 
+/** A ZIP's listing holds a PDF, by the rule a member's read uses (`convert`). */
+const holdsPdf = (upload: HealthUploadAPI, entries: { name: string }[]) => entries.some((e) => upload.isPdf(new File([], e.name)));
+
 async function list(port: UploadPort, run: number, id: string): Promise<void> {
-  const upload = await port.prepare(run);
+  const upload = await port.open(run);
   const zip = port.held().files.get(id)?.file;
   if (!upload || !zip || !still(port, run, id, 'listing')) return;
   const entries = await upload.getZipEntries(zip).catch(() => null);
   if (!still(port, run, id, 'listing')) return;
   if (!entries) return port.send({ type: 'zipFailed', run, zip: id });
+  // A ZIP that holds a PDF starts the run's PDF reader before it is listed: no member is read until it is here (`prepare`).
+  if (holdsPdf(upload, entries)) port.pdfReader(run);
   const held = port.held().files;
   held.delete(id); // its members hold what they need
   const members = entries.map(({ name, entry, bytes }, i) => {
@@ -96,7 +105,7 @@ async function convert(port: UploadPort, run: number, id: string): Promise<void>
     if (still(port, run, id, 'converting')) port.send({ type: 'convertFailed', run, id, reason: 'unreadable' });
     return;
   }
-  // A PDF's reader, fetched by `prepare` for a pick with a PDF or a ZIP, is in hand before its read's time limit
+  // A PDF's reader, fetched by `prepare` for a pick with a PDF or a ZIP that holds one, is in hand before its read's time limit
   // starts. Should it fail here after all, only this file fails, as one that will not open (US-12 AC33).
   if (upload.isPdf(file)) {
     const loaded = await upload.loadPdfReader().then(() => true, () => false);

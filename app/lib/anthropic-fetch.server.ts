@@ -240,6 +240,8 @@ export async function fetchAnthropicRaw(
   let until = deadline;
   let rateLimitWait: number | undefined;
   const left = () => (until === undefined ? Infinity : until - Date.now());
+  // Serialised once: a retry re-sends the same bytes (a lab image can be megabytes).
+  const payload = JSON.stringify(body);
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let began = false;
     const retry = () => attempt < maxAttempts && left() > RETRY_DELAY_MS + 5_000;
@@ -252,7 +254,7 @@ export async function fetchAnthropicRaw(
           'x-api-key': apiKey,
           'anthropic-version': '2023-06-01',
         },
-        body: JSON.stringify(body),
+        body: payload,
         signal: AbortSignal.any([AbortSignal.timeout(Math.max(1, Math.min(timeoutMs, left()))), idle.signal]),
       });
 

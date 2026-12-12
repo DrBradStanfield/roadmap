@@ -2,21 +2,15 @@ import SwiftUI
 
 /// Cancer screening and bone density on My health (US-25 AC8): one compact row per screening the engine's form
 /// shows for the record's age and sex (`recordScreeningForms`), the test recorded or a quiet "Add", and under it
-/// the plan's due line with the authority it follows. A row opens the screening's sheet (`ScreeningSheet`),
-/// where a new test is recorded and every answer goes through the engine's `applyFormEdit`. Cancer screening
+/// the plan's due line with the authority it follows. A row opens the screening's sheet (`ScreeningSheet`, held by
+/// MyDataView), where a new test is recorded and every answer goes through the engine's `applyFormEdit`. Cancer screening
 /// and bone density are a section each. Under My health's own heading, so no title of its own.
 struct ScreeningsSection: View {
-    let store: RecordStore
     let data: MyData
-    let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
-    /// Opens a dated value's page, or its entry when it has none (MyDataView).
-    let open: (MyData.Row) -> Void
     /// The plan's screening suggestions by group id (`HealthPage.screenings`).
     var grouped: [String: [Suggestion]] = [:]
-
-    @State private var shown: Shown?
-
-    private struct Shown: Identifiable { let id: String }
+    /// Opens a screening's sheet, by its id.
+    let show: (String) -> Void
 
     var body: some View {
         if let note = data.screeningNote {
@@ -29,7 +23,7 @@ struct ScreeningsSection: View {
             ForEach(ScreeningRecord.sections(data.screenings), id: \.section.id) { section, records in
                 Section {
                     ForEach(records) { record in
-                        Button { shown = Shown(id: record.id) } label: {
+                        Button { show(record.id) } label: {
                             ScreeningRow(record: record, summary: record.summary(data.screeningHistory?.value?[record.id] ?? []),
                                          plan: grouped[record.id]?.first)
                         }
@@ -39,13 +33,6 @@ struct ScreeningsSection: View {
                     Text(section.intro)
                 }
                 .listSectionSpacing(.compact)
-            }
-            // The sheet saves, so its close also asks for a due backup offer (S65).
-            .sheet(item: $shown, closeAsksOffer: true) { shown in
-                ScreeningSheet(store: store, screeningId: shown.id, tests: .history(store: store, saved: saved),
-                               saved: saved, suggestions: grouped[shown.id] ?? [], openPSA: { open(data.psa) })
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
             }
         }
     }

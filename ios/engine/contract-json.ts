@@ -6,7 +6,7 @@ import { CONTRACT_ABOUT, DOORS, EVENTS, FAILURE, NATIVES, OPTIONAL_ABOUT, VALUES
 
 const doors = Object.entries(DOORS) as [string, Door][];
 const names = (args: readonly Arg[]) => args.map(([name]) => name);
-const q = (value: string) => JSON.stringify(value);
+const q = (value: unknown) => JSON.stringify(value);
 const list = (items: readonly string[]) => `[${items.map(q).join(', ')}]`;
 const entries = (rows: string[]) => rows.join(',\n');
 
@@ -17,7 +17,7 @@ export function doorWire(door: Door, named: Map<string, Named>, optional: boolea
     kind: door.kind, ...(door.envelope && { envelope: true }), ...(optional && door.optionalDoor && { optionalDoor: true }),
     ...(optional && door.bytes && { bytes: true }),
     args: argFields(door.args, named), ...(optional && door.optionalArgs && { optionalArgs: argFields(door.optionalArgs, named) }),
-    ...(door.result && { result: wireType(door.result, named) }),
+    ...(door.result && (optional || !door.unhashedResult) && { result: wireType(door.result, named) }),
   };
 }
 
@@ -26,7 +26,7 @@ export function doorWire(door: Door, named: Map<string, Named>, optional: boolea
 function answerTypes(): Map<string, Named> {
   const named = new Map<string, Named>();
   wireType(FAILURE, named);
-  for (const [, door] of doors) if (!door.optionalDoor && door.result) wireType(door.result, named);
+  for (const [, door] of doors) if (!door.optionalDoor && !door.unhashedResult && door.result) wireType(door.result, named);
   return new Map([...named].sort(([a], [b]) => a.localeCompare(b)));
 }
 
@@ -92,13 +92,23 @@ export function bridgeOptionalJson(): string {
   return JSON.stringify(file, null, 2) + '\n';
 }
 
+/** One door or named shape per line, as in the hashed contract. */
+export function groupedJson(file: Record<string, unknown>): string {
+  const group = (value: unknown) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return q(value);
+    const lines = Object.entries(value).map(([name, entry]) => `    ${q(name)}: ${q(entry)}`);
+    return `{\n${entries(lines)}\n  }`;
+  };
+  return `{\n${entries(Object.entries(file).map(([name, value]) => `  ${q(name)}: ${group(value)}`))}\n}\n`;
+}
+
 /** A wire type, neutral: what any platform's generator reads. */
-export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'ref'; items?: WireType; ref?: string; enum?: string[] }
+export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'map' | 'ref'; items?: WireType; ref?: string; enum?: string[] }
 /** `const`: a literal field's one value (a failure's `ok: false`), written and checked, never a case's parameter. */
 export type WireField = WireType & { name: string; optional?: true; nullable?: true; const?: string | boolean };
-/** An `open` enum reads a value it does not list as unknown, so an engine may add one later. */
+/** An `open` enum or union reads a value or case it does not list as unknown, so an engine may add one later. */
 export type Named = { type: 'object'; fields: WireField[] } | { type: 'enum'; values: string[]; open?: true }
-  | { type: 'union'; discriminator: string; cases: Array<{ tag: string; fields: WireField[] }> };
+  | { type: 'union'; discriminator: string; cases: Array<{ tag: string; fields: WireField[] }>; open?: true };
 
 const defOf = (schema: z.core.$ZodType) => (schema as unknown as { _zod: { def: Record<string, unknown> & { type: string } } })._zod.def;
 export const metaOf = (schema: z.ZodMiniType) => z.globalRegistry.get(schema) as { id?: string; wire?: string; open?: boolean } | undefined;
@@ -137,6 +147,7 @@ export function wireType(schema: z.ZodMiniType, named: Map<string, Named>): Wire
     case 'custom':
       if (meta?.wire === 'bytes' || meta?.wire === 'callback') return { type: meta.wire };
       break;
+    case 'record': return { type: 'map', items: wireType(def.valueType as z.ZodMiniType, named) };
     case 'array': return { type: 'array', items: wireType(def.element as z.ZodMiniType, named) };
     case 'object':
     case 'union':
@@ -150,6 +161,7 @@ export function wireType(schema: z.ZodMiniType, named: Map<string, Named>): Wire
             if (tagField?.name !== def.discriminator) throw new Error(`${meta.id}: each case starts with its ${String(def.discriminator)}`);
             return { tag: String((defOf((option as z.ZodMiniObject).shape[tagField.name]).values as unknown[])[0]), fields: rest };
           }),
+          ...(meta.open && { open: true as const }),
         });
       }
       return { type: 'ref', ref: meta.id };

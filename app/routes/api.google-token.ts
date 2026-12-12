@@ -1,7 +1,7 @@
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import * as z from '../../packages/health-core/src/zod-classic';
 import { createRateLimiter } from '../lib/rate-limiter';
-import { ALLOWED_ORIGINS, BODY_TOO_LARGE, corsHeaders, parseSimpleRequestJson } from '../lib/local-first-route.server';
+import { crossOriginJsonRoute, crossOriginPostOnly } from '../lib/local-first-route.server';
 import { clientKey, type IpKey } from '../lib/ip-key.server';
 
 /**
@@ -56,48 +56,29 @@ const googleGrantSchema = z.object({
 });
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  return Response.json({ error: 'POST only' }, { status: 405, headers: corsHeaders(request) });
+  return crossOriginPostOnly(request);
 }
 
 export async function action({ request }: ActionFunctionArgs) {
-  const headers = corsHeaders(request);
-  // Defense-in-depth: unreachable under remix-serve (it 405s OPTIONS before
-  // route handlers run — see the body-parse comment) but kept in case the
-  // server stack ever changes.
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
-  if (request.method !== 'POST') return Response.json({ error: 'POST only' }, { status: 405, headers });
-
-  // Cross-origin callers must be on the allow-list (browsers enforce the CORS
-  // response; this server-side check also rejects spoofed/missing origins).
-  const origin = request.headers.get('Origin');
-  if (!origin || !ALLOWED_ORIGINS.has(origin)) {
-    return Response.json({ error: 'Origin not allowed' }, { status: 403, headers });
-  }
-
-  if (!allowRequest(clientKey(request, 'fly'))) {
-    return Response.json({ error: 'Too many requests' }, { status: 429, headers });
-  }
-
-  const clientId = process.env.GOOGLE_DRIVE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_DRIVE_SECRET;
-  if (!clientId || !clientSecret) {
-    return Response.json({ error: 'Google Drive exchange is not configured' }, { status: 503, headers });
-  }
-
-  const body = await parseSimpleRequestJson(request);
-  if (body === BODY_TOO_LARGE) return Response.json({ error: 'Request too large' }, { status: 413, headers });
-  const parsed = bodySchema.safeParse(body);
-  if (!parsed.success) return Response.json({ error: 'Invalid input' }, { status: 400, headers });
+  const route = await crossOriginJsonRoute(request, bodySchema, error => {
+    if (!allowRequest(clientKey(request, 'fly'))) return error(429, 'Too many requests');
+    const clientId = process.env.GOOGLE_DRIVE_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_DRIVE_SECRET;
+    if (!clientId || !clientSecret) return error(503, 'Google Drive exchange is not configured');
+    return { clientId, clientSecret };
+  });
+  if (route instanceof Response) return route;
+  const { json, input, context: { clientId, clientSecret } } = route;
 
   const params = new URLSearchParams({ client_id: clientId, client_secret: clientSecret });
-  if (parsed.data.grantType === 'code') {
+  if (input.grantType === 'code') {
     params.set('grant_type', 'authorization_code');
-    params.set('code', parsed.data.code);
-    params.set('code_verifier', parsed.data.codeVerifier);
-    params.set('redirect_uri', parsed.data.redirectUri);
+    params.set('code', input.code);
+    params.set('code_verifier', input.codeVerifier);
+    params.set('redirect_uri', input.redirectUri);
   } else {
     params.set('grant_type', 'refresh_token');
-    params.set('refresh_token', parsed.data.refreshToken);
+    params.set('refresh_token', input.refreshToken);
   }
 
   const googleRes = await fetch(GOOGLE_TOKEN_URL, {
@@ -114,13 +95,13 @@ export async function action({ request }: ActionFunctionArgs) {
     // invalid_client, at any 4xx, is this server's own secret or client id gone
     // bad, not the user's grant: 502, so browsers keep their sign-in (US-09 AC47).
     if (googleRes.status < 500 && payload?.error === 'invalid_client') {
-      return Response.json({ error: 'exchange_failed', errorDescription: 'server_misconfigured' }, { status: 502, headers });
+      return json({ error: 'exchange_failed', errorDescription: 'server_misconfigured' }, 502);
     }
     // Pass Google's machine-readable error through (e.g. invalid_grant so the
     // client knows to re-auth) — never log it (it can reference the token).
-    return Response.json(
+    return json(
       { error: String(payload?.error ?? 'exchange_failed'), errorDescription: String(payload?.error_description ?? '') },
-      { status: googleRes.status, headers },
+      googleRes.status,
     );
   }
 
@@ -128,25 +109,22 @@ export async function action({ request }: ActionFunctionArgs) {
   // without tokens (US-09 AC31). 502, not 400/401: the browser reads those
   // as a revoked refresh token and clears it.
   if (payload === null) {
-    return Response.json({ error: 'exchange_failed', errorDescription: 'unreadable_response' }, { status: 502, headers });
+    return json({ error: 'exchange_failed', errorDescription: 'unreadable_response' }, 502);
   }
 
   const grant = googleGrantSchema.safeParse(payload);
   if (!grant.success) {
-    return Response.json({ error: 'exchange_failed', errorDescription: 'incomplete_response' }, { status: 502, headers });
+    return json({ error: 'exchange_failed', errorDescription: 'incomplete_response' }, 502);
   }
 
   // Whitelist the fields the client needs — nothing else passes through.
-  return Response.json(
-    {
-      accessToken: grant.data.access_token,
-      refreshToken: grant.data.refresh_token, // present on code exchange only
-      expiresIn: grant.data.expires_in,
-      // Signed ID token (present when the grant includes openid). The browser
-      // forwards it to the reminders opt-in as proof of the verified email —
-      // this endpoint still stores nothing.
-      idToken: grant.data.id_token,
-    },
-    { headers },
-  );
+  return json({
+    accessToken: grant.data.access_token,
+    refreshToken: grant.data.refresh_token, // present on code exchange only
+    expiresIn: grant.data.expires_in,
+    // Signed ID token (present when the grant includes openid). The browser
+    // forwards it to the reminders opt-in as proof of the verified email —
+    // this endpoint still stores nothing.
+    idToken: grant.data.id_token,
+  });
 }

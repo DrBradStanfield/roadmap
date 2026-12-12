@@ -10,7 +10,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { run, CHANNEL_KEY, GENERAL_PRIVATE_NOTE, TOKEN_KEY, UNTRUSTED_NOTE } from './agent-channel.mjs';
-import { FILE_NOTE, MAX_DOWNLOAD, resolved } from './agent-channel-files.mjs';
+import { FILE_NOTE, resolved } from './agent-channel-files.mjs';
+import { capOf } from './agent-channel-images.mjs';
 
 const TOKEN = 'test-token-good';
 const CHANNEL = '123456789012345678';
@@ -169,8 +170,8 @@ describe('US-63 AC15: fetch downloads one text attachment, its URL from the API 
     expect(JSON.parse((await go(['fetch', MSG_ID, ATT_ID])).stdout).path).toBe(saved('NOTES.txt'));
   });
   it('refuses a declared size over 2 MB, or none, before any download', async () => {
-    serve({ size: MAX_DOWNLOAD + 1 });
-    expect((await go(['fetch', MSG_ID, ATT_ID])).stderr).toContain(`declared size, ${MAX_DOWNLOAD + 1} bytes, is over the 2 MB cap`);
+    serve({ size: capOf('txt') + 1 });
+    expect((await go(['fetch', MSG_ID, ATT_ID])).stderr).toContain(`declared size, ${capOf('txt') + 1} bytes, is over the 2 MB cap`);
     fetchMock.mockClear();
     serve({ size: undefined });
     expect((await go(['fetch', MSG_ID, ATT_ID])).stderr).toContain('size is missing');

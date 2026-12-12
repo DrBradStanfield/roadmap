@@ -1192,6 +1192,15 @@ function finalPasses(scrubbed, maxDepth = 10, currentDepth = 0) {
   for (const [k, v] of Object.entries(scrubbed)) out[k] = finalPasses(v, maxDepth, currentDepth + 1);
   return out;
 }
+var ID_SHAPE = { trace_id: /^[0-9a-f]{32}$/, span_id: /^[0-9a-f]{16}$/, parent_span_id: /^[0-9a-f]{16}$/ };
+var isObject = (v) => typeof v === "object" && v !== null;
+function keepIds(raw, out, keys) {
+  if (!isObject(raw) || !isObject(out)) return;
+  for (const key of keys) {
+    const id = raw[key];
+    if (typeof id === "string" && typeof out[key] === "string" && ID_SHAPE[key].test(id)) out[key] = id;
+  }
+}
 function dropLongStrings(input, max = 200) {
   if (Array.isArray(input)) {
     return input.map((v) => typeof v === "string" && v.length > max ? REDACTED : dropLongStrings(v, max));
@@ -1220,15 +1229,6 @@ function scrubSensitiveData(input, maxDepth = 10, currentDepth = 0) {
     result[key] = isSensitiveKey(key) ? REDACTED : typeof value === "object" && value !== null ? scrubSensitiveData(value, maxDepth, currentDepth + 1) : value;
   }
   return result;
-}
-var ID_SHAPE = { trace_id: /^[0-9a-f]{32}$/, span_id: /^[0-9a-f]{16}$/, parent_span_id: /^[0-9a-f]{16}$/ };
-var isObject = (v) => typeof v === "object" && v !== null;
-function keepIds(raw, out, keys) {
-  if (!isObject(raw) || !isObject(out)) return;
-  for (const key of keys) {
-    const id = raw[key];
-    if (typeof id === "string" && typeof out[key] === "string" && ID_SHAPE[key].test(id)) out[key] = id;
-  }
 }
 function scrubContexts(contexts) {
   const out = scrubStrings(contexts);
@@ -1262,6 +1262,7 @@ function keepHeaders(headers) {
 }
 var CLIENT_ADDRESS_KEY = /client_ip|client\.address|(^|\.)peer\.|ip_address/i;
 function scrubSpanData(data, urlRule) {
+  if (data != null && (typeof data !== "object" || Array.isArray(data))) return data;
   const out = {};
   for (const [key, value] of Object.entries(data ?? {})) {
     if (/query$/i.test(key) || CLIENT_ADDRESS_KEY.test(key)) continue;
@@ -1307,7 +1308,7 @@ function scrubServerEvent(event) {
   }
   if (event.breadcrumbs) {
     event.breadcrumbs = event.breadcrumbs.filter((b) => b.category !== "console").map(
-      (b) => (b.category === "fetch" || b.category === "xhr" || b.category === "http") && b.data ? { ...b, data: scrubBreadcrumbData(b.data) } : b
+      (b) => (b.category === "fetch" || b.category === "xhr" || b.category === "http") && b.data ? { ...b, data: scrubBreadcrumbData(b.data) } : b.category === "navigation" && typeof b.data === "object" && b.data !== null && !Array.isArray(b.data) ? { ...b, data: Object.fromEntries(Object.entries(b.data).map(([k, v]) => [k, /^(from|to)$/.test(k) && typeof v === "string" ? scrubUrl(v) : v])) } : b
     );
   }
   scrubEventText(event);

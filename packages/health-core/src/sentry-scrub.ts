@@ -173,7 +173,7 @@ const ID_SHAPE: Record<string, RegExp> = { trace_id: /^[0-9a-f]{32}$/, span_id: 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 /** Put back each id `raw` holds at `keys` in its exact shape; any other value stays scrubbed. */
-function keepIds(raw: unknown, out: unknown, keys: string[]): void {
+export function keepIds(raw: unknown, out: unknown, keys: string[]): void {
   if (!isObject(raw) || !isObject(out)) return;
   for (const key of keys) {
     const id = raw[key];

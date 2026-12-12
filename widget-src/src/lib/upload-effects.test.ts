@@ -135,7 +135,8 @@ describe('US-12 AC1: progress counts a ZIP\'s members as each is read, never by 
 describe('US-12 AC33: the PDF reader, fetched before the run reads, fails at a member only as that file', () => {
   it('a reader that fails at a ZIP member fails that member as unreadable; the run goes on and the other member is sent', async () => {
     vi.mocked(upload.getZipEntries).mockResolvedValueOnce(['m1.pdf', 'm2.pdf'].map((name) => ({ name, entry: { async: async () => new Blob([name]) }, bytes: 6 })) as never);
-    vi.mocked(upload.loadPdfReader).mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module'));
+    // The ZIP's listing loads it (US-12 AC36); the member's read is the next ask, and it fails there.
+    vi.mocked(upload.loadPdfReader).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module'));
     const run = drive(upload, [new File(['zip'], 'scans.zip', { type: 'application/zip' })]);
     await settle(1);
     await vi.waitFor(() => expect(labImport).toHaveBeenCalledOnce());

@@ -35,6 +35,51 @@ final class LabPageTests: XCTestCase {
         XCTAssertEqual(ChartPoint.points(history).map(\.limit), [true, false])
     }
 
+    func testChartNumbersAndOlderEngineFallback_US25_AC62() throws {
+        func points(_ metric: String, _ fields: String) throws -> [ChartPoint] {
+            let json = """
+            {"metric":"\(metric)","label":"","unit":"","excluded":false,"rows":[
+              {"id":"r","day":"2026-09-01","status":"active","current":true,"correction":false,\(fields)}]}
+            """
+            return ChartPoint.points(try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8)))
+        }
+        XCTAssertEqual(try points("weight", #""value":"72.6","number":72.57"#).map(\.value), [72.57])
+        XCTAssertEqual(try points("weight", #""value":"160","number":159.98927339999997"#).map(\.value), [72.57 * 2.20462])
+        XCTAssertEqual(try points("weight", #""value":"72.6""#).map(\.value), [72.6])
+        let limit = try points("ldl", #""value":"< 0.5","bound":0.5"#)
+        XCTAssertEqual(limit.map(\.value), [0.5])
+        XCTAssertEqual(limit.map(\.limit), [true])
+        let pair = try points("blood_pressure", #""value":"128/82","systolic":"128","diastolic":"82","systolicValue":128.4"#)
+        XCTAssertEqual(pair.map(\.value), [128.4, 82])
+        let single = try points("blood_pressure", #""value":"128/–","systolic":"128","systolicValue":128.4"#)
+        XCTAssertEqual(single.map(\.value), [128.4])
+    }
+
+    /// VoiceOver's audio graph speaks each point as its row prints it, with the unit, while the point sits at the
+    /// unrounded number: a weight shown in lb and an LDL shown in mg/dL (US-25 AC62).
+    func testTheAudioGraphSpeaksTheRowsText_US25_AC62() throws {
+        func spoken(_ metric: String, _ unit: String, _ fields: String) throws -> (value: Double, text: String?, label: String?) {
+            let json = """
+            {"metric":"\(metric)","label":"","unit":"\(unit)","excluded":false,"rows":[
+              {"id":"r","day":"2026-09-01","status":"active","current":true,"correction":false,\(fields)}]}
+            """
+            let points = ChartPoint.points(try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8)))
+            let chart = MetricChartDescriptor(title: "", unit: unit, points: points).makeChartDescriptor()
+            let point = try XCTUnwrap(chart.series.first?.dataPoints.first)
+            let value = try XCTUnwrap(points.first?.value)
+            return (value, chart.yAxis?.valueDescriptionProvider(value), point.label)
+        }
+        let weight = try spoken("weight", "lb", #""value":"160","number":159.98927339999997"#)
+        XCTAssertEqual(weight.value, 159.98927339999997)
+        XCTAssertEqual(weight.text, "160 lb")
+        XCTAssertNil(weight.label)
+        let ldl = try spoken("ldl", "mg/dL", #""value":"97","number":96.67311"#)
+        XCTAssertEqual(ldl.value, 96.67311)
+        XCTAssertEqual(ldl.text, "97 mg/dL")
+        XCTAssertNil(ldl.label)
+        XCTAssertEqual(try spoken("ldl", "mmol/L", #""value":"< 0.5","bound":0.5"#).label, "< 0.5", "a limit reads as printed")
+    }
+
     /// #922 (US-12 AC20a): a blood pressure half printed as a limit is drawn hollow, off its line, as
     /// the web draws it; the other half and the exact pair stay solid points on theirs.
     func testABloodPressureHalfPrintedAsALimitIsDrawnHollow_US12_AC20a() throws {
@@ -46,12 +91,13 @@ final class LabPageTests: XCTestCase {
              "createdAt": "\(day)T09:00:00.000Z", "source": "manual", "status": "active", "correctsId": NSNull()].merging(extra) { $1 }
         }
         file["measurements"] = [half("s1", "systolic_bp", 125, "2026-10-02", ["comparator": "<"]), half("d1", "diastolic_bp", 78, "2026-10-02", [:]),
-                                half("s2", "systolic_bp", 120, "2026-10-20", [:]), half("d2", "diastolic_bp", 80, "2026-10-20", [:])]
+                                half("s2", "systolic_bp", 120.4, "2026-10-20", [:]), half("d2", "diastolic_bp", 79.7, "2026-10-20", [:])]
         let text = String(decoding: try JSONSerialization.data(withJSONObject: file), as: UTF8.self)
         let now = self.now
         let history = try engine.blocking { [now] in try $0.history(recordJSON: text, metric: "blood_pressure", now: now, deviceId: "test") }
         XCTAssertEqual(history.rows.map(\.value), ["120/80", "< 125/78"])
         let points = ChartPoint.points(history)
+        XCTAssertEqual(points.map(\.value), [120.4, 79.7, 125, 78])
         let limited = try XCTUnwrap(points.first { $0.series == "Systolic" && $0.value == 125 })
         XCTAssertTrue(limited.limit, "the systolic limit is hollow, off the line")
         XCTAssertEqual(limited.label, "< 125", "VoiceOver reads it as printed")

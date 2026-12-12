@@ -30,7 +30,7 @@ struct RemindersSection: View {
                     Text(item.label)
                     Spacer()
                     Text(item.overdue ? "Due now" : item.dueText)
-                        .foregroundStyle(item.overdue ? Color.accentColor : .secondary)
+                        .foregroundStyle(.secondary) // Plain, as My health shows a due item.
                         .monospacedDigit()
                 }
             }

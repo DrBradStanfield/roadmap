@@ -3,6 +3,7 @@
  * the unsaved profile fields, and the received edits read again from the
  * network. Split out of chat-edits.ts (pure move).
  */
+import { sexLabel } from './input-form';
 import * as z from './zod';
 import { type UnitSystem } from './units';
 import { formatHeightDisplay } from './units-display';
@@ -17,6 +18,25 @@ import { EDITABLE_FIELDS, type EditableField, type ProposedEdit, type ProposedPr
 // ---------------------------------------------------------------------------
 
 export { chatMedicationChange, type ChatMedicationRow } from './medication-change';
+
+/** A later answer replaces only the fields it states. */
+export function statedProfile(edits: readonly ProposedEdit[]): ProposedProfileEdit | null {
+  const profiles = edits.filter((e): e is ProposedProfileEdit => e.kind === 'profile');
+  return profiles.length ? profiles.reduce((a, e) => ({ kind: 'profile', sex: e.sex ?? a.sex, heightCm: e.heightCm ?? a.heightCm })) : null;
+}
+
+type ProfileRow = { field: 'sex' | 'heightCm'; value: string; replaces: string | null };
+
+/** Both banners show sex before height. Each client adds its own labels (US-67 AC7). */
+export function chatProfileRows(pending: ProposedProfileEdit, saved: Partial<Omit<ProposedProfileEdit, 'kind'>>, units: UnitSystem): ProfileRow[] {
+  const rows: ProfileRow[] = [];
+  if (pending.sex) rows.push({ field: 'sex', value: sexLabel(pending.sex), replaces: saved.sex ? sexLabel(saved.sex) : null });
+  if (pending.heightCm !== null) rows.push({
+    field: 'heightCm', value: formatHeightDisplay(pending.heightCm, units),
+    replaces: saved.heightCm == null ? null : formatHeightDisplay(saved.heightCm, units),
+  });
+  return rows;
+}
 
 /** The fields of a profile proposal the profile does not already hold, as the
  *  user sees them in `units`; null when none, so no banner (US-16 AC2). */

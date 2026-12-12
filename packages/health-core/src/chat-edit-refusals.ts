@@ -36,3 +36,9 @@ export function refuseUnreadableEdits(read: { edits: ProposedEdit[]; invalid: In
     .map((part) => ({ part, words: partRefusal(read.invalid, part)! }));
   return { edits: read.edits.filter((e) => !refused.some((part) => part === PART_OF[e.kind])), refusals };
 }
+
+/** The two banner positions, including the empty one when only one part was refused. */
+export function chatRefusalLines(refusals: readonly ChatEditRefusal[]) {
+  const line = (part: ChatEditPart) => refusals.find(r => r.part === part)?.words ?? null;
+  return { medications: line('medications'), review: line('review') };
+}

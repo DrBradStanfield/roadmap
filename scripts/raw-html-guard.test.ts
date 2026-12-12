@@ -1,5 +1,5 @@
 /**
- * US-64 AC46 and AC46a: only the two markdown renderers write raw HTML, script tags and document writes stay in
+ * US-64 AC46, AC46a and AC46b: only the two markdown renderers write raw HTML, script tags and document writes stay in
  * the files that have them today, and no production source builds code from a string. Both renderers
  * rely on the escaping `widget-src/src/lib/markdown.test.ts` pins ("the dangerouslySetInnerHTML
  * boundary"); a new user of any item below is a change to its list.
@@ -23,17 +23,20 @@ const using = (pattern: RegExp) => prod.filter(({ text }) => pattern.test(text))
 const ALLOWED: Array<[string, RegExp, string[]]> = [
   ['dangerouslySetInnerHTML', /dangerouslySetInnerHTML/, ['widget-src/src/components/ChatMessageBubble.tsx', 'widget-src/src/components/DocumentLightbox.tsx']],
   ["createElement('script')", /createElement\(\s*['"`]script['"`]/i, ['widget-src/src/storage/drive-gis.ts']],
+  ["createElementNS(ns, 'script')", /createElementNS\s*\([^,;]*,\s*['"`]script['"`]/i, []],
   ['document.write', /document\.write/, ['widget-src/src/components/PlanPdf.tsx']],
   ['.innerHTML = / .outerHTML =', /\.(?:inner|outer)HTML\s*(?:\+|\|\||\?\?|&&)?=(?!=)/, []],
   ['insertAdjacentHTML', /insertAdjacentHTML/, []],
-  ['srcdoc', /\bsrcDoc\b|\.srcdoc\b|\bsrcdoc\s*=|['"`]srcdoc['"`]/, []],
+  // Any case; the about:srcdoc URL names a document and sets no markup.
+  ['srcdoc', /(?<!about:)\bsrcdoc\b/i, []],
   ['createContextualFragment', /createContextualFragment/, []],
   ['setHTMLUnsafe', /setHTMLUnsafe/, []],
+  ['parseHTMLUnsafe', /parseHTMLUnsafe/, []],
   ['parseFromString(', /parseFromString\s*\(/, []],
   ['eval( or new Function(', /(?<![.\w])eval\s*\(|\bnew\s+Function\s*\(/, []],
 ];
 
-describe('US-64 AC46 and AC46a: raw HTML, script tags and string-built code', () => {
+describe('US-64 AC46, AC46a and AC46b: raw HTML, script tags and string-built code', () => {
   it('scans every file the file-size ratchet counts under the shipped roots', () => {
     const scanned = new Set(files);
     // A literal list, not SHIPPED, so dropping a root from SHIPPED fails here.
@@ -45,6 +48,27 @@ describe('US-64 AC46 and AC46a: raw HTML, script tags and string-built code', ()
     const blocks = tracked.filter((f) => f.startsWith('extensions/health-tool-widget/blocks/') && f.endsWith('.liquid'));
     expect(blocks.length).toBeGreaterThan(0);
     expect(blocks.filter((f) => !files.includes(f))).toEqual([]);
+  });
+
+  it('scans the standalone page', () => {
+    expect(files).toContain('widget-src/standalone/index.html');
+  });
+
+  // Inline samples, so narrowing one of these rows fails here, not only once a real file uses the form.
+  it.each([
+    ['srcdoc', '<iframe SRCDOC="<p>x</p>"></iframe>'],
+    ['srcdoc', "frame.setAttribute('SrcDoc', html);"],
+    ['parseHTMLUnsafe', 'Document.parseHTMLUnsafe(html);'],
+    ["createElementNS(ns, 'script')", "document.createElementNS('http://www.w3.org/2000/svg', 'script');"],
+    ["createElementNS(ns, 'script')", 'document.createElementNS(\n  NS,\n  `SCRIPT`\n);'],
+  ])('the %s row catches %s', (name, sample) => {
+    const row = ALLOWED.find(([n]) => n === name);
+    expect(row?.[1].test(sample)).toBe(true);
+  });
+
+  it('the srcdoc row does not count the about:srcdoc URL on its own', () => {
+    const row = ALLOWED.find(([n]) => n === 'srcdoc');
+    expect(row?.[1].test("if (location.href === 'about:srcdoc') return;")).toBe(false);
   });
 
   it.each(ALLOWED)('%s appears only in its listed files', (_name, pattern, list) => {

@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import * as source from './sentry-scrub';
 import * as serverSource from './sentry-scrub-server';
 import { FINAL_PASSES } from './scrub-vocabulary';
+import { expectLinearGrowth } from './linear-growth.test-helpers';
 // @ts-expect-error -- plain .mjs script with no declarations; this test only needs its runtime exports.
 import * as copy from '../../../instrument-scrub.mjs';
 
@@ -85,11 +86,9 @@ describe('US-09 AC7m: the last scrub across brackets and ranges', () => {
     expect(added).toBeGreaterThan(10);
   });
 
-  // Growth, not speed (an absolute budget fails on a loaded machine, docs/gotchas.md):
-  // 4x the text must take under 12x the time (quadratic would be 16x), each size the fastest of
-  // three runs. The sizes are large enough that the small run is well over a millisecond.
-  it('long runs of brackets, line breaks and digits stay linear, on both copies', () => {
-    const SIZES = [200_000, 800_000];
+  // Growth, not speed: 100,000 to 1,600,000 characters must take under 64x the time
+  // (linear-growth.test-helpers.ts). The small size takes about a millisecond.
+  it('long runs of brackets, line breaks and digits stay linear, on both copies', async () => {
     const runs = [
       (n: number) => ('LDL [\n[ ' + '1'.repeat(40) + ' [').repeat(n / 50).slice(0, n),
       (n: number) => ('9'.repeat(30) + '\n[ [ [\n[valu ldl ').repeat(n / 50).slice(0, n),
@@ -100,20 +99,9 @@ describe('US-09 AC7m: the last scrub across brackets and ranges', () => {
       (n: number) => '[value] / ' + '1'.repeat(n) + 'a',
     ];
     for (const [name, passes] of [['source', FINAL_PASSES], ['copy', copy.TEST_ONLY_FINAL_PASSES]] as Array<[string, readonly Pass[]]>) {
-      runs.forEach((build, r) => {
-        const fastest = (text: string) => {
-          let best = Infinity;
-          for (let attempt = 0; attempt < 3; attempt += 1) {
-            const start = performance.now();
-            runPasses(passes, text);
-            best = Math.min(best, performance.now() - start);
-          }
-          return best;
-        };
-        const [small, large] = SIZES.map((size) => fastest(build(size)));
-        expect(large, `${name} run ${r} at ${SIZES[1]}`).toBeLessThan(5_000);
-        expect(large / Math.max(small, 1), `${name} run ${r}: growth from ${SIZES[0]} to ${SIZES[1]}`).toBeLessThan(12);
-      });
+      for (const [r, build] of runs.entries()) {
+        await expectLinearGrowth(`${name} run ${r}`, 100_000, build, (text) => runPasses(passes, text));
+      }
     }
   }, 60_000);
 });

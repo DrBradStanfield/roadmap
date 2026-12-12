@@ -237,12 +237,7 @@ final class LiveHealth {
     /// however old, then the 30 days ending on that sample's day for the value and trend. A
     /// fixed window back from today lost a VO2 max from six weeks ago (Codex R2). A trend of
     /// fewer than seven reads further back, for the last seven readings however old (AC14).
-    @concurrent
-    nonisolated static func readCards(_ store: any LiveHealthStore, now: Date, calendar: Calendar) async throws -> [LiveMetric: LiveCard] {
-        try await readCardsNoting(store, now: now, calendar: calendar).cards
-    }
-
-    /// `readCards`, and the metrics Health answered that it holds none of (not a failed read).
+    /// It returns them with the metrics Health answered that it holds none of (not a failed read).
     @concurrent
     nonisolated static func readCardsNoting(_ store: any LiveHealthStore, now: Date, calendar: Calendar) async throws -> (cards: [LiveMetric: LiveCard], absent: Set<LiveMetric>) {
         try await withThrowingTaskGroup(of: (LiveMetric, LiveCard?, Bool).self) { group in

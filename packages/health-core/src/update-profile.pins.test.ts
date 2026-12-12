@@ -150,18 +150,21 @@ describe('I-7 pins: callTool update_profile, the resulting file', () => {
   it('every refusal, its text, message and reason', () => {
     expect(call({})).toMatchInlineSnapshot(`
       {
+        "reason": "malformed",
         "status": "rejected",
         "text": "Name at least one of sex, birthYear, birthMonth, heightCm. Nothing was written.",
       }
     `);
     expect(call({ heightCm: 180, expected: { heightCm: 170 } })).toMatchInlineSnapshot(`
       {
+        "reason": "value-changed",
         "status": "rejected",
         "text": "The record does not hold the heightCm you expected. Read the record, then update. Nothing was written.",
       }
     `);
     expect(call({ heightCm: 180, expected: { heightCm: null } })).toMatchInlineSnapshot(`
       {
+        "reason": "value-changed",
         "status": "rejected",
         "text": "The record does not hold the heightCm you expected. Read the record, then update. Nothing was written.",
       }
@@ -169,6 +172,7 @@ describe('I-7 pins: callTool update_profile, the resulting file', () => {
     expect(call({ heightCm: 20 })).toMatchInlineSnapshot(`
       {
         "message": "Height must be at least 50 cm.",
+        "reason": "out-of-range",
         "status": "rejected",
         "text": "heightCm: Height must be at least 50 cm. Nothing was written.",
       }
@@ -176,6 +180,7 @@ describe('I-7 pins: callTool update_profile, the resulting file', () => {
     expect(call({ heightCm: 400 })).toMatchInlineSnapshot(`
       {
         "message": "Height must be at most 250 cm.",
+        "reason": "out-of-range",
         "status": "rejected",
         "text": "heightCm: Height must be at most 250 cm. Nothing was written.",
       }
@@ -183,6 +188,7 @@ describe('I-7 pins: callTool update_profile, the resulting file', () => {
     expect(call({ birthYear: 1800 })).toMatchInlineSnapshot(`
       {
         "message": "Birth year must be after 1900.",
+        "reason": "out-of-range",
         "status": "rejected",
         "text": "birthYear: Birth year must be after 1900. Nothing was written.",
       }
@@ -190,6 +196,7 @@ describe('I-7 pins: callTool update_profile, the resulting file', () => {
     expect(call({ birthMonth: 13 })).toMatchInlineSnapshot(`
       {
         "message": "Month must be between 1 and 12.",
+        "reason": "out-of-range",
         "status": "rejected",
         "text": "birthMonth: Month must be between 1 and 12. Nothing was written.",
       }
@@ -197,6 +204,7 @@ describe('I-7 pins: callTool update_profile, the resulting file', () => {
     expect(call({ birthYear: 2026, birthMonth: 10 })).toMatchInlineSnapshot(`
       {
         "message": "Your birth month cannot be in the future.",
+        "reason": "out-of-range",
         "status": "rejected",
         "text": "birthMonth: Your birth month cannot be in the future. Nothing was written.",
       }
@@ -315,7 +323,7 @@ describe('I-7 pins: runToolOverSync update_profile, the saved file and the answe
     expect(refused).toMatchInlineSnapshot(`
       {
         "isError": true,
-        "reason": "other",
+        "reason": "out-of-range",
         "text": "heightCm: Height must be at least 50 cm. Nothing was written.",
       }
     `);

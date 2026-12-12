@@ -13,10 +13,10 @@ import { BT_TIMELINE_DRAFT_KEY } from '../lib/storage';
 import { useMatrixDraft } from '../lib/useMatrixDraft';
 import { useBloodDraftUnits, type FieldUnitToggle, type UnitSwitchSource } from '../lib/useBloodDraftUnits';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
-import { useScrollToRightOnMount } from '../lib/useScrollToRightOnMount';
 import { usePrefillRef } from '../lib/usePrefillRef';
 import { withClaim } from '../lib/sync-claim';
 import { UPLOAD_INTENT } from '../lib/upload-loader';
+import { matrixSaveLine } from '../lib/matrix-save-line';
 import { slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import {
   type Grading,
@@ -121,6 +121,8 @@ export interface BloodTestTimelineProps {
   // fromUnit, date)` so the chatbot can inject a value into the draft/backfill
   // (highlighted, for the user to Save). Mirrors the flushRef seam.
   prefillRef?: MutableRefObject<BloodTestPrefillFn | null>;
+  /** False until the table first shows: only the New column is drawn, the saved days wait (US-62 AC57). */
+  drawSaved?: boolean;
 }
 
 /** Inject a value into the matrix from outside (e.g. the chatbot). `value` is
@@ -138,7 +140,7 @@ export type BloodTestPrefillFn = (
 export const BloodTestTimeline = memo(function BloodTestTimeline({
   bloodTestHistory, unitSystem, unitOverrides, onToggleFieldUnit, startUnitOf, onUnitSwitch,
   onSaveBatch, onCorrectValue, move, isSaving, grading, onUploadClick,
-  hasApiResponse, flushRef, prefillRef, onHoldsText,
+  hasApiResponse, flushRef, prefillRef, onHoldsText, drawSaved = true,
 }: BloodTestTimelineProps) {
   const batches = useMemo(() => groupByBatch(bloodTestHistory), [bloodTestHistory]);
   // Typed values, in the unit they were typed in: a draft, kept on the device.
@@ -220,6 +222,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     ],
     [batches, draft],
   );
+  const drawn = drawSaved ? columns : columns.slice(-1); // the New column alone until the table shows (US-62 AC57)
 
   // Every typed cell with the SI value it saves, in the unit it is read in,
   // or null while it cannot be saved: a number the test does not take, or a
@@ -238,15 +241,9 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     });
   const cells = [...Object.entries(backfills).flatMap(([date, typed]) => cellsOf(date, typed)), ...cellsOf(null, savable)];
   const ready = cells.filter(c => c.si !== null);
-  const hasError = ready.length < cells.length;
-  // A refused cell on screen (one off it has nothing left to fix).
-  const refused = cells.some(c => refusal([c.column, c.metric]));
-
-  // Single scroll container for the whole matrix. Native horizontal scroll
-  // moves all rows in lockstep — sticky name + trend cells stay in place.
-  // Draft column visible by default (matrix scrolls to its rightmost edge
-  // on first mount).
-  const scrollRef = useScrollToRightOnMount<HTMLDivElement>([columns.length]);
+  // A refused cell counts only on screen (one off it has nothing left to fix).
+  const line = matrixSaveLine(isSaving, ready.length > 0, ready.length < cells.length,
+    cells.some(c => refusal([c.column, c.metric])));
 
   // Each cell is stamped with the unit it is typed in (US-04 AC1, US-05 AC2).
   const unitStamp = (metric: MetricType) => fieldUnit(METRIC_TO_FIELD[metric]);
@@ -324,16 +321,16 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
             <button type="button" className="btn-primary upload-lab-btn" {...UPLOAD_INTENT}
                     onClick={onUploadClick}>Upload your lab results</button>
           )}
-          {isSaving && (
+          {line.kind === 'saving' && (
             <span className="bt-saving-indicator" aria-live="polite">Saving…</span>
           )}
-          {hasError && !isSaving && (
+          {line.kind === 'invalid' && (
             <span className="bt-save-error" aria-live="polite">Fix invalid values</span>
           )}
-          {refused && !isSaving && !hasError && (
+          {line.kind === 'refused' && (
             <span className="bt-save-error" aria-live="polite">{SAVE_FAILED}</span>
           )}
-          {ready.length > 0 && !isSaving && (
+          {line.tick && (
             <CommitTickButton variant="matrix" ariaLabel="Save typed values" onClick={saveNow}/>
           )}
         </div>
@@ -341,7 +338,9 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
       <div className="bt-timeline-divider"/>
 
       <div className="bt-timeline-body">
-        <div ref={scrollRef} className="bt-timeline-scroll">
+        {/* Single scroll container for the whole matrix. Native horizontal scroll moves all rows in lockstep;
+            sticky name + trend cells stay in place. The table places it as it shows (useValuePage). */}
+        <div className="bt-timeline-scroll">
           {/* Pixel-width wrapper so rows can use `width: 100%` instead of
               `width: max-content` — the latter breaks `position: sticky`
               on iOS WebKit. CSS calc consumes `--bt-col-count`. */}
@@ -349,7 +348,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
           {/* Header row */}
           <div className="bt-row bt-header-row">
             <div className="bt-cell-name bt-cell-header">Metric</div>
-            {columns.map((c, i) => {
+            {drawn.map((c, i) => {
               if (c.kind === 'draft') {
                 return <DraftDateCell key="draft" date={c.date} onChange={setDraftDate} label="New" ariaLabel="Choose draft batch date"/>;
               }
@@ -382,7 +381,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                     : <UnitChip label={cellLabel(row.metric, display)} onToggle={() => toggleUnit(row.metric, row.field)}/>}
                   {ref && <div className="bt-ref-label">{ref}</div>}
                 </div>
-                {columns.map((c, colIdx) => {
+                {drawn.map((c, colIdx) => {
                   if (c.kind === 'draft') {
                     const typed = draft.values[row.metric] ?? '';
                     const cellId = `draft.${row.metric}`;
@@ -425,11 +424,10 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                     );
                   }
                   // c.kind === 'batch' here — the 'draft' branch returned above
-                  const comparator = c.kind === 'batch' ? c.comparators[row.metric] : undefined;
+                  const comparator = c.comparators[row.metric];
                   const status = savedStatus(row.metric, v, comparator, grading);
                   const isPinned = colIdx === columns.length - 2;
                   const cellId = `${c.date}.${row.metric}`;
-                  const rowId = c.kind === 'batch' ? c.ids[row.metric] : undefined;
                   return (
                     <ValueCell
                       key={cellId}
@@ -438,7 +436,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                       grading={grading}
                       value={v}
                       comparator={comparator}
-                      rowId={rowId}
+                      rowId={c.ids[row.metric]}
                       status={status}
                       pinned={isPinned}
                       onActivate={() => {

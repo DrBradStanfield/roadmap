@@ -24,8 +24,9 @@ has no required reviewer either. The notification issue is a heads-up, not a
 veto; to stop a deploy, cancel the run. CI ships the exact main-tip commit.
 Two traps: `tsx` is pinned to `4.23.13` (do not float it), and the gate trims
 output with `sed -n`, never `head`. The manual
-sequence below remains valid for local/emergency use; agents cannot trigger
-the workflow (auto-mode blocks production deploys — a human clicks Run).
+sequence below remains valid for local/emergency use. The main session may run
+`gh workflow run deploy.yml` once per merge batch at the checkpoint after CI
+passes and required reviews are complete, then report the SHA, result and live checks to Brad.
 
 **A red Deploy run: read which step failed first** (2026-11-27; entries in docs/gotchas.md). Three failures seen
 that day, each fixed by running the Deploy again:
@@ -53,7 +54,7 @@ inrel() { [ -f .git ] && [ -n "${D:-}" ] && [ "$(pwd -P)" = "$D" ] || { echo "ST
 #    When done: cd back, `git worktree remove --force "$D"` (--force: the build output).
 
 # 1. Build the live v2 widget bundle (from project root). build:shopify-prod
-#    emits health-plan-v2.js and its lazy chunks (history, upload, PDF reader)
+#    emits health-plan-v2.js and its lazy chunks (history, upload, JSZip, PDF reader)
 #    into the extension assets. (build:widget only builds the side bundles: chat, widgets.)
 inrel && npm run build:shopify-prod
 

@@ -144,6 +144,17 @@ final class BloodPressureTableTests: XCTestCase {
         }
     }
 
+    /// A box holds three digits, leading zeros counted: a full box, or one whose slots left cannot reach a half that
+    /// saves, shows its words at once while typed in (US-03 AC17).
+    func testAFullBoxShowsItsWordsAtOnce_US03_AC17() throws {
+        let ranges = try ranges()
+        for top in ["01", "012", "001", "025"] {
+            XCTAssertEqual(BloodPressureSheet.boxError(systolic: top, diastolic: "80", ranges: ranges, editing: .systolic), "Min 60 mmHg", top)
+        }
+        XCTAssertEqual(BloodPressureSheet.boxError(systolic: "200", diastolic: "015", ranges: ranges, editing: .diastolic), "Min 40 mmHg")
+        XCTAssertNil(BloodPressureSheet.boxError(systolic: "200", diastolic: "15", ranges: ranges, editing: .diastolic), "15 may still become 150")
+    }
+
     /// The order is checked on the pair Save would send as well: a kept decimal half never sends a pair equal or
     /// the wrong way up, though the numbers typed are the right way up.
     func testTheOrderHoldsForThePairSent_US03_AC14() throws {

@@ -15,14 +15,15 @@ export function stickyTop(): number {
 }
 
 /** A jump up brings back a theme header that hides on the way down (Dawn's "on scroll up", on
- *  microvitamin.com): above the screen at the jump, so not in stickyTop. Room for it, 12px under. */
+ *  microvitamin.com): above the screen at the jump, or still sliding in, so stickyTop reads it short.
+ *  Room for all of it, 12px under. */
 export function topMargin(el: HTMLElement): string {
   let hidden = 0;
   if (el.getBoundingClientRect().top < 0) {
     for (const header of document.querySelectorAll('.shopify-section-group-header-group')) {
       const { position } = getComputedStyle(header);
       const box = header.getBoundingClientRect();
-      if ((position === 'sticky' || position === 'fixed') && box.bottom <= 0) hidden = Math.max(hidden, box.height);
+      if ((position === 'sticky' || position === 'fixed') && box.top < 0) hidden = Math.max(hidden, box.height);
     }
   }
   return `${Math.max(stickyTop(), Math.round(hidden)) + 12}px`;

@@ -62,9 +62,6 @@ export class UploadError extends Error {
 
 const EXTRACT_TIMEOUT = 30_000;
 
-/** The size cap readPages applies through fileVerdict; kept by name for the golden pins (upload-decisions.pins.test.tsx). */
-export const MAX_FILE_SIZE = UPLOAD_LIMITS.web.fileBytes;
-
 /** Why a file was not fully read (US-12 AC9). Each is also its `upload_outcome` count. */
 export type FileNoticeReason = Extract<UploadOutcomeKey, 'documentOnly' | 'noValues' | 'openFailed' | 'tooLarge' | 'truncated' | 'serverError' | 'limitError' | 'refused' | 'tooLong' | 'valuesDropped' | 'picturesOnly'>;
 /** `name` is the file's whole path, its identity; the list shows it short (`noticeName`).

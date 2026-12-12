@@ -363,7 +363,7 @@ private struct EditingSheet: View {
     let reopen: (MetricDetailView.Editing) -> Void
 
     var body: some View {
-        content.presentationDetents([.medium, .large])
+        content.partSheetDetents([.medium, .large])
     }
 
     // The row as it was tapped: its unit is the one a typed value is read in (AC17e).
@@ -405,8 +405,6 @@ private struct HistoryRow: View {
                     Text("Kept as a mistake").font(.caption).foregroundStyle(.secondary)
                 } else if row.current && excluded {
                     Text("Not used: outside the range the app accepts").font(.caption).foregroundStyle(.orange)
-                } else if let note = row.note {
-                    Text(note).font(.caption).foregroundStyle(.secondary)
                 } else if row.current {
                     Text("Shown on My health").font(.caption).foregroundStyle(.tint)
                 } else if row.correction {

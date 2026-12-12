@@ -771,6 +771,7 @@ describe('US-12 AC9, AC10: a quota refusal and a cancel count, and a pick past 2
   });
 
   // Review R2 (adversary, Codex): a ZIP counts by its members as soon as it is listed, not when every ZIP is.
+  // Since US-12 AC36 nothing is read before every ZIP is listed (one might need the PDF reader), so no first read.
   it('US-12 AC10 (U9): Cancel while a second ZIP is still opening counts the first by its members and the second as one', async () => {
     const getZipEntries = vi.fn((f: File) => f.name === 'first.zip'
       ? Promise.resolve(['m1.pdf', 'm2.pdf', 'm3.pdf'].map(name => ({ name, entry: { async: async () => new Blob([name]) } })))
@@ -780,7 +781,7 @@ describe('US-12 AC9, AC10: a quota refusal and a cancel count, and a pick past 2
     await waitFor(() => expect(getZipEntries).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(sent()).toHaveLength(1));
-    expect(sent()[0]).toEqual({ picked: 4, cancelled: 1, firstReadSeconds: 0 });
+    expect(sent()[0]).toEqual({ picked: 4, cancelled: 1 });
   });
 
   it('US-12 AC10 (U9): Cancel on the review sends nothing more: the read already counted', async () => {

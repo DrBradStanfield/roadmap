@@ -2,9 +2,10 @@
  * Client-side ZIP listing using JSZip.
  * In the upload window's lazy chunk (upload-import.ts, US-12 AC34), not the entry.
  */
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import { fileNameLine } from '@roadmap/health-core/lab-extraction';
 import { UPLOAD_LIMITS, zipMemberVerdict } from '@roadmap/health-core/upload-rules';
+import { zipReader } from './zip-reader';
 
 /** One member to read: its cleaned path, its entry (inflated only when read, US-12 AC1), and its
  *  size from the ZIP's directory. JSZip keeps that size on `_data`, which its types leave private;
@@ -16,6 +17,7 @@ type Listed = JSZip.JSZipObject & { _data?: { uncompressedSize?: unknown } };
  *  (the rule is health-core's zipMemberVerdict, the connector's isImportableEntryName). */
 export async function getZipEntries(file: File): Promise<ZipEntry[]> {
   const arrayBuffer = await file.arrayBuffer();
+  const { default: JSZip } = await zipReader();
   const zip = await JSZip.loadAsync(arrayBuffer);
 
   const entries: ZipEntry[] = [];

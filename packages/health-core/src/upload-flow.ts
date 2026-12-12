@@ -279,7 +279,7 @@ function sendFailed(s: UploadState, e: Extract<UploadEvent, { type: 'sendFailed'
   return pump({ ...s, files }, forget(s.run, dropped));
 }
 
-const badZip = (f: UploadFile) => f.status.s === 'failed' && (f.status.reason === 'zipUnreadable' || f.status.reason === 'zipEmpty');
+export const badZip = (f: UploadFile) => f.status.s === 'failed' && (f.status.reason === 'zipUnreadable' || f.status.reason === 'zipEmpty');
 /** A pick that held only ZIPs that would not open or held nothing we can read fails as a whole (US-12 AC9). */
 function settled(step: UploadStep): UploadStep {
   const st = step.state;

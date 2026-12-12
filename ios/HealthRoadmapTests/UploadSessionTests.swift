@@ -46,7 +46,7 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         UploadSession(engine: store.engine, store: store, sender: LabReadSender(attest: Kit.client()), frame: .milliseconds(1), save: save)
     }
 
-    private func page(_ session: UploadSession) -> UploadPage? {
+    private func page(_ session: UploadSession) -> UploadView? {
         if case .drawn(let text) = session.model.state { session.page(text) } else { nil }
     }
 
@@ -437,8 +437,8 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         StubHTTP.handler = { _ in Kit.read("{\"accepted\":true}\n{\"status\":200,\"body\":{\"success\":true,\"data\":\(report)}}\n") }
         let upload = session(store)
         _ = await upload.runner.pick(Kit.pictures(1), needsConsent: false)
-        func undated() -> UploadPage.Undated? {
-            page(upload)?.sections.lazy.compactMap { if case .undated(let u) = $0 { u } else { nil } }.first
+        func undated() -> (fileId: String, chosen: String?)? {
+            page(upload)?.sections.lazy.compactMap { if case .undated(let fileId, _, _, _, _, let chosen) = $0 { (fileId, chosen) } else { nil } }.first
         }
         try await until("the day asked") { undated() != nil }
         let file = try XCTUnwrap(undated()?.fileId)

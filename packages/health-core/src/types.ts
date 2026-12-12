@@ -283,15 +283,3 @@ export const SUPPLEMENT_OPTIONS: SupplementOption[] = [
   { key: 'b_complex', name: 'B-complex', category: 'general' },
   { key: 'probiotics', name: 'Probiotics', category: 'general' },
 ];
-
-/**
- * A single immutable measurement record (maps to health_measurements table).
- */
-export interface Measurement {
-  id: string;
-  userId: string;
-  metricType: string;
-  value: number; // SI canonical unit
-  recordedAt: string; // ISO 8601
-  createdAt: string;  // ISO 8601
-}
