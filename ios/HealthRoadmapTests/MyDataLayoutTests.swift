@@ -191,7 +191,7 @@ final class MyDataLayoutTests: XCTestCase {
         let ldl = try XCTUnwrap(decoded.bloodTests.first { $0.metric == "ldl" })
         XCTAssertEqual(ldl.latest?.value, "3.4")
         XCTAssertEqual(ldl.previous, "2.9")
-        XCTAssertEqual(ldl.target, "Optimal <1.4", "the web's line under the row (US-77 AC7)")
+        XCTAssertNil(ldl.target, "a core row prints no line (US-77 AC7)")
         XCTAssertNil(decoded.bloodTests.first { $0.metric == "hba1c" }?.previous, "one reading has no previous")
 
         // An engine before US-62's rows sends neither field: the row draws its date alone.
@@ -224,7 +224,7 @@ final class MyDataLayoutTests: XCTestCase {
     }
 
     /// US-77 AC7: the record profile's rows are plain. The engine sends no grade, spoken grade or note for a core
-    /// row, however far a value sits from any line, only the web's reference line, and the row says only the value and the one before it.
+    /// row, and no target or cut-off line, however high a value; the row says only the value and the one before it.
     func testARowIsPlain_US77() throws {
         let engine = try HealthEngine()
         let now = self.now
@@ -243,8 +243,8 @@ final class MyDataLayoutTests: XCTestCase {
         }
         let decoded = try JSONDecoder().decode(MyData.self, from: JSONSerialization.data(withJSONObject: myData))
         let ldl = try XCTUnwrap(decoded.bloodTests.first { $0.metric == "ldl" })
-        XCTAssertEqual(ldl.target, "Optimal <1.4", "the same line as for any value")
-        XCTAssertEqual(decoded.bloodTests.first { $0.metric == "hba1c" }?.target, "Normal <39")
+        XCTAssertNil(ldl.target, "no line (US-77 AC7)")
+        XCTAssertNil(decoded.bloodTests.first { $0.metric == "hba1c" }?.target)
         XCTAssertEqual(ldl.latest?.value, "6.4")
         XCTAssertEqual(MyDataView.valueRow(ldl, tint: .blue).spokenLabel("6.4", previous: "2.9"), "6.4, previous 2.9")
         XCTAssertEqual(ValueRow.spoken("81", previous: "74"), "81, previous 74")

@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// My health's title row, jump pills and urgent banner. Split out of MyDataView.swift.
+/// My health's title row and jump pills. Split out of MyDataView.swift.
 extension MyDataView {
     /// The title with the person button and Sync, as a row so nothing holds space under it; then
-    /// the urgent banner, only when a card is urgent. Lab upload is on the headings (US-73 AC14).
+    /// the jump pills. Lab upload is on the headings (US-73 AC14).
     @ViewBuilder
     func top(_ page: HealthPage, proxy: ScrollViewProxy) -> some View {
         Section {
@@ -43,22 +43,6 @@ extension MyDataView {
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             .listRowSeparator(.hidden)
-            if let urgent = page.urgent {
-                Button {
-                    withAnimation { proxy.scrollTo(urgent.anchor, anchor: .center) }
-                } label: {
-                    Label("Needs attention: \(urgent.title)", systemImage: "exclamationmark.triangle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        // White was hard to read on dark mode's light red; the page background reads on both reds.
-                        .foregroundStyle(Color(.systemBackground))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityHint("Scrolls to the card")
-                .listRowBackground(RoundedRectangle(cornerRadius: .cardRadius, style: .continuous).fill(Color.status("urgent")).padding(.vertical, 4))
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-            }
         }
         .listSectionSpacing(.compact)
     }

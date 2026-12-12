@@ -272,6 +272,40 @@ describe('US-62 AC13, AC31: an erase in this tab starts the onboarding again', (
 
 });
 
+describe('US-62 AC56: the plan-ready card above the screen leaves room for a header hidden on the way down', () => {
+  it('the card a finished onboarding settles on, above the screen, lands 12px under the 57px header the jump up brings back', async () => {
+    // A Dawn-style header group section, sticky, hidden above the screen; the card above the screen too.
+    const header = document.body.appendChild(document.createElement('div'));
+    header.className = 'shopify-section shopify-section-group-header-group section-header';
+    header.style.position = 'sticky';
+    const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 0, width: 0, x: 0, y: top, toJSON() {} }) as DOMRect;
+    const realRect = Element.prototype.getBoundingClientRect;
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this === header) return box(-57, 57);
+      if (this.matches('.mh-ready')) return box(-400, 200);
+      return realRect.call(this);
+    });
+    const jumps: Array<[string, ScrollIntoViewOptions | undefined]> = [];
+    const realScroll = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, o?: boolean | ScrollIntoViewOptions) {
+      jumps.push([this.className, o as ScrollIntoViewOptions]);
+    };
+    try {
+      await saveChangedMeasurements({ heightCm: 170, sex: 'female', birthYear: 1980, birthMonth: 3 }, {}, getShownErase());
+      await flushRoadmapStore();
+      const view = await open();
+      type(q(view, '#weightKg'), '105'); // the last answer: the onboarding ends here
+      await waitFor(() => expect(landed()).toBe(true));
+      await waitFor(() => expect(jumps.some(([c]) => c.includes('mh-ready'))).toBe(true));
+      expect(q(view, '.mh-ready')!.getAttribute('style')).toContain('scroll-margin-top: 69px');
+    } finally {
+      header.remove();
+      rects.mockRestore();
+      Element.prototype.scrollIntoView = realScroll;
+    }
+  });
+});
+
 describe('US-62 AC25: the last answer lands on My health, once per record (D1)', () => {
   /** A record finished here with the weight last (the landing spent), erased
    *  here, then a new record another writer fills to all but the weight, and

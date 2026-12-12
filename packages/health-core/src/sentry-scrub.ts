@@ -7,7 +7,7 @@
  */
 
 import {
-  EMAIL_RE, METRIC_THEN_VALUE_RE, REDACTED, SENSITIVE_EXACT_KEYS, SENSITIVE_SUBSTRINGS, UNIT_VALUE_RE,
+  EMAIL_RE, FINAL_PASSES, METRIC_THEN_VALUE_RE, REDACTED, SENSITIVE_EXACT_KEYS, SENSITIVE_SUBSTRINGS, UNIT_VALUE_RE,
   VALUE_THEN_METRIC_RE,
 } from './scrub-vocabulary';
 
@@ -149,6 +149,23 @@ export function scrubStrings(input: unknown, maxDepth = 10, currentDepth = 0): u
   return out;
 }
 
+/**
+ * The passes a field's last scrub adds (US-09 AC7m), run over every string in
+ * `scrubbed`, which is what the rules above already wrote, down to the depth
+ * `scrubStrings` reaches. Each pass only turns more digits into "[value]" and
+ * never shortens the text, so a field never shows more than it did without them.
+ */
+export function finalPasses(scrubbed: unknown, maxDepth = 10, currentDepth = 0): unknown {
+  if (typeof scrubbed === 'string') {
+    return FINAL_PASSES.reduce((text, [re, to, needs]) => (needs && !text.includes(needs) ? text : text.replace(re, to)), scrubbed);
+  }
+  if (scrubbed === null || typeof scrubbed !== 'object' || currentDepth >= maxDepth) return scrubbed;
+  if (Array.isArray(scrubbed)) return scrubbed.map(v => finalPasses(v, maxDepth, currentDepth + 1));
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(scrubbed as Record<string, unknown>)) out[k] = finalPasses(v, maxDepth, currentDepth + 1);
+  return out;
+}
+
 // The SDK's trace and span ids, each in the one shape it takes (US-09 AC7h). A
 // hex lab name and digits ("e2" then "123") sit inside a random id, and the
 // name-then-value rule would put "[value]" inside it.
@@ -189,24 +206,25 @@ export interface TextScrubbableEvent {
   request?: { url?: unknown; query_string?: unknown };
 }
 
-/** Scrub every free-text field of an event in place. Stack frames untouched. */
+/** Scrub every free-text field of an event in place. Stack frames untouched.
+ *  The last scrub of each field, so each also gets `finalPasses`. */
 export function scrubEventText(event: TextScrubbableEvent): void {
-  if (event.message) event.message = scrubStrings(event.message);
-  if (event.logentry) event.logentry = scrubStrings(event.logentry);
+  if (event.message) event.message = finalPasses(scrubStrings(event.message));
+  if (event.logentry) event.logentry = finalPasses(scrubStrings(event.logentry));
   for (const value of event.exception?.values ?? []) {
-    if (typeof value.value === 'string') value.value = scrubText(value.value);
+    if (typeof value.value === 'string') value.value = finalPasses(scrubText(value.value));
   }
-  if (event.extra) event.extra = scrubStrings(event.extra);
-  if (event.contexts) event.contexts = scrubContexts(event.contexts);
-  if (event.tags) event.tags = scrubStrings(event.tags);
+  if (event.extra) event.extra = finalPasses(scrubStrings(event.extra));
+  if (event.contexts) event.contexts = finalPasses(scrubContexts(event.contexts));
+  if (event.tags) event.tags = finalPasses(scrubStrings(event.tags));
   for (const crumb of event.breadcrumbs ?? []) {
-    if (typeof crumb.message === 'string') crumb.message = scrubText(crumb.message);
-    if (crumb.data) crumb.data = scrubStrings(crumb.data);
+    if (typeof crumb.message === 'string') crumb.message = finalPasses(scrubText(crumb.message));
+    if (crumb.data) crumb.data = finalPasses(scrubStrings(crumb.data));
   }
   if (event.request) {
-    if (typeof event.request.url === 'string') event.request.url = scrubText(event.request.url);
+    if (typeof event.request.url === 'string') event.request.url = finalPasses(scrubText(event.request.url));
     if (typeof event.request.query_string === 'string') {
-      event.request.query_string = scrubText(event.request.query_string);
+      event.request.query_string = finalPasses(scrubText(event.request.query_string));
     }
   }
 }

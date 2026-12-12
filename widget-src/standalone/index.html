@@ -32,14 +32,26 @@
          Say so where the skeleton is, with a reload button. A classic inline
          script, because the build rewrites the module tag. It acts only while the
          skeleton is still there, so it can never replace the running app. The
-         markup is a fixed string. -->
+         notice is built with DOM calls and fixed text (US-64 AC46). -->
     <script>
       addEventListener('error', function (event) {
         var root = document.getElementById('health-tool-root');
         if (event.target.type !== 'module' || !root.querySelector('.hr-skeleton')) return;
-        root.innerHTML = '<div class="health-tool-error" role="alert"><h3>The health tool did not load</h3>'
-          + '<p>Check your connection, then reload the page.</p><button type="button">Reload the page</button></div>';
-        root.querySelector('button').addEventListener('click', function () { location.reload(); });
+        var panel = document.createElement('div');
+        panel.className = 'health-tool-error';
+        panel.setAttribute('role', 'alert');
+        var heading = document.createElement('h3');
+        heading.textContent = 'The health tool did not load';
+        var hint = document.createElement('p');
+        hint.textContent = 'Check your connection, then reload the page.';
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'Reload the page';
+        button.addEventListener('click', function () { location.reload(); });
+        panel.appendChild(heading);
+        panel.appendChild(hint);
+        panel.appendChild(button);
+        root.replaceChildren(panel);
       }, true);
     </script>
   </head>

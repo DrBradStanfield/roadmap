@@ -356,7 +356,7 @@
       }
     },
     {
-      "name": "difference 1 (inches typed, feet empty): the web reads 0 feet, the iPhone reads nothing",
+      "name": "inches typed with feet empty read as 0 feet",
       "entry": {
         "metric": "height",
         "us": true,
@@ -372,11 +372,6 @@
         },
         "value": 11,
         "saved": 27.94
-      },
-      "phone": {
-        "feetInches": null,
-        "value": null,
-        "saved": null
       }
     }
   ]
