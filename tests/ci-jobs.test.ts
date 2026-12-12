@@ -36,6 +36,16 @@ const job = (name: string) => {
 };
 
 describe('ci.yml jobs (US-64 AC12)', () => {
+  it('US-07 AC1: the checks job runs the clinical sync check against the base, with history fetched first', () => {
+    const steps = job('checks');
+    const at = steps.indexOf('npm run check:clinical-sync -- "${BASE}"');
+    expect(at).toBeGreaterThan(-1);
+    const step = steps.slice(steps.lastIndexOf('- name:', at), at);
+    expect(step).toContain('BASE: ${{ github.event.pull_request.base.sha || github.event.before }}');
+    expect(step).toContain('git fetch --no-tags --filter=blob:none --unshallow origin');
+    expect(step).not.toContain('continue-on-error');
+  });
+
   it('splits the whole suite over exactly as many shards as the matrix runs', () => {
     const unit = job('unit');
     const shards = unit.match(/shard: \[([\d, ]+)\]/)![1].split(',').map((n) => Number(n.trim()));
