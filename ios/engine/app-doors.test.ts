@@ -1,5 +1,7 @@
 // US-52 AC5, AC6, AC20: the engine doors the app's chat uses, and the first lab import's
 // doors gone, run in Node (AppChatLabTests.swift runs the chat's in JavaScriptCore).
+import { readFileSync } from 'node:fs';
+import { REPLY_NOT_SAVED } from '../../packages/health-core/src/chat-turn';
 import { describe, expect, it } from 'vitest';
 import {
   chatContextJson, chatDeleteJson, chatListJson, chatMessagesJson, chatRecordExchangeJson,
@@ -52,6 +54,23 @@ describe('US-52 AC5: the chat context', () => {
 });
 
 describe('US-52 AC6: chat history through ChatSession', () => {
+  it('US-15 AC84, AC89: the phone uses the web history lines', () => {
+    const swift = (file: string) => readFileSync(new URL(`../HealthRoadmap/Chat/${file}.swift`, import.meta.url), 'utf8');
+    const web = readFileSync(new URL('../../widget-src/src/components/ChatThreadList.tsx', import.meta.url), 'utf8');
+    const words = web.match(/HISTORY_UNAVAILABLE = '([^']+)'/)?.[1];
+    expect(words).toBeTruthy();
+    expect(swift('ChatHistoryStore')).toContain(JSON.stringify(words));
+    expect(swift('ChatTranscript')).toContain(JSON.stringify(REPLY_NOT_SAVED));
+  });
+
+  it('US-15 AC86, AC89: a reply to a deleted conversation settles as refused', async () => {
+    const exchange = JSON.stringify({ conversationId: 'c1', isNew: true, userText: 'Question', assistantText: 'Answer' });
+    const first = await door(() => chatRecordExchangeJson(null, exchange, NOW, DEVICE));
+    const deleted = await door(() => chatDeleteJson(first.value, 'c1', NOW, DEVICE));
+    const reply = await door(() => chatRecordExchangeJson(deleted.value, exchange, NOW, DEVICE));
+    expect(reply).toEqual({ ok: false, kind: 'refused', reason: 'chat-refused', message: REPLY_NOT_SAVED });
+  });
+
   it('records, lists, reads and deletes conversations in the web\'s file', async () => {
     const first = await door(() => chatRecordExchangeJson(null, JSON.stringify({ conversationId: 'c1', isNew: true, userText: 'What is ApoB?', assistantText: 'A particle count.' }), NOW, DEVICE));
     expect(first.ok).toBe(true);

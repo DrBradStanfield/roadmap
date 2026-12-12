@@ -9,7 +9,7 @@ import type { ApiMedication } from '../../packages/health-core/src/mappings';
 import { derivePlanInputs } from '../../packages/health-core/src/plan-inputs';
 import { currentValueRows } from '../../packages/health-core/src/blood-tests';
 import type { RecordHost } from '../../packages/health-core/src/record-host';
-import { readView } from './my-data';
+import { readView, Refusal } from './my-data';
 import { checkArgs } from './contract';
 import { failureOf } from './failure';
 
@@ -102,7 +102,13 @@ export function chatRecordExchangeJson(historyText: string | null, exchangeJson:
   checkArgs('chatRecordExchangeJson', arguments);
   const { host, written } = memoryHost(historyText, nowIso, deviceId);
   const exchange = JSON.parse(exchangeJson) as Parameters<ChatSession['recordExchange']>[0];
-  return settle(ChatSession.open(host).then((s) => s.recordExchange(exchange)).then(() => JSON.stringify(written())));
+  return settle(ChatSession.open(host).then((s) => s.recordExchange(exchange)).then((changes) => {
+    // Each phone session records one reply (US-15 AC86).
+    if (changes === 'closed' || !changes.some((change) => change.state === 'saved')) {
+      throw new Refusal('chat-refused', 'This reply was not saved to your chat history.');
+    }
+    return JSON.stringify(written());
+  }));
 }
 
 /** Deletes a conversation (a tombstone, as on the web). Settles to the new file's text. */
