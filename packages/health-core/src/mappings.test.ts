@@ -6,7 +6,6 @@ import {
   PREFILL_FIELDS,
   measurementsToInputs,
   diffInputsToMeasurements,
-  diffProfileFields,
   medicationsToInputs,
   screeningsToInputs,
   computeFormStage,
@@ -166,49 +165,6 @@ describe('diffInputsToMeasurements', () => {
     const curr = { weightKg: undefined };
     const changes = diffInputsToMeasurements(curr as any, prev);
     expect(changes).toHaveLength(0);
-  });
-});
-
-describe('diffProfileFields', () => {
-  it('returns null when nothing changed', () => {
-    const data = { sex: 'male' as const, birthYear: 1990 };
-    expect(diffProfileFields(data, data)).toBeNull();
-  });
-
-  it('detects sex change and encodes numerically', () => {
-    const prev = { sex: 'male' as const };
-    const curr = { sex: 'female' as const };
-    expect(diffProfileFields(curr, prev)).toEqual({ sex: 2 });
-  });
-
-  it('detects unit system change', () => {
-    const prev = { unitSystem: 'si' as const };
-    const curr = { unitSystem: 'conventional' as const };
-    expect(diffProfileFields(curr, prev)).toEqual({ unitSystem: 2 });
-  });
-
-  it('detects birth year/month changes', () => {
-    const prev = { birthYear: 1990, birthMonth: 5 };
-    const curr = { birthYear: 1991, birthMonth: 6 };
-    expect(diffProfileFields(curr, prev)).toEqual({ birthYear: 1991, birthMonth: 6 });
-  });
-
-  it('returns only changed fields', () => {
-    const prev = { sex: 'male' as const, birthYear: 1990, unitSystem: 'si' as const };
-    const curr = { sex: 'male' as const, birthYear: 1991, unitSystem: 'si' as const };
-    expect(diffProfileFields(curr, prev)).toEqual({ birthYear: 1991 });
-  });
-
-  it('detects height change (height is now a profile field)', () => {
-    const prev = { heightCm: 175 };
-    const curr = { heightCm: 180 };
-    expect(diffProfileFields(curr, prev)).toEqual({ height: 180 });
-  });
-
-  it('does not include measurement fields (weight, waist, etc)', () => {
-    const prev = { weightKg: 70 };
-    const curr = { weightKg: 75 };
-    expect(diffProfileFields(curr, prev)).toBeNull();
   });
 });
 

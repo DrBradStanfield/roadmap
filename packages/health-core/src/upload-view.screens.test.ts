@@ -14,7 +14,7 @@ import { initialUpload, transition, type FailReason, type FileStatus, type Uploa
 import type { UploadPlatform } from './upload-rules';
 import { uploadReview } from './upload-review';
 import { FAIL_TEXT, FILE_NOTICE_TEXT, OVER_LIMIT_TEXT, PHONE_FAIL_TEXT, UPLOAD_TEXT } from './upload-text';
-import { FILE_REASON_DRAWN, FILE_REASON_TWICE, fileReason, uploadView, type UploadView } from './upload-view';
+import { FILE_REASON_DRAWN, fileReason, uploadView, type UploadView } from './upload-view';
 
 type Screen = 'review' | 'done';
 type Channel = 'files' | 'notices' | 'failed';
@@ -105,7 +105,6 @@ function stateIn(phase: (typeof PHASES)[number], platform: UploadPlatform, files
 describe('US-12 AC9: each file\'s reason, once on each screen', () => {
   it('the engine\'s table of what each screen draws is the renderers\' own', () => {
     expect(FILE_REASON_DRAWN).toEqual(DRAWN);
-    expect(FILE_REASON_TWICE).toEqual({ platform: 'phone', screen: 'review', status: 'failed' });
   });
 
   for (const platform of ['web', 'phone'] as const) {

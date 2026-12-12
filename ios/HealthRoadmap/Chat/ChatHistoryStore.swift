@@ -118,7 +118,7 @@ final class ChatHistoryStore {
     }
 
     /// The file's text; nil when there is none. Throws when it is there but cannot be read.
-    private nonisolated static func stored(_ file: URL) throws -> String? {
+    nonisolated static func stored(_ file: URL) throws -> String? {
         guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return nil }
         return try String(contentsOf: file, encoding: .utf8)
     }
