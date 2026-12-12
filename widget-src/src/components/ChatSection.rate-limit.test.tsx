@@ -20,7 +20,6 @@ vi.mock('../lib/chat-sync', () => ({
   postSync: vi.fn(), postInputSync: vi.fn(), subscribeSync: () => () => {}, generateInstanceId: () => 'test',
 }));
 vi.mock('../lib/observe-visibility', () => ({ observeVisibility: () => () => {} }));
-vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 vi.mock('./ChatKeyGate', () => ({ ChatKeyGate: () => null }));
 vi.mock('./ChatThreadList', () => ({ ChatThreadList: () => null }));
 
@@ -29,7 +28,7 @@ import { ChatEmbed } from './ChatEmbed';
 import { CHAT_LIMIT_MESSAGE } from '../lib/chat-api';
 
 const surfaces = [
-  ['ChatSection', () => <ChatSection isLoggedIn={false} startExpanded />],
+  ['ChatSection', () => <ChatSection isLoggedIn={false} />],
   ['ChatEmbed', () => <ChatEmbed isLoggedIn={false} />],
 ] as const;
 

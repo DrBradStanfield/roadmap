@@ -5,8 +5,8 @@
  * Chrome and Firefox mark that keydown `isComposing`, and Safari fires it just
  * after the composition ends with keyCode 229. Neither may send the half-typed
  * question. Both chat composers (the bubble's ChatSection and the inline
- * ChatEmbed) run through the real useChatState; chat-api, chat-sync, server-api,
- * observe-visibility and FeedbackForm are stubbed.
+ * ChatEmbed) run through the real useChatState; chat-api, chat-sync, server-api
+ * and observe-visibility are stubbed.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act } from 'react';
@@ -26,13 +26,12 @@ vi.mock('../lib/chat-sync', () => ({
 }));
 vi.mock('../lib/observe-visibility', () => ({ observeVisibility: () => () => {} }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
-vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 
 import { ChatSection } from './ChatSection';
 import { ChatEmbed } from './ChatEmbed';
 
 const surfaces = [
-  ['ChatSection', () => <ChatSection isLoggedIn={false} startExpanded />],
+  ['ChatSection', () => <ChatSection isLoggedIn={false} />],
   ['ChatEmbed', () => <ChatEmbed isLoggedIn={false} />],
 ] as const;
 

@@ -14,7 +14,6 @@ import { trackProductEvent } from '../lib/server-api';
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('../lib/chat-api', () => ({ getChatGate: () => null }));
 vi.mock('../lib/observe-visibility', () => ({ observeVisibility: () => () => {} }));
-vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 vi.mock('./ChatKeyGate', () => ({ ChatKeyGate: () => null }));
 vi.mock('./ChatThreadList', () => ({ ChatThreadList: () => null }));
 
@@ -56,7 +55,7 @@ function setState(patch: Record<string, unknown>) {
 const streaming = (p: Record<string, unknown>) => ({ pending: { thinking: '', text: '', status: '', sources: [], ...p } });
 
 const surfaces = [
-  ['ChatSection', () => <ChatSection isLoggedIn startExpanded />],
+  ['ChatSection', () => <ChatSection isLoggedIn />],
   ['ChatEmbed', () => <ChatEmbed isLoggedIn />],
 ] as const;
 

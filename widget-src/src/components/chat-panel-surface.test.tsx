@@ -21,7 +21,6 @@ vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureMessage: vi.fn(), captureException: vi.fn() } }));
 vi.mock('../lib/observe-visibility', () => ({ observeVisibility: (_el: Element, on: (v: boolean) => void) => { on(seen.visible); return () => {}; } }));
 vi.mock('./ChatKeyGate', () => ({ ChatKeyGate: () => null }));
-vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 
 import { trackProductEvent } from '../lib/server-api';
 import { setAssistantName } from '../lib/assistant-config';
@@ -67,7 +66,7 @@ describe('US-15 AC77: the panel picks its words by the store, as the pop-up does
     render(<ChatEmbed isLoggedIn surface={surface} />);
     const panel = shared(screen.getByRole('region'));
     cleanup();
-    render(<ChatSection isLoggedIn startExpanded surface={surface} />);
+    render(<ChatSection isLoggedIn surface={surface} />);
     expect(shared(screen.getByRole('dialog'))).toEqual(panel);
   });
 });
@@ -85,7 +84,7 @@ describe('US-15 AC77: a panel shown is counted under its own name', () => {
   });
 
   it('the pop-up still sends chat_opened, never chat_panel_shown', () => {
-    render(<ChatSection isLoggedIn startExpanded />);
+    render(<ChatSection isLoggedIn />);
     expect(vi.mocked(trackProductEvent).mock.calls).toEqual([['chat_opened']]);
   });
 });
