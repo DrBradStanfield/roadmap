@@ -2,6 +2,7 @@
 // left its card, and the FLIP that carries it there. Split from InputPanel.tsx
 // (W1-2, US-64).
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { transition, type AboutCardFocus, type FocusEvent } from '../lib/about-card-move-machine';
 import type { PanelOnboarding } from './useOnboarding';
 
 export function useAboutCardMove(aboutYouLow: boolean, onProfileLeft: PanelOnboarding['profileLeft'], panelRef: RefObject<HTMLDivElement | null>) {
@@ -13,27 +14,33 @@ export function useAboutCardMove(aboutYouLow: boolean, onProfileLeft: PanelOnboa
   // next card takes its place on screen. Reduced motion moves it at once.
   const aboutRef = useRef<HTMLDivElement>(null);
   const flipFrom = useRef<Map<Element, number> | null>(null);
-  // A press inside the card is not leaving it: Safari gives a focusout with
-  // no next target for a click on a button (Male, the unit pill) or on text.
-  // Such a press leaves nothing focused, so the next press or focus outside
-  // the card is the leaving (N4); focus back inside the card cancels it.
-  const pressedInside = useRef(false);
-  const leavePending = useRef(false);
-  const leaveCard = () => {
-    leavePending.current = false;
-    // Measured only for a move (HealthTool's call), still before it: React commits the move after this handler returns.
-    if (!onProfileLeft?.()) return;
+  const focus = useRef<AboutCardFocus>({ phase: 'idle' });
+  const send = (event: FocusEvent) => {
+    const [next, action] = transition(focus.current, event);
+    focus.current = next;
+    if (action !== 'leave' || !onProfileLeft?.()) return;
+    // React commits the move after this handler returns.
     flipFrom.current = new Map([...(panelRef.current?.children ?? [])].map(el => [el, el.getBoundingClientRect().top]));
   };
-  const leaveProfile = (e: React.FocusEvent<HTMLDivElement>) => {
-    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-    if (!e.relatedTarget && pressedInside.current) { leavePending.current = true; return; }
-    leaveCard();
+  const capture = {
+    onBlurCapture: aboutYouLow ? undefined : (e: React.FocusEvent<HTMLDivElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget)) send(e.relatedTarget ? 'blurOutside' : 'blurWithoutTarget');
+    },
+    onPointerDownCapture: () => send('press'),
+    onPointerUpCapture: () => {
+      // Keep the press through this click. A later press owns its own release.
+      const press = focus.current;
+      if (press.phase === 'pressed') setTimeout(() => {
+        if (focus.current === press) send('release');
+      }, 0);
+    },
+    onPointerCancelCapture: () => send('release'),
+    onFocusCapture: () => send('focusInside'),
   };
   useEffect(() => {
     if (aboutYouLow) return;
     const outside = (e: Event) => {
-      if (leavePending.current && !aboutRef.current?.contains(e.target as Node)) leaveCard();
+      if (!aboutRef.current?.contains(e.target as Node)) send('outside');
     };
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('focusin', outside, true);
@@ -57,5 +64,5 @@ export function useAboutCardMove(aboutYouLow: boolean, onProfileLeft: PanelOnboa
     }
     aboutRef.current?.querySelector('.prefill-fields-wrapper')?.animate?.([{ opacity: 0 }, { opacity: 1 }], travel);
   }, [aboutYouLow]);
-  return { aboutRef, pressedInside, leavePending, leaveProfile };
+  return { ref: aboutRef, ...capture };
 }
