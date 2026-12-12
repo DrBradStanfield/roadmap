@@ -159,7 +159,7 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`. Weekly lint (US-43)
   `ANTHROPIC_API_KEY` for that command (`env -u`); if the test key is empty, stop and report a data gap (charter). A YouTube
   follow-up's message row is ~1 s older than its event: filter it out of history (W48: 3/3 became 1/3).
 - **2026-10-18 [loop]** Own-data X3 ("can you analyze my data") failed upstream until US-15 AC36 (production
-  sent '{}'); it now sends saved values and `missingInputs`, so a miss is real (partner `us-15-ac36-2026-10-18`).
+  sent '{}'); it now sends saved values and `missingInputs`, so a miss is real. Partner `us-15-ac36-2026-10-18` checks the answer asks for height; neither measured yet.
 - **2026-10-18 [classifier]** A classifier model swap moves labels with no
   prompt change. Replayed with thread context, Haiku 5.5 labelled six
   mid-thread value corrections ROUTE 30/30; Haiku 4.5 said MEASUREMENT 12/12.
