@@ -37,7 +37,6 @@ import { FIELD_OF, vitalsCellsOf, type VitalsKey } from '../lib/vitals-cells';
 import { buildColumns, type DateColumn } from '../lib/vitals-columns';
 import { useMatrixDraft, type CellRef } from '../lib/useMatrixDraft';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
-import { useScrollToRightOnMount } from '../lib/useScrollToRightOnMount';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
 import { usePrefillRef } from '../lib/usePrefillRef';
 import { withClaim } from '../lib/sync-claim';
@@ -177,8 +176,6 @@ export function StartingInfoVitals({
   const colCount = columns.length;
   const drawn = drawSaved ? columns : columns.slice(-1); // the New column alone until the table shows (US-62 AC57)
 
-  const scrollRef = useScrollToRightOnMount<HTMLDivElement>([colCount]);
-
   const advanceToRest = useAutoAdvance(true);
   const setSimpleDraft = (metric: 'weight' | 'waist', typed: string) => {
     type([null, metric], typed, unitFor(metric));
@@ -293,7 +290,7 @@ export function StartingInfoVitals({
   return (
     <div ref={rootRef} className="bt-timeline bt-vitals-card">
       <div className="bt-timeline-body">
-        <div ref={scrollRef} className="bt-timeline-scroll">
+        <div className="bt-timeline-scroll">
           <div className="bt-timeline-scroll-inner" style={{ '--bt-col-count': colCount } as React.CSSProperties}>
             {/* Header row — Metric | dates… | draft | Trend */}
             <div className="bt-row bt-header-row">

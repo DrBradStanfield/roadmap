@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+H438,upload,"A scanned page's JPEG quality, 0.8, is written on each client",hidden link,not started,"Found 2026-12-13 (checked 2026-12-13 at 4413b6875): widget-src/src/lib/pdf-extract.ts:103 (toDataURL quality 0.8) and ios/HealthRoadmap/LabUpload/LabFileReader.swift:206 (jpeg quality default 0.8). Fix: one value beside the shared upload limits (packages/health-core/src/upload-rules.ts UPLOAD_LIMITS), with the iPhone's fallback pinned.",,no

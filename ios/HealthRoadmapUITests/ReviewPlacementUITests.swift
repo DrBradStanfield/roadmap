@@ -54,7 +54,7 @@ final class ReviewPlacementUITests: XCTestCase {
         XCTAssertTrue(heading.waitForExistence(timeout: 5), "the consent screen")
         let line = app.staticTexts["This app is educational and is not medical advice. Always discuss your health with your doctor."]
         XCTAssertTrue(line.exists, "the doctor line on the consent screen")
-        let sent = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'When you ask a question'")).firstMatch
+        let sent = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your questions, the earlier messages'")).firstMatch
         XCTAssertLessThanOrEqual(heading.frame.maxY, line.frame.minY + 1, "under the heading")
         XCTAssertLessThanOrEqual(line.frame.maxY, sent.frame.minY + 1, "before what is sent")
     }
