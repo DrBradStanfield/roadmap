@@ -65,7 +65,7 @@ const history = (): ApiMeasurement[] => bloodTestRows(file) as ApiMeasurement[];
 function Page({ onMove, unitSystem, bloodTestHistory, labValues }: {
   onMove: Mock; unitSystem: 'si' | 'conventional'; bloodTestHistory: ApiMeasurement[]; labValues: ApiLabValue[];
 }) {
-  const api = { preview: (from: string, to: string) => planBloodTestMove(file, from, to, { now: NOW }), move: onMove };
+  const api = { preview: (from: string, to: string) => planBloodTestMove(file, from, to, { now: NOW, latestDay: '2026-10-30' }), move: onMove };
   const move = useMoveTest({ api, unitSystem, unitOverrides: {}, bloodTestHistory, labValues });
   return <>
     <BloodTestTimeline bloodTestHistory={bloodTestHistory} unitSystem={unitSystem} unitOverrides={{}} onToggleFieldUnit={turnFrom(unitSystem)}
@@ -528,7 +528,7 @@ describe('US-04 AC8: the move in every event order', () => {
   // what it hands the headers is exactly the pick, an empty day included, while the panel shows.
   it('hands the headers the pick as made, an empty day included', () => {
     let headers: ReturnType<typeof useMoveTest>['headers'];
-    const api = { preview: (from: string, to: string) => planBloodTestMove(file, from, to, { now: NOW }), move: vi.fn() };
+    const api = { preview: (from: string, to: string) => planBloodTestMove(file, from, to, { now: NOW, latestDay: '2026-10-30' }), move: vi.fn() };
     function Probe() {
       const move = useMoveTest({ api, unitSystem: 'si', unitOverrides: {}, bloodTestHistory: [], labValues: [] });
       headers = move.headers;

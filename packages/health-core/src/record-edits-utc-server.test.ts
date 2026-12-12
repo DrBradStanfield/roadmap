@@ -4,9 +4,10 @@
  * The hosted MCP server runs on a Fly machine in UTC, and the day it would
  * call "today" is behind every user east of Greenwich. The connector states
  * the user's own calendar day on every write (`recordedAt` is required), so
- * the future check is the one thing a server CAN know: the latest calendar day
- * anywhere on Earth, UTC+14. Anything later has been reached by nobody and is
- * still refused. Every writer, local or hosted, uses that one rule (US-03 AC18).
+ * the future check it passes in is the one thing a server CAN know: the latest
+ * calendar day anywhere on Earth, UTC+14. Anything later has been reached by
+ * nobody and is still refused — and a LOCAL writer (the CLI, the widget),
+ * which passes no `latestDay`, keeps the strict local-day check.
  *
  * TZ is pinned here, not suite-wide, and vitest's `forks` pool is what makes a
  * `process.env.TZ` assignment take — a worker thread never re-reads the zone.
@@ -14,6 +15,7 @@
 process.env.TZ = 'UTC';
 
 import { describe, it, expect } from 'vitest';
+import { latestDayOnEarth } from './merge';
 import { appendLabValue, appendMeasurement } from './record-edits';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 
@@ -21,8 +23,10 @@ import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 const NOW = '2026-09-02T22:00:00.000Z';
 const USERS_TODAY = '2026-09-03';
 
-/** What every writer hands `record-edits`: the clock (US-03 AC18). */
-const HOSTED = { now: NOW };
+/** What the hosted server hands `record-edits`. */
+const HOSTED = { now: NOW, latestDay: latestDayOnEarth(NOW) };
+/** What the CLI and the stdio server hand it: nothing but the clock. */
+const LOCAL = { now: NOW };
 
 function base(): RoadmapFile {
   return createEmptyFile({ deviceId: 'us31_utc_server', now: NOW });
@@ -42,6 +46,12 @@ describe('US-31 AC11 — a UTC server accepts the day the user is living in', ()
 
   it('still refuses a day nobody on Earth has reached', () => {
     const result = appendMeasurement(base(), { metricType: 'weight', value: 80, recordedAt: '2026-09-04', ...HOSTED });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe('future-date');
+  });
+
+  it('leaves the shared primitive strict: a local writer refuses tomorrow', () => {
+    const result = appendMeasurement(base(), { metricType: 'weight', value: 80, recordedAt: USERS_TODAY, ...LOCAL });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('future-date');
   });

@@ -16,7 +16,7 @@ import { createCoreRow, isBloodTestKey } from './blood-tests';
 
 const CTX = { deviceId: 'us04_move', now: '2026-09-01T09:00:00Z' };
 const NOW = '2026-09-01T09:00:00Z';
-const EDIT = { now: NOW };
+const EDIT = { now: NOW, latestDay: '2026-09-01' };
 const FROM = '2024-03-12';
 const TO = '2024-02-21';
 
@@ -287,7 +287,7 @@ describe('US-04 AC5: merge', () => {
   it('R3: a newer write on the new day from another device wins the slot over the moved row', () => {
     const start = base();
     const a = moved(start).file;
-    const b = appendMeasurement(start, { metricType: 'ldl', value: 2.5, recordedAt: TO, now: '2026-09-01T10:00:00Z' });
+    const b = appendMeasurement(start, { metricType: 'ldl', value: 2.5, recordedAt: TO, now: '2026-09-01T10:00:00Z', latestDay: '2026-09-01' });
     if (!b.ok) throw new Error(b.message);
     const merged = mergeFiles(a, b.file, CTX);
     const child = merged.labValues.find((r) => r.correctsId === 'ldl1')!;
@@ -375,7 +375,7 @@ describe('US-04 AC5a: a move on a copy that has not seen an erase', () => {
   it('keeps a value typed on the stale copy that no erase saw', () => {
     const start = base();
     const erased = buildErasedFile({ stored: start, own: start, device: null, ctx: LATER });
-    const typed = appendMeasurement(moved(start).file, { metricType: 'hba1c', value: 38, recordedAt: '2024-04-01', now: NOW });
+    const typed = appendMeasurement(moved(start).file, { metricType: 'hba1c', value: 38, recordedAt: '2024-04-01', now: NOW, latestDay: '2026-09-01' });
     if (!typed.ok) throw new Error(typed.message);
     for (const merged of [mergeFiles(typed.file, erased, LATER), mergeFiles(erased, typed.file, LATER)]) {
       expect(rows(merged).map((r) => `${'metricType' in r ? r.metricType : r.metricName}=${r.value}`)).toEqual(['hba1c=38']);
@@ -488,7 +488,7 @@ describe('US-04 AC5a: an older app erases a moved row whose original an earlier 
   it('keeps a value typed on the epoch-1 copy that the older erase never saw', () => {
     const copy = prunedParents();
     const erased = olderAppErase(copy);
-    const typed = appendMeasurement(copy, { metricType: 'hba1c', value: 38, recordedAt: '2024-04-01', now: UPDATED.now });
+    const typed = appendMeasurement(copy, { metricType: 'hba1c', value: 38, recordedAt: '2024-04-01', now: UPDATED.now, latestDay: '2026-09-03' });
     if (!typed.ok) throw new Error(typed.message);
     for (const merged of [mergeFiles(typed.file, erased, UPDATED), mergeFiles(erased, typed.file, UPDATED)]) {
       expect(rows(merged).map((r) => `${'metricType' in r ? r.metricType : r.metricName}=${r.value}`)).toEqual(['hba1c=38']);

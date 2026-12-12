@@ -358,7 +358,7 @@ const CASES: Case[] = [
   {
     name: 'value: a new weight appended',
     record: 'male',
-    write: (f) => ok(appendMeasurement(f, { metricType: 'weight', value: 87, recordedAt: '2026-12-01', now: NOW })),
+    write: (f) => ok(appendMeasurement(f, { metricType: 'weight', value: 87, recordedAt: '2026-12-01', now: NOW, latestDay: '2026-12-09' })),
     allowed: (f) => ['meta.updatedAt', `measurements[${f.measurements.length}]`],
     reads: (a) => expect(a.measurements.at(-1)).toMatchObject({ metricType: 'weight', value: 87, status: 'active' }),
     plan: ['results.bmi'],
@@ -366,7 +366,7 @@ const CASES: Case[] = [
   {
     name: 'value: the newest PSA corrected (a new row; the old one marked entered-in-error)',
     record: 'male',
-    write: (f) => ok(correctValue(f, { id: 'l-psa-4', newValue: 4.1, now: NOW })),
+    write: (f) => ok(correctValue(f, { id: 'l-psa-4', newValue: 4.1, now: NOW, latestDay: '2026-12-09' })),
     allowed: (f) => ['meta.updatedAt', `labValues[${f.labValues.findIndex((l) => l.id === 'l-psa-4')}].status`, `labValues[${f.labValues.length}]`],
     reads: (a) => {
       expect(a.labValues.find((l) => l.id === 'l-psa-4')?.status).toBe('entered-in-error');

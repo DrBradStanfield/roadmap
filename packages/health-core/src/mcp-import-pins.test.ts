@@ -124,14 +124,14 @@ function harness(opts: { file?: RoadmapFile; bundle?: ImportBundle; client?: str
     }, null, 1));
   }
   async function extract(tool: 'import_documents' | 'file_results', args: unknown): Promise<Run> {
-    const answer = await runToolOverSync(sync, tool, args, NOW, { importer: surface });
+    const answer = await runToolOverSync(sync, tool, args, NOW, { importer: surface, latestDay: TODAY });
     const receipt = (answer.structured as { receipt?: string } | undefined)?.receipt;
     const log = [mask(JSON.stringify({ text: answer.text, isError: answer.isError, reason: answer.reason ?? null }))];
     log.push(receipt ? mask(parked.get(receipt)!) : 'no receipt');
     return { log, answer, receipt };
   }
   async function commit(tool: 'import_documents' | 'file_results', receipt: string, accept: string[], replace: string[] = [], now = NOW): Promise<string[]> {
-    const answer = await runToolOverSync(sync, tool, { commit: { receipt, accept, replace } }, now, { importer: surface });
+    const answer = await runToolOverSync(sync, tool, { commit: { receipt, accept, replace } }, now, { importer: surface, latestDay: TODAY });
     return [mask(JSON.stringify({ text: answer.text, isError: answer.isError, reason: answer.reason ?? null, structured: answer.structured ?? null })), appended()];
   }
   return { extract, commit, cloud, record, mask, parked, before };

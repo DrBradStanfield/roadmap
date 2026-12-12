@@ -261,7 +261,7 @@ describe('RoadmapStore.deleteUserData (US-11)', () => {
       expect(Date.parse(readCloudFile(cloud).meta.erasedAt!)).toBeGreaterThan(Date.parse('2026-06-01T10:00:00.000Z'));
 
       vi.setSystemTime(new Date('2026-06-01T10:05:00.000Z')); // B, never reloaded, saves again
-      deviceB.addMeasurement('weight', 80, '2026-05-31', deviceB.shownErase);
+      deviceB.addMeasurement('weight', 80, '2026-06-02', deviceB.shownErase);
       await deviceB.flush();
       expect(valuesOf(readCloudFile(cloud)).map((m) => m.value)).toEqual([80]);
     } finally {

@@ -2240,7 +2240,7 @@ function letter(title: string, contentMarkdown = 'body', metadata: Record<string
   } };
 }
 
-const IMPORT_CTX = { now: NOW, maxCorrectionAgeDays: 90, payloadId: 'p1' };
+const IMPORT_CTX = { now: NOW, latestDay: TODAY, maxCorrectionAgeDays: 90, payloadId: 'p1' };
 
 function bundleOf(files: ExtractedFile[]) {
   return { route: 'dropbox' as const, remaining: [], files };
@@ -3108,7 +3108,7 @@ describe('US-35 AC1/AC11 — runToolOverSync: extract never writes, commit saves
   it('a pending import the surface cannot park is answered as an error, with no receipt (US-35 AC18)', async () => {
     const refusal = 'The candidates could not be parked. Nothing was written.';
     const unparked: ImportSurface = { ...surface, async stash() { return { refusal }; } };
-    const answer = await runToolOverSync(syncOver(new MemoryCloud()), 'import_documents', {}, NOW, { importer: unparked });
+    const answer = await runToolOverSync(syncOver(new MemoryCloud()), 'import_documents', {}, NOW, { importer: unparked, latestDay: TODAY });
     expect(answer).toMatchObject({ text: refusal, isError: true });
     expect(answer.structured).toBeUndefined();
   });
@@ -3135,10 +3135,10 @@ describe('US-35 AC1/AC11 — runToolOverSync: extract never writes, commit saves
         letter('Discharge summary'),
       ] };
     } };
-    const data = fits((await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: mixed })).structured);
+    const data = fits((await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: mixed, latestDay: TODAY })).structured);
     expect(data.files.find((f) => f.name === 'photo.heic')!.hint).toBe(importHint('unsupported'));
     expect(data.candidates.map((c) => c.sameDayAs)).toEqual([undefined, 'c1']);
-    const commit = await runToolOverSync(sync, 'import_documents', { commit: { receipt: data.receipt, accept: ['c1'], replace: [] } }, NOW, { importer: mixed });
+    const commit = await runToolOverSync(sync, 'import_documents', { commit: { receipt: data.receipt, accept: ['c1'], replace: [] } }, NOW, { importer: mixed, latestDay: TODAY });
     expect(fits(commit.structured).written).toEqual({ measurements: 0, labValues: 1, corrections: 0, documents: 3 });
   });
 
@@ -3152,10 +3152,10 @@ describe('US-35 AC1/AC11 — runToolOverSync: extract never writes, commit saves
       report.additionalValues.push({ name: 'egfr', value: 60, unit: 'mL/min/1.73m²', comparator: '>' });
       return { route: 'dropbox', remaining: [], files: [extracted('limits.pdf', report)] };
     } };
-    const data = fits((await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: limited })).structured);
+    const data = fits((await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: limited, latestDay: TODAY })).structured);
     expect(data.candidates.map((c) => [c.metric, c.comparator, c.displayValue])).toEqual([['ldl', undefined, '2.8'], ['hdl', '>', '> 1.5'], ['egfr', '>', '> 60']]);
     expect(data.files[0]).not.toHaveProperty('droppedValues');
-    const commit = await runToolOverSync(sync, 'import_documents', { commit: { receipt: data.receipt, accept: data.candidates.map((c) => c.id), replace: [] } }, NOW, { importer: limited });
+    const commit = await runToolOverSync(sync, 'import_documents', { commit: { receipt: data.receipt, accept: data.candidates.map((c) => c.id), replace: [] } }, NOW, { importer: limited, latestDay: TODAY });
     // US-66 AC1: the core values are core lab rows, each keeping its own comparator or none.
     expect(fits(commit.structured).written).toMatchObject({ measurements: 0, labValues: 3 });
     const record = await sync.load();
@@ -3172,7 +3172,7 @@ describe('US-35 AC1/AC11 — runToolOverSync: extract never writes, commit saves
     const partial: ImportSurface = { ...surface, async extract() {
       return { route: 'dropbox', remaining: [], files: [extracted('partial.pdf', { ...ldlOnly(2.8, LAB_DAY), droppedValueCount: 2 }), extracted('clean.pdf', { ...ldlOnly(2.9, '2026-08-21'), droppedValueCount: 0 })] };
     } };
-    const data = fits((await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: partial })).structured);
+    const data = fits((await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: partial, latestDay: TODAY })).structured);
     expect(data.files).toEqual([
       { name: 'partial.pdf', status: 'extracted', classification: 'lab_report', documentDate: LAB_DAY, droppedValues: 2, hint: '2 values on this report could not be read and were left out. Check the report for them.' },
       { name: 'clean.pdf', status: 'extracted', classification: 'lab_report', documentDate: '2026-08-21' },
@@ -3188,7 +3188,7 @@ describe('US-35 AC1/AC11 — runToolOverSync: extract never writes, commit saves
     const cloud = new MemoryCloud();
     const sync = syncOver(cloud);
     const letters: ImportSurface = { ...surface, async extract() { return { route: 'dropbox', remaining: [], files: [letter('Discharge summary')] }; } };
-    const answer = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: letters });
+    const answer = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: letters, latestDay: TODAY });
     expect(answer.isError).toBe(false);
     const data = fits(answer.structured);
     expect(data.candidates).toEqual([]);
@@ -3203,7 +3203,7 @@ describe('US-35 AC1/AC11 — runToolOverSync: extract never writes, commit saves
     expect(cloud.files.get(ROADMAP_FILE_NAME)!.version).toBe(1);
 
     // And the empty commit it recommends files the letter.
-    const commit = await runToolOverSync(sync, 'import_documents', { commit: { receipt: data.receipt, accept: [], replace: [] } }, NOW, { importer: letters });
+    const commit = await runToolOverSync(sync, 'import_documents', { commit: { receipt: data.receipt, accept: [], replace: [] } }, NOW, { importer: letters, latestDay: TODAY });
     expect(commit.isError).toBe(false);
     expect(fits(commit.structured).written).toEqual({ measurements: 0, labValues: 0, corrections: 0, documents: 1 });
     expect(fits(commit.structured).documents).toEqual([]);
@@ -3222,7 +3222,7 @@ describe('US-35 AC1/AC11 — runToolOverSync: extract never writes, commit saves
         { name: 'inner/b.pdf', status: 'skipped', reason: 'time' },
       ] };
     } };
-    const answer = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: noisy });
+    const answer = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: noisy, latestDay: TODAY });
     const data = OUTPUTS.import_documents.parse(answer.structured);
     expect(data.next).toContain('1 candidate(s) carry a question from the extractor (c1): show it beside the value.');
     expect(data.next).toContain('1 candidate(s) share a day with another (sameDayAs)');
@@ -3231,7 +3231,7 @@ describe('US-35 AC1/AC11 — runToolOverSync: extract never writes, commit saves
     const sized: ImportSurface = { ...surface, async extract() {
       return { route: 'dropbox', remaining: [], files: [{ name: 'big.pdf', status: 'failed', reason: 'too_large' }, { name: 'photo.heic', status: 'failed', reason: 'unsupported' }] };
     } };
-    const refused = OUTPUTS.import_documents.parse((await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: sized })).structured);
+    const refused = OUTPUTS.import_documents.parse((await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: sized, latestDay: TODAY })).structured);
     expect(refused.next).toBe(`Nothing was imported.\n2 file(s) were not read: relay each file's hint to the user in plain words.`);
     expect(refused.files[0].hint).toBe(importHint('too_large'));
     expect(data.next).toMatch(/1 file\(s\) were not reached: commit this receipt first, then call again with fileNames set to remaining\./);
@@ -3246,7 +3246,7 @@ describe('US-35 AC1/AC11 — runToolOverSync: extract never writes, commit saves
     const cloud = new MemoryCloud();
     const sync = syncOver(cloud);
     const before = cloud.files.get(ROADMAP_FILE_NAME)!;
-    const answer = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: surface });
+    const answer = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: surface, latestDay: TODAY });
     expect(answer.isError).toBe(false);
     const data = OUTPUTS.import_documents.parse(answer.structured);
     expect(data.phase).toBe('extracted');
@@ -3267,10 +3267,10 @@ describe('US-35 AC1/AC11 — runToolOverSync: extract never writes, commit saves
   it('a commit saves through the SyncManager and discards the pending payload', async () => {
     const cloud = new MemoryCloud();
     const sync = syncOver(cloud);
-    const extract = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: surface });
+    const extract = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: surface, latestDay: TODAY });
     const receipt = (extract.structured as { receipt: string }).receipt;
     const commit = await runToolOverSync(sync, 'import_documents', { commit: { receipt, accept: ['c1'], replace: [] } }, NOW, {
-      importer: surface, savedNote: () => 'Saved.',
+      importer: surface, latestDay: TODAY, savedNote: () => 'Saved.',
     });
     expect(commit.isError).toBe(false);
     expect(commit.text).toContain('Saved.');
@@ -3305,7 +3305,7 @@ describe('US-35 AC1/AC11 — runToolOverSync: extract never writes, commit saves
       signal!.addEventListener('abort', () => reject(signal!.reason));
     });
     const sync = recordSync(adapter, 'test', NOW);
-    const failure = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: { ...surface, budgetMs: 20 } }).catch((e: unknown) => e);
+    const failure = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: { ...surface, budgetMs: 20 }, latestDay: TODAY }).catch((e: unknown) => e);
     expect(failure).toMatchObject({ name: 'TimeoutError' });
     expect(seen).toHaveLength(1);
     expect(seen[0].aborted).toBe(true);
@@ -3733,7 +3733,7 @@ describe('US-35 AC6 / US-36 AC5 — additional-lab equality compares quantities 
       async discard(payload) { pending.delete(payload.id); },
     };
     const request = tool === 'file_results' ? labCall(values, { sourceFileName: 'synthetic-labs.pdf' }) : {};
-    const result = await runToolOverSync(sync, tool, request, NOW, { importer: surface });
+    const result = await runToolOverSync(sync, tool, request, NOW, { importer: surface, latestDay: TODAY });
     expect(result.isError).toBe(false);
     const preview = OUTPUTS[tool].parse(result.structured);
     expect(preview.phase).toBe('extracted');
@@ -3761,7 +3761,7 @@ describe('US-35 AC6 / US-36 AC5 — additional-lab equality compares quantities 
     expect((await sync.load()).labValues).toEqual(file.labValues); // Preview does not write.
     const committed = await runToolOverSync(sync, tool, {
       commit: { receipt: preview.receipt, accept: [], replace: [preview.candidates[0].id] },
-    }, NOW, { importer: surface });
+    }, NOW, { importer: surface, latestDay: TODAY });
     expect(committed.isError).toBe(false);
     expect(OUTPUTS[tool].parse(committed.structured).written).toEqual({ measurements: 0, labValues: 0, corrections: 1, documents: 1 });
     const reread = await sync.load();
@@ -3777,7 +3777,7 @@ describe('US-35 AC6 / US-36 AC5 — additional-lab equality compares quantities 
     expect(preview.candidates[0].slot).toEqual({ state: 'held_equal', existingRowId: 'synthetic-vitamin-d', existingValue: 49.92 });
     const committed = await runToolOverSync(sync, tool, {
       commit: { receipt: preview.receipt, accept: [preview.candidates[0].id], replace: [] },
-    }, NOW, { importer: surface });
+    }, NOW, { importer: surface, latestDay: TODAY });
     expect(committed.isError).toBe(false);
     expect(OUTPUTS[tool].parse(committed.structured).written).toEqual({ measurements: 0, labValues: 0, corrections: 0, documents: 1 });
     expect((await sync.load()).labValues).toEqual(file.labValues);
@@ -3808,7 +3808,7 @@ describe('US-35 AC6 / US-36 AC5 — additional-lab equality compares quantities 
     expect(preview.candidates[0]).toMatchObject({ metric: 'urea', printedName: 'BUN', value: 20, unit: 'mg/dL', slot: { state: 'held_equal' } });
     const committed = await runToolOverSync(sync, 'file_results', {
       commit: { receipt: preview.receipt, accept: ['c1'], replace: [] },
-    }, NOW, { importer: surface });
+    }, NOW, { importer: surface, latestDay: TODAY });
     expect(committed.isError).toBe(false);
     expect((await sync.load()).labValues).toEqual(file.labValues);
   });

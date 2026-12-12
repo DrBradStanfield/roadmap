@@ -194,11 +194,10 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
     const metric = FIELD_TO_METRIC[edit.field] as MetricType;
     const label = METRIC_LABELS[metric] ?? metric;
     const day = edit.date ?? today;
-    const resolved = resolveRecordedAt(day, { now });
-    // A chat edit is proposed on the phone's screen, so it also stops at the phone's own today (US-67 AC4, US-03 AC18).
-    const ahead = typeof resolved === 'string' ? resolved > today : resolved.reason === 'future-date';
-    if (ahead) return refuse(`${label}: ${dayText(day, today)} has not happened yet.`);
-    if (typeof resolved !== 'string') return refuse(`${label}: ${day} is not a real date.`);
+    const resolved = resolveRecordedAt(day, { now, latestDay: today });
+    if (typeof resolved !== 'string') {
+      return refuse(resolved.reason === 'future-date' ? `${label}: ${dayText(day, today)} has not happened yet.` : `${label}: ${day} is not a real date.`);
+    }
     const valueSI = toCanonicalValue(metric, edit.displayValue, edit.unitSystem);
     if (measurementValueFault(metric, valueSI)) {
       return refuse(`${label} ${edit.displayValue} ${getDisplayLabel(metric, edit.unitSystem)} is outside what the record accepts.`);
@@ -264,7 +263,7 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
     if (was && Math.abs(was.value - valueSI) < 1e-9) continue;
     const result = held
       ? correctValue(next, { id: held.id, newValue: valueSI, now })
-      : appendMeasurement(next, { metricType: metric, value: valueSI, recordedAt: day, now });
+      : appendMeasurement(next, { metricType: metric, value: valueSI, recordedAt: day, now, latestDay: today });
     if (!result.ok) return refuse(`${label} on ${dayText(day, today)} could not be saved.`);
     next = result.file;
     const unit = cellLabel(metric, shown);

@@ -45,7 +45,7 @@ function setup() {
     async discard(payload) { pending.delete(payload.id); },
   };
   const call = async (tool: 'file_results' | 'import_documents', args: unknown) => {
-    const out = await runToolOverSync(sync, tool, args, NOW, { importer: surface });
+    const out = await runToolOverSync(sync, tool, args, NOW, { importer: surface, latestDay: TODAY });
     expect(out.isError, out.text).toBe(false);
     return OUTPUTS[tool].parse(out.structured);
   };

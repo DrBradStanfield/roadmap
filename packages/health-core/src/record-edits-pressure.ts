@@ -63,7 +63,7 @@ export function appendMeasurements(file: RoadmapFile, values: AppendMeasurementR
     if (own && !own.tried.ok) return { ...own.tried, index: own.k };
     // Both halves passed alone, in mmHg (the only unit either system has), so the pair is written as given.
     const result = j === undefined ? appendMeasurement(next, v)
-      : appendPressurePair(next, { now: v.now, source: v.source, recordedAt: day(v) as string, systolic: v.value, diastolic: values[j].value });
+      : appendPressurePair(next, { now: v.now, latestDay: v.latestDay, source: v.source, recordedAt: day(v) as string, systolic: v.value, diastolic: values[j].value });
     if (!result.ok) return { ...result, index: i };
     next = result.file;
   }

@@ -46,7 +46,7 @@ async function extract(files: ExtractedFile[]): Promise<Extract> {
     async open() { return { refusal: 'unused' }; },
     async discard() {},
   };
-  const answer = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: surface });
+  const answer = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: surface, latestDay: TODAY });
   return answer.structured as Extract;
 }
 
@@ -82,7 +82,7 @@ describe('US-35 AC10a: refused rows past the unrecognized cap are counted in nex
   // Not through the tool: file_results takes at most 50 rows a call, so this drives the two functions directly.
   it('prepareImport and extractNext, called directly on the file_results route with 60 lines, carry the same count', () => {
     const bundle: ImportBundle = { route: 'assistant', files: [file('a.pdf', report('a', 60))], remaining: [] };
-    const prepared = prepareImport(base(), bundle, { now: NOW, payloadId: 'p1' });
+    const prepared = prepareImport(base(), bundle, { now: NOW, latestDay: TODAY, payloadId: 'p1' });
     const next = extractNext(prepared, [], 'assistant');
     expect(next).toContain(' 60 value(s) could not be filed: show unrecognized, which lists the first 50. Tell the user the list leaves out 10 more,');
     expect(next).toContain('Then call file_results with commit');

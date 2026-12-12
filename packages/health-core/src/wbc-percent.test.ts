@@ -68,7 +68,7 @@ function fileResults(file: RoadmapFile) {
     async discard(payload) { pending.delete(payload.id); },
   };
   const call = async (args: unknown) => {
-    const out = await runToolOverSync(sync, 'file_results', args, NOW, { importer: surface });
+    const out = await runToolOverSync(sync, 'file_results', args, NOW, { importer: surface, latestDay: TODAY });
     expect(out.isError, out.text).toBe(false);
     return OUTPUTS.file_results.parse(out.structured);
   };
@@ -241,7 +241,7 @@ describe('US-21 AC28 — review round: the claimed key, re-imports and a legacy 
         { name: 'Neutrophils', value: 3.1, unit: '×10⁹/L', referenceLow: null, referenceHigh: null },
       ] },
     };
-    const { payload } = prepareImport(uploaded, { route: 'dropbox', files: [file], remaining: [] }, { now: NOW, maxCorrectionAgeDays: 90, payloadId: 'p1' });
+    const { payload } = prepareImport(uploaded, { route: 'dropbox', files: [file], remaining: [] }, { now: NOW, maxCorrectionAgeDays: 90, payloadId: 'p1', latestDay: TODAY });
     expect(payload.candidates.map((c) => [c.metric, c.slot.state])).toEqual([['neutrophils_pct', 'held_equal'], ['neutrophils', 'held_equal']]);
   });
 

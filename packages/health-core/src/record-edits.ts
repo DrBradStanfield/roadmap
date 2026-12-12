@@ -36,7 +36,7 @@ import { bloodTestKeyOf, coreStored, createCoreRow, isActive, isBloodTestKey, is
 import { bulkRowTarget, outcomeLog, type BulkRowOutcome } from './bulk-row-target';
 import { METRIC_TO_FIELD } from './mappings';
 import { resolveCoreMetricName } from './lab-extraction-units';
-import { dayOf, latestStamp, localDay, rootIdOf } from './merge';
+import { dayOf, latestDayOnEarth, latestStamp, localDay, rootIdOf } from './merge';
 import { slotKeeps } from './merge-rows';
 import { canWriteDay, isCalendarDay, isClinicalDay } from './measurement-history';
 import { CORE_BLOOD_UNITS, createLabValue, createMeasurement, recordSchemaVersion, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
@@ -50,13 +50,18 @@ import { OTHER_HALF, pressureAppendFault, pressureDayFaults, pressureFault } fro
 import type { MEASUREMENT_REFUSAL_REASONS } from './product-events';
 
 /**
- * What the writer's clock means. `now` stamps the row, and it alone sets how
- * far "not yet" reaches: the latest day on Earth (`canWriteDay`, US-03 AC18),
- * the same on a phone, the CLI or a server in UTC (US-31 AC6/AC11).
+ * What the writer's clock means. `now` stamps the row; `latestDay` is the
+ * latest calendar day this writer will accept as not-future, and defaults to
+ * the writer's own LOCAL day — right where the writer runs on the user's
+ * machine (the CLI, the widget). A server in UTC cannot know the user's
+ * timezone and passes `latestDayOnEarth(now)` instead, so it does not refuse
+ * the day an Auckland user is living in (US-31 AC6/AC11).
  */
 export interface EditContext {
   /** ISO 8601 write clock — stamped on the row AND on `meta.updatedAt`. */
   now: string;
+  /** `YYYY-MM-DD`. Omit for the strict local-day check. */
+  latestDay?: string;
 }
 
 export interface AppendMeasurementRequest extends EditContext {
@@ -167,24 +172,21 @@ export function newId(): string {
   return crypto.randomUUID();
 }
 
-/** The calendar day `when` starts with, or null: a day the calendar lacks, or text after it, is none. */
-export function calendarDayOf(when: string | null | undefined): string | null {
-  const day = when && /^\d{4}-\d{2}-\d{2}([T ]|$)/.test(when) ? dayOf(when) : null;
-  return day && isCalendarDay(day) ? day : null;
-}
-
 /**
- * Rule 9 — a clinical date that exists and a write may target (`canWriteDay`, US-03 AC18),
- * reduced to the calendar day the slot is keyed on (the same shape a lab import writes).
+ * Rule 9 — a clinical date that exists and has not happened yet, reduced to
+ * the calendar day the slot is keyed on (the same shape a lab import writes).
+ * How far "yet" reaches is the caller's to state: `EditContext.latestDay`.
  * Storing the day, not the caller's string, is what makes what is echoed back
  * and what lands on disk the same thing: `2026-02-30` rolls forward to March
  * in `Date`, and `'2026-08-14 <script>…'` would otherwise be stored whole.
  */
 export function resolveRecordedAt(recordedAt: string | undefined, ctx: EditContext): string | EditRejection {
   const when = recordedAt ?? localDay(ctx.now);
-  const day = calendarDayOf(when);
-  if (!day) return reject('invalid-date', `"${when}" is not a date`);
-  if (!canWriteDay(day, ctx.now)) {
+  const day = dayOf(when);
+  if (!/^\d{4}-\d{2}-\d{2}([T ]|$)/.test(when) || !isCalendarDay(day)) {
+    return reject('invalid-date', `"${when}" is not a date`);
+  }
+  if (day > (ctx.latestDay ?? localDay(ctx.now))) {
     return reject('future-date', `${day} has not happened yet`);
   }
   return day;
@@ -402,9 +404,9 @@ export function appendMeasurement(file: RoadmapFile, request: AppendMeasurementR
 
 type Placement = EditContext & { metricType: string; value: number; recordedAt: string; source?: MeasurementSource };
 
-/** The web form's write: rule 9's day (US-03 AC18, US-29 AC4a), its own timestamp, no range refusal (D4b). */
+/** The web form's write: its own timestamp, no range refusal (D4b), a real day (US-29 AC4a) no later than the record takes (US-03 AC18). */
 export function placeMeasurement(file: RoadmapFile, request: Placement): EditResult<FileMeasurement | FileLabValue> {
-  const day = resolveRecordedAt(dayOf(request.recordedAt), request);
+  const day = resolveRecordedAt(dayOf(request.recordedAt), { now: request.now, latestDay: latestDayOnEarth(request.now) });
   return typeof day === 'string' ? insertMeasurement(file, request) : day;
 }
 
@@ -511,7 +513,7 @@ function labPlausibleFault(entry: LabCatalogEntry, typed: number, unit: string):
  * catalogue converting a unit it knows (the web's "Other test"). Written by the bulk save
  * (`bulkAppendValues`, source "manual"), so a taken day keeps its one active row: the refusal names
  * the held row (`existingId`) only when it is another number in the same unit, which a replace
- * (`correctValue`, in the held row's unit) would correct. New days stop at today.
+ * (`correctValue`, in the held row's unit) would correct. Never negative, never after today.
  */
 export function addLabValue(file: RoadmapFile, request: AddLabValueRequest, now: string): AddLabValueResult {
   const given = request.unit.trim();

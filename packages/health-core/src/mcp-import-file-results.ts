@@ -123,7 +123,7 @@ export function fileResultsBundle(request: FileResultsSource, file: RoadmapFile,
       // The real append, dry run under the printed unit: it refuses an unknown
       // unit, an out-of-range number and a bad day in the record's own words.
       // A blood pressure half is judged with its pair by prepareImport (US-02 AC8).
-      const check = appendMeasurement(file, { metricType: metric, value: row.value, unit, recordedAt: day, now: ctx.now });
+      const check = appendMeasurement(file, { metricType: metric, value: row.value, unit, recordedAt: day, now: ctx.now, latestDay: ctx.latestDay });
       if (!check.ok && check.reason !== 'slot-occupied' && !isPairRefusal(check.message)) {
         const si = getDisplayRange(metric, 'si');
         const conv = getDisplayRange(metric, 'conventional');
@@ -153,7 +153,7 @@ export function fileResultsBundle(request: FileResultsSource, file: RoadmapFile,
       // lands in is the same either way: `labSlotKey` folds both to `urea`.
       const check = appendLabValue(file, {
         metricName: printedName, value: row.value, unit, referenceLow: row.referenceLow, referenceHigh: row.referenceHigh,
-        recordedAt: day, now: ctx.now,
+        recordedAt: day, now: ctx.now, latestDay: ctx.latestDay,
       });
       if (!check.ok && check.reason !== 'slot-occupied') {
         refuse(`${oneLine(check.message)}.${check.bound ? ` ${ASK_NOT_RESEND}` : ''}`);

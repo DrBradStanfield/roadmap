@@ -201,12 +201,12 @@ describe('TA-2: erase, merge and migrate', () => {
 /** The same five tool writes as the T9 pins, plus the two-phase file_results. */
 function toolWrites(now: string): Record<string, (env: Env) => ReturnType<typeof runToolOverSync>> {
   const day = NEW_DAY;
-  const options = (env: Env) => ({ importer: env.importer, savedNote: () => 'saved' });
+  const options = (env: Env) => ({ importer: env.importer, latestDay: now.slice(0, 10), savedNote: () => 'saved' });
   return {
-    add_measurement: (env) => runToolOverSync(env.sync, 'add_measurement', { metricType: 'weight', value: 80, recordedAt: day }, now, {}),
-    add_lab_values: (env) => runToolOverSync(env.sync, 'add_lab_values', { values: [{ metricName: 'tsh', value: 2.3, unit: 'mIU/L', recordedAt: day }] }, now, {}),
-    correct_value: (env) => runToolOverSync(env.sync, 'correct_value', { id: 'l1', newValue: 2.1 }, now, {}),
-    update_profile: (env) => runToolOverSync(env.sync, 'update_profile', { heightCm: 180 }, now, {}),
+    add_measurement: (env) => runToolOverSync(env.sync, 'add_measurement', { metricType: 'weight', value: 80, recordedAt: day }, now, { latestDay: now.slice(0, 10) }),
+    add_lab_values: (env) => runToolOverSync(env.sync, 'add_lab_values', { values: [{ metricName: 'tsh', value: 2.3, unit: 'mIU/L', recordedAt: day }] }, now, { latestDay: now.slice(0, 10) }),
+    correct_value: (env) => runToolOverSync(env.sync, 'correct_value', { id: 'l1', newValue: 2.1 }, now, { latestDay: now.slice(0, 10) }),
+    update_profile: (env) => runToolOverSync(env.sync, 'update_profile', { heightCm: 180 }, now, { latestDay: now.slice(0, 10) }),
     import_documents: async (env) => commitAll('import_documents', {}, env, now, options(env)),
     file_results: async (env) => commitAll('file_results', {
       sourceFileName: 'Results.pdf', classification: 'lab_report', collectedOn: day,

@@ -396,7 +396,7 @@ describe('US-35 AC7 / US-36 AC9 — a commit quotes the user’s approval, check
     const adapter = new MemoryAdapter(cloud);
     await adapter.write(ROADMAP_FILE_NAME, createEmptyFile({ deviceId: 'test', now: NOW }), null);
     const importer = hostedImporter({ token: { clientId: 'c.test', provider: 'dropbox', rt: 'connection-a', exp: 0 }, adapter, client: 'claude', maxCorrectionAgeDays: 90, clock: CLOCK });
-    const call = (args: unknown, now = NOW) => runToolOverSync(recordSync(adapter, 'mcp', NOW), 'file_results', args, now, { importer });
+    const call = (args: unknown, now = NOW) => runToolOverSync(recordSync(adapter, 'mcp', NOW), 'file_results', args, now, { importer, latestDay: '2026-09-02' });
     const proposed = await call({
       sourceFileName: 'labs.pdf', classification: 'lab_report', collectedOn: '2026-08-20',
       values: [{ metric: 'ldl', printedName: 'LDL Cholesterol', value: 2.8, unit: 'mmol/L' }],
@@ -468,7 +468,7 @@ describe('US-35 AC7 — extract then commit, end to end through hostedImporter',
       token: { clientId: 'c.test', provider: 'dropbox', rt: 'connection-a', exp: 0 }, adapter, client: 'claude', maxCorrectionAgeDays: 90,
       clock: () => Date.parse('2026-09-02T10:00:00.400Z'), extract: async () => report,
     });
-    const call = (a: unknown, now = NOW) => runToolOverSync(recordSync(adapter, 'mcp', NOW), tool, a, now, { importer });
+    const call = (a: unknown, now = NOW) => runToolOverSync(recordSync(adapter, 'mcp', NOW), tool, a, now, { importer, latestDay: '2026-09-02' });
     const { receipt, receiptFrom } = OUTPUTS[tool].parse((await call(args)).structured);
     expect(receiptFrom).toBe('2026-09-02T10:00:11.000Z');
     const commit = { commit: { receipt, accept: ['c1'], replace: [], approval: APPROVED } };

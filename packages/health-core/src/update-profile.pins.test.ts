@@ -319,7 +319,7 @@ describe('I-7 pins: runToolOverSync update_profile, the saved file and the answe
 
   it('a refusal and a no-op save nothing; a dry run says so', async () => {
     const { cloud, sync } = over(record());
-    const refused = await runToolOverSync(sync, 'update_profile', { heightCm: 20 }, NOW, {});
+    const refused = await runToolOverSync(sync, 'update_profile', { heightCm: 20 }, NOW, { latestDay: '2026-09-02' });
     expect(refused).toMatchInlineSnapshot(`
       {
         "isError": true,
