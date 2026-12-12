@@ -13,7 +13,8 @@ set -eu
 cd "$(dirname "$0")/.."
 [ "${HR_SIM_INNER:-}" = "$$" ] || exec scripts/sim-run.sh -- scripts/review-shots.sh "$@"
 APP_ID=com.drstanfield.healthroadmap
-DERIVED="${HR_DERIVED_DATA:-${TMPDIR:-/tmp}/HealthRoadmap-$(pwd | shasum | cut -c1-8)}"
+# One DerivedData per sim-run slot: two runs in one checkout must not share it.
+DERIVED="${HR_DERIVED_DATA:-${TMPDIR:-/tmp}/HealthRoadmap-$(pwd | shasum | cut -c1-8)}-${SIM_SLOT:-1}"
 OUT="${1:-build/review-shots}"
 ID=$SIM_UDID
 

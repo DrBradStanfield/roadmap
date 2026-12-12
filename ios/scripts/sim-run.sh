@@ -1,21 +1,25 @@
 #!/bin/bash
-# The one door to the shared iOS simulator on this Mac (Brad 2026-11-11: "ideally there would be only
-# one simulator"). Every session takes turns on one device, "HR Shared iPhone", under a lock: a session
-# checks its work, lets the command finish, and goes back to coding while the next one runs.
-#   ios/scripts/sim-run.sh [--reset-app] -- <command...>   run a command on the shared device
-#   ios/scripts/sim-run.sh status                           devices, holder, leftover processes
-# In the command, {udid} becomes the device's UDID, and SIM_UDID is set for scripts.
+# The one door to the shared iOS simulators on this Mac (Brad 2026-11-11: "ideally there would be only
+# one simulator"; 2026-12-13: "You can use two simulators"). Sessions take turns on two slots, each one
+# device, "HR Shared iPhone" and "HR Shared iPhone 2", under its own lock: a run takes whichever is free
+# (slot 1 first), checks its work, lets the command finish, and goes back to coding.
+#   ios/scripts/sim-run.sh [--reset-app] -- <command...>   run a command on a shared device
+#   ios/scripts/sim-run.sh status                           devices, holders, leftover processes
+# In the command, {udid} becomes the slot's device UDID and {slot} its number (1 or 2); SIM_UDID and
+# SIM_SLOT are set for scripts. Two runs in one checkout must not share a derivedDataPath: the scripts
+# here add the slot to theirs.
 #   ios/scripts/sim-run.sh -- xcodebuild test -project HealthRoadmap.xcodeproj -scheme HealthRoadmap
 #   ios/scripts/sim-run.sh --reset-app -- xcrun simctl install {udid} <path>.app
-# The lock is the kernel's: lockf on a file descriptor (fd 9) opened on ~/Library/Caches/health-roadmap-sim/
-# lock, tried every 0.2 s (lockf waiting on its own spins a core on macOS). The kernel frees it when
-# every holder of that descriptor has exited, however it exited. The holder file there is information
-# for status and waiting messages, never the lock. A call carrying the
-# holder's token in HR_SIM_LEASE (a script under the lock calling sim-run again) runs without locking.
+# A slot's lock is the kernel's: lockf on a file descriptor (fd 9) opened on ~/Library/Caches/
+# health-roadmap-sim/lock (slot 2: lock2), tried every 0.2 s (lockf waiting on its own spins a core on
+# macOS). The kernel frees it when every holder of that descriptor has exited, however it exited. Each
+# slot has its own holder, udid and last-release file (slot 1 keeps the names from before slot 2); the
+# holder file is information for status and waiting messages, never the lock. A call carrying a
+# holder's token in HR_SIM_LEASE (a script under the lock calling sim-run again) runs on that slot without locking.
 # The command runs under a small perl shim that keeps fd 9 while the command (in its own process group,
 # without fd 9) runs, and stops the whole group at the run's time limit, on a signal, or when this
-# script dies, even by SIGKILL; only then is the lock free. The device stays booted between runs and
-# shuts down after HR_SIM_IDLE_MIN minutes with no holder (a detached sleep, no daemon).
+# script dies, even by SIGKILL; only then is the lock free. A device stays booted between runs and
+# shuts down after HR_SIM_IDLE_MIN minutes with no holder on its slot (a detached sleep, no daemon).
 # Settings: HR_SIM_WAIT_MIN (30), HR_SIM_IDLE_MIN (20; 0 keeps it booted), HR_SIM_RUN_LIMIT_SECONDS
 # (1800), HR_SIM_DEVICE_TYPE (iPhone-18-Pro, the 6.3-inch size App Store Connect takes), HR_SIM_HOME.
 # Load guard: before the lock, and once more after taking it, a run waits while the 1-minute load is at
@@ -23,15 +27,21 @@
 # skips it. Guard and lock waits share HR_SIM_WAIT_MIN; giving up on the guard exits 75. status and lease
 # calls skip it; an unreadable load fails open; a non-numeric HR_SIM_MAX_LOAD skips the guard
 # (US-71 AC8).
-# One booted simulator (US-71 AC7): ios/scripts/sim-guard.sh, sourced below.
+# No simulator but the two shared ones (US-71 AC7): ios/scripts/sim-guard.sh, sourced below.
 # Tests: ios/scripts/sim-run.test.ts (macOS only: lockf).
 
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 HOME_DIR="${HR_SIM_HOME:-$HOME/Library/Caches/health-roadmap-sim}"
-LOCK="$HOME_DIR/lock"
-INFO="$HOME_DIR/holder"
-NAME="HR Shared iPhone"
+BASE="HR Shared iPhone" SLOTS="1 2"
 DEMO="HR Demo iPhone"
+# Points LOCK, INFO, UDIDF, LAST and NAME at slot $1. Slot 1 keeps the file names from before slot 2.
+use_slot() {
+  local s=""
+  [ "$1" = 1 ] || s=$1
+  SLOT=$1 LOCK="$HOME_DIR/lock$s" INFO="$HOME_DIR/holder$s" UDIDF="$HOME_DIR/udid$s" LAST="$HOME_DIR/last-release$s"
+  NAME="$BASE${s:+ $s}"
+}
+use_slot 1
 TYPE="${HR_SIM_DEVICE_TYPE:-iPhone-18-Pro}"
 WAIT_SECONDS="${HR_SIM_WAIT_SECONDS:-$(( ${HR_SIM_WAIT_MIN:-30} * 60 ))}"
 IDLE_SECONDS="${HR_SIM_IDLE_SECONDS:-$(( ${HR_SIM_IDLE_MIN:-20} * 60 ))}"
@@ -61,6 +71,8 @@ write_info() {
   mv "$tmp" "$INFO"
 }
 describe() { echo "in use by pid $(field pid) for $(ago "$(field started)") ($(field cwd)): $(field command)"; }
+# Every slot's device and holder, for the waiting messages; a subshell each, so the current slot stays.
+holders() { local s; for s in $SLOTS; do ( use_slot "$s"; printf '%s%s %s' "$([ "$s" = 1 ] || echo '; ')" "$NAME" "$(describe)" ); done; }
 
 left() { local r=$(( WAIT_SECONDS - ($(now) - START) )); [ "$r" -gt 0 ] && echo "$r" || echo 0; }
 
@@ -127,25 +139,31 @@ ahead() {
   return 1
 }
 
-# Takes the lock on fd 9, waiting what is left of WAIT_SECONDS with one line naming the holder. It
-# tries every 0.2 s, never waiting inside lockf, which spins a core on macOS; the sleep runs in the
-# background so a signal reaches the trap at once. Waiters queue by marker, and a newcomer waits behind
-# them, so a caller that reruns at once cannot starve one already waiting. A stopped (SIGSTOP) waiter
-# still holds its marker's lock, so it holds the queue up while stopped, within HR_SIM_WAIT_MIN.
+# Takes a free slot's lock on fd 9 (slot 1, else slot 2) and points the slot's variables at it.
+try_slots() {
+  local s
+  for s in $SLOTS; do use_slot "$s"; exec 9>>"$LOCK"; lockf -s -t 0 9 && return 0; done
+  return 1
+}
+
+# Takes a slot's lock on fd 9, waiting what is left of WAIT_SECONDS with one line naming both holders.
+# It tries every 0.2 s, never waiting inside lockf, which spins a core on macOS; the sleep runs in the
+# background so a signal reaches the trap at once. Waiters queue by marker (one queue for both slots), and
+# a newcomer waits behind them, so a caller that reruns at once cannot starve one already waiting. A
+# stopped (SIGSTOP) waiter still holds its marker's lock, so it holds the queue up while stopped, within HR_SIM_WAIT_MIN.
 take_lock() {
   mkdir -p "$HOME_DIR" || die "cannot make $HOME_DIR"
-  exec 9>>"$LOCK"
   # The marker is locked on fd 7 before it takes its name, so no probe sees it unlocked, and before the
   # first try, so no caller that starts later can take the lock ahead of this one.
   exec 7>>"$HOME_DIR/queue.$$"
   lockf -s -t 0 7
   MARK="$HOME_DIR/waiting.$(now).$$"
   mv "$HOME_DIR/queue.$$" "$MARK"
-  if ahead || ! lockf -s -t 0 9; then
-    echo "sim-run: the shared simulator is $(describe)" >&2
+  if ahead || ! try_slots; then
+    echo "sim-run: both shared simulators are busy: $(holders)" >&2
     echo "sim-run: waiting up to $(( $(left) / 60 ))m (HR_SIM_WAIT_MIN)" >&2
-    until ! ahead && lockf -s -t 0 9; do
-      [ "$(left)" -gt 0 ] || die "gave up after ${WAIT_SECONDS}s: the simulator is still $(describe)" 75
+    until ! ahead && try_slots; do
+      [ "$(left)" -gt 0 ] || die "gave up after ${WAIT_SECONDS}s: both shared simulators are still busy: $(holders)" 75
       sleep 0.2 7>&- 9>&- & wait $!
     done
   fi
@@ -160,32 +178,32 @@ take_lock() {
 # killed outright, so a holder's death never leaves the device booted for good.
 arm_idle() {
   local stamp="$(now)-$$"
-  echo "$stamp" > "$HOME_DIR/last-release"
+  echo "$stamp" > "$LAST"
   [ "$IDLE_SECONDS" -gt 0 ] 2>/dev/null || return 0
-  perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec @ARGV' "$SELF" _idle "$stamp" </dev/null >/dev/null 2>&1 9>&-
+  perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec @ARGV' "$SELF" _idle "$stamp" "$SLOT" </dev/null >/dev/null 2>&1 9>&-
 }
 
 # The sleeper waits a few seconds for the lock rather than none, so a status probe holding it for a
 # moment cannot cancel the shutdown; a run that holds it longer released after this stamp, so it does.
 idle_shutdown() {
   sleep "$IDLE_SECONDS"
-  [ "$(cat "$HOME_DIR/last-release" 2>/dev/null)" = "$1" ] || exit 0
+  [ "$(cat "$LAST" 2>/dev/null)" = "$1" ] || exit 0
   exec 9>>"$LOCK"
   local end=$(( $(now) + 5 ))
   until lockf -s -t 0 9; do [ "$(now)" -lt "$end" ] || exit 0; sleep 1; done
-  [ "$(cat "$HOME_DIR/last-release" 2>/dev/null)" = "$1" ] || exit 0
+  [ "$(cat "$LAST" 2>/dev/null)" = "$1" ] || exit 0
   write_info idle shutdown
-  UDID=$(cat "$HOME_DIR/udid" 2>/dev/null)
+  UDID=$(cat "$UDIDF" 2>/dev/null)
   [ -n "$UDID" ] && xcrun simctl shutdown "$UDID" >/dev/null 2>&1
   exit 0
 }
 
-# The shared device's UDID: the one recorded, else one named HR Shared iPhone, else a new one on the
+# The slot's device UDID: the one recorded, else one with the slot's name, else a new one on the
 # newest iOS runtime (a device-specific runtime such as iOS-27-2-iPhone19-4 is skipped). Boots nothing.
 ensure_device() {
   local list runtime
   list=$(xcrun simctl list devices) || die "xcrun simctl list devices failed"
-  UDID=$(cat "$HOME_DIR/udid" 2>/dev/null)
+  UDID=$(cat "$UDIDF" 2>/dev/null)
   if [ -z "$UDID" ] || ! printf '%s\n' "$list" | grep -qF "($UDID)"; then
     UDID=$(printf '%s\n' "$list" | grep -F "    $NAME (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
   fi
@@ -197,7 +215,7 @@ ensure_device() {
     UDID=$(xcrun simctl create "$NAME" "com.apple.CoreSimulator.SimDeviceType.$TYPE" "$runtime") || die "could not create $NAME"
     echo "sim-run: created $NAME ($UDID) on $runtime" >&2
   fi
-  echo "$UDID" > "$HOME_DIR/udid"
+  echo "$UDID" > "$UDIDF"
 }
 
 device_state() { xcrun simctl list devices | sed -n -E "s/.*\($1\) \(([A-Za-z]+)\).*/\1/p" | head -1; }
@@ -263,7 +281,7 @@ inner() {
   shift
   ensure_device
   local args=()
-  for a in "$@"; do args+=("${a//\{udid\}/$UDID}"); done
+  for a in "$@"; do a="${a//\{udid\}/$UDID}"; args+=("${a//\{slot\}/$SLOT}"); done
   set -- "${args[@]}"
   i=$(tool_index "$@")
   CMD=() NEEDS_BOOT=1
@@ -299,15 +317,19 @@ inner() {
   fi
   # HR_SIM_INNER is the command's own pid (exec keeps it): a script that re-runs itself through
   # sim-run knows it is the command, not a stray child.
-  export SIM_UDID="$UDID" HR_SIM_INNER=$$
+  export SIM_UDID="$UDID" SIM_SLOT="$SLOT" HR_SIM_INNER=$$
   exec "${CMD[@]}"
 }
 
 status() {
-  local udid state booted procs orphans demo dstate
-  udid=$(cat "$HOME_DIR/udid" 2>/dev/null)
-  state=$([ -n "$udid" ] && device_state "$udid")
-  echo "Shared device: $NAME ${udid:+($udid) }${state:-not created yet}"
+  local s udid state booted procs orphans demo dstate
+  for s in $SLOTS; do
+    use_slot "$s"
+    udid=$(cat "$UDIDF" 2>/dev/null)
+    state=$([ -n "$udid" ] && device_state "$udid")
+    echo "Shared device $s: $NAME ${udid:+($udid) }${state:-not created yet}"
+    if held; then echo "  Holder: $(describe)"; else echo "  Holder: none (idle shutdown $((IDLE_SECONDS / 60))m after its last run)"; fi
+  done
   demo=$(xcrun simctl list devices | grep -F "    $DEMO (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
   if [ -n "$demo" ]; then
     dstate=$(device_state "$demo")
@@ -321,7 +343,6 @@ status() {
   booted=$(xcrun simctl list devices booted | grep -E '\(Booted\)' | sed 's/^ */  /')
   echo "Booted simulators:"
   echo "${booted:-  none}"
-  if held; then echo "Holder: $(describe)"; else echo "Holder: none (idle shutdown $((IDLE_SECONDS / 60))m after the last run)"; fi
   procs=$(ps -axo pid=,ppid=,etime=,command= | grep 'simruntime/Contents/Resources/RuntimeRoot' | grep -v grep)
   orphans=$(printf '%s\n' "$procs" | awk 'NF && $2 == 1' | wc -l | tr -d ' ')
   echo "Simulator-runtime processes: $(printf '%s\n' "$procs" | awk NF | wc -l | tr -d ' ') ($orphans with parent pid 1)"
@@ -333,7 +354,7 @@ status() {
     [ -n "$procs" ] && echo "No device is booted, so these are leftovers. To clean up, run it yourself:" &&
       echo "  pkill -f 'simruntime/Contents/Resources/RuntimeRoot'"
   else
-    echo "To clean up, run it yourself while nothing holds the simulator (it stops any session's run):"
+    echo "To clean up, run it yourself while nothing holds either shared simulator (it stops any session's run):"
     echo "  xcrun simctl shutdown all && pkill -f 'simruntime/Contents/Resources/RuntimeRoot'"
   fi
   echo "Parallel-test clones (if any): ios/scripts/clean-test-clones.sh"
@@ -343,7 +364,7 @@ status() {
 # keeps fd 9 (the lock) and waits. On the time limit, a signal, or this script's death (its parent pid
 # changes), it sends the group TERM, then KILL after KILL_SECONDS, and exits only once the group is gone.
 SHIM='use POSIX ":sys_wait_h";
-my ($limit, $grace, $self, $home, $idle) = splice(@ARGV, 0, 5);
+my ($limit, $grace, $self, $last, $idle, $slot) = splice(@ARGV, 0, 6);
 my $parent = getppid();
 my $pid = fork() // die "sim-run: fork: $!\n";
 if (!$pid) { POSIX::close(9); setpgrp(0, 0); exec { $ARGV[0] } @ARGV or die "sim-run: $ARGV[0]: $!\n"; }
@@ -365,15 +386,15 @@ for (1 .. 50) { waitpid($pid, WNOHANG); last unless kill 0, -$pid; nap(0.1) }
 if ($why eq "orphan") {
   my $stamp = time . "-$$";
   my $f;
-  if (open($f, ">", "$home/last-release")) { print $f "$stamp\n"; close($f) }
-  if ($idle > 0 && !fork()) { POSIX::setsid(); POSIX::close(9); exec $self, "_idle", $stamp }
+  if (open($f, ">", $last)) { print $f "$stamp\n"; close($f) }
+  if ($idle > 0 && !fork()) { POSIX::setsid(); POSIX::close(9); exec $self, "_idle", $stamp, $slot }
 }
 exit($why eq "limit" ? 124 : 143);'
 
 case "${1:-}" in
   status) status; exit 0;;
-  _idle) idle_shutdown "$2";;
-  _inner) shift; inner "$@";;
+  _idle) use_slot "${3:-1}"; idle_shutdown "$2";;
+  _inner) use_slot "$2"; shift 2; inner "$@";;
 esac
 
 RESET=0
@@ -386,9 +407,12 @@ while [ $# -gt 0 ]; do
 done
 [ $# -gt 0 ] || die "usage: sim-run.sh [--reset-app] -- <command...> | status" 64
 
-# A call from inside a run has the holder's token: it runs in the outer run's group, without locking.
-if [ -n "${HR_SIM_LEASE:-}" ] && [ "$HR_SIM_LEASE" = "$(field token)" ] && held; then
-  exec "$SELF" _inner "$RESET" "$@"
+# A call from inside a run has its holder's token: it runs on that slot in the outer run's group, without locking.
+if [ -n "${HR_SIM_LEASE:-}" ]; then
+  for s in $SLOTS; do
+    use_slot "$s"
+    [ "$HR_SIM_LEASE" = "$(field token)" ] && held && exec "$SELF" _inner "$s" "$RESET" "$@"
+  done
 fi
 
 on_exit() { [ -n "$WATCH" ] && kill -- -"$WATCH" 2>/dev/null; rm -f "$FOUND"; [ -n "$MARK" ] && rm -f "$MARK"; [ "$OWN" = 1 ] && arm_idle; }
@@ -412,8 +436,8 @@ GUARD=1
 [ "$GUARD" = 1 ] && refuse_second
 # In the background so a signal reaches the trap at once (bash defers traps while a foreground child
 # runs), with stdin kept (a background job would otherwise lose it).
-HR_SIM_LEASE="$TOKEN" perl -e "$SHIM" "$RUN_LIMIT" "$KILL_SECONDS" "$SELF" "$HOME_DIR" "$IDLE_SECONDS" \
-  "$SELF" _inner "$RESET" "$@" <&0 &
+HR_SIM_LEASE="$TOKEN" perl -e "$SHIM" "$RUN_LIMIT" "$KILL_SECONDS" "$SELF" "$LAST" "$IDLE_SECONDS" "$SLOT" \
+  "$SELF" _inner "$SLOT" "$RESET" "$@" <&0 &
 SHIM=$!
 # The watchdog gets its own process group (set -m), so end_watch can stop its list calls with it. A
 # found-file left under a reused pid is cleared first.
