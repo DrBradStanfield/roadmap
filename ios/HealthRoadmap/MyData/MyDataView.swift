@@ -102,6 +102,39 @@ struct MyDataView: View {
             }) {
                 NavigationStack { MyDataView(engine: engine, store: store, sync: sync, layout: .settings) }
             }
+            // The sheets a row of the list opens, held here off the list (US-73 AC17). Those that save ask, on their
+            // close, for a due backup offer (S65); a question card only reads.
+            .sheet(item: screeningShown, onDismiss: { gone(asksOffer: true) }) { shown in
+                ScreeningSheet(store: store, screeningId: shown.id, tests: .history(store: store, saved: saved), saved: saved,
+                               suggestions: currentPage.screenings[shown.id] ?? [], openPSA: { if let psa = store.myData?.psa { open(psa) } })
+                    .partSheetDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+            .sheet(item: shown(.supplement) { if case .supplement(let row) = $0 { row } else { nil } }, onDismiss: { gone(asksOffer: true) }) { row in
+                if let supplements = store.myData?.supplements {
+                    SupplementSheet(row: row, units: supplements.units) { edit in saved(await store.apply(.form(edit))) }
+                        .partSheetDetents([.medium, .large])
+                } else {
+                    // The record no longer draws: the sheet closes rather than stay up empty.
+                    Color.clear.onAppear { send(.closed(.supplement)) }
+                }
+            }
+            .sheet(isPresented: showing(.sheet(.addSupplement)), onDismiss: { gone(asksOffer: true) }) {
+                if let supplements = store.myData?.supplements {
+                    AddSupplementSheet(choices: supplements.choices, taken: supplements.takenNames ?? []) { edit in saved(await store.apply(.form(edit))) }
+                } else {
+                    Color.clear.onAppear { send(.closed(.sheet(.addSupplement))) }
+                }
+            }
+            .sheet(item: shown(.medicine) { if case .medicine(let row) = $0 { row } else { nil } }, onDismiss: { gone(asksOffer: true) }) { row in
+                MedicineSheet(row: row) { edit in saved(await store.apply(.form(edit))) }
+                    .partSheetDetents([.medium, .large])
+            }
+            .sheet(item: shown(.questionCard) { if case .questionCard(let card) = $0 { card } else { nil } }, onDismiss: { send(.gone) }) { card in
+                NavigationStack { QuestionCardSheet(card: card) }
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+            }
             .animation(.spring(duration: 0.35, bounce: 0.2), value: store.myData?.profile.alcohol?.value)
     }
 
@@ -125,7 +158,7 @@ struct MyDataView: View {
         view
             .sheet(item: entryShown, onDismiss: { gone(asksOffer: true) }) { entry in
                 sheet(for: entry)
-                    .presentationDetents([.medium, .large])
+                    .partSheetDetents([.medium, .large])
             }
             .refusalAlert(refusalShown)
             .sensoryFeedback(.success, trigger: saves)
@@ -152,8 +185,8 @@ struct MyDataView: View {
             top(page, proxy: proxy)
             planNotice
             topicSection(.weight, page, rows: { weightRows(page) }, after: {
-                MedicationsSection(store: store, rows: data.medicineRows("weight"), saved: saved)
-                QuestionCardButton(cards: QuestionCard.byTopic[.weight] ?? [], tint: HealthTopic.weight.title.tint)
+                MedicationsSection(rows: data.medicineRows("weight")) { send(.show(.medicine($0))) }
+                questionCards(.weight)
             })
             liveTopic(.sleep, page)
             liveTopic(.fitness, page, bands: data.vo2Bands?.value.map { [.vo2Max: $0] } ?? [:])
@@ -170,21 +203,21 @@ struct MyDataView: View {
                     .listSectionSpacing(.compact)
                 }
             }, after: {
-                QuestionCardButton(cards: QuestionCard.byTopic[.bloodPressure] ?? [], tint: HealthTopic.bloodPressure.title.tint)
+                questionCards(.bloodPressure)
             })
             topicSection(.cholesterol, page, rows: { cholesterolRows(page) }, after: {
-                MedicationsSection(store: store, rows: data.medicineRows("cholesterol"), saved: saved)
-                QuestionCardButton(cards: QuestionCard.byTopic[.cholesterol] ?? [], tint: HealthTopic.cholesterol.title.tint)
+                MedicationsSection(rows: data.medicineRows("cholesterol")) { send(.show(.medicine($0))) }
+                questionCards(.cholesterol)
             })
             if page.showsScreening {
                 topicSection(.screening, page, rows: {
-                    ScreeningsSection(store: store, data: data, saved: saved, open: open, grouped: page.screenings)
+                    ScreeningsSection(data: data, grouped: page.screenings) { send(.show(.screening($0))) }
                 })
             }
             if !page[.skin].isEmpty { topicSection(.skin, page) }
             topicSection(.bloodTests, page, rows: { bloodTestRows(page) })
             topicSection(.supplements, page, footer: page.ownershipLine, after: {
-                SupplementsSection(store: store, supplements: data.supplements, saved: saved)
+                SupplementsSection(store: store, supplements: data.supplements, saved: saved, show: { send(.show($0)) })
             })
             if !page[.other].isEmpty { topicSection(.other, page) }
             if let documents = data.documents?.value { DocumentSections(store: store, documents: documents) }
@@ -252,6 +285,11 @@ struct MyDataView: View {
     /// with no readings says "No data yet" and offers "Add your first value".
     private func open(_ row: MyData.Row) {
         detail = row
+    }
+
+    /// A topic's question cards; a tap opens its card's sheet.
+    private func questionCards(_ topic: HealthTopic) -> some View {
+        QuestionCardButton(cards: QuestionCard.byTopic[topic] ?? [], tint: topic.title.tint) { send(.show(.questionCard($0))) }
     }
 
     // MARK: Entry
