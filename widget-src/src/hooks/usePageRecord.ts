@@ -45,7 +45,8 @@ export function useFirstRead({ mountRead, eraseStore, showRecord, setPreviousMea
   // The RoadmapStore is authoritative. Never replay the retired v1 cache into it.
   useEffect(() => {
     async function loadData() {
-      // An erase that arrived during mount brings its own read at loaded.
+      // The mount's read, or a fresh one: the erase is read with the record. A read taken under an
+      // erase that has since moved shows nothing; that erase's arrival brings its own read at loaded.
       const first = mountRead.current;
       mountRead.current = null;
       const { erase, result } = first ?? { erase: getEraseIdentity(), result: await loadLatestMeasurements() };

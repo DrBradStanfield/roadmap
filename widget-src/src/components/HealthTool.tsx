@@ -110,7 +110,9 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
   // The page's reads of the record: the values, both matrices, the lab rows (hooks/useRecordReads).
   const { reloadValues, refreshLabValues } = useRecordReads({ setPreviousMeasurements, setHistory, setLabValueHistory });
-  // Mount already read the labs. Refresh when the upload window opens or closes.
+  // The lab rows (AdditionalLabRows shows them under the matrix, US-21): the mount's read
+  // already holds them, so read again only when the upload modal opens or closes (its review
+  // matrix dedups against them).
   useEffect(() => {
     if (!mountRead.current) void refreshLabValues();
   }, [showUploadModal, refreshLabValues]);

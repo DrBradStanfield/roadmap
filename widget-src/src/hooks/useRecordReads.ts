@@ -32,7 +32,8 @@ export type ShownCopy = () => Pick<LatestMeasurementsResult, 'inputs' | 'medicat
  * nothing reads a patched copy that could disagree with the record.
  */
 export function useRecordReads({ setPreviousMeasurements, setHistory, setLabValueHistory }: RecordSetters) {
-  // A lab-only refresh supersedes the labs, but the matrices still need their rows.
+  // Generation counts: an older read that answers after a newer one is dropped. Two, since a
+  // lab-only refresh supersedes only the labs; the matrices and the mirror still need the values read.
   const valueReads = useRef(0);
   const labReads = useRef(0);
   /** The lab rows (US-21). A failed read keeps the rows shown. */
@@ -49,11 +50,13 @@ export function useRecordReads({ setPreviousMeasurements, setHistory, setLabValu
     }).catch(() => {});
   }, [setLabValueHistory]);
 
-  /** Re-read every value the page shows. Hands back what it read. */
+  /** Re-read every value the page shows. Hands back what it read. `shown`: see mirrorRecord. */
   const reloadValues = useCallback(async (shown?: ShownCopy) => {
     const erase = getEraseIdentity();
     const values = ++valueReads.current;
     const result = await loadLatestMeasurements();
+    // Asked before each write: a read the page does not show, or stops showing (a newer read, an erase),
+    // writes nothing from then on (H16).
     const copy = () => values !== valueReads.current || getEraseIdentity() !== erase ? null : shown?.();
     if (copy() === null) return result;
     if (result) setPreviousMeasurements(result.previousMeasurements);
