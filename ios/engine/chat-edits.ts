@@ -194,7 +194,7 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
     const metric = FIELD_TO_METRIC[edit.field] as MetricType;
     const label = METRIC_LABELS[metric] ?? metric;
     const day = edit.date ?? today;
-    const resolved = resolveRecordedAt(day, { now, latestDay: today });
+    const resolved = resolveRecordedAt(day, { now, latestDay: today }, file);
     if (typeof resolved !== 'string') {
       return refuse(resolved.reason === 'future-date' ? `${label}: ${dayText(day, today)} has not happened yet.` : `${label}: ${day} is not a real date.`);
     }
@@ -236,7 +236,7 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
       const result = applyPressure(next, {
         kind: 'bloodPressure', systolic, diastolic, day,
         replace: true, seenIds: held.flatMap((row) => (row ? [row.id] : [])),
-      }, now);
+      }, now, today);
       if (!result.ok) return refuse(result.message === PRESSURE_ORDER ? PRESSURE_ORDER : `Blood pressure on ${dayText(day, today)} could not be saved.`);
       next = result.file;
       // A hidden half the pair write left as it was (its text reads as the same number) is corrected

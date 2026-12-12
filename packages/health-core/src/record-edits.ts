@@ -38,7 +38,7 @@ import { METRIC_TO_FIELD } from './mappings';
 import { resolveCoreMetricName } from './lab-extraction-units';
 import { dayOf, latestStamp, localDay, rootIdOf } from './merge';
 import { slotKeeps } from './merge-rows';
-import { isCalendarDay, isClinicalDay } from './measurement-history';
+import { canWriteDay, isCalendarDay, isClinicalDay } from './measurement-history';
 import { CORE_BLOOD_UNITS, createLabValue, createMeasurement, recordSchemaVersion, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import { UNIT_DEFS, type MetricType } from './units';
 import { canonicalToReported, reportedToCanonical } from './units-reported';
@@ -173,20 +173,20 @@ export function newId(): string {
 }
 
 /**
- * Rule 9 — a clinical date that exists and has not happened yet, reduced to
+ * Rule 9 — a clinical date that exists and a write may target (`canWriteDay`, US-03 AC18:
+ * the caller's `latestDay`, or a later day an active row of `file` holds), reduced to
  * the calendar day the slot is keyed on (the same shape a lab import writes).
- * How far "yet" reaches is the caller's to state: `EditContext.latestDay`.
  * Storing the day, not the caller's string, is what makes what is echoed back
  * and what lands on disk the same thing: `2026-02-30` rolls forward to March
  * in `Date`, and `'2026-08-14 <script>…'` would otherwise be stored whole.
  */
-export function resolveRecordedAt(recordedAt: string | undefined, ctx: EditContext): string | EditRejection {
+export function resolveRecordedAt(recordedAt: string | undefined, ctx: EditContext, file?: RoadmapFile): string | EditRejection {
   const when = recordedAt ?? localDay(ctx.now);
   const day = dayOf(when);
   if (!/^\d{4}-\d{2}-\d{2}([T ]|$)/.test(when) || !isCalendarDay(day)) {
     return reject('invalid-date', `"${when}" is not a date`);
   }
-  if (day > (ctx.latestDay ?? localDay(ctx.now))) {
+  if (!canWriteDay(day, ctx.latestDay ?? localDay(ctx.now), ctx.now, file)) {
     return reject('future-date', `${day} has not happened yet`);
   }
   return day;
@@ -397,24 +397,21 @@ export function appendMeasurement(file: RoadmapFile, request: AppendMeasurementR
   if (typeof value !== 'number') return value;
   const invalid = checkMeasurementValue(metricType, value);
   if (invalid) return invalid;
-  const recordedAt = resolveRecordedAt(request.recordedAt, request);
+  const recordedAt = resolveRecordedAt(request.recordedAt, request, file);
   if (typeof recordedAt !== 'string') return recordedAt;
-  return placeMeasurement(file, { metricType, value, recordedAt, now, source: request.source });
+  return insertMeasurement(file, { metricType, value, recordedAt, now, source: request.source });
 }
 
-/**
- * Rule 3 and the row, for a value already checked: refuse a slot an active
- * row holds, else append a fresh row (rule 5) and move the file clock (rule
- * 6). `appendMeasurement` reaches it after its own checks (metric, unit,
- * range, a past day). The web form reaches it directly, after only its
- * clinical-day check, so its rows keep the timestamp it stores and no range
- * refusal it never had (D4b, 2026-10-21): the slot rule is the one both
- * share, and the blood pressure pair rule (US-02 AC8).
- */
-export function placeMeasurement(
-  file: RoadmapFile,
-  request: { metricType: string; value: number; recordedAt: string; now: string; source?: MeasurementSource },
-): EditResult<FileMeasurement | FileLabValue> {
+type Placement = EditContext & { metricType: string; value: number; recordedAt: string; source?: MeasurementSource };
+
+/** The web form's write: rule 9's day (US-03 AC18, US-29 AC4a), its own timestamp, no range refusal (D4b). */
+export function placeMeasurement(file: RoadmapFile, request: Placement): EditResult<FileMeasurement | FileLabValue> {
+  const day = resolveRecordedAt(dayOf(request.recordedAt), request, file);
+  return typeof day === 'string' ? insertMeasurement(file, request) : day;
+}
+
+/** Rule 3 and the row, for a checked value: a held slot refuses, else a new row (rules 5, 6; pairs: US-02 AC8). */
+function insertMeasurement(file: RoadmapFile, request: Placement): EditResult<FileMeasurement | FileLabValue> {
   const { metricType, value, recordedAt, now, source } = request;
   const taken = findActiveInSlot(file, 'measurement', metricType, recordedAt);
   if (taken) {
@@ -452,7 +449,7 @@ export function appendLabValue(file: RoadmapFile, request: AppendLabValueRequest
   }
   if (!Number.isFinite(value)) return reject('invalid-value', 'A value must be a finite number');
   if (!request.unit.trim()) return reject('invalid-value', NEEDS_UNIT);
-  const recordedAt = resolveRecordedAt(request.recordedAt, request);
+  const recordedAt = resolveRecordedAt(request.recordedAt, request, file);
   if (typeof recordedAt !== 'string') return recordedAt;
 
   if (bloodTest) {
@@ -516,7 +513,7 @@ function labPlausibleFault(entry: LabCatalogEntry, typed: number, unit: string):
  * catalogue converting a unit it knows (the web's "Other test"). Written by the bulk save
  * (`bulkAppendValues`, source "manual"), so a taken day keeps its one active row: the refusal names
  * the held row (`existingId`) only when it is another number in the same unit, which a replace
- * (`correctValue`, in the held row's unit) would correct. Never negative, never after today.
+ * (`correctValue`, in the held row's unit) would correct. New days stop at today.
  */
 export function addLabValue(file: RoadmapFile, request: AddLabValueRequest, now: string): AddLabValueResult {
   const given = request.unit.trim();
@@ -534,7 +531,7 @@ export function addLabValue(file: RoadmapFile, request: AddLabValueRequest, now:
   const vital = !request.existingSeries && !bloodTestKeyOf(name) && (resolveCoreMetricName(name) || BLOOD_PRESSURE_NAMES.has(looseFold(name)));
   if (vital) return { ok: false, reason: 'core-metric', message: `"${name}" is not a lab test: add it from its own row.` };
   if (!Number.isFinite(request.value) || request.value < 0) return { ok: false, reason: 'invalid-value', message: 'A lab value is a number, 0 or more.' };
-  const day = resolveRecordedAt(request.day, { now });
+  const day = resolveRecordedAt(request.day, { now }, file);
   if (typeof day !== 'string') return { ok: false, reason: 'invalid-date', message: LAB_DAY_REFUSAL };
   const entry = resolveLabCatalogEntry(name);
   if (!given && !entry && !bloodTestKeyOf(name) && !request.existingSeries) return { ok: false, reason: 'invalid-value', message: NEEDS_UNIT };
@@ -887,6 +884,7 @@ export interface BulkAppendResult {
   refused: LabUnitRefusal[];
   /** Invalid core rows, distinct from occupied slots and lab-unit refusals. */
   measurementRefusals: MeasurementRefusal[];
+  futureRows: ReadonlySet<number>; // Indices of rows refused for their day.
   outcomes: BulkRowOutcome[]; // each submitted row's outcome, by its index (US-13 AC13)
 }
 
@@ -899,7 +897,7 @@ export interface BulkAppendResult {
  * including by an earlier row of this batch. Rows are appended on their own
  * `recordedAt`; a correction keeps the old row's date, as `correctValue` does.
  */
-export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string): BulkAppendResult {
+export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string, latestDay = localDay(now)): BulkAppendResult {
   // US-29 AC4a: the reader drops such a row, so the save's readback would miss it and every later save fail.
   if (!rows.every((r) => isClinicalDay(r.recordedAt))) throw new Error('bulkAppendValues: every recordedAt must start with a real calendar day (YYYY-MM-DD)');
   // Each array copied once; rows are pushed and flipped in place after — O(rows + N).
@@ -907,6 +905,7 @@ export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string
   const labValues = [...file.labValues];
   const saved: Array<FileMeasurement | FileLabValue> = [];
   let skippedDuplicates = 0;
+  const futureRows = new Set<number>();
   const held = slotIndex(file);
   const taken = new Set(held.keys());
   // One index per list: a `correctsId` of the other kind must miss, not land on that list's row at the same position.
@@ -923,6 +922,7 @@ export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string
     // not flip the active row it was going to replace.
     let makeRow: (recordedAt: string, correctsId: string | null) => FileMeasurement | FileLabValue;
     if (index > 0) settle();
+    if (!input.correctsId && !canWriteDay(dayOf(input.recordedAt), latestDay, now, file)) { futureRows.add(index); continue; } // a correction keeps its day (US-03 AC18)
     const { named, asLab, metric, slot: slotKind } = bulkRowTarget(input); // Brad D5 (US-66 AC6)
     if (input.kind === 'lab' && asLab) {
       const entry = resolveLabCatalogEntry(metric);
@@ -983,5 +983,5 @@ export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string
   }
   if (rows.length) settle();
   const next = saved.length ? stampUpdatedAt({ ...file, measurements, labValues }, now) : file;
-  return { file: next, saved, skippedDuplicates, refused, measurementRefusals, outcomes };
+  return { file: next, saved, skippedDuplicates, refused, measurementRefusals, futureRows, outcomes };
 }

@@ -39,12 +39,12 @@ type Outcome =
  * to the record in turn; the first refusal returns, and the record given is
  * never changed, so a refused half leaves nothing behind.
  */
-export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string): Outcome {
+export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string, latestDay?: string): Outcome {
   const values = [edit.systolic, edit.diastolic];
   if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) {
     return { ok: false, reason: 'invalid-value', message: 'A blood pressure needs both numbers.' };
   }
-  const day = resolveRecordedAt(edit.day, { now });
+  const day = resolveRecordedAt(edit.day, { now, latestDay }, file);
   const held = HALVES.map((metric) => (typeof day === 'string' ? findActiveInSlot(file, 'measurement', metric, day) : undefined));
   // The web's order (ValuePage.tsx): each changed half's range in its cell words, the top first, then the
   // pair's order (US-25 AC44). A half the edit leaves as it is is not judged again, as before.
@@ -64,7 +64,7 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
   }
   // A day holding neither half takes both at once: a half alone is refused (US-02 AC16).
   if (!taken) {
-    const pair = appendPressurePair(file, { systolic: edit.systolic, diastolic: edit.diastolic, unit: UNIT, recordedAt: day, now });
+    const pair = appendPressurePair(file, { systolic: edit.systolic, diastolic: edit.diastolic, unit: UNIT, recordedAt: day, now, latestDay });
     return pair.ok ? { ok: true, file: pair.file } : { ok: false, reason: pair.reason, message: pair.message };
   }
   let next = file;
@@ -78,7 +78,7 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
     if (unchanged(old, values[index])) continue;
     const result = old
       ? correctValue(next, { id: old.id, newValue: values[index], unit: UNIT, now })
-      : appendMeasurement(next, { metricType, value: values[index], unit: UNIT, recordedAt: day, now });
+      : appendMeasurement(next, { metricType, value: values[index], unit: UNIT, recordedAt: day, now, latestDay });
     if (!result.ok) return { ok: false, reason: result.reason, message: result.message };
     next = result.file;
   }

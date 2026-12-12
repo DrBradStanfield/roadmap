@@ -130,8 +130,8 @@ function harness(opts: { file?: RoadmapFile; bundle?: ImportBundle; client?: str
     log.push(receipt ? mask(parked.get(receipt)!) : 'no receipt');
     return { log, answer, receipt };
   }
-  async function commit(tool: 'import_documents' | 'file_results', receipt: string, accept: string[], replace: string[] = []): Promise<string[]> {
-    const answer = await runToolOverSync(sync, tool, { commit: { receipt, accept, replace } }, NOW, { importer: surface, latestDay: TODAY });
+  async function commit(tool: 'import_documents' | 'file_results', receipt: string, accept: string[], replace: string[] = [], latestDay = TODAY): Promise<string[]> {
+    const answer = await runToolOverSync(sync, tool, { commit: { receipt, accept, replace } }, NOW, { importer: surface, latestDay });
     return [mask(JSON.stringify({ text: answer.text, isError: answer.isError, reason: answer.reason ?? null, structured: answer.structured ?? null })), appended()];
   }
   return { extract, commit, cloud, record, mask, parked, before };
@@ -294,4 +294,11 @@ describe('US-35 / US-36 pins — import_documents and file_results answer byte f
     h.parked.set('receipt-old', parked);
     expect(await h.commit('import_documents', 'receipt-old', ['c1', 'c2'])).toMatchSnapshot();
   });
+});
+
+it('US-03 AC18: a commit uses the caller’s latest day for every selected row', async () => {
+  const h = harness({ bundle: folder([extracted('labs.pdf', labReport())]) });
+  const run = await h.extract('import_documents', {});
+  await h.commit('import_documents', run.receipt!, ['c1', 'c2'], [], '2026-08-19');
+  expect(h.record()).toEqual(h.before);
 });

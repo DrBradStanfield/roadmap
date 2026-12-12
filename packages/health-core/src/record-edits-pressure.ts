@@ -24,7 +24,7 @@ export type PressurePairResult = { ok: true; file: RoadmapFile; rows: Array<File
  */
 export function appendPressurePair(file: RoadmapFile, request: AppendPressurePairRequest): PressurePairResult {
   const { systolic, diastolic, ...rest } = request;
-  const day = resolveRecordedAt(rest.recordedAt, rest);
+  const day = resolveRecordedAt(rest.recordedAt, rest, file);
   if (typeof day !== 'string') return day;
   const values = [systolic, diastolic];
   // Each half alone, on the record as it is: every refusal but the pair's own is the answer.
@@ -34,7 +34,7 @@ export function appendPressurePair(file: RoadmapFile, request: AppendPressurePai
   // Both halves were refused only as lone: neither is held. A blood pressure is
   // mmHg in both unit systems, and any other unit was refused above, so the numbers are stored as given.
   if (pressureInverted(systolic, diastolic)) return { ok: false, reason: 'out-of-range', message: PRESSURE_ORDER };
-  const written = bulkAppendValues(file, HALVES.map((metricType, i) => ({ kind: 'measurement' as const, metricType, value: values[i], recordedAt: day, source: rest.source ?? 'manual' })), rest.now);
+  const written = bulkAppendValues(file, HALVES.map((metricType, i) => ({ kind: 'measurement' as const, metricType, value: values[i], recordedAt: day, source: rest.source ?? 'manual' })), rest.now, rest.latestDay);
   if (written.saved.length !== HALVES.length) return { ok: false, reason: 'invalid-value', message: written.measurementRefusals[0]?.message ?? PRESSURE_NEEDS_BOTH };
   return { ok: true, file: written.file, rows: written.saved };
 }
@@ -47,7 +47,7 @@ export function appendPressurePair(file: RoadmapFile, request: AppendPressurePai
  * index of the value refused, and the record given is never changed.
  */
 export function appendMeasurements(file: RoadmapFile, values: AppendMeasurementRequest[]): { ok: true; file: RoadmapFile } | (EditRejection & { index: number }) {
-  const day = (v: AppendMeasurementRequest) => resolveRecordedAt(v.recordedAt, v);
+  const day = (v: AppendMeasurementRequest) => resolveRecordedAt(v.recordedAt, v, file);
   const partner = new Map<number, number>();
   values.forEach((v, i) => {
     if (v.metricType !== 'systolic_bp' || typeof day(v) !== 'string') return;

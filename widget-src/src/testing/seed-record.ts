@@ -9,7 +9,7 @@ import type { Comparator } from '@roadmap/health-core/lab-limits';
 import { bulkAppendValues } from '@roadmap/health-core/record-edits';
 import type { RecordHost } from '@roadmap/health-core/record-host';
 import type { RecordSession } from '@roadmap/health-core/record-session';
-import type { FileDocument, FileLabValue } from '@roadmap/health-core/roadmap-file';
+import type { FileDocument, FileLabValue, FileMeasurement } from '@roadmap/health-core/roadmap-file';
 import type { MeasurementSource } from '@roadmap/health-core/validation';
 import { sha256Blob } from '../lib/archive-payloads';
 import { RoadmapStore } from '../storage/roadmap-store';
@@ -23,6 +23,9 @@ export type SeedDocument = Omit<DocumentFields, 'contentMd' | 'metadata'> & { co
 /** The store's private session and host, which a fixture writes through. */
 const inside = (store: RoadmapStore) => store as unknown as { session: RecordSession; host: RecordHost };
 
+/** A latest day past any row's, so a fixture writes on any day, as a record that already held the rows (US-03 AC18). */
+const ANY_DAY = '9999-12-31';
+
 function write(store: RoadmapStore, change: Parameters<RecordSession['edit']>[0]): void {
   const { session } = inside(store);
   if (!session.edit(change, session.eraseIdentity)) throw new Error('seed refused: the store is erasing');
@@ -31,9 +34,16 @@ function write(store: RoadmapStore, change: Parameters<RecordSession['edit']>[0]
 /** The lab rows `values` give, on the record as it is: the rows written (a slot already taken writes none). */
 export function seedLabValues(store: RoadmapStore, values: SeedLab[]): FileLabValue[] {
   const rows = values.map((v) => ({ kind: 'lab' as const, ...v, source: (v.source as MeasurementSource) ?? 'lab_import' }));
-  const result = bulkAppendValues(store.file, rows, new Date().toISOString());
+  const result = bulkAppendValues(store.file, rows, new Date().toISOString(), ANY_DAY);
   write(store, () => result.file);
   return result.saved as FileLabValue[];
+}
+
+/** Measurement rows on the record as it is, on any day (a record another device wrote): the rows written. */
+export function seedMeasurements(store: RoadmapStore, values: Array<{ metricType: string; value: number; recordedAt: string }>): FileMeasurement[] {
+  const result = bulkAppendValues(store.file, values.map((v) => ({ kind: 'measurement' as const, ...v, source: 'manual' as const })), new Date().toISOString(), ANY_DAY);
+  write(store, () => result.file);
+  return result.saved as FileMeasurement[];
 }
 
 /** One document row each, with its original filed when `file` is given. */
@@ -67,3 +77,5 @@ const open = () => { if (!opened) throw new Error('no record open'); return open
 export const seedOpenLabValues = (values: SeedLab[]) => seedLabValues(open(), values);
 /** As `seedDocuments`, on the record the data layer holds open. */
 export const seedOpenDocuments = (documents: SeedDocument[]) => seedDocuments(open(), documents);
+/** As `seedMeasurements`, on the record the data layer holds open. */
+export const seedOpenMeasurements = (values: Parameters<typeof seedMeasurements>[1]) => seedMeasurements(open(), values);

@@ -5,6 +5,7 @@
  * nudge, the commit and the two tool definitions; the extract phase is in
  * `mcp-import-extract.ts` and `file_results` rows in `mcp-import-file-results.ts`.
  */
+import { DAY_NOT_HAPPENED } from './lab-series';
 import { dayOf } from './merge';
 import {
   FOLDER_IMPORT_EXTENSIONS,
@@ -213,6 +214,7 @@ export function importDocumentsCommit(
   now: string,
   /** The pinned label of the assistant committing — the proposing one too, since the receipt is bound to the connection (US-36 AC5). */
   client?: string,
+  latestDay?: string,
 ): ToolOutcome {
   const byId = new Map(payload.candidates.map((c) => [c.id, c]));
   for (const id of [...commit.accept, ...commit.replace]) {
@@ -287,7 +289,8 @@ export function importDocumentsCommit(
     };
   }
 
-  const applied = bulkAppendValues(file, rows, now);
+  const applied = bulkAppendValues(file, rows, now, latestDay);
+  if (applied.futureRows.size) return { status: 'rejected', text: DAY_NOT_HAPPENED };
   const pressure = applied.measurementRefusals.find((r) => r.message === PRESSURE_ORDER || r.message === PRESSURE_NEEDS_BOTH);
   if (pressure) {
     const day = dayOf(rows[pressure.index].recordedAt);
