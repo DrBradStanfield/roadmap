@@ -104,7 +104,7 @@ export interface HistoryRow {
   bound?: number;
   /** A lab test's row: the unit it was reported in, as displayed (US-25 AC25). */
   unit?: string;
-  /** A lab test's exact value, unrounded, for the chart (`value` is for reading). */
+  /** The unrounded chart value in the displayed unit. A limit carries bound instead. */
   number?: number;
 }
 
@@ -430,7 +430,7 @@ export function metricHistory(file: RoadmapFile, metric: string, now = new Date(
         current: row.id === current?.id,
         // A legacy row may lack the key: only a named row is a correction.
         correction: !!row.correctsId,
-        ...(isComparator(row.comparator) ? { bound: cellFromSI(metric as MetricType, row.value, shown) } : null),
+        [isComparator(row.comparator) ? 'bound' : 'number']: cellFromSI(metric as MetricType, row.value, shown),
       })),
   };
 }

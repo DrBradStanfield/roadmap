@@ -61,8 +61,20 @@ struct ScreeningRecord: Identifiable, Equatable {
         resultField.map { Self.question($0) } ?? engine?[id] ?? ""
     }
 
-    /// The test recorded now, raw values; nil when no test is recorded.
-    var current: ScreeningTest? {
+    /// The sheet's latest test, past tests and the questions beside them, from the engine's history. An empty or absent
+    /// history, or one without the marks, falls back to the form's answers.
+    func sheet(_ history: [ScreeningHistoryEntry]?) -> (latest: ScreeningTest?, past: [ScreeningHistoryEntry], others: [FormField]) {
+        guard let history, !history.isEmpty else {
+            let latest = formTest
+            return (latest, [], latest == nil ? fields : otherFields)
+        }
+        let (latest, past) = history.latestAndPast
+        // Before the mark, the first test headed the list and the form decided which questions stayed.
+        let current = history.allSatisfy { $0.current == nil } ? formTest : latest
+        return (latest, past, current == nil ? fields : otherFields)
+    }
+
+    private var formTest: ScreeningTest? {
         let method = value(methodField), date = value(dateField)
         guard !method.isEmpty, method != Self.notStarted, !date.isEmpty else { return nil }
         return ScreeningTest(method: method, date: date, result: value(resultField))
@@ -167,7 +179,7 @@ struct ScreeningTest: Hashable, Sendable {
     var id: String? = nil
 }
 
-/// How a test is recorded, corrected and removed, and the tests read back: the engine's test history
+/// How a test is recorded, corrected and removed: the engine's test history
 /// (`history(store:saved:)`, screening-history.ts).
 struct ScreeningTests {
     /// Records a new test for a screening; the record then shows it as current.
@@ -175,17 +187,12 @@ struct ScreeningTests {
     /// Changes a test (`old`) to `new`: a correction of that test, never a second one; a new row that corrects the
     /// old, which turns entered-in-error.
     let correct: @MainActor (_ screening: ScreeningRecord, _ old: ScreeningTest, _ new: ScreeningTest) async -> RecordStore.ApplyResult
-    /// The screening's tests, newest first.
-    let history: @MainActor (_ screening: ScreeningRecord) -> [ScreeningTest]
     /// Removes a test (`test`).
     let retract: @MainActor (_ screening: ScreeningRecord, _ test: ScreeningTest) async -> RecordStore.ApplyResult
-    /// The sheet's latest test and past tests (`latestAndPast`).
-    let latestAndPast: @MainActor (_ screening: ScreeningRecord) -> (latest: ScreeningTest?, past: [ScreeningHistoryEntry])
 
-    /// The engine's test history (screening-history.ts): a test is recorded, corrected and retracted as its own row,
-    /// and read back newest first. A correction or removal names the id the test carries (nil for the derived entry).
+    /// The engine's test history (screening-history.ts): a test is recorded, corrected and retracted as its own row.
+    /// A correction or removal names the id the test carries (nil for the derived entry).
     @MainActor static func history(store: RecordStore, saved: @escaping (RecordStore.ApplyResult) -> RecordStore.ApplyResult) -> Self {
-        let entries: @MainActor (ScreeningRecord) -> [ScreeningHistoryEntry] = { screening in store.myData?.screeningHistory?.value?[screening.id] ?? [] }
         let result = { (test: ScreeningTest) in test.result.isEmpty ? nil : test.result }
         return Self(
             record: { screening, test in
@@ -194,10 +201,8 @@ struct ScreeningTests {
             correct: { screening, old, new in
                 saved(await store.apply(.screeningTestCorrect(id: old.id, screening: screening.id, method: new.method, date: new.date, result: result(new))))
             },
-            history: { screening in entries(screening).map(\.test) },
             retract: { screening, test in
                 saved(await store.apply(.screeningTestRetract(screening: screening.id, id: test.id)))
-            },
-            latestAndPast: { screening in entries(screening).latestAndPast })
+            })
     }
 }
