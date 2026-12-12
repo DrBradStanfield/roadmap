@@ -14,6 +14,7 @@ export function generatedFiles(): Record<string, string> {
     'engine/contract.schema.json': contractSchemaJson(),
     'HealthRoadmap/Engine/Generated/EngineContract.swift': engineContractSwift(),
     'HealthRoadmap/Engine/Generated/EngineDoors.swift': engineDoorsSwift(),
+    'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
   };
 }
 
@@ -70,13 +71,52 @@ export function engineContractSwift(): string {
     '    /// Every door the engine must have (the contract\'s doors), checked by the self-test.',
     '    static let doors = [',
     ...chunk(requiredDoors(schema).map(quote), 6).map((row) => `        ${row.join(', ')},`),
-    '    ]', '}'];
-  // A union an answer carries (a typed door result, or the failure) is read as well as written.
-  const read = new Set([metaOf(FAILURE)?.id, ...Object.values(schema.doors).map((door) => ('result' in door ? door.result?.ref : undefined))]);
-  for (const [name, shape] of Object.entries(schema.types)) {
-    lines.push('', ...(shape.type === 'object' ? swiftStruct(name, shape.fields) : shape.type === 'enum' ? swiftEnum(name, shape.values, shape.open) : swiftUnion(name, shape, read.has(name))));
-  }
+    '    ]', '}', ...swiftTypes(schema, (name) => !optionalOnly(schema).has(name))];
   return lines.join('\n') + '\n';
+}
+
+/** EngineOptionalAnswers.swift: the types only an optional door's typed answer reaches (US-25 AC59),
+ *  outside the hashed file, kept apart so each file stays small. */
+export function engineOptionalAnswersSwift(): string {
+  const schema = contractSchema();
+  return [HEADER(contractHash()), 'import Foundation', ...swiftTypes(schema, (name) => optionalOnly(schema).has(name))].join('\n') + '\n';
+}
+
+type Schema = ReturnType<typeof contractSchema>;
+const typedAnswers = (schema: Schema, optional: boolean) => Object.values(schema.doors)
+  .flatMap((door) => ('result' in door && door.result?.ref && !!('optionalDoor' in door) === optional ? [door.result.ref] : []));
+/** The named types no contract door's argument or answer nor the failure reaches: an optional door's alone. */
+function optionalOnly(schema: Schema): Set<string> {
+  const contract = reached([metaOf(EDIT)!.id!, metaOf(FAILURE)!.id!, ...typedAnswers(schema, false)], schema.types);
+  return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
+}
+
+/** The Swift for each named type `pick` keeps, in name order. */
+function swiftTypes(schema: Schema, pick: (name: string) => boolean): string[] {
+  // A union an answer carries (a typed door result, or the failure), at any depth, is read as well as written.
+  const read = reached([metaOf(FAILURE)!.id!, ...typedAnswers(schema, false), ...typedAnswers(schema, true)], schema.types);
+  // A type holding opaque JSON, at any depth, is not Hashable: OpaqueJSON is not.
+  const hashable = (name: string) => !reached([name], schema.types).has(OPAQUE);
+  return Object.entries(schema.types).filter(([name]) => pick(name)).flatMap(([name, shape]) => ['',
+    ...(shape.type === 'object' ? swiftStruct(name, shape.fields, hashable(name)) : shape.type === 'enum' ? swiftEnum(name, shape.values, shape.open)
+      : swiftUnion(name, shape, read.has(name), hashable(name)))]);
+}
+
+const OPAQUE = '(opaque)';
+/** The named types `from` reach through their fields, themselves included; OPAQUE when one holds opaque JSON. */
+function reached(from: string[], types: Record<string, Named>): Set<string> {
+  const seen = new Set<string>();
+  const visit = (type: WireType): void => {
+    if (type.type === 'unknown') seen.add(OPAQUE);
+    else if (type.type === 'array') visit(type.items!);
+    else if (type.type === 'ref' && !seen.has(type.ref!)) {
+      seen.add(type.ref!);
+      const shape = types[type.ref!];
+      (shape.type === 'object' ? shape.fields : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields) : []).forEach(visit);
+    }
+  };
+  for (const name of from) visit({ type: 'ref', ref: name });
+  return seen;
 }
 
 /** The contract's doors, the ones the engine must have, sorted by name. */
@@ -87,9 +127,9 @@ export function chunk<T>(items: T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, at) => items.slice(at * size, at * size + size));
 }
 
-function swiftStruct(name: string, fields: WireField[]): string[] {
+function swiftStruct(name: string, fields: WireField[], hashable: boolean): string[] {
   if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
-  return [`struct ${name}: Codable, Equatable, Hashable, Sendable {`, ...fields.map((field) => `    let ${field.name}: ${fieldType(field)}`), '}'];
+  return [`struct ${name}: Codable, Equatable, ${hashable ? 'Hashable, ' : ''}Sendable {`, ...fields.map((field) => `    let ${field.name}: ${fieldType(field)}`), '}'];
 }
 
 /** A named string enum: each value a case, its Swift name the value in camel case. An open one
@@ -111,13 +151,16 @@ function swiftEnum(name: string, values: string[], open?: true): string[] {
 }
 
 /** A discriminated union as an enum whose cases carry the fields, written with its tag; with
- *  `decodes`, read by it too, each constant checked. */
-function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>, decodes: boolean): string[] {
+ *  `decodes`, read by it too, each constant checked. An open one also has `unknown(tag)` for a case
+ *  it does not list (a later engine added it), read with no fields and written as its tag alone. */
+function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>, decodes: boolean, hashable: boolean): string[] {
   const keys = [...new Set([union.discriminator, ...union.cases.flatMap((c) => c.fields.map((f) => f.name))])];
   const param = (field: WireField) => `${field.name}: ${fieldType(field)}${field.optional ? ' = nil' : ''}`;
   const cases = union.cases.map((c) => ({ ...c, params: c.fields.filter((f) => f.const === undefined) }));
-  const lines = [`enum ${name}: ${decodes ? 'Codable' : 'Encodable'}, Equatable, Sendable {`];
+  if (union.open && cases.some((c) => c.tag === 'unknown')) throw new Error(`${name}: an open union has no case "unknown" of its own`);
+  const lines = [`enum ${name}: ${decodes ? 'Codable' : 'Encodable'}, Equatable, ${hashable ? 'Hashable, ' : ''}Sendable {`];
   for (const c of cases) lines.push(`    case ${c.tag}${c.params.length ? `(${c.params.map(param).join(', ')})` : ''}`);
+  if (union.open) lines.push('    /// A case this build does not list (a later engine added it), by its tag.', '    case unknown(String)');
   lines.push('', `    private enum Key: String, CodingKey {`, `        case ${keys.join(', ')}`, '    }', '');
   if (decodes) {
     lines.push('    init(from decoder: Decoder) throws {', '        let json = try decoder.container(keyedBy: Key.self)',
@@ -131,7 +174,8 @@ function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>, deco
       }
       lines.push(c.params.length ? `            self = try .${c.tag}(${c.params.map(read).join(', ')})` : `            self = .${c.tag}`);
     }
-    lines.push(`        case let tag:`, `            throw DecodingError.dataCorruptedError(forKey: .${union.discriminator}, in: json, debugDescription: "${name}: no case \\(tag)")`,
+    lines.push(`        case let tag:`, union.open ? '            self = .unknown(tag)'
+      : `            throw DecodingError.dataCorruptedError(forKey: .${union.discriminator}, in: json, debugDescription: "${name}: no case \\(tag)")`,
       '        }', '    }', '');
   }
   lines.push('    func encode(to encoder: Encoder) throws {', '        var json = encoder.container(keyedBy: Key.self)', '        switch self {');
@@ -144,6 +188,7 @@ function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>, deco
         : `            try json.${f.optional && !f.nullable ? 'encodeIfPresent' : 'encode'}(${f.name}, forKey: .${f.name})`);
     }
   }
+  if (union.open) lines.push('        case .unknown(let tag):', `            try json.encode(tag, forKey: .${union.discriminator})`);
   lines.push('        }', '    }', '}');
   return lines;
 }
@@ -191,7 +236,15 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
       signature('<T: Sendable>', 'read: @escaping (JSValue) throws -> T', `T${answer}`, 'async throws'), ...body, `        ${ret}try await ${call}(${quote(name)}, ${args}, read: read)`, '    }'];
   }
   // A typed answer is decoded here, so the app never reads that door's JSON by hand.
-  if (door.result && !door.optionalDoor) {
+  if (door.result && door.optionalDoor) {
+    // An optional door keeps its text, which the app may hold as it was sent; its reader types it.
+    const type = swiftType(door.result);
+    return ['', doc, signature('', '', `String${answer}`, 'throws'), ...body, `        ${ret}try ${call}(${quote(name)}, ${args})`, '    }',
+      '', `    /// \`${name}\`'s answer read as ${type}: a field this build does not know is ignored, an optional one left out is nil.`,
+      `    static func read${name[0].toUpperCase()}${name.slice(1)}(_ text: String) throws -> ${type} {`,
+      `        try JSONDecoder().decode(${type}.self, from: Data(text.utf8))`, '    }'];
+  }
+  if (door.result) {
     const type = swiftType(door.result);
     return ['', doc, signature('', '', type, 'throws'), ...body, `        ${ret}try JSONDecoder().decode(${type}.self, from: Data(call(${quote(name)}, ${args}).utf8))`, '    }'];
   }
