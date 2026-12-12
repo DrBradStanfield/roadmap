@@ -64,10 +64,10 @@ describe('US-25 AC59: uploadViewJson answers a typed UploadView, the bridge id u
     expect(swift.match(/tableSHA256 = "(\w+)"/)?.[1], 'update tableSHA256 in UploadViewAnswersTests.swift').toBe(hash);
   });
 
-  it('the type is the optional door\'s alone: neither hashed file names it, and the bridge id is e743124ff76f2d59', () => {
-    expect(bridgeId()).toBe('e743124ff76f2d59');
+  it('the type is the optional door\'s alone: neither hashed file names it, and the bridge id is 7f19eeb6cad4bb11', () => {
+    expect(bridgeId()).toBe('7f19eeb6cad4bb11');
     expect(read('bridge-contract.json')).not.toContain('UploadView');
-    expect(JSON.stringify(JSON.parse(read('bridge-optional.json')).optionalFields)).not.toContain('UploadView');
+    expect(Object.keys(JSON.parse(read('bridge-optional.json')).optionalFields)).toEqual(['EditOutcome', 'EngineFailure', 'HealthRecordCounts']);
     expect(contractSchema().doors.uploadViewJson).toMatchObject({ optionalDoor: true, result: { type: 'ref', ref: 'UploadView' } });
   });
 

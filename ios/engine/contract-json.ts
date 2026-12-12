@@ -1,6 +1,6 @@
 // Generates the bridge's JSON pair from contract.ts (I-2), and the neutral wire types both it and
 // contract.schema.json read (contract-swift.ts). bridge-contract.json keeps its hand-set layout,
-// since its bytes are the bridge id; the other files group entries by name.
+// since its bytes are the bridge id; bridge-optional.json is plain 2-space JSON.
 import * as z from '../../packages/health-core/src/zod';
 import { CONTRACT_ABOUT, DOORS, EVENTS, FAILURE, NATIVES, OPTIONAL_ABOUT, VALUES, type Arg, type Door } from './contract';
 
@@ -17,7 +17,7 @@ export function doorWire(door: Door, named: Map<string, Named>, optional: boolea
     kind: door.kind, ...(door.envelope && { envelope: true }), ...(optional && door.optionalDoor && { optionalDoor: true }),
     ...(optional && door.bytes && { bytes: true }),
     args: argFields(door.args, named), ...(optional && door.optionalArgs && { optionalArgs: argFields(door.optionalArgs, named) }),
-    ...(door.result && { result: wireType(door.result, named) }),
+    ...(door.result && (optional || !door.unhashedResult) && { result: wireType(door.result, named) }),
   };
 }
 
@@ -26,7 +26,7 @@ export function doorWire(door: Door, named: Map<string, Named>, optional: boolea
 function answerTypes(): Map<string, Named> {
   const named = new Map<string, Named>();
   wireType(FAILURE, named);
-  for (const [, door] of doors) if (!door.optionalDoor && door.result) wireType(door.result, named);
+  for (const [, door] of doors) if (!door.optionalDoor && !door.unhashedResult && door.result) wireType(door.result, named);
   return new Map([...named].sort(([a], [b]) => a.localeCompare(b)));
 }
 
@@ -89,7 +89,7 @@ export function bridgeOptionalJson(): string {
   const optionalDoors = doors.filter(([, door]) => door.optionalDoor)
     .map(([name, door]) => [name, { args: names(door.args), returns: door.returns }]);
   const file = { about: OPTIONAL_ABOUT, doors: Object.fromEntries(additions), optionalDoors: Object.fromEntries(optionalDoors), optionalFields: optionalFields() };
-  return groupedJson(file);
+  return JSON.stringify(file, null, 2) + '\n';
 }
 
 /** One door or named shape per line, as in the hashed contract. */

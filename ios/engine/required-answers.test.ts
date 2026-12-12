@@ -6,6 +6,8 @@ import { expect, it } from 'vitest';
 import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
 import { buildErasedFile } from '../../packages/health-core/src/erase';
 import { DOORS } from './contract';
+import type { Named, WireType } from './contract-json';
+import { contractSchema } from './contract-swift';
 import { answeredText } from './bundle.test-helpers';
 import { newRecord, readRecord } from './my-data';
 
@@ -19,22 +21,60 @@ const measurements = Array.from({ length: 730 }, (_, i) => ({
 }));
 const long = { ...sample, measurements };
 const stored = readRecord(JSON.stringify(long), now, deviceId);
+// Synthetic rows so every declared field is sent at least once.
+const at = (day: string) => day + 'T08:00:00.000Z';
+const kept = { source: 'manual', status: 'active', correctsId: null };
+const lab = (id: string, metricName: string, value: number, unit: string, day: string, extra = {}) =>
+  ({ id, metricName, value, unit, referenceLow: null, referenceHigh: null, recordedAt: day, createdAt: at(day), ...kept, core: true, ...extra });
+const vital = (metricType: string, value: number | string, day: string, extra = {}) =>
+  ({ id: metricType + '-' + day, metricType, value, recordedAt: day, createdAt: at(day), ...kept, externalId: null, ...extra });
+const supplement = (key: string, name: string, status: string, startedAt: string, day: string) => ({ id: key + '-' + day, supplementKey: key,
+  supplementName: name, doseValue: 1000, doseUnit: 'IU', status, startedAt, changeType: status === 'active' ? 'started' : 'stopped', updatedAt: at(day), lamport: 1 });
+const full = {
+  ...sample,
+  profile: { ...sample.profile, sex: 'male', birthYear: 1960, alcohol: 'drinks' },
+  screenings: { ...sample.screenings, colorectalMethod: 'fit_annual', colorectalLastDate: '2026-03', colorectalResult: 'abnormal',
+    colorectalFollowupStatus: 'scheduled', colorectalFollowupDate: '2026-12', lungSmokingHistory: 'current_smoker', lungPackYears: 30, prostateDiscussion: 'will_screen' },
+  measurements: [...sample.measurements, vital('systolic_bp', 128, '2026-09-01'), vital('diastolic_bp', 81, '2026-09-01'),
+    vital('systolic_bp', 90, '2026-07-01', { comparator: '<' }), vital('diastolic_bp', 60, '2026-07-01', { comparator: '<' }),
+    vital('waist', 90, '2026-09-01'), vital('waist', 92, '2026-10-01'), vital('weight', 'unreadable', '2026-10-02')],
+  labValues: [...sample.labValues, lab('ldl-limit', 'ldl', 1, 'mmol/L', '2026-08-01', { comparator: '<' }), lab('ldl-today', 'ldl', 2.5, 'mmol/L', '2026-10-21'),
+    lab('creatinine-1', 'creatinine', 80, 'µmol/L', '2026-09-01'), lab('creatinine-0', 'creatinine', 85, 'µmol/L', '2026-03-01'),
+    lab('psa-1', 'psa', 1.2, 'ng/mL', '2026-09-01'),
+    lab('ferritin-1', 'ferritin', 120, 'µg/L', '2026-09-01', { core: undefined, referenceLow: 30, referenceHigh: 300 }),
+    lab('ferritin-0', 'ferritin', 110, 'mmol/L', '2026-03-01', { core: undefined })],
+  medications: sample.medications.map((row: object) => ({ ...row, doseValue: null, doseUnit: null })),
+  medicationHistory: [{ id: 'statin-start', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg', changeType: 'started', updatedAt: at('2026-06-01'), lamport: 1 }],
+  supplements: [supplement('vitamin_d', 'Vitamin D', 'active', '2026-01-01', '2026-01-01'), supplement('omega_3', 'Omega-3', 'stopped', '2025-01-01', '2026-02-01')],
+  supplementHistory: [supplement('omega_3', 'Omega-3', 'active', '2025-01-01', '2025-01-01'), supplement('omega_3', 'Omega-3', 'stopped', '2025-01-01', '2026-02-01'),
+    supplement('vitamin_d', 'Vitamin D', 'active', '2026-01-01', '2026-01-01')],
+  screeningHistory: [{ id: 'colon-1', screening: 'colorectal', method: 'fit_annual', date: '2026-03', result: 'normal', createdAt: at('2026-03-10'), status: 'active', correctsId: null }],
+  documents: [
+    { id: 'scan-1', title: 'Knee MRI', type: 'scan_result', date: '2026-07-01', fileRef: 'Scans/knee.pdf', contentHash: 'sha256-x', mimeType: 'application/pdf', sourceFileName: 'knee.pdf',
+      extractedText: '# Findings\n\nNormal.\n\n- one\n- two\n\n1. first\n2. second\n\n| a | b |\n| - | - |\n| 1 | 2 |', addedAt: at('2026-07-02') },
+    { id: 'letter-1', title: 'Letter', type: 'clinic_letter', date: '2026-06-01', fileRef: '', contentHash: '', mimeType: '', extractedText: 'Seen today.', addedAt: at('2026-06-02') },
+  ],
+};
 const records = {
   empty: newRecord(now, deviceId, 'en-NZ', 'Pacific/Auckland'),
   typical: sample, long,
   conventional: { ...sample, profile: { ...sample.profile, unitSystem: 'conventional' } },
   erased: buildErasedFile({ stored, own: stored, device: null, ctx: { now, deviceId } }),
+  full, pressure: full, labs: full, waist: full,
 };
+// Which history each row asks for: [metric, series].
+const HISTORY: Record<string, [string, string?]> = { full: ['ldl'], pressure: ['blood_pressure'], labs: ['ferritin', 'lab'], waist: ['whtr-summary', 'whtr'] };
 
 function capture(name: string, record: string) {
   const edits = name === 'empty' ? [] : [
-    parseProposedEdit('propose_medication_edit', { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 20, doseUnit: 'mg' }),
+    name === 'pressure' ? { kind: 'medication', medicationKey: 7 }
+      : parseProposedEdit('propose_medication_edit', { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 20, doseUnit: 'mg' }),
     parseProposedEdit('propose_field_edit', name === 'erased' ? { field: 'systolicBp', value: 128, unit: 'mmHg' }
-      : { field: 'ldlC', value: 130, unit: 'mg/dL' }),
+      : name === 'full' ? { field: 'ldlC', value: 2.2, unit: 'mmol/L' } : { field: 'ldlC', value: 130, unit: 'mg/dL' }),
   ];
   return {
     screenJson: answeredText('screenJson', record, now, deviceId, '{}', name === 'conventional').replace(/"ms":\d+/, '"ms":0'),
-    historyJson: answeredText('historyJson', record, 'weight', now, deviceId, '{}'),
+    historyJson: answeredText('historyJson', record, ...(HISTORY[name] ?? ['weight']).slice(0, 1), now, deviceId, '{}', ...(HISTORY[name] ?? []).slice(1)),
     chatEditsJson: answeredText('chatEditsJson', record, JSON.stringify(edits), now, deviceId, now.slice(0, 10), '{}'),
     remindersJson: answeredText('remindersJson', record, now, deviceId, name === 'empty' ? undefined : '{}'),
   };
@@ -50,10 +90,50 @@ it('US-25 AC64 captures the same answers for XCTest', () => {
   expect(readFileSync(join(__dirname, '../HealthRoadmapTests/RequiredAnswersTests.swift'), 'utf8')).toContain(hash);
 });
 
+/** Each declared field the answers send as a value, `Type.field` (a union's `Type.case.field`). */
+function sentFields(): Set<string> {
+  const schema = contractSchema();
+  const types = schema.types as Record<string, Named>;
+  const sent = new Set<string>();
+  const walk = (type: WireType, value: unknown): void => {
+    if (value == null) return;
+    if (type.type === 'array') (value as unknown[]).forEach((item) => walk(type.items!, item));
+    else if (type.type === 'map') Object.values(value as object).forEach((item) => walk(type.items!, item));
+    else if (type.type === 'ref') {
+      const shape = types[type.ref!];
+      const object = value as Record<string, unknown>;
+      const fields = shape.type === 'object' ? shape.fields : shape.type === 'union'
+        ? shape.cases.find((c) => c.tag === object[shape.discriminator])?.fields ?? [] : [];
+      const at = shape.type === 'union' ? `${type.ref}.${String(object[shape.discriminator])}` : type.ref;
+      for (const field of fields) {
+        if (object[field.name] == null) continue;
+        sent.add(`${at}.${field.name}`);
+        walk(field, object[field.name]);
+      }
+    }
+  };
+  for (const row of rows) for (const door of ['screenJson', 'historyJson', 'chatEditsJson', 'remindersJson'] as const) {
+    walk((schema.doors[door] as { result: WireType }).result, JSON.parse(row[door]));
+  }
+  return sent;
+}
+
+it('the synthetic records send every declared field at least once', () => {
+  const types = contractSchema().types as Record<string, Named>;
+  const declared = Object.entries(types).flatMap(([name, shape]) => shape.type === 'object' ? shape.fields.map((f) => `${name}.${f.name}`)
+    : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields.map((f) => `${name}.${c.tag}.${f.name}`)) : []);
+  const reached = new Set(Object.keys(JSON.parse(readFileSync(join(__dirname, '__fixtures__/required-answer-shapes.json'), 'utf8'))));
+  const sent = sentFields();
+  // Declared because the app's earlier readers read them; this engine sends none of them.
+  const NOT_SENT = ['FormField.choice.hint', 'FormField.measurement.hint', 'HistoryEgfr.day', 'HistoryEgfr.source', 'MetricHistory.plan',
+    'MetricHistoryRow.note', 'MetricHistoryRow.source', 'TileStatus.tone'];
+  expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path))).toEqual(NOT_SENT);
+});
+
 it('screenJson keeps My health when the plan needs details', () => {
   const screens = rows.map(({ screenJson }) => DOORS.screenJson.result.parse(JSON.parse(screenJson)));
-  expect(screens.map((s) => s.myData.unitSystem)).toEqual(['si', 'si', 'si', 'conventional', 'si']);
-  expect(screens.map((s) => s.plan.planError === true)).toEqual([true, false, false, false, true]);
+  expect(screens.map((s) => s.myData.unitSystem)).toEqual(['si', 'si', 'si', 'conventional', 'si', 'si', 'si', 'si', 'si']);
+  expect(screens.map((s) => s.plan.planError === true)).toEqual([true, false, false, false, true, false, false, false, false]);
   expect(screens[1].plan.sections?.length).toBeGreaterThan(0);
   expect(screens[3].plan.usProducts?.length).toBeGreaterThan(0);
   expect(screens[4].myData.eraseEpoch).toBe(1);
@@ -61,9 +141,13 @@ it('screenJson keeps My health when the plan needs details', () => {
 
 it('historyJson keeps every row and the display unit', () => {
   const histories = rows.map(({ historyJson }) => DOORS.historyJson.result.parse(JSON.parse(historyJson)));
-  expect(histories.map((h) => h.rows.length)).toEqual([0, 1, 730, 1, 0]);
-  expect(histories.map((h) => h.unit)).toEqual(['kg', 'kg', 'kg', 'lbs', 'kg']);
+  expect(histories.map((h) => h.rows.length)).toEqual([0, 1, 730, 1, 0, 3, 3, 3, 2]);
+  expect(histories.map((h) => h.unit)).toEqual(['kg', 'kg', 'kg', 'lbs', 'kg', 'mmol/L', 'mmHg', 'µg/L', '']);
   expect(histories[2].rows.at(-1)?.id).toBe('weight-729');
+  expect(histories[5].markers?.map((m) => m.id)).toEqual(['statin-start']);
+  expect(histories[5].rows.find((r) => r.id === 'ldl-limit')?.bound).toBe(1);
+  expect(histories[6].rows.some((r) => r.systolicLimit && r.diastolicLimit)).toBe(true);
+  expect(histories[7].unitsNote).toBeTruthy();
 });
 
 it('chatEditsJson carries undo and seen unchanged and can refuse the review alone', () => {
@@ -74,11 +158,14 @@ it('chatEditsJson carries undo and seen unchanged and can refuse the review alon
   expect(edits[3].review?.lines[0].text).toContain('mg/dL');
   expect(edits[4].review?.refusal).toBeTruthy();
   expect(edits[4].medications?.lines).toHaveLength(1);
+  expect(edits[5].review?.lines[0].replaces).toBeTruthy();
+  expect(edits[6].medications).toMatchObject({ lines: [], undo: null });
+  expect(edits[6].medications?.refusal).toBeTruthy();
 });
 
 it('remindersJson returns firstSeen only when asked and advances the epoch on erase', () => {
   const lists = rows.map(({ remindersJson }) => DOORS.remindersJson.result.parse(JSON.parse(remindersJson)));
-  expect(lists.map((list) => list.firstSeen)).toEqual([undefined, {}, {}, {}, {}]);
-  expect(lists.map((list) => list.eraseEpoch)).toEqual([0, 0, 0, 0, 1]);
+  expect(lists.map((list) => list.firstSeen)).toEqual([undefined, {}, {}, {}, {}, {}, {}, {}, {}]);
+  expect(lists.map((list) => list.eraseEpoch)).toEqual([0, 0, 0, 0, 1, 0, 0, 0, 0]);
   expect(lists[1].notifications[0].hour).toBe(9);
 });

@@ -17,7 +17,7 @@ export function capture(door: Typed, answers: Record<string, unknown>) {
   const text = JSON.stringify({ about: door + ' synthetic answers', answers }, null, 2) + '\n';
   if (process.env.WRITE_OPTIONAL_ANSWERS) writeFileSync(path, text);
   const schema = contractSchema();
-  expect(schema.bridge).toBe('e743124ff76f2d59');
+  expect(schema.bridge).toBe('7f19eeb6cad4bb11');
   expect(schema.doors[door].optionalDoor).toBe(true);
   expect(engineDoorsSwift()).toContain('static func read' + swift + 'Json(');
   const parsed = Object.values(answers).map((answer) => OPTIONAL_DOORS[door].result.parse(answer));

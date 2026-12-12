@@ -3,14 +3,18 @@ import Foundation
 extension FormSection: Identifiable {}
 extension FormGroup: Identifiable {}
 
-extension FormField: Identifiable {
+extension FormField {
     static func month(key: String, label: String, value: String, future: Bool, min: String?) -> Self {
         .month(key: key, label: label, value: value, when: future ? "future" : "past", min: min)
     }
 
-    var id: String {
-        if case .measurement(let metric, _, _) = self { return "measurement:\(metric)" }
-        return key
+    /// Its id in a list: two fields of one kind this build does not know stay apart by place.
+    func id(at index: Int) -> String {
+        switch self {
+        case .measurement(let metric, _, _): "measurement:\(metric)"
+        case .unknown(let kind): "other:\(kind):\(index)"
+        default: key
+        }
     }
 
     /// The key its answer and the plan's suggestions on it go by: a dated value's metric.
@@ -21,6 +25,10 @@ extension FormField: Identifiable {
         case .unknown(let kind): kind
         }
     }
+}
+
+extension Array where Element == FormField {
+    var identified: [(id: String, field: FormField)] { enumerated().map { ($1.id(at: $0), $1) } }
 }
 
 extension SupplementsView {

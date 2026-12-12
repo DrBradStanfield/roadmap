@@ -332,9 +332,9 @@ describe('the 24-hour bound (S50b, owner 2026-11-14)', () => {
 
 describe('the bridge keeps its id with the new door (S50b)', () => {
   const here = __dirname;
-  it('bridge-contract.json hashes to e743124ff76f2d59 (US-52 AC20, US-25 AC49, AC51, AC52, AC53, US-77 and US-25 AC64 moved it, not S50b), and cloudClose is unchanged in it', () => {
+  it('bridge-contract.json hashes to 7f19eeb6cad4bb11 (US-52 AC20, US-25 AC49, AC51, AC52, AC53 and US-77 moved it, not S50b), and cloudClose is unchanged in it', () => {
     const bytes = readFileSync(join(here, 'bridge-contract.json'));
-    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('e743124ff76f2d59');
+    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('7f19eeb6cad4bb11');
     const contract = JSON.parse(bytes.toString('utf8')) as { doors: Record<string, unknown> };
     expect(contract.doors.cloudClose).toMatchObject({ args: ['copyDown'], returns: 'Promise of JSON' });
     expect(contract.doors.cloudEraseHeld).toBeUndefined();

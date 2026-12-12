@@ -96,7 +96,7 @@ struct ScreeningSheet: View {
                     ForEach(screening.notes, id: \.self) { note in
                         Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
                     }
-                    ForEach(others) { field in
+                    ForEach(others.identified, id: \.id) { _, field in
                         FormFieldRow(field: field, months: data.months,
                                      answer: { value in saved(await store.apply(.form(.screening(key: field.key, value: value)))) },
                                      measurement: field.key == data.psa.metric ? data.psa : nil,

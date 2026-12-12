@@ -16,9 +16,9 @@ final class RequiredAnswersTests: XCTestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "required-answers", withExtension: "json"))
         let data = try Data(contentsOf: url)
         XCTAssertEqual(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(),
-                       "9503d2b70e0e56aa6e36f36c913afb1ff661b5caf4a7c77dc096c6126d0e8efd")
+                       "b35dde1a5540b3c50f5f0b3fb0cccd99868a624b08401e74c0b239a8e5b8fddb")
         let rows = try JSONDecoder().decode([Capture].self, from: data)
-        XCTAssertEqual(rows.map(\.name), ["empty", "typical", "long", "conventional", "erased"])
+        XCTAssertEqual(rows.map(\.name), ["empty", "typical", "long", "conventional", "erased", "full", "pressure", "labs", "waist"])
         return rows
     }
 
@@ -40,6 +40,19 @@ final class RequiredAnswersTests: XCTestCase {
             case .failed: XCTFail(row.name)
             }
         }
+        let full = try read(ScreenAnswer.self, try XCTUnwrap(captures().first { $0.name == "full" }).screenJson).myData
+        XCTAssertEqual(full.profile.alcohol?.value, .drinks)
+        XCTAssertNotNil(full.egfr?.value?.previous)
+        XCTAssertNotNil(full.psa.latest)
+        XCTAssertEqual(full.supplements.active.count, 1)
+        XCTAssertNotNil(full.supplements.stopped.first?.stoppedDay)
+        XCTAssertEqual(full.screeningHistory?.value?["colorectal"]?.count, 1)
+        let shelf = try XCTUnwrap(full.documents?.value)
+        XCTAssertEqual(shelf.scans.map(\.id), ["scan-1"])
+        XCTAssertEqual(shelf.others.map(\.id), ["letter-1"])
+        XCTAssertEqual(shelf.scans[0].blocks?.blocks?.count, 7)
+        XCTAssertNotNil(shelf.scans[0].original)
+        XCTAssertNotNil(full.unreadableNote)
     }
 
     func testPlanFallbacksAndNewFieldKind() throws {
@@ -52,12 +65,23 @@ final class RequiredAnswersTests: XCTestCase {
         XCTAssertEqual(try read(FormField.self, #"{"kind":"later","extra":1}"#), .unknown("later"))
     }
 
+    func testTwoUnknownFieldsOfOneKindKeepDistinctIds() throws {
+        let fields = try read([FormField].self, #"[{"kind":"toggle","key":"a"},{"kind":"toggle","key":"b"},{"kind":"number","key":"toggle","label":"N","value":""}]"#)
+        XCTAssertEqual(fields.identified.map(\.id), ["other:toggle:0", "other:toggle:1", "toggle"])
+    }
+
     func testHistory() throws {
         let history = try captures().map { try read(MetricHistory.self, $0.historyJson) }
-        XCTAssertEqual(history.map { $0.rows.count }, [0, 1, 730, 1, 0])
-        XCTAssertEqual(history.map(\.unit), ["kg", "kg", "kg", "lbs", "kg"])
+        XCTAssertEqual(history.map { $0.rows.count }, [0, 1, 730, 1, 0, 3, 3, 3, 2])
+        XCTAssertEqual(history.map(\.unit), ["kg", "kg", "kg", "lbs", "kg", "mmol/L", "mmHg", "µg/L", ""])
         XCTAssertEqual(history[2].rows.last?.id, "weight-729")
         XCTAssertTrue(try XCTUnwrap(history[1].rows.first).isActive)
+        XCTAssertEqual(history[5].medicationMarkers.map(\.id), ["statin-start"])
+        XCTAssertEqual(history[5].rows.first { $0.id == "ldl-limit" }?.bound, 1)
+        XCTAssertTrue(history[6].rows.contains { $0.systolicLimit != nil && $0.diastolicLimit != nil && $0.pairIds?.count == 2 })
+        XCTAssertNotNil(history[7].unitsNote)
+        XCTAssertNotNil(history[7].rows.first?.unit)
+        XCTAssertNotNil(history[8].trend)
     }
 
     func testChatReviewAndMedicationEdit() throws {
@@ -69,11 +93,14 @@ final class RequiredAnswersTests: XCTestCase {
         XCTAssertNil(previews[3].review?.lines.first?.replaces)
         XCTAssertNotNil(previews[4].review?.refusal)
         XCTAssertEqual(previews[4].medications?.lines.count, 1)
+        XCTAssertNotNil(previews[5].review?.lines.first?.replaces)
+        XCTAssertNotNil(previews[6].medications?.refusal)
+        XCTAssertEqual(previews[6].medications?.lines.count, 0)
     }
 
     func testReminders() throws {
         let lists = try captures().map { try read(PhoneReminders.self, $0.remindersJson) }
-        XCTAssertEqual(lists.map(\.eraseEpoch), [0, 0, 0, 0, 1])
+        XCTAssertEqual(lists.map(\.eraseEpoch), [0, 0, 0, 0, 1, 0, 0, 0, 0])
         XCTAssertNil(lists[0].firstSeen)
         XCTAssertEqual(lists[1].notifications.first?.hour, 9)
         XCTAssertEqual(lists[4].firstSeen, [:])

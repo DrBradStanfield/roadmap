@@ -1,6 +1,6 @@
 {
   "about": "Generated from ios/engine/contract.ts (npx tsx ios/scripts/gen-contract.ts): the bridge, neutral, for each platform's generator.",
-  "bridge": "e743124ff76f2d59",
+  "bridge": "7f19eeb6cad4bb11",
   "natives": ["http","cancelHttp","setTimer","clearTimer","utf8Encode","utf8Decode","accessToken","phoneRead","phoneWrite","phoneRemove","pending","notify"],
   "events": ["changed","failed","saved","saving","synced"],
   "values": ["engineVersion","schemaVersion"],

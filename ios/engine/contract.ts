@@ -25,6 +25,9 @@ export interface Door {
   returns: string;
   /** The answer's wire type, for the generated Swift; left out (opaque text) until it is typed. */
   result?: z.ZodMiniType;
+  /** The result is declared for the generated readers but kept out of the hashed file, since the
+   *  answer's wire is unchanged; required-answer-shapes.test.ts freezes it instead (US-25 AC64). */
+  unhashedResult?: true;
   /** Answers `answerOf` (I-10): `{ok: true, value}`, value the door's text, or FAILURE; never a throw.
    *  A promise door resolves it and never rejects; a settle door answers `{ok: true, value: ''}` or
    *  its failure, and `settledJson`'s text is the work's envelope, its value JSON (US-25 AC51).
@@ -236,6 +239,7 @@ export const DOORS = {
   },
   chatEditsJson: {
     result: CHAT_EDITS,
+    unhashedResult: true,
     kind: 'sync',
     envelope: true,
     args: [['recordJson', text], ['editsJson', text], ['nowIso', text], ['deviceId', text], ['today', text], ['unitsJson', maybeText]],
@@ -338,6 +342,7 @@ export const DOORS = {
   },
   historyJson: {
     result: HISTORY,
+    unhashedResult: true,
     kind: 'sync',
     envelope: true,
     args: [['recordJson', text], ['metric', text], ['nowIso', text], ['deviceId', text], ['unitsJson', maybeText]],
@@ -397,6 +402,7 @@ export const DOORS = {
   },
   remindersJson: {
     result: REMINDERS,
+    unhashedResult: true,
     kind: 'sync',
     envelope: true,
     args: [['recordJson', text], ['nowIso', text], ['deviceId', text]],
@@ -407,6 +413,7 @@ export const DOORS = {
   },
   screenJson: {
     result: SCREEN,
+    unhashedResult: true,
     kind: 'sync',
     envelope: true,
     args: [['recordJson', text], ['nowIso', text], ['deviceId', text], ['unitsJson', maybeText]],
