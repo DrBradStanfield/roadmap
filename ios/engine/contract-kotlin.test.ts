@@ -12,9 +12,9 @@ import type { Named, WireField, WireType } from './contract-json';
 const root = join(__dirname, '..', '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const CONTRACT = 'android/bridge/generated/EngineContract.kt';
-const OPTIONAL = 'android/bridge/generated/EngineOptionalAnswers.kt';
-const types = () => read(CONTRACT) + read(OPTIONAL);
 const DOORS = 'android/bridge/generated/EngineDoors.kt';
+const TYPES = [CONTRACT, ...['Answers', 'Screen', 'OptionalAnswers'].map((name) => `android/bridge/generated/Engine${name}.kt`)];
+const allTypes = TYPES.map(read).join('\n');
 const json = (path: string) => JSON.parse(read(path)) as Record<string, Record<string, unknown>>;
 const schema = contractSchema();
 
@@ -37,7 +37,7 @@ const SWIFT_ONLY = [/\blet\s/, /\bstruct\s/, /\bfunc\s/, /\bguard\s/, /\bimport 
   /\bstatic let\b/, /\bcase \./, /\?\?/, /\bself\b/, /\[String\]/];
 const swiftTokens = (text: string) => SWIFT_ONLY.filter((re) => re.test(code(text))).map(String);
 
-const BUILT_IN = new Set(['String', 'Map', 'Double', 'Long', 'Boolean', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
+const BUILT_IN = new Set(['String', 'Double', 'Long', 'Boolean', 'Map', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
   'JsonContentPolymorphicSerializer', 'DeserializationStrategy']);
 /** Each type a property, list or supertype names that the file neither declares nor imports. */
 function undeclared(text: string): string[] {
@@ -50,11 +50,12 @@ function undeclared(text: string): string[] {
 // --- What contractSchema() says each line must be, written here apart from the emitter ---------
 
 function kotlin(type: WireType): string {
-  const plain: Record<string, string> = { string: 'String', stringMap: 'Map<String, String>', number: 'Double', int: 'Long', bool: 'Boolean', unknown: 'JsonElement' };
+  const plain: Record<string, string> = { string: 'String', number: 'Double', int: 'Long', bool: 'Boolean', unknown: 'JsonElement' };
+  if (type.type === 'map') return `Map<String, ${kotlin(type.items!)}>`;
   return type.type === 'array' ? `List<${kotlin(type.items!)}>` : type.type === 'ref' ? type.ref! : plain[type.type];
 }
 const expectedProperty = (f: WireField) => (f.const !== undefined ? `@EncodeDefault val ${f.name}: ${kotlin(f)} = ${JSON.stringify(f.const)}`
-  : `val ${f.name}: ${kotlin(f)}${f.optional || f.nullable ? '?' : ''}${f.optional ? ' = null' : ''}`);
+  : `val ${f.name === 'when' ? '`when`' : f.name}: ${kotlin(f)}${f.optional || f.nullable ? '?' : ''}${f.optional ? ' = null' : ''}`);
 const pascal = (tag: string) => tag[0].toUpperCase() + tag.slice(1);
 const constant = (name: string) => name.replace(/-/g, '_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
 
@@ -150,7 +151,7 @@ function mutate(text: string, after: string, from: string, to: string): string {
 describe('US-25 AC54: the generated Kotlin matches the contract', () => {
   it('every Kotlin file is checked in byte for byte, with its header and the contract hash', () => {
     const files = kotlinFiles();
-    expect(Object.keys(files).sort()).toEqual([CONTRACT, DOORS, OPTIONAL]);
+    expect(Object.keys(files).sort()).toEqual([...TYPES, DOORS].sort());
     for (const [path, text] of Object.entries(files)) {
       expect(read(path), path).toBe(text);
       expect(text.startsWith('// Generated from ios/engine/contract.ts'), path).toBe(true);
@@ -175,23 +176,24 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     for (const name of hashed) expect(Object.keys(schema.types), name).toContain(name);
     // An optional field is nullable with a null default, so an older engine that leaves it out still decodes;
     // an int is a Long; an open enum is a value class, so a later value still decodes; a union keeps its tag.
-    expect(typeProblems(types())).toEqual([]);
+    expect(typeProblems(allTypes)).toEqual([]);
     const optional = Object.values(schema.types).flatMap((s) => (s.type === 'object' ? s.fields : s.type === 'union' ? s.cases.flatMap((c) => c.fields) : []))
       .filter((f) => f.optional);
     expect(optional.length).toBeGreaterThan(10);
   });
 
   it('each file is structurally sound: balanced brackets, no Swift-only tokens, every referenced type declared', () => {
-    for (const path of [CONTRACT, DOORS, OPTIONAL]) {
+    for (const path of [...TYPES, DOORS]) {
       const text = read(path);
       expect(balanced(text), path).toBe(true);
       expect(swiftTokens(text), path).toEqual([]);
-      expect(undeclared(text), path).toEqual([]);
     }
+    expect(undeclared(allTypes)).toEqual([]);
+    expect(undeclared(read(DOORS))).toEqual([]);
   });
 
   describe('each check fails on a mutated copy of the real output', () => {
-    const contract = types();
+    const contract = allTypes;
     const doors = read(DOORS);
     type Break = [string, (text: string) => string, string];
     it.each<Break>([
