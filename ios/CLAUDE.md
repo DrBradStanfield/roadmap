@@ -53,7 +53,7 @@ This file adds only what is specific to the iPhone app.
   it reads one command line, not scripts or every shell trick. Only for a demo device, prefix
   `ALLOW_EXTRA_SIMULATOR=other-device`; its messages never offer this.
 - Scripts: `test.sh` (engine, then unit tests in two time zones) and `ui-test.sh` (UI tests, each on a
-  fresh install) run through sim-run.sh; `fresh-sim.sh` (a true new install, onboarding from the start) runs on the demo device.
+  fresh install; CI runs it every night on a hosted Mac, `ios-ui-nightly.yml`) run through sim-run.sh; `fresh-sim.sh` (a true new install, onboarding from the start) runs on the demo device.
 
 ## Devices and data
 
