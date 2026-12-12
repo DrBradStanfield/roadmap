@@ -61,16 +61,16 @@ struct ScreeningRecord: Identifiable, Equatable {
         resultField.map { Self.question($0) } ?? engine?[id] ?? ""
     }
 
-    /// The sheet's latest test, past tests and the questions beside them, from the engine's history: an empty one means
-    /// no current test. An older engine's answer, without the history or its marks, falls back to the form's answers.
+    /// The sheet's latest test, past tests and the questions beside them, from the engine's history. An empty or absent
+    /// history, or one without the marks, falls back to the form's answers.
     func sheet(_ history: [ScreeningHistoryEntry]?) -> (latest: ScreeningTest?, past: [ScreeningHistoryEntry], others: [FormField]) {
-        guard let history else {
+        guard let history, !history.isEmpty else {
             let latest = formTest
             return (latest, [], latest == nil ? fields : otherFields)
         }
         let (latest, past) = history.latestAndPast
         // Before the mark, the first test headed the list and the form decided which questions stayed.
-        let current = !history.isEmpty && history.allSatisfy { $0.current == nil } ? formTest : latest
+        let current = history.allSatisfy { $0.current == nil } ? formTest : latest
         return (latest, past, current == nil ? fields : otherFields)
     }
 

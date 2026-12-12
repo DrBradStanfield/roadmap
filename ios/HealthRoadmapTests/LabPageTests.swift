@@ -55,6 +55,31 @@ final class LabPageTests: XCTestCase {
         XCTAssertEqual(single.map(\.value), [128.4])
     }
 
+    /// VoiceOver's audio graph speaks each point as its row prints it, with the unit, while the point sits at the
+    /// unrounded number: a weight shown in lb and an LDL shown in mg/dL (US-25 AC62).
+    func testTheAudioGraphSpeaksTheRowsText_US25_AC62() throws {
+        func spoken(_ metric: String, _ unit: String, _ fields: String) throws -> (value: Double, text: String?, label: String?) {
+            let json = """
+            {"metric":"\(metric)","label":"","unit":"\(unit)","excluded":false,"rows":[
+              {"id":"r","day":"2026-09-01","status":"active","current":true,"correction":false,\(fields)}]}
+            """
+            let points = ChartPoint.points(try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8)))
+            let chart = MetricChartDescriptor(title: "", unit: unit, points: points).makeChartDescriptor()
+            let point = try XCTUnwrap(chart.series.first?.dataPoints.first)
+            let value = try XCTUnwrap(points.first?.value)
+            return (value, chart.yAxis?.valueDescriptionProvider(value), point.label)
+        }
+        let weight = try spoken("weight", "lb", #""value":"160","number":159.98927339999997"#)
+        XCTAssertEqual(weight.value, 159.98927339999997)
+        XCTAssertEqual(weight.text, "160 lb")
+        XCTAssertNil(weight.label)
+        let ldl = try spoken("ldl", "mg/dL", #""value":"97","number":96.67311"#)
+        XCTAssertEqual(ldl.value, 96.67311)
+        XCTAssertEqual(ldl.text, "97 mg/dL")
+        XCTAssertNil(ldl.label)
+        XCTAssertEqual(try spoken("ldl", "mmol/L", #""value":"< 0.5","bound":0.5"#).label, "< 0.5", "a limit reads as printed")
+    }
+
     /// #922 (US-12 AC20a): a blood pressure half printed as a limit is drawn hollow, off its line, as
     /// the web draws it; the other half and the exact pair stay solid points on theirs.
     func testABloodPressureHalfPrintedAsALimitIsDrawnHollow_US12_AC20a() throws {

@@ -12,6 +12,8 @@ struct ChartPoint: Identifiable {
     /// out of the line. `label` is the engine's "< 2.0", what VoiceOver reads for it.
     var limit = false
     var label: String? = nil
+    /// The row's printed number ("160"), what VoiceOver speaks for an exact point; nil for a limit.
+    var text: String? = nil
 
     /// Plot the engine's numbers. Read the label only when an older engine omits a number.
     static func points(_ history: MetricHistory) -> [ChartPoint] {
@@ -23,15 +25,15 @@ struct ChartPoint: Identifiable {
                 // A half printed as a limit is drawn as a lab limit is: hollow, off its line (US-12 AC20a).
                 let systolic = row.systolicValue ?? row.systolic.flatMap(Double.init)
                 let diastolic = row.diastolicValue ?? row.diastolic.flatMap(Double.init)
-                return [("Systolic", systolic, row.systolicLimit), ("Diastolic", diastolic, row.diastolicLimit)].compactMap { series, value, limit in
-                    value.map { ChartPoint(id: row.id + series, date: date, value: $0, series: series, limit: limit != nil, label: limit) }
+                return [("Systolic", systolic, row.systolic, row.systolicLimit), ("Diastolic", diastolic, row.diastolic, row.diastolicLimit)].compactMap { series, value, text, limit in
+                    value.map { ChartPoint(id: row.id + series, date: date, value: $0, series: series, limit: limit != nil, label: limit, text: limit == nil ? text : nil) }
                 }
             }
             if let bound = row.bound {
                 return [ChartPoint(id: row.id, date: date, value: bound, series: history.label, limit: true, label: row.value)]
             }
             // The engine's own number, unrounded: its text may round 0.001 to "0" (review R5).
-            return (row.number ?? Double(row.value)).map { [ChartPoint(id: row.id, date: date, value: $0, series: history.label)] } ?? []
+            return (row.number ?? Double(row.value)).map { [ChartPoint(id: row.id, date: date, value: $0, series: history.label, text: row.value)] } ?? []
         }
     }
 }
@@ -265,7 +267,7 @@ private struct XDomain: ViewModifier {
 }
 
 /// What VoiceOver's audio graph and chart summary read (`accessibilityChartDescriptor`).
-private struct MetricChartDescriptor: AXChartDescriptorRepresentable {
+struct MetricChartDescriptor: AXChartDescriptorRepresentable {
     let title: String
     let unit: String
     let points: [ChartPoint]
@@ -276,8 +278,10 @@ private struct MetricChartDescriptor: AXChartDescriptorRepresentable {
         let xAxis = AXNumericDataAxisDescriptor(title: "Day", range: (times.min() ?? 0)...(times.max() ?? 0), gridlinePositions: []) {
             Date(timeIntervalSince1970: $0).formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt))
         }
+        // A point speaks as its row prints it ("160 lb"), not its unrounded number; any other value, rounded.
+        let printed = Dictionary(points.compactMap { point in point.text.map { (point.value, $0) } }) { first, _ in first }
         let yAxis = AXNumericDataAxisDescriptor(title: unit, range: (values.min() ?? 0)...(values.max() ?? 0), gridlinePositions: []) {
-            "\($0.formatted()) \(unit)"
+            "\(printed[$0] ?? $0.formatted(.number.precision(.significantDigits(1...4)))) \(unit)"
         }
         let names = points.reduce(into: [String]()) { names, point in
             if !names.contains(point.series) { names.append(point.series) }

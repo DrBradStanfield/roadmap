@@ -100,14 +100,25 @@ final class ScreeningTestSheetTableTests: XCTestCase {
                                             dateLabel: "", result: nil, resultLabel: nil, derived: true, current: true)
         XCTAssertEqual(record.sheet([derived]).latest, derived.test)
         XCTAssertTrue(record.sheet([derived]).others.isEmpty)
-        XCTAssertNil(record.sheet([]).latest)
-        XCTAssertEqual(record.sheet([]).others, record.fields)
         var past = derived
         past.current = false
         XCTAssertNil(record.sheet([past]).latest)
         XCTAssertEqual(record.sheet([past]).others, record.fields)
         XCTAssertEqual(record.sheet(nil).latest, ScreeningTest(method: "fit_annual", date: "2025-09-01", result: ""))
         XCTAssertTrue(record.sheet(nil).others.isEmpty)
+    }
+
+    /// The engine may answer an empty history while the form holds a test (a screening month after the record's
+    /// save stamp): the sheet reads the form's test, as with no history.
+    func testAnEmptyHistoryReadsTheFormsTest_US77_AC30() {
+        let method = FormField.choice(key: "colorectal_method", label: "", hint: nil, options: [], value: "fit_annual")
+        let date = FormField.month(key: "colorectal_last_date", label: "", value: "2025-09-01", future: false, min: nil)
+        let other = FormField.choice(key: "colorectal_followup", label: "", hint: nil, options: [], value: "")
+        let record = ScreeningRecord(group: FormGroup(id: "colorectal", title: "", notes: [], fields: [method, date, other]))
+        let sheet = record.sheet([])
+        XCTAssertEqual(sheet.latest, ScreeningTest(method: "fit_annual", date: "2025-09-01", result: ""))
+        XCTAssertTrue(sheet.past.isEmpty)
+        XCTAssertEqual(sheet.others, [other], "the test's own questions sit in Latest, not below")
     }
 
     func testEveryRowOfTheTable_US77_AC26() throws {
