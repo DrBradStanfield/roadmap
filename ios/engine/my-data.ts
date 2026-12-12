@@ -28,6 +28,7 @@ import { addByName, addSeriesValue } from './lab-adds';
 import { dayReadings, pressureReadings, trendReadings, type DayReading } from '../../packages/health-core/src/day-readings';
 import { isAlcoholAnswer, type AlcoholAnswer } from '../../packages/health-core/src/types';
 import { readableView, unreadableNote } from '../../packages/health-core/src/readable-rows';
+import type { PlanInputs } from '../../packages/health-core/src/plan-inputs';
 import {
   LPA_UNITS, toCanonicalValue, UNIT_DEFS, type LpaUnit, type MetricType, type UnitSystem,
 } from '../../packages/health-core/src/units';
@@ -226,7 +227,7 @@ export function newRecord(now: string, deviceId: string, locale: string, timeZon
 }
 
 /** My health's rows and forms for `file` at `now`, in the phone's units. */
-export function myData(file: RoadmapFile, now = new Date().toISOString(), choices: UnitChoices = {}): MyData & FormsView {
+export function myData(file: RoadmapFile, now = new Date().toISOString(), choices: UnitChoices = {}, derived?: PlanInputs): MyData & FormsView {
   const system = unitsOf(file);
   const values = currentValueRows(file);
   const current = new Map(latestActivePerMetric(values).map((row) => [row.metricType, row]));
@@ -279,7 +280,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
     inputRanges: Object.fromEntries((Object.keys(UNIT_DEFS) as MetricType[]).map((metric) => [metric, Object.fromEntries(
       [...(['si', 'conventional'] as const), ...(metric === 'lpa' ? LPA_UNITS : [])].map((unit) => [unit, { ...cellRange(metric, unit), ...typedRangeWords(metric, unit) }]),
     )])),
-    ...formsOf(file, now),
+    ...formsOf(file, now, derived),
   };
 }
 
@@ -433,9 +434,10 @@ function typedRangeWords(metric: MetricType, unit: CellUnit): { above: string; b
 /** The Vitals row for blood pressure: the newest complete reading and the one before it, the plan's and
  *  the web's (`pressureReadings`, US-07 AC30); a half day is no reading. As read: "< 125/78" (US-12 AC20). */
 function pressureRow(file: RoadmapFile, now: string): MyDataRow {
-  const { label, unit, rows } = pressureHistory(file, []);
   const readings = pressureReadings(file.measurements);
   const [newest, previous] = readings;
+  // Only that day's rows are replayed: its row is the same, without ten years of other days (US-25 AC58).
+  const { label, unit, rows } = pressureHistory({ ...file, measurements: file.measurements.filter((row) => row.recordedAt.slice(0, 10) === newest?.day) }, []);
   const text = (r: DayReading) => `${formatValue('systolic_bp', r.value, 'si', r.comparator)}/${formatValue('diastolic_bp', r.dia!.value, 'si', r.dia!.comparator)}`;
   // Its id: the value page's row for that day.
   const id = newest && (rows.find((row) => row.status === 'active' && row.day === newest.day)?.id ?? `${newest.day}:${newest.id}+${newest.dia!.id}`);

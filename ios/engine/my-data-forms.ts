@@ -5,7 +5,7 @@
 // comes out and sends answers back; it decides nothing clinical. Nothing here grades a value.
 import { CORE_BLOOD_UNITS, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { isActive, isCoreRow } from '../../packages/health-core/src/blood-tests';
-import { derivePlanInputs } from '../../packages/health-core/src/plan-inputs';
+import type { PlanInputs } from '../../packages/health-core/src/plan-inputs';
 import { computeRecordPlan, type RecordPlan } from '../../packages/health-core/src/record-plan';
 import { recordMedicationForm, recordMedicationWrite } from '../../packages/health-core/src/record-medication-form';
 import { recordMedicineRows, recordMedicineWrite, type MedicineRow, type MedicineStatus } from '../../packages/health-core/src/record-medicine-rows';
@@ -22,7 +22,7 @@ import * as z from '../../packages/health-core/src/zod';
 import { SCREENING_KEYS, medicationSchema, screeningSchema, supplementSchema } from '../../packages/health-core/src/upsert-schemas';
 import { localDay } from '../../packages/health-core/src/merge';
 import { recentTrend } from '../../packages/health-core/src/recent-trend';
-import { METRIC_LABELS, METRIC_TO_FIELD } from '../../packages/health-core/src/mappings';
+import { METRIC_LABELS, METRIC_TO_FIELD, medicationsToInputs } from '../../packages/health-core/src/mappings';
 import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
 import { isVersionMarker } from '../../packages/health-core/src/health-records-import';
 import type { MetricType } from '../../packages/health-core/src/units';
@@ -143,11 +143,6 @@ export function planOf(file: RoadmapFile, now: string, choices: UnitChoices): Re
   }
 }
 
-/** What the medicine questions read: the record's answers, as the plan reads them. */
-function basisOf(file: RoadmapFile): MedicationInputs {
-  return derivePlanInputs(file).medications;
-}
-
 /**
  * A supplement row as the tab lists it. The migration keeps rows in odd
  * shapes (hand edits, other writers), so each field is read defensively:
@@ -180,18 +175,20 @@ function listable(file: RoadmapFile, status: 'active' | 'stopped') {
 /**
  * The questions for this record. A record these cannot be built from (an odd
  * row this code did not foresee) gets no questions and a plain note, so the
- * rest of My data still opens and saves (adversary R2).
+ * rest of My data still opens and saves (adversary R2). `derived`: the record's plan inputs at `now`,
+ * when the caller has them already (US-25 AC58).
  */
-export function formsOf(file: RoadmapFile, now: string): FormsView {
-  return formsAndBasis(file, now).forms;
+export function formsOf(file: RoadmapFile, now: string, derived?: PlanInputs): FormsView {
+  return formsAndBasis(file, now, derived).forms;
 }
 
 /** The forms, and the answers they were built on (null when they could not be): an
  *  answer is checked against the forms and written from the same answers. */
-function formsAndBasis(file: RoadmapFile, now: string): { forms: FormsView; basis: MedicationInputs | null } {
+function formsAndBasis(file: RoadmapFile, now: string, derived?: PlanInputs): { forms: FormsView; basis: MedicationInputs | null } {
   try {
-    const basis = basisOf(file);
-    return { forms: buildForms(file, now, basis), basis };
+    // What the medicine questions read: the record's answers, as the plan reads them.
+    const basis = medicationsToInputs(file.medications);
+    return { forms: buildForms(file, now, basis, derived), basis };
   } catch {
     return {
       forms: {
@@ -205,7 +202,7 @@ function formsAndBasis(file: RoadmapFile, now: string): { forms: FormsView; basi
   }
 }
 
-function buildForms(file: RoadmapFile, now: string, meds: MedicationInputs): FormsView {
+function buildForms(file: RoadmapFile, now: string, meds: MedicationInputs, derived?: PlanInputs): FormsView {
   const taking = new Set(file.supplements.filter((s) => s.status === 'active').map((s) => s.supplementKey));
   const featuredFirst = [...SUPPLEMENT_OPTIONS].sort((a, b) => Number(b.category === 'featured') - Number(a.category === 'featured'));
   const today = localDay(new Date(now));
@@ -214,7 +211,7 @@ function buildForms(file: RoadmapFile, now: string, meds: MedicationInputs): For
     medications: recordMedicationForm(meds),
     medicines: recordMedicineRows(file.medications),
     egfr: egfrRow(file, now),
-    ...recordScreeningForms(file, new Date(now)),
+    ...recordScreeningForms(file, new Date(now), derived),
     supplements: {
       intro: SUPPLEMENT_TEXT.intro,
       active: listable(file, 'active').map((s) => supplementRow(s, file.supplementHistory)),
