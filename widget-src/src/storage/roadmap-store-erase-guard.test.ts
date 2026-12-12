@@ -62,9 +62,9 @@ async function seeded(adapter: MemoryAdapter) {
 
 const ERASED = { ok: false, reason: 'erased', message: 'Failed to save. Please try again.' };
 /** Every write the page reaches, each with the answer a refusal gives. */
-const WRITES: Array<[string, (s: RoadmapStore, ids: { weightId: string; documentId: string }) => unknown | Promise<unknown>, unknown]> = [
+const WRITES: Array<[string, (s: RoadmapStore, ids: { weightId: string; documentId: string }) => unknown | Promise<unknown>, unknown, unknown?]> = [
   ['addMeasurement', (s) => s.addMeasurement('waist', 90, '2026-09-02', s.shownErase), { status: 'error' }],
-  ['correctValue', (s, ids) => s.correctValue(ids.weightId, 81, s.shownErase), 'error'],
+  ['correctValue', (s, ids) => s.correctValue(ids.weightId, 81, s.shownErase), 'erased', 'erasing'],
   ['moveBloodTest', (s) => s.moveBloodTest('2026-09-01', '2026-08-30', [], {}, s.shownErase), { status: 'error' }],
   ['saveChangedMeasurements', (s) => s.saveChangedMeasurements({ heightCm: 181 }, { heightCm: 178 }, s.shownErase), { ok: false }],
   ['saveMedication', (s) => s.saveMedication('statin', 'atorvastatin', 20, 'mg', s.shownErase), false],
@@ -101,15 +101,16 @@ describe('US-16 AC2a: the store refuses a write made against an erase it no long
     expect(JSON.stringify(fileOf(store))).toBe(before);
   });
 
-  it.each(WRITES)('%s: refused while this copy\'s erase is writing, and the erased record stays empty', async (_name, write, refusal) => {
+  it.each(WRITES)('%s: refused while this copy\'s erase is writing, and the erased record stays empty', async (_name, write, refusal, during = refusal) => {
     const cloud = new MemoryCloud();
     const adapter = new HeldCloud(cloud);
     const { store, ...ids } = await seeded(adapter);
+    store.showErase(store.eraseIdentity); // The editor opened before the erase swapped the copy.
     const held = adapter.hold();
     const erase = store.deleteAllData();
     await held.reached;
     const erased = JSON.stringify(fileOf(store));
-    expect(await write(store, ids)).toEqual(refusal);
+    expect(await write(store, ids)).toEqual(during);
     expect(JSON.stringify(fileOf(store))).toBe(erased);
     held.release();
     expect((await erase).success).toBe(true);
@@ -117,6 +118,18 @@ describe('US-16 AC2a: the store refuses a write made against an erase it no long
     expect(file.meta.eraseEpoch).toBe(1);
     expect([file.measurements, file.labValues, file.medications, file.supplements, file.documents]).toEqual([[], [], [], [], []]);
     expect(file.profile).not.toHaveProperty('heightCm');
+  });
+
+  it('US-04 AC9: a correction can be retried after the erase cannot read the record', async () => {
+    const adapter = new MemoryAdapter(new MemoryCloud());
+    const { store, weightId } = await seeded(adapter);
+    const opened = store.shownErase;
+    vi.spyOn(adapter, 'read').mockRejectedValueOnce(new Error('offline'));
+    const erase = store.deleteAllData();
+    expect(store.correctValue(weightId, 81, opened)).toBe('erasing');
+    expect((await erase).success).toBe(false);
+    expect(store.correctValue(weightId, 81, opened)).toBe('ok');
+    await store.flush();
   });
 
   it('with no page mark, and once the erase has written, writes land as before', async () => {
