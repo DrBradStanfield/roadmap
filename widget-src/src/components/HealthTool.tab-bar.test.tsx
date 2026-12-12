@@ -311,14 +311,14 @@ describe('US-62 AC34: the Account tab', () => {
   });
 
   it('a sync problem shows atop My health on a phone, not only in Account; desktop keeps it on the title line', async () => {
-    const problem = <button type="button" className="action-btn-small">Sign in to Google again</button>;
+    const problem = <button type="button" className="action-btn-small">Sign in to Google Drive again</button>;
     const view = render(<HealthTool syncAlert={problem} />);
     await waitFor(() => expect(view.container.querySelector('.mh-sections .suggestion-title')).not.toBeNull());
-    const shown = view.getByRole('button', { name: 'Sign in to Google again' });
+    const shown = view.getByRole('button', { name: 'Sign in to Google Drive again' });
     expect(shown.closest('.mh-header')).not.toBeNull();
     expect(shown.closest('[hidden]')).toBeNull();
     turn(false);
-    expect(view.queryByRole('button', { name: 'Sign in to Google again' })).toBeNull(); // desktop: the storage bar says it
+    expect(view.queryByRole('button', { name: 'Sign in to Google Drive again' })).toBeNull(); // desktop: the storage bar says it
   });
 
   it('a half-typed reminder email survives a tab switch: Account stays mounted', async () => {

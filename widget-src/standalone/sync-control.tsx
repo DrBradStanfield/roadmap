@@ -17,6 +17,7 @@ import { gisReady, GoogleDriveAdapter, isSyncPending, markSyncPending, preloadGi
 import { currentRetryDue, currentSaveStatus } from '../src/lib/roadmap-data';
 import { deviceCopyReadable, driveRecordMissing, driveSignInNow } from '../src/storage/drive-reconnect-check';
 import type { SaveStatus } from '@roadmap/health-core/save-state';
+import { CHANGES_WAIT_ON, NOT_REACHED, NOT_SYNCED, NOT_SYNCED_ON, PLACE, SAVING_TO, SIGN_IN_AGAIN, SIGN_IN_TO_KEEP_SYNCING, SYNCED_TO } from '@roadmap/health-core/sync-words';
 import { googleDriveConfig } from './google-config';
 import { adapterFor, connectRefusal, copySessionToDevice, flushBeforeExit, exitChoice, forgetBackend, liftLocalInto, rememberSignIn, storageState, type Backend } from './connect';
 import { askBeforeExit, currentSignIn, exitAnswered, lostSignIn, subscribeSignIn, type ExitQuestion, type LostSignIn, type SignIn } from '../src/storage/sign-in-state';
@@ -114,11 +115,8 @@ export function LocalSaveAlert({ backend }: { backend: Backend }) {
 }
 
 /** US-09 AC30: a connected record's save words (lead A1 step d, owner 2026-11-12),
- *  as the iPhone says them (SyncStatusText.swift). */
-const SAVING_TO = (provider: string) => `Saving to ${provider}…`;
-const NOT_SYNCED_ON_DEVICE = 'Not synced yet. Your changes are on this device.';
-const NOT_SYNCED = 'Not synced yet.';
-const SYNCED_TO = (provider: string) => `Synced to ${provider}`;
+ *  one set with the iPhone's (US-09 AC76, sync-words.ts). */
+const NOT_SYNCED_ON_DEVICE = NOT_SYNCED_ON(PLACE.web);
 
 /** The device copy holds the unsynced changes: this session's failed save
  *  wrote its device copy, and the marker still stands (another tab's log-off
@@ -131,15 +129,12 @@ const deviceHolds = ({ status, pendingSync }: SaveFacts): boolean =>
 /** The page's one sign-in state (US-09 AC48), seeded at boot and raised when a sign-in ends. */
 export const useSignIn = (): SignIn => useSyncExternalStore(subscribeSignIn, currentSignIn, currentSignIn);
 
-/** US-09 AC48: the bar's words for a Drive or Dropbox sign-in that ended. */
-const SIGN_IN_AGAIN = { 'google-drive': 'Sign in to Google again', dropbox: 'Sign in to Dropbox again' } as const;
-
 /** US-09 AC30: the title line's words, from the real storage state (storageState's
  *  three, the session's save status and the device marker), so they never claim
  *  what is not true. A lost sign-in is asked first: it may run on 'local'. */
 function storageBarLabel(backend: Backend, lost: LostSignIn | undefined, facts: SaveFacts, problemsOnly: boolean): string {
   // A sign-in that ended re-auths in place; a cloud that did not answer only tries the read again, as the panel says.
-  if (lost) return lost.kind === 'signedOut' ? SIGN_IN_AGAIN[lost.provider] : 'Retry';
+  if (lost) return lost.kind === 'signedOut' ? SIGN_IN_AGAIN(PROVIDERS[lost.provider].label) : 'Retry'; // US-09 AC48, AC76
   if (backend === 'local') return 'Sign in';
   // Status, not a call to action (Brad 2026-11-09). A marker set while the
   // session is saved stands over a device copy its release could not read, or
@@ -330,7 +325,7 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
     const signedOut = reconnect.kind === 'signedOut';
     content = (
       <div className="hr-sync hr-sync-local">
-        <span className="hr-sync-status">{label} {signedOut ? 'is signed out' : 'could not be reached'}</span>
+        <span className="hr-sync-status">{signedOut ? `${label} is signed out` : NOT_REACHED(label)}</span>
         <button
           className="hr-sync-btn"
           disabled={!idle}
@@ -341,10 +336,10 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
         <span className="hr-sync-detail">
           Your record is safe {safeWhere(reconnect.provider)}.
           {/* A page whose device writes are refused keeps nothing in this browser. */}
-          {signedOut && ' Sign in again to keep it in step.'}
+          {signedOut && ` ${SIGN_IN_TO_KEEP_SYNCING}`}
           {writesAllowed && (signedOut
             ? ' Anything you change meanwhile is kept in this browser and merges when you reconnect.'
-            : ` Anything you change now is kept in this browser and merges as soon as ${label} answers again.`)}
+            : ` ${CHANGES_WAIT_ON(PLACE.web)}`)}
         </span>
         <div className="hr-sync-more">
           {signIn.kind === 'confirmingExit' ? (

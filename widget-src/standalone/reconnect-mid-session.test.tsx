@@ -261,7 +261,7 @@ async function revokeMidSession(cloud: Cloud): Promise<void> {
     await advance(10_000); // the watch meets the 401, backs off, and its next turn refreshes
   }
   await until(() => status() === `${cloud === 'dropbox' ? 'Dropbox' : 'Google Drive'} is signed out`, 'the panel');
-  expect(barLabel()).toBe(cloud === 'dropbox' ? 'Sign in to Dropbox again' : 'Sign in to Google again');
+  expect(barLabel()).toBe(cloud === 'dropbox' ? 'Sign in to Dropbox again' : 'Sign in to Google Drive again');
 }
 
 /** Pin 2, then pin 1: one edit saved (and failed onto this browser) while the panel shows, one still on the debounce. */

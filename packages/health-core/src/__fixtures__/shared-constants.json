@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, plan-topics.ts, upload-events.ts, erase.ts, erase-outcome.ts; widget-src/standalone/sync-control.tsx",
+  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, plan-topics.ts, upload-events.ts, erase.ts, erase-outcome.ts, sync-words.ts",
   "birthYearMin": 1900,
   "latestBirthMonth": [
     {
@@ -116,6 +116,11 @@
     "saving": "Saving to {provider}…",
     "synced": "Synced to {provider}",
     "notSynced": "Not synced yet."
+  },
+  "syncProblemWords": {
+    "signInAgain": "Sign in to {provider} again",
+    "signInDetail": "Sign in again to keep syncing.",
+    "notReached": "{provider} could not be reached. Your changes are on this iPhone, and go up when it answers."
   },
   "recordChangedSinceAsked": "Not saved: your record changed since you asked.",
   "chatDeleted": "Your chat history was deleted.",
