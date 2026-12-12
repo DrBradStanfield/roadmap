@@ -151,7 +151,7 @@ network tab recording and use the widget.
 - Saving a metric sends no health value to our server. On the storefront it may
   send a value-free usage event (for example `measurement_added` naming waist or
   blood pressure, `correction_made`, `lab_row_added`); the GitHub Pages build sends
-  nothing. The health record is written
+  no usage event. The health record is written
   only by the adapters in `widget-src/src/storage/` (`dropbox.ts`, `drive.ts`,
   `github.ts`, `webdav.ts`, `local-storage-adapter.ts`), so the write goes to
   your own Dropbox, Google Drive, GitHub, WebDAV server, or localStorage. No
